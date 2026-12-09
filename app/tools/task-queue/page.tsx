@@ -3,19 +3,11 @@
 import { useState, useEffect } from 'react'
 import { useRouter } from 'next/navigation'
 import { ToolShell } from '@/components/tool-shell'
-
-interface ClusterMeta {
-  id: string
-  name: string
-  createdAt: number
-  lastAccessed: number
-}
-
-const LS_CLUSTERS = 'wv-task-queue-clusters'
-
-function genClusterId(): string {
-  return Math.random().toString(36).slice(2, 8)
-}
+import {
+  type ClusterMeta,
+  loadClusters, saveClusters, upsertClusterMeta,
+  normalizeClusterId, isPlaceholderName, placeholderName, tasksKey, fetchCloudRow,
+} from './_lib/cluster-meta'
 
 function fmtRelative(ts: number): string {
   const d = Date.now() - ts
@@ -25,13 +17,15 @@ function fmtRelative(ts: number): string {
   return `${Math.floor(d / 86_400_000)} ngày trước`
 }
 
-function loadClusters(): ClusterMeta[] {
-  try { return JSON.parse(localStorage.getItem(LS_CLUSTERS) ?? '[]') as ClusterMeta[] }
-  catch { return [] }
+function genClusterId(): string {
+  return Math.random().toString(36).slice(2, 8)
 }
 
-function saveClusters(list: ClusterMeta[]) {
-  localStorage.setItem(LS_CLUSTERS, JSON.stringify(list))
+function hasLocalTasks(id: string): boolean {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(tasksKey(id)) ?? 'null')
+    return Array.isArray(parsed) && parsed.length > 0
+  } catch { return false }
 }
 
 export default function TaskQueuePickerPage() {
@@ -48,47 +42,53 @@ export default function TaskQueuePickerPage() {
 
   const createCluster = () => {
     const id   = genClusterId()
-    const name = newName.trim() || `Cụm ${id}`
+    const name = newName.trim() || placeholderName(id)
     const meta: ClusterMeta = { id, name, createdAt: Date.now(), lastAccessed: Date.now() }
-    saveClusters([meta, ...loadClusters()])
+    saveClusters([meta, ...loadClusters().filter(c => c.id !== id)])
     router.push(`/tools/task-queue/${id}`)
   }
 
   const joinCluster = async () => {
-    const id = joinId.trim().toLowerCase()
+    // Accept a bare ID or a pasted link
+    const id = normalizeClusterId(joinId)
     if (!id) return
     setJoining(true); setJoinError('')
 
-    // Check localStorage first
-    const localRaw = typeof window !== 'undefined' ? localStorage.getItem(`wv-task-queue-${id}`) : null
-    if (localRaw) {
-      const list = loadClusters()
-      const idx  = list.findIndex(c => c.id === id)
-      if (idx >= 0) list[idx].lastAccessed = Date.now()
-      else list.unshift({ id, name: `Cụm ${id}`, createdAt: Date.now(), lastAccessed: Date.now() })
-      saveClusters(list)
+    const localMeta  = loadClusters().find(c => c.id === id)
+    const knownLocal = !!localMeta || hasLocalTasks(id)
+
+    // Already have a real name locally → no need to hit the DB
+    if (localMeta && !isPlaceholderName(localMeta.name, id)) {
+      upsertClusterMeta(id, localMeta.name)
       router.push(`/tools/task-queue/${id}`)
       return
     }
 
-    // Try DB
+    // Otherwise the DB is the source of truth for the name
     try {
-      const res = await fetch(`/api/task-queue?id=${encodeURIComponent(id)}`)
-      if (res.ok) {
-        const row = await res.json() as { data?: { name?: string } }
-        const name = row.data?.name ?? `Cụm ${id}`
-        const list = loadClusters()
-        list.unshift({ id, name, createdAt: Date.now(), lastAccessed: Date.now() })
-        saveClusters(list)
+      const row = await fetchCloudRow<unknown>(id)
+      if (row) {
+        upsertClusterMeta(id, row.data?.name)
         router.push(`/tools/task-queue/${id}`)
-      } else {
-        setJoinError('Không tìm thấy cụm này. Kiểm tra lại ID.')
-        setJoining(false)
+        return
       }
+      if (knownLocal) {
+        // Local-only cluster (never synced) — keep whatever we have
+        upsertClusterMeta(id, localMeta?.name)
+        router.push(`/tools/task-queue/${id}`)
+        return
+      }
+      setJoinError('Không tìm thấy cụm này. Kiểm tra lại ID.')
     } catch {
+      if (knownLocal) {
+        // Offline: open with local data, cluster page will refresh the name later
+        upsertClusterMeta(id, localMeta?.name)
+        router.push(`/tools/task-queue/${id}`)
+        return
+      }
       setJoinError('Lỗi kết nối. Thử lại sau.')
-      setJoining(false)
     }
+    setJoining(false)
   }
 
   const removeCluster = (id: string, e: React.MouseEvent) => {

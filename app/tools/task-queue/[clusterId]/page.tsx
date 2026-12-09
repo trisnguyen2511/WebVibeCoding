@@ -3,6 +3,9 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useParams } from 'next/navigation'
 import { ToolShell } from '@/components/tool-shell'
+import {
+  upsertClusterMeta, loadClusters, isPlaceholderName, placeholderName, tasksKey, fetchCloudRow,
+} from '../_lib/cluster-meta'
 
 /* ─── Types ─────────────────────────────────────────── */
 
@@ -26,10 +29,6 @@ interface ExportPayload {
 }
 
 /* ─── Constants ──────────────────────────────────────── */
-
-const LS_CLUSTERS = 'wv-task-queue-clusters'
-
-interface ClusterMeta { id: string; name: string; createdAt: number; lastAccessed: number }
 
 function fmtRelative(ts: number): string {
   const d = Date.now() - ts
@@ -376,10 +375,11 @@ function TaskRow({
 export default function TaskQueuePage() {
   const params    = useParams()
   const clusterId = typeof params.clusterId === 'string' ? params.clusterId : ''
-  const LS_KEY    = `wv-task-queue-${clusterId}`
+  const LS_KEY    = tasksKey(clusterId)
 
   const [tasks,       setTasks]       = useState<Task[]>([])
   const [clusterName, setClusterName] = useState('')
+  const [hydratedId,  setHydratedId]  = useState<string | null>(null)
   const [syncing,     setSyncing]     = useState(false)
   const [lastSynced,  setLastSynced]  = useState<number | null>(null)
   const [syncMsg,     setSyncMsg]     = useState('')
@@ -413,52 +413,69 @@ export default function TaskQueuePage() {
 
   useEffect(() => {
     if (!clusterId) return
-    // Load cluster name from meta
-    try {
-      const metas = JSON.parse(localStorage.getItem(LS_CLUSTERS) ?? '[]') as ClusterMeta[]
-      const meta = metas.find(m => m.id === clusterId)
-      if (meta) {
-        setClusterName(meta.name)
-        meta.lastAccessed = Date.now()
-        localStorage.setItem(LS_CLUSTERS, JSON.stringify(metas))
-      }
-    } catch { /* ignore */ }
+    let cancelled = false
 
-    // Load tasks from localStorage; if empty, try cloud pull
+    // 1) Name from local meta (may be a placeholder or missing — e.g. opened via link)
+    const localMeta = loadClusters().find(m => m.id === clusterId)
+    if (localMeta) {
+      const meta = upsertClusterMeta(clusterId, localMeta.name) // bumps lastAccessed
+      setClusterName(meta.name)
+    } else {
+      setClusterName(placeholderName(clusterId))
+    }
+
+    // 2) Tasks from localStorage
+    let hasLocal = false
     const raw = localStorage.getItem(LS_KEY)
     if (raw) {
-      try { setTasks((JSON.parse(raw) as Task[]).map(t => ({ ...t, timerRunning: false }))) }
-      catch { /* ignore */ }
+      try {
+        const parsed: unknown = JSON.parse(raw)
+        if (Array.isArray(parsed)) {
+          setTasks((parsed as Task[]).map(t => ({ ...t, timerRunning: false })))
+          hasLocal = parsed.length > 0
+        }
+      } catch { /* ignore */ }
     } else {
-      // Auto-pull from cloud on first visit
-      fetch(`/api/task-queue?id=${encodeURIComponent(clusterId)}`)
-        .then(r => r.ok ? r.json() : null)
-        .then((row: { data?: { tasks?: Task[]; name?: string }; synced_at?: string } | null) => {
-          if (!row?.data) return
-          if (Array.isArray(row.data.tasks)) {
+      setTasks([])
+    }
+    if (hasLocal) setHydratedId(clusterId)
+
+    // 3) DB is the source of truth for the name; tasks only seed an empty local cluster
+    fetchCloudRow<Task>(clusterId)
+      .then(row => {
+        if (cancelled) return
+        if (row?.data) {
+          const meta = upsertClusterMeta(clusterId, row.data.name)
+          setClusterName(meta.name)
+          if (!hasLocal && Array.isArray(row.data.tasks)) {
             setTasks(row.data.tasks.map((t: Task) => ({ ...t, timerRunning: false })))
           }
-          if (row.data.name) setClusterName(row.data.name)
           if (row.synced_at) setLastSynced(new Date(row.synced_at).getTime())
-        })
-        .catch(() => {/* ignore */})
-    }
+        } else if (hasLocal || localMeta) {
+          upsertClusterMeta(clusterId, localMeta?.name)
+        }
+        setHydratedId(clusterId)
+      })
+      .catch(() => {
+        if (cancelled) return
+        if (hasLocal || localMeta) upsertClusterMeta(clusterId, localMeta?.name)
+        setHydratedId(clusterId)
+      })
+
+    return () => { cancelled = true }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clusterId])
 
   useEffect(() => {
-    if (!clusterId) return
+    // Don't write until this cluster's data is loaded (avoids clobbering with stale/empty state)
+    if (!clusterId || hydratedId !== clusterId) return
     localStorage.setItem(LS_KEY, JSON.stringify(tasks))
-    // Update task count in cluster meta
-    try {
-      const metas = JSON.parse(localStorage.getItem(LS_CLUSTERS) ?? '[]') as ClusterMeta[]
-      const meta = metas.find(m => m.id === clusterId)
-      if (meta) {
-        meta.lastAccessed = Date.now()
-        localStorage.setItem(LS_CLUSTERS, JSON.stringify(metas))
-      }
-    } catch { /* ignore */ }
-  }, [tasks, clusterId, LS_KEY])
+    if (loadClusters().some(m => m.id === clusterId)) {
+      upsertClusterMeta(clusterId) // bump lastAccessed, keeps stored name
+    } else if (tasks.length > 0) {
+      upsertClusterMeta(clusterId, clusterName)
+    }
+  }, [tasks, clusterId, LS_KEY, hydratedId, clusterName])
 
   /* ── Timer tick ────────────────────────────────────── */
 
@@ -702,12 +719,18 @@ export default function TaskQueuePage() {
     if (!clusterId || syncing) return
     setSyncing(true); setSyncMsg('')
     try {
+      // Never push a placeholder over a real name — the API keeps the stored one
+      const name = isPlaceholderName(clusterName, clusterId) ? '' : clusterName.trim()
       const res = await fetch('/api/task-queue', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: clusterId, data: { tasks, name: clusterName } }),
+        body: JSON.stringify({ id: clusterId, data: { tasks, name } }),
       })
-      if (res.ok) { setLastSynced(Date.now()); setSyncMsg('✓') }
+      if (res.ok) {
+        const out = await res.json() as { ok?: boolean; name?: string }
+        if (out.name) setClusterName(upsertClusterMeta(clusterId, out.name).name)
+        setLastSynced(Date.now()); setSyncMsg('✓')
+      }
       else { setSyncMsg('Lỗi sync') }
     } catch { setSyncMsg('Lỗi kết nối') }
     setSyncing(false)
@@ -724,7 +747,8 @@ export default function TaskQueuePage() {
         if (Array.isArray(row.data?.tasks)) {
           setTasks(row.data!.tasks.map((t: Task) => ({ ...t, timerRunning: false })))
         }
-        if (row.data?.name) setClusterName(row.data.name)
+        const meta = upsertClusterMeta(clusterId, row.data?.name)
+        setClusterName(meta.name)
         if (row.synced_at) setLastSynced(new Date(row.synced_at).getTime())
         setSyncMsg('✓ Đã kéo')
       } else {
@@ -838,7 +862,7 @@ export default function TaskQueuePage() {
 
         {/* ── Cluster header ── */}
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-sm font-semibold text-fg truncate max-w-[200px]">{clusterName}</span>
+          <span className="text-sm font-semibold text-fg truncate max-w-[200px]">{clusterName || placeholderName(clusterId)}</span>
           <button
             className="font-mono text-[11px] text-muted bg-background border border-border rounded-md px-2 py-0.5 hover:text-fg hover:border-accent/40 transition-all active:scale-95 flex-shrink-0"
             title="Click để copy ID"

@@ -12,10 +12,35 @@ import { NextRequest, NextResponse } from 'next/server'
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const SUPABASE_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
 
+function isPlaceholderName(name: unknown, id: string): boolean {
+  if (typeof name !== 'string') return true
+  const n = name.trim()
+  return n === '' || n === `Cụm ${id}`
+}
+
+async function readStoredName(id: string): Promise<string | null> {
+  const res = await fetch(
+    `${SUPABASE_URL}/rest/v1/task_queue_snapshots?id=eq.${encodeURIComponent(id)}&select=data`,
+    { headers: { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }, cache: 'no-store' },
+  )
+  if (!res.ok) return null
+  const rows = await res.json() as { data: { name?: unknown } | null }[]
+  const stored = rows[0]?.data?.name
+  return typeof stored === 'string' && !isPlaceholderName(stored, id) ? stored : null
+}
+
 export async function POST(req: NextRequest) {
-  const body = await req.json() as { id: string; data: unknown }
+  const body = await req.json() as { id?: string; data?: Record<string, unknown> }
   const { id, data } = body
-  if (!id || !data) return NextResponse.json({ error: 'Missing id or data' }, { status: 400 })
+  if (!id || !data || typeof data !== 'object') {
+    return NextResponse.json({ error: 'Missing id or data' }, { status: 400 })
+  }
+
+  // Never let an empty / auto-generated name overwrite a real stored name
+  let name = typeof data.name === 'string' ? data.name.trim() : ''
+  if (isPlaceholderName(name, id)) {
+    name = (await readStoredName(id)) ?? `Cụm ${id}`
+  }
 
   const res = await fetch(`${SUPABASE_URL}/rest/v1/task_queue_snapshots`, {
     method: 'POST',
@@ -25,11 +50,11 @@ export async function POST(req: NextRequest) {
       'Content-Type': 'application/json',
       Prefer: 'resolution=merge-duplicates,return=minimal',
     },
-    body: JSON.stringify({ id, data, synced_at: new Date().toISOString() }),
+    body: JSON.stringify({ id, data: { ...data, name }, synced_at: new Date().toISOString() }),
   })
 
   if (!res.ok) return NextResponse.json({ error: await res.text() }, { status: res.status })
-  return NextResponse.json({ ok: true })
+  return NextResponse.json({ ok: true, name })
 }
 
 export async function GET(req: NextRequest) {
