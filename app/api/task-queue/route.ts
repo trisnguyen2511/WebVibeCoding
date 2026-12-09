@@ -70,3 +70,32 @@ export async function GET(req: NextRequest) {
   if (!rows.length) return NextResponse.json({ error: 'Not found' }, { status: 404 })
   return NextResponse.json(rows[0])
 }
+
+// Rename only: merges the new name into the stored snapshot, tasks untouched.
+export async function PATCH(req: NextRequest) {
+  const body = await req.json() as { id?: unknown; name?: unknown }
+  const id   = typeof body.id === 'string' ? body.id : ''
+  const name = typeof body.name === 'string' ? body.name.trim() : ''
+  if (!id || !name) return NextResponse.json({ error: 'Missing id or name' }, { status: 400 })
+  if (name.length > 80) return NextResponse.json({ error: 'Name too long' }, { status: 400 })
+
+  const headers = { apikey: SUPABASE_KEY, Authorization: `Bearer ${SUPABASE_KEY}` }
+  const getRes = await fetch(
+    `${SUPABASE_URL}/rest/v1/task_queue_snapshots?id=eq.${encodeURIComponent(id)}&select=data`,
+    { headers, cache: 'no-store' },
+  )
+  if (!getRes.ok) return NextResponse.json({ error: await getRes.text() }, { status: getRes.status })
+  const rows = await getRes.json() as { data: Record<string, unknown> | null }[]
+  if (!rows.length) return NextResponse.json({ error: 'Not found' }, { status: 404 })
+
+  const patchRes = await fetch(
+    `${SUPABASE_URL}/rest/v1/task_queue_snapshots?id=eq.${encodeURIComponent(id)}`,
+    {
+      method: 'PATCH',
+      headers: { ...headers, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+      body: JSON.stringify({ data: { ...(rows[0].data ?? {}), name } }),
+    },
+  )
+  if (!patchRes.ok) return NextResponse.json({ error: await patchRes.text() }, { status: patchRes.status })
+  return NextResponse.json({ ok: true, name })
+}

@@ -380,6 +380,9 @@ export default function TaskQueuePage() {
   const [tasks,       setTasks]       = useState<Task[]>([])
   const [clusterName, setClusterName] = useState('')
   const [hydratedId,  setHydratedId]  = useState<string | null>(null)
+  const [renaming,    setRenaming]    = useState(false)
+  const [renameValue, setRenameValue] = useState('')
+  const [savingName,  setSavingName]  = useState(false)
   const [syncing,     setSyncing]     = useState(false)
   const [lastSynced,  setLastSynced]  = useState<number | null>(null)
   const [syncMsg,     setSyncMsg]     = useState('')
@@ -405,6 +408,7 @@ export default function TaskQueuePage() {
   const editInputRef   = useRef<HTMLTextAreaElement>(null)
   const insertInputRef = useRef<HTMLTextAreaElement>(null)
   const filterInputRef = useRef<HTMLInputElement>(null)
+  const renameInputRef = useRef<HTMLInputElement>(null)
   const prevStats      = useRef({ pending: 0, partial: 0, done: 0 })
   const taskRowRefs    = useRef(new Map<string, HTMLDivElement>())
 
@@ -759,6 +763,45 @@ export default function TaskQueuePage() {
     setTimeout(() => setSyncMsg(''), 3000)
   }, [clusterId, syncing])
 
+  /* ── Rename cluster ───────────────────────────────── */
+
+  const startRename = useCallback(() => {
+    setRenameValue(isPlaceholderName(clusterName, clusterId) ? '' : clusterName)
+    setRenaming(true)
+    setTimeout(() => renameInputRef.current?.select(), 10)
+  }, [clusterName, clusterId])
+
+  const cancelRename = useCallback(() => { setRenaming(false); setRenameValue('') }, [])
+
+  const saveRename = useCallback(async () => {
+    if (savingName) return
+    const next = renameValue.trim()
+    const prev = clusterName
+    // Empty / unchanged / the auto-generated default → nothing to save
+    if (!next || next === prev || isPlaceholderName(next, clusterId)) { cancelRename(); return }
+
+    setSavingName(true)
+    try {
+      const res = await fetch('/api/task-queue', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: clusterId, name: next }),
+      })
+      // 404 = cluster never synced → local-only rename, goes up with the next Sync
+      if (res.ok || res.status === 404) {
+        setClusterName(upsertClusterMeta(clusterId, next).name)
+        setRenaming(false); setRenameValue('')
+        setSyncMsg(res.ok ? '✓ Đã đổi tên' : '✓ Đã đổi tên (local, Sync để lưu lên DB)')
+      } else {
+        setSyncMsg('Lỗi lưu tên')
+      }
+    } catch {
+      setSyncMsg('Lỗi kết nối')
+    }
+    setSavingName(false)
+    setTimeout(() => setSyncMsg(''), 3000)
+  }, [savingName, renameValue, clusterName, clusterId, cancelRename])
+
   /* ── Keyboard shortcuts ────────────────────────────── */
 
   useEffect(() => {
@@ -862,7 +905,42 @@ export default function TaskQueuePage() {
 
         {/* ── Cluster header ── */}
         <div className="flex items-center gap-2 flex-wrap">
-          <span className="text-sm font-semibold text-fg truncate max-w-[200px]">{clusterName || placeholderName(clusterId)}</span>
+          {renaming ? (
+            <div className="flex items-center gap-1.5 min-w-0">
+              <input
+                ref={renameInputRef}
+                value={renameValue}
+                maxLength={80}
+                disabled={savingName}
+                placeholder="Tên cụm…"
+                onChange={e => setRenameValue(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') { e.preventDefault(); void saveRename() }
+                  if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelRename() }
+                }}
+                className="w-[180px] max-w-[50vw] bg-background border border-accent/60 rounded-md px-2 py-1 text-sm font-semibold text-fg outline-none placeholder:text-muted disabled:opacity-60"
+              />
+              <button
+                onClick={() => void saveRename()}
+                disabled={savingName || !renameValue.trim()}
+                className="text-xs bg-accent text-white px-2.5 py-1 rounded-md font-medium hover:opacity-85 transition-all active:scale-95 disabled:opacity-40 flex-shrink-0"
+              >{savingName ? '…' : 'Lưu'}</button>
+              <button
+                onClick={cancelRename}
+                disabled={savingName}
+                className="text-xs bg-surface border border-border text-muted px-2.5 py-1 rounded-md font-medium hover:text-fg transition-colors flex-shrink-0"
+              >Huỷ</button>
+            </div>
+          ) : (
+            <button
+              onClick={startRename}
+              title="Đổi tên cụm"
+              className="group/rename flex items-center gap-1.5 min-w-0 text-left"
+            >
+              <span className="text-sm font-semibold text-fg truncate max-w-[200px] group-hover/rename:text-accent-soft transition-colors">{clusterName || placeholderName(clusterId)}</span>
+              <span className="text-xs opacity-40 group-hover/rename:opacity-100 transition-opacity flex-shrink-0">✏️</span>
+            </button>
+          )}
           <button
             className="font-mono text-[11px] text-muted bg-background border border-border rounded-md px-2 py-0.5 hover:text-fg hover:border-accent/40 transition-all active:scale-95 flex-shrink-0"
             title="Click để copy ID"
