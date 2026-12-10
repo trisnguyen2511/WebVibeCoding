@@ -84,4 +84,5 @@ style: update [component]
 ```
 NEXT_PUBLIC_SUPABASE_URL
 NEXT_PUBLIC_SUPABASE_ANON_KEY
+TASK_QUEUE_ADMIN_PIN        # 6 digits, server-only; default 000000 if unset
 ```

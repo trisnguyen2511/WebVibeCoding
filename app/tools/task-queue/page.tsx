@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { ToolShell } from '@/components/tool-shell'
 import {
@@ -15,6 +15,10 @@ function fmtRelative(ts: number): string {
   if (d < 3_600_000) return `${Math.floor(d / 60_000)} phút trước`
   if (d < 86_400_000) return `${Math.floor(d / 3_600_000)} giờ trước`
   return `${Math.floor(d / 86_400_000)} ngày trước`
+}
+
+function normalizeText(s: string): string {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
 }
 
 function genClusterId(): string {
@@ -35,6 +39,13 @@ export default function TaskQueuePickerPage() {
   const [joinId,     setJoinId]     = useState('')
   const [joinError,  setJoinError]  = useState('')
   const [joining,    setJoining]    = useState(false)
+  const [search,     setSearch]     = useState('')
+
+  const filteredClusters = useMemo(() => {
+    const q = normalizeText(search.trim())
+    if (!q) return clusters
+    return clusters.filter(c => normalizeText(c.name).includes(q) || c.id.toLowerCase().includes(q))
+  }, [clusters, search])
 
   useEffect(() => {
     setClusters(loadClusters().sort((a, b) => b.lastAccessed - a.lastAccessed))
@@ -142,7 +153,16 @@ export default function TaskQueuePickerPage() {
         {clusters.length > 0 && (
           <div className="space-y-2">
             <p className="text-xs font-semibold uppercase tracking-wider text-muted">Gần đây</p>
-            {clusters.map(c => (
+            <input
+              value={search}
+              onChange={e => setSearch(e.target.value)}
+              placeholder="🔍 Tìm theo tên hoặc mã cụm…"
+              className="w-full bg-surface border border-border rounded-xl px-3 py-2.5 text-sm text-fg outline-none placeholder:text-muted focus:border-accent/50 transition-colors"
+            />
+            {filteredClusters.length === 0 && (
+              <div className="text-center py-4 text-muted text-sm">Không tìm thấy cụm phù hợp.</div>
+            )}
+            {filteredClusters.map(c => (
               <button
                 key={c.id}
                 onClick={() => router.push(`/tools/task-queue/${c.id}`)}
@@ -163,6 +183,11 @@ export default function TaskQueuePickerPage() {
             ))}
           </div>
         )}
+
+        <button
+          onClick={() => router.push('/tools/task-queue/quan-ly')}
+          className="w-full text-xs text-muted hover:text-accent-soft transition-colors py-1"
+        >🔐 Quản lý cụm (tất cả cụm trên DB)</button>
 
         {clusters.length === 0 && (
           <div className="text-center py-8 text-muted text-sm">
