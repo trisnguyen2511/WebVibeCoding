@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { toSearchKey } from './search-key'
 
 // Supabase setup (run once in SQL editor):
 // create table if not exists task_queue_snapshots (
@@ -50,7 +51,7 @@ export async function POST(req: NextRequest) {
       'Content-Type': 'application/json',
       Prefer: 'resolution=merge-duplicates,return=minimal',
     },
-    body: JSON.stringify({ id, data: { ...data, name }, synced_at: new Date().toISOString() }),
+    body: JSON.stringify({ id, data: { ...data, name, nameSearch: toSearchKey(name) }, synced_at: new Date().toISOString() }),
   })
 
   if (!res.ok) return NextResponse.json({ error: await res.text() }, { status: res.status })
@@ -93,7 +94,7 @@ export async function PATCH(req: NextRequest) {
     {
       method: 'PATCH',
       headers: { ...headers, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
-      body: JSON.stringify({ data: { ...(rows[0].data ?? {}), name } }),
+      body: JSON.stringify({ data: { ...(rows[0].data ?? {}), name, nameSearch: toSearchKey(name) } }),
     },
   )
   if (!patchRes.ok) return NextResponse.json({ error: await patchRes.text() }, { status: patchRes.status })

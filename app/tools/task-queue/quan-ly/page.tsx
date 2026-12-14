@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { ToolShell } from '@/components/tool-shell'
 
@@ -14,6 +14,14 @@ interface AdminCluster {
   done: number
 }
 
+interface AdminPage {
+  clusters: AdminCluster[]
+  total: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
 const SS_PIN = 'wv-task-queue-admin-pin'
 
 function fmtRelative(iso: string | null): string {
@@ -25,33 +33,36 @@ function fmtRelative(iso: string | null): string {
   return `${Math.floor(d / 86_400_000)} ngày trước`
 }
 
-function normalize(s: string): string {
-  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
-}
-
 export default function TaskQueueManagePage() {
   const router = useRouter()
   const [pin,      setPin]      = useState('')
   const [authed,   setAuthed]   = useState(false)
   const [loading,  setLoading]  = useState(false)
   const [error,    setError]    = useState('')
-  const [clusters, setClusters] = useState<AdminCluster[]>([])
+  const [data,     setData]     = useState<AdminPage | null>(null)
   const [query,    setQuery]    = useState('')
+  const [debQuery, setDebQuery] = useState('')
+  const [page,     setPage]     = useState(1)
+  const reqSeq = useRef(0)
 
-  const load = useCallback(async (p: string): Promise<boolean> => {
+  const load = useCallback(async (p: string, q: string, pg: number): Promise<boolean> => {
+    const seq = ++reqSeq.current
     setLoading(true); setError('')
     try {
       const res = await fetch('/api/task-queue/admin', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pin: p }),
+        body: JSON.stringify({ pin: p, q, page: pg }),
       })
-      const out = await res.json() as { result?: AdminCluster[]; error?: string | null }
-      if (res.ok && Array.isArray(out.result)) {
-        setClusters(out.result)
+      const out = await res.json() as { result?: AdminPage | null; error?: string | null }
+      if (seq !== reqSeq.current) return false // a newer request superseded this one
+      setLoading(false)
+      if (res.ok && out.result) {
+        setData(out.result)
         setAuthed(true)
         sessionStorage.setItem(SS_PIN, p)
-        setLoading(false)
+        // Page past the end (e.g. data shrank) → jump to last page
+        if (out.result.clusters.length === 0 && pg > out.result.totalPages) setPage(out.result.totalPages)
         return true
       }
       if (res.status === 401) {
@@ -62,33 +73,41 @@ export default function TaskQueueManagePage() {
         setError(out.error ?? 'Không tải được danh sách cụm')
       }
     } catch {
+      if (seq !== reqSeq.current) return false
+      setLoading(false)
       setError('Lỗi kết nối. Thử lại sau.')
     }
-    setLoading(false)
     return false
   }, [])
 
   // Restore session (PIN kept for this tab only)
   useEffect(() => {
     const saved = sessionStorage.getItem(SS_PIN)
-    if (saved) { setPin(saved); void load(saved) }
+    if (saved) { setPin(saved); void load(saved, '', 1) }
   }, [load])
+
+  // Debounce search → back to page 1
+  useEffect(() => {
+    const t = setTimeout(() => { setDebQuery(query.trim()); setPage(1) }, 300)
+    return () => clearTimeout(t)
+  }, [query])
+
+  // Fetch whenever search or page changes (after login)
+  useEffect(() => {
+    if (!authed) return
+    void load(pin, debQuery, page)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debQuery, page])
 
   const submitPin = () => {
     if (!/^\d{6}$/.test(pin) || loading) return
-    void load(pin)
+    void load(pin, debQuery, page)
   }
 
   const logout = () => {
     sessionStorage.removeItem(SS_PIN)
-    setAuthed(false); setPin(''); setClusters([]); setQuery('')
+    setAuthed(false); setPin(''); setData(null); setQuery(''); setDebQuery(''); setPage(1)
   }
-
-  const filtered = useMemo(() => {
-    const q = normalize(query.trim())
-    if (!q) return clusters
-    return clusters.filter(c => normalize(c.name).includes(q) || c.id.toLowerCase().includes(q))
-  }, [clusters, query])
 
   if (!authed) {
     return (
@@ -123,6 +142,11 @@ export default function TaskQueueManagePage() {
     )
   }
 
+  const clusters   = data?.clusters ?? []
+  const total      = data?.total ?? 0
+  const totalPages = data?.totalPages ?? 1
+  const curPage    = data?.page ?? page
+
   return (
     <ToolShell name="Quản lý cụm" icon="🔐" description="Xem & tìm tất cả cụm Task Queue trên DB">
       <div className="mx-auto max-w-2xl space-y-3 py-2">
@@ -133,7 +157,7 @@ export default function TaskQueueManagePage() {
           >← Chọn cụm</button>
           <div className="flex-1" />
           <button
-            onClick={() => void load(pin)}
+            onClick={() => void load(pin, debQuery, page)}
             disabled={loading}
             className="text-xs text-accent-soft border border-accent/30 bg-accent/10 rounded-lg px-2.5 py-1.5 hover:bg-accent/20 transition-all active:scale-95 disabled:opacity-40 flex-shrink-0"
           >{loading ? '…' : '↻ Tải lại'}</button>
@@ -150,13 +174,16 @@ export default function TaskQueueManagePage() {
           className="w-full bg-surface border border-border rounded-xl px-3 py-2.5 text-sm text-fg outline-none placeholder:text-muted focus:border-accent/50 transition-colors"
         />
 
-        <p className="text-[11px] text-muted">
-          {query.trim() ? `${filtered.length} / ${clusters.length} cụm` : `${clusters.length} cụm trên DB`}
-        </p>
+        <div className="flex items-center justify-between text-[11px] text-muted">
+          <span>
+            {debQuery ? `${total} cụm khớp “${debQuery}”` : `${total} cụm trên DB`} · mới nhất trước
+          </span>
+          {loading && <span className="text-accent-soft">Đang tải…</span>}
+        </div>
         {error && <p className="text-xs text-red-400">{error}</p>}
 
-        <div className="space-y-2">
-          {filtered.map(c => (
+        <div className={`space-y-2 transition-opacity ${loading ? 'opacity-60' : ''}`}>
+          {clusters.map(c => (
             <button
               key={c.id}
               onClick={() => router.push(`/tools/task-queue/${c.id}`)}
@@ -176,12 +203,38 @@ export default function TaskQueueManagePage() {
               <span className="text-muted text-sm flex-shrink-0">→</span>
             </button>
           ))}
-          {filtered.length === 0 && (
+          {!loading && clusters.length === 0 && (
             <div className="text-center py-8 text-muted text-sm">
-              {clusters.length === 0 ? 'Chưa có cụm nào trên DB.' : 'Không tìm thấy cụm phù hợp.'}
+              {debQuery ? 'Không tìm thấy cụm phù hợp.' : 'Chưa có cụm nào trên DB.'}
             </div>
           )}
         </div>
+
+        {totalPages > 1 && (
+          <div className="flex items-center justify-center gap-2 pt-1">
+            <button
+              onClick={() => setPage(1)}
+              disabled={loading || curPage <= 1}
+              className="text-xs text-muted border border-border bg-surface rounded-lg px-2.5 py-1.5 hover:text-fg transition-colors disabled:opacity-40"
+            >«</button>
+            <button
+              onClick={() => setPage(Math.max(1, curPage - 1))}
+              disabled={loading || curPage <= 1}
+              className="text-xs text-muted border border-border bg-surface rounded-lg px-2.5 py-1.5 hover:text-fg transition-colors disabled:opacity-40"
+            >‹ Trước</button>
+            <span className="font-mono text-xs text-fg px-2 tabular-nums">{curPage} / {totalPages}</span>
+            <button
+              onClick={() => setPage(Math.min(totalPages, curPage + 1))}
+              disabled={loading || curPage >= totalPages}
+              className="text-xs text-muted border border-border bg-surface rounded-lg px-2.5 py-1.5 hover:text-fg transition-colors disabled:opacity-40"
+            >Sau ›</button>
+            <button
+              onClick={() => setPage(totalPages)}
+              disabled={loading || curPage >= totalPages}
+              className="text-xs text-muted border border-border bg-surface rounded-lg px-2.5 py-1.5 hover:text-fg transition-colors disabled:opacity-40"
+            >»</button>
+          </div>
+        )}
         <p className="text-[10px] text-muted text-center">Số task: chờ · một phần · xong</p>
       </div>
     </ToolShell>
