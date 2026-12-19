@@ -12,6 +12,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 59,
+    date: '2026-12-20',
+    title: 'Cân bằng: Kẹo Gậy',
+    emoji: '⚖️',
+    items: [
+      '🍭 Kẹo Gậy: 6 → 5 sát thương mỗi nhát (vẫn choáng 0.6s). Sau 150 trận máy-máy, nó gây 1.4× trung bình món tấn công — giờ còn 1.2×.',
+      'Ông Già Noel, Thỏ Ngọc, Rồng Giấy ngang nhau (≈21 sát thương/lần triệu hồi) — giữ nguyên.',
+    ],
+  },
+  {
     version: 58,
     date: '2026-12-20',
     title: 'Phân tâm mới: ❄️ Kính Đóng Băng',
