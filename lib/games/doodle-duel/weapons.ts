@@ -157,7 +157,7 @@ export const WEAPONS: Weapon[] = [
   {
     id: 'water-balloon', name: 'Bóng Nước', emoji: '🎈', glyph: 'circle', category: 'attack', use: 'throw', weight: 6,
     howTo: 'Ném bóng nước — trúng là đối thủ ướt sũng, vẽ chậm hẳn 6 giây',
-    projectile: { damage: 7, speed: 13, gravity: 0.4, radius: 0.24, onHit: { id: 'soaked', durationMs: 6000 } },
+    projectile: { damage: 10, speed: 13, gravity: 0.4, radius: 0.24, onHit: { id: 'soaked', durationMs: 6000 } },
   },
   {
     id: 'slingshot', name: 'Ná Thun', emoji: '🪀', glyph: 'v', category: 'attack', use: 'bow', weight: 6,
