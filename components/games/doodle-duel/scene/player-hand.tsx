@@ -10,7 +10,7 @@ import { GloveSpec } from '@/lib/games/doodle-duel/gloves'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
 import { GloveHand } from './glove-hand'
 import { PLAYER_ID, Runtime } from './runtime'
-import { BOW_TIPS, BowFrame, WeaponModel } from './weapon-models'
+import { BOW_TIPS, BowFrame, SLING_TIPS, SlingshotFork, WeaponModel } from './weapon-models'
 
 /** Held pose tweaks per use mode (relative to the camera-aligned hand frame). */
 const HOLD: Record<string, { pos: [number, number, number]; rot: [number, number, number]; scale: number }> = {
@@ -64,17 +64,20 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
     const bg = bowGroup.current
     if (bg) {
       const anchor = r.bowAnchor
-      bg.visible = !!anchor && heldId === 'bow'
+      const sling = heldId === 'slingshot'
+      bg.visible = !!anchor && (heldId === 'bow' || sling)
       if (anchor && me) {
         bg.position.set(anchor.x, anchor.y, anchor.z)
-        bg.quaternion.copy(camera.quaternion).multiply(bowTurn)
+        bg.quaternion.copy(camera.quaternion)
+        if (!sling) bg.quaternion.multiply(bowTurn)
+        const tips = sling ? SLING_TIPS : BOW_TIPS
         const pos = stringGeo.attributes.position as THREE.BufferAttribute
         const local = (v: THREE.Vector3) => bg.worldToLocal(v.clone())
         bg.updateMatrixWorld()
         const handLocal = local(new THREE.Vector3(me.hand.x, me.hand.y, me.hand.z))
-        pos.setXYZ(0, ...BOW_TIPS[0])
+        pos.setXYZ(0, ...tips[0])
         pos.setXYZ(1, handLocal.x, handLocal.y, handLocal.z)
-        pos.setXYZ(2, ...BOW_TIPS[1])
+        pos.setXYZ(2, ...tips[1])
         pos.needsUpdate = true
         stringGeo.computeBoundingSphere()
       }
@@ -95,7 +98,7 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
         )}
       </group>
       <group ref={bowGroup} visible={false}>
-        <BowFrame />
+        {held === 'slingshot' ? <SlingshotFork /> : <BowFrame />}
         <primitive object={stringObj} />
       </group>
     </group>

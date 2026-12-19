@@ -12,6 +12,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 14,
+    date: '2026-12-20',
+    title: 'Gói vũ khí 3: Bóng nước, Ná thun, Nam châm, Lẩu Thái',
+    emoji: '🧲',
+    items: [
+      '🎈 Bóng Nước (vẽ hình tròn): ném trúng làm đối thủ ướt sũng — 6 giây vẽ chậm hẳn (💦).',
+      '🪀 Ná Thun (vẽ chữ V): kéo như cung, viên sỏi xuyên qua khiên (khiên mất 1 lần đỡ) rồi vẫn trúng, nhẹ hơn một chút.',
+      '🧲 Nam Châm (vẽ trái tim): khiên hút dính đồ bị ném tới — món đó nằm luôn trong tay bạn, ném trả ngay!',
+      '🌶️ Lẩu Thái Cay (vẽ xoắn ốc): hồi chút máu, 7 giây sau mọi đòn đánh đau hơn 30%.',
+      'Nam châm chặn được sỏi ná thun nhưng không hút được; đạn của thú triệu hồi cũng không hút được.',
+    ],
+  },
+  {
     version: 13,
     date: '2026-12-20',
     title: 'Hướng dẫn chơi tương tác',

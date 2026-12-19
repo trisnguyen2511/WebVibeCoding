@@ -188,7 +188,14 @@ const SCAM_ADS = [
   { title: '🎁 TRÚNG THƯỞNG 1 TỶ', body: 'Bấm vào đây để nhận, chỉ còn 00:00:03 giây!' },
 ]
 
-const STATUS_LABEL: Record<string, string> = { stun: '💫 Choáng!', stink: '🤢 Bốc mùi!', haste: '⚡ Tăng tốc!', regen: '🍜 Hồi máu dần…' }
+const STATUS_LABEL: Record<string, string> = {
+  stun: '💫 Choáng!',
+  stink: '🤢 Bốc mùi!',
+  haste: '⚡ Tăng tốc!',
+  regen: '🍜 Hồi máu dần…',
+  soaked: '💦 Ướt sũng — vẽ chậm!',
+  spicy: '🌶️ Cay xé lưỡi — đánh đau hơn!',
+}
 
 // ── HUD snapshot (10 Hz) ─────────────────────────────────────
 
@@ -206,6 +213,8 @@ interface HudFighter {
   stun: boolean
   stink: boolean
   haste: boolean
+  soaked: boolean
+  spicy: boolean
 }
 
 interface Hud {
@@ -264,6 +273,8 @@ function snapshotFighter(state: GameState, id: string): HudFighter {
     stun: hasStatus(state, f, 'stun'),
     stink: hasStatus(state, f, 'stink'),
     haste: hasStatus(state, f, 'haste'),
+    soaked: hasStatus(state, f, 'soaked'),
+    spicy: hasStatus(state, f, 'spicy'),
   }
 }
 
@@ -775,7 +786,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
         }
         case 'status':
-          if (e.fighterId === ME && (e.status === 'haste' || e.status === 'regen')) pushToast(STATUS_LABEL[e.status], 'good')
+          if (e.fighterId === ME && (e.status === 'haste' || e.status === 'regen' || e.status === 'spicy')) pushToast(STATUS_LABEL[e.status], 'good')
+          if (e.fighterId === OPP && e.status === 'spicy') pushToast('🌶️ Đối thủ ăn cay — đòn sắp tới đau hơn!', 'bad', 'oppspicy')
           break
         case 'shield-broken':
           if (e.fighterId === ME) pushToast('🛡️ Khiên vỡ rồi!', 'bad')
@@ -804,6 +816,21 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             if (me) spawnBurst(rt, me.hand, '#FDE68A', now, { count: 14, speed: 0.8, ring: true })
             controllerRef.current.reset()
           }
+          break
+        case 'pierced':
+          sfx.hit()
+          spawnBurst(rt, e.pos, '#E5E7EB', now, { count: 18, speed: 2.4 })
+          floatAt(e.targetId === ME ? 'XUYÊN KHIÊN! 🪀' : 'Xuyên khiên!', add(e.pos, v3(0, 0.15, 0)), '#FDE047', 26)
+          if (e.targetId === ME) vibrate(40)
+          break
+        case 'caught':
+          sfx.block()
+          spawnBurst(rt, e.pos, '#F87171', now, { count: 24, speed: 1.4, ring: true })
+          if (e.fighterId === ME) {
+            floatAt('HÚT DÍNH! 🧲', add(e.pos, v3(0, 0.1, 0)), '#FDE047', 30)
+            pushToast(`🧲 ${getWeapon(e.weaponId).name} giờ là của bạn — ném trả đi!`, 'good')
+            controllerRef.current.reset()
+          } else floatAt('🧲 Bị hút mất!', add(oppHead, v3(0, 0.5, 0)), '#FAFAFA', 22)
           break
         case 'creature-hit':
           sfx.hit()
@@ -1996,6 +2023,8 @@ function FighterBar({ f, mine = false }: { f: HudFighter; mine?: boolean }) {
             {f.stun && ' 💫'}
             {f.stink && ' 🤢'}
             {f.haste && ' ⚡'}
+            {f.soaked && ' 💦'}
+            {f.spicy && ' 🌶️'}
             {f.combo >= 2 && (
               <span className="ml-1.5 rounded-full bg-accent/50 px-1.5 py-px font-mono text-[10px] text-white">🔥x{f.combo}</span>
             )}
