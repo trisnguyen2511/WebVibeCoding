@@ -12,6 +12,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 25,
+    date: '2026-12-20',
+    title: 'Vũ khí mới: Trái Dừa, Diều Sáo, Quạt Mo',
+    emoji: '🪁',
+    items: [
+      '🥥 Trái Dừa (vẽ gạch dọc |): ném vồng, nặng, rơi nhanh — 22 sát thương và choáng 0,9 giây.',
+      '🪁 Diều Sáo (vẽ tam giác): bay chậm nhưng tự bám theo đối thủ — né không được, phải đỡ hoặc bắn rơi.',
+      '🍃 Quạt Mo (vẽ chữ S): khiên to chặn được cả sóng đất ở mọi độ cao; phẩy quạt đúng lúc đòn tới thì không mất lượt đỡ ("PHẨY BAY!").',
+      'Cân bằng sau mô phỏng: Diều Sáo 16 → 14 sát thương (bám mục tiêu nên quá chắc ăn).',
+      'Kho vũ khí giờ có 29 món để chia + 5 món Hợp Thể.',
+    ],
+  },
+  {
     version: 24,
     date: '2026-12-20',
     title: 'Chế độ tay trái',

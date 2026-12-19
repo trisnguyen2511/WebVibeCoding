@@ -406,6 +406,107 @@ function Umbrella({ r, ghost }: { r: number; ghost?: boolean }) {
   )
 }
 
+function Coconut() {
+  const ref = useRef<THREE.Group>(null)
+  useFrame((_, dt) => {
+    if (ref.current) ref.current.rotation.x += dt * 5
+  })
+  return (
+    <group ref={ref}>
+      <mesh scale={[1, 0.92, 1]}>
+        <sphereGeometry args={[0.085, 20, 16]} />
+        <Mat color="#78350F" rough={0.95} />
+      </mesh>
+      {/* Hairy fibres and the three "eyes" */}
+      {Array.from({ length: 10 }, (_, i) => (
+        <mesh key={i} rotation={[0, (i * Math.PI) / 5, 0.4 + (i % 3) * 0.3]} position={[0, 0.01 * (i % 3), 0]}>
+          <torusGeometry args={[0.083, 0.003, 4, 20, 1.6]} />
+          <Mat color="#A16207" rough={1} />
+        </mesh>
+      ))}
+      {[-0.022, 0.022, 0].map((x, i) => (
+        <mesh key={i} position={[x, i === 2 ? -0.02 : 0.015, 0.079]}>
+          <sphereGeometry args={[0.011, 8, 6]} />
+          <Mat color="#1C1917" rough={0.9} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+function Kite() {
+  const tail = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    const g = tail.current
+    if (!g) return
+    g.children.forEach((c, i) => {
+      c.position.x = Math.sin(clock.elapsedTime * 6 - i * 0.9) * 0.015 * i
+    })
+  })
+  return (
+    <group>
+      {/* Diamond sail: two triangles, red and yellow like a Vietnamese kite */}
+      <mesh rotation={[0, 0, Math.PI / 4]} scale={[1, 1.35, 1]}>
+        <planeGeometry args={[0.13, 0.13]} />
+        <meshStandardMaterial color="#DC2626" roughness={0.7} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[0, 0, 0.002]} rotation={[0, 0, Math.PI / 4]} scale={[0.5, 0.67, 1]}>
+        <planeGeometry args={[0.13, 0.13]} />
+        <meshStandardMaterial color="#FACC15" roughness={0.7} side={THREE.DoubleSide} />
+      </mesh>
+      {/* Bamboo cross */}
+      <mesh>
+        <boxGeometry args={[0.004, 0.25, 0.004]} />
+        <Mat color="#A16207" />
+      </mesh>
+      <mesh>
+        <boxGeometry args={[0.18, 0.004, 0.004]} />
+        <Mat color="#A16207" />
+      </mesh>
+      {/* Flute (sáo) on top */}
+      <mesh position={[0, 0.06, 0.01]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.007, 0.007, 0.09, 8]} />
+        <Mat color="#D6D3D1" />
+      </mesh>
+      <group ref={tail} position={[0, -0.13, 0]}>
+        {Array.from({ length: 6 }, (_, i) => (
+          <mesh key={i} position={[0, -i * 0.035, 0]} rotation={[0, 0, Math.PI / 4]}>
+            <planeGeometry args={[0.02, 0.02]} />
+            <meshStandardMaterial color={i % 2 ? '#FACC15' : '#DC2626'} side={THREE.DoubleSide} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  )
+}
+
+function PalmFan({ r, ghost }: { r: number; ghost?: boolean }) {
+  const op = ghost ? 0.5 : 0.92
+  return (
+    <group>
+      {/* Areca-sheath fan: a broad leaf blade with ribs, on a short handle */}
+      <mesh scale={[1, 1.15, 1]}>
+        <circleGeometry args={[r, 28]} />
+        <meshStandardMaterial color="#D6B98C" roughness={0.9} side={THREE.DoubleSide} transparent opacity={op} depthWrite={!ghost} />
+      </mesh>
+      {[-0.6, -0.3, 0, 0.3, 0.6].map((a) => (
+        <mesh key={a} position={[Math.sin(a) * r * 0.45, -Math.cos(a) * r * 0.1, 0.003]} rotation={[0, 0, a]}>
+          <boxGeometry args={[0.004, r * 1.7, 0.002]} />
+          <Mat color="#A16207" />
+        </mesh>
+      ))}
+      <mesh position={[0, -r * 1.2, 0]}>
+        <cylinderGeometry args={[0.009, 0.011, r * 0.8, 8]} />
+        <Mat color="#78350F" />
+      </mesh>
+      <mesh>
+        <torusGeometry args={[r, 0.005, 6, 40]} />
+        <Glow color="#FDE68A" intensity={1.8} />
+      </mesh>
+    </group>
+  )
+}
+
 function BanhMi() {
   return (
     <group rotation={[0, 0.3, Math.PI / 2]}>
@@ -998,6 +1099,12 @@ export function WeaponModel({ weaponId, variant = 'held', shieldRadius = 0.17, l
       return <FryingPan r={shieldRadius} ghost={ghost} />
     case 'umbrella':
       return <Umbrella r={shieldRadius} ghost={ghost} />
+    case 'palm-fan':
+      return <PalmFan r={shieldRadius} ghost={ghost} />
+    case 'coconut':
+      return <Coconut />
+    case 'kite':
+      return <Kite />
     case 'banh-mi':
       return <BanhMi />
     case 'milk-tea':
@@ -1090,6 +1197,9 @@ export const WEAPON_COLOR: Record<string, string> = {
   slingshot: '#E5E7EB',
   magnet: '#F87171',
   'lau-thai': '#EF4444',
+  coconut: '#A16207',
+  kite: '#DC2626',
+  'palm-fan': '#FDE68A',
   'fire-arrow': '#F97316',
   'steam-bomb': '#FDBA74',
   'storm-hammer': '#38BDF8',

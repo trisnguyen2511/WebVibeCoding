@@ -435,7 +435,7 @@ export class BotBrain {
             goal = t.p.kind === 'ground'
               ? v3(cross.x, bot.body.y - 0.5, shieldZ)
               : v3(cross.x + Math.sin(state.time / 97) * err, cross.y + Math.cos(state.time / 89) * err, shieldZ)
-            if (w.shield?.reflect && cross.t < 0.14) vel = v3(0, 0, 3)
+            if ((w.shield?.reflect || w.shield?.sweep) && cross.t < 0.14) vel = v3(0, 0, 3)
           }
           plan.giveUpAt = state.time + 2500
         } else if (beamOn && player.held) {

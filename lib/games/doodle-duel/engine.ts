@@ -259,7 +259,7 @@ export type GameEvent =
   | { type: 'fizzle'; fighterId: string; reason: FizzleReason }
   | { type: 'launch'; projectileId: number; ownerId: string; weaponId: string }
   | { type: 'hit'; targetId: string; ownerId: string; weaponId: string; damage: number; status: StatusId | null; pos: Vec3 }
-  | { type: 'blocked'; targetId: string; weaponId: string; shieldWeaponId: string; pos: Vec3 }
+  | { type: 'blocked'; targetId: string; weaponId: string; shieldWeaponId: string; pos: Vec3; free?: boolean }
   | { type: 'reflected'; targetId: string; ownerId: string; weaponId: string; pos: Vec3 }
   | { type: 'intercept'; weaponA: string; weaponB: string; pos: Vec3 }
   | { type: 'miss'; ownerId: string; weaponId: string; pos: Vec3 }
@@ -885,7 +885,7 @@ function shieldContact(target: Fighter, prev: Vec3, p: Projectile, ahead = false
   }
   if (!cross) return null
   if (p.kind === 'ground') {
-    const low = hand.y <= target.body.y - W.lowShieldDrop
+    const low = sh.weapon.shield.sweep || hand.y <= target.body.y - W.lowShieldDrop
     return low && Math.abs(cross.point.x - hand.x) < r + p.laneWidth / 2 ? cross.point : null
   }
   const dxy = Math.hypot(cross.point.x - hand.x, cross.point.y - hand.y)
@@ -907,11 +907,13 @@ function resolveShield(state: GameState, p: Projectile, target: Fighter, at: Vec
     target.held = makeHeld(state, target, caught, p.returnQuality ?? 0.7)
     return [{ type: 'caught', fighterId: target.id, weaponId: caught.id, pos: at }]
   }
-  sh.held.charges--
+  const swinging = len(target.handVel) >= C.shield.reflectSpeed
+  // Quạt Mo: a block made while fanning is free.
+  const free = !!spec.sweep && swinging
+  if (!free) sh.held.charges--
   target.stats.blocks++
   const events: GameEvent[] = []
   const owner = getFighter(state, p.ownerId)
-  const swinging = len(target.handVel) >= C.shield.reflectSpeed
   if ((spec.autoReflect || (spec.reflect && swinging)) && !p.reflected && p.kind === 'missile' && owner && isAlive(owner)) {
     target.stats.reflects++
     const speed = len(p.vel) * C.shield.reflectSpeedBoost
@@ -930,7 +932,7 @@ function resolveShield(state: GameState, p: Projectile, target: Fighter, at: Vec
     })
     events.push({ type: 'reflected', targetId: target.id, ownerId: owner.id, weaponId: p.weaponId, pos: at })
   } else {
-    events.push({ type: 'blocked', targetId: target.id, weaponId: p.weaponId, shieldWeaponId: sh.weapon.id, pos: at })
+    events.push({ type: 'blocked', targetId: target.id, weaponId: p.weaponId, shieldWeaponId: sh.weapon.id, pos: at, ...(free ? { free: true } : {}) })
   }
   if (sh.held.charges <= 0) {
     events.push({ type: 'shield-broken', fighterId: target.id, weaponId: sh.weapon.id })

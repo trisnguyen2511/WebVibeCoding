@@ -857,7 +857,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           spawnBurst(rt, e.pos, '#C4B5FD', now, { count: 16, speed: e.targetId === ME ? 0.8 : 2.5, ring: true })
           if (e.targetId === ME) {
             vibrate(30)
-            floatAt('CHẶN! 🛡️', add(e.pos, v3(0, 0.08, 0)), '#C4B5FD', 30)
+            floatAt(e.free ? 'PHẨY BAY! 🍃' : 'CHẶN! 🛡️', add(e.pos, v3(0, 0.08, 0)), '#C4B5FD', 30)
           } else {
             floatAt('Bị chặn!', add(e.pos, v3(0, 0.3, 0)), '#FAFAFA', 22)
           }
