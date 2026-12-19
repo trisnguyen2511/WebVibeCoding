@@ -199,7 +199,7 @@ Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất
 ## Gói Giáng Sinh v55
 
 - 🍭 **Kẹo Gậy** (`keo-gay`, glyph line-v, attack): 6 dmg, tốc độ 20, choáng 0.6s. Sim: 13.0 dmg/lượt vẽ (≈1.2× trung vị, móng vuốt 14.5).
-- 🎅 **Ông Già Noel** (`ong-gia-noel`, glyph heart, summon): 16 máu, sống 9s, ném hộp quà 5 dmg mỗi 1.6s. Sim trước khi giãn nhịp (1.2s) là 20.9 dmg/lượt (1.93×); nhịp 1.6s đưa về cùng tầm Thỏ Ngọc (18.9).
+- 🎅 **Ông Già Noel** (`ong-gia-noel`, glyph heart, summon): 16 máu, sống 9s, ném hộp quà 5 dmg mỗi 1.6s. Sim với nhịp 1.5s là 20.9 dmg/lượt (1.93×), cao nhất nhóm triệu hồi; đã giãn sang 1.6s. Chạy lại (120 trận máy-máy): Noel 20.4, Thỏ Ngọc 20.7, Rồng Giấy 18.3, trung vị 11.0 — ngang hàng các món triệu hồi khác (triệu hồi vốn chậm và dễ bị bắn rơi).
 - Sự kiện Giáng Sinh tăng trọng số 2 món này ×3.
 
 ## Cân bằng v43 (sát thương/lượt vẽ, 120 trận máy-máy: Khó, Thường, Ác Mộng)
