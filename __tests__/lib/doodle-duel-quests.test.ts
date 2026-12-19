@@ -32,6 +32,18 @@ function dayWith(id: string): string {
 }
 
 describe('doodle-duel daily quests', () => {
+  it('Tết quests count the Tết arena, summons and lì xì — never practice', () => {
+    const q = (id: string) => QUESTS.find((x) => x.id === id)!
+    expect(q('tet-play').measure(match({ arena: 'tet', won: false }))).toBe(1)
+    expect(q('tet-play').measure(match({ arena: 'school' }))).toBe(0)
+    expect(q('tet-win').measure(match({ arena: 'tet' }))).toBe(1)
+    expect(q('tet-win').measure(match({ arena: 'tet', won: false }))).toBe(0)
+    expect(q('summon-2').measure(match({ weapons: ['paper-dragon', 'lucky-cat', 'cat-fortune', 'dart'] }))).toBe(3)
+    expect(q('lixi-2').measure(match({ weapons: ['li-xi', 'li-xi', 'dart'] }))).toBe(2)
+    expect(q('lixi-2').measure(match({ mode: 'practice', weapons: ['li-xi'] }))).toBe(0)
+    for (const id of ['tet-play', 'summon-2', 'lixi-2', 'tet-win']) expect(dayWith(id)).toMatch(/^\d{4}-/)
+  })
+
   it('each day has one quest of each tier, stable for that date', () => {
     for (let d = '2026-03-01', i = 0; i < 40; i++, d = nextDay(d)) {
       const q = questsForDay(d)
