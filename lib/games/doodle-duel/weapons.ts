@@ -1,44 +1,55 @@
-// The weapon catalogue. Every weapon is summoned by drawing its glyph.
-// Superhero-style items are deliberately generic parodies ("Búa Thần Sấm",
-// "Tơ Nhện Hàng Xóm") — no real character or brand names.
+// The spell/weapon catalogue. You DRAW a weapon's glyph to make it appear in
+// your hand, then you USE it with your hand — every weapon has its own way to
+// be used (`use`): thrown, held up as a shield, a bow you pull, a gun you pinch,
+// a hammer you slam down, claws you swipe, a laser you point, food you bring to
+// your mouth, a creature you release.
+//
+// Superhero-style items are generic parodies, not real characters or brands.
 
 import type { GlyphId } from './glyphs'
 
-export type WeaponCategory = 'attack' | 'defense' | 'support' | 'chaos'
+export type WeaponCategory = 'attack' | 'defense' | 'support' | 'summon'
 
-/** How an attack travels — shields block some kinds and not others. */
-export type AttackKind = 'projectile' | 'melee' | 'magic'
+export type UseMode =
+  | 'throw' // grab, flick towards the opponent, open your hand
+  | 'shield' // hold it where the attack is coming from
+  | 'bow' // pinch where you aim, pull down, release
+  | 'gun' // point at the opponent, pinch to fire each shot
+  | 'slam' // grab, raise, slam down → ground shockwave
+  | 'slash' // grab, swipe sideways fast → flying claw waves
+  | 'beam' // pinch/grab to fire, move your hand to aim the beam
+  | 'eat' // bring it to your mouth (bottom of the screen) and hold
+  | 'summon' // grab and release → a creature flies over and fights
 
-export type StatusId = 'stun' | 'stink' | 'haste' | 'web'
+export type StatusId = 'stun' | 'stink' | 'haste'
 
 export interface StatusOnHit {
   id: StatusId
   durationMs: number
 }
 
-export interface AttackSpec {
+export interface ProjectileSpec {
   damage: number
-  travelMs: number
-  kind: AttackKind
-  /** Ignores dodge-type defenses (the flip-flop always finds you). */
-  homing?: boolean
+  /** Launch speed in m/s (thrown speed is scaled by how hard you flick). */
+  speed: number
+  /** Multiplier on gravity (0 = flies straight). */
+  gravity: number
+  /** Collision radius in metres. */
+  radius: number
+  /** Steering acceleration towards the target, m/s² (0 = none). */
+  homing?: number
   onHit?: StatusOnHit
+  /** Chicken: rolls a random outcome on impact. */
+  chaos?: boolean
 }
 
-export interface DefenseSpec {
+export interface ShieldSpec {
   durationMs: number
-  /** How many hits it absorbs before breaking. */
+  /** Disc radius in metres. */
+  radius: number
   charges: number
-  blocks: AttackKind[]
-  /** Sends a blocked attack back at its owner instead of just stopping it. */
+  /** Swing it at impact time to send the attack back. */
   reflect?: boolean
-  /** 0..1 — chance to dodge ANY non-homing attack (instead of blocking). */
-  dodgeChance?: number
-}
-
-export interface SupportSpec {
-  heal?: number
-  status?: StatusOnHit
 }
 
 export interface Weapon {
@@ -47,101 +58,112 @@ export interface Weapon {
   emoji: string
   glyph: GlyphId
   category: WeaponCategory
-  /** One-liner shown on the card. */
-  blurb: string
+  use: UseMode
+  /** One-line "how to use" shown on the card / while holding. */
+  howTo: string
   /** Relative chance of being dealt. */
   weight: number
-  attack?: AttackSpec
-  defense?: DefenseSpec
-  support?: SupportSpec
+  projectile?: ProjectileSpec
+  shield?: ShieldSpec
+  /** gun: shots; beam: ms of beam time. */
+  ammo?: number
+  heal?: number
+  status?: StatusOnHit
+  /** Ground shockwave (hammer). */
+  ground?: { damage: number; speed: number; laneWidth: number; onHit?: StatusOnHit }
+  /** Beam damage per second. */
+  beamDps?: number
+  /** Summoned creature. */
+  creature?: { hp: number; lifeMs: number; fireEveryMs: number; fire: ProjectileSpec }
 }
 
 export const WEAPONS: Weapon[] = [
   // ── Attack ────────────────────────────────────────────────
   {
-    id: 'dart', name: 'Phi Tiêu', emoji: '🎯', glyph: 'line-h', category: 'attack', weight: 10,
-    blurb: 'Nhanh, nhẹ, khó đỡ kịp',
-    attack: { damage: 8, travelMs: 650, kind: 'projectile' },
+    id: 'fireball', name: 'Quả Cầu Lửa', emoji: '🔥', glyph: 'circle', category: 'attack', use: 'throw', weight: 10,
+    howTo: 'Nắm tay, vung về phía đối thủ rồi xòe tay',
+    projectile: { damage: 15, speed: 15, gravity: 0.15, radius: 0.2 },
   },
   {
-    id: 'bow', name: 'Cung Tên', emoji: '🏹', glyph: 'arc', category: 'attack', weight: 9,
-    blurb: 'Bắn xa, sát thương ổn',
-    attack: { damage: 13, travelMs: 1000, kind: 'projectile' },
+    id: 'dart', name: 'Phi Tiêu', emoji: '🎯', glyph: 'line-h', category: 'attack', use: 'throw', weight: 8,
+    howTo: 'Ném nhanh — bay thẳng, khó đỡ',
+    projectile: { damage: 9, speed: 26, gravity: 0, radius: 0.1 },
   },
   {
-    id: 'water-gun', name: 'Súng Nước', emoji: '🔫', glyph: 'zigzag', category: 'attack', weight: 9,
-    blurb: 'Bắn ướt nhẹp đối thủ',
-    attack: { damage: 11, travelMs: 800, kind: 'projectile' },
+    id: 'bow', name: 'Cung Tên', emoji: '🏹', glyph: 'arc', category: 'attack', use: 'bow', weight: 8,
+    howTo: 'Chụm ngón ở chỗ muốn bắn, kéo xuống, thả ra',
+    projectile: { damage: 20, speed: 30, gravity: 0.25, radius: 0.1 },
   },
   {
-    id: 'thunder-hammer', name: 'Búa Thần Sấm', emoji: '🔨', glyph: 'bolt', category: 'attack', weight: 5,
-    blurb: 'Chậm mà đau, choáng 1.5s',
-    attack: { damage: 22, travelMs: 1500, kind: 'magic', onHit: { id: 'stun', durationMs: 1500 } },
+    id: 'water-gun', name: 'Súng Nước', emoji: '🔫', glyph: 'zigzag', category: 'attack', use: 'gun', weight: 8, ammo: 6,
+    howTo: 'Chĩa vào đối thủ, chụm ngón (hoặc chạm) để bắn',
+    projectile: { damage: 4, speed: 24, gravity: 0.1, radius: 0.09 },
   },
   {
-    id: 'web', name: 'Tơ Nhện Hàng Xóm', emoji: '🕸️', glyph: 'spiral', category: 'attack', weight: 6,
-    blurb: 'Dính tơ — rút bài chậm gấp đôi',
-    attack: { damage: 6, travelMs: 900, kind: 'projectile', onHit: { id: 'web', durationMs: 4000 } },
+    id: 'thunder-hammer', name: 'Búa Thần Sấm', emoji: '🔨', glyph: 'bolt', category: 'attack', use: 'slam', weight: 6,
+    howTo: 'Nắm tay, giơ lên rồi đập mạnh xuống — sóng chạy dưới đất',
+    ground: { damage: 16, speed: 8, laneWidth: 1.1, onHit: { id: 'stun', durationMs: 1200 } },
   },
   {
-    id: 'claws', name: 'Vuốt Người Sói', emoji: '🐺', glyph: 'w', category: 'attack', weight: 6,
-    blurb: 'Lao tới cào cực nhanh',
-    attack: { damage: 16, travelMs: 550, kind: 'melee' },
+    id: 'claws', name: 'Vuốt Người Sói', emoji: '🐺', glyph: 'w', category: 'attack', use: 'slash', weight: 6,
+    howTo: 'Nắm tay, cào ngang thật nhanh',
+    projectile: { damage: 7, speed: 20, gravity: 0, radius: 0.18 },
   },
   {
-    id: 'flip-flop', name: 'Dép Tổ Ong', emoji: '🩴', glyph: 's', category: 'attack', weight: 7,
-    blurb: 'Dép mẹ ném — không né được',
-    attack: { damage: 12, travelMs: 950, kind: 'projectile', homing: true },
+    id: 'flip-flop', name: 'Dép Tổ Ong', emoji: '🩴', glyph: 's', category: 'attack', use: 'throw', weight: 7,
+    howTo: 'Ném đại — dép mẹ tự tìm đường tới đích',
+    projectile: { damage: 12, speed: 13, gravity: 0.2, radius: 0.18, homing: 14 },
   },
   {
-    id: 'durian', name: 'Sầu Riêng', emoji: '🍈', glyph: 'star', category: 'attack', weight: 5,
-    blurb: 'Gai + mùi, màn hình đối thủ bốc mùi',
-    attack: { damage: 18, travelMs: 1300, kind: 'projectile', onHit: { id: 'stink', durationMs: 5000 } },
+    id: 'durian', name: 'Sầu Riêng', emoji: '🍈', glyph: 'star', category: 'attack', use: 'throw', weight: 5,
+    howTo: 'Nặng — ném bổng lên. Trúng là đối thủ bốc mùi',
+    projectile: { damage: 22, speed: 12, gravity: 0.6, radius: 0.24, onHit: { id: 'stink', durationMs: 5000 } },
   },
   {
-    id: 'laser-eyes', name: 'Mắt Laser', emoji: '👀', glyph: 'infinity', category: 'attack', weight: 5,
-    blurb: 'Gần như tức thì',
-    attack: { damage: 14, travelMs: 350, kind: 'magic' },
+    id: 'laser-glasses', name: 'Kính Laser', emoji: '🕶️', glyph: 'infinity', category: 'attack', use: 'beam', weight: 5,
+    ammo: 2400, beamDps: 9,
+    howTo: 'Chụm ngón (hoặc giữ chạm) để bắn tia, rê tay lên đối thủ',
+  },
+  {
+    id: 'chicken', name: 'Con Gà Hên Xui', emoji: '🐔', glyph: 'star', category: 'attack', use: 'throw', weight: 5,
+    howTo: 'Ném gà — trúng thì… hên xui',
+    projectile: { damage: 14, speed: 12, gravity: 0.35, radius: 0.22, chaos: true },
   },
 
   // ── Defense ───────────────────────────────────────────────
   {
-    id: 'star-shield', name: 'Khiên Sao', emoji: '🛡️', glyph: 'circle', category: 'defense', weight: 9,
-    blurb: 'Đỡ đạn + cận chiến, 2 lần',
-    defense: { durationMs: 4000, charges: 2, blocks: ['projectile', 'melee'] },
+    id: 'star-shield', name: 'Khiên Sao', emoji: '🛡️', glyph: 'triangle', category: 'defense', use: 'shield', weight: 9,
+    howTo: 'Đưa khiên ra đúng chỗ đòn đang bay tới. Hạ thấp để đỡ sóng đất',
+    shield: { durationMs: 7000, radius: 0.17, charges: 3 },
   },
   {
-    id: 'frying-pan', name: 'Chảo Gang', emoji: '🍳', glyph: 'v', category: 'defense', weight: 7,
-    blurb: 'Phản đòn đạn + cận chiến!',
-    defense: { durationMs: 2500, charges: 1, blocks: ['projectile', 'melee'], reflect: true },
+    id: 'frying-pan', name: 'Chảo Gang', emoji: '🍳', glyph: 'v', category: 'defense', use: 'shield', weight: 7,
+    howTo: 'Vung chảo đúng lúc đòn tới để đánh bật lại!',
+    shield: { durationMs: 6000, radius: 0.13, charges: 2, reflect: true },
   },
   {
-    id: 'umbrella', name: 'Ô Dù', emoji: '☂️', glyph: 'caret', category: 'defense', weight: 7,
-    blurb: 'Chặn phép thuật + đạn',
-    defense: { durationMs: 3500, charges: 1, blocks: ['magic', 'projectile'] },
-  },
-  {
-    id: 'conical-hat', name: 'Nón Lá Né Đòn', emoji: '👒', glyph: 'triangle', category: 'defense', weight: 6,
-    blurb: '60% né mọi thứ trong 4s',
-    defense: { durationMs: 4000, charges: 3, blocks: [], dodgeChance: 0.6 },
+    id: 'umbrella', name: 'Ô Dù', emoji: '☂️', glyph: 'caret', category: 'defense', use: 'shield', weight: 7,
+    howTo: 'Ô to — che được nhiều, nhưng chỉ 2 lần',
+    shield: { durationMs: 6000, radius: 0.24, charges: 2 },
   },
 
   // ── Support ───────────────────────────────────────────────
   {
-    id: 'banh-mi', name: 'Bánh Mì', emoji: '🥖', glyph: 'line-v', category: 'support', weight: 6,
-    blurb: 'Hồi 18 máu',
-    support: { heal: 18 },
+    id: 'banh-mi', name: 'Bánh Mì', emoji: '🥖', glyph: 'line-v', category: 'support', use: 'eat', weight: 6,
+    howTo: 'Đưa xuống miệng (mép dưới màn hình) và giữ',
+    heal: 20,
   },
   {
-    id: 'milk-tea', name: 'Trà Sữa Full Topping', emoji: '🧋', glyph: 'heart', category: 'support', weight: 5,
-    blurb: 'Hồi 10 máu + rút bài nhanh 6s',
-    support: { heal: 10, status: { id: 'haste', durationMs: 6000 } },
+    id: 'milk-tea', name: 'Trà Sữa Full Topping', emoji: '🧋', glyph: 'heart', category: 'support', use: 'eat', weight: 5,
+    howTo: 'Đưa xuống miệng để hút — hồi máu + rút bài nhanh',
+    heal: 10, status: { id: 'haste', durationMs: 8000 },
   },
 
-  // ── Chaos ─────────────────────────────────────────────────
+  // ── Summon ────────────────────────────────────────────────
   {
-    id: 'chicken', name: 'Con Gà Hên Xui', emoji: '🐔', glyph: 'bolt', category: 'chaos', weight: 6,
-    blurb: 'Mổ đối thủ? Đẻ trứng? Hay mổ bạn?',
+    id: 'paper-dragon', name: 'Rồng Giấy', emoji: '🐉', glyph: 'spiral', category: 'summon', use: 'summon', weight: 5,
+    howTo: 'Nắm rồi thả — rồng bay sang phun lửa. Ném trúng rồng địch để hạ nó',
+    creature: { hp: 14, lifeMs: 9000, fireEveryMs: 1400, fire: { damage: 5, speed: 9, gravity: 0, radius: 0.15 } },
   },
 ]
 
@@ -159,11 +181,11 @@ export interface ChickenOutcome {
   weight: number
 }
 
-/** What the chicken decides to do — rolled when it is cast. */
+/** What the chicken does when it lands — rolled on impact. */
 export const CHICKEN_OUTCOMES: ChickenOutcome[] = [
-  { id: 'peck', label: 'Gà mổ đối thủ!', weight: 40 },
-  { id: 'egg', label: 'Gà đẻ trứng — hồi máu 🥚', weight: 25 },
-  { id: 'betrayal', label: 'Gà quay lại mổ BẠN 🤡', weight: 20 },
+  { id: 'peck', label: 'Gà mổ tới tấp!', weight: 40 },
+  { id: 'egg', label: 'Gà đẻ trứng — người ném được hồi máu 🥚', weight: 25 },
+  { id: 'betrayal', label: 'Gà quay về mổ chủ 🤡', weight: 20 },
   { id: 'giant', label: 'GÀ KHỔNG LỒ!!!', weight: 15 },
 ]
 
@@ -171,5 +193,17 @@ export const CATEGORY_LABEL: Record<WeaponCategory, string> = {
   attack: 'Tấn công',
   defense: 'Phòng thủ',
   support: 'Hồi phục',
-  chaos: 'Hên xui',
+  summon: 'Triệu hồi',
+}
+
+export const USE_LABEL: Record<UseMode, string> = {
+  throw: 'Ném',
+  shield: 'Đỡ',
+  bow: 'Kéo cung',
+  gun: 'Bắn',
+  slam: 'Đập',
+  slash: 'Cào',
+  beam: 'Chiếu tia',
+  eat: 'Ăn',
+  summon: 'Thả',
 }

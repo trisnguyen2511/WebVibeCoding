@@ -5,26 +5,89 @@ export const DUEL_CONFIG = {
   startHp: 100,
   countdownMs: 3000,
   /** How long a used card slot "spins" before a new card lands in it. */
-  spinMs: 900,
+  spinMs: 1100,
   hasteSpinMultiplier: 0.5,
-  webSpinMultiplier: 2.2,
+  /** A drawn weapon you never use fades away after this long. */
+  heldTimeoutMs: 9000,
+
   /** Drawing quality → power: min + range × quality. */
-  qualityPowerMin: 0.6,
-  qualityPowerRange: 0.6,
-  /** Shield duration scales with drawing quality: base × (min + range × quality). */
-  shieldDurationMin: 0.8,
-  shieldDurationRange: 0.4,
-  /** Even a badly-aimed shot keeps at least this share of its damage. */
-  minAimDamage: 0.5,
-  /** A reflected attack flies back this much faster (× original travel time). */
-  reflectTravelFactor: 0.7,
-  reflectMinTravelMs: 300,
-  firstHazardMs: 12000,
-  quakeShuffleMs: 2200,
+  qualityPowerMin: 0.7,
+  qualityPowerRange: 0.5,
+
+  world: {
+    gravity: 9.8,
+    /** Distance between the two fighters along z. */
+    arenaLength: 9,
+    /** Player's head (camera) — the target the opponent aims at. */
+    playerHead: { x: 0, y: 1.55, z: 0 },
+    playerHitRadius: 0.42,
+    /** Opponent body centre height and hit radius. */
+    opponentBodyY: 1.35,
+    opponentHitRadius: 0.7,
+    /** How far the opponent can strafe left/right. */
+    opponentStrafe: 2.4,
+    groundY: 0.12,
+    /** Ground shockwaves are only stopped by a shield held at least this far below the body centre (m). */
+    lowShieldDrop: 0.2,
+    /** Projectiles further than this from the arena are discarded. */
+    outOfBounds: 18,
+  },
+
+  throw: {
+    /** Upward flick speed (screen heights per second) needed to throw at all. */
+    minFlickSpeed: 0.9,
+    /** Flick speed that counts as a "perfect" full-power throw. */
+    idealFlickSpeed: 2.6,
+    /** 0..1 — how much the game corrects your sideways aim towards the target. */
+    aimAssist: 0.45,
+    /** Metres of vertical aim error per 1.0 of over/under-power. */
+    powerVerticalError: 0.7,
+  },
+  bow: {
+    /** Pull distance (screen heights) for a full draw. */
+    fullPull: 0.28,
+    minPull: 0.05,
+  },
+  slam: {
+    /** Downward hand speed (screen heights / s) that counts as a slam. */
+    minSpeed: 1.8,
+  },
+  slash: {
+    /** Sideways hand speed (screen widths / s) that counts as a swipe. */
+    minSpeed: 1.6,
+    waves: 3,
+    spreadM: 0.5,
+  },
+  eat: {
+    /** Hold the food below this screen fraction… */
+    mouthZoneY: 0.8,
+    /** …for this long to eat it. */
+    holdMs: 650,
+  },
+  shield: {
+    /** You hold a shield out at arm's length: its blocking plane is this far from your eyes (m). */
+    holdDistance: 1.3,
+    /** Hand speed (m/s) at impact that turns a frying-pan block into a reflect. */
+    reflectSpeed: 1.1,
+    reflectSpeedBoost: 1.25,
+  },
+  /** Opposing projectiles closer than (r1 + r2) × this annihilate each other. */
+  interceptFactor: 1.0,
+
+  wind: {
+    /** Sideways acceleration on everything in flight, m/s². */
+    accel: 3.5,
+  },
+
   chicken: {
-    peck: { damage: 15, travelMs: 750 },
-    giant: { damage: 30, travelMs: 1400 },
-    eggHeal: 12,
-    betrayalDamage: 8,
+    giantMultiplier: 2.2,
+    eggHeal: 14,
+    betrayalDamage: 9,
+  },
+
+  hazards: {
+    firstMs: 14000,
+    gapMs: [10000, 17000] as [number, number],
+    quakeShuffleMs: 2400,
   },
 } as const

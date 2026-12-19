@@ -1,5 +1,5 @@
 import { aimMultiplier, angleDiff, cameraAngles, projectDirection } from '@/lib/games/doodle-duel/ar-view'
-import { classifyPose, Landmark } from '@/lib/games/doodle-duel/hand-pose'
+import { classifyPose, Landmark, palmCenter, palmSize } from '@/lib/games/doodle-duel/hand-pose'
 import { DRAWING_GAP_MS, StrokeCollector } from '@/lib/games/doodle-duel/stroke'
 
 describe('doodle-duel AR view', () => {
@@ -44,6 +44,7 @@ function hand(ext: { index: boolean; middle: boolean; ring: boolean; pinky: bool
   finger(10, 12, 0.5, ext.middle)
   finger(14, 16, 0.55, ext.ring)
   finger(18, 20, 0.6, ext.pinky)
+  lm[9] = { x: 0.5, y: 0.65 } // middle knuckle → palm size 0.15
   return lm
 }
 
@@ -51,8 +52,23 @@ describe('doodle-duel hand pose', () => {
   it('detects pointing, open palm and fist', () => {
     expect(classifyPose(hand({ index: true, middle: false, ring: false, pinky: false }))).toBe('point')
     expect(classifyPose(hand({ index: true, middle: true, ring: true, pinky: true }))).toBe('open')
-    expect(classifyPose(hand({ index: false, middle: false, ring: false, pinky: false }))).toBe('fist')
+    expect(classifyPose(hand({ index: false, middle: false, ring: false, pinky: false }))).toBe('grab')
     expect(classifyPose(hand({ index: true, middle: true, ring: false, pinky: false }))).toBe('other')
+  })
+
+  it('detects a pinch only when the index finger reaches out', () => {
+    const pinch = hand({ index: true, middle: false, ring: false, pinky: false })
+    pinch[4] = { x: 0.46, y: 0.41 } // thumb tip on the index tip
+    expect(classifyPose(pinch)).toBe('pinch')
+    const fist = hand({ index: false, middle: false, ring: false, pinky: false })
+    fist[4] = { x: 0.45, y: 0.7 } // thumb resting on a curled index finger
+    expect(classifyPose(fist)).toBe('grab')
+  })
+
+  it('measures palm size and centre', () => {
+    const lm = hand({ index: true, middle: true, ring: true, pinky: true })
+    expect(palmSize(lm)).toBeCloseTo(0.15)
+    expect(palmCenter(lm).y).toBeCloseTo(0.725)
   })
 
   it('needs all 21 landmarks', () => {

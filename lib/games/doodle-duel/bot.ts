@@ -1,77 +1,139 @@
-// Computer opponent. It plays by the same rules as the human: it has a hand
-// of 4 random cards, has to "draw" a glyph (takes think time, can botch it),
-// and its intent is telegraphed so a quick player can react with a shield.
+// Computer opponent. It plays by exactly the same rules as the player: it
+// draws a glyph (takes time, can botch it — and you can see what it is
+// drawing), the weapon appears in its hand, then it uses it like you would:
+// winds up and throws, pulls a bow, raises a shield and moves it into the
+// path of your attack, swings the frying pan, strafes to dodge.
+// Difficulty is data: think time, aim error, reaction, dodging.
 
+import { DUEL_CONFIG } from './config'
 import {
   Fighter,
   GameEvent,
   GameState,
-  activeShields,
-  castCard,
+  aimVelocity,
+  castSpell,
+  creatureHoverPoint,
+  dropHeld,
+  eat,
+  enemyOf,
+  fireShot,
   getFighter,
   hasStatus,
+  heldWeapon,
   isAlive,
   isSlotReady,
   random,
   randomRange,
   recordFizzle,
+  releaseBow,
+  restingHand,
+  setBeam,
+  setBodyX,
+  setHand,
   setIntent,
+  slam,
+  slash,
+  summon,
+  throwHeld,
+  Projectile,
 } from './engine'
 import { HAZARDS } from './hazards'
+import { Vec3, add, len, scale, sub, v3 } from './vec'
 import { Weapon, getWeapon } from './weapons'
+
+const W = DUEL_CONFIG.world
 
 export type Difficulty = 'easy' | 'normal' | 'hard' | 'nightmare'
 
 export interface DifficultySpec {
   label: string
   botName: string
+  /** Look of the 3D character (see components/games/doodle-duel/opponent). */
+  look: 'sloth' | 'robot' | 'boss' | 'skull'
   avatar: string
-  /** Time to "draw" one glyph. */
   thinkMs: [number, number]
-  /** Chance the drawing fails. */
   misdraw: number
-  /** Chance to notice an incoming attack and try to defend it. */
+  /** Chance to react to an incoming attack (raise/move a shield, swing the pan, dodge). */
   react: number
-  /** Drawing quality range when it succeeds. */
+  /** Delay before it starts reacting to something flying at it. */
+  reactDelayMs: number
+  /** Radius (m) of random aim error on throws/shots. */
+  aimError: number
+  /** How precisely it places its shield (m) and how fast it moves it (m/s). */
+  shieldError: number
+  handSpeed: number
+  /** Chance to sidestep a shot that would hit it. */
+  dodge: number
+  strafeSpeed: number
   quality: [number, number]
   maxHp: number
 }
 
 export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   easy: {
-    label: 'Dễ', botName: 'Bot Lười Biếng', avatar: '🦥',
-    thinkMs: [2600, 4000], misdraw: 0.25, react: 0.2, quality: [0.3, 0.7], maxHp: 90,
+    label: 'Dễ', botName: 'Lười Biếng', look: 'sloth', avatar: '🦥',
+    thinkMs: [2800, 4200], misdraw: 0.25, react: 0.3, reactDelayMs: 650, aimError: 0.85,
+    shieldError: 0.35, handSpeed: 1.6, dodge: 0.1, strafeSpeed: 0.7, quality: [0.3, 0.7], maxHp: 90,
   },
   normal: {
-    label: 'Thường', botName: 'Bot Cục Súc', avatar: '🤖',
-    thinkMs: [1900, 3000], misdraw: 0.14, react: 0.45, quality: [0.45, 0.85], maxHp: 100,
+    label: 'Thường', botName: 'Rô-bốt Cục Súc', look: 'robot', avatar: '🤖',
+    thinkMs: [2500, 3600], misdraw: 0.14, react: 0.55, reactDelayMs: 450, aimError: 0.6,
+    shieldError: 0.22, handSpeed: 2.4, dodge: 0.25, strafeSpeed: 1.1, quality: [0.45, 0.85], maxHp: 100,
   },
   hard: {
-    label: 'Khó', botName: 'Trùm Khu Phố', avatar: '👹',
-    thinkMs: [1300, 2200], misdraw: 0.07, react: 0.7, quality: [0.6, 0.95], maxHp: 110,
+    label: 'Khó', botName: 'Trùm Khu Phố', look: 'boss', avatar: '👹',
+    thinkMs: [1700, 2600], misdraw: 0.07, react: 0.75, reactDelayMs: 300, aimError: 0.4,
+    shieldError: 0.12, handSpeed: 3.4, dodge: 0.4, strafeSpeed: 1.6, quality: [0.6, 0.95], maxHp: 115,
   },
   nightmare: {
-    label: 'Ác Mộng', botName: 'Ác Mộng Mùa Thi', avatar: '💀',
-    thinkMs: [900, 1500], misdraw: 0.03, react: 0.9, quality: [0.75, 1], maxHp: 130,
+    label: 'Ác Mộng', botName: 'Ác Mộng Mùa Thi', look: 'skull', avatar: '💀',
+    thinkMs: [1000, 1600], misdraw: 0.03, react: 0.9, reactDelayMs: 180, aimError: 0.2,
+    shieldError: 0.06, handSpeed: 4.5, dodge: 0.55, strafeSpeed: 2.2, quality: [0.75, 1], maxHp: 135,
   },
 }
 
 export const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'normal', 'hard', 'nightmare']
 
-interface Plan {
+interface DrawPlan {
   weaponId: string
   castAt: number
   misdraw: boolean
   quality: number
-  defensive: boolean
 }
 
-const isOffense = (w: Weapon) => w.category === 'attack' || w.category === 'chaos'
+interface UsePlan {
+  /** When to perform the action (after a wind-up). */
+  at: number
+  /** Gun: shots fired so far. */
+  shots: number
+  /** Aim at a summoned creature instead of the player. */
+  creatureTarget: number | null
+  /** Shield: when to give up holding it with nothing coming. */
+  giveUpAt: number
+}
+
+const isOffense = (w: Weapon) => w.category === 'attack' || w.category === 'summon'
+
+/** Predict where (x, y) and when (s) projectile p crosses the plane z = planeZ (ignores homing). */
+export function predictCrossing(p: Projectile, planeZ: number): { x: number; y: number; t: number } | null {
+  if (Math.abs(p.vel.z) < 1e-3) return null
+  const t = (planeZ - p.pos.z) / p.vel.z
+  if (t < 0) return null
+  return {
+    x: p.pos.x + p.vel.x * t,
+    y: p.kind === 'ground' ? p.pos.y : p.pos.y + p.vel.y * t - 0.5 * W.gravity * p.gravity * t * t,
+    t,
+  }
+}
 
 export class BotBrain {
-  private plan: Plan | null = null
+  private draw: DrawPlan | null = null
+  private use: UsePlan | null = null
   private idleUntil = 0
-  private seen = new Set<number>()
+  private reacted = new Set<number>()
+  private strafeTarget = 0
+  private nextStrafeAt = 0
+  private hand: Vec3 | null = null
 
   constructor(private readonly botId: string, private readonly difficulty: Difficulty) {}
 
@@ -79,124 +141,286 @@ export class BotBrain {
     return DIFFICULTIES[this.difficulty]
   }
 
-  private thinkTime(state: GameState, bot: Fighter): number {
-    let ms = randomRange(state, this.spec.thinkMs[0], this.spec.thinkMs[1])
+  private thinkTime(state: GameState, bot: Fighter, factor = 1): number {
+    let ms = randomRange(state, this.spec.thinkMs[0], this.spec.thinkMs[1]) * factor
     if (state.hazard) ms *= HAZARDS[state.hazard.id].botSlowdown
-    if (hasStatus(state, bot, 'stink')) ms *= 1.2
+    if (hasStatus(state, bot, 'stink')) ms *= 1.25
     return ms
   }
 
-  private misdrawChance(state: GameState, bot: Fighter): number {
-    let p = this.spec.misdraw
-    if (state.hazard) p += HAZARDS[state.hazard.id].botMisdraw
-    if (hasStatus(state, bot, 'stink')) p += 0.05
-    return p
-  }
-
-  private startPlan(state: GameState, bot: Fighter, weaponId: string, thinkMs: number, defensive: boolean) {
-    const castAt = state.time + thinkMs
-    this.plan = {
+  private startDrawing(state: GameState, bot: Fighter, weaponId: string, thinkMs: number) {
+    let misdraw = this.spec.misdraw
+    if (state.hazard) misdraw += HAZARDS[state.hazard.id].botMisdraw
+    if (hasStatus(state, bot, 'stink')) misdraw += 0.06
+    this.draw = {
       weaponId,
-      castAt,
-      misdraw: random(state) < this.misdrawChance(state, bot),
+      castAt: state.time + thinkMs,
+      misdraw: random(state) < misdraw,
       quality: randomRange(state, this.spec.quality[0], this.spec.quality[1]),
-      defensive,
     }
-    setIntent(state, bot.id, { weaponId, startedAt: state.time, castAt })
+    setIntent(state, bot.id, { weaponId, startedAt: state.time, castAt: this.draw.castAt })
   }
 
-  /** Readied cards in the bot's hand, as weapons. */
   private readyWeapons(state: GameState, bot: Fighter): Weapon[] {
-    return bot.hand.filter((s) => isSlotReady(state, s)).map((s) => getWeapon(s.weaponId))
+    return bot.cards.filter((s) => isSlotReady(state, s)).map((s) => getWeapon(s.weaponId))
   }
 
-  /** Look for a fresh incoming attack worth defending against. Returns a defensive plan if it takes one. */
-  private considerDefense(state: GameState, bot: Fighter): boolean {
-    const incoming = state.projectiles
-      .filter((p) => p.targetId === bot.id && !p.missed && !this.seen.has(p.id))
-      .sort((a, b) => a.arriveAt - b.arriveAt)
-    if (incoming.length === 0) return false
-    for (const p of incoming) this.seen.add(p.id)
-    const threat = incoming[0]
-    if (this.plan?.defensive) return false
-    // Already protected against it? Then don't bother.
-    const covered = activeShields(state, bot).some((s) => {
-      const d = getWeapon(s.weaponId).defense
-      return !!d && (d.blocks.includes(threat.kind) || (!!d.dodgeChance && !threat.homing))
-    })
-    if (covered || random(state) >= this.spec.react) return false
-    const answer = this.readyWeapons(state, bot).find((w) => {
-      const d = w.defense
-      return !!d && (d.blocks.includes(threat.kind) || (!!d.dodgeChance && !threat.homing))
-    })
-    if (!answer) return false
-    const timeLeft = threat.arriveAt - state.time - 120
-    const think = Math.min(this.thinkTime(state, bot) * 0.75, timeLeft)
-    if (think < 200) return false
-    this.startPlan(state, bot, answer.id, think, true)
-    return true
+  /** Projectiles flying at the bot that would actually hit it. */
+  private threats(state: GameState, bot: Fighter): { p: Projectile; cross: { x: number; y: number; t: number } }[] {
+    const out: { p: Projectile; cross: { x: number; y: number; t: number } }[] = []
+    for (const p of state.projectiles) {
+      if (p.targetId !== bot.id || p.ownerId === bot.id) continue
+      const cross = predictCrossing(p, bot.body.z)
+      if (!cross) continue
+      const off = p.kind === 'ground' ? Math.abs(cross.x - bot.body.x) : Math.hypot(cross.x - bot.body.x, cross.y - bot.body.y)
+      if (off < W.opponentHitRadius + 0.35 || p.homing > 0) out.push({ p, cross })
+    }
+    return out.sort((a, b) => a.cross.t - b.cross.t)
   }
 
   private chooseAction(state: GameState, bot: Fighter) {
     const ready = this.readyWeapons(state, bot)
     if (ready.length === 0) return
-    const lowHp = bot.hp < bot.maxHp * 0.45
-    const support = ready.find((w) => w.category === 'support')
-    if (support && lowHp && random(state) < 0.7) {
-      this.startPlan(state, bot, support.id, this.thinkTime(state, bot), false)
+    const threats = this.threats(state, bot)
+    const defense = ready.find((w) => w.category === 'defense')
+    if (threats.length && defense && random(state) < this.spec.react) {
+      this.startDrawing(state, bot, defense.id, this.thinkTime(state, bot, 0.6))
+      return
+    }
+    const food = ready.find((w) => w.category === 'support')
+    if (food && bot.hp < bot.maxHp * 0.45 && random(state) < 0.7) {
+      this.startDrawing(state, bot, food.id, this.thinkTime(state, bot))
       return
     }
     const offense = ready.filter(isOffense)
     if (offense.length) {
-      // Harder bots favour the heavy hitters.
-      const sorted = offense.slice().sort((a, b) => (b.attack?.damage ?? 15) - (a.attack?.damage ?? 15))
-      const greedy = this.difficulty === 'hard' || this.difficulty === 'nightmare' ? 0.6 : 0.2
+      const greedy = this.difficulty === 'hard' || this.difficulty === 'nightmare' ? 0.55 : 0.2
+      const strength = (w: Weapon) => w.projectile?.damage ?? w.ground?.damage ?? (w.beamDps ? w.beamDps * 2 : 10)
+      const sorted = offense.slice().sort((a, b) => strength(b) - strength(a))
       const pick = random(state) < greedy ? sorted[0] : offense[Math.floor(random(state) * offense.length)]
-      this.startPlan(state, bot, pick.id, this.thinkTime(state, bot), false)
+      this.startDrawing(state, bot, pick.id, this.thinkTime(state, bot))
       return
     }
-    // Only defense/support left: use one now and then to cycle the hand.
-    if (random(state) < 0.35) {
-      const any = ready[Math.floor(random(state) * ready.length)]
-      this.startPlan(state, bot, any.id, this.thinkTime(state, bot), any.category === 'defense')
-    } else {
-      this.idleUntil = state.time + 600
-    }
+    if (defense && random(state) < 0.4) this.startDrawing(state, bot, defense.id, this.thinkTime(state, bot))
+    else this.idleUntil = state.time + 700
   }
 
-  /** Call once per frame after `step()`. Returns events from any cast the bot made. */
-  update(state: GameState): GameEvent[] {
+  private moveHandTowards(bot: Fighter, goal: Vec3, dtMs: number, speed: number): Vec3 {
+    const cur = this.hand ?? bot.hand
+    const d = sub(goal, cur)
+    const l = len(d)
+    const stepLen = Math.min(l, (speed * dtMs) / 1000)
+    return l > 1e-4 ? add(cur, scale(d, stepLen / l)) : cur
+  }
+
+  private strafe(state: GameState, bot: Fighter, dtMs: number, threats: { p: Projectile; cross: { x: number } }[]) {
+    if (state.time >= this.nextStrafeAt) {
+      this.nextStrafeAt = state.time + randomRange(state, 1200, 2600)
+      this.strafeTarget = randomRange(state, -W.opponentStrafe * 0.8, W.opponentStrafe * 0.8)
+    }
+    const danger = threats[0]
+    if (danger && !this.reacted.has(-danger.p.id) && state.time - danger.p.bornAt > this.spec.reactDelayMs) {
+      this.reacted.add(-danger.p.id)
+      if (random(state) < this.spec.dodge && !danger.p.homing) {
+        const away = danger.cross.x >= bot.body.x ? -1 : 1
+        this.strafeTarget = Math.max(-W.opponentStrafe, Math.min(W.opponentStrafe, bot.body.x + away * 1.6))
+        this.nextStrafeAt = state.time + 1500
+      }
+    }
+    const dx = this.strafeTarget - bot.body.x
+    const maxStep = (this.spec.strafeSpeed * dtMs) / 1000
+    if (Math.abs(dx) > 0.01) setBodyX(state, bot.id, bot.body.x + Math.sign(dx) * Math.min(Math.abs(dx), maxStep))
+  }
+
+  private aimAtPlayer(state: GameState, target: Fighter): Vec3 {
+    const a = random(state) * Math.PI * 2
+    const r = Math.sqrt(random(state)) * this.spec.aimError
+    return add(target.body, v3(Math.cos(a) * r, Math.sin(a) * r * 0.7, 0))
+  }
+
+  /** Use the held weapon. Returns events and the hand goal for this frame. */
+  private useHeld(state: GameState, bot: Fighter, w: Weapon, dtMs: number): { events: GameEvent[]; goal: Vec3; vel: Vec3 } {
+    const target = enemyOf(state, bot)
+    const rest = restingHand(bot.body, bot.forwardZ, false)
+    const events: GameEvent[] = []
+    let goal = rest
+    let vel = v3()
+    if (!target) return { events, goal, vel }
+    if (!this.use) {
+      const enemyCreature = state.creatures.find((c) => c.ownerId !== bot.id)
+      const huntCreature = enemyCreature && (w.use === 'throw' || w.use === 'gun') && random(state) < (this.difficulty === 'easy' ? 0.15 : 0.5)
+      this.use = {
+        at: state.time + (w.use === 'shield' ? 0 : randomRange(state, 350, 750)),
+        shots: 0,
+        creatureTarget: huntCreature && enemyCreature ? enemyCreature.id : null,
+        giveUpAt: state.time + randomRange(state, 2500, 4000),
+      }
+    }
+    const plan = this.use
+    const aimPoint = (): Vec3 => {
+      const c = plan.creatureTarget !== null ? state.creatures.find((x) => x.id === plan.creatureTarget) : undefined
+      if (c) {
+        const enemy = getFighter(state, c.targetId)
+        return enemy ? creatureHoverPoint(c, enemy) : c.pos
+      }
+      return this.aimAtPlayer(state, target)
+    }
+    const windUp = add(rest, v3(0.1, 0.35, -0.25))
+    switch (w.use) {
+      case 'throw':
+      case 'summon':
+        goal = windUp
+        if (state.time >= plan.at) {
+          if (w.use === 'summon') events.push(...summon(state, bot.id))
+          else if (w.projectile) {
+            const speed = w.projectile.speed * randomRange(state, 0.9, 1.1)
+            events.push(...throwHeld(state, bot.id, aimVelocity(bot.hand, aimPoint(), speed, w.projectile.gravity), 1))
+          }
+          this.use = null
+        }
+        break
+      case 'gun':
+        goal = add(rest, v3(0, 0.1, 0.15))
+        if (state.time >= plan.at && w.projectile) {
+          events.push(...fireShot(state, bot.id, aimVelocity(bot.hand, aimPoint(), w.projectile.speed, w.projectile.gravity)))
+          plan.shots++
+          plan.at = state.time + randomRange(state, 260, 420)
+          if (!bot.held) this.use = null
+        }
+        break
+      case 'bow':
+        goal = add(rest, v3(0, 0.15, -0.3 * Math.min(1, (state.time - (plan.at - 700)) / 700)))
+        if (state.time >= plan.at + 400 && w.projectile) {
+          const charge = randomRange(state, 0.7, 1)
+          events.push(...releaseBow(state, bot.id, aimVelocity(bot.hand, aimPoint(), w.projectile.speed * (0.55 + 0.45 * charge), w.projectile.gravity), charge))
+          this.use = null
+        }
+        break
+      case 'slam':
+        goal = state.time < plan.at ? add(rest, v3(0, 0.6, 0)) : add(rest, v3(0, -0.6, 0.1))
+        if (state.time >= plan.at + 150) {
+          const lane = target.body.x + randomRange(state, -this.spec.aimError, this.spec.aimError)
+          events.push(...slam(state, bot.id, lane))
+          this.use = null
+        }
+        break
+      case 'slash':
+        goal = state.time < plan.at ? add(rest, v3(0.5, 0.1, 0)) : add(rest, v3(-0.6, 0, 0.1))
+        if (state.time >= plan.at + 120 && w.projectile) {
+          const base = this.aimAtPlayer(state, target)
+          const vs = [-0.5, 0, 0.5].map((o) => aimVelocity(bot.hand, add(base, v3(o, 0, 0)), w.projectile?.speed ?? 18, 0))
+          events.push(...slash(state, bot.id, vs))
+          this.use = null
+        }
+        break
+      case 'beam': {
+        goal = add(rest, v3(0, 0.2, 0.1))
+        const on = state.time >= plan.at
+        const wobble = v3(Math.sin(state.time / 300) * this.spec.aimError * 0.6, Math.cos(state.time / 410) * this.spec.aimError * 0.4, 0)
+        const origin = add(bot.body, v3(0, 0.35, 0.3))
+        setBeam(state, bot.id, on, origin, sub(add(target.body, wobble), origin))
+        break
+      }
+      case 'eat':
+        goal = add(bot.body, v3(0, 0.25, 0.25))
+        if (state.time >= plan.at + 300) {
+          events.push(...eat(state, bot.id))
+          this.use = null
+        }
+        break
+      case 'shield': {
+        const shieldZ = bot.body.z + bot.forwardZ * 0.55
+        const threats = this.threats(state, bot).filter((t) => state.time - t.p.bornAt > this.spec.reactDelayMs)
+        const player = target
+        const beamOn = player.held?.beamOn
+        goal = add(rest, v3(-0.2, 0.05, 0))
+        if (threats.length) {
+          const t = threats[0]
+          if (!this.reacted.has(t.p.id)) {
+            this.reacted.add(t.p.id)
+            if (random(state) >= this.spec.react) this.reacted.add(t.p.id * 1000)
+          }
+          if (!this.reacted.has(t.p.id * 1000)) {
+            const cross = predictCrossing(t.p, shieldZ) ?? { x: t.cross.x, y: t.cross.y, t: 0.3 }
+            const err = this.spec.shieldError
+            goal = t.p.kind === 'ground'
+              ? v3(cross.x, bot.body.y - 0.5, shieldZ)
+              : v3(cross.x + Math.sin(state.time / 97) * err, cross.y + Math.cos(state.time / 89) * err, shieldZ)
+            if (w.shield?.reflect && cross.t < 0.14) vel = v3(0, 0, 3)
+          }
+          plan.giveUpAt = state.time + 2500
+        } else if (beamOn && player.held) {
+          const o = player.held.beamOrigin
+          const d = player.held.beamDir
+          const s = (shieldZ - o.z) / (d.z || 1e-6)
+          goal = add(o, scale(d, s))
+          plan.giveUpAt = state.time + 1500
+        } else if (state.time >= plan.giveUpAt && this.readyWeapons(state, bot).some(isOffense)) {
+          dropHeld(state, bot.id)
+          this.use = null
+        }
+        break
+      }
+    }
+    return { events, goal, vel }
+  }
+
+  /** Call once per frame after `step()`. */
+  update(state: GameState, dtMs = 16): GameEvent[] {
     const bot = getFighter(state, this.botId)
     if (!bot || !isAlive(bot) || state.phase !== 'fight') {
-      this.plan = null
+      this.draw = null
+      this.use = null
       return []
     }
+    const events: GameEvent[] = []
+    const threats = this.threats(state, bot)
+    this.strafe(state, bot, dtMs, threats)
+
     if (hasStatus(state, bot, 'stun')) {
-      if (this.plan) {
-        this.plan = null
-        setIntent(state, bot.id, null)
+      this.draw = null
+      this.use = null
+      setIntent(state, bot.id, null)
+      return events
+    }
+
+    let goal = restingHand(bot.body, bot.forwardZ, false)
+    let vel = v3()
+    const held = heldWeapon(bot)
+    if (held) {
+      this.draw = null
+      const r = this.useHeld(state, bot, held, dtMs)
+      events.push(...r.events)
+      goal = r.goal
+      vel = r.vel
+    } else {
+      this.use = null
+      if (this.draw) {
+        // Drawing: the hand traces in front of the body.
+        const p = (state.time % 900) / 900
+        goal = add(bot.body, v3(Math.cos(p * Math.PI * 2) * 0.25, 0.25 + Math.sin(p * Math.PI * 2) * 0.2, bot.forwardZ * 0.5))
+        if (state.time >= this.draw.castAt) {
+          const plan = this.draw
+          this.draw = null
+          setIntent(state, bot.id, null)
+          const slot = bot.cards.findIndex((s) => s.weaponId === plan.weaponId && isSlotReady(state, s))
+          if (slot >= 0) {
+            if (plan.misdraw) {
+              this.idleUntil = state.time + 500
+              events.push(recordFizzle(state, bot.id))
+            } else {
+              events.push(...castSpell(state, bot.id, slot, plan.quality))
+            }
+          }
+        }
+      } else if (state.time >= this.idleUntil) {
+        this.chooseAction(state, bot)
       }
-      return []
     }
-
-    // A new threat can interrupt an offensive plan.
-    if (!this.plan?.defensive && this.considerDefense(state, bot)) return []
-
-    if (!this.plan) {
-      if (state.time >= this.idleUntil) this.chooseAction(state, bot)
-      return []
-    }
-    if (state.time < this.plan.castAt) return []
-
-    const plan = this.plan
-    this.plan = null
-    setIntent(state, bot.id, null)
-    const slotIndex = bot.hand.findIndex((s) => s.weaponId === plan.weaponId && isSlotReady(state, s))
-    if (slotIndex < 0) return []
-    if (plan.misdraw) {
-      this.idleUntil = state.time + 400
-      return [recordFizzle(state, bot.id)]
-    }
-    return castCard(state, bot.id, slotIndex, { quality: plan.quality })
+    const newHand = this.moveHandTowards(bot, goal, dtMs, held?.use === 'shield' ? this.spec.handSpeed : 4)
+    const moveVel = scale(sub(newHand, this.hand ?? bot.hand), 1000 / Math.max(1, dtMs))
+    this.hand = newHand
+    setHand(state, bot.id, newHand, len(vel) > 0 ? vel : moveVel)
+    return events
   }
 }

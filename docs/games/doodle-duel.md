@@ -1,62 +1,65 @@
-# Doodle Duel AR — Vẽ Là Chiến
+# Doodle Duel 3D — Vẽ Là Chiến
 
 Slug: `doodle-duel` · Code: `lib/games/doodle-duel/`, `components/games/doodle-duel/`, `app/tools/games/doodle-duel/`
 
 ## In your words
 > Tôi muốn làm một game kiểu action theo camera AR và action từ nhận dạng action tay.
 > Có 1 hoặc nhiều người chơi. Nếu một người chơi thì bắt buộc phải có máy làm đối thủ.
-> Kiểu người chơi cầm điện thoại lên bằng tay này và tay kia để ngay camera sau như game góc nhìn thứ nhất,
-> tay sẽ kiểu vẽ ra để vẽ ra một món đồ để tấn công phòng thủ kiểu súng, cung, khiên, chảo, phi tiêu, con gà
-> (thêm mấy món vui vui bựa bựa) mấy món vũ khí siêu anh hùng nổi tiếng nữa ... đối phương cũng tấn công và
-> phòng thủ tương tự mình, kiểu có vòng random để vẽ theo tầm 4 pattern để chọn 1 trong 4 món.
-> Tôi muốn thêm nhiều tính năng hay ho như môi trường thời tiết, những thứ làm bất tiện phân tâm...
-> Game đó có thể mở rộng rất nhiều. — "Làm luôn nha, game càng đẹp càng hay thì càng tốt."
+> … tay sẽ kiểu vẽ ra để vẽ ra một món đồ để tấn công phòng thủ kiểu súng, cung, khiên, chảo, phi tiêu, con gà …
+>
+> **v2:** "Tôi chỉ cần tay là camera thôi không cần hiển thị. Hãy làm giống game War of Wizards …
+> tự tạo màn hình riêng chứ không phải thấy qua camera, tay thì mới được hiển thị thôi, mỗi vũ khí vẽ ra
+> và tương tác theo nó chứ không phải vẽ ra rồi quăng như vậy. Sửa lại toàn bộ cho tôi."
 
 ## Pitch
-Giơ điện thoại lên, vẽ bùa trong không khí trước camera sau — phi tiêu, dép tổ ong, búa thần sấm, con gà hên xui —
-và đỡ đòn của đối thủ đang bay thẳng vào mặt bạn, giữa mưa gió, cúp điện và mẹ gọi về ăn cơm.
+Đấu phép góc nhìn thứ nhất trên sân thượng Sài Gòn lúc hoàng hôn. Camera sau **chỉ để bắt cử động tay**
+(không hiển thị); trên màn hình là thế giới 3D riêng và **bàn tay phép thuật** của bạn. Vẽ bùa → món đồ hiện
+trong tay → dùng nó như đồ thật: vung ném dép, kéo cung, bóp cò súng nước, giơ khiên chặn đúng chỗ đòn bay tới,
+vung chảo phản đòn, đập búa tạo sóng đất, đưa bánh mì lên miệng, thả rồng giấy.
+
+Cảm hứng cơ chế (thể loại): đấu phép góc nhìn thứ nhất kiểu War of Wizards. Tên, nhân vật, sân đấu, vũ khí,
+hình vẽ và đồ hoạ đều là của riêng game này — không dùng tên/hình/âm thanh của game đó.
 
 ## Controls
-- Tay trái cầm điện thoại (camera sau), tay phải **giơ ngón trỏ** trước camera = bút hạ, vẽ trong không khí;
-  xòe tay / nắm tay = nhấc bút. Dừng ~0.4s = vẽ xong → nhận dạng.
-- Dự phòng / desktop: vẽ thẳng lên màn hình bằng ngón tay hoặc chuột (luôn bật).
-- (Tùy chọn) AR con quay: đối thủ được "ghim" vào một hướng trong phòng — xoay máy để nhắm.
+| Tay thật (camera sau, MediaPipe) | Cảm ứng / chuột (dự phòng) |
+|---|---|
+| ☝️ Ngón trỏ = bút hạ, vẽ trong không khí; xòe tay = nhấc bút | Chạm-kéo khi tay trống = vẽ |
+| ✊ Nắm tay / 🤏 chụm ngón = "nắm" món đồ | Chạm giữ khi đang cầm đồ = nắm |
+| Vẽ món mới bất cứ lúc nào = thay món đang cầm | Nút "Bỏ ✋" để vẽ món khác |
+
+Cách dùng từng loại (`UseMode`): ném = nắm, vung lên, xòe/nhả · cung = chụm chỗ muốn bắn, kéo xuống, thả ·
+súng = mỗi lần chụm/chạm một phát · búa = đập mạnh xuống · vuốt = cào ngang nhanh · kính laser = giữ chụm và rê ·
+khiên/chảo/ô = đưa tay tới vòng đỏ (khiên cầm xa ~1.3m nên không che hết màn hình), hạ thấp để đỡ sóng đất,
+vung chảo đúng lúc để phản đòn · đồ ăn = đưa xuống mép dưới và giữ · rồng = nắm rồi thả.
 
 ## Core loop
-1. Nhìn 4 lá bài (mỗi lá = món đồ + hình cần vẽ).
-2. Vẽ hình của 1 lá → món đồ xuất hiện (vẽ đẹp = mạnh hơn 0.6×–1.2×), lá đó quay ra lá mới.
-3. Thấy đòn đối thủ đang bay tới (đối thủ cũng "vẽ" và lộ ý định) → vẽ khiên/chảo/ô kịp lúc.
-4. Sống sót qua thời tiết & phân tâm, hạ đối thủ về 0 máu.
+1. 4 lá bài = 4 món + 4 hình (không bao giờ có 2 hình dễ nhầm, luôn có ít nhất 1 món tấn công).
+2. Vẽ hình → món đồ hiện trong tay (vẽ đẹp = mạnh 0.7×–1.2×), lá đó quay ra lá mới.
+3. Dùng món đồ bằng cử động tay; đạn bay thật trong 3D (trọng lực, gió, tự tìm đường, va chạm nhau).
+4. Nhìn đối thủ vẽ bùa trên không (lộ ý định) → kịp vẽ khiên, đưa khiên vào vòng đỏ báo chỗ đòn tới.
 
 ## Goal & fail state
-- Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
+Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 
-## MVP features (phase 1 — solo vs máy)
-- [x] Nhận dạng hình vẽ $P (16 hình, 4 lá không bao giờ có 2 hình dễ nhầm) + điểm "vẽ đẹp"
-- [x] Engine thời gian thực: đạn bay có thời gian, khắc chế bắn xa / cận chiến / phép thuật, phản đòn, né, trạng thái
-- [x] 16 vũ khí (thường, siêu anh hùng nhái, bựa, hồi máu, hên xui)
-- [x] Máy đối thủ 4 độ khó, lộ ý định đang vẽ
-- [x] 8 thời tiết / phân tâm (mưa, gió lệch nét, sương mù, cúp điện, động đất xáo bài, muỗi, quảng cáo lừa đảo, mẹ gọi)
-- [x] Camera sau + nhận diện tay MediaPipe (tải lười) + vẽ cảm ứng dự phòng + AR con quay tùy chọn
-- [x] Sảnh chờ, đếm ngược, màn kết quả + thống kê, chế độ luyện tập
+## MVP features (phase 1 — solo vs máy) ✅
+- Nhận dạng $P (15 hình) + điểm vẽ đẹp; engine vật lý 3D có thể serialise + RNG có seed.
+- 16 món, 9 kiểu dùng (ném/khiên/cung/súng/đập/cào/tia/ăn/thả), phản đòn, va chạm đạn, rồng giấy bắn được.
+- Bot 4 độ khó + bù nhìn luyện tập: chơi đúng luật như người, vẽ lộ ý định, di chuyển né, đặt khiên theo quỹ đạo dự đoán.
+- Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
+- 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
+
+## Balance (bot vs người đứng im, trung vị 12 seed)
+Dễ ~70s · Thường ~36s · Khó ~24s · Ác Mộng ~16s (người chơi biết đỡ/đánh sẽ lâu hơn nhiều).
 
 ## Out of scope / later phases
-- **Phase 2 — Nhiều người:** mỗi người 1 điện thoại, phòng QR + WebRTC (`lib/webrtc.ts`), host chạy engine
-  (state đã serialisable + RNG có seed), broadcast snapshot ~15Hz. Chế độ 1v1, FFA 3–4, 2v2, co-op đánh Boss;
-  thiếu người thì bot vào thế chỗ.
-- **Phase 3 — Chiều sâu:** combo 2 món liên tiếp (Ô Dù → Mưa = sét), Boss nhiều phase, mở khóa vũ khí,
-  bộ vũ khí theo mùa (Tết: pháo, lì xì; Trung thu: lồng đèn), thử thách hằng ngày, tự vẽ glyph riêng.
-- **Phase 4 — Polish:** sprite vẽ tay thay emoji, nhạc nền, haptics theo vũ khí, replay highlight.
+- **Phase 2 — Nhiều người:** mỗi người 1 điện thoại, phòng QR + WebRTC, host chạy engine, snapshot ~15Hz.
+- **Phase 3 — Chiều sâu:** combo 2 món, Boss nhiều phase, mở khóa vũ khí, bộ vũ khí theo mùa, thử thách hằng ngày.
+- **Phase 4 — Polish:** nhạc nền, haptics theo vũ khí, replay highlight, nhiều sân đấu.
 
 ## Avoid
-- Tên/hình nhân vật siêu anh hùng thật — chỉ dùng bản nhái chung chung (Búa Thần Sấm, Tơ Nhện Hàng Xóm…).
-
-## Build order
-1. Nhận dạng hình (rủi ro nhất) → đo độ chính xác bằng test. ✅ ~97–99% với nét run tay mô phỏng.
-2. Engine + bot + test. ✅
-3. Giao diện trận đấu + cảm ứng. 4. Camera + MediaPipe. 5. Thời tiết. 6. Polish.
+- Tên/hình nhân vật siêu anh hùng thật, và tên/đồ hoạ/nhân vật của War of Wizards — chỉ mượn thể loại & cơ chế.
 
 ## Open questions (playtest)
-- Vẽ trong không khí bằng camera sau có mỏi/khó không? Ngưỡng nhận dạng có cần nới?
-- Tốc độ máy ở độ "Thường" có vừa sức không?
-- MediaPipe chạy mượt trên máy tầm trung không (mục tiêu ≥ 20fps)?
+- Bắt tay bằng camera sau khi tay kia cầm máy có thoải mái không? Ngưỡng vung để ném có cần nới?
+- Khoảng cách khiên (1.3m) và kích thước hiển thị có dễ đỡ không?
+- FPS trên máy tầm trung (MediaPipe + WebGL + bloom) — nếu thấp, tự hạ chất lượng.

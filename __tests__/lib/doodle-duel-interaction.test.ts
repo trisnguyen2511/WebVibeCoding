@@ -1,0 +1,236 @@
+import { makeCamera, screenToWorld, worldToScreen } from '@/lib/games/doodle-duel/camera-model'
+import { DUEL_CONFIG } from '@/lib/games/doodle-duel/config'
+import * as eng from '@/lib/games/doodle-duel/engine'
+import * as hm from '@/lib/games/doodle-duel/hand-model'
+import { HandAction, HandController, HandSample, handDistance } from '@/lib/games/doodle-duel/interaction'
+import { v3 } from '@/lib/games/doodle-duel/vec'
+import { getWeapon } from '@/lib/games/doodle-duel/weapons'
+
+const cam = makeCamera(390, 844)
+const target = v3(0, DUEL_CONFIG.world.opponentBodyY, -DUEL_CONFIG.world.arenaLength)
+
+/** Feed a sequence of (x, y, engaged) samples 16ms apart; collect actions. */
+function play(weaponId: string, path: [number, number, boolean][], start = 0): { actions: HandAction[]; ctl: HandController } {
+  const ctl = new HandController()
+  const weapon = getWeapon(weaponId)
+  const actions: HandAction[] = []
+  // Hand appears relaxed (not engaged) so the weapon is "fresh".
+  ctl.update({ t: start, x: 200, y: 600, depth: 0.5, engaged: false, tracked: true }, { cam, weapon, target })
+  path.forEach(([x, y, engaged], i) => {
+    const s: HandSample = { t: start + 16 * (i + 1), x, y, depth: 0.5, engaged, tracked: true }
+    actions.push(...ctl.update(s, { cam, weapon, target }).actions)
+  })
+  return { actions, ctl }
+}
+
+function line(from: [number, number], to: [number, number], frames: number, engaged: boolean): [number, number, boolean][] {
+  return Array.from({ length: frames }, (_, i) => {
+    const k = (i + 1) / frames
+    return [from[0] + (to[0] - from[0]) * k, from[1] + (to[1] - from[1]) * k, engaged] as [number, number, boolean]
+  })
+}
+
+describe('doodle-duel camera model', () => {
+  it('screen ↔ world round-trips', () => {
+    const w = screenToWorld(cam, 120, 300, 3)
+    const s = worldToScreen(cam, w)
+    expect(s.x).toBeCloseTo(120)
+    expect(s.y).toBeCloseTo(300)
+    expect(s.behind).toBe(false)
+  })
+
+  it('the opponent is on screen, near the middle', () => {
+    const s = worldToScreen(cam, target)
+    expect(s.x).toBeCloseTo(195)
+    expect(s.y).toBeGreaterThan(200)
+    expect(s.y).toBeLessThan(500)
+  })
+
+  it('a closer hand is nearer the camera', () => {
+    expect(handDistance(1)).toBeLessThan(handDistance(0))
+  })
+})
+
+describe('doodle-duel hand controller', () => {
+  const tgt = worldToScreen(cam, target)
+
+  it('grab + fast upward flick towards the opponent + release = an accurate throw', () => {
+    const path = [...line([tgt.x, 700], [tgt.x, 700], 3, true), ...line([tgt.x, 700], [tgt.x, 420], 6, true), [tgt.x, 400, false] as [number, number, boolean]]
+    const { actions } = play('fireball', path)
+    const thr = actions.find((a) => a.type === 'throw')
+    expect(thr).toBeDefined()
+    if (thr && thr.type === 'throw') {
+      expect(thr.velocity.z).toBeLessThan(0)
+      expect(Math.abs(thr.velocity.x)).toBeLessThan(1)
+    }
+  })
+
+  it('a flick to the side throws to the side', () => {
+    const path = [...line([tgt.x, 700], [tgt.x + 150, 420], 6, true), [tgt.x + 170, 400, false] as [number, number, boolean]]
+    const thr = play('fireball', path).actions.find((a) => a.type === 'throw')
+    if (!thr || thr.type !== 'throw') throw new Error('no throw')
+    expect(thr.velocity.x).toBeGreaterThan(0.5)
+  })
+
+  it('letting go without a flick just drops it', () => {
+    const path = [...line([200, 700], [200, 690], 6, true), [200, 690, false] as [number, number, boolean]]
+    const { actions } = play('fireball', path)
+    expect(actions.map((a) => a.type)).toEqual(['weak-throw'])
+  })
+
+  it('a weapon that was still grabbed when it appeared needs a fresh grab', () => {
+    const ctl = new HandController()
+    const weapon = getWeapon('dart')
+    ctl.update({ t: 0, x: 200, y: 700, depth: 0.5, engaged: true, tracked: true }, { cam, weapon, target })
+    const out = ctl.update({ t: 16, x: 200, y: 300, depth: 0.5, engaged: false, tracked: true }, { cam, weapon, target })
+    expect(out.actions).toHaveLength(0)
+  })
+
+  it('gun fires once per pinch (rising edge)', () => {
+    const path: [number, number, boolean][] = [
+      [tgt.x, tgt.y, true], [tgt.x, tgt.y, true], [tgt.x, tgt.y, false],
+      [tgt.x, tgt.y, true], [tgt.x, tgt.y, true],
+    ]
+    expect(play('water-gun', path).actions.filter((a) => a.type === 'shot')).toHaveLength(2)
+  })
+
+  it('bow: grab, pull down, release fires; a full pull charges fully', () => {
+    const pull = cam.height * (DUEL_CONFIG.bow.fullPull + 0.02)
+    const path = [[tgt.x, 400, true] as [number, number, boolean], ...line([tgt.x, 400], [tgt.x, 400 + pull], 10, true), [tgt.x, 400 + pull, false] as [number, number, boolean]]
+    const bow = play('bow', path).actions.find((a) => a.type === 'bow')
+    if (!bow || bow.type !== 'bow') throw new Error('no arrow')
+    expect(bow.charge).toBeCloseTo(1)
+    expect(bow.velocity.z).toBeLessThan(0)
+  })
+
+  it('bow released without pulling does nothing', () => {
+    const path: [number, number, boolean][] = [[200, 400, true], [200, 402, true], [200, 402, false]]
+    expect(play('bow', path).actions).toHaveLength(0)
+  })
+
+  it('hammer: a fast downward smash slams once', () => {
+    const path = line([200, 300], [200, 800], 6, true)
+    expect(play('thunder-hammer', path).actions.filter((a) => a.type === 'slam')).toHaveLength(1)
+  })
+
+  it('hammer: a slow move does not slam', () => {
+    const path = line([200, 300], [200, 400], 30, true)
+    expect(play('thunder-hammer', path).actions).toHaveLength(0)
+  })
+
+  it('claws: a fast sideways swipe sends three waves', () => {
+    const path = line([30, 500], [370, 500], 5, true)
+    const sl = play('claws', path).actions.find((a) => a.type === 'slash')
+    if (!sl || sl.type !== 'slash') throw new Error('no slash')
+    expect(sl.velocities).toHaveLength(DUEL_CONFIG.slash.waves)
+  })
+
+  it('beam is on while pinching and aims where the hand points', () => {
+    const { actions } = play('laser-glasses', [[100, 300, true], [100, 300, false]])
+    const beams = actions.filter((a) => a.type === 'beam')
+    expect(beams.map((b) => b.type === 'beam' && b.on)).toEqual([true, false])
+    const first = beams[0]
+    if (first.type === 'beam') expect(first.dir.x).toBeLessThan(0)
+  })
+
+  it('food: hold it at your mouth (bottom of the screen) to eat', () => {
+    const frames = Math.ceil(DUEL_CONFIG.eat.holdMs / 16) + 2
+    const low = cam.height * (DUEL_CONFIG.eat.mouthZoneY + 0.05)
+    const path = Array.from({ length: frames }, () => [195, low, false] as [number, number, boolean])
+    expect(play('banh-mi', path).actions.filter((a) => a.type === 'eat')).toHaveLength(1)
+    const high = Array.from({ length: frames }, () => [195, 300, false] as [number, number, boolean])
+    expect(play('banh-mi', high).actions).toHaveLength(0)
+  })
+
+  it('dragon: release to summon', () => {
+    const path: [number, number, boolean][] = [[200, 500, true], [200, 480, true], [200, 470, false]]
+    expect(play('paper-dragon', path).actions.map((a) => a.type)).toEqual(['summon'])
+  })
+
+  it('the hand position follows the screen and is in front of the camera', () => {
+    const ctl = new HandController()
+    const f = ctl.update({ t: 0, x: 195, y: 422, depth: 0.5, engaged: false, tracked: true }, { cam, weapon: getWeapon('star-shield'), target })
+    expect(f.handWorld.z).toBeLessThan(-0.4)
+    expect(Math.abs(f.handWorld.x)).toBeLessThan(0.01)
+  })
+
+  it("a shield is held out at arm's length; a throwable stays in the hand", () => {
+    const at = (weaponId: string) => {
+      const f = new HandController().update({ t: 0, x: 195, y: 422, depth: 0.5, engaged: false, tracked: true }, { cam, weapon: getWeapon(weaponId), target })
+      return Math.hypot(f.handWorld.x - cam.pos.x, f.handWorld.y - cam.pos.y, f.handWorld.z - cam.pos.z)
+    }
+    expect(at('star-shield')).toBeCloseTo(DUEL_CONFIG.shield.holdDistance)
+    expect(at('fireball')).toBeCloseTo(handDistance(0.5))
+  })
+})
+
+describe('doodle-duel virtual hand', () => {
+
+  it('template hand has 21 joints, fingers above the wrist when open', () => {
+    const j = hm.templateHand('open')
+    expect(j).toHaveLength(21)
+    expect(j[12].y).toBeGreaterThan(j[0].y + 0.15)
+  })
+
+  it('a grabbing hand has its fingertips curled in', () => {
+    const open = hm.templateHand('open')
+    const grab = hm.templateHand('grab')
+    expect(grab[8].y).toBeLessThan(open[8].y - 0.05)
+  })
+
+  it('placed hand sits under the finger on screen, upright', () => {
+    const joints = hm.placeTemplateHand(cam, 195, 600, 0.55, 'open')
+    const palm = worldToScreen(cam, joints[9])
+    expect(Math.abs(palm.x - 195)).toBeLessThan(40)
+    const wrist = worldToScreen(cam, joints[0])
+    const tip = worldToScreen(cam, joints[12])
+    expect(tip.y).toBeLessThan(wrist.y)
+  })
+
+  it('maps video to screen like object-fit: cover, mirrored for selfie cameras', () => {
+    const screen = { w: 390, h: 844 }
+    const video = { w: 640, h: 480 }
+    expect(hm.videoToScreen({ x: 0.5, y: 0.5 }, video, screen, false)).toEqual({ x: 195, y: 422 })
+    const a = hm.videoToScreen({ x: 0.6, y: 0.5 }, video, screen, false)
+    const b = hm.videoToScreen({ x: 0.6, y: 0.5 }, video, screen, true)
+    expect(a.x + b.x).toBeCloseTo(390)
+  })
+
+  it('tracked landmarks land on their screen points', () => {
+    const lms = Array.from({ length: 21 }, (_, i) => ({ x: 0.4 + i * 0.005, y: 0.5, z: 0 }))
+    const toScreen = (l: { x: number; y: number }) => ({ x: l.x * 390, y: l.y * 844 })
+    const w = hm.landmarksToWorld(cam, lms, toScreen, 0.6, 0.15)
+    const s = worldToScreen(cam, w[10])
+    expect(s.x).toBeCloseTo(toScreen(lms[10]).x)
+  })
+})
+
+describe('doodle-duel gesture → engine (end to end)', () => {
+
+  it.each(['fireball', 'dart', 'flip-flop', 'durian'])('a straight flick with %s hits a standing opponent', (weaponId) => {
+    const s = eng.createGame({ seed: 3, hazardsEnabled: false }, [
+      { id: 'p', name: 'P', avatar: '', team: 0, isBot: false },
+      { id: 'b', name: 'B', avatar: '', team: 1, isBot: true },
+    ])
+    eng.step(s, eng.COUNTDOWN_MS)
+    const p = s.fighters[0]
+    const b = s.fighters[1]
+    p.cards[0] = { weaponId, readyAt: 0 }
+    eng.castSpell(s, 'p', 0, 0.7)
+    const ctl = new HandController()
+    const weapon = getWeapon(weaponId)
+    const tgt = worldToScreen(cam, b.body)
+    const path: [number, number, boolean][] = [[tgt.x, 700, false], [tgt.x, 700, true], [tgt.x, 700, true]]
+    for (let i = 1; i <= 6; i++) path.push([tgt.x, 700 - i * 50, true])
+    path.push([tgt.x, 390, false])
+    path.forEach(([x, y, engaged], i) => {
+      const f = ctl.update({ t: i * 16, x, y, depth: 0.5, engaged, tracked: true }, { cam, weapon, target: b.body })
+      eng.setHand(s, 'p', f.handWorld, f.handVel)
+      for (const a of f.actions) if (a.type === 'throw') eng.throwHeld(s, 'p', a.velocity, a.power)
+    })
+    expect(s.projectiles).toHaveLength(1)
+    const hp = b.hp
+    for (let t = 0; t < 2500 && s.projectiles.length; t += 16) eng.step(s, 16)
+    expect(b.hp).toBeLessThan(hp)
+  })
+})
