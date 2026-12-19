@@ -42,6 +42,7 @@ import { GlyphId } from '@/lib/games/doodle-duel/glyphs'
 import { HAZARDS, HazardId } from '@/lib/games/doodle-duel/hazards'
 import { AirPen, AirPenFrame } from '@/lib/games/doodle-duel/air-pen'
 import type { DailySetup } from '@/lib/games/doodle-duel/daily'
+import { ArenaChoice, ArenaId, arenaForSeed, resolveArena } from '@/lib/games/doodle-duel/arenas'
 import { Achievement, MatchMode, PROFILE_KEY, parseProfile, recordMatch } from '@/lib/games/doodle-duel/achievements'
 import { OneEuro, PointSetFilter, easeFactor } from '@/lib/games/doodle-duel/filters'
 import { GloveId, getGlove } from '@/lib/games/doodle-duel/gloves'
@@ -92,6 +93,8 @@ export interface BattleSettings {
   /** Lens actually opened (a 0.5× ultra-wide sees the hand smaller). */
   lens: CameraLens
   sensitivity: HandSensitivity
+  /** Đấu trường (looks only). */
+  arena: ArenaChoice
   /** One-off message to show when the duel opens (e.g. the 0.5× lens wasn't available). */
   notice: string | null
 }
@@ -363,6 +366,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const [hurtKey, setHurtKey] = useState(0)
   const [result, setResult] = useState<'win' | 'lose' | null>(null)
   const glove = getGlove(settings.glove)
+  // Online / daily: from the seed so everyone sees the same place.
+  const [arenaId] = useState<ArenaId>(() =>
+    net ? arenaForSeed(net.seed) : daily ? arenaForSeed(daily.seed) : resolveArena(settings.arena, Math.random())
+  )
   const [quality] = useState<'high' | 'low'>(() =>
     typeof navigator !== 'undefined' && (navigator.hardwareConcurrency ?? 8) <= 4 ? 'low' : 'high'
   )
@@ -1392,7 +1399,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       {/* Camera feed is never shown: it only feeds the hand tracker. */}
       {stream && <video ref={videoRef} className="pointer-events-none absolute h-px w-px opacity-0" playsInline muted />}
 
-      <DuelScene rt={rtRef} onTick={tickRef} quality={quality} glove={glove} />
+      <DuelScene rt={rtRef} onTick={tickRef} quality={quality} glove={glove} arena={arenaId} />
       <canvas ref={inkRef} className="pointer-events-none absolute inset-0" />
 
       {/* Hurt flash */}

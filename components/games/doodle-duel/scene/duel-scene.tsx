@@ -1,4 +1,5 @@
 'use client'
+import type { ArenaId } from '@/lib/games/doodle-duel/arenas'
 // The 3D first-person duel: arena, opponent, your hand, projectiles, FX.
 // The battle controller owns the game loop; `onTick` runs first each frame
 // (input → engine → bot), then every layer reads the shared runtime.
@@ -58,9 +59,10 @@ interface DuelSceneProps {
   onTick: React.MutableRefObject<(dtMs: number, now: number) => void>
   quality: 'high' | 'low'
   glove: GloveSpec
+  arena: ArenaId
 }
 
-export function DuelScene({ rt, onTick, quality, glove }: DuelSceneProps) {
+export function DuelScene({ rt, onTick, quality, glove, arena }: DuelSceneProps) {
   const noFx = typeof window !== 'undefined' && window.location.search.includes('nofx')
   return (
     <Canvas
@@ -70,7 +72,7 @@ export function DuelScene({ rt, onTick, quality, glove }: DuelSceneProps) {
       camera={{ fov: DEFAULT_FOV_V, near: 0.03, far: 400, position: [0, 1.6, 0] }}
     >
       <Driver rt={rt} onTick={onTick} />
-      <Arena rt={rt} />
+      <Arena rt={rt} arena={arena} />
       <Opponent rt={rt} />
       <Projectiles rt={rt} />
       <Bursts rt={rt} />
