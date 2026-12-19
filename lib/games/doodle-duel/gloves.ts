@@ -2,7 +2,7 @@
 // (components/games/doodle-duel/scene/glove-hand.tsx) reads these numbers.
 // Gloves change looks and ink colour only, never gameplay.
 
-export type GloveId = 'arcane' | 'boxer' | 'dishwash' | 'golden' | 'robot' | 'bone' | 'ember' | 'woolly' | 'bare' | 'jade-dragon' | 'galaxy' | 'neon' | 'crown'
+export type GloveId = 'arcane' | 'boxer' | 'dishwash' | 'golden' | 'robot' | 'bone' | 'ember' | 'woolly' | 'bare' | 'jade-dragon' | 'galaxy' | 'neon' | 'crown' | 'ink'
 
 export interface GloveSurface {
   color: string
@@ -251,6 +251,23 @@ export const GLOVES: GloveSpec[] = [
     fx: 'sparkle',
     ink: '#FACC15',
     unlock: 'rank-legend',
+  },
+  {
+    id: 'ink',
+    name: 'Găng Mực Tàu',
+    emoji: '🖌️',
+    blurb: 'Sơn mài đen bóng, triện son đỏ — của người viết thư pháp mỗi ngày',
+    base: { color: '#18181B', roughness: 0.18, metalness: 0.05, clearcoat: 1 },
+    tips: { color: '#0A0A0A', roughness: 0.1, metalness: 0, clearcoat: 1, emissive: '#3F3F46', emissiveIntensity: 0.2 },
+    knuckles: { color: '#B91C1C', roughness: 0.4, metalness: 0, emissive: '#DC2626', emissiveIntensity: 0.35 },
+    cuff: { color: '#FEF3C7', roughness: 0.8, metalness: 0, length: 0.12, radius: 1.16, rim: true },
+    thickness: 0.98,
+    rim: '#FEF3C7',
+    rimStrength: 0.85,
+    emblem: { kind: 'gem', color: '#DC2626' },
+    fx: null,
+    ink: '#F5F5F4',
+    unlock: 'quests-15',
   },
 ]
 
