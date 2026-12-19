@@ -78,6 +78,9 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
 
+## Sân Trường arena (v33)
+- Arena `school`: floor `court` (wide concrete), `School` props — `SchoolBuilding` (2 floors, instanced windows, canvas sign, roof prism) 9 m behind the back edge, 2 `PhuongTree` (instanced blossom clumps), red petal `Snowfall`, `SchoolDrum`, `Chalkboard` (canvas glyph doodles), stone benches. Music `school`: C major pentatonic, 124 bpm, square lead.
+
 ## Match report (v32)
 - `match-report.ts` (pure): `reportEvents` sums `hit` / `beam-hit` damage per weapon into `dealt` / `taken` (self-hits skipped) and keeps the biggest hit; `sampleHp` adds one HP sample per second of fight time (max 400), `closeHp` pins the final values; `topDamage` for the bars.
 - `match-report-panel.tsx`: SVG line chart (you = accent-soft solid, opponent = gray dashed, direct end labels, tap/hover crosshair + tooltip) and top-5 damage bars with a dealt/taken toggle. Hidden in the tutorial.

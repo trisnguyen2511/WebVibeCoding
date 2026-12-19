@@ -1,5 +1,5 @@
 'use client'
-// Set dressing for the extra arenas: Chợ Đêm, Bãi Biển Vũng Tàu, Đồi Thông Đà Lạt.
+// Set dressing for the extra arenas: Chợ Đêm, Bãi Biển Vũng Tàu, Đồi Thông Đà Lạt, Đêm Noel, Sân Trường.
 // Procedural, low-poly, instanced where there are many copies.
 
 import { useFrame } from '@react-three/fiber'
@@ -612,7 +612,7 @@ function Snowman({ position, rot = 0 }: { position: [number, number, number]; ro
 }
 
 /** Gentle snowfall around the arena (looks only; it never hides the opponent). */
-function Snowfall({ count = 700 }: { count?: number }) {
+function Snowfall({ count = 700, color = '#f8fafc', size = 0.07, speed = 1 }: { count?: number; color?: string; size?: number; speed?: number }) {
   const pts = useRef<THREE.Points>(null)
   const geo = useMemo(() => {
     const rnd = seeded(77)
@@ -633,7 +633,7 @@ function Snowfall({ count = 700 }: { count?: number }) {
     const arr = a.array as Float32Array
     const t = clock.elapsedTime
     for (let i = 0; i < count; i++) {
-      arr[i * 3 + 1] -= dt * (0.6 + (i % 5) * 0.12)
+      arr[i * 3 + 1] -= dt * (0.6 + (i % 5) * 0.12) * speed
       arr[i * 3] += Math.sin(t * 0.8 + i) * dt * 0.15
       if (arr[i * 3 + 1] < 0) arr[i * 3 + 1] += 12
     }
@@ -641,7 +641,7 @@ function Snowfall({ count = 700 }: { count?: number }) {
   })
   return (
     <points ref={pts} geometry={geo}>
-      <pointsMaterial color="#f8fafc" size={0.07} sizeAttenuation transparent opacity={0.85} depthWrite={false} />
+      <pointsMaterial color={color} size={size} sizeAttenuation transparent opacity={0.85} depthWrite={false} />
     </points>
   )
 }
@@ -662,6 +662,261 @@ export function Noel() {
       <Snowman position={[ARENA_X - 1, 0, -2.5]} rot={-0.7} />
       <LightString z={-4} y={3.7} sag={0.6} colors={['#ef4444', '#facc15', '#22c55e', '#60a5fa']} />
       <LightString z={-7.5} y={3.4} sag={0.7} colors={['#facc15', '#ef4444', '#f8fafc']} />
+    </group>
+  )
+}
+
+// ── Sân Trường ───────────────────────────────────────────────
+
+/** Two-storey yellow classroom block with a red tiled roof, behind the opponent. */
+function SchoolBuilding() {
+  const windows = useRef<THREE.InstancedMesh>(null)
+  const W = 24
+  const z = BACK_Z - 9
+  const slots = useMemo(() => {
+    const out: [number, number][] = []
+    for (let floor = 0; floor < 2; floor++) for (let i = 0; i < 9; i++) if (!(floor === 0 && i === 4)) out.push([-W / 2 + 1.8 + i * ((W - 3.6) / 8), 1.5 + floor * 2.6])
+    return out
+  }, [])
+  useEffect(() => {
+    const m = windows.current
+    if (!m) return
+    const mat = new THREE.Matrix4()
+    slots.forEach(([x, y], i) => m.setMatrixAt(i, mat.makeTranslation(x, y, z + 1.02)))
+    m.instanceMatrix.needsUpdate = true
+  }, [slots, z])
+  const sign = useMemo(() => {
+    const c = document.createElement('canvas')
+    c.width = 512
+    c.height = 96
+    const ctx = c.getContext('2d')
+    if (ctx) {
+      ctx.fillStyle = '#1e3a8a'
+      ctx.fillRect(0, 0, 512, 96)
+      ctx.strokeStyle = '#fde047'
+      ctx.lineWidth = 6
+      ctx.strokeRect(6, 6, 500, 84)
+      ctx.fillStyle = '#fde047'
+      ctx.font = 'bold 44px sans-serif'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText('TRƯỜNG VẼ PHÉP', 256, 50)
+    }
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    return t
+  }, [])
+  return (
+    <group>
+      <mesh position={[0, 2.9, z]}>
+        <boxGeometry args={[W, 5.8, 2]} />
+        <meshStandardMaterial color="#e9c46a" roughness={0.9} />
+      </mesh>
+      {/* corridor ledge between the floors */}
+      <mesh position={[0, 2.75, z + 1.1]}>
+        <boxGeometry args={[W, 0.18, 0.4]} />
+        <meshStandardMaterial color="#f8fafc" roughness={0.7} />
+      </mesh>
+      {/* red tiled roof */}
+      {/* (a triangular prism laid along x, ridge up) */}
+      <group position={[0, 6.45, z]} rotation={[0, 0, Math.PI / 2]}>
+        <mesh rotation={[0, Math.PI / 2, 0]} scale={[1, 1, 0.75]}>
+          <cylinderGeometry args={[1.5, 1.5, W + 0.8, 3, 1]} />
+          <meshStandardMaterial color="#b4432b" roughness={0.8} flatShading />
+        </mesh>
+      </group>
+      <instancedMesh ref={windows} args={[undefined, undefined, slots.length]}>
+        <boxGeometry args={[1.3, 1.5, 0.06]} />
+        <meshStandardMaterial color="#1e3a5f" roughness={0.25} metalness={0.3} emissive="#0f172a" emissiveIntensity={0.3} />
+      </instancedMesh>
+      {/* main door + sign */}
+      <mesh position={[slots.length ? 0 : 0, 1.2, z + 1.02]}>
+        <boxGeometry args={[1.8, 2.4, 0.06]} />
+        <meshStandardMaterial color="#7c2d12" roughness={0.6} />
+      </mesh>
+      <mesh position={[0, 5.25, z + 1.04]}>
+        <planeGeometry args={[5.2, 0.98]} />
+        <meshBasicMaterial map={sign} toneMapped={false} />
+      </mesh>
+    </group>
+  )
+}
+
+/** Cây phượng: a wide canopy full of red-orange blossoms. */
+function PhuongTree({ position, scale = 1, seed = 3 }: { position: [number, number, number]; scale?: number; seed?: number }) {
+  const blossoms = useRef<THREE.InstancedMesh>(null)
+  const clumps = useMemo(() => {
+    const rnd = seeded(seed)
+    const out: { p: THREE.Vector3; s: number; c: THREE.Color }[] = []
+    const cols = ['#dc2626', '#ef4444', '#f97316', '#b91c1c', '#ef4444', '#dc2626', '#15803d']
+    for (let i = 0; i < 120; i++) {
+      const a = rnd() * Math.PI * 2
+      const r = Math.sqrt(rnd()) * 2.6
+      out.push({ p: new THREE.Vector3(Math.cos(a) * r, 3.6 + rnd() * 1.1 - r * 0.18, Math.sin(a) * r * 0.8), s: 0.28 + rnd() * 0.3, c: new THREE.Color(cols[Math.floor(rnd() * cols.length)]) })
+    }
+    return out
+  }, [seed])
+  useEffect(() => {
+    const m = blossoms.current
+    if (!m) return
+    const o = new THREE.Object3D()
+    clumps.forEach((b, i) => {
+      o.position.copy(b.p)
+      o.scale.setScalar(b.s)
+      o.updateMatrix()
+      m.setMatrixAt(i, o.matrix)
+      m.setColorAt(i, b.c)
+    })
+    m.instanceMatrix.needsUpdate = true
+    if (m.instanceColor) m.instanceColor.needsUpdate = true
+  }, [clumps])
+  return (
+    <group position={position} scale={scale}>
+      <mesh position={[0, 1.6, 0]} rotation={[0, 0, 0.06]}>
+        <cylinderGeometry args={[0.2, 0.32, 3.2, 8]} />
+        <meshStandardMaterial color="#57534e" roughness={0.95} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 0.8, 3.2, 0]} rotation={[0, 0, -s * 0.9]}>
+          <cylinderGeometry args={[0.08, 0.13, 1.9, 6]} />
+          <meshStandardMaterial color="#57534e" roughness={0.95} />
+        </mesh>
+      ))}
+      <instancedMesh ref={blossoms} args={[undefined, undefined, clumps.length]}>
+        <icosahedronGeometry args={[1, 1]} />
+        <meshStandardMaterial roughness={0.8} />
+      </instancedMesh>
+      {/* round brick planter */}
+      <mesh position={[0, 0.2, 0]}>
+        <cylinderGeometry args={[0.9, 0.95, 0.4, 16]} />
+        <meshStandardMaterial color="#9a3412" roughness={0.9} />
+      </mesh>
+    </group>
+  )
+}
+
+/** Trống trường on its wooden stand. */
+function SchoolDrum({ position, rot = 0 }: { position: [number, number, number]; rot?: number }) {
+  return (
+    <group position={position} rotation={[0, rot, 0]}>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 0.55, 0.75, 0]}>
+          <boxGeometry args={[0.1, 1.5, 0.1]} />
+          <meshStandardMaterial color="#78350f" roughness={0.8} />
+        </mesh>
+      ))}
+      <mesh position={[0, 1.25, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <cylinderGeometry args={[0.5, 0.5, 0.9, 20]} />
+        <meshStandardMaterial color="#b91c1c" roughness={0.5} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 0.46, 1.25, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <cylinderGeometry args={[0.51, 0.51, 0.04, 20]} />
+          <meshStandardMaterial color="#fef3c7" roughness={0.7} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+/** A green chalkboard covered in the game's glyphs, chalk-drawn. */
+function Chalkboard({ position, rot = 0 }: { position: [number, number, number]; rot?: number }) {
+  const tex = useMemo(() => {
+    const c = document.createElement('canvas')
+    c.width = 512
+    c.height = 256
+    const ctx = c.getContext('2d')
+    if (ctx) {
+      ctx.fillStyle = '#14532d'
+      ctx.fillRect(0, 0, 512, 256)
+      ctx.strokeStyle = 'rgba(248,250,252,0.85)'
+      ctx.lineWidth = 5
+      ctx.lineCap = 'round'
+      ctx.lineJoin = 'round'
+      // circle, zigzag, star, heart, spiral — the glyphs you draw in a duel
+      ctx.beginPath()
+      ctx.arc(70, 80, 38, 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.moveTo(140, 50)
+      ctx.lineTo(170, 110)
+      ctx.lineTo(200, 50)
+      ctx.lineTo(230, 110)
+      ctx.lineTo(260, 50)
+      ctx.stroke()
+      ctx.beginPath()
+      for (let i = 0; i <= 5; i++) {
+        const a = -Math.PI / 2 + (i * 4 * Math.PI) / 5
+        ctx.lineTo(340 + Math.cos(a) * 40, 82 + Math.sin(a) * 40)
+      }
+      ctx.stroke()
+      ctx.beginPath()
+      ctx.moveTo(440, 120)
+      ctx.bezierCurveTo(380, 80, 410, 30, 440, 62)
+      ctx.bezierCurveTo(470, 30, 500, 80, 440, 120)
+      ctx.stroke()
+      ctx.beginPath()
+      for (let k = 0; k < 60; k++) {
+        const a = k * 0.32
+        ctx.lineTo(90 + Math.cos(a) * k * 0.7, 190 + Math.sin(a) * k * 0.7)
+      }
+      ctx.stroke()
+      ctx.font = 'bold 34px sans-serif'
+      ctx.fillStyle = 'rgba(248,250,252,0.85)'
+      ctx.fillText('Bài 1: Vẽ cho đẹp!', 170, 205)
+    }
+    const t = new THREE.CanvasTexture(c)
+    t.colorSpace = THREE.SRGBColorSpace
+    return t
+  }, [])
+  return (
+    <group position={position} rotation={[0, rot, 0]}>
+      <mesh position={[0, 1.7, 0]}>
+        <boxGeometry args={[3.1, 1.65, 0.08]} />
+        <meshStandardMaterial color="#78350f" roughness={0.8} />
+      </mesh>
+      <mesh position={[0, 1.7, 0.045]}>
+        <planeGeometry args={[2.9, 1.45]} />
+        <meshStandardMaterial map={tex} roughness={0.95} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 1.35, 0.5, 0]}>
+          <boxGeometry args={[0.08, 1, 0.08]} />
+          <meshStandardMaterial color="#78350f" roughness={0.8} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+function StoneBench({ position, rot = 0 }: { position: [number, number, number]; rot?: number }) {
+  return (
+    <group position={position} rotation={[0, rot, 0]}>
+      <mesh position={[0, 0.42, 0]}>
+        <boxGeometry args={[1.6, 0.1, 0.45]} />
+        <meshStandardMaterial color="#d6d3d1" roughness={0.9} />
+      </mesh>
+      {[-0.6, 0.6].map((x) => (
+        <mesh key={x} position={[x, 0.2, 0]}>
+          <boxGeometry args={[0.14, 0.4, 0.4]} />
+          <meshStandardMaterial color="#a8a29e" roughness={0.9} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+export function School() {
+  return (
+    <group>
+      <SchoolBuilding />
+      <PhuongTree position={[-4.6, 0, -8.5]} scale={0.95} seed={5} />
+      <PhuongTree position={[4.4, 0, -14.5]} scale={1.1} seed={9} />
+      <Snowfall count={160} color="#ef4444" size={0.09} speed={0.45} />
+      <SchoolDrum position={[-2.9, 0, BACK_Z - 1.5]} rot={0.3} />
+      <Chalkboard position={[2.9, 0, BACK_Z + 0.3]} rot={-0.3} />
+      <StoneBench position={[-ARENA_X + 0.8, 0, -3.5]} rot={1.4} />
+      <StoneBench position={[2.8, 0, BACK_Z + 0.6]} rot={0.15} />
     </group>
   )
 }

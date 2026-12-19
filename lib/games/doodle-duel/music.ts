@@ -43,6 +43,20 @@ export interface MusicTheme {
 export type OscillatorKind = 'sine' | 'triangle' | 'square' | 'sawtooth'
 
 export const THEMES: Record<ArenaId, MusicTheme> = {
+  school: {
+    name: 'Giờ ra chơi',
+    bpm: 124,
+    root: 60, // C
+    scale: [0, 2, 4, 7, 9], // major pentatonic
+    progression: [0, 3, 1, 4],
+    lead: 'square',
+    bass: 'triangle',
+    swing: 0.08,
+    kick: 'x...x...x...x...',
+    snare: '....x.......x..o',
+    hat: 'x.x.x.x.x.x.x.x.',
+    density: 0.42,
+  },
   noel: {
     name: 'Chuông ngân đêm Noel',
     bpm: 108,
