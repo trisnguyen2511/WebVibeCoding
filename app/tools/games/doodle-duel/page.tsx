@@ -25,7 +25,7 @@ import { DIFFICULTIES, DIFFICULTY_ORDER } from '@/lib/games/doodle-duel/bot'
 import { DEFAULT_GLOVE, GLOVES, GloveId, getGlove, isGloveId } from '@/lib/games/doodle-duel/gloves'
 import { HAZARDS, HAZARD_IDS } from '@/lib/games/doodle-duel/hazards'
 import { sfx } from '@/lib/games/doodle-duel/sfx'
-import { CATEGORY_LABEL, USE_LABEL, WEAPONS, Weapon, WeaponCategory } from '@/lib/games/doodle-duel/weapons'
+import { CATEGORY_LABEL, FUSIONS, USE_LABEL, WEAPONS, Weapon, WeaponCategory, getWeapon } from '@/lib/games/doodle-duel/weapons'
 
 // three.js + camera + MediaPipe only exist client-side.
 const Battle = dynamic(() => import('@/components/games/doodle-duel/battle').then((m) => m.Battle), { ssr: false })
@@ -990,6 +990,35 @@ export default function DoodleDuelPage() {
               </div>
             </div>
           ))}
+        </section>
+
+        {/* Hợp Thể recipes */}
+        <section>
+          <h3 className="mb-1 font-display text-sm font-semibold text-fg">⚗️ Hợp Thể · {FUSIONS.length} công thức</h3>
+          <p className="mb-2 text-[11px] text-muted">Đang cầm một món, vẽ thêm lá bài “bạn đôi” của nó → hai món nhập làm một, mạnh hơn hẳn. Lá bài nào hợp được sẽ có nhãn ⚗️.</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {FUSIONS.map((w) => {
+              const [a, b] = w.fusion.map(getWeapon)
+              return (
+                <div key={w.id} className="flex items-center gap-2 rounded-xl border border-accent/40 bg-surface p-2">
+                  <span className="shrink-0 rounded-lg bg-background px-1.5 py-1 text-base" title={`${a.name} + ${b.name}`}>
+                    {a.emoji}<span className="mx-0.5 text-[10px] text-muted">+</span>{b.emoji}
+                  </span>
+                  <span className="text-muted">→</span>
+                  <div className="min-w-0">
+                    <div className="truncate text-xs font-semibold text-fg">
+                      {w.emoji} {w.name}
+                    </div>
+                    <div className="text-[10px] leading-tight text-muted">{w.howTo}</div>
+                    <div className="mt-0.5 font-mono text-[10px] text-accent-soft">
+                      {USE_LABEL[w.use]}
+                      {weaponStat(w) ? ` · ${weaponStat(w)}` : ''}
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
         </section>
 
         {/* Hazards */}

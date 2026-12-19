@@ -918,6 +918,31 @@ function LauThai() {
   )
 }
 
+/** Hợp Thể: a fused weapon wears a spinning ring of light in its two colours. */
+function FusionAura({ a, b, r = 0.11, children }: { a: string; b: string; r?: number; children: React.ReactNode }) {
+  const ring = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    if (!ring.current) return
+    ring.current.rotation.z = clock.elapsedTime * 3
+    ring.current.rotation.x = Math.sin(clock.elapsedTime * 1.7) * 0.5
+  })
+  return (
+    <group>
+      {children}
+      <group ref={ring}>
+        <mesh>
+          <torusGeometry args={[r, r * 0.05, 6, 32, Math.PI]} />
+          <Glow color={a} intensity={2.6} />
+        </mesh>
+        <mesh rotation={[0, 0, Math.PI]}>
+          <torusGeometry args={[r, r * 0.05, 6, 32, Math.PI]} />
+          <Glow color={b} intensity={2.6} />
+        </mesh>
+      </group>
+    </group>
+  )
+}
+
 export type ModelVariant = 'held' | 'flying'
 
 interface WeaponModelProps {
@@ -993,6 +1018,51 @@ export function WeaponModel({ weaponId, variant = 'held', shieldRadius = 0.17, l
       return <Magnet r={shieldRadius} ghost={ghost} />
     case 'lau-thai':
       return <LauThai />
+    // ── Hợp Thể ──
+    case 'fire-arrow':
+      return variant === 'flying' ? (
+        <FusionAura a="#F97316" b="#FDE047" r={0.06}>
+          <Arrow />
+        </FusionAura>
+      ) : (
+        <FusionAura a="#F97316" b="#FDE047" r={0.16}>
+          <Bow />
+        </FusionAura>
+      )
+    case 'steam-bomb':
+      return (
+        <FusionAura a="#F97316" b="#38BDF8" r={0.11}>
+          <group scale={1.2}>
+            <WaterBalloon />
+          </group>
+          <Fireball />
+        </FusionAura>
+      )
+    case 'storm-hammer':
+      return variant === 'flying' ? (
+        <GroundWave width={laneWidth} />
+      ) : (
+        <FusionAura a="#38BDF8" b="#FDE047" r={0.13}>
+          <Hammer />
+        </FusionAura>
+      )
+    case 'magnet-pan':
+      return (
+        <FusionAura a="#F87171" b="#A1A1AA" r={shieldRadius * 1.15}>
+          <FryingPan r={shieldRadius} ghost={ghost} />
+          <group position={[0, shieldRadius * 0.9, 0.02]} scale={0.45}>
+            <Magnet r={shieldRadius} />
+          </group>
+        </FusionAura>
+      )
+    case 'hotpot-deluxe':
+      return (
+        <FusionAura a="#EF4444" b="#FDE68A" r={0.12}>
+          <group scale={1.2}>
+            <LauThai />
+          </group>
+        </FusionAura>
+      )
     default:
       return <Pellet color="#A78BFA" />
   }
@@ -1020,4 +1090,9 @@ export const WEAPON_COLOR: Record<string, string> = {
   slingshot: '#E5E7EB',
   magnet: '#F87171',
   'lau-thai': '#EF4444',
+  'fire-arrow': '#F97316',
+  'steam-bomb': '#FDBA74',
+  'storm-hammer': '#38BDF8',
+  'magnet-pan': '#F87171',
+  'hotpot-deluxe': '#EF4444',
 }

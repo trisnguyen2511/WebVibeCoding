@@ -78,6 +78,14 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
 
+## Hợp Thể (v20)
+- Holding weapon A and casting its partner card B fuses them (`FUSIONS` in `weapons.ts`, weight 0 — never dealt). Quality = max of the two drawings; event `fused`.
+- Recipes: bow+fireball → fire-arrow, fireball+water-balloon → steam-bomb, thunder-hammer+water-gun → storm-hammer, frying-pan+magnet → magnet-pan, pho-bo+lau-thai → hotpot-deluxe.
+- The card re-dealt after a cast is a partner of the new held weapon with `fusionDealChance` 0.35.
+- Bots: `fuse` per difficulty (0.1 / 0.35 / 0.7 / 0.9); they keep the weapon (shields still block), wait out the draw cooldown and draw the partner (telegraphed intent).
+- Touch: "⚗️ Hợp" arms the next press as drawing. Camera: just keep drawing.
+- Sim (bot vs bot, 40 seeds): fusions per match easy 0.13 / normal 0.30 / hard 0.72 / nightmare 0.70; TTK hard 50.4 → 48.9s, nightmare 44.0 → 41.9s. Fusing bot vs same bot without fusion (120 seeds): hard 47%, nightmare 56% — a treat, not a must.
+
 ## Luyện Vẽ (v19)
 `trainer.ts`: chấm nét vẽ bằng chính `recognize` của trận, ứng viên = hình mục tiêu + 3 hình gây nhiễu không na ná
 (giống một tay bài). Nếu so với cả 15 hình mà hình khác gần hơn → báo "trông giống…", nếu vẫn được nhận thì × 0.5
