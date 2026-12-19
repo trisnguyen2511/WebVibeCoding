@@ -8,8 +8,8 @@ import { Difficulty, QuipMoment } from './bot'
 import { BossPhaseRule, FighterMods } from './engine'
 import { StatusId, WEAPONS } from './weapons'
 
-export type BossId = 'landlady' | 'proctor' | 'paper-dragon' | 'alchemist' | 'snow-queen' | 'tao-quan'
-export type BossLook = 'landlady' | 'proctor' | 'dragon' | 'alchemist' | 'snowqueen' | 'taoquan'
+export type BossId = 'landlady' | 'proctor' | 'paper-dragon' | 'alchemist' | 'snow-queen' | 'tao-quan' | 'chi-hang'
+export type BossLook = 'landlady' | 'proctor' | 'dragon' | 'alchemist' | 'snowqueen' | 'taoquan' | 'chihang'
 
 export interface BossPhaseSpec {
   /** Starts at this HP share (first phase: 1). */
@@ -335,6 +335,56 @@ export const BOSSES: BossSpec[] = [
         deck: { fireworks: 3.5, 'thunder-hammer': 2.5, bow: 2, 'li-xi': 2.5, 'banh-chung': 1.5 },
         heal: 6,
         status: { id: 'haste', durationMs: 5000 },
+      },
+    ],
+  },
+  {
+    id: 'chi-hang',
+    name: 'Chị Hằng',
+    avatar: '🌕',
+    look: 'chihang',
+    arena: 'trung-thu',
+    blurb: 'Từ cung trăng xuống cùng Thỏ Ngọc — đèn ông sao nảy khỏi khiên, gương thần trả đòn. Vung chảo phản đèn lại!',
+    stars: 3,
+    maxHp: 150,
+    quips: {
+      start: ['Trăng rằm đẹp quá, đấu một trận nhé?', 'Thỏ Ngọc, ra đây nào!'],
+      hurt: ['Á, mây che mất trăng rồi!', 'Thỏ ơi cứu chị!'],
+      low: ['Thôi… chị về cung trăng đây', 'Chú Cuội ơi, đỡ giùm!'],
+      win: ['Rước đèn vui vẻ nha em 🏮', 'Hẹn rằm tháng Tám năm sau!'],
+      lose: ['Tặng em chiếc bánh trung thu 🥮', 'Em sáng hơn cả trăng rằm!'],
+      perfect: ['Nét đẹp như đèn kéo quân!'],
+    },
+    phases: [
+      {
+        below: 1,
+        title: 'Đêm rằm tháng Tám',
+        shout: 'Đèn ông sao, bay lên nào!',
+        brain: 'normal',
+        mods: {},
+        deck: { 'den-ong-sao': 3.5, 'magic-mirror': 1.2, kite: 2, 'tho-ngoc': 1.2 },
+        heal: 0,
+        status: null,
+      },
+      {
+        below: 0.66,
+        title: 'Thỏ Ngọc giã thuốc',
+        shout: 'Thỏ Ngọc ơi, ném bánh đi!',
+        brain: 'hard',
+        mods: { cooldown: 0.92 },
+        deck: { 'tho-ngoc': 3, 'den-ong-sao': 3, 'water-balloon': 2, 'star-shield': 1.5 },
+        heal: 0,
+        status: null,
+      },
+      {
+        below: 0.33,
+        title: 'Trăng tròn vằng vặc',
+        shout: 'Trăng lên cao rồi — sáng loà!!',
+        brain: 'hard',
+        mods: { damage: 1.1 },
+        deck: { 'den-ong-sao': 3, fireworks: 2.5, bow: 2, 'tho-ngoc': 2, 'magic-mirror': 1 },
+        heal: 6,
+        status: { id: 'regen', durationMs: 5000 },
       },
     ],
   },

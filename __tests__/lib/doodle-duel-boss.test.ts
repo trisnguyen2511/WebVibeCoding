@@ -168,4 +168,28 @@ describe('boss flavour', () => {
     }
     expect(fused).toBeGreaterThan(0)
   })
+
+  it('Chị Hằng fights at Đêm Rằm, throws star lanterns and draws her rabbit', () => {
+    const b = BOSS_BY_ID['chi-hang']
+    expect(b.arena).toBe('trung-thu')
+    let lanterns = 0
+    let rabbits = 0
+    for (let seed = 1; seed <= 4; seed++) {
+      const s = createGame({ seed, hazardsEnabled: false, boss: { fighterId: 'b', phases: bossRules(b) } }, [
+        { id: 'p', name: 'P', avatar: '', team: 0, isBot: false, maxHp: 1000 },
+        { id: 'b', name: b.name, avatar: b.avatar, team: 1, isBot: true, maxHp: b.maxHp },
+      ])
+      step(s, COUNTDOWN_MS)
+      const brain = new BotBrain('b', b.phases[1].brain)
+      getFighter(s, 'b')!.hp = Math.floor(b.maxHp * 0.6) // phase 2: the rabbit's phase
+      for (let t = 0; t < 40000 && s.phase !== 'over'; t += 50) {
+        for (const e of [...step(s, 50), ...brain.update(s, 50)]) {
+          if (e.type === 'launch' && e.ownerId === 'b' && e.weaponId === 'den-ong-sao') lanterns++
+          if (e.type === 'cast' && e.fighterId === 'b' && e.weaponId === 'tho-ngoc') rabbits++
+        }
+      }
+    }
+    expect(lanterns).toBeGreaterThan(0)
+    expect(rabbits).toBeGreaterThan(0)
+  })
 })

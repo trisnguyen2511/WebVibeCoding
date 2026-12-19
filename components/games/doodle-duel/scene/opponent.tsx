@@ -10,7 +10,7 @@ import { getFighter, hasStatus } from '@/lib/games/doodle-duel/engine'
 import { GLYPHS } from '@/lib/games/doodle-duel/glyphs'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
 import { OPPONENT_ID, OpponentLook, Runtime } from './runtime'
-import { WeaponModel } from './weapon-models'
+import { MoonRabbit, WeaponModel } from './weapon-models'
 
 interface LookSpec {
   robe: string
@@ -34,9 +34,27 @@ const LOOKS: Record<OpponentLook, LookSpec> = {
   alchemist: { robe: '#065f46', trim: '#a3e635', skin: '#d6b48c', eyes: new THREE.Color(0.6, 3, 0.8) },
   snowqueen: { robe: '#0c4a6e', trim: '#a5f3fc', skin: '#e0f2fe', eyes: new THREE.Color(0.5, 2.4, 3.2) },
   taoquan: { robe: '#b91c1c', trim: '#facc15', skin: '#f2c9a0', eyes: new THREE.Color(0.1, 0.08, 0.06) },
+  chihang: { robe: '#e0e7ff', trim: '#fde68a', skin: '#fde7d6', eyes: new THREE.Color(0.08, 0.06, 0.1) },
 }
 
-const BOSS_LOOKS: OpponentLook[] = ['landlady', 'proctor', 'dragon', 'alchemist', 'snowqueen', 'taoquan']
+const BOSS_LOOKS: OpponentLook[] = ['landlady', 'proctor', 'dragon', 'alchemist', 'snowqueen', 'taoquan', 'chihang']
+
+/** Chị Hằng's jade rabbit, hopping in a slow circle round her head. */
+function HangRabbit() {
+  const ref = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    const g = ref.current
+    if (!g) return
+    const t = clock.elapsedTime * 0.9
+    g.position.set(Math.cos(t) * 0.5, 0.1 + Math.abs(Math.sin(t * 4)) * 0.08, Math.sin(t) * 0.32)
+    g.rotation.y = -t + Math.PI / 2
+  })
+  return (
+    <group ref={ref}>
+      <MoonRabbit scale={2.4} />
+    </group>
+  )
+}
 
 /** Táo Quân's golden carp, circling his head. */
 function TaoCarp() {
@@ -288,6 +306,46 @@ function Head({ look, spec }: { look: OpponentLook; spec: LookSpec }) {
           </mesh>
           {/* A golden carp swimming around his head */}
           <TaoCarp />
+        </group>
+      )
+    case 'chihang':
+      return (
+        <group>
+          <mesh>
+            <sphereGeometry args={[0.26, 20, 16]} />
+            <meshStandardMaterial color={spec.skin} roughness={0.45} />
+          </mesh>
+          {/* Black hair: a cap of hair and a high bun with a gold crescent pin */}
+          <mesh position={[0, 0.03, -0.05]} scale={[1.07, 1.08, 1]}>
+            <sphereGeometry args={[0.27, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.58]} />
+            <meshStandardMaterial color="#111827" roughness={0.5} />
+          </mesh>
+          <mesh position={[0, 0.3, -0.08]}>
+            <sphereGeometry args={[0.12, 16, 12]} />
+            <meshStandardMaterial color="#111827" roughness={0.5} />
+          </mesh>
+          <mesh position={[0.08, 0.36, -0.02]} rotation={[0, 0, -0.6]}>
+            <torusGeometry args={[0.07, 0.014, 6, 20, Math.PI * 1.3]} />
+            <meshStandardMaterial color={spec.trim} emissive="#f59e0b" emissiveIntensity={1.2} metalness={0.7} roughness={0.2} toneMapped={false} />
+          </mesh>
+          {/* Moon halo behind her head */}
+          <mesh position={[0, 0.12, -0.22]}>
+            <ringGeometry args={[0.36, 0.42, 40]} />
+            <meshStandardMaterial color="#fef3c7" emissive="#fde68a" emissiveIntensity={1.6} transparent opacity={0.85} toneMapped={false} side={THREE.DoubleSide} />
+          </mesh>
+          {eyes}
+          {/* Rosy cheeks + red lips */}
+          {[-1, 1].map((s) => (
+            <mesh key={s} position={[s * 0.15, -0.06, 0.2]} scale={[1, 0.6, 0.4]}>
+              <sphereGeometry args={[0.04, 10, 8]} />
+              <meshStandardMaterial color="#fda4af" roughness={0.6} />
+            </mesh>
+          ))}
+          <mesh position={[0, -0.12, 0.235]} scale={[1.3, 0.5, 0.6]}>
+            <sphereGeometry args={[0.025, 10, 8]} />
+            <meshStandardMaterial color="#e11d48" roughness={0.3} />
+          </mesh>
+          <HangRabbit />
         </group>
       )
     case 'snowqueen':

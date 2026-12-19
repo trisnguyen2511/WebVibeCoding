@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 50,
+    date: '2026-12-20',
+    title: '🌕 Trùm mới: Chị Hằng',
+    emoji: '🌕',
+    items: [
+      'Chị Hằng từ cung trăng xuống sân Đêm Rằm cùng Thỏ Ngọc nhảy vòng quanh đầu (3 sao, 150 máu).',
+      'Giai đoạn 1 thả 🌟 Đèn Ông Sao + 🪞 Gương Thần · giai đoạn 2 thả 🐰 Thỏ Ngọc · giai đoạn 3 trăng tròn: đánh mạnh hơn và hồi máu dần.',
+      'Mẹo: vung 🍳 Chảo Gang phản đèn lại — đèn nảy khỏi khiên thường nên phải đỡ 2 lần.',
+      'Hạ Chị Hằng để mở 🌕 Găng Cung Trăng (lụa trắng ngà, đầu ngón vàng, lấp lánh).',
+    ],
+  },
+  {
     version: 49,
     date: '2026-12-20',
     title: '🌕 Sân mới: Đêm Rằm Trung Thu',

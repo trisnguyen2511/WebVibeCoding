@@ -31,7 +31,7 @@ describe('doodle-duel achievements', () => {
   it('ids are unique and every legendary glove points at a real achievement', () => {
     expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(ACHIEVEMENTS.length)
     const legendary = GLOVES.filter((g) => g.unlock)
-    expect(legendary.length).toBe(8)
+    expect(legendary.length).toBe(9)
     for (const g of legendary) expect(ACHIEVEMENT_BY_ID[g.unlock as string]).toBeDefined()
   })
 
@@ -184,5 +184,11 @@ describe('boss achievements', () => {
     expect(c.unlocked.map((x) => x.id)).toEqual(['aim-3'])
     // Old saved profiles have no drill fields yet.
     expect(parseProfile(JSON.stringify({ v: 1, matches: 3 })).aimStars).toBe(0)
+  })
+
+  it('beating Chị Hằng unlocks the moon glove achievement', () => {
+    const r = recordMatch(emptyProfile(), match({ mode: 'boss', bossId: 'chi-hang' }))
+    expect(r.unlocked.map((a) => a.id)).toContain('boss-hang')
+    expect(GLOVES.find((g) => g.unlock === 'boss-hang')?.id).toBe('moon')
   })
 })
