@@ -12,6 +12,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 56,
+    date: '2026-12-20',
+    title: 'Nhiệm vụ Giáng Sinh',
+    emoji: '🎄',
+    items: [
+      'Nhiệm vụ ngày mới: 🎄 Đấu 1 trận ở Đêm Noel (★) và 🎅 Vẽ 3 lần Kẹo Gậy hoặc Ông Già Noel (★★).',
+    ],
+  },
+  {
     version: 55,
     date: '2026-12-20',
     title: '🎅 Gói Giáng Sinh',
