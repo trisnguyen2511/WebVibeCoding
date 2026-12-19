@@ -584,7 +584,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         {
           seed: daily ? daily.seed : (Date.now() & 0x7fffffff) | 0,
           hazardsEnabled: settings.hazards || !!dset?.hazards,
-          gifts: settings.gifts !== false && !tutorial,
+          gifts: (settings.gifts !== false || !!dset?.gifts) && !tutorial,
           rules: dset?.rules,
           boss: boss ? { fighterId: OPP, phases: bossRules(boss.spec) } : undefined,
         },

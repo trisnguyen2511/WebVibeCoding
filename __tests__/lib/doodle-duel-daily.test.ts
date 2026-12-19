@@ -35,7 +35,7 @@ function run(s: GameState, ms: number): GameEvent[] {
 describe('doodle-duel match rules', () => {
   it('default rules change nothing', () => {
     const s = game(undefined)
-    expect(s.rules).toEqual({ weaponWeights: null, hazardPool: null, gravity: 1, hazardGap: 1 })
+    expect(s.rules).toEqual({ weaponWeights: null, hazardPool: null, gravity: 1, hazardGap: 1, giftGap: 1, fusionDeal: 1 })
   })
 
   it('weapon weights of 0 are never dealt, big weights dominate', () => {
@@ -166,5 +166,39 @@ describe('doodle-duel daily challenge', () => {
 
   it('config sanity: hazard gaps exist', () => {
     expect(DUEL_CONFIG.hazards.gapMs[0]).toBeGreaterThan(0)
+  })
+
+  it('Mưa Quà: gifts turn on and come much more often', () => {
+    const set = dailySetup({ key: 'k', seed: 1, difficulty: 'normal', mutators: ['gift-rain', 'moon'] })
+    expect(set.gifts).toBe(true)
+    const count = (giftGap: number) => {
+      const s = createGame({ seed: 3, hazardsEnabled: false, gifts: true, rules: { giftGap } }, [
+        { id: 'p', name: 'P', avatar: '', team: 0, isBot: false },
+        { id: 'b', name: 'B', avatar: '', team: 1, isBot: true },
+      ])
+      return run(s, 120000).filter((e) => e.type === 'gift-spawn').length
+    }
+    expect(count(set.rules.giftGap ?? 1)).toBeGreaterThan(count(1) * 1.8)
+  })
+
+  it('Lò Giả Kim: holding a weapon deals its fusion partner far more often', () => {
+    const partnerRate = (fusionDeal: number) => {
+      const s = game({ fusionDeal })
+      let hits = 0
+      for (let i = 0; i < 600; i++) if (['fireball', 'snowball'].includes(dealWeaponId(s, f(s, 'p'), 0, 'bow'))) hits++
+      return hits
+    }
+    expect(partnerRate(2.2)).toBeGreaterThan(partnerRate(1) * 1.5)
+  })
+
+  it('Kỷ Băng Hà: winter weapons are dealt far more often', () => {
+    const set = dailySetup({ key: 'k', seed: 1, difficulty: 'normal', mutators: ['ice-age', 'moon'] })
+    const s = game(set.rules)
+    let winter = 0
+    for (let i = 0; i < 1000; i++) if (['snowball', 'ice-wall', 'cocoa'].includes(dealWeaponId(s, f(s, 'p'), 0))) winter++
+    const base = game(undefined)
+    let winter0 = 0
+    for (let i = 0; i < 1000; i++) if (['snowball', 'ice-wall', 'cocoa'].includes(dealWeaponId(base, f(base, 'p'), 0))) winter0++
+    expect(winter).toBeGreaterThan(winter0 * 2)
   })
 })

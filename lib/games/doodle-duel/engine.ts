@@ -258,9 +258,13 @@ export interface MatchRules {
   gravity: number
   /** × wait between hazards. */
   hazardGap: number
+  /** × wait between 🎁 gifts. */
+  giftGap: number
+  /** × chance a fusion partner is dealt while holding its pair. */
+  fusionDeal: number
 }
 
-export const DEFAULT_RULES: MatchRules = { weaponWeights: null, hazardPool: null, gravity: 1, hazardGap: 1 }
+export const DEFAULT_RULES: MatchRules = { weaponWeights: null, hazardPool: null, gravity: 1, hazardGap: 1, giftGap: 1, fusionDeal: 1 }
 
 export type FizzleReason = 'unrecognized' | 'stunned' | 'not-ready' | 'not-fighting' | 'busy' | 'cooldown'
 
@@ -385,7 +389,7 @@ export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameS
     boss: opts.boss ? { fighterId: opts.boss.fighterId, phases: opts.boss.phases, phase: 0 } : null,
     giftsEnabled: !!opts.gifts,
     gift: null,
-    nextGiftAt: COUNTDOWN_MS + C.gifts.firstMs,
+    nextGiftAt: COUNTDOWN_MS + C.gifts.firstMs * Math.min(1, opts.rules?.giftGap ?? 1),
   }
   specs.forEach((spec, i) => {
     const maxHp = spec.maxHp ?? START_HP
@@ -480,7 +484,7 @@ export function dealWeaponId(state: GameState, fighter: Fighter, slot: number, h
   if (holding) {
     const partners = fusionPartners(holding).map((x) => x.partner)
     const fusable = pool.filter((w) => partners.includes(w.id))
-    if (fusable.length && random(state) < C.fusionDealChance) return pickWeighted(state, fusable).id
+    if (fusable.length && random(state) < Math.min(0.95, C.fusionDealChance * state.rules.fusionDeal)) return pickWeighted(state, fusable).id
   }
   if (pool.length === 0) pool = all.filter((w) => !otherGlyphs.includes(w.glyph))
   if (pool.length === 0) pool = all
@@ -1128,7 +1132,7 @@ export function takeGift(state: GameState, fighterId: string): GameEvent[] {
   const f = getFighter(state, fighterId)
   if (!g || !f || !isAlive(f)) return []
   state.gift = null
-  state.nextGiftAt = state.time + randomRange(state, C.gifts.gapMs[0], C.gifts.gapMs[1])
+  state.nextGiftAt = state.time + randomRange(state, C.gifts.gapMs[0], C.gifts.gapMs[1]) * state.rules.giftGap
   const weapon = FUSIONS[Math.floor(random(state) * FUSIONS.length) % FUSIONS.length]
   f.held = makeHeld(state, f, weapon, C.gifts.quality)
   f.intent = null
@@ -1141,7 +1145,7 @@ function stepGifts(state: GameState): GameEvent[] {
   if (g) {
     if (state.time < g.expiresAt) return []
     state.gift = null
-    state.nextGiftAt = state.time + randomRange(state, C.gifts.gapMs[0], C.gifts.gapMs[1])
+    state.nextGiftAt = state.time + randomRange(state, C.gifts.gapMs[0], C.gifts.gapMs[1]) * state.rules.giftGap
     return [{ type: 'gift-expired', pos: g.pos }]
   }
   if (state.time < state.nextGiftAt) return []

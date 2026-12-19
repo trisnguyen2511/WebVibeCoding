@@ -18,6 +18,9 @@ export type MutatorId =
   | 'street-food'
   | 'zoo'
   | 'underdog'
+  | 'gift-rain'
+  | 'ice-age'
+  | 'alchemy'
 
 export interface Mutator {
   id: MutatorId
@@ -33,6 +36,8 @@ export interface Mutator {
   botHpMul?: number
   /** Turns weather/distraction hazards on even if the lobby switch is off. */
   hazards?: boolean
+  /** Turns 🎁 gifts on even if the lobby switch is off. */
+  gifts?: boolean
   /** Never rolled against these bots (too punishing). */
   notWith?: Difficulty[]
 }
@@ -49,6 +54,9 @@ export const MUTATORS: Mutator[] = [
   { id: 'heavy-hits', name: 'Đòn Nặng', emoji: '💥', desc: 'Sát thương ×1.5 nhưng hồi máu chỉ còn một nửa', bothMods: { damage: 1.5, heal: 0.5 } },
   { id: 'street-food', name: 'Phố Ẩm Thực', emoji: '🍜', desc: 'Đồ ăn ra nhiều gấp đôi', rules: { weaponWeights: { 'banh-mi': 2.2, 'milk-tea': 2.2, 'pho-bo': 2.2 } } },
   { id: 'zoo', name: 'Sở Thú Xổng Chuồng', emoji: '🐉', desc: 'Rồng giấy và tổ ong ra gấp 3', rules: { weaponWeights: { 'paper-dragon': 3, hornets: 3 } } },
+  { id: 'gift-rain', name: 'Mưa Quà', emoji: '🎁', desc: 'Hộp quà bí ẩn bay ra liên tục — giật quà để có vũ khí Hợp Thể', rules: { giftGap: 0.35 }, gifts: true },
+  { id: 'ice-age', name: 'Kỷ Băng Hà', emoji: '🥶', desc: 'Cầu Tuyết, Tường Băng và Ca Cao Nóng ra gấp 3', rules: { weaponWeights: { snowball: 3, 'ice-wall': 3, cocoa: 2.5 } } },
+  { id: 'alchemy', name: 'Lò Giả Kim', emoji: '⚗️', desc: 'Cầm món nào là bài hợp thể với nó ra liên tục', rules: { fusionDeal: 2.2 } },
   { id: 'underdog', name: 'Kèo Dưới', emoji: '🐭', desc: 'Bạn chỉ có 70% máu nhưng đánh mạnh hơn 40%', playerHpMul: 0.7, playerMods: { damage: 1.4 }, notWith: ['nightmare'] },
 ]
 
@@ -119,6 +127,7 @@ export interface DailySetup {
   playerHpMul: number
   botHpMul: number
   hazards: boolean
+  gifts: boolean
 }
 
 function mergeMods(a: FighterMods, b: Partial<FighterMods> | undefined): FighterMods {
@@ -134,7 +143,7 @@ function mergeMods(a: FighterMods, b: Partial<FighterMods> | undefined): Fighter
 }
 
 export function dailySetup(c: DailyChallenge): DailySetup {
-  const out: DailySetup = { rules: {}, playerMods: { ...DEFAULT_MODS }, botMods: { ...DEFAULT_MODS }, playerHpMul: 1, botHpMul: DAILY_BOT_HP[c.difficulty], hazards: false }
+  const out: DailySetup = { rules: {}, playerMods: { ...DEFAULT_MODS }, botMods: { ...DEFAULT_MODS }, playerHpMul: 1, botHpMul: DAILY_BOT_HP[c.difficulty], hazards: false, gifts: false }
   for (const id of c.mutators) {
     const m = MUTATOR_BY_ID[id]
     if (m.rules) {
@@ -147,6 +156,7 @@ export function dailySetup(c: DailyChallenge): DailySetup {
     out.playerHpMul *= m.playerHpMul ?? 1
     out.botHpMul *= m.botHpMul ?? 1
     if (m.hazards) out.hazards = true
+    if (m.gifts) out.gifts = true
   }
   return out
 }

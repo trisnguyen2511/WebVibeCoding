@@ -2,7 +2,7 @@
 // (components/games/doodle-duel/scene/glove-hand.tsx) reads these numbers.
 // Gloves change looks and ink colour only, never gameplay.
 
-export type GloveId = 'arcane' | 'boxer' | 'dishwash' | 'golden' | 'robot' | 'bone' | 'ember' | 'woolly' | 'bare' | 'jade-dragon' | 'galaxy' | 'neon' | 'crown' | 'ink' | 'frost'
+export type GloveId = 'arcane' | 'boxer' | 'dishwash' | 'golden' | 'robot' | 'bone' | 'ember' | 'woolly' | 'bare' | 'jade-dragon' | 'galaxy' | 'neon' | 'crown' | 'ink' | 'frost' | 'blossom'
 
 export interface GloveSurface {
   color: string
@@ -36,7 +36,7 @@ export interface GloveSpec {
   rimStrength: number
   emblem: { kind: 'gem' | 'ring' | 'bolt'; color: string } | null
   /** Particles around the hand. */
-  fx: 'sparkle' | 'ember' | 'snow' | null
+  fx: 'sparkle' | 'ember' | 'snow' | 'petal' | null
   /** Colour of the ink you draw with. */
   ink: string
   /** Legendary gloves: the achievement (id) that unlocks them. */
@@ -285,6 +285,23 @@ export const GLOVES: GloveSpec[] = [
     fx: 'snow',
     ink: '#A5F3FC',
     unlock: 'noel-win',
+  },
+  {
+    id: 'blossom',
+    name: 'Găng Hoa Xuân',
+    emoji: '🌸',
+    blurb: 'Lụa hồng thêu hoa đào, cánh hoa bay theo tay — xuân về sau khi băng tan',
+    base: { color: '#DB2777', roughness: 0.55, metalness: 0.05, sheen: '#F9A8D4', emissive: '#831843', emissiveIntensity: 0.2 },
+    tips: { color: '#FBCFE8', roughness: 0.45, metalness: 0, emissive: '#EC4899', emissiveIntensity: 0.5 },
+    knuckles: { color: '#F472B6', roughness: 0.4, metalness: 0.1, emissive: '#EC4899', emissiveIntensity: 0.3 },
+    cuff: { color: '#15803D', roughness: 0.5, metalness: 0.2, emissive: '#166534', emissiveIntensity: 0.2, length: 0.08, radius: 1.16, rim: true },
+    thickness: 1,
+    rim: '#F9A8D4',
+    rimStrength: 0.6,
+    emblem: { kind: 'gem', color: '#FDE68A' },
+    fx: 'petal',
+    ink: '#F9A8D4',
+    unlock: 'boss-snowqueen',
   },
 ]
 

@@ -78,6 +78,11 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
 
+## New daily mutators + blossom glove (v31)
+- `MatchRules.giftGap` (× wait between gifts, first gift × min(1, giftGap)) and `MatchRules.fusionDeal` (× `fusionDealChance`, capped 0.95). Mutator `gifts: true` turns gifts on for the daily even with the lobby switch off.
+- Mutators: `gift-rain` (giftGap 0.35 → ~3× gifts), `ice-age` (snowball 3, ice-wall 3, cocoa 2.5), `alchemy` (fusionDeal 2.2).
+- Glove `blossom` (fx `petal`: flat pink flakes drifting sideways), unlock `boss-snowqueen`.
+
 ## Nữ Hoàng Tuyết + ice fusions (v30)
 - Fusions `ice-arrow` (bow + snowball: bow, 26 dmg, speed 38, chill 6 s) and `ice-gun` (water-gun + snowball: gun ×5, 7 dmg, chill 2.5 s each).
 - Boss `snow-queen` (3★, 165 HP, look `snowqueen`, `arena: 'noel'` = home arena when the player's arena is "random"). Phases normal → hard (cooldown 0.9) → hard (damage 1.1, +1 shield charge, heal 10, haste 5 s); decks are snowball + bow / water-gun pairs, ice wall, cocoa.
