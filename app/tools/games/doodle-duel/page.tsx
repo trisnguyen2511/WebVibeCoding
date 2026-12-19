@@ -10,6 +10,7 @@ import type { BattleMode, BattleSettings, BossMatchSession, DailyMatchSession, H
 import { DailyCard } from '@/components/games/doodle-duel/daily-card'
 import { RankCard } from '@/components/games/doodle-duel/rank-card'
 import { QuestBoard } from '@/components/games/doodle-duel/quest-board'
+import { PRACTICE_DECK_MAX, PracticeDeck } from '@/components/games/doodle-duel/practice-deck'
 import { QUESTS_KEY, QuestState, emptyQuests, parseQuests } from '@/lib/games/doodle-duel/quests'
 import { BossCards } from '@/components/games/doodle-duel/boss-cards'
 import { GlyphTrainer } from '@/components/games/doodle-duel/glyph-trainer'
@@ -55,6 +56,8 @@ interface LobbySettings {
   /** Name shown to friends in online matches. */
   name: string
   arena: ArenaChoice
+  /** Luyện tập: weapons to deal (empty = random). */
+  practiceDeck: string[]
 }
 
 const DEFAULTS: LobbySettings = {
@@ -70,6 +73,7 @@ const DEFAULTS: LobbySettings = {
   cameraId: null,
   name: '',
   arena: 'random',
+  practiceDeck: [],
 }
 
 const SENSITIVITY_LABEL: Record<HandSensitivity, string> = { low: 'Thấp', mid: 'Vừa', high: 'Cao' }
@@ -162,7 +166,10 @@ export default function DoodleDuelPage() {
       const raw = localStorage.getItem(SETTINGS_KEY)
       if (raw) {
         const saved = { ...DEFAULTS, ...(JSON.parse(raw) as Partial<LobbySettings>) }
-        setS({ ...saved, glove: isGloveId(saved.glove) ? saved.glove : DEFAULT_GLOVE, arena: isArenaChoice(saved.arena) ? saved.arena : 'random' })
+        const practiceDeck = Array.isArray(saved.practiceDeck)
+          ? saved.practiceDeck.filter((id): id is string => typeof id === 'string' && WEAPONS.some((w) => w.id === id)).slice(0, PRACTICE_DECK_MAX)
+          : []
+        setS({ ...saved, practiceDeck, glove: isGloveId(saved.glove) ? saved.glove : DEFAULT_GLOVE, arena: isArenaChoice(saved.arena) ? saved.arena : 'random' })
       }
       else if (!window.matchMedia('(pointer: coarse)').matches) setS({ ...DEFAULTS, input: 'touch' })
     } catch {
@@ -231,6 +238,7 @@ export default function DoodleDuelPage() {
         lens: p.lens,
         sensitivity: s.sensitivity,
         notice: p.notice,
+        practiceDeck: !net && s.mode === 'practice' ? s.practiceDeck : undefined,
       },
     })
   }
@@ -692,6 +700,9 @@ export default function DoodleDuelPage() {
               )
             })}
           </div>
+          {s.mode === 'practice' && !online && !towerMode && !dailyMode && !bossPick && (
+            <PracticeDeck deck={s.practiceDeck} onChange={(practiceDeck) => update({ practiceDeck })} />
+          )}
           <BossCards
             records={bossRecs}
             picked={bossPick}

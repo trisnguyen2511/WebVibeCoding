@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 23,
+    date: '2026-12-20',
+    title: 'Luyện tập: tự chọn bài',
+    emoji: '🎯',
+    items: [
+      'Chọn đối thủ "Bù Nhìn Tập Đánh" → hiện bảng "🎯 Bài luyện tập": chọn tối đa 8 món muốn tập, trận tập chỉ chia những món đó.',
+      'Nút công thức Hợp Thể (vd. ⚗️ 🔥+🎈→♨️) chọn sẵn hai món "bạn đôi" để tập hợp thể liên tục.',
+      'Sửa lỗi: tay có hai lá cùng hình (vd. Quả Cầu Lửa và Bóng Nước đều là vòng tròn) thì vẽ bị báo "không nhận ra" — giờ nhận bình thường, và ưu tiên lá hợp thể được với món đang cầm.',
+    ],
+  },
+  {
     version: 22,
     date: '2026-12-20',
     title: 'Trùm mới: ⚗️ Lão Giả Kim',

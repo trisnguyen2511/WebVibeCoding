@@ -78,6 +78,10 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
 
+## Luyện tập tự chọn bài (v23)
+- Lobby `practiceDeck` (≤ 8 ids, saved in settings) → `BattleSettings.practiceDeck` → the player's `FighterSpec.deck` (picked 1, rest 0) and the first cards.
+- Recognition dedupes glyphs among ready cards (twins used to cancel out: ratio 1 → reject); with twins, the card that fuses with the held weapon wins.
+
 ## Lão Giả Kim (v22)
 - 4th boss `alchemist` (3★, 160 HP): every phase deck is fusion pairs; phases normal → hard (cooldown ×0.85) → hard (damage ×1.1, heal 12, haste 5s). Bot `fuse` comes from the brain (normal 0.35, hard 0.7).
 - Sim, bot player vs boss (60 seeds): hard 13%, nightmare 82%; boss fuses ~1.1×/match. (Same run for the others: landlady 28/87, proctor 13/83, dragon 27/80.) First try had 170 HP + nightmare brain in phase 3 → 0% / 52%, too hard.
