@@ -202,5 +202,13 @@ describe('boss achievements', () => {
     expect(c.profile.nightmareBosses).toEqual(['landlady'])
     expect(parseProfile(JSON.stringify({ v: 1 })).nightmareBosses).toEqual([])
   })
-})
 
+  it('the Giáng Sinh pack has cast-count achievements', () => {
+    const a = recordMatch(emptyProfile(), match({ weapons: Array(9).fill('ong-gia-noel') }))
+    expect(a.unlocked.map((x) => x.id)).not.toContain('santa-10')
+    const b = recordMatch(a.profile, match({ weapons: ['ong-gia-noel', 'keo-gay'] }))
+    expect(b.unlocked.map((x) => x.id)).toContain('santa-10')
+    const c = recordMatch(b.profile, match({ weapons: Array(19).fill('keo-gay') }))
+    expect(c.unlocked.map((x) => x.id)).toContain('candy-20')
+  })
+})

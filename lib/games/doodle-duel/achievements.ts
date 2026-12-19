@@ -146,6 +146,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'boss-snowqueen', name: 'Xuân Về', emoji: '🌸', desc: 'Hạ Nữ Hoàng Tuyết → mở Găng Hoa Xuân', progress: (p) => [p.bossesBeaten.includes('snow-queen') ? 1 : 0, 1] },
   { id: 'boss-alchemist', name: 'Nổ Phòng Thí Nghiệm', emoji: '💥', desc: 'Hạ Lão Giả Kim', progress: (p) => [p.bossesBeaten.includes('alchemist') ? 1 : 0, 1] },
   { id: 'noel-win', name: 'Giáng Sinh An Lành', emoji: '🎄', desc: 'Thắng 1 trận ở Đêm Noel → mở Găng Băng Giá', progress: (_, m) => [realWin(m) && m?.arena === 'noel' ? 1 : 0, 1] },
+  { id: 'santa-10', name: 'Ông Già Noel Bất Đắc Dĩ', emoji: '🎅', desc: 'Vẽ Ông Già Noel 10 lần', progress: (p) => [p.weapons['ong-gia-noel'] ?? 0, 10] },
+  { id: 'candy-20', name: 'Nghiện Kẹo Gậy', emoji: '🍭', desc: 'Vẽ Kẹo Gậy 20 lần', progress: (p) => [p.weapons['keo-gay'] ?? 0, 20] },
   { id: 'drill-3', name: 'Thành Đồng Vách Sắt', emoji: '🛡️', desc: 'Đạt ⭐⭐⭐ ở Tập Đỡ Đòn', progress: (p) => [p.drillStars, 3] },
   { id: 'aim-3', name: 'Bách Phát Bách Trúng', emoji: '🎯', desc: 'Đạt ⭐⭐⭐ ở Tập Bắn Bia', progress: (p) => [p.aimStars, 3] },
   { id: 'boss-nm-1', name: 'Ác Mộng Của Trùm', emoji: '😈', desc: 'Hạ 1 trùm ở chế độ Ác Mộng', progress: (p) => [Math.min(p.nightmareBosses.length, 1), 1] },
