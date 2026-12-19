@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { ToolShell } from '@/components/tool-shell'
 import { GlyphPreview } from '@/components/games/doodle-duel/glyph-preview'
+import { WhatsNew } from '@/components/games/doodle-duel/whats-new'
 import type { BattleMode, BattleSettings, HandSensitivity } from '@/components/games/doodle-duel/battle'
 import { CameraOption, LensChoice, openHandCamera, probeCameras } from '@/components/games/doodle-duel/camera'
 import { DIFFICULTIES, DIFFICULTY_ORDER } from '@/lib/games/doodle-duel/bot'
@@ -383,7 +384,7 @@ export default function DoodleDuelPage() {
           <ol className="grid gap-2 sm:grid-cols-3">
             {[
               ['☝️', 'Vẽ bùa', 'Giơ 1 ngón để vẽ hình trên lá bài · ✊ nắm tay để chốt · ✌️ hai ngón để xoá. Lá bài sáng lên = đang giống. Vẽ đẹp ≥85% = Hoàn hảo, lá bài quay lại nhanh x2.'],
-              ['✊', 'Cầm & dùng', 'Món đồ hiện trong tay. Nắm tay vung lên rồi xòe để ném, chụm ngón kéo cung / bóp cò, đập xuống cho búa… ✌️ để bỏ món đang cầm. Đánh trúng liên tiếp = combo +10% mỗi đòn.'],
+              ['✊', 'Cầm & dùng', 'Món đồ hiện trong tay (vẽ xong phải chờ hồi chiêu mới vẽ tiếp). Vung mạnh về phía đối thủ để ném, chụm ngón kéo cung / bóp cò, đập xuống cho búa… ✌️ để bỏ món đang cầm. Đánh trúng liên tiếp = combo +10% mỗi đòn.'],
               ['🛡️', 'Đỡ đòn', 'Nhìn đối thủ vẽ gì trên không. Vòng đỏ = chỗ đòn sẽ bay tới — đưa khiên vào đúng đó!'],
             ].map(([icon, title, desc], i) => (
               <li key={title} className="rounded-2xl border border-border bg-surface p-3">
@@ -438,6 +439,9 @@ export default function DoodleDuelPage() {
             ))}
           </div>
         </section>
+
+        {/* Release notes */}
+        <WhatsNew />
       </div>
 
       {/* Start */}
