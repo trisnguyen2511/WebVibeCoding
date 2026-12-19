@@ -187,6 +187,11 @@ Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất
 - `nightmareBoss(spec)` (thuần): mỗi pha nâng não một bậc (Thường→Khó→Ác Mộng), máu ×`BOSS_NIGHTMARE.hp` (1,1), giữ nguyên id/bộ bài. Mở khi `records[id].wins > 0`; `BossRecord.nmWins`; hồ sơ `nightmareBosses`, thành tựu `boss-nm-1`, `boss-nm-all`.
 - Mô phỏng 24 trận/trùm, người chơi máy Ác Mộng: trùm thường 79-96% → chỉ nâng não còn 13-50%. Thử thêm máu ×1,25 + hồi chiêu ×0,9 + hồi máu → 0-33% (quá khó) nên bỏ. Bản cuối (não + máu ×1,1): bà chủ trọ 50, giám thị 13, rồng 38, giả kim 21, nữ hoàng tuyết 8, Táo Quân 17, Chị Hằng 8 (%).
 
+## Sự kiện mùa (v53)
+
+- `lib/games/doodle-duel/events.ts`: `SEASON_EVENTS` (noel 15/12–31/12, tet 20/1–25/2, trung-thu 1/9–30/9), `eventFor(date)`, `eventDaysLeft`. Mỗi sự kiện: sân, trùm gợi ý, `rules` (trọng số bài, bể phân tâm).
+- `BattleSettings.rules` mới (chỉ dùng khi không có Thử Thách Hôm Nay). Trận sự kiện tính hạng như trận thường theo độ khó đang chọn (Luyện tập → Thường).
+
 ## Cân bằng v43 (sát thương/lượt vẽ, 120 trận máy-máy: Khó, Thường, Ác Mộng)
 Trung vị món tấn công ≈ 10. Kính Laser 20.4 (≈2×; bot ngắm tia gần như hoàn hảo và ít giơ khiên) → beamDps 9→7: 16.8.
 Cầu Lửa 6.5 → tốc độ 15→17: 7.2–7.6. Thấp nhưng giữ nguyên vì có hiệu ứng bù: Mắm Tôm 3.9 (thối), Bóng Nước 3.2 (ướt),

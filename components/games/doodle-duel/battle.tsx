@@ -25,6 +25,7 @@ import {
   heldWeapon,
   Fighter,
   FighterMods,
+  MatchRules,
   START_HP,
   drawCooldownLeft,
   isPerfectDraw,
@@ -150,6 +151,8 @@ export interface BattleSettings {
   leftHanded?: boolean
   /** 🎁 Hộp Quà Bí Ẩn floats into the arena now and then (default on). */
   gifts?: boolean
+  /** Sự kiện mùa: extra match rules (deal weights, hazard pool). */
+  rules?: Partial<MatchRules>
 }
 
 /** A multiplayer match: the host runs the game, the guest mirrors it. */
@@ -649,7 +652,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           seed: daily ? daily.seed : (Date.now() & 0x7fffffff) | 0,
           hazardsEnabled: settings.hazards || !!dset?.hazards || !!forcedHazard,
           gifts: (settings.gifts !== false || !!dset?.gifts) && !tutorial,
-          rules: forcedHazard ? { ...(dset?.rules ?? {}), hazardPool: [forcedHazard], hazardGap: 0.3 } : dset?.rules,
+          rules: forcedHazard ? { ...(dset?.rules ?? {}), hazardPool: [forcedHazard], hazardGap: 0.3 } : (dset?.rules ?? settings.rules),
           boss: boss ? { fighterId: OPP, phases: bossRules(boss.spec) } : undefined,
         },
         [
