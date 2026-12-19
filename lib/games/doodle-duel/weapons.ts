@@ -112,7 +112,7 @@ export const WEAPONS: Weapon[] = [
   {
     id: 'fireball', name: 'Quả Cầu Lửa', emoji: '🔥', glyph: 'circle', category: 'attack', use: 'throw', weight: 10,
     howTo: 'Nắm tay (hoặc giữ nguyên tay) vung mạnh về phía đối thủ',
-    projectile: { damage: 15, speed: 15, gravity: 0.15, radius: 0.2 },
+    projectile: { damage: 15, speed: 17, gravity: 0.15, radius: 0.2 },
   },
   {
     id: 'dart', name: 'Phi Tiêu', emoji: '🎯', glyph: 'line-h', category: 'attack', use: 'throw', weight: 8,
@@ -151,7 +151,7 @@ export const WEAPONS: Weapon[] = [
   },
   {
     id: 'laser-glasses', name: 'Kính Laser', emoji: '🕶️', glyph: 'infinity', category: 'attack', use: 'beam', weight: 5,
-    ammo: 2400, beamDps: 9,
+    ammo: 2400, beamDps: 7,
     howTo: 'Chụm ngón (hoặc giữ chạm) để bắn tia, rê tay lên đối thủ',
   },
   {

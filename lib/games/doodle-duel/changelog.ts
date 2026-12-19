@@ -12,6 +12,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 43,
+    date: '2026-12-20',
+    title: '⚖️ Cân bằng vũ khí',
+    emoji: '⚖️',
+    items: [
+      'Mô phỏng 120 trận máy đấu máy với đủ 45 món: 🕶️ Kính Laser gây gần gấp đôi món tấn công trung bình → giảm từ 9 xuống 7 sát thương/giây.',
+      '🔥 Quả Cầu Lửa bay nhanh hơn (15 → 17 m/s) nên dễ trúng hơn — món cơ bản không còn yếu nhất.',
+    ],
+  },
+  {
     version: 42,
     date: '2026-12-20',
     title: '📜 Nhiệm vụ Tết',

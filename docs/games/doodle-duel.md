@@ -146,6 +146,12 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 điểm. Lưu `doodle-duel-trainer-v1` (lần vẽ, nhận ra, cao nhất, tổng, hoàn hảo). Sao: ★ TB ≥ 55% (≥3 lần), ★★ có
 Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất ×2 + phần còn lại, không lặp liền nhau.
 
+## Cân bằng v43 (sát thương/lượt vẽ, 120 trận máy-máy: Khó, Thường, Ác Mộng)
+Trung vị món tấn công ≈ 10. Kính Laser 20.4 (≈2×; bot ngắm tia gần như hoàn hảo và ít giơ khiên) → beamDps 9→7: 16.8.
+Cầu Lửa 6.5 → tốc độ 15→17: 7.2–7.6. Thấp nhưng giữ nguyên vì có hiệu ứng bù: Mắm Tôm 3.9 (thối), Bóng Nước 3.2 (ướt),
+Cầu Tuyết 3.9 (lạnh), Gà 3.8 (hên xui, có trứng hồi máu). Trùm sau khi chỉnh (bot Khó / Ác Mộng, 24 seed): Bà Chủ Trọ
+58/96, Giám Thị 8/88, Rồng 21/75, Giả Kim 33/96, Nữ Hoàng Tuyết 13/83, Táo Quân 29/88.
+
 ## Múa Lân (v41)
 Hazard `lion-dance` (8s): lớp DOM trong `battle.tsx` lắc qua lại (CSS keyframes; `prefers-reduced-motion` thì đứng yên),
 chạm để đuổi đi. Bot chậm ×1.1. Luật ngày `tet` bật hazard và chỉ dùng múa lân. Luyện tập có `?hazard=<id>` để thử một

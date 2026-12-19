@@ -214,6 +214,8 @@ const fighter = (s: GameState, id: string) => {
 
 /** Draw a fireball (fixed quality) and throw it straight at the other fighter; returns the hit event. */
 function fireballHit(s: GameState, from: string, to: string): Extract<GameEvent, { type: 'hit' }> {
+  // Leave a beat after the last hit so two throws never count as one volley (combo.minGapMs).
+  for (let i = 0; i < 40; i++) step(s, 16)
   const f = fighter(s, from)
   f.cards[0] = { weaponId: 'fireball', readyAt: 0 }
   f.drawReadyAt = 0
