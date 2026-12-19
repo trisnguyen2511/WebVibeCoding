@@ -12,6 +12,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 42,
+    date: '2026-12-20',
+    title: '📜 Nhiệm vụ Tết',
+    emoji: '📜',
+    items: [
+      'Thêm 4 nhiệm vụ hằng ngày: 🧨 đấu ở Phố Hoa Ngày Tết, 🐉 triệu hồi 2 lần, 🧧 vẽ 2 bao lì xì, 🏮 thắng ở Phố Tết.',
+    ],
+  },
+  {
     version: 41,
     date: '2026-12-20',
     title: 'Phân tâm mới: 🦁 Múa Lân',

@@ -17,6 +17,7 @@ import {
 import { v3 } from '@/lib/games/doodle-duel/vec'
 import { FUSIONS, LIXI_OUTCOMES, WEAPONS, getWeapon } from '@/lib/games/doodle-duel/weapons'
 import { MUTATORS } from '@/lib/games/doodle-duel/daily'
+import { HAZARDS } from '@/lib/games/doodle-duel/hazards'
 
 function newGame(seed = 11): GameState {
   const s = createGame({ seed, hazardsEnabled: false }, [
@@ -116,9 +117,21 @@ describe('doodle-duel Tết pack', () => {
     expect(seen.size).toBe(LIXI_OUTCOMES.length)
   })
 
-  it('the Tết daily mutator boosts the Tết weapons', () => {
+  it('the Tết daily mutator boosts the Tết weapons and brings the lion dance', () => {
     const m = MUTATORS.find((x) => x.id === 'tet')
+    expect(m?.hazards).toBe(true)
+    expect(m?.rules?.hazardPool).toEqual(['lion-dance'])
     expect(m?.rules?.weaponWeights?.['li-xi']).toBeGreaterThan(1)
     expect(m?.rules?.weaponWeights?.['banh-chung']).toBeGreaterThan(1)
+  })
+
+  it('the lion dance is a real hazard that comes and goes', () => {
+    const s = createGame({ seed: 2, hazardsEnabled: true, rules: { hazardPool: ['lion-dance'] } }, [
+      { id: 'p', name: 'P', avatar: '', team: 0, isBot: false },
+      { id: 'b', name: 'B', avatar: '', team: 1, isBot: true, maxHp: 9999 },
+    ])
+    const ev = run(s, COUNTDOWN_MS + DUEL_CONFIG.hazards.firstMs + HAZARDS['lion-dance'].durationMs + 200)
+    expect(ev).toContainEqual({ type: 'hazard-start', hazard: 'lion-dance' })
+    expect(ev).toContainEqual({ type: 'hazard-end', hazard: 'lion-dance' })
   })
 })

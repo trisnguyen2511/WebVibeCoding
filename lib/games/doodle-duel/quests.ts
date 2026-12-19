@@ -3,6 +3,7 @@
 
 import type { MatchMode, MatchSummary } from './achievements'
 import { hashKey } from './daily'
+import { WEAPON_BY_ID } from './weapons'
 
 export type QuestTier = 1 | 2 | 3
 
@@ -20,6 +21,8 @@ export interface QuestDef {
 const counts = (m: MatchSummary) => m.mode !== 'practice'
 const realWin = (m: MatchSummary) => m.won && counts(m)
 const hardModes: MatchMode[] = ['hard', 'nightmare', 'boss']
+const castsOf = (m: MatchSummary, ok: (id: string) => boolean) => (counts(m) ? m.weapons.filter(ok).length : 0)
+const isSummon = (id: string) => WEAPON_BY_ID[id]?.category === 'summon'
 
 export const QUESTS: QuestDef[] = [
   // ★ easy
@@ -28,12 +31,15 @@ export const QUESTS: QuestDef[] = [
   { id: 'perfect-4', emoji: '✨', text: 'Vẽ Hoàn hảo {n} lần', target: 4, tier: 1, measure: (m) => m.perfects },
   { id: 'block-4', emoji: '🛡️', text: 'Đỡ {n} đòn bằng khiên', target: 4, tier: 1, measure: (m) => m.blocks },
   { id: 'eat-2', emoji: '🍜', text: 'Ăn uống {n} lần', target: 2, tier: 1, measure: (m) => m.eats },
+  { id: 'tet-play', emoji: '🧨', text: 'Đấu {n} trận ở Phố Hoa Ngày Tết', target: 1, tier: 1, measure: (m) => (counts(m) && m.arena === 'tet' ? 1 : 0) },
+  { id: 'summon-2', emoji: '🐉', text: 'Triệu hồi {n} lần (rồng, ong, mèo…)', target: 2, tier: 1, measure: (m) => castsOf(m, isSummon) },
   // ★★ medium
   { id: 'win-3', emoji: '🏅', text: 'Thắng {n} trận', target: 3, tier: 2, measure: (m) => (realWin(m) ? 1 : 0) },
   { id: 'damage-400', emoji: '💥', text: 'Gây tổng {n} sát thương', target: 400, tier: 2, measure: (m) => (counts(m) ? m.damageDealt : 0) },
   { id: 'reflect-2', emoji: '🍳', text: 'Phản đòn {n} lần', target: 2, tier: 2, measure: (m) => m.reflects },
   { id: 'fuse-1', emoji: '⚗️', text: 'Hợp thể {n} lần', target: 1, tier: 2, measure: (m) => m.fusions ?? 0 },
   { id: 'gift-1', emoji: '🎁', text: 'Giật {n} hộp quà bí ẩn', target: 1, tier: 2, measure: (m) => m.gifts ?? 0 },
+  { id: 'lixi-2', emoji: '🧧', text: 'Vẽ {n} bao lì xì', target: 2, tier: 2, measure: (m) => castsOf(m, (id) => id === 'li-xi') },
   { id: 'combo-3', emoji: '🔥', text: 'Đạt combo x3 trong {n} trận', target: 1, tier: 2, measure: (m) => (counts(m) && m.bestCombo >= 3 ? 1 : 0) },
   { id: 'variety-6', emoji: '🧰', text: 'Dùng 6 món khác nhau trong {n} trận', target: 1, tier: 2, measure: (m) => (counts(m) && new Set(m.weapons).size >= 6 ? 1 : 0) },
   // ★★★ hard
@@ -42,6 +48,7 @@ export const QUESTS: QuestDef[] = [
   { id: 'win-healthy', emoji: '💚', text: 'Thắng {n} trận mà còn ≥ 70% máu', target: 1, tier: 3, measure: (m) => (realWin(m) && m.hpLeft >= m.maxHp * 0.7 ? 1 : 0) },
   { id: 'perfect-match', emoji: '🖋️', text: 'Vẽ 5 nét Hoàn hảo trong {n} trận', target: 1, tier: 3, measure: (m) => (counts(m) && m.perfects >= 5 ? 1 : 0) },
   { id: 'fuse-3', emoji: '🧪', text: 'Hợp thể {n} lần', target: 3, tier: 3, measure: (m) => m.fusions ?? 0 },
+  { id: 'tet-win', emoji: '🏮', text: 'Thắng {n} trận ở Phố Hoa Ngày Tết', target: 1, tier: 3, measure: (m) => (realWin(m) && m.arena === 'tet' ? 1 : 0) },
 ]
 
 export const QUEST_BY_ID: Record<string, QuestDef> = Object.fromEntries(QUESTS.map((q) => [q.id, q]))
