@@ -975,6 +975,76 @@ function Hive() {
 }
 
 /** A buzzing ball of hornets (the summoned creature). */
+/** Mèo Thần Tài: a white beckoning cat with a red collar, gold bell and a waving paw. */
+export function LuckyCat({ scale = 1 }: { scale?: number }) {
+  const paw = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    if (paw.current) paw.current.rotation.x = -0.4 + Math.sin(clock.elapsedTime * 7) * 0.6
+  })
+  return (
+    <group scale={scale}>
+      <mesh position={[0, -0.02, 0]} scale={[1, 1.05, 0.85]}>
+        <sphereGeometry args={[0.045, 16, 12]} />
+        <Mat color="#FAFAFA" rough={0.35} />
+      </mesh>
+      <mesh position={[0, 0.045, 0]}>
+        <sphereGeometry args={[0.035, 16, 12]} />
+        <Mat color="#FAFAFA" rough={0.35} />
+      </mesh>
+      {[-1, 1].map((sx) => (
+        <group key={sx}>
+          <mesh position={[sx * 0.022, 0.078, 0]} rotation={[0, 0, sx * -0.3]}>
+            <coneGeometry args={[0.012, 0.022, 4]} />
+            <Mat color="#FAFAFA" />
+          </mesh>
+          <mesh position={[sx * 0.022, 0.076, 0.004]} rotation={[0, 0, sx * -0.3]}>
+            <coneGeometry args={[0.007, 0.014, 4]} />
+            <Mat color="#FDA4AF" />
+          </mesh>
+          {/* closed happy eyes */}
+          <mesh position={[sx * 0.013, 0.05, 0.033]} rotation={[0, 0, Math.PI]}>
+            <torusGeometry args={[0.006, 0.0018, 4, 8, Math.PI]} />
+            <meshBasicMaterial color="#18181B" />
+          </mesh>
+          <mesh position={[sx * 0.022, 0.036, 0.028]}>
+            <sphereGeometry args={[0.006, 8, 6]} />
+            <meshBasicMaterial color="#FDA4AF" />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[0, 0.04, 0.035]}>
+        <sphereGeometry args={[0.0035, 6, 6]} />
+        <meshBasicMaterial color="#F43F5E" />
+      </mesh>
+      {/* red collar + gold bell */}
+      <mesh position={[0, 0.014, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.03, 0.005, 6, 20]} />
+        <Mat color="#DC2626" />
+      </mesh>
+      <mesh position={[0, 0.006, 0.032]}>
+        <sphereGeometry args={[0.009, 10, 8]} />
+        <meshStandardMaterial color="#FACC15" metalness={0.8} roughness={0.2} emissive="#CA8A04" emissiveIntensity={0.6} />
+      </mesh>
+      {/* gold coin held in front */}
+      <mesh position={[0.018, -0.03, 0.038]} rotation={[0, 0, 0.2]}>
+        <cylinderGeometry args={[0.017, 0.017, 0.004, 16]} />
+        <meshStandardMaterial color="#FACC15" metalness={0.8} roughness={0.25} emissive="#A16207" emissiveIntensity={0.5} />
+      </mesh>
+      {/* waving paw */}
+      <group ref={paw} position={[-0.035, 0.03, 0.01]}>
+        <mesh position={[0, 0.02, 0]}>
+          <capsuleGeometry args={[0.009, 0.03, 4, 8]} />
+          <Mat color="#FAFAFA" />
+        </mesh>
+      </group>
+      <mesh>
+        <sphereGeometry args={[0.08, 12, 10]} />
+        <Glow color="#FDE047" intensity={1.2} opacity={0.12} />
+      </mesh>
+    </group>
+  )
+}
+
 export function HornetSwarm({ scale = 1 }: { scale?: number }) {
   const ref = useRef<THREE.Group>(null)
   useFrame(({ clock }) => {
@@ -1301,6 +1371,8 @@ export function WeaponModel({ weaponId, variant = 'held', shieldRadius = 0.17, l
       return <BanhChung r={shieldRadius} ghost={ghost} />
     case 'li-xi':
       return <LiXi />
+    case 'lucky-cat':
+      return <LuckyCat scale={1.6} />
     case 'banh-mi':
       return <BanhMi />
     case 'milk-tea':
@@ -1424,6 +1496,7 @@ export const WEAPON_COLOR: Record<string, string> = {
   cocoa: '#B45309',
   'banh-chung': '#22C55E',
   'li-xi': '#DC2626',
+  'lucky-cat': '#FDE047',
   'fire-arrow': '#F97316',
   'steam-bomb': '#FDBA74',
   'storm-hammer': '#38BDF8',

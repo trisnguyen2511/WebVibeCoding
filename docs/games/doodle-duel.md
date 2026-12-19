@@ -146,6 +146,12 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 điểm. Lưu `doodle-duel-trainer-v1` (lần vẽ, nhận ra, cao nhất, tổng, hoàn hảo). Sao: ★ TB ≥ 55% (≥3 lần), ★★ có
 Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất ×2 + phần còn lại, không lặp liền nhau.
 
+## Mèo Thần Tài (v38)
+Triệu hồi `lucky-cat` (`creature.guardHeal`): không bắn, đứng ở `guardPoint` cạnh chủ (`config.creatures`: lệch 0.38m,
+cao 0.5m, phía trước 1.8m — vừa khung hình điện thoại dọc), hồi 3 máu mỗi 1.5s trong 10s. Đòn địch bay trúng thì mèo mất
+máu (18). Bot săn mèo như săn rồng (`creatureGoal`). Mô phỏng 40 trận: ~0.7 mèo/trận, ~16–19 máu/mèo; trận dài thêm
+49→52s (Khó) và 61→69s (Thường). Nếu chia mèo ×6 thì trận dài gấp đôi — không đưa vào luật ngày.
+
 ## Phố Hoa Ngày Tết (v37)
 Arena `tet`: `Tet()` trong `arena-props.tsx` — phố cổ (`OldQuarter`), mai vàng (dùng lại `PhuongTree` với `palette`),
 câu đối, bánh chưng, pháo hoa trên trời (`SkyFireworks`, 4 chùm luân phiên). Nhạc "Xuân đã về" 118 bpm.

@@ -1018,11 +1018,19 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           sfx.chicken()
           floatAt(`🐔 ${e.label}`, add(e.pos, v3(0, 0.6, 0)), '#FAFAFA', 20)
           break
-        case 'summon':
+        case 'summon': {
           sfx.cast()
-          if (e.ownerId === ME) pushToast('🐉 Rồng giấy xuất kích!', 'good')
+          const cw = rt.state.creatures.find((c) => c.id === e.creatureId)?.weaponId
+          if (cw === 'lucky-cat') {
+            if (e.ownerId === ME) pushToast('🐱 Mèo Thần Tài vẫy tay — hồi máu dần cho bạn!', 'good')
+            else pushToast('🐱 Đối thủ có Mèo Thần Tài hồi máu — ném trúng để hạ nó!', 'bad')
+          } else if (cw === 'hornets') {
+            if (e.ownerId === ME) pushToast('🐝 Bầy ong xuất kích!', 'good')
+            else pushToast('🐝 Đối thủ thả ong — ném trúng tổ để giải tán!', 'bad')
+          } else if (e.ownerId === ME) pushToast('🐉 Rồng giấy xuất kích!', 'good')
           else pushToast('🐉 Đối thủ thả rồng — ném trúng để hạ nó!', 'bad')
           break
+        }
         case 'burst':
           sfx.hit()
           spawnBurst(rt, e.pos, '#F472B6', now, { count: 36, speed: 3, ring: true })
@@ -1056,7 +1064,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
         case 'creature-down':
           spawnBurst(rt, e.pos, '#FBBF24', now, { count: 34, speed: 3 })
-          floatAt('💥 Rồng rụng!', e.pos, '#FBBF24', 22)
+          floatAt(e.weaponId === 'lucky-cat' ? '💥 Mèo chạy mất!' : e.weaponId === 'hornets' ? '💥 Ong tan đàn!' : '💥 Rồng rụng!', e.pos, '#FBBF24', 22)
           break
         case 'beam-hit':
           if (e.targetId === ME) {
