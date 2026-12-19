@@ -12,6 +12,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 12,
+    date: '2026-12-20',
+    title: 'Biểu cảm khi đấu online',
+    emoji: '🤝',
+    items: [
+      'Bấm 💬 cạnh huy hiệu kết nối để gửi nhanh: 👋 Chào, 😂 Haha, 😱 Ối dồi ôi, 🔥 Gắt, 🤝 GG, 😴 Nhanh lên coi.',
+      'Đối thủ thấy bong bóng thoại ngay trên đầu nhân vật; mỗi 1,5 giây gửi được một lần.',
+    ],
+  },
+  {
     version: 11,
     date: '2026-12-20',
     title: 'Mỗi đối thủ một tính cách',
