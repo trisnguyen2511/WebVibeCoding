@@ -43,6 +43,18 @@ import {
 } from '@/lib/games/doodle-duel/engine'
 import { GlyphId } from '@/lib/games/doodle-duel/glyphs'
 import { HAZARDS, HAZARD_IDS, HazardId } from '@/lib/games/doodle-duel/hazards'
+import {
+  DRILL_BOT_HP,
+  DRILL_MS,
+  DRILL_PLAYER_HP,
+  DRILL_RAMP_AT,
+  DrillScore,
+  botDrillDeck,
+  drillAccuracy,
+  drillPoints,
+  drillStars,
+  playerDrillDeck,
+} from '@/lib/games/doodle-duel/drill'
 import { AirPen, AirPenFrame } from '@/lib/games/doodle-duel/air-pen'
 import type { DailySetup } from '@/lib/games/doodle-duel/daily'
 import {
@@ -179,6 +191,14 @@ interface BattleProps {
   boss?: BossMatchSession | null
   /** Hướng dẫn chơi: practice against the dummy with guided steps. */
   tutorial?: boolean
+  /** Tập Đỡ Đòn: a timed shields-only drill. */
+  drill?: DrillSession | null
+}
+
+/** Tập Đỡ Đòn: the lobby's best, and where the score goes (returns true for a new best). */
+export interface DrillSession {
+  best: number
+  onFinish: (score: DrillScore) => boolean
 }
 
 /** Đấu Trùm: which boss, and where to report the result (phase = furthest phase reached, 0-based). */
@@ -262,6 +282,8 @@ interface Hud {
   opp: HudFighter
   hazard: HazardId | null
   hazardLeft: number
+  /** Timed matches: ms left (null = no clock). */
+  timeLeft: number | null
   bowCharge: number
   eatProgress: number
   /** Live guess of what you're drawing right now. */
@@ -326,6 +348,7 @@ function snapshot(rt: Runtime, match: Hud['match'], handPose: Hud['handPose'] = 
     opp: snapshotFighter(state, OPP),
     hazard: state.hazard?.id ?? null,
     hazardLeft: state.hazard ? Math.max(0, state.hazard.endsAt - state.time) : 0,
+    timeLeft: state.endsAt !== null && state.phase === 'fight' ? Math.max(0, state.endsAt - state.time) : null,
     bowCharge: rt.bowCharge,
     eatProgress: rt.eatProgress,
     match,
@@ -398,7 +421,7 @@ function lookFor(mode: BattleMode): OpponentLook {
   return mode === 'practice' ? 'dummy' : DIFFICULTIES[mode].look
 }
 
-export function Battle({ settings, stream, mirrored, onExit, onRematch, net = null, tower = null, daily = null, boss = null, tutorial = false }: BattleProps) {
+export function Battle({ settings, stream, mirrored, onExit, onRematch, net = null, tower = null, daily = null, boss = null, tutorial = false, drill = null }: BattleProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const inkRef = useRef<HTMLCanvasElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -539,6 +562,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   }
   const [hurtKey, setHurtKey] = useState(0)
   const [result, setResult] = useState<'win' | 'lose' | null>(null)
+  // Tập Đỡ Đòn: running tally + the final score shown on the result card.
+  const drillRef = useRef<DrillScore & { ramped: boolean; sent: boolean }>({ blocks: 0, reflects: 0, hits: 0, ramped: false, sent: false })
+  const [drillResult, setDrillResult] = useState<{ score: DrillScore; newBest: boolean } | null>(null)
   const reportRef = useRef<MatchReport>(emptyReport())
   const [report, setReport] = useState<MatchReport | null>(null)
   const musicRef = useRef<MusicPlayer | null>(null)
@@ -594,6 +620,11 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         { id: OPP, name: guest.name, avatar: guest.avatar, team: 1, isBot: false },
       ])
       state = net.role === 'host' ? hostView : mirrorState(hostView)
+    } else if (drill) {
+      state = createGame({ seed: (Date.now() & 0x7fffffff) | 0, hazardsEnabled: false, gifts: false, timeLimitMs: DRILL_MS }, [
+        { id: ME, name: 'Bạn', avatar: '🫵', team: 0, isBot: false, maxHp: DRILL_PLAYER_HP, deck: playerDrillDeck() },
+        { id: OPP, name: 'Bù Nhìn Ném Đồ', avatar: '🎯', team: 1, isBot: true, maxHp: DRILL_BOT_HP, deck: botDrillDeck() },
+      ])
     } else {
       const dset = daily?.setup
       // Practice only: ?hazard=lion-dance makes that hazard come back again and again (to try it out).
@@ -631,7 +662,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       )
     }
     // Practice only: ?cards=fireworks,non-la,… (or the picked practice deck) deals those cards first.
-    const forced = practice ? new URLSearchParams(window.location.search).get('cards') ?? (settings.practiceDeck?.length ? settings.practiceDeck.join(',') : null) : null
+    const forced = practice && !drill ? new URLSearchParams(window.location.search).get('cards') ?? (settings.practiceDeck?.length ? settings.practiceDeck.join(',') : null) : null
     if (forced) {
       const me = getFighter(state, ME)
       forced.split(',').filter((id) => WEAPON_IDS.has(id)).slice(0, me?.cards.length ?? 0).forEach((id, i) => {
@@ -641,7 +672,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     const rt = createRuntime(state, net ? 'rival' : boss ? boss.spec.look : lookFor(settings.mode))
     rt.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     rtRef.current = rt
-    botRef.current = practice || net ? null : new BotBrain(OPP, boss ? boss.spec.phases[0].brain : (settings.mode as Difficulty))
+    botRef.current = drill ? new BotBrain(OPP, 'normal') : practice || net ? null : new BotBrain(OPP, boss ? boss.spec.phases[0].brain : (settings.mode as Difficulty))
     controllerRef.current = new HandController()
     collectorRef.current = new StrokeCollector()
     netInboxRef.current = []
@@ -653,6 +684,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     setReport(null)
     setHud(snapshot(rt, null))
     setResult(null)
+    drillRef.current = { blocks: 0, reflects: 0, hits: 0, ramped: false, sent: false }
+    setDrillResult(null)
     matchLogRef.current = { startedAt: 0, perfects: 0, bestCombo: 0, weapons: [], eats: 0, fusions: 0, gifts: 0, recorded: false }
     setUnlocks([])
     setQuestsDone({ list: [], all: false, streak: 0 })
@@ -670,7 +703,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         text: boss.rush ? `👑 Trùm ${boss.rush.stage + 1}/${boss.rush.stages}: ${boss.spec.name}` : `${boss.spec.name} · ${boss.spec.phases[0].title}`,
         key: performance.now(),
       })
-  }, [settings, pushToast, net, tower, daily, boss, tutorial])
+    if (drill) setBanner({ emoji: '🛡️', text: 'Tập Đỡ Đòn · 60 giây — chỉ có khiên, đỡ càng nhiều càng tốt!', key: performance.now() })
+  }, [settings, pushToast, net, tower, daily, boss, tutorial, drill])
 
   // ── arena music: plays while a match is on, fades out at the result ──
   useEffect(() => {
@@ -785,6 +819,14 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const handleEvents = useCallback((events: GameEvent[], now: number) => {
     if (net?.role === 'host') netOutEventsRef.current.push(...eventsForGuest(events))
     reportEvents(reportRef.current, events, ME)
+    if (drill) {
+      const d = drillRef.current
+      for (const e of events) {
+        if (e.type === 'blocked' && e.targetId === ME) d.blocks++
+        else if ((e.type === 'reflected' && e.targetId === ME) || (e.type === 'caught' && e.fighterId === ME)) d.reflects++
+        else if (e.type === 'hit' && e.targetId === ME && e.ownerId !== ME) d.hits++
+      }
+    }
     if (tutorial) {
       const next = advanceTutorial(tutRef.current, events, ME, OPP)
       if (next !== tutRef.current) {
@@ -1121,7 +1163,25 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           if (f && e.fighterId === OPP) spawnBurst(rt, f.body, '#A78BFA', now, { count: 60, speed: 4, ring: true })
           break
         }
+        case 'time-up':
+          setBanner({ emoji: '⏱️', text: 'Hết giờ!', key: now })
+          break
         case 'game-over': {
+          if (drill) {
+            // Tập Đỡ Đòn ends on the clock: show the score, skip quests / rank / profile.
+            const d = drillRef.current
+            if (!d.sent) {
+              d.sent = true
+              const score: DrillScore = { blocks: d.blocks, reflects: d.reflects, hits: d.hits }
+              const newBest = drill.onFinish(score)
+              window.setTimeout(() => {
+                sfx.win()
+                setDrillResult({ score, newBest })
+                setResult('win')
+              }, 900)
+            }
+            break
+          }
           const won = e.winnerTeam === 0
           say(won ? 'lose' : 'win', 1, true)
           const log = matchLogRef.current
@@ -1204,7 +1264,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
       }
     }
-  }, [floatAt, pushToast, glove.ink, net, tower, daily, boss, settings.mode, say, tutorial, goTutorialStep, showEmote, arenaId])
+  }, [floatAt, pushToast, glove.ink, net, tower, daily, boss, settings.mode, say, tutorial, goTutorialStep, showEmote, arenaId, drill])
 
   // ── a finished drawing → recognise → weapon in hand ────────
   const finishDrawing = useCallback((points: StrokePoint[], now: number) => {
@@ -1629,6 +1689,12 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     // 5. Simulate (briefly in slow motion after a big moment).
     const simDt = now < slowUntilRef.current ? dt * HIT_STOP_SCALE : dt
     const events = step(state, simDt)
+    // Tập Đỡ Đòn: halfway through, the thrower speeds up.
+    if (drill && !drillRef.current.ramped && state.endsAt !== null && state.phase === 'fight' && state.time >= state.endsAt - DRILL_MS * (1 - DRILL_RAMP_AT)) {
+      drillRef.current.ramped = true
+      botRef.current?.setDifficulty('hard')
+      setBanner({ emoji: '⚡', text: 'Tăng tốc! Bù nhìn ném nhanh hơn', key: now })
+    }
     if (botRef.current) events.push(...botRef.current.update(state, simDt))
     if (tutorial && state.phase === 'fight') events.push(...tutorialTick(now))
     // The guest only predicts motion between snapshots; what happened comes from the host.
@@ -1939,6 +2005,16 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               {!oppIntent && oppHeld && (
                 <span className="rounded-full border border-white/15 bg-black/55 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md">
                   {oppHeld.category === 'defense' ? '🛡️ Đang cầm' : '⚠️ Sắp dùng'}: {oppHeld.emoji} {oppHeld.name}
+                </span>
+              )}
+              {hud.timeLeft !== null && (
+                <span className="rounded-full border border-accent-soft/50 bg-accent/30 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md">
+                  ⏱️ <span className="font-mono">{Math.ceil(hud.timeLeft / 1000)}s</span>
+                  {drill && (
+                    <span className="ml-1.5 font-mono text-white/70">
+                      🛡️{drillRef.current.blocks + drillRef.current.reflects} · 💥{drillRef.current.hits}
+                    </span>
+                  )}
                 </span>
               )}
               {hud.hazard && (
@@ -2279,6 +2355,30 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       {result && (
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 p-5 backdrop-blur-sm" onPointerDown={(e) => e.stopPropagation()}>
           <div className="max-h-[92vh] w-full max-w-sm animate-pop-in overflow-y-auto rounded-3xl border border-accent-soft/40 bg-[#0F0F1A]/95 p-6 text-center shadow-[0_0_60px_rgba(124,58,237,0.35)]">
+            {drill && drillResult ? (
+              <>
+                <div className="text-6xl">🛡️</div>
+                <h2 className="mt-2 font-display text-2xl font-bold">HẾT GIỜ!</h2>
+                <div className="mt-1 text-3xl tracking-widest">
+                  {[0, 1, 2].map((i) => (
+                    <span key={i} className={i < drillStars(drillResult.score) ? '' : 'opacity-25 grayscale'}>⭐</span>
+                  ))}
+                </div>
+                <p className="mt-1 font-mono text-4xl font-bold text-accent-soft">{drillPoints(drillResult.score)} điểm</p>
+                <p className="text-sm text-white/60">
+                  {drillResult.newBest ? '🎉 Kỷ lục mới!' : `Kỷ lục: ${Math.max(drill.best, drillPoints(drillResult.score))} điểm`}
+                </p>
+                <div className="mt-4 grid grid-cols-3 gap-2 text-left">
+                  <Stat label="Đỡ được" value={drillResult.score.blocks} />
+                  <Stat label="Phản / hút" value={drillResult.score.reflects} />
+                  <Stat label="Bị trúng" value={drillResult.score.hits} />
+                </div>
+                <p className="mt-2 text-[11px] text-white/50">
+                  Chặn {Math.round(drillAccuracy(drillResult.score) * 100)}% số đòn · đỡ +1 điểm, phản đòn / hút dính +2 điểm
+                </p>
+              </>
+            ) : (
+              <>
             <div className="text-6xl">{result === 'win' ? '🏆' : '💀'}</div>
             <h2 className="mt-2 font-display text-2xl font-bold">{result === 'win' ? 'CHIẾN THẮNG!' : 'THUA RỒI…'}</h2>
             <p className="mt-1 text-sm text-white/60">
@@ -2299,6 +2399,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 <Stat label="Phản đòn" value={meStats.reflects} />
                 <Stat label="Nét đẹp TB" value={`${meStats.casts ? Math.round((meStats.qualitySum / meStats.casts) * 100) : 0}%`} />
               </div>
+            )}
+              </>
             )}
             {report && !tutorial && <MatchReportPanel report={report} oppName={hud?.opp.name ?? 'Đối thủ'} />}
             {rankResult && <RankResultLine r={rankResult} />}

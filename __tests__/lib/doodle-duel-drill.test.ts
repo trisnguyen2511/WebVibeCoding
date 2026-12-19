@@ -1,0 +1,99 @@
+import { COUNTDOWN_MS, GameEvent, createGame, dealWeaponId, getFighter, step } from '@/lib/games/doodle-duel/engine'
+import { BotBrain } from '@/lib/games/doodle-duel/bot'
+import { getWeapon } from '@/lib/games/doodle-duel/weapons'
+import {
+  DRILL_BOT_HP,
+  DRILL_MS,
+  DRILL_PLAYER_HP,
+  botDrillDeck,
+  drillAccuracy,
+  drillPoints,
+  drillStars,
+  emptyDrillRecord,
+  parseDrillRecord,
+  playerDrillDeck,
+  recordDrill,
+} from '@/lib/games/doodle-duel/drill'
+
+function drillGame(seed = 1) {
+  const s = createGame({ seed, hazardsEnabled: false, timeLimitMs: DRILL_MS }, [
+    { id: 'p', name: 'P', avatar: '', team: 0, isBot: false, maxHp: DRILL_PLAYER_HP, deck: playerDrillDeck() },
+    { id: 'b', name: 'B', avatar: '', team: 1, isBot: true, maxHp: DRILL_BOT_HP, deck: botDrillDeck() },
+  ])
+  return s
+}
+
+describe('doodle-duel Tập Đỡ Đòn', () => {
+  it('timed matches end when the clock runs out; the healthier side wins', () => {
+    const s = createGame({ seed: 3, hazardsEnabled: false, timeLimitMs: 5000 }, [
+      { id: 'p', name: 'P', avatar: '', team: 0, isBot: false },
+      { id: 'b', name: 'B', avatar: '', team: 1, isBot: true },
+    ])
+    const ev: GameEvent[] = []
+    getFighter(s, 'b')!.hp = 50
+    for (let t = 0; t < COUNTDOWN_MS + 5100; t += 50) ev.push(...step(s, 50))
+    expect(s.phase).toBe('over')
+    expect(ev).toContainEqual({ type: 'time-up' })
+    expect(ev).toContainEqual({ type: 'game-over', winnerTeam: 0 })
+    // Untimed games never time out.
+    const u = createGame({ seed: 3, hazardsEnabled: false }, [
+      { id: 'p', name: 'P', avatar: '', team: 0, isBot: false },
+      { id: 'b', name: 'B', avatar: '', team: 1, isBot: true },
+    ])
+    for (let t = 0; t < 200000; t += 500) step(u, 500)
+    expect(u.phase).toBe('fight')
+  })
+
+  it('a timed draw has no winner', () => {
+    const s = createGame({ seed: 3, hazardsEnabled: false, timeLimitMs: 1000 }, [
+      { id: 'p', name: 'P', avatar: '', team: 0, isBot: false },
+      { id: 'b', name: 'B', avatar: '', team: 1, isBot: true },
+    ])
+    const ev: GameEvent[] = []
+    for (let t = 0; t < COUNTDOWN_MS + 1200; t += 50) ev.push(...step(s, 50))
+    expect(ev).toContainEqual({ type: 'game-over', winnerTeam: null })
+  })
+
+  it('you are only dealt shields; the thrower only plain attacks', () => {
+    const s = drillGame()
+    const p = getFighter(s, 'p')!
+    const b = getFighter(s, 'b')!
+    for (const c of p.cards) expect(getWeapon(c.weaponId).category).toBe('defense')
+    for (let i = 0; i < 200; i++) {
+      expect(getWeapon(dealWeaponId(s, p, i % 4)).category).toBe('defense')
+      const w = getWeapon(dealWeaponId(s, b, i % 4))
+      expect(w.category).toBe('attack')
+      expect(w.use).not.toBe('beam')
+    }
+  })
+
+  it('the thrower keeps attacking for the whole minute and nobody is knocked out', () => {
+    const s = drillGame(7)
+    const bot = new BotBrain('b', 'normal')
+    let attacks = 0
+    for (let t = 0; t < COUNTDOWN_MS + DRILL_MS + 200 && s.phase !== 'over'; t += 50) {
+      const ev = [...step(s, 50), ...bot.update(s, 50)]
+      attacks += ev.filter((e) => e.type === 'cast').length
+    }
+    expect(s.phase).toBe('over')
+    expect(attacks).toBeGreaterThan(8)
+    expect(getFighter(s, 'p')!.hp).toBeGreaterThan(0)
+  })
+
+  it('scoring, stars and the record', () => {
+    const sc = { blocks: 10, reflects: 2, hits: 3 }
+    expect(drillPoints(sc)).toBe(14)
+    expect(drillAccuracy(sc)).toBeCloseTo(12 / 15)
+    expect(drillStars(sc)).toBe(2)
+    expect(drillStars({ blocks: 3, reflects: 0, hits: 0 })).toBe(0) // too few attempts
+    expect(drillStars({ blocks: 18, reflects: 1, hits: 1 })).toBe(3)
+    const r1 = recordDrill(emptyDrillRecord(), sc)
+    expect(r1.newBest).toBe(true)
+    const r2 = recordDrill(r1.record, { blocks: 1, reflects: 0, hits: 9 })
+    expect(r2.newBest).toBe(false)
+    expect(r2.record).toEqual({ tries: 2, bestPoints: 14, bestStars: 2 })
+    expect(parseDrillRecord(JSON.stringify(r2.record))).toEqual(r2.record)
+    expect(parseDrillRecord('{bad')).toEqual(emptyDrillRecord())
+    expect(parseDrillRecord(JSON.stringify({ tries: -3, bestPoints: 'x', bestStars: 9 }))).toEqual({ tries: 0, bestPoints: 0, bestStars: 3 })
+  })
+})

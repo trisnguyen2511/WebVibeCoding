@@ -6,7 +6,8 @@ import { GlyphPreview } from '@/components/games/doodle-duel/glyph-preview'
 import { WhatsNew } from '@/components/games/doodle-duel/whats-new'
 import { AchievementBoard } from '@/components/games/doodle-duel/achievement-board'
 import { ACHIEVEMENT_BY_ID, PROFILE_KEY, Profile, emptyProfile, parseProfile } from '@/lib/games/doodle-duel/achievements'
-import type { BattleMode, BattleSettings, BossMatchSession, DailyMatchSession, HandSensitivity, NetSession, TowerFloorSession } from '@/components/games/doodle-duel/battle'
+import { DRILL_KEY, DRILL_MS, DrillRecord, emptyDrillRecord, parseDrillRecord, recordDrill } from '@/lib/games/doodle-duel/drill'
+import type { BattleMode, BattleSettings, BossMatchSession, DailyMatchSession, DrillSession, HandSensitivity, NetSession, TowerFloorSession } from '@/components/games/doodle-duel/battle'
 import { DailyCard } from '@/components/games/doodle-duel/daily-card'
 import { RankCard } from '@/components/games/doodle-duel/rank-card'
 import { QuestBoard } from '@/components/games/doodle-duel/quest-board'
@@ -108,6 +109,7 @@ interface Session {
   daily?: DailyMatchSession | null
   boss?: BossMatchSession | null
   tutorial?: boolean
+  drill?: DrillSession | null
 }
 
 /** Camera + sensors opened from a tap, ready to start a match with. */
@@ -527,6 +529,55 @@ export default function DoodleDuelPage() {
     launchRush(p, newRush())
   }
 
+  // ── Tập Đỡ Đòn ──
+  const [drillMode, setDrillMode] = useState(false)
+  const [drillRec, setDrillRec] = useState<DrillRecord>(emptyDrillRecord)
+  useEffect(() => {
+    if (session) return
+    try {
+      setDrillRec(parseDrillRecord(localStorage.getItem(DRILL_KEY)))
+    } catch {
+      /* storage off */
+    }
+  }, [session])
+  const startDrill = async () => {
+    const p = await prepare()
+    const best = drillRec.bestPoints
+    setSession({
+      key: Date.now(),
+      stream: p.stream,
+      mirrored: p.mirrored,
+      net: null,
+      drill: {
+        best,
+        onFinish: (score) => {
+          try {
+            const r = recordDrill(parseDrillRecord(localStorage.getItem(DRILL_KEY)), score)
+            localStorage.setItem(DRILL_KEY, JSON.stringify(r.record))
+            return r.newBest
+          } catch {
+            return false
+          }
+        },
+      },
+      settings: {
+        mode: 'practice',
+        hazards: false,
+        useHand: !!p.stream,
+        useGyro: p.gyro,
+        sound: s.sound,
+        music: s.music !== false,
+        glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
+        arena: s.arena,
+        lens: p.lens,
+        sensitivity: s.sensitivity,
+        notice: p.notice,
+        leftHanded: s.leftHanded,
+        gifts: false,
+      },
+    })
+  }
+
   // ── Luyện Vẽ ──
   const [trainerOpen, setTrainerOpen] = useState(false)
 
@@ -677,6 +728,7 @@ export default function DoodleDuelPage() {
           daily={session.daily ?? null}
           boss={session.boss ?? null}
           tutorial={session.tutorial ?? false}
+          drill={session.drill ?? null}
         />
       </ToolShell>
     )
@@ -783,19 +835,20 @@ export default function DoodleDuelPage() {
           <h3 className="mb-2 font-display text-sm font-semibold text-fg">Chọn đối thủ</h3>
           <RankCard
             rank={rank}
-            mode={online ? 'online' : !towerMode && !rushMode && !dailyMode && !bossPick && isRankedMode(s.mode) ? s.mode : null}
+            mode={online ? 'online' : !towerMode && !rushMode && !drillMode && !dailyMode && !bossPick && isRankedMode(s.mode) ? s.mode : null}
             onPickSuggested={(d) => {
               update({ mode: d })
               setOnline(false)
               setTowerMode(false)
               setRushMode(false)
+              setDrillMode(false)
               setDailyMode(false)
               setBossPick(null)
             }}
           />
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {modes.map((m) => {
-              const active = s.mode === m.id && !online && !towerMode && !rushMode && !dailyMode && !bossPick
+              const active = s.mode === m.id && !online && !towerMode && !rushMode && !drillMode && !dailyMode && !bossPick
               return (
                 <button
                   key={m.id}
@@ -804,6 +857,7 @@ export default function DoodleDuelPage() {
                     setOnline(false)
                     setTowerMode(false)
                     setRushMode(false)
+                    setDrillMode(false)
                     setDailyMode(false)
                     setBossPick(null)
                   }}
@@ -819,7 +873,7 @@ export default function DoodleDuelPage() {
               )
             })}
           </div>
-          {s.mode === 'practice' && !online && !towerMode && !rushMode && !dailyMode && !bossPick && (
+          {s.mode === 'practice' && !online && !towerMode && !rushMode && !drillMode && !dailyMode && !bossPick && (
             <PracticeDeck deck={s.practiceDeck} onChange={(practiceDeck) => update({ practiceDeck })} />
           )}
           <BossCards
@@ -830,6 +884,7 @@ export default function DoodleDuelPage() {
               setDailyMode(false)
               setTowerMode(false)
               setRushMode(false)
+              setDrillMode(false)
               setOnline(false)
             }}
           />
@@ -843,6 +898,7 @@ export default function DoodleDuelPage() {
                 setDailyMode(true)
                 setTowerMode(false)
                 setRushMode(false)
+                setDrillMode(false)
                 setOnline(false)
               }}
             />
@@ -851,6 +907,7 @@ export default function DoodleDuelPage() {
             onClick={() => {
               setTowerMode(true)
               setRushMode(false)
+              setDrillMode(false)
               setOnline(false)
               setDailyMode(false)
               setBossPick(null)
@@ -871,7 +928,31 @@ export default function DoodleDuelPage() {
           </button>
           <button
             onClick={() => {
+              setDrillMode(true)
+              setRushMode(false)
+              setTowerMode(false)
+              setOnline(false)
+              setDailyMode(false)
+              setBossPick(null)
+            }}
+            className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
+              drillMode ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
+            }`}
+          >
+            <span className="text-3xl">🛡️</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-semibold text-fg">Tập Đỡ Đòn</span>
+              <span className={`block text-[11px] ${drillMode ? 'text-accent-soft' : 'text-muted'}`}>
+                {DRILL_MS / 1000} giây · bù nhìn chỉ ném, bạn chỉ có khiên · kỷ lục <span className="font-mono">{drillRec.bestPoints}</span> điểm
+                {drillRec.bestStars > 0 && <span> · {'⭐'.repeat(drillRec.bestStars)}</span>}
+              </span>
+            </span>
+            <span className="rounded-full bg-accent px-2 py-0.5 font-mono text-[9px] font-bold text-white">MỚI</span>
+          </button>
+          <button
+            onClick={() => {
               setRushMode(true)
+              setDrillMode(false)
               setTowerMode(false)
               setOnline(false)
               setDailyMode(false)
@@ -904,6 +985,7 @@ export default function DoodleDuelPage() {
               setOnline(true)
               setTowerMode(false)
               setRushMode(false)
+              setDrillMode(false)
               setDailyMode(false)
               setBossPick(null)
             }}
@@ -1261,6 +1343,14 @@ export default function DoodleDuelPage() {
               className="w-full rounded-2xl bg-accent py-3.5 font-display text-base font-bold text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
             >
               {starting ? 'Đang mở camera…' : `📅 VÀO THỬ THÁCH — ${DIFFICULTIES[challenge.difficulty].botName}`}
+            </button>
+          ) : drillMode && !online ? (
+            <button
+              onClick={startDrill}
+              disabled={starting}
+              className="w-full rounded-2xl bg-accent py-3.5 font-display text-base font-bold text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
+            >
+              {starting ? 'Đang mở camera…' : '🛡️ BẮT ĐẦU TẬP ĐỠ ĐÒN'}
             </button>
           ) : rushMode && !online ? (
             <button

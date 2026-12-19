@@ -209,6 +209,8 @@ export interface GameState {
   time: number
   phase: GamePhase
   countdownEndsAt: number
+  /** Timed matches (Tập Đỡ Đòn): the game ends at this time; null = until a knockout. */
+  endsAt: number | null
   fighters: Fighter[]
   projectiles: Projectile[]
   creatures: Creature[]
@@ -307,6 +309,7 @@ export type GameEvent =
   | { type: 'hazard-start'; hazard: HazardId }
   | { type: 'hazard-end'; hazard: HazardId }
   | { type: 'ko'; fighterId: string }
+  | { type: 'time-up' }
   | { type: 'game-over'; winnerTeam: number | null }
 
 export interface FighterSpec {
@@ -332,6 +335,8 @@ export interface CreateGameOptions {
   pvp?: boolean
   rules?: Partial<MatchRules>
   boss?: { fighterId: string; phases: BossPhaseRule[] }
+  /** Ends the fight after this long (ms after the countdown); the healthier team (by HP share) wins. */
+  timeLimitMs?: number
   /** 🎁 Hộp Quà Bí Ẩn appears now and then. */
   gifts?: boolean
 }
@@ -376,6 +381,7 @@ export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameS
     time: 0,
     phase: 'countdown',
     countdownEndsAt: COUNTDOWN_MS,
+    endsAt: opts.timeLimitMs ? COUNTDOWN_MS + opts.timeLimitMs : null,
     fighters: [],
     projectiles: [],
     creatures: [],
@@ -1426,7 +1432,18 @@ export function step(state: GameState, dtMs: number): GameEvent[] {
   if ((state.phase as GamePhase) !== 'over') events.push(...stepBoss(state))
   if ((state.phase as GamePhase) !== 'over') events.push(...stepGifts(state))
   events.push(...stepHazards(state))
+  if ((state.phase as GamePhase) === 'fight' && state.endsAt !== null && state.time >= state.endsAt) events.push(...timeUp(state))
   return events
+}
+
+/** Time's up: the team with the bigger share of its HP left wins (a tie is a draw). */
+function timeUp(state: GameState): GameEvent[] {
+  const share = new Map<number, number>()
+  for (const f of state.fighters) share.set(f.team, Math.max(share.get(f.team) ?? 0, f.maxHp ? f.hp / f.maxHp : 0))
+  const ranked = Array.from(share.entries()).sort((a, b) => b[1] - a[1])
+  state.phase = 'over'
+  state.winnerTeam = ranked.length && (ranked.length === 1 || ranked[0][1] > ranked[1][1]) ? ranked[0][0] : null
+  return [{ type: 'time-up' }, { type: 'game-over', winnerTeam: state.winnerTeam }]
 }
 
 export function setIntent(state: GameState, fighterId: string, intent: Intent | null) {
