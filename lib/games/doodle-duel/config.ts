@@ -120,6 +120,8 @@ export const DUEL_CONFIG = {
   chill: { spin: 2.2, cooldown: 1.25 },
   /** Mèo Thần Tài: where it sits relative to its owner (m) — in view on a portrait phone, aside enough that thin shots fly past. */
   creatures: { guardSide: 0.38, guardUp: 0.5, guardAhead: 1.8 },
+  /** Đèn Ông Sao: how it bounces off a shield (m/s up, share of speed sent back) and how long it may float away. */
+  lantern: { bounceUp: 2.5, bounceBack: 0.35, returnMs: 2200 },
   /** Bao Lì Xì outcomes (see LIXI_OUTCOMES). */
   liXi: { fusionQuality: 0.8, jackpotHeal: 20, hasteMs: 7000, regenMs: 4000, emptyHeal: 2 },
   spicyDamage: 1.3,

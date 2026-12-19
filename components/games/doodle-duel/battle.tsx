@@ -1113,6 +1113,11 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             controllerRef.current.reset()
           }
           break
+        case 'bounced':
+          sfx.block()
+          spawnBurst(rt, e.pos, '#FDE68A', now, { count: 14, speed: 2 })
+          floatAt(e.targetId === ME ? '🌟 Đèn nảy lại — đỡ tiếp!' : '🌟 Nảy lại!', add(e.pos, v3(0, 0.2, 0)), '#FDE68A', 24)
+          break
         case 'pierced':
           sfx.hit()
           spawnBurst(rt, e.pos, '#E5E7EB', now, { count: 18, speed: 2.4 })

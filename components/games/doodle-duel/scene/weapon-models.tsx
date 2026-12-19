@@ -1275,6 +1275,110 @@ function LauThai() {
   )
 }
 
+/** Đèn Ông Sao: a red five-pointed star lantern glowing from a candle inside, on a bamboo stick, gently spinning. */
+function StarLantern({ scale = 1 }: { scale?: number }) {
+  const spin = useRef<THREE.Group>(null)
+  const geo = useMemo(() => {
+    const g = new THREE.ExtrudeGeometry(starShape(0.075, 0.034), { depth: 0.028, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.006, bevelSegments: 1 })
+    g.center()
+    return g
+  }, [])
+  useFrame(({ clock }) => {
+    if (spin.current) spin.current.rotation.y = Math.sin(clock.elapsedTime * 2.2) * 0.6
+  })
+  return (
+    <group scale={scale}>
+      <group ref={spin}>
+        <mesh geometry={geo}>
+          <meshStandardMaterial color="#EF4444" emissive="#F97316" emissiveIntensity={1.1} roughness={0.35} transparent opacity={0.92} toneMapped={false} />
+        </mesh>
+        <mesh>
+          <sphereGeometry args={[0.022, 12, 10]} />
+          <Glow color="#FDE68A" intensity={4} />
+        </mesh>
+        {/* yellow tassels on the two lower points */}
+        {[-1, 1].map((sx) => (
+          <mesh key={sx} position={[sx * 0.045, -0.075, 0]}>
+            <coneGeometry args={[0.008, 0.035, 6]} />
+            <Glow color="#FACC15" intensity={1.4} />
+          </mesh>
+        ))}
+      </group>
+      <mesh position={[0, -0.1, 0.03]} rotation={[0.5, 0, 0]}>
+        <cylinderGeometry args={[0.004, 0.004, 0.11, 6]} />
+        <Mat color="#A16207" rough={0.8} />
+      </mesh>
+    </group>
+  )
+}
+
+/** Bánh trung thu: a golden-brown mooncake with a pressed flower pattern. */
+function MoonCake({ scale = 1 }: { scale?: number }) {
+  return (
+    <group scale={scale}>
+      <mesh rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.04, 0.04, 0.024, 16]} />
+        <Mat color="#B45309" rough={0.7} />
+      </mesh>
+      <mesh position={[0, 0, 0.0125]}>
+        <torusGeometry args={[0.026, 0.004, 6, 16]} />
+        <Mat color="#D97706" rough={0.6} />
+      </mesh>
+      <mesh position={[0, 0, 0.013]}>
+        <circleGeometry args={[0.011, 12]} />
+        <Glow color="#FDE68A" intensity={1.2} />
+      </mesh>
+    </group>
+  )
+}
+
+/** Thỏ Ngọc: the jade moon rabbit — white, long pink-lined ears, holding a mooncake. */
+export function MoonRabbit({ scale = 1 }: { scale?: number }) {
+  const ears = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    if (ears.current) ears.current.rotation.z = Math.sin(clock.elapsedTime * 5) * 0.12
+  })
+  return (
+    <group scale={scale}>
+      <mesh position={[0, -0.02, 0]} scale={[1, 1.1, 0.9]}>
+        <sphereGeometry args={[0.042, 16, 12]} />
+        <meshStandardMaterial color="#F0FDF4" emissive="#BBF7D0" emissiveIntensity={0.25} roughness={0.4} />
+      </mesh>
+      <mesh position={[0, 0.042, 0.004]}>
+        <sphereGeometry args={[0.032, 16, 12]} />
+        <meshStandardMaterial color="#F0FDF4" emissive="#BBF7D0" emissiveIntensity={0.25} roughness={0.4} />
+      </mesh>
+      <group ref={ears} position={[0, 0.07, 0]}>
+        {[-1, 1].map((sx) => (
+          <group key={sx} position={[sx * 0.014, 0.03, 0]} rotation={[0, 0, sx * -0.18]}>
+            <mesh>
+              <capsuleGeometry args={[0.009, 0.05, 4, 8]} />
+              <Mat color="#F0FDF4" rough={0.4} />
+            </mesh>
+            <mesh position={[0, 0, 0.006]} scale={[0.55, 0.85, 0.5]}>
+              <capsuleGeometry args={[0.009, 0.05, 4, 8]} />
+              <Mat color="#FDA4AF" />
+            </mesh>
+          </group>
+        ))}
+      </group>
+      {[-1, 1].map((sx) => (
+        <mesh key={sx} position={[sx * 0.012, 0.048, 0.03]}>
+          <sphereGeometry args={[0.0045, 8, 6]} />
+          <meshBasicMaterial color="#E11D48" />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.038, 0.034]}>
+        <sphereGeometry args={[0.004, 6, 6]} />
+        <meshBasicMaterial color="#FDA4AF" />
+      </mesh>
+      <group position={[0, -0.02, 0.04]}>
+        <MoonCake scale={0.7} />
+      </group>
+    </group>
+  )
+}
+
 /** Hợp Thể: a fused weapon wears a spinning ring of light in its two colours. */
 function FusionAura({ a, b, r = 0.11, children }: { a: string; b: string; r?: number; children: React.ReactNode }) {
   const ring = useRef<THREE.Group>(null)
@@ -1379,6 +1483,16 @@ export function WeaponModel({ weaponId, variant = 'held', shieldRadius = 0.17, l
           <LuckyCat scale={1.9} />
         </FusionAura>
       )
+    case 'den-ong-sao':
+      return <StarLantern />
+    case 'ruoc-den':
+      return (
+        <FusionAura a="#FACC15" b="#EF4444" r={0.13}>
+          <StarLantern scale={1.35} />
+        </FusionAura>
+      )
+    case 'tho-ngoc':
+      return variant === 'flying' ? <MoonCake scale={1.4} /> : <MoonRabbit scale={1.5} />
     case 'firecracker':
       return spark ? (
         <Spark />
@@ -1513,6 +1627,9 @@ export const WEAPON_COLOR: Record<string, string> = {
   'lucky-cat': '#FDE047',
   'cat-fortune': '#FACC15',
   firecracker: '#EF4444',
+  'den-ong-sao': '#F97316',
+  'ruoc-den': '#FACC15',
+  'tho-ngoc': '#BBF7D0',
   'fire-arrow': '#F97316',
   'steam-bomb': '#FDBA74',
   'storm-hammer': '#38BDF8',

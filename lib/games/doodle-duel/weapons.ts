@@ -50,6 +50,8 @@ export interface ProjectileSpec {
   returns?: boolean
   /** Goes through a shield once (using up one of its hits), keeping this share of its damage. */
   pierce?: number
+  /** Đèn Ông Sao: bounces off a shield this many times, floats back and comes in again. */
+  bounces?: number
 }
 
 export interface ShieldSpec {
@@ -195,6 +197,11 @@ export const WEAPONS: Weapon[] = [
     projectile: { damage: 12, speed: 16, gravity: 0.7, radius: 0.15, onHit: { id: 'chill', durationMs: 5000 } },
   },
   {
+    id: 'den-ong-sao', name: 'Đèn Ông Sao', emoji: '🌟', glyph: 's', category: 'attack', use: 'throw', weight: 5,
+    howTo: 'Thả đèn bay lượn tới — bị khiên chặn thì đèn nảy lên rồi lượn vào lần nữa (phải đỡ 2 lần)',
+    projectile: { damage: 13, speed: 9, gravity: 0, radius: 0.2, homing: 4, bounces: 1 },
+  },
+  {
     id: 'slingshot', name: 'Ná Thun', emoji: '🪀', glyph: 'v', category: 'attack', use: 'bow', weight: 6,
     howTo: 'Kéo ná như kéo cung — viên sỏi xuyên qua khiên (khiên mất 1 lần đỡ)',
     projectile: { damage: 15, speed: 32, gravity: 0.2, radius: 0.08, pierce: 0.6 },
@@ -288,6 +295,11 @@ export const WEAPONS: Weapon[] = [
     creature: { hp: 8, lifeMs: 7000, fireEveryMs: 650, fire: { damage: 3, speed: 13, gravity: 0, radius: 0.08 } },
   },
   {
+    id: 'tho-ngoc', name: 'Thỏ Ngọc', emoji: '🐰', glyph: 'infinity', category: 'summon', use: 'summon', weight: 4,
+    howTo: 'Thả thỏ — thỏ ngọc bay sang ném bánh trung thu liên tục, khá lì đòn',
+    creature: { hp: 20, lifeMs: 10000, fireEveryMs: 1400, fire: { damage: 4, speed: 12, gravity: 0.4, radius: 0.12 } },
+  },
+  {
     id: 'lucky-cat', name: 'Mèo Thần Tài', emoji: '🐱', glyph: 'star', category: 'summon', use: 'summon', weight: 4,
     howTo: 'Thả mèo ra — mèo ngồi cạnh bạn vẫy tay hồi máu, đối thủ phải tốn đòn để hạ nó',
     creature: { hp: 18, lifeMs: 10000, fireEveryMs: 1500, fire: { damage: 0, speed: 0, gravity: 0, radius: 0 }, guardHeal: 3 },
@@ -356,6 +368,12 @@ export const FUSIONS: FusionWeapon[] = [
     fusion: ['fireworks', 'li-xi'],
     howTo: 'Pháo Hoa + Lì Xì: tràng pháo đỏ nổ thành 7 tia, khiên khó mà đỡ hết',
     projectile: { damage: 18, speed: 14, gravity: 0.25, radius: 0.16, split: { afterMs: 380, count: 7, damage: 5, speed: 15, spread: 0.65 } },
+  },
+  {
+    id: 'ruoc-den', name: 'Rước Đèn', emoji: '🏮', glyph: 's', category: 'attack', use: 'throw', weight: 0,
+    fusion: ['den-ong-sao', 'fireworks'],
+    howTo: 'Đèn Ông Sao + Pháo Hoa: chiếc đèn lồng to lượn tới, nảy khỏi khiên tới 2 lần',
+    projectile: { damage: 22, speed: 10, gravity: 0, radius: 0.24, homing: 5, bounces: 2 },
   },
 ]
 

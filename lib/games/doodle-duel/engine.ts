@@ -173,6 +173,9 @@ export interface Projectile {
   /** Ná thun: share of damage kept after punching through a shield; `pierced` once it has. */
   pierce?: number
   pierced?: boolean
+  /** Đèn Ông Sao: bounces left, and when it last bounced (it may float away for a while). */
+  bounces?: number
+  bouncedAt?: number
 }
 
 export interface Creature {
@@ -296,6 +299,7 @@ export type GameEvent =
   | { type: 'burst'; weaponId: string; pos: Vec3; count: number }
   | { type: 'returned'; fighterId: string; weaponId: string }
   | { type: 'pierced'; targetId: string; weaponId: string; pos: Vec3 }
+  | { type: 'bounced'; targetId: string; weaponId: string; pos: Vec3 }
   | { type: 'boss-phase'; fighterId: string; phase: number; title: string }
   | { type: 'fused'; fighterId: string; from: [string, string]; weaponId: string }
   | { type: 'caught'; fighterId: string; weaponId: string; pos: Vec3 }
@@ -697,6 +701,7 @@ function spawnMissile(
   if (spec.split) p.splitAt = state.time + spec.split.afterMs
   if (spec.returns && owner.held) p.returnQuality = owner.held.quality
   if (spec.pierce) p.pierce = spec.pierce
+  if (spec.bounces) p.bounces = spec.bounces
   state.projectiles.push(p)
   return { type: 'launch', projectileId: p.id, ownerId: owner.id, weaponId: weapon.id }
 }
@@ -1017,6 +1022,22 @@ function resolveShield(state: GameState, p: Projectile, target: Fighter, at: Vec
   return events
 }
 
+/**
+ * Đèn Ông Sao: after a plain block (not reflected / caught) it keeps flying —
+ * knocked up and back, then its homing brings it round for another go.
+ */
+function shieldOutcome(state: GameState, p: Projectile, target: Fighter, at: Vec3, dead: Set<number>): GameEvent[] {
+  const events = resolveShield(state, p, target, at)
+  if (p.bounces && p.bounces > 0 && isAlive(target) && events.some((e) => e.type === 'blocked')) {
+    p.bounces--
+    p.bouncedAt = state.time
+    p.pos = at
+    p.vel = v3(-p.vel.x * C.lantern.bounceBack, C.lantern.bounceUp, -p.vel.z * C.lantern.bounceBack)
+    events.push({ type: 'bounced', weaponId: p.weaponId, targetId: target.id, pos: at })
+  } else dead.add(p.id)
+  return events
+}
+
 /** Ná thun: punch through the shield (using up one of its hits) and fly on, weaker. */
 function pierceShield(state: GameState, p: Projectile, target: Fighter, at: Vec3): GameEvent[] {
   const sh = activeShield(target)
@@ -1097,8 +1118,7 @@ function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
     if (shieldAt && p.pierce && !p.pierced && !activeShield(target)?.weapon.shield?.catch) {
       events.push(...pierceShield(state, p, target, shieldAt))
     } else if (shieldAt) {
-      dead.add(p.id)
-      events.push(...resolveShield(state, p, target, shieldAt))
+      events.push(...shieldOutcome(state, p, target, shieldAt, dead))
       continue
     }
 
@@ -1139,7 +1159,8 @@ function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
         if (guard && p.pierce && !p.pierced && !activeShield(target)?.weapon.shield?.catch) {
           events.push(...pierceShield(state, p, target, guard))
         } else if (guard) {
-          events.push(...resolveShield(state, p, target, guard))
+          dead.delete(p.id)
+          events.push(...shieldOutcome(state, p, target, guard, dead))
           continue
         }
         const at = add(prev, scale(sub(p.pos, prev), seg.t))
@@ -1150,7 +1171,9 @@ function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
     }
 
     // 5. Out of play.
-    const pastTarget = (p.pos.z - target.body.z) * Math.sign(p.vel.z || 1) > 1.5
+    // A lantern knocked off a shield may float away for a moment before it turns back.
+    const floating = p.bouncedAt !== undefined && state.time - p.bouncedAt < C.lantern.returnMs
+    const pastTarget = !floating && (p.pos.z - target.body.z) * Math.sign(p.vel.z || 1) > 1.5
     if (p.pos.y < 0 || pastTarget || Math.abs(p.pos.x) > W.outOfBounds || Math.abs(p.pos.z) > W.outOfBounds + W.arenaLength) {
       dead.add(p.id)
       events.push({ type: 'miss', ownerId: p.ownerId, weaponId: p.weaponId, pos: p.pos })

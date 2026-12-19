@@ -132,6 +132,7 @@ function weaponStat(w: Weapon): string | null {
   if (w.projectile?.returns) return `${w.projectile.damage} dmg · trượt thì bay về`
   if (w.shield?.autoReflect) return 'tự phản đòn · 1 lần'
   if (w.shield?.catch) return 'hút dính đồ ném · ném trả'
+  if (w.projectile?.bounces) return `${w.projectile.damage} dmg · nảy khỏi khiên ${w.projectile.bounces} lần`
   if (w.projectile?.pierce) return `${w.projectile.damage} dmg · xuyên khiên`
   if (w.projectile?.onHit?.id === 'soaked') return `${w.projectile.damage} dmg · ướt sũng`
   if (w.projectile?.onHit?.id === 'chill') return `${w.projectile.damage} dmg · lạnh cóng`

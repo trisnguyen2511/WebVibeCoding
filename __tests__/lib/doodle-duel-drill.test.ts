@@ -118,15 +118,19 @@ describe('doodle-duel Tập Đỡ Đòn', () => {
     const B = new BotBrain('b', 'normal')
     let dealt = 0
     let stopped = 0
+    let dummyLaunches = 0
     for (let t = 0; t < COUNTDOWN_MS + DRILL_MS + 500 && s.phase !== 'over'; t += 50) {
       for (const e of [...P.update(s, 50), ...B.update(s, 50), ...step(s, 50)]) {
+        if (e.type === 'launch' && e.ownerId === 'b') dummyLaunches++
         if (e.type === 'hit' && e.targetId === 'b') dealt += e.damage
         if (e.type === 'blocked' && e.targetId === 'b') stopped++
       }
     }
     expect(s.phase).toBe('over')
     expect(dealt).toBeGreaterThan(AIM_STAR_DAMAGE[0])
-    expect(getFighter(s, 'p')!.hp).toBe(DRILL_PLAYER_HP)
+    // It never throws anything (only your own attacks can come back, off a frying pan).
+    expect(dummyLaunches).toBe(0)
+    expect(getFighter(s, 'p')!.hp).toBeGreaterThan(DRILL_PLAYER_HP * 0.8)
     expect(stopped).toBeGreaterThan(0) // the dummy does put its shields up
   })
 
