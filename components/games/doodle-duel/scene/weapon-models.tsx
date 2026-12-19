@@ -1379,6 +1379,105 @@ export function MoonRabbit({ scale = 1 }: { scale?: number }) {
   )
 }
 
+/** Kẹo gậy: a red-and-white striped candy cane. */
+function CandyCane() {
+  const stripes = 9
+  return (
+    <group rotation={[Math.PI / 2, 0, 0]}>
+      {Array.from({ length: stripes }, (_, i) => (
+        <mesh key={i} position={[0, -0.09 + i * 0.022, 0]}>
+          <cylinderGeometry args={[0.014, 0.014, 0.022, 10]} />
+          <Mat color={i % 2 ? '#FAFAFA' : '#DC2626'} rough={0.25} />
+        </mesh>
+      ))}
+      {Array.from({ length: 7 }, (_, i) => {
+        const a = (i / 6) * Math.PI
+        return (
+          <mesh key={`h${i}`} position={[0.035 - Math.cos(a) * 0.035, 0.11 + Math.sin(a) * 0.035, 0]}>
+            <sphereGeometry args={[0.0145, 10, 8]} />
+            <Mat color={i % 2 ? '#FAFAFA' : '#DC2626'} rough={0.25} />
+          </mesh>
+        )
+      })}
+    </group>
+  )
+}
+
+/** A wrapped gift box with a gold ribbon (what Santa throws). */
+function GiftBox({ scale = 1 }: { scale?: number }) {
+  return (
+    <group scale={scale}>
+      <mesh>
+        <boxGeometry args={[0.06, 0.05, 0.06]} />
+        <Mat color="#16A34A" rough={0.5} />
+      </mesh>
+      <mesh>
+        <boxGeometry args={[0.064, 0.054, 0.014]} />
+        <Glow color="#FACC15" intensity={0.8} />
+      </mesh>
+      <mesh>
+        <boxGeometry args={[0.014, 0.054, 0.064]} />
+        <Glow color="#FACC15" intensity={0.8} />
+      </mesh>
+    </group>
+  )
+}
+
+/** Ông Già Noel: round red suit, white beard, pompom hat, waving. */
+export function Santa({ scale = 1 }: { scale?: number }) {
+  const arm = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    if (arm.current) arm.current.rotation.z = -0.6 + Math.sin(clock.elapsedTime * 6) * 0.5
+  })
+  return (
+    <group scale={scale}>
+      <mesh position={[0, -0.02, 0]} scale={[1, 1.05, 0.9]}>
+        <sphereGeometry args={[0.046, 16, 12]} />
+        <Mat color="#DC2626" rough={0.6} />
+      </mesh>
+      <mesh position={[0, -0.02, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.044, 0.007, 6, 20]} />
+        <Mat color="#18181B" />
+      </mesh>
+      <mesh position={[0, 0.045, 0]}>
+        <sphereGeometry args={[0.03, 14, 10]} />
+        <Mat color="#FCD9B6" rough={0.6} />
+      </mesh>
+      <mesh position={[0, 0.028, 0.02]} rotation={[Math.PI - 0.35, 0, 0]}>
+        <coneGeometry args={[0.03, 0.05, 12]} />
+        <Mat color="#FAFAFA" rough={0.9} />
+      </mesh>
+      <mesh position={[0, 0.082, -0.004]} rotation={[-0.25, 0, 0]}>
+        <coneGeometry args={[0.03, 0.055, 12]} />
+        <Mat color="#DC2626" rough={0.6} />
+      </mesh>
+      <mesh position={[0, 0.065, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.03, 0.007, 6, 18]} />
+        <Mat color="#FAFAFA" rough={0.9} />
+      </mesh>
+      <mesh position={[0, 0.11, -0.016]}>
+        <sphereGeometry args={[0.009, 8, 6]} />
+        <Mat color="#FAFAFA" />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 0.01, 0.05, 0.027]}>
+          <sphereGeometry args={[0.0035, 6, 6]} />
+          <meshBasicMaterial color="#18181B" />
+        </mesh>
+      ))}
+      <group ref={arm} position={[0.04, 0.0, 0]}>
+        <mesh position={[0.018, 0.012, 0]}>
+          <capsuleGeometry args={[0.009, 0.03, 4, 8]} />
+          <Mat color="#DC2626" />
+        </mesh>
+      </group>
+      <group position={[-0.05, -0.03, 0.02]}>
+        <GiftBox scale={0.7} />
+      </group>
+    </group>
+  )
+}
+
 /** Hợp Thể: a fused weapon wears a spinning ring of light in its two colours. */
 function FusionAura({ a, b, r = 0.11, children }: { a: string; b: string; r?: number; children: React.ReactNode }) {
   const ring = useRef<THREE.Group>(null)
@@ -1483,6 +1582,10 @@ export function WeaponModel({ weaponId, variant = 'held', shieldRadius = 0.17, l
           <LuckyCat scale={1.9} />
         </FusionAura>
       )
+    case 'keo-gay':
+      return <CandyCane />
+    case 'ong-gia-noel':
+      return variant === 'flying' ? <GiftBox scale={1.4} /> : <Santa scale={1.5} />
     case 'den-ong-sao':
       return <StarLantern />
     case 'ruoc-den':
@@ -1628,6 +1731,8 @@ export const WEAPON_COLOR: Record<string, string> = {
   'cat-fortune': '#FACC15',
   firecracker: '#EF4444',
   'den-ong-sao': '#F97316',
+  'keo-gay': '#F87171',
+  'ong-gia-noel': '#DC2626',
   'ruoc-den': '#FACC15',
   'tho-ngoc': '#BBF7D0',
   'fire-arrow': '#F97316',

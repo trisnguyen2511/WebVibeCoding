@@ -197,6 +197,11 @@ export const WEAPONS: Weapon[] = [
     projectile: { damage: 12, speed: 16, gravity: 0.7, radius: 0.15, onHit: { id: 'chill', durationMs: 5000 } },
   },
   {
+    id: 'keo-gay', name: 'Kẹo Gậy Giáng Sinh', emoji: '🍭', glyph: 'line-v', category: 'attack', use: 'slash', weight: 5,
+    howTo: 'Quét tay ngang như vung gậy — trúng là đối thủ choáng vì… ngọt quá',
+    projectile: { damage: 6, speed: 20, gravity: 0, radius: 0.17, onHit: { id: 'stun', durationMs: 600 } },
+  },
+  {
     id: 'den-ong-sao', name: 'Đèn Ông Sao', emoji: '🌟', glyph: 's', category: 'attack', use: 'throw', weight: 5,
     howTo: 'Thả đèn bay lượn tới — bị khiên chặn thì đèn nảy lên rồi lượn vào lần nữa (phải đỡ 2 lần)',
     projectile: { damage: 13, speed: 9, gravity: 0, radius: 0.2, homing: 4, bounces: 1 },
@@ -293,6 +298,11 @@ export const WEAPONS: Weapon[] = [
     id: 'hornets', name: 'Tổ Ong Vò Vẽ', emoji: '🐝', glyph: 'zigzag', category: 'summon', use: 'summon', weight: 4,
     howTo: 'Thả tổ ong — bầy ong chích liên tục, ít máu, ném trúng là tan',
     creature: { hp: 8, lifeMs: 7000, fireEveryMs: 650, fire: { damage: 3, speed: 13, gravity: 0, radius: 0.08 } },
+  },
+  {
+    id: 'ong-gia-noel', name: 'Ông Già Noel', emoji: '🎅', glyph: 'heart', category: 'summon', use: 'summon', weight: 4,
+    howTo: 'Thả ông già Noel — ông bay sang ném hộp quà (bên trong là… gạch)',
+    creature: { hp: 16, lifeMs: 9000, fireEveryMs: 1600, fire: { damage: 5, speed: 11, gravity: 0.5, radius: 0.14 } },
   },
   {
     id: 'tho-ngoc', name: 'Thỏ Ngọc', emoji: '🐰', glyph: 'infinity', category: 'summon', use: 'summon', weight: 4,
