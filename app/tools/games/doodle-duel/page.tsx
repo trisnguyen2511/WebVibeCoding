@@ -6,7 +6,7 @@ import { GlyphPreview } from '@/components/games/doodle-duel/glyph-preview'
 import { WhatsNew } from '@/components/games/doodle-duel/whats-new'
 import { AchievementBoard } from '@/components/games/doodle-duel/achievement-board'
 import { ACHIEVEMENT_BY_ID, PROFILE_KEY, Profile, emptyProfile, parseProfile } from '@/lib/games/doodle-duel/achievements'
-import { DRILL_KEY, DRILL_MS, DrillRecord, emptyDrillRecord, parseDrillRecord, recordDrill } from '@/lib/games/doodle-duel/drill'
+import { AIM_KEY, DRILL_KEY, DRILL_MS, DrillKind, DrillRecord, emptyDrillRecord, parseDrillRecord, recordAim, recordDrill } from '@/lib/games/doodle-duel/drill'
 import type { BattleMode, BattleSettings, BossMatchSession, DailyMatchSession, DrillSession, HandSensitivity, NetSession, TowerFloorSession } from '@/components/games/doodle-duel/battle'
 import { DailyCard } from '@/components/games/doodle-duel/daily-card'
 import { RankCard } from '@/components/games/doodle-duel/rank-card'
@@ -530,30 +530,36 @@ export default function DoodleDuelPage() {
   }
 
   // ── Tập Đỡ Đòn ──
-  const [drillMode, setDrillMode] = useState(false)
+  // drillMode: which drill is picked on the lobby (false = none).
+  const [drillMode, setDrillMode] = useState<DrillKind | false>(false)
   const [drillRec, setDrillRec] = useState<DrillRecord>(emptyDrillRecord)
+  const [aimRec, setAimRec] = useState<DrillRecord>(emptyDrillRecord)
   useEffect(() => {
     if (session) return
     try {
       setDrillRec(parseDrillRecord(localStorage.getItem(DRILL_KEY)))
+      setAimRec(parseDrillRecord(localStorage.getItem(AIM_KEY)))
     } catch {
       /* storage off */
     }
   }, [session])
-  const startDrill = async () => {
+  const startDrill = async (kind: DrillKind) => {
     const p = await prepare()
-    const best = drillRec.bestPoints
+    const key = kind === 'aim' ? AIM_KEY : DRILL_KEY
+    const best = (kind === 'aim' ? aimRec : drillRec).bestPoints
     setSession({
       key: Date.now(),
       stream: p.stream,
       mirrored: p.mirrored,
       net: null,
       drill: {
+        kind,
         best,
-        onFinish: (score) => {
+        onFinish: (score, aim) => {
           try {
-            const r = recordDrill(parseDrillRecord(localStorage.getItem(DRILL_KEY)), score)
-            localStorage.setItem(DRILL_KEY, JSON.stringify(r.record))
+            const prev = parseDrillRecord(localStorage.getItem(key))
+            const r = kind === 'aim' ? recordAim(prev, aim) : recordDrill(prev, score)
+            localStorage.setItem(key, JSON.stringify(r.record))
             return r.newBest
           } catch {
             return false
@@ -928,7 +934,7 @@ export default function DoodleDuelPage() {
           </button>
           <button
             onClick={() => {
-              setDrillMode(true)
+              setDrillMode('shield')
               setRushMode(false)
               setTowerMode(false)
               setOnline(false)
@@ -936,15 +942,38 @@ export default function DoodleDuelPage() {
               setBossPick(null)
             }}
             className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
-              drillMode ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
+              drillMode === 'shield' ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
             }`}
           >
             <span className="text-3xl">🛡️</span>
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-semibold text-fg">Tập Đỡ Đòn</span>
-              <span className={`block text-[11px] ${drillMode ? 'text-accent-soft' : 'text-muted'}`}>
+              <span className={`block text-[11px] ${drillMode === 'shield' ? 'text-accent-soft' : 'text-muted'}`}>
                 {DRILL_MS / 1000} giây · bù nhìn chỉ ném, bạn chỉ có khiên · kỷ lục <span className="font-mono">{drillRec.bestPoints}</span> điểm
                 {drillRec.bestStars > 0 && <span> · {'⭐'.repeat(drillRec.bestStars)}</span>}
+              </span>
+            </span>
+            <span className="rounded-full bg-accent px-2 py-0.5 font-mono text-[9px] font-bold text-white">MỚI</span>
+          </button>
+          <button
+            onClick={() => {
+              setDrillMode('aim')
+              setRushMode(false)
+              setTowerMode(false)
+              setOnline(false)
+              setDailyMode(false)
+              setBossPick(null)
+            }}
+            className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
+              drillMode === 'aim' ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
+            }`}
+          >
+            <span className="text-3xl">🎯</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-semibold text-fg">Tập Bắn Bia</span>
+              <span className={`block text-[11px] ${drillMode === 'aim' ? 'text-accent-soft' : 'text-muted'}`}>
+                {DRILL_MS / 1000} giây · bù nhìn chỉ đỡ, bạn chỉ có vũ khí · kỷ lục <span className="font-mono">{aimRec.bestPoints}</span> sát thương
+                {aimRec.bestStars > 0 && <span> · {'⭐'.repeat(aimRec.bestStars)}</span>}
               </span>
             </span>
             <span className="rounded-full bg-accent px-2 py-0.5 font-mono text-[9px] font-bold text-white">MỚI</span>
@@ -1346,11 +1375,11 @@ export default function DoodleDuelPage() {
             </button>
           ) : drillMode && !online ? (
             <button
-              onClick={startDrill}
+              onClick={() => startDrill(drillMode)}
               disabled={starting}
               className="w-full rounded-2xl bg-accent py-3.5 font-display text-base font-bold text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
             >
-              {starting ? 'Đang mở camera…' : '🛡️ BẮT ĐẦU TẬP ĐỠ ĐÒN'}
+              {starting ? 'Đang mở camera…' : drillMode === 'aim' ? '🎯 BẮT ĐẦU TẬP BẮN BIA' : '🛡️ BẮT ĐẦU TẬP ĐỠ ĐÒN'}
             </button>
           ) : rushMode && !online ? (
             <button

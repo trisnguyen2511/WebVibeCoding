@@ -71,11 +71,58 @@ export function parseDrillRecord(raw: string | null): DrillRecord {
   }
 }
 
-export function recordDrill(r: DrillRecord, s: DrillScore): { record: DrillRecord; newBest: boolean } {
-  const points = drillPoints(s)
-  const newBest = points > r.bestPoints
+function recordResult(r: DrillRecord, points: number, stars: number): { record: DrillRecord; newBest: boolean } {
   return {
-    record: { tries: r.tries + 1, bestPoints: Math.max(r.bestPoints, points), bestStars: Math.max(r.bestStars, drillStars(s)) },
-    newBest,
+    record: { tries: r.tries + 1, bestPoints: Math.max(r.bestPoints, points), bestStars: Math.max(r.bestStars, stars) },
+    newBest: points > r.bestPoints,
   }
+}
+
+export function recordDrill(r: DrillRecord, s: DrillScore): { record: DrillRecord; newBest: boolean } {
+  return recordResult(r, drillPoints(s), drillStars(s))
+}
+
+// ── Tập Bắn Bia — the mirror drill: you only attack, the dummy only holds shields. ──
+
+export type DrillKind = 'shield' | 'aim'
+export const AIM_KEY = 'doodle-duel-aim-v1'
+/** Damage needed for 1 / 2 / 3 stars in 60 s (tuned by bot-vs-dummy simulation). */
+export const AIM_STAR_DAMAGE = [70, 140, 210] as const
+
+/** Your deck for Tập Bắn Bia: attacks only. */
+export function aimPlayerDeck(): Record<string, number> {
+  return Object.fromEntries(WEAPONS.map((w) => [w.id, w.category === 'attack' ? 1 : 0]))
+}
+
+/** The dummy's deck for Tập Bắn Bia: shields only (it never hits back). */
+export function aimBotDeck(): Record<string, number> {
+  return playerDrillDeck()
+}
+
+export interface AimScore {
+  /** Damage you dealt to the dummy. */
+  damage: number
+  /** Attacks that hit the dummy. */
+  landed: number
+  /** Attacks the dummy blocked, reflected or caught. */
+  stopped: number
+}
+
+export function aimPoints(s: AimScore): number {
+  return Math.round(s.damage)
+}
+
+/** Share of your attacks that got through (0..1). */
+export function aimAccuracy(s: AimScore): number {
+  const total = s.landed + s.stopped
+  return total ? s.landed / total : 0
+}
+
+export function aimStars(s: AimScore): number {
+  const p = aimPoints(s)
+  return AIM_STAR_DAMAGE.filter((t) => p >= t).length
+}
+
+export function recordAim(r: DrillRecord, s: AimScore): { record: DrillRecord; newBest: boolean } {
+  return recordResult(r, aimPoints(s), aimStars(s))
 }

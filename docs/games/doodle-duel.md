@@ -152,6 +152,11 @@ Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất
 - Engine: `CreateGameOptions.timeLimitMs` → `state.endsAt`; hết giờ phát `time-up`, đội có tỉ lệ máu cao hơn thắng (hòa → null).
 - Bot bắt đầu ở mức Thường, lên Khó khi còn nửa thời gian. Không có phân tâm, quà, bài ép.
 
+## Tập Bắn Bia (v46)
+
+- Cùng `drill.ts` (`DrillKind = 'shield' | 'aim'`): bạn chỉ có bài `attack`, bù nhìn chỉ có bài `defense`; điểm = sát thương gây ra; sao theo `AIM_STAR_DAMAGE` [70, 140, 210]; kỷ lục ở `doodle-duel-aim-v1`.
+- Mô phỏng 12 trận/mức (bot tấn công vs bù nhìn Thường→Khó): Dễ TB 74, Thường 108, Khó 151, Ác Mộng 220 sát thương; tỉ lệ trúng ~75-82%.
+
 ## Cân bằng v43 (sát thương/lượt vẽ, 120 trận máy-máy: Khó, Thường, Ác Mộng)
 Trung vị món tấn công ≈ 10. Kính Laser 20.4 (≈2×; bot ngắm tia gần như hoàn hảo và ít giơ khiên) → beamDps 9→7: 16.8.
 Cầu Lửa 6.5 → tốc độ 15→17: 7.2–7.6. Thấp nhưng giữ nguyên vì có hiệu ứng bù: Mắm Tôm 3.9 (thối), Bóng Nước 3.2 (ướt),
