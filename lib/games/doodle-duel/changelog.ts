@@ -21,6 +21,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       'Vẽ sai thì báo "trông giống hình gì"; vẽ ra hình na ná mà trong trận vẫn ăn thì nhắc và trừ nửa điểm để sửa tật.',
       '🎯 Ôn 10 hình: tự chọn những hình bạn còn yếu, tổng kết số lần nhận ra, Hoàn hảo và sức mạnh trung bình.',
       'Bảng thành thạo 15 hình × 3 sao: ★ vẽ được · ★★ từng Hoàn hảo · ★★★ đều tay.',
+      'Cân bằng: 🎈 Bóng Nước sát thương 7 → 10 (trước đó quá yếu so với các món khác).',
     ],
   },
   {

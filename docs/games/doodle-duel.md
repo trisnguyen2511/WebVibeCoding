@@ -71,6 +71,9 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
   1 lần đỡ), nam châm (khiên `catch` — đồ ném bay tới thành món trong tay, sự kiện `caught`; chặn nhưng không hút
   sỏi ná / đạn thú), lẩu Thái (status `spicy` — sát thương ×1.3). Mô phỏng Khó vs Khó 120 trận: ná thun 12.3
   sát thương/lần vẽ (cung 16.7), bóng nước 5.8 (+ướt), nam châm 0.42 lần chặn/lần vẽ (khiên sao 0.79, ô 0.56).
+  Kiểm tra cân bằng sau gói 3 + trùm (150 trận Khó vs Khó): trung vị sát thương/lần vẽ 14; bóng nước 0.39× → tăng
+  sát thương 7 → 10 (~0.55×, bù bằng hiệu ứng ướt). Thời gian bị ướt 1% trận (6.6% khi đấu Bà Chủ Trọ) — không khóa;
+  cay 3%. Còn lệch từ trước: súng nước 1.74× (bot hiếm khi rút), rồng giấy 1.55× (bắn hạ được), mắm tôm 0.43× (bốc mùi).
 - Bot 4 độ khó + bù nhìn luyện tập: chơi đúng luật như người, vẽ lộ ý định, di chuyển né, đặt khiên theo quỹ đạo dự đoán.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
