@@ -18,7 +18,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
     emoji: '🍭',
     items: [
       '🎅 Ông Già Noel Bất Đắc Dĩ — vẽ Ông Già Noel 10 lần.',
-      '🍭 Nghiện Kẹo Gậy — vẽ Kẹo Gậy 20 lần.',
+      '🍭 Nghiện Kẹo Gậy — vẽ Kẹo Gậy 20 lần → mở găng huyền thoại 🍭 Găng Kẹo Gậy (len đỏ, đầu ngón trắng, tuyết rơi quanh tay).',
     ],
   },
   {
