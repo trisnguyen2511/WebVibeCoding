@@ -12,6 +12,20 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 20,
+    date: '2026-12-20',
+    title: 'Hợp Thể: nhập hai món làm một',
+    emoji: '⚗️',
+    items: [
+      'Đang cầm một món, vẽ thêm lá bài "bạn đôi" của nó → hai món nhập làm một, mạnh hơn hẳn (giữ nét vẽ đẹp hơn trong hai lần vẽ).',
+      '5 công thức: 🏹+🔥 ☄️ Mũi Tên Lửa (tự tìm mục tiêu) · 🔥+🎈 ♨️ Bom Hơi Nước (ướt sũng 7s) · 🔨+🔫 ⛈️ Búa Sấm Mưa (sóng rộng, choáng lâu) · 🍳+🧲 🥘 Chảo Nam Châm (hút đồ + phản đòn) · 🍜+🌶️ 🍲 Lẩu Phở Thập Cẩm.',
+      'Lá bài hợp được sẽ nhấp nháy nhãn ⚗️; lá mới chia sau khi vẽ dễ ra "bạn đôi" của món đang cầm hơn (35%).',
+      'Chơi cảm ứng: bấm "⚗️ Hợp" rồi vẽ (bình thường chạm màn hình là dùng vũ khí). Chơi bằng tay thật: cứ ☝️ vẽ tiếp.',
+      'Bot cũng biết hợp thể theo đúng luật (Dễ 10% → Ác Mộng 90% khi có cơ hội) — để ý dòng "đang vẽ" của đối thủ!',
+      'Danh sách công thức có trong Kho vũ khí trên sảnh.',
+    ],
+  },
+  {
     version: 19,
     date: '2026-12-20',
     title: 'Luyện Vẽ: tập từng hình bùa',

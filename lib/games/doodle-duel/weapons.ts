@@ -228,7 +228,60 @@ export const WEAPONS: Weapon[] = [
   },
 ]
 
-export const WEAPON_BY_ID: Record<string, Weapon> = Object.fromEntries(WEAPONS.map((w) => [w.id, w]))
+/**
+ * Hợp Thể: holding one of these two weapons and drawing the other fuses them
+ * into this one. Never dealt as a card (not in WEAPONS).
+ */
+export interface FusionWeapon extends Weapon {
+  fusion: [string, string]
+}
+
+export const FUSIONS: FusionWeapon[] = [
+  {
+    id: 'fire-arrow', name: 'Mũi Tên Lửa', emoji: '☄️', glyph: 'arc', category: 'attack', use: 'bow', weight: 0,
+    fusion: ['bow', 'fireball'],
+    howTo: 'Cung + Cầu Lửa: kéo cung bắn mũi tên lửa tự tìm mục tiêu',
+    projectile: { damage: 32, speed: 34, gravity: 0.2, radius: 0.13, homing: 2.5 },
+  },
+  {
+    id: 'steam-bomb', name: 'Bom Hơi Nước', emoji: '♨️', glyph: 'circle', category: 'attack', use: 'throw', weight: 0,
+    fusion: ['fireball', 'water-balloon'],
+    howTo: 'Cầu Lửa + Bóng Nước: quả bom hơi to, trúng là ướt sũng 7 giây',
+    projectile: { damage: 22, speed: 14, gravity: 0.3, radius: 0.3, onHit: { id: 'soaked', durationMs: 7000 } },
+  },
+  {
+    id: 'storm-hammer', name: 'Búa Sấm Mưa', emoji: '⛈️', glyph: 'bolt', category: 'attack', use: 'slam', weight: 0,
+    fusion: ['thunder-hammer', 'water-gun'],
+    howTo: 'Búa Sấm + Súng Nước: đập xuống tạo sóng điện rộng, choáng lâu',
+    ground: { damage: 30, speed: 9, laneWidth: 1.6, onHit: { id: 'stun', durationMs: 1800 } },
+  },
+  {
+    id: 'magnet-pan', name: 'Chảo Nam Châm', emoji: '🥘', glyph: 'v', category: 'defense', use: 'shield', weight: 0,
+    fusion: ['frying-pan', 'magnet'],
+    howTo: 'Chảo + Nam Châm: hút dính đồ ném tới, vung đúng lúc để phản các đòn khác',
+    shield: { durationMs: 7000, radius: 0.16, charges: 2, reflect: true, catch: true },
+  },
+  {
+    id: 'hotpot-deluxe', name: 'Lẩu Phở Thập Cẩm', emoji: '🍲', glyph: 'spiral', category: 'support', use: 'eat', weight: 0,
+    fusion: ['pho-bo', 'lau-thai'],
+    howTo: 'Phở + Lẩu Thái: hồi nhiều máu, 9 giây đánh đau hơn',
+    heal: 16, status: { id: 'spicy', durationMs: 9000 },
+  },
+]
+
+/** What `held` + `drawn` fuse into (order doesn't matter), or null. */
+export function fusionOf(held: string, drawn: string): string | null {
+  if (held === drawn) return null
+  const f = FUSIONS.find(({ fusion: [a, b] }) => (a === held && b === drawn) || (a === drawn && b === held))
+  return f ? f.id : null
+}
+
+/** Weapons that fuse with `id`, and what they make. */
+export function fusionPartners(id: string): { partner: string; result: string }[] {
+  return FUSIONS.filter((f) => f.fusion.includes(id)).map((f) => ({ partner: f.fusion[0] === id ? f.fusion[1] : f.fusion[0], result: f.id }))
+}
+
+export const WEAPON_BY_ID: Record<string, Weapon> = Object.fromEntries([...WEAPONS, ...FUSIONS].map((w) => [w.id, w]))
 
 export function getWeapon(id: string): Weapon {
   const w = WEAPON_BY_ID[id]

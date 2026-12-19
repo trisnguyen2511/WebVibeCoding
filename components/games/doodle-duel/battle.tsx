@@ -71,7 +71,7 @@ import { MusicPlayer } from '@/lib/games/doodle-duel/music-player'
 import { intensityFor } from '@/lib/games/doodle-duel/music'
 import { AIR_DRAWING_GAP_MS, AIR_MAX_DRAWING_MS, DRAWING_GAP_MS, MAX_DRAWING_MS, StrokeCollector } from '@/lib/games/doodle-duel/stroke'
 import { Vec3, add, sub, v3 } from '@/lib/games/doodle-duel/vec'
-import { CATEGORY_LABEL, WEAPONS, WeaponCategory, getWeapon } from '@/lib/games/doodle-duel/weapons'
+import { CATEGORY_LABEL, WEAPONS, WeaponCategory, fusionOf, getWeapon } from '@/lib/games/doodle-duel/weapons'
 import {
   EMOTES,
   EMOTE_COOLDOWN_MS,
@@ -471,6 +471,13 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const [ad, setAd] = useState<{ title: string; body: string; corner: number } | null>(null)
   const [momCall, setMomCall] = useState<'ringing' | 'answered' | null>(null)
   const [cardsShake, setCardsShake] = useState(0)
+  /** Hợp Thể on touch: the next press draws (instead of using the held weapon). */
+  const [drawArmed, setDrawArmed] = useState(false)
+  const drawArmRef = useRef(false)
+  const armDraw = (on: boolean) => {
+    drawArmRef.current = on
+    setDrawArmed(on)
+  }
   const [hurtKey, setHurtKey] = useState(0)
   const [result, setResult] = useState<'win' | 'lose' | null>(null)
   const musicRef = useRef<MusicPlayer | null>(null)
@@ -722,6 +729,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
         case 'cast':
           if (e.fighterId === ME) {
+            armDraw(false)
             const log = matchLogRef.current
             log.weapons.push(e.weaponId)
             if (e.perfect) log.perfects++
@@ -740,6 +748,25 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             }
           }
           break
+        case 'fused': {
+          const fw = getWeapon(e.weaponId)
+          const color = WEAPON_COLOR[e.weaponId] ?? '#A78BFA'
+          const f = getFighter(rt.state, e.fighterId)
+          if (f) {
+            spawnBurst(rt, f.hand, color, now, { count: 60, speed: 2.4, ring: true })
+            spawnBurst(rt, f.hand, '#FDE047', now, { count: 26, speed: 1.4 })
+          }
+          sfx.reflect()
+          if (e.fighterId === ME) {
+            armDraw(false)
+            setBanner({ emoji: '⚗️', text: `HỢP THỂ: ${fw.emoji} ${fw.name}!`, key: now })
+            vibrate([30, 30, 60])
+          } else {
+            pushToast(`⚗️ Đối thủ hợp thể ${fw.emoji} ${fw.name}!`, 'bad', 'oppfuse')
+            floatAt(`⚗️ ${fw.name}`, add(oppHead, v3(0, 0.5, 0)), color, 20)
+          }
+          break
+        }
         case 'combo':
           if (e.fighterId === ME) {
             matchLogRef.current.bestCombo = Math.max(matchLogRef.current.bestCombo, e.count)
@@ -839,6 +866,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
         }
         case 'held-expired':
+          if (e.fighterId === ME) armDraw(false)
           if (e.fighterId === ME) pushToast(`⌛ ${getWeapon(e.weaponId).name} tan biến`, 'info')
           break
         case 'chicken':
@@ -1304,7 +1332,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         // A press that starts while holding a weapon is a weapon gesture until released —
         // it never turns into a drawing (even if the weapon is thrown or knocked away mid-press).
         // With ink already on screen, a new press continues the drawing instead.
-        const weaponNow = !!currentWeapon() && !c.hasInk
+        const weaponNow = !!currentWeapon() && !c.hasInk && !drawArmRef.current
         // A new press always starts a new gesture (even if the previous release was lost).
         if (q.down && (q.start || !gestureRef.current.down)) gestureRef.current = { down: true, weapon: weaponNow }
         if (!q.down) gestureRef.current = { down: false, weapon: false }
@@ -1585,6 +1613,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   }
 
   const dropWeapon = () => {
+    armDraw(false)
     if (isGuest) sendAct({ a: 'drop' })
     dropHeld(rtRef.current.state, ME)
     controllerRef.current.reset()
@@ -1614,6 +1643,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const isPractice = settings.mode === 'practice'
   const usingCamera = settings.useHand && !!stream && handStatus !== 'error'
   const heldW = hud?.me.held ? getWeapon(hud.me.held.weaponId) : null
+  const heldId = hud?.me.held?.weaponId
+  const fusibleCard = heldId ? hud?.me.cards.find((c) => c.ready && fusionOf(heldId, c.weaponId)) : undefined
   const oppIntent = hud?.opp.intent ? getWeapon(hud.opp.intent.weaponId) : null
   const oppHeld = hud?.opp.held ? getWeapon(hud.opp.held.weaponId) : null
 
@@ -1884,6 +1915,17 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                       <div className="h-full rounded-full bg-accent-soft" style={{ width: `${(hud.me.held.left / hud.me.held.total) * 100}%` }} />
                     </div>
                   </div>
+                  {!usingCamera && fusibleCard && !hud.me.drawCooldown && (
+                    <button
+                      onClick={() => armDraw(!drawArmed)}
+                      onPointerDown={(e) => e.stopPropagation()}
+                      className={`pointer-events-auto shrink-0 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold ${
+                        drawArmed ? 'border-accent-soft bg-accent text-white' : 'animate-pulse border-accent-soft/60 bg-accent/30'
+                      }`}
+                    >
+                      {drawArmed ? '✍️ Vẽ đi!' : '⚗️ Hợp'}
+                    </button>
+                  )}
                   <button
                     onClick={dropWeapon}
                     onPointerDown={(e) => e.stopPropagation()}
@@ -1905,7 +1947,13 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               )}
               <div key={cardsShake} className={`relative mt-2 grid grid-cols-4 gap-1.5 ${cardsShake ? 'animate-[dd-shake_0.4s_ease-in-out]' : ''}`}>
                 {hud.me.cards.map((card, i) => (
-                  <Card key={i} weaponId={card.weaponId} ready={card.ready && !hud.me.stun} matched={hud.match?.slot === i ? hud.match.quality : null} />
+                  <Card
+                    key={i}
+                    weaponId={card.weaponId}
+                    ready={card.ready && !hud.me.stun}
+                    matched={hud.match?.slot === i ? hud.match.quality : null}
+                    fuses={hud.me.held && card.ready ? fusionOf(hud.me.held.weaponId, card.weaponId) : null}
+                  />
                 ))}
                 {hud.me.stun ? (
                   <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/50 text-sm font-bold backdrop-blur-[2px]">💫 Choáng!</div>
@@ -1923,9 +1971,11 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               </div>
               <p className="mt-1 text-center text-[10px] text-white/55">
                 {heldW
-                  ? usingCamera
-                    ? '☝️ vẽ món mới · ✌️ bỏ món đang cầm'
-                    : 'Bấm “Bỏ” để vẽ món khác'
+                  ? fusibleCard
+                    ? `⚗️ Vẽ ${getWeapon(fusibleCard.weaponId).name} để hợp thể${usingCamera ? '' : ' (bấm “Hợp” trước)'}`
+                    : usingCamera
+                      ? '☝️ vẽ món mới · ✌️ bỏ món đang cầm'
+                      : 'Bấm “Bỏ” để vẽ món khác'
                   : usingCamera
                     ? '☝️ vẽ · ✋ nhấc bút · ✊ xong · ✌️ xoá nét'
                     : '✍️ Vẽ lên màn hình'}
@@ -2122,20 +2172,28 @@ function FighterBar({ f, mine = false, phases }: { f: HudFighter; mine?: boolean
   )
 }
 
-function Card({ weaponId, ready, matched }: { weaponId: string; ready: boolean; matched: number | null }) {
+function Card({ weaponId, ready, matched, fuses }: { weaponId: string; ready: boolean; matched: number | null; fuses: string | null }) {
   const w = getWeapon(weaponId)
+  const fw = fuses ? getWeapon(fuses) : null
   return (
     <div
       className={`relative flex flex-col items-center rounded-2xl border px-1 pb-1 pt-1 backdrop-blur-md transition-all duration-200 ${
         matched !== null
           ? '-translate-y-1.5 border-accent-soft bg-accent/35 shadow-[0_0_26px_rgba(167,139,250,0.75)]'
-          : ready
+          : fw && ready
+            ? 'border-accent-soft bg-accent/25 shadow-[0_0_22px_rgba(167,139,250,0.6)]'
+            : ready
             ? 'animate-pop-in border-accent-soft/40 bg-black/55 shadow-[0_0_18px_rgba(124,58,237,0.25)]'
             : 'border-white/10 bg-black/40'
       }`}
     >
       {matched !== null && (
         <span className="absolute -top-2 right-0.5 rounded-full bg-accent px-1.5 font-mono text-[9px] font-bold">{Math.round(matched * 100)}%</span>
+      )}
+      {fw && matched === null && (
+        <span className="absolute -top-2 right-0.5 z-10 whitespace-nowrap rounded-full border border-accent-soft bg-accent px-1.5 py-px text-[10px] font-bold shadow-[0_0_12px_rgba(167,139,250,0.9)]" title={`Vẽ để hợp thể thành ${fw.name}`}>
+          ⚗️{fw.emoji}
+        </span>
       )}
       <span className="absolute left-1 top-1 text-[9px]" title={CATEGORY_LABEL[w.category]}>
         {CATEGORY_ICON[w.category]}

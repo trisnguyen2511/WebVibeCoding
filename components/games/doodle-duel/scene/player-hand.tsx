@@ -65,7 +65,7 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
     if (bg) {
       const anchor = r.bowAnchor
       const sling = heldId === 'slingshot'
-      bg.visible = !!anchor && (heldId === 'bow' || sling)
+      bg.visible = !!anchor && !!heldId && getWeapon(heldId).use === 'bow'
       if (anchor && me) {
         bg.position.set(anchor.x, anchor.y, anchor.z)
         bg.quaternion.copy(camera.quaternion)

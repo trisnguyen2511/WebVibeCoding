@@ -40,7 +40,7 @@ import {
 } from './engine'
 import { HAZARDS } from './hazards'
 import { Vec3, add, len, scale, sub, v3 } from './vec'
-import { UseMode, Weapon, getWeapon } from './weapons'
+import { UseMode, Weapon, fusionOf, getWeapon } from './weapons'
 
 const W = DUEL_CONFIG.world
 
@@ -68,6 +68,8 @@ export interface DifficultySpec {
   strafeSpeed: number
   quality: [number, number]
   maxHp: number
+  /** Hợp Thể: chance to hold a weapon and draw its partner card to fuse them. */
+  fuse: number
   style: BotStyle
 }
 
@@ -93,7 +95,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   easy: {
     label: 'Dễ', botName: 'Lười Biếng', look: 'sloth', avatar: '🦥',
     thinkMs: [2800, 4200], misdraw: 0.25, react: 0.3, reactDelayMs: 650, aimError: 0.85,
-    shieldError: 0.35, handSpeed: 1.6, dodge: 0.1, strafeSpeed: 0.7, quality: [0.3, 0.7], maxHp: 90,
+    shieldError: 0.35, handSpeed: 1.6, dodge: 0.1, strafeSpeed: 0.7, quality: [0.3, 0.7], maxHp: 90, fuse: 0.1,
     style: {
       title: 'Ăn no rồi tính', use: { throw: 1.4 }, eatBelow: 0.7, idleShield: 0.55, prefersReflect: false,
       quips: {
@@ -109,7 +111,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   normal: {
     label: 'Thường', botName: 'Rô-bốt Cục Súc', look: 'robot', avatar: '🤖',
     thinkMs: [2500, 3600], misdraw: 0.14, react: 0.55, reactDelayMs: 450, aimError: 0.6,
-    shieldError: 0.22, handSpeed: 2.4, dodge: 0.25, strafeSpeed: 1.1, quality: [0.45, 0.85], maxHp: 100,
+    shieldError: 0.22, handSpeed: 2.4, dodge: 0.25, strafeSpeed: 1.1, quality: [0.45, 0.85], maxHp: 100, fuse: 0.35,
     style: {
       title: 'Xả đạn liên tục', use: { gun: 3, bow: 1.6, throw: 1.2 }, eatBelow: 0.45, idleShield: 0.25, prefersReflect: false,
       quips: {
@@ -125,7 +127,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   hard: {
     label: 'Khó', botName: 'Trùm Khu Phố', look: 'boss', avatar: '👹',
     thinkMs: [1700, 2600], misdraw: 0.07, react: 0.75, reactDelayMs: 300, aimError: 0.4,
-    shieldError: 0.12, handSpeed: 3.4, dodge: 0.4, strafeSpeed: 1.6, quality: [0.6, 0.95], maxHp: 115,
+    shieldError: 0.12, handSpeed: 3.4, dodge: 0.4, strafeSpeed: 1.6, quality: [0.6, 0.95], maxHp: 115, fuse: 0.7,
     style: {
       title: 'Đập búa, cào vuốt', use: { slam: 3, slash: 3 }, eatBelow: 0.4, idleShield: 0.4, prefersReflect: false,
       quips: {
@@ -141,7 +143,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   nightmare: {
     label: 'Ác Mộng', botName: 'Ác Mộng Mùa Thi', look: 'skull', avatar: '💀',
     thinkMs: [1000, 1600], misdraw: 0.03, react: 0.9, reactDelayMs: 180, aimError: 0.2,
-    shieldError: 0.06, handSpeed: 4.5, dodge: 0.55, strafeSpeed: 2.2, quality: [0.75, 1], maxHp: 135,
+    shieldError: 0.06, handSpeed: 4.5, dodge: 0.55, strafeSpeed: 2.2, quality: [0.75, 1], maxHp: 135, fuse: 0.9,
     style: {
       title: 'Triệu hồi & phản đòn', use: { summon: 3, beam: 2 }, eatBelow: 0.35, idleShield: 0.45, prefersReflect: true,
       quips: {
@@ -198,6 +200,9 @@ export class BotBrain {
   private strafeTarget = 0
   private nextStrafeAt = 0
   private hand: Vec3 | null = null
+  /** Hợp Thể: the held weapon (by its `since`) we already decided about, and the card to fuse with. */
+  private fuseCheckedFor = -1
+  private fusePartner: string | null = null
 
   constructor(private readonly botId: string, private difficulty: Difficulty) {}
 
@@ -449,6 +454,26 @@ export class BotBrain {
     return { events, goal, vel }
   }
 
+  /** Hợp Thể: once per held weapon, maybe pick a ready card that fuses with it. */
+  private fusionPartner(state: GameState, bot: Fighter): string | null {
+    const h = bot.held
+    if (!h) return null
+    if (this.fuseCheckedFor !== h.since) {
+      this.fuseCheckedFor = h.since
+      this.fusePartner = null
+      // A partner still spinning in its slot counts: it lands before the draw cooldown ends.
+      const card = bot.cards.find((s) => fusionOf(h.weaponId, s.weaponId))
+      if (card && random(state) < this.spec.fuse) this.fusePartner = card.weaponId
+    }
+    const id = this.fusePartner
+    if (!id) return null
+    if (!bot.cards.some((s) => s.weaponId === id)) {
+      this.fusePartner = null
+      return null
+    }
+    return id
+  }
+
   /** Call once per frame after `step()`. */
   update(state: GameState, dtMs = 16): GameEvent[] {
     const bot = getFighter(state, this.botId)
@@ -471,7 +496,33 @@ export class BotBrain {
     let goal = restingHand(bot.body, bot.forwardZ, false)
     let vel = v3()
     const held = heldWeapon(bot)
-    if (held) {
+    const partner = held ? this.fusionPartner(state, bot) : null
+    if (held && partner) {
+      // Hợp Thể: keep the weapon (shields still block), wait out the cooldown, then draw the partner.
+      if (held.use === 'shield') {
+        const r = this.useHeld(state, bot, held, dtMs)
+        events.push(...r.events)
+        goal = r.goal
+        vel = r.vel
+      } else {
+        goal = add(restingHand(bot.body, bot.forwardZ, false), v3(0, 0.15, 0))
+      }
+      const partnerReady = bot.cards.some((s) => s.weaponId === partner && isSlotReady(state, s))
+      if (!this.draw && partnerReady && drawCooldownLeft(state, bot) <= 0) this.startDrawing(state, bot, partner, this.thinkTime(state, bot, 0.8))
+      if (this.draw && state.time >= this.draw.castAt) {
+        const plan = this.draw
+        this.draw = null
+        this.fusePartner = null
+        this.use = null
+        setIntent(state, bot.id, null)
+        const slot = bot.cards.findIndex((s) => s.weaponId === plan.weaponId && isSlotReady(state, s))
+        if (slot >= 0) {
+          if (plan.misdraw) events.push(recordFizzle(state, bot.id))
+          else events.push(...castSpell(state, bot.id, slot, plan.quality))
+        }
+      }
+    } else if (held) {
+      if (this.draw) setIntent(state, bot.id, null)
       this.draw = null
       const r = this.useHeld(state, bot, held, dtMs)
       events.push(...r.events)

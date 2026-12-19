@@ -34,6 +34,8 @@ import {
   StatusOnHit,
   WEAPONS,
   Weapon,
+  fusionOf,
+  fusionPartners,
   getWeapon,
 } from './weapons'
 
@@ -274,6 +276,7 @@ export type GameEvent =
   | { type: 'returned'; fighterId: string; weaponId: string }
   | { type: 'pierced'; targetId: string; weaponId: string; pos: Vec3 }
   | { type: 'boss-phase'; fighterId: string; phase: number; title: string }
+  | { type: 'fused'; fighterId: string; from: [string, string]; weaponId: string }
   | { type: 'caught'; fighterId: string; weaponId: string; pos: Vec3 }
   | { type: 'beam-hit'; targetId: string; ownerId: string; damage: number }
   | { type: 'shuffle'; fighterId: string }
@@ -429,7 +432,11 @@ const isOffense = (w: Weapon) => w.category === 'attack' || w.category === 'summ
  * Pick a weapon for card `slot` so the hand stays readable: no two cards share
  * a glyph or have look-alike glyphs, and there is always something to attack with.
  */
-export function dealWeaponId(state: GameState, fighter: Fighter, slot: number): string {
+/**
+ * Deal a new card into `slot`. `holding` (the weapon that just appeared in hand) makes a
+ * Hợp Thể partner turn up more often, so fusions actually happen in a match.
+ */
+export function dealWeaponId(state: GameState, fighter: Fighter, slot: number, holding?: string): string {
   const others = fighter.cards.filter((_, i) => i !== slot).map((s) => getWeapon(s.weaponId))
   const otherGlyphs = others.map((w) => w.glyph)
   const ww = state.rules.weaponWeights
@@ -447,6 +454,11 @@ export function dealWeaponId(state: GameState, fighter: Fighter, slot: number): 
   } else if (lastSlot && !others.some((w) => w.category === 'defense') && random(state) < 0.65) {
     const defense = pool.filter((w) => w.category === 'defense')
     if (defense.length) pool = defense
+  }
+  if (holding) {
+    const partners = fusionPartners(holding).map((x) => x.partner)
+    const fusable = pool.filter((w) => partners.includes(w.id))
+    if (fusable.length && random(state) < C.fusionDealChance) return pickWeighted(state, fusable).id
   }
   if (pool.length === 0) pool = all.filter((w) => !otherGlyphs.includes(w.glyph))
   if (pool.length === 0) pool = all
@@ -524,21 +536,27 @@ export function castSpell(state: GameState, fighterId: string, slotIndex: number
   if (state.time < f.drawReadyAt) return [{ type: 'fizzle', fighterId, reason: 'cooldown' }]
   const slot = f.cards[slotIndex]
   if (!slot || !isSlotReady(state, slot)) return [{ type: 'fizzle', fighterId, reason: 'not-ready' }]
-  const weapon = getWeapon(slot.weaponId)
-  const q = Math.max(0, Math.min(1, quality))
+  const drawn = getWeapon(slot.weaponId)
+  // Hợp Thể: drawing the partner of what you're holding fuses the two.
+  const fusedId = f.held ? fusionOf(f.held.weaponId, drawn.id) : null
+  const heldBefore = f.held
+  const weapon = fusedId ? getWeapon(fusedId) : drawn
+  const q = Math.max(0, Math.min(1, fusedId && heldBefore ? Math.max(quality, heldBefore.quality) : quality))
   f.stats.casts++
   f.stats.qualitySum += q
   f.stats.bestQuality = Math.max(f.stats.bestQuality, q)
   f.intent = null
 
   const perfect = isPerfectDraw(q)
-  slot.weaponId = dealWeaponId(state, f, slotIndex)
+  slot.weaponId = dealWeaponId(state, f, slotIndex, fusedId ? undefined : weapon.id)
   slot.readyAt =
     state.time + C.spinMs * (hasStatus(state, f, 'haste') ? C.hasteSpinMultiplier : 1) * (perfect ? C.perfect.spinMultiplier : 1) * f.mods.spin
 
   f.drawReadyAt = state.time + drawCooldownFor(state, f, weapon)
   f.held = makeHeld(state, f, weapon, q)
-  return [{ type: 'cast', fighterId, weaponId: weapon.id, quality: q, perfect }]
+  const events: GameEvent[] = [{ type: 'cast', fighterId, weaponId: weapon.id, quality: q, perfect }]
+  if (fusedId && heldBefore) events.push({ type: 'fused', fighterId, from: [heldBefore.weaponId, drawn.id], weaponId: fusedId })
+  return events
 }
 
 /** A weapon appearing in f's hand (drawn, or caught with the magnet). */

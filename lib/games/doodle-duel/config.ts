@@ -9,6 +9,8 @@ export const DUEL_CONFIG = {
   hasteSpinMultiplier: 0.5,
   /** A drawn weapon you never use fades away after this long. */
   heldTimeoutMs: 9000,
+  /** Hợp Thể: chance that the card dealt after a cast is a fusion partner of what you now hold. */
+  fusionDealChance: 0.35,
 
   /** Drawing quality → power: min + range × quality. */
   qualityPowerMin: 0.7,
