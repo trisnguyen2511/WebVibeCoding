@@ -202,6 +202,12 @@ Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất
 - 🎅 **Ông Già Noel** (`ong-gia-noel`, glyph heart, summon): 16 máu, sống 9s, ném hộp quà 5 dmg mỗi 1.6s. Sim với nhịp 1.5s là 20.9 dmg/lượt (1.93×), cao nhất nhóm triệu hồi; đã giãn sang 1.6s. Chạy lại (120 trận máy-máy): Noel 20.4, Thỏ Ngọc 20.7, Rồng Giấy 18.3, trung vị 11.0 — ngang hàng các món triệu hồi khác (triệu hồi vốn chậm và dễ bị bắn rơi).
 - Sự kiện Giáng Sinh tăng trọng số 2 món này ×3.
 
+## Kính Đóng Băng v58
+
+- Hazard `frost-glass` (9s, bot chậm ×1.1, vẽ hỏng +3%): lớp băng phủ dải 10–80% chiều cao màn hình (chừa thanh máu và lá bài).
+- Lau theo đường tay đi qua (nội suy giữa các khung hình); lưới 10×16 ô, sạch ≥ 60% thì tan hết. Thử nghiệm: 3 lần vuốt ngang là tan.
+- Logic lưới ở `lib/games/doodle-duel/frost.ts`, có test riêng.
+
 ## Cân bằng v43 (sát thương/lượt vẽ, 120 trận máy-máy: Khó, Thường, Ác Mộng)
 Trung vị món tấn công ≈ 10. Kính Laser 20.4 (≈2×; bot ngắm tia gần như hoàn hảo và ít giơ khiên) → beamDps 9→7: 16.8.
 Cầu Lửa 6.5 → tốc độ 15→17: 7.2–7.6. Thấp nhưng giữ nguyên vì có hiệu ứng bù: Mắm Tôm 3.9 (thối), Bóng Nước 3.2 (ướt),

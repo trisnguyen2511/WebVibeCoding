@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 58,
+    date: '2026-12-20',
+    title: 'Phân tâm mới: ❄️ Kính Đóng Băng',
+    emoji: '❄️',
+    items: [
+      'Khi bật Thời tiết & phân tâm, màn hình có thể đóng băng mờ đục trong 9 giây.',
+      'Lấy tay (hoặc ngón tay) lau qua lại — sạch quá nửa là băng tan hết. Máy cũng bị chậm tay một chút.',
+      'Sự kiện Giáng Sinh và Thử Thách Hôm Nay "Kỷ Băng Hà" giờ luôn có kính đóng băng.',
+    ],
+  },
+  {
     version: 57,
     date: '2026-12-20',
     title: 'Thành tựu Giáng Sinh',
