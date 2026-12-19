@@ -680,7 +680,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             ? { id: ME, name: 'Bạn', avatar: '🫵', team: 0, isBot: false, maxHp: Math.round(START_HP * dset.playerHpMul), mods: dset.playerMods }
             : { id: ME, name: 'Bạn', avatar: '🫵', team: 0, isBot: false, deck: practice ? practiceDeckWeights(settings.practiceDeck) : null },
         practice
-          ? { id: OPP, name: 'Bù Nhìn Tập Đánh', avatar: '🎃', team: 1, isBot: true, maxHp: 300 }
+          ? arenaId === 'noel'
+            ? { id: OPP, name: 'Người Tuyết Tập Đánh', avatar: '⛄', team: 1, isBot: true, maxHp: 300 }
+            : { id: OPP, name: 'Bù Nhìn Tập Đánh', avatar: '🎃', team: 1, isBot: true, maxHp: 300 }
           : boss
             ? { id: OPP, name: boss.spec.name, avatar: boss.spec.avatar, team: 1, isBot: true, maxHp: Math.round(boss.spec.maxHp * (boss.rush?.bossHpMul ?? 1)) }
             : {
@@ -703,7 +705,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         if (me) me.cards[i] = { weaponId: id, readyAt: 0 }
       })
     }
-    const rt = createRuntime(state, net ? 'rival' : boss ? boss.spec.look : lookFor(settings.mode))
+    const rt = createRuntime(state, net ? 'rival' : boss ? boss.spec.look : practice && !drill && arenaId === 'noel' ? 'snowman' : lookFor(settings.mode))
     rt.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     rtRef.current = rt
     botRef.current = drill ? new BotBrain(OPP, 'normal') : practice || net ? null : new BotBrain(OPP, boss ? boss.spec.phases[0].brain : (settings.mode as Difficulty))
@@ -743,7 +745,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           ? { emoji: '🎯', text: 'Tập Bắn Bia · 60 giây — bù nhìn chỉ biết đỡ, gây càng nhiều sát thương càng tốt!', key: performance.now() }
           : { emoji: '🛡️', text: 'Tập Đỡ Đòn · 60 giây — chỉ có khiên, đỡ càng nhiều càng tốt!', key: performance.now() },
       )
-  }, [settings, pushToast, net, tower, daily, boss, tutorial, drill])
+  }, [settings, pushToast, net, tower, daily, boss, tutorial, drill, arenaId])
 
   // ── arena music: plays while a match is on, fades out at the result ──
   useEffect(() => {

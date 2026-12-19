@@ -12,6 +12,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 60,
+    date: '2026-12-20',
+    title: '⛄ Người Tuyết Tập Đánh',
+    emoji: '⛄',
+    items: [
+      'Luyện tập ở sân Đêm Noel giờ đánh với ⛄ Người Tuyết đội mũ chóp, quàng khăn đỏ, mũi cà rốt — thay cho bù nhìn bí ngô.',
+    ],
+  },
+  {
     version: 59,
     date: '2026-12-20',
     title: 'Cân bằng: Kẹo Gậy',

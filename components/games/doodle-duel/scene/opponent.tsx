@@ -25,6 +25,8 @@ const LOOKS: Record<OpponentLook, LookSpec> = {
   boss: { robe: '#7f1d1d', trim: '#facc15', skin: '#6d28d9', eyes: new THREE.Color(3, 2.4, 0.3) },
   skull: { robe: '#18181b', trim: '#a78bfa', skin: '#f4f4f5', eyes: new THREE.Color(1.6, 0.6, 3.2) },
   dummy: { robe: '#a16207', trim: '#fde68a', skin: '#f97316', eyes: new THREE.Color(3, 1.8, 0.3) },
+  // Practice on Đêm Noel: a snowman with a coal smile and a carrot nose.
+  snowman: { robe: '#f1f5f9', trim: '#dc2626', skin: '#f8fafc', eyes: new THREE.Color(0.04, 0.04, 0.05) },
   // Multiplayer: your friend, as a hooded duel mage.
   rival: { robe: '#1e3a8a', trim: '#38bdf8', skin: '#1e1b4b', eyes: new THREE.Color(0.4, 2.6, 3.2) },
   // Đấu Trùm.
@@ -476,6 +478,55 @@ function Head({ look, spec }: { look: OpponentLook; spec: LookSpec }) {
           <mesh position={[0.02, 0.33, 0.2]} rotation={[0, 0, Math.PI / 4]}>
             <octahedronGeometry args={[0.05, 0]} />
             <meshBasicMaterial color={new THREE.Color(3, 2.6, 0.6)} toneMapped={false} />
+          </mesh>
+        </group>
+      )
+    case 'snowman':
+      return (
+        <group>
+          <mesh>
+            <sphereGeometry args={[0.27, 20, 16]} />
+            <meshStandardMaterial color={spec.skin} roughness={0.95} />
+          </mesh>
+          {[-1, 1].map((s) => (
+            <mesh key={s} position={[s * 0.09, 0.06, 0.25]}>
+              <sphereGeometry args={[0.03, 10, 8]} />
+              <meshBasicMaterial color={spec.eyes} />
+            </mesh>
+          ))}
+          {/* carrot nose */}
+          <mesh position={[0, -0.01, 0.33]} rotation={[Math.PI / 2, 0, 0]}>
+            <coneGeometry args={[0.035, 0.16, 10]} />
+            <meshStandardMaterial color="#f97316" roughness={0.6} />
+          </mesh>
+          {/* coal smile */}
+          {[-2, -1, 0, 1, 2].map((k) => (
+            <mesh key={k} position={[k * 0.045, -0.1 + Math.abs(k) * 0.017, 0.245 - Math.abs(k) * 0.012]}>
+              <sphereGeometry args={[0.016, 8, 6]} />
+              <meshBasicMaterial color={spec.eyes} />
+            </mesh>
+          ))}
+          {/* top hat */}
+          <mesh position={[0, 0.25, 0]}>
+            <cylinderGeometry args={[0.2, 0.2, 0.02, 24]} />
+            <meshStandardMaterial color="#111827" roughness={0.5} />
+          </mesh>
+          <mesh position={[0, 0.37, 0]}>
+            <cylinderGeometry args={[0.12, 0.13, 0.24, 24]} />
+            <meshStandardMaterial color="#111827" roughness={0.5} />
+          </mesh>
+          <mesh position={[0, 0.29, 0]}>
+            <cylinderGeometry args={[0.132, 0.132, 0.05, 24]} />
+            <meshStandardMaterial color={spec.trim} roughness={0.6} />
+          </mesh>
+          {/* scarf */}
+          <mesh position={[0, -0.24, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.2, 0.045, 10, 24]} />
+            <meshStandardMaterial color={spec.trim} roughness={0.85} />
+          </mesh>
+          <mesh position={[0.12, -0.36, 0.17]} rotation={[0.2, 0, 0.15]}>
+            <boxGeometry args={[0.08, 0.2, 0.03]} />
+            <meshStandardMaterial color={spec.trim} roughness={0.85} />
           </mesh>
         </group>
       )
