@@ -204,4 +204,17 @@ describe('doodle-duel daily challenge', () => {
     for (let i = 0; i < 1000; i++) if (['snowball', 'ice-wall', 'cocoa'].includes(dealWeaponId(base, f(base, 'p'), 0))) winter0++
     expect(winter).toBeGreaterThan(winter0 * 2)
   })
+
+  it('Đêm Giáng Sinh deals the Noel pack, drops gifts, and never shares a day with Mưa Quà', () => {
+    const m = MUTATOR_BY_ID['giang-sinh']
+    expect(m.rules?.weaponWeights?.['keo-gay']).toBe(3)
+    expect(m.rules?.weaponWeights?.['ong-gia-noel']).toBe(3)
+    expect(m.gifts).toBe(true)
+    const d = new Date(2026, 0, 1)
+    for (let i = 0; i < 365; i++) {
+      const ids = dailyChallenge(dateKey(d)).mutators
+      expect(ids.includes('giang-sinh') && ids.includes('gift-rain')).toBe(false)
+      d.setDate(d.getDate() + 1)
+    }
+  })
 })

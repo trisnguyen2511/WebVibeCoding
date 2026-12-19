@@ -12,6 +12,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 63,
+    date: '2026-12-20',
+    title: 'Thử Thách Hôm Nay: 🎅 Đêm Giáng Sinh',
+    emoji: '🎅',
+    items: [
+      'Luật ngày mới: Kẹo Gậy và Ông Già Noel ra gấp 3, hộp quà bí ẩn rơi thường xuyên hơn.',
+      'Không bao giờ trùng ngày với "Mưa Quà" (cho đỡ ngập quà).',
+    ],
+  },
+  {
     version: 62,
     date: '2026-12-20',
     title: 'Sửa bảng "Có gì mới"',
