@@ -1,11 +1,12 @@
 'use client'
-// Set dressing for the extra arenas: Chợ Đêm, Bãi Biển Vũng Tàu, Đồi Thông Đà Lạt, Đêm Noel, Sân Trường, Phố Tết.
+// Set dressing for the extra arenas: Chợ Đêm, Bãi Biển Vũng Tàu, Đồi Thông Đà Lạt, Đêm Noel, Sân Trường, Phố Tết, Đêm Rằm.
 // Procedural, low-poly, instanced where there are many copies.
 
 import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { ARENA_X, BACK_Z, Lantern, LightString, Plant, Skyline, Stool, seeded } from './arena'
+import { StarLantern } from './weapon-models'
 
 // ── Chợ Đêm ──────────────────────────────────────────────────
 
@@ -1188,6 +1189,231 @@ export function Tet() {
       <Snowfall count={120} color="#facc15" size={0.08} speed={0.35} />
       <LightString z={-4} y={3.7} sag={0.6} colors={['#ef4444', '#facc15']} />
       <LightString z={-7.5} y={3.4} sag={0.7} colors={['#facc15', '#ef4444', '#f97316']} />
+    </group>
+  )
+}
+
+// ── Đêm Rằm Trung Thu ────────────────────────────────────────
+
+/** Cây đa: a wide old banyan with hanging roots — and chú Cuội sitting at its foot. */
+function Banyan({ position, scale = 1 }: { position: [number, number, number]; scale?: number }) {
+  const canopy = useMemo(() => {
+    const rnd = seeded(88)
+    return Array.from({ length: 11 }, (_, i) => {
+      const a = (i / 11) * Math.PI * 2
+      const r = 1.2 + rnd() * 1.3
+      return { p: [Math.cos(a) * r, 4.2 + rnd() * 1.4, Math.sin(a) * r * 0.7] as [number, number, number], s: 1.1 + rnd() * 0.7, c: rnd() > 0.5 ? '#14532d' : '#166534' }
+    })
+  }, [])
+  const roots = useMemo(() => {
+    const rnd = seeded(89)
+    return Array.from({ length: 9 }, () => ({ x: (rnd() - 0.5) * 4.4, z: (rnd() - 0.5) * 2, h: 1.6 + rnd() * 1.8 }))
+  }, [])
+  return (
+    <group position={position} scale={scale}>
+      <mesh position={[0, 2, 0]}>
+        <cylinderGeometry args={[0.45, 0.8, 4, 10]} />
+        <meshStandardMaterial color="#3f2a1d" roughness={0.95} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 0.9, 3.6, 0]} rotation={[0, 0, s * -0.9]}>
+          <cylinderGeometry args={[0.18, 0.28, 2.2, 8]} />
+          <meshStandardMaterial color="#3f2a1d" roughness={0.95} />
+        </mesh>
+      ))}
+      {canopy.map((c, i) => (
+        <mesh key={i} position={c.p} scale={[c.s, c.s * 0.7, c.s]}>
+          <icosahedronGeometry args={[1, 1]} />
+          <meshStandardMaterial color={c.c} roughness={0.9} flatShading />
+        </mesh>
+      ))}
+      {roots.map((r, i) => (
+        <mesh key={i} position={[r.x, 4.2 - r.h / 2, r.z]}>
+          <cylinderGeometry args={[0.025, 0.02, r.h, 4]} />
+          <meshStandardMaterial color="#57534e" roughness={1} />
+        </mesh>
+      ))}
+      {/* chú Cuội, sitting with his knees up */}
+      <group position={[0.75, 0, 0.75]} rotation={[0, -0.6, 0]}>
+        <mesh position={[0, 0.35, 0]}>
+          <capsuleGeometry args={[0.16, 0.3, 4, 8]} />
+          <meshStandardMaterial color="#1e3a8a" roughness={0.8} />
+        </mesh>
+        <mesh position={[0, 0.82, 0]}>
+          <sphereGeometry args={[0.15, 12, 10]} />
+          <meshStandardMaterial color="#fcd9b6" roughness={0.7} />
+        </mesh>
+        <mesh position={[0, 0.95, 0]} rotation={[0, 0, 0]}>
+          <coneGeometry args={[0.28, 0.14, 12]} />
+          <meshStandardMaterial color="#d6b26e" roughness={0.8} />
+        </mesh>
+      </group>
+    </group>
+  )
+}
+
+/** Đình làng: a village communal house with a sweeping tiled roof and a warm-lit doorway. */
+function Dinh() {
+  const z = BACK_Z - 7
+  return (
+    <group position={[1.5, 0, z]}>
+      <mesh position={[0, 0.25, 0]}>
+        <boxGeometry args={[11, 0.5, 4]} />
+        <meshStandardMaterial color="#57534e" roughness={0.9} />
+      </mesh>
+      <mesh position={[0, 1.6, -0.3]}>
+        <boxGeometry args={[9.6, 2.2, 3]} />
+        <meshStandardMaterial color="#78350f" roughness={0.85} />
+      </mesh>
+      {[-4.3, -2.2, 0, 2.2, 4.3].map((x) => (
+        <mesh key={x} position={[x, 1.6, 1.3]}>
+          <cylinderGeometry args={[0.13, 0.13, 2.2, 10]} />
+          <meshStandardMaterial color="#991b1b" roughness={0.6} />
+        </mesh>
+      ))}
+      {[-1.1, 1.1].map((x) => (
+        <mesh key={x} position={[x, 1.45, 1.21]}>
+          <planeGeometry args={[1.5, 1.9]} />
+          <meshStandardMaterial color="#fdba74" emissive="#f59e0b" emissiveIntensity={1.4} toneMapped={false} />
+        </mesh>
+      ))}
+      {/* two roof slopes + the ridge */}
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[0, 3.35, s * 1.05]} rotation={[s * 0.55, 0, 0]}>
+          <boxGeometry args={[11.4, 0.18, 2.9]} />
+          <meshStandardMaterial color="#7f1d1d" roughness={0.75} />
+        </mesh>
+      ))}
+      <mesh position={[0, 4.05, 0]}>
+        <boxGeometry args={[10, 0.22, 0.3]} />
+        <meshStandardMaterial color="#713f12" roughness={0.7} />
+      </mesh>
+      {/* upturned roof corners (đầu đao) */}
+      {[-1, 1].flatMap((sx) =>
+        [-1, 1].map((sz) => (
+          <mesh key={`${sx}${sz}`} position={[sx * 5.75, 2.75, sz * 2.25]} rotation={[sz * 0.4, 0, sx * -0.9]}>
+            <coneGeometry args={[0.14, 0.9, 6]} />
+            <meshStandardMaterial color="#7f1d1d" roughness={0.75} />
+          </mesh>
+        )),
+      )}
+      {/* two dragons' pearl on the ridge */}
+      <mesh position={[0, 4.4, 0]}>
+        <sphereGeometry args={[0.28, 14, 10]} />
+        <meshStandardMaterial color="#facc15" emissive="#f59e0b" emissiveIntensity={1.2} toneMapped={false} />
+      </mesh>
+    </group>
+  )
+}
+
+/** A star lantern on a tall bamboo pole, bobbing gently. */
+function StarLanternPole({ position, phase = 0 }: { position: [number, number, number]; phase?: number }) {
+  const ref = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    if (ref.current) ref.current.position.y = 2.3 + Math.sin(clock.elapsedTime * 1.4 + phase) * 0.06
+  })
+  return (
+    <group position={position}>
+      <mesh position={[0, 1.1, 0]}>
+        <cylinderGeometry args={[0.03, 0.035, 2.2, 6]} />
+        <meshStandardMaterial color="#a16207" roughness={0.8} />
+      </mesh>
+      <group ref={ref} position={[0, 2.3, 0]}>
+        <StarLantern scale={4.5} />
+        <pointLight color="#fb923c" intensity={1.6} distance={4} decay={2} />
+      </group>
+    </group>
+  )
+}
+
+/** Đoàn rước đèn: kids carrying star lanterns, walking across the back of the yard. */
+function LanternParade() {
+  const ref = useRef<THREE.Group>(null)
+  const kids = useMemo(() => {
+    const shirts = ['#f472b6', '#38bdf8', '#facc15', '#4ade80', '#fb923c', '#a78bfa']
+    return shirts.map((c, i) => ({ x: i * 1.3, c }))
+  }, [])
+  useFrame(({ clock }) => {
+    if (!ref.current) return
+    // Loops across the yard; starts in view.
+    ref.current.position.x = ((clock.elapsedTime * 0.75 + 11) % 22) - 15
+    ref.current.children.forEach((k, i) => (k.position.y = Math.abs(Math.sin(clock.elapsedTime * 4 + i)) * 0.06))
+  })
+  return (
+    <group ref={ref} position={[0, 0, BACK_Z - 2.6]}>
+      {kids.map((k, i) => (
+        <group key={i} position={[k.x, 0, 0]}>
+          <mesh position={[0, 0.45, 0]}>
+            <capsuleGeometry args={[0.16, 0.4, 4, 8]} />
+            <meshStandardMaterial color={k.c} roughness={0.7} />
+          </mesh>
+          <mesh position={[0, 0.98, 0]}>
+            <sphereGeometry args={[0.15, 12, 10]} />
+            <meshStandardMaterial color="#fcd9b6" roughness={0.7} />
+          </mesh>
+          <mesh position={[0, 1.06, -0.02]} scale={[1, 0.6, 1]}>
+            <sphereGeometry args={[0.155, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            <meshStandardMaterial color="#1c1917" roughness={0.9} />
+          </mesh>
+          <group position={[0.25, 1.55, 0]}>
+            <StarLantern scale={3} />
+          </group>
+        </group>
+      ))}
+    </group>
+  )
+}
+
+/** Mâm cỗ: a low table with mooncakes, a pomelo and a paper star. */
+function MamCo({ position, rot = 0 }: { position: [number, number, number]; rot?: number }) {
+  return (
+    <group position={position} rotation={[0, rot, 0]}>
+      <mesh position={[0, 0.35, 0]}>
+        <boxGeometry args={[1.3, 0.08, 0.8]} />
+        <meshStandardMaterial color="#7c2d12" roughness={0.7} />
+      </mesh>
+      {[-1, 1].flatMap((x) =>
+        [-1, 1].map((z) => (
+          <mesh key={`${x}${z}`} position={[x * 0.55, 0.16, z * 0.3]}>
+            <boxGeometry args={[0.07, 0.32, 0.07]} />
+            <meshStandardMaterial color="#7c2d12" />
+          </mesh>
+        )),
+      )}
+      {[-0.4, -0.15, 0.1].map((x, i) => (
+        <mesh key={x} position={[x, 0.43, i % 2 ? 0.15 : -0.12]}>
+          <cylinderGeometry args={[0.11, 0.11, 0.07, 16]} />
+          <meshStandardMaterial color="#b45309" roughness={0.6} />
+        </mesh>
+      ))}
+      <mesh position={[0.38, 0.55, 0]}>
+        <sphereGeometry args={[0.19, 16, 12]} />
+        <meshStandardMaterial color="#65a30d" roughness={0.55} />
+      </mesh>
+      <mesh position={[0.38, 0.75, 0]}>
+        <cylinderGeometry args={[0.012, 0.012, 0.06, 6]} />
+        <meshStandardMaterial color="#3f6212" />
+      </mesh>
+    </group>
+  )
+}
+
+export function TrungThu() {
+  return (
+    <group>
+      <Dinh />
+      <Banyan position={[-4.6, 0, BACK_Z + 1.5]} scale={0.9} />
+      <LanternParade />
+      <StarLanternPole position={[-ARENA_X + 0.8, 0, -4.5]} phase={0} />
+      <StarLanternPole position={[ARENA_X - 0.8, 0, -5.5]} phase={1.7} />
+      <StarLanternPole position={[3.2, 0, BACK_Z + 1.2]} phase={3.1} />
+      <MamCo position={[ARENA_X - 1.3, 0, -8]} rot={-0.5} />
+      <LightString z={-5} y={3.8} sag={0.6} colors={['#fde68a', '#fb923c', '#f87171']} />
+      {[-3, -1, 1, 3].map((x, i) => (
+        <Lantern key={x} position={[x, 3.5, -7.5]} phase={i * 1.3} />
+      ))}
+      {/* fireflies */}
+      <Snowfall count={70} color="#fde68a" size={0.06} speed={0.12} />
     </group>
   )
 }

@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 49,
+    date: '2026-12-20',
+    title: '🌕 Sân mới: Đêm Rằm Trung Thu',
+    emoji: '🌕',
+    items: [
+      'Sân đình dưới trăng rằm: cây đa có chú Cuội ngồi dưới gốc, đình làng mái cong, đèn ông sao trên cột tre, mâm cỗ bánh nướng & bưởi, đom đóm lập loè.',
+      'Đoàn trẻ con 🌟 rước đèn đi ngang sân suốt trận.',
+      '🎵 Nhạc nền riêng "Rước đèn tháng Tám".',
+      '📜 Nhiệm vụ mới: đấu ở Đêm Rằm, vẽ 3 lần Đèn Ông Sao / Rước Đèn.',
+    ],
+  },
+  {
     version: 48,
     date: '2026-12-20',
     title: '🥮 Gói Trung Thu',

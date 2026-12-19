@@ -44,6 +44,15 @@ describe('doodle-duel daily quests', () => {
     for (const id of ['tet-play', 'summon-2', 'lixi-2', 'tet-win']) expect(dayWith(id)).toMatch(/^\d{4}-/)
   })
 
+  it('Trung Thu quests count the Đêm Rằm arena and lanterns', () => {
+    const q = (id: string) => QUESTS.find((x) => x.id === id)!
+    expect(q('ram-play').measure(match({ arena: 'trung-thu', won: false }))).toBe(1)
+    expect(q('ram-play').measure(match({ arena: 'trung-thu', mode: 'practice' }))).toBe(0)
+    expect(q('lantern-3').measure(match({ weapons: ['den-ong-sao', 'ruoc-den', 'fireworks'] }))).toBe(2)
+    expect(q('summon-2').measure(match({ weapons: ['tho-ngoc'] }))).toBe(1)
+    for (const id of ['ram-play', 'lantern-3']) expect(dayWith(id)).toMatch(/^\d{4}-/)
+  })
+
   it('each day has one quest of each tier, stable for that date', () => {
     for (let d = '2026-03-01', i = 0; i < 40; i++, d = nextDay(d)) {
       const q = questsForDay(d)
