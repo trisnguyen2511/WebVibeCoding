@@ -136,10 +136,17 @@ describe('doodle-duel hand controller', () => {
   it('food: hold it at your mouth (bottom of the screen) to eat', () => {
     const frames = Math.ceil(DUEL_CONFIG.eat.holdMs / 16) + 2
     const low = cam.height * (DUEL_CONFIG.eat.mouthZoneY + 0.05)
-    const path = Array.from({ length: frames }, () => [195, low, false] as [number, number, boolean])
+    const path = Array.from({ length: frames }, () => [195, low, true] as [number, number, boolean])
     expect(play('banh-mi', path).actions.filter((a) => a.type === 'eat')).toHaveLength(1)
-    const high = Array.from({ length: frames }, () => [195, 300, false] as [number, number, boolean])
+    const high = Array.from({ length: frames }, () => [195, 300, true] as [number, number, boolean])
     expect(play('banh-mi', high).actions).toHaveLength(0)
+  })
+
+  it('food: a relaxed hand resting low on the screen does not eat by accident', () => {
+    const frames = Math.ceil(DUEL_CONFIG.eat.holdMs / 16) * 2
+    const low = cam.height * (DUEL_CONFIG.eat.mouthZoneY + 0.05)
+    const resting = Array.from({ length: frames }, () => [195, low, false] as [number, number, boolean])
+    expect(play('banh-mi', resting).actions).toHaveLength(0)
   })
 
   it('dragon: release to summon', () => {

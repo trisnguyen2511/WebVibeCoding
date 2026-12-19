@@ -29,7 +29,7 @@ function curl(f: J[]): J[] {
 
 export function templateHand(pose: HandPose | 'none'): Vec3[] {
   const fingers = { ...STRAIGHT }
-  if (pose === 'grab' || pose === 'point' || pose === 'pinch') {
+  if (pose === 'grab' || pose === 'point' || pose === 'pinch' || pose === 'peace') {
     fingers.middle = curl(STRAIGHT.middle)
     fingers.ring = curl(STRAIGHT.ring)
     fingers.pinky = curl(STRAIGHT.pinky)
@@ -41,6 +41,12 @@ export function templateHand(pose: HandPose | 'none'): Vec3[] {
   if (pose === 'pinch') {
     fingers.index = [STRAIGHT.index[0], [-0.036, 0.04, -0.012], [-0.04, 0.055, -0.03], [-0.045, 0.05, -0.045]]
     fingers.thumb = [STRAIGHT.thumb[0], [-0.058, -0.03, -0.01], [-0.055, 0.01, -0.03], [-0.047, 0.045, -0.044]]
+  }
+  if (pose === 'peace') {
+    // Index and middle up in a V.
+    fingers.index = [STRAIGHT.index[0], [-0.04, 0.044, 0], [-0.047, 0.068, 0], [-0.053, 0.09, 0]]
+    fingers.middle = [STRAIGHT.middle[0], [0.002, 0.055, 0], [0.007, 0.082, 0], [0.012, 0.105, 0]]
+    fingers.thumb = [STRAIGHT.thumb[0], [-0.05, -0.035, -0.015], [-0.035, -0.02, -0.03], [-0.02, -0.005, -0.035]]
   }
   if (pose === 'point') {
     fingers.thumb = [STRAIGHT.thumb[0], [-0.05, -0.035, -0.015], [-0.035, -0.02, -0.03], [-0.02, -0.005, -0.035]]
@@ -108,9 +114,26 @@ export function videoToScreen(l: Landmark, video: { w: number; h: number }, scre
   return { x: mirrored ? screen.w - x : x, y: l.y * video.h * sc + oy }
 }
 
-/** 0 = hand far from the camera … 1 = close, from its apparent palm size. */
-export function depthFromPalm(palmSizeNorm: number): number {
-  return Math.max(0, Math.min(1, (palmSizeNorm - 0.08) / 0.17))
+/**
+ * 0 = hand far from the camera … 1 = close, from its apparent palm size.
+ * `lensScale` < 1 for a wide-angle lens, where the same hand looks smaller.
+ */
+export function depthFromPalm(palmSizeNorm: number, lensScale = 1): number {
+  const size = palmSizeNorm / Math.max(0.2, lensScale)
+  return Math.max(0, Math.min(1, (size - 0.08) / 0.17))
+}
+
+/**
+ * "Reach" gain: how much further the virtual hand moves than the real one.
+ * Returns the screen offset to add to every joint so the palm lands at
+ * centre + (palm − centre) × gain — the hand itself keeps its size.
+ */
+export function reachOffset(palm: { x: number; y: number }, screen: { w: number; h: number }, gain: number): { x: number; y: number } {
+  const cx = screen.w / 2
+  const cy = screen.h / 2
+  const tx = Math.max(-0.05 * screen.w, Math.min(1.05 * screen.w, cx + (palm.x - cx) * gain))
+  const ty = Math.max(-0.05 * screen.h, Math.min(1.05 * screen.h, cy + (palm.y - cy) * gain))
+  return { x: tx - palm.x, y: ty - palm.y }
 }
 
 /** Bones to draw between joints. */
