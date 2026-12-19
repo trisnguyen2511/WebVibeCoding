@@ -53,7 +53,13 @@ describe('doodle-duel hand pose', () => {
     expect(classifyPose(hand({ index: true, middle: false, ring: false, pinky: false }))).toBe('point')
     expect(classifyPose(hand({ index: true, middle: true, ring: true, pinky: true }))).toBe('open')
     expect(classifyPose(hand({ index: false, middle: false, ring: false, pinky: false }))).toBe('grab')
-    expect(classifyPose(hand({ index: true, middle: true, ring: false, pinky: false }))).toBe('other')
+    expect(classifyPose(hand({ index: true, middle: true, ring: false, pinky: false }))).toBe('peace')
+  })
+
+  it('only counts ✌️ when the two fingers are spread', () => {
+    const together = hand({ index: true, middle: true, ring: false, pinky: false })
+    together[8] = { x: 0.49, y: 0.4 }
+    expect(classifyPose(together)).toBe('other')
   })
 
   it('detects a pinch only when the index finger reaches out', () => {

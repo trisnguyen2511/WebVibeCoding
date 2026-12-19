@@ -107,6 +107,10 @@ export interface Fighter {
   status: Record<StatusId, number>
   intent: Intent | null
   stats: FighterStats
+  /** Consecutive hits landed without taking damage (see DUEL_CONFIG.combo). */
+  combo: number
+  /** The combo drops back to 0 at this game time. */
+  comboUntil: number
 }
 
 export type ProjectileKind = 'missile' | 'ground'
@@ -176,7 +180,9 @@ export type FizzleReason = 'unrecognized' | 'stunned' | 'not-ready' | 'not-fight
 
 export type GameEvent =
   | { type: 'fight-start' }
-  | { type: 'cast'; fighterId: string; weaponId: string; quality: number }
+  | { type: 'cast'; fighterId: string; weaponId: string; quality: number; perfect: boolean }
+  | { type: 'combo'; fighterId: string; count: number }
+  | { type: 'combo-broken'; fighterId: string; count: number }
   | { type: 'fizzle'; fighterId: string; reason: FizzleReason }
   | { type: 'launch'; projectileId: number; ownerId: string; weaponId: string }
   | { type: 'hit'; targetId: string; ownerId: string; weaponId: string; damage: number; status: StatusId | null; pos: Vec3 }
@@ -285,6 +291,8 @@ export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameS
       status: { stun: 0, stink: 0, haste: 0 },
       intent: null,
       stats: emptyStats(),
+      combo: 0,
+      comboUntil: 0,
     }
     for (let s = 0; s < HAND_SIZE; s++) fighter.cards.push({ weaponId: dealWeaponId(state, fighter, s), readyAt: 0 })
     state.fighters.push(fighter)
@@ -346,6 +354,16 @@ export function activeShield(f: Fighter): { weapon: Weapon; held: Held } | null 
   return w && w.use === 'shield' && f.held && f.held.charges > 0 ? { weapon: w, held: f.held } : null
 }
 
+/** A drawing at least this clean counts as perfect. */
+export function isPerfectDraw(quality: number): boolean {
+  return quality >= C.perfect.quality
+}
+
+/** Damage multiplier from the attacker's current combo. */
+export function comboMultiplier(f: Fighter): number {
+  return 1 + C.combo.stepBonus * Math.min(f.combo, C.combo.maxStacks)
+}
+
 /** Drawing quality → power multiplier (0.7× sloppy … 1.2× perfect). */
 export function qualityMultiplier(quality: number): number {
   return C.qualityPowerMin + C.qualityPowerRange * Math.max(0, Math.min(1, quality))
@@ -381,8 +399,10 @@ export function castSpell(state: GameState, fighterId: string, slotIndex: number
   f.stats.bestQuality = Math.max(f.stats.bestQuality, q)
   f.intent = null
 
+  const perfect = isPerfectDraw(q)
   slot.weaponId = dealWeaponId(state, f, slotIndex)
-  slot.readyAt = state.time + C.spinMs * (hasStatus(state, f, 'haste') ? C.hasteSpinMultiplier : 1)
+  slot.readyAt =
+    state.time + C.spinMs * (hasStatus(state, f, 'haste') ? C.hasteSpinMultiplier : 1) * (perfect ? C.perfect.spinMultiplier : 1)
 
   const lifetime = weapon.shield ? weapon.shield.durationMs * (0.85 + 0.3 * q) : C.heldTimeoutMs
   f.held = {
@@ -398,7 +418,7 @@ export function castSpell(state: GameState, fighterId: string, slotIndex: number
     beamAccum: 0,
     beamLastTick: state.time,
   }
-  return [{ type: 'cast', fighterId, weaponId: weapon.id, quality: q }]
+  return [{ type: 'cast', fighterId, weaponId: weapon.id, quality: q, perfect }]
 }
 
 export function recordFizzle(state: GameState, fighterId: string, reason: FizzleReason = 'unrecognized'): GameEvent {
@@ -616,10 +636,23 @@ function damageFighter(
   weaponId: string,
   damage: number,
   onHit: StatusOnHit | null,
-  pos: Vec3
+  pos: Vec3,
+  /** Discrete hits build combos; beam ticks don't (they still break the target's). */
+  countsForCombo = true
 ): GameEvent[] {
   const events: GameEvent[] = []
-  const dealt = Math.min(target.hp, Math.max(0, Math.round(damage)))
+  const byEnemy = !!owner && owner.team !== target.team && isAlive(owner)
+  const boost = byEnemy && countsForCombo && owner ? comboMultiplier(owner) : 1
+  const dealt = Math.min(target.hp, Math.max(0, Math.round(damage * boost)))
+  if (dealt > 0 && target.combo > 0) {
+    if (target.combo >= 2) events.push({ type: 'combo-broken', fighterId: target.id, count: target.combo })
+    target.combo = 0
+  }
+  if (byEnemy && countsForCombo && owner && dealt > 0) {
+    owner.combo++
+    owner.comboUntil = state.time + C.combo.windowMs
+    if (owner.combo >= 2) events.push({ type: 'combo', fighterId: owner.id, count: owner.combo })
+  }
   target.hp -= dealt
   target.stats.damageTaken += dealt
   if (owner && owner.id !== target.id) owner.stats.damageDealt += dealt
@@ -905,7 +938,7 @@ function stepBeams(state: GameState, dtMs: number): GameEvent[] {
       const dmg = Math.floor(held.beamAccum)
       if (dmg > 0 && target) {
         held.beamAccum -= dmg
-        const ev = damageFighter(state, target, f, w.id, dmg, null, target.body)
+        const ev = damageFighter(state, target, f, w.id, dmg, null, target.body, false)
         events.push(...ev, { type: 'beam-hit', targetId: target.id, ownerId: f.id, damage: dmg })
       }
     }
@@ -968,6 +1001,7 @@ export function step(state: GameState, dtMs: number): GameEvent[] {
   }
 
   for (const f of state.fighters) {
+    if (f.combo > 0 && state.time >= f.comboUntil) f.combo = 0
     if (f.held && state.time >= f.held.expiresAt) {
       events.push({ type: 'held-expired', fighterId: f.id, weaponId: f.held.weaponId })
       f.held = null

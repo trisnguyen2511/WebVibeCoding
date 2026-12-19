@@ -16,6 +16,8 @@ export interface StrokePoint {
   y: number
   /** Stroke index — points with different ids are not connected. */
   stroke: number
+  /** When the point was drawn (ms) — optional, not used for recognition. */
+  t?: number
 }
 
 const N = 32

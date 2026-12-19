@@ -22,6 +22,7 @@ import {
   getFighter,
   hasStatus,
   heldWeapon,
+  isPerfectDraw,
   isSlotReady,
   recordFizzle,
   releaseBow,
@@ -36,14 +37,17 @@ import {
 } from '@/lib/games/doodle-duel/engine'
 import { GlyphId } from '@/lib/games/doodle-duel/glyphs'
 import { HAZARDS, HazardId } from '@/lib/games/doodle-duel/hazards'
-import { depthFromPalm, landmarksToWorld, placeTemplateHand, videoToScreen } from '@/lib/games/doodle-duel/hand-model'
-import type { HandPose } from '@/lib/games/doodle-duel/hand-pose'
-import type { HandTracker } from '@/lib/games/doodle-duel/hand-tracker'
+import { AirPen, AirPenFrame } from '@/lib/games/doodle-duel/air-pen'
+import { OneEuro, PointSetFilter, easeFactor } from '@/lib/games/doodle-duel/filters'
+import { GloveId, getGlove } from '@/lib/games/doodle-duel/gloves'
+import { depthFromPalm, landmarksToWorld, placeTemplateHand, reachOffset, videoToScreen } from '@/lib/games/doodle-duel/hand-model'
+import { HandPose, INDEX_TIP, Landmark, palmCenter } from '@/lib/games/doodle-duel/hand-pose'
+import type { HandFrame, HandTracker } from '@/lib/games/doodle-duel/hand-tracker'
 import { HandAction, HandController, HandSample, handDistance } from '@/lib/games/doodle-duel/interaction'
 import { MIN_DRAWING_SIZE, StrokePoint, drawingSize, recognize } from '@/lib/games/doodle-duel/recognizer'
 import { setMuted, sfx, vibrate } from '@/lib/games/doodle-duel/sfx'
-import { StrokeCollector } from '@/lib/games/doodle-duel/stroke'
-import { Vec3, add, lerp3, sub, v3 } from '@/lib/games/doodle-duel/vec'
+import { AIR_DRAWING_GAP_MS, AIR_MAX_DRAWING_MS, DRAWING_GAP_MS, MAX_DRAWING_MS, StrokeCollector } from '@/lib/games/doodle-duel/stroke'
+import { Vec3, add, sub, v3 } from '@/lib/games/doodle-duel/vec'
 import { CATEGORY_LABEL, WeaponCategory, getWeapon } from '@/lib/games/doodle-duel/weapons'
 import { GlyphPreview } from './glyph-preview'
 import { OPPONENT_ID, OpponentLook, PLAYER_ID, Runtime, createRuntime, spawnBurst } from './scene/runtime'
@@ -57,6 +61,8 @@ const DuelScene = dynamic(() => import('./scene/duel-scene').then((m) => m.DuelS
 })
 
 export type BattleMode = Difficulty | 'practice'
+export type HandSensitivity = 'low' | 'mid' | 'high'
+export type CameraLens = 'normal' | 'ultra'
 
 export interface BattleSettings {
   mode: BattleMode
@@ -64,6 +70,12 @@ export interface BattleSettings {
   useHand: boolean
   useGyro: boolean
   sound: boolean
+  glove: GloveId
+  /** Lens actually opened (a 0.5× ultra-wide sees the hand smaller). */
+  lens: CameraLens
+  sensitivity: HandSensitivity
+  /** One-off message to show when the duel opens (e.g. the 0.5× lens wasn't available). */
+  notice: string | null
 }
 
 interface BattleProps {
@@ -78,6 +90,18 @@ const ME = PLAYER_ID
 const OPP = OPPONENT_ID
 /** Wind pushes your drawing sideways at this many px per second. */
 const WIND_DRIFT_PX_PER_S = 110
+/** How much further the virtual hand moves than the real one. */
+const SENSITIVITY_GAIN: Record<HandSensitivity, number> = { low: 1, mid: 1.25, high: 1.55 }
+/** Keep using the last hand for this long when the tracker briefly loses it. */
+const HAND_LOST_GRACE_MS = 260
+/** Half-life of the on-screen hand catching up with the (30 fps) tracker, so it moves at 60 fps. */
+const HAND_DISPLAY_HALF_LIFE_MS = 22
+/** The drawn hand is shrunk around the palm by this much so it hides less of the arena. */
+const HAND_DISPLAY_SCALE = 0.8
+/** Drop the stroke's last few ms when the pen lifts in the air (the finger curling leaves a hook). */
+const AIR_TAIL_TRIM_MS = 170
+/** Time runs this much slower for a moment after big hits. */
+const HIT_STOP_SCALE = 0.3
 
 const CATEGORY_ICON: Record<WeaponCategory, string> = { attack: '⚔️', defense: '🛡️', support: '💚', summon: '🐉' }
 
@@ -100,6 +124,7 @@ interface HudFighter {
   cards: { weaponId: string; ready: boolean }[]
   held: { weaponId: string; left: number; total: number; ammo: number; charges: number } | null
   intent: { weaponId: string; progress: number } | null
+  combo: number
   stun: boolean
   stink: boolean
   haste: boolean
@@ -114,6 +139,20 @@ interface Hud {
   hazardLeft: number
   bowCharge: number
   eatProgress: number
+  /** Live guess of what you're drawing right now. */
+  match: { slot: number; quality: number } | null
+  /** What the game thinks your real hand is doing (camera mode). */
+  handPose: HandPose | 'none' | null
+}
+
+const POSE_LABEL: Record<HandPose | 'none', string> = {
+  point: '☝️ đang vẽ',
+  grab: '✊ nắm',
+  pinch: '🤏 chụm',
+  open: '✋ xòe',
+  peace: '✌️',
+  other: '🤙',
+  none: '…',
 }
 
 function snapshotFighter(state: GameState, id: string): HudFighter {
@@ -137,13 +176,14 @@ function snapshotFighter(state: GameState, id: string): HudFighter {
     intent: f.intent
       ? { weaponId: f.intent.weaponId, progress: (state.time - f.intent.startedAt) / Math.max(1, f.intent.castAt - f.intent.startedAt) }
       : null,
+    combo: f.combo,
     stun: hasStatus(state, f, 'stun'),
     stink: hasStatus(state, f, 'stink'),
     haste: hasStatus(state, f, 'haste'),
   }
 }
 
-function snapshot(rt: Runtime): Hud {
+function snapshot(rt: Runtime, match: Hud['match'], handPose: Hud['handPose'] = null): Hud {
   const { state } = rt
   return {
     phase: state.phase,
@@ -154,6 +194,8 @@ function snapshot(rt: Runtime): Hud {
     hazardLeft: state.hazard ? Math.max(0, state.hazard.endsAt - state.time) : 0,
     bowCharge: rt.bowCharge,
     eatProgress: rt.eatProgress,
+    match,
+    handPose,
   }
 }
 
@@ -200,10 +242,24 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
   const controllerRef = useRef(new HandController())
   const strokeStartRef = useRef(0)
   const trackerRef = useRef<HandTracker | null>(null)
-  const poseStreakRef = useRef<{ pose: HandPose | 'none'; count: number; stable: HandPose | 'none' }>({ pose: 'none', count: 0, stable: 'none' })
-  const smoothRef = useRef<{ palm: { x: number; y: number } | null; tip: { x: number; y: number } | null; joints: Vec3[] | null }>({ palm: null, tip: null, joints: null })
+  const airPenRef = useRef(new AirPen())
+  const lmFilterRef = useRef(new PointSetFilter())
+  const depthFilterRef = useRef(new OneEuro({ minCutoff: 1, beta: 4, dCutoff: 1 }))
+  /** Camera hand: filtered landmarks (screen px, after reach gain) and the eased copy that is drawn. */
+  const camHandRef = useRef<{
+    frame: HandFrame | null
+    seenAt: number
+    screen: Landmark[] | null
+    display: Landmark[] | null
+    depth: number
+    palmNorm: number
+    pose: HandPose | 'none'
+  }>({ frame: null, seenAt: -1e9, screen: null, display: null, depth: 0.5, palmNorm: 0.15, pose: 'none' })
+  const airRef = useRef<{ pen: AirPenFrame | null; tip: { x: number; y: number } | null }>({ pen: null, tip: null })
+  const inkSourceRef = useRef<'air' | 'touch'>('touch')
+  const slowUntilRef = useRef(0)
   const touchRef = useRef<TouchState>({ x: 0, y: 0, down: false, seen: false, lastAt: -1e9 })
-  const touchQueueRef = useRef<{ t: number; x: number; y: number; down: boolean }[]>([])
+  const touchQueueRef = useRef<{ t: number; x: number; y: number; down: boolean; start?: boolean }[]>([])
   const gestureRef = useRef<{ down: boolean; weapon: boolean }>({ down: false, weapon: false })
   const inkFlashRef = useRef<{ points: StrokePoint[]; ok: boolean; born: number } | null>(null)
   const aimRef = useRef<{ x: number; y: number } | null>(null)
@@ -228,6 +284,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
   const [cardsShake, setCardsShake] = useState(0)
   const [hurtKey, setHurtKey] = useState(0)
   const [result, setResult] = useState<'win' | 'lose' | null>(null)
+  const glove = getGlove(settings.glove)
   const [quality] = useState<'high' | 'low'>(() =>
     typeof navigator !== 'undefined' && (navigator.hardwareConcurrency ?? 8) <= 4 ? 'low' : 'high'
   )
@@ -271,9 +328,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
     botRef.current = practice ? null : new BotBrain(OPP, settings.mode as Difficulty)
     controllerRef.current = new HandController()
     collectorRef.current = new StrokeCollector()
-    setHud(snapshot(rt))
+    setHud(snapshot(rt, null))
     setResult(null)
-  }, [settings])
+    if (settings.notice) pushToast(settings.notice, 'info')
+  }, [settings, pushToast])
 
   // ── camera (hidden — only used to track the hand) ──────────
   useEffect(() => {
@@ -362,10 +420,27 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
         case 'cast':
           if (e.fighterId === ME) {
             sfx.cast()
-            if (me) spawnBurst(rt, me.hand, '#A78BFA', now, { count: 24, speed: 0.8 })
+            if (me) spawnBurst(rt, me.hand, e.perfect ? '#FDE047' : glove.ink, now, { count: e.perfect ? 40 : 24, speed: e.perfect ? 1.2 : 0.8, ring: e.perfect })
+            if (e.perfect) {
+              sfx.heal()
+              vibrate([20, 30, 20])
+            }
           } else if (opp) {
             spawnBurst(rt, opp.hand, '#C4B5FD', now, { count: 16, speed: 1.5 })
+            if (e.perfect) floatAt('✨ Hoàn hảo', add(oppHead, v3(0, 0.5, 0)), '#FDE047', 18)
           }
+          break
+        case 'combo':
+          if (e.fighterId === ME) {
+            floatAt(`🔥 COMBO x${e.count}`, add(oppHead, v3(0, 0.75, 0)), '#FB923C', 26 + Math.min(3, e.count) * 4)
+            if (e.count >= 3) slowUntilRef.current = now + 160
+          } else {
+            pushToast(`⚠️ Đối thủ combo x${e.count} — đỡ đòn để cắt!`, 'bad', 'oppcombo')
+          }
+          break
+        case 'combo-broken':
+          if (e.fighterId === ME) pushToast(`💔 Mất combo x${e.count}`, 'bad')
+          else floatAt('✂️ Cắt combo!', add(oppHead, v3(0, 0.75, 0)), '#FAFAFA', 22)
           break
         case 'fizzle':
           if (e.fighterId === OPP && e.reason === 'unrecognized') {
@@ -405,6 +480,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
           break
         case 'reflected':
           sfx.reflect()
+          slowUntilRef.current = now + 200
           spawnBurst(rt, e.pos, '#FDBA74', now, { count: 22, speed: 1.6, ring: true })
           floatAt(e.targetId === ME ? 'PHẢN ĐÒN! 🍳' : 'Bị phản đòn!', add(e.pos, v3(0, 0.1, 0)), '#FDE047', 32)
           break
@@ -494,6 +570,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
           if (e.hazard === 'mom-call') setMomCall(null)
           break
         case 'ko': {
+          slowUntilRef.current = now + 700
           const f = getFighter(rt.state, e.fighterId)
           if (f && e.fighterId === OPP) spawnBurst(rt, f.body, '#A78BFA', now, { count: 60, speed: 4, ring: true })
           break
@@ -511,7 +588,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
           break
       }
     }
-  }, [floatAt, pushToast])
+  }, [floatAt, pushToast, glove.ink])
 
   // ── a finished drawing → recognise → weapon in hand ────────
   const finishDrawing = useCallback((points: StrokePoint[], now: number) => {
@@ -520,7 +597,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
     if (state.phase !== 'fight') return
     const me = getFighter(state, ME)
     if (!me || me.hp <= 0) return
-    if (drawingSize(points) < MIN_DRAWING_SIZE) {
+    const size = drawingSize(points)
+    // A tiny blip (a pose flickering through ☝️ for a moment) is not a drawing — ignore it quietly.
+    if (size < MIN_DRAWING_SIZE * 0.45) return
+    if (size < MIN_DRAWING_SIZE) {
       pushToast('✏️ Vẽ to hơn chút!', 'info', 'small')
       return
     }
@@ -547,8 +627,12 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
     inkFlashRef.current = { points, ok: true, born: now }
     handleEvents(castSpell(state, ME, slot.i, res.quality), now)
     const pct = Math.round(res.quality * 100)
-    const grade = pct >= 85 ? 'Tuyệt đẹp!' : pct >= 60 ? 'Đẹp' : pct >= 35 ? 'Tạm' : 'Xấu hoắc'
-    pushToast(`${weapon.emoji} ${weapon.name} · nét ${pct}% ${grade}`, 'good')
+    if (isPerfectDraw(res.quality)) {
+      pushToast(`✨ HOÀN HẢO ${pct}% · ${weapon.emoji} ${weapon.name} · lá bài quay lại nhanh x2`, 'good')
+    } else {
+      const grade = pct >= 60 ? 'Đẹp' : pct >= 35 ? 'Tạm' : 'Xấu hoắc'
+      pushToast(`${weapon.emoji} ${weapon.name} · nét ${pct}% ${grade}`, 'good')
+    }
   }, [handleEvents, pushToast])
 
   // ── apply a gesture action to the engine ───────────────────
@@ -589,6 +673,20 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
     if (ev.length) handleEvents(ev, now)
   }, [handleEvents, pushToast])
 
+  // ── live guess of the drawing in progress (for the cards) ──
+  const liveMatch = (): Hud['match'] => {
+    const c = collectorRef.current
+    const state = rtRef.current.state
+    const me = getFighter(state, ME)
+    if (!me || c.points.length < 6 || drawingSize(c.points) < MIN_DRAWING_SIZE * 0.7) return null
+    const slots = me.cards
+      .map((s, i) => ({ i, glyph: getWeapon(s.weaponId).glyph, ready: isSlotReady(state, s) }))
+      .filter((s) => s.ready)
+    const res = recognize(c.points, slots.map((s) => s.glyph))
+    const slot = res.glyph ? slots.find((s) => s.glyph === res.glyph) : undefined
+    return slot ? { slot: slot.i, quality: res.quality } : null
+  }
+
   // ── the per-frame tick (called from the 3D scene) ──────────
   tickRef.current = (dt: number, now: number) => {
     const rt = rtRef.current
@@ -606,6 +704,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
     }
     const cam = rt.cam
     const screen = { w: cam.width, h: cam.height }
+    const lensScale = settings.lens === 'ultra' ? 0.55 : 1
+    const reachGain = SENSITIVITY_GAIN[settings.sensitivity] * (settings.lens === 'ultra' ? 1.3 : 1)
     const currentWeapon = () => (hasStatus(state, me, 'stun') || me.hp <= 0 ? null : heldWeapon(me))
 
     // 1. Input → a list of samples for this frame. The camera gives one per
@@ -614,45 +714,78 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
     interface Input {
       sample: HandSample
       pen: { down: boolean; x: number; y: number }
+      /** Air-drawing gestures (camera only). */
+      air?: AirPenFrame
     }
     const inputs: Input[] = []
+    const c = collectorRef.current
     let handFromCamera = false
     const tracker = trackerRef.current
     const video = videoRef.current
     if (tracker && video) {
       const frame = tracker.detect(video, now)
-      if (frame.landmarks && frame.palm && frame.tip) {
-        handFromCamera = true
+      const ch = camHandRef.current
+      const fresh = frame !== ch.frame
+      ch.frame = frame
+      const lost = !frame.landmarks
+      if (frame.landmarks && fresh) {
         if (!handSeenRef.current) {
           handSeenRef.current = true
           setHandSeen(true)
         }
+        ch.seenAt = now
         const vid = { w: video.videoWidth || screen.w, h: video.videoHeight || screen.h }
-        const toScreen = (l: { x: number; y: number }) => videoToScreen(l, vid, screen, mirrored)
-        const sm = smoothRef.current
-        const palm = toScreen(frame.palm)
-        const tip = toScreen(frame.tip)
-        sm.palm = sm.palm ? { x: sm.palm.x + (palm.x - sm.palm.x) * 0.6, y: sm.palm.y + (palm.y - sm.palm.y) * 0.6 } : palm
-        sm.tip = sm.tip ? { x: sm.tip.x + (tip.x - sm.tip.x) * 0.55, y: sm.tip.y + (tip.y - sm.tip.y) * 0.55 } : tip
-        // Pose must hold for 2 frames before it counts (one bad frame shouldn't break a stroke).
-        const ps = poseStreakRef.current
-        if (frame.pose === ps.pose) ps.count++
-        else { ps.pose = frame.pose; ps.count = 1 }
-        if (ps.count >= 2) ps.stable = ps.pose
-        const depth = depthFromPalm(frame.palmSize)
-        const drawing = ps.stable === 'point'
-        const engaged = ps.stable === 'grab' || ps.stable === 'pinch'
-        inputs.push({
-          sample: { t: now, x: sm.palm.x, y: sm.palm.y, depth, engaged: engaged && !drawing, tracked: true },
-          pen: { down: drawing, x: sm.tip.x, y: sm.tip.y },
+        const raw = frame.landmarks.map((l) => {
+          const p = videoToScreen(l, vid, screen, mirrored)
+          return { x: p.x, y: p.y, z: l.z ?? 0 }
         })
-        const joints = landmarksToWorld(cam, frame.landmarks, toScreen, handDistance(depth), frame.palmSize)
-        sm.joints = sm.joints ? sm.joints.map((j, i) => lerp3(j, joints[i], 0.6)) : joints
-        rt.hand = { visible: true, joints: sm.joints, pose: ps.stable, engaged, drawing }
-      } else {
-        smoothRef.current = { palm: null, tip: null, joints: null }
-        poseStreakRef.current = { pose: 'none', count: 0, stable: 'none' }
+        // One Euro filter: steady when still, no lag on a fast flick.
+        const filtered = lmFilterRef.current.filter(raw, now)
+        const off = reachOffset(palmCenter(filtered), screen, reachGain)
+        ch.screen = filtered.map((p) => ({ x: p.x + off.x, y: p.y + off.y, z: p.z }))
+        ch.depth = Math.max(0, Math.min(1, depthFilterRef.current.filter(depthFromPalm(frame.palmSize, lensScale), now)))
+        ch.palmNorm = frame.palmSize / lensScale
+        ch.pose = frame.pose
+      }
+      if (ch.screen && (!lost || now - ch.seenAt < HAND_LOST_GRACE_MS)) {
+        handFromCamera = true
         touchQueueRef.current = []
+        const target = ch.screen
+        // The tracker runs at ~30 fps; ease the drawn hand towards it every frame so it moves at 60.
+        const k = easeFactor(dt, HAND_DISPLAY_HALF_LIFE_MS)
+        const prev = ch.display
+        ch.display = prev
+          ? prev.map((d, i) => ({ x: d.x + (target[i].x - d.x) * k, y: d.y + (target[i].y - d.y) * k, z: (d.z ?? 0) + ((target[i].z ?? 0) - (d.z ?? 0)) * k }))
+          : target.map((p) => ({ ...p }))
+        // While the hand is briefly lost, keep its last pose so a stroke isn't cut.
+        const pf = airPenRef.current.update(now, lost ? ch.pose : frame.pose, { hasInk: c.hasInk, holding: !!currentWeapon() })
+        const palm = palmCenter(target)
+        const tip = target[INDEX_TIP]
+        airRef.current = { pen: pf, tip: ch.display[INDEX_TIP] }
+        const engaged = (pf.pose === 'grab' || pf.pose === 'pinch') && !pf.penDown
+        inputs.push({
+          sample: { t: now, x: palm.x, y: palm.y, depth: ch.depth, engaged, tracked: true },
+          pen: { down: pf.penDown, x: tip.x, y: tip.y },
+          air: pf,
+        })
+        const shown = ch.display
+        const pc = palmCenter(shown)
+        const joints = landmarksToWorld(
+          cam,
+          shown,
+          (l) => ({ x: pc.x + (l.x - pc.x) * HAND_DISPLAY_SCALE, y: pc.y + (l.y - pc.y) * HAND_DISPLAY_SCALE }),
+          handDistance(ch.depth),
+          ch.palmNorm / HAND_DISPLAY_SCALE
+        )
+        rt.hand = { visible: true, joints, pose: pf.pose, engaged, drawing: pf.penDown }
+      } else if (ch.screen) {
+        // Hand gone for good: start fresh next time it shows up.
+        ch.screen = null
+        ch.display = null
+        lmFilterRef.current.reset()
+        depthFilterRef.current.reset()
+        airPenRef.current.reset()
+        airRef.current = { pen: null, tip: null }
       }
     }
     if (!handFromCamera) {
@@ -670,9 +803,12 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
       for (const q of queue) {
         // A press that starts while holding a weapon is a weapon gesture until released —
         // it never turns into a drawing (even if the weapon is thrown or knocked away mid-press).
-        if (q.down && !gestureRef.current.down) gestureRef.current = { down: true, weapon: !!currentWeapon() }
+        // With ink already on screen, a new press continues the drawing instead.
+        const weaponNow = !!currentWeapon() && !c.hasInk
+        // A new press always starts a new gesture (even if the previous release was lost).
+        if (q.down && (q.start || !gestureRef.current.down)) gestureRef.current = { down: true, weapon: weaponNow }
         if (!q.down) gestureRef.current = { down: false, weapon: false }
-        const weaponGesture = gestureRef.current.weapon || !!currentWeapon()
+        const weaponGesture = gestureRef.current.weapon
         inputs.push({
           sample: { t: q.t, x: q.x, y: q.y, depth: 0.5, engaged: q.down && weaponGesture, tracked: true },
           pen: { down: q.down && !weaponGesture, x: q.x, y: q.y },
@@ -682,9 +818,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
 
     let lastFrame: ReturnType<HandController['update']> | null = null
     let last: Input | null = null
-    const c = collectorRef.current
     for (const input of inputs) {
-      const { sample, pen } = input
+      const { sample, pen, air } = input
       // 2. Drawing (wind blows the ink sideways).
       let px = pen.x
       let py = pen.y
@@ -694,23 +829,43 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
       }
       if (pen.down && state.phase === 'fight') {
         if (!c.isDown) {
-          if (!c.hasInk) strokeStartRef.current = now
+          if (!c.hasInk) {
+            strokeStartRef.current = now
+            inkSourceRef.current = air ? 'air' : 'touch'
+          }
           c.penDown(px, py, sample.t)
-        } else c.penMove(px, py)
-      } else if (c.isDown) c.penUp(sample.t)
+        } else c.penMove(px, py, sample.t)
+      } else if (c.isDown) c.penUp(sample.t, air ? AIR_TAIL_TRIM_MS : 0)
+      if (air?.clear && c.hasInk) {
+        c.reset()
+        sfx.whoosh()
+        vibrate(25)
+        pushToast('🧽 Đã xoá nét — vẽ lại nhé', 'info', 'clear')
+      }
+      if (air?.finish) {
+        const pts = c.finish()
+        if (pts) finishDrawing(pts, now)
+      }
+      if (air?.drop && currentWeapon()) {
+        dropWeapon()
+        pushToast('👋 Đã bỏ món đồ', 'info', 'drop')
+      }
 
-      // 3. Gesture controller → actions.
-      const ctlWeapon = pen.down ? null : currentWeapon()
+      // 3. Gesture controller → actions (not while a drawing is in progress).
+      const ctlWeapon = pen.down || c.hasInk ? null : currentWeapon()
       lastFrame = controllerRef.current.update(sample, { cam, weapon: ctlWeapon, target: opp.body })
       for (const a of lastFrame.actions) applyAction(a, now)
       last = input
     }
+    const airInk = inkSourceRef.current === 'air'
+    c.gapMs = airInk ? AIR_DRAWING_GAP_MS : DRAWING_GAP_MS
+    c.maxMs = airInk ? AIR_MAX_DRAWING_MS : MAX_DRAWING_MS
     const done = c.tick(now)
     if (done) finishDrawing(done, now)
 
     if (lastFrame && last) {
       const { sample, pen } = last
-      const w = pen.down ? null : currentWeapon()
+      const w = pen.down || c.hasInk ? null : currentWeapon()
       rt.bowCharge = lastFrame.bowCharge
       rt.eatProgress = lastFrame.eatProgress
       rt.bowAnchor = w?.use === 'bow' && lastFrame.aim && sample.engaged ? screenToWorld(cam, lastFrame.aim.x, lastFrame.aim.y, handDistance(sample.depth)) : null
@@ -753,9 +908,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
       }
     }
 
-    // 5. Simulate.
-    const events = step(state, dt)
-    if (botRef.current) events.push(...botRef.current.update(state, dt))
+    // 5. Simulate (briefly in slow motion after a big moment).
+    const simDt = now < slowUntilRef.current ? dt * HIT_STOP_SCALE : dt
+    const events = step(state, simDt)
+    if (botRef.current) events.push(...botRef.current.update(state, simDt))
     if (events.length) handleEvents(events, now)
     if (state.phase === 'countdown') {
       const cd = Math.ceil((state.countdownEndsAt - state.time) / 1000)
@@ -771,7 +927,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
     // 7. HUD at 10 Hz.
     if (now - lastHudRef.current > 100) {
       lastHudRef.current = now
-      setHud(snapshot(rt))
+      setHud(snapshot(rt, liveMatch(), camHandRef.current.display ? airPenRef.current.pose : null))
     }
   }
 
@@ -788,28 +944,67 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
       ctx.globalAlpha = alpha
       ctx.lineCap = 'round'
       ctx.lineJoin = 'round'
-      for (const [width, col, blur] of [[14, color, 24], [5, '#FAFAFA', 8]] as [number, string, number][]) {
+      for (const [width, col, blur] of [[15, color, 26], [5, '#FAFAFA', 8]] as [number, string, number][]) {
         ctx.strokeStyle = col
         ctx.lineWidth = width
         ctx.shadowColor = color
         ctx.shadowBlur = blur
         ctx.beginPath()
-        let prevStroke = -1
-        for (const p of pts) {
-          if (p.stroke !== prevStroke) ctx.moveTo(p.x, p.y)
-          else ctx.lineTo(p.x, p.y)
-          prevStroke = p.stroke
+        // Smooth curve through the midpoints of each stroke.
+        let i = 0
+        while (i < pts.length) {
+          let j = i
+          while (j + 1 < pts.length && pts[j + 1].stroke === pts[i].stroke) j++
+          ctx.moveTo(pts[i].x, pts[i].y)
+          if (j === i) ctx.lineTo(pts[i].x + 0.1, pts[i].y)
+          for (let k = i + 1; k < j; k++) {
+            const mx = (pts[k].x + pts[k + 1].x) / 2
+            const my = (pts[k].y + pts[k + 1].y) / 2
+            ctx.quadraticCurveTo(pts[k].x, pts[k].y, mx, my)
+          }
+          if (j > i) ctx.lineTo(pts[j].x, pts[j].y)
+          i = j + 1
         }
         ctx.stroke()
       }
       ctx.restore()
     }
-    strokeLine(collectorRef.current.points, '#A78BFA', 0.95)
+    strokeLine(collectorRef.current.points, glove.ink, 0.95)
     const flash = inkFlashRef.current
     if (flash) {
       const age = (now - flash.born) / 450
       if (age >= 1) inkFlashRef.current = null
-      else strokeLine(flash.points, flash.ok ? '#C4B5FD' : '#F87171', 1 - age)
+      else strokeLine(flash.points, flash.ok ? '#FAFAFA' : '#F87171', 1 - age)
+    }
+    // Feedback for a held ✊ / ✌️ (and the auto-finish pause) around the fingertip.
+    const air = airRef.current
+    if (air.pen && air.tip) {
+      const ring = (progress: number, color: string, r: number, label?: string) => {
+        ctx.save()
+        ctx.lineCap = 'round'
+        ctx.strokeStyle = 'rgba(0,0,0,0.35)'
+        ctx.lineWidth = 5
+        ctx.beginPath()
+        ctx.arc(air.tip!.x, air.tip!.y, r, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.strokeStyle = color
+        ctx.shadowColor = color
+        ctx.shadowBlur = 10
+        ctx.lineWidth = 4
+        ctx.beginPath()
+        ctx.arc(air.tip!.x, air.tip!.y, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress)
+        ctx.stroke()
+        if (label) {
+          ctx.shadowBlur = 0
+          ctx.font = '18px system-ui, sans-serif'
+          ctx.textAlign = 'center'
+          ctx.fillText(label, air.tip!.x, air.tip!.y - r - 8)
+        }
+        ctx.restore()
+      }
+      const { pending, autoFinish } = air.pen
+      if (pending) ring(pending.progress, pending.pose === 'peace' ? '#F87171' : glove.ink, 24, pending.pose === 'peace' ? '✌️' : '✊')
+      else if (autoFinish > 0.2 && collectorRef.current.hasInk) ring(autoFinish, 'rgba(250,250,250,0.7)', 18)
     }
     const aim = aimRef.current
     if (aim) {
@@ -840,11 +1035,15 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
   }
   const onPointerDown = (e: React.PointerEvent) => {
     sfx.unlock()
-    ;(e.target as HTMLElement).setPointerCapture?.(e.pointerId)
+    try {
+      ;(e.target as HTMLElement).setPointerCapture?.(e.pointerId)
+    } catch {
+      /* the pointer is already gone — capture isn't essential */
+    }
     const p = localPoint(e)
     const now = performance.now()
     touchRef.current = { ...p, down: true, seen: true, lastAt: now }
-    touchQueueRef.current.push({ t: now, ...p, down: true })
+    touchQueueRef.current.push({ t: now, ...p, down: true, start: true })
   }
   const onPointerMove = (e: React.PointerEvent) => {
     const p = localPoint(e)
@@ -897,7 +1096,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
       {/* Camera feed is never shown: it only feeds the hand tracker. */}
       {stream && <video ref={videoRef} className="pointer-events-none absolute h-px w-px opacity-0" playsInline muted />}
 
-      <DuelScene rt={rtRef} onTick={tickRef} quality={quality} />
+      <DuelScene rt={rtRef} onTick={tickRef} quality={quality} glove={glove} />
       <canvas ref={inkRef} className="pointer-events-none absolute inset-0" />
 
       {/* Hurt flash */}
@@ -960,7 +1159,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
               {settings.useHand && stream && (
                 <span className="rounded-full border border-white/15 bg-black/55 px-2.5 py-1 text-[11px] backdrop-blur-md">
                   {handStatus === 'loading' && '✋ Đang tải AI nhận diện tay…'}
-                  {handStatus === 'ready' && (handSeen ? '✋ Đã thấy tay' : '✋ Đưa tay ra trước camera sau')}
+                  {handStatus === 'ready' &&
+                    (hud.handPose ? `✋ ${POSE_LABEL[hud.handPose]}` : handSeen ? '✋ Mất dấu tay — đưa lại vào camera' : '✋ Đưa tay ra trước camera sau')}
+                  {settings.lens === 'ultra' && <span className="ml-1 font-mono text-white/60">· 0.5x</span>}
                   {handStatus === 'error' && '✋ Không tải được AI tay — chơi bằng cảm ứng'}
                 </span>
               )}
@@ -998,7 +1199,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
               </div>
               <div className="mt-4 max-w-xs text-center text-sm text-white/85">
                 {usingCamera
-                  ? '☝️ Giơ ngón trỏ để vẽ bùa · ✊ nắm tay để cầm món đồ · dùng nó như đồ thật!'
+                  ? '☝️ Giơ 1 ngón để vẽ · ✊ nắm tay = xong · ✌️ hai ngón = xoá nét. Món đồ hiện trong tay — dùng như đồ thật!'
                   : '✍️ Vẽ hình trên lá bài để triệu hồi · rồi chạm-kéo để dùng món đồ'}
               </div>
             </div>
@@ -1022,7 +1223,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
           {heldW?.use === 'eat' && (
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex h-[20%] items-start justify-center border-t-2 border-dashed border-green-400/60 bg-gradient-to-t from-green-500/25 to-transparent pt-2">
               <span className="rounded-full bg-black/60 px-3 py-1 text-xs font-semibold">
-                👄 Đưa xuống đây & giữ {hud.eatProgress > 0 && <span className="font-mono">{Math.round(hud.eatProgress * 100)}%</span>}
+                👄 Nắm / giữ ngón đưa xuống đây {hud.eatProgress > 0 && <span className="font-mono">{Math.round(hud.eatProgress * 100)}%</span>}
               </span>
             </div>
           )}
@@ -1058,9 +1259,18 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
                 </div>
               )}
               <FighterBar f={hud.me} mine />
+              {hud.match && (
+                <div className="mt-1.5 flex justify-center">
+                  <span className="rounded-full border border-accent-soft/50 bg-black/60 px-2.5 py-0.5 text-[11px] font-semibold backdrop-blur-md">
+                    ✍️ Giống: {getWeapon(hud.me.cards[hud.match.slot].weaponId).emoji} {getWeapon(hud.me.cards[hud.match.slot].weaponId).name}{' '}
+                    <span className="font-mono text-accent-soft">{Math.round(hud.match.quality * 100)}%</span>
+                    {usingCamera && <span className="text-white/60"> · ✊ để chốt</span>}
+                  </span>
+                </div>
+              )}
               <div key={cardsShake} className={`relative mt-2 grid grid-cols-4 gap-1.5 ${cardsShake ? 'animate-[dd-shake_0.4s_ease-in-out]' : ''}`}>
                 {hud.me.cards.map((card, i) => (
-                  <Card key={i} weaponId={card.weaponId} ready={card.ready && !hud.me.stun} />
+                  <Card key={i} weaponId={card.weaponId} ready={card.ready && !hud.me.stun} matched={hud.match?.slot === i ? hud.match.quality : null} />
                 ))}
                 {hud.me.stun && (
                   <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/50 text-sm font-bold backdrop-blur-[2px]">💫 Choáng!</div>
@@ -1069,10 +1279,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
               <p className="mt-1 text-center text-[10px] text-white/55">
                 {heldW
                   ? usingCamera
-                    ? '☝️ Giơ ngón trỏ để vẽ món mới (thay món đang cầm)'
+                    ? '☝️ vẽ món mới · ✌️ bỏ món đang cầm'
                     : 'Bấm “Bỏ” để vẽ món khác'
                   : usingCamera
-                    ? '☝️ Ngón trỏ = vẽ · ✋ xòe tay = nhấc bút'
+                    ? '☝️ vẽ · ✋ nhấc bút · ✊ xong · ✌️ xoá nét'
                     : '✍️ Vẽ lên màn hình'}
               </p>
             </div>
@@ -1170,6 +1380,9 @@ function FighterBar({ f, mine = false }: { f: HudFighter; mine?: boolean }) {
             {f.stun && ' 💫'}
             {f.stink && ' 🤢'}
             {f.haste && ' ⚡'}
+            {f.combo >= 2 && (
+              <span className="ml-1.5 rounded-full bg-accent/50 px-1.5 py-px font-mono text-[10px] text-white">🔥x{f.combo}</span>
+            )}
           </span>
           <span className="font-mono text-[11px] text-white/70">
             {Math.ceil(f.hp)}/{f.maxHp}
@@ -1190,14 +1403,21 @@ function FighterBar({ f, mine = false }: { f: HudFighter; mine?: boolean }) {
   )
 }
 
-function Card({ weaponId, ready }: { weaponId: string; ready: boolean }) {
+function Card({ weaponId, ready, matched }: { weaponId: string; ready: boolean; matched: number | null }) {
   const w = getWeapon(weaponId)
   return (
     <div
-      className={`relative flex flex-col items-center rounded-2xl border px-1 pb-1 pt-1 backdrop-blur-md transition-all duration-300 ${
-        ready ? 'animate-pop-in border-accent-soft/40 bg-black/55 shadow-[0_0_18px_rgba(124,58,237,0.25)]' : 'border-white/10 bg-black/40'
+      className={`relative flex flex-col items-center rounded-2xl border px-1 pb-1 pt-1 backdrop-blur-md transition-all duration-200 ${
+        matched !== null
+          ? '-translate-y-1.5 border-accent-soft bg-accent/35 shadow-[0_0_26px_rgba(167,139,250,0.75)]'
+          : ready
+            ? 'animate-pop-in border-accent-soft/40 bg-black/55 shadow-[0_0_18px_rgba(124,58,237,0.25)]'
+            : 'border-white/10 bg-black/40'
       }`}
     >
+      {matched !== null && (
+        <span className="absolute -top-2 right-0.5 rounded-full bg-accent px-1.5 font-mono text-[9px] font-bold">{Math.round(matched * 100)}%</span>
+      )}
       <span className="absolute left-1 top-1 text-[9px]" title={CATEGORY_LABEL[w.category]}>
         {CATEGORY_ICON[w.category]}
       </span>

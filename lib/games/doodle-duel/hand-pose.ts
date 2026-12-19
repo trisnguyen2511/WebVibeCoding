@@ -5,6 +5,7 @@
 //   pinch → thumb tip touching index tip: bow string / trigger / beam
 //   grab  → fist: holding a weapon (open your hand to throw)
 //   open  → open palm: pen up / release
+//   peace → index + middle up and spread (✌️): erase the drawing / drop the weapon
 
 export interface Landmark {
   x: number
@@ -12,7 +13,7 @@ export interface Landmark {
   z?: number
 }
 
-export type HandPose = 'point' | 'pinch' | 'grab' | 'open' | 'other'
+export type HandPose = 'point' | 'pinch' | 'grab' | 'open' | 'peace' | 'other'
 
 const WRIST = 0
 const THUMB_TIP = 4
@@ -53,6 +54,8 @@ export function classifyPose(lm: Landmark[]): HandPose {
   const indexReach = d2(lm[WRIST], lm[INDEX_TIP]) > palm * 1.15
   if (d2(lm[THUMB_TIP], lm[INDEX_TIP]) < palm * 0.32 && indexReach) return 'pinch'
   if (index && !middle && !ring) return 'point'
+  // ✌️ needs the two fingers clearly apart, so a lazy half-raised middle finger while pointing doesn't count.
+  if (index && middle && !ring && !pinky && d2(lm[INDEX_TIP], lm[FINGERS.middle.tip]) > palm * 0.3) return 'peace'
   if (index && middle && ring && pinky) return 'open'
   if (!index && !middle && !ring && !pinky) return 'grab'
   return 'other'

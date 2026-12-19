@@ -23,20 +23,36 @@ hình vẽ và đồ hoạ đều là của riêng game này — không dùng t�
 ## Controls
 | Tay thật (camera sau, MediaPipe) | Cảm ứng / chuột (dự phòng) |
 |---|---|
-| ☝️ Ngón trỏ = bút hạ, vẽ trong không khí; xòe tay = nhấc bút | Chạm-kéo khi tay trống = vẽ |
+| ☝️ Giơ 1 ngón = bút hạ, vẽ trong không khí; ✋ xòe = nhấc bút (vẽ nhiều nét) | Chạm-kéo khi tay trống = vẽ |
+| ✊ Nắm tay khi đang có nét vẽ = chốt bùa ngay (tự chốt sau ~1.3s nhấc bút) | Nhấc ngón ~0.4s = tự chốt |
+| ✌️ Hai ngón xoè (giữ ~0.25s) = xoá nét đang vẽ; không có nét = bỏ món đang cầm | Nút "Bỏ ✋" |
 | ✊ Nắm tay / 🤏 chụm ngón = "nắm" món đồ | Chạm giữ khi đang cầm đồ = nắm |
 | Vẽ món mới bất cứ lúc nào = thay món đang cầm | Nút "Bỏ ✋" để vẽ món khác |
+
+Tư thế phải giữ một chút mới tính (`POSE_HOLD_MS` trong `air-pen.ts`) nên một khung hình nhận sai không cắt nét
+hay xoá nhầm. Tay được lọc One Euro (đứng yên không rung, vung nhanh không trễ), vẽ ở 60fps dù AI chạy ~30fps,
+mất dấu ngắn (<0.26s) vẫn giữ tay. Ống kính: thường 1x hoặc góc rộng 0.5x (tự tìm camera "Ultra Wide" hoặc
+zoom < 1x; không có thì dùng ống thường và báo), hoặc chọn camera cụ thể. Độ nhạy tay Thấp/Vừa/Cao = tay ảo
+đi xa hơn tay thật 1×/1.25×/1.55× (×1.3 thêm khi dùng 0.5x).
 
 Cách dùng từng loại (`UseMode`): ném = nắm, vung lên, xòe/nhả · cung = chụm chỗ muốn bắn, kéo xuống, thả ·
 súng = mỗi lần chụm/chạm một phát · búa = đập mạnh xuống · vuốt = cào ngang nhanh · kính laser = giữ chụm và rê ·
 khiên/chảo/ô = đưa tay tới vòng đỏ (khiên cầm xa ~1.3m nên không che hết màn hình), hạ thấp để đỡ sóng đất,
-vung chảo đúng lúc để phản đòn · đồ ăn = đưa xuống mép dưới và giữ · rồng = nắm rồi thả.
+vung chảo đúng lúc để phản đòn · đồ ăn = nắm/giữ ngón đưa xuống mép dưới và giữ (tay thả lỏng không tự ăn) ·
+rồng = nắm rồi thả.
+
+Găng tay (chỉ ngoại hình + màu mực, không ảnh hưởng lối chơi): Tay Phép Tím, Găng Đấu Sĩ, Găng Rửa Bát,
+Găng Vàng Ròng, Tay Rô-bốt, Tay Xương, Găng Hỏa Diệm, Găng Len Noel, Tay Trần — dữ liệu trong `gloves.ts`,
+xem trước 3D ở sảnh.
 
 ## Core loop
 1. 4 lá bài = 4 món + 4 hình (không bao giờ có 2 hình dễ nhầm, luôn có ít nhất 1 món tấn công).
-2. Vẽ hình → món đồ hiện trong tay (vẽ đẹp = mạnh 0.7×–1.2×), lá đó quay ra lá mới.
+2. Vẽ hình (lá bài đang giống sáng lên kèm %) → món đồ hiện trong tay (vẽ đẹp = mạnh 0.7×–1.2×), lá đó quay ra
+   lá mới. Vẽ ≥85% = **Hoàn hảo**: lá quay lại nhanh gấp đôi.
 3. Dùng món đồ bằng cử động tay; đạn bay thật trong 3D (trọng lực, gió, tự tìm đường, va chạm nhau).
 4. Nhìn đối thủ vẽ bùa trên không (lộ ý định) → kịp vẽ khiên, đưa khiên vào vòng đỏ báo chỗ đòn tới.
+5. **Combo:** trúng liên tiếp mà không bị trúng → +10% sát thương mỗi nấc (tối đa +30%, tia laser không cộng);
+   bị trúng là mất combo, 7s không trúng thì combo tắt. Phản đòn / KO có chậm hình (hit-stop) ngắn.
 
 ## Goal & fail state
 Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
@@ -48,12 +64,13 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
 
-## Balance (bot vs người đứng im, trung vị 12 seed)
-Dễ ~70s · Thường ~36s · Khó ~24s · Ác Mộng ~16s (người chơi biết đỡ/đánh sẽ lâu hơn nhiều).
+## Balance (bot vs người đứng im, trung vị 24 seed, có combo)
+Dễ ~65s · Thường ~30s · Khó ~21s · Ác Mộng ~13s (người chơi biết đỡ/đánh sẽ lâu hơn nhiều — đỡ được
+một đòn là cắt combo của máy). Trước khi có combo: 70 / 36 / 24 / 16s.
 
 ## Out of scope / later phases
 - **Phase 2 — Nhiều người:** mỗi người 1 điện thoại, phòng QR + WebRTC, host chạy engine, snapshot ~15Hz.
-- **Phase 3 — Chiều sâu:** combo 2 món, Boss nhiều phase, mở khóa vũ khí, bộ vũ khí theo mùa, thử thách hằng ngày.
+- **Phase 3 — Chiều sâu:** kết hợp 2 món, Boss nhiều phase, mở khóa vũ khí, bộ vũ khí theo mùa, thử thách hằng ngày.
 - **Phase 4 — Polish:** nhạc nền, haptics theo vũ khí, replay highlight, nhiều sân đấu.
 
 ## Avoid

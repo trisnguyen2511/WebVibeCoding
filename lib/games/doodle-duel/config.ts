@@ -14,6 +14,20 @@ export const DUEL_CONFIG = {
   qualityPowerMin: 0.7,
   qualityPowerRange: 0.5,
 
+  /** A clean drawing ("Hoàn hảo!") also makes its card slot respin faster. */
+  perfect: {
+    quality: 0.85,
+    spinMultiplier: 0.5,
+  },
+
+  /** Land hits in a row without getting hit: each stack adds damage. */
+  combo: {
+    stepBonus: 0.1,
+    maxStacks: 3,
+    /** No new hit within this long → the combo fades. */
+    windowMs: 7000,
+  },
+
   world: {
     gravity: 9.8,
     /** Distance between the two fighters along z. */

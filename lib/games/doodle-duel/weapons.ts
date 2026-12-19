@@ -150,12 +150,12 @@ export const WEAPONS: Weapon[] = [
   // ── Support ───────────────────────────────────────────────
   {
     id: 'banh-mi', name: 'Bánh Mì', emoji: '🥖', glyph: 'line-v', category: 'support', use: 'eat', weight: 6,
-    howTo: 'Đưa xuống miệng (mép dưới màn hình) và giữ',
+    howTo: 'Nắm (hoặc giữ ngón) đưa xuống miệng — mép dưới màn hình — và giữ',
     heal: 20,
   },
   {
     id: 'milk-tea', name: 'Trà Sữa Full Topping', emoji: '🧋', glyph: 'heart', category: 'support', use: 'eat', weight: 5,
-    howTo: 'Đưa xuống miệng để hút — hồi máu + rút bài nhanh',
+    howTo: 'Nắm đưa xuống miệng để hút — hồi máu + rút bài nhanh',
     heal: 10, status: { id: 'haste', durationMs: 8000 },
   },
 

@@ -8,6 +8,7 @@ import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing'
 import { useRef } from 'react'
 import * as THREE from 'three'
 import { DEFAULT_FOV_V } from '@/lib/games/doodle-duel/camera-model'
+import { GloveSpec } from '@/lib/games/doodle-duel/gloves'
 import { Arena } from './arena'
 import { Bursts, Weather } from './effects'
 import { Opponent } from './opponent'
@@ -56,9 +57,10 @@ interface DuelSceneProps {
   rt: React.MutableRefObject<Runtime>
   onTick: React.MutableRefObject<(dtMs: number, now: number) => void>
   quality: 'high' | 'low'
+  glove: GloveSpec
 }
 
-export function DuelScene({ rt, onTick, quality }: DuelSceneProps) {
+export function DuelScene({ rt, onTick, quality, glove }: DuelSceneProps) {
   const noFx = typeof window !== 'undefined' && window.location.search.includes('nofx')
   return (
     <Canvas
@@ -73,7 +75,7 @@ export function DuelScene({ rt, onTick, quality }: DuelSceneProps) {
       <Projectiles rt={rt} />
       <Bursts rt={rt} />
       <Weather rt={rt} />
-      <PlayerHand rt={rt} />
+      <PlayerHand rt={rt} glove={glove} />
       {!noFx && (
       <EffectComposer multisampling={0} enableNormalPass={false} frameBufferType={THREE.UnsignedByteType}>
         <Bloom mipmapBlur intensity={quality === 'high' ? 1.1 : 0.8} luminanceThreshold={0.8} luminanceSmoothing={0.15} radius={0.65} />

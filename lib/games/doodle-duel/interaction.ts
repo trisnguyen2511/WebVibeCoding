@@ -242,7 +242,8 @@ export class HandController {
         break
       }
       case 'eat': {
-        if (s.y > cam.height * C.eat.mouthZoneY) {
+        // You have to hold the food (fist / finger down) to your mouth — a resting hand never eats by accident.
+        if (s.engaged && s.y > cam.height * C.eat.mouthZoneY) {
           if (this.eatSince === null) this.eatSince = s.t
           frame.eatProgress = Math.min(1, (s.t - this.eatSince) / C.eat.holdMs)
           if (frame.eatProgress >= 1) {

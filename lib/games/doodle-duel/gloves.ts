@@ -1,0 +1,196 @@
+// Cosmetic gloves for the player's virtual hand. Pure data — the 3D hand
+// (components/games/doodle-duel/scene/glove-hand.tsx) reads these numbers.
+// Gloves change looks and ink colour only, never gameplay.
+
+export type GloveId = 'arcane' | 'boxer' | 'dishwash' | 'golden' | 'robot' | 'bone' | 'ember' | 'woolly' | 'bare'
+
+export interface GloveSurface {
+  color: string
+  roughness: number
+  metalness: number
+  /** Glossy top coat (rubber, lacquer). */
+  clearcoat?: number
+  emissive?: string
+  emissiveIntensity?: number
+  /** Soft fabric sheen (wool). */
+  sheen?: string
+}
+
+export interface GloveSpec {
+  id: GloveId
+  name: string
+  emoji: string
+  blurb: string
+  /** Main surface (fingers + palm). */
+  base: GloveSurface
+  /** Fingertips (defaults to base). */
+  tips?: GloveSurface
+  /** Knuckle caps (defaults to base). */
+  knuckles?: GloveSurface
+  /** Wrist cuff / sleeve. */
+  cuff: (GloveSurface & { length: number; radius: number; rim?: boolean }) | null
+  /** Finger thickness multiplier (1 = normal). */
+  thickness: number
+  /** Edge light colour (fresnel rim) — what makes the hand pop against the sky. */
+  rim: string
+  rimStrength: number
+  emblem: { kind: 'gem' | 'ring' | 'bolt'; color: string } | null
+  /** Particles around the hand. */
+  fx: 'sparkle' | 'ember' | 'snow' | null
+  /** Colour of the ink you draw with. */
+  ink: string
+}
+
+export const GLOVES: GloveSpec[] = [
+  {
+    id: 'arcane',
+    name: 'Tay Phép Tím',
+    emoji: '🔮',
+    blurb: 'Bàn tay phát sáng của pháp sư tập sự',
+    base: { color: '#6D28D9', roughness: 0.35, metalness: 0.1, emissive: '#7C3AED', emissiveIntensity: 0.28 },
+    tips: { color: '#C4B5FD', roughness: 0.3, metalness: 0, emissive: '#A78BFA', emissiveIntensity: 0.75 },
+    knuckles: { color: '#DDD6FE', roughness: 0.3, metalness: 0, emissive: '#A78BFA', emissiveIntensity: 0.45 },
+    cuff: { color: '#2E1065', roughness: 0.5, metalness: 0.2, emissive: '#7C3AED', emissiveIntensity: 0.25, length: 0.07, radius: 1.12, rim: true },
+    thickness: 1,
+    rim: '#C4B5FD',
+    rimStrength: 0.9,
+    emblem: { kind: 'ring', color: '#E9D5FF' },
+    fx: 'sparkle',
+    ink: '#A78BFA',
+  },
+  {
+    id: 'boxer',
+    name: 'Găng Đấu Sĩ',
+    emoji: '🥊',
+    blurb: 'Da bò khâu tay, đinh tán bạc ở khớp',
+    base: { color: '#7A3E1D', roughness: 0.62, metalness: 0.05 },
+    tips: { color: '#5B2C12', roughness: 0.7, metalness: 0 },
+    knuckles: { color: '#D4D4D8', roughness: 0.2, metalness: 1 },
+    cuff: { color: '#2B1A10', roughness: 0.8, metalness: 0, length: 0.09, radius: 1.18, rim: true },
+    thickness: 1.12,
+    rim: '#FDBA74',
+    rimStrength: 0.55,
+    emblem: { kind: 'bolt', color: '#FBBF24' },
+    fx: null,
+    ink: '#FBBF24',
+  },
+  {
+    id: 'dishwash',
+    name: 'Găng Rửa Bát',
+    emoji: '🧤',
+    blurb: 'Cao su vàng chói, chống nước, chống… phép',
+    base: { color: '#FACC15', roughness: 0.28, metalness: 0, clearcoat: 1 },
+    cuff: { color: '#FACC15', roughness: 0.28, metalness: 0, clearcoat: 1, length: 0.16, radius: 1.35, rim: true },
+    thickness: 1.08,
+    rim: '#FEF9C3',
+    rimStrength: 0.6,
+    emblem: null,
+    fx: null,
+    ink: '#FDE047',
+  },
+  {
+    id: 'golden',
+    name: 'Găng Vàng Ròng',
+    emoji: '✨',
+    blurb: 'Vàng 24K, gắn một viên ngọc lam',
+    base: { color: '#E8B23A', roughness: 0.22, metalness: 1 },
+    tips: { color: '#F5D27A', roughness: 0.18, metalness: 1 },
+    knuckles: { color: '#B7791F', roughness: 0.25, metalness: 1 },
+    cuff: { color: '#C8901F', roughness: 0.25, metalness: 1, length: 0.08, radius: 1.2, rim: true },
+    thickness: 1.08,
+    rim: '#FEF3C7',
+    rimStrength: 0.7,
+    emblem: { kind: 'gem', color: '#22D3EE' },
+    fx: 'sparkle',
+    ink: '#FDE68A',
+  },
+  {
+    id: 'robot',
+    name: 'Tay Rô-bốt',
+    emoji: '🤖',
+    blurb: 'Hợp kim chrome, khớp phát sáng xanh',
+    base: { color: '#CBD5E1', roughness: 0.18, metalness: 0.95 },
+    tips: { color: '#475569', roughness: 0.3, metalness: 0.9 },
+    knuckles: { color: '#22D3EE', roughness: 0.2, metalness: 0.2, emissive: '#22D3EE', emissiveIntensity: 1.4 },
+    cuff: { color: '#334155', roughness: 0.3, metalness: 0.9, length: 0.08, radius: 1.15 },
+    thickness: 0.95,
+    rim: '#67E8F9',
+    rimStrength: 0.9,
+    emblem: { kind: 'ring', color: '#22D3EE' },
+    fx: null,
+    ink: '#67E8F9',
+  },
+  {
+    id: 'bone',
+    name: 'Tay Xương',
+    emoji: '💀',
+    blurb: 'Lấy từ phòng thí nghiệm sinh học',
+    base: { color: '#EDE7DA', roughness: 0.75, metalness: 0 },
+    knuckles: { color: '#F5F0E6', roughness: 0.7, metalness: 0 },
+    cuff: null,
+    thickness: 0.62,
+    rim: '#BEF264',
+    rimStrength: 0.7,
+    emblem: null,
+    fx: null,
+    ink: '#D9F99D',
+  },
+  {
+    id: 'ember',
+    name: 'Găng Hỏa Diệm',
+    emoji: '🔥',
+    blurb: 'Đen như than, nóng như chảo dầu',
+    base: { color: '#1C1917', roughness: 0.55, metalness: 0.3, emissive: '#EA580C', emissiveIntensity: 0.1 },
+    tips: { color: '#FDE047', roughness: 0.4, metalness: 0, emissive: '#F97316', emissiveIntensity: 1.4 },
+    knuckles: { color: '#F97316', roughness: 0.4, metalness: 0, emissive: '#EA580C', emissiveIntensity: 1 },
+    cuff: { color: '#0C0A09', roughness: 0.6, metalness: 0.4, emissive: '#C2410C', emissiveIntensity: 0.3, length: 0.08, radius: 1.16, rim: true },
+    thickness: 1.04,
+    rim: '#FB923C',
+    rimStrength: 1,
+    emblem: { kind: 'gem', color: '#F97316' },
+    fx: 'ember',
+    ink: '#FB923C',
+  },
+  {
+    id: 'woolly',
+    name: 'Găng Len Noel',
+    emoji: '🧶',
+    blurb: 'Bà ngoại đan, ấm áp cả mùa đông',
+    base: { color: '#B91C1C', roughness: 0.95, metalness: 0, sheen: '#7F1D1D' },
+    tips: { color: '#F8FAFC', roughness: 0.95, metalness: 0, sheen: '#FFFFFF' },
+    cuff: { color: '#F8FAFC', roughness: 1, metalness: 0, sheen: '#FFFFFF', length: 0.08, radius: 1.45 },
+    thickness: 1.18,
+    rim: '#FECACA',
+    rimStrength: 0.45,
+    emblem: null,
+    fx: 'snow',
+    ink: '#FCA5A5',
+  },
+  {
+    id: 'bare',
+    name: 'Tay Trần',
+    emoji: '✋',
+    blurb: 'Không găng — tay thật, áo hoodie',
+    base: { color: '#D9A37A', roughness: 0.6, metalness: 0 },
+    tips: { color: '#E9BFA0', roughness: 0.45, metalness: 0 },
+    cuff: { color: '#27272A', roughness: 0.9, metalness: 0, sheen: '#52525B', length: 0.22, radius: 1.5 },
+    thickness: 0.95,
+    rim: '#FED7AA',
+    rimStrength: 0.4,
+    emblem: null,
+    fx: null,
+    ink: '#A78BFA',
+  },
+]
+
+export const DEFAULT_GLOVE: GloveId = 'arcane'
+
+const BY_ID = new Map(GLOVES.map((g) => [g.id, g]))
+
+export function getGlove(id: string | null | undefined): GloveSpec {
+  return BY_ID.get(id as GloveId) ?? (BY_ID.get(DEFAULT_GLOVE) as GloveSpec)
+}
+
+export function isGloveId(id: unknown): id is GloveId {
+  return typeof id === 'string' && BY_ID.has(id as GloveId)
+}

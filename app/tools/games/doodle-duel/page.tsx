@@ -3,14 +3,20 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { ToolShell } from '@/components/tool-shell'
 import { GlyphPreview } from '@/components/games/doodle-duel/glyph-preview'
-import type { BattleMode, BattleSettings } from '@/components/games/doodle-duel/battle'
+import type { BattleMode, BattleSettings, HandSensitivity } from '@/components/games/doodle-duel/battle'
+import { CameraOption, LensChoice, openHandCamera, probeCameras } from '@/components/games/doodle-duel/camera'
 import { DIFFICULTIES, DIFFICULTY_ORDER } from '@/lib/games/doodle-duel/bot'
+import { DEFAULT_GLOVE, GLOVES, GloveId, getGlove, isGloveId } from '@/lib/games/doodle-duel/gloves'
 import { HAZARDS, HAZARD_IDS } from '@/lib/games/doodle-duel/hazards'
 import { sfx } from '@/lib/games/doodle-duel/sfx'
 import { CATEGORY_LABEL, USE_LABEL, WEAPONS, Weapon, WeaponCategory } from '@/lib/games/doodle-duel/weapons'
 
 // three.js + camera + MediaPipe only exist client-side.
 const Battle = dynamic(() => import('@/components/games/doodle-duel/battle').then((m) => m.Battle), { ssr: false })
+const GlovePreview = dynamic(() => import('@/components/games/doodle-duel/glove-preview').then((m) => m.GlovePreview), {
+  ssr: false,
+  loading: () => <div className="flex h-full items-center justify-center text-xs text-muted">Đang may găng…</div>,
+})
 
 const SETTINGS_KEY = 'doodle-duel-settings-v2'
 
@@ -22,9 +28,26 @@ interface LobbySettings {
   hazards: boolean
   gyro: boolean
   sound: boolean
+  glove: GloveId
+  lens: LensChoice
+  sensitivity: HandSensitivity
+  /** A specific camera the player picked (deviceId), or null for automatic. */
+  cameraId: string | null
 }
 
-const DEFAULTS: LobbySettings = { mode: 'normal', input: 'camera', hazards: true, gyro: false, sound: true }
+const DEFAULTS: LobbySettings = {
+  mode: 'normal',
+  input: 'camera',
+  hazards: true,
+  gyro: false,
+  sound: true,
+  glove: DEFAULT_GLOVE,
+  lens: 'normal',
+  sensitivity: 'mid',
+  cameraId: null,
+}
+
+const SENSITIVITY_LABEL: Record<HandSensitivity, string> = { low: 'Thấp', mid: 'Vừa', high: 'Cao' }
 
 interface Session {
   key: number
@@ -54,11 +77,26 @@ export default function DoodleDuelPage() {
   const [session, setSession] = useState<Session | null>(null)
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [cameras, setCameras] = useState<CameraOption[] | null>(null)
+  const [probing, setProbing] = useState(false)
+
+  const findCameras = async () => {
+    setProbing(true)
+    try {
+      setCameras(await probeCameras())
+    } catch {
+      setCameras([])
+    }
+    setProbing(false)
+  }
 
   useEffect(() => {
     try {
       const raw = localStorage.getItem(SETTINGS_KEY)
-      if (raw) setS({ ...DEFAULTS, ...(JSON.parse(raw) as Partial<LobbySettings>) })
+      if (raw) {
+        const saved = { ...DEFAULTS, ...(JSON.parse(raw) as Partial<LobbySettings>) }
+        setS({ ...saved, glove: isGloveId(saved.glove) ? saved.glove : DEFAULT_GLOVE })
+      }
       else if (!window.matchMedia('(pointer: coarse)').matches) setS({ ...DEFAULTS, input: 'touch' })
     } catch {
       /* ignore bad saved settings */
@@ -90,14 +128,15 @@ export default function DoodleDuelPage() {
     }
     let stream: MediaStream | null = null
     let mirrored = false
+    let lens: LensChoice = 'normal'
+    let notice: string | null = null
     if (s.input === 'camera') {
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false,
-        })
-        const facing = stream.getVideoTracks()[0]?.getSettings().facingMode
-        mirrored = facing === 'user' || (!facing && !window.matchMedia('(pointer: coarse)').matches)
+        const cam = await openHandCamera({ lens: s.lens, cameraId: s.cameraId })
+        stream = cam.stream
+        mirrored = cam.mirrored
+        lens = cam.lens
+        notice = cam.note
       } catch {
         setError('Không mở được camera (chưa cấp quyền hoặc máy không có camera) — vào trận với chế độ cảm ứng.')
         stream = null
@@ -108,7 +147,17 @@ export default function DoodleDuelPage() {
       key: Date.now(),
       stream,
       mirrored,
-      settings: { mode: s.mode, hazards: s.hazards, useHand: !!stream, useGyro: gyro, sound: s.sound },
+      settings: {
+        mode: s.mode,
+        hazards: s.hazards,
+        useHand: !!stream,
+        useGyro: gyro,
+        sound: s.sound,
+        glove: s.glove,
+        lens,
+        sensitivity: s.sensitivity,
+        notice,
+      },
     })
   }
 
@@ -200,6 +249,38 @@ export default function DoodleDuelPage() {
           </div>
         </section>
 
+        {/* Gloves */}
+        <section>
+          <h3 className="mb-2 font-display text-sm font-semibold text-fg">Chọn găng tay</h3>
+          <div className="overflow-hidden rounded-3xl border border-border bg-surface">
+            <div className="h-52 bg-[radial-gradient(ellipse_at_center,rgba(124,58,237,0.35),transparent_70%)]">
+              <GlovePreview gloveId={s.glove} />
+            </div>
+            <div className="px-3 pb-2 text-center">
+              <div className="font-display text-sm font-bold text-fg">
+                {getGlove(s.glove).emoji} {getGlove(s.glove).name}
+              </div>
+              <div className="text-[11px] text-muted">{getGlove(s.glove).blurb}</div>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5 border-t border-border p-2 sm:grid-cols-9">
+              {GLOVES.map((g) => (
+                <button
+                  key={g.id}
+                  onClick={() => update({ glove: g.id })}
+                  className={`flex flex-col items-center gap-0.5 rounded-xl border px-1 py-1.5 transition ${
+                    s.glove === g.id ? 'border-accent bg-accent/15' : 'border-border hover:border-accent/40'
+                  }`}
+                >
+                  <span className="h-4 w-4 rounded-full border border-white/20" style={{ background: g.base.color, boxShadow: `0 0 10px ${g.rim}` }} />
+                  <span className="text-[10px] font-semibold leading-tight text-fg">
+                    {g.emoji} {g.name}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
         {/* Settings */}
         <section className="rounded-2xl border border-border bg-surface p-4">
           <h3 className="mb-3 font-display text-sm font-semibold text-fg">Cách điều khiển</h3>
@@ -223,6 +304,69 @@ export default function DoodleDuelPage() {
               </button>
             ))}
           </div>
+          {s.input === 'camera' && (
+            <div className="mt-3 space-y-3 rounded-xl border border-border p-3">
+              <div>
+                <div className="mb-1.5 text-xs font-semibold text-fg">📷 Ống kính</div>
+                <div className="grid grid-cols-2 gap-1.5">
+                  {(
+                    [
+                      { id: 'normal', title: 'Thường 1x', desc: 'Ống chính' },
+                      { id: 'ultra', title: 'Góc rộng 0.5x', desc: 'Thấy tay rộng hơn (nếu máy có)' },
+                    ] as const
+                  ).map((o) => (
+                    <button
+                      key={o.id}
+                      onClick={() => update({ lens: o.id, cameraId: null })}
+                      className={`rounded-lg border px-2 py-1.5 text-left transition ${
+                        s.lens === o.id && !s.cameraId ? 'border-accent bg-accent/15' : 'border-border hover:border-accent/40'
+                      }`}
+                    >
+                      <div className="text-xs font-semibold text-fg">{o.title}</div>
+                      <div className="text-[10px] text-muted">{o.desc}</div>
+                    </button>
+                  ))}
+                </div>
+                <button onClick={findCameras} disabled={probing} className="mt-1.5 text-[11px] text-accent-soft underline-offset-2 hover:underline">
+                  {probing ? 'Đang dò camera…' : 'Chọn camera cụ thể…'}
+                </button>
+                {cameras && (
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {cameras.length === 0 && <span className="text-[11px] text-muted">Không đọc được danh sách camera.</span>}
+                    {cameras.map((c, i) => (
+                      <button
+                        key={c.deviceId}
+                        onClick={() => update({ cameraId: c.deviceId, lens: c.ultra ? 'ultra' : s.lens })}
+                        className={`rounded-full border px-2.5 py-1 text-[11px] transition ${
+                          s.cameraId === c.deviceId ? 'border-accent bg-accent/15 text-fg' : 'border-border text-muted hover:border-accent/40'
+                        }`}
+                      >
+                        {c.ultra ? '🔭 ' : '📷 '}
+                        {c.label || `Camera ${i + 1}`}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <div>
+                <div className="mb-1.5 text-xs font-semibold text-fg">✋ Độ nhạy tay</div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(['low', 'mid', 'high'] as const).map((v) => (
+                    <button
+                      key={v}
+                      onClick={() => update({ sensitivity: v })}
+                      className={`rounded-lg border py-1.5 text-xs font-semibold transition ${
+                        s.sensitivity === v ? 'border-accent bg-accent/15 text-fg' : 'border-border text-muted hover:border-accent/40'
+                      }`}
+                    >
+                      {SENSITIVITY_LABEL[v]}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-1 text-[10px] text-muted">Cao = cử động tay nhỏ cũng đi xa trên màn hình.</div>
+              </div>
+            </div>
+          )}
           <div className="mt-3 space-y-2">
             <Toggle on={s.hazards} onChange={(v) => update({ hazards: v })} label="🌧️ Thời tiết & phân tâm" hint="Mưa, gió, cúp điện, muỗi, quảng cáo, mẹ gọi…" />
             <Toggle on={s.gyro} onChange={(v) => update({ gyro: v })} label="🧭 Xoay máy để nhìn quanh" hint="Nghiêng / xoay điện thoại để ngó quanh sân đấu" />
@@ -238,8 +382,8 @@ export default function DoodleDuelPage() {
           <h3 className="mb-2 font-display text-sm font-semibold text-fg">Cách chơi</h3>
           <ol className="grid gap-2 sm:grid-cols-3">
             {[
-              ['☝️', 'Vẽ bùa', '4 lá bài = 4 hình. Giơ ngón trỏ vẽ trong không khí (chấm trắng là điểm bắt đầu). Vẽ đẹp = mạnh.'],
-              ['✊', 'Cầm & dùng', 'Món đồ hiện trong tay. Nắm tay vung lên rồi xòe để ném, chụm ngón kéo cung / bóp cò, đập xuống cho búa…'],
+              ['☝️', 'Vẽ bùa', 'Giơ 1 ngón để vẽ hình trên lá bài · ✊ nắm tay để chốt · ✌️ hai ngón để xoá. Lá bài sáng lên = đang giống. Vẽ đẹp ≥85% = Hoàn hảo, lá bài quay lại nhanh x2.'],
+              ['✊', 'Cầm & dùng', 'Món đồ hiện trong tay. Nắm tay vung lên rồi xòe để ném, chụm ngón kéo cung / bóp cò, đập xuống cho búa… ✌️ để bỏ món đang cầm. Đánh trúng liên tiếp = combo +10% mỗi đòn.'],
               ['🛡️', 'Đỡ đòn', 'Nhìn đối thủ vẽ gì trên không. Vòng đỏ = chỗ đòn sẽ bay tới — đưa khiên vào đúng đó!'],
             ].map(([icon, title, desc], i) => (
               <li key={title} className="rounded-2xl border border-border bg-surface p-3">
