@@ -87,6 +87,10 @@ trình Khó qua tầng 5 ở 60% lượt và phá đảo 12%, trình Ác Mộng 
 - Ngày Ác Mộng: bot còn 72% máu. Mô phỏng bot Khó đóng vai người (30 trận/luật): mỗi luật 40–57% thắng khi gặp bot Khó,
   ngày Ác Mộng 10–23% (thử vài lần là qua), ngày Thường 83–90%.
 
+## Đấu trường (v10)
+`arenas.ts` (dữ liệu: bầu trời, sương, ánh sáng, sàn) + `scene/arena.tsx` / `scene/arena-props.tsx`. Chỉ đổi cảnh.
+Online/daily lấy đấu trường theo seed để hai máy giống nhau.
+
 ## Balance (bot vs người đứng im, trung vị 40 seed, có combo + hồi chiêu vẽ)
 Dễ ~68s · Thường ~36s · Khó ~25s · Ác Mộng ~18s (người chơi biết đỡ/đánh sẽ lâu hơn nhiều — đỡ được
 một đòn là cắt combo của máy). Trước khi có hồi chiêu: 65 / 30 / 21 / 13s.

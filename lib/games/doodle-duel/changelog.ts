@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 10,
+    date: '2026-12-20',
+    title: '3 đấu trường mới',
+    emoji: '🏖️',
+    items: [
+      '🏮 Chợ Đêm — hàng quán mái sọc, đèn lồng, cổng neon nhấp nháy.',
+      '🏖️ Bãi Biển Vũng Tàu — cát, dừa, dù che nắng, sóng vỗ, hải âu và ngọn hải đăng xa xa.',
+      '🌲 Đồi Thông Đà Lạt — sàn gỗ, rừng thông, hoa cẩm tú cầu và sương sớm.',
+      'Chọn đấu trường trên sảnh (hoặc Ngẫu nhiên). Đấu online và Thử Thách Hôm Nay: hai bên cùng một nơi.',
+    ],
+  },
+  {
     version: 9,
     date: '2026-12-20',
     title: 'Thử Thách Hôm Nay',
