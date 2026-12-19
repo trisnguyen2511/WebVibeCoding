@@ -78,6 +78,9 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
 
+## Tay trái (v24)
+- `leftHanded` setting → `placeTemplateHand(..., leftHanded)` mirrors the touch-mode template hand; rest spot at 24% width. Camera mode is unchanged (landmarks are the real hand).
+
 ## Luyện tập tự chọn bài (v23)
 - Lobby `practiceDeck` (≤ 8 ids, saved in settings) → `BattleSettings.practiceDeck` → the player's `FighterSpec.deck` (picked 1, rest 0) and the first cards.
 - Recognition dedupes glyphs among ready cards (twins used to cancel out: ratio 1 → reject); with twins, the card that fuses with the held weapon wins.

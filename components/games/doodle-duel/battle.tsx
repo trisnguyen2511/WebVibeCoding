@@ -124,6 +124,8 @@ export interface BattleSettings {
   notice: string | null
   /** Luyện tập: only these weapons are dealt to you (empty / missing = the whole arsenal). */
   practiceDeck?: string[]
+  /** Tay trái: the on-screen hand is a left hand and rests on the left. */
+  leftHanded?: boolean
 }
 
 /** A multiplayer match: the host runs the game, the guest mirrors it. */
@@ -1372,7 +1374,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     if (!handFromCamera) {
       const queue = touchQueueRef.current.splice(0)
       const t = touchRef.current
-      const rest = { x: screen.w * 0.76, y: screen.h * 0.84 }
+      const rest = { x: screen.w * (settings.leftHanded ? 0.24 : 0.76), y: screen.h * 0.84 }
       if (!t.seen) touchRef.current = { ...t, ...rest, seen: true, lastAt: now }
       else if (!queue.length && !t.down && now - t.lastAt > 700 && currentWeapon()?.use !== 'shield') {
         // Idle: the hand drifts back down to its resting spot so it doesn't hide the opponent.
@@ -1463,7 +1465,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         // Template hand under the finger, in a pose that matches what you're doing.
         const pose: HandPose = pen.down ? 'point' : sample.engaged ? (w && ['bow', 'gun', 'beam'].includes(w.use) ? 'pinch' : 'grab') : 'open'
         const dist = handDistance(0.5)
-        let joints = placeTemplateHand(cam, sample.x, sample.y, dist, pose, -0.25 + (sample.x / screen.w - 0.5) * 0.4)
+        const lefty = !!settings.leftHanded
+        let joints = placeTemplateHand(cam, sample.x, sample.y, dist, pose, -0.25 + (sample.x / screen.w - 0.5) * 0.4 * (lefty ? -1 : 1), lefty)
         if (pen.down) {
           // Put the index fingertip exactly under the finger.
           const d = sub(screenToWorld(cam, sample.x, sample.y, dist), joints[8])

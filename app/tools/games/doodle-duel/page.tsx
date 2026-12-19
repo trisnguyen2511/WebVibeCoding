@@ -58,6 +58,8 @@ interface LobbySettings {
   arena: ArenaChoice
   /** Luyện tập: weapons to deal (empty = random). */
   practiceDeck: string[]
+  /** The on-screen hand is a left hand. */
+  leftHanded: boolean
 }
 
 const DEFAULTS: LobbySettings = {
@@ -74,6 +76,7 @@ const DEFAULTS: LobbySettings = {
   name: '',
   arena: 'random',
   practiceDeck: [],
+  leftHanded: false,
 }
 
 const SENSITIVITY_LABEL: Record<HandSensitivity, string> = { low: 'Thấp', mid: 'Vừa', high: 'Cao' }
@@ -238,6 +241,7 @@ export default function DoodleDuelPage() {
         lens: p.lens,
         sensitivity: s.sensitivity,
         notice: p.notice,
+        leftHanded: s.leftHanded,
         practiceDeck: !net && s.mode === 'practice' ? s.practiceDeck : undefined,
       },
     })
@@ -306,6 +310,7 @@ export default function DoodleDuelPage() {
         lens: p.lens,
         sensitivity: s.sensitivity,
         notice: r.floor === 0 ? p.notice : null,
+        leftHanded: s.leftHanded,
       },
     })
   }
@@ -356,6 +361,7 @@ export default function DoodleDuelPage() {
         lens: p.lens,
         sensitivity: s.sensitivity,
         notice: p.notice,
+        leftHanded: s.leftHanded,
       },
     })
   }
@@ -408,6 +414,7 @@ export default function DoodleDuelPage() {
         lens: p.lens,
         sensitivity: s.sensitivity,
         notice: p.notice,
+        leftHanded: s.leftHanded,
       },
     })
   }
@@ -458,6 +465,7 @@ export default function DoodleDuelPage() {
         lens: p.lens,
         sensitivity: s.sensitivity,
         notice: p.notice,
+        leftHanded: s.leftHanded,
       },
     })
   }
@@ -948,6 +956,12 @@ export default function DoodleDuelPage() {
             <Toggle on={s.hazards} onChange={(v) => update({ hazards: v })} label="🌧️ Thời tiết & phân tâm" hint="Mưa, gió, cúp điện, muỗi, quảng cáo, mẹ gọi…" />
             <Toggle on={s.gyro} onChange={(v) => update({ gyro: v })} label="🧭 Xoay máy để nhìn quanh" hint="Nghiêng / xoay điện thoại để ngó quanh sân đấu" />
             <Toggle on={s.sound} onChange={(v) => update({ sound: v })} label="🔊 Âm thanh" hint="Hiệu ứng âm thanh tổng hợp" />
+            <Toggle
+              on={s.leftHanded}
+              onChange={(v) => update({ leftHanded: v })}
+              label="🫲 Tay trái"
+              hint="Bàn tay ảo là tay trái và nghỉ ở góc trái màn hình — cho người thuận tay trái"
+            />
             <Toggle
               on={s.sound && s.music}
               onChange={(v) => update(v ? { music: true, sound: true } : { music: false })}

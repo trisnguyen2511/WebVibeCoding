@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 24,
+    date: '2026-12-20',
+    title: 'Chế độ tay trái',
+    emoji: '🫲',
+    items: [
+      'Cài đặt mới "🫲 Tay trái": bàn tay ảo thành tay trái (lật gương đúng tư thế) và nghỉ ở góc dưới bên trái, không che đối thủ.',
+      'Áp dụng cho mọi chế độ: đấu máy, Leo Tháp, Thử Thách, Đấu Trùm, online và luyện tập.',
+      'Chơi bằng camera thì vẫn bám theo đúng bàn tay thật bạn đưa lên.',
+    ],
+  },
+  {
     version: 23,
     date: '2026-12-20',
     title: 'Luyện tập: tự chọn bài',

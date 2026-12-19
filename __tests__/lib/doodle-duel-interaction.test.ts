@@ -225,6 +225,17 @@ describe('doodle-duel virtual hand', () => {
     expect(tip.y).toBeLessThan(wrist.y)
   })
 
+  it('a left hand is the mirror image of the right hand across the screen', () => {
+    const right = hm.placeTemplateHand(cam, 290, 600, 0.55, 'open', -0.2)
+    const left = hm.placeTemplateHand(cam, 100, 600, 0.55, 'open', 0.2, true)
+    const r = right.map((j) => worldToScreen(cam, j))
+    const l = left.map((j) => worldToScreen(cam, j))
+    // Thumb tip (4) is left of the pinky tip (20) on a right hand seen from the back, and the other way round on a left hand.
+    expect(Math.sign(r[4].x - r[20].x)).toBe(-Math.sign(l[4].x - l[20].x))
+    // Same pose otherwise: fingertips stay above the wrist.
+    expect(l[12].y).toBeLessThan(l[0].y)
+  })
+
   it('maps video to screen like object-fit: cover, mirrored for selfie cameras', () => {
     const screen = { w: 390, h: 844 }
     const video = { w: 640, h: 480 }
