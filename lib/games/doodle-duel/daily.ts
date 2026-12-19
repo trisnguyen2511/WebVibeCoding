@@ -56,7 +56,7 @@ export const MUTATORS: Mutator[] = [
   { id: 'street-food', name: 'Phố Ẩm Thực', emoji: '🍜', desc: 'Đồ ăn ra nhiều gấp đôi', rules: { weaponWeights: { 'banh-mi': 2.2, 'milk-tea': 2.2, 'pho-bo': 2.2 } } },
   { id: 'zoo', name: 'Sở Thú Xổng Chuồng', emoji: '🐉', desc: 'Rồng giấy và tổ ong ra gấp 3', rules: { weaponWeights: { 'paper-dragon': 3, hornets: 3 } } },
   { id: 'gift-rain', name: 'Mưa Quà', emoji: '🎁', desc: 'Hộp quà bí ẩn bay ra liên tục — giật quà để có vũ khí Hợp Thể', rules: { giftGap: 0.35 }, gifts: true },
-  { id: 'tet', name: 'Tết Đến Rồi', emoji: '🧧', desc: 'Lì Xì, Bánh Chưng và Pháo Hoa Tết ra gấp 3', rules: { weaponWeights: { 'li-xi': 3, 'banh-chung': 3, fireworks: 2.5 } } },
+  { id: 'tet', name: 'Tết Đến Rồi', emoji: '🧧', desc: 'Lì Xì, Bánh Chưng và Pháo Hoa Tết ra gấp 3 · lân vào sân múa', rules: { weaponWeights: { 'li-xi': 3, 'banh-chung': 3, fireworks: 2.5 }, hazardPool: ['lion-dance'] }, hazards: true },
   { id: 'ice-age', name: 'Kỷ Băng Hà', emoji: '🥶', desc: 'Cầu Tuyết, Tường Băng và Ca Cao Nóng ra gấp 3', rules: { weaponWeights: { snowball: 3, 'ice-wall': 3, cocoa: 2.5 } } },
   { id: 'alchemy', name: 'Lò Giả Kim', emoji: '⚗️', desc: 'Cầm món nào là bài hợp thể với nó ra liên tục', rules: { fusionDeal: 2.2 } },
   { id: 'underdog', name: 'Kèo Dưới', emoji: '🐭', desc: 'Bạn chỉ có 70% máu nhưng đánh mạnh hơn 40%', playerHpMul: 0.7, playerMods: { damage: 1.4 }, notWith: ['nightmare'] },

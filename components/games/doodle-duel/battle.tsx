@@ -42,7 +42,7 @@ import {
   throwHeld,
 } from '@/lib/games/doodle-duel/engine'
 import { GlyphId } from '@/lib/games/doodle-duel/glyphs'
-import { HAZARDS, HazardId } from '@/lib/games/doodle-duel/hazards'
+import { HAZARDS, HAZARD_IDS, HazardId } from '@/lib/games/doodle-duel/hazards'
 import { AirPen, AirPenFrame } from '@/lib/games/doodle-duel/air-pen'
 import type { DailySetup } from '@/lib/games/doodle-duel/daily'
 import {
@@ -527,6 +527,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const [gyroActive, setGyroActive] = useState(false)
   const [ad, setAd] = useState<{ title: string; body: string; corner: number } | null>(null)
   const [momCall, setMomCall] = useState<'ringing' | 'answered' | null>(null)
+  // Múa Lân: a lion dance prances across the screen until you tap it (lì xì) or it's over.
+  const [lion, setLion] = useState<'dancing' | 'leaving' | null>(null)
   const [cardsShake, setCardsShake] = useState(0)
   /** Hợp Thể on touch: the next press draws (instead of using the held weapon). */
   const [drawArmed, setDrawArmed] = useState(false)
@@ -594,12 +596,14 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       state = net.role === 'host' ? hostView : mirrorState(hostView)
     } else {
       const dset = daily?.setup
+      // Practice only: ?hazard=lion-dance makes that hazard come back again and again (to try it out).
+      const forcedHazard = practice ? HAZARD_IDS.find((h) => h === new URLSearchParams(window.location.search).get('hazard')) : undefined
       state = createGame(
         {
           seed: daily ? daily.seed : (Date.now() & 0x7fffffff) | 0,
-          hazardsEnabled: settings.hazards || !!dset?.hazards,
+          hazardsEnabled: settings.hazards || !!dset?.hazards || !!forcedHazard,
           gifts: (settings.gifts !== false || !!dset?.gifts) && !tutorial,
-          rules: dset?.rules,
+          rules: forcedHazard ? { ...(dset?.rules ?? {}), hazardPool: [forcedHazard], hazardGap: 0.3 } : dset?.rules,
           boss: boss ? { fighterId: OPP, phases: bossRules(boss.spec) } : undefined,
         },
         [
@@ -1098,6 +1102,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             const a = SCAM_ADS[Math.floor(Math.random() * SCAM_ADS.length)]
             setAd({ ...a, corner: Math.floor(Math.random() * 4) })
           }
+          if (e.hazard === 'lion-dance') setLion('dancing')
           if (e.hazard === 'mom-call') {
             setMomCall('ringing')
             vibrate([400, 200, 400, 200, 400])
@@ -1108,6 +1113,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           if (e.hazard === 'mosquito') rt.mosquitoes = []
           if (e.hazard === 'popup-ad') setAd(null)
           if (e.hazard === 'mom-call') setMomCall(null)
+          if (e.hazard === 'lion-dance') setLion(null)
           break
         case 'ko': {
           slowUntilRef.current = now + 700
@@ -2184,6 +2190,51 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           <div className="font-display text-xl font-black">{ad.title}</div>
           <div className="mt-1 text-sm">{ad.body}</div>
           <div className="mx-auto mt-3 w-fit animate-pulse rounded-full bg-yellow-300 px-4 py-1.5 text-sm font-black text-red-700">NHẬN NGAY 👉</div>
+        </div>
+      )}
+
+      {/* ── Múa Lân distraction ── */}
+      {lion && (
+        <div className="pointer-events-none absolute inset-x-0 top-[22%] z-30 h-44 overflow-hidden">
+          <style>{`
+            @keyframes dd-lion-sweep { 0% { transform: translateX(-62%) } 100% { transform: translateX(62%) } }
+            @keyframes dd-lion-bob { 0%, 100% { transform: translateY(0) rotate(-6deg) } 50% { transform: translateY(-14px) rotate(6deg) } }
+            @keyframes dd-lion-leave { to { transform: translateY(-160%) scale(0.6); opacity: 0 } }
+          `}</style>
+          <div
+            className="mx-auto flex h-full w-[78%] items-center justify-center"
+            style={{
+              animation: lion === 'leaving' ? 'dd-lion-leave 0.6s ease-in forwards' : rtRef.current.reducedMotion ? undefined : 'dd-lion-sweep 2.6s ease-in-out infinite alternate',
+            }}
+          >
+            <button
+              type="button"
+              aria-label="Lì xì cho lân"
+              onPointerDown={(ev) => ev.stopPropagation()}
+              onClick={() => {
+                if (lion !== 'dancing') return
+                sfx.reflect()
+                vibrate([20, 30, 20])
+                pushToast('🧧 Lì xì cho lân — lân cúi chào rồi đi!', 'good', 'lion')
+                setLion('leaving')
+                window.setTimeout(() => setLion(null), 650)
+              }}
+              className="pointer-events-auto relative flex items-center"
+              style={{ animation: rtRef.current.reducedMotion || lion === 'leaving' ? undefined : 'dd-lion-bob 0.5s ease-in-out infinite' }}
+            >
+              {/* cloth body trailing behind the head */}
+              <span
+                className="absolute left-[58%] top-1/2 h-16 w-48 -translate-y-1/2 rounded-r-full border-y-4 border-yellow-300"
+                style={{ background: 'repeating-linear-gradient(90deg, #dc2626 0 18px, #facc15 18px 26px, #16a34a 26px 34px, #dc2626 34px 52px)' }}
+              />
+              <span
+                className="relative flex h-32 w-32 items-center justify-center rounded-full border-[6px] border-yellow-300 text-[84px] leading-none shadow-[0_0_30px_rgba(250,204,21,0.6)]"
+                style={{ background: 'radial-gradient(circle at 50% 40%, #fde047 0%, #f97316 45%, #b91c1c 100%)' }}
+              >
+                🦁
+              </span>
+            </button>
+          </div>
         </div>
       )}
 

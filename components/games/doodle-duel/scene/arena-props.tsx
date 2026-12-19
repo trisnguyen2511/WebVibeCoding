@@ -1114,6 +1114,22 @@ function SkyFireworks() {
     [],
   )
   const colors = ['#f87171', '#facc15', '#f472b6', '#4ade80']
+  // Round, soft sparks instead of square points.
+  const dot = useMemo(() => {
+    const c = document.createElement('canvas')
+    c.width = 32
+    c.height = 32
+    const ctx = c.getContext('2d')
+    if (ctx) {
+      const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16)
+      g.addColorStop(0, 'rgba(255,255,255,1)')
+      g.addColorStop(0.4, 'rgba(255,255,255,0.8)')
+      g.addColorStop(1, 'rgba(255,255,255,0)')
+      ctx.fillStyle = g
+      ctx.fillRect(0, 0, 32, 32)
+    }
+    return new THREE.CanvasTexture(c)
+  }, [])
   const spots = useMemo(() => {
     const rnd = seeded(5)
     return Array.from({ length: 12 }, () => new THREE.Vector3((rnd() - 0.5) * 26, 11 + rnd() * 7, BACK_Z - 18 - rnd() * 8))
@@ -1151,7 +1167,7 @@ function SkyFireworks() {
           }}
           geometry={g}
         >
-          <pointsMaterial color={colors[k % colors.length]} size={0.5} sizeAttenuation transparent opacity={1} depthWrite={false} toneMapped={false} blending={THREE.AdditiveBlending} />
+          <pointsMaterial map={dot} color={colors[k % colors.length]} size={0.7} sizeAttenuation transparent opacity={1} depthWrite={false} toneMapped={false} blending={THREE.AdditiveBlending} />
         </points>
       ))}
     </group>
