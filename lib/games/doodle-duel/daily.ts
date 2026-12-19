@@ -20,6 +20,7 @@ export type MutatorId =
   | 'underdog'
   | 'gift-rain'
   | 'ice-age'
+  | 'giang-sinh'
   | 'tet'
   | 'trung-thu'
   | 'alchemy'
@@ -60,6 +61,7 @@ export const MUTATORS: Mutator[] = [
   { id: 'tet', name: 'Tết Đến Rồi', emoji: '🧧', desc: 'Lì Xì, Bánh Chưng và Pháo Hoa Tết ra gấp 3 · lân vào sân múa', rules: { weaponWeights: { 'li-xi': 3, 'banh-chung': 3, fireworks: 2.5 }, hazardPool: ['lion-dance'] }, hazards: true },
   { id: 'trung-thu', name: 'Đêm Trung Thu', emoji: '🥮', desc: 'Đèn Ông Sao và Thỏ Ngọc ra gấp 3 · trăng tròn, đồ bay bổng hơn · thả đèn trời', rules: { weaponWeights: { 'den-ong-sao': 3, 'tho-ngoc': 3 }, gravity: 0.7, hazardPool: ['sky-lanterns'] }, hazards: true },
   { id: 'ice-age', name: 'Kỷ Băng Hà', emoji: '🥶', desc: 'Cầu Tuyết, Tường Băng và Ca Cao Nóng ra gấp 3 · kính đóng băng', rules: { weaponWeights: { snowball: 3, 'ice-wall': 3, cocoa: 2.5 }, hazardPool: ['frost-glass'] }, hazards: true },
+  { id: 'giang-sinh', name: 'Đêm Giáng Sinh', emoji: '🎅', desc: 'Kẹo Gậy và Ông Già Noel ra gấp 3 · hộp quà rơi thường xuyên', rules: { weaponWeights: { 'keo-gay': 3, 'ong-gia-noel': 3 }, giftGap: 0.6 }, gifts: true },
   { id: 'alchemy', name: 'Lò Giả Kim', emoji: '⚗️', desc: 'Cầm món nào là bài hợp thể với nó ra liên tục', rules: { fusionDeal: 2.2 } },
   { id: 'underdog', name: 'Kèo Dưới', emoji: '🐭', desc: 'Bạn chỉ có 70% máu nhưng đánh mạnh hơn 40%', playerHpMul: 0.7, playerMods: { damage: 1.4 }, notWith: ['nightmare'] },
 ]
@@ -74,6 +76,7 @@ const CLASHES: [MutatorId, MutatorId][] = [
   ['glass-cannon', 'underdog'],
   ['moon', 'trung-thu'],
   ['vampires', 'street-food'],
+  ['gift-rain', 'giang-sinh'],
 ]
 
 const DAILY_DIFFICULTIES: Difficulty[] = ['normal', 'hard', 'hard', 'nightmare', 'hard', 'normal', 'hard']
