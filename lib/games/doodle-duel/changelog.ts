@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 32,
+    date: '2026-12-20',
+    title: '📈 Bảng tổng kết trận',
+    emoji: '📈',
+    items: [
+      'Hết trận giờ có đồ thị 📈 Diễn biến máu của bạn và đối thủ theo từng giây — chạm/rê lên đồ thị để xem máu tại thời điểm đó.',
+      '📊 Sát thương theo vũ khí: 5 món gây đau nhất, chuyển qua lại giữa "Bạn gây ra" và "Bạn nhận" để biết mình hay dính đòn gì.',
+      '💥 Đòn mạnh nhất của bạn trong trận cũng được ghi lại.',
+    ],
+  },
+  {
     version: 31,
     date: '2026-12-20',
     title: 'Thử Thách mới + 🌸 Găng Hoa Xuân',

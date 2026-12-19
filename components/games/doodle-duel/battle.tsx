@@ -59,6 +59,7 @@ import { ArenaChoice, ArenaId, arenaForSeed, resolveArena } from '@/lib/games/do
 import { Achievement, MatchMode, PROFILE_KEY, parseProfile, recordMatch } from '@/lib/games/doodle-duel/achievements'
 import { RANK_KEY, RankResult, applyRanked, isRankedMode, parseRank } from '@/lib/games/doodle-duel/rank'
 import { RankResultLine } from './rank-card'
+import { MatchReportPanel } from './match-report-panel'
 import { QUESTS_KEY, QuestDef, applyQuestMatch, parseQuests, questText } from '@/lib/games/doodle-duel/quests'
 import { dateKey } from '@/lib/games/doodle-duel/daily'
 import { BossSpec, bossRules } from '@/lib/games/doodle-duel/boss'
@@ -70,6 +71,7 @@ import type { HandFrame, HandTracker } from '@/lib/games/doodle-duel/hand-tracke
 import { HandAction, HandController, HandSample, handDistance } from '@/lib/games/doodle-duel/interaction'
 import { MIN_DRAWING_SIZE, StrokePoint, drawingSize, recognize } from '@/lib/games/doodle-duel/recognizer'
 import { setMuted, sfx, vibrate } from '@/lib/games/doodle-duel/sfx'
+import { MatchReport, closeHp, emptyReport, reportEvents, sampleHp } from '@/lib/games/doodle-duel/match-report'
 import { MusicPlayer } from '@/lib/games/doodle-duel/music-player'
 import { intensityFor } from '@/lib/games/doodle-duel/music'
 import { AIR_DRAWING_GAP_MS, AIR_MAX_DRAWING_MS, DRAWING_GAP_MS, MAX_DRAWING_MS, StrokeCollector } from '@/lib/games/doodle-duel/stroke'
@@ -525,6 +527,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   }
   const [hurtKey, setHurtKey] = useState(0)
   const [result, setResult] = useState<'win' | 'lose' | null>(null)
+  const reportRef = useRef<MatchReport>(emptyReport())
+  const [report, setReport] = useState<MatchReport | null>(null)
   const musicRef = useRef<MusicPlayer | null>(null)
   const glove = getGlove(settings.glove)
   // Online / daily: from the seed so everyone sees the same place.
@@ -629,6 +633,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     sentIntentRef.current = null
     setRivalWantsRematch(false)
     setAskedRematch(false)
+    reportRef.current = emptyReport()
+    setReport(null)
     setHud(snapshot(rt, null))
     setResult(null)
     matchLogRef.current = { startedAt: 0, perfects: 0, bestCombo: 0, weapons: [], eats: 0, fusions: 0, gifts: 0, recorded: false }
@@ -757,6 +763,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   // ── engine events → sound, FX, text ────────────────────────
   const handleEvents = useCallback((events: GameEvent[], now: number) => {
     if (net?.role === 'host') netOutEventsRef.current.push(...eventsForGuest(events))
+    reportEvents(reportRef.current, events, ME)
     if (tutorial) {
       const next = advanceTutorial(tutRef.current, events, ME, OPP)
       if (next !== tutRef.current) {
@@ -1121,6 +1128,13 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             }
             daily?.onFinish(won, Math.max(0, rt.state.time - log.startedAt))
             boss?.onFinish(won, Math.max(0, rt.state.time - log.startedAt), rt.state.boss?.phase ?? 0)
+          }
+          {
+            const meF = getFighter(rt.state, ME)
+            const oppF = getFighter(rt.state, OPP)
+            if (meF && oppF) closeHp(reportRef.current, rt.state.time - matchLogRef.current.startedAt, meF.hp, oppF.hp)
+            const rep = reportRef.current
+            setReport({ ...rep, dealt: { ...rep.dealt }, taken: { ...rep.taken }, hp: rep.hp.slice() })
           }
           window.setTimeout(() => {
             if (won) sfx.win()
@@ -1580,6 +1594,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       const match = liveMatch()
       setHud(snapshot(rt, match, camHandRef.current.display ? airPenRef.current.pose : null))
       const foe = getFighter(state, OPP)
+      if (state.phase === 'fight' && foe) sampleHp(reportRef.current, state.time - matchLogRef.current.startedAt, me.hp, foe.hp)
       if (musicRef.current?.playing && foe) musicRef.current.setIntensity(intensityFor(me.hp / me.maxHp, foe.hp / foe.maxHp))
       if (net) {
         // Show the other player what you're drawing (like the bot's telegraph).
@@ -2183,6 +2198,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 <Stat label="Nét đẹp TB" value={`${meStats.casts ? Math.round((meStats.qualitySum / meStats.casts) * 100) : 0}%`} />
               </div>
             )}
+            {report && !tutorial && <MatchReportPanel report={report} oppName={hud?.opp.name ?? 'Đối thủ'} />}
             {rankResult && <RankResultLine r={rankResult} />}
             {questsDone.list.length > 0 && (
               <div className="mt-3 rounded-2xl border border-accent-soft/40 bg-accent/10 p-3 text-left">
