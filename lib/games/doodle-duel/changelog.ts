@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 7,
+    date: '2026-12-20',
+    title: 'Chế độ Leo Tháp',
+    emoji: '🗼',
+    items: [
+      '7 tầng đối thủ mạnh dần tới Trùm Cuối — máu mang sang tầng sau (hồi thêm 40 máu mỗi tầng).',
+      'Qua mỗi tầng chọn 1 trong 3 lá bùa: Mũi Nhọn, Tay Nhanh, Quay Lẹ, Da Trâu, Đầu Bếp, Khiên Dày, Ma Cà Rồng, Ngủ Trưa.',
+      'Lưu kỷ lục số tầng đã qua ngay trên sảnh.',
+    ],
+  },
+  {
     version: 6,
     date: '2026-12-20',
     title: 'Gói vũ khí mới: 6 món, 4 cơ chế mới',

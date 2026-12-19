@@ -71,6 +71,11 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
 
+## Leo Tháp (v7)
+7 tầng (Dễ → Thường ×2 → Khó ×2 → Ác Mộng → Trùm), máu mang theo + hồi 40/tầng, 1 bùa/tầng (`tower.ts`,
+modifier trong `Fighter.mods`). Mô phỏng 40 lượt, bot đóng vai người chơi: trình Thường dừng ở tầng 3–4,
+trình Khó qua tầng 5 ở 60% lượt và phá đảo 12%, trình Ác Mộng phá đảo 75%.
+
 ## Balance (bot vs người đứng im, trung vị 40 seed, có combo + hồi chiêu vẽ)
 Dễ ~68s · Thường ~36s · Khó ~25s · Ác Mộng ~18s (người chơi biết đỡ/đánh sẽ lâu hơn nhiều — đỡ được
 một đòn là cắt combo của máy). Trước khi có hồi chiêu: 65 / 30 / 21 / 13s.

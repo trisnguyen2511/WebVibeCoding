@@ -4,7 +4,9 @@ import dynamic from 'next/dynamic'
 import { ToolShell } from '@/components/tool-shell'
 import { GlyphPreview } from '@/components/games/doodle-duel/glyph-preview'
 import { WhatsNew } from '@/components/games/doodle-duel/whats-new'
-import type { BattleMode, BattleSettings, HandSensitivity, NetSession } from '@/components/games/doodle-duel/battle'
+import type { BattleMode, BattleSettings, HandSensitivity, NetSession, TowerFloorSession } from '@/components/games/doodle-duel/battle'
+import { PerkPick, TowerEnd } from '@/components/games/doodle-duel/tower-screens'
+import { PerkId, TOWER_BEST_KEY, TOWER_FLOORS, TowerRun, applyPerk, clearFloor, isTowerCleared, modsFor, newRun, perkChoices, readBest } from '@/lib/games/doodle-duel/tower'
 import { OnlinePanel, useOnlineRoom } from '@/components/games/doodle-duel/online-room'
 import type { PlayerCard } from '@/lib/games/doodle-duel/netcode'
 import { CameraOption, LensChoice, openHandCamera, probeCameras } from '@/components/games/doodle-duel/camera'
@@ -61,6 +63,7 @@ interface Session {
   stream: MediaStream | null
   mirrored: boolean
   net: NetSession | null
+  tower?: TowerFloorSession | null
 }
 
 /** Camera + sensors opened from a tap, ready to start a match with. */
@@ -188,6 +191,85 @@ export default function DoodleDuelPage() {
 
   const start = async () => launch(await prepare(), null)
 
+  // ── Leo Tháp ──
+  const [towerMode, setTowerMode] = useState(false)
+  const [run, setRun] = useState<TowerRun | null>(null)
+  const [towerScreen, setTowerScreen] = useState<{ kind: 'perk'; choices: PerkId[] } | { kind: 'end'; won: boolean } | null>(null)
+  const [towerBest, setTowerBest] = useState(0)
+  const towerPreparedRef = useRef<Prepared | null>(null)
+  useEffect(() => setTowerBest(readBest(localStorage.getItem(TOWER_BEST_KEY))), [])
+  const saveBest = (cleared: number) => {
+    const best = Math.max(readBest(localStorage.getItem(TOWER_BEST_KEY)), cleared)
+    localStorage.setItem(TOWER_BEST_KEY, String(best))
+    setTowerBest(best)
+  }
+  const endTower = (r: TowerRun, won: boolean) => {
+    saveBest(r.floor)
+    stopStream(towerPreparedRef.current?.stream ?? null)
+    towerPreparedRef.current = null
+    setSession(null)
+    setRun(r)
+    setTowerScreen({ kind: 'end', won })
+  }
+  const launchFloor = (p: Prepared, r: TowerRun) => {
+    const floor = TOWER_FLOORS[r.floor]
+    setRun(r)
+    setTowerScreen(null)
+    setSession({
+      key: Date.now(),
+      stream: p.stream,
+      mirrored: p.mirrored,
+      net: null,
+      tower: {
+        floor: r.floor,
+        floors: TOWER_FLOORS.length,
+        title: floor.title,
+        hp: r.hp,
+        maxHp: r.maxHp,
+        mods: modsFor(r.perks),
+        botHpMul: floor.hpMul,
+        onWin: (hpLeft) => {
+          const next = clearFloor(r, hpLeft)
+          if (isTowerCleared(next)) endTower(next, true)
+          else {
+            saveBest(next.floor)
+            setSession(null)
+            setRun(next)
+            setTowerScreen({ kind: 'perk', choices: perkChoices(next) })
+          }
+        },
+        onLose: () => endTower(r, false),
+      },
+      settings: {
+        mode: floor.difficulty,
+        hazards: s.hazards,
+        useHand: !!p.stream,
+        useGyro: p.gyro,
+        sound: s.sound,
+        glove: s.glove,
+        lens: p.lens,
+        sensitivity: s.sensitivity,
+        notice: r.floor === 0 ? p.notice : null,
+      },
+    })
+  }
+  const startTower = async () => {
+    const p = await prepare()
+    towerPreparedRef.current = p
+    launchFloor(p, newRun((Math.random() * 0x7fffffff) | 0))
+  }
+  const pickPerk = (id: PerkId) => {
+    if (!run) return
+    const p = towerPreparedRef.current ?? { stream: null, mirrored: false, lens: 'normal' as LensChoice, notice: null, gyro: false }
+    launchFloor(p, applyPerk(run, id))
+  }
+  const quitTower = () => {
+    stopStream(towerPreparedRef.current?.stream ?? null)
+    towerPreparedRef.current = null
+    setRun(null)
+    setTowerScreen(null)
+  }
+
   // ── online ──
   const [online, setOnline] = useState(false)
   const [guestReady, setGuestReady] = useState(false)
@@ -237,6 +319,9 @@ export default function DoodleDuelPage() {
     })
     setGuestReady(false)
     preparedRef.current = null
+    towerPreparedRef.current = null
+    setRun(null)
+    setTowerScreen(null)
     onlineRoomHook.resetReady()
   }, [onlineRoomHook])
 
@@ -279,7 +364,29 @@ export default function DoodleDuelPage() {
           onExit={exit}
           onRematch={rematch}
           net={session.net}
+          tower={session.tower ?? null}
         />
+      </ToolShell>
+    )
+  }
+
+  if (towerScreen && run) {
+    return (
+      <ToolShell name="Doodle Duel" icon="🪄" description="Leo Tháp">
+        {towerScreen.kind === 'perk' ? (
+          <PerkPick run={run} choices={towerScreen.choices} onPick={pickPerk} onQuit={quitTower} />
+        ) : (
+          <TowerEnd
+            run={run}
+            won={towerScreen.won}
+            best={towerBest}
+            onLobby={quitTower}
+            onAgain={() => {
+              quitTower()
+              void startTower()
+            }}
+          />
+        )}
       </ToolShell>
     )
   }
@@ -320,13 +427,14 @@ export default function DoodleDuelPage() {
           <h3 className="mb-2 font-display text-sm font-semibold text-fg">Chọn đối thủ</h3>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {modes.map((m) => {
-              const active = s.mode === m.id && !online
+              const active = s.mode === m.id && !online && !towerMode
               return (
                 <button
                   key={m.id}
                   onClick={() => {
                     update({ mode: m.id })
                     setOnline(false)
+                    setTowerMode(false)
                   }}
                   className={`rounded-2xl border p-3 text-left transition-all ${
                     active ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
@@ -340,7 +448,29 @@ export default function DoodleDuelPage() {
             })}
           </div>
           <button
-            onClick={() => setOnline(true)}
+            onClick={() => {
+              setTowerMode(true)
+              setOnline(false)
+            }}
+            className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
+              towerMode ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
+            }`}
+          >
+            <span className="text-3xl">🗼</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-semibold text-fg">Leo Tháp</span>
+              <span className={`block text-[11px] ${towerMode ? 'text-accent-soft' : 'text-muted'}`}>
+                {TOWER_FLOORS.length} tầng mạnh dần · giữ máu · chọn bùa sau mỗi tầng · kỷ lục{' '}
+                <span className="font-mono">{towerBest}/{TOWER_FLOORS.length}</span>
+              </span>
+            </span>
+            <span className="rounded-full bg-accent px-2 py-0.5 font-mono text-[9px] font-bold text-white">MỚI</span>
+          </button>
+          <button
+            onClick={() => {
+              setOnline(true)
+              setTowerMode(false)
+            }}
             className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
               online ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
             }`}
@@ -569,7 +699,15 @@ export default function DoodleDuelPage() {
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/85 p-3 backdrop-blur-md" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
         <div className="mx-auto max-w-4xl">
           {error && <p className="mb-2 text-center text-xs text-accent-soft">{error}</p>}
-          {online ? (
+          {towerMode && !online ? (
+            <button
+              onClick={startTower}
+              disabled={starting}
+              className="w-full rounded-2xl bg-accent py-3.5 font-display text-base font-bold text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
+            >
+              {starting ? 'Đang mở camera…' : '🗼 BẮT ĐẦU LEO THÁP'}
+            </button>
+          ) : online ? (
             (() => {
               const room = onlineRoomHook.room
               const connected = !!room?.rival && (room.status === 'open' || room.status === 'relay')
