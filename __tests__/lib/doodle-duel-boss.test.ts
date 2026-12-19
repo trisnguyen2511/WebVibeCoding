@@ -1,6 +1,7 @@
 import { BOSSES, BOSS_BY_ID, BOSS_OFF_DECK, BossId, bossRules, isBossId, parseBossRecords, recordBoss } from '@/lib/games/doodle-duel/boss'
 import { COUNTDOWN_MS, DEFAULT_MODS, GameEvent, GameState, createGame, getFighter, hasStatus, step } from '@/lib/games/doodle-duel/engine'
-import { WEAPONS } from '@/lib/games/doodle-duel/weapons'
+import { WEAPONS, fusionOf } from '@/lib/games/doodle-duel/weapons'
+import { BotBrain } from '@/lib/games/doodle-duel/bot'
 
 const IDS = new Set(WEAPONS.map((w) => w.id))
 
@@ -137,5 +138,30 @@ describe('boss flavour', () => {
       for (const k of ['start', 'hurt', 'low', 'win', 'lose', 'perfect'] as const) expect(b.quips[k].length).toBeGreaterThan(0)
       for (const p of b.phases) expect(p.shout.length).toBeGreaterThan(0)
     }
+  })
+
+  it('the alchemist deals itself fusion pairs in every phase', () => {
+    for (const p of BOSS_BY_ID.alchemist.phases) {
+      const ids = Object.keys(p.deck ?? {})
+      const pairs = ids.filter((a) => ids.some((b) => fusionOf(a, b)))
+      expect(pairs.length).toBeGreaterThanOrEqual(4)
+    }
+  })
+
+  it('the alchemist fuses weapons during a fight', () => {
+    let fused = 0
+    for (let seed = 1; seed <= 6 && fused === 0; seed++) {
+      const b = BOSS_BY_ID.alchemist
+      const s = createGame({ seed, hazardsEnabled: false, boss: { fighterId: 'b', phases: bossRules(b) } }, [
+        { id: 'p', name: 'P', avatar: '', team: 0, isBot: false, maxHp: 1000 },
+        { id: 'b', name: b.name, avatar: b.avatar, team: 1, isBot: true, maxHp: b.maxHp },
+      ])
+      step(s, COUNTDOWN_MS)
+      const brain = new BotBrain('b', b.phases[0].brain)
+      for (let t = 0; t < 60000 && s.phase !== 'over'; t += 50) {
+        for (const e of [...step(s, 50), ...brain.update(s, 50)]) if (e.type === 'fused' && e.fighterId === 'b') fused++
+      }
+    }
+    expect(fused).toBeGreaterThan(0)
   })
 })

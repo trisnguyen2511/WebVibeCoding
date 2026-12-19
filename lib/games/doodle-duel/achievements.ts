@@ -113,10 +113,11 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'rank-diamond', name: 'Kim Cương Bất Hoại', emoji: '💎', desc: 'Lên hạng Kim Cương', progress: (p) => [Math.min(p.bestRank, 700), 700] },
   { id: 'rank-legend', name: 'Huyền Thoại Sống', emoji: '👑', desc: 'Lên hạng Huyền Thoại → mở Găng Vương Miện', progress: (p) => [Math.min(p.bestRank, 1000), 1000] },
   { id: 'boss-1', name: 'Trùm Cũng Phải Gục', emoji: '👊', desc: 'Hạ 1 trùm trong Đấu Trùm', progress: (p) => [Math.min(p.bossesBeaten.length, 1), 1] },
-  { id: 'boss-all', name: 'Dẹp Loạn Khu Phố', emoji: '🏮', desc: 'Hạ cả 3 trùm', progress: (p) => [Math.min(p.bossesBeaten.length, 3), 3] },
+  { id: 'boss-all', name: 'Dẹp Loạn Khu Phố', emoji: '🏮', desc: 'Hạ 3 trùm khác nhau', progress: (p) => [Math.min(p.bossesBeaten.length, 3), 3] },
   { id: 'fuse-1', name: 'Giả Kim Tập Sự', emoji: '⚗️', desc: 'Hợp thể lần đầu', progress: (p) => [Math.min(p.fusions, 1), 1] },
   { id: 'fuse-25', name: 'Đại Giả Kim', emoji: '🧪', desc: 'Hợp thể 25 lần', progress: (p) => [Math.min(p.fusions, 25), 25] },
   { id: 'quests-15', name: 'Chăm Chỉ Mỗi Ngày', emoji: '📜', desc: 'Xong 15 nhiệm vụ hằng ngày → mở Găng Mực Tàu', progress: (p) => [Math.min(p.questsDone, 15), 15] },
+  { id: 'boss-alchemist', name: 'Nổ Phòng Thí Nghiệm', emoji: '💥', desc: 'Hạ Lão Giả Kim', progress: (p) => [p.bossesBeaten.includes('alchemist') ? 1 : 0, 1] },
   { id: 'damage-5k', name: 'Máy Xay Sát Thương', emoji: '💥', desc: 'Gây tổng 5.000 sát thương', progress: (p) => [p.damage, 5000] },
 ]
 

@@ -78,6 +78,10 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
 
+## Lão Giả Kim (v22)
+- 4th boss `alchemist` (3★, 160 HP): every phase deck is fusion pairs; phases normal → hard (cooldown ×0.85) → hard (damage ×1.1, heal 12, haste 5s). Bot `fuse` comes from the brain (normal 0.35, hard 0.7).
+- Sim, bot player vs boss (60 seeds): hard 13%, nightmare 82%; boss fuses ~1.1×/match. (Same run for the others: landlady 28/87, proctor 13/83, dragon 27/80.) First try had 170 HP + nightmare brain in phase 3 → 0% / 52%, too hard.
+
 ## Nhiệm vụ hằng ngày & Lịch sử (v21)
 - `quests.ts`: 16 quests in 3 tiers; `questsForDay(date)` picks one per tier from an FNV hash of the date (same for everyone). Progress resets each local day; all 3 done → streak (+1 if yesterday was full, else 1).
 - `applyQuestMatch` also prepends a compact `MatchRecord` (max 20) → lobby history with win rate.

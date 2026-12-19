@@ -12,6 +12,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 22,
+    date: '2026-12-20',
+    title: 'Trùm mới: ⚗️ Lão Giả Kim',
+    emoji: '⚗️',
+    items: [
+      'Trùm thứ 4 (★★★, 160 máu): bậc thầy Hợp Thể — cầm một món là chờ vẽ thêm "bạn đôi" của nó. Nhìn dòng "đang vẽ" của lão để kịp giơ khiên!',
+      'Giai đoạn 1 "Pha chế thử": cung + cầu lửa, chảo + nam châm. Giai đoạn 2 "Nồi hơi sôi": bom hơi nước, búa sấm mưa, hồi chiêu nhanh hơn.',
+      'Giai đoạn 3 "Hòn Đá Triết Gia": mọi công thức, đòn mạnh hơn 10%, hồi 12 máu và tăng tốc 5 giây.',
+      'Ngoại hình riêng: tóc bạc dựng ngược, kính bảo hộ đồng phát sáng, râu dài, áo choàng xanh ngọc.',
+      'Thành tựu mới 💥 Nổ Phòng Thí Nghiệm (hạ Lão Giả Kim). "Dẹp Loạn Khu Phố" giờ là hạ 3 trùm khác nhau bất kỳ.',
+    ],
+  },
+  {
     version: 21,
     date: '2026-12-20',
     title: 'Nhiệm vụ hằng ngày & Lịch sử trận',
