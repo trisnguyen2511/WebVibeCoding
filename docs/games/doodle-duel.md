@@ -81,6 +81,12 @@ trình Khó qua tầng 5 ở 60% lượt và phá đảo 12%, trình Ác Mộng 
 - 19 thành tựu; luyện tập được tính là trận đã chơi nhưng không tính thắng.
 - 3 găng huyền thoại khoá bằng thành tựu: Long Ngọc (thắng Ác Mộng), Thiên Hà (50 nét Hoàn hảo), Neon Sài Gòn (leo hết tháp). Găng chỉ đổi ngoại hình.
 
+## Thử Thách Hôm Nay (v9)
+- `daily.ts`: ngày (giờ máy) → seed → độ khó (Thường/Khó/Ác Mộng) + 2 luật biến tấu không xung đột.
+- Luật trận nằm trong `GameState.rules` (trọng số chia bài, nhóm thời tiết, trọng lực, nhịp thời tiết); mod nhân vật dùng `FighterMods`.
+- Ngày Ác Mộng: bot còn 72% máu. Mô phỏng bot Khó đóng vai người (30 trận/luật): mỗi luật 40–57% thắng khi gặp bot Khó,
+  ngày Ác Mộng 10–23% (thử vài lần là qua), ngày Thường 83–90%.
+
 ## Balance (bot vs người đứng im, trung vị 40 seed, có combo + hồi chiêu vẽ)
 Dễ ~68s · Thường ~36s · Khó ~25s · Ác Mộng ~18s (người chơi biết đỡ/đánh sẽ lâu hơn nhiều — đỡ được
 một đòn là cắt combo của máy). Trước khi có hồi chiêu: 65 / 30 / 21 / 13s.

@@ -203,7 +203,23 @@ export interface GameState {
   winnerTeam: number | null
   nextId: number
   rngState: number
+  /** Match-wide rule changes (Thử Thách Hôm Nay). */
+  rules: MatchRules
 }
+
+/** Rules that bend the whole match. Defaults = normal game. */
+export interface MatchRules {
+  /** × deal weight per weapon id (0 = never dealt). Missing ids keep weight × 1. */
+  weaponWeights: Record<string, number> | null
+  /** Only these hazards happen (null = all). */
+  hazardPool: HazardId[] | null
+  /** × gravity on everything that flies. */
+  gravity: number
+  /** × wait between hazards. */
+  hazardGap: number
+}
+
+export const DEFAULT_RULES: MatchRules = { weaponWeights: null, hazardPool: null, gravity: 1, hazardGap: 1 }
 
 export type FizzleReason = 'unrecognized' | 'stunned' | 'not-ready' | 'not-fighting' | 'busy' | 'cooldown'
 
@@ -257,6 +273,7 @@ export interface CreateGameOptions {
    * hit size — so each one can be shown the arena from their own side.
    */
   pvp?: boolean
+  rules?: Partial<MatchRules>
 }
 
 // ── RNG (mulberry32, state kept inside GameState) ─────────────
@@ -311,6 +328,7 @@ export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameS
     winnerTeam: null,
     nextId: 1,
     rngState: opts.seed | 0,
+    rules: { ...DEFAULT_RULES, ...opts.rules },
   }
   specs.forEach((spec, i) => {
     const maxHp = spec.maxHp ?? START_HP
@@ -354,7 +372,10 @@ const isOffense = (w: Weapon) => w.category === 'attack' || w.category === 'summ
 export function dealWeaponId(state: GameState, fighter: Fighter, slot: number): string {
   const others = fighter.cards.filter((_, i) => i !== slot).map((s) => getWeapon(s.weaponId))
   const otherGlyphs = others.map((w) => w.glyph)
-  let pool = WEAPONS.filter((w) => !otherGlyphs.includes(w.glyph) && !otherGlyphs.some((g) => areConfusable(g, w.glyph)))
+  const ww = state.rules.weaponWeights
+  const weighted = ww ? WEAPONS.map((w) => ({ ...w, weight: w.weight * (ww[w.id] ?? 1) })).filter((w) => w.weight > 0) : WEAPONS
+  const all = weighted.length ? weighted : WEAPONS
+  let pool = all.filter((w) => !otherGlyphs.includes(w.glyph) && !otherGlyphs.some((g) => areConfusable(g, w.glyph)))
   const lastSlot = others.length >= HAND_SIZE - 1
   if (lastSlot && !others.some(isOffense)) {
     const offense = pool.filter(isOffense)
@@ -363,7 +384,8 @@ export function dealWeaponId(state: GameState, fighter: Fighter, slot: number): 
     const defense = pool.filter((w) => w.category === 'defense')
     if (defense.length) pool = defense
   }
-  if (pool.length === 0) pool = WEAPONS.filter((w) => !otherGlyphs.includes(w.glyph))
+  if (pool.length === 0) pool = all.filter((w) => !otherGlyphs.includes(w.glyph))
+  if (pool.length === 0) pool = all
   return pickWeighted(state, pool).id
 }
 
@@ -531,7 +553,7 @@ function spawnMissile(
     vel: velocity,
     radius: spec.radius,
     damage: Math.max(1, Math.round(damage)),
-    gravity: spec.gravity,
+    gravity: spec.gravity * state.rules.gravity,
     homing: spec.homing ?? 0,
     onHit: spec.onHit ?? null,
     chaos: !!spec.chaos,
@@ -945,10 +967,10 @@ function burstFirework(state: GameState, p: Projectile, target: Fighter): GameEv
     state.projectiles.push({
       ...p,
       id: state.nextId++,
-      vel: aimVelocity(p.pos, aim, split.speed, 0.1),
+      vel: aimVelocity(p.pos, aim, split.speed, 0.1 * state.rules.gravity),
       radius: 0.09,
       damage: Math.max(1, Math.round(split.damage * scaleDmg)),
-      gravity: 0.1,
+      gravity: 0.1 * state.rules.gravity,
       homing: 0,
       bornAt: state.time,
       splitAt: undefined,
@@ -1011,10 +1033,10 @@ function stepCreatures(state: GameState, dtMs: number): GameEvent[] {
         targetId: target.id,
         kind: 'missile',
         pos: c.pos,
-        vel: aimVelocity(c.pos, aimAt, spec.speed, spec.gravity),
+        vel: aimVelocity(c.pos, aimAt, spec.speed, spec.gravity * state.rules.gravity),
         radius: spec.radius,
         damage: spec.damage,
-        gravity: spec.gravity,
+        gravity: spec.gravity * state.rules.gravity,
         homing: 0,
         onHit: null,
         chaos: false,
@@ -1084,10 +1106,12 @@ function stepHazards(state: GameState): GameEvent[] {
     events.push({ type: 'hazard-end', hazard: state.hazard.id })
     state.hazard = null
     state.windDir = 0
-    state.nextHazardAt = state.time + randomRange(state, C.hazards.gapMs[0], C.hazards.gapMs[1])
+    state.nextHazardAt = state.time + randomRange(state, C.hazards.gapMs[0], C.hazards.gapMs[1]) * state.rules.hazardGap
   }
   if (!state.hazard && state.time >= state.nextHazardAt) {
-    const choices = HAZARD_IDS.filter((h) => h !== state.lastHazard)
+    const pool = state.rules.hazardPool ?? HAZARD_IDS
+    const fresh = pool.filter((h) => h !== state.lastHazard)
+    const choices = fresh.length ? fresh : pool
     const id = choices[Math.floor(random(state) * choices.length)]
     state.hazard = { id, startedAt: state.time, endsAt: state.time + HAZARDS[id].durationMs }
     state.lastHazard = id

@@ -6,7 +6,9 @@ import { GlyphPreview } from '@/components/games/doodle-duel/glyph-preview'
 import { WhatsNew } from '@/components/games/doodle-duel/whats-new'
 import { AchievementBoard } from '@/components/games/doodle-duel/achievement-board'
 import { ACHIEVEMENT_BY_ID, PROFILE_KEY, Profile, emptyProfile, parseProfile } from '@/lib/games/doodle-duel/achievements'
-import type { BattleMode, BattleSettings, HandSensitivity, NetSession, TowerFloorSession } from '@/components/games/doodle-duel/battle'
+import type { BattleMode, BattleSettings, DailyMatchSession, HandSensitivity, NetSession, TowerFloorSession } from '@/components/games/doodle-duel/battle'
+import { DailyCard } from '@/components/games/doodle-duel/daily-card'
+import { DAILY_KEY, DailyRecords, MUTATOR_BY_ID, dailyChallenge, dailySetup, dailyStreak, dateKey, parseDaily, recordDaily } from '@/lib/games/doodle-duel/daily'
 import { PerkPick, TowerEnd } from '@/components/games/doodle-duel/tower-screens'
 import { PerkId, TOWER_BEST_KEY, TOWER_FLOORS, TowerRun, applyPerk, clearFloor, isTowerCleared, modsFor, newRun, perkChoices, readBest } from '@/lib/games/doodle-duel/tower'
 import { OnlinePanel, useOnlineRoom } from '@/components/games/doodle-duel/online-room'
@@ -66,6 +68,7 @@ interface Session {
   mirrored: boolean
   net: NetSession | null
   tower?: TowerFloorSession | null
+  daily?: DailyMatchSession | null
 }
 
 /** Camera + sensors opened from a tap, ready to start a match with. */
@@ -287,6 +290,56 @@ export default function DoodleDuelPage() {
     setTowerScreen(null)
   }
 
+  // ── Thử Thách Hôm Nay ──
+  const [dailyMode, setDailyMode] = useState(false)
+  const [today, setToday] = useState<string | null>(null)
+  const [dailyRecs, setDailyRecs] = useState<DailyRecords>({})
+  useEffect(() => {
+    setToday(dateKey(new Date()))
+    try {
+      setDailyRecs(parseDaily(localStorage.getItem(DAILY_KEY)))
+    } catch {
+      /* storage off */
+    }
+  }, [])
+  const challenge = today ? dailyChallenge(today) : null
+  const startDaily = async () => {
+    if (!challenge) return
+    const p = await prepare()
+    const title = challenge.mutators.map((id) => `${MUTATOR_BY_ID[id].emoji} ${MUTATOR_BY_ID[id].name}`).join(' + ')
+    setSession({
+      key: Date.now(),
+      stream: p.stream,
+      mirrored: p.mirrored,
+      net: null,
+      daily: {
+        title,
+        seed: challenge.seed,
+        setup: dailySetup(challenge),
+        onFinish: (won, ms) => {
+          try {
+            const next = recordDaily(parseDaily(localStorage.getItem(DAILY_KEY)), challenge.key, won, ms)
+            localStorage.setItem(DAILY_KEY, JSON.stringify(next))
+            setDailyRecs(next)
+          } catch {
+            /* storage off */
+          }
+        },
+      },
+      settings: {
+        mode: challenge.difficulty,
+        hazards: s.hazards,
+        useHand: !!p.stream,
+        useGyro: p.gyro,
+        sound: s.sound,
+        glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
+        lens: p.lens,
+        sensitivity: s.sensitivity,
+        notice: p.notice,
+      },
+    })
+  }
+
   // ── online ──
   const [online, setOnline] = useState(false)
   const [guestReady, setGuestReady] = useState(false)
@@ -382,6 +435,7 @@ export default function DoodleDuelPage() {
           onRematch={rematch}
           net={session.net}
           tower={session.tower ?? null}
+          daily={session.daily ?? null}
         />
       </ToolShell>
     )
@@ -444,7 +498,7 @@ export default function DoodleDuelPage() {
           <h3 className="mb-2 font-display text-sm font-semibold text-fg">Chọn đối thủ</h3>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {modes.map((m) => {
-              const active = s.mode === m.id && !online && !towerMode
+              const active = s.mode === m.id && !online && !towerMode && !dailyMode
               return (
                 <button
                   key={m.id}
@@ -452,6 +506,7 @@ export default function DoodleDuelPage() {
                     update({ mode: m.id })
                     setOnline(false)
                     setTowerMode(false)
+                    setDailyMode(false)
                   }}
                   className={`rounded-2xl border p-3 text-left transition-all ${
                     active ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
@@ -464,10 +519,24 @@ export default function DoodleDuelPage() {
               )
             })}
           </div>
+          {challenge && (
+            <DailyCard
+              challenge={challenge}
+              record={dailyRecs[challenge.key] ?? null}
+              streak={dailyStreak(dailyRecs, new Date())}
+              active={dailyMode}
+              onSelect={() => {
+                setDailyMode(true)
+                setTowerMode(false)
+                setOnline(false)
+              }}
+            />
+          )}
           <button
             onClick={() => {
               setTowerMode(true)
               setOnline(false)
+              setDailyMode(false)
             }}
             className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
               towerMode ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
@@ -487,6 +556,7 @@ export default function DoodleDuelPage() {
             onClick={() => {
               setOnline(true)
               setTowerMode(false)
+              setDailyMode(false)
             }}
             className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
               online ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
@@ -732,7 +802,15 @@ export default function DoodleDuelPage() {
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/85 p-3 backdrop-blur-md" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
         <div className="mx-auto max-w-4xl">
           {error && <p className="mb-2 text-center text-xs text-accent-soft">{error}</p>}
-          {towerMode && !online ? (
+          {dailyMode && challenge ? (
+            <button
+              onClick={startDaily}
+              disabled={starting}
+              className="w-full rounded-2xl bg-accent py-3.5 font-display text-base font-bold text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
+            >
+              {starting ? 'Đang mở camera…' : `📅 VÀO THỬ THÁCH — ${DIFFICULTIES[challenge.difficulty].botName}`}
+            </button>
+          ) : towerMode && !online ? (
             <button
               onClick={startTower}
               disabled={starting}
