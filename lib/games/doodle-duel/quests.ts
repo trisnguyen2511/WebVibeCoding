@@ -33,6 +33,7 @@ export const QUESTS: QuestDef[] = [
   { id: 'eat-2', emoji: '🍜', text: 'Ăn uống {n} lần', target: 2, tier: 1, measure: (m) => m.eats },
   { id: 'tet-play', emoji: '🧨', text: 'Đấu {n} trận ở Phố Hoa Ngày Tết', target: 1, tier: 1, measure: (m) => (counts(m) && m.arena === 'tet' ? 1 : 0) },
   { id: 'summon-2', emoji: '🐉', text: 'Triệu hồi {n} lần (rồng, ong, mèo…)', target: 2, tier: 1, measure: (m) => castsOf(m, isSummon) },
+  { id: 'noel-play', emoji: '🎄', text: 'Đấu {n} trận ở Đêm Noel', target: 1, tier: 1, measure: (m) => (counts(m) && m.arena === 'noel' ? 1 : 0) },
   { id: 'ram-play', emoji: '🌕', text: 'Đấu {n} trận ở Đêm Rằm Trung Thu', target: 1, tier: 1, measure: (m) => (counts(m) && m.arena === 'trung-thu' ? 1 : 0) },
   // ★★ medium
   { id: 'win-3', emoji: '🏅', text: 'Thắng {n} trận', target: 3, tier: 2, measure: (m) => (realWin(m) ? 1 : 0) },
@@ -42,6 +43,7 @@ export const QUESTS: QuestDef[] = [
   { id: 'gift-1', emoji: '🎁', text: 'Giật {n} hộp quà bí ẩn', target: 1, tier: 2, measure: (m) => m.gifts ?? 0 },
   { id: 'lixi-2', emoji: '🧧', text: 'Vẽ {n} bao lì xì', target: 2, tier: 2, measure: (m) => castsOf(m, (id) => id === 'li-xi') },
   { id: 'lantern-3', emoji: '🌟', text: 'Vẽ {n} lần Đèn Ông Sao hoặc Rước Đèn', target: 3, tier: 2, measure: (m) => castsOf(m, (id) => id === 'den-ong-sao' || id === 'ruoc-den') },
+  { id: 'noel-3', emoji: '🎅', text: 'Vẽ {n} lần Kẹo Gậy hoặc Ông Già Noel', target: 3, tier: 2, measure: (m) => castsOf(m, (id) => id === 'keo-gay' || id === 'ong-gia-noel') },
   { id: 'combo-3', emoji: '🔥', text: 'Đạt combo x3 trong {n} trận', target: 1, tier: 2, measure: (m) => (counts(m) && m.bestCombo >= 3 ? 1 : 0) },
   { id: 'variety-6', emoji: '🧰', text: 'Dùng 6 món khác nhau trong {n} trận', target: 1, tier: 2, measure: (m) => (counts(m) && new Set(m.weapons).size >= 6 ? 1 : 0) },
   // ★★★ hard

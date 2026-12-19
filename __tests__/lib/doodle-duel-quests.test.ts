@@ -53,6 +53,15 @@ describe('doodle-duel daily quests', () => {
     for (const id of ['ram-play', 'lantern-3']) expect(dayWith(id)).toMatch(/^\d{4}-/)
   })
 
+  it('Giáng Sinh quests count the Đêm Noel arena and the Noel pack', () => {
+    const q = (id: string) => QUESTS.find((x) => x.id === id)!
+    expect(q('noel-play').measure(match({ arena: 'noel', won: false }))).toBe(1)
+    expect(q('noel-play').measure(match({ arena: 'noel', mode: 'practice' }))).toBe(0)
+    expect(q('noel-3').measure(match({ weapons: ['keo-gay', 'ong-gia-noel', 'keo-gay', 'dart'] }))).toBe(3)
+    expect(q('summon-2').measure(match({ weapons: ['ong-gia-noel'] }))).toBe(1)
+    for (const id of ['noel-play', 'noel-3']) expect(dayWith(id)).toMatch(/^\d{4}-/)
+  })
+
   it('each day has one quest of each tier, stable for that date', () => {
     for (let d = '2026-03-01', i = 0; i < 40; i++, d = nextDay(d)) {
       const q = questsForDay(d)
