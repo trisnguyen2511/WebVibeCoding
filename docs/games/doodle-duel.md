@@ -170,6 +170,13 @@ Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất
 - `arenas.ts` id `trung-thu` (sàn gạch, trăng tròn bên phải đối thủ); props trong `arena-props.tsx` (`TrungThu`: Dinh, Banyan + chú Cuội, StarLanternPole dùng lại `StarLantern` của vũ khí, LanternParade chạy vòng 22 m, MamCo, đom đóm).
 - Nhạc `trung-thu` 100 bpm, ngũ cung E. Nhiệm vụ `ram-play`, `lantern-3`.
 
+## Trùm Chị Hằng (v50)
+
+- `boss.ts` id `chi-hang`, look `chihang` (tóc búi, trâm trăng khuyết, vầng trăng sau đầu, Thỏ Ngọc `MoonRabbit` nhảy vòng), sân `trung-thu`, 150 máu, 3 sao.
+- Pha: Thường (đèn 3,5 · gương 1,2 · diều 2 · thỏ 1,2) → Khó, hồi chiêu 0,92 (thỏ 3 · đèn 3 · bóng nước 2 · khiên sao 1,5) → Khó, sát thương 1,1, +6 máu, hồi dần 5 s.
+- Mô phỏng 60 trận/mức: người chơi máy Khó thắng 15%, Ác Mộng 78% (cùng nhóm với Nữ Hoàng Tuyết 13/83, Rồng 21/75). Gương Thần ở 2/1,5 làm Ác Mộng chỉ còn 73% → hạ xuống 1,2/1.
+- Thành tựu `boss-hang` → găng `moon` (Găng Cung Trăng).
+
 ## Cân bằng v43 (sát thương/lượt vẽ, 120 trận máy-máy: Khó, Thường, Ác Mộng)
 Trung vị món tấn công ≈ 10. Kính Laser 20.4 (≈2×; bot ngắm tia gần như hoàn hảo và ít giơ khiên) → beamDps 9→7: 16.8.
 Cầu Lửa 6.5 → tốc độ 15→17: 7.2–7.6. Thấp nhưng giữ nguyên vì có hiệu ứng bù: Mắm Tôm 3.9 (thối), Bóng Nước 3.2 (ướt),
