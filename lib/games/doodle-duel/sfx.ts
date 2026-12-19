@@ -108,6 +108,10 @@ export const sfx = {
     noise(0.22, 0.16)
     tone(520, 0.2, 'sine', 0.06, 180)
   },
+  /** 🎁 A gift appears: a little sleigh-bell sparkle. */
+  gift() {
+    ;[1046, 1318, 1568, 2093].forEach((f, i) => tone(f, 0.12, 'triangle', 0.08, undefined, i * 0.06))
+  },
   zap() {
     tone(1500, 0.07, 'sawtooth', 0.05, 1100)
   },

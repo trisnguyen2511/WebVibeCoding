@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 28,
+    date: '2026-12-20',
+    title: '🎁 Hộp Quà Bí Ẩn',
+    emoji: '🎁',
+    items: [
+      'Thỉnh thoảng một hộp quà đỏ thắt nơ vàng bay lơ lửng giữa sân (khoảng 9 giây, nhấp nháy trước khi biến mất).',
+      'Ném, bắn hoặc giương cung trúng hộp quà trước đối thủ → nhận ngay 1 vũ khí Hợp Thể ngẫu nhiên (☄️ ♨️ ⛈️ 🥘 🍲). Đồ ném vẫn bay tiếp nên không phí đòn.',
+      'Vẩy tay về phía hộp quà là đồ ném tự nhắm vào quà. Bot cũng biết giật quà — bot càng khó càng hay giật.',
+      'Nhiệm vụ mới "Giật 1 hộp quà" và thành tựu 🎁 Thợ Săn Quà (giật 10 hộp). Tắt được ở mục cài đặt: 🎁 Hộp quà bí ẩn.',
+    ],
+  },
+  {
     version: 27,
     date: '2026-12-20',
     title: 'Quà Noel: ❄️ Găng Băng Giá',

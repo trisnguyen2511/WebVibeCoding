@@ -33,6 +33,7 @@ export const QUESTS: QuestDef[] = [
   { id: 'damage-400', emoji: '💥', text: 'Gây tổng {n} sát thương', target: 400, tier: 2, measure: (m) => (counts(m) ? m.damageDealt : 0) },
   { id: 'reflect-2', emoji: '🍳', text: 'Phản đòn {n} lần', target: 2, tier: 2, measure: (m) => m.reflects },
   { id: 'fuse-1', emoji: '⚗️', text: 'Hợp thể {n} lần', target: 1, tier: 2, measure: (m) => m.fusions ?? 0 },
+  { id: 'gift-1', emoji: '🎁', text: 'Giật {n} hộp quà bí ẩn', target: 1, tier: 2, measure: (m) => m.gifts ?? 0 },
   { id: 'combo-3', emoji: '🔥', text: 'Đạt combo x3 trong {n} trận', target: 1, tier: 2, measure: (m) => (counts(m) && m.bestCombo >= 3 ? 1 : 0) },
   { id: 'variety-6', emoji: '🧰', text: 'Dùng 6 món khác nhau trong {n} trận', target: 1, tier: 2, measure: (m) => (counts(m) && new Set(m.weapons).size >= 6 ? 1 : 0) },
   // ★★★ hard

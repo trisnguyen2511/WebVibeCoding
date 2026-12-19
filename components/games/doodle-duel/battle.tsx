@@ -126,6 +126,8 @@ export interface BattleSettings {
   practiceDeck?: string[]
   /** Tay trái: the on-screen hand is a left hand and rests on the left. */
   leftHanded?: boolean
+  /** 🎁 Hộp Quà Bí Ẩn floats into the arena now and then (default on). */
+  gifts?: boolean
 }
 
 /** A multiplayer match: the host runs the game, the guest mirrors it. */
@@ -427,7 +429,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const lastHandSentRef = useRef(0)
   const sentIntentRef = useRef<string | null>(null)
   /** What the player did this match, for the profile / achievements. */
-  const matchLogRef = useRef({ startedAt: 0, perfects: 0, bestCombo: 0, weapons: [] as string[], eats: 0, fusions: 0, recorded: false })
+  const matchLogRef = useRef({ startedAt: 0, perfects: 0, bestCombo: 0, weapons: [] as string[], eats: 0, fusions: 0, gifts: 0, recorded: false })
   const [unlocks, setUnlocks] = useState<Achievement[]>([])
   const [questsDone, setQuestsDone] = useState<{ list: QuestDef[]; all: boolean; streak: number }>({ list: [], all: false, streak: 0 })
   const [rankResult, setRankResult] = useState<RankResult | null>(null)
@@ -562,7 +564,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       // Both phones build the same match from the host's point of view; the guest then turns it around.
       const host = net.role === 'host' ? net.me : net.rival
       const guest = net.role === 'host' ? net.rival : net.me
-      const hostView = createGame({ seed: net.seed, hazardsEnabled: net.hazards, pvp: true }, [
+      const hostView = createGame({ seed: net.seed, hazardsEnabled: net.hazards, pvp: true, gifts: net.role === 'host' && settings.gifts !== false }, [
         { id: ME, name: host.name, avatar: host.avatar, team: 0, isBot: false },
         { id: OPP, name: guest.name, avatar: guest.avatar, team: 1, isBot: false },
       ])
@@ -573,6 +575,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         {
           seed: daily ? daily.seed : (Date.now() & 0x7fffffff) | 0,
           hazardsEnabled: settings.hazards || !!dset?.hazards,
+          gifts: settings.gifts !== false && !tutorial,
           rules: dset?.rules,
           boss: boss ? { fighterId: OPP, phases: bossRules(boss.spec) } : undefined,
         },
@@ -619,7 +622,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     setAskedRematch(false)
     setHud(snapshot(rt, null))
     setResult(null)
-    matchLogRef.current = { startedAt: 0, perfects: 0, bestCombo: 0, weapons: [], eats: 0, fusions: 0, recorded: false }
+    matchLogRef.current = { startedAt: 0, perfects: 0, bestCombo: 0, weapons: [], eats: 0, fusions: 0, gifts: 0, recorded: false }
     setUnlocks([])
     setQuestsDone({ list: [], all: false, streak: 0 })
     setRankResult(null)
@@ -631,7 +634,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     if (tower) setBanner({ emoji: '🗼', text: tower.title, key: performance.now() })
     if (daily) setBanner({ emoji: '📅', text: daily.title, key: performance.now() })
     if (boss) setBanner({ emoji: boss.spec.avatar, text: `${boss.spec.name} · ${boss.spec.phases[0].title}`, key: performance.now() })
-  }, [settings, pushToast, net, tower, daily, boss])
+  }, [settings, pushToast, net, tower, daily, boss, tutorial])
 
   // ── arena music: plays while a match is on, fades out at the result ──
   useEffect(() => {
@@ -809,6 +812,33 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           }
           break
         }
+        case 'gift-spawn':
+          sfx.gift()
+          spawnBurst(rt, e.pos, '#FDE047', now, { count: 30, speed: 1.6, ring: true })
+          pushToast('🎁 Hộp quà! Ném/bắn trúng để lấy vũ khí Hợp Thể', 'info', 'gift')
+          break
+        case 'gift-taken': {
+          const gw = getWeapon(e.weaponId)
+          spawnBurst(rt, e.pos, '#FDE047', now, { count: 50, speed: 2.6, ring: true })
+          spawnBurst(rt, e.pos, '#DC2626', now, { count: 24, speed: 1.8 })
+          sfx.reflect()
+          if (e.fighterId === ME) {
+            matchLogRef.current.gifts++
+            armDraw(false)
+            setBanner({ emoji: '🎁', text: `QUÀ: ${gw.emoji} ${gw.name}!`, key: now })
+            pushToast(`🎁 ${gw.howTo}`, 'good', 'gifthow')
+            vibrate([30, 30, 60])
+            controllerRef.current.reset()
+          } else {
+            pushToast(`🎁 Đối thủ giật quà: ${gw.emoji} ${gw.name}!`, 'bad', 'oppgift')
+            floatAt(`🎁 ${gw.name}`, add(oppHead, v3(0, 0.5, 0)), '#FDE047', 20)
+          }
+          break
+        }
+        case 'gift-expired':
+          spawnBurst(rt, e.pos, '#A78BFA', now, { count: 16, speed: 0.8 })
+          floatAt('🎁 Quà bay mất…', e.pos, '#A78BFA', 18)
+          break
         case 'combo':
           if (e.fighterId === ME) {
             matchLogRef.current.bestCombo = Math.max(matchLogRef.current.bestCombo, e.count)
@@ -1038,6 +1068,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               weapons: log.weapons,
               eats: log.eats,
               fusions: log.fusions,
+              gifts: log.gifts,
               arena: arenaId,
             }
             if (!tutorial) {
@@ -1444,7 +1475,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
 
       // 3. Gesture controller → actions (not while a drawing is in progress).
       const ctlWeapon = pen.down || c.hasInk ? null : currentWeapon()
-      lastFrame = controllerRef.current.update(sample, { cam, weapon: ctlWeapon, target: opp.body, gravity: rtRef.current.state.rules.gravity })
+      lastFrame = controllerRef.current.update(sample, { cam, weapon: ctlWeapon, target: opp.body, gravity: rtRef.current.state.rules.gravity, gift: rtRef.current.state.gift?.pos ?? null })
       for (const a of lastFrame.actions) applyAction(a, now)
       last = { ...input, pen }
     }

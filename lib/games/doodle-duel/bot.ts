@@ -70,6 +70,8 @@ export interface DifficultySpec {
   maxHp: number
   /** Hợp Thể: chance to hold a weapon and draw its partner card to fuse them. */
   fuse: number
+  /** 🎁 Chance to shoot at a floating gift instead of you. */
+  gift: number
   style: BotStyle
 }
 
@@ -95,7 +97,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   easy: {
     label: 'Dễ', botName: 'Lười Biếng', look: 'sloth', avatar: '🦥',
     thinkMs: [2800, 4200], misdraw: 0.25, react: 0.3, reactDelayMs: 650, aimError: 0.85,
-    shieldError: 0.35, handSpeed: 1.6, dodge: 0.1, strafeSpeed: 0.7, quality: [0.3, 0.7], maxHp: 90, fuse: 0.1,
+    shieldError: 0.35, handSpeed: 1.6, dodge: 0.1, strafeSpeed: 0.7, quality: [0.3, 0.7], maxHp: 90, fuse: 0.1, gift: 0.2,
     style: {
       title: 'Ăn no rồi tính', use: { throw: 1.4 }, eatBelow: 0.7, idleShield: 0.55, prefersReflect: false,
       quips: {
@@ -111,7 +113,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   normal: {
     label: 'Thường', botName: 'Rô-bốt Cục Súc', look: 'robot', avatar: '🤖',
     thinkMs: [2500, 3600], misdraw: 0.14, react: 0.55, reactDelayMs: 450, aimError: 0.6,
-    shieldError: 0.22, handSpeed: 2.4, dodge: 0.25, strafeSpeed: 1.1, quality: [0.45, 0.85], maxHp: 100, fuse: 0.35,
+    shieldError: 0.22, handSpeed: 2.4, dodge: 0.25, strafeSpeed: 1.1, quality: [0.45, 0.85], maxHp: 100, fuse: 0.35, gift: 0.45,
     style: {
       title: 'Xả đạn liên tục', use: { gun: 3, bow: 1.6, throw: 1.2 }, eatBelow: 0.45, idleShield: 0.25, prefersReflect: false,
       quips: {
@@ -127,7 +129,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   hard: {
     label: 'Khó', botName: 'Trùm Khu Phố', look: 'boss', avatar: '👹',
     thinkMs: [1700, 2600], misdraw: 0.07, react: 0.75, reactDelayMs: 300, aimError: 0.4,
-    shieldError: 0.12, handSpeed: 3.4, dodge: 0.4, strafeSpeed: 1.6, quality: [0.6, 0.95], maxHp: 115, fuse: 0.7,
+    shieldError: 0.12, handSpeed: 3.4, dodge: 0.4, strafeSpeed: 1.6, quality: [0.6, 0.95], maxHp: 115, fuse: 0.7, gift: 0.6,
     style: {
       title: 'Đập búa, cào vuốt', use: { slam: 3, slash: 3 }, eatBelow: 0.4, idleShield: 0.4, prefersReflect: false,
       quips: {
@@ -143,7 +145,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   nightmare: {
     label: 'Ác Mộng', botName: 'Ác Mộng Mùa Thi', look: 'skull', avatar: '💀',
     thinkMs: [1000, 1600], misdraw: 0.03, react: 0.9, reactDelayMs: 180, aimError: 0.2,
-    shieldError: 0.06, handSpeed: 4.5, dodge: 0.55, strafeSpeed: 2.2, quality: [0.75, 1], maxHp: 135, fuse: 0.9,
+    shieldError: 0.06, handSpeed: 4.5, dodge: 0.55, strafeSpeed: 2.2, quality: [0.75, 1], maxHp: 135, fuse: 0.9, gift: 0.7,
     style: {
       title: 'Triệu hồi & phản đòn', use: { summon: 3, beam: 2 }, eatBelow: 0.35, idleShield: 0.45, prefersReflect: true,
       quips: {
@@ -174,6 +176,8 @@ interface UsePlan {
   shots: number
   /** Aim at a summoned creature instead of the player. */
   creatureTarget: number | null
+  /** Aim at the gift (🎁) instead. */
+  gift: boolean
   /** Shield: when to give up holding it with nothing coming. */
   giveUpAt: number
 }
@@ -338,7 +342,11 @@ export class BotBrain {
     if (!this.use) {
       const enemyCreature = state.creatures.find((c) => c.ownerId !== bot.id)
       const huntCreature = enemyCreature && (w.use === 'throw' || w.use === 'gun') && random(state) < (this.difficulty === 'easy' ? 0.15 : 0.5)
+      const g = state.gift
+      const huntGift =
+        !huntCreature && !!g && g.expiresAt - state.time > 1500 && (w.use === 'throw' || w.use === 'gun' || w.use === 'bow') && random(state) < this.spec.gift
       this.use = {
+        gift: huntGift,
         at: state.time + (w.use === 'shield' ? 0 : randomRange(state, 350, 750)),
         shots: 0,
         creatureTarget: huntCreature && enemyCreature ? enemyCreature.id : null,
@@ -347,6 +355,7 @@ export class BotBrain {
     }
     const plan = this.use
     const aimPoint = (): Vec3 => {
+      if (plan.gift && state.gift) return state.gift.pos
       const c = plan.creatureTarget !== null ? state.creatures.find((x) => x.id === plan.creatureTarget) : undefined
       if (c) {
         const enemy = getFighter(state, c.targetId)

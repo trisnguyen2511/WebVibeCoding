@@ -29,6 +29,7 @@ import {
 import {
   CHICKEN_OUTCOMES,
   ChickenOutcome,
+  FUSIONS,
   ProjectileSpec,
   StatusId,
   StatusOnHit,
@@ -193,6 +194,14 @@ export interface ActiveHazard {
 
 export type GamePhase = 'countdown' | 'fight' | 'over'
 
+/** 🎁 Hộp Quà Bí Ẩn floating mid-field: whoever's missile touches it first gets a fusion weapon. */
+export interface Gift {
+  id: number
+  pos: Vec3
+  spawnedAt: number
+  expiresAt: number
+}
+
 export interface GameState {
   time: number
   phase: GamePhase
@@ -214,6 +223,9 @@ export interface GameState {
   rules: MatchRules
   /** Đấu Trùm: the boss changes phase as its health drops. */
   boss: BossState | null
+  giftsEnabled: boolean
+  gift: Gift | null
+  nextGiftAt: number
 }
 
 /** One stage of a boss fight. The boss still plays by the normal rules — only its numbers and deck change. */
@@ -280,6 +292,9 @@ export type GameEvent =
   | { type: 'caught'; fighterId: string; weaponId: string; pos: Vec3 }
   | { type: 'beam-hit'; targetId: string; ownerId: string; damage: number }
   | { type: 'shuffle'; fighterId: string }
+  | { type: 'gift-spawn'; pos: Vec3 }
+  | { type: 'gift-taken'; fighterId: string; weaponId: string; pos: Vec3 }
+  | { type: 'gift-expired'; pos: Vec3 }
   | { type: 'hazard-start'; hazard: HazardId }
   | { type: 'hazard-end'; hazard: HazardId }
   | { type: 'ko'; fighterId: string }
@@ -308,6 +323,8 @@ export interface CreateGameOptions {
   pvp?: boolean
   rules?: Partial<MatchRules>
   boss?: { fighterId: string; phases: BossPhaseRule[] }
+  /** 🎁 Hộp Quà Bí Ẩn appears now and then. */
+  gifts?: boolean
 }
 
 // ── RNG (mulberry32, state kept inside GameState) ─────────────
@@ -364,6 +381,9 @@ export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameS
     rngState: opts.seed | 0,
     rules: { ...DEFAULT_RULES, ...opts.rules },
     boss: opts.boss ? { fighterId: opts.boss.fighterId, phases: opts.boss.phases, phase: 0 } : null,
+    giftsEnabled: !!opts.gifts,
+    gift: null,
+    nextGiftAt: COUNTDOWN_MS + C.gifts.firstMs,
   }
   specs.forEach((spec, i) => {
     const maxHp = spec.maxHp ?? START_HP
@@ -1002,6 +1022,14 @@ function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
     }
     if (dead.has(p.id)) continue
 
+    // 1b. 🎁 The gift: the first missile through it wins it for its thrower (the missile flies on).
+    if (state.gift && p.kind === 'missile' && !p.spark && !p.reflected) {
+      const g = state.gift
+      if (segmentPointDistance(prev, p.pos, g.pos).d < C.gifts.radius + p.radius) {
+        events.push(...takeGift(state, p.ownerId))
+      }
+    }
+
     if (!target || !isAlive(target)) {
       dead.add(p.id)
       continue
@@ -1075,6 +1103,39 @@ function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
   }
   if (dead.size) state.projectiles = state.projectiles.filter((p) => !dead.has(p.id))
   return events
+}
+
+/** The gift goes to `fighterId`: a random fusion weapon appears in its hand. */
+export function takeGift(state: GameState, fighterId: string): GameEvent[] {
+  const g = state.gift
+  const f = getFighter(state, fighterId)
+  if (!g || !f || !isAlive(f)) return []
+  state.gift = null
+  state.nextGiftAt = state.time + randomRange(state, C.gifts.gapMs[0], C.gifts.gapMs[1])
+  const weapon = FUSIONS[Math.floor(random(state) * FUSIONS.length) % FUSIONS.length]
+  f.held = makeHeld(state, f, weapon, C.gifts.quality)
+  f.intent = null
+  return [{ type: 'gift-taken', fighterId, weaponId: weapon.id, pos: g.pos }]
+}
+
+function stepGifts(state: GameState): GameEvent[] {
+  if (!state.giftsEnabled) return []
+  const g = state.gift
+  if (g) {
+    if (state.time < g.expiresAt) return []
+    state.gift = null
+    state.nextGiftAt = state.time + randomRange(state, C.gifts.gapMs[0], C.gifts.gapMs[1])
+    return [{ type: 'gift-expired', pos: g.pos }]
+  }
+  if (state.time < state.nextGiftAt) return []
+  const [p0, p1] = state.fighters
+  const z0 = p0 ? p0.body.z : 0
+  const z1 = p1 ? p1.body.z : -W.arenaLength
+  const share = randomRange(state, C.gifts.zShare[0], C.gifts.zShare[1])
+  const side = random(state) < 0.5 ? -1 : 1
+  const pos = v3(side * randomRange(state, C.gifts.xMin, C.gifts.xMax), randomRange(state, C.gifts.y[0], C.gifts.y[1]), z0 + (z1 - z0) * share)
+  state.gift = { id: state.nextId++, pos, spawnedAt: state.time, expiresAt: state.time + C.gifts.lifeMs }
+  return [{ type: 'gift-spawn', pos }]
 }
 
 /** A firework reaches its burst point: sparks fan out around the target. */
@@ -1292,6 +1353,7 @@ export function step(state: GameState, dtMs: number): GameEvent[] {
   if ((state.phase as GamePhase) !== 'over') events.push(...stepCreatures(state, dtMs))
   if ((state.phase as GamePhase) !== 'over') events.push(...stepBeams(state, dtMs))
   if ((state.phase as GamePhase) !== 'over') events.push(...stepBoss(state))
+  if ((state.phase as GamePhase) !== 'over') events.push(...stepGifts(state))
   events.push(...stepHazards(state))
   return events
 }

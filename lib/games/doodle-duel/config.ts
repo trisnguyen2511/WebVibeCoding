@@ -72,6 +72,8 @@ export const DUEL_CONFIG = {
     idealFlickSpeed: 2,
     /** 0..1 — how much the game corrects your sideways aim towards the target. */
     aimAssist: 0.65,
+    /** 🎁 A flick lands within this share of the screen width of the gift: aimed at the gift. */
+    giftAimShare: 0.14,
     /** Metres of vertical aim error per 1.0 of over/under-power. */
     powerVerticalError: 0.4,
   },
@@ -124,6 +126,23 @@ export const DUEL_CONFIG = {
     giantMultiplier: 2.2,
     eggHeal: 14,
     betrayalDamage: 9,
+  },
+
+  /** 🎁 Hộp Quà Bí Ẩn: hit the floating gift to get a random fusion weapon. */
+  gifts: {
+    firstMs: 20000,
+    gapMs: [22000, 32000] as [number, number],
+    lifeMs: 9000,
+    radius: 0.38,
+    /** Height range (m) it floats at. */
+    y: [1.0, 1.7] as [number, number],
+    /** Share of the way from the player to the opponent. */
+    zShare: [0.45, 0.65] as [number, number],
+    /** |x| (m) it floats at: off to one side, so taking it is a choice (not on the line of fire). */
+    xMin: 0.35,
+    xMax: 0.7,
+    /** Drawing quality the gift weapon counts as. */
+    quality: 0.8,
   },
 
   hazards: {
