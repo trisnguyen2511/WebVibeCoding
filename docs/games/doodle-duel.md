@@ -75,6 +75,13 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
 
+## Đấu Trùm (v18)
+`boss.ts`: 3 trùm × 3 giai đoạn (ngưỡng máu 100% / 66% / 33%). Trùm vẫn chơi đúng luật như bot: mỗi giai đoạn chỉ
+đổi bộ não bot (độ khó), `mods`, bộ bài (`deck` — món trong deck × trọng số, món ngoài deck × 0.2), hồi máu và
+1 trạng thái (tăng tốc / cay). Engine: `GameState.boss`, `Fighter.deck`, sự kiện `boss-phase` (chia lại bài từ
+deck mới). Mô phỏng 80 trận (bot người chơi Khó / Ác Mộng thắng): Bà Chủ Trọ 11% / 65%, Thầy Giám Thị 10% / 64%,
+Rồng Giấy Tết 8% / 48% — nằm giữa Khó (Khó vs Khó 30%) và Ác Mộng (Ác Mộng vs Ác Mộng 25%). Không tính điểm hạng.
+
 ## Nhạc nền (v16)
 `music.ts` (thuần, có seed): mỗi đấu trường một `MusicTheme` (bpm, giọng, thang âm, vòng hợp âm 4 ô nhịp, lưới
 trống 16 bước, swing). `barNotes(theme, bar, intensity, seed)` sinh pad + bass + trống + giai điệu (đi bộ theo

@@ -6,9 +6,11 @@ import { GlyphPreview } from '@/components/games/doodle-duel/glyph-preview'
 import { WhatsNew } from '@/components/games/doodle-duel/whats-new'
 import { AchievementBoard } from '@/components/games/doodle-duel/achievement-board'
 import { ACHIEVEMENT_BY_ID, PROFILE_KEY, Profile, emptyProfile, parseProfile } from '@/lib/games/doodle-duel/achievements'
-import type { BattleMode, BattleSettings, DailyMatchSession, HandSensitivity, NetSession, TowerFloorSession } from '@/components/games/doodle-duel/battle'
+import type { BattleMode, BattleSettings, BossMatchSession, DailyMatchSession, HandSensitivity, NetSession, TowerFloorSession } from '@/components/games/doodle-duel/battle'
 import { DailyCard } from '@/components/games/doodle-duel/daily-card'
 import { RankCard } from '@/components/games/doodle-duel/rank-card'
+import { BossCards } from '@/components/games/doodle-duel/boss-cards'
+import { BOSS_BY_ID, BOSS_KEY, BossId, BossRecords, parseBossRecords, recordBoss } from '@/lib/games/doodle-duel/boss'
 import { RANK_KEY, RankState, emptyRank, isRankedMode, parseRank } from '@/lib/games/doodle-duel/rank'
 import { ARENAS, ArenaChoice, isArenaChoice } from '@/lib/games/doodle-duel/arenas'
 import { TUTORIAL_DONE_KEY } from '@/lib/games/doodle-duel/tutorial'
@@ -77,6 +79,7 @@ interface Session {
   net: NetSession | null
   tower?: TowerFloorSession | null
   daily?: DailyMatchSession | null
+  boss?: BossMatchSession | null
   tutorial?: boolean
 }
 
@@ -395,6 +398,53 @@ export default function DoodleDuelPage() {
     })
   }
 
+  // ── Đấu Trùm ──
+  const [bossPick, setBossPick] = useState<BossId | null>(null)
+  const [bossRecs, setBossRecs] = useState<BossRecords>({})
+  useEffect(() => {
+    if (session) return
+    try {
+      setBossRecs(parseBossRecords(localStorage.getItem(BOSS_KEY)))
+    } catch {
+      /* storage off */
+    }
+  }, [session])
+  const startBoss = async () => {
+    if (!bossPick) return
+    const spec = BOSS_BY_ID[bossPick]
+    const p = await prepare()
+    setSession({
+      key: Date.now(),
+      stream: p.stream,
+      mirrored: p.mirrored,
+      net: null,
+      boss: {
+        spec,
+        onFinish: (won, ms, phase) => {
+          try {
+            const next = recordBoss(parseBossRecords(localStorage.getItem(BOSS_KEY)), spec.id, won, ms, phase)
+            localStorage.setItem(BOSS_KEY, JSON.stringify(next))
+          } catch {
+            /* storage off */
+          }
+        },
+      },
+      settings: {
+        mode: spec.phases[0].brain,
+        hazards: s.hazards,
+        useHand: !!p.stream,
+        useGyro: p.gyro,
+        sound: s.sound,
+        music: s.music !== false,
+        glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
+        arena: s.arena,
+        lens: p.lens,
+        sensitivity: s.sensitivity,
+        notice: p.notice,
+      },
+    })
+  }
+
   // ── online ──
   const [online, setOnline] = useState(false)
   const [guestReady, setGuestReady] = useState(false)
@@ -491,6 +541,7 @@ export default function DoodleDuelPage() {
           net={session.net}
           tower={session.tower ?? null}
           daily={session.daily ?? null}
+          boss={session.boss ?? null}
           tutorial={session.tutorial ?? false}
         />
       </ToolShell>
@@ -572,17 +623,18 @@ export default function DoodleDuelPage() {
           <h3 className="mb-2 font-display text-sm font-semibold text-fg">Chọn đối thủ</h3>
           <RankCard
             rank={rank}
-            mode={online ? 'online' : !towerMode && !dailyMode && isRankedMode(s.mode) ? s.mode : null}
+            mode={online ? 'online' : !towerMode && !dailyMode && !bossPick && isRankedMode(s.mode) ? s.mode : null}
             onPickSuggested={(d) => {
               update({ mode: d })
               setOnline(false)
               setTowerMode(false)
               setDailyMode(false)
+              setBossPick(null)
             }}
           />
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {modes.map((m) => {
-              const active = s.mode === m.id && !online && !towerMode && !dailyMode
+              const active = s.mode === m.id && !online && !towerMode && !dailyMode && !bossPick
               return (
                 <button
                   key={m.id}
@@ -591,6 +643,7 @@ export default function DoodleDuelPage() {
                     setOnline(false)
                     setTowerMode(false)
                     setDailyMode(false)
+                    setBossPick(null)
                   }}
                   className={`rounded-2xl border p-3 text-left transition-all ${
                     active ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
@@ -604,6 +657,16 @@ export default function DoodleDuelPage() {
               )
             })}
           </div>
+          <BossCards
+            records={bossRecs}
+            picked={bossPick}
+            onPick={(id) => {
+              setBossPick(id)
+              setDailyMode(false)
+              setTowerMode(false)
+              setOnline(false)
+            }}
+          />
           {challenge && (
             <DailyCard
               challenge={challenge}
@@ -622,6 +685,7 @@ export default function DoodleDuelPage() {
               setTowerMode(true)
               setOnline(false)
               setDailyMode(false)
+              setBossPick(null)
             }}
             className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
               towerMode ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
@@ -642,6 +706,7 @@ export default function DoodleDuelPage() {
               setOnline(true)
               setTowerMode(false)
               setDailyMode(false)
+              setBossPick(null)
             }}
             className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
               online ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
@@ -922,7 +987,15 @@ export default function DoodleDuelPage() {
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/85 p-3 backdrop-blur-md" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
         <div className="mx-auto max-w-4xl">
           {error && <p className="mb-2 text-center text-xs text-accent-soft">{error}</p>}
-          {dailyMode && challenge ? (
+          {bossPick && !online ? (
+            <button
+              onClick={startBoss}
+              disabled={starting}
+              className="w-full rounded-2xl bg-accent py-3.5 font-display text-base font-bold text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
+            >
+              {starting ? 'Đang mở camera…' : `👑 ĐẤU TRÙM — ${BOSS_BY_ID[bossPick].avatar} ${BOSS_BY_ID[bossPick].name}`}
+            </button>
+          ) : dailyMode && challenge ? (
             <button
               onClick={startDaily}
               disabled={starting}

@@ -58,6 +58,7 @@ import { ArenaChoice, ArenaId, arenaForSeed, resolveArena } from '@/lib/games/do
 import { Achievement, MatchMode, PROFILE_KEY, parseProfile, recordMatch } from '@/lib/games/doodle-duel/achievements'
 import { RANK_KEY, RankResult, applyRanked, isRankedMode, parseRank } from '@/lib/games/doodle-duel/rank'
 import { RankResultLine } from './rank-card'
+import { BossSpec, bossRules } from '@/lib/games/doodle-duel/boss'
 import { OneEuro, PointSetFilter, easeFactor } from '@/lib/games/doodle-duel/filters'
 import { GloveId, getGlove } from '@/lib/games/doodle-duel/gloves'
 import { depthFromPalm, landmarksToWorld, placeTemplateHand, reachOffset, videoToScreen } from '@/lib/games/doodle-duel/hand-model'
@@ -163,8 +164,16 @@ interface BattleProps {
   /** Set while climbing Leo Tháp. */
   tower?: TowerFloorSession | null
   daily?: DailyMatchSession | null
+  /** Đấu Trùm: a three-phase boss. */
+  boss?: BossMatchSession | null
   /** Hướng dẫn chơi: practice against the dummy with guided steps. */
   tutorial?: boolean
+}
+
+/** Đấu Trùm: which boss, and where to report the result (phase = furthest phase reached, 0-based). */
+export interface BossMatchSession {
+  spec: BossSpec
+  onFinish: (won: boolean, durationMs: number, phase: number) => void
 }
 
 const ME = PLAYER_ID
@@ -333,7 +342,7 @@ function lookFor(mode: BattleMode): OpponentLook {
   return mode === 'practice' ? 'dummy' : DIFFICULTIES[mode].look
 }
 
-export function Battle({ settings, stream, mirrored, onExit, onRematch, net = null, tower = null, daily = null, tutorial = false }: BattleProps) {
+export function Battle({ settings, stream, mirrored, onExit, onRematch, net = null, tower = null, daily = null, boss = null, tutorial = false }: BattleProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const inkRef = useRef<HTMLCanvasElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -432,7 +441,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     setEmoteOpen(false)
   }
   const quipRef = useRef({ lastAt: -1e9, lowSaid: false })
-  const botQuips = !net && settings.mode !== 'practice' ? DIFFICULTIES[settings.mode as Difficulty].style.quips : null
+  const botQuips = boss ? boss.spec.quips : !net && settings.mode !== 'practice' ? DIFFICULTIES[settings.mode as Difficulty].style.quips : null
   const say = useCallback(
     (moment: QuipMoment, chance = 1, force = false) => {
       if (!botQuips || Math.random() > chance) return
@@ -518,6 +527,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           seed: daily ? daily.seed : (Date.now() & 0x7fffffff) | 0,
           hazardsEnabled: settings.hazards || !!dset?.hazards,
           rules: dset?.rules,
+          boss: boss ? { fighterId: OPP, phases: bossRules(boss.spec) } : undefined,
         },
         [
         tower
@@ -527,7 +537,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             : { id: ME, name: 'Bạn', avatar: '🫵', team: 0, isBot: false },
         practice
           ? { id: OPP, name: 'Bù Nhìn Tập Đánh', avatar: '🎃', team: 1, isBot: true, maxHp: 300 }
-          : {
+          : boss
+            ? { id: OPP, name: boss.spec.name, avatar: boss.spec.avatar, team: 1, isBot: true, maxHp: boss.spec.maxHp }
+            : {
               id: OPP,
               name: tower && tower.floor === tower.floors - 1 ? `👑 ${spec?.botName ?? 'Trùm'}` : spec?.botName ?? 'Bot',
               avatar: spec?.avatar ?? '🤖',
@@ -547,10 +559,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         if (me) me.cards[i] = { weaponId: id, readyAt: 0 }
       })
     }
-    const rt = createRuntime(state, net ? 'rival' : lookFor(settings.mode))
+    const rt = createRuntime(state, net ? 'rival' : boss ? boss.spec.look : lookFor(settings.mode))
     rt.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     rtRef.current = rt
-    botRef.current = practice || net ? null : new BotBrain(OPP, settings.mode as Difficulty)
+    botRef.current = practice || net ? null : new BotBrain(OPP, boss ? boss.spec.phases[0].brain : (settings.mode as Difficulty))
     controllerRef.current = new HandController()
     collectorRef.current = new StrokeCollector()
     netInboxRef.current = []
@@ -570,7 +582,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     if (settings.notice) pushToast(settings.notice, 'info')
     if (tower) setBanner({ emoji: '🗼', text: tower.title, key: performance.now() })
     if (daily) setBanner({ emoji: '📅', text: daily.title, key: performance.now() })
-  }, [settings, pushToast, net, tower, daily])
+    if (boss) setBanner({ emoji: boss.spec.avatar, text: `${boss.spec.name} · ${boss.spec.phases[0].title}`, key: performance.now() })
+  }, [settings, pushToast, net, tower, daily, boss])
 
   // ── arena music: plays while a match is on, fades out at the result ──
   useEffect(() => {
@@ -811,6 +824,20 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           if (e.fighterId === ME) pushToast('🛡️ Khiên vỡ rồi!', 'bad')
           else floatAt('Khiên vỡ!', oppHead, '#FAFAFA', 22)
           break
+        case 'boss-phase': {
+          const ph = boss?.spec.phases[e.phase]
+          if (ph) {
+            botRef.current?.setDifficulty(ph.brain)
+            setBanner({ emoji: boss?.spec.avatar ?? '👑', text: `Giai đoạn ${e.phase + 1}/${boss?.spec.phases.length ?? 3} · ${e.title}`, key: now })
+            showEmote('rival', ph.shout)
+          }
+          const f = getFighter(rt.state, e.fighterId)
+          if (f) spawnBurst(rt, f.body, e.phase > 1 ? '#EF4444' : '#FB923C', now, { count: 70, speed: 3.5, ring: true })
+          if (!rt.reducedMotion) rt.shakeUntil = now + 450
+          sfx.reflect()
+          vibrate([40, 40, 80])
+          break
+        }
         case 'held-expired':
           if (e.fighterId === ME) pushToast(`⌛ ${getWeapon(e.weaponId).name} tan biến`, 'info')
           break
@@ -913,7 +940,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           const log = matchLogRef.current
           if (!log.recorded && me) {
             log.recorded = true
-            const mode: MatchMode = net ? 'online' : tower ? 'tower' : daily ? 'daily' : settings.mode
+            const mode: MatchMode = net ? 'online' : tower ? 'tower' : daily ? 'daily' : boss ? 'boss' : settings.mode
             let rankPoints: number | undefined
             if (isRankedMode(mode)) {
               try {
@@ -942,6 +969,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 eats: log.eats,
                 towerCleared: !!tower && won && tower.floor + 1 >= tower.floors,
                 rankPoints,
+                bossId: boss?.spec.id,
               })
               window.localStorage.setItem(PROFILE_KEY, JSON.stringify(profile))
               setUnlocks(unlocked)
@@ -949,6 +977,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               // Private mode / storage full: the match still ends normally.
             }
             daily?.onFinish(won, Math.max(0, rt.state.time - log.startedAt))
+            boss?.onFinish(won, Math.max(0, rt.state.time - log.startedAt), rt.state.boss?.phase ?? 0)
           }
           window.setTimeout(() => {
             if (won) sfx.win()
@@ -961,7 +990,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
       }
     }
-  }, [floatAt, pushToast, glove.ink, net, tower, daily, settings.mode, say, tutorial, goTutorialStep])
+  }, [floatAt, pushToast, glove.ink, net, tower, daily, boss, settings.mode, say, tutorial, goTutorialStep, showEmote])
 
   // ── a finished drawing → recognise → weapon in hand ────────
   const finishDrawing = useCallback((points: StrokePoint[], now: number) => {
@@ -1639,7 +1668,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               >
                 ✕
               </button>
-              <FighterBar f={hud.opp} />
+              <FighterBar f={hud.opp} phases={boss ? { at: rtRef.current.state.boss?.phase ?? 0, marks: boss.spec.phases.slice(1).map((p) => p.below), title: boss.spec.phases[rtRef.current.state.boss?.phase ?? 0]?.title ?? '' } : undefined} />
             </div>
             {net && netStatus && (
               <div className="mt-1.5 flex justify-center">
@@ -2043,7 +2072,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   )
 }
 
-function FighterBar({ f, mine = false }: { f: HudFighter; mine?: boolean }) {
+function FighterBar({ f, mine = false, phases }: { f: HudFighter; mine?: boolean; phases?: { at: number; marks: number[]; title: string } }) {
   const pct = Math.max(0, (f.hp / f.maxHp) * 100)
   const low = pct < 30
   return (
@@ -2076,6 +2105,18 @@ function FighterBar({ f, mine = false }: { f: HudFighter; mine?: boolean }) {
             }}
           />
         </div>
+        {phases && (
+          <>
+            <div className="relative -mt-2 h-2">
+              {phases.marks.map((m) => (
+                <span key={m} className="absolute top-0 h-2 w-0.5 bg-black/70" style={{ left: `${m * 100}%` }} />
+              ))}
+            </div>
+            <div className="mt-0.5 truncate font-mono text-[9px] text-white/60">
+              Giai đoạn {phases.at + 1}/{phases.marks.length + 1} · {phases.title}
+            </div>
+          </>
+        )}
       </div>
     </div>
   )

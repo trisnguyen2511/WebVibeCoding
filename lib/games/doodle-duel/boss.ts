@@ -1,0 +1,254 @@
+// Đấu Trùm — hand-made bosses with three phases each. A boss plays by the
+// same rules and actions as any bot; a phase only changes its numbers
+// (mods), which weapons it tends to be dealt (deck), its brain and a status.
+// Pure data + helpers; the engine reads the phase rules (BossPhaseRule).
+
+import { Difficulty, QuipMoment } from './bot'
+import { BossPhaseRule, FighterMods } from './engine'
+import { StatusId, WEAPONS } from './weapons'
+
+export type BossId = 'landlady' | 'proctor' | 'paper-dragon'
+export type BossLook = 'landlady' | 'proctor' | 'dragon'
+
+export interface BossPhaseSpec {
+  /** Starts at this HP share (first phase: 1). */
+  below: number
+  title: string
+  /** What the boss shouts when the phase starts. */
+  shout: string
+  /** Bot brain for this phase (think time, aim, reactions). */
+  brain: Difficulty
+  mods: Partial<FighterMods>
+  deck: Record<string, number> | null
+  heal: number
+  status: { id: StatusId; durationMs: number } | null
+}
+
+export interface BossSpec {
+  id: BossId
+  name: string
+  avatar: string
+  look: BossLook
+  blurb: string
+  /** 1-3, shown on the lobby card. */
+  stars: number
+  maxHp: number
+  phases: BossPhaseSpec[]
+  /** Speech bubbles (flavour only); phase shouts come from the phases. */
+  quips: Record<QuipMoment, string[]>
+}
+
+export const BOSSES: BossSpec[] = [
+  {
+    id: 'landlady',
+    name: 'Bà Chủ Trọ',
+    avatar: '🧹',
+    look: 'landlady',
+    blurb: 'Tới ngày thu tiền nhà rồi! Dép, chảo, và cúp nước.',
+    stars: 2,
+    maxHp: 185,
+    quips: {
+      start: ['Tiền nhà tháng này đâu?', 'Mở cửa ra coi!'],
+      hurt: ['Ui da! Láo nha!', 'Trừ cọc nha con!'],
+      low: ['Thôi thôi… cho khất 1 tuần', 'Gọi công an phường bây giờ!'],
+      win: ['Dọn đồ đi con!', 'Tháng sau nhớ trả đúng hạn'],
+      lose: ['Thôi… miễn tiền nước tháng này', 'Con giỏi quá, ở luôn đi'],
+      perfect: ['Vẽ đẹp vậy sao không đi làm trả tiền nhà?'],
+    },
+    phases: [
+      {
+        below: 1,
+        title: 'Gõ cửa đòi tiền',
+        shout: 'Mùng 5 rồi nha con!',
+        brain: 'normal',
+        mods: {},
+        deck: { 'flip-flop': 4, 'frying-pan': 3, 'non-la': 2, 'banh-mi': 1.5 },
+        heal: 0,
+        status: null,
+      },
+      {
+        below: 0.66,
+        title: 'Thu tiền điện nước',
+        shout: 'Tiền điện tháng này gấp đôi!',
+        brain: 'normal',
+        mods: { damage: 1.1 },
+        deck: { 'water-gun': 3, 'water-balloon': 4, hornets: 2, umbrella: 2 },
+        heal: 0,
+        status: null,
+      },
+      {
+        below: 0.33,
+        title: 'CÚP NƯỚC!',
+        shout: 'Không trả thì dọn đi!!',
+        brain: 'hard',
+        mods: { damage: 1.1, cooldown: 0.9 },
+        deck: { 'flip-flop': 3, 'thunder-hammer': 3, 'water-balloon': 3, 'frying-pan': 2 },
+        heal: 10,
+        status: { id: 'haste', durationMs: 6000 },
+      },
+    ],
+  },
+  {
+    id: 'proctor',
+    name: 'Thầy Giám Thị',
+    avatar: '📏',
+    look: 'proctor',
+    blurb: 'Nhìn thấy hết, bắt bài hết. Cung tên, ná thun và nam châm.',
+    stars: 2,
+    maxHp: 180,
+    quips: {
+      start: ['Cất hết tài liệu!', 'Ngồi ngay ngắn!'],
+      hurt: ['Em dám?!', 'Ghi tên vào sổ đầu bài!'],
+      low: ['Mời phụ huynh!', 'Thầy… thầy chưa thua đâu'],
+      win: ['Về chép phạt 100 lần', 'Hạ hạnh kiểm!'],
+      lose: ['Em được điểm 10 hạnh kiểm', 'Thầy công nhận em giỏi'],
+      perfect: ['Chữ đẹp đấy, cộng 1 điểm'],
+    },
+    phases: [
+      {
+        below: 1,
+        title: 'Kiểm tra bài cũ',
+        shout: 'Em lên bảng!',
+        brain: 'normal',
+        mods: {},
+        deck: { dart: 3, bow: 3, 'star-shield': 2 },
+        heal: 0,
+        status: null,
+      },
+      {
+        below: 0.66,
+        title: 'Thu điện thoại',
+        shout: 'Nộp hết phao ra đây!',
+        brain: 'hard',
+        mods: { shieldCharges: 1 },
+        deck: { slingshot: 4, magnet: 4, bow: 2 },
+        heal: 0,
+        status: null,
+      },
+      {
+        below: 0.33,
+        title: 'Hết giờ làm bài!',
+        shout: 'Còn 5 phút!!!',
+        brain: 'hard',
+        mods: { damage: 1.15, spin: 0.75 },
+        deck: { 'laser-glasses': 3, slingshot: 3, 'magic-mirror': 2, bow: 2 },
+        heal: 0,
+        status: null,
+      },
+    ],
+  },
+  {
+    id: 'paper-dragon',
+    name: 'Rồng Giấy Tết',
+    avatar: '🐲',
+    look: 'dragon',
+    blurb: 'Múa lân tới nhà — pháo hoa, rồng con và lẩu cay.',
+    stars: 3,
+    maxHp: 160,
+    quips: {
+      start: ['Tùng tùng xèng!', 'Lì xì đi rồi tính!'],
+      hurt: ['Rách giấy rồi!', 'Ối cái râu!'],
+      low: ['Cháy đuôi rồi!!', 'Còn mấy phong pháo thôi…'],
+      win: ['Năm mới phát tài nha!', 'Tùng tùng xèng xèng!'],
+      lose: ['Xin lì xì cũng không được…', 'Hẹn Tết năm sau!'],
+      perfect: ['Nét bút như thư pháp ông đồ!'],
+    },
+    phases: [
+      {
+        below: 1,
+        title: 'Múa mừng xuân',
+        shout: 'Chúc mừng năm mới!',
+        brain: 'normal',
+        mods: {},
+        deck: { fireworks: 2.5, 'banh-mi': 2, fireball: 2, umbrella: 1.5 },
+        heal: 0,
+        status: null,
+      },
+      {
+        below: 0.66,
+        title: 'Rồng con xuất trận',
+        shout: 'Các con ơi, ra đây!',
+        brain: 'hard',
+        mods: {},
+        deck: { 'paper-dragon': 1.6, hornets: 1.2, fireworks: 2, 'star-shield': 1.5 },
+        heal: 0,
+        status: null,
+      },
+      {
+        below: 0.33,
+        title: 'Phun lửa lẩu cay',
+        shout: 'NÓNG QUÁAA!',
+        brain: 'hard',
+        mods: { damage: 1.1, lifesteal: 0.1 },
+        deck: { 'lau-thai': 3, fireworks: 3, durian: 3, fireball: 2 },
+        heal: 15,
+        status: { id: 'spicy', durationMs: 9000 },
+      },
+    ],
+  },
+]
+
+export const BOSS_BY_ID = Object.fromEntries(BOSSES.map((b) => [b.id, b])) as Record<BossId, BossSpec>
+
+export function isBossId(v: unknown): v is BossId {
+  return typeof v === 'string' && v in BOSS_BY_ID
+}
+
+/** Weapons left out of a phase's deck still turn up, but rarely (× this). */
+export const BOSS_OFF_DECK = 0.2
+
+/** A phase deck over every weapon: listed ones × their weight, the rest × BOSS_OFF_DECK. */
+export function fullDeck(deck: Record<string, number> | null): Record<string, number> | null {
+  if (!deck) return null
+  return Object.fromEntries(WEAPONS.map((w) => [w.id, deck[w.id] ?? BOSS_OFF_DECK]))
+}
+
+/** What the engine needs: the phase thresholds, mods, deck, heal and status. */
+export function bossRules(b: BossSpec): BossPhaseRule[] {
+  return b.phases.map((p) => ({ below: p.below, title: p.title, mods: p.mods, deck: fullDeck(p.deck), heal: p.heal, status: p.status }))
+}
+
+// ── records (localStorage in the UI) ──────────────────────────
+
+export const BOSS_KEY = 'doodle-duel-boss-v1'
+
+export interface BossRecord {
+  tries: number
+  wins: number
+  bestMs: number | null
+  /** Furthest phase reached (0-based), even when you lost. */
+  bestPhase: number
+}
+
+export type BossRecords = Partial<Record<BossId, BossRecord>>
+
+export function parseBossRecords(raw: string | null): BossRecords {
+  if (!raw) return {}
+  try {
+    const d: unknown = JSON.parse(raw)
+    if (!d || typeof d !== 'object') return {}
+    const out: BossRecords = {}
+    for (const [k, v] of Object.entries(d as Record<string, unknown>)) {
+      if (!isBossId(k) || !v || typeof v !== 'object') continue
+      const r = v as Record<string, unknown>
+      const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0)
+      out[k] = { tries: n(r.tries), wins: n(r.wins), bestMs: typeof r.bestMs === 'number' && r.bestMs > 0 ? r.bestMs : null, bestPhase: n(r.bestPhase) }
+    }
+    return out
+  } catch {
+    return {}
+  }
+}
+
+export function recordBoss(recs: BossRecords, id: BossId, won: boolean, durationMs: number, phase: number): BossRecords {
+  const prev = recs[id] ?? { tries: 0, wins: 0, bestMs: null, bestPhase: 0 }
+  return {
+    ...recs,
+    [id]: {
+      tries: prev.tries + 1,
+      wins: prev.wins + (won ? 1 : 0),
+      bestMs: won ? (prev.bestMs === null ? durationMs : Math.min(prev.bestMs, durationMs)) : prev.bestMs,
+      bestPhase: Math.max(prev.bestPhase, phase),
+    },
+  }
+}
