@@ -1148,18 +1148,27 @@ export default function DoodleDuelPage() {
 
         {/* Arsenal */}
         <section>
-          <h3 className="mb-2 font-display text-sm font-semibold text-fg">Kho vũ khí · {WEAPONS.length} món</h3>
+          <div className="mb-2 flex items-baseline justify-between gap-2">
+            <h3 className="font-display text-sm font-semibold text-fg">📖 Kho vũ khí · {WEAPONS.length} món</h3>
+            <span className="font-mono text-[11px] text-accent-soft">
+              đã vẽ {WEAPONS.filter((w) => (profile.weapons[w.id] ?? 0) > 0).length}/{WEAPONS.length}
+            </span>
+          </div>
+          <p className="mb-2 text-[11px] text-muted">Món nào chưa vẽ lần nào sẽ mờ đi — vẽ đủ hết để mở thành tựu 🧰 Nhà Sưu Tầm.</p>
           {CATEGORY_ORDER.map((cat) => (
             <div key={cat} className="mb-3">
               <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">{CATEGORY_LABEL[cat]}</div>
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {WEAPONS.filter((w) => w.category === cat).map((w) => (
-                  <div key={w.id} className="flex items-center gap-2 rounded-xl border border-border bg-surface p-2">
+                {WEAPONS.filter((w) => w.category === cat).map((w) => {
+                  const used = profile.weapons[w.id] ?? 0
+                  return (
+                  <div key={w.id} className={`relative flex items-center gap-2 rounded-xl border border-border bg-surface p-2 ${used ? '' : 'opacity-50'}`}>
+                    <span className="absolute right-1.5 top-1 font-mono text-[9px] text-muted">{used ? `×${used}` : 'chưa vẽ'}</span>
                     <div className="relative shrink-0 rounded-lg bg-background p-0.5">
                       <GlyphPreview glyph={w.glyph} className="h-10 w-10" />
                     </div>
                     <div className="min-w-0">
-                      <div className="truncate text-xs font-semibold text-fg">
+                      <div className="truncate pr-6 text-xs font-semibold text-fg">
                         {w.emoji} {w.name}
                       </div>
                       <div className="text-[10px] leading-tight text-muted">{w.howTo}</div>
@@ -1169,7 +1178,8 @@ export default function DoodleDuelPage() {
                       </div>
                     </div>
                   </div>
-                ))}
+                  )
+                })}
               </div>
             </div>
           ))}
@@ -1177,26 +1187,35 @@ export default function DoodleDuelPage() {
 
         {/* Hợp Thể recipes */}
         <section>
-          <h3 className="mb-1 font-display text-sm font-semibold text-fg">⚗️ Hợp Thể · {FUSIONS.length} công thức</h3>
+          <div className="mb-1 flex items-baseline justify-between gap-2">
+            <h3 className="font-display text-sm font-semibold text-fg">⚗️ Hợp Thể · {FUSIONS.length} công thức</h3>
+            <span className="font-mono text-[11px] text-accent-soft">
+              đã mở {FUSIONS.filter((w) => (profile.weapons[w.id] ?? 0) > 0).length}/{FUSIONS.length}
+            </span>
+          </div>
           <p className="mb-2 text-[11px] text-muted">Đang cầm một món, vẽ thêm lá bài “bạn đôi” của nó → hai món nhập làm một, mạnh hơn hẳn. Lá bài nào hợp được sẽ có nhãn ⚗️.</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {FUSIONS.map((w) => {
               const [a, b] = w.fusion.map(getWeapon)
+              const used = profile.weapons[w.id] ?? 0
               return (
-                <div key={w.id} className="flex items-center gap-2 rounded-xl border border-accent/40 bg-surface p-2">
+                <div key={w.id} className={`relative flex items-center gap-2 rounded-xl border bg-surface p-2 ${used ? 'border-accent/40' : 'border-dashed border-border'}`}>
+                  <span className="absolute right-1.5 top-1 font-mono text-[9px] text-muted">{used ? `×${used}` : 'chưa mở'}</span>
                   <span className="shrink-0 rounded-lg bg-background px-1.5 py-1 text-base" title={`${a.name} + ${b.name}`}>
                     {a.emoji}<span className="mx-0.5 text-[10px] text-muted">+</span>{b.emoji}
                   </span>
                   <span className="text-muted">→</span>
                   <div className="min-w-0">
-                    <div className="truncate text-xs font-semibold text-fg">
-                      {w.emoji} {w.name}
+                    <div className="truncate pr-9 text-xs font-semibold text-fg">{used ? `${w.emoji} ${w.name}` : '❓ ???'}</div>
+                    <div className="text-[10px] leading-tight text-muted">
+                      {used ? w.howTo : `Cầm ${a.name}, vẽ thêm ${b.name} (hoặc ngược lại) để khám phá.`}
                     </div>
-                    <div className="text-[10px] leading-tight text-muted">{w.howTo}</div>
-                    <div className="mt-0.5 font-mono text-[10px] text-accent-soft">
-                      {USE_LABEL[w.use]}
-                      {weaponStat(w) ? ` · ${weaponStat(w)}` : ''}
-                    </div>
+                    {used > 0 && (
+                      <div className="mt-0.5 font-mono text-[10px] text-accent-soft">
+                        {USE_LABEL[w.use]}
+                        {weaponStat(w) ? ` · ${weaponStat(w)}` : ''}
+                      </div>
+                    )}
                   </div>
                 </div>
               )

@@ -1,7 +1,7 @@
 // Player profile + achievements, kept on the phone (localStorage). Pure: the
 // UI passes a match summary in and gets the new profile and what unlocked.
 
-import { WEAPONS } from './weapons'
+import { FUSIONS, WEAPONS } from './weapons'
 
 export type MatchMode = 'easy' | 'normal' | 'hard' | 'nightmare' | 'practice' | 'online' | 'tower' | 'daily' | 'boss'
 
@@ -95,6 +95,8 @@ export interface Achievement {
 
 const realWin = (m: MatchSummary | null) => !!m && m.won && m.mode !== 'practice'
 const distinctWeapons = (p: Profile) => Object.keys(p.weapons).filter((id) => WEAPONS.some((w) => w.id === id)).length
+/** How many different Hợp Thể recipes you've drawn (counted from casts). */
+export const distinctFusions = (p: Profile) => Object.keys(p.weapons).filter((id) => FUSIONS.some((w) => w.id === id)).length
 
 export const ACHIEVEMENTS: Achievement[] = [
   { id: 'first-win', name: 'Phát Pháo Đầu Tiên', emoji: '🥇', desc: 'Thắng 1 trận', progress: (p) => [p.wins, 1] },
@@ -124,6 +126,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'boss-all', name: 'Dẹp Loạn Khu Phố', emoji: '🏮', desc: 'Hạ 3 trùm khác nhau', progress: (p) => [Math.min(p.bossesBeaten.length, 3), 3] },
   { id: 'fuse-1', name: 'Giả Kim Tập Sự', emoji: '⚗️', desc: 'Hợp thể lần đầu', progress: (p) => [Math.min(p.fusions, 1), 1] },
   { id: 'gift-10', name: 'Thợ Săn Quà', emoji: '🎁', desc: 'Giật 10 hộp quà bí ẩn', progress: (p) => [Math.min(p.gifts, 10), 10] },
+  { id: 'fuse-all', name: 'Bậc Thầy Hợp Thể', emoji: '📖', desc: `Hợp thể đủ cả ${FUSIONS.length} công thức`, progress: (p) => [distinctFusions(p), FUSIONS.length] },
   { id: 'fuse-25', name: 'Đại Giả Kim', emoji: '🧪', desc: 'Hợp thể 25 lần', progress: (p) => [Math.min(p.fusions, 25), 25] },
   { id: 'quests-15', name: 'Chăm Chỉ Mỗi Ngày', emoji: '📜', desc: 'Xong 15 nhiệm vụ hằng ngày → mở Găng Mực Tàu', progress: (p) => [Math.min(p.questsDone, 15), 15] },
   { id: 'rush-clear', name: 'Bá Chủ Đấu Trường', emoji: '👑', desc: 'Hạ liền 5 trùm trong Đại Chiến Trùm', progress: (_, m) => [m?.rushCleared ? 1 : 0, 1] },

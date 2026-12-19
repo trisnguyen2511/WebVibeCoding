@@ -8,7 +8,7 @@ import {
   recordMatch,
 } from '@/lib/games/doodle-duel/achievements'
 import { GLOVES } from '@/lib/games/doodle-duel/gloves'
-import { WEAPONS } from '@/lib/games/doodle-duel/weapons'
+import { FUSIONS, WEAPONS } from '@/lib/games/doodle-duel/weapons'
 
 const match = (over: Partial<MatchSummary> = {}): MatchSummary => ({
   mode: 'normal',
@@ -93,6 +93,15 @@ describe('doodle-duel achievements', () => {
     expect(r1.unlocked.map((a) => a.id)).not.toContain('arsenal')
     const r2 = recordMatch(r1.profile, match({ weapons: [all[0]] }))
     expect(r2.unlocked.map((a) => a.id)).toContain('arsenal')
+  })
+
+  it('fuse-all needs every Hợp Thể recipe once, and fusions do not count towards the arsenal', () => {
+    const all = FUSIONS.map((w) => w.id)
+    const r1 = recordMatch(emptyProfile(), match({ weapons: all.slice(1) }))
+    expect(r1.unlocked.map((a) => a.id)).not.toContain('fuse-all')
+    expect(achievementProgress(r1.profile, ACHIEVEMENT_BY_ID['arsenal']).cur).toBe(0)
+    const r2 = recordMatch(r1.profile, match({ weapons: [all[0]] }))
+    expect(r2.unlocked.map((a) => a.id)).toContain('fuse-all')
   })
 
   it('tower clear and online win unlock from the match itself', () => {
