@@ -114,6 +114,7 @@ import {
   mirrorState,
 } from '@/lib/games/doodle-duel/netcode'
 import type { LinkStatus, PeerLink } from '@/lib/games/p2p'
+import { FROST, FrostGrid, frostClearedFraction, frostGrid, wipeFrost } from '@/lib/games/doodle-duel/frost'
 import { GlyphPreview } from './glyph-preview'
 import { OPPONENT_ID, OpponentLook, PLAYER_ID, Runtime, createRuntime, spawnBurst } from './scene/runtime'
 import { WEAPON_COLOR } from './scene/weapon-models'
@@ -576,6 +577,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const [momCall, setMomCall] = useState<'ringing' | 'answered' | null>(null)
   // Thả Đèn Trời: sky lanterns drift up over the drawing area; tap each to let it go.
   const [skyLanterns, setSkyLanterns] = useState<{ id: number; x: number; delay: number; gone: boolean }[] | null>(null)
+  // Kính Đóng Băng: the screen frosts over; your hand (or finger) wipes it clean.
+  const [frost, setFrost] = useState(false)
+  const frostCanvasRef = useRef<HTMLCanvasElement>(null)
+  const frostRef = useRef<{ grid: FrostGrid; painted: boolean; melted: boolean; last: { x: number; y: number } | null } | null>(null)
   // Múa Lân: a lion dance prances across the screen until you tap it (lì xì) or it's over.
   const [lion, setLion] = useState<'dancing' | 'leaving' | null>(null)
   const [cardsShake, setCardsShake] = useState(0)
@@ -1190,6 +1195,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             setAd({ ...a, corner: Math.floor(Math.random() * 4) })
           }
           if (e.hazard === 'lion-dance') setLion('dancing')
+          if (e.hazard === 'frost-glass') {
+            frostRef.current = { grid: frostGrid(), painted: false, melted: false, last: null }
+            setFrost(true)
+          }
           if (e.hazard === 'sky-lanterns')
             setSkyLanterns(Array.from({ length: 6 }, (_, i) => ({ id: i, x: 8 + ((i * 37 + Math.random() * 14) % 80), delay: i * 0.9, gone: false })))
           if (e.hazard === 'mom-call') {
@@ -1204,6 +1213,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           if (e.hazard === 'mom-call') setMomCall(null)
           if (e.hazard === 'lion-dance') setLion(null)
           if (e.hazard === 'sky-lanterns') setSkyLanterns(null)
+          if (e.hazard === 'frost-glass') {
+            frostRef.current = null
+            setFrost(false)
+          }
           break
         case 'ko': {
           slowUntilRef.current = now + 700
@@ -1763,6 +1776,51 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       if (rt.mosquitoes.length < before) {
         sfx.splat()
         pushToast('💥 Bốp! Chết con muỗi', 'good', 'swat')
+      }
+    }
+
+    // 4b. Frosted glass: paint it once, then wipe where the hand goes.
+    const fr = frostRef.current
+    const fc = frostCanvasRef.current
+    if (fr && fc && !fr.melted) {
+      const ctx = fc.getContext('2d')
+      if (ctx && !fr.painted) {
+        fr.painted = true
+        fc.width = screen.w
+        fc.height = screen.h
+        paintFrost(ctx, screen.w, screen.h * FROST.top, screen.h * (FROST.bottom - FROST.top))
+      }
+      if (ctx && last?.sample.tracked) {
+        const bandTop = screen.h * FROST.top
+        const bandH = screen.h * (FROST.bottom - FROST.top)
+        // Wipe along the whole path since last frame, so fast swipes leave no gaps.
+        const to = { x: last.sample.x, y: last.sample.y }
+        const from = fr.last ?? to
+        const steps = Math.max(1, Math.ceil(Math.hypot(to.x - from.x, to.y - from.y) / (FROST.radius * 0.5)))
+        let cleared = 0
+        ctx.globalCompositeOperation = 'destination-out'
+        for (let k = 1; k <= steps; k++) {
+          const x = from.x + ((to.x - from.x) * k) / steps
+          const y = from.y + ((to.y - from.y) * k) / steps
+          const g = ctx.createRadialGradient(x, y, FROST.radius * 0.4, x, y, FROST.radius)
+          g.addColorStop(0, 'rgba(0,0,0,1)')
+          g.addColorStop(1, 'rgba(0,0,0,0)')
+          ctx.fillStyle = g
+          ctx.beginPath()
+          ctx.arc(x, y, FROST.radius, 0, Math.PI * 2)
+          ctx.fill()
+          cleared += wipeFrost(fr.grid, x, y - bandTop, FROST.radius, screen.w, bandH)
+        }
+        ctx.globalCompositeOperation = 'source-over'
+        fr.last = to
+        if (cleared && frostClearedFraction(fr.grid) >= FROST.clearAt) {
+          fr.melted = true
+          fc.style.opacity = '0'
+          sfx.reflect()
+          pushToast('❄️ Lau sạch kính rồi!', 'good', 'frost')
+        }
+      } else {
+        fr.last = null
       }
     }
 
@@ -2397,6 +2455,15 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         </div>
       )}
 
+      {/* ── Kính Đóng Băng distraction ── */}
+      {frost && (
+        <canvas
+          ref={frostCanvasRef}
+          aria-hidden
+          className="pointer-events-none absolute inset-0 z-30 h-full w-full transition-opacity duration-700"
+        />
+      )}
+
       {/* ── Múa Lân distraction ── */}
       {lion && (
         <div className="pointer-events-none absolute inset-x-0 top-[22%] z-30 h-44 overflow-hidden">
@@ -2740,3 +2807,37 @@ function Stat({ label, value }: { label: string; value: number | string }) {
   )
 }
 
+/** Frost on the glass: a milky blue sheet, thicker at the edges, with a few ice crystals. */
+function paintFrost(ctx: CanvasRenderingContext2D, w: number, top: number, h: number) {
+  ctx.translate(0, top)
+  const g = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.15, w / 2, h / 2, Math.max(w, h) * 0.7)
+  g.addColorStop(0, 'rgba(219,234,254,0.78)')
+  g.addColorStop(1, 'rgba(241,245,249,0.96)')
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, w, h)
+  ctx.strokeStyle = 'rgba(255,255,255,0.85)'
+  ctx.lineCap = 'round'
+  for (let i = 0; i < 26; i++) {
+    const cx = Math.random() * w
+    const cy = Math.random() * h
+    const r = 10 + Math.random() * 26
+    ctx.lineWidth = 1 + Math.random() * 1.5
+    for (let k = 0; k < 6; k++) {
+      const a = (k * Math.PI) / 3 + i
+      const ex = cx + Math.cos(a) * r
+      const ey = cy + Math.sin(a) * r
+      ctx.beginPath()
+      ctx.moveTo(cx, cy)
+      ctx.lineTo(ex, ey)
+      // little side branches
+      for (const side of [-1, 1]) {
+        const mx = cx + Math.cos(a) * r * 0.6
+        const my = cy + Math.sin(a) * r * 0.6
+        ctx.moveTo(mx, my)
+        ctx.lineTo(mx + Math.cos(a + side * 0.7) * r * 0.3, my + Math.sin(a + side * 0.7) * r * 0.3)
+      }
+      ctx.stroke()
+    }
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+}

@@ -2,7 +2,7 @@
 // Visual effects live in the renderer / HUD; here is only what the engine
 // and the bot need to know about them.
 
-export type HazardId = 'rain' | 'wind' | 'fog' | 'night' | 'quake' | 'mosquito' | 'popup-ad' | 'mom-call' | 'lion-dance' | 'sky-lanterns'
+export type HazardId = 'rain' | 'wind' | 'fog' | 'night' | 'quake' | 'mosquito' | 'popup-ad' | 'mom-call' | 'lion-dance' | 'sky-lanterns' | 'frost-glass'
 
 export interface Hazard {
   id: HazardId
@@ -56,6 +56,10 @@ export const HAZARDS: Record<HazardId, Hazard> = {
   },
   'sky-lanterns': {
     id: 'sky-lanterns', name: 'Thả Đèn Trời', emoji: '🏮', warning: 'Đèn trời bay lên che mắt! Chạm đèn để thả đi',
+    durationMs: 9000, botSlowdown: 1.1, botMisdraw: 0.03,
+  },
+  'frost-glass': {
+    id: 'frost-glass', name: 'Kính Đóng Băng', emoji: '❄️', warning: 'Kính đóng băng! Lấy tay lau cho sạch',
     durationMs: 9000, botSlowdown: 1.1, botMisdraw: 0.03,
   },
 }
