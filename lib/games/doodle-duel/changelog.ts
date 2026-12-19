@@ -12,6 +12,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 17,
+    date: '2026-12-20',
+    title: 'Thành tựu hạng & Găng Vương Miện',
+    emoji: '🏆',
+    items: [
+      '3 thành tựu mới: 🥇 Ánh Vàng (lên Vàng), 💎 Kim Cương Bất Hoại (lên Kim Cương), 👑 Huyền Thoại Sống (lên Huyền Thoại).',
+      'Lên Huyền Thoại mở khóa 👑 Găng Vương Miện — găng trắng ngà, đầu ngón mạ vàng, khớp nạm hồng ngọc, mực vẽ màu vàng.',
+    ],
+  },
+  {
     version: 16,
     date: '2026-12-20',
     title: 'Nhạc nền theo đấu trường',
