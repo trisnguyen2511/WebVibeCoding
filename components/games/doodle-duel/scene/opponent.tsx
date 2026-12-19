@@ -25,6 +25,8 @@ const LOOKS: Record<OpponentLook, LookSpec> = {
   boss: { robe: '#7f1d1d', trim: '#facc15', skin: '#6d28d9', eyes: new THREE.Color(3, 2.4, 0.3) },
   skull: { robe: '#18181b', trim: '#a78bfa', skin: '#f4f4f5', eyes: new THREE.Color(1.6, 0.6, 3.2) },
   dummy: { robe: '#a16207', trim: '#fde68a', skin: '#f97316', eyes: new THREE.Color(3, 1.8, 0.3) },
+  // Multiplayer: your friend, as a hooded duel mage.
+  rival: { robe: '#1e3a8a', trim: '#38bdf8', skin: '#1e1b4b', eyes: new THREE.Color(0.4, 2.6, 3.2) },
 }
 
 function Head({ look, spec }: { look: OpponentLook; spec: LookSpec }) {
@@ -91,6 +93,43 @@ function Head({ look, spec }: { look: OpponentLook; spec: LookSpec }) {
           <mesh position={[0, 0.06, 0]} rotation={[Math.PI / 2, 0, 0]}>
             <torusGeometry args={[0.3, 0.025, 8, 24]} />
             <meshBasicMaterial color={new THREE.Color(1.2, 0.7, 2.6)} toneMapped={false} />
+          </mesh>
+        </group>
+      )
+    case 'rival':
+      return (
+        <group>
+          {/* Hood with a dark face and glowing eyes */}
+          <mesh scale={[1, 1.08, 1]}>
+            <sphereGeometry args={[0.3, 22, 18]} />
+            <meshStandardMaterial color={spec.robe} roughness={0.7} />
+          </mesh>
+          <mesh position={[0, -0.02, 0.12]} scale={[0.85, 0.85, 0.7]}>
+            <sphereGeometry args={[0.24, 18, 14]} />
+            <meshStandardMaterial color={spec.skin} roughness={0.9} />
+          </mesh>
+          {[-1, 1].map((s) => (
+            <mesh key={s} position={[s * 0.085, 0.02, 0.29]} scale={[1.3, 0.7, 1]}>
+              <sphereGeometry args={[0.04, 12, 10]} />
+              <meshBasicMaterial color={spec.eyes} toneMapped={false} />
+            </mesh>
+          ))}
+          {/* Tall bent wizard hat with a glowing band */}
+          <mesh position={[0, 0.42, -0.02]} rotation={[-0.25, 0, 0.12]}>
+            <coneGeometry args={[0.26, 0.62, 24]} />
+            <meshStandardMaterial color={spec.robe} roughness={0.6} />
+          </mesh>
+          <mesh position={[0, 0.16, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.31, 0.06, 10, 28]} />
+            <meshStandardMaterial color={spec.robe} roughness={0.6} />
+          </mesh>
+          <mesh position={[0, 0.21, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.235, 0.018, 8, 28]} />
+            <meshBasicMaterial color={new THREE.Color(0.5, 2.2, 3)} toneMapped={false} />
+          </mesh>
+          <mesh position={[0.02, 0.33, 0.2]} rotation={[0, 0, Math.PI / 4]}>
+            <octahedronGeometry args={[0.05, 0]} />
+            <meshBasicMaterial color={new THREE.Color(3, 2.6, 0.6)} toneMapped={false} />
           </mesh>
         </group>
       )

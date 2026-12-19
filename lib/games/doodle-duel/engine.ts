@@ -100,6 +100,8 @@ export interface Fighter {
   body: Vec3
   /** Direction of the enemy along z: -1 for the player, +1 for the opponent. */
   forwardZ: number
+  /** Radius (m) around `body` that counts as a hit. */
+  hitRadius: number
   hand: Vec3
   handVel: Vec3
   cards: CardSlot[]
@@ -220,6 +222,11 @@ export interface FighterSpec {
 export interface CreateGameOptions {
   seed: number
   hazardsEnabled: boolean
+  /**
+   * Two humans (multiplayer): both stand like the player — head height, same
+   * hit size — so each one can be shown the arena from their own side.
+   */
+  pvp?: boolean
 }
 
 // ── RNG (mulberry32, state kept inside GameState) ─────────────
@@ -254,7 +261,7 @@ function emptyStats(): FighterStats {
 
 /** Resting hand position for a fighter (in front of the body, slightly to the side). */
 export function restingHand(body: Vec3, forwardZ: number, isPlayer: boolean): Vec3 {
-  return isPlayer ? v3(body.x + 0.18, body.y - 0.3, body.z - 0.55) : v3(body.x + 0.42, body.y - 0.05, body.z + forwardZ * 0.55)
+  return isPlayer ? v3(body.x - 0.18 * forwardZ, body.y - 0.3, body.z + 0.55 * forwardZ) : v3(body.x + 0.42, body.y - 0.05, body.z + forwardZ * 0.55)
 }
 
 export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameState {
@@ -278,7 +285,9 @@ export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameS
   specs.forEach((spec, i) => {
     const maxHp = spec.maxHp ?? START_HP
     const isPlayerSide = i === 0
-    const body = isPlayerSide ? v3(W.playerHead.x, W.playerHead.y, W.playerHead.z) : v3(0, W.opponentBodyY, -W.arenaLength)
+    const body = isPlayerSide
+      ? v3(W.playerHead.x, W.playerHead.y, W.playerHead.z)
+      : v3(0, opts.pvp ? W.playerHead.y : W.opponentBodyY, -W.arenaLength)
     const forwardZ = isPlayerSide ? -1 : 1
     const fighter: Fighter = {
       ...spec,
@@ -286,7 +295,8 @@ export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameS
       maxHp,
       body,
       forwardZ,
-      hand: restingHand(body, forwardZ, isPlayerSide),
+      hitRadius: opts.pvp ? W.pvpHitRadius : isPlayerSide ? W.playerHitRadius : W.opponentHitRadius,
+      hand: restingHand(body, forwardZ, isPlayerSide || !!opts.pvp),
       handVel: v3(),
       cards: [],
       held: null,
@@ -833,7 +843,7 @@ function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
     if (hitCreature) continue
 
     // 4. Body.
-    const hitRadius = target.forwardZ === -1 ? W.playerHitRadius : W.opponentHitRadius
+    const hitRadius = target.hitRadius
     if (p.kind === 'ground') {
       const cross = crossZPlane(prev, p.pos, target.body.z)
       if (cross) {
@@ -943,7 +953,7 @@ function stepBeams(state: GameState, dtMs: number): GameEvent[] {
           blocked = Math.hypot(pt.x - target.hand.x, pt.y - target.hand.y) < sh.weapon.shield.radius
         }
       }
-      const hitRadius = target.forwardZ === -1 ? W.playerHitRadius : W.opponentHitRadius
+      const hitRadius = target.hitRadius
       if (!blocked && rayPointDistance(held.beamOrigin, held.beamDir, target.body).d < hitRadius) {
         held.beamAccum += ((w.beamDps ?? 10) * qualityMultiplier(held.quality) * dtMs) / 1000
       }

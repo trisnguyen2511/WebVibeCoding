@@ -50,6 +50,8 @@ export const DUEL_CONFIG = {
     /** Opponent body centre height and hit radius. */
     opponentBodyY: 1.35,
     opponentHitRadius: 0.7,
+    /** Multiplayer: both players are humans holding phones — same, fairer target size. */
+    pvpHitRadius: 0.55,
     /** How far the opponent can strafe left/right. */
     opponentStrafe: 2.4,
     groundY: 0.12,

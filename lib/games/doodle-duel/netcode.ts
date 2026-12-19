@@ -1,0 +1,198 @@
+// Multiplayer netcode (pure, no DOM): the host runs the real game; the guest
+// sees the arena from the other end. Everything that crosses the wire goes
+// through `mirror*` — a 180° turn around the arena's middle that also swaps
+// the two fighters' ids and teams — so each phone can keep thinking "I am
+// 'me' at z = 0 looking down -z". Mirroring twice gives back the original.
+
+import { DUEL_CONFIG } from './config'
+import {
+  GameEvent,
+  GameState,
+  castSpell,
+  dropHeld,
+  eat,
+  fireShot,
+  getFighter,
+  recordFizzle,
+  releaseBow,
+  setBeam,
+  setHand,
+  setIntent,
+  slam,
+  slash,
+  summon,
+  throwHeld,
+} from './engine'
+import { Vec3, v3 } from './vec'
+
+const L = DUEL_CONFIG.world.arenaLength
+
+export const NET_ME = 'me'
+export const NET_OPP = 'opp'
+
+/** How long a remote player's "drawing…" telegraph is shown for. */
+export const REMOTE_INTENT_MS = 2200
+
+// ── geometry ──────────────────────────────────────────────────
+
+// (`|| 0` turns -0 into 0 so mirrored numbers compare cleanly.)
+export const mirrorPoint = (p: Vec3): Vec3 => v3(-p.x || 0, p.y, -L - p.z || 0)
+export const mirrorDir = (d: Vec3): Vec3 => v3(-d.x || 0, d.y, -d.z || 0)
+export const swapId = (id: string): string => (id === NET_ME ? NET_OPP : id === NET_OPP ? NET_ME : id)
+const swapTeam = (t: number): number => (t === 0 ? 1 : t === 1 ? 0 : t)
+
+/** The game as seen from the other player's side (deep copy). */
+export function mirrorState(s: GameState): GameState {
+  const c = JSON.parse(JSON.stringify(s)) as GameState
+  c.fighters = c.fighters
+    .map((f) => ({
+      ...f,
+      id: swapId(f.id),
+      team: swapTeam(f.team),
+      body: mirrorPoint(f.body),
+      forwardZ: -f.forwardZ,
+      hand: mirrorPoint(f.hand),
+      handVel: mirrorDir(f.handVel),
+      held: f.held ? { ...f.held, beamOrigin: mirrorPoint(f.held.beamOrigin), beamDir: mirrorDir(f.held.beamDir) } : null,
+    }))
+    .reverse()
+  c.projectiles = c.projectiles.map((p) => ({
+    ...p,
+    ownerId: swapId(p.ownerId),
+    targetId: swapId(p.targetId),
+    pos: mirrorPoint(p.pos),
+    vel: mirrorDir(p.vel),
+  }))
+  c.creatures = c.creatures.map((k) => ({ ...k, ownerId: swapId(k.ownerId), targetId: swapId(k.targetId), pos: mirrorPoint(k.pos), side: -k.side }))
+  c.windDir = -c.windDir
+  c.winnerTeam = c.winnerTeam === null ? null : swapTeam(c.winnerTeam)
+  return c
+}
+
+export function mirrorEvent(e: GameEvent): GameEvent {
+  const out = { ...e } as GameEvent & Record<string, unknown>
+  for (const k of ['fighterId', 'ownerId', 'targetId'] as const) {
+    const v = out[k]
+    if (typeof v === 'string') out[k] = swapId(v)
+  }
+  if ('pos' in e) out.pos = mirrorPoint(e.pos)
+  if (e.type === 'game-over') out.winnerTeam = e.winnerTeam === null ? null : swapTeam(e.winnerTeam)
+  return out
+}
+
+// ── messages ──────────────────────────────────────────────────
+
+/** Something a player did, in their OWN view of the arena. */
+export type NetAction =
+  | { a: 'cast'; slot: number; quality: number }
+  | { a: 'fizzle' }
+  | { a: 'throw'; velocity: Vec3; power: number }
+  | { a: 'shot'; velocity: Vec3 }
+  | { a: 'bow'; velocity: Vec3; charge: number }
+  | { a: 'slam'; laneX: number }
+  | { a: 'slash'; velocities: Vec3[] }
+  | { a: 'beam'; on: boolean; origin: Vec3; dir: Vec3 }
+  | { a: 'eat' }
+  | { a: 'summon' }
+  | { a: 'drop' }
+  | { a: 'intent'; weaponId: string | null }
+
+export interface PlayerCard {
+  name: string
+  avatar: string
+  glove: string
+}
+
+export type NetMessage =
+  | { t: 'hello'; v: number; player: PlayerCard }
+  | { t: 'start'; seed: number; hazards: boolean }
+  | { t: 'snap'; state: GameState }
+  | { t: 'events'; events: GameEvent[] }
+  | { t: 'act'; action: NetAction }
+  | { t: 'hand'; pos: Vec3; vel: Vec3 }
+  | { t: 'ready' }
+  | { t: 'rematch' }
+  | { t: 'leave' }
+
+/** Bump when the message format changes so old clients refuse politely. */
+export const NET_VERSION = 1
+
+/** Snapshots per second the host sends (direct link / relay). */
+export const SNAPSHOT_HZ = { direct: 20, relay: 7 }
+
+/** Turn an action from the other player's view into this (host) view. */
+export function mirrorAction(x: NetAction): NetAction {
+  switch (x.a) {
+    case 'throw':
+      return { ...x, velocity: mirrorDir(x.velocity) }
+    case 'shot':
+      return { ...x, velocity: mirrorDir(x.velocity) }
+    case 'bow':
+      return { ...x, velocity: mirrorDir(x.velocity) }
+    case 'slam':
+      return { ...x, laneX: -x.laneX }
+    case 'slash':
+      return { ...x, velocities: x.velocities.map(mirrorDir) }
+    case 'beam':
+      return { ...x, origin: mirrorPoint(x.origin), dir: mirrorDir(x.dir) }
+    default:
+      return x
+  }
+}
+
+/** Host: apply an action (already in host coordinates) for fighter `id`. */
+export function applyNetAction(state: GameState, id: string, x: NetAction): GameEvent[] {
+  switch (x.a) {
+    case 'cast':
+      return castSpell(state, id, x.slot, x.quality)
+    case 'fizzle':
+      return [recordFizzle(state, id)]
+    case 'throw':
+      return throwHeld(state, id, x.velocity, x.power)
+    case 'shot':
+      return fireShot(state, id, x.velocity)
+    case 'bow':
+      return releaseBow(state, id, x.velocity, x.charge)
+    case 'slam':
+      return slam(state, id, x.laneX)
+    case 'slash':
+      return slash(state, id, x.velocities)
+    case 'beam':
+      setBeam(state, id, x.on, x.origin, x.dir)
+      return []
+    case 'eat':
+      return eat(state, id)
+    case 'summon':
+      return summon(state, id)
+    case 'drop':
+      dropHeld(state, id)
+      return []
+    case 'intent': {
+      const f = getFighter(state, id)
+      if (!f) return []
+      if (!x.weaponId) setIntent(state, id, null)
+      else if (f.intent?.weaponId !== x.weaponId) setIntent(state, id, { weaponId: x.weaponId, startedAt: state.time, castAt: state.time + REMOTE_INTENT_MS })
+      return []
+    }
+  }
+}
+
+/** Host: the remote player's hand moved (given in their own view). */
+export function applyRemoteHand(state: GameState, id: string, pos: Vec3, vel: Vec3) {
+  setHand(state, id, mirrorPoint(pos), mirrorDir(vel))
+}
+
+/** Events worth sending to the guest (pure FX for the host's own frame-by-frame stuff is skipped). */
+export function eventsForGuest(events: GameEvent[]): GameEvent[] {
+  return events.filter((e) => e.type !== 'creature-fire').map(mirrorEvent)
+}
+
+/** Guest: keep the local fighter's hand where the local player has it (the snapshot is a few ms old). */
+export function keepLocalHand(next: GameState, prev: GameState, id: string) {
+  const a = getFighter(next, id)
+  const b = getFighter(prev, id)
+  if (a && b) {
+    a.hand = b.hand
+    a.handVel = b.handVel
+  }
+}

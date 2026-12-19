@@ -73,7 +73,9 @@ Dễ ~68s · Thường ~36s · Khó ~25s · Ác Mộng ~18s (người chơi bi�
 một đòn là cắt combo của máy). Trước khi có hồi chiêu: 65 / 30 / 21 / 13s.
 
 ## Out of scope / later phases
-- **Phase 2 — Nhiều người:** mỗi người 1 điện thoại, phòng QR + WebRTC, host chạy engine, snapshot ~15Hz.
+- ~~**Phase 2 — Nhiều người**~~ ✅ (v5): phòng mã/QR, WebRTC P2P (Supabase Realtime chỉ để báo hiệu, rơi về relay
+  khi P2P hỏng), host chạy engine, snapshot 20Hz (relay 7Hz), khách gửi hành động; `netcode.ts` lật 180° góc nhìn
+  + đổi id/đội nên mỗi máy đều thấy mình ở z=0. PvP: hai người cùng cao đầu, bán kính trúng 0.55m.
 - **Phase 3 — Chiều sâu:** kết hợp 2 món, Boss nhiều phase, mở khóa vũ khí, bộ vũ khí theo mùa, thử thách hằng ngày.
 - **Phase 4 — Polish:** nhạc nền, haptics theo vũ khí, replay highlight, nhiều sân đấu.
 
