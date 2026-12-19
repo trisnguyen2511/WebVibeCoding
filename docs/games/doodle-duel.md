@@ -206,6 +206,7 @@ Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất
 
 Hợp thể `ong-gia-tuyet` = `ong-gia-noel` + `snowball` (triệu hồi: 22 máu, 10s, 5 dmg mỗi 1.6s, chill 2.5s).
 Engine: đạn của sinh vật triệu hồi giờ mang `fire.onHit` nếu có (trước đây luôn null); các sinh vật cũ không có `onHit` nên không đổi.
+Sim (150 trận máy-máy, Noel/Cầu Tuyết ×4 để máy hay hợp thể): Ông Già Tuyết 27.3 dmg/lần (54 lần), ngang các món hợp thể khác (Mũi Tên Lửa 23.9, Pháo Lì Xì 23.8, Mũi Tên Băng 19.2); Ông Già Noel thường 15.0. Giữ nguyên.
 
 ## Kính Đóng Băng v58
 
