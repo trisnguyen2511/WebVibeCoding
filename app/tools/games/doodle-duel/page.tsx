@@ -5,6 +5,7 @@ import { ToolShell } from '@/components/tool-shell'
 import { GlyphPreview } from '@/components/games/doodle-duel/glyph-preview'
 import { WhatsNew } from '@/components/games/doodle-duel/whats-new'
 import { AchievementBoard } from '@/components/games/doodle-duel/achievement-board'
+import { PlayerCardButton } from '@/components/games/doodle-duel/player-card'
 import { ACHIEVEMENT_BY_ID, PROFILE_KEY, Profile, emptyProfile, parseProfile } from '@/lib/games/doodle-duel/achievements'
 import { AIM_KEY, DRILL_KEY, DRILL_MS, DrillKind, DrillRecord, emptyDrillRecord, parseDrillRecord, recordAim, recordDrill } from '@/lib/games/doodle-duel/drill'
 import type { BattleMode, BattleSettings, BossMatchSession, DailyMatchSession, DrillSession, HandSensitivity, NetSession, TowerFloorSession } from '@/components/games/doodle-duel/battle'
@@ -1348,7 +1349,10 @@ export default function DoodleDuelPage() {
         </section>
 
         {/* Profile + achievements */}
-        <AchievementBoard profile={profile} />
+        <div>
+          <AchievementBoard profile={profile} />
+          <PlayerCardButton profile={profile} rank={rank} />
+        </div>
 
         {/* Release notes */}
         <WhatsNew />

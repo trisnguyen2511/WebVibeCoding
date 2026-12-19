@@ -177,6 +177,11 @@ Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất
 - Mô phỏng 60 trận/mức: người chơi máy Khó thắng 15%, Ác Mộng 78% (cùng nhóm với Nữ Hoàng Tuyết 13/83, Rồng 21/75). Gương Thần ở 2/1,5 làm Ác Mộng chỉ còn 73% → hạ xuống 1,2/1.
 - Thành tựu `boss-hang` → găng `moon` (Găng Cung Trăng).
 
+## Thẻ Chiến Binh (v51)
+
+- `lib/games/doodle-duel/player-card.ts` (thuần): `favoriteWeapon`, `playstyleTitle` (thứ tự luật: tân binh < 3 trận → phản đòn → giả kim → thư pháp → bức tường → ăn uống → theo loại món tủ), `buildPlayerCard` (hạng theo `rank.best`, 6 huy hiệu mở gần nhất).
+- `components/games/doodle-duel/player-card.tsx`: vẽ canvas 1080×1350 bằng bảng màu cố định, chia sẻ bằng Web Share (file) hoặc tải PNG.
+
 ## Cân bằng v43 (sát thương/lượt vẽ, 120 trận máy-máy: Khó, Thường, Ác Mộng)
 Trung vị món tấn công ≈ 10. Kính Laser 20.4 (≈2×; bot ngắm tia gần như hoàn hảo và ít giơ khiên) → beamDps 9→7: 16.8.
 Cầu Lửa 6.5 → tốc độ 15→17: 7.2–7.6. Thấp nhưng giữ nguyên vì có hiệu ứng bù: Mắm Tôm 3.9 (thối), Bóng Nước 3.2 (ướt),
