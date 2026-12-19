@@ -12,6 +12,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 37,
+    date: '2026-12-20',
+    title: 'Đấu trường mới: 🧨 Phố Hoa Ngày Tết',
+    emoji: '🧨',
+    items: [
+      'Dãy phố cổ tường vàng mái ngói, đèn lồng đỏ và băng rôn "CHÚC MỪNG NĂM MỚI", hai cây mai vàng, câu đối đỏ, chồng bánh chưng — pháo hoa nổ liên tục trên trời.',
+      'Nhạc nền riêng "Xuân đã về". Táo Quân giờ đánh ở đây khi bạn để đấu trường Ngẫu nhiên.',
+    ],
+  },
+  {
     version: 36,
     date: '2026-12-20',
     title: 'Trùm mới: 🏮 Táo Quân',

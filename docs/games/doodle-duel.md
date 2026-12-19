@@ -146,8 +146,12 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 điểm. Lưu `doodle-duel-trainer-v1` (lần vẽ, nhận ra, cao nhất, tổng, hoàn hảo). Sao: ★ TB ≥ 55% (≥3 lần), ★★ có
 Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất ×2 + phần còn lại, không lặp liền nhau.
 
+## Phố Hoa Ngày Tết (v37)
+Arena `tet`: `Tet()` trong `arena-props.tsx` — phố cổ (`OldQuarter`), mai vàng (dùng lại `PhuongTree` với `palette`),
+câu đối, bánh chưng, pháo hoa trên trời (`SkyFireworks`, 4 chùm luân phiên). Nhạc "Xuân đã về" 118 bpm.
+
 ## Táo Quân (v36)
-Trùm 3★, 160 máu, sân Chợ Đêm. Giai đoạn: Thường → Khó (hồi chiêu ×0.92) → Khó (sát thương ×1.1, +6 máu, nhanh tay 5s).
+Trùm 3★, 160 máu, sân Phố Hoa Ngày Tết (v37). Giai đoạn: Thường → Khó (hồi chiêu ×0.92) → Khó (sát thương ×1.1, +6 máu, nhanh tay 5s).
 Bộ bài nghiêng về Pháo Hoa Tết, Bánh Chưng, Lì Xì. Bản đầu (170 máu, hồi dần 6s, Bánh Chưng ×2.5) quá khó — bot Khó chỉ
 thắng 10%, Ác Mộng 70%; sau khi chỉnh: 33% / 83% (30 seed), ngang các trùm 3★ khác. Không thêm vào Đại Chiến Trùm
 (giữ 5 trùm). Thưởng: thành tựu `boss-tao` → găng `carp`.
