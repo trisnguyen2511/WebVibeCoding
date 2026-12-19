@@ -171,4 +171,18 @@ describe('boss achievements', () => {
     expect(recordMatch(emptyProfile(), { ...base, arena: 'noel', won: false }).unlocked.map((a) => a.id)).not.toContain('noel-win')
     expect(recordMatch(emptyProfile(), { ...base, arena: 'noel', mode: 'practice' }).unlocked.map((a) => a.id)).not.toContain('noel-win')
   })
+
+  it('3 stars in a drill unlock its achievement; the best stars are kept', () => {
+    const drill = match({ mode: 'practice', won: false })
+    const a = recordMatch(emptyProfile(), { ...drill, drillStars: 2 })
+    expect(a.profile.drillStars).toBe(2)
+    expect(a.unlocked.map((x) => x.id)).not.toContain('drill-3')
+    const b = recordMatch(a.profile, { ...drill, drillStars: 3 })
+    expect(b.unlocked.map((x) => x.id)).toContain('drill-3')
+    const c = recordMatch(b.profile, { ...drill, aimStars: 3, drillStars: 1 })
+    expect(c.profile.drillStars).toBe(3)
+    expect(c.unlocked.map((x) => x.id)).toEqual(['aim-3'])
+    // Old saved profiles have no drill fields yet.
+    expect(parseProfile(JSON.stringify({ v: 1, matches: 3 })).aimStars).toBe(0)
+  })
 })

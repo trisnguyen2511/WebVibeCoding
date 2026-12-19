@@ -37,6 +37,9 @@ export interface MatchSummary {
   arena?: string
   /** 🎁 Gifts grabbed this match. */
   gifts?: number
+  /** Tập Đỡ Đòn / Tập Bắn Bia: stars earned (0-3). */
+  drillStars?: number
+  aimStars?: number
 }
 
 export interface Profile {
@@ -65,10 +68,13 @@ export interface Profile {
   questsDone: number
   /** 🎁 Gifts grabbed (ever). */
   gifts: number
+  /** Best stars in Tập Đỡ Đòn / Tập Bắn Bia. */
+  drillStars: number
+  aimStars: number
 }
 
 export function emptyProfile(): Profile {
-  return { v: 1, matches: 0, wins: 0, perfects: 0, reflects: 0, blocks: 0, eats: 0, damage: 0, bestCombo: 0, weapons: {}, winsBy: {}, unlocked: [], fastestWinMs: null, bestRank: 0, bossesBeaten: [], fusions: 0, questsDone: 0, gifts: 0 }
+  return { v: 1, matches: 0, wins: 0, perfects: 0, reflects: 0, blocks: 0, eats: 0, damage: 0, bestCombo: 0, weapons: {}, winsBy: {}, unlocked: [], fastestWinMs: null, bestRank: 0, bossesBeaten: [], fusions: 0, questsDone: 0, gifts: 0, drillStars: 0, aimStars: 0 }
 }
 
 export const PROFILE_KEY = 'doodle-duel-profile-v1'
@@ -134,6 +140,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'boss-snowqueen', name: 'Xuân Về', emoji: '🌸', desc: 'Hạ Nữ Hoàng Tuyết → mở Găng Hoa Xuân', progress: (p) => [p.bossesBeaten.includes('snow-queen') ? 1 : 0, 1] },
   { id: 'boss-alchemist', name: 'Nổ Phòng Thí Nghiệm', emoji: '💥', desc: 'Hạ Lão Giả Kim', progress: (p) => [p.bossesBeaten.includes('alchemist') ? 1 : 0, 1] },
   { id: 'noel-win', name: 'Giáng Sinh An Lành', emoji: '🎄', desc: 'Thắng 1 trận ở Đêm Noel → mở Găng Băng Giá', progress: (_, m) => [realWin(m) && m?.arena === 'noel' ? 1 : 0, 1] },
+  { id: 'drill-3', name: 'Thành Đồng Vách Sắt', emoji: '🛡️', desc: 'Đạt ⭐⭐⭐ ở Tập Đỡ Đòn', progress: (p) => [p.drillStars, 3] },
+  { id: 'aim-3', name: 'Bách Phát Bách Trúng', emoji: '🎯', desc: 'Đạt ⭐⭐⭐ ở Tập Bắn Bia', progress: (p) => [p.aimStars, 3] },
   { id: 'damage-5k', name: 'Máy Xay Sát Thương', emoji: '💥', desc: 'Gây tổng 5.000 sát thương', progress: (p) => [p.damage, 5000] },
 ]
 
@@ -159,6 +167,8 @@ export function recordMatch(prev: Profile, m: MatchSummary): { profile: Profile;
   if (m.won && m.bossId && !p.bossesBeaten.includes(m.bossId)) p.bossesBeaten.push(m.bossId)
   p.fusions += m.fusions ?? 0
   p.gifts += m.gifts ?? 0
+  p.drillStars = Math.max(p.drillStars, m.drillStars ?? 0)
+  p.aimStars = Math.max(p.aimStars, m.aimStars ?? 0)
   if (m.questsDone !== undefined) p.questsDone = Math.max(p.questsDone, m.questsDone)
   for (const w of m.weapons) p.weapons[w] = (p.weapons[w] ?? 0) + 1
   const unlocked: Achievement[] = []
