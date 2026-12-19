@@ -12,6 +12,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 47,
+    date: '2026-12-20',
+    title: '🏆 Thành tựu tập luyện',
+    emoji: '🏆',
+    items: [
+      'Thêm 🛡️ Thành Đồng Vách Sắt (⭐⭐⭐ Tập Đỡ Đòn) và 🎯 Bách Phát Bách Trúng (⭐⭐⭐ Tập Bắn Bia).',
+      'Số đòn đỡ, phản đòn và sát thương trong hai bài tập giờ cũng được cộng vào hồ sơ & thành tựu (không tính là trận thắng).',
+    ],
+  },
+  {
     version: 46,
     date: '2026-12-20',
     title: '🎯 Chế độ mới: Tập Bắn Bia',

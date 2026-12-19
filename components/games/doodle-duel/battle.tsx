@@ -1199,6 +1199,36 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               const score: DrillScore = { blocks: d.blocks, reflects: d.reflects, hits: d.hits }
               const aim: AimScore = { damage: d.damage, landed: d.landed, stopped: d.stopped }
               const newBest = drill.onFinish(score, aim)
+              // Practice for the profile (no wins / rank), but blocks, damage and the drill stars count.
+              const log = matchLogRef.current
+              if (me && !log.recorded) {
+                log.recorded = true
+                try {
+                  const { profile, unlocked } = recordMatch(parseProfile(window.localStorage.getItem(PROFILE_KEY)), {
+                    mode: 'practice',
+                    won: false,
+                    durationMs: Math.max(0, rt.state.time - log.startedAt),
+                    hpLeft: me.hp,
+                    maxHp: me.maxHp,
+                    casts: me.stats.casts,
+                    perfects: log.perfects,
+                    bestCombo: log.bestCombo,
+                    reflects: me.stats.reflects,
+                    blocks: me.stats.blocks,
+                    damageDealt: me.stats.damageDealt,
+                    weapons: log.weapons,
+                    eats: log.eats,
+                    fusions: log.fusions,
+                    gifts: log.gifts,
+                    arena: arenaId,
+                    ...(drill.kind === 'aim' ? { aimStars: aimStars(aim) } : { drillStars: drillStars(score) }),
+                  })
+                  window.localStorage.setItem(PROFILE_KEY, JSON.stringify(profile))
+                  setUnlocks(unlocked)
+                } catch {
+                  // Storage off: the drill still ends normally.
+                }
+              }
               window.setTimeout(() => {
                 sfx.win()
                 setDrillResult({ score, aim, newBest })
