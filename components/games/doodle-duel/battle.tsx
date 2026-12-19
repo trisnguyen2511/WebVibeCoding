@@ -22,6 +22,7 @@ import {
   getFighter,
   hasStatus,
   heldWeapon,
+  drawCooldownLeft,
   isPerfectDraw,
   isSlotReady,
   recordFizzle,
@@ -125,6 +126,8 @@ interface HudFighter {
   held: { weaponId: string; left: number; total: number; ammo: number; charges: number } | null
   intent: { weaponId: string; progress: number } | null
   combo: number
+  /** Drawing cooldown: ms left and its full length. */
+  drawCooldown: { left: number; total: number } | null
   stun: boolean
   stink: boolean
   haste: boolean
@@ -177,6 +180,12 @@ function snapshotFighter(state: GameState, id: string): HudFighter {
       ? { weaponId: f.intent.weaponId, progress: (state.time - f.intent.startedAt) / Math.max(1, f.intent.castAt - f.intent.startedAt) }
       : null,
     combo: f.combo,
+    drawCooldown:
+      f.drawReadyAt > state.time && f.held
+        ? { left: f.drawReadyAt - state.time, total: Math.max(1, f.drawReadyAt - f.held.since) }
+        : f.drawReadyAt > state.time
+          ? { left: f.drawReadyAt - state.time, total: f.drawReadyAt - state.time }
+          : null,
     stun: hasStatus(state, f, 'stun'),
     stink: hasStatus(state, f, 'stink'),
     haste: hasStatus(state, f, 'haste'),
@@ -609,6 +618,12 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
       pushToast('💫 Đang choáng — chờ chút!', 'bad')
       return
     }
+    const cooling = drawCooldownLeft(state, me)
+    if (cooling > 0) {
+      inkFlashRef.current = { points, ok: false, born: now }
+      pushToast(`⏳ Hồi chiêu vẽ ${(cooling / 1000).toFixed(1)}s — dùng món đang cầm đi!`, 'info', 'cooldown')
+      return
+    }
     const slots = me.cards
       .map((s, i) => ({ i, glyph: getWeapon(s.weaponId).glyph, ready: isSlotReady(state, s) }))
       .filter((s) => s.ready)
@@ -645,7 +660,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
         if (a.power > 1.15) pushToast('💪 Cú ném cực mạnh!', 'good', 'power')
         break
       case 'weak-throw':
-        pushToast('↗️ Vung nhanh lên trên rồi mới thả tay để ném', 'info', 'weak')
+        pushToast('↗️ Vung nhanh, dứt khoát về phía đối thủ để ném', 'info', 'weak')
         break
       case 'shot':
         ev = fireShot(state, ME, a.velocity)
@@ -764,7 +779,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
         airRef.current = { pen: pf, tip: ch.display[INDEX_TIP] }
         const engaged = (pf.pose === 'grab' || pf.pose === 'pinch') && !pf.penDown
         inputs.push({
-          sample: { t: now, x: palm.x, y: palm.y, depth: ch.depth, engaged, tracked: true },
+          sample: { t: now, x: palm.x, y: palm.y, depth: ch.depth, engaged, tracked: true, freeSwing: !pf.penDown },
           pen: { down: pf.penDown, x: tip.x, y: tip.y },
           air: pf,
         })
@@ -818,8 +833,15 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
 
     let lastFrame: ReturnType<HandController['update']> | null = null
     let last: Input | null = null
+    // Drawing cooldown: right after a weapon appears you can't start a new drawing.
+    const drawLocked = state.phase === 'fight' && drawCooldownLeft(state, me) > 0
     for (const input of inputs) {
-      const { sample, pen, air } = input
+      const { sample, air } = input
+      let pen = input.pen
+      if (pen.down && drawLocked && !c.hasInk) {
+        pen = { ...pen, down: false }
+        if (!currentWeapon()) pushToast(`⏳ Hồi chiêu vẽ ${(drawCooldownLeft(state, me) / 1000).toFixed(1)}s`, 'info', 'cooldown')
+      }
       // 2. Drawing (wind blows the ink sideways).
       let px = pen.x
       let py = pen.y
@@ -855,7 +877,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
       const ctlWeapon = pen.down || c.hasInk ? null : currentWeapon()
       lastFrame = controllerRef.current.update(sample, { cam, weapon: ctlWeapon, target: opp.body })
       for (const a of lastFrame.actions) applyAction(a, now)
-      last = input
+      last = { ...input, pen }
     }
     const airInk = inkSourceRef.current === 'air'
     c.gapMs = airInk ? AIR_DRAWING_GAP_MS : DRAWING_GAP_MS
@@ -1272,9 +1294,19 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
                 {hud.me.cards.map((card, i) => (
                   <Card key={i} weaponId={card.weaponId} ready={card.ready && !hud.me.stun} matched={hud.match?.slot === i ? hud.match.quality : null} />
                 ))}
-                {hud.me.stun && (
+                {hud.me.stun ? (
                   <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/50 text-sm font-bold backdrop-blur-[2px]">💫 Choáng!</div>
-                )}
+                ) : hud.me.drawCooldown && hud.phase === 'fight' ? (
+                  <div className="absolute inset-0 overflow-hidden rounded-2xl bg-black/45 backdrop-blur-[1px]">
+                    <div
+                      className="absolute inset-y-0 left-0 bg-accent/30 transition-[width] duration-100 ease-linear"
+                      style={{ width: `${(1 - hud.me.drawCooldown.left / hud.me.drawCooldown.total) * 100}%` }}
+                    />
+                    <div className="relative flex h-full items-center justify-center gap-1.5 text-sm font-bold">
+                      ⏳ Hồi chiêu vẽ <span className="font-mono text-accent-soft">{(hud.me.drawCooldown.left / 1000).toFixed(1)}s</span>
+                    </div>
+                  </div>
+                ) : null}
               </div>
               <p className="mt-1 text-center text-[10px] text-white/55">
                 {heldW

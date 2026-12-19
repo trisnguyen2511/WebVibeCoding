@@ -13,6 +13,7 @@ import {
   aimVelocity,
   castSpell,
   creatureHoverPoint,
+  drawCooldownLeft,
   dropHeld,
   eat,
   enemyOf,
@@ -413,7 +414,7 @@ export class BotBrain {
             }
           }
         }
-      } else if (state.time >= this.idleUntil) {
+      } else if (state.time >= this.idleUntil && drawCooldownLeft(state, bot) <= 0) {
         this.chooseAction(state, bot)
       }
     }

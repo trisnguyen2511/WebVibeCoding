@@ -26,6 +26,11 @@ export interface HandSample {
   /** Fist / pinch (camera) or finger down (touch). */
   engaged: boolean
   tracked: boolean
+  /**
+   * Swings count even without a grip (camera: you just swing your hand; with
+   * touch the finger has to be down, otherwise mouse hover would throw).
+   */
+  freeSwing?: boolean
 }
 
 export type HandAction =
@@ -66,6 +71,28 @@ interface Hist {
 }
 
 const HISTORY_MS = 140
+/** Velocity for swings is measured over this short window, so the peak of a quick flick isn't averaged away. */
+const SWING_VELOCITY_MS = 90
+/** A swing's fastest moment still counts this long afterwards (you may open your hand a bit late). */
+const SWING_MEMORY_MS = 320
+/** A swing that ends by opening the hand still counts for this long after letting go. */
+const RELEASE_GRACE_MS = 220
+/** A weapon can't be swung for this long after it appears (the gesture that summoned it isn't a swing). */
+export const ARM_DELAY_MS = 280
+/** Free swings (no grip, camera) must be this much faster, so moving your hand around doesn't throw. */
+const FREE_SWING_FACTOR = 1.25
+
+interface SwingPeak {
+  /** Peak speed in the weapon's direction (screen heights or widths per second). */
+  speed: number
+  vx: number
+  vy: number
+  x: number
+  y: number
+  t: number
+}
+
+const NO_PEAK: SwingPeak = { speed: 0, vx: 0, vy: 0, x: 0, y: 0, t: -1e9 }
 
 /** Distance from the camera to the hand, from its apparent depth. */
 export function handDistance(depth: number): number {
@@ -86,6 +113,10 @@ export class HandController {
   private eatSince: number | null = null
   private usedThisGrab = false
   private lastWeaponId: string | null = null
+  private armedAt = 0
+  private fired = false
+  private releasedAt = -1e9
+  private peak: SwingPeak = NO_PEAK
 
   reset() {
     this.hist = []
@@ -93,6 +124,34 @@ export class HandController {
     this.bowGrab = null
     this.eatSince = null
     this.usedThisGrab = false
+    this.fired = false
+    this.peak = NO_PEAK
+  }
+
+  /** Screen velocity (px/s) over just the last few samples — keeps the peak of a flick. */
+  private recentVelocity(): { vx: number; vy: number } {
+    const n = this.hist.length
+    if (n < 2) return { vx: 0, vy: 0 }
+    const b = this.hist[n - 1]
+    let i = n - 2
+    while (i > 0 && b.t - this.hist[i].t < SWING_VELOCITY_MS) i--
+    const a = this.hist[i]
+    const dt = Math.max(1, b.t - a.t) / 1000
+    return { vx: (b.x - a.x) / dt, vy: (b.y - a.y) / dt }
+  }
+
+  /**
+   * Track the fastest moment of the current swing. `speed` is the hand speed
+   * in the weapon's direction; only moments when the swing counts are kept.
+   */
+  private trackSwing(s: HandSample, speed: number, vx: number, vy: number): SwingPeak | null {
+    const gripped = s.engaged || s.t - this.releasedAt < RELEASE_GRACE_MS
+    const need = gripped ? 1 : s.freeSwing ? FREE_SWING_FACTOR : Infinity
+    if (s.t - this.peak.t > SWING_MEMORY_MS) this.peak = NO_PEAK
+    if (s.t >= this.armedAt && Number.isFinite(need) && speed / need > this.peak.speed) {
+      this.peak = { speed: speed / need, vx, vy, x: s.x, y: s.y, t: s.t }
+    }
+    return this.peak.speed > 0 ? this.peak : null
   }
 
   /** Screen velocity (px/s) over the recent history. */
@@ -133,6 +192,9 @@ export class HandController {
       this.eatSince = null
       this.usedThisGrab = s.engaged
       this.prevEngaged = s.engaged
+      this.armedAt = s.t + ARM_DELAY_MS
+      this.fired = false
+      this.peak = NO_PEAK
     }
 
     const frame: ControllerFrame = {
@@ -146,6 +208,7 @@ export class HandController {
     const rising = s.engaged && !this.prevEngaged
     const falling = !s.engaged && this.prevEngaged
     if (rising) this.usedThisGrab = false
+    if (falling) this.releasedAt = s.t
     this.prevEngaged = s.engaged
     if (!weapon || !s.tracked) {
       if (weapon?.use === 'beam') frame.actions.push({ type: 'beam', on: false, origin: cam.pos, dir: v3(0, 0, -1) })
@@ -157,30 +220,38 @@ export class HandController {
     const targetZ = target.z
 
     switch (weapon.use) {
-      case 'throw':
       case 'summon': {
-        if (falling && !this.usedThisGrab) {
-          this.usedThisGrab = true
-          if (weapon.use === 'summon') {
-            frame.actions.push({ type: 'summon' })
-            break
-          }
-          const upSpeed = -vy / cam.height
-          if (upSpeed < C.throw.minFlickSpeed) {
-            frame.actions.push({ type: 'weak-throw' })
-            break
-          }
+        // Grab the dragon, let go to release it.
+        if (falling && s.t >= this.armedAt && !this.fired) {
+          this.fired = true
+          frame.actions.push({ type: 'summon' })
+        }
+        break
+      }
+      case 'throw': {
+        if (this.fired) break
+        // Swing up (towards the opponent): it flies at the swing's fastest moment —
+        // when the hand starts slowing down, or when you let go, whichever comes first.
+        const rv = this.recentVelocity()
+        const up = -rv.vy / cam.height
+        const peak = this.trackSwing(s, up, rv.vx, rv.vy)
+        const strong = peak && peak.speed >= C.throw.minFlickSpeed
+        const slowing = strong && peak && up < peak.speed * 0.6
+        if (strong && peak && (slowing || falling) && s.t >= this.armedAt) {
+          this.fired = true
           const spec = weapon.projectile
           if (!spec) break
           // Extend the flick on screen up to the opponent's height and see how far off it lands.
-          const tParam = vy < 0 ? Math.max(0, (tgt.y - s.y) / vy) : 0
-          const landX = s.x + vx * tParam
+          const tParam = peak.vy < 0 ? Math.max(0, (tgt.y - peak.y) / peak.vy) : 0
+          const landX = peak.x + peak.vx * tParam
           const missPx = Math.max(-cam.width, Math.min(cam.width, landX - tgt.x))
           const missM = missPx * metresPerPixel(cam, Math.max(1, tgt.depth)) * (1 - C.throw.aimAssist)
-          const power = upSpeed / C.throw.idealFlickSpeed
+          const power = peak.speed / C.throw.idealFlickSpeed
           const aimPoint = add(target, v3(missM, (Math.max(0.6, Math.min(1.5, power)) - 1) * C.throw.powerVerticalError, 0))
           const speed = spec.speed * Math.max(0.75, Math.min(1.3, power))
           frame.actions.push({ type: 'throw', velocity: aimVelocity(handWorld, aimPoint, speed, spec.gravity), power })
+        } else if (falling && s.t >= this.armedAt && !strong) {
+          frame.actions.push({ type: 'weak-throw' })
         }
         break
       }
@@ -213,15 +284,21 @@ export class HandController {
         break
       }
       case 'slam': {
-        if (s.engaged && !this.usedThisGrab && vy / cam.height > C.slam.minSpeed) {
-          this.usedThisGrab = true
-          frame.actions.push({ type: 'slam', laneX: pointAtTargetDepth(cam, s.x, tgt.y, targetZ).x })
+        if (this.fired) break
+        const rv = this.recentVelocity()
+        const peak = this.trackSwing(s, rv.vy / cam.height, rv.vx, rv.vy)
+        if (peak && peak.speed >= C.slam.minSpeed) {
+          this.fired = true
+          frame.actions.push({ type: 'slam', laneX: pointAtTargetDepth(cam, peak.x, tgt.y, targetZ).x })
         }
         break
       }
       case 'slash': {
-        if (s.engaged && !this.usedThisGrab && Math.abs(vx) / cam.width > C.slash.minSpeed && weapon.projectile) {
-          this.usedThisGrab = true
+        if (this.fired || !weapon.projectile) break
+        const rv = this.recentVelocity()
+        const peak = this.trackSwing(s, Math.abs(rv.vx) / cam.width, rv.vx, rv.vy)
+        if (peak && peak.speed >= C.slash.minSpeed) {
+          this.fired = true
           const base = pointAtTargetDepth(cam, s.x, tgt.y, targetZ)
           const n = C.slash.waves
           const velocities: Vec3[] = []

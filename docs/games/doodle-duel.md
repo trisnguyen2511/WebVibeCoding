@@ -53,6 +53,10 @@ xem trước 3D ở sảnh.
 4. Nhìn đối thủ vẽ bùa trên không (lộ ý định) → kịp vẽ khiên, đưa khiên vào vòng đỏ báo chỗ đòn tới.
 5. **Combo:** trúng liên tiếp mà không bị trúng → +10% sát thương mỗi nấc (tối đa +30%, tia laser không cộng);
    bị trúng là mất combo, 7s không trúng thì combo tắt. Phản đòn / KO có chậm hình (hit-stop) ngắn.
+6. **Hồi chiêu vẽ:** món vừa hiện ra trong tay thì phải chờ mới vẽ món mới (tấn công 2s, khiên 1.5s, đồ ăn 3s,
+   triệu hồi 4s; tăng tốc giảm một nửa) — dùng món đang cầm thay vì vẽ liên tục.
+7. **Vung dễ:** vũ khí ném/đập/cào nhận cú vung mạnh nhất trong ~0.3s, không cần thả tay; tay xòe vung cũng được
+   (camera). Món mới hiện ra có 0.28s "khoá" để cú nắm chốt nét vẽ không ném nhầm.
 
 ## Goal & fail state
 Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
@@ -64,9 +68,9 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
 
-## Balance (bot vs người đứng im, trung vị 24 seed, có combo)
-Dễ ~65s · Thường ~30s · Khó ~21s · Ác Mộng ~13s (người chơi biết đỡ/đánh sẽ lâu hơn nhiều — đỡ được
-một đòn là cắt combo của máy). Trước khi có combo: 70 / 36 / 24 / 16s.
+## Balance (bot vs người đứng im, trung vị 40 seed, có combo + hồi chiêu vẽ)
+Dễ ~68s · Thường ~36s · Khó ~25s · Ác Mộng ~18s (người chơi biết đỡ/đánh sẽ lâu hơn nhiều — đỡ được
+một đòn là cắt combo của máy). Trước khi có hồi chiêu: 65 / 30 / 21 / 13s.
 
 ## Out of scope / later phases
 - **Phase 2 — Nhiều người:** mỗi người 1 điện thoại, phòng QR + WebRTC, host chạy engine, snapshot ~15Hz.

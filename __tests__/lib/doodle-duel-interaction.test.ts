@@ -2,7 +2,7 @@ import { makeCamera, screenToWorld, worldToScreen } from '@/lib/games/doodle-due
 import { DUEL_CONFIG } from '@/lib/games/doodle-duel/config'
 import * as eng from '@/lib/games/doodle-duel/engine'
 import * as hm from '@/lib/games/doodle-duel/hand-model'
-import { HandAction, HandController, HandSample, handDistance } from '@/lib/games/doodle-duel/interaction'
+import { ARM_DELAY_MS, HandAction, HandController, HandSample, handDistance } from '@/lib/games/doodle-duel/interaction'
 import { v3 } from '@/lib/games/doodle-duel/vec'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
 
@@ -17,7 +17,7 @@ function play(weaponId: string, path: [number, number, boolean][], start = 0): {
   // Hand appears relaxed (not engaged) so the weapon is "fresh".
   ctl.update({ t: start, x: 200, y: 600, depth: 0.5, engaged: false, tracked: true }, { cam, weapon, target })
   path.forEach(([x, y, engaged], i) => {
-    const s: HandSample = { t: start + 16 * (i + 1), x, y, depth: 0.5, engaged, tracked: true }
+    const s: HandSample = { t: start + ARM_DELAY_MS + 16 * (i + 1), x, y, depth: 0.5, engaged, tracked: true }
     actions.push(...ctl.update(s, { cam, weapon, target }).actions)
   })
   return { actions, ctl }
@@ -78,12 +78,43 @@ describe('doodle-duel hand controller', () => {
     expect(actions.map((a) => a.type)).toEqual(['weak-throw'])
   })
 
-  it('a weapon that was still grabbed when it appeared needs a fresh grab', () => {
+  it('a weapon cannot be swung in the first moment after it appears', () => {
     const ctl = new HandController()
     const weapon = getWeapon('dart')
     ctl.update({ t: 0, x: 200, y: 700, depth: 0.5, engaged: true, tracked: true }, { cam, weapon, target })
     const out = ctl.update({ t: 16, x: 200, y: 300, depth: 0.5, engaged: false, tracked: true }, { cam, weapon, target })
     expect(out.actions).toHaveLength(0)
+  })
+
+  it('still holding the fist that finished the drawing: just swing — no need to let go and grab again', () => {
+    const ctl = new HandController()
+    const weapon = getWeapon('flip-flop')
+    const actions: HandAction[] = []
+    const feed = (t: number, y: number, engaged: boolean) =>
+      actions.push(...ctl.update({ t, x: tgt.x, y, depth: 0.5, engaged, tracked: true }, { cam, weapon, target }).actions)
+    for (let t = 0; t <= 400; t += 33) feed(t, 700, true) // fist held from the ✊ that finished the drawing
+    // Swing up and stop, fist still closed (camera ~30 fps).
+    const ys = [690, 620, 520, 430, 380, 370, 368, 368]
+    ys.forEach((y, i) => feed(433 + i * 33, y, true))
+    expect(actions.filter((a) => a.type === 'throw')).toHaveLength(1)
+  })
+
+  it('camera: an open-hand swing throws too, but slow repositioning does not', () => {
+    const run = (ys: number[], dt: number) => {
+      const ctl = new HandController()
+      const weapon = getWeapon('fireball')
+      const out: HandAction[] = []
+      ctl.update({ t: 0, x: tgt.x, y: 700, depth: 0.5, engaged: false, tracked: true, freeSwing: true }, { cam, weapon, target })
+      ys.forEach((y, i) => out.push(...ctl.update({ t: 400 + i * dt, x: tgt.x, y, depth: 0.5, engaged: false, tracked: true, freeSwing: true }, { cam, weapon, target }).actions))
+      return out.filter((a) => a.type === 'throw')
+    }
+    expect(run([700, 600, 480, 380, 340, 335, 335], 33)).toHaveLength(1)
+    expect(run([700, 680, 660, 640, 620, 600, 580, 560, 540, 520], 60)).toHaveLength(0)
+  })
+
+  it('touch: a hovering mouse (no press) never throws', () => {
+    const path = line([tgt.x, 700], [tgt.x, 300], 5, false)
+    expect(play('fireball', path).actions.filter((a) => a.type === 'throw')).toHaveLength(0)
   })
 
   it('gun fires once per pinch (rising edge)', () => {
@@ -231,7 +262,8 @@ describe('doodle-duel gesture → engine (end to end)', () => {
     for (let i = 1; i <= 6; i++) path.push([tgt.x, 700 - i * 50, true])
     path.push([tgt.x, 390, false])
     path.forEach(([x, y, engaged], i) => {
-      const f = ctl.update({ t: i * 16, x, y, depth: 0.5, engaged, tracked: true }, { cam, weapon, target: b.body })
+      const t = i === 0 ? 0 : ARM_DELAY_MS + i * 16
+      const f = ctl.update({ t, x, y, depth: 0.5, engaged, tracked: true }, { cam, weapon, target: b.body })
       eng.setHand(s, 'p', f.handWorld, f.handVel)
       for (const a of f.actions) if (a.type === 'throw') eng.throwHeld(s, 'p', a.velocity, a.power)
     })

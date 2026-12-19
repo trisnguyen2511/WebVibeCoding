@@ -81,7 +81,7 @@ export const WEAPONS: Weapon[] = [
   // ── Attack ────────────────────────────────────────────────
   {
     id: 'fireball', name: 'Quả Cầu Lửa', emoji: '🔥', glyph: 'circle', category: 'attack', use: 'throw', weight: 10,
-    howTo: 'Nắm tay, vung về phía đối thủ rồi xòe tay',
+    howTo: 'Nắm tay (hoặc giữ nguyên tay) vung mạnh về phía đối thủ',
     projectile: { damage: 15, speed: 15, gravity: 0.15, radius: 0.2 },
   },
   {
@@ -101,12 +101,12 @@ export const WEAPONS: Weapon[] = [
   },
   {
     id: 'thunder-hammer', name: 'Búa Thần Sấm', emoji: '🔨', glyph: 'bolt', category: 'attack', use: 'slam', weight: 6,
-    howTo: 'Nắm tay, giơ lên rồi đập mạnh xuống — sóng chạy dưới đất',
+    howTo: 'Vung mạnh tay xuống — sóng chạy dưới đất',
     ground: { damage: 16, speed: 8, laneWidth: 1.1, onHit: { id: 'stun', durationMs: 1200 } },
   },
   {
     id: 'claws', name: 'Vuốt Người Sói', emoji: '🐺', glyph: 'w', category: 'attack', use: 'slash', weight: 6,
-    howTo: 'Nắm tay, cào ngang thật nhanh',
+    howTo: 'Quét tay ngang thật nhanh',
     projectile: { damage: 7, speed: 20, gravity: 0, radius: 0.18 },
   },
   {

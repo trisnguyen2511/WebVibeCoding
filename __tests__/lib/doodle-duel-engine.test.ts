@@ -40,6 +40,7 @@ function give(s: GameState, id: string, weaponId: string, quality = 0.6): GameEv
   const f = getFighter(s, id)
   if (!f) throw new Error('no fighter')
   f.cards[0] = { weaponId, readyAt: 0 }
+  f.drawReadyAt = 0
   return castSpell(s, id, 0, quality)
 }
 
