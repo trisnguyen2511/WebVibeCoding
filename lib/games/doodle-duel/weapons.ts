@@ -60,6 +60,8 @@ export interface ShieldSpec {
   autoReflect?: boolean
   /** Magnet: a thrown item that hits it sticks — and is now in YOUR hand to throw back. */
   catch?: boolean
+  /** Quạt Mo: stops ground waves at any height, and a block while fanning (swinging) costs no hit. */
+  sweep?: boolean
 }
 
 export interface Weapon {
@@ -160,6 +162,16 @@ export const WEAPONS: Weapon[] = [
     projectile: { damage: 10, speed: 13, gravity: 0.4, radius: 0.24, onHit: { id: 'soaked', durationMs: 6000 } },
   },
   {
+    id: 'coconut', name: 'Trái Dừa', emoji: '🥥', glyph: 'line-v', category: 'attack', use: 'throw', weight: 5,
+    howTo: 'Ném vồng lên — nặng, rơi nhanh, trúng là choáng một chút',
+    projectile: { damage: 22, speed: 11, gravity: 1, radius: 0.17, onHit: { id: 'stun', durationMs: 900 } },
+  },
+  {
+    id: 'kite', name: 'Diều Sáo', emoji: '🪁', glyph: 'triangle', category: 'attack', use: 'throw', weight: 5,
+    howTo: 'Thả diều: bay chậm nhưng tự bám theo đối thủ — khó né, phải đỡ hoặc bắn rơi',
+    projectile: { damage: 14, speed: 7, gravity: 0, radius: 0.22, homing: 3.2 },
+  },
+  {
     id: 'slingshot', name: 'Ná Thun', emoji: '🪀', glyph: 'v', category: 'attack', use: 'bow', weight: 6,
     howTo: 'Kéo ná như kéo cung — viên sỏi xuyên qua khiên (khiên mất 1 lần đỡ)',
     projectile: { damage: 15, speed: 32, gravity: 0.2, radius: 0.08, pierce: 0.6 },
@@ -190,6 +202,12 @@ export const WEAPONS: Weapon[] = [
     id: 'magnet', name: 'Nam Châm', emoji: '🧲', glyph: 'heart', category: 'defense', use: 'shield', weight: 5,
     howTo: 'Hút dính đồ bị ném tới — món đó nằm luôn trong tay bạn, ném trả!',
     shield: { durationMs: 6000, radius: 0.16, charges: 1, catch: true },
+  },
+
+  {
+    id: 'palm-fan', name: 'Quạt Mo', emoji: '🍃', glyph: 's', category: 'defense', use: 'shield', weight: 6,
+    howTo: 'Quạt to chặn cả sóng đất ở mọi độ cao. Phẩy quạt đúng lúc đòn tới thì không mất lượt đỡ',
+    shield: { durationMs: 5000, radius: 0.2, charges: 2, sweep: true },
   },
 
   // ── Support ───────────────────────────────────────────────

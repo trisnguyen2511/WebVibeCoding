@@ -83,23 +83,27 @@ describe('doodle-duel bosses', () => {
 
   it('the new phase re-deals cards from its deck', () => {
     const deck = BOSS_BY_ID['paper-dragon'].phases[1].deck ?? {}
-    let inDeck = 0
-    let total = 0
-    for (let seed = 1; seed <= 20; seed++) {
-      const s = createGame({ seed, hazardsEnabled: false, boss: { fighterId: 'b', phases: bossRules(BOSS_BY_ID['paper-dragon']) } }, [
-        { id: 'p', name: 'P', avatar: '', team: 0, isBot: false },
-        { id: 'b', name: 'B', avatar: '', team: 1, isBot: true, maxHp: 100 },
-      ])
-      step(s, COUNTDOWN_MS)
-      boss(s).hp = 50
-      step(s, 16)
-      for (const c of boss(s).cards) {
-        total++
-        if (c.weaponId in deck) inDeck++
+    // Share of the boss's hand that is in the phase deck, with the boss rules and without.
+    const share = (withBoss: boolean) => {
+      let inDeck = 0
+      let total = 0
+      for (let seed = 1; seed <= 40; seed++) {
+        const s = createGame({ seed, hazardsEnabled: false, boss: withBoss ? { fighterId: 'b', phases: bossRules(BOSS_BY_ID['paper-dragon']) } : undefined }, [
+          { id: 'p', name: 'P', avatar: '', team: 0, isBot: false },
+          { id: 'b', name: 'B', avatar: '', team: 1, isBot: true, maxHp: 100 },
+        ])
+        step(s, COUNTDOWN_MS)
+        boss(s).hp = 50
+        step(s, 16)
+        for (const c of boss(s).cards) {
+          total++
+          if (c.weaponId in deck) inDeck++
+        }
       }
+      return inDeck / total
     }
-    // 4 of 26 weapons would be ~15% by chance; glyph de-duplication in a hand caps how many can show at once.
-    expect(inDeck / total).toBeGreaterThan(0.25)
+    // Glyph de-duplication in a hand caps how many deck cards can show at once, so compare with chance.
+    expect(share(true)).toBeGreaterThan(share(false) * 1.6)
   })
 
   it('a phase skipped by a big hit is reached on the following step', () => {
