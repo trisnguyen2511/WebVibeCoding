@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 53,
+    date: '2026-12-20',
+    title: '🎄 Sự kiện mùa',
+    emoji: '🎄',
+    items: [
+      'Sảnh có thẻ sự kiện theo mùa, đếm ngược số ngày còn lại. Đang diễn ra: 🎄 Mùa Giáng Sinh (15–31/12) — đấu ở Đêm Noel, Cầu Tuyết / Tường Băng / Ca Cao ra gấp 3.',
+      'Bấm 👑 Trùm mùa để chọn nhanh trùm của sự kiện (Giáng Sinh: ❄️ Nữ Hoàng Tuyết).',
+      'Sắp tới: 🧧 Tết Nguyên Đán (20/1–25/2, có lân múa) và 🌕 Trung Thu (tháng 9, Đèn Ông Sao & Thỏ Ngọc).',
+    ],
+  },
+  {
     version: 52,
     date: '2026-12-20',
     title: '😈 Trùm chế độ Ác Mộng',

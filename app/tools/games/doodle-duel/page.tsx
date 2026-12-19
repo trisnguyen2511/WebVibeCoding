@@ -6,6 +6,7 @@ import { GlyphPreview } from '@/components/games/doodle-duel/glyph-preview'
 import { WhatsNew } from '@/components/games/doodle-duel/whats-new'
 import { AchievementBoard } from '@/components/games/doodle-duel/achievement-board'
 import { PlayerCardButton } from '@/components/games/doodle-duel/player-card'
+import { SeasonEvent, eventDaysLeft, eventFor } from '@/lib/games/doodle-duel/events'
 import { ACHIEVEMENT_BY_ID, PROFILE_KEY, Profile, emptyProfile, parseProfile } from '@/lib/games/doodle-duel/achievements'
 import { AIM_KEY, DRILL_KEY, DRILL_MS, DrillKind, DrillRecord, emptyDrillRecord, parseDrillRecord, recordAim, recordDrill } from '@/lib/games/doodle-duel/drill'
 import type { BattleMode, BattleSettings, BossMatchSession, DailyMatchSession, DrillSession, HandSensitivity, NetSession, TowerFloorSession } from '@/components/games/doodle-duel/battle'
@@ -276,6 +277,35 @@ export default function DoodleDuelPage() {
   }
 
   const start = async () => launch(await prepare(), null)
+
+  // ── Sự kiện mùa ──
+  const [season, setSeason] = useState<SeasonEvent | null>(null)
+  useEffect(() => setSeason(eventFor(new Date())), [])
+  const startEvent = async (e: SeasonEvent) => {
+    const p = await prepare()
+    setSession({
+      key: Date.now(),
+      stream: p.stream,
+      mirrored: p.mirrored,
+      net: null,
+      settings: {
+        mode: s.mode === 'practice' ? 'normal' : s.mode,
+        hazards: s.hazards || e.hazards,
+        useHand: !!p.stream,
+        useGyro: p.gyro,
+        sound: s.sound,
+        music: s.music !== false,
+        glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
+        arena: e.arena,
+        lens: p.lens,
+        sensitivity: s.sensitivity,
+        notice: p.notice,
+        leftHanded: s.leftHanded,
+        gifts: s.gifts !== false,
+        rules: e.rules,
+      },
+    })
+  }
 
   // ── Leo Tháp ──
   const [towerMode, setTowerMode] = useState(false)
@@ -839,6 +869,43 @@ export default function DoodleDuelPage() {
           <span className="text-sm text-muted">▶</span>
         </button>
         </div>
+
+        {season && (
+          <section className="rounded-2xl border border-accent/60 bg-gradient-to-br from-accent/25 via-surface to-surface p-3 shadow-[0_0_30px_rgba(124,58,237,0.25)]">
+            <div className="flex items-center gap-3">
+              <span className="text-4xl">{season.emoji}</span>
+              <span className="min-w-0 flex-1">
+                <span className="flex items-baseline gap-2">
+                  <span className="font-display text-sm font-bold text-fg">Sự kiện: {season.name}</span>
+                  <span className="font-mono text-[10px] text-accent-soft">còn {eventDaysLeft(season, new Date())} ngày</span>
+                </span>
+                <span className="block text-[11px] leading-snug text-muted">{season.blurb}</span>
+              </span>
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <button
+                onClick={() => startEvent(season)}
+                disabled={starting}
+                className="rounded-xl bg-accent py-2 text-xs font-bold text-white transition active:scale-[0.98] disabled:opacity-60"
+              >
+                {starting ? 'Đang mở camera…' : `⚔️ Đấu sự kiện · ${modes.find((m) => m.id === (s.mode === 'practice' ? 'normal' : s.mode))?.name ?? ''}`}
+              </button>
+              <button
+                onClick={() => {
+                  setBossPick(season.boss)
+                  setDailyMode(false)
+                  setTowerMode(false)
+                  setRushMode(false)
+                  setDrillMode(false)
+                  setOnline(false)
+                }}
+                className="rounded-xl border border-accent/50 py-2 text-xs font-semibold text-accent-soft"
+              >
+                👑 Trùm mùa: {BOSS_BY_ID[season.boss].avatar} {BOSS_BY_ID[season.boss].name}
+              </button>
+            </div>
+          </section>
+        )}
 
         {quests && <QuestBoard state={quests} />}
 
