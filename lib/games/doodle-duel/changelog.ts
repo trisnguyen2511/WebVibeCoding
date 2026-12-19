@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 5,
+    date: '2026-12-20',
+    title: 'Đấu với bạn bè (online)',
+    emoji: '👥',
+    items: [
+      'Mỗi người một điện thoại: tạo phòng → bạn quét QR / nhập mã 5 ký tự là vào.',
+      'Kết nối trực tiếp P2P (WebRTC) giữa hai máy; mạng khó thì tự chuyển qua máy chủ.',
+      'Hai bên đều đứng như người thật — cùng kích thước, cùng luật hồi chiêu; thấy bạn đang vẽ gì trên không.',
+      'Đối thủ là phù thuỷ đội mũ, có huy hiệu P2P + độ trễ (ms), đấu lại một chạm.',
+    ],
+  },
+  {
     version: 4,
     date: '2026-12-19',
     title: 'Hồi chiêu vẽ & vung vũ khí dễ hơn',

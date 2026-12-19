@@ -50,6 +50,19 @@ import { setMuted, sfx, vibrate } from '@/lib/games/doodle-duel/sfx'
 import { AIR_DRAWING_GAP_MS, AIR_MAX_DRAWING_MS, DRAWING_GAP_MS, MAX_DRAWING_MS, StrokeCollector } from '@/lib/games/doodle-duel/stroke'
 import { Vec3, add, sub, v3 } from '@/lib/games/doodle-duel/vec'
 import { CATEGORY_LABEL, WeaponCategory, getWeapon } from '@/lib/games/doodle-duel/weapons'
+import {
+  NetAction,
+  NetMessage,
+  PlayerCard,
+  SNAPSHOT_HZ,
+  applyNetAction,
+  applyRemoteHand,
+  eventsForGuest,
+  keepLocalHand,
+  mirrorAction,
+  mirrorState,
+} from '@/lib/games/doodle-duel/netcode'
+import type { LinkStatus, PeerLink } from '@/lib/games/p2p'
 import { GlyphPreview } from './glyph-preview'
 import { OPPONENT_ID, OpponentLook, PLAYER_ID, Runtime, createRuntime, spawnBurst } from './scene/runtime'
 import { WEAPON_COLOR } from './scene/weapon-models'
@@ -79,12 +92,24 @@ export interface BattleSettings {
   notice: string | null
 }
 
+/** A multiplayer match: the host runs the game, the guest mirrors it. */
+export interface NetSession {
+  role: 'host' | 'guest'
+  link: PeerLink<NetMessage>
+  seed: number
+  hazards: boolean
+  me: PlayerCard
+  rival: PlayerCard
+}
+
 interface BattleProps {
   settings: BattleSettings
   stream: MediaStream | null
   mirrored: boolean
   onExit: () => void
   onRematch: () => void
+  /** Set for a match against a friend on another phone. */
+  net?: NetSession | null
 }
 
 const ME = PLAYER_ID
@@ -241,7 +266,7 @@ function lookFor(mode: BattleMode): OpponentLook {
   return mode === 'practice' ? 'dummy' : DIFFICULTIES[mode].look
 }
 
-export function Battle({ settings, stream, mirrored, onExit, onRematch }: BattleProps) {
+export function Battle({ settings, stream, mirrored, onExit, onRematch, net = null }: BattleProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const inkRef = useRef<HTMLCanvasElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -280,6 +305,17 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
   const lastZapRef = useRef(0)
   const handSeenRef = useRef(false)
   const tickRef = useRef<(dtMs: number, now: number) => void>(() => {})
+  // Multiplayer plumbing.
+  const netInboxRef = useRef<NetMessage[]>([])
+  const netOutEventsRef = useRef<GameEvent[]>([])
+  const lastSnapSentRef = useRef(0)
+  const lastHandSentRef = useRef(0)
+  const sentIntentRef = useRef<string | null>(null)
+  const [netStatus, setNetStatus] = useState<LinkStatus | null>(net ? net.link.status : null)
+  const [rivalWantsRematch, setRivalWantsRematch] = useState(false)
+  const [askedRematch, setAskedRematch] = useState(false)
+  const isHost = net?.role === 'host'
+  const isGuest = net?.role === 'guest'
 
   const [hud, setHud] = useState<Hud | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
@@ -323,24 +359,65 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
   // ── create the match ───────────────────────────────────────
   useEffect(() => {
     setMuted(!settings.sound)
-    const practice = settings.mode === 'practice'
-    const spec = practice ? null : DIFFICULTIES[settings.mode as Difficulty]
-    const state = createGame({ seed: (Date.now() & 0x7fffffff) | 0, hazardsEnabled: settings.hazards }, [
-      { id: ME, name: 'Bạn', avatar: '🫵', team: 0, isBot: false },
-      practice
-        ? { id: OPP, name: 'Bù Nhìn Tập Đánh', avatar: '🎃', team: 1, isBot: true, maxHp: 300 }
-        : { id: OPP, name: spec?.botName ?? 'Bot', avatar: spec?.avatar ?? '🤖', team: 1, isBot: true, maxHp: spec?.maxHp },
-    ])
-    const rt = createRuntime(state, lookFor(settings.mode))
+    const practice = settings.mode === 'practice' && !net
+    const spec = practice || net ? null : DIFFICULTIES[settings.mode as Difficulty]
+    let state: GameState
+    if (net) {
+      // Both phones build the same match from the host's point of view; the guest then turns it around.
+      const host = net.role === 'host' ? net.me : net.rival
+      const guest = net.role === 'host' ? net.rival : net.me
+      const hostView = createGame({ seed: net.seed, hazardsEnabled: net.hazards, pvp: true }, [
+        { id: ME, name: host.name, avatar: host.avatar, team: 0, isBot: false },
+        { id: OPP, name: guest.name, avatar: guest.avatar, team: 1, isBot: false },
+      ])
+      state = net.role === 'host' ? hostView : mirrorState(hostView)
+    } else {
+      state = createGame({ seed: (Date.now() & 0x7fffffff) | 0, hazardsEnabled: settings.hazards }, [
+        { id: ME, name: 'Bạn', avatar: '🫵', team: 0, isBot: false },
+        practice
+          ? { id: OPP, name: 'Bù Nhìn Tập Đánh', avatar: '🎃', team: 1, isBot: true, maxHp: 300 }
+          : { id: OPP, name: spec?.botName ?? 'Bot', avatar: spec?.avatar ?? '🤖', team: 1, isBot: true, maxHp: spec?.maxHp },
+      ])
+    }
+    const rt = createRuntime(state, net ? 'rival' : lookFor(settings.mode))
     rt.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     rtRef.current = rt
-    botRef.current = practice ? null : new BotBrain(OPP, settings.mode as Difficulty)
+    botRef.current = practice || net ? null : new BotBrain(OPP, settings.mode as Difficulty)
     controllerRef.current = new HandController()
     collectorRef.current = new StrokeCollector()
+    netInboxRef.current = []
+    netOutEventsRef.current = []
+    sentIntentRef.current = null
+    setRivalWantsRematch(false)
+    setAskedRematch(false)
     setHud(snapshot(rt, null))
     setResult(null)
     if (settings.notice) pushToast(settings.notice, 'info')
-  }, [settings, pushToast])
+  }, [settings, pushToast, net])
+
+  // ── multiplayer link ───────────────────────────────────────
+  useEffect(() => {
+    if (!net) return
+    const offMsg = net.link.onMessage((m) => {
+      if (m.t === 'rematch') setRivalWantsRematch(true)
+      else if (m.t === 'leave') setNetStatus('closed')
+      else netInboxRef.current.push(m)
+    })
+    const offStatus = net.link.onStatus((st) => {
+      setNetStatus(st)
+      if (st === 'lost') pushToast('📡 Mạng chập chờn — đang chờ đối thủ…', 'bad', 'netlost')
+    })
+    setNetStatus(net.link.status)
+    return () => {
+      offMsg()
+      offStatus()
+    }
+  }, [net, pushToast])
+
+  /** Guest: send something you did to the host (the host's game is the real one). */
+  const sendAct = useCallback((action: NetAction) => {
+    net?.link.send({ t: 'act', action })
+  }, [net])
 
   // ── camera (hidden — only used to track the hand) ──────────
   useEffect(() => {
@@ -415,6 +492,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
 
   // ── engine events → sound, FX, text ────────────────────────
   const handleEvents = useCallback((events: GameEvent[], now: number) => {
+    if (net?.role === 'host') netOutEventsRef.current.push(...eventsForGuest(events))
     const rt = rtRef.current
     const opp = getFighter(rt.state, OPP)
     const me = getFighter(rt.state, ME)
@@ -597,7 +675,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
           break
       }
     }
-  }, [floatAt, pushToast, glove.ink])
+  }, [floatAt, pushToast, glove.ink, net])
 
   // ── a finished drawing → recognise → weapon in hand ────────
   const finishDrawing = useCallback((points: StrokePoint[], now: number) => {
@@ -631,7 +709,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
     const res = recognize(points, candidates)
     if (!res.glyph) {
       inkFlashRef.current = { points, ok: false, born: now }
-      handleEvents([recordFizzle(state, ME)], now)
+      if (net?.role === 'guest') sendAct({ a: 'fizzle' })
+      else handleEvents([recordFizzle(state, ME)], now)
       sfx.fizzle()
       pushToast('🤔 Không nhận ra — vẽ giống hình trên lá bài nhé', 'bad')
       return
@@ -640,7 +719,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
     if (!slot) return
     const weapon = getWeapon(me.cards[slot.i].weaponId)
     inkFlashRef.current = { points, ok: true, born: now }
-    handleEvents(castSpell(state, ME, slot.i, res.quality), now)
+    if (net?.role === 'guest') sendAct({ a: 'cast', slot: slot.i, quality: res.quality })
+    else handleEvents(castSpell(state, ME, slot.i, res.quality), now)
     const pct = Math.round(res.quality * 100)
     if (isPerfectDraw(res.quality)) {
       pushToast(`✨ HOÀN HẢO ${pct}% · ${weapon.emoji} ${weapon.name} · lá bài quay lại nhanh x2`, 'good')
@@ -648,11 +728,30 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
       const grade = pct >= 60 ? 'Đẹp' : pct >= 35 ? 'Tạm' : 'Xấu hoắc'
       pushToast(`${weapon.emoji} ${weapon.name} · nét ${pct}% ${grade}`, 'good')
     }
-  }, [handleEvents, pushToast])
+  }, [handleEvents, pushToast, net, sendAct])
 
   // ── apply a gesture action to the engine ───────────────────
   const applyAction = useCallback((a: HandAction, now: number) => {
     const state = rtRef.current.state
+    if (net?.role === 'guest') {
+      // The guest's game is a mirror: actions go to the host, results come back as events.
+      if (a.type === 'weak-throw') pushToast('↗️ Vung nhanh, dứt khoát về phía đối thủ để ném', 'info', 'weak')
+      else if (a.type === 'throw') {
+        sendAct({ a: 'throw', velocity: a.velocity, power: a.power })
+        if (a.power > 1.15) pushToast('💪 Cú ném cực mạnh!', 'good', 'power')
+      } else if (a.type === 'shot') sendAct({ a: 'shot', velocity: a.velocity })
+      else if (a.type === 'bow') sendAct({ a: 'bow', velocity: a.velocity, charge: a.charge })
+      else if (a.type === 'slam') {
+        sendAct({ a: 'slam', laneX: a.laneX })
+        rtRef.current.shakeUntil = now + 250
+      } else if (a.type === 'slash') sendAct({ a: 'slash', velocities: a.velocities })
+      else if (a.type === 'beam') {
+        sendAct({ a: 'beam', on: a.on, origin: a.origin, dir: a.dir })
+        setBeam(state, ME, a.on, a.origin, a.dir)
+      } else if (a.type === 'eat') sendAct({ a: 'eat' })
+      else if (a.type === 'summon') sendAct({ a: 'summon' })
+      return
+    }
     let ev: GameEvent[] = []
     switch (a.type) {
       case 'throw':
@@ -686,7 +785,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
         break
     }
     if (ev.length) handleEvents(ev, now)
-  }, [handleEvents, pushToast])
+  }, [handleEvents, pushToast, net, sendAct])
 
   // ── live guess of the drawing in progress (for the cards) ──
   const liveMatch = (): Hud['match'] => {
@@ -702,9 +801,47 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
     return slot ? { slot: slot.i, quality: res.quality } : null
   }
 
+  // ── multiplayer: send our side of the game ─────────────────
+  const syncNet = (now: number) => {
+    if (!net) return
+    const rt = rtRef.current
+    const link = net.link
+    if (net.role === 'host') {
+      const out = netOutEventsRef.current.splice(0)
+      if (out.length) link.send({ t: 'events', events: out })
+      const hz = link.status === 'relay' ? SNAPSHOT_HZ.relay : SNAPSHOT_HZ.direct
+      if (now - lastSnapSentRef.current >= 1000 / hz) {
+        lastSnapSentRef.current = now
+        link.send({ t: 'snap', state: mirrorState(rt.state) }, { fast: true, key: 'snap' })
+      }
+    } else {
+      const me = getFighter(rt.state, ME)
+      const every = link.status === 'relay' ? 130 : 33
+      if (me && now - lastHandSentRef.current >= every) {
+        lastHandSentRef.current = now
+        link.send({ t: 'hand', pos: me.hand, vel: me.handVel }, { fast: true, key: 'hand' })
+      }
+    }
+  }
+
   // ── the per-frame tick (called from the 3D scene) ──────────
   tickRef.current = (dt: number, now: number) => {
     const rt = rtRef.current
+    // 0. Multiplayer: take in what the other phone sent.
+    if (net) {
+      const inbox = netInboxRef.current.splice(0)
+      for (const m of inbox) {
+        if (net.role === 'host') {
+          if (m.t === 'act') {
+            const ev = applyNetAction(rt.state, OPP, mirrorAction(m.action))
+            if (ev.length) handleEvents(ev, now)
+          } else if (m.t === 'hand') applyRemoteHand(rt.state, OPP, m.pos, m.vel)
+        } else if (m.t === 'snap') {
+          keepLocalHand(m.state, rt.state, ME)
+          rt.state = m.state
+        } else if (m.t === 'events') handleEvents(m.events, now)
+      }
+    }
     const state = rt.state
     const me = getFighter(state, ME)
     const opp = getFighter(state, OPP)
@@ -934,7 +1071,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
     const simDt = now < slowUntilRef.current ? dt * HIT_STOP_SCALE : dt
     const events = step(state, simDt)
     if (botRef.current) events.push(...botRef.current.update(state, simDt))
-    if (events.length) handleEvents(events, now)
+    // The guest only predicts motion between snapshots; what happened comes from the host.
+    if (events.length && !isGuest) handleEvents(events, now)
+    if (net) syncNet(now)
     if (state.phase === 'countdown') {
       const cd = Math.ceil((state.countdownEndsAt - state.time) / 1000)
       if (cd !== lastCountdownRef.current) {
@@ -949,7 +1088,17 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
     // 7. HUD at 10 Hz.
     if (now - lastHudRef.current > 100) {
       lastHudRef.current = now
-      setHud(snapshot(rt, liveMatch(), camHandRef.current.display ? airPenRef.current.pose : null))
+      const match = liveMatch()
+      setHud(snapshot(rt, match, camHandRef.current.display ? airPenRef.current.pose : null))
+      if (net) {
+        // Show the other player what you're drawing (like the bot's telegraph).
+        const wid = match && state.phase === 'fight' ? me.cards[match.slot]?.weaponId ?? null : null
+        if (wid !== sentIntentRef.current) {
+          sentIntentRef.current = wid
+          if (isGuest) sendAct({ a: 'intent', weaponId: wid })
+          else applyNetAction(state, ME, { a: 'intent', weaponId: wid })
+        }
+      }
     }
   }
 
@@ -1085,8 +1234,20 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
   }
 
   const dropWeapon = () => {
+    if (isGuest) sendAct({ a: 'drop' })
     dropHeld(rtRef.current.state, ME)
     controllerRef.current.reset()
+  }
+
+  const leave = () => {
+    net?.link.send({ t: 'leave' })
+    onExit()
+  }
+  const askRematch = () => {
+    if (isGuest) {
+      net?.link.send({ t: 'rematch' })
+      setAskedRematch(true)
+    } else onRematch()
   }
 
   const askGyroPermission = async () => {
@@ -1149,7 +1310,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
           <div className="pointer-events-none absolute inset-x-0 top-0 z-20 p-3" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
             <div className="flex items-center gap-2">
               <button
-                onClick={onExit}
+                onClick={leave}
                 onPointerDown={(e) => e.stopPropagation()}
                 className="pointer-events-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-black/50 text-sm backdrop-blur-md transition hover:border-accent-soft"
                 aria-label="Thoát"
@@ -1158,6 +1319,18 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
               </button>
               <FighterBar f={hud.opp} />
             </div>
+            {net && netStatus && (
+              <div className="mt-1.5 flex justify-center">
+                <span
+                  className={`rounded-full border px-2 py-0.5 font-mono text-[10px] backdrop-blur-md ${
+                    netStatus === 'open' ? 'border-emerald-400/40 bg-black/50 text-emerald-300' : netStatus === 'relay' ? 'border-amber-300/40 bg-black/50 text-amber-200' : 'border-red-400/50 bg-black/60 text-red-300'
+                  }`}
+                >
+                  {netStatus === 'open' ? '🟢 P2P' : netStatus === 'relay' ? '🟡 Relay' : netStatus === 'lost' ? '🔴 Mất kết nối…' : '⚪ Đã ngắt'}
+                  {net.link.rttMs !== null && (netStatus === 'open' || netStatus === 'relay') && ` · ${net.link.rttMs}ms`}
+                </span>
+              </div>
+            )}
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               {oppIntent && (
                 <span className="flex items-center gap-1.5 rounded-full border border-accent-soft/50 bg-accent/30 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md">
@@ -1363,6 +1536,18 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
         </div>
       )}
 
+      {/* ── Friend left mid-match ── */}
+      {net && netStatus === 'closed' && !result && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 p-5 backdrop-blur-sm" onPointerDown={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-sm animate-pop-in rounded-3xl border border-border bg-[#0F0F1A]/95 p-6 text-center">
+            <div className="text-5xl">🔌</div>
+            <h2 className="mt-2 font-display text-xl font-bold">Đối thủ đã rời phòng</h2>
+            <p className="mt-1 text-sm text-white/60">Kết nối giữa hai máy đã ngắt.</p>
+            <button onClick={onExit} className="mt-4 w-full rounded-xl bg-accent py-2.5 text-sm font-bold">Về sảnh</button>
+          </div>
+        </div>
+      )}
+
       {/* ── Result ── */}
       {result && (
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 p-5 backdrop-blur-sm" onPointerDown={(e) => e.stopPropagation()}>
@@ -1370,7 +1555,13 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
             <div className="text-6xl">{result === 'win' ? '🏆' : '💀'}</div>
             <h2 className="mt-2 font-display text-2xl font-bold">{result === 'win' ? 'CHIẾN THẮNG!' : 'THUA RỒI…'}</h2>
             <p className="mt-1 text-sm text-white/60">
-              {result === 'win' ? (isPractice ? 'Bù nhìn đã gục ngã 🎃' : `Bạn đã hạ ${hud?.opp.name}`) : `${hud?.opp.name} quá mạnh — thử lại nhé!`}
+              {result === 'win'
+                ? isPractice && !net
+                  ? 'Bù nhìn đã gục ngã 🎃'
+                  : `Bạn đã hạ ${hud?.opp.name}`
+                : net
+                  ? `${hud?.opp.name} thắng ván này — phục thù không?`
+                  : `${hud?.opp.name} quá mạnh — thử lại nhé!`}
             </p>
             {meStats && (
               <div className="mt-4 grid grid-cols-2 gap-2 text-left">
@@ -1383,9 +1574,17 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch }: Battle
               </div>
             )}
             <div className="mt-5 grid grid-cols-2 gap-2">
-              <button onClick={onExit} className="rounded-xl border border-white/15 bg-white/5 py-2.5 text-sm font-semibold">Về sảnh</button>
-              <button onClick={onRematch} className="rounded-xl bg-accent py-2.5 text-sm font-bold shadow-[0_0_24px_rgba(124,58,237,0.6)]">Chơi lại ⚔️</button>
+              <button onClick={leave} className="rounded-xl border border-white/15 bg-white/5 py-2.5 text-sm font-semibold">Về sảnh</button>
+              <button
+                onClick={askRematch}
+                disabled={askedRematch}
+                className="rounded-xl bg-accent py-2.5 text-sm font-bold shadow-[0_0_24px_rgba(124,58,237,0.6)] disabled:opacity-60"
+              >
+                {askedRematch ? 'Chờ chủ phòng…' : isHost && rivalWantsRematch ? 'Đấu lại ngay ⚔️' : 'Chơi lại ⚔️'}
+              </button>
             </div>
+            {isHost && rivalWantsRematch && <p className="mt-2 text-xs text-accent-soft">🔁 {hud?.opp.name} muốn đấu lại!</p>}
+            {net && netStatus === 'closed' && <p className="mt-2 text-xs text-white/60">Đối thủ đã rời phòng.</p>}
           </div>
         </div>
       )}

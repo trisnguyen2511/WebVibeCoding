@@ -4,7 +4,9 @@ import dynamic from 'next/dynamic'
 import { ToolShell } from '@/components/tool-shell'
 import { GlyphPreview } from '@/components/games/doodle-duel/glyph-preview'
 import { WhatsNew } from '@/components/games/doodle-duel/whats-new'
-import type { BattleMode, BattleSettings, HandSensitivity } from '@/components/games/doodle-duel/battle'
+import type { BattleMode, BattleSettings, HandSensitivity, NetSession } from '@/components/games/doodle-duel/battle'
+import { OnlinePanel, useOnlineRoom } from '@/components/games/doodle-duel/online-room'
+import type { PlayerCard } from '@/lib/games/doodle-duel/netcode'
 import { CameraOption, LensChoice, openHandCamera, probeCameras } from '@/components/games/doodle-duel/camera'
 import { DIFFICULTIES, DIFFICULTY_ORDER } from '@/lib/games/doodle-duel/bot'
 import { DEFAULT_GLOVE, GLOVES, GloveId, getGlove, isGloveId } from '@/lib/games/doodle-duel/gloves'
@@ -34,6 +36,8 @@ interface LobbySettings {
   sensitivity: HandSensitivity
   /** A specific camera the player picked (deviceId), or null for automatic. */
   cameraId: string | null
+  /** Name shown to friends in online matches. */
+  name: string
 }
 
 const DEFAULTS: LobbySettings = {
@@ -46,6 +50,7 @@ const DEFAULTS: LobbySettings = {
   lens: 'normal',
   sensitivity: 'mid',
   cameraId: null,
+  name: '',
 }
 
 const SENSITIVITY_LABEL: Record<HandSensitivity, string> = { low: 'Thấp', mid: 'Vừa', high: 'Cao' }
@@ -55,6 +60,16 @@ interface Session {
   settings: BattleSettings
   stream: MediaStream | null
   mirrored: boolean
+  net: NetSession | null
+}
+
+/** Camera + sensors opened from a tap, ready to start a match with. */
+interface Prepared {
+  stream: MediaStream | null
+  mirrored: boolean
+  lens: LensChoice
+  notice: string | null
+  gyro: boolean
 }
 
 interface DeviceOrientationEventiOS {
@@ -114,7 +129,7 @@ export default function DoodleDuelPage() {
 
   const stopStream = (stream: MediaStream | null) => stream?.getTracks().forEach((t) => t.stop())
 
-  const start = async () => {
+  const prepare = async (): Promise<Prepared> => {
     sfx.unlock()
     setError(null)
     setStarting(true)
@@ -144,22 +159,71 @@ export default function DoodleDuelPage() {
       }
     }
     setStarting(false)
+    return { stream, mirrored, lens, notice, gyro }
+  }
+
+  const launch = (p: Prepared, net: NetSession | null) => {
     setSession({
       key: Date.now(),
-      stream,
-      mirrored,
+      stream: p.stream,
+      mirrored: p.mirrored,
+      net,
       settings: {
         mode: s.mode,
-        hazards: s.hazards,
-        useHand: !!stream,
-        useGyro: gyro,
+        hazards: net ? net.hazards : s.hazards,
+        useHand: !!p.stream,
+        useGyro: p.gyro,
         sound: s.sound,
         glove: s.glove,
-        lens,
+        lens: p.lens,
         sensitivity: s.sensitivity,
-        notice,
+        notice: p.notice,
       },
     })
+  }
+
+  const start = async () => launch(await prepare(), null)
+
+  // ── online ──
+  const [online, setOnline] = useState(false)
+  const [guestReady, setGuestReady] = useState(false)
+  const [roomFromUrl, setRoomFromUrl] = useState<string | null>(null)
+  const preparedRef = useRef<Prepared | null>(null)
+  const me: PlayerCard = { name: s.name.trim() || 'Phù thuỷ', avatar: getGlove(s.glove).emoji, glove: s.glove }
+  const roomRef = useRef<ReturnType<typeof useOnlineRoom>['room']>(null)
+  const netFor = (seed: number, hazards: boolean): NetSession | null => {
+    const room = roomRef.current
+    return room && room.rival ? { role: room.role, link: room.link, seed, hazards, me, rival: room.rival } : null
+  }
+  const onHostStart = (seed: number, hazards: boolean) => {
+    // Guest: the host started (or restarted) the match.
+    setSession((cur) => {
+      if (cur?.net) return { ...cur, key: Date.now(), net: { ...cur.net, seed, hazards }, settings: { ...cur.settings, hazards } }
+      return cur
+    })
+    if (!sessionRef.current) {
+      const net = netFor(seed, hazards)
+      if (net) launch(preparedRef.current ?? { stream: null, mirrored: false, lens: 'normal', notice: null, gyro: false }, net)
+    }
+  }
+  const onlineRoomHook = useOnlineRoom(me, onHostStart)
+  roomRef.current = onlineRoomHook.room
+  const sessionRef = useRef<Session | null>(null)
+  sessionRef.current = session
+
+  const hostStart = async () => {
+    const room = onlineRoomHook.room
+    if (!room?.rival) return
+    const p = await prepare()
+    const seed = (Math.random() * 0x7fffffff) | 0
+    room.link.send({ t: 'start', seed, hazards: s.hazards })
+    const net = netFor(seed, s.hazards)
+    if (net) launch(p, net)
+  }
+  const guestGetReady = async () => {
+    preparedRef.current = await prepare()
+    setGuestReady(true)
+    onlineRoomHook.sendReady()
   }
 
   const exit = useCallback(() => {
@@ -167,11 +231,33 @@ export default function DoodleDuelPage() {
       stopStream(cur?.stream ?? null)
       return null
     })
-  }, [])
+    setGuestReady(false)
+    preparedRef.current = null
+    onlineRoomHook.resetReady()
+  }, [onlineRoomHook])
 
   const rematch = useCallback(() => {
-    setSession((cur) => (cur ? { ...cur, key: Date.now(), settings: { ...cur.settings } } : cur))
+    setSession((cur) => {
+      if (!cur) return cur
+      if (cur.net) {
+        // Host: a fresh match for both phones.
+        const seed = (Math.random() * 0x7fffffff) | 0
+        cur.net.link.send({ t: 'start', seed, hazards: cur.net.hazards })
+        return { ...cur, key: Date.now(), net: { ...cur.net, seed } }
+      }
+      return { ...cur, key: Date.now(), settings: { ...cur.settings } }
+    })
   }, [])
+
+  // ?room=CODE (from a friend's QR / link): open the online panel and join.
+  const { join } = onlineRoomHook
+  useEffect(() => {
+    const code = new URLSearchParams(window.location.search).get('room')
+    if (!code) return
+    setOnline(true)
+    setRoomFromUrl(code)
+    join(code)
+  }, [join])
 
   // Release the camera if the user navigates away mid-battle.
   const streamRef = useRef<MediaStream | null>(null)
@@ -188,6 +274,7 @@ export default function DoodleDuelPage() {
           mirrored={session.mirrored}
           onExit={exit}
           onRematch={rematch}
+          net={session.net}
         />
       </ToolShell>
     )
@@ -229,11 +316,14 @@ export default function DoodleDuelPage() {
           <h3 className="mb-2 font-display text-sm font-semibold text-fg">Chọn đối thủ</h3>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {modes.map((m) => {
-              const active = s.mode === m.id
+              const active = s.mode === m.id && !online
               return (
                 <button
                   key={m.id}
-                  onClick={() => update({ mode: m.id })}
+                  onClick={() => {
+                    update({ mode: m.id })
+                    setOnline(false)
+                  }}
                   className={`rounded-2xl border p-3 text-left transition-all ${
                     active ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
                   } ${m.id === 'practice' ? 'col-span-2 sm:col-span-1' : ''}`}
@@ -245,9 +335,36 @@ export default function DoodleDuelPage() {
               )
             })}
           </div>
-          <div className="mt-2 rounded-2xl border border-dashed border-border p-3 text-xs text-muted">
-            👥 <b className="text-fg">Nhiều người chơi</b> (mỗi người một điện thoại, vào phòng bằng QR) — sắp ra mắt ở giai đoạn 2.
-          </div>
+          <button
+            onClick={() => setOnline(true)}
+            className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
+              online ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
+            }`}
+          >
+            <span className="text-3xl">👥</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-semibold text-fg">Đấu với bạn bè</span>
+              <span className={`block text-[11px] ${online ? 'text-accent-soft' : 'text-muted'}`}>Mỗi người một điện thoại · vào phòng bằng mã / QR</span>
+            </span>
+            <span className="rounded-full bg-accent px-2 py-0.5 font-mono text-[9px] font-bold text-white">MỚI</span>
+          </button>
+          {online && (
+            <div className="mt-2">
+              <OnlinePanel
+                room={onlineRoomHook.room}
+                me={{ ...me, name: s.name }}
+                onName={(name) => update({ name })}
+                onCreate={onlineRoomHook.create}
+                onJoin={onlineRoomHook.join}
+                onLeave={() => {
+                  onlineRoomHook.leave()
+                  setGuestReady(false)
+                }}
+                ready={guestReady}
+                initialCode={roomFromUrl}
+              />
+            </div>
+          )}
         </section>
 
         {/* Gloves */}
@@ -448,13 +565,43 @@ export default function DoodleDuelPage() {
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/85 p-3 backdrop-blur-md" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
         <div className="mx-auto max-w-4xl">
           {error && <p className="mb-2 text-center text-xs text-accent-soft">{error}</p>}
-          <button
-            onClick={start}
-            disabled={starting}
-            className="w-full rounded-2xl bg-accent py-3.5 font-display text-base font-bold text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
-          >
-            {starting ? 'Đang mở camera…' : `⚔️ VÀO TRẬN — ${modes.find((m) => m.id === s.mode)?.name ?? ''}`}
-          </button>
+          {online ? (
+            (() => {
+              const room = onlineRoomHook.room
+              const connected = !!room?.rival && (room.status === 'open' || room.status === 'relay')
+              const label = starting
+                ? 'Đang mở camera…'
+                : !room
+                  ? '👥 Tạo hoặc vào phòng ở trên'
+                  : !connected
+                    ? '⏳ Đang chờ đối thủ…'
+                    : room.role === 'host'
+                      ? room.rivalReady
+                        ? `⚔️ BẮT ĐẦU — đấu với ${room.rival?.name}`
+                        : `⏳ Chờ ${room.rival?.name} sẵn sàng…`
+                      : guestReady
+                        ? '✅ Đã sẵn sàng — chờ chủ phòng bắt đầu'
+                        : '✋ SẴN SÀNG'
+              const can = !starting && connected && (room?.role === 'host' ? room.rivalReady : !guestReady)
+              return (
+                <button
+                  onClick={room?.role === 'host' ? hostStart : guestGetReady}
+                  disabled={!can}
+                  className="w-full rounded-2xl bg-accent py-3.5 font-display text-base font-bold text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
+                >
+                  {label}
+                </button>
+              )
+            })()
+          ) : (
+            <button
+              onClick={start}
+              disabled={starting}
+              className="w-full rounded-2xl bg-accent py-3.5 font-display text-base font-bold text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
+            >
+              {starting ? 'Đang mở camera…' : `⚔️ VÀO TRẬN — ${modes.find((m) => m.id === s.mode)?.name ?? ''}`}
+            </button>
+          )}
         </div>
       </div>
     </ToolShell>
