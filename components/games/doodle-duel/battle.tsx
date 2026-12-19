@@ -207,6 +207,15 @@ interface BattleProps {
 }
 
 /** Tập Đỡ Đòn: the lobby's best, and where the score goes (returns true for a new best). */
+/** What floats up when a summoned creature is knocked out. */
+const CREATURE_DOWN: Record<string, string> = {
+  'lucky-cat': '💥 Mèo chạy mất!',
+  'cat-fortune': '💥 Mèo chạy mất!',
+  hornets: '💥 Ong tan đàn!',
+  'tho-ngoc': '💥 Thỏ về cung trăng!',
+  'ong-gia-noel': '💥 Ông già Noel bay mất!',
+}
+
 export interface DrillSession {
   /** shield = Tập Đỡ Đòn (you defend), aim = Tập Bắn Bia (you attack a shield-holding dummy). */
   kind: DrillKind
@@ -1146,7 +1155,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
         case 'creature-down':
           spawnBurst(rt, e.pos, '#FBBF24', now, { count: 34, speed: 3 })
-          floatAt(e.weaponId === 'lucky-cat' || e.weaponId === 'cat-fortune' ? '💥 Mèo chạy mất!' : e.weaponId === 'hornets' ? '💥 Ong tan đàn!' : '💥 Rồng rụng!', e.pos, '#FBBF24', 22)
+          floatAt(CREATURE_DOWN[e.weaponId] ?? '💥 Rồng rụng!', e.pos, '#FBBF24', 22)
           break
         case 'beam-hit':
           if (e.targetId === ME) {

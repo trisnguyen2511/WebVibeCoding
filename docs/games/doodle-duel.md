@@ -196,6 +196,12 @@ Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất
 
 - `hazards.ts` id `sky-lanterns` (9 s, máy chậm ×1,1, vẽ hỏng +3%). UI DOM trong `battle.tsx`: 6 đèn bay lên lần lượt (5,5 s/lượt, lệch 0,9 s), chạm để thả; tôn trọng `prefers-reduced-motion` (đèn đứng yên). Có trong bể phân tâm của mutator `trung-thu` và sự kiện Trung Thu.
 
+## Gói Giáng Sinh v55
+
+- 🍭 **Kẹo Gậy** (`keo-gay`, glyph line-v, attack): 6 dmg, tốc độ 20, choáng 0.6s. Sim: 13.0 dmg/lượt vẽ (≈1.2× trung vị, móng vuốt 14.5).
+- 🎅 **Ông Già Noel** (`ong-gia-noel`, glyph heart, summon): 16 máu, sống 9s, ném hộp quà 5 dmg mỗi 1.6s. Sim trước khi giãn nhịp (1.2s) là 20.9 dmg/lượt (1.93×); nhịp 1.6s đưa về cùng tầm Thỏ Ngọc (18.9).
+- Sự kiện Giáng Sinh tăng trọng số 2 món này ×3.
+
 ## Cân bằng v43 (sát thương/lượt vẽ, 120 trận máy-máy: Khó, Thường, Ác Mộng)
 Trung vị món tấn công ≈ 10. Kính Laser 20.4 (≈2×; bot ngắm tia gần như hoàn hảo và ít giơ khiên) → beamDps 9→7: 16.8.
 Cầu Lửa 6.5 → tốc độ 15→17: 7.2–7.6. Thấp nhưng giữ nguyên vì có hiệu ứng bù: Mắm Tôm 3.9 (thối), Bóng Nước 3.2 (ướt),

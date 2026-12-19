@@ -138,6 +138,7 @@ function weaponStat(w: Weapon): string | null {
   if (w.projectile?.pierce) return `${w.projectile.damage} dmg · xuyên khiên`
   if (w.projectile?.onHit?.id === 'soaked') return `${w.projectile.damage} dmg · ướt sũng`
   if (w.projectile?.onHit?.id === 'chill') return `${w.projectile.damage} dmg · lạnh cóng`
+  if (w.projectile?.onHit?.id === 'stun') return `${w.projectile.damage} dmg · choáng ${(w.projectile.onHit.durationMs / 1000).toFixed(1)}s`
   if (w.shield?.chillOnBlock) return `${w.shield.charges} lần đỡ · đóng băng kẻ đánh`
   if (w.shield?.healOnBlock) return `${w.shield.charges} lần đỡ · +${w.shield.healOnBlock} mỗi lần`
   if (w.creature?.guardHeal) return `+${w.creature.guardHeal} máu / ${w.creature.fireEveryMs / 1000}s · ${w.creature.lifeMs / 1000}s`

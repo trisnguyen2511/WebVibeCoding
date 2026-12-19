@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 55,
+    date: '2026-12-20',
+    title: '🎅 Gói Giáng Sinh',
+    emoji: '🎅',
+    items: [
+      '🍭 Kẹo Gậy (vuốt dọc): chém nhanh 6 sát thương và làm đối thủ choáng 0.6 giây.',
+      '🎅 Ông Già Noel (vẽ trái tim): triệu hồi ông già Noel bay sang ném hộp quà mỗi 1.6 giây (16 máu, 9 giây).',
+      'Trong sự kiện Giáng Sinh, Kẹo Gậy và Ông Già Noel ra gấp 3.',
+    ],
+  },
+  {
     version: 54,
     date: '2026-12-20',
     title: 'Phân tâm mới: 🏮 Thả Đèn Trời',
