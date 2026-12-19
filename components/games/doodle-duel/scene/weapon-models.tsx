@@ -493,6 +493,85 @@ function IceWall({ r, ghost }: { r: number; ghost?: boolean }) {
   )
 }
 
+/** Bánh Chưng: a square green leaf-wrapped cake tied with bamboo strings — used as a shield. */
+function BanhChung({ r, ghost }: { r: number; ghost?: boolean }) {
+  const side = r * 1.55
+  const op = ghost ? 0.45 : 1
+  return (
+    <group>
+      <mesh>
+        <boxGeometry args={[side, side, side * 0.38]} />
+        <meshStandardMaterial color="#15803D" roughness={0.75} transparent={ghost} opacity={op} depthWrite={!ghost} />
+      </mesh>
+      {/* lighter leaf folds on the face */}
+      <mesh position={[0, 0, side * 0.192]}>
+        <planeGeometry args={[side * 0.82, side * 0.82]} />
+        <meshStandardMaterial color="#22C55E" roughness={0.8} transparent opacity={ghost ? 0.3 : 0.55} depthWrite={false} />
+      </mesh>
+      {/* bamboo strings: two each way, wrapping the cake */}
+      {[-0.22, 0.22].map((o) => (
+        <group key={o}>
+          <mesh position={[side * o, 0, 0]}>
+            <boxGeometry args={[side * 0.05, side * 1.02, side * 0.4]} />
+            <meshStandardMaterial color="#FDE68A" roughness={0.6} transparent={ghost} opacity={op} />
+          </mesh>
+          <mesh position={[0, side * o, 0]}>
+            <boxGeometry args={[side * 1.02, side * 0.05, side * 0.4]} />
+            <meshStandardMaterial color="#FDE68A" roughness={0.6} transparent={ghost} opacity={op} />
+          </mesh>
+        </group>
+      ))}
+      <mesh position={[0, 0, -side * 0.21]}>
+        <torusGeometry args={[side * 0.72, 0.006, 4, 4]} />
+        <Glow color="#4ADE80" intensity={1.8} />
+      </mesh>
+    </group>
+  )
+}
+
+/** Bao Lì Xì: a red envelope with a gold flap and a gold coin seal. */
+function LiXi() {
+  const ref = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    if (ref.current) ref.current.rotation.z = Math.sin(clock.elapsedTime * 3) * 0.12
+  })
+  return (
+    <group ref={ref}>
+      <mesh>
+        <boxGeometry args={[0.085, 0.13, 0.008]} />
+        <Mat color="#DC2626" rough={0.45} />
+      </mesh>
+      {/* gold flap (triangle) */}
+      <mesh position={[0, 0.042, 0.005]} rotation={[0, 0, Math.PI]}>
+        <circleGeometry args={[0.05, 3, Math.PI / 2]} />
+        <meshStandardMaterial color="#B91C1C" roughness={0.4} />
+      </mesh>
+      <mesh position={[0, 0.042, 0.0055]} rotation={[0, 0, Math.PI]}>
+        <ringGeometry args={[0.044, 0.05, 3, 1, Math.PI / 2]} />
+        <Glow color="#FDE047" intensity={1.4} />
+      </mesh>
+      <mesh position={[0, 0.012, 0.007]}>
+        <circleGeometry args={[0.018, 20]} />
+        <meshStandardMaterial color="#FACC15" metalness={0.7} roughness={0.25} emissive="#CA8A04" emissiveIntensity={0.4} />
+      </mesh>
+      <mesh position={[0, 0.012, 0.0075]}>
+        <planeGeometry args={[0.007, 0.007]} />
+        <Mat color="#B91C1C" />
+      </mesh>
+      {[-1, 1].map((sx) => (
+        <mesh key={sx} position={[sx * 0.025, -0.04, 0.005]}>
+          <circleGeometry args={[0.008, 5]} />
+          <Glow color="#FDE047" intensity={1.2} />
+        </mesh>
+      ))}
+      <mesh>
+        <boxGeometry args={[0.11, 0.155, 0.03]} />
+        <Glow color="#F87171" intensity={1.2} opacity={0.14} />
+      </mesh>
+    </group>
+  )
+}
+
 /** Ca Cao Nóng: a mug of hot cocoa with a marshmallow and steam. */
 function Cocoa() {
   const steam = useRef<THREE.Group>(null)
@@ -1218,6 +1297,10 @@ export function WeaponModel({ weaponId, variant = 'held', shieldRadius = 0.17, l
       return <IceWall r={shieldRadius} ghost={ghost} />
     case 'cocoa':
       return <Cocoa />
+    case 'banh-chung':
+      return <BanhChung r={shieldRadius} ghost={ghost} />
+    case 'li-xi':
+      return <LiXi />
     case 'banh-mi':
       return <BanhMi />
     case 'milk-tea':
@@ -1339,6 +1422,8 @@ export const WEAPON_COLOR: Record<string, string> = {
   snowball: '#A5F3FC',
   'ice-wall': '#7DD3FC',
   cocoa: '#B45309',
+  'banh-chung': '#22C55E',
+  'li-xi': '#DC2626',
   'fire-arrow': '#F97316',
   'steam-bomb': '#FDBA74',
   'storm-hammer': '#38BDF8',

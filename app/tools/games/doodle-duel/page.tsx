@@ -134,6 +134,8 @@ function weaponStat(w: Weapon): string | null {
   if (w.projectile?.onHit?.id === 'soaked') return `${w.projectile.damage} dmg · ướt sũng`
   if (w.projectile?.onHit?.id === 'chill') return `${w.projectile.damage} dmg · lạnh cóng`
   if (w.shield?.chillOnBlock) return `${w.shield.charges} lần đỡ · đóng băng kẻ đánh`
+  if (w.shield?.healOnBlock) return `${w.shield.charges} lần đỡ · +${w.shield.healOnBlock} mỗi lần`
+  if (w.lucky) return 'hên xui: Hợp Thể / +máu / nhanh tay'
   if (w.cleanse) return `+${w.heal ?? 0} · giải hiệu ứng xấu`
   if (w.heal && w.status?.id === 'spicy') return `+${w.heal} · đánh +30%`
   if (w.heal && w.status?.id === 'regen') return `+${w.heal} rồi hồi dần`

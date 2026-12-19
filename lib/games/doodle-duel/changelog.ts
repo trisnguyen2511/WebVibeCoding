@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 35,
+    date: '2026-12-20',
+    title: '🧧 Gói vũ khí Tết',
+    emoji: '🧧',
+    items: [
+      '🧧 Bao Lì Xì (vẽ hình tam giác): đưa lên miệng để mở bao — hên thì ra vũ khí Hợp Thể, lì xì to hồi 20 máu, hoặc tay nhanh như gió; xui thì… toàn tiền âm phủ 🤡.',
+      '🟩 Bánh Chưng (vẽ chữ W): khiên vuông to đỡ được 2 đòn, mỗi lần đỡ được cắn một miếng hồi 5 máu.',
+      'Thử Thách Hôm Nay có luật mới 🧧 Tết Đến Rồi: Lì Xì, Bánh Chưng và Pháo Hoa Tết ra gấp 3.',
+    ],
+  },
+  {
     version: 34,
     date: '2026-12-20',
     title: '👑 Chế độ mới: Đại Chiến Trùm',
