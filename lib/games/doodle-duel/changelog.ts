@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 41,
+    date: '2026-12-20',
+    title: 'Phân tâm mới: 🦁 Múa Lân',
+    emoji: '🦁',
+    items: [
+      'Khi bật Thời tiết & phân tâm, đoàn lân có thể nhảy vào sân, lắc lư qua lại che tầm nhìn trong 8 giây.',
+      'Chạm vào lân để 🧧 lì xì — lân cúi chào rồi đi ngay.',
+      'Luật ngày 🧧 Tết Đến Rồi giờ có cả múa lân. Pháo hoa ở Phố Tết tròn và sáng hơn.',
+    ],
+  },
+  {
     version: 40,
     date: '2026-12-20',
     title: '📖 Sổ tay sưu tầm',

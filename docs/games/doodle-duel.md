@@ -146,6 +146,11 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 điểm. Lưu `doodle-duel-trainer-v1` (lần vẽ, nhận ra, cao nhất, tổng, hoàn hảo). Sao: ★ TB ≥ 55% (≥3 lần), ★★ có
 Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất ×2 + phần còn lại, không lặp liền nhau.
 
+## Múa Lân (v41)
+Hazard `lion-dance` (8s): lớp DOM trong `battle.tsx` lắc qua lại (CSS keyframes; `prefers-reduced-motion` thì đứng yên),
+chạm để đuổi đi. Bot chậm ×1.1. Luật ngày `tet` bật hazard và chỉ dùng múa lân. Luyện tập có `?hazard=<id>` để thử một
+hazard lặp lại.
+
 ## Sổ tay sưu tầm (v40)
 Sảnh đọc `profile.weapons` (đếm theo lượt vẽ, gồm cả id Hợp Thể) để ghi ×N / làm mờ món chưa vẽ và ẩn tên công thức chưa mở.
 `distinctFusions` + thành tựu `fuse-all`. Món Hợp Thể không tính vào `arsenal`.
