@@ -15,7 +15,9 @@ import {
   throwHeld,
 } from '@/lib/games/doodle-duel/engine'
 import { v3 } from '@/lib/games/doodle-duel/vec'
-import { WEAPONS, getWeapon } from '@/lib/games/doodle-duel/weapons'
+import { WEAPONS, fusionOf, getWeapon } from '@/lib/games/doodle-duel/weapons'
+import { BOSS_BY_ID, bossRules } from '@/lib/games/doodle-duel/boss'
+import { BotBrain } from '@/lib/games/doodle-duel/bot'
 
 function newGame(): GameState {
   const s = createGame({ seed: 11, hazardsEnabled: false }, [
@@ -103,5 +105,35 @@ describe('doodle-duel winter pack', () => {
     expect(hasStatus(s, p, 'chill') || hasStatus(s, p, 'soaked') || hasStatus(s, p, 'stink')).toBe(false)
     expect(hasStatus(s, p, 'haste')).toBe(true)
     expect(p.hp).toBeGreaterThan(50)
+  })
+
+  it('bow + snowball fuse into the ice arrow, water gun + snowball into the ice gun', () => {
+    expect(fusionOf('bow', 'snowball')).toBe('ice-arrow')
+    expect(fusionOf('snowball', 'water-gun')).toBe('ice-gun')
+    const s = newGame()
+    give(s, 'p', 'bow')
+    f(s, 'p').cards[1] = { weaponId: 'snowball', readyAt: 0 }
+    f(s, 'p').drawReadyAt = 0
+    const ev = castSpell(s, 'p', 1, 0.7)
+    expect(ev.some((e) => e.type === 'fused' && e.weaponId === 'ice-arrow')).toBe(true)
+    expect(getWeapon('ice-arrow').projectile?.onHit?.id).toBe('chill')
+  })
+
+  it('the Snow Queen fights in the snow and chills you', () => {
+    const b = BOSS_BY_ID['snow-queen']
+    expect(b.arena).toBe('noel')
+    let chilled = 0
+    for (let seed = 1; seed <= 4 && chilled === 0; seed++) {
+      const s = createGame({ seed, hazardsEnabled: false, boss: { fighterId: 'b', phases: bossRules(b) } }, [
+        { id: 'p', name: 'P', avatar: '', team: 0, isBot: false, maxHp: 1000 },
+        { id: 'b', name: b.name, avatar: b.avatar, team: 1, isBot: true, maxHp: b.maxHp },
+      ])
+      step(s, COUNTDOWN_MS)
+      const brain = new BotBrain('b', b.phases[0].brain)
+      for (let t = 0; t < 60000 && s.phase !== 'over'; t += 50) {
+        for (const e of [...step(s, 50), ...brain.update(s, 50)]) if (e.type === 'status' && e.status === 'chill' && e.fighterId === 'p') chilled++
+      }
+    }
+    expect(chilled).toBeGreaterThan(0)
   })
 })

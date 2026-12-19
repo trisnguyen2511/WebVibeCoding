@@ -32,9 +32,10 @@ const LOOKS: Record<OpponentLook, LookSpec> = {
   proctor: { robe: '#1e3a5f', trim: '#e5e7eb', skin: '#e8c39e', eyes: new THREE.Color(0.4, 2.2, 3) },
   dragon: { robe: '#dc2626', trim: '#facc15', skin: '#ef4444', eyes: new THREE.Color(0.05, 0.05, 0.05) },
   alchemist: { robe: '#065f46', trim: '#a3e635', skin: '#d6b48c', eyes: new THREE.Color(0.6, 3, 0.8) },
+  snowqueen: { robe: '#0c4a6e', trim: '#a5f3fc', skin: '#e0f2fe', eyes: new THREE.Color(0.5, 2.4, 3.2) },
 }
 
-const BOSS_LOOKS: OpponentLook[] = ['landlady', 'proctor', 'dragon', 'alchemist']
+const BOSS_LOOKS: OpponentLook[] = ['landlady', 'proctor', 'dragon', 'alchemist', 'snowqueen']
 
 function Head({ look, spec }: { look: OpponentLook; spec: LookSpec }) {
   const eyes = (
@@ -199,6 +200,45 @@ function Head({ look, spec }: { look: OpponentLook; spec: LookSpec }) {
           <mesh position={[0, -0.2, 0.22]} rotation={[Math.PI - 0.55, 0, 0]}>
             <coneGeometry args={[0.13, 0.34, 12]} />
             <meshStandardMaterial color="#e4e4e7" roughness={0.95} />
+          </mesh>
+        </group>
+      )
+    case 'snowqueen':
+      return (
+        <group>
+          <mesh>
+            <sphereGeometry args={[0.26, 20, 16]} />
+            <meshStandardMaterial color={spec.skin} roughness={0.35} />
+          </mesh>
+          {/* Long white hair falling behind */}
+          <mesh position={[0, 0.02, -0.06]} scale={[1.08, 1.12, 1]}>
+            <sphereGeometry args={[0.27, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.62]} />
+            <meshStandardMaterial color="#f8fafc" roughness={0.6} />
+          </mesh>
+          <mesh position={[0, -0.22, -0.14]} scale={[1, 1.4, 0.5]}>
+            <sphereGeometry args={[0.24, 14, 10]} />
+            <meshStandardMaterial color="#f1f5f9" roughness={0.6} />
+          </mesh>
+          {/* Ice crown */}
+          {Array.from({ length: 7 }, (_, i) => {
+            const a = Math.PI * (0.15 + (i / 6) * 0.7)
+            const tall = i === 3 ? 0.24 : i % 2 ? 0.12 : 0.17
+            return (
+              <mesh key={i} position={[Math.cos(a) * 0.2, 0.25 + tall / 2, Math.sin(a) * 0.1]}>
+                <coneGeometry args={[0.03, tall, 5]} />
+                <meshStandardMaterial color="#a5f3fc" emissive="#38bdf8" emissiveIntensity={1.4} toneMapped={false} roughness={0.1} />
+              </mesh>
+            )
+          })}
+          <mesh position={[0, 0.25, 0.02]} rotation={[Math.PI / 2 - 0.25, 0, 0]}>
+            <torusGeometry args={[0.2, 0.018, 6, 24]} />
+            <meshStandardMaterial color="#e0f2fe" metalness={0.6} roughness={0.15} />
+          </mesh>
+          {eyes}
+          {/* Frosty blue lips */}
+          <mesh position={[0, -0.11, 0.235]} scale={[1.4, 0.5, 0.6]}>
+            <sphereGeometry args={[0.025, 10, 8]} />
+            <meshStandardMaterial color="#60a5fa" roughness={0.3} />
           </mesh>
         </group>
       )

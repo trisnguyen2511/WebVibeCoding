@@ -1249,6 +1249,29 @@ export function WeaponModel({ weaponId, variant = 'held', shieldRadius = 0.17, l
           <Bow />
         </FusionAura>
       )
+    case 'ice-arrow':
+      return variant === 'flying' ? (
+        <FusionAura a="#A5F3FC" b="#F0F9FF" r={0.06}>
+          <Arrow />
+          <group scale={0.5}>
+            <Snowball />
+          </group>
+        </FusionAura>
+      ) : (
+        <FusionAura a="#A5F3FC" b="#F0F9FF" r={0.16}>
+          <Bow />
+        </FusionAura>
+      )
+    case 'ice-gun':
+      return variant === 'flying' ? (
+        <group scale={0.55}>
+          <Snowball />
+        </group>
+      ) : (
+        <FusionAura a="#38BDF8" b="#F0F9FF" r={0.12}>
+          <WaterGun />
+        </FusionAura>
+      )
     case 'steam-bomb':
       return (
         <FusionAura a="#F97316" b="#38BDF8" r={0.11}>
@@ -1321,4 +1344,6 @@ export const WEAPON_COLOR: Record<string, string> = {
   'storm-hammer': '#38BDF8',
   'magnet-pan': '#F87171',
   'hotpot-deluxe': '#EF4444',
+  'ice-arrow': '#A5F3FC',
+  'ice-gun': '#7DD3FC',
 }

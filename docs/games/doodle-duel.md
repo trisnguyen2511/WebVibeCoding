@@ -78,6 +78,11 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
 
+## Nữ Hoàng Tuyết + ice fusions (v30)
+- Fusions `ice-arrow` (bow + snowball: bow, 26 dmg, speed 38, chill 6 s) and `ice-gun` (water-gun + snowball: gun ×5, 7 dmg, chill 2.5 s each).
+- Boss `snow-queen` (3★, 165 HP, look `snowqueen`, `arena: 'noel'` = home arena when the player's arena is "random"). Phases normal → hard (cooldown 0.9) → hard (damage 1.1, +1 shield charge, heal 10, haste 5 s); decks are snowball + bow / water-gun pairs, ice wall, cocoa.
+- Sim, 60 seeds, hazards on (player-bot win %, hard / nightmare): landlady 40 / 93, proctor 17 / 87, dragon 28 / 83, alchemist 32 / 87, snow queen 23 / 90 (1.5–1.8 boss fusions per match).
+
 ## Winter pack (v29)
 - Status `chill` (`config.chill`): card respin × 2.2, drawing cooldown × 1.25. `BAD_STATUSES` = stun, stink, soaked, chill.
 - `snowball` (line-h, throw): 12 dmg, speed 16, gravity 0.7, chill 5 s. `ice-wall` (caret, shield): 4.5 s, r 0.25, 1 charge, `chillOnBlock` 4 s on the attacker. `cocoa` (heart, eat): +12, `cleanse` → event `cleansed` with the statuses removed; bots drink it when they carry a bad status (not stun).

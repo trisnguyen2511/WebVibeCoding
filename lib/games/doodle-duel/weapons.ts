@@ -307,6 +307,18 @@ export const FUSIONS: FusionWeapon[] = [
     howTo: 'Phở + Lẩu Thái: hồi nhiều máu, 9 giây đánh đau hơn',
     heal: 16, status: { id: 'spicy', durationMs: 9000 },
   },
+  {
+    id: 'ice-arrow', name: 'Mũi Tên Băng', emoji: '🧊', glyph: 'arc', category: 'attack', use: 'bow', weight: 0,
+    fusion: ['bow', 'snowball'],
+    howTo: 'Cung + Cầu Tuyết: mũi tên băng bay cực nhanh, trúng là lạnh cóng 6 giây',
+    projectile: { damage: 26, speed: 38, gravity: 0.15, radius: 0.11, onHit: { id: 'chill', durationMs: 6000 } },
+  },
+  {
+    id: 'ice-gun', name: 'Súng Bắn Băng', emoji: '🌨️', glyph: 'zigzag', category: 'attack', use: 'gun', weight: 0, ammo: 5,
+    fusion: ['water-gun', 'snowball'],
+    howTo: 'Súng Nước + Cầu Tuyết: 5 viên đá băng, mỗi viên làm lạnh cóng 2,5 giây',
+    projectile: { damage: 7, speed: 26, gravity: 0.1, radius: 0.1, onHit: { id: 'chill', durationMs: 2500 } },
+  },
 ]
 
 /** What `held` + `drawn` fuse into (order doesn't matter), or null. */
