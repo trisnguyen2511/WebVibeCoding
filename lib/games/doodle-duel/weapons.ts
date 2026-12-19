@@ -199,7 +199,7 @@ export const WEAPONS: Weapon[] = [
   {
     id: 'keo-gay', name: 'Kẹo Gậy Giáng Sinh', emoji: '🍭', glyph: 'line-v', category: 'attack', use: 'slash', weight: 5,
     howTo: 'Quét tay ngang như vung gậy — trúng là đối thủ choáng vì… ngọt quá',
-    projectile: { damage: 6, speed: 20, gravity: 0, radius: 0.17, onHit: { id: 'stun', durationMs: 600 } },
+    projectile: { damage: 5, speed: 20, gravity: 0, radius: 0.17, onHit: { id: 'stun', durationMs: 600 } },
   },
   {
     id: 'den-ong-sao', name: 'Đèn Ông Sao', emoji: '🌟', glyph: 's', category: 'attack', use: 'throw', weight: 5,

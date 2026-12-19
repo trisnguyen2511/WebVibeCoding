@@ -208,6 +208,12 @@ Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất
 - Lau theo đường tay đi qua (nội suy giữa các khung hình); lưới 10×16 ô, sạch ≥ 60% thì tan hết. Thử nghiệm: 3 lần vuốt ngang là tan.
 - Logic lưới ở `lib/games/doodle-duel/frost.ts`, có test riêng.
 
+## Cân bằng v59 (150 trận máy-máy, mọi món cùng trọng số, Thường/Khó/Ác Mộng)
+
+Trung vị tấn công 9.9, triệu hồi 21. Kẹo Gậy 13.8 (1.40×, cộng choáng) → damage 6→5: 12.1 (1.22×).
+Vuốt Người Sói 14.5 (1.47×) sát ngưỡng — theo dõi. Món hợp thể (Mũi Tên Lửa/Băng, Pháo Lì Xì) cao 2–2.6× là chủ ý (tốn 2 lá).
+Thấp có hiệu ứng bù giữ nguyên như v43 (Cầu Tuyết, Gà, Bóng Nước, Mắm Tôm). Mèo Thần Tài 0 sát thương (ra tiền/buff). Trận trung bình 55s.
+
 ## Cân bằng v43 (sát thương/lượt vẽ, 120 trận máy-máy: Khó, Thường, Ác Mộng)
 Trung vị món tấn công ≈ 10. Kính Laser 20.4 (≈2×; bot ngắm tia gần như hoàn hảo và ít giơ khiên) → beamDps 9→7: 16.8.
 Cầu Lửa 6.5 → tốc độ 15→17: 7.2–7.6. Thấp nhưng giữ nguyên vì có hiệu ứng bù: Mắm Tôm 3.9 (thối), Bóng Nước 3.2 (ướt),
