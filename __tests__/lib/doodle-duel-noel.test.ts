@@ -1,6 +1,6 @@
 import { COUNTDOWN_MS, GameEvent, GameState, aimVelocity, castSpell, createGame, getFighter, hasStatus, slash, step, summon } from '@/lib/games/doodle-duel/engine'
 import { add, v3 } from '@/lib/games/doodle-duel/vec'
-import { WEAPONS, getWeapon } from '@/lib/games/doodle-duel/weapons'
+import { FUSIONS, WEAPONS, fusionOf, getWeapon } from '@/lib/games/doodle-duel/weapons'
 import { SEASON_EVENTS } from '@/lib/games/doodle-duel/events'
 
 function newGame(): GameState {
@@ -59,5 +59,33 @@ describe('doodle-duel Giáng Sinh pack', () => {
     expect(ev.filter((e) => e.type === 'creature-fire').length).toBeGreaterThanOrEqual(4)
     expect(f(s, 'b').hp).toBeLessThan(200)
     expect(s.creatures).toHaveLength(0)
+  })
+
+  it('Ông Già Noel + Cầu Tuyết fuse into Ông Già Tuyết, whose snowballs chill', () => {
+    expect(fusionOf('ong-gia-noel', 'snowball')).toBe('ong-gia-tuyet')
+    expect(fusionOf('snowball', 'ong-gia-noel')).toBe('ong-gia-tuyet')
+    expect(FUSIONS.some((x) => x.id === 'ong-gia-tuyet')).toBe(true)
+    const s = newGame()
+    give(s, 'p', 'ong-gia-tuyet')
+    summon(s, 'p')
+    const ev: GameEvent[] = []
+    let chilled = false
+    for (let t = 0; t < getWeapon('ong-gia-tuyet').creature!.lifeMs + 500; t += 16) {
+      ev.push(...step(s, 16))
+      if (hasStatus(s, f(s, 'b'), 'chill')) chilled = true
+    }
+    expect(ev.some((e) => e.type === 'hit' && e.weaponId === 'ong-gia-tuyet' && e.status === 'chill')).toBe(true)
+    expect(chilled).toBe(true)
+  })
+
+  it('plain creature shots still carry no status', () => {
+    const s = newGame()
+    give(s, 'p', 'ong-gia-noel')
+    summon(s, 'p')
+    const ev: GameEvent[] = []
+    for (let t = 0; t < 6000; t += 16) ev.push(...step(s, 16))
+    const hits = ev.filter((e) => e.type === 'hit' && e.weaponId === 'ong-gia-noel')
+    expect(hits.length).toBeGreaterThan(0)
+    for (const h of hits) if (h.type === 'hit') expect(h.status).toBeNull()
   })
 })

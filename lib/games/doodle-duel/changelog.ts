@@ -12,6 +12,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 61,
+    date: '2026-12-20',
+    title: 'Hợp Thể mới: ☃️ Ông Già Tuyết',
+    emoji: '☃️',
+    items: [
+      'Cầm 🎅 Ông Già Noel rồi vẽ ❄️ Cầu Tuyết (hoặc ngược lại) → ☃️ Ông Già Tuyết: 22 máu, sống 10 giây, ném cầu tuyết 5 sát thương mỗi 1.6 giây.',
+      'Mỗi quả trúng làm đối thủ lạnh cóng 2.5 giây — bài quay chậm, vẽ chậm.',
+    ],
+  },
+  {
     version: 60,
     date: '2026-12-20',
     title: '⛄ Người Tuyết Tập Đánh',

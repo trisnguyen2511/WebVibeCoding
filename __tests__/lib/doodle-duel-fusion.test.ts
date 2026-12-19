@@ -110,7 +110,9 @@ describe('doodle-duel Hợp Thể (fusion)', () => {
         const shot = x.projectile ? x.projectile.damage * (x.use === 'gun' ? x.ammo ?? 1 : 1) : undefined
         // A healing cat's power is everything it can heal.
         const cat = x.creature?.guardHeal ? (x.creature.guardHeal * x.creature.lifeMs) / x.creature.fireEveryMs : undefined
-        return shot ?? cat ?? x.ground?.damage ?? x.heal ?? (x.shield ? x.shield.charges * x.shield.durationMs : 0)
+        // A summon's power is everything it can throw before it leaves.
+        const thrower = x.creature && !x.creature.guardHeal ? (x.creature.fire.damage * x.creature.lifeMs) / x.creature.fireEveryMs : undefined
+        return shot ?? cat ?? thrower ?? x.ground?.damage ?? x.heal ?? (x.shield ? x.shield.charges * x.shield.durationMs : 0)
       }
       expect(power(w.id)).toBeGreaterThan(Math.max(power(w.fusion[0]), power(w.fusion[1])) - 1e-9)
     }

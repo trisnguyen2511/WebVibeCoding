@@ -385,6 +385,12 @@ export const FUSIONS: FusionWeapon[] = [
     howTo: 'Đèn Ông Sao + Pháo Hoa: chiếc đèn lồng to lượn tới, nảy khỏi khiên tới 2 lần',
     projectile: { damage: 22, speed: 10, gravity: 0, radius: 0.24, homing: 5, bounces: 2 },
   },
+  {
+    id: 'ong-gia-tuyet', name: 'Ông Già Tuyết', emoji: '☃️', glyph: 'heart', category: 'summon', use: 'summon', weight: 0,
+    fusion: ['ong-gia-noel', 'snowball'],
+    howTo: 'Ông Già Noel + Cầu Tuyết: ông bay sang ném cầu tuyết, trúng là lạnh cóng',
+    creature: { hp: 22, lifeMs: 10000, fireEveryMs: 1600, fire: { damage: 5, speed: 12, gravity: 0.6, radius: 0.15, onHit: { id: 'chill', durationMs: 2500 } } },
+  },
 ]
 
 /** What `held` + `drawn` fuse into (order doesn't matter), or null. */
