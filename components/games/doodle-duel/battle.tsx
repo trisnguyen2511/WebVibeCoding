@@ -66,6 +66,8 @@ import type { HandFrame, HandTracker } from '@/lib/games/doodle-duel/hand-tracke
 import { HandAction, HandController, HandSample, handDistance } from '@/lib/games/doodle-duel/interaction'
 import { MIN_DRAWING_SIZE, StrokePoint, drawingSize, recognize } from '@/lib/games/doodle-duel/recognizer'
 import { setMuted, sfx, vibrate } from '@/lib/games/doodle-duel/sfx'
+import { MusicPlayer } from '@/lib/games/doodle-duel/music-player'
+import { intensityFor } from '@/lib/games/doodle-duel/music'
 import { AIR_DRAWING_GAP_MS, AIR_MAX_DRAWING_MS, DRAWING_GAP_MS, MAX_DRAWING_MS, StrokeCollector } from '@/lib/games/doodle-duel/stroke'
 import { Vec3, add, sub, v3 } from '@/lib/games/doodle-duel/vec'
 import { CATEGORY_LABEL, WEAPONS, WeaponCategory, getWeapon } from '@/lib/games/doodle-duel/weapons'
@@ -106,6 +108,8 @@ export interface BattleSettings {
   useHand: boolean
   useGyro: boolean
   sound: boolean
+  /** Procedural arena music (only while sound is on). */
+  music: boolean
   glove: GloveId
   /** Lens actually opened (a 0.5× ultra-wide sees the hand smaller). */
   lens: CameraLens
@@ -460,6 +464,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const [cardsShake, setCardsShake] = useState(0)
   const [hurtKey, setHurtKey] = useState(0)
   const [result, setResult] = useState<'win' | 'lose' | null>(null)
+  const musicRef = useRef<MusicPlayer | null>(null)
   const glove = getGlove(settings.glove)
   // Online / daily: from the seed so everyone sees the same place.
   const [arenaId] = useState<ArenaId>(() =>
@@ -566,6 +571,15 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     if (tower) setBanner({ emoji: '🗼', text: tower.title, key: performance.now() })
     if (daily) setBanner({ emoji: '📅', text: daily.title, key: performance.now() })
   }, [settings, pushToast, net, tower, daily])
+
+  // ── arena music: plays while a match is on, fades out at the result ──
+  useEffect(() => {
+    if (!settings.music || !settings.sound || tutorial || result) return
+    const player = musicRef.current ?? (musicRef.current = new MusicPlayer())
+    player.setIntensity(0.25)
+    player.start(arenaId, Math.floor(Math.random() * 0x7fffffff))
+    return () => player.stop()
+  }, [settings.music, settings.sound, tutorial, result, arenaId])
 
   // ── multiplayer link ───────────────────────────────────────
   useEffect(() => {
@@ -1393,6 +1407,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       lastHudRef.current = now
       const match = liveMatch()
       setHud(snapshot(rt, match, camHandRef.current.display ? airPenRef.current.pose : null))
+      const foe = getFighter(state, OPP)
+      if (musicRef.current?.playing && foe) musicRef.current.setIntensity(intensityFor(me.hp / me.maxHp, foe.hp / foe.maxHp))
       if (net) {
         // Show the other player what you're drawing (like the bot's telegraph).
         const wid = match && state.phase === 'fight' ? me.cards[match.slot]?.weaponId ?? null : null

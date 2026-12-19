@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 16,
+    date: '2026-12-20',
+    title: 'Nhạc nền theo đấu trường',
+    emoji: '🎵',
+    items: [
+      'Mỗi sân một giai điệu tự sinh: 🌆 Hoàng hôn lo-fi, 🏮 Chợ đêm rộn ràng, 🏖️ Biển chiều chill, 🌲 Đồi thông sương sớm.',
+      'Mỗi trận một đoạn nhạc khác; trống và bass dồn dập dần khi bạn hoặc đối thủ sắp gục.',
+      'Bật/tắt riêng bằng "🎵 Nhạc nền" trong phần cài đặt (tắt Âm thanh là tắt luôn nhạc).',
+    ],
+  },
+  {
     version: 15,
     date: '2026-12-20',
     title: 'Leo hạng: Đồng → Huyền Thoại',
