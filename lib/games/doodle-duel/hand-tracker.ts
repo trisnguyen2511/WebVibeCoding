@@ -5,6 +5,9 @@
 import type { HandLandmarker } from '@mediapipe/tasks-vision'
 import { classifyPose, HandPose, INDEX_TIP, Landmark } from './hand-pose'
 
+/** Must match the installed @mediapipe/tasks-vision version. */
+const WASM_VERSION = '1.5.0'
+
 const MODEL_URL =
   'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task'
 
@@ -22,8 +25,7 @@ export class HandTracker {
 
   static async create(): Promise<HandTracker> {
     const { FilesetResolver, HandLandmarker } = await import('@mediapipe/tasks-vision')
-    const fileset = await FilesetResolver.forVisionTasks()
-    const make = (delegate: 'GPU' | 'CPU') =>
+    const make = (fileset: Awaited<ReturnType<typeof FilesetResolver.forVisionTasks>>, delegate: 'GPU' | 'CPU') =>
       HandLandmarker.createFromOptions(fileset, {
         baseOptions: { modelAssetPath: MODEL_URL, delegate },
         runningMode: 'VIDEO',
@@ -32,13 +34,22 @@ export class HandTracker {
         minHandPresenceConfidence: 0.5,
         minTrackingConfidence: 0.5,
       })
-    let landmarker: HandLandmarker
-    try {
-      landmarker = await make('GPU')
-    } catch {
-      landmarker = await make('CPU')
+    // MediaPipe's own CDN first, a public npm CDN as fallback; GPU first, CPU as fallback.
+    const sources = [undefined, `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${WASM_VERSION}/wasm`]
+    let lastError: unknown = null
+    for (const base of sources) {
+      try {
+        const fileset = await FilesetResolver.forVisionTasks(base)
+        try {
+          return new HandTracker(await make(fileset, 'GPU'))
+        } catch {
+          return new HandTracker(await make(fileset, 'CPU'))
+        }
+      } catch (e) {
+        lastError = e
+      }
     }
-    return new HandTracker(landmarker)
+    throw lastError instanceof Error ? lastError : new Error('Hand tracker failed to load')
   }
 
   /** Run detection on the current video frame (re-uses the last result if the frame hasn't changed). */

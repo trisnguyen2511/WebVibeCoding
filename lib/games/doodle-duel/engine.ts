@@ -5,6 +5,7 @@
 // exact engine and broadcast snapshots to every phone. The UI only calls
 // `castCard()` when a drawing is recognised and `step()` once per frame.
 
+import { DUEL_CONFIG } from './config'
 import { areConfusable } from './glyphs'
 import { HAZARDS, HAZARD_GAP_MS, HAZARD_IDS, HazardId } from './hazards'
 import {
@@ -18,13 +19,11 @@ import {
   getWeapon,
 } from './weapons'
 
-export const HAND_SIZE = 4
-export const START_HP = 100
-export const COUNTDOWN_MS = 3000
-/** How long a used card slot "spins" before a new card lands in it. */
-export const SPIN_MS = 900
-const FIRST_HAZARD_MS = 12000
-const QUAKE_SHUFFLE_MS = 2200
+const C = DUEL_CONFIG
+export const HAND_SIZE = C.handSize
+export const START_HP = C.startHp
+export const COUNTDOWN_MS = C.countdownMs
+export const SPIN_MS = C.spinMs
 
 // ── Types ─────────────────────────────────────────────────────
 
@@ -188,7 +187,7 @@ export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameS
     projectiles: [],
     hazardsEnabled: opts.hazardsEnabled,
     hazard: null,
-    nextHazardAt: COUNTDOWN_MS + FIRST_HAZARD_MS,
+    nextHazardAt: COUNTDOWN_MS + C.firstHazardMs,
     lastHazard: null,
     lastQuakeShuffle: 0,
     winnerTeam: null,
@@ -267,8 +266,8 @@ export function activeShields(state: GameState, f: Fighter): ActiveShield[] {
 
 function spinDuration(state: GameState, f: Fighter): number {
   let ms = SPIN_MS
-  if (hasStatus(state, f, 'haste')) ms *= 0.5
-  if (hasStatus(state, f, 'web')) ms *= 2.2
+  if (hasStatus(state, f, 'haste')) ms *= C.hasteSpinMultiplier
+  if (hasStatus(state, f, 'web')) ms *= C.webSpinMultiplier
   return ms
 }
 
@@ -284,7 +283,7 @@ export interface CastOptions {
 
 /** Power multiplier for a drawing of the given quality: 0.6× sloppy … 1.2× perfect. */
 export function qualityMultiplier(quality: number): number {
-  return 0.6 + 0.6 * Math.max(0, Math.min(1, quality))
+  return C.qualityPowerMin + C.qualityPowerRange * Math.max(0, Math.min(1, quality))
 }
 
 export function castCard(state: GameState, fighterId: string, slotIndex: number, opts: CastOptions): GameEvent[] {
@@ -322,7 +321,7 @@ export function castCard(state: GameState, fighterId: string, slotIndex: number,
     f.shields.push({
       id: state.nextId++,
       weaponId: weapon.id,
-      until: state.time + weapon.defense.durationMs * (0.8 + 0.4 * quality),
+      until: state.time + weapon.defense.durationMs * (C.shieldDurationMin + C.shieldDurationRange * quality),
       charges: weapon.defense.charges,
     })
     events.push({ type: 'shield-up', fighterId, weaponId: weapon.id })
@@ -344,7 +343,7 @@ function launch(state: GameState, owner: Fighter, target: Fighter, weapon: Weapo
     targetId: target.id,
     launchedAt: state.time,
     arriveAt: state.time + (attack?.travelMs ?? 800),
-    damage: Math.max(1, Math.round(damage * Math.max(0.5, aim))),
+    damage: Math.max(1, Math.round(damage * Math.max(C.minAimDamage, aim))),
     kind: attack?.kind ?? 'melee',
     homing: attack?.homing ?? false,
     onHit: attack?.onHit ?? null,
@@ -363,13 +362,13 @@ function castChicken(state: GameState, f: Fighter, target: Fighter | undefined, 
     attack: { damage, travelMs, kind: 'melee' },
   })
   if (outcome.id === 'peck' && target) {
-    events.push(launch(state, f, target, chickenAttack(15, 750), 15 * power, aim))
+    events.push(launch(state, f, target, chickenAttack(C.chicken.peck.damage, C.chicken.peck.travelMs), C.chicken.peck.damage * power, aim))
   } else if (outcome.id === 'giant' && target) {
-    events.push(launch(state, f, target, chickenAttack(30, 1400), 30 * power, aim))
+    events.push(launch(state, f, target, chickenAttack(C.chicken.giant.damage, C.chicken.giant.travelMs), C.chicken.giant.damage * power, aim))
   } else if (outcome.id === 'egg') {
-    events.push(heal(f, 12))
+    events.push(heal(f, C.chicken.eggHeal))
   } else if (outcome.id === 'betrayal') {
-    events.push(...damageFighter(state, f, f, weapon.id, 8, null))
+    events.push(...damageFighter(state, f, f, weapon.id, C.chicken.betrayalDamage, null))
   }
   return events
 }
@@ -436,7 +435,7 @@ function resolveArrival(state: GameState, p: Projectile): GameEvent[] {
       shield.charges--
       target.stats.blocks++
       if (def.reflect && !p.reflected && owner && isAlive(owner)) {
-        const travel = Math.max(300, (p.arriveAt - p.launchedAt) * 0.7)
+        const travel = Math.max(C.reflectMinTravelMs, (p.arriveAt - p.launchedAt) * C.reflectTravelFactor)
         state.projectiles.push({
           ...p,
           id: state.nextId++,
@@ -479,7 +478,7 @@ function stepHazards(state: GameState): GameEvent[] {
     state.lastQuakeShuffle = 0
     events.push({ type: 'hazard-start', hazard: id })
   }
-  if (state.hazard?.id === 'quake' && state.time - state.lastQuakeShuffle >= QUAKE_SHUFFLE_MS) {
+  if (state.hazard?.id === 'quake' && state.time - state.lastQuakeShuffle >= C.quakeShuffleMs) {
     state.lastQuakeShuffle = state.time
     for (const f of state.fighters) {
       if (!isAlive(f)) continue
@@ -524,4 +523,11 @@ export function step(state: GameState, dtMs: number): GameEvent[] {
 export function setIntent(state: GameState, fighterId: string, intent: Intent | null) {
   const f = getFighter(state, fighterId)
   if (f) f.intent = intent
+}
+
+/** A drawing that was not recognised (or botched by a bot) — counts in stats, nothing else happens. */
+export function recordFizzle(state: GameState, fighterId: string, reason: FizzleReason = 'unrecognized'): GameEvent {
+  const f = getFighter(state, fighterId)
+  if (f) f.stats.fizzles++
+  return { type: 'fizzle', fighterId, reason }
 }

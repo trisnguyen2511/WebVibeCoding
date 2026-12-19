@@ -14,6 +14,7 @@ import {
   isSlotReady,
   random,
   randomRange,
+  recordFizzle,
   setIntent,
 } from './engine'
 import { HAZARDS } from './hazards'
@@ -193,9 +194,8 @@ export class BotBrain {
     const slotIndex = bot.hand.findIndex((s) => s.weaponId === plan.weaponId && isSlotReady(state, s))
     if (slotIndex < 0) return []
     if (plan.misdraw) {
-      bot.stats.fizzles++
       this.idleUntil = state.time + 400
-      return [{ type: 'fizzle', fighterId: bot.id, reason: 'unrecognized' }]
+      return [recordFizzle(state, bot.id)]
     }
     return castCard(state, bot.id, slotIndex, { quality: plan.quality })
   }
