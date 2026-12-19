@@ -10,6 +10,7 @@ import type { BattleMode, BattleSettings, BossMatchSession, DailyMatchSession, H
 import { DailyCard } from '@/components/games/doodle-duel/daily-card'
 import { RankCard } from '@/components/games/doodle-duel/rank-card'
 import { BossCards } from '@/components/games/doodle-duel/boss-cards'
+import { GlyphTrainer } from '@/components/games/doodle-duel/glyph-trainer'
 import { BOSS_BY_ID, BOSS_KEY, BossId, BossRecords, parseBossRecords, recordBoss } from '@/lib/games/doodle-duel/boss'
 import { RANK_KEY, RankState, emptyRank, isRankedMode, parseRank } from '@/lib/games/doodle-duel/rank'
 import { ARENAS, ArenaChoice, isArenaChoice } from '@/lib/games/doodle-duel/arenas'
@@ -398,6 +399,9 @@ export default function DoodleDuelPage() {
     })
   }
 
+  // ── Luyện Vẽ ──
+  const [trainerOpen, setTrainerOpen] = useState(false)
+
   // ── Đấu Trùm ──
   const [bossPick, setBossPick] = useState<BossId | null>(null)
   const [bossRecs, setBossRecs] = useState<BossRecords>({})
@@ -548,6 +552,14 @@ export default function DoodleDuelPage() {
     )
   }
 
+  if (trainerOpen) {
+    return (
+      <ToolShell name="Doodle Duel" icon="🪄" description="Luyện Vẽ">
+        <GlyphTrainer onExit={() => setTrainerOpen(false)} />
+      </ToolShell>
+    )
+  }
+
   if (towerScreen && run) {
     return (
       <ToolShell name="Doodle Duel" icon="🪄" description="Leo Tháp">
@@ -600,7 +612,8 @@ export default function DoodleDuelPage() {
           </div>
         </section>
 
-        {/* Tutorial */}
+        {/* Tutorial + glyph trainer */}
+        <div className="space-y-2">
         <button
           onClick={startTutorial}
           disabled={starting}
@@ -617,6 +630,21 @@ export default function DoodleDuelPage() {
           </span>
           <span className="text-sm text-muted">▶</span>
         </button>
+        <button
+          onClick={() => {
+            setTrainerOpen(true)
+            window.scrollTo(0, 0)
+          }}
+          className="flex w-full items-center gap-3 rounded-2xl border border-border bg-surface p-3 text-left transition-all hover:border-accent/40"
+        >
+          <span className="text-3xl">✍️</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs font-semibold text-fg">Luyện Vẽ</span>
+            <span className="block text-[11px] text-muted">Tập từng hình bùa, xem % sức mạnh, ôn 10 hình còn yếu</span>
+          </span>
+          <span className="text-sm text-muted">▶</span>
+        </button>
+        </div>
 
         {/* Opponent */}
         <section>
