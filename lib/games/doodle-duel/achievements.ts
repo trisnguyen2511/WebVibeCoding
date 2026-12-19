@@ -31,6 +31,8 @@ export interface MatchSummary {
   fusions?: number
   /** Nhiệm vụ: quests finished ever, after this match. */
   questsDone?: number
+  /** Where it was fought. */
+  arena?: string
 }
 
 export interface Profile {
@@ -118,6 +120,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'fuse-25', name: 'Đại Giả Kim', emoji: '🧪', desc: 'Hợp thể 25 lần', progress: (p) => [Math.min(p.fusions, 25), 25] },
   { id: 'quests-15', name: 'Chăm Chỉ Mỗi Ngày', emoji: '📜', desc: 'Xong 15 nhiệm vụ hằng ngày → mở Găng Mực Tàu', progress: (p) => [Math.min(p.questsDone, 15), 15] },
   { id: 'boss-alchemist', name: 'Nổ Phòng Thí Nghiệm', emoji: '💥', desc: 'Hạ Lão Giả Kim', progress: (p) => [p.bossesBeaten.includes('alchemist') ? 1 : 0, 1] },
+  { id: 'noel-win', name: 'Giáng Sinh An Lành', emoji: '🎄', desc: 'Thắng 1 trận ở Đêm Noel → mở Găng Băng Giá', progress: (_, m) => [realWin(m) && m?.arena === 'noel' ? 1 : 0, 1] },
   { id: 'damage-5k', name: 'Máy Xay Sát Thương', emoji: '💥', desc: 'Gây tổng 5.000 sát thương', progress: (p) => [p.damage, 5000] },
 ]
 

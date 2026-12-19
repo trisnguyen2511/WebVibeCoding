@@ -31,7 +31,7 @@ describe('doodle-duel achievements', () => {
   it('ids are unique and every legendary glove points at a real achievement', () => {
     expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(ACHIEVEMENTS.length)
     const legendary = GLOVES.filter((g) => g.unlock)
-    expect(legendary.length).toBe(5)
+    expect(legendary.length).toBe(6)
     for (const g of legendary) expect(ACHIEVEMENT_BY_ID[g.unlock as string]).toBeDefined()
   })
 
@@ -153,5 +153,13 @@ describe('boss achievements', () => {
     r = recordMatch(r.profile, match({ mode: 'boss', bossId: 'proctor' }))
     r = recordMatch(r.profile, match({ mode: 'boss', bossId: 'paper-dragon' }))
     expect(r.unlocked.map((a) => a.id)).toContain('boss-all')
+  })
+
+  it('a win at Đêm Noel unlocks the frost glove; a loss or practice there does not', () => {
+    const base = { mode: 'normal' as const, won: true, durationMs: 60000, hpLeft: 50, maxHp: 100, casts: 5, perfects: 0, bestCombo: 0, reflects: 0, blocks: 0, damageDealt: 100, weapons: [], eats: 0 }
+    expect(recordMatch(emptyProfile(), { ...base, arena: 'noel' }).unlocked.map((a) => a.id)).toContain('noel-win')
+    expect(recordMatch(emptyProfile(), { ...base, arena: 'beach' }).unlocked.map((a) => a.id)).not.toContain('noel-win')
+    expect(recordMatch(emptyProfile(), { ...base, arena: 'noel', won: false }).unlocked.map((a) => a.id)).not.toContain('noel-win')
+    expect(recordMatch(emptyProfile(), { ...base, arena: 'noel', mode: 'practice' }).unlocked.map((a) => a.id)).not.toContain('noel-win')
   })
 })

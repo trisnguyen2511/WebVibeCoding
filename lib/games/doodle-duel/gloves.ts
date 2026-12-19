@@ -2,7 +2,7 @@
 // (components/games/doodle-duel/scene/glove-hand.tsx) reads these numbers.
 // Gloves change looks and ink colour only, never gameplay.
 
-export type GloveId = 'arcane' | 'boxer' | 'dishwash' | 'golden' | 'robot' | 'bone' | 'ember' | 'woolly' | 'bare' | 'jade-dragon' | 'galaxy' | 'neon' | 'crown' | 'ink'
+export type GloveId = 'arcane' | 'boxer' | 'dishwash' | 'golden' | 'robot' | 'bone' | 'ember' | 'woolly' | 'bare' | 'jade-dragon' | 'galaxy' | 'neon' | 'crown' | 'ink' | 'frost'
 
 export interface GloveSurface {
   color: string
@@ -268,6 +268,23 @@ export const GLOVES: GloveSpec[] = [
     fx: null,
     ink: '#F5F5F4',
     unlock: 'quests-15',
+  },
+  {
+    id: 'frost',
+    name: 'Găng Băng Giá',
+    emoji: '❄️',
+    blurb: 'Pha lê băng trong veo, đầu ngón lạnh buốt — quà đêm Noel',
+    base: { color: '#38BDF8', roughness: 0.12, metalness: 0.25, clearcoat: 1, emissive: '#0369A1', emissiveIntensity: 0.2 },
+    tips: { color: '#E0F2FE', roughness: 0.05, metalness: 0, clearcoat: 1, emissive: '#22D3EE', emissiveIntensity: 0.7 },
+    knuckles: { color: '#7DD3FC', roughness: 0.1, metalness: 0.3, emissive: '#06B6D4', emissiveIntensity: 0.45 },
+    cuff: { color: '#E2E8F0', roughness: 0.9, metalness: 0, sheen: '#FFFFFF', length: 0.1, radius: 1.3 },
+    thickness: 1,
+    rim: '#67E8F9',
+    rimStrength: 0.9,
+    emblem: { kind: 'gem', color: '#67E8F9' },
+    fx: 'snow',
+    ink: '#A5F3FC',
+    unlock: 'noel-win',
   },
 ]
 
