@@ -23,6 +23,7 @@ import {
   getFighter,
   hasStatus,
   heldWeapon,
+  Fighter,
   FighterMods,
   START_HP,
   drawCooldownLeft,
@@ -121,6 +122,8 @@ export interface BattleSettings {
   arena: ArenaChoice
   /** One-off message to show when the duel opens (e.g. the 0.5× lens wasn't available). */
   notice: string | null
+  /** Luyện tập: only these weapons are dealt to you (empty / missing = the whole arsenal). */
+  practiceDeck?: string[]
 }
 
 /** A multiplayer match: the host runs the game, the guest mirrors it. */
@@ -340,6 +343,38 @@ interface DeviceOrientationEventiOS {
   requestPermission?: () => Promise<'granted' | 'denied'>
 }
 
+interface ReadySlot {
+  i: number
+  glyph: GlyphId
+  weaponId: string
+}
+
+function readySlots(state: GameState, f: Fighter): ReadySlot[] {
+  return f.cards
+    .map((s, i) => ({ i, glyph: getWeapon(s.weaponId).glyph, weaponId: s.weaponId, ready: isSlotReady(state, s) }))
+    .filter((s) => s.ready)
+}
+
+/** Two cards with the same picture must not cancel each other out in recognition. */
+function uniqueGlyphs(slots: ReadySlot[]): GlyphId[] {
+  const out: GlyphId[] = []
+  for (const s of slots) if (out.indexOf(s.glyph) < 0) out.push(s.glyph)
+  return out
+}
+
+/** The card a recognised picture means — with twins, the one that fuses with what you hold. */
+function pickSlot(slots: ReadySlot[], glyph: GlyphId, heldId: string | undefined): ReadySlot | undefined {
+  const same = slots.filter((s) => s.glyph === glyph)
+  return (heldId ? same.find((s) => fusionOf(heldId, s.weaponId)) : undefined) ?? same[0]
+}
+
+/** Luyện tập deck → deal weights: picked weapons only. */
+function practiceDeckWeights(ids: string[] | undefined): Record<string, number> | null {
+  const picked = (ids ?? []).filter((id) => WEAPON_IDS.has(id))
+  if (!picked.length) return null
+  return Object.fromEntries(WEAPONS.map((w) => [w.id, picked.includes(w.id) ? 1 : 0]))
+}
+
 function lookFor(mode: BattleMode): OpponentLook {
   return mode === 'practice' ? 'dummy' : DIFFICULTIES[mode].look
 }
@@ -544,7 +579,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           ? { id: ME, name: 'Bạn', avatar: '🫵', team: 0, isBot: false, hp: tower.hp, maxHp: tower.maxHp, mods: tower.mods }
           : dset
             ? { id: ME, name: 'Bạn', avatar: '🫵', team: 0, isBot: false, maxHp: Math.round(START_HP * dset.playerHpMul), mods: dset.playerMods }
-            : { id: ME, name: 'Bạn', avatar: '🫵', team: 0, isBot: false },
+            : { id: ME, name: 'Bạn', avatar: '🫵', team: 0, isBot: false, deck: practice ? practiceDeckWeights(settings.practiceDeck) : null },
         practice
           ? { id: OPP, name: 'Bù Nhìn Tập Đánh', avatar: '🎃', team: 1, isBot: true, maxHp: 300 }
           : boss
@@ -561,8 +596,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         ],
       )
     }
-    // Practice only: ?cards=fireworks,non-la,… deals those cards (handy for trying a weapon).
-    const forced = practice ? new URLSearchParams(window.location.search).get('cards') : null
+    // Practice only: ?cards=fireworks,non-la,… (or the picked practice deck) deals those cards first.
+    const forced = practice ? new URLSearchParams(window.location.search).get('cards') ?? (settings.practiceDeck?.length ? settings.practiceDeck.join(',') : null) : null
     if (forced) {
       const me = getFighter(state, ME)
       forced.split(',').filter((id) => WEAPON_IDS.has(id)).slice(0, me?.cards.length ?? 0).forEach((id, i) => {
@@ -1067,10 +1102,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       pushToast(`⏳ Hồi chiêu vẽ ${(cooling / 1000).toFixed(1)}s — dùng món đang cầm đi!`, 'info', 'cooldown')
       return
     }
-    const slots = me.cards
-      .map((s, i) => ({ i, glyph: getWeapon(s.weaponId).glyph, ready: isSlotReady(state, s) }))
-      .filter((s) => s.ready)
-    const candidates: GlyphId[] = slots.map((s) => s.glyph)
+    const slots = readySlots(state, me)
+    const candidates = uniqueGlyphs(slots)
     const res = recognize(points, candidates)
     if (!res.glyph) {
       inkFlashRef.current = { points, ok: false, born: now }
@@ -1080,7 +1113,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       pushToast('🤔 Không nhận ra — vẽ giống hình trên lá bài nhé', 'bad')
       return
     }
-    const slot = slots.find((s) => s.glyph === res.glyph)
+    const slot = pickSlot(slots, res.glyph, me.held?.weaponId)
     if (!slot) return
     const weapon = getWeapon(me.cards[slot.i].weaponId)
     inkFlashRef.current = { points, ok: true, born: now }
@@ -1158,11 +1191,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     const state = rtRef.current.state
     const me = getFighter(state, ME)
     if (!me || c.points.length < 6 || drawingSize(c.points) < MIN_DRAWING_SIZE * 0.7) return null
-    const slots = me.cards
-      .map((s, i) => ({ i, glyph: getWeapon(s.weaponId).glyph, ready: isSlotReady(state, s) }))
-      .filter((s) => s.ready)
-    const res = recognize(c.points, slots.map((s) => s.glyph))
-    const slot = res.glyph ? slots.find((s) => s.glyph === res.glyph) : undefined
+    const slots = readySlots(state, me)
+    const res = recognize(c.points, uniqueGlyphs(slots))
+    const slot = res.glyph ? pickSlot(slots, res.glyph, me.held?.weaponId) : undefined
     return slot ? { slot: slot.i, quality: res.quality } : null
   }
 

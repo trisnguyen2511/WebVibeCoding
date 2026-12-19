@@ -173,4 +173,20 @@ describe('doodle-duel Hợp Thể (fusion)', () => {
     }
     expect(fused).toBeGreaterThanOrEqual(8)
   })
+
+  it('a practice deck deals only the picked weapons, so a recipe can be drilled', () => {
+    const deck = Object.fromEntries(WEAPONS.map((w) => [w.id, w.id === 'bow' || w.id === 'fireball' ? 1 : 0]))
+    const s = createGame({ seed: 4, hazardsEnabled: false }, [
+      { id: 'p', name: 'P', avatar: '', team: 0, isBot: false, deck },
+      { id: 'b', name: 'B', avatar: '', team: 1, isBot: true },
+    ])
+    step(s, COUNTDOWN_MS)
+    const p = f(s, 'p')
+    for (let i = 0; i < 30; i++) {
+      p.drawReadyAt = 0
+      p.cards.forEach((c) => (c.readyAt = 0))
+      castSpell(s, 'p', i % 4, 0.6)
+      for (const c of p.cards.filter((_, k) => k === i % 4)) expect(['bow', 'fireball']).toContain(c.weaponId)
+    }
+  })
 })
