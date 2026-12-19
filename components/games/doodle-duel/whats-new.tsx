@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { LATEST_RELEASE, releasePage, unseenCount } from '@/lib/games/doodle-duel/changelog'
+import { LATEST_RELEASE, pageWindow, releasePage, unseenCount } from '@/lib/games/doodle-duel/changelog'
 
 const PREFS_KEY = 'doodle-duel-whats-new'
 const PER_PAGE = 2
@@ -99,24 +99,27 @@ export function WhatsNew() {
               <button
                 onClick={() => setPage(p - 1)}
                 disabled={p === 0}
-                className="rounded-lg border border-border px-3 py-1.5 text-[11px] font-semibold text-fg disabled:opacity-30"
+                className="shrink-0 whitespace-nowrap rounded-lg border border-border px-3 py-1.5 text-[11px] font-semibold text-fg disabled:opacity-30"
               >
                 ← Mới hơn
               </button>
-              <div className="flex items-center gap-1">
-                {Array.from({ length: pages }, (_, i) => (
+              <div className="flex min-w-0 items-center gap-1">
+                {pageWindow(p, pages).map((i) => (
                   <button
                     key={i}
                     onClick={() => setPage(i)}
                     aria-label={`Trang ${i + 1}`}
-                    className={`h-1.5 rounded-full transition-all ${i === p ? 'w-5 bg-accent' : 'w-1.5 bg-border'}`}
+                    className={`h-1.5 shrink-0 rounded-full transition-all ${i === p ? 'w-5 bg-accent' : 'w-1.5 bg-border'}`}
                   />
                 ))}
+                <span className="ml-1 font-mono text-[10px] text-muted">
+                  {p + 1}/{pages}
+                </span>
               </div>
               <button
                 onClick={() => setPage(p + 1)}
                 disabled={p >= pages - 1}
-                className="rounded-lg border border-border px-3 py-1.5 text-[11px] font-semibold text-fg disabled:opacity-30"
+                className="shrink-0 whitespace-nowrap rounded-lg border border-border px-3 py-1.5 text-[11px] font-semibold text-fg disabled:opacity-30"
               >
                 Cũ hơn →
               </button>
