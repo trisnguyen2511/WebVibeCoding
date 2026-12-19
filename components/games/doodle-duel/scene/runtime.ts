@@ -10,7 +10,7 @@ import { Vec3 } from '@/lib/games/doodle-duel/vec'
 export const PLAYER_ID = 'me'
 export const OPPONENT_ID = 'opp'
 
-export type OpponentLook = 'sloth' | 'robot' | 'boss' | 'skull' | 'dummy' | 'rival' | 'landlady' | 'proctor' | 'dragon' | 'alchemist' | 'snowqueen' | 'taoquan' | 'chihang'
+export type OpponentLook = 'sloth' | 'robot' | 'boss' | 'skull' | 'dummy' | 'snowman' | 'rival' | 'landlady' | 'proctor' | 'dragon' | 'alchemist' | 'snowqueen' | 'taoquan' | 'chihang'
 
 export interface Burst {
   id: number
