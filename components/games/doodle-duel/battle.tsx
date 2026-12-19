@@ -215,6 +215,7 @@ const CREATURE_DOWN: Record<string, string> = {
   hornets: '💥 Ong tan đàn!',
   'tho-ngoc': '💥 Thỏ về cung trăng!',
   'ong-gia-noel': '💥 Ông già Noel bay mất!',
+  'ong-gia-tuyet': '💥 Ông Già Tuyết tan chảy!',
 }
 
 export interface DrillSession {

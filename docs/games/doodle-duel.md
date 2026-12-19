@@ -202,6 +202,11 @@ Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất
 - 🎅 **Ông Già Noel** (`ong-gia-noel`, glyph heart, summon): 16 máu, sống 9s, ném hộp quà 5 dmg mỗi 1.6s. Sim với nhịp 1.5s là 20.9 dmg/lượt (1.93×), cao nhất nhóm triệu hồi; đã giãn sang 1.6s. Chạy lại (120 trận máy-máy): Noel 20.4, Thỏ Ngọc 20.7, Rồng Giấy 18.3, trung vị 11.0 — ngang hàng các món triệu hồi khác (triệu hồi vốn chậm và dễ bị bắn rơi).
 - Sự kiện Giáng Sinh tăng trọng số 2 món này ×3.
 
+## Ông Già Tuyết v61
+
+Hợp thể `ong-gia-tuyet` = `ong-gia-noel` + `snowball` (triệu hồi: 22 máu, 10s, 5 dmg mỗi 1.6s, chill 2.5s).
+Engine: đạn của sinh vật triệu hồi giờ mang `fire.onHit` nếu có (trước đây luôn null); các sinh vật cũ không có `onHit` nên không đổi.
+
 ## Kính Đóng Băng v58
 
 - Hazard `frost-glass` (9s, bot chậm ×1.1, vẽ hỏng +3%): lớp băng phủ dải 10–80% chiều cao màn hình (chừa thanh máu và lá bài).

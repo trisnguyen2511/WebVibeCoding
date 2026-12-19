@@ -1586,6 +1586,14 @@ export function WeaponModel({ weaponId, variant = 'held', shieldRadius = 0.17, l
       return <CandyCane />
     case 'ong-gia-noel':
       return variant === 'flying' ? <GiftBox scale={1.4} /> : <Santa scale={1.5} />
+    case 'ong-gia-tuyet':
+      return variant === 'flying' ? (
+        <Snowball />
+      ) : (
+        <FusionAura a="#DC2626" b="#7DD3FC" r={0.13}>
+          <Santa scale={1.6} />
+        </FusionAura>
+      )
     case 'den-ong-sao':
       return <StarLantern />
     case 'ruoc-den':
@@ -1733,6 +1741,7 @@ export const WEAPON_COLOR: Record<string, string> = {
   'den-ong-sao': '#F97316',
   'keo-gay': '#F87171',
   'ong-gia-noel': '#DC2626',
+  'ong-gia-tuyet': '#7DD3FC',
   'ruoc-den': '#FACC15',
   'tho-ngoc': '#BBF7D0',
   'fire-arrow': '#F97316',

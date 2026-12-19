@@ -113,7 +113,7 @@ function CreatureView({ rt, id }: { rt: React.MutableRefObject<Runtime>; id: num
   })
   return (
     <group ref={group}>
-      {weaponId === 'hornets' ? <HornetSwarm scale={mine ? 3 : 4.5} /> : weaponId === 'lucky-cat' || weaponId === 'cat-fortune' ? <LuckyCat scale={(mine ? 1.5 : 3.4) * (weaponId === 'cat-fortune' ? 1.25 : 1)} /> : weaponId === 'tho-ngoc' ? <MoonRabbit scale={mine ? 1.6 : 3.6} /> : weaponId === 'ong-gia-noel' ? <Santa scale={mine ? 1.6 : 3.6} /> : <PaperDragon scale={mine ? 3 : 4} />}
+      {weaponId === 'hornets' ? <HornetSwarm scale={mine ? 3 : 4.5} /> : weaponId === 'lucky-cat' || weaponId === 'cat-fortune' ? <LuckyCat scale={(mine ? 1.5 : 3.4) * (weaponId === 'cat-fortune' ? 1.25 : 1)} /> : weaponId === 'tho-ngoc' ? <MoonRabbit scale={mine ? 1.6 : 3.6} /> : weaponId === 'ong-gia-noel' || weaponId === 'ong-gia-tuyet' ? <Santa scale={(mine ? 1.6 : 3.6) * (weaponId === 'ong-gia-tuyet' ? 1.2 : 1)} /> : <PaperDragon scale={mine ? 3 : 4} />}
       <mesh ref={hpBar} position={[0, 0.3, 0]}>
         <planeGeometry args={[0.5, 0.05]} />
         <meshBasicMaterial color={mine ? new THREE.Color(0.8, 0.5, 2.4) : new THREE.Color(2.6, 0.5, 0.4)} toneMapped={false} side={THREE.DoubleSide} />

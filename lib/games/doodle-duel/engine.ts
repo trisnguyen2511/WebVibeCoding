@@ -1322,7 +1322,7 @@ function stepCreatures(state: GameState, dtMs: number): GameEvent[] {
         damage: spec.damage,
         gravity: spec.gravity * state.rules.gravity,
         homing: 0,
-        onHit: null,
+        onHit: spec.onHit ?? null,
         chaos: false,
         reflected: false,
         bornAt: state.time,
