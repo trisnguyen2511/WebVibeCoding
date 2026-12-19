@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 15,
+    date: '2026-12-20',
+    title: 'Leo hạng: Đồng → Huyền Thoại',
+    emoji: '👑',
+    items: [
+      'Thắng máy (Dễ → Ác Mộng) hoặc đấu online để nhận điểm hạng; 6 bậc 🥉 Đồng, 🥈 Bạc, 🥇 Vàng, 💠 Bạch Kim, 💎 Kim Cương, 👑 Huyền Thoại.',
+      'Đối thủ càng khó càng nhiều điểm, thua mất ít hơn. Thắng còn nhiều máu và chuỗi thắng được cộng thêm.',
+      'Đã lên bậc nào thì thua cũng không rớt khỏi bậc đó. Đánh đối thủ quá yếu so với hạng thì điểm giảm dần — nút "Hợp hạng" gợi ý đối thủ vừa sức.',
+      'Hết trận thấy ngay +/− điểm và màn ăn mừng khi lên hạng.',
+    ],
+  },
+  {
     version: 14,
     date: '2026-12-20',
     title: 'Gói vũ khí 3: Bóng nước, Ná thun, Nam châm, Lẩu Thái',

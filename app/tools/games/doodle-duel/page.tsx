@@ -8,6 +8,8 @@ import { AchievementBoard } from '@/components/games/doodle-duel/achievement-boa
 import { ACHIEVEMENT_BY_ID, PROFILE_KEY, Profile, emptyProfile, parseProfile } from '@/lib/games/doodle-duel/achievements'
 import type { BattleMode, BattleSettings, DailyMatchSession, HandSensitivity, NetSession, TowerFloorSession } from '@/components/games/doodle-duel/battle'
 import { DailyCard } from '@/components/games/doodle-duel/daily-card'
+import { RankCard } from '@/components/games/doodle-duel/rank-card'
+import { RANK_KEY, RankState, emptyRank, isRankedMode, parseRank } from '@/lib/games/doodle-duel/rank'
 import { ARENAS, ArenaChoice, isArenaChoice } from '@/lib/games/doodle-duel/arenas'
 import { TUTORIAL_DONE_KEY } from '@/lib/games/doodle-duel/tutorial'
 import { DAILY_KEY, DailyRecords, MUTATOR_BY_ID, dailyChallenge, dailySetup, dailyStreak, dateKey, parseDaily, recordDaily } from '@/lib/games/doodle-duel/daily'
@@ -113,6 +115,7 @@ export default function DoodleDuelPage() {
   const [s, setS] = useState<LobbySettings>(DEFAULTS)
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile>(emptyProfile)
+  const [rank, setRank] = useState<RankState>(emptyRank)
   const [gloveHint, setGloveHint] = useState<string | null>(null)
   const gloveLocked = (id: GloveId) => {
     const need = getGlove(id).unlock
@@ -123,6 +126,7 @@ export default function DoodleDuelPage() {
     if (session) return
     try {
       setProfile(parseProfile(localStorage.getItem(PROFILE_KEY)))
+      setRank(parseRank(localStorage.getItem(RANK_KEY)))
     } catch {
       /* storage off */
     }
@@ -560,6 +564,16 @@ export default function DoodleDuelPage() {
         {/* Opponent */}
         <section>
           <h3 className="mb-2 font-display text-sm font-semibold text-fg">Chọn đối thủ</h3>
+          <RankCard
+            rank={rank}
+            mode={online ? 'online' : !towerMode && !dailyMode && isRankedMode(s.mode) ? s.mode : null}
+            onPickSuggested={(d) => {
+              update({ mode: d })
+              setOnline(false)
+              setTowerMode(false)
+              setDailyMode(false)
+            }}
+          />
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {modes.map((m) => {
               const active = s.mode === m.id && !online && !towerMode && !dailyMode

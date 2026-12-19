@@ -56,6 +56,8 @@ import {
 } from '@/lib/games/doodle-duel/tutorial'
 import { ArenaChoice, ArenaId, arenaForSeed, resolveArena } from '@/lib/games/doodle-duel/arenas'
 import { Achievement, MatchMode, PROFILE_KEY, parseProfile, recordMatch } from '@/lib/games/doodle-duel/achievements'
+import { RANK_KEY, RankResult, applyRanked, isRankedMode, parseRank } from '@/lib/games/doodle-duel/rank'
+import { RankResultLine } from './rank-card'
 import { OneEuro, PointSetFilter, easeFactor } from '@/lib/games/doodle-duel/filters'
 import { GloveId, getGlove } from '@/lib/games/doodle-duel/gloves'
 import { depthFromPalm, landmarksToWorld, placeTemplateHand, reachOffset, videoToScreen } from '@/lib/games/doodle-duel/hand-model'
@@ -375,6 +377,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   /** What the player did this match, for the profile / achievements. */
   const matchLogRef = useRef({ startedAt: 0, perfects: 0, bestCombo: 0, weapons: [] as string[], eats: 0, recorded: false })
   const [unlocks, setUnlocks] = useState<Achievement[]>([])
+  const [rankResult, setRankResult] = useState<RankResult | null>(null)
   // The bot's speech bubble (flavour; bot matches only).
   const [quip, setQuip] = useState<{ text: string; key: number } | null>(null)
   // Tutorial.
@@ -554,6 +557,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     setResult(null)
     matchLogRef.current = { startedAt: 0, perfects: 0, bestCombo: 0, weapons: [], eats: 0, recorded: false }
     setUnlocks([])
+    setRankResult(null)
     quipRef.current = { lastAt: -1e9, lowSaid: false }
     setQuip(null)
     tutRef.current = 'draw'
@@ -917,6 +921,15 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               setUnlocks(unlocked)
             } catch {
               // Private mode / storage full: the match still ends normally.
+            }
+            if (isRankedMode(mode)) {
+              try {
+                const r = applyRanked(parseRank(window.localStorage.getItem(RANK_KEY)), { mode, won, hpLeft: me.hp, maxHp: me.maxHp })
+                window.localStorage.setItem(RANK_KEY, JSON.stringify(r.state))
+                setRankResult(r)
+              } catch {
+                // Storage off: no ladder this time.
+              }
             }
             daily?.onFinish(won, Math.max(0, rt.state.time - log.startedAt))
           }
@@ -1952,6 +1965,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 <Stat label="Nét đẹp TB" value={`${meStats.casts ? Math.round((meStats.qualitySum / meStats.casts) * 100) : 0}%`} />
               </div>
             )}
+            {rankResult && <RankResultLine r={rankResult} />}
             {unlocks.length > 0 && (
               <div className="mt-4 rounded-2xl border border-accent-soft/40 bg-accent/15 p-3 text-left">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-accent-soft">🏆 Thành tựu mới!</p>
@@ -2087,3 +2101,4 @@ function Stat({ label, value }: { label: string; value: number | string }) {
     </div>
   )
 }
+
