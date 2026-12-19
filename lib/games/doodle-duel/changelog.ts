@@ -1,0 +1,71 @@
+// "Có gì mới" — release notes shown on the lobby, newest first.
+// Add a new entry at the TOP every time a feature ships to staging.
+
+export interface ReleaseNote {
+  /** Increasing integer — the lobby remembers the last one you saw. */
+  version: number
+  date: string
+  title: string
+  emoji: string
+  items: string[]
+}
+
+export const RELEASE_NOTES: ReleaseNote[] = [
+  {
+    version: 4,
+    date: '2026-12-19',
+    title: 'Hồi chiêu vẽ & vung vũ khí dễ hơn',
+    emoji: '⏳',
+    items: [
+      'Món vừa hiện ra thì phải chờ mới vẽ món mới (tấn công 2s, khiên 1.5s, đồ ăn 3s, triệu hồi 4s) — máy cũng phải chờ như bạn.',
+      'Ném / đập / cào lấy cú vung mạnh nhất, không cần thả tay. Vẫn nắm tay sau khi chốt nét? Cứ vung luôn.',
+      'Camera: xòe tay vung cũng ném được. Ngắm tự chỉnh nhiều hơn, ngưỡng vung thấp hơn.',
+      'Bảng "Có gì mới" này (có nút tắt nếu bạn không thích).',
+    ],
+  },
+  {
+    version: 3,
+    date: '2026-12-19',
+    title: 'Găng tay, tay mượt hơn, vẽ bằng cử chỉ',
+    emoji: '🧤',
+    items: [
+      '9 đôi găng tay (Ma Thuật, Đấm Bốc, Rửa Chén, Vàng Ròng, Rô-bốt, Xương, Hỏa Diệm, Len Noel, Tay Trần) với xem trước 3D.',
+      '☝️ một ngón để vẽ · ✊ nắm để chốt · ✌️ hai ngón để xoá nét hoặc bỏ món đang cầm.',
+      'Lá bài đang giống sáng lên kèm %, vẽ ≥85% = Hoàn hảo (lá quay lại nhanh x2).',
+      'Combo trúng liên tiếp +10% mỗi đòn, chậm hình khi phản đòn / KO.',
+      'Tay mượt hơn (lọc One Euro), ống kính góc rộng 0.5x, chỉnh độ nhạy tay.',
+    ],
+  },
+  {
+    version: 2,
+    date: '2026-12-19',
+    title: 'Đấu phép 3D góc nhìn thứ nhất',
+    emoji: '🪄',
+    items: [
+      'Sân đấu 3D tự dựng, camera chỉ bắt tay — không hiện hình camera.',
+      'Món đồ cầm trong tay và dùng theo kiểu riêng: ném, khiên, cung, súng, búa, vuốt, laser, ăn, triệu hồi.',
+      'Đối thủ vẽ bùa trên không cho bạn đọc ý đồ; vòng đỏ báo chỗ đòn sẽ tới.',
+    ],
+  },
+  {
+    version: 1,
+    date: '2026-12-19',
+    title: 'Ra mắt Doodle Duel',
+    emoji: '🎉',
+    items: ['Vẽ hình trên lá bài để ra vũ khí, đấu với máy 4 độ khó.', '8 kiểu thời tiết & phân tâm: mưa, gió, sương, cúp điện, động đất, muỗi, quảng cáo, mẹ gọi.'],
+  },
+]
+
+export const LATEST_RELEASE = RELEASE_NOTES[0].version
+
+/** One page of notes (newest first). */
+export function releasePage(page: number, perPage: number): { notes: ReleaseNote[]; pages: number; page: number } {
+  const pages = Math.max(1, Math.ceil(RELEASE_NOTES.length / perPage))
+  const p = Math.max(0, Math.min(pages - 1, page))
+  return { notes: RELEASE_NOTES.slice(p * perPage, p * perPage + perPage), pages, page: p }
+}
+
+/** How many releases came out after the one you last saw. */
+export function unseenCount(lastSeen: number): number {
+  return RELEASE_NOTES.filter((n) => n.version > lastSeen).length
+}
