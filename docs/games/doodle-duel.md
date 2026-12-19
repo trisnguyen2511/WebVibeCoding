@@ -76,6 +76,11 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 modifier trong `Fighter.mods`). Mô phỏng 40 lượt, bot đóng vai người chơi: trình Thường dừng ở tầng 3–4,
 trình Khó qua tầng 5 ở 60% lượt và phá đảo 12%, trình Ác Mộng phá đảo 75%.
 
+## Hồ sơ & thành tựu (v8)
+- Mỗi trận kết thúc → `recordMatch` (lib/games/doodle-duel/achievements.ts) cộng vào hồ sơ trong localStorage (`doodle-duel-profile-v1`).
+- 19 thành tựu; luyện tập được tính là trận đã chơi nhưng không tính thắng.
+- 3 găng huyền thoại khoá bằng thành tựu: Long Ngọc (thắng Ác Mộng), Thiên Hà (50 nét Hoàn hảo), Neon Sài Gòn (leo hết tháp). Găng chỉ đổi ngoại hình.
+
 ## Balance (bot vs người đứng im, trung vị 40 seed, có combo + hồi chiêu vẽ)
 Dễ ~68s · Thường ~36s · Khó ~25s · Ác Mộng ~18s (người chơi biết đỡ/đánh sẽ lâu hơn nhiều — đỡ được
 một đòn là cắt combo của máy). Trước khi có hồi chiêu: 65 / 30 / 21 / 13s.

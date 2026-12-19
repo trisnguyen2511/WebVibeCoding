@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 8,
+    date: '2026-12-20',
+    title: 'Hồ sơ, 19 thành tựu & găng huyền thoại',
+    emoji: '🏆',
+    items: [
+      'Mỗi trận được ghi vào hồ sơ: số trận, tỉ lệ thắng, combo cao nhất — xem ở bảng "Hồ sơ & thành tựu" trên sảnh.',
+      '19 thành tựu: thắng Ác Mộng, thắng không mất máu, 50 nét Hoàn hảo, phản đòn 25 lần, vẽ đủ mọi món, Thánh Gà…',
+      'Mở khoá 3 găng huyền thoại: 🐲 Long Ngọc (thắng Ác Mộng), 🌌 Thiên Hà (50 nét Hoàn hảo), 🌃 Neon Sài Gòn (leo hết tháp).',
+    ],
+  },
+  {
     version: 7,
     date: '2026-12-20',
     title: 'Chế độ Leo Tháp',

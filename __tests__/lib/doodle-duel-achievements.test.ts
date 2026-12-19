@@ -1,0 +1,123 @@
+import {
+  ACHIEVEMENTS,
+  ACHIEVEMENT_BY_ID,
+  MatchSummary,
+  achievementProgress,
+  emptyProfile,
+  parseProfile,
+  recordMatch,
+} from '@/lib/games/doodle-duel/achievements'
+import { GLOVES } from '@/lib/games/doodle-duel/gloves'
+import { WEAPONS } from '@/lib/games/doodle-duel/weapons'
+
+const match = (over: Partial<MatchSummary> = {}): MatchSummary => ({
+  mode: 'normal',
+  won: true,
+  durationMs: 60000,
+  hpLeft: 50,
+  maxHp: 100,
+  casts: 8,
+  perfects: 0,
+  bestCombo: 0,
+  reflects: 0,
+  blocks: 0,
+  damageDealt: 100,
+  weapons: ['fireball'],
+  eats: 0,
+  ...over,
+})
+
+describe('doodle-duel achievements', () => {
+  it('ids are unique and every legendary glove points at a real achievement', () => {
+    expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(ACHIEVEMENTS.length)
+    const legendary = GLOVES.filter((g) => g.unlock)
+    expect(legendary.length).toBe(3)
+    for (const g of legendary) expect(ACHIEVEMENT_BY_ID[g.unlock as string]).toBeDefined()
+  })
+
+  it('first win unlocks once and only once', () => {
+    const a = recordMatch(emptyProfile(), match())
+    expect(a.unlocked.map((x) => x.id)).toContain('first-win')
+    expect(a.profile.wins).toBe(1)
+    const b = recordMatch(a.profile, match())
+    expect(b.unlocked.map((x) => x.id)).not.toContain('first-win')
+    expect(b.profile.unlocked.filter((id) => id === 'first-win')).toHaveLength(1)
+  })
+
+  it('practice matches count as played but never as wins', () => {
+    const r = recordMatch(emptyProfile(), match({ mode: 'practice', hpLeft: 100 }))
+    expect(r.profile.matches).toBe(1)
+    expect(r.profile.wins).toBe(0)
+    expect(r.unlocked.map((x) => x.id)).not.toContain('first-win')
+    expect(r.unlocked.map((x) => x.id)).not.toContain('flawless')
+  })
+
+  it('a loss does not count as a win or a fastest win', () => {
+    const r = recordMatch(emptyProfile(), match({ won: false, durationMs: 10000 }))
+    expect(r.profile.wins).toBe(0)
+    expect(r.profile.fastestWinMs).toBeNull()
+  })
+
+  it('flawless needs a real win at full health', () => {
+    expect(recordMatch(emptyProfile(), match({ hpLeft: 99 })).unlocked.map((a) => a.id)).not.toContain('flawless')
+    expect(recordMatch(emptyProfile(), match({ hpLeft: 100 })).unlocked.map((a) => a.id)).toContain('flawless')
+  })
+
+  it('speedrun keeps the fastest win', () => {
+    let p = recordMatch(emptyProfile(), match({ durationMs: 70000 })).profile
+    p = recordMatch(p, match({ durationMs: 50000 })).profile
+    expect(p.fastestWinMs).toBe(50000)
+    const r = recordMatch(p, match({ durationMs: 35000 }))
+    expect(r.unlocked.map((a) => a.id)).toContain('speedrun')
+  })
+
+  it('nightmare win unlocks the jade dragon glove achievement; wins are tracked per mode', () => {
+    const r = recordMatch(emptyProfile(), match({ mode: 'nightmare' }))
+    expect(r.unlocked.map((a) => a.id)).toContain('beat-nightmare')
+    expect(r.profile.winsBy.nightmare).toBe(1)
+    expect(r.profile.winsBy.normal).toBeUndefined()
+  })
+
+  it('perfect draws add up across matches', () => {
+    let p = emptyProfile()
+    for (let i = 0; i < 4; i++) p = recordMatch(p, match({ perfects: 12, won: false })).profile
+    expect(p.perfects).toBe(48)
+    expect(p.unlocked).not.toContain('perfects-50')
+    const r = recordMatch(p, match({ perfects: 2, won: false }))
+    expect(r.unlocked.map((a) => a.id)).toContain('perfects-50')
+  })
+
+  it('arsenal needs every weapon drawn at least once', () => {
+    const all = WEAPONS.map((w) => w.id)
+    const r1 = recordMatch(emptyProfile(), match({ weapons: all.slice(1) }))
+    expect(r1.unlocked.map((a) => a.id)).not.toContain('arsenal')
+    const r2 = recordMatch(r1.profile, match({ weapons: [all[0]] }))
+    expect(r2.unlocked.map((a) => a.id)).toContain('arsenal')
+  })
+
+  it('tower clear and online win unlock from the match itself', () => {
+    expect(recordMatch(emptyProfile(), match({ mode: 'tower', towerCleared: true })).unlocked.map((a) => a.id)).toContain('tower-clear')
+    expect(recordMatch(emptyProfile(), match({ mode: 'online' })).unlocked.map((a) => a.id)).toContain('online-win')
+  })
+
+  it('progress is capped and finished achievements read as done', () => {
+    const p = recordMatch(emptyProfile(), match({ reflects: 3 })).profile
+    expect(achievementProgress(p, ACHIEVEMENT_BY_ID['reflect-25'])).toEqual({ done: false, cur: 3, target: 25 })
+    expect(achievementProgress(p, ACHIEVEMENT_BY_ID['reflect-1'])).toEqual({ done: true, cur: 1, target: 1 })
+  })
+
+  it('does not change the profile passed in', () => {
+    const p = emptyProfile()
+    recordMatch(p, match({ weapons: ['dart'] }))
+    expect(p.matches).toBe(0)
+    expect(p.weapons).toEqual({})
+  })
+
+  it('parseProfile survives junk and old versions', () => {
+    expect(parseProfile(null)).toEqual(emptyProfile())
+    expect(parseProfile('{oops')).toEqual(emptyProfile())
+    expect(parseProfile(JSON.stringify({ v: 9, wins: 5 }))).toEqual(emptyProfile())
+    const saved = recordMatch(emptyProfile(), match()).profile
+    expect(parseProfile(JSON.stringify(saved))).toEqual(saved)
+  })
+})

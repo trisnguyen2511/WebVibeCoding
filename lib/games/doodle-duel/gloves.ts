@@ -2,7 +2,7 @@
 // (components/games/doodle-duel/scene/glove-hand.tsx) reads these numbers.
 // Gloves change looks and ink colour only, never gameplay.
 
-export type GloveId = 'arcane' | 'boxer' | 'dishwash' | 'golden' | 'robot' | 'bone' | 'ember' | 'woolly' | 'bare'
+export type GloveId = 'arcane' | 'boxer' | 'dishwash' | 'golden' | 'robot' | 'bone' | 'ember' | 'woolly' | 'bare' | 'jade-dragon' | 'galaxy' | 'neon'
 
 export interface GloveSurface {
   color: string
@@ -39,6 +39,8 @@ export interface GloveSpec {
   fx: 'sparkle' | 'ember' | 'snow' | null
   /** Colour of the ink you draw with. */
   ink: string
+  /** Legendary gloves: the achievement (id) that unlocks them. */
+  unlock?: string
 }
 
 export const GLOVES: GloveSpec[] = [
@@ -180,6 +182,58 @@ export const GLOVES: GloveSpec[] = [
     emblem: null,
     fx: null,
     ink: '#A78BFA',
+  },
+  // ── Legendary: unlocked by achievements ──
+  {
+    id: 'jade-dragon',
+    name: 'Găng Long Ngọc',
+    emoji: '🐲',
+    blurb: 'Vảy ngọc bích, móng vàng — dành cho ai hạ được Ác Mộng',
+    base: { color: '#047857', roughness: 0.25, metalness: 0.35, clearcoat: 1, emissive: '#065F46', emissiveIntensity: 0.25 },
+    tips: { color: '#FDE68A', roughness: 0.2, metalness: 1, emissive: '#F59E0B', emissiveIntensity: 0.5 },
+    knuckles: { color: '#FBBF24', roughness: 0.2, metalness: 1 },
+    cuff: { color: '#7F1D1D', roughness: 0.4, metalness: 0.3, emissive: '#B91C1C', emissiveIntensity: 0.3, length: 0.08, radius: 1.16, rim: true },
+    thickness: 1.05,
+    rim: '#6EE7B7',
+    rimStrength: 0.9,
+    emblem: { kind: 'gem', color: '#F87171' },
+    fx: 'ember',
+    ink: '#34D399',
+    unlock: 'beat-nightmare',
+  },
+  {
+    id: 'galaxy',
+    name: 'Găng Thiên Hà',
+    emoji: '🌌',
+    blurb: 'Cả dải ngân hà trong lòng bàn tay — cho bậc thầy nét vẽ',
+    base: { color: '#1E1B4B', roughness: 0.3, metalness: 0.2, emissive: '#312E81', emissiveIntensity: 0.5 },
+    tips: { color: '#F0ABFC', roughness: 0.2, metalness: 0, emissive: '#E879F9', emissiveIntensity: 1.3 },
+    knuckles: { color: '#67E8F9', roughness: 0.2, metalness: 0, emissive: '#22D3EE', emissiveIntensity: 1 },
+    cuff: { color: '#0F172A', roughness: 0.4, metalness: 0.3, emissive: '#6366F1', emissiveIntensity: 0.5, length: 0.07, radius: 1.14, rim: true },
+    thickness: 1,
+    rim: '#A5B4FC',
+    rimStrength: 1.1,
+    emblem: { kind: 'ring', color: '#F0ABFC' },
+    fx: 'sparkle',
+    ink: '#F0ABFC',
+    unlock: 'perfects-50',
+  },
+  {
+    id: 'neon',
+    name: 'Găng Neon Sài Gòn',
+    emoji: '🌃',
+    blurb: 'Đèn neon phố đêm — cho người leo hết tháp',
+    base: { color: '#0A0A0A', roughness: 0.4, metalness: 0.4, clearcoat: 0.8 },
+    tips: { color: '#FF2D95', roughness: 0.2, metalness: 0, emissive: '#FF2D95', emissiveIntensity: 1.6 },
+    knuckles: { color: '#22D3EE', roughness: 0.2, metalness: 0, emissive: '#22D3EE', emissiveIntensity: 1.4 },
+    cuff: { color: '#18181B', roughness: 0.5, metalness: 0.4, emissive: '#FF2D95', emissiveIntensity: 0.6, length: 0.08, radius: 1.15, rim: true },
+    thickness: 1,
+    rim: '#FF2D95',
+    rimStrength: 1.2,
+    emblem: { kind: 'bolt', color: '#22D3EE' },
+    fx: 'sparkle',
+    ink: '#22D3EE',
+    unlock: 'tower-clear',
   },
 ]
 
