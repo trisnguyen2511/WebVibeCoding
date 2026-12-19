@@ -22,6 +22,7 @@ import {
   getFighter,
   hasStatus,
   heldWeapon,
+  FighterMods,
   drawCooldownLeft,
   isPerfectDraw,
   isSlotReady,
@@ -102,6 +103,20 @@ export interface NetSession {
   rival: PlayerCard
 }
 
+/** One floor of a Leo Tháp climb. */
+export interface TowerFloorSession {
+  /** 0-based floor and how many there are. */
+  floor: number
+  floors: number
+  title: string
+  hp: number
+  maxHp: number
+  mods: Partial<FighterMods>
+  botHpMul: number
+  onWin: (hpLeft: number) => void
+  onLose: () => void
+}
+
 interface BattleProps {
   settings: BattleSettings
   stream: MediaStream | null
@@ -110,6 +125,8 @@ interface BattleProps {
   onRematch: () => void
   /** Set for a match against a friend on another phone. */
   net?: NetSession | null
+  /** Set while climbing Leo Tháp. */
+  tower?: TowerFloorSession | null
 }
 
 const ME = PLAYER_ID
@@ -267,7 +284,7 @@ function lookFor(mode: BattleMode): OpponentLook {
   return mode === 'practice' ? 'dummy' : DIFFICULTIES[mode].look
 }
 
-export function Battle({ settings, stream, mirrored, onExit, onRematch, net = null }: BattleProps) {
+export function Battle({ settings, stream, mirrored, onExit, onRematch, net = null, tower = null }: BattleProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const inkRef = useRef<HTMLCanvasElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -374,10 +391,19 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       state = net.role === 'host' ? hostView : mirrorState(hostView)
     } else {
       state = createGame({ seed: (Date.now() & 0x7fffffff) | 0, hazardsEnabled: settings.hazards }, [
-        { id: ME, name: 'Bạn', avatar: '🫵', team: 0, isBot: false },
+        tower
+          ? { id: ME, name: 'Bạn', avatar: '🫵', team: 0, isBot: false, hp: tower.hp, maxHp: tower.maxHp, mods: tower.mods }
+          : { id: ME, name: 'Bạn', avatar: '🫵', team: 0, isBot: false },
         practice
           ? { id: OPP, name: 'Bù Nhìn Tập Đánh', avatar: '🎃', team: 1, isBot: true, maxHp: 300 }
-          : { id: OPP, name: spec?.botName ?? 'Bot', avatar: spec?.avatar ?? '🤖', team: 1, isBot: true, maxHp: spec?.maxHp },
+          : {
+              id: OPP,
+              name: tower && tower.floor === tower.floors - 1 ? `👑 ${spec?.botName ?? 'Trùm'}` : spec?.botName ?? 'Bot',
+              avatar: spec?.avatar ?? '🤖',
+              team: 1,
+              isBot: true,
+              maxHp: Math.round((spec?.maxHp ?? 100) * (tower?.botHpMul ?? 1)),
+            },
       ])
     }
     // Practice only: ?cards=fireworks,non-la,… deals those cards (handy for trying a weapon).
@@ -402,7 +428,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     setHud(snapshot(rt, null))
     setResult(null)
     if (settings.notice) pushToast(settings.notice, 'info')
-  }, [settings, pushToast, net])
+    if (tower) setBanner({ emoji: '🗼', text: tower.title, key: performance.now() })
+  }, [settings, pushToast, net, tower])
 
   // ── multiplayer link ───────────────────────────────────────
   useEffect(() => {
@@ -1596,6 +1623,22 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 <Stat label="Nét đẹp TB" value={`${meStats.casts ? Math.round((meStats.qualitySum / meStats.casts) * 100) : 0}%`} />
               </div>
             )}
+            {tower ? (
+              <div className="mt-5 grid gap-2">
+                {result === 'win' ? (
+                  <button
+                    onClick={() => tower.onWin(getFighter(rtRef.current.state, ME)?.hp ?? 1)}
+                    className="rounded-xl bg-accent py-2.5 text-sm font-bold shadow-[0_0_24px_rgba(124,58,237,0.6)]"
+                  >
+                    {tower.floor + 1 >= tower.floors ? '🏆 Nhận cúp Leo Tháp' : `⬆️ Chọn bùa & lên tầng ${tower.floor + 2}`}
+                  </button>
+                ) : (
+                  <button onClick={tower.onLose} className="rounded-xl bg-accent py-2.5 text-sm font-bold">
+                    🗼 Kết thúc — dừng ở tầng {tower.floor + 1}
+                  </button>
+                )}
+              </div>
+            ) : (
             <div className="mt-5 grid grid-cols-2 gap-2">
               <button onClick={leave} className="rounded-xl border border-white/15 bg-white/5 py-2.5 text-sm font-semibold">Về sảnh</button>
               <button
@@ -1606,6 +1649,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 {askedRematch ? 'Chờ chủ phòng…' : isHost && rivalWantsRematch ? 'Đấu lại ngay ⚔️' : 'Chơi lại ⚔️'}
               </button>
             </div>
+            )}
             {isHost && rivalWantsRematch && <p className="mt-2 text-xs text-accent-soft">🔁 {hud?.opp.name} muốn đấu lại!</p>}
             {net && netStatus === 'closed' && <p className="mt-2 text-xs text-white/60">Đối thủ đã rời phòng.</p>}
           </div>

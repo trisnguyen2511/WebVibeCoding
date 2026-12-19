@@ -88,6 +88,24 @@ export interface FighterStats {
   bestQuality: number
 }
 
+/** Per-fighter modifiers (Leo Tháp perks). All 1 / 0 = normal. */
+export interface FighterMods {
+  /** × damage dealt to enemies. */
+  damage: number
+  /** × drawing cooldown. */
+  cooldown: number
+  /** × card respin time. */
+  spin: number
+  /** × healing received. */
+  heal: number
+  /** Extra hits every shield can take. */
+  shieldCharges: number
+  /** Fraction of damage dealt that heals you. */
+  lifesteal: number
+}
+
+export const DEFAULT_MODS: FighterMods = { damage: 1, cooldown: 1, spin: 1, heal: 1, shieldCharges: 0, lifesteal: 0 }
+
 export interface Fighter {
   id: string
   name: string
@@ -115,6 +133,7 @@ export interface Fighter {
   comboUntil: number
   /** Drawing is on cooldown until this game time (see DUEL_CONFIG.drawCooldownMs). */
   drawReadyAt: number
+  mods: FighterMods
 }
 
 export type ProjectileKind = 'missile' | 'ground'
@@ -225,6 +244,9 @@ export interface FighterSpec {
   team: number
   isBot: boolean
   maxHp?: number
+  /** Start with less than full health (Leo Tháp carries health between floors). */
+  hp?: number
+  mods?: Partial<FighterMods>
 }
 
 export interface CreateGameOptions {
@@ -297,10 +319,12 @@ export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameS
       ? v3(W.playerHead.x, W.playerHead.y, W.playerHead.z)
       : v3(0, opts.pvp ? W.playerHead.y : W.opponentBodyY, -W.arenaLength)
     const forwardZ = isPlayerSide ? -1 : 1
+    const { mods, hp, ...rest } = spec
     const fighter: Fighter = {
-      ...spec,
-      hp: maxHp,
+      ...rest,
+      hp: Math.max(1, Math.min(maxHp, hp ?? maxHp)),
       maxHp,
+      mods: { ...DEFAULT_MODS, ...mods },
       body,
       forwardZ,
       hitRadius: opts.pvp ? W.pvpHitRadius : isPlayerSide ? W.playerHitRadius : W.opponentHitRadius,
@@ -424,7 +448,7 @@ export function castSpell(state: GameState, fighterId: string, slotIndex: number
   const perfect = isPerfectDraw(q)
   slot.weaponId = dealWeaponId(state, f, slotIndex)
   slot.readyAt =
-    state.time + C.spinMs * (hasStatus(state, f, 'haste') ? C.hasteSpinMultiplier : 1) * (perfect ? C.perfect.spinMultiplier : 1)
+    state.time + C.spinMs * (hasStatus(state, f, 'haste') ? C.hasteSpinMultiplier : 1) * (perfect ? C.perfect.spinMultiplier : 1) * f.mods.spin
 
   f.drawReadyAt = state.time + drawCooldownFor(state, f, weapon)
   const lifetime = weapon.shield ? weapon.shield.durationMs * (0.85 + 0.3 * q) : C.heldTimeoutMs
@@ -434,7 +458,7 @@ export function castSpell(state: GameState, fighterId: string, slotIndex: number
     since: state.time,
     expiresAt: state.time + lifetime,
     ammo: weapon.ammo ?? 1,
-    charges: weapon.shield?.charges ?? 0,
+    charges: weapon.shield ? weapon.shield.charges + f.mods.shieldCharges : 0,
     beamOn: false,
     beamOrigin: f.hand,
     beamDir: v3(0, 0, f.forwardZ),
@@ -446,7 +470,7 @@ export function castSpell(state: GameState, fighterId: string, slotIndex: number
 
 /** How long drawing is locked after `weapon` appears in f's hand. */
 export function drawCooldownFor(state: GameState, f: Fighter, weapon: Weapon): number {
-  return C.drawCooldownMs[weapon.category] * (hasStatus(state, f, 'haste') ? C.hasteSpinMultiplier : 1)
+  return C.drawCooldownMs[weapon.category] * (hasStatus(state, f, 'haste') ? C.hasteSpinMultiplier : 1) * f.mods.cooldown
 }
 
 /** Ms left before fighter f may draw again (0 = ready). */
@@ -655,7 +679,7 @@ export function summon(state: GameState, fighterId: string): GameEvent[] {
 
 function heal(f: Fighter, amount: number): GameEvent {
   const before = f.hp
-  f.hp = Math.min(f.maxHp, f.hp + amount)
+  f.hp = Math.min(f.maxHp, f.hp + Math.round(amount * f.mods.heal))
   return { type: 'heal', fighterId: f.id, amount: f.hp - before }
 }
 
@@ -678,7 +702,7 @@ function damageFighter(
 ): GameEvent[] {
   const events: GameEvent[] = []
   const byEnemy = !!owner && owner.team !== target.team && isAlive(owner)
-  const boost = byEnemy && countsForCombo && owner ? comboMultiplier(owner) : 1
+  const boost = byEnemy && owner ? (countsForCombo ? comboMultiplier(owner) : 1) * owner.mods.damage : 1
   const dealt = Math.min(target.hp, Math.max(0, Math.round(damage * boost)))
   if (dealt > 0 && target.combo > 0) {
     if (target.combo >= 2) events.push({ type: 'combo-broken', fighterId: target.id, count: target.combo })
@@ -695,6 +719,10 @@ function damageFighter(
   target.hp -= dealt
   target.stats.damageTaken += dealt
   if (owner && owner.id !== target.id) owner.stats.damageDealt += dealt
+  if (byEnemy && owner && owner.mods.lifesteal > 0 && dealt > 0) {
+    const back = Math.round(dealt * owner.mods.lifesteal)
+    if (back > 0) events.push(heal(owner, back))
+  }
   events.push({ type: 'hit', targetId: target.id, ownerId: owner?.id ?? target.id, weaponId, damage: dealt, status: onHit?.id ?? null, pos })
   if (onHit && target.hp > 0) events.push(applyStatus(state, target, onHit))
   if (target.hp <= 0) {
