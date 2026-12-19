@@ -40,6 +40,7 @@ import {
 import { GlyphId } from '@/lib/games/doodle-duel/glyphs'
 import { HAZARDS, HazardId } from '@/lib/games/doodle-duel/hazards'
 import { AirPen, AirPenFrame } from '@/lib/games/doodle-duel/air-pen'
+import { Achievement, MatchMode, PROFILE_KEY, parseProfile, recordMatch } from '@/lib/games/doodle-duel/achievements'
 import { OneEuro, PointSetFilter, easeFactor } from '@/lib/games/doodle-duel/filters'
 import { GloveId, getGlove } from '@/lib/games/doodle-duel/gloves'
 import { depthFromPalm, landmarksToWorld, placeTemplateHand, reachOffset, videoToScreen } from '@/lib/games/doodle-duel/hand-model'
@@ -329,6 +330,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const lastSnapSentRef = useRef(0)
   const lastHandSentRef = useRef(0)
   const sentIntentRef = useRef<string | null>(null)
+  /** What the player did this match, for the profile / achievements. */
+  const matchLogRef = useRef({ startedAt: 0, perfects: 0, bestCombo: 0, weapons: [] as string[], eats: 0, recorded: false })
+  const [unlocks, setUnlocks] = useState<Achievement[]>([])
   const [netStatus, setNetStatus] = useState<LinkStatus | null>(net ? net.link.status : null)
   const [rivalWantsRematch, setRivalWantsRematch] = useState(false)
   const [askedRematch, setAskedRematch] = useState(false)
@@ -427,6 +431,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     setAskedRematch(false)
     setHud(snapshot(rt, null))
     setResult(null)
+    matchLogRef.current = { startedAt: 0, perfects: 0, bestCombo: 0, weapons: [], eats: 0, recorded: false }
+    setUnlocks([])
     if (settings.notice) pushToast(settings.notice, 'info')
     if (tower) setBanner({ emoji: '🗼', text: tower.title, key: performance.now() })
   }, [settings, pushToast, net, tower])
@@ -537,11 +543,16 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     for (const e of events) {
       switch (e.type) {
         case 'fight-start':
+          matchLogRef.current.startedAt = rt.state.time
           sfx.countdown(true)
           setBanner({ emoji: '⚔️', text: 'CHIẾN THÔI!', key: now })
           break
         case 'cast':
           if (e.fighterId === ME) {
+            const log = matchLogRef.current
+            log.weapons.push(e.weaponId)
+            if (e.perfect) log.perfects++
+            if (getWeapon(e.weaponId).use === 'eat') log.eats++
             sfx.cast()
             if (me) spawnBurst(rt, me.hand, e.perfect ? '#FDE047' : glove.ink, now, { count: e.perfect ? 40 : 24, speed: e.perfect ? 1.2 : 0.8, ring: e.perfect })
             if (e.perfect) {
@@ -555,6 +566,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
         case 'combo':
           if (e.fighterId === ME) {
+            matchLogRef.current.bestCombo = Math.max(matchLogRef.current.bestCombo, e.count)
             floatAt(`🔥 COMBO x${e.count}`, add(oppHead, v3(0, 0.75, 0)), '#FB923C', 26 + Math.min(3, e.count) * 4)
             if (e.count >= 3) slowUntilRef.current = now + 160
           } else {
@@ -714,6 +726,33 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         }
         case 'game-over': {
           const won = e.winnerTeam === 0
+          const log = matchLogRef.current
+          if (!log.recorded && me) {
+            log.recorded = true
+            const mode: MatchMode = net ? 'online' : tower ? 'tower' : settings.mode
+            try {
+              const { profile, unlocked } = recordMatch(parseProfile(window.localStorage.getItem(PROFILE_KEY)), {
+                mode,
+                won,
+                durationMs: Math.max(0, rt.state.time - log.startedAt),
+                hpLeft: me.hp,
+                maxHp: me.maxHp,
+                casts: me.stats.casts,
+                perfects: log.perfects,
+                bestCombo: log.bestCombo,
+                reflects: me.stats.reflects,
+                blocks: me.stats.blocks,
+                damageDealt: me.stats.damageDealt,
+                weapons: log.weapons,
+                eats: log.eats,
+                towerCleared: !!tower && won && tower.floor + 1 >= tower.floors,
+              })
+              window.localStorage.setItem(PROFILE_KEY, JSON.stringify(profile))
+              setUnlocks(unlocked)
+            } catch {
+              // Private mode / storage full: the match still ends normally.
+            }
+          }
           window.setTimeout(() => {
             if (won) sfx.win()
             else sfx.lose()
@@ -725,7 +764,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
       }
     }
-  }, [floatAt, pushToast, glove.ink, net])
+  }, [floatAt, pushToast, glove.ink, net, tower, settings.mode])
 
   // ── a finished drawing → recognise → weapon in hand ────────
   const finishDrawing = useCallback((points: StrokePoint[], now: number) => {
@@ -1601,7 +1640,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       {/* ── Result ── */}
       {result && (
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 p-5 backdrop-blur-sm" onPointerDown={(e) => e.stopPropagation()}>
-          <div className="w-full max-w-sm animate-pop-in rounded-3xl border border-accent-soft/40 bg-[#0F0F1A]/95 p-6 text-center shadow-[0_0_60px_rgba(124,58,237,0.35)]">
+          <div className="max-h-[92vh] w-full max-w-sm animate-pop-in overflow-y-auto rounded-3xl border border-accent-soft/40 bg-[#0F0F1A]/95 p-6 text-center shadow-[0_0_60px_rgba(124,58,237,0.35)]">
             <div className="text-6xl">{result === 'win' ? '🏆' : '💀'}</div>
             <h2 className="mt-2 font-display text-2xl font-bold">{result === 'win' ? 'CHIẾN THẮNG!' : 'THUA RỒI…'}</h2>
             <p className="mt-1 text-sm text-white/60">
@@ -1621,6 +1660,22 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 <Stat label="Đỡ được" value={meStats.blocks} />
                 <Stat label="Phản đòn" value={meStats.reflects} />
                 <Stat label="Nét đẹp TB" value={`${meStats.casts ? Math.round((meStats.qualitySum / meStats.casts) * 100) : 0}%`} />
+              </div>
+            )}
+            {unlocks.length > 0 && (
+              <div className="mt-4 rounded-2xl border border-accent-soft/40 bg-accent/15 p-3 text-left">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-accent-soft">🏆 Thành tựu mới!</p>
+                <ul className="mt-1.5 grid gap-1">
+                  {unlocks.map((a) => (
+                    <li key={a.id} className="flex items-center gap-2 text-sm">
+                      <span className="text-xl">{a.emoji}</span>
+                      <span className="min-w-0">
+                        <span className="block font-semibold">{a.name}</span>
+                        <span className="block text-[11px] text-white/60">{a.desc}</span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             )}
             {tower ? (

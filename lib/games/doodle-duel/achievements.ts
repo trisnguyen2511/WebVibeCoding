@@ -1,0 +1,133 @@
+// Player profile + achievements, kept on the phone (localStorage). Pure: the
+// UI passes a match summary in and gets the new profile and what unlocked.
+
+import { WEAPONS } from './weapons'
+
+export type MatchMode = 'easy' | 'normal' | 'hard' | 'nightmare' | 'practice' | 'online' | 'tower'
+
+/** What happened in one finished match, from the player's side. */
+export interface MatchSummary {
+  mode: MatchMode
+  won: boolean
+  durationMs: number
+  hpLeft: number
+  maxHp: number
+  casts: number
+  perfects: number
+  bestCombo: number
+  reflects: number
+  blocks: number
+  damageDealt: number
+  /** Weapon ids drawn this match (with repeats). */
+  weapons: string[]
+  eats: number
+  /** Leo Tháp: the whole tower was cleared with this win. */
+  towerCleared?: boolean
+}
+
+export interface Profile {
+  v: 1
+  matches: number
+  wins: number
+  perfects: number
+  reflects: number
+  blocks: number
+  eats: number
+  damage: number
+  bestCombo: number
+  /** Times each weapon was drawn. */
+  weapons: Record<string, number>
+  /** Wins per mode. */
+  winsBy: Partial<Record<MatchMode, number>>
+  unlocked: string[]
+  fastestWinMs: number | null
+}
+
+export function emptyProfile(): Profile {
+  return { v: 1, matches: 0, wins: 0, perfects: 0, reflects: 0, blocks: 0, eats: 0, damage: 0, bestCombo: 0, weapons: {}, winsBy: {}, unlocked: [], fastestWinMs: null }
+}
+
+export const PROFILE_KEY = 'doodle-duel-profile-v1'
+
+export function parseProfile(raw: string | null): Profile {
+  if (!raw) return emptyProfile()
+  try {
+    const p = JSON.parse(raw) as Partial<Profile>
+    if (p.v !== 1) return emptyProfile()
+    return { ...emptyProfile(), ...p, weapons: { ...(p.weapons ?? {}) }, winsBy: { ...(p.winsBy ?? {}) }, unlocked: [...(p.unlocked ?? [])] }
+  } catch {
+    return emptyProfile()
+  }
+}
+
+export interface Achievement {
+  id: string
+  name: string
+  emoji: string
+  desc: string
+  /** [current, target] — unlocked when current ≥ target. */
+  progress: (p: Profile, m: MatchSummary | null) => [number, number]
+}
+
+const realWin = (m: MatchSummary | null) => !!m && m.won && m.mode !== 'practice'
+const distinctWeapons = (p: Profile) => Object.keys(p.weapons).filter((id) => WEAPONS.some((w) => w.id === id)).length
+
+export const ACHIEVEMENTS: Achievement[] = [
+  { id: 'first-win', name: 'Phát Pháo Đầu Tiên', emoji: '🥇', desc: 'Thắng 1 trận', progress: (p) => [p.wins, 1] },
+  { id: 'win-10', name: 'Chiến Binh Khu Phố', emoji: '🏅', desc: 'Thắng 10 trận', progress: (p) => [p.wins, 10] },
+  { id: 'win-50', name: 'Huyền Thoại Hẻm', emoji: '🎖️', desc: 'Thắng 50 trận', progress: (p) => [p.wins, 50] },
+  { id: 'beat-hard', name: 'Hạ Trùm Khu Phố', emoji: '👹', desc: 'Thắng máy Khó', progress: (p) => [p.winsBy.hard ?? 0, 1] },
+  { id: 'beat-nightmare', name: 'Sống Sót Mùa Thi', emoji: '💀', desc: 'Thắng máy Ác Mộng → mở Găng Long Ngọc', progress: (p) => [p.winsBy.nightmare ?? 0, 1] },
+  { id: 'flawless', name: 'Không Xây Xước', emoji: '💎', desc: 'Thắng mà không mất giọt máu nào', progress: (_, m) => [realWin(m) && m && m.hpLeft >= m.maxHp ? 1 : 0, 1] },
+  { id: 'speedrun', name: 'Tốc Chiến', emoji: '⚡', desc: 'Thắng trong dưới 40 giây', progress: (p) => [p.fastestWinMs !== null && p.fastestWinMs < 40000 ? 1 : 0, 1] },
+  { id: 'perfect-3', name: 'Nét Chữ Nết Người', emoji: '✨', desc: '3 nét Hoàn hảo trong 1 trận', progress: (_, m) => [m?.perfects ?? 0, 3] },
+  { id: 'perfects-50', name: 'Thư Pháp Gia', emoji: '🖋️', desc: '50 nét Hoàn hảo → mở Găng Thiên Hà', progress: (p) => [p.perfects, 50] },
+  { id: 'combo-5', name: 'Lửa Combo', emoji: '🔥', desc: 'Đạt combo x5', progress: (p) => [p.bestCombo, 5] },
+  { id: 'reflect-1', name: 'Chảo Thần', emoji: '🍳', desc: 'Phản đòn lần đầu', progress: (p) => [p.reflects, 1] },
+  { id: 'reflect-25', name: 'Gương Soi Đời', emoji: '🪞', desc: 'Phản đòn 25 lần', progress: (p) => [p.reflects, 25] },
+  { id: 'block-50', name: 'Bức Tường Thành', emoji: '🧱', desc: 'Đỡ 50 đòn', progress: (p) => [p.blocks, 50] },
+  { id: 'eat-20', name: 'Thánh Ăn Hàng', emoji: '🥢', desc: 'Ăn uống 20 lần', progress: (p) => [p.eats, 20] },
+  { id: 'chicken-10', name: 'Thánh Gà', emoji: '🐔', desc: 'Vẽ Con Gà 10 lần', progress: (p) => [p.weapons.chicken ?? 0, 10] },
+  { id: 'arsenal', name: 'Nhà Sưu Tầm', emoji: '🧰', desc: `Vẽ đủ cả ${WEAPONS.length} món`, progress: (p) => [distinctWeapons(p), WEAPONS.length] },
+  { id: 'online-win', name: 'Bạn Bè Là Để Hạ', emoji: '👥', desc: 'Thắng 1 trận online', progress: (p) => [p.winsBy.online ?? 0, 1] },
+  { id: 'tower-clear', name: 'Chinh Phục Tháp', emoji: '🗼', desc: 'Leo hết Leo Tháp → mở Găng Neon', progress: (_, m) => [m?.towerCleared ? 1 : 0, 1] },
+  { id: 'damage-5k', name: 'Máy Xay Sát Thương', emoji: '💥', desc: 'Gây tổng 5.000 sát thương', progress: (p) => [p.damage, 5000] },
+]
+
+export const ACHIEVEMENT_BY_ID: Record<string, Achievement> = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]))
+
+/** Add a finished match to the profile. Returns the new profile and the achievements unlocked by it. */
+export function recordMatch(prev: Profile, m: MatchSummary): { profile: Profile; unlocked: Achievement[] } {
+  const p: Profile = { ...prev, weapons: { ...prev.weapons }, winsBy: { ...prev.winsBy }, unlocked: [...prev.unlocked] }
+  p.matches++
+  const counts = m.mode !== 'practice'
+  if (m.won && counts) {
+    p.wins++
+    p.winsBy[m.mode] = (p.winsBy[m.mode] ?? 0) + 1
+    p.fastestWinMs = p.fastestWinMs === null ? m.durationMs : Math.min(p.fastestWinMs, m.durationMs)
+  }
+  p.perfects += m.perfects
+  p.reflects += m.reflects
+  p.blocks += m.blocks
+  p.eats += m.eats
+  p.damage += m.damageDealt
+  p.bestCombo = Math.max(p.bestCombo, m.bestCombo)
+  for (const w of m.weapons) p.weapons[w] = (p.weapons[w] ?? 0) + 1
+  const unlocked: Achievement[] = []
+  for (const a of ACHIEVEMENTS) {
+    if (p.unlocked.includes(a.id)) continue
+    const [cur, target] = a.progress(p, m)
+    if (cur >= target) {
+      p.unlocked.push(a.id)
+      unlocked.push(a)
+    }
+  }
+  return { profile: p, unlocked }
+}
+
+/** Progress shown on the lobby board (current is capped at the target). */
+export function achievementProgress(p: Profile, a: Achievement): { done: boolean; cur: number; target: number } {
+  const done = p.unlocked.includes(a.id)
+  const [cur, target] = a.progress(p, null)
+  return { done, cur: done ? target : Math.min(cur, target), target }
+}

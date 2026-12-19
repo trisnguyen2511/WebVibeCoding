@@ -4,6 +4,8 @@ import dynamic from 'next/dynamic'
 import { ToolShell } from '@/components/tool-shell'
 import { GlyphPreview } from '@/components/games/doodle-duel/glyph-preview'
 import { WhatsNew } from '@/components/games/doodle-duel/whats-new'
+import { AchievementBoard } from '@/components/games/doodle-duel/achievement-board'
+import { ACHIEVEMENT_BY_ID, PROFILE_KEY, Profile, emptyProfile, parseProfile } from '@/lib/games/doodle-duel/achievements'
 import type { BattleMode, BattleSettings, HandSensitivity, NetSession, TowerFloorSession } from '@/components/games/doodle-duel/battle'
 import { PerkPick, TowerEnd } from '@/components/games/doodle-duel/tower-screens'
 import { PerkId, TOWER_BEST_KEY, TOWER_FLOORS, TowerRun, applyPerk, clearFloor, isTowerCleared, modsFor, newRun, perkChoices, readBest } from '@/lib/games/doodle-duel/tower'
@@ -98,6 +100,21 @@ function weaponStat(w: Weapon): string | null {
 export default function DoodleDuelPage() {
   const [s, setS] = useState<LobbySettings>(DEFAULTS)
   const [session, setSession] = useState<Session | null>(null)
+  const [profile, setProfile] = useState<Profile>(emptyProfile)
+  const [gloveHint, setGloveHint] = useState<string | null>(null)
+  const gloveLocked = (id: GloveId) => {
+    const need = getGlove(id).unlock
+    return !!need && !profile.unlocked.includes(need)
+  }
+  // Back in the lobby after a match: pick up new stats / unlocks.
+  useEffect(() => {
+    if (session) return
+    try {
+      setProfile(parseProfile(localStorage.getItem(PROFILE_KEY)))
+    } catch {
+      /* storage off */
+    }
+  }, [session])
   const [starting, setStarting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [cameras, setCameras] = useState<CameraOption[] | null>(null)
@@ -181,7 +198,7 @@ export default function DoodleDuelPage() {
         useHand: !!p.stream,
         useGyro: p.gyro,
         sound: s.sound,
-        glove: s.glove,
+        glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         lens: p.lens,
         sensitivity: s.sensitivity,
         notice: p.notice,
@@ -246,7 +263,7 @@ export default function DoodleDuelPage() {
         useHand: !!p.stream,
         useGyro: p.gyro,
         sound: s.sound,
-        glove: s.glove,
+        glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         lens: p.lens,
         sensitivity: s.sensitivity,
         notice: r.floor === 0 ? p.notice : null,
@@ -275,7 +292,7 @@ export default function DoodleDuelPage() {
   const [guestReady, setGuestReady] = useState(false)
   const [roomFromUrl, setRoomFromUrl] = useState<string | null>(null)
   const preparedRef = useRef<Prepared | null>(null)
-  const me: PlayerCard = { name: s.name.trim() || 'Phù thuỷ', avatar: getGlove(s.glove).emoji, glove: s.glove }
+  const me: PlayerCard = { name: s.name.trim() || 'Phù thuỷ', avatar: getGlove(s.glove).emoji, glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove }
   const roomRef = useRef<ReturnType<typeof useOnlineRoom>['room']>(null)
   const netFor = (seed: number, hazards: boolean): NetSession | null => {
     const room = roomRef.current
@@ -514,22 +531,35 @@ export default function DoodleDuelPage() {
               </div>
               <div className="text-[11px] text-muted">{getGlove(s.glove).blurb}</div>
             </div>
-            <div className="grid grid-cols-3 gap-1.5 border-t border-border p-2 sm:grid-cols-9">
-              {GLOVES.map((g) => (
-                <button
-                  key={g.id}
-                  onClick={() => update({ glove: g.id })}
-                  className={`flex flex-col items-center gap-0.5 rounded-xl border px-1 py-1.5 transition ${
-                    s.glove === g.id ? 'border-accent bg-accent/15' : 'border-border hover:border-accent/40'
-                  }`}
-                >
-                  <span className="h-4 w-4 rounded-full border border-white/20" style={{ background: g.base.color, boxShadow: `0 0 10px ${g.rim}` }} />
-                  <span className="text-[10px] font-semibold leading-tight text-fg">
-                    {g.emoji} {g.name}
-                  </span>
-                </button>
-              ))}
+            <div className="grid grid-cols-3 gap-1.5 border-t border-border p-2 sm:grid-cols-6">
+              {GLOVES.map((g) => {
+                const locked = gloveLocked(g.id)
+                return (
+                  <button
+                    key={g.id}
+                    onClick={() => {
+                      if (locked) {
+                        const a = g.unlock ? ACHIEVEMENT_BY_ID[g.unlock] : undefined
+                        setGloveHint(`🔒 ${g.name}: mở khoá bằng thành tựu ${a ? `${a.emoji} ${a.name} — ${a.desc}` : ''}`)
+                        return
+                      }
+                      setGloveHint(null)
+                      update({ glove: g.id })
+                    }}
+                    className={`relative flex flex-col items-center gap-0.5 rounded-xl border px-1 py-1.5 transition ${
+                      s.glove === g.id ? 'border-accent bg-accent/15' : 'border-border hover:border-accent/40'
+                    } ${locked ? 'opacity-50' : ''}`}
+                  >
+                    {g.unlock && <span className="absolute right-1 top-0.5 text-[10px]">{locked ? '🔒' : '👑'}</span>}
+                    <span className="h-4 w-4 rounded-full border border-white/20" style={{ background: g.base.color, boxShadow: `0 0 10px ${g.rim}` }} />
+                    <span className="text-[10px] font-semibold leading-tight text-fg">
+                      {g.emoji} {g.name}
+                    </span>
+                  </button>
+                )
+              })}
             </div>
+            {gloveHint && <p className="border-t border-border px-3 py-2 text-[11px] text-accent-soft">{gloveHint}</p>}
           </div>
         </section>
 
@@ -690,6 +720,9 @@ export default function DoodleDuelPage() {
             ))}
           </div>
         </section>
+
+        {/* Profile + achievements */}
+        <AchievementBoard profile={profile} />
 
         {/* Release notes */}
         <WhatsNew />
