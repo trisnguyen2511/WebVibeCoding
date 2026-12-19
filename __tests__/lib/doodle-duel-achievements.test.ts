@@ -31,7 +31,7 @@ describe('doodle-duel achievements', () => {
   it('ids are unique and every legendary glove points at a real achievement', () => {
     expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(ACHIEVEMENTS.length)
     const legendary = GLOVES.filter((g) => g.unlock)
-    expect(legendary.length).toBe(3)
+    expect(legendary.length).toBe(4)
     for (const g of legendary) expect(ACHIEVEMENT_BY_ID[g.unlock as string]).toBeDefined()
   })
 
@@ -119,5 +119,26 @@ describe('doodle-duel achievements', () => {
     expect(parseProfile(JSON.stringify({ v: 9, wins: 5 }))).toEqual(emptyProfile())
     const saved = recordMatch(emptyProfile(), match()).profile
     expect(parseProfile(JSON.stringify(saved))).toEqual(saved)
+  })
+})
+
+describe('rank achievements', () => {
+  const ranked = (rankPoints?: number) => match({ mode: 'hard', rankPoints })
+
+  it('reaching a tier unlocks its achievement, and Huyền Thoại opens the crown glove', () => {
+    let r = recordMatch(emptyProfile(), ranked(260))
+    expect(r.unlocked.map((a) => a.id)).toContain('rank-gold')
+    expect(r.profile.bestRank).toBe(260)
+    r = recordMatch(r.profile, ranked(1003))
+    expect(r.unlocked.map((a) => a.id)).toEqual(expect.arrayContaining(['rank-diamond', 'rank-legend']))
+    expect(GLOVES.find((g) => g.id === 'crown')?.unlock).toBe('rank-legend')
+  })
+
+  it('best rank never goes down and unranked matches leave it alone', () => {
+    let p = recordMatch(emptyProfile(), ranked(400)).profile
+    p = recordMatch(p, ranked(300)).profile
+    p = recordMatch(p, ranked()).profile
+    expect(p.bestRank).toBe(400)
+    expect(parseProfile(JSON.stringify({ ...p, bestRank: undefined })).bestRank).toBe(0)
   })
 })

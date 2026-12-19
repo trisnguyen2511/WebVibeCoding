@@ -914,6 +914,17 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           if (!log.recorded && me) {
             log.recorded = true
             const mode: MatchMode = net ? 'online' : tower ? 'tower' : daily ? 'daily' : settings.mode
+            let rankPoints: number | undefined
+            if (isRankedMode(mode)) {
+              try {
+                const r = applyRanked(parseRank(window.localStorage.getItem(RANK_KEY)), { mode, won, hpLeft: me.hp, maxHp: me.maxHp })
+                window.localStorage.setItem(RANK_KEY, JSON.stringify(r.state))
+                setRankResult(r)
+                rankPoints = r.state.points
+              } catch {
+                // Storage off: no ladder this time.
+              }
+            }
             try {
               const { profile, unlocked } = recordMatch(parseProfile(window.localStorage.getItem(PROFILE_KEY)), {
                 mode,
@@ -930,20 +941,12 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 weapons: log.weapons,
                 eats: log.eats,
                 towerCleared: !!tower && won && tower.floor + 1 >= tower.floors,
+                rankPoints,
               })
               window.localStorage.setItem(PROFILE_KEY, JSON.stringify(profile))
               setUnlocks(unlocked)
             } catch {
               // Private mode / storage full: the match still ends normally.
-            }
-            if (isRankedMode(mode)) {
-              try {
-                const r = applyRanked(parseRank(window.localStorage.getItem(RANK_KEY)), { mode, won, hpLeft: me.hp, maxHp: me.maxHp })
-                window.localStorage.setItem(RANK_KEY, JSON.stringify(r.state))
-                setRankResult(r)
-              } catch {
-                // Storage off: no ladder this time.
-              }
             }
             daily?.onFinish(won, Math.max(0, rt.state.time - log.startedAt))
           }
