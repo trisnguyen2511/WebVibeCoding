@@ -71,13 +71,15 @@ function camBasis(cam: CameraModel) {
  * Place the template hand so its palm centre is under screen point (x, y),
  * `distance` metres from the camera, rolled by `roll` radians.
  */
-export function placeTemplateHand(cam: CameraModel, x: number, y: number, distance: number, pose: HandPose | 'none', roll = 0): Vec3[] {
+export function placeTemplateHand(cam: CameraModel, x: number, y: number, distance: number, pose: HandPose | 'none', roll = 0, leftHanded = false): Vec3[] {
   const centre = screenToWorld(cam, x, y, distance)
   const { right, up, back } = camBasis(cam)
   const c = Math.cos(roll)
   const s = Math.sin(roll)
+  // A left hand is the right-hand template mirrored left ↔ right.
+  const mx = leftHanded ? -1 : 1
   return templateHand(pose).map((j) => {
-    const lx = j.x * c - j.y * s
+    const lx = (j.x * c - j.y * s) * mx
     const ly = j.x * s + j.y * c
     return add(centre, add(scale(right, lx * 0.85), add(scale(up, ly * 0.85), scale(back, j.z * 0.85))))
   })
