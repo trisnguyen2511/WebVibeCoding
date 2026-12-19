@@ -294,7 +294,7 @@ describe('doodle-duel engine: 3D physics', () => {
       }
       const origin = v3(0, b.body.y, -0.3)
       setBeam(s, 'p', true, origin, sub(b.body, origin))
-      run(s, 1500)
+      run(s, 2200)
       if (shielded) expect(b.hp).toBe(b.maxHp)
       else expect(b.hp).toBeLessThan(b.maxHp - 10)
     }
