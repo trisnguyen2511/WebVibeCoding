@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 51,
+    date: '2026-12-20',
+    title: '📸 Thẻ Chiến Binh',
+    emoji: '📸',
+    items: [
+      'Dưới bảng Hồ sơ & thành tựu có nút 📸 tạo thẻ chiến binh: ảnh dọc 1080×1350 với tên bạn, danh hiệu theo lối chơi, hạng, 6 chỉ số, món tủ và các huy hiệu mới nhất.',
+      'Danh hiệu tự đặt theo thói quen: 🍳 Thánh Phản Đòn, ⚗️ Nhà Giả Kim, 🖋️ Thư Pháp Gia, 🧱 Bức Tường Thép, 🥢 Chiến Thần Ăn Uống…',
+      'Bấm Chia sẻ để gửi thẳng qua Zalo / Messenger (điện thoại) hoặc tải ảnh về.',
+    ],
+  },
+  {
     version: 50,
     date: '2026-12-20',
     title: '🌕 Trùm mới: Chị Hằng',
