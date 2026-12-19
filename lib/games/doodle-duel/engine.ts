@@ -137,6 +137,12 @@ export interface Projectile {
   bornAt: number
   /** Ground waves: width of the lane they sweep. */
   laneWidth: number
+  /** Fireworks: game time at which it bursts into sparks. */
+  splitAt?: number
+  /** A spark from a burst firework (drawn small). */
+  spark?: boolean
+  /** Boomerang: drawing quality, so it comes back as good as it left. */
+  returnQuality?: number
 }
 
 export interface Creature {
@@ -203,6 +209,8 @@ export type GameEvent =
   | { type: 'creature-hit'; creatureId: number; damage: number; pos: Vec3 }
   | { type: 'creature-down'; creatureId: number; ownerId: string; pos: Vec3 }
   | { type: 'creature-fire'; creatureId: number }
+  | { type: 'burst'; weaponId: string; pos: Vec3; count: number }
+  | { type: 'returned'; fighterId: string; weaponId: string }
   | { type: 'beam-hit'; targetId: string; ownerId: string; damage: number }
   | { type: 'shuffle'; fighterId: string }
   | { type: 'hazard-start'; hazard: HazardId }
@@ -300,7 +308,7 @@ export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameS
       handVel: v3(),
       cards: [],
       held: null,
-      status: { stun: 0, stink: 0, haste: 0 },
+      status: { stun: 0, stink: 0, haste: 0, regen: 0 },
       intent: null,
       stats: emptyStats(),
       combo: 0,
@@ -507,6 +515,8 @@ function spawnMissile(
     bornAt: state.time,
     laneWidth: 0,
   }
+  if (spec.split) p.splitAt = state.time + spec.split.afterMs
+  if (spec.returns && owner.held) p.returnQuality = owner.held.quality
   state.projectiles.push(p)
   return { type: 'launch', projectileId: p.id, ownerId: owner.id, weaponId: weapon.id }
 }
@@ -519,8 +529,9 @@ export function throwHeld(state: GameState, fighterId: string, velocity: Vec3, p
   const target = enemyOf(state, f)
   if (!weapon.projectile || !target) return []
   const dmg = weapon.projectile.damage * qualityMultiplier(f.held.quality) * Math.max(0.7, Math.min(1.2, power))
+  const ev = spawnMissile(state, f, target, weapon, weapon.projectile, f.hand, velocity, dmg)
   f.held = null
-  return [spawnMissile(state, f, target, weapon, weapon.projectile, f.hand, velocity, dmg)]
+  return [ev]
 }
 
 /** Fire one shot of the held gun. */
@@ -674,9 +685,12 @@ function damageFighter(
     target.combo = 0
   }
   if (byEnemy && countsForCombo && owner && dealt > 0) {
-    owner.combo++
+    // Several pieces of one attack (sparks, claw waves, a burst of shots) landing together count once.
+    const lastHitAt = owner.comboUntil - C.combo.windowMs
+    const sameVolley = owner.combo > 0 && state.time - lastHitAt < C.combo.minGapMs
+    if (!sameVolley) owner.combo++
     owner.comboUntil = state.time + C.combo.windowMs
-    if (owner.combo >= 2) events.push({ type: 'combo', fighterId: owner.id, count: owner.combo })
+    if (owner.combo >= 2 && !sameVolley) events.push({ type: 'combo', fighterId: owner.id, count: owner.combo })
   }
   target.hp -= dealt
   target.stats.damageTaken += dealt
@@ -747,7 +761,7 @@ function resolveShield(state: GameState, p: Projectile, target: Fighter, at: Vec
   const events: GameEvent[] = []
   const owner = getFighter(state, p.ownerId)
   const swinging = len(target.handVel) >= C.shield.reflectSpeed
-  if (spec.reflect && swinging && !p.reflected && p.kind === 'missile' && owner && isAlive(owner)) {
+  if ((spec.autoReflect || (spec.reflect && swinging)) && !p.reflected && p.kind === 'missile' && owner && isAlive(owner)) {
     target.stats.reflects++
     const speed = len(p.vel) * C.shield.reflectSpeedBoost
     state.projectiles.push({
@@ -760,6 +774,8 @@ function resolveShield(state: GameState, p: Projectile, target: Fighter, at: Vec
       homing: 0,
       reflected: true,
       bornAt: state.time,
+      splitAt: undefined,
+      returnQuality: undefined,
     })
     events.push({ type: 'reflected', targetId: target.id, ownerId: owner.id, weaponId: p.weaponId, pos: at })
   } else {
@@ -782,6 +798,11 @@ function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
     if (dead.has(p.id)) continue
     const prev = p.pos
     const target = getFighter(state, p.targetId)
+    if (p.splitAt !== undefined && state.time >= p.splitAt && target) {
+      dead.add(p.id)
+      events.push(...burstFirework(state, p, target))
+      continue
+    }
     if (p.kind === 'missile') {
       let vel = { x: p.vel.x + windAx * h, y: p.vel.y - W.gravity * p.gravity * h, z: p.vel.z }
       if (p.homing > 0 && target) {
@@ -876,10 +897,57 @@ function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
     if (p.pos.y < 0 || pastTarget || Math.abs(p.pos.x) > W.outOfBounds || Math.abs(p.pos.z) > W.outOfBounds + W.arenaLength) {
       dead.add(p.id)
       events.push({ type: 'miss', ownerId: p.ownerId, weaponId: p.weaponId, pos: p.pos })
+      if (p.returnQuality !== undefined && owner) events.push(...returnToHand(state, owner, p))
     }
   }
   if (dead.size) state.projectiles = state.projectiles.filter((p) => !dead.has(p.id))
   return events
+}
+
+/** A firework reaches its burst point: sparks fan out around the target. */
+function burstFirework(state: GameState, p: Projectile, target: Fighter): GameEvent[] {
+  const spec = getWeapon(p.weaponId).projectile
+  const split = spec?.split
+  if (!spec || !split) return []
+  const scaleDmg = p.damage / spec.damage
+  for (let i = 0; i < split.count; i++) {
+    const a = (i / split.count) * Math.PI * 2 + random(state) * 0.5
+    const r = i === 0 ? 0 : split.spread
+    const aim = add(target.body, v3(Math.cos(a) * r, Math.sin(a) * r * 0.7, 0))
+    state.projectiles.push({
+      ...p,
+      id: state.nextId++,
+      vel: aimVelocity(p.pos, aim, split.speed, 0.1),
+      radius: 0.09,
+      damage: Math.max(1, Math.round(split.damage * scaleDmg)),
+      gravity: 0.1,
+      homing: 0,
+      bornAt: state.time,
+      splitAt: undefined,
+      spark: true,
+      returnQuality: undefined,
+    })
+  }
+  return [{ type: 'burst', weaponId: p.weaponId, pos: p.pos, count: split.count }]
+}
+
+/** A boomerang that missed flies back into its owner's free hand. */
+function returnToHand(state: GameState, owner: Fighter, p: Projectile): GameEvent[] {
+  if (!isAlive(owner) || owner.held || hasStatus(state, owner, 'stun') || p.reflected) return []
+  owner.held = {
+    weaponId: p.weaponId,
+    quality: p.returnQuality ?? 0.6,
+    since: state.time,
+    expiresAt: state.time + C.heldTimeoutMs,
+    ammo: 1,
+    charges: 0,
+    beamOn: false,
+    beamOrigin: owner.hand,
+    beamDir: v3(0, 0, owner.forwardZ),
+    beamAccum: 0,
+    beamLastTick: state.time,
+  }
+  return [{ type: 'returned', fighterId: owner.id, weaponId: p.weaponId }]
 }
 
 /** Hover spot for a creature: off to one side, in front of its target. */
@@ -1027,6 +1095,13 @@ export function step(state: GameState, dtMs: number): GameEvent[] {
 
   for (const f of state.fighters) {
     if (f.combo > 0 && state.time >= f.comboUntil) f.combo = 0
+    // Regeneration (phở): a little health every tick while it lasts.
+    if (isAlive(f) && f.status.regen > state.time - dtMs) {
+      const every = C.regen.everyMs
+      if (Math.floor(state.time / every) > Math.floor((state.time - dtMs) / every) && f.hp < f.maxHp) {
+        events.push(heal(f, C.regen.perTick))
+      }
+    }
     if (f.held && state.time >= f.held.expiresAt) {
       events.push({ type: 'held-expired', fighterId: f.id, weaponId: f.held.weaponId })
       f.held = null

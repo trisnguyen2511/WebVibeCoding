@@ -63,7 +63,10 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 
 ## MVP features (phase 1 — solo vs máy) ✅
 - Nhận dạng $P (15 hình) + điểm vẽ đẹp; engine vật lý 3D có thể serialise + RNG có seed.
-- 16 món, 9 kiểu dùng (ném/khiên/cung/súng/đập/cào/tia/ăn/thả), phản đòn, va chạm đạn, rồng giấy bắn được.
+- 22 món, 9 kiểu dùng (ném/khiên/cung/súng/đập/cào/tia/ăn/thả), phản đòn, va chạm đạn, rồng giấy bắn được.
+  Gói 2 (v6): pháo hoa nổ chùm, nón lá bay về tay khi trượt, gương tự phản, phở hồi máu dần (status `regen`),
+  bom mắm tôm, tổ ong vò vẽ. Mô phỏng bot Khó vs Khó 150 trận: sát thương/lần vẽ — pháo hoa 16.7, ong 18.7,
+  nón lá 9.1, mắm tôm 5.4 (+bốc mùi); cùng khoảng với món cũ (cầu lửa 10, cung 15.5, rồng 21).
 - Bot 4 độ khó + bù nhìn luyện tập: chơi đúng luật như người, vẽ lộ ý định, di chuyển né, đặt khiên theo quỹ đạo dự đoán.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).

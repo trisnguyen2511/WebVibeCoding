@@ -12,6 +12,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 6,
+    date: '2026-12-20',
+    title: 'Gói vũ khí mới: 6 món, 4 cơ chế mới',
+    emoji: '🎆',
+    items: [
+      '🎆 Pháo Hoa Tết — bay giữa đường nổ thành 5 tia lửa, khiên khó đỡ hết.',
+      '🪃 Nón Lá Bay — ném trượt thì nón tự bay về tay. 🦐 Bom Mắm Tôm — to, dễ trúng, thối inh 7 giây.',
+      '🪞 Gương Thần — đòn bay trúng gương là tự dội ngược, không cần vung. 🍜 Phở Bò — hồi máu từ từ.',
+      '🐝 Tổ Ong Vò Vẽ — bầy ong chích liên tục, ít máu.',
+      'Cân bằng: nhiều mảnh của một đòn (tia pháo, sóng vuốt) trúng cùng lúc chỉ tính 1 nấc combo.',
+    ],
+  },
+  {
     version: 5,
     date: '2026-12-20',
     title: 'Đấu với bạn bè (online)',

@@ -38,6 +38,8 @@ export const DUEL_CONFIG = {
     maxStacks: 3,
     /** No new hit within this long → the combo fades. */
     windowMs: 7000,
+    /** Hits closer together than this are one volley and add a single stack. */
+    minGapMs: 450,
   },
 
   world: {
@@ -105,6 +107,12 @@ export const DUEL_CONFIG = {
   wind: {
     /** Sideways acceleration on everything in flight, m/s². */
     accel: 3.5,
+  },
+
+  /** Phở: heal this much every `everyMs` while "regen" lasts. */
+  regen: {
+    perTick: 2,
+    everyMs: 500,
   },
 
   chicken: {

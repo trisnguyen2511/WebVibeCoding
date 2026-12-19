@@ -11,11 +11,13 @@ import { DUEL_CONFIG } from '@/lib/games/doodle-duel/config'
 import { activeShield, enemyOf, getFighter } from '@/lib/games/doodle-duel/engine'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
 import { PLAYER_ID, Runtime } from './runtime'
-import { PaperDragon, WEAPON_COLOR, WeaponModel } from './weapon-models'
+import { HornetSwarm, PaperDragon, WEAPON_COLOR, WeaponModel } from './weapon-models'
 
 const TRAIL = 12
-const SPINNING = new Set(['flip-flop', 'durian', 'chicken', 'dart'])
-const FLY_SCALE: Record<string, number> = { 'thunder-hammer': 1, claws: 1.4, 'water-gun': 1.2, 'paper-dragon': 1.4, bow: 2 }
+const SPINNING = new Set(['flip-flop', 'durian', 'chicken', 'dart', 'mam-tom'])
+const FLY_SCALE: Record<string, number> = { 'thunder-hammer': 1, claws: 1.4, 'water-gun': 1.2, 'paper-dragon': 1.4, bow: 2, hornets: 0.8, 'mam-tom': 2.6 }
+/** These spin flat (around their own up axis) instead of tumbling. */
+const SPIN_FLAT = new Set(['non-la'])
 
 /** Re-render a list only when the set of ids changes. */
 function useIds<T extends { id: number }>(rt: React.MutableRefObject<Runtime>, pick: (r: Runtime) => T[]): number[] {
@@ -41,6 +43,7 @@ function ProjectileView({ rt, id }: { rt: React.MutableRefObject<Runtime>; id: n
   const weaponId = p0?.weaponId ?? 'dart'
   const kind = p0?.kind ?? 'missile'
   const laneWidth = p0?.laneWidth ?? 1
+  const spark = !!p0?.spark
   const color = useMemo(() => new THREE.Color(WEAPON_COLOR[weaponId] ?? '#A78BFA').multiplyScalar(2.2), [weaponId])
   const tmp = useMemo(() => new THREE.Object3D(), [])
 
@@ -56,6 +59,7 @@ function ProjectileView({ rt, id }: { rt: React.MutableRefObject<Runtime>; id: n
       g.lookAt(look)
     }
     if (spin.current && SPINNING.has(weaponId)) spin.current.rotation.x -= dt * 14
+    if (spin.current && SPIN_FLAT.has(weaponId)) spin.current.rotation.z += dt * 20
     const h = history.current
     h.unshift(new THREE.Vector3(p.pos.x, p.pos.y, p.pos.z))
     if (h.length > TRAIL) h.pop()
@@ -80,7 +84,7 @@ function ProjectileView({ rt, id }: { rt: React.MutableRefObject<Runtime>; id: n
     <>
       <group ref={group}>
         <group ref={spin} scale={FLY_SCALE[weaponId] ?? 2.2}>
-          <WeaponModel weaponId={weaponId} variant="flying" laneWidth={laneWidth} />
+          <WeaponModel weaponId={weaponId} variant="flying" laneWidth={laneWidth} spark={spark} />
         </group>
       </group>
       <instancedMesh ref={trail} args={[undefined, undefined, TRAIL]} frustumCulled={false}>
@@ -94,7 +98,9 @@ function ProjectileView({ rt, id }: { rt: React.MutableRefObject<Runtime>; id: n
 function CreatureView({ rt, id }: { rt: React.MutableRefObject<Runtime>; id: number }) {
   const group = useRef<THREE.Group>(null)
   const hpBar = useRef<THREE.Mesh>(null)
-  const mine = rt.current.state.creatures.find((c) => c.id === id)?.ownerId === PLAYER_ID
+  const c0 = rt.current.state.creatures.find((c) => c.id === id)
+  const mine = c0?.ownerId === PLAYER_ID
+  const weaponId = c0?.weaponId ?? 'paper-dragon'
   useFrame(() => {
     const { state } = rt.current
     const c = state.creatures.find((x) => x.id === id)
@@ -107,7 +113,7 @@ function CreatureView({ rt, id }: { rt: React.MutableRefObject<Runtime>; id: num
   })
   return (
     <group ref={group}>
-      <PaperDragon scale={mine ? 3 : 4} />
+      {weaponId === 'hornets' ? <HornetSwarm scale={mine ? 3 : 4.5} /> : <PaperDragon scale={mine ? 3 : 4} />}
       <mesh ref={hpBar} position={[0, 0.3, 0]}>
         <planeGeometry args={[0.5, 0.05]} />
         <meshBasicMaterial color={mine ? new THREE.Color(0.8, 0.5, 2.4) : new THREE.Color(2.6, 0.5, 0.4)} toneMapped={false} side={THREE.DoubleSide} />
