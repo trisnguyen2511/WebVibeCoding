@@ -75,6 +75,12 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
 
+## Luyện Vẽ (v19)
+`trainer.ts`: chấm nét vẽ bằng chính `recognize` của trận, ứng viên = hình mục tiêu + 3 hình gây nhiễu không na ná
+(giống một tay bài). Nếu so với cả 15 hình mà hình khác gần hơn → báo "trông giống…", nếu vẫn được nhận thì × 0.5
+điểm. Lưu `doodle-duel-trainer-v1` (lần vẽ, nhận ra, cao nhất, tổng, hoàn hảo). Sao: ★ TB ≥ 55% (≥3 lần), ★★ có
+Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất ×2 + phần còn lại, không lặp liền nhau.
+
 ## Đấu Trùm (v18)
 `boss.ts`: 3 trùm × 3 giai đoạn (ngưỡng máu 100% / 66% / 33%). Trùm vẫn chơi đúng luật như bot: mỗi giai đoạn chỉ
 đổi bộ não bot (độ khó), `mods`, bộ bài (`deck` — món trong deck × trọng số, món ngoài deck × 0.2), hồi máu và

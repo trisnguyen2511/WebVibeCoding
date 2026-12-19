@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 19,
+    date: '2026-12-20',
+    title: 'Luyện Vẽ: tập từng hình bùa',
+    emoji: '✍️',
+    items: [
+      'Nút "✍️ Luyện Vẽ" trên sảnh: vẽ thử bất kỳ hình nào, chấm điểm y như trong trận (so với 4 lá bài trên tay), có nét mẫu mờ để tập theo.',
+      'Vẽ sai thì báo "trông giống hình gì"; vẽ ra hình na ná mà trong trận vẫn ăn thì nhắc và trừ nửa điểm để sửa tật.',
+      '🎯 Ôn 10 hình: tự chọn những hình bạn còn yếu, tổng kết số lần nhận ra, Hoàn hảo và sức mạnh trung bình.',
+      'Bảng thành thạo 15 hình × 3 sao: ★ vẽ được · ★★ từng Hoàn hảo · ★★★ đều tay.',
+    ],
+  },
+  {
     version: 18,
     date: '2026-12-20',
     title: 'Đấu Trùm: 3 trùm, mỗi trùm 3 giai đoạn',
