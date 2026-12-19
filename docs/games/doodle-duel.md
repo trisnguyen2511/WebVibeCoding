@@ -78,6 +78,10 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
 
+## Match report (v32)
+- `match-report.ts` (pure): `reportEvents` sums `hit` / `beam-hit` damage per weapon into `dealt` / `taken` (self-hits skipped) and keeps the biggest hit; `sampleHp` adds one HP sample per second of fight time (max 400), `closeHp` pins the final values; `topDamage` for the bars.
+- `match-report-panel.tsx`: SVG line chart (you = accent-soft solid, opponent = gray dashed, direct end labels, tap/hover crosshair + tooltip) and top-5 damage bars with a dealt/taken toggle. Hidden in the tutorial.
+
 ## New daily mutators + blossom glove (v31)
 - `MatchRules.giftGap` (× wait between gifts, first gift × min(1, giftGap)) and `MatchRules.fusionDeal` (× `fusionDealChance`, capped 0.95). Mutator `gifts: true` turns gifts on for the daily even with the lobby switch off.
 - Mutators: `gift-rain` (giftGap 0.35 → ~3× gifts), `ice-age` (snowball 3, ice-wall 3, cocoa 2.5), `alchemy` (fusionDeal 2.2).
