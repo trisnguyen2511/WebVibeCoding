@@ -31,9 +31,10 @@ const LOOKS: Record<OpponentLook, LookSpec> = {
   landlady: { robe: '#be185d', trim: '#fde047', skin: '#f2c9a0', eyes: new THREE.Color(0.15, 0.1, 0.1) },
   proctor: { robe: '#1e3a5f', trim: '#e5e7eb', skin: '#e8c39e', eyes: new THREE.Color(0.4, 2.2, 3) },
   dragon: { robe: '#dc2626', trim: '#facc15', skin: '#ef4444', eyes: new THREE.Color(0.05, 0.05, 0.05) },
+  alchemist: { robe: '#065f46', trim: '#a3e635', skin: '#d6b48c', eyes: new THREE.Color(0.6, 3, 0.8) },
 }
 
-const BOSS_LOOKS: OpponentLook[] = ['landlady', 'proctor', 'dragon']
+const BOSS_LOOKS: OpponentLook[] = ['landlady', 'proctor', 'dragon', 'alchemist']
 
 function Head({ look, spec }: { look: OpponentLook; spec: LookSpec }) {
   const eyes = (
@@ -161,6 +162,44 @@ function Head({ look, spec }: { look: OpponentLook; spec: LookSpec }) {
               <meshStandardMaterial color={i % 2 ? '#fde047' : '#fb923c'} roughness={0.9} />
             </mesh>
           ))}
+        </group>
+      )
+    case 'alchemist':
+      return (
+        <group>
+          <mesh>
+            <sphereGeometry args={[0.27, 20, 16]} />
+            <meshStandardMaterial color={spec.skin} roughness={0.75} />
+          </mesh>
+          {/* Wild white hair puffs */}
+          {Array.from({ length: 7 }, (_, i) => {
+            const a = Math.PI * (0.05 + (i / 6) * 0.9)
+            return (
+              <mesh key={i} position={[Math.cos(a) * 0.27, Math.sin(a) * 0.2 + 0.08, -0.08]}>
+                <sphereGeometry args={[0.1, 10, 8]} />
+                <meshStandardMaterial color="#f4f4f5" roughness={0.95} />
+              </mesh>
+            )
+          })}
+          {/* Brass goggles pushed up on the forehead, lenses glowing */}
+          {[-1, 1].map((s) => (
+            <group key={s} position={[s * 0.1, 0.17, 0.21]} rotation={[-0.5, 0, 0]}>
+              <mesh rotation={[Math.PI / 2, 0, 0]}>
+                <cylinderGeometry args={[0.065, 0.065, 0.05, 16]} />
+                <meshStandardMaterial color="#b45309" metalness={0.9} roughness={0.3} />
+              </mesh>
+              <mesh position={[0, 0, 0.027]}>
+                <circleGeometry args={[0.05, 16]} />
+                <meshStandardMaterial color="#14532d" emissive="#22c55e" emissiveIntensity={0.5} metalness={0.3} roughness={0.1} />
+              </mesh>
+            </group>
+          ))}
+          {eyes}
+          {/* Long beard */}
+          <mesh position={[0, -0.2, 0.22]} rotation={[Math.PI - 0.55, 0, 0]}>
+            <coneGeometry args={[0.13, 0.34, 12]} />
+            <meshStandardMaterial color="#e4e4e7" roughness={0.95} />
+          </mesh>
         </group>
       )
     case 'robot':

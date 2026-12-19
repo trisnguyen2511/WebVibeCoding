@@ -7,8 +7,8 @@ import { Difficulty, QuipMoment } from './bot'
 import { BossPhaseRule, FighterMods } from './engine'
 import { StatusId, WEAPONS } from './weapons'
 
-export type BossId = 'landlady' | 'proctor' | 'paper-dragon'
-export type BossLook = 'landlady' | 'proctor' | 'dragon'
+export type BossId = 'landlady' | 'proctor' | 'paper-dragon' | 'alchemist'
+export type BossLook = 'landlady' | 'proctor' | 'dragon' | 'alchemist'
 
 export interface BossPhaseSpec {
   /** Starts at this HP share (first phase: 1). */
@@ -183,6 +183,55 @@ export const BOSSES: BossSpec[] = [
         deck: { 'lau-thai': 3, fireworks: 3, durian: 3, fireball: 2 },
         heal: 15,
         status: { id: 'spicy', durationMs: 9000 },
+      },
+    ],
+  },
+  {
+    id: 'alchemist',
+    name: 'Lão Giả Kim',
+    avatar: '⚗️',
+    look: 'alchemist',
+    blurb: 'Bậc thầy Hợp Thể — cầm một món là chờ vẽ thêm món kia. Đọc dòng "đang vẽ" mà né!',
+    stars: 3,
+    maxHp: 160,
+    quips: {
+      start: ['Hai cộng hai… bằng năm! ⚗️', 'Để ta pha chế ngươi thành vàng…'],
+      hurt: ['Bể bình rồi!', 'Công thức sai chỗ nào?!'],
+      low: ['Thiếu nguyên liệu…', 'Hòn đá triết gia đâu rồi…'],
+      win: ['Thí nghiệm thành công! 🧪', 'Ghi vào sổ: đối thủ quá yếu.'],
+      lose: ['Nổ phòng thí nghiệm rồi… 💥', 'Ta sẽ… pha lại từ đầu…'],
+      perfect: ['Nét vẽ chuẩn như công thức!'],
+    },
+    phases: [
+      {
+        below: 1,
+        title: 'Pha chế thử',
+        shout: 'Cung với lửa… thêm chút nữa…',
+        brain: 'normal',
+        mods: {},
+        deck: { bow: 3, fireball: 3, 'frying-pan': 2.5, magnet: 2.5 },
+        heal: 0,
+        status: null,
+      },
+      {
+        below: 0.66,
+        title: 'Nồi hơi sôi sùng sục',
+        shout: 'Nóng gặp lạnh… BÙM!',
+        brain: 'hard',
+        mods: { cooldown: 0.85 },
+        deck: { fireball: 3, 'water-balloon': 3, 'thunder-hammer': 2.5, 'water-gun': 2.5 },
+        heal: 0,
+        status: null,
+      },
+      {
+        below: 0.33,
+        title: 'Hòn Đá Triết Gia',
+        shout: 'Mọi thứ… đều hợp thể được!!',
+        brain: 'hard',
+        mods: { damage: 1.1, cooldown: 0.85 },
+        deck: { bow: 2, fireball: 2, 'pho-bo': 2, 'lau-thai': 2, 'thunder-hammer': 2, 'water-gun': 2 },
+        heal: 12,
+        status: { id: 'haste', durationMs: 5000 },
       },
     ],
   },

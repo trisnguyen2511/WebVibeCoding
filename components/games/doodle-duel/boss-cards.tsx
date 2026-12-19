@@ -18,7 +18,7 @@ export function BossCards({ records, picked, onPick }: Props) {
         </span>
       </div>
       <p className="mt-0.5 text-[11px] text-muted">Mỗi trùm 3 giai đoạn — càng thấp máu càng đổi chiêu, càng hung.</p>
-      <div className="mt-2 grid gap-2 sm:grid-cols-3">
+      <div className="mt-2 grid gap-2 sm:grid-cols-2">
         {BOSSES.map((b) => {
           const r = records[b.id]
           const active = picked === b.id
