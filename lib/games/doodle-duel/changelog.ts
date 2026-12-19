@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 48,
+    date: '2026-12-20',
+    title: '🥮 Gói Trung Thu',
+    emoji: '🥮',
+    items: [
+      '🌟 Đèn Ông Sao (vẽ chữ S): đèn lượn chậm tự bám theo — bị khiên chặn thì nảy lên rồi lượn vào lần nữa, phải đỡ 2 lần hoặc vung chảo phản lại.',
+      '🐰 Thỏ Ngọc (vẽ số 8 nằm): thỏ ngọc bay sang ném bánh trung thu, lì đòn hơn Rồng Giấy nhưng ném chậm hơn.',
+      '⚗️ Hợp thể mới 🏮 Rước Đèn = Đèn Ông Sao + Pháo Hoa: đèn lồng to nảy khỏi khiên tới 2 lần.',
+      '📅 Thử thách hôm nay có thể ra 🥮 Đêm Trung Thu: đèn và thỏ ra gấp 3, trăng tròn nên đồ bay bổng hơn.',
+    ],
+  },
+  {
     version: 47,
     date: '2026-12-20',
     title: '🏆 Thành tựu tập luyện',

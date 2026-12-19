@@ -157,6 +157,14 @@ Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất
 - Cùng `drill.ts` (`DrillKind = 'shield' | 'aim'`): bạn chỉ có bài `attack`, bù nhìn chỉ có bài `defense`; điểm = sát thương gây ra; sao theo `AIM_STAR_DAMAGE` [70, 140, 210]; kỷ lục ở `doodle-duel-aim-v1`.
 - Mô phỏng 12 trận/mức (bot tấn công vs bù nhìn Thường→Khó): Dễ TB 74, Thường 108, Khó 151, Ác Mộng 220 sát thương; tỉ lệ trúng ~75-82%.
 
+## Gói Trung Thu (v48)
+
+- `den-ong-sao` (s, throw): 13 dmg, speed 9, homing 4, `bounces: 1` — engine `shieldOutcome`: một lần chặn thường (không phản / hút) thì đèn bật lên và lùi lại (`DUEL_CONFIG.lantern`), được bay ra xa trong `returnMs` rồi bám lại; mỗi lần chặn vẫn tốn 1 lượt khiên. Sự kiện `bounced`.
+- `tho-ngoc` (infinity, summon): 20 máu, 10 s, ném 4 dmg mỗi 1,4 s.
+- Hợp thể `ruoc-den` = den-ong-sao + fireworks: 22 dmg, `bounces: 2`.
+- Mutator `trung-thu` (đèn ×3, thỏ ×3, trọng lực 0,7; không đi cùng `moon`).
+- Mô phỏng 120 trận máy-máy (sát thương / lượt vẽ, trung vị 11,2): đèn 8,4 (0,76× — giá trị thật nằm ở việc đốt lượt khiên), thỏ 20,0 (< Rồng Giấy 21,5), Rước Đèn 16,1.
+
 ## Cân bằng v43 (sát thương/lượt vẽ, 120 trận máy-máy: Khó, Thường, Ác Mộng)
 Trung vị món tấn công ≈ 10. Kính Laser 20.4 (≈2×; bot ngắm tia gần như hoàn hảo và ít giơ khiên) → beamDps 9→7: 16.8.
 Cầu Lửa 6.5 → tốc độ 15→17: 7.2–7.6. Thấp nhưng giữ nguyên vì có hiệu ứng bù: Mắm Tôm 3.9 (thối), Bóng Nước 3.2 (ướt),

@@ -11,7 +11,7 @@ import { DUEL_CONFIG } from '@/lib/games/doodle-duel/config'
 import { activeShield, enemyOf, getFighter } from '@/lib/games/doodle-duel/engine'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
 import { PLAYER_ID, Runtime } from './runtime'
-import { HornetSwarm, LuckyCat, PaperDragon, WEAPON_COLOR, WeaponModel } from './weapon-models'
+import { HornetSwarm, LuckyCat, MoonRabbit, PaperDragon, WEAPON_COLOR, WeaponModel } from './weapon-models'
 
 const TRAIL = 12
 const SPINNING = new Set(['flip-flop', 'durian', 'chicken', 'dart', 'mam-tom'])
@@ -113,7 +113,7 @@ function CreatureView({ rt, id }: { rt: React.MutableRefObject<Runtime>; id: num
   })
   return (
     <group ref={group}>
-      {weaponId === 'hornets' ? <HornetSwarm scale={mine ? 3 : 4.5} /> : weaponId === 'lucky-cat' || weaponId === 'cat-fortune' ? <LuckyCat scale={(mine ? 1.5 : 3.4) * (weaponId === 'cat-fortune' ? 1.25 : 1)} /> : <PaperDragon scale={mine ? 3 : 4} />}
+      {weaponId === 'hornets' ? <HornetSwarm scale={mine ? 3 : 4.5} /> : weaponId === 'lucky-cat' || weaponId === 'cat-fortune' ? <LuckyCat scale={(mine ? 1.5 : 3.4) * (weaponId === 'cat-fortune' ? 1.25 : 1)} /> : weaponId === 'tho-ngoc' ? <MoonRabbit scale={mine ? 1.6 : 3.6} /> : <PaperDragon scale={mine ? 3 : 4} />}
       <mesh ref={hpBar} position={[0, 0.3, 0]}>
         <planeGeometry args={[0.5, 0.05]} />
         <meshBasicMaterial color={mine ? new THREE.Color(0.8, 0.5, 2.4) : new THREE.Color(2.6, 0.5, 0.4)} toneMapped={false} side={THREE.DoubleSide} />
