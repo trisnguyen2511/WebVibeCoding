@@ -13,9 +13,9 @@ export const games: Game[] = [
     description: 'Xoay điện thoại để gỡ dây xoắn treo rương — vật lý con lắc xoắn thật, PC hiện màn hình, tối đa 4 người chơi',
   },
   {
-    name: 'Doodle Duel AR — Vẽ Là Chiến',
+    name: 'Doodle Duel 3D — Vẽ Là Chiến',
     slug: 'doodle-duel',
     icon: '🪄',
-    description: 'Vẽ bùa trong không khí trước camera để triệu hồi vũ khí (dép tổ ong, búa thần sấm, con gà…) — đấu máy 4 độ khó, thời tiết & phân tâm',
+    description: 'Đấu phép góc nhìn thứ nhất: vẽ bùa bằng tay thật trước camera, cầm món đồ rồi ném dép, kéo cung, giơ khiên, vung chảo phản đòn — đấu máy 4 độ khó',
   },
 ]

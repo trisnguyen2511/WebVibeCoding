@@ -95,6 +95,13 @@ export const sfx = {
   splat() {
     noise(0.08, 0.25)
   },
+  whoosh() {
+    noise(0.22, 0.16)
+    tone(520, 0.2, 'sine', 0.06, 180)
+  },
+  zap() {
+    tone(1500, 0.07, 'sawtooth', 0.05, 1100)
+  },
 }
 
 export function vibrate(pattern: number | number[]) {

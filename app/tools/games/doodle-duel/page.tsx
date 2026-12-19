@@ -7,12 +7,12 @@ import type { BattleMode, BattleSettings } from '@/components/games/doodle-duel/
 import { DIFFICULTIES, DIFFICULTY_ORDER } from '@/lib/games/doodle-duel/bot'
 import { HAZARDS, HAZARD_IDS } from '@/lib/games/doodle-duel/hazards'
 import { sfx } from '@/lib/games/doodle-duel/sfx'
-import { CATEGORY_LABEL, WEAPONS, WeaponCategory } from '@/lib/games/doodle-duel/weapons'
+import { CATEGORY_LABEL, USE_LABEL, WEAPONS, Weapon, WeaponCategory } from '@/lib/games/doodle-duel/weapons'
 
-// Canvas + camera + MediaPipe only exist client-side.
+// three.js + camera + MediaPipe only exist client-side.
 const Battle = dynamic(() => import('@/components/games/doodle-duel/battle').then((m) => m.Battle), { ssr: false })
 
-const SETTINGS_KEY = 'doodle-duel-settings'
+const SETTINGS_KEY = 'doodle-duel-settings-v2'
 
 type InputMode = 'camera' | 'touch'
 
@@ -24,7 +24,7 @@ interface LobbySettings {
   sound: boolean
 }
 
-const DEFAULTS: LobbySettings = { mode: 'normal', input: 'camera', hazards: true, gyro: true, sound: true }
+const DEFAULTS: LobbySettings = { mode: 'normal', input: 'camera', hazards: true, gyro: false, sound: true }
 
 interface Session {
   key: number
@@ -37,7 +37,17 @@ interface DeviceOrientationEventiOS {
   requestPermission?: () => Promise<'granted' | 'denied'>
 }
 
-const CATEGORY_ORDER: WeaponCategory[] = ['attack', 'defense', 'support', 'chaos']
+const CATEGORY_ORDER: WeaponCategory[] = ['attack', 'defense', 'support', 'summon']
+
+function weaponStat(w: Weapon): string | null {
+  if (w.projectile) return `${w.projectile.damage} dmg${w.ammo ? ` × ${w.ammo}` : ''}`
+  if (w.ground) return `${w.ground.damage} dmg · sóng đất`
+  if (w.beamDps) return `${w.beamDps} dmg/s`
+  if (w.shield) return `${w.shield.charges} lần đỡ${w.shield.reflect ? ' · phản đòn' : ''}`
+  if (w.heal) return `+${w.heal} máu`
+  if (w.creature) return `rồng ${w.creature.hp} máu`
+  return null
+}
 
 export default function DoodleDuelPage() {
   const [s, setS] = useState<LobbySettings>(DEFAULTS)
@@ -49,7 +59,7 @@ export default function DoodleDuelPage() {
     try {
       const raw = localStorage.getItem(SETTINGS_KEY)
       if (raw) setS({ ...DEFAULTS, ...(JSON.parse(raw) as Partial<LobbySettings>) })
-      else if (!window.matchMedia('(pointer: coarse)').matches) setS({ ...DEFAULTS, input: 'touch', gyro: false })
+      else if (!window.matchMedia('(pointer: coarse)').matches) setS({ ...DEFAULTS, input: 'touch' })
     } catch {
       /* ignore bad saved settings */
     }
@@ -89,7 +99,7 @@ export default function DoodleDuelPage() {
         const facing = stream.getVideoTracks()[0]?.getSettings().facingMode
         mirrored = facing === 'user' || (!facing && !window.matchMedia('(pointer: coarse)').matches)
       } catch {
-        setError('Không mở được camera (chưa cấp quyền hoặc máy không có camera) — vào trận với chế độ vẽ cảm ứng.')
+        setError('Không mở được camera (chưa cấp quyền hoặc máy không có camera) — vào trận với chế độ cảm ứng.')
         stream = null
       }
     }
@@ -120,7 +130,7 @@ export default function DoodleDuelPage() {
 
   if (session) {
     return (
-      <ToolShell name="Doodle Duel AR" icon="🪄" hideHeader fullBleed>
+      <ToolShell name="Doodle Duel" icon="🪄" hideHeader fullBleed>
         <Battle
           key={session.key}
           settings={session.settings}
@@ -139,7 +149,7 @@ export default function DoodleDuelPage() {
   ]
 
   return (
-    <ToolShell name="Doodle Duel AR" icon="🪄" description="Vẽ Là Chiến — vẽ bùa trong không khí để đánh nhau">
+    <ToolShell name="Doodle Duel" icon="🪄" description="Vẽ Là Chiến — đấu phép góc nhìn thứ nhất bằng tay thật">
       <div className="space-y-6 pb-24">
         {/* Hero */}
         <section className="relative overflow-hidden rounded-3xl border border-accent/40 bg-surface p-6">
@@ -152,13 +162,14 @@ export default function DoodleDuelPage() {
               <span className="animate-bounce [animation-delay:-0.4s]">🐔</span>
             </div>
             <h2 className="mt-3 font-display text-3xl font-bold leading-tight text-fg">
-              Doodle Duel <span className="text-accent-soft">AR</span>
+              Doodle Duel <span className="text-accent-soft">3D</span>
             </h2>
             <p className="font-display text-sm font-semibold text-accent-soft">VẼ LÀ CHIẾN</p>
             <p className="mt-2 text-sm text-muted">
-              Một tay cầm điện thoại, tay kia giơ ngón trỏ trước camera sau và <b className="text-fg">vẽ trong không khí</b> để
-              triệu hồi phi tiêu, dép tổ ong, búa thần sấm hay… một con gà. Đỡ đòn đang bay thẳng vào mặt, giữa mưa gió,
-              cúp điện và mẹ gọi về ăn cơm.
+              Đấu phép góc nhìn thứ nhất trên sân thượng Sài Gòn lúc hoàng hôn. Camera sau chỉ dùng để{' '}
+              <b className="text-fg">bắt cử động tay</b> — trên màn hình bạn thấy bàn tay phép thuật của mình. Vẽ bùa để
+              triệu hồi món đồ ngay trong tay, rồi <b className="text-fg">dùng nó như đồ thật</b>: vung tay ném dép, kéo
+              cung, giơ khiên chặn đòn, vung chảo phản đòn, đập búa xuống đất, đưa bánh mì lên miệng…
             </p>
           </div>
         </section>
@@ -195,8 +206,8 @@ export default function DoodleDuelPage() {
           <div className="grid grid-cols-2 gap-2">
             {(
               [
-                { id: 'camera', icon: '📷', title: 'Camera + tay', desc: 'Vẽ trong không khí trước camera sau' },
-                { id: 'touch', icon: '👆', title: 'Vẽ cảm ứng', desc: 'Vẽ thẳng lên màn hình / chuột' },
+                { id: 'camera', icon: '✋', title: 'Tay thật', desc: 'Camera sau bắt cử động tay (không hiện hình camera)' },
+                { id: 'touch', icon: '👆', title: 'Cảm ứng / chuột', desc: 'Vẽ & kéo thả trên màn hình' },
               ] as const
             ).map((o) => (
               <button
@@ -214,11 +225,11 @@ export default function DoodleDuelPage() {
           </div>
           <div className="mt-3 space-y-2">
             <Toggle on={s.hazards} onChange={(v) => update({ hazards: v })} label="🌧️ Thời tiết & phân tâm" hint="Mưa, gió, cúp điện, muỗi, quảng cáo, mẹ gọi…" />
-            <Toggle on={s.gyro} onChange={(v) => update({ gyro: v })} label="🧭 AR con quay" hint="Đối thủ ghim vào một hướng trong phòng — xoay máy để nhắm" />
+            <Toggle on={s.gyro} onChange={(v) => update({ gyro: v })} label="🧭 Xoay máy để nhìn quanh" hint="Nghiêng / xoay điện thoại để ngó quanh sân đấu" />
             <Toggle on={s.sound} onChange={(v) => update({ sound: v })} label="🔊 Âm thanh" hint="Hiệu ứng âm thanh tổng hợp" />
           </div>
           <p className="mt-3 text-[11px] text-muted">
-            🔒 Hình ảnh camera chỉ xử lý ngay trên máy bạn, không gửi đi đâu. Lần đầu cần tải mô hình nhận diện tay (~8MB).
+            🔒 Camera không hiển thị và không gửi đi đâu — chỉ xử lý ngay trên máy để bắt cử động tay. Lần đầu cần tải mô hình nhận diện tay (~8MB). Máy tính không có camera sau thì chọn Cảm ứng / chuột.
           </p>
         </section>
 
@@ -227,9 +238,9 @@ export default function DoodleDuelPage() {
           <h3 className="mb-2 font-display text-sm font-semibold text-fg">Cách chơi</h3>
           <ol className="grid gap-2 sm:grid-cols-3">
             {[
-              ['🃏', 'Có 4 lá bài', 'Mỗi lá là một món đồ + một hình cần vẽ. Chấm trắng là điểm bắt đầu.'],
-              ['☝️', 'Vẽ hình', 'Giơ ngón trỏ để vẽ, xòe tay để nhấc bút. Vẽ càng đẹp, món đồ càng mạnh.'],
-              ['🛡️', 'Đỡ đòn', 'Đối thủ lộ món nó đang vẽ. Thấy đòn đỏ bay tới → vẽ khiên, chảo, ô kịp lúc!'],
+              ['☝️', 'Vẽ bùa', '4 lá bài = 4 hình. Giơ ngón trỏ vẽ trong không khí (chấm trắng là điểm bắt đầu). Vẽ đẹp = mạnh.'],
+              ['✊', 'Cầm & dùng', 'Món đồ hiện trong tay. Nắm tay vung lên rồi xòe để ném, chụm ngón kéo cung / bóp cò, đập xuống cho búa…'],
+              ['🛡️', 'Đỡ đòn', 'Nhìn đối thủ vẽ gì trên không. Vòng đỏ = chỗ đòn sẽ bay tới — đưa khiên vào đúng đó!'],
             ].map(([icon, title, desc], i) => (
               <li key={title} className="rounded-2xl border border-border bg-surface p-3">
                 <div className="flex items-center gap-2">
@@ -259,12 +270,11 @@ export default function DoodleDuelPage() {
                       <div className="truncate text-xs font-semibold text-fg">
                         {w.emoji} {w.name}
                       </div>
-                      <div className="text-[10px] leading-tight text-muted">{w.blurb}</div>
-                      {w.attack && (
-                        <div className="mt-0.5 font-mono text-[10px] text-accent-soft">
-                          {w.attack.damage} dmg · {(w.attack.travelMs / 1000).toFixed(1)}s
-                        </div>
-                      )}
+                      <div className="text-[10px] leading-tight text-muted">{w.howTo}</div>
+                      <div className="mt-0.5 font-mono text-[10px] text-accent-soft">
+                        {USE_LABEL[w.use]}
+                        {weaponStat(w) ? ` · ${weaponStat(w)}` : ''}
+                      </div>
                     </div>
                   </div>
                 ))}

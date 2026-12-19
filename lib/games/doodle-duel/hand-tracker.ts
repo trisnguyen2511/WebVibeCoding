@@ -3,7 +3,7 @@
 // Google's model storage, so nothing big is shipped in our own bundle.
 
 import type { HandLandmarker } from '@mediapipe/tasks-vision'
-import { classifyPose, HandPose, INDEX_TIP, Landmark } from './hand-pose'
+import { classifyPose, HandPose, INDEX_TIP, Landmark, palmCenter, palmSize } from './hand-pose'
 
 /** Must match the installed @mediapipe/tasks-vision version. */
 const WASM_VERSION = '1.5.0'
@@ -15,11 +15,18 @@ export interface HandFrame {
   /** Index fingertip in normalised video coordinates (0..1), or null when no hand. */
   tip: Landmark | null
   pose: HandPose | 'none'
+  /** All 21 landmarks (normalised video coords), for drawing the virtual hand. */
+  landmarks: Landmark[] | null
+  palm: Landmark | null
+  /** Wrist → middle knuckle distance (normalised); bigger = hand closer. */
+  palmSize: number
 }
+
+const NO_HAND: HandFrame = { tip: null, pose: 'none', landmarks: null, palm: null, palmSize: 0 }
 
 export class HandTracker {
   private lastVideoTime = -1
-  private lastFrame: HandFrame = { tip: null, pose: 'none' }
+  private lastFrame: HandFrame = NO_HAND
 
   private constructor(private readonly landmarker: HandLandmarker) {}
 
@@ -58,7 +65,15 @@ export class HandTracker {
     this.lastVideoTime = video.currentTime
     const result = this.landmarker.detectForVideo(video, nowMs)
     const hand = result.landmarks[0]
-    this.lastFrame = hand ? { tip: hand[INDEX_TIP], pose: classifyPose(hand) } : { tip: null, pose: 'none' }
+    this.lastFrame = hand
+      ? {
+          tip: hand[INDEX_TIP],
+          pose: classifyPose(hand),
+          landmarks: hand.map((l) => ({ x: l.x, y: l.y, z: l.z })),
+          palm: palmCenter(hand),
+          palmSize: palmSize(hand),
+        }
+      : NO_HAND
     return this.lastFrame
   }
 

@@ -1,17 +1,35 @@
-// Doodle Duel game engine — pure, framework-free, deterministic given a seed.
+// Doodle Duel engine — a small, deterministic 3D physics duel.
 //
-// The whole match lives in one plain-data GameState (no functions, no class
-// instances) so that later, in online multiplayer, the host can run this
-// exact engine and broadcast snapshots to every phone. The UI only calls
-// `castCard()` when a drawing is recognised and `step()` once per frame.
+// Two fighters face each other along the z axis: the player's head is at
+// z = 0 (looking towards -z), the opponent stands at z = -arenaLength.
+// You draw a glyph → `castSpell` puts that weapon in your hand → you use it
+// with your hand (throw, shield, bow, gun, slam, slash, beam, eat, summon).
+// Projectiles really fly (gravity, wind, homing) and collide with shields,
+// with each other, with summoned creatures and with bodies.
+//
+// The whole match is plain serialisable data so a host can later run this
+// same engine for online play. No React/DOM/three.js in here.
 
 import { DUEL_CONFIG } from './config'
 import { areConfusable } from './glyphs'
-import { HAZARDS, HAZARD_GAP_MS, HAZARD_IDS, HazardId } from './hazards'
+import { HAZARDS, HAZARD_IDS, HazardId } from './hazards'
 import {
-  AttackKind,
+  Vec3,
+  add,
+  crossZPlane,
+  dist,
+  len,
+  norm,
+  rayPointDistance,
+  scale,
+  segmentPointDistance,
+  sub,
+  v3,
+} from './vec'
+import {
   CHICKEN_OUTCOMES,
   ChickenOutcome,
+  ProjectileSpec,
   StatusId,
   StatusOnHit,
   WEAPONS,
@@ -20,27 +38,38 @@ import {
 } from './weapons'
 
 const C = DUEL_CONFIG
+const W = C.world
 export const HAND_SIZE = C.handSize
 export const START_HP = C.startHp
 export const COUNTDOWN_MS = C.countdownMs
-export const SPIN_MS = C.spinMs
+const SUBSTEP_MS = 8
 
 // ── Types ─────────────────────────────────────────────────────
 
 export interface CardSlot {
   weaponId: string
-  /** Game time at which the slot stops spinning and can be cast. */
+  /** Game time at which the slot stops spinning and can be drawn. */
   readyAt: number
 }
 
-export interface ActiveShield {
-  id: number
+/** The weapon currently in a fighter's hand. */
+export interface Held {
   weaponId: string
-  until: number
+  quality: number
+  since: number
+  expiresAt: number
+  /** gun: shots left · beam: ms of beam left. */
+  ammo: number
+  /** shield: hits left. */
   charges: number
+  beamOn: boolean
+  beamOrigin: Vec3
+  beamDir: Vec3
+  beamAccum: number
+  beamLastTick: number
 }
 
-/** Telegraph of what a fighter is drawing right now (shown above the bot). */
+/** Telegraph of what a fighter is drawing right now. */
 export interface Intent {
   weaponId: string
   startedAt: number
@@ -53,6 +82,8 @@ export interface FighterStats {
   damageDealt: number
   damageTaken: number
   blocks: number
+  reflects: number
+  intercepts: number
   qualitySum: number
   bestQuality: number
 }
@@ -65,27 +96,53 @@ export interface Fighter {
   isBot: boolean
   hp: number
   maxHp: number
-  hand: CardSlot[]
-  shields: ActiveShield[]
-  /** Status id → game time it wears off (0 = not active). */
+  /** Body centre (the player's is their head = the camera). */
+  body: Vec3
+  /** Direction of the enemy along z: -1 for the player, +1 for the opponent. */
+  forwardZ: number
+  hand: Vec3
+  handVel: Vec3
+  cards: CardSlot[]
+  held: Held | null
   status: Record<StatusId, number>
   intent: Intent | null
   stats: FighterStats
 }
+
+export type ProjectileKind = 'missile' | 'ground'
 
 export interface Projectile {
   id: number
   weaponId: string
   ownerId: string
   targetId: string
-  launchedAt: number
-  arriveAt: number
+  kind: ProjectileKind
+  pos: Vec3
+  vel: Vec3
+  radius: number
   damage: number
-  kind: AttackKind
-  homing: boolean
+  gravity: number
+  homing: number
   onHit: StatusOnHit | null
+  chaos: boolean
   reflected: boolean
-  missed: boolean
+  bornAt: number
+  /** Ground waves: width of the lane they sweep. */
+  laneWidth: number
+}
+
+export interface Creature {
+  id: number
+  weaponId: string
+  ownerId: string
+  targetId: string
+  pos: Vec3
+  hp: number
+  maxHp: number
+  bornAt: number
+  expiresAt: number
+  nextFireAt: number
+  side: number
 }
 
 export interface ActiveHazard {
@@ -102,32 +159,41 @@ export interface GameState {
   countdownEndsAt: number
   fighters: Fighter[]
   projectiles: Projectile[]
+  creatures: Creature[]
   hazardsEnabled: boolean
   hazard: ActiveHazard | null
   nextHazardAt: number
   lastHazard: HazardId | null
   lastQuakeShuffle: number
+  /** -1, 0 or +1: which way the wind blows. */
+  windDir: number
   winnerTeam: number | null
   nextId: number
   rngState: number
 }
 
-export type FizzleReason = 'unrecognized' | 'stunned' | 'not-ready' | 'not-fighting'
+export type FizzleReason = 'unrecognized' | 'stunned' | 'not-ready' | 'not-fighting' | 'busy'
 
 export type GameEvent =
   | { type: 'fight-start' }
   | { type: 'cast'; fighterId: string; weaponId: string; quality: number }
   | { type: 'fizzle'; fighterId: string; reason: FizzleReason }
-  | { type: 'launch'; projectileId: number; ownerId: string; targetId: string; weaponId: string }
-  | { type: 'hit'; targetId: string; ownerId: string; weaponId: string; damage: number; status: StatusId | null }
-  | { type: 'blocked'; targetId: string; weaponId: string; shieldWeaponId: string }
-  | { type: 'dodged'; targetId: string; weaponId: string }
-  | { type: 'reflected'; targetId: string; ownerId: string; weaponId: string }
-  | { type: 'miss'; targetId: string; ownerId: string; weaponId: string }
+  | { type: 'launch'; projectileId: number; ownerId: string; weaponId: string }
+  | { type: 'hit'; targetId: string; ownerId: string; weaponId: string; damage: number; status: StatusId | null; pos: Vec3 }
+  | { type: 'blocked'; targetId: string; weaponId: string; shieldWeaponId: string; pos: Vec3 }
+  | { type: 'reflected'; targetId: string; ownerId: string; weaponId: string; pos: Vec3 }
+  | { type: 'intercept'; weaponA: string; weaponB: string; pos: Vec3 }
+  | { type: 'miss'; ownerId: string; weaponId: string; pos: Vec3 }
   | { type: 'heal'; fighterId: string; amount: number }
-  | { type: 'shield-up'; fighterId: string; weaponId: string }
   | { type: 'status'; fighterId: string; status: StatusId }
-  | { type: 'chicken'; fighterId: string; outcome: ChickenOutcome['id']; label: string }
+  | { type: 'shield-broken'; fighterId: string; weaponId: string }
+  | { type: 'held-expired'; fighterId: string; weaponId: string }
+  | { type: 'chicken'; ownerId: string; outcome: ChickenOutcome['id']; label: string; pos: Vec3 }
+  | { type: 'summon'; creatureId: number; ownerId: string }
+  | { type: 'creature-hit'; creatureId: number; damage: number; pos: Vec3 }
+  | { type: 'creature-down'; creatureId: number; ownerId: string; pos: Vec3 }
+  | { type: 'creature-fire'; creatureId: number }
+  | { type: 'beam-hit'; targetId: string; ownerId: string; damage: number }
   | { type: 'shuffle'; fighterId: string }
   | { type: 'hazard-start'; hazard: HazardId }
   | { type: 'hazard-end'; hazard: HazardId }
@@ -175,7 +241,12 @@ function pickWeighted<T extends { weight: number }>(state: GameState, items: T[]
 // ── Setup ─────────────────────────────────────────────────────
 
 function emptyStats(): FighterStats {
-  return { casts: 0, fizzles: 0, damageDealt: 0, damageTaken: 0, blocks: 0, qualitySum: 0, bestQuality: 0 }
+  return { casts: 0, fizzles: 0, damageDealt: 0, damageTaken: 0, blocks: 0, reflects: 0, intercepts: 0, qualitySum: 0, bestQuality: 0 }
+}
+
+/** Resting hand position for a fighter (in front of the body, slightly to the side). */
+export function restingHand(body: Vec3, forwardZ: number, isPlayer: boolean): Vec3 {
+  return isPlayer ? v3(body.x + 0.18, body.y - 0.3, body.z - 0.55) : v3(body.x + 0.42, body.y - 0.05, body.z + forwardZ * 0.55)
 }
 
 export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameState {
@@ -185,52 +256,57 @@ export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameS
     countdownEndsAt: COUNTDOWN_MS,
     fighters: [],
     projectiles: [],
+    creatures: [],
     hazardsEnabled: opts.hazardsEnabled,
     hazard: null,
-    nextHazardAt: COUNTDOWN_MS + C.firstHazardMs,
+    nextHazardAt: COUNTDOWN_MS + C.hazards.firstMs,
     lastHazard: null,
     lastQuakeShuffle: 0,
+    windDir: 0,
     winnerTeam: null,
     nextId: 1,
     rngState: opts.seed | 0,
   }
-  for (const spec of specs) {
+  specs.forEach((spec, i) => {
     const maxHp = spec.maxHp ?? START_HP
+    const isPlayerSide = i === 0
+    const body = isPlayerSide ? v3(W.playerHead.x, W.playerHead.y, W.playerHead.z) : v3(0, W.opponentBodyY, -W.arenaLength)
+    const forwardZ = isPlayerSide ? -1 : 1
     const fighter: Fighter = {
       ...spec,
       hp: maxHp,
       maxHp,
-      hand: [],
-      shields: [],
-      status: { stun: 0, stink: 0, haste: 0, web: 0 },
+      body,
+      forwardZ,
+      hand: restingHand(body, forwardZ, isPlayerSide),
+      handVel: v3(),
+      cards: [],
+      held: null,
+      status: { stun: 0, stink: 0, haste: 0 },
       intent: null,
       stats: emptyStats(),
     }
-    for (let i = 0; i < HAND_SIZE; i++) {
-      fighter.hand.push({ weaponId: dealWeaponId(state, fighter, i), readyAt: 0 })
-    }
+    for (let s = 0; s < HAND_SIZE; s++) fighter.cards.push({ weaponId: dealWeaponId(state, fighter, s), readyAt: 0 })
     state.fighters.push(fighter)
-  }
+  })
   return state
 }
 
+const isOffense = (w: Weapon) => w.category === 'attack' || w.category === 'summon'
+
 /**
- * Pick a weapon for `slot` so the hand stays readable: no two cards share a
- * glyph or have look-alike glyphs, and there is always something to attack with.
+ * Pick a weapon for card `slot` so the hand stays readable: no two cards share
+ * a glyph or have look-alike glyphs, and there is always something to attack with.
  */
 export function dealWeaponId(state: GameState, fighter: Fighter, slot: number): string {
-  const others = fighter.hand.filter((_, i) => i !== slot).map((s) => getWeapon(s.weaponId))
+  const others = fighter.cards.filter((_, i) => i !== slot).map((s) => getWeapon(s.weaponId))
   const otherGlyphs = others.map((w) => w.glyph)
-  let pool = WEAPONS.filter(
-    (w) => !otherGlyphs.includes(w.glyph) && !otherGlyphs.some((g) => areConfusable(g, w.glyph))
-  )
-  const hasOffense = others.some((w) => w.category === 'attack' || w.category === 'chaos')
-  const hasDefense = others.some((w) => w.category === 'defense')
-  const isLastSlotToFill = others.length >= HAND_SIZE - 1
-  if (isLastSlotToFill && !hasOffense) {
-    const offense = pool.filter((w) => w.category === 'attack' || w.category === 'chaos')
+  let pool = WEAPONS.filter((w) => !otherGlyphs.includes(w.glyph) && !otherGlyphs.some((g) => areConfusable(g, w.glyph)))
+  const lastSlot = others.length >= HAND_SIZE - 1
+  if (lastSlot && !others.some(isOffense)) {
+    const offense = pool.filter(isOffense)
     if (offense.length) pool = offense
-  } else if (isLastSlotToFill && !hasDefense && random(state) < 0.6) {
+  } else if (lastSlot && !others.some((w) => w.category === 'defense') && random(state) < 0.65) {
     const defense = pool.filter((w) => w.category === 'defense')
     if (defense.length) pool = defense
   }
@@ -256,122 +332,270 @@ export function isSlotReady(state: GameState, slot: CardSlot): boolean {
   return slot.readyAt <= state.time
 }
 
-export function defaultTarget(state: GameState, fighter: Fighter): Fighter | undefined {
-  return state.fighters.find((f) => f.team !== fighter.team && isAlive(f))
+export function enemyOf(state: GameState, f: Fighter): Fighter | undefined {
+  return state.fighters.find((o) => o.team !== f.team && isAlive(o))
 }
 
-export function activeShields(state: GameState, f: Fighter): ActiveShield[] {
-  return f.shields.filter((s) => s.until > state.time && s.charges > 0)
+export function heldWeapon(f: Fighter): Weapon | null {
+  return f.held ? getWeapon(f.held.weaponId) : null
 }
 
-function spinDuration(state: GameState, f: Fighter): number {
-  let ms = SPIN_MS
-  if (hasStatus(state, f, 'haste')) ms *= C.hasteSpinMultiplier
-  if (hasStatus(state, f, 'web')) ms *= C.webSpinMultiplier
-  return ms
+/** The shield a fighter is holding right now, if any. */
+export function activeShield(f: Fighter): { weapon: Weapon; held: Held } | null {
+  const w = heldWeapon(f)
+  return w && w.use === 'shield' && f.held && f.held.charges > 0 ? { weapon: w, held: f.held } : null
 }
 
-// ── Actions ───────────────────────────────────────────────────
-
-export interface CastOptions {
-  /** 0..1 drawing quality from the recognizer — scales power. */
-  quality: number
-  /** 0..1 aim multiplier (1 = dead centre, 0 = target off-screen → miss). */
-  aim?: number
-  targetId?: string
-}
-
-/** Power multiplier for a drawing of the given quality: 0.6× sloppy … 1.2× perfect. */
+/** Drawing quality → power multiplier (0.7× sloppy … 1.2× perfect). */
 export function qualityMultiplier(quality: number): number {
   return C.qualityPowerMin + C.qualityPowerRange * Math.max(0, Math.min(1, quality))
 }
 
-export function castCard(state: GameState, fighterId: string, slotIndex: number, opts: CastOptions): GameEvent[] {
-  const events: GameEvent[] = []
+/**
+ * Launch velocity that makes a projectile starting at `from` pass through `to`
+ * after flying for distance/speed seconds, under the given gravity scale.
+ */
+export function aimVelocity(from: Vec3, to: Vec3, speed: number, gravityScale: number): Vec3 {
+  const d = sub(to, from)
+  const t = Math.max(0.15, len(d) / Math.max(1, speed))
+  const v = scale(d, 1 / t)
+  return { x: v.x, y: v.y + 0.5 * W.gravity * gravityScale * t, z: v.z }
+}
+
+// ── Actions ───────────────────────────────────────────────────
+
+export function castSpell(state: GameState, fighterId: string, slotIndex: number, quality: number): GameEvent[] {
   const f = getFighter(state, fighterId)
-  if (!f || !isAlive(f)) return events
+  if (!f || !isAlive(f)) return []
   if (state.phase !== 'fight') return [{ type: 'fizzle', fighterId, reason: 'not-fighting' }]
   if (hasStatus(state, f, 'stun')) {
     f.stats.fizzles++
     return [{ type: 'fizzle', fighterId, reason: 'stunned' }]
   }
-  const slot = f.hand[slotIndex]
+  const slot = f.cards[slotIndex]
   if (!slot || !isSlotReady(state, slot)) return [{ type: 'fizzle', fighterId, reason: 'not-ready' }]
-
   const weapon = getWeapon(slot.weaponId)
-  const quality = Math.max(0, Math.min(1, opts.quality))
+  const q = Math.max(0, Math.min(1, quality))
   f.stats.casts++
-  f.stats.qualitySum += quality
-  f.stats.bestQuality = Math.max(f.stats.bestQuality, quality)
+  f.stats.qualitySum += q
+  f.stats.bestQuality = Math.max(f.stats.bestQuality, q)
   f.intent = null
-  events.push({ type: 'cast', fighterId, weaponId: weapon.id, quality })
 
-  // Re-deal the slot (it spins while the new card lands).
   slot.weaponId = dealWeaponId(state, f, slotIndex)
-  slot.readyAt = state.time + spinDuration(state, f)
+  slot.readyAt = state.time + C.spinMs * (hasStatus(state, f, 'haste') ? C.hasteSpinMultiplier : 1)
 
-  const target = (opts.targetId && getFighter(state, opts.targetId)) || defaultTarget(state, f)
-  const power = qualityMultiplier(quality)
-  const aim = opts.aim ?? 1
-
-  if (weapon.category === 'attack' && weapon.attack && target) {
-    events.push(launch(state, f, target, weapon, weapon.attack.damage * power, aim))
-  } else if (weapon.category === 'defense' && weapon.defense) {
-    f.shields = activeShields(state, f)
-    f.shields.push({
-      id: state.nextId++,
-      weaponId: weapon.id,
-      until: state.time + weapon.defense.durationMs * (C.shieldDurationMin + C.shieldDurationRange * quality),
-      charges: weapon.defense.charges,
-    })
-    events.push({ type: 'shield-up', fighterId, weaponId: weapon.id })
-  } else if (weapon.category === 'support' && weapon.support) {
-    if (weapon.support.heal) events.push(heal(f, Math.round(weapon.support.heal * power)))
-    if (weapon.support.status) events.push(applyStatus(state, f, weapon.support.status))
-  } else if (weapon.category === 'chaos') {
-    events.push(...castChicken(state, f, target, weapon, power, aim))
+  const lifetime = weapon.shield ? weapon.shield.durationMs * (0.85 + 0.3 * q) : C.heldTimeoutMs
+  f.held = {
+    weaponId: weapon.id,
+    quality: q,
+    since: state.time,
+    expiresAt: state.time + lifetime,
+    ammo: weapon.ammo ?? 1,
+    charges: weapon.shield?.charges ?? 0,
+    beamOn: false,
+    beamOrigin: f.hand,
+    beamDir: v3(0, 0, f.forwardZ),
+    beamAccum: 0,
+    beamLastTick: state.time,
   }
-  return events
+  return [{ type: 'cast', fighterId, weaponId: weapon.id, quality: q }]
 }
 
-function launch(state: GameState, owner: Fighter, target: Fighter, weapon: Weapon, damage: number, aim: number): GameEvent {
-  const attack = weapon.attack
+export function recordFizzle(state: GameState, fighterId: string, reason: FizzleReason = 'unrecognized'): GameEvent {
+  const f = getFighter(state, fighterId)
+  if (f) f.stats.fizzles++
+  return { type: 'fizzle', fighterId, reason }
+}
+
+/** Update where a fighter's hand is (and how fast it moves) — drives shields, beams and launch points. */
+export function setHand(state: GameState, fighterId: string, pos: Vec3, vel: Vec3) {
+  const f = getFighter(state, fighterId)
+  if (!f) return
+  f.hand = pos
+  f.handVel = vel
+}
+
+/** Move a fighter sideways (the opponent strafes to dodge). */
+export function setBodyX(state: GameState, fighterId: string, x: number) {
+  const f = getFighter(state, fighterId)
+  if (!f) return
+  const nx = Math.max(-W.opponentStrafe, Math.min(W.opponentStrafe, x))
+  const dx = nx - f.body.x
+  f.body = { ...f.body, x: nx }
+  f.hand = { ...f.hand, x: f.hand.x + dx }
+}
+
+export function dropHeld(state: GameState, fighterId: string) {
+  const f = getFighter(state, fighterId)
+  if (f) f.held = null
+}
+
+function canUse(state: GameState, f: Fighter | undefined, use: Weapon['use']): f is Fighter {
+  return !!f && isAlive(f) && state.phase === 'fight' && !!f.held && getWeapon(f.held.weaponId).use === use && !hasStatus(state, f, 'stun')
+}
+
+function spawnMissile(
+  state: GameState,
+  owner: Fighter,
+  target: Fighter,
+  weapon: Weapon,
+  spec: ProjectileSpec,
+  from: Vec3,
+  velocity: Vec3,
+  damage: number
+): GameEvent {
   const p: Projectile = {
     id: state.nextId++,
     weaponId: weapon.id,
     ownerId: owner.id,
     targetId: target.id,
-    launchedAt: state.time,
-    arriveAt: state.time + (attack?.travelMs ?? 800),
-    damage: Math.max(1, Math.round(damage * Math.max(C.minAimDamage, aim))),
-    kind: attack?.kind ?? 'melee',
-    homing: attack?.homing ?? false,
-    onHit: attack?.onHit ?? null,
+    kind: 'missile',
+    pos: from,
+    vel: velocity,
+    radius: spec.radius,
+    damage: Math.max(1, Math.round(damage)),
+    gravity: spec.gravity,
+    homing: spec.homing ?? 0,
+    onHit: spec.onHit ?? null,
+    chaos: !!spec.chaos,
     reflected: false,
-    missed: aim <= 0,
+    bornAt: state.time,
+    laneWidth: 0,
   }
   state.projectiles.push(p)
-  return { type: 'launch', projectileId: p.id, ownerId: owner.id, targetId: target.id, weaponId: weapon.id }
+  return { type: 'launch', projectileId: p.id, ownerId: owner.id, weaponId: weapon.id }
 }
 
-function castChicken(state: GameState, f: Fighter, target: Fighter | undefined, weapon: Weapon, power: number, aim: number): GameEvent[] {
-  const outcome = pickWeighted(state, CHICKEN_OUTCOMES)
-  const events: GameEvent[] = [{ type: 'chicken', fighterId: f.id, outcome: outcome.id, label: outcome.label }]
-  const chickenAttack = (damage: number, travelMs: number): Weapon => ({
-    ...weapon,
-    attack: { damage, travelMs, kind: 'melee' },
-  })
-  if (outcome.id === 'peck' && target) {
-    events.push(launch(state, f, target, chickenAttack(C.chicken.peck.damage, C.chicken.peck.travelMs), C.chicken.peck.damage * power, aim))
-  } else if (outcome.id === 'giant' && target) {
-    events.push(launch(state, f, target, chickenAttack(C.chicken.giant.damage, C.chicken.giant.travelMs), C.chicken.giant.damage * power, aim))
-  } else if (outcome.id === 'egg') {
-    events.push(heal(f, C.chicken.eggHeal))
-  } else if (outcome.id === 'betrayal') {
-    events.push(...damageFighter(state, f, f, weapon.id, C.chicken.betrayalDamage, null))
+/** Throw the held weapon with the given launch velocity (m/s). */
+export function throwHeld(state: GameState, fighterId: string, velocity: Vec3, power = 1): GameEvent[] {
+  const f = getFighter(state, fighterId)
+  if (!canUse(state, f, 'throw') || !f.held) return []
+  const weapon = getWeapon(f.held.weaponId)
+  const target = enemyOf(state, f)
+  if (!weapon.projectile || !target) return []
+  const dmg = weapon.projectile.damage * qualityMultiplier(f.held.quality) * Math.max(0.7, Math.min(1.2, power))
+  f.held = null
+  return [spawnMissile(state, f, target, weapon, weapon.projectile, f.hand, velocity, dmg)]
+}
+
+/** Fire one shot of the held gun. */
+export function fireShot(state: GameState, fighterId: string, velocity: Vec3): GameEvent[] {
+  const f = getFighter(state, fighterId)
+  if (!canUse(state, f, 'gun') || !f.held) return []
+  const weapon = getWeapon(f.held.weaponId)
+  const target = enemyOf(state, f)
+  if (!weapon.projectile || !target) return []
+  const ev = spawnMissile(state, f, target, weapon, weapon.projectile, f.hand, velocity, weapon.projectile.damage * qualityMultiplier(f.held.quality))
+  f.held.ammo--
+  if (f.held.ammo <= 0) f.held = null
+  return [ev]
+}
+
+/** Release the bow string. `charge` 0..1 is how far it was pulled. */
+export function releaseBow(state: GameState, fighterId: string, velocity: Vec3, charge: number): GameEvent[] {
+  const f = getFighter(state, fighterId)
+  if (!canUse(state, f, 'bow') || !f.held) return []
+  const weapon = getWeapon(f.held.weaponId)
+  const target = enemyOf(state, f)
+  if (!weapon.projectile || !target) return []
+  const c = Math.max(0.2, Math.min(1, charge))
+  const dmg = weapon.projectile.damage * qualityMultiplier(f.held.quality) * (0.35 + 0.65 * c)
+  f.held = null
+  return [spawnMissile(state, f, target, weapon, weapon.projectile, f.hand, velocity, dmg)]
+}
+
+/** Slam the held hammer: a shockwave runs along the ground in lane `laneX`. */
+export function slam(state: GameState, fighterId: string, laneX: number): GameEvent[] {
+  const f = getFighter(state, fighterId)
+  if (!canUse(state, f, 'slam') || !f.held) return []
+  const weapon = getWeapon(f.held.weaponId)
+  const target = enemyOf(state, f)
+  if (!weapon.ground || !target) return []
+  const g = weapon.ground
+  const p: Projectile = {
+    id: state.nextId++,
+    weaponId: weapon.id,
+    ownerId: f.id,
+    targetId: target.id,
+    kind: 'ground',
+    pos: v3(laneX, W.groundY, f.body.z + f.forwardZ * 0.8),
+    vel: v3(0, 0, f.forwardZ * g.speed),
+    radius: 0.3,
+    damage: Math.round(g.damage * qualityMultiplier(f.held.quality)),
+    gravity: 0,
+    homing: 0,
+    onHit: g.onHit ?? null,
+    chaos: false,
+    reflected: false,
+    bornAt: state.time,
+    laneWidth: g.laneWidth,
   }
+  f.held = null
+  state.projectiles.push(p)
+  return [{ type: 'launch', projectileId: p.id, ownerId: f.id, weaponId: weapon.id }]
+}
+
+/** Swipe the held claws: one flying wave per velocity. */
+export function slash(state: GameState, fighterId: string, velocities: Vec3[]): GameEvent[] {
+  const f = getFighter(state, fighterId)
+  if (!canUse(state, f, 'slash') || !f.held) return []
+  const weapon = getWeapon(f.held.weaponId)
+  const target = enemyOf(state, f)
+  if (!weapon.projectile || !target) return []
+  const dmg = weapon.projectile.damage * qualityMultiplier(f.held.quality)
+  const spec = weapon.projectile
+  f.held = null
+  return velocities.map((v) => spawnMissile(state, f, target, weapon, spec, f.hand, v, dmg))
+}
+
+/** Turn the held beam on/off and aim it (origin + direction in world space). */
+export function setBeam(state: GameState, fighterId: string, on: boolean, origin: Vec3, dir: Vec3) {
+  const f = getFighter(state, fighterId)
+  if (!canUse(state, f, 'beam') || !f.held) return
+  f.held.beamOn = on
+  f.held.beamOrigin = origin
+  f.held.beamDir = norm(dir)
+}
+
+/** Eat / drink the held food. */
+export function eat(state: GameState, fighterId: string): GameEvent[] {
+  const f = getFighter(state, fighterId)
+  if (!canUse(state, f, 'eat') || !f.held) return []
+  const weapon = getWeapon(f.held.weaponId)
+  const events: GameEvent[] = []
+  if (weapon.heal) events.push(heal(f, Math.round(weapon.heal * qualityMultiplier(f.held.quality))))
+  if (weapon.status) events.push(applyStatus(state, f, weapon.status))
+  f.held = null
   return events
 }
+
+/** Release the held creature. */
+export function summon(state: GameState, fighterId: string): GameEvent[] {
+  const f = getFighter(state, fighterId)
+  if (!canUse(state, f, 'summon') || !f.held) return []
+  const weapon = getWeapon(f.held.weaponId)
+  const target = enemyOf(state, f)
+  if (!weapon.creature || !target) return []
+  const side = random(state) < 0.5 ? -1 : 1
+  const c: Creature = {
+    id: state.nextId++,
+    weaponId: weapon.id,
+    ownerId: f.id,
+    targetId: target.id,
+    pos: { ...f.hand },
+    hp: Math.round(weapon.creature.hp * qualityMultiplier(f.held.quality)),
+    maxHp: Math.round(weapon.creature.hp * qualityMultiplier(f.held.quality)),
+    bornAt: state.time,
+    expiresAt: state.time + weapon.creature.lifeMs,
+    nextFireAt: state.time + 1800,
+    side,
+  }
+  f.held = null
+  state.creatures.push(c)
+  return [{ type: 'summon', creatureId: c.id, ownerId: f.id }]
+}
+
+// ── Damage & effects ──────────────────────────────────────────
 
 function heal(f: Fighter, amount: number): GameEvent {
   const before = f.hp
@@ -381,6 +605,7 @@ function heal(f: Fighter, amount: number): GameEvent {
 
 function applyStatus(state: GameState, f: Fighter, s: StatusOnHit): GameEvent {
   f.status[s.id] = Math.max(f.status[s.id], state.time + s.durationMs)
+  if (s.id === 'stun') f.held = null
   return { type: 'status', fighterId: f.id, status: s.id }
 }
 
@@ -390,17 +615,19 @@ function damageFighter(
   owner: Fighter | undefined,
   weaponId: string,
   damage: number,
-  onHit: StatusOnHit | null
+  onHit: StatusOnHit | null,
+  pos: Vec3
 ): GameEvent[] {
   const events: GameEvent[] = []
-  const dealt = Math.min(target.hp, damage)
+  const dealt = Math.min(target.hp, Math.max(0, Math.round(damage)))
   target.hp -= dealt
   target.stats.damageTaken += dealt
   if (owner && owner.id !== target.id) owner.stats.damageDealt += dealt
-  events.push({ type: 'hit', targetId: target.id, ownerId: owner?.id ?? target.id, weaponId, damage: dealt, status: onHit?.id ?? null })
-  if (onHit && target.hp > 0) applyStatus(state, target, onHit)
+  events.push({ type: 'hit', targetId: target.id, ownerId: owner?.id ?? target.id, weaponId, damage: dealt, status: onHit?.id ?? null, pos })
+  if (onHit && target.hp > 0) events.push(applyStatus(state, target, onHit))
   if (target.hp <= 0) {
     target.intent = null
+    target.held = null
     events.push({ type: 'ko', fighterId: target.id })
     const aliveTeams = new Set(state.fighters.filter(isAlive).map((f) => f.team))
     if (aliveTeams.size <= 1 && state.phase !== 'over') {
@@ -412,53 +639,287 @@ function damageFighter(
   return events
 }
 
-function resolveArrival(state: GameState, p: Projectile): GameEvent[] {
-  const target = getFighter(state, p.targetId)
-  const owner = getFighter(state, p.ownerId)
-  if (!target || !isAlive(target)) return []
-  if (p.missed) return [{ type: 'miss', targetId: target.id, ownerId: p.ownerId, weaponId: p.weaponId }]
-
-  // Newest shield first — the one you just raised takes the hit.
-  const shields = activeShields(state, target).sort((a, b) => b.id - a.id)
-  for (const shield of shields) {
-    const def = getWeapon(shield.weaponId).defense
-    if (!def) continue
-    if (def.dodgeChance && !p.homing) {
-      if (random(state) < def.dodgeChance) {
-        shield.charges--
-        target.stats.blocks++
-        return [{ type: 'dodged', targetId: target.id, weaponId: p.weaponId }]
-      }
-      continue
-    }
-    if (def.blocks.includes(p.kind)) {
-      shield.charges--
-      target.stats.blocks++
-      if (def.reflect && !p.reflected && owner && isAlive(owner)) {
-        const travel = Math.max(C.reflectMinTravelMs, (p.arriveAt - p.launchedAt) * C.reflectTravelFactor)
-        state.projectiles.push({
-          ...p,
-          id: state.nextId++,
-          ownerId: target.id,
-          targetId: owner.id,
-          launchedAt: state.time,
-          arriveAt: state.time + travel,
-          reflected: true,
-        })
-        return [{ type: 'reflected', targetId: target.id, ownerId: owner.id, weaponId: p.weaponId }]
-      }
-      return [{ type: 'blocked', targetId: target.id, weaponId: p.weaponId, shieldWeaponId: shield.weaponId }]
-    }
-  }
-  return damageFighter(state, target, owner, p.weaponId, p.damage, p.onHit)
+function resolveChicken(state: GameState, p: Projectile, target: Fighter, owner: Fighter | undefined, pos: Vec3): GameEvent[] {
+  const outcome = pickWeighted(state, CHICKEN_OUTCOMES)
+  const events: GameEvent[] = [{ type: 'chicken', ownerId: p.ownerId, outcome: outcome.id, label: outcome.label, pos }]
+  if (outcome.id === 'peck') events.push(...damageFighter(state, target, owner, p.weaponId, p.damage, null, pos))
+  else if (outcome.id === 'giant') events.push(...damageFighter(state, target, owner, p.weaponId, p.damage * C.chicken.giantMultiplier, null, pos))
+  else if (outcome.id === 'egg' && owner) events.push(heal(owner, C.chicken.eggHeal))
+  else if (outcome.id === 'betrayal' && owner) events.push(...damageFighter(state, owner, owner, p.weaponId, C.chicken.betrayalDamage, null, owner.body))
+  return events
 }
 
-function shuffleHand(state: GameState, f: Fighter) {
-  for (let i = f.hand.length - 1; i > 0; i--) {
+/**
+ * Did projectile p (moving prev → p.pos) run into the target's shield?
+ * With `ahead`, the path is extended forward to the shield plane — used when
+ * a big projectile touches the body sphere before reaching a shield that is
+ * held in front of it.
+ */
+function shieldContact(target: Fighter, prev: Vec3, p: Projectile, ahead = false): Vec3 | null {
+  const sh = activeShield(target)
+  if (!sh || !sh.weapon.shield) return null
+  const r = sh.weapon.shield.radius
+  const hand = target.hand
+  let cross = crossZPlane(prev, p.pos, hand.z)
+  if (!cross && ahead && p.pos.z !== prev.z) {
+    const t = (hand.z - prev.z) / (p.pos.z - prev.z)
+    // Only if the shield plane lies between the projectile and the body centre.
+    const between = (hand.z - prev.z) * (target.body.z - hand.z) >= 0
+    if (t >= 0 && between) cross = { point: add(prev, scale(sub(p.pos, prev), t)), t }
+  }
+  if (!cross) return null
+  if (p.kind === 'ground') {
+    const low = hand.y <= target.body.y - W.lowShieldDrop
+    return low && Math.abs(cross.point.x - hand.x) < r + p.laneWidth / 2 ? cross.point : null
+  }
+  const dxy = Math.hypot(cross.point.x - hand.x, cross.point.y - hand.y)
+  return dxy < r + p.radius * 0.6 ? cross.point : null
+}
+
+/**
+ * Handle projectile p having reached the target's shield. Returns events and
+ * whether p is consumed.
+ */
+function resolveShield(state: GameState, p: Projectile, target: Fighter, at: Vec3): GameEvent[] {
+  const sh = activeShield(target)
+  if (!sh || !sh.weapon.shield) return []
+  const spec = sh.weapon.shield
+  sh.held.charges--
+  target.stats.blocks++
+  const events: GameEvent[] = []
+  const owner = getFighter(state, p.ownerId)
+  const swinging = len(target.handVel) >= C.shield.reflectSpeed
+  if (spec.reflect && swinging && !p.reflected && p.kind === 'missile' && owner && isAlive(owner)) {
+    target.stats.reflects++
+    const speed = len(p.vel) * C.shield.reflectSpeedBoost
+    state.projectiles.push({
+      ...p,
+      id: state.nextId++,
+      ownerId: target.id,
+      targetId: owner.id,
+      pos: at,
+      vel: aimVelocity(at, owner.body, speed, p.gravity),
+      homing: 0,
+      reflected: true,
+      bornAt: state.time,
+    })
+    events.push({ type: 'reflected', targetId: target.id, ownerId: owner.id, weaponId: p.weaponId, pos: at })
+  } else {
+    events.push({ type: 'blocked', targetId: target.id, weaponId: p.weaponId, shieldWeaponId: sh.weapon.id, pos: at })
+  }
+  if (sh.held.charges <= 0) {
+    events.push({ type: 'shield-broken', fighterId: target.id, weaponId: sh.weapon.id })
+    target.held = null
+  }
+  return events
+}
+
+function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
+  const events: GameEvent[] = []
+  const h = dtMs / 1000
+  const dead = new Set<number>()
+  const windAx = state.hazard?.id === 'wind' ? state.windDir * C.wind.accel : 0
+
+  for (const p of state.projectiles) {
+    if (dead.has(p.id)) continue
+    const prev = p.pos
+    const target = getFighter(state, p.targetId)
+    if (p.kind === 'missile') {
+      let vel = { x: p.vel.x + windAx * h, y: p.vel.y - W.gravity * p.gravity * h, z: p.vel.z }
+      if (p.homing > 0 && target) {
+        const speed = len(vel)
+        const desired = scale(norm(sub(target.body, p.pos)), speed)
+        const steer = sub(desired, vel)
+        const max = p.homing * h
+        const sl = len(steer)
+        vel = add(vel, sl > max ? scale(steer, max / sl) : steer)
+      }
+      p.vel = vel
+    }
+    p.pos = add(p.pos, scale(p.vel, h))
+
+    // 1. Opposing projectiles annihilate each other.
+    for (const o of state.projectiles) {
+      if (o === p || dead.has(o.id) || o.ownerId === p.ownerId || o.kind !== p.kind) continue
+      const owner = getFighter(state, p.ownerId)
+      const other = getFighter(state, o.ownerId)
+      if (owner && other && owner.team === other.team) continue
+      if (dist(p.pos, o.pos) < (p.radius + o.radius) * C.interceptFactor + 0.05) {
+        dead.add(p.id)
+        dead.add(o.id)
+        if (owner) owner.stats.intercepts++
+        if (other) other.stats.intercepts++
+        events.push({ type: 'intercept', weaponA: p.weaponId, weaponB: o.weaponId, pos: p.pos })
+        break
+      }
+    }
+    if (dead.has(p.id)) continue
+
+    if (!target || !isAlive(target)) {
+      dead.add(p.id)
+      continue
+    }
+
+    // 2. Shield.
+    const shieldAt = shieldContact(target, prev, p)
+    if (shieldAt) {
+      dead.add(p.id)
+      events.push(...resolveShield(state, p, target, shieldAt))
+      continue
+    }
+
+    // 3. Enemy creatures get in the way.
+    const owner = getFighter(state, p.ownerId)
+    let hitCreature = false
+    for (const c of state.creatures) {
+      const cOwner = getFighter(state, c.ownerId)
+      if (!owner || !cOwner || cOwner.team === owner.team || p.kind !== 'missile') continue
+      if (segmentPointDistance(prev, p.pos, c.pos).d < 0.5 + p.radius) {
+        dead.add(p.id)
+        hitCreature = true
+        c.hp -= p.damage
+        events.push({ type: 'creature-hit', creatureId: c.id, damage: p.damage, pos: c.pos })
+        break
+      }
+    }
+    if (hitCreature) continue
+
+    // 4. Body.
+    const hitRadius = target.forwardZ === -1 ? W.playerHitRadius : W.opponentHitRadius
+    if (p.kind === 'ground') {
+      const cross = crossZPlane(prev, p.pos, target.body.z)
+      if (cross) {
+        dead.add(p.id)
+        if (Math.abs(cross.point.x - target.body.x) < p.laneWidth / 2 + 0.25) {
+          events.push(...damageFighter(state, target, owner, p.weaponId, p.damage, p.onHit, v3(target.body.x, W.groundY + 0.4, target.body.z)))
+        } else {
+          events.push({ type: 'miss', ownerId: p.ownerId, weaponId: p.weaponId, pos: cross.point })
+        }
+        continue
+      }
+    } else {
+      const seg = segmentPointDistance(prev, p.pos, target.body)
+      if (seg.d < hitRadius + p.radius) {
+        dead.add(p.id)
+        const guard = shieldContact(target, prev, p, true)
+        if (guard) {
+          events.push(...resolveShield(state, p, target, guard))
+          continue
+        }
+        const at = add(prev, scale(sub(p.pos, prev), seg.t))
+        if (p.chaos) events.push(...resolveChicken(state, p, target, owner, at))
+        else events.push(...damageFighter(state, target, owner, p.weaponId, p.damage, p.onHit, at))
+        continue
+      }
+    }
+
+    // 5. Out of play.
+    const pastTarget = (p.pos.z - target.body.z) * Math.sign(p.vel.z || 1) > 1.5
+    if (p.pos.y < 0 || pastTarget || Math.abs(p.pos.x) > W.outOfBounds || Math.abs(p.pos.z) > W.outOfBounds + W.arenaLength) {
+      dead.add(p.id)
+      events.push({ type: 'miss', ownerId: p.ownerId, weaponId: p.weaponId, pos: p.pos })
+    }
+  }
+  if (dead.size) state.projectiles = state.projectiles.filter((p) => !dead.has(p.id))
+  return events
+}
+
+/** Hover spot for a creature: off to one side, in front of its target. */
+export function creatureHoverPoint(c: Creature, target: Fighter): Vec3 {
+  return v3(target.body.x + c.side * 1.1, target.body.y + 0.75, target.body.z + target.forwardZ * 2.6)
+}
+
+function stepCreatures(state: GameState, dtMs: number): GameEvent[] {
+  const events: GameEvent[] = []
+  const h = dtMs / 1000
+  const alive: Creature[] = []
+  for (const c of state.creatures) {
+    const target = getFighter(state, c.targetId)
+    const owner = getFighter(state, c.ownerId)
+    if (c.hp <= 0 || state.time >= c.expiresAt || !target || !isAlive(target) || !owner || !isAlive(owner)) {
+      events.push({ type: 'creature-down', creatureId: c.id, ownerId: c.ownerId, pos: c.pos })
+      continue
+    }
+    const goal = creatureHoverPoint(c, target)
+    const to = sub(goal, c.pos)
+    const d = len(to)
+    const step = Math.min(d, 5 * h)
+    c.pos = d > 1e-3 ? add(c.pos, scale(norm(to), step)) : c.pos
+    const weapon = getWeapon(c.weaponId)
+    if (weapon.creature && d < 0.4 && state.time >= c.nextFireAt) {
+      c.nextFireAt = state.time + weapon.creature.fireEveryMs
+      const spec = weapon.creature.fire
+      const aimAt = target.forwardZ === -1 ? target.body : add(target.body, v3(0, 0.1, 0))
+      state.projectiles.push({
+        id: state.nextId++,
+        weaponId: c.weaponId,
+        ownerId: c.ownerId,
+        targetId: target.id,
+        kind: 'missile',
+        pos: c.pos,
+        vel: aimVelocity(c.pos, aimAt, spec.speed, spec.gravity),
+        radius: spec.radius,
+        damage: spec.damage,
+        gravity: spec.gravity,
+        homing: 0,
+        onHit: null,
+        chaos: false,
+        reflected: false,
+        bornAt: state.time,
+        laneWidth: 0,
+      })
+      events.push({ type: 'creature-fire', creatureId: c.id })
+    }
+    alive.push(c)
+  }
+  state.creatures = alive
+  return events
+}
+
+function stepBeams(state: GameState, dtMs: number): GameEvent[] {
+  const events: GameEvent[] = []
+  for (const f of state.fighters) {
+    const held = f.held
+    if (!held || !held.beamOn || !isAlive(f)) continue
+    const w = getWeapon(held.weaponId)
+    if (w.use !== 'beam') continue
+    held.ammo -= dtMs
+    const target = enemyOf(state, f)
+    if (target) {
+      let blocked = false
+      const sh = activeShield(target)
+      if (sh && sh.weapon.shield) {
+        const s = (target.hand.z - held.beamOrigin.z) / (held.beamDir.z || 1e-6)
+        if (s > 0) {
+          const pt = add(held.beamOrigin, scale(held.beamDir, s))
+          blocked = Math.hypot(pt.x - target.hand.x, pt.y - target.hand.y) < sh.weapon.shield.radius
+        }
+      }
+      const hitRadius = target.forwardZ === -1 ? W.playerHitRadius : W.opponentHitRadius
+      if (!blocked && rayPointDistance(held.beamOrigin, held.beamDir, target.body).d < hitRadius) {
+        held.beamAccum += ((w.beamDps ?? 10) * qualityMultiplier(held.quality) * dtMs) / 1000
+      }
+    }
+    if (state.time - held.beamLastTick >= 250 || held.ammo <= 0) {
+      held.beamLastTick = state.time
+      const dmg = Math.floor(held.beamAccum)
+      if (dmg > 0 && target) {
+        held.beamAccum -= dmg
+        const ev = damageFighter(state, target, f, w.id, dmg, null, target.body)
+        events.push(...ev, { type: 'beam-hit', targetId: target.id, ownerId: f.id, damage: dmg })
+      }
+    }
+    if (f.held && f.held.ammo <= 0) f.held = null
+  }
+  return events
+}
+
+function shuffleCards(state: GameState, f: Fighter) {
+  for (let i = f.cards.length - 1; i > 0; i--) {
     const j = Math.floor(random(state) * (i + 1))
-    const tmp = f.hand[i]
-    f.hand[i] = f.hand[j]
-    f.hand[j] = tmp
+    const tmp = f.cards[i]
+    f.cards[i] = f.cards[j]
+    f.cards[j] = tmp
   }
 }
 
@@ -468,21 +929,23 @@ function stepHazards(state: GameState): GameEvent[] {
   if (state.hazard && state.time >= state.hazard.endsAt) {
     events.push({ type: 'hazard-end', hazard: state.hazard.id })
     state.hazard = null
-    state.nextHazardAt = state.time + randomRange(state, HAZARD_GAP_MS[0], HAZARD_GAP_MS[1])
+    state.windDir = 0
+    state.nextHazardAt = state.time + randomRange(state, C.hazards.gapMs[0], C.hazards.gapMs[1])
   }
   if (!state.hazard && state.time >= state.nextHazardAt) {
     const choices = HAZARD_IDS.filter((h) => h !== state.lastHazard)
     const id = choices[Math.floor(random(state) * choices.length)]
     state.hazard = { id, startedAt: state.time, endsAt: state.time + HAZARDS[id].durationMs }
     state.lastHazard = id
-    state.lastQuakeShuffle = 0
+    state.lastQuakeShuffle = state.time
+    state.windDir = id === 'wind' ? (random(state) < 0.5 ? -1 : 1) : 0
     events.push({ type: 'hazard-start', hazard: id })
   }
-  if (state.hazard?.id === 'quake' && state.time - state.lastQuakeShuffle >= C.quakeShuffleMs) {
+  if (state.hazard?.id === 'quake' && state.time - state.lastQuakeShuffle >= C.hazards.quakeShuffleMs) {
     state.lastQuakeShuffle = state.time
     for (const f of state.fighters) {
       if (!isAlive(f)) continue
-      shuffleHand(state, f)
+      shuffleCards(state, f)
       events.push({ type: 'shuffle', fighterId: f.id })
     }
   }
@@ -498,36 +961,32 @@ export function step(state: GameState, dtMs: number): GameEvent[] {
   if (state.phase === 'countdown') {
     if (state.time >= state.countdownEndsAt) {
       state.phase = 'fight'
-      // Cards dealt at setup become playable the moment the fight starts.
-      for (const f of state.fighters) for (const s of f.hand) s.readyAt = Math.min(s.readyAt, state.time)
+      for (const f of state.fighters) for (const s of f.cards) s.readyAt = Math.min(s.readyAt, state.time)
       events.push({ type: 'fight-start' })
     }
     return events
   }
 
-  const arrived = state.projectiles.filter((p) => p.arriveAt <= state.time).sort((a, b) => a.arriveAt - b.arriveAt)
-  if (arrived.length) {
-    const ids = new Set(arrived.map((p) => p.id))
-    state.projectiles = state.projectiles.filter((p) => !ids.has(p.id))
-    for (const p of arrived) {
-      if ((state.phase as GamePhase) === 'over') break // a KO mid-loop ends the match
-      events.push(...resolveArrival(state, p))
+  for (const f of state.fighters) {
+    if (f.held && state.time >= f.held.expiresAt) {
+      events.push({ type: 'held-expired', fighterId: f.id, weaponId: f.held.weaponId })
+      f.held = null
     }
   }
-  for (const f of state.fighters) f.shields = activeShields(state, f)
+
+  let remaining = dtMs
+  while (remaining > 0 && (state.phase as GamePhase) !== 'over') {
+    const h = Math.min(SUBSTEP_MS, remaining)
+    remaining -= h
+    events.push(...stepProjectiles(state, h))
+  }
+  if ((state.phase as GamePhase) !== 'over') events.push(...stepCreatures(state, dtMs))
+  if ((state.phase as GamePhase) !== 'over') events.push(...stepBeams(state, dtMs))
   events.push(...stepHazards(state))
   return events
 }
 
-/** Record what a fighter is currently drawing (telegraph for the opponent). */
 export function setIntent(state: GameState, fighterId: string, intent: Intent | null) {
   const f = getFighter(state, fighterId)
   if (f) f.intent = intent
-}
-
-/** A drawing that was not recognised (or botched by a bot) — counts in stats, nothing else happens. */
-export function recordFizzle(state: GameState, fighterId: string, reason: FizzleReason = 'unrecognized'): GameEvent {
-  const f = getFighter(state, fighterId)
-  if (f) f.stats.fizzles++
-  return { type: 'fizzle', fighterId, reason }
 }

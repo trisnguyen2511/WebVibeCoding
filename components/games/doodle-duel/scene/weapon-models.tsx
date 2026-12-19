@@ -1,0 +1,598 @@
+'use client'
+// Procedural low-poly models for every weapon (no asset downloads).
+// Each model is about 0.25 m long, centred on its grip, pointing down -z
+// (away from whoever holds it). Bright parts use emissive materials so the
+// bloom pass makes them glow.
+
+import { useFrame } from '@react-three/fiber'
+import { useMemo, useRef } from 'react'
+import * as THREE from 'three'
+
+interface GlowProps {
+  color: string
+  intensity?: number
+  opacity?: number
+}
+
+function Glow({ color, intensity = 2.2, opacity }: GlowProps) {
+  return (
+    <meshStandardMaterial
+      color={color}
+      emissive={color}
+      emissiveIntensity={intensity}
+      toneMapped={false}
+      transparent={opacity !== undefined}
+      opacity={opacity ?? 1}
+    />
+  )
+}
+
+function Mat({ color, rough = 0.6, metal = 0 }: { color: string; rough?: number; metal?: number }) {
+  return <meshStandardMaterial color={color} roughness={rough} metalness={metal} />
+}
+
+function Fireball() {
+  const ref = useRef<THREE.Group>(null)
+  useFrame((_, dt) => {
+    if (ref.current) ref.current.rotation.y += dt * 4
+  })
+  return (
+    <group ref={ref}>
+      <mesh>
+        <icosahedronGeometry args={[0.07, 1]} />
+        <Glow color="#FFF3B0" intensity={4} />
+      </mesh>
+      <mesh>
+        <icosahedronGeometry args={[0.105, 1]} />
+        <Glow color="#FF7A1A" intensity={2.4} opacity={0.7} />
+      </mesh>
+      <mesh rotation={[0.6, 0.3, 0]}>
+        <icosahedronGeometry args={[0.135, 0]} />
+        <Glow color="#FF3D2E" intensity={1.6} opacity={0.35} />
+      </mesh>
+    </group>
+  )
+}
+
+function Dart() {
+  return (
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -0.1]}>
+        <coneGeometry args={[0.012, 0.06, 8]} />
+        <Mat color="#D4D4D8" metal={0.9} rough={0.2} />
+      </mesh>
+      <mesh rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.012, 0.012, 0.15, 8]} />
+        <Mat color="#EF4444" />
+      </mesh>
+      {[0, 1, 2, 3].map((i) => (
+        <mesh key={i} position={[0, 0, 0.085]} rotation={[0, 0, (i * Math.PI) / 2]}>
+          <boxGeometry args={[0.002, 0.05, 0.05]} />
+          <Glow color="#FDE047" intensity={1.4} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+function Arrow() {
+  return (
+    <group>
+      <mesh rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.005, 0.005, 0.42, 6]} />
+        <Mat color="#A16207" />
+      </mesh>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -0.23]}>
+        <coneGeometry args={[0.016, 0.05, 6]} />
+        <Glow color="#A78BFA" intensity={2.5} />
+      </mesh>
+      {[0, 1, 2].map((i) => (
+        <mesh key={i} position={[0, 0, 0.18]} rotation={[0, 0, (i * Math.PI * 2) / 3]}>
+          <boxGeometry args={[0.002, 0.035, 0.06]} />
+          <Mat color="#FAFAFA" />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+const BOW_R = 0.22
+/** Where the string meets the bow tips, in the bow's local frame (grip at origin). */
+export const BOW_TIPS: [number, number, number][] = [
+  [0, BOW_R * Math.sin(Math.PI * 0.45), BOW_R * (1 - Math.cos(Math.PI * 0.45))],
+  [0, -BOW_R * Math.sin(Math.PI * 0.45), BOW_R * (1 - Math.cos(Math.PI * 0.45))],
+]
+
+/** The bow itself: upright arc, grip at the origin, bulging towards -z. */
+export function BowFrame() {
+  return (
+    <group position={[0, 0, BOW_R]} rotation={[0, Math.PI / 2, 0]}>
+      <mesh rotation={[0, 0, -Math.PI * 0.45]}>
+        <torusGeometry args={[BOW_R, 0.012, 8, 24, Math.PI * 0.9]} />
+        <Mat color="#7C2D12" rough={0.5} />
+      </mesh>
+      <mesh rotation={[0, 0, -Math.PI * 0.45]}>
+        <torusGeometry args={[BOW_R + 0.002, 0.004, 6, 24, Math.PI * 0.9]} />
+        <Glow color="#A78BFA" intensity={2} />
+      </mesh>
+    </group>
+  )
+}
+
+function Bow() {
+  const tips = BOW_TIPS
+  const geo = useMemo(() => new THREE.BufferGeometry().setFromPoints(tips.map((t) => new THREE.Vector3(...t))), [tips])
+  const line = useMemo(() => new THREE.Line(geo, new THREE.LineBasicMaterial({ color: '#E9D5FF' })), [geo])
+  return (
+    <group>
+      <BowFrame />
+      <primitive object={line} />
+    </group>
+  )
+}
+
+function WaterGun() {
+  return (
+    <group>
+      <mesh position={[0, 0, 0]}>
+        <boxGeometry args={[0.05, 0.06, 0.16]} />
+        <Mat color="#22D3EE" rough={0.3} />
+      </mesh>
+      <mesh rotation={[Math.PI / 2, 0, 0]} position={[0, 0.01, -0.12]}>
+        <cylinderGeometry args={[0.012, 0.014, 0.1, 10]} />
+        <Mat color="#F97316" rough={0.3} />
+      </mesh>
+      <mesh position={[0, 0.065, 0.01]}>
+        <sphereGeometry args={[0.045, 14, 10]} />
+        <meshPhysicalMaterial color="#60A5FA" transmission={0.6} roughness={0.1} transparent opacity={0.75} />
+      </mesh>
+      <mesh position={[0, -0.06, 0.04]} rotation={[0.35, 0, 0]}>
+        <boxGeometry args={[0.04, 0.09, 0.04]} />
+        <Mat color="#FACC15" rough={0.4} />
+      </mesh>
+    </group>
+  )
+}
+
+function Hammer() {
+  return (
+    <group>
+      <mesh>
+        <cylinderGeometry args={[0.014, 0.016, 0.26, 8]} />
+        <Mat color="#78350F" />
+      </mesh>
+      <mesh position={[0, 0.15, 0]}>
+        <boxGeometry args={[0.16, 0.085, 0.085]} />
+        <Mat color="#A1A1AA" metal={0.85} rough={0.25} />
+      </mesh>
+      <mesh position={[0, 0.15, 0]}>
+        <boxGeometry args={[0.168, 0.02, 0.09]} />
+        <Glow color="#7DD3FC" intensity={3} />
+      </mesh>
+      <mesh position={[0, -0.14, 0]}>
+        <sphereGeometry args={[0.02, 8, 6]} />
+        <Glow color="#7DD3FC" intensity={2} />
+      </mesh>
+    </group>
+  )
+}
+
+function Claws() {
+  return (
+    <group>
+      <mesh>
+        <sphereGeometry args={[0.05, 12, 8]} />
+        <Mat color="#57534E" rough={0.9} />
+      </mesh>
+      {[-1, 0, 1].map((i) => (
+        <mesh key={i} position={[i * 0.03, 0.05, -0.05]} rotation={[-0.9, 0, i * 0.15]}>
+          <coneGeometry args={[0.01, 0.12, 6]} />
+          <Glow color="#E0F2FE" intensity={1.8} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+/** A swiping claw wave in flight: three bright crescents. */
+function ClawWave() {
+  return (
+    <group rotation={[0, 0, Math.PI / 2]}>
+      {[-1, 0, 1].map((i) => (
+        <mesh key={i} position={[i * 0.06, 0, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.16, 0.012, 6, 16, Math.PI * 0.7]} />
+          <Glow color="#BAE6FD" intensity={3} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+function FlipFlop() {
+  return (
+    <group rotation={[0.2, 0, 0]}>
+      <mesh scale={[1, 0.25, 2]}>
+        <sphereGeometry args={[0.06, 16, 10]} />
+        <Mat color="#2563EB" rough={0.8} />
+      </mesh>
+      <mesh position={[0, 0.012, 0]} scale={[0.92, 0.12, 1.92]}>
+        <sphereGeometry args={[0.06, 16, 10]} />
+        <Mat color="#FAFAFA" rough={0.9} />
+      </mesh>
+      <mesh position={[0, 0.02, -0.02]} rotation={[0, 0, 0]}>
+        <torusGeometry args={[0.04, 0.008, 6, 14, Math.PI]} />
+        <Mat color="#1D4ED8" />
+      </mesh>
+    </group>
+  )
+}
+
+function Durian() {
+  const spikes = useMemo(() => {
+    const out: { pos: [number, number, number]; rot: THREE.Euler }[] = []
+    const n = 40
+    for (let i = 0; i < n; i++) {
+      const y = 1 - (i / (n - 1)) * 2
+      const r = Math.sqrt(1 - y * y)
+      const th = i * 2.399963
+      const dir = new THREE.Vector3(Math.cos(th) * r, y, Math.sin(th) * r)
+      const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir)
+      out.push({ pos: [dir.x * 0.085, dir.y * 0.1, dir.z * 0.085], rot: new THREE.Euler().setFromQuaternion(q) })
+    }
+    return out
+  }, [])
+  return (
+    <group>
+      <mesh scale={[1, 1.15, 1]}>
+        <sphereGeometry args={[0.085, 16, 12]} />
+        <Mat color="#65A30D" rough={0.9} />
+      </mesh>
+      {spikes.map((s, i) => (
+        <mesh key={i} position={s.pos} rotation={s.rot}>
+          <coneGeometry args={[0.012, 0.035, 5]} />
+          <Mat color="#4D7C0F" rough={0.9} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.13, 0]}>
+        <cylinderGeometry args={[0.008, 0.01, 0.04, 6]} />
+        <Mat color="#713F12" />
+      </mesh>
+    </group>
+  )
+}
+
+function LaserGlasses() {
+  return (
+    <group>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 0.045, 0, 0]}>
+          <torusGeometry args={[0.032, 0.008, 8, 20]} />
+          <Mat color="#18181B" metal={0.6} rough={0.3} />
+        </mesh>
+      ))}
+      {[-1, 1].map((s) => (
+        <mesh key={`l${s}`} position={[s * 0.045, 0, 0]}>
+          <circleGeometry args={[0.03, 20]} />
+          <Glow color="#F43F5E" intensity={3} opacity={0.85} />
+        </mesh>
+      ))}
+      <mesh>
+        <boxGeometry args={[0.03, 0.008, 0.008]} />
+        <Mat color="#18181B" />
+      </mesh>
+    </group>
+  )
+}
+
+function Chicken() {
+  const ref = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    if (ref.current) ref.current.rotation.z = Math.sin(clock.elapsedTime * 18) * 0.15
+  })
+  return (
+    <group ref={ref}>
+      <mesh scale={[1, 0.9, 1.2]}>
+        <sphereGeometry args={[0.07, 16, 12]} />
+        <Mat color="#FAFAFA" rough={0.9} />
+      </mesh>
+      <mesh position={[0, 0.07, -0.05]}>
+        <sphereGeometry args={[0.04, 14, 10]} />
+        <Mat color="#FAFAFA" rough={0.9} />
+      </mesh>
+      <mesh position={[0, 0.115, -0.05]} scale={[0.4, 1, 1]}>
+        <sphereGeometry args={[0.022, 10, 8]} />
+        <Mat color="#DC2626" />
+      </mesh>
+      <mesh position={[0, 0.07, -0.095]} rotation={[-Math.PI / 2, 0, 0]}>
+        <coneGeometry args={[0.012, 0.03, 6]} />
+        <Mat color="#F59E0B" />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 0.016, 0.082, -0.08]}>
+          <sphereGeometry args={[0.006, 6, 6]} />
+          <Mat color="#09090B" />
+        </mesh>
+      ))}
+      {[-1, 1].map((s) => (
+        <mesh key={`w${s}`} position={[s * 0.07, 0.01, 0.01]} rotation={[0, 0, s * 0.6]} scale={[0.3, 1, 1.2]}>
+          <sphereGeometry args={[0.04, 10, 8]} />
+          <Mat color="#E4E4E7" rough={0.9} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+function starShape(outer: number, inner: number, points = 5): THREE.Shape {
+  const s = new THREE.Shape()
+  for (let i = 0; i < points * 2; i++) {
+    const r = i % 2 === 0 ? outer : inner
+    const a = (i / (points * 2)) * Math.PI * 2 + Math.PI / 2
+    const x = Math.cos(a) * r
+    const y = Math.sin(a) * r
+    if (i === 0) s.moveTo(x, y)
+    else s.lineTo(x, y)
+  }
+  s.closePath()
+  return s
+}
+
+/** Shields are drawn at their real hit radius `r` (metres), facing ±z. */
+function StarShield({ r, ghost }: { r: number; ghost?: boolean }) {
+  const star = useMemo(() => starShape(r * 0.62, r * 0.27), [r])
+  return (
+    <group>
+      <mesh>
+        <circleGeometry args={[r, 40]} />
+        <meshStandardMaterial color="#7C3AED" emissive="#7C3AED" emissiveIntensity={0.6} transparent opacity={0.32} side={THREE.DoubleSide} depthWrite={false} toneMapped={false} />
+      </mesh>
+      <mesh>
+        <torusGeometry args={[r, r * 0.06, 8, 48]} />
+        <Glow color="#C4B5FD" intensity={2.6} />
+      </mesh>
+      <mesh position={[0, 0, -0.004]}>
+        <shapeGeometry args={[star]} />
+        <Glow color="#FDE68A" intensity={1.6} opacity={ghost ? 0.35 : 0.9} />
+      </mesh>
+    </group>
+  )
+}
+
+function FryingPan({ r, ghost }: { r: number; ghost?: boolean }) {
+  return (
+    <group>
+      <mesh rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[r, r * 0.85, r * 0.22, 32, 1, true]} />
+        <meshStandardMaterial color="#27272A" metalness={0.8} roughness={0.35} side={THREE.DoubleSide} transparent={ghost} opacity={ghost ? 0.55 : 1} />
+      </mesh>
+      <mesh position={[0, 0, r * 0.1]}>
+        <circleGeometry args={[r * 0.85, 32]} />
+        <meshStandardMaterial color="#3F3F46" metalness={0.9} roughness={0.25} side={THREE.DoubleSide} transparent={ghost} opacity={ghost ? 0.4 : 1} depthWrite={!ghost} />
+      </mesh>
+      <mesh position={[0, -r * 1.55, r * 0.05]}>
+        <boxGeometry args={[0.03, r * 1.3, 0.025]} />
+        <Mat color="#18181B" />
+      </mesh>
+      <mesh position={[0, 0, -r * 0.1]}>
+        <torusGeometry args={[r * 0.98, 0.006, 6, 40]} />
+        <Glow color="#FDBA74" intensity={1.6} />
+      </mesh>
+    </group>
+  )
+}
+
+function Umbrella({ r, ghost }: { r: number; ghost?: boolean }) {
+  return (
+    <group>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -0.02]}>
+        <coneGeometry args={[r, r * 0.45, 8, 1, true]} />
+        <meshStandardMaterial color="#EC4899" roughness={0.7} side={THREE.DoubleSide} transparent opacity={ghost ? 0.45 : 0.82} depthWrite={!ghost} />
+      </mesh>
+      {Array.from({ length: 8 }, (_, i) => (
+        <mesh key={i} rotation={[0, 0, (i * Math.PI) / 4]} position={[0, 0, 0]}>
+          <boxGeometry args={[0.004, r * 2, 0.004]} />
+          <Mat color="#FAFAFA" />
+        </mesh>
+      ))}
+      <mesh position={[0, -0.03, 0.12]} rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.006, 0.006, 0.26, 6]} />
+        <Mat color="#18181B" />
+      </mesh>
+      <mesh>
+        <torusGeometry args={[r, 0.006, 6, 40]} />
+        <Glow color="#F9A8D4" intensity={2} />
+      </mesh>
+    </group>
+  )
+}
+
+function BanhMi() {
+  return (
+    <group rotation={[0, 0.3, Math.PI / 2]}>
+      <mesh scale={[1, 1, 0.75]}>
+        <capsuleGeometry args={[0.035, 0.2, 6, 12]} />
+        <Mat color="#D97706" rough={0.8} />
+      </mesh>
+      {[-0.06, 0, 0.06].map((y) => (
+        <mesh key={y} position={[0.02, y, 0.022]} rotation={[0, 0, 0.5]}>
+          <boxGeometry args={[0.008, 0.035, 0.004]} />
+          <Mat color="#FDE68A" />
+        </mesh>
+      ))}
+      <mesh position={[-0.03, 0, 0]} scale={[0.4, 1, 0.6]}>
+        <capsuleGeometry args={[0.02, 0.18, 4, 8]} />
+        <Mat color="#16A34A" />
+      </mesh>
+    </group>
+  )
+}
+
+function MilkTea() {
+  return (
+    <group>
+      <mesh>
+        <cylinderGeometry args={[0.045, 0.036, 0.13, 20, 1, true]} />
+        <meshPhysicalMaterial color="#FAFAFA" transmission={0.4} transparent opacity={0.5} roughness={0.15} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[0, -0.01, 0]}>
+        <cylinderGeometry args={[0.042, 0.034, 0.1, 20]} />
+        <Mat color="#C08457" rough={0.5} />
+      </mesh>
+      {Array.from({ length: 9 }, (_, i) => (
+        <mesh key={i} position={[Math.cos(i * 2.3) * 0.025, -0.05 + (i % 2) * 0.012, Math.sin(i * 2.3) * 0.025]}>
+          <sphereGeometry args={[0.009, 8, 6]} />
+          <Mat color="#1C1917" rough={0.3} />
+        </mesh>
+      ))}
+      <mesh position={[0.012, 0.1, 0]} rotation={[0, 0, -0.15]}>
+        <cylinderGeometry args={[0.007, 0.007, 0.13, 8]} />
+        <Glow color="#F472B6" intensity={1.4} />
+      </mesh>
+      <mesh position={[0, 0.067, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.046, 20]} />
+        <Glow color="#A78BFA" intensity={0.8} opacity={0.6} />
+      </mesh>
+    </group>
+  )
+}
+
+/** Folded-paper dragon: a wiggling chain of red/gold diamonds. */
+export function PaperDragon({ scale = 1 }: { scale?: number }) {
+  const ref = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    const g = ref.current
+    if (!g) return
+    g.children.forEach((c, i) => {
+      if (i === 0) return
+      c.position.y = Math.sin(clock.elapsedTime * 7 - i * 0.7) * 0.025
+      c.position.x = Math.cos(clock.elapsedTime * 5 - i * 0.6) * 0.015
+    })
+  })
+  return (
+    <group ref={ref} scale={scale}>
+      <group position={[0, 0, -0.02]}>
+        <mesh rotation={[-Math.PI / 2, 0, 0]}>
+          <coneGeometry args={[0.04, 0.09, 4]} />
+          <meshStandardMaterial color="#DC2626" flatShading />
+        </mesh>
+        {[-1, 1].map((s) => (
+          <mesh key={s} position={[s * 0.02, 0.02, -0.01]}>
+            <sphereGeometry args={[0.008, 6, 6]} />
+            <Glow color="#FDE047" intensity={4} />
+          </mesh>
+        ))}
+        {[-1, 1].map((s) => (
+          <mesh key={`h${s}`} position={[s * 0.025, 0.04, 0.03]} rotation={[0.6, 0, s * 0.4]}>
+            <coneGeometry args={[0.008, 0.05, 4]} />
+            <Mat color="#FBBF24" />
+          </mesh>
+        ))}
+      </group>
+      {Array.from({ length: 6 }, (_, i) => (
+        <mesh key={i} position={[0, 0, 0.05 + i * 0.045]} rotation={[0, Math.PI / 4, 0]} scale={1 - i * 0.11}>
+          <octahedronGeometry args={[0.035, 0]} />
+          <meshStandardMaterial color={i % 2 ? '#FBBF24' : '#DC2626'} flatShading emissive={i % 2 ? '#78350F' : '#450A0A'} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+/** Shockwave travelling along the ground (hammer slam). */
+function GroundWave({ width }: { width: number }) {
+  const ref = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    if (ref.current) ref.current.scale.y = 0.8 + Math.sin(clock.elapsedTime * 30) * 0.25
+  })
+  return (
+    <group ref={ref}>
+      <mesh position={[0, 0.12, 0]}>
+        <boxGeometry args={[width, 0.24, 0.06]} />
+        <Glow color="#7DD3FC" intensity={2.6} opacity={0.75} />
+      </mesh>
+      {[-0.35, 0, 0.35].map((x) => (
+        <mesh key={x} position={[x * width, 0.25, 0]} rotation={[0, 0, Math.PI / 2 + x]}>
+          <coneGeometry args={[0.05, 0.3, 4]} />
+          <Glow color="#E0F2FE" intensity={3.5} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+/** Small water pellet from the water gun / fire spit from a dragon. */
+function Pellet({ color }: { color: string }) {
+  return (
+    <mesh>
+      <sphereGeometry args={[0.045, 10, 8]} />
+      <Glow color={color} intensity={2.4} />
+    </mesh>
+  )
+}
+
+export type ModelVariant = 'held' | 'flying'
+
+interface WeaponModelProps {
+  weaponId: string
+  variant?: ModelVariant
+  /** Shield radius (m) — shields are drawn at the size they block. */
+  shieldRadius?: number
+  laneWidth?: number
+  /** See-through version (your own shield, held in front of your eyes). */
+  ghost?: boolean
+}
+
+/** The 3D model of a weapon, held in a hand or flying as a projectile. */
+export function WeaponModel({ weaponId, variant = 'held', shieldRadius = 0.17, laneWidth = 1, ghost = false }: WeaponModelProps) {
+  switch (weaponId) {
+    case 'fireball':
+      return <Fireball />
+    case 'dart':
+      return <Dart />
+    case 'bow':
+      return variant === 'flying' ? <Arrow /> : <Bow />
+    case 'water-gun':
+      return variant === 'flying' ? <Pellet color="#38BDF8" /> : <WaterGun />
+    case 'thunder-hammer':
+      return variant === 'flying' ? <GroundWave width={laneWidth} /> : <Hammer />
+    case 'claws':
+      return variant === 'flying' ? <ClawWave /> : <Claws />
+    case 'flip-flop':
+      return <FlipFlop />
+    case 'durian':
+      return <Durian />
+    case 'laser-glasses':
+      return <LaserGlasses />
+    case 'chicken':
+      return <Chicken />
+    case 'star-shield':
+      return <StarShield r={shieldRadius} ghost={ghost} />
+    case 'frying-pan':
+      return <FryingPan r={shieldRadius} ghost={ghost} />
+    case 'umbrella':
+      return <Umbrella r={shieldRadius} ghost={ghost} />
+    case 'banh-mi':
+      return <BanhMi />
+    case 'milk-tea':
+      return <MilkTea />
+    case 'paper-dragon':
+      return variant === 'flying' ? <Pellet color="#FB923C" /> : <PaperDragon />
+    default:
+      return <Pellet color="#A78BFA" />
+  }
+}
+
+/** Colour of a weapon's trail / impact sparks. */
+export const WEAPON_COLOR: Record<string, string> = {
+  fireball: '#FF7A1A',
+  dart: '#FDE047',
+  bow: '#A78BFA',
+  'water-gun': '#38BDF8',
+  'thunder-hammer': '#7DD3FC',
+  claws: '#BAE6FD',
+  'flip-flop': '#60A5FA',
+  durian: '#A3E635',
+  'laser-glasses': '#F43F5E',
+  chicken: '#FAFAFA',
+  'paper-dragon': '#FB923C',
+}

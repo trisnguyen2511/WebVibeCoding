@@ -1,0 +1,362 @@
+'use client'
+// The opponent: an original floating mascot (one look per difficulty) with
+// two magic gloves. You see it draw its glyph in the air (that is the
+// telegraph), then the weapon appears in its glove and it uses it.
+
+import { useFrame } from '@react-three/fiber'
+import { useMemo, useRef, useState } from 'react'
+import * as THREE from 'three'
+import { getFighter, hasStatus } from '@/lib/games/doodle-duel/engine'
+import { GLYPHS } from '@/lib/games/doodle-duel/glyphs'
+import { getWeapon } from '@/lib/games/doodle-duel/weapons'
+import { OPPONENT_ID, OpponentLook, Runtime } from './runtime'
+import { WeaponModel } from './weapon-models'
+
+interface LookSpec {
+  robe: string
+  trim: string
+  skin: string
+  eyes: THREE.Color
+}
+
+const LOOKS: Record<OpponentLook, LookSpec> = {
+  sloth: { robe: '#4d6b3a', trim: '#d9b26f', skin: '#8b6b4a', eyes: new THREE.Color(0.2, 0.15, 0.1) },
+  robot: { robe: '#52525b', trim: '#22d3ee', skin: '#a1a1aa', eyes: new THREE.Color(0.3, 2.4, 2.8) },
+  boss: { robe: '#7f1d1d', trim: '#facc15', skin: '#6d28d9', eyes: new THREE.Color(3, 2.4, 0.3) },
+  skull: { robe: '#18181b', trim: '#a78bfa', skin: '#f4f4f5', eyes: new THREE.Color(1.6, 0.6, 3.2) },
+  dummy: { robe: '#a16207', trim: '#fde68a', skin: '#f97316', eyes: new THREE.Color(3, 1.8, 0.3) },
+}
+
+function Head({ look, spec }: { look: OpponentLook; spec: LookSpec }) {
+  const eyes = (
+    <>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 0.1, 0.03, 0.25]}>
+          <sphereGeometry args={[look === 'skull' ? 0.065 : 0.045, 12, 10]} />
+          <meshBasicMaterial color={spec.eyes} toneMapped={false} />
+        </mesh>
+      ))}
+    </>
+  )
+  switch (look) {
+    case 'robot':
+      return (
+        <group>
+          <mesh>
+            <boxGeometry args={[0.5, 0.42, 0.44]} />
+            <meshStandardMaterial color={spec.skin} metalness={0.85} roughness={0.25} />
+          </mesh>
+          <mesh position={[0, 0.03, 0.225]}>
+            <boxGeometry args={[0.4, 0.12, 0.02]} />
+            <meshBasicMaterial color={spec.eyes} toneMapped={false} />
+          </mesh>
+          <mesh position={[0, 0.32, 0]}>
+            <cylinderGeometry args={[0.012, 0.012, 0.22, 6]} />
+            <meshStandardMaterial color="#3f3f46" />
+          </mesh>
+          <mesh position={[0, 0.45, 0]}>
+            <sphereGeometry args={[0.045, 10, 8]} />
+            <meshBasicMaterial color={new THREE.Color(3, 0.4, 0.4)} toneMapped={false} />
+          </mesh>
+          {[-1, 1].map((s) => (
+            <mesh key={s} position={[s * 0.27, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.08, 0.08, 0.05, 14]} />
+              <meshStandardMaterial color="#3f3f46" metalness={0.8} roughness={0.3} />
+            </mesh>
+          ))}
+        </group>
+      )
+    case 'skull':
+      return (
+        <group>
+          <mesh scale={[1, 1.05, 1]}>
+            <sphereGeometry args={[0.28, 20, 16]} />
+            <meshStandardMaterial color={spec.skin} roughness={0.5} />
+          </mesh>
+          <mesh position={[0, -0.2, 0.08]}>
+            <boxGeometry args={[0.24, 0.12, 0.2]} />
+            <meshStandardMaterial color={spec.skin} roughness={0.5} />
+          </mesh>
+          {[-1, 1].map((s) => (
+            <mesh key={s} position={[s * 0.1, 0.03, 0.22]}>
+              <sphereGeometry args={[0.075, 12, 10]} />
+              <meshBasicMaterial color="#09090b" />
+            </mesh>
+          ))}
+          {eyes}
+          <mesh position={[0, 0.3, 0]} rotation={[-0.15, 0, 0.1]}>
+            <coneGeometry args={[0.3, 0.6, 20]} />
+            <meshStandardMaterial color="#4c1d95" roughness={0.7} />
+          </mesh>
+          <mesh position={[0, 0.06, 0]} rotation={[Math.PI / 2, 0, 0]}>
+            <torusGeometry args={[0.3, 0.025, 8, 24]} />
+            <meshBasicMaterial color={new THREE.Color(1.2, 0.7, 2.6)} toneMapped={false} />
+          </mesh>
+        </group>
+      )
+    case 'dummy':
+      return (
+        <group>
+          <mesh scale={[1.15, 0.9, 1.1]}>
+            <sphereGeometry args={[0.28, 18, 14]} />
+            <meshStandardMaterial color={spec.skin} roughness={0.6} />
+          </mesh>
+          {[-1, 1].map((s) => (
+            <mesh key={s} position={[s * 0.11, 0.05, 0.27]} rotation={[0, 0, Math.PI]}>
+              <coneGeometry args={[0.05, 0.07, 3]} />
+              <meshBasicMaterial color={spec.eyes} toneMapped={false} />
+            </mesh>
+          ))}
+          <mesh position={[0, -0.08, 0.28]} scale={[1, 0.4, 1]}>
+            <torusGeometry args={[0.08, 0.02, 6, 12, Math.PI]} />
+            <meshBasicMaterial color={spec.eyes} toneMapped={false} />
+          </mesh>
+          <mesh position={[0, 0.28, 0]}>
+            <cylinderGeometry args={[0.025, 0.035, 0.1, 6]} />
+            <meshStandardMaterial color="#365314" />
+          </mesh>
+        </group>
+      )
+    default: {
+      // sloth (nón lá) and boss (crown + horns)
+      return (
+        <group>
+          <mesh>
+            <sphereGeometry args={[0.28, 20, 16]} />
+            <meshStandardMaterial color={spec.skin} roughness={0.75} />
+          </mesh>
+          <mesh position={[0, -0.02, 0.17]} scale={[1, 0.8, 0.6]}>
+            <sphereGeometry args={[0.17, 16, 12]} />
+            <meshStandardMaterial color={look === 'sloth' ? '#d6c3a5' : '#8b5cf6'} roughness={0.8} />
+          </mesh>
+          {eyes}
+          {look === 'sloth' && (
+            <>
+              {[-1, 1].map((s) => (
+                <mesh key={s} position={[s * 0.1, 0.06, 0.26]} rotation={[0.3, 0, 0]}>
+                  <boxGeometry args={[0.1, 0.03, 0.03]} />
+                  <meshStandardMaterial color={spec.skin} />
+                </mesh>
+              ))}
+              <mesh position={[0, 0.25, 0]}>
+                <coneGeometry args={[0.5, 0.26, 28, 1, true]} />
+                <meshStandardMaterial color="#e7d39b" roughness={0.9} side={THREE.DoubleSide} />
+              </mesh>
+            </>
+          )}
+          {look === 'boss' && (
+            <>
+              {[-1, 1].map((s) => (
+                <mesh key={s} position={[s * 0.2, 0.22, 0]} rotation={[0, 0, -s * 0.5]}>
+                  <coneGeometry args={[0.05, 0.25, 8]} />
+                  <meshStandardMaterial color="#f5f5f4" roughness={0.4} />
+                </mesh>
+              ))}
+              <mesh position={[0, 0.27, 0]}>
+                <cylinderGeometry args={[0.16, 0.18, 0.1, 6, 1, true]} />
+                <meshStandardMaterial color="#facc15" metalness={0.9} roughness={0.2} side={THREE.DoubleSide} />
+              </mesh>
+              <mesh position={[0, -0.18, 0.2]} rotation={[0.4, 0, 0]}>
+                <coneGeometry args={[0.09, 0.2, 8]} />
+                <meshStandardMaterial color="#e7e5e4" />
+              </mesh>
+            </>
+          )}
+        </group>
+      )
+    }
+  }
+}
+
+function Glove({ color }: { color: string }) {
+  return (
+    <group>
+      <mesh scale={[1, 1.1, 0.8]}>
+        <sphereGeometry args={[0.1, 14, 10]} />
+        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.35} roughness={0.5} />
+      </mesh>
+      <mesh position={[0.08, 0.02, 0.02]} scale={[0.5, 0.7, 0.6]}>
+        <sphereGeometry args={[0.07, 10, 8]} />
+        <meshStandardMaterial color={color} emissive={color} emissiveIntensity={0.35} roughness={0.5} />
+      </mesh>
+      <mesh position={[0, -0.1, 0]}>
+        <torusGeometry args={[0.07, 0.018, 6, 16]} />
+        <meshBasicMaterial color={new THREE.Color(1.4, 0.8, 2.6)} toneMapped={false} />
+      </mesh>
+    </group>
+  )
+}
+
+/** The glyph the opponent is drawing, revealed stroke by stroke. */
+function AirGlyph({ glyph, progressRef }: { glyph: keyof typeof GLYPHS; progressRef: React.MutableRefObject<number> }) {
+  const { geo, segs } = useMemo(() => {
+    const pts = GLYPHS[glyph].points.map((p) => new THREE.Vector3((p.x - 0.5) * 0.95, (0.5 - p.y) * 0.95, 0))
+    const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.2)
+    const tubular = 96
+    return { geo: new THREE.TubeGeometry(curve, tubular, 0.022, 6, false), segs: tubular }
+  }, [glyph])
+  const tip = useRef<THREE.Mesh>(null)
+  const curvePts = useMemo(() => GLYPHS[glyph].points, [glyph])
+  useFrame(() => {
+    const p = Math.max(0, Math.min(1, progressRef.current))
+    geo.setDrawRange(0, Math.floor(p * segs) * 6 * 6)
+    if (tip.current) {
+      const i = Math.min(curvePts.length - 1, Math.floor(p * (curvePts.length - 1)))
+      tip.current.position.set((curvePts[i].x - 0.5) * 0.95, (0.5 - curvePts[i].y) * 0.95, 0)
+    }
+  })
+  return (
+    <group>
+      <mesh geometry={geo}>
+        <meshBasicMaterial color={new THREE.Color(1.6, 0.9, 3)} toneMapped={false} />
+      </mesh>
+      <mesh ref={tip}>
+        <sphereGeometry args={[0.05, 10, 8]} />
+        <meshBasicMaterial color={new THREE.Color(3, 3, 3)} toneMapped={false} />
+      </mesh>
+    </group>
+  )
+}
+
+export function Opponent({ rt }: { rt: React.MutableRefObject<Runtime> }) {
+  const body = useRef<THREE.Group>(null)
+  const handR = useRef<THREE.Group>(null)
+  const handL = useRef<THREE.Group>(null)
+  const glyphGroup = useRef<THREE.Group>(null)
+  const stars = useRef<THREE.Group>(null)
+  const stink = useRef<THREE.Group>(null)
+  const flash = useRef<THREE.MeshBasicMaterial>(null)
+  const progressRef = useRef(0)
+  const [held, setHeld] = useState<string | null>(null)
+  const [intent, setIntent] = useState<string | null>(null)
+  const spec = LOOKS[rt.current.look]
+  const look = rt.current.look
+
+  useFrame(({ clock }) => {
+    const { state } = rt.current
+    const f = getFighter(state, OPPONENT_ID)
+    if (!f) return
+    const t = clock.elapsedTime
+    const alive = f.hp > 0
+    const heldId = f.held?.weaponId ?? null
+    if (heldId !== held) setHeld(heldId)
+    const intentId = f.intent?.weaponId ?? null
+    if (intentId !== intent) setIntent(intentId)
+
+    const bob = alive ? Math.sin(t * 2.2) * 0.06 : 0
+    if (body.current) {
+      body.current.position.set(f.body.x, bob, f.body.z)
+      // KO: topple over.
+      const targetRot = alive ? Math.sin(t * 1.3) * 0.04 : -1.35
+      body.current.rotation.x += (targetRot - body.current.rotation.x) * 0.08
+      body.current.rotation.z = alive ? Math.sin(t * 0.9) * 0.05 : 0
+    }
+    if (f.intent) {
+      progressRef.current = (state.time - f.intent.startedAt) / Math.max(1, f.intent.castAt - f.intent.startedAt)
+    }
+    if (handR.current) {
+      if (f.intent && glyphGroup.current) {
+        // Glove follows the tip of the glyph being drawn.
+        const tip = glyphGroup.current.children[0]?.children[1]
+        if (tip) {
+          const wp = new THREE.Vector3()
+          tip.getWorldPosition(wp)
+          handR.current.position.lerp(wp.add(new THREE.Vector3(0, 0, 0.12)), 0.5)
+        }
+      } else {
+        handR.current.position.lerp(new THREE.Vector3(f.hand.x, f.hand.y + bob, f.hand.z), 0.6)
+      }
+    }
+    if (handL.current) {
+      handL.current.position.set(f.body.x - 0.5, f.body.y - 0.1 + Math.sin(t * 2.6) * 0.07 + bob, f.body.z + 0.35)
+    }
+    if (glyphGroup.current) glyphGroup.current.position.set(f.body.x, 2.75 + bob, f.body.z + 0.4)
+    if (stars.current) {
+      stars.current.visible = hasStatus(state, f, 'stun')
+      stars.current.position.set(f.body.x, 2.35 + bob, f.body.z)
+      stars.current.rotation.y = t * 5
+    }
+    if (stink.current) {
+      stink.current.visible = hasStatus(state, f, 'stink')
+      stink.current.position.set(f.body.x, 1.2, f.body.z)
+      stink.current.children.forEach((c, i) => {
+        const k = (t * 0.6 + i / stink.current!.children.length) % 1
+        c.position.set(Math.sin(i * 2.1) * 0.5, k * 1.4, Math.cos(i * 1.7) * 0.4)
+        c.scale.setScalar(0.4 + k)
+      })
+    }
+    if (flash.current) {
+      const since = performance.now() - rt.current.oppHitAt
+      flash.current.opacity = Math.max(0, 0.55 - since / 300)
+    }
+  })
+
+  const w = held ? getWeapon(held) : null
+  const glyph = intent ? getWeapon(intent).glyph : null
+
+  return (
+    <group>
+      <group ref={body}>
+        <group scale={1.15}>
+        {/* Robe */}
+        <mesh position={[0, 0.75, 0]}>
+          <cylinderGeometry args={[0.24, 0.55, 1.3, 24, 1, true]} />
+          <meshStandardMaterial color={spec.robe} roughness={0.85} side={THREE.DoubleSide} />
+        </mesh>
+        <mesh position={[0, 0.12, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.53, 0.03, 8, 32]} />
+          <meshStandardMaterial color={spec.trim} metalness={0.6} roughness={0.3} />
+        </mesh>
+        <mesh position={[0, 1.38, 0]}>
+          <sphereGeometry args={[0.25, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2]} />
+          <meshStandardMaterial color={spec.robe} roughness={0.85} />
+        </mesh>
+        {/* Belt rune */}
+        <mesh position={[0, 0.95, 0.42]} rotation={[-0.33, 0, 0]}>
+          <ringGeometry args={[0.07, 0.1, 6]} />
+          <meshBasicMaterial color={new THREE.Color(1.4, 0.8, 2.8)} toneMapped={false} side={THREE.DoubleSide} />
+        </mesh>
+        <group position={[0, 1.68, 0]}>
+          <Head look={look} spec={spec} />
+        </group>
+        {/* Hit flash shell */}
+        <mesh position={[0, 1.1, 0]}>
+          <sphereGeometry args={[0.75, 16, 12]} />
+          <meshBasicMaterial ref={flash} color="#ff4d4d" transparent opacity={0} depthWrite={false} toneMapped={false} />
+        </mesh>
+        </group>
+      </group>
+
+      <group ref={handR}>
+        <Glove color={spec.trim} />
+        {w && (
+          <group rotation={[0, Math.PI, 0]} position={[0, 0.02, 0.06]} scale={w.use === 'shield' ? 1 : 2.2}>
+            <WeaponModel weaponId={w.id} shieldRadius={w.shield?.radius} />
+          </group>
+        )}
+      </group>
+      <group ref={handL}>
+        <Glove color={spec.trim} />
+      </group>
+
+      <group ref={glyphGroup}>{glyph && <AirGlyph key={glyph} glyph={glyph} progressRef={progressRef} />}</group>
+
+      <group ref={stars}>
+        {[0, 1, 2].map((i) => (
+          <mesh key={i} position={[Math.cos((i * Math.PI * 2) / 3) * 0.3, 0, Math.sin((i * Math.PI * 2) / 3) * 0.3]}>
+            <octahedronGeometry args={[0.06, 0]} />
+            <meshBasicMaterial color={new THREE.Color(3, 2.6, 0.4)} toneMapped={false} />
+          </mesh>
+        ))}
+      </group>
+      <group ref={stink}>
+        {Array.from({ length: 6 }, (_, i) => (
+          <mesh key={i}>
+            <sphereGeometry args={[0.14, 10, 8]} />
+            <meshStandardMaterial color="#84cc16" transparent opacity={0.35} depthWrite={false} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  )
+}
