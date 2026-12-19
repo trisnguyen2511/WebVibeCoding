@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 13,
+    date: '2026-12-20',
+    title: 'Hướng dẫn chơi tương tác',
+    emoji: '📘',
+    items: [
+      'Nút "📘 Hướng dẫn chơi" trên sảnh: 4 bước tập với bù nhìn — vẽ bùa, ném, giơ khiên đỡ đòn, ăn bánh mì hồi máu.',
+      'Mỗi bước tự đưa đúng lá bài cần dùng, bù nhìn báo trước rồi mới ném chậm để bạn tập đỡ.',
+      'Lời hướng dẫn đổi theo cách chơi: cảm ứng hoặc tay thật qua camera.',
+    ],
+  },
+  {
     version: 12,
     date: '2026-12-20',
     title: 'Biểu cảm khi đấu online',

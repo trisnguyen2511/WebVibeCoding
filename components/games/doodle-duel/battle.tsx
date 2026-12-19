@@ -14,6 +14,7 @@ import { screenToWorld, worldToScreen } from '@/lib/games/doodle-duel/camera-mod
 import {
   GameEvent,
   GameState,
+  aimVelocity,
   castSpell,
   createGame,
   dropHeld,
@@ -32,6 +33,7 @@ import {
   restingHand,
   setBeam,
   setHand,
+  setIntent,
   slam,
   slash,
   step,
@@ -42,6 +44,16 @@ import { GlyphId } from '@/lib/games/doodle-duel/glyphs'
 import { HAZARDS, HazardId } from '@/lib/games/doodle-duel/hazards'
 import { AirPen, AirPenFrame } from '@/lib/games/doodle-duel/air-pen'
 import type { DailySetup } from '@/lib/games/doodle-duel/daily'
+import {
+  DUMMY_THROW_DELAY_MS,
+  TUTORIAL_COUNT,
+  TUTORIAL_DONE_KEY,
+  TUTORIAL_HURT_HP,
+  TUTORIAL_STEP_BY_ID,
+  TutorialStepId,
+  advanceTutorial,
+  stepIndex,
+} from '@/lib/games/doodle-duel/tutorial'
 import { ArenaChoice, ArenaId, arenaForSeed, resolveArena } from '@/lib/games/doodle-duel/arenas'
 import { Achievement, MatchMode, PROFILE_KEY, parseProfile, recordMatch } from '@/lib/games/doodle-duel/achievements'
 import { OneEuro, PointSetFilter, easeFactor } from '@/lib/games/doodle-duel/filters'
@@ -145,6 +157,8 @@ interface BattleProps {
   /** Set while climbing Leo Tháp. */
   tower?: TowerFloorSession | null
   daily?: DailyMatchSession | null
+  /** Hướng dẫn chơi: practice against the dummy with guided steps. */
+  tutorial?: boolean
 }
 
 const ME = PLAYER_ID
@@ -302,7 +316,7 @@ function lookFor(mode: BattleMode): OpponentLook {
   return mode === 'practice' ? 'dummy' : DIFFICULTIES[mode].look
 }
 
-export function Battle({ settings, stream, mirrored, onExit, onRematch, net = null, tower = null, daily = null }: BattleProps) {
+export function Battle({ settings, stream, mirrored, onExit, onRematch, net = null, tower = null, daily = null, tutorial = false }: BattleProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const inkRef = useRef<HTMLCanvasElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -352,6 +366,30 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const [unlocks, setUnlocks] = useState<Achievement[]>([])
   // The bot's speech bubble (flavour; bot matches only).
   const [quip, setQuip] = useState<{ text: string; key: number } | null>(null)
+  // Tutorial.
+  const [tutStep, setTutStep] = useState<TutorialStepId>('draw')
+  const tutRef = useRef<TutorialStepId>('draw')
+  const dummyPlanRef = useRef<{ stage: 'wait' | 'intent' | 'held'; at: number }>({ stage: 'wait', at: 0 })
+  const goTutorialStep = useCallback(
+    (next: TutorialStepId, now: number) => {
+      tutRef.current = next
+      setTutStep(next)
+      const state = rtRef.current.state
+      const me = getFighter(state, ME)
+      if (me) me.drawReadyAt = 0
+      if (next === 'shield') dummyPlanRef.current = { stage: 'wait', at: now + 1200 }
+      if (next === 'eat' && me && me.hp > TUTORIAL_HURT_HP) me.hp = TUTORIAL_HURT_HP
+      if (next === 'done') {
+        sfx.win()
+        try {
+          window.localStorage.setItem(TUTORIAL_DONE_KEY, '1')
+        } catch {
+          /* storage off */
+        }
+      } else sfx.heal()
+    },
+    []
+  )
   // Online quick chat.
   const [emoteOpen, setEmoteOpen] = useState(false)
   const [myEmote, setMyEmote] = useState<{ text: string; key: number } | null>(null)
@@ -507,6 +545,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     setUnlocks([])
     quipRef.current = { lastAt: -1e9, lowSaid: false }
     setQuip(null)
+    tutRef.current = 'draw'
+    setTutStep('draw')
     if (settings.notice) pushToast(settings.notice, 'info')
     if (tower) setBanner({ emoji: '🗼', text: tower.title, key: performance.now() })
     if (daily) setBanner({ emoji: '📅', text: daily.title, key: performance.now() })
@@ -615,6 +655,16 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   // ── engine events → sound, FX, text ────────────────────────
   const handleEvents = useCallback((events: GameEvent[], now: number) => {
     if (net?.role === 'host') netOutEventsRef.current.push(...eventsForGuest(events))
+    if (tutorial) {
+      const next = advanceTutorial(tutRef.current, events, ME, OPP)
+      if (next !== tutRef.current) {
+        if (next === 'draw') pushToast('🎯 Trượt rồi — vẽ quả cầu lửa khác nhé!', 'info')
+        goTutorialStep(next, now)
+      } else if (next === 'shield' && events.some((e) => e.type === 'hit' && e.targetId === ME)) {
+        pushToast('Trúng rồi 😅 — lần này giơ khiên chắn nhé!', 'bad')
+        dummyPlanRef.current = { stage: 'wait', at: now + DUMMY_THROW_DELAY_MS }
+      }
+    }
     const rt = rtRef.current
     const opp = getFighter(rt.state, OPP)
     const me = getFighter(rt.state, ME)
@@ -854,7 +904,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
       }
     }
-  }, [floatAt, pushToast, glove.ink, net, tower, daily, settings.mode, say])
+  }, [floatAt, pushToast, glove.ink, net, tower, daily, settings.mode, say, tutorial, goTutorialStep])
 
   // ── a finished drawing → recognise → weapon in hand ────────
   const finishDrawing = useCallback((points: StrokePoint[], now: number) => {
@@ -1004,6 +1054,39 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   }
 
   // ── the per-frame tick (called from the 3D scene) ──────────
+  /** Tutorial upkeep: keep the card the step needs in hand; the dummy throws during the shield step. */
+  const tutorialTick = (now: number): GameEvent[] => {
+    const state = rtRef.current.state
+    const me = getFighter(state, ME)
+    const dummy = getFighter(state, OPP)
+    if (!me || !dummy) return []
+    const need = TUTORIAL_STEP_BY_ID[tutRef.current].weaponId
+    if (need && me.held?.weaponId !== need && !me.cards.some((c) => c.weaponId === need)) {
+      me.cards[0] = { weaponId: need, readyAt: 0 }
+    }
+    if (tutRef.current !== 'shield') return []
+    const plan = dummyPlanRef.current
+    if (now < plan.at) return []
+    if (plan.stage === 'wait') {
+      // Show it coming: "Đang vẽ: Quả Cầu Lửa".
+      setIntent(state, OPP, { weaponId: 'fireball', startedAt: state.time, castAt: state.time + 1600 })
+      dummyPlanRef.current = { stage: 'intent', at: now + 1600 }
+      return []
+    }
+    if (plan.stage === 'intent') {
+      setIntent(state, OPP, null)
+      dummy.cards[0] = { weaponId: 'fireball', readyAt: 0 }
+      dummy.drawReadyAt = 0
+      dummyPlanRef.current = { stage: 'held', at: now + 900 }
+      return castSpell(state, OPP, 0, 0.7)
+    }
+    const spec = getWeapon('fireball').projectile
+    dummyPlanRef.current = { stage: 'wait', at: now + DUMMY_THROW_DELAY_MS + 2000 }
+    if (!spec || !dummy.held) return []
+    // A slow, readable lob.
+    return throwHeld(state, OPP, aimVelocity(dummy.hand, me.body, spec.speed * 0.6, spec.gravity * state.rules.gravity), 1)
+  }
+
   tickRef.current = (dt: number, now: number) => {
     const rt = rtRef.current
     // 0. Multiplayer: take in what the other phone sent.
@@ -1250,6 +1333,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     const simDt = now < slowUntilRef.current ? dt * HIT_STOP_SCALE : dt
     const events = step(state, simDt)
     if (botRef.current) events.push(...botRef.current.update(state, simDt))
+    if (tutorial && state.phase === 'fight') events.push(...tutorialTick(now))
     // The guest only predicts motion between snapshots; what happened comes from the host.
     if (events.length && !isGuest) handleEvents(events, now)
     if (net) syncNet(now)
@@ -1575,6 +1659,56 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           </div>
 
           {/* ── Banner ── */}
+          {tutorial && !result && (() => {
+            const st = TUTORIAL_STEP_BY_ID[tutStep]
+            const n = stepIndex(tutStep)
+            const done = tutStep === 'done'
+            return (
+              <div
+                className="pointer-events-none absolute inset-x-0 z-30 flex justify-center px-3"
+                style={{ top: done ? '30%' : 'calc(max(12px, env(safe-area-inset-top)) + 96px)' }}
+              >
+                <div
+                  key={tutStep}
+                  className="pointer-events-auto w-full max-w-sm animate-pop-in rounded-2xl border border-accent-soft/50 bg-[#0F0F1A]/90 p-3 shadow-[0_0_30px_rgba(124,58,237,0.45)] backdrop-blur-md"
+                  onPointerDown={(e) => e.stopPropagation()}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="text-2xl">{st.emoji}</span>
+                    <span className="flex-1 font-display text-sm font-bold">{st.title}</span>
+                    {!done && (
+                      <span className="font-mono text-[10px] text-accent-soft">
+                        Bước {n + 1}/{TUTORIAL_COUNT}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-xs leading-relaxed text-white/80">{settings.useHand ? st.hand : st.touch}</p>
+                  {!done && (
+                    <div className="mt-2 flex items-center gap-2">
+                      <div className="flex flex-1 gap-1">
+                        {Array.from({ length: TUTORIAL_COUNT }, (_, i) => (
+                          <span key={i} className={`h-1 flex-1 rounded-full ${i < n ? 'bg-accent-soft' : i === n ? 'bg-accent' : 'bg-white/15'}`} />
+                        ))}
+                      </div>
+                      <button onClick={onExit} className="text-[10px] text-white/50 underline">
+                        Bỏ qua
+                      </button>
+                    </div>
+                  )}
+                  {done && (
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <button onClick={onExit} className="rounded-xl border border-white/15 bg-white/5 py-2 text-xs font-semibold">
+                        Về sảnh
+                      </button>
+                      <button onClick={onRematch} className="rounded-xl bg-accent py-2 text-xs font-bold shadow-[0_0_20px_rgba(124,58,237,0.6)]">
+                        Tập lại từ đầu 🔁
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )
+          })()}
           {myEmote && !result && (
             <div key={myEmote.key} className="pointer-events-none absolute inset-x-0 bottom-[200px] z-20 flex justify-center px-6">
               <div className="animate-pop-in rounded-2xl border border-accent-soft/50 bg-accent/80 px-3 py-1.5 text-xs font-semibold text-white shadow-lg backdrop-blur-md">
