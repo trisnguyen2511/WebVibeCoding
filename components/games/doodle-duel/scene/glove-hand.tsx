@@ -134,31 +134,42 @@ function GloveFx({ glove, source }: { glove: GloveSpec; source: () => HandSource
       q.life -= dt
       if (q.life <= 0) {
         // Respawn: embers and sparkles at the fingertips, snow around the whole hand.
-        const at = fx === 'snow' ? j[(i * 7) % 21] : j[TIPS[i % TIPS.length]]
+        const at = fx === 'snow' || fx === 'petal' ? j[(i * 7) % 21] : j[TIPS[i % TIPS.length]]
         q.p.set(at.x, at.y, at.z).add(new THREE.Vector3((Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.03).multiplyScalar(scale))
         if (fx === 'ember') q.v.set((Math.random() - 0.5) * 0.04, 0.08 + Math.random() * 0.08, (Math.random() - 0.5) * 0.04)
         else if (fx === 'snow') q.v.set((Math.random() - 0.5) * 0.03, -0.03 - Math.random() * 0.03, (Math.random() - 0.5) * 0.02)
+        // Petals drift sideways as they fall.
+        else if (fx === 'petal') q.v.set(0.03 + Math.random() * 0.04, -0.025 - Math.random() * 0.025, (Math.random() - 0.5) * 0.03)
         else q.v.set((Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.03)
         q.max = fx === 'sparkle' ? 0.5 + Math.random() * 0.6 : 0.7 + Math.random() * 0.7
         q.life = q.max * (0.3 + Math.random())
       }
       q.p.addScaledVector(q.v, dt)
       const k = q.life / q.max
-      const size = (fx === 'sparkle' ? Math.sin(k * Math.PI) * 0.0022 : fx === 'snow' ? 0.0022 : k * 0.0032) * scale
+      const size = (fx === 'sparkle' ? Math.sin(k * Math.PI) * 0.0022 : fx === 'snow' ? 0.0022 : fx === 'petal' ? 0.003 : k * 0.0032) * scale
       tmp.position.copy(q.p)
       tmp.rotation.set(q.life * 3, q.life * 2, 0)
       tmp.scale.setScalar(Math.max(0.0001, size))
+      // A petal is a flat, slightly long flake that flutters.
+      if (fx === 'petal') tmp.scale.set(size, size * 0.35, size * 1.4)
       tmp.updateMatrix()
       m.setMatrixAt(i, tmp.matrix)
     })
     m.instanceMatrix.needsUpdate = true
   })
   if (!fx) return null
-  const color = fx === 'ember' ? new THREE.Color(3, 1.3, 0.3) : fx === 'snow' ? new THREE.Color(1.6, 1.6, 1.7) : new THREE.Color(glove.rim).multiplyScalar(1.8)
+  const color =
+    fx === 'ember'
+      ? new THREE.Color(3, 1.3, 0.3)
+      : fx === 'snow'
+        ? new THREE.Color(1.6, 1.6, 1.7)
+        : fx === 'petal'
+          ? new THREE.Color(1.6, 0.75, 1.1)
+          : new THREE.Color(glove.rim).multiplyScalar(1.8)
   return (
     <instancedMesh ref={mesh} args={[undefined, undefined, FX_COUNT]} frustumCulled={false} renderOrder={6}>
       {fx === 'sparkle' ? <octahedronGeometry args={[1, 0]} /> : <sphereGeometry args={[1, 6, 5]} />}
-      <meshBasicMaterial color={color} toneMapped={false} transparent opacity={fx === 'snow' ? 0.85 : 1} blending={fx === 'snow' ? THREE.NormalBlending : THREE.AdditiveBlending} depthWrite={false} />
+      <meshBasicMaterial color={color} toneMapped={false} transparent opacity={fx === 'snow' || fx === 'petal' ? 0.85 : 1} blending={fx === 'snow' || fx === 'petal' ? THREE.NormalBlending : THREE.AdditiveBlending} depthWrite={false} />
     </instancedMesh>
   )
 }

@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 31,
+    date: '2026-12-20',
+    title: 'Thử Thách mới + 🌸 Găng Hoa Xuân',
+    emoji: '🌸',
+    items: [
+      'Thử Thách Hôm Nay có thêm 3 luật: 🎁 Mưa Quà (hộp quà ra gấp ~3 lần), 🥶 Kỷ Băng Hà (đồ mùa đông ra gấp 3), ⚗️ Lò Giả Kim (cầm món nào là bài hợp thể với nó ra liên tục).',
+      'Găng tay huyền thoại mới 🌸 Găng Hoa Xuân: lụa hồng thêu hoa đào, cổ tay xanh ngọc, cánh hoa bay lả tả theo tay, mực vẽ màu hồng.',
+      'Cách mở: hạ ❄️ Nữ Hoàng Tuyết ở Đấu Trùm (thành tựu 🌸 Xuân Về).',
+    ],
+  },
+  {
     version: 30,
     date: '2026-12-20',
     title: 'Trùm mới: ❄️ Nữ Hoàng Tuyết + Hợp Thể băng',
