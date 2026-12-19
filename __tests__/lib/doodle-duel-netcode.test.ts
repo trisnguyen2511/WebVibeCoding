@@ -1,5 +1,5 @@
 import { COUNTDOWN_MS, GameEvent, GameState, aimVelocity, createGame, getFighter, step } from '@/lib/games/doodle-duel/engine'
-import { NET_ME, NET_OPP, applyNetAction, applyRemoteHand, mirrorAction, mirrorEvent, mirrorState } from '@/lib/games/doodle-duel/netcode'
+import { NET_ME, NET_OPP, applyNetAction, applyRemoteHand, mirrorAction, mirrorEvent, mirrorState, EMOTES, isEmoteId } from '@/lib/games/doodle-duel/netcode'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
 import { makeRoomCode, normalizeRoomCode } from '@/lib/games/p2p'
 
@@ -95,5 +95,14 @@ describe('room codes', () => {
     expect(normalizeRoomCode(` ${code.toLowerCase()} `)).toBe(code)
     expect(normalizeRoomCode('ab')).toBeNull()
     expect(normalizeRoomCode('ab-cd-e')).toBe('ABCDE')
+  })
+})
+
+describe('doodle-duel quick chat', () => {
+  it('emote ids are unique and validated', () => {
+    expect(new Set(EMOTES.map((e) => e.id)).size).toBe(EMOTES.length)
+    expect(isEmoteId('gg')).toBe(true)
+    expect(isEmoteId('<script>')).toBe(false)
+    expect(isEmoteId(undefined)).toBe(false)
   })
 })

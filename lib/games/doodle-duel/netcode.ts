@@ -113,6 +113,26 @@ export type NetMessage =
   | { t: 'ready' }
   | { t: 'rematch' }
   | { t: 'leave' }
+  | { t: 'emote'; id: EmoteId }
+
+/** Quick chat in online matches (no free text — nothing to moderate). */
+export const EMOTES = [
+  { id: 'hi', emoji: '👋', text: 'Chào nha!' },
+  { id: 'lol', emoji: '😂', text: 'Haha!' },
+  { id: 'wow', emoji: '😱', text: 'Ối dồi ôi!' },
+  { id: 'fire', emoji: '🔥', text: 'Gắt quá!' },
+  { id: 'gg', emoji: '🤝', text: 'GG!' },
+  { id: 'sleep', emoji: '😴', text: 'Nhanh lên coi…' },
+] as const
+
+export type EmoteId = (typeof EMOTES)[number]['id']
+
+export function isEmoteId(v: unknown): v is EmoteId {
+  return EMOTES.some((e) => e.id === v)
+}
+
+/** Seconds between two emotes from the same player. */
+export const EMOTE_COOLDOWN_MS = 1500
 
 /** Bump when the message format changes so old clients refuse politely. */
 export const NET_VERSION = 1

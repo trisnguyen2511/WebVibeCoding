@@ -56,6 +56,9 @@ import { AIR_DRAWING_GAP_MS, AIR_MAX_DRAWING_MS, DRAWING_GAP_MS, MAX_DRAWING_MS,
 import { Vec3, add, sub, v3 } from '@/lib/games/doodle-duel/vec'
 import { CATEGORY_LABEL, WEAPONS, WeaponCategory, getWeapon } from '@/lib/games/doodle-duel/weapons'
 import {
+  EMOTES,
+  EMOTE_COOLDOWN_MS,
+  EmoteId,
   NetAction,
   NetMessage,
   PlayerCard,
@@ -349,6 +352,29 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const [unlocks, setUnlocks] = useState<Achievement[]>([])
   // The bot's speech bubble (flavour; bot matches only).
   const [quip, setQuip] = useState<{ text: string; key: number } | null>(null)
+  // Online quick chat.
+  const [emoteOpen, setEmoteOpen] = useState(false)
+  const [myEmote, setMyEmote] = useState<{ text: string; key: number } | null>(null)
+  const lastEmoteRef = useRef(-1e9)
+  const showEmote = useCallback((who: 'me' | 'rival', text: string) => {
+    const key = performance.now()
+    if (who === 'rival') {
+      setQuip({ text, key })
+      window.setTimeout(() => setQuip((q) => (q?.key === key ? null : q)), 2800)
+    } else {
+      setMyEmote({ text, key })
+      window.setTimeout(() => setMyEmote((q) => (q?.key === key ? null : q)), 2200)
+    }
+  }, [])
+  const sendEmote = (id: EmoteId) => {
+    const now = performance.now()
+    if (!net || now - lastEmoteRef.current < EMOTE_COOLDOWN_MS) return
+    lastEmoteRef.current = now
+    net.link.send({ t: 'emote', id })
+    const em = EMOTES.find((x) => x.id === id)
+    if (em) showEmote('me', `${em.emoji} ${em.text}`)
+    setEmoteOpen(false)
+  }
   const quipRef = useRef({ lastAt: -1e9, lowSaid: false })
   const botQuips = !net && settings.mode !== 'practice' ? DIFFICULTIES[settings.mode as Difficulty].style.quips : null
   const say = useCallback(
@@ -492,6 +518,11 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     const offMsg = net.link.onMessage((m) => {
       if (m.t === 'rematch') setRivalWantsRematch(true)
       else if (m.t === 'leave') setNetStatus('closed')
+      else if (m.t === 'emote') {
+        // Ignore anything that isn't one of ours (old / odd clients).
+        const em = EMOTES.find((x) => x.id === m.id)
+        if (em) showEmote('rival', `${em.emoji} ${em.text}`)
+      }
       else netInboxRef.current.push(m)
     })
     const offStatus = net.link.onStatus((st) => {
@@ -503,7 +534,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       offMsg()
       offStatus()
     }
-  }, [net, pushToast])
+  }, [net, pushToast, showEmote])
 
   /** Guest: send something you did to the host (the host's game is the real one). */
   const sendAct = useCallback((action: NetAction) => {
@@ -1477,6 +1508,28 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                   {netStatus === 'open' ? '🟢 P2P' : netStatus === 'relay' ? '🟡 Relay' : netStatus === 'lost' ? '🔴 Mất kết nối…' : '⚪ Đã ngắt'}
                   {net.link.rttMs !== null && (netStatus === 'open' || netStatus === 'relay') && ` · ${net.link.rttMs}ms`}
                 </span>
+                <button
+                  onPointerDown={(e) => e.stopPropagation()}
+                  onClick={() => setEmoteOpen((v) => !v)}
+                  className="pointer-events-auto ml-1.5 rounded-full border border-white/15 bg-black/50 px-2 py-0.5 text-[11px] backdrop-blur-md"
+                  aria-label="Biểu cảm"
+                >
+                  💬
+                </button>
+              </div>
+            )}
+            {net && emoteOpen && (
+              <div className="pointer-events-auto mt-1.5 flex justify-center gap-1" onPointerDown={(e) => e.stopPropagation()}>
+                {EMOTES.map((em) => (
+                  <button
+                    key={em.id}
+                    onClick={() => sendEmote(em.id)}
+                    className="h-9 w-9 rounded-xl border border-white/15 bg-black/60 text-lg backdrop-blur-md active:scale-90"
+                    aria-label={em.text}
+                  >
+                    {em.emoji}
+                  </button>
+                ))}
               </div>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
@@ -1522,6 +1575,13 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           </div>
 
           {/* ── Banner ── */}
+          {myEmote && !result && (
+            <div key={myEmote.key} className="pointer-events-none absolute inset-x-0 bottom-[200px] z-20 flex justify-center px-6">
+              <div className="animate-pop-in rounded-2xl border border-accent-soft/50 bg-accent/80 px-3 py-1.5 text-xs font-semibold text-white shadow-lg backdrop-blur-md">
+                Bạn: {myEmote.text}
+              </div>
+            </div>
+          )}
           {quip && !result && (
             <div key={quip.key} className="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-6" style={{ top: 'calc(max(12px, env(safe-area-inset-top)) + 152px)' }}>
               <div className="relative max-w-[85%] animate-pop-in rounded-2xl bg-[#FAFAFA] px-3 py-1.5 text-center text-xs font-semibold text-[#08080E] shadow-lg">
