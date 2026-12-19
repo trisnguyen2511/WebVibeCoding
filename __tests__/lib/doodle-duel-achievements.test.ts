@@ -212,4 +212,13 @@ describe('boss achievements', () => {
     expect(c.unlocked.map((x) => x.id)).toContain('candy-20')
     expect(GLOVES.find((g) => g.unlock === 'candy-20')?.id).toBe('candy')
   })
+
+  it('dealing with distractions adds up to Tâm Bất Biến', () => {
+    const a = recordMatch(emptyProfile(), match({ cleared: 6 }))
+    expect(a.profile.cleared).toBe(6)
+    expect(a.unlocked.map((x) => x.id)).not.toContain('clear-10')
+    const b = recordMatch(a.profile, match({ cleared: 4 }))
+    expect(b.unlocked.map((x) => x.id)).toContain('clear-10')
+    expect(parseProfile(JSON.stringify({ v: 1 })).cleared).toBe(0)
+  })
 })

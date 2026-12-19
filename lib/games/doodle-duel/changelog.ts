@@ -12,6 +12,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 64,
+    date: '2026-12-20',
+    title: '🧘 Phân tâm giờ được tính điểm',
+    emoji: '🧘',
+    items: [
+      'Mỗi lần lau sạch kính đóng băng, thả hết đèn trời hay lì xì cho lân đều được ghi lại.',
+      'Thành tựu mới 🧘 Tâm Bất Biến: xử lý 10 phân tâm. Nhiệm vụ ngày mới (★★): xử lý 2 phân tâm.',
+    ],
+  },
+  {
     version: 63,
     date: '2026-12-20',
     title: 'Thử Thách Hôm Nay: 🎅 Đêm Giáng Sinh',

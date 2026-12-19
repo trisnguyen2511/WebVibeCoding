@@ -493,7 +493,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const lastHandSentRef = useRef(0)
   const sentIntentRef = useRef<string | null>(null)
   /** What the player did this match, for the profile / achievements. */
-  const matchLogRef = useRef({ startedAt: 0, perfects: 0, bestCombo: 0, weapons: [] as string[], eats: 0, fusions: 0, gifts: 0, recorded: false })
+  const matchLogRef = useRef({ startedAt: 0, perfects: 0, bestCombo: 0, weapons: [] as string[], eats: 0, fusions: 0, gifts: 0, cleared: 0, recorded: false })
   const [unlocks, setUnlocks] = useState<Achievement[]>([])
   const [questsDone, setQuestsDone] = useState<{ list: QuestDef[]; all: boolean; streak: number }>({ list: [], all: false, streak: 0 })
   const [rankResult, setRankResult] = useState<RankResult | null>(null)
@@ -723,7 +723,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     setResult(null)
     drillRef.current = { blocks: 0, reflects: 0, hits: 0, damage: 0, landed: 0, stopped: 0, ramped: false, sent: false }
     setDrillResult(null)
-    matchLogRef.current = { startedAt: 0, perfects: 0, bestCombo: 0, weapons: [], eats: 0, fusions: 0, gifts: 0, recorded: false }
+    matchLogRef.current = { startedAt: 0, perfects: 0, bestCombo: 0, weapons: [], eats: 0, fusions: 0, gifts: 0, cleared: 0, recorded: false }
     setUnlocks([])
     setQuestsDone({ list: [], all: false, streak: 0 })
     setRankResult(null)
@@ -1260,6 +1260,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                     eats: log.eats,
                     fusions: log.fusions,
                     gifts: log.gifts,
+                    cleared: log.cleared,
                     arena: arenaId,
                     ...(drill.kind === 'aim' ? { aimStars: aimStars(aim) } : { drillStars: drillStars(score) }),
                   })
@@ -1311,6 +1312,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               eats: log.eats,
               fusions: log.fusions,
               gifts: log.gifts,
+              cleared: log.cleared,
               arena: arenaId,
             }
             if (!tutorial) {
@@ -1821,6 +1823,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           fc.style.opacity = '0'
           sfx.reflect()
           pushToast('❄️ Lau sạch kính rồi!', 'good', 'frost')
+          matchLogRef.current.cleared++
         }
       } else {
         fr.last = null
@@ -2441,7 +2444,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                   setSkyLanterns((cur) => {
                     if (!cur) return cur
                     const next = cur.map((x) => (x.id === l.id ? { ...x, gone: true } : x))
-                    if (next.every((x) => x.gone)) pushToast('🏮 Thả hết đèn — ước gì được nấy!', 'good', 'sky')
+                    if (next.every((x) => x.gone) && !cur.every((x) => x.gone)) {
+                      pushToast('🏮 Thả hết đèn — ước gì được nấy!', 'good', 'sky')
+                      matchLogRef.current.cleared++
+                    }
                     return next
                   })
                 }}
@@ -2490,6 +2496,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 sfx.reflect()
                 vibrate([20, 30, 20])
                 pushToast('🧧 Lì xì cho lân — lân cúi chào rồi đi!', 'good', 'lion')
+                matchLogRef.current.cleared++
                 setLion('leaving')
                 window.setTimeout(() => setLion(null), 650)
               }}

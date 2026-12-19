@@ -44,6 +44,7 @@ export const QUESTS: QuestDef[] = [
   { id: 'lixi-2', emoji: '🧧', text: 'Vẽ {n} bao lì xì', target: 2, tier: 2, measure: (m) => castsOf(m, (id) => id === 'li-xi') },
   { id: 'lantern-3', emoji: '🌟', text: 'Vẽ {n} lần Đèn Ông Sao hoặc Rước Đèn', target: 3, tier: 2, measure: (m) => castsOf(m, (id) => id === 'den-ong-sao' || id === 'ruoc-den') },
   { id: 'noel-3', emoji: '🎅', text: 'Vẽ {n} lần Kẹo Gậy hoặc Ông Già Noel', target: 3, tier: 2, measure: (m) => castsOf(m, (id) => id === 'keo-gay' || id === 'ong-gia-noel') },
+  { id: 'clear-2', emoji: '🧘', text: 'Xử lý {n} phân tâm (lau kính, thả đèn trời, lì xì lân)', target: 2, tier: 2, measure: (m) => m.cleared ?? 0 },
   { id: 'combo-3', emoji: '🔥', text: 'Đạt combo x3 trong {n} trận', target: 1, tier: 2, measure: (m) => (counts(m) && m.bestCombo >= 3 ? 1 : 0) },
   { id: 'variety-6', emoji: '🧰', text: 'Dùng 6 món khác nhau trong {n} trận', target: 1, tier: 2, measure: (m) => (counts(m) && new Set(m.weapons).size >= 6 ? 1 : 0) },
   // ★★★ hard

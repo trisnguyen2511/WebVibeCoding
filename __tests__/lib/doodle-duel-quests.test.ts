@@ -62,6 +62,13 @@ describe('doodle-duel daily quests', () => {
     for (const id of ['noel-play', 'noel-3']) expect(dayWith(id)).toMatch(/^\d{4}-/)
   })
 
+  it('the distraction quest counts what you cleared', () => {
+    const q = QUESTS.find((x) => x.id === 'clear-2')!
+    expect(q.measure(match({ cleared: 2 }))).toBe(2)
+    expect(q.measure(match({}))).toBe(0)
+    expect(dayWith('clear-2')).toMatch(/^\d{4}-/)
+  })
+
   it('each day has one quest of each tier, stable for that date', () => {
     for (let d = '2026-03-01', i = 0; i < 40; i++, d = nextDay(d)) {
       const q = questsForDay(d)
