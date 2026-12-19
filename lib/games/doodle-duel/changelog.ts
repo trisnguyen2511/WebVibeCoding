@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 34,
+    date: '2026-12-20',
+    title: '👑 Chế độ mới: Đại Chiến Trùm',
+    emoji: '👑',
+    items: [
+      'Đánh liền 5 trùm: Bà Chủ Trọ → Thầy Giám Thị → Rồng Giấy → Nhà Giả Kim → Nữ Hoàng Tuyết.',
+      'Bạn có 130 máu và mang máu qua từng trận — thắng một trùm được hồi một nửa số máu đã mất. Trùm chỉ còn 75% máu cho công bằng.',
+      'Ghi lại kỷ lục trùm xa nhất và thời gian phá đảo nhanh nhất. Hạ đủ 5 trùm để mở thành tựu 👑 Bá Chủ Đấu Trường.',
+    ],
+  },
+  {
     version: 33,
     date: '2026-12-20',
     title: 'Đấu trường mới: 🏫 Sân Trường Giờ Ra Chơi',

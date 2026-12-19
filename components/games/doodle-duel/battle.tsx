@@ -185,6 +185,16 @@ interface BattleProps {
 export interface BossMatchSession {
   spec: BossSpec
   onFinish: (won: boolean, durationMs: number, phase: number) => void
+  /** Đại Chiến Trùm: one fight of a run through every boss. */
+  rush?: {
+    stage: number
+    stages: number
+    hp: number
+    maxHp: number
+    bossHpMul: number
+    onNext: (hpLeft: number, durationMs: number) => void
+    onEnd: () => void
+  }
 }
 
 const ME = PLAYER_ID
@@ -595,13 +605,15 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         [
         tower
           ? { id: ME, name: 'Bạn', avatar: '🫵', team: 0, isBot: false, hp: tower.hp, maxHp: tower.maxHp, mods: tower.mods }
+          : boss?.rush
+            ? { id: ME, name: 'Bạn', avatar: '🫵', team: 0, isBot: false, hp: boss.rush.hp, maxHp: boss.rush.maxHp }
           : dset
             ? { id: ME, name: 'Bạn', avatar: '🫵', team: 0, isBot: false, maxHp: Math.round(START_HP * dset.playerHpMul), mods: dset.playerMods }
             : { id: ME, name: 'Bạn', avatar: '🫵', team: 0, isBot: false, deck: practice ? practiceDeckWeights(settings.practiceDeck) : null },
         practice
           ? { id: OPP, name: 'Bù Nhìn Tập Đánh', avatar: '🎃', team: 1, isBot: true, maxHp: 300 }
           : boss
-            ? { id: OPP, name: boss.spec.name, avatar: boss.spec.avatar, team: 1, isBot: true, maxHp: boss.spec.maxHp }
+            ? { id: OPP, name: boss.spec.name, avatar: boss.spec.avatar, team: 1, isBot: true, maxHp: Math.round(boss.spec.maxHp * (boss.rush?.bossHpMul ?? 1)) }
             : {
               id: OPP,
               name: tower && tower.floor === tower.floors - 1 ? `👑 ${spec?.botName ?? 'Trùm'}` : spec?.botName ?? 'Bot',
@@ -648,7 +660,12 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     if (settings.notice) pushToast(settings.notice, 'info')
     if (tower) setBanner({ emoji: '🗼', text: tower.title, key: performance.now() })
     if (daily) setBanner({ emoji: '📅', text: daily.title, key: performance.now() })
-    if (boss) setBanner({ emoji: boss.spec.avatar, text: `${boss.spec.name} · ${boss.spec.phases[0].title}`, key: performance.now() })
+    if (boss)
+      setBanner({
+        emoji: boss.spec.avatar,
+        text: boss.rush ? `👑 Trùm ${boss.rush.stage + 1}/${boss.rush.stages}: ${boss.spec.name}` : `${boss.spec.name} · ${boss.spec.phases[0].title}`,
+        key: performance.now(),
+      })
   }, [settings, pushToast, net, tower, daily, boss, tutorial])
 
   // ── arena music: plays while a match is on, fades out at the result ──
@@ -1118,6 +1135,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 ...summaryBase,
                 questsDone: questTotal,
                 towerCleared: !!tower && won && tower.floor + 1 >= tower.floors,
+                rushCleared: !!boss?.rush && won && boss.rush.stage + 1 >= boss.rush.stages,
                 rankPoints,
                 bossId: boss?.spec.id,
               })
@@ -2230,7 +2248,22 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 </ul>
               </div>
             )}
-            {tower ? (
+            {boss?.rush ? (
+              <div className="mt-5 grid gap-2">
+                {result === 'win' ? (
+                  <button
+                    onClick={() => boss.rush?.onNext(getFighter(rtRef.current.state, ME)?.hp ?? 1, Math.max(0, rtRef.current.state.time - matchLogRef.current.startedAt))}
+                    className="rounded-xl bg-accent py-2.5 text-sm font-bold shadow-[0_0_24px_rgba(124,58,237,0.6)]"
+                  >
+                    {boss.rush.stage + 1 >= boss.rush.stages ? '👑 Nhận ngôi Bá Chủ' : `⚔️ Trùm tiếp theo (${boss.rush.stage + 2}/${boss.rush.stages}) · hồi máu`}
+                  </button>
+                ) : (
+                  <button onClick={boss.rush.onEnd} className="rounded-xl bg-accent py-2.5 text-sm font-bold">
+                    👑 Kết thúc — hạ được {boss.rush.stage}/{boss.rush.stages} trùm
+                  </button>
+                )}
+              </div>
+            ) : tower ? (
               <div className="mt-5 grid gap-2">
                 {result === 'win' ? (
                   <button
