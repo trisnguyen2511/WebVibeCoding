@@ -12,6 +12,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 21,
+    date: '2026-12-20',
+    title: 'Nhiệm vụ hằng ngày & Lịch sử trận',
+    emoji: '📜',
+    items: [
+      'Bảng "📜 Nhiệm vụ hôm nay" trên sảnh: mỗi ngày 3 nhiệm vụ ★ / ★★ / ★★★ (vd. vẽ Hoàn hảo 4 lần, hợp thể 1 lần, thắng trong dưới 60 giây). Ai cũng nhận cùng bộ nhiệm vụ trong ngày.',
+      'Xong cả 3 trong ngày → chuỗi 🔥 tăng; bỏ một ngày là chuỗi về 0. Nhiệm vụ vừa xong hiện ngay trong bảng kết quả trận.',
+      'Găng tay huyền thoại mới 🖌️ Găng Mực Tàu (sơn mài đen, triện son đỏ, mực trắng): xong 15 nhiệm vụ để mở.',
+      '🕘 Lịch sử 20 trận gần nhất: thắng/thua, chế độ, thời gian, máu còn, sát thương, nét Hoàn hảo, món dùng nhiều nhất và số lần hợp thể.',
+      'Thành tựu mới: ⚗️ Giả Kim Tập Sự (hợp thể lần đầu), 🧪 Đại Giả Kim (25 lần), 📜 Chăm Chỉ Mỗi Ngày.',
+    ],
+  },
+  {
     version: 20,
     date: '2026-12-20',
     title: 'Hợp Thể: nhập hai món làm một',

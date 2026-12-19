@@ -27,6 +27,10 @@ export interface MatchSummary {
   rankPoints?: number
   /** Đấu Trùm: which boss this was. */
   bossId?: string
+  /** Hợp Thể: weapons fused this match. */
+  fusions?: number
+  /** Nhiệm vụ: quests finished ever, after this match. */
+  questsDone?: number
 }
 
 export interface Profile {
@@ -49,10 +53,14 @@ export interface Profile {
   bestRank: number
   /** Bosses beaten at least once (Đấu Trùm). */
   bossesBeaten: string[]
+  /** Hợp Thể done (ever). */
+  fusions: number
+  /** Daily quests finished (ever). */
+  questsDone: number
 }
 
 export function emptyProfile(): Profile {
-  return { v: 1, matches: 0, wins: 0, perfects: 0, reflects: 0, blocks: 0, eats: 0, damage: 0, bestCombo: 0, weapons: {}, winsBy: {}, unlocked: [], fastestWinMs: null, bestRank: 0, bossesBeaten: [] }
+  return { v: 1, matches: 0, wins: 0, perfects: 0, reflects: 0, blocks: 0, eats: 0, damage: 0, bestCombo: 0, weapons: {}, winsBy: {}, unlocked: [], fastestWinMs: null, bestRank: 0, bossesBeaten: [], fusions: 0, questsDone: 0 }
 }
 
 export const PROFILE_KEY = 'doodle-duel-profile-v1'
@@ -106,6 +114,9 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'rank-legend', name: 'Huyền Thoại Sống', emoji: '👑', desc: 'Lên hạng Huyền Thoại → mở Găng Vương Miện', progress: (p) => [Math.min(p.bestRank, 1000), 1000] },
   { id: 'boss-1', name: 'Trùm Cũng Phải Gục', emoji: '👊', desc: 'Hạ 1 trùm trong Đấu Trùm', progress: (p) => [Math.min(p.bossesBeaten.length, 1), 1] },
   { id: 'boss-all', name: 'Dẹp Loạn Khu Phố', emoji: '🏮', desc: 'Hạ cả 3 trùm', progress: (p) => [Math.min(p.bossesBeaten.length, 3), 3] },
+  { id: 'fuse-1', name: 'Giả Kim Tập Sự', emoji: '⚗️', desc: 'Hợp thể lần đầu', progress: (p) => [Math.min(p.fusions, 1), 1] },
+  { id: 'fuse-25', name: 'Đại Giả Kim', emoji: '🧪', desc: 'Hợp thể 25 lần', progress: (p) => [Math.min(p.fusions, 25), 25] },
+  { id: 'quests-15', name: 'Chăm Chỉ Mỗi Ngày', emoji: '📜', desc: 'Xong 15 nhiệm vụ hằng ngày → mở Găng Mực Tàu', progress: (p) => [Math.min(p.questsDone, 15), 15] },
   { id: 'damage-5k', name: 'Máy Xay Sát Thương', emoji: '💥', desc: 'Gây tổng 5.000 sát thương', progress: (p) => [p.damage, 5000] },
 ]
 
@@ -129,6 +140,8 @@ export function recordMatch(prev: Profile, m: MatchSummary): { profile: Profile;
   p.bestCombo = Math.max(p.bestCombo, m.bestCombo)
   if (m.rankPoints !== undefined) p.bestRank = Math.max(p.bestRank, m.rankPoints)
   if (m.won && m.bossId && !p.bossesBeaten.includes(m.bossId)) p.bossesBeaten.push(m.bossId)
+  p.fusions += m.fusions ?? 0
+  if (m.questsDone !== undefined) p.questsDone = Math.max(p.questsDone, m.questsDone)
   for (const w of m.weapons) p.weapons[w] = (p.weapons[w] ?? 0) + 1
   const unlocked: Achievement[] = []
   for (const a of ACHIEVEMENTS) {

@@ -78,6 +78,12 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
 
+## Nhiệm vụ hằng ngày & Lịch sử (v21)
+- `quests.ts`: 16 quests in 3 tiers; `questsForDay(date)` picks one per tier from an FNV hash of the date (same for everyone). Progress resets each local day; all 3 done → streak (+1 if yesterday was full, else 1).
+- `applyQuestMatch` also prepends a compact `MatchRecord` (max 20) → lobby history with win rate.
+- Quests skip tutorial matches; practice counts only for quests that say so (perfects, blocks, eats, reflects, fusions).
+- `Profile.questsDone` / `fusions`; achievements fuse-1, fuse-25, quests-15 (→ 🖌️ Găng Mực Tàu).
+
 ## Hợp Thể (v20)
 - Holding weapon A and casting its partner card B fuses them (`FUSIONS` in `weapons.ts`, weight 0 — never dealt). Quality = max of the two drawings; event `fused`.
 - Recipes: bow+fireball → fire-arrow, fireball+water-balloon → steam-bomb, thunder-hammer+water-gun → storm-hammer, frying-pan+magnet → magnet-pan, pho-bo+lau-thai → hotpot-deluxe.

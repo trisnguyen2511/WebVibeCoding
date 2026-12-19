@@ -31,7 +31,7 @@ describe('doodle-duel achievements', () => {
   it('ids are unique and every legendary glove points at a real achievement', () => {
     expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(ACHIEVEMENTS.length)
     const legendary = GLOVES.filter((g) => g.unlock)
-    expect(legendary.length).toBe(4)
+    expect(legendary.length).toBe(5)
     for (const g of legendary) expect(ACHIEVEMENT_BY_ID[g.unlock as string]).toBeDefined()
   })
 

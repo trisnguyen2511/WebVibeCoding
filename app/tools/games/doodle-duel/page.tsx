@@ -9,6 +9,8 @@ import { ACHIEVEMENT_BY_ID, PROFILE_KEY, Profile, emptyProfile, parseProfile } f
 import type { BattleMode, BattleSettings, BossMatchSession, DailyMatchSession, HandSensitivity, NetSession, TowerFloorSession } from '@/components/games/doodle-duel/battle'
 import { DailyCard } from '@/components/games/doodle-duel/daily-card'
 import { RankCard } from '@/components/games/doodle-duel/rank-card'
+import { QuestBoard } from '@/components/games/doodle-duel/quest-board'
+import { QUESTS_KEY, QuestState, emptyQuests, parseQuests } from '@/lib/games/doodle-duel/quests'
 import { BossCards } from '@/components/games/doodle-duel/boss-cards'
 import { GlyphTrainer } from '@/components/games/doodle-duel/glyph-trainer'
 import { BOSS_BY_ID, BOSS_KEY, BossId, BossRecords, parseBossRecords, recordBoss } from '@/lib/games/doodle-duel/boss'
@@ -122,6 +124,7 @@ export default function DoodleDuelPage() {
   const [session, setSession] = useState<Session | null>(null)
   const [profile, setProfile] = useState<Profile>(emptyProfile)
   const [rank, setRank] = useState<RankState>(emptyRank)
+  const [quests, setQuests] = useState<QuestState | null>(null)
   const [gloveHint, setGloveHint] = useState<string | null>(null)
   const gloveLocked = (id: GloveId) => {
     const need = getGlove(id).unlock
@@ -133,7 +136,9 @@ export default function DoodleDuelPage() {
     try {
       setProfile(parseProfile(localStorage.getItem(PROFILE_KEY)))
       setRank(parseRank(localStorage.getItem(RANK_KEY)))
+      setQuests(parseQuests(localStorage.getItem(QUESTS_KEY), dateKey(new Date())))
     } catch {
+      setQuests(emptyQuests(dateKey(new Date())))
       /* storage off */
     }
   }, [session])
@@ -645,6 +650,8 @@ export default function DoodleDuelPage() {
           <span className="text-sm text-muted">▶</span>
         </button>
         </div>
+
+        {quests && <QuestBoard state={quests} />}
 
         {/* Opponent */}
         <section>

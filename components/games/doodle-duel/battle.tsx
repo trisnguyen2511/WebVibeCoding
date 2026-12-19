@@ -58,6 +58,8 @@ import { ArenaChoice, ArenaId, arenaForSeed, resolveArena } from '@/lib/games/do
 import { Achievement, MatchMode, PROFILE_KEY, parseProfile, recordMatch } from '@/lib/games/doodle-duel/achievements'
 import { RANK_KEY, RankResult, applyRanked, isRankedMode, parseRank } from '@/lib/games/doodle-duel/rank'
 import { RankResultLine } from './rank-card'
+import { QUESTS_KEY, QuestDef, applyQuestMatch, parseQuests, questText } from '@/lib/games/doodle-duel/quests'
+import { dateKey } from '@/lib/games/doodle-duel/daily'
 import { BossSpec, bossRules } from '@/lib/games/doodle-duel/boss'
 import { OneEuro, PointSetFilter, easeFactor } from '@/lib/games/doodle-duel/filters'
 import { GloveId, getGlove } from '@/lib/games/doodle-duel/gloves'
@@ -388,8 +390,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const lastHandSentRef = useRef(0)
   const sentIntentRef = useRef<string | null>(null)
   /** What the player did this match, for the profile / achievements. */
-  const matchLogRef = useRef({ startedAt: 0, perfects: 0, bestCombo: 0, weapons: [] as string[], eats: 0, recorded: false })
+  const matchLogRef = useRef({ startedAt: 0, perfects: 0, bestCombo: 0, weapons: [] as string[], eats: 0, fusions: 0, recorded: false })
   const [unlocks, setUnlocks] = useState<Achievement[]>([])
+  const [questsDone, setQuestsDone] = useState<{ list: QuestDef[]; all: boolean; streak: number }>({ list: [], all: false, streak: 0 })
   const [rankResult, setRankResult] = useState<RankResult | null>(null)
   // The bot's speech bubble (flavour; bot matches only).
   const [quip, setQuip] = useState<{ text: string; key: number } | null>(null)
@@ -579,8 +582,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     setAskedRematch(false)
     setHud(snapshot(rt, null))
     setResult(null)
-    matchLogRef.current = { startedAt: 0, perfects: 0, bestCombo: 0, weapons: [], eats: 0, recorded: false }
+    matchLogRef.current = { startedAt: 0, perfects: 0, bestCombo: 0, weapons: [], eats: 0, fusions: 0, recorded: false }
     setUnlocks([])
+    setQuestsDone({ list: [], all: false, streak: 0 })
     setRankResult(null)
     quipRef.current = { lastAt: -1e9, lowSaid: false }
     setQuip(null)
@@ -759,6 +763,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           sfx.reflect()
           if (e.fighterId === ME) {
             armDraw(false)
+            matchLogRef.current.fusions++
             setBanner({ emoji: '⚗️', text: `HỢP THỂ: ${fw.emoji} ${fw.name}!`, key: now })
             vibrate([30, 30, 60])
           } else {
@@ -980,21 +985,38 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 // Storage off: no ladder this time.
               }
             }
+            let questTotal: number | undefined
+            const summaryBase = {
+              mode,
+              won,
+              durationMs: Math.max(0, rt.state.time - log.startedAt),
+              hpLeft: me.hp,
+              maxHp: me.maxHp,
+              casts: me.stats.casts,
+              perfects: log.perfects,
+              bestCombo: log.bestCombo,
+              reflects: me.stats.reflects,
+              blocks: me.stats.blocks,
+              damageDealt: me.stats.damageDealt,
+              weapons: log.weapons,
+              eats: log.eats,
+              fusions: log.fusions,
+            }
+            if (!tutorial) {
+              try {
+                const day = dateKey(new Date())
+                const q = applyQuestMatch(parseQuests(window.localStorage.getItem(QUESTS_KEY), day), day, summaryBase)
+                window.localStorage.setItem(QUESTS_KEY, JSON.stringify(q.state))
+                setQuestsDone({ list: q.completed, all: q.allDone, streak: q.state.streak })
+                questTotal = q.state.done
+              } catch {
+                // Storage off: no quests this time.
+              }
+            }
             try {
               const { profile, unlocked } = recordMatch(parseProfile(window.localStorage.getItem(PROFILE_KEY)), {
-                mode,
-                won,
-                durationMs: Math.max(0, rt.state.time - log.startedAt),
-                hpLeft: me.hp,
-                maxHp: me.maxHp,
-                casts: me.stats.casts,
-                perfects: log.perfects,
-                bestCombo: log.bestCombo,
-                reflects: me.stats.reflects,
-                blocks: me.stats.blocks,
-                damageDealt: me.stats.damageDealt,
-                weapons: log.weapons,
-                eats: log.eats,
+                ...summaryBase,
+                questsDone: questTotal,
                 towerCleared: !!tower && won && tower.floor + 1 >= tower.floors,
                 rankPoints,
                 bossId: boss?.spec.id,
@@ -2064,6 +2086,20 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               </div>
             )}
             {rankResult && <RankResultLine r={rankResult} />}
+            {questsDone.list.length > 0 && (
+              <div className="mt-3 rounded-2xl border border-accent-soft/40 bg-accent/10 p-3 text-left">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-accent-soft">
+                  📜 Xong nhiệm vụ!{questsDone.all ? ` · Đủ 3/3 hôm nay 🔥 chuỗi ${questsDone.streak} ngày` : ''}
+                </p>
+                <ul className="mt-1 grid gap-0.5">
+                  {questsDone.list.map((q) => (
+                    <li key={q.id} className="text-sm">
+                      {q.emoji} {questText(q)} <span className="text-[11px] text-accent-soft">✓</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {unlocks.length > 0 && (
               <div className="mt-4 rounded-2xl border border-accent-soft/40 bg-accent/15 p-3 text-left">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-accent-soft">🏆 Thành tựu mới!</p>
