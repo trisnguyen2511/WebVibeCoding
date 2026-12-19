@@ -15,6 +15,20 @@ import { QUESTS_KEY, QuestState, emptyQuests, parseQuests } from '@/lib/games/do
 import { BossCards } from '@/components/games/doodle-duel/boss-cards'
 import { GlyphTrainer } from '@/components/games/doodle-duel/glyph-trainer'
 import { BOSS_BY_ID, BOSS_KEY, BossId, BossRecords, parseBossRecords, recordBoss } from '@/lib/games/doodle-duel/boss'
+import {
+  RUSH_BOSS_HP,
+  RUSH_KEY,
+  RUSH_ORDER,
+  RushRecord,
+  RushRun,
+  emptyRushRecord,
+  isRushCleared,
+  newRush,
+  parseRushRecord,
+  recordRush,
+  rushBoss,
+  rushWin,
+} from '@/lib/games/doodle-duel/boss-rush'
 import { RANK_KEY, RankState, emptyRank, isRankedMode, parseRank } from '@/lib/games/doodle-duel/rank'
 import { ARENAS, ArenaChoice, isArenaChoice } from '@/lib/games/doodle-duel/arenas'
 import { TUTORIAL_DONE_KEY } from '@/lib/games/doodle-duel/tutorial'
@@ -429,6 +443,87 @@ export default function DoodleDuelPage() {
     })
   }
 
+  // ── Đại Chiến Trùm ──
+  const [rushMode, setRushMode] = useState(false)
+  const [rushRec, setRushRec] = useState<RushRecord>(emptyRushRecord)
+  const [rushEnd, setRushEnd] = useState<RushRun | null>(null)
+  const rushPreparedRef = useRef<Prepared | null>(null)
+  useEffect(() => {
+    if (session) return
+    try {
+      setRushRec(parseRushRecord(localStorage.getItem(RUSH_KEY)))
+    } catch {
+      /* storage off */
+    }
+  }, [session])
+  const endRush = (r: RushRun) => {
+    try {
+      const next = recordRush(parseRushRecord(localStorage.getItem(RUSH_KEY)), r)
+      localStorage.setItem(RUSH_KEY, JSON.stringify(next))
+      setRushRec(next)
+    } catch {
+      /* storage off */
+    }
+    stopStream(rushPreparedRef.current?.stream ?? null)
+    rushPreparedRef.current = null
+    setSession(null)
+    setRushEnd(r)
+  }
+  const launchRush = (p: Prepared, r: RushRun) => {
+    const spec = BOSS_BY_ID[rushBoss(r)]
+    setSession({
+      key: Date.now(),
+      stream: p.stream,
+      mirrored: p.mirrored,
+      net: null,
+      boss: {
+        spec,
+        onFinish: (won, ms, phase) => {
+          try {
+            const next = recordBoss(parseBossRecords(localStorage.getItem(BOSS_KEY)), spec.id, won, ms, phase)
+            localStorage.setItem(BOSS_KEY, JSON.stringify(next))
+          } catch {
+            /* storage off */
+          }
+        },
+        rush: {
+          stage: r.stage,
+          stages: RUSH_ORDER.length,
+          hp: r.hp,
+          maxHp: r.maxHp,
+          bossHpMul: RUSH_BOSS_HP,
+          onNext: (hpLeft, ms) => {
+            const next = rushWin(r, hpLeft, ms)
+            if (isRushCleared(next)) endRush(next)
+            else launchRush(p, next)
+          },
+          onEnd: () => endRush(r),
+        },
+      },
+      settings: {
+        mode: spec.phases[0].brain,
+        hazards: s.hazards,
+        useHand: !!p.stream,
+        useGyro: p.gyro,
+        sound: s.sound,
+        music: s.music !== false,
+        glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
+        arena: s.arena,
+        lens: p.lens,
+        sensitivity: s.sensitivity,
+        notice: r.stage === 0 ? p.notice : null,
+        leftHanded: s.leftHanded,
+        gifts: s.gifts !== false,
+      },
+    })
+  }
+  const startRush = async () => {
+    const p = await prepare()
+    rushPreparedRef.current = p
+    setRushEnd(null)
+    launchRush(p, newRush())
+  }
+
   // ── Luyện Vẽ ──
   const [trainerOpen, setTrainerOpen] = useState(false)
 
@@ -685,18 +780,19 @@ export default function DoodleDuelPage() {
           <h3 className="mb-2 font-display text-sm font-semibold text-fg">Chọn đối thủ</h3>
           <RankCard
             rank={rank}
-            mode={online ? 'online' : !towerMode && !dailyMode && !bossPick && isRankedMode(s.mode) ? s.mode : null}
+            mode={online ? 'online' : !towerMode && !rushMode && !dailyMode && !bossPick && isRankedMode(s.mode) ? s.mode : null}
             onPickSuggested={(d) => {
               update({ mode: d })
               setOnline(false)
               setTowerMode(false)
+              setRushMode(false)
               setDailyMode(false)
               setBossPick(null)
             }}
           />
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {modes.map((m) => {
-              const active = s.mode === m.id && !online && !towerMode && !dailyMode && !bossPick
+              const active = s.mode === m.id && !online && !towerMode && !rushMode && !dailyMode && !bossPick
               return (
                 <button
                   key={m.id}
@@ -704,6 +800,7 @@ export default function DoodleDuelPage() {
                     update({ mode: m.id })
                     setOnline(false)
                     setTowerMode(false)
+                    setRushMode(false)
                     setDailyMode(false)
                     setBossPick(null)
                   }}
@@ -719,7 +816,7 @@ export default function DoodleDuelPage() {
               )
             })}
           </div>
-          {s.mode === 'practice' && !online && !towerMode && !dailyMode && !bossPick && (
+          {s.mode === 'practice' && !online && !towerMode && !rushMode && !dailyMode && !bossPick && (
             <PracticeDeck deck={s.practiceDeck} onChange={(practiceDeck) => update({ practiceDeck })} />
           )}
           <BossCards
@@ -729,6 +826,7 @@ export default function DoodleDuelPage() {
               setBossPick(id)
               setDailyMode(false)
               setTowerMode(false)
+              setRushMode(false)
               setOnline(false)
             }}
           />
@@ -741,6 +839,7 @@ export default function DoodleDuelPage() {
               onSelect={() => {
                 setDailyMode(true)
                 setTowerMode(false)
+                setRushMode(false)
                 setOnline(false)
               }}
             />
@@ -748,6 +847,7 @@ export default function DoodleDuelPage() {
           <button
             onClick={() => {
               setTowerMode(true)
+              setRushMode(false)
               setOnline(false)
               setDailyMode(false)
               setBossPick(null)
@@ -768,8 +868,39 @@ export default function DoodleDuelPage() {
           </button>
           <button
             onClick={() => {
+              setRushMode(true)
+              setTowerMode(false)
+              setOnline(false)
+              setDailyMode(false)
+              setBossPick(null)
+            }}
+            className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
+              rushMode ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
+            }`}
+          >
+            <span className="text-3xl">👑</span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-xs font-semibold text-fg">Đại Chiến Trùm</span>
+              <span className={`block text-[11px] ${rushMode ? 'text-accent-soft' : 'text-muted'}`}>
+                Hạ liền {RUSH_ORDER.length} trùm · giữ máu, hồi một nửa sau mỗi trận · xa nhất{' '}
+                <span className="font-mono">{rushRec.bestStage}/{RUSH_ORDER.length}</span>
+                {rushRec.bestMs !== null && <span className="font-mono"> · nhanh nhất {Math.round(rushRec.bestMs / 1000)}s</span>}
+              </span>
+              {rushEnd && (
+                <span className="mt-1 block text-[11px] text-fg">
+                  {isRushCleared(rushEnd)
+                    ? `🏆 Bá Chủ! Hạ cả ${RUSH_ORDER.length} trùm trong ${Math.round(rushEnd.timeMs / 1000)}s`
+                    : `Lần vừa rồi: hạ ${rushEnd.stage}/${RUSH_ORDER.length} trùm — gục trước ${BOSS_BY_ID[rushBoss(rushEnd)].avatar} ${BOSS_BY_ID[rushBoss(rushEnd)].name}`}
+                </span>
+              )}
+            </span>
+            <span className="rounded-full bg-accent px-2 py-0.5 font-mono text-[9px] font-bold text-white">MỚI</span>
+          </button>
+          <button
+            onClick={() => {
               setOnline(true)
               setTowerMode(false)
+              setRushMode(false)
               setDailyMode(false)
               setBossPick(null)
             }}
@@ -1108,6 +1239,14 @@ export default function DoodleDuelPage() {
               className="w-full rounded-2xl bg-accent py-3.5 font-display text-base font-bold text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
             >
               {starting ? 'Đang mở camera…' : `📅 VÀO THỬ THÁCH — ${DIFFICULTIES[challenge.difficulty].botName}`}
+            </button>
+          ) : rushMode && !online ? (
+            <button
+              onClick={startRush}
+              disabled={starting}
+              className="w-full rounded-2xl bg-accent py-3.5 font-display text-base font-bold text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
+            >
+              {starting ? 'Đang mở camera…' : '👑 BẮT ĐẦU ĐẠI CHIẾN TRÙM'}
             </button>
           ) : towerMode && !online ? (
             <button

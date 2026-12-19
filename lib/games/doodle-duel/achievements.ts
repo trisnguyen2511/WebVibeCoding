@@ -23,6 +23,8 @@ export interface MatchSummary {
   eats: number
   /** Leo Tháp: the whole tower was cleared with this win. */
   towerCleared?: boolean
+  /** Đại Chiến Trùm: the last boss of a run fell with this win. */
+  rushCleared?: boolean
   /** Ladder points after this match (ranked matches only). */
   rankPoints?: number
   /** Đấu Trùm: which boss this was. */
@@ -124,6 +126,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'gift-10', name: 'Thợ Săn Quà', emoji: '🎁', desc: 'Giật 10 hộp quà bí ẩn', progress: (p) => [Math.min(p.gifts, 10), 10] },
   { id: 'fuse-25', name: 'Đại Giả Kim', emoji: '🧪', desc: 'Hợp thể 25 lần', progress: (p) => [Math.min(p.fusions, 25), 25] },
   { id: 'quests-15', name: 'Chăm Chỉ Mỗi Ngày', emoji: '📜', desc: 'Xong 15 nhiệm vụ hằng ngày → mở Găng Mực Tàu', progress: (p) => [Math.min(p.questsDone, 15), 15] },
+  { id: 'rush-clear', name: 'Bá Chủ Đấu Trường', emoji: '👑', desc: 'Hạ liền 5 trùm trong Đại Chiến Trùm', progress: (_, m) => [m?.rushCleared ? 1 : 0, 1] },
   { id: 'boss-snowqueen', name: 'Xuân Về', emoji: '🌸', desc: 'Hạ Nữ Hoàng Tuyết → mở Găng Hoa Xuân', progress: (p) => [p.bossesBeaten.includes('snow-queen') ? 1 : 0, 1] },
   { id: 'boss-alchemist', name: 'Nổ Phòng Thí Nghiệm', emoji: '💥', desc: 'Hạ Lão Giả Kim', progress: (p) => [p.bossesBeaten.includes('alchemist') ? 1 : 0, 1] },
   { id: 'noel-win', name: 'Giáng Sinh An Lành', emoji: '🎄', desc: 'Thắng 1 trận ở Đêm Noel → mở Găng Băng Giá', progress: (_, m) => [realWin(m) && m?.arena === 'noel' ? 1 : 0, 1] },

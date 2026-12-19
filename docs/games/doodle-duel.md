@@ -146,6 +146,12 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 điểm. Lưu `doodle-duel-trainer-v1` (lần vẽ, nhận ra, cao nhất, tổng, hoàn hảo). Sao: ★ TB ≥ 55% (≥3 lần), ★★ có
 Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất ×2 + phần còn lại, không lặp liền nhau.
 
+## Đại Chiến Trùm (v34)
+`boss-rush.ts` (thuần, có test): 5 trùm theo `RUSH_ORDER`, người chơi 130 máu mang qua các trận, thắng thì hồi
+50% máu đã mất (`rushWin`), trùm còn 75% máu. Kỷ lục lưu ở `doodle-duel-rush-v1` (lần thử, phá đảo, trùm xa nhất,
+thời gian nhanh nhất). Mô phỏng 40 seed (bot đóng vai người): Thường gần như dừng ở trùm 1, Khó phá đảo 1/40
+(đa số dừng ở trùm 2–3), Ác Mộng phá đảo 36/40 (~191s). Là thử thách cuối game, cố ý khó.
+
 ## Đấu Trùm (v18)
 `boss.ts`: 3 trùm × 3 giai đoạn (ngưỡng máu 100% / 66% / 33%). Trùm vẫn chơi đúng luật như bot: mỗi giai đoạn chỉ
 đổi bộ não bot (độ khó), `mods`, bộ bài (`deck` — món trong deck × trọng số, món ngoài deck × 0.2), hồi máu và
