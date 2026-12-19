@@ -565,6 +565,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const [gyroActive, setGyroActive] = useState(false)
   const [ad, setAd] = useState<{ title: string; body: string; corner: number } | null>(null)
   const [momCall, setMomCall] = useState<'ringing' | 'answered' | null>(null)
+  // Thả Đèn Trời: sky lanterns drift up over the drawing area; tap each to let it go.
+  const [skyLanterns, setSkyLanterns] = useState<{ id: number; x: number; delay: number; gone: boolean }[] | null>(null)
   // Múa Lân: a lion dance prances across the screen until you tap it (lì xì) or it's over.
   const [lion, setLion] = useState<'dancing' | 'leaving' | null>(null)
   const [cardsShake, setCardsShake] = useState(0)
@@ -1179,6 +1181,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             setAd({ ...a, corner: Math.floor(Math.random() * 4) })
           }
           if (e.hazard === 'lion-dance') setLion('dancing')
+          if (e.hazard === 'sky-lanterns')
+            setSkyLanterns(Array.from({ length: 6 }, (_, i) => ({ id: i, x: 8 + ((i * 37 + Math.random() * 14) % 80), delay: i * 0.9, gone: false })))
           if (e.hazard === 'mom-call') {
             setMomCall('ringing')
             vibrate([400, 200, 400, 200, 400])
@@ -1190,6 +1194,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           if (e.hazard === 'popup-ad') setAd(null)
           if (e.hazard === 'mom-call') setMomCall(null)
           if (e.hazard === 'lion-dance') setLion(null)
+          if (e.hazard === 'sky-lanterns') setSkyLanterns(null)
           break
         case 'ko': {
           slowUntilRef.current = now + 700
@@ -2334,6 +2339,52 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           <div className="font-display text-xl font-black">{ad.title}</div>
           <div className="mt-1 text-sm">{ad.body}</div>
           <div className="mx-auto mt-3 w-fit animate-pulse rounded-full bg-yellow-300 px-4 py-1.5 text-sm font-black text-red-700">NHẬN NGAY 👉</div>
+        </div>
+      )}
+
+      {/* ── Thả Đèn Trời distraction ── */}
+      {skyLanterns && (
+        <div className="pointer-events-none absolute inset-x-0 top-[12%] bottom-[24%] z-30 overflow-hidden">
+          <style>{`
+            @keyframes dd-sky-rise { 0% { transform: translateY(105%) } 100% { transform: translateY(-115%) } }
+            @keyframes dd-sky-sway { 0%, 100% { margin-left: -10px } 50% { margin-left: 10px } }
+            @keyframes dd-sky-go { to { transform: translateY(-220%) scale(0.4); opacity: 0 } }
+          `}</style>
+          {skyLanterns.map((l) => (
+            <div
+              key={l.id}
+              className="absolute bottom-0 h-full"
+              style={{
+                left: `${l.x}%`,
+                animation: rtRef.current.reducedMotion ? undefined : `dd-sky-rise 5.5s linear ${l.delay}s infinite`,
+                transform: rtRef.current.reducedMotion ? `translateY(-${20 + l.id * 9}%)` : 'translateY(105%)',
+              }}
+            >
+              <button
+                type="button"
+                aria-label="Thả đèn trời"
+                onPointerDown={(ev) => ev.stopPropagation()}
+                onClick={() => {
+                  if (l.gone) return
+                  sfx.reflect()
+                  vibrate(15)
+                  setSkyLanterns((cur) => {
+                    if (!cur) return cur
+                    const next = cur.map((x) => (x.id === l.id ? { ...x, gone: true } : x))
+                    if (next.every((x) => x.gone)) pushToast('🏮 Thả hết đèn — ước gì được nấy!', 'good', 'sky')
+                    return next
+                  })
+                }}
+                className="pointer-events-auto block"
+                style={{ animation: l.gone ? 'dd-sky-go 0.5s ease-in forwards' : rtRef.current.reducedMotion ? undefined : 'dd-sky-sway 1.6s ease-in-out infinite' }}
+              >
+                <span
+                  className="block h-24 w-16 rounded-t-[45%] rounded-b-xl border-2 border-amber-200/70 shadow-[0_0_36px_rgba(251,146,60,0.75)]"
+                  style={{ background: 'radial-gradient(circle at 50% 75%, #fef3c7 0%, #fb923c 45%, #c2410c 100%)' }}
+                />
+              </button>
+            </div>
+          ))}
         </div>
       )}
 

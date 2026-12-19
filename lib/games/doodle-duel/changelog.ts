@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 54,
+    date: '2026-12-20',
+    title: 'Phân tâm mới: 🏮 Thả Đèn Trời',
+    emoji: '🏮',
+    items: [
+      'Khi bật Thời tiết & phân tâm, 6 chiếc đèn trời có thể bay lên che vùng vẽ trong 9 giây.',
+      'Chạm từng đèn để thả đi — thả hết thì "ước gì được nấy" 🏮. Máy cũng bị chậm tay một chút cho công bằng.',
+      'Thử Thách Hôm Nay "Đêm Trung Thu" và sự kiện Trung Thu luôn có đèn trời.',
+    ],
+  },
+  {
     version: 53,
     date: '2026-12-20',
     title: '🎄 Sự kiện mùa',

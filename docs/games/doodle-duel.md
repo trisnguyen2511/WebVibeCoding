@@ -192,6 +192,10 @@ Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất
 - `lib/games/doodle-duel/events.ts`: `SEASON_EVENTS` (noel 15/12–31/12, tet 20/1–25/2, trung-thu 1/9–30/9), `eventFor(date)`, `eventDaysLeft`. Mỗi sự kiện: sân, trùm gợi ý, `rules` (trọng số bài, bể phân tâm).
 - `BattleSettings.rules` mới (chỉ dùng khi không có Thử Thách Hôm Nay). Trận sự kiện tính hạng như trận thường theo độ khó đang chọn (Luyện tập → Thường).
 
+## Phân tâm Thả Đèn Trời (v54)
+
+- `hazards.ts` id `sky-lanterns` (9 s, máy chậm ×1,1, vẽ hỏng +3%). UI DOM trong `battle.tsx`: 6 đèn bay lên lần lượt (5,5 s/lượt, lệch 0,9 s), chạm để thả; tôn trọng `prefers-reduced-motion` (đèn đứng yên). Có trong bể phân tâm của mutator `trung-thu` và sự kiện Trung Thu.
+
 ## Cân bằng v43 (sát thương/lượt vẽ, 120 trận máy-máy: Khó, Thường, Ác Mộng)
 Trung vị món tấn công ≈ 10. Kính Laser 20.4 (≈2×; bot ngắm tia gần như hoàn hảo và ít giơ khiên) → beamDps 9→7: 16.8.
 Cầu Lửa 6.5 → tốc độ 15→17: 7.2–7.6. Thấp nhưng giữ nguyên vì có hiệu ứng bù: Mắm Tôm 3.9 (thối), Bóng Nước 3.2 (ướt),

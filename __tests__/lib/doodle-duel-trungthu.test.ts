@@ -2,6 +2,8 @@ import { COUNTDOWN_MS, GameEvent, GameState, aimVelocity, castSpell, createGame,
 import { v3 } from '@/lib/games/doodle-duel/vec'
 import { FUSIONS, WEAPONS, getWeapon } from '@/lib/games/doodle-duel/weapons'
 import { MUTATOR_BY_ID } from '@/lib/games/doodle-duel/daily'
+import { DUEL_CONFIG } from '@/lib/games/doodle-duel/config'
+import { HAZARDS } from '@/lib/games/doodle-duel/hazards'
 
 function newGame(): GameState {
   const s = createGame({ seed: 9, hazardsEnabled: false }, [
@@ -97,4 +99,17 @@ describe('doodle-duel Trung Thu pack', () => {
     expect(f(s, 'b').hp).toBeLessThan(200)
     expect(s.creatures.length).toBe(0)
   })
+
+  it('Thả Đèn Trời is a real hazard that comes and goes, and the Trung Thu day brings it', () => {
+    expect(MUTATOR_BY_ID['trung-thu'].rules?.hazardPool).toEqual(['sky-lanterns'])
+    expect(MUTATOR_BY_ID['trung-thu'].hazards).toBe(true)
+    const s = createGame({ seed: 2, hazardsEnabled: true, rules: { hazardPool: ['sky-lanterns'] } }, [
+      { id: 'p', name: 'P', avatar: '', team: 0, isBot: false },
+      { id: 'b', name: 'B', avatar: '', team: 1, isBot: true },
+    ])
+    const ev = run(s, COUNTDOWN_MS + DUEL_CONFIG.hazards.firstMs + HAZARDS['sky-lanterns'].durationMs + 200)
+    expect(ev).toContainEqual({ type: 'hazard-start', hazard: 'sky-lanterns' })
+    expect(ev).toContainEqual({ type: 'hazard-end', hazard: 'sky-lanterns' })
+  })
 })
+
