@@ -1021,7 +1021,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         case 'summon': {
           sfx.cast()
           const cw = rt.state.creatures.find((c) => c.id === e.creatureId)?.weaponId
-          if (cw === 'lucky-cat') {
+          if (cw === 'lucky-cat' || cw === 'cat-fortune') {
             if (e.ownerId === ME) pushToast('🐱 Mèo Thần Tài vẫy tay — hồi máu dần cho bạn!', 'good')
             else pushToast('🐱 Đối thủ có Mèo Thần Tài hồi máu — ném trúng để hạ nó!', 'bad')
           } else if (cw === 'hornets') {
@@ -1064,7 +1064,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
         case 'creature-down':
           spawnBurst(rt, e.pos, '#FBBF24', now, { count: 34, speed: 3 })
-          floatAt(e.weaponId === 'lucky-cat' ? '💥 Mèo chạy mất!' : e.weaponId === 'hornets' ? '💥 Ong tan đàn!' : '💥 Rồng rụng!', e.pos, '#FBBF24', 22)
+          floatAt(e.weaponId === 'lucky-cat' || e.weaponId === 'cat-fortune' ? '💥 Mèo chạy mất!' : e.weaponId === 'hornets' ? '💥 Ong tan đàn!' : '💥 Rồng rụng!', e.pos, '#FBBF24', 22)
           break
         case 'beam-hit':
           if (e.targetId === ME) {

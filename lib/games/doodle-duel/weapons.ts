@@ -345,6 +345,18 @@ export const FUSIONS: FusionWeapon[] = [
     howTo: 'Súng Nước + Cầu Tuyết: 5 viên đá băng, mỗi viên làm lạnh cóng 2,5 giây',
     projectile: { damage: 7, speed: 26, gravity: 0.1, radius: 0.1, onHit: { id: 'chill', durationMs: 2500 } },
   },
+  {
+    id: 'cat-fortune', name: 'Mèo Phát Lộc', emoji: '😸', glyph: 'star', category: 'summon', use: 'summon', weight: 0,
+    fusion: ['lucky-cat', 'li-xi'],
+    howTo: 'Mèo Thần Tài + Lì Xì: mèo vàng to khoẻ hơn, vẫy tay hồi 4 máu mỗi 1,5 giây trong 12 giây',
+    creature: { hp: 28, lifeMs: 12000, fireEveryMs: 1500, fire: { damage: 0, speed: 0, gravity: 0, radius: 0 }, guardHeal: 4 },
+  },
+  {
+    id: 'firecracker', name: 'Pháo Lì Xì', emoji: '🧨', glyph: 'caret', category: 'attack', use: 'throw', weight: 0,
+    fusion: ['fireworks', 'li-xi'],
+    howTo: 'Pháo Hoa + Lì Xì: tràng pháo đỏ nổ thành 7 tia, khiên khó mà đỡ hết',
+    projectile: { damage: 18, speed: 14, gravity: 0.25, radius: 0.16, split: { afterMs: 380, count: 7, damage: 5, speed: 15, spread: 0.65 } },
+  },
 ]
 
 /** What `held` + `drawn` fuse into (order doesn't matter), or null. */

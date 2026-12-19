@@ -146,6 +146,10 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 điểm. Lưu `doodle-duel-trainer-v1` (lần vẽ, nhận ra, cao nhất, tổng, hoàn hảo). Sao: ★ TB ≥ 55% (≥3 lần), ★★ có
 Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất ×2 + phần còn lại, không lặp liền nhau.
 
+## Hợp Thể Tết (v39)
+`cat-fortune` (lucky-cat + li-xi: 28 máu, hồi 4/1.5s trong 12s ≈ 32 máu) và `firecracker` (fireworks + li-xi: 18 + 7 tia × 5).
+Test sức mạnh Hợp Thể giờ tính cả tổng máu mèo hồi được.
+
 ## Mèo Thần Tài (v38)
 Triệu hồi `lucky-cat` (`creature.guardHeal`): không bắn, đứng ở `guardPoint` cạnh chủ (`config.creatures`: lệch 0.38m,
 cao 0.5m, phía trước 1.8m — vừa khung hình điện thoại dọc), hồi 3 máu mỗi 1.5s trong 10s. Đòn địch bay trúng thì mèo mất
