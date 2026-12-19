@@ -293,7 +293,7 @@ export const BOSSES: BossSpec[] = [
     name: 'Táo Quân',
     avatar: '🏮',
     look: 'taoquan',
-    arena: 'night-market',
+    arena: 'tet',
     blurb: '23 tháng Chạp cưỡi cá chép về trời báo cáo — pháo hoa, bánh chưng và lì xì. Phá khiên bánh chưng bằng Ná Thun!',
     stars: 3,
     maxHp: 160,
