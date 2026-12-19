@@ -1276,7 +1276,7 @@ function LauThai() {
 }
 
 /** Đèn Ông Sao: a red five-pointed star lantern glowing from a candle inside, on a bamboo stick, gently spinning. */
-function StarLantern({ scale = 1 }: { scale?: number }) {
+export function StarLantern({ scale = 1 }: { scale?: number }) {
   const spin = useRef<THREE.Group>(null)
   const geo = useMemo(() => {
     const g = new THREE.ExtrudeGeometry(starShape(0.075, 0.034), { depth: 0.028, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.006, bevelSegments: 1 })

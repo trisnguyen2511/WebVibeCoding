@@ -1,7 +1,7 @@
 // Arenas (đấu trường): where the duel happens. Looks only — every arena plays
 // exactly the same. Pure data; components/games/doodle-duel/scene/arena*.tsx draws them.
 
-export type ArenaId = 'rooftop' | 'night-market' | 'beach' | 'pine-hill' | 'noel' | 'school' | 'tet'
+export type ArenaId = 'rooftop' | 'night-market' | 'beach' | 'pine-hill' | 'noel' | 'school' | 'tet' | 'trung-thu'
 export type ArenaChoice = ArenaId | 'random'
 
 export interface ArenaSpec {
@@ -120,6 +120,20 @@ export const ARENAS: ArenaSpec[] = [
     light: { sky: '#ffd7a8', ground: '#7c2d12', hemi: 1.1, sun: '#ffcf99', sunIntensity: 1.3 },
     floor: 'tiles',
     rune: [2.4, 1.6, 0.3],
+  },
+  {
+    id: 'trung-thu',
+    name: 'Đêm Rằm Trung Thu',
+    emoji: '🌕',
+    blurb: 'Sân đình dưới trăng rằm: cây đa chú Cuội, đèn ông sao, mâm cỗ và đoàn rước đèn',
+    sky: { top: '#020617', mid: '#111036', low: '#2e2a7a', glow: '#4f46e5' },
+    sunDir: [0.12, 0.26, -1],
+    disc: { color: [2.6, 2.4, 1.8], size: 5 },
+    stars: true,
+    fog: { color: '#100e2e', near: 18, far: 85 },
+    light: { sky: '#c7d2fe', ground: '#312e81', hemi: 1.05, sun: '#fef3c7', sunIntensity: 1.25 },
+    floor: 'tiles',
+    rune: [2.2, 1.8, 0.6],
   },
 ]
 

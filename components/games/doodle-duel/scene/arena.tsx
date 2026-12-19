@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { ARENA_BY_ID, ArenaId, ArenaSpec } from '@/lib/games/doodle-duel/arenas'
 import { HazardId } from '@/lib/games/doodle-duel/hazards'
-import { Beach, NightMarket, Noel, PineHill, School, Tet } from './arena-props'
+import { Beach, NightMarket, Noel, PineHill, School, Tet, TrungThu } from './arena-props'
 import { Runtime } from './runtime'
 
 export const ARENA_X = 5.5
@@ -577,6 +577,7 @@ export function Arena({ rt, arena = 'rooftop' }: { rt: React.MutableRefObject<Ru
       {arena === 'noel' && <Noel />}
       {arena === 'school' && <School />}
       {arena === 'tet' && <Tet />}
+      {arena === 'trung-thu' && <TrungThu />}
     </group>
   )
 }

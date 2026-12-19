@@ -165,6 +165,11 @@ Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất
 - Mutator `trung-thu` (đèn ×3, thỏ ×3, trọng lực 0,7; không đi cùng `moon`).
 - Mô phỏng 120 trận máy-máy (sát thương / lượt vẽ, trung vị 11,2): đèn 8,4 (0,76× — giá trị thật nằm ở việc đốt lượt khiên), thỏ 20,0 (< Rồng Giấy 21,5), Rước Đèn 16,1.
 
+## Sân Đêm Rằm Trung Thu (v49)
+
+- `arenas.ts` id `trung-thu` (sàn gạch, trăng tròn bên phải đối thủ); props trong `arena-props.tsx` (`TrungThu`: Dinh, Banyan + chú Cuội, StarLanternPole dùng lại `StarLantern` của vũ khí, LanternParade chạy vòng 22 m, MamCo, đom đóm).
+- Nhạc `trung-thu` 100 bpm, ngũ cung E. Nhiệm vụ `ram-play`, `lantern-3`.
+
 ## Cân bằng v43 (sát thương/lượt vẽ, 120 trận máy-máy: Khó, Thường, Ác Mộng)
 Trung vị món tấn công ≈ 10. Kính Laser 20.4 (≈2×; bot ngắm tia gần như hoàn hảo và ít giơ khiên) → beamDps 9→7: 16.8.
 Cầu Lửa 6.5 → tốc độ 15→17: 7.2–7.6. Thấp nhưng giữ nguyên vì có hiệu ứng bù: Mắm Tôm 3.9 (thối), Bóng Nước 3.2 (ướt),
