@@ -28,6 +28,7 @@ import {
 } from './vec'
 import {
   CHICKEN_OUTCOMES,
+  BAD_STATUSES,
   ChickenOutcome,
   FUSIONS,
   ProjectileSpec,
@@ -292,6 +293,7 @@ export type GameEvent =
   | { type: 'caught'; fighterId: string; weaponId: string; pos: Vec3 }
   | { type: 'beam-hit'; targetId: string; ownerId: string; damage: number }
   | { type: 'shuffle'; fighterId: string }
+  | { type: 'cleansed'; fighterId: string; statuses: StatusId[] }
   | { type: 'gift-spawn'; pos: Vec3 }
   | { type: 'gift-taken'; fighterId: string; weaponId: string; pos: Vec3 }
   | { type: 'gift-expired'; pos: Vec3 }
@@ -405,7 +407,7 @@ export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameS
       handVel: v3(),
       cards: [],
       held: null,
-      status: { stun: 0, stink: 0, haste: 0, regen: 0, soaked: 0, spicy: 0 },
+      status: { stun: 0, stink: 0, haste: 0, regen: 0, soaked: 0, spicy: 0, chill: 0 },
       intent: null,
       stats: emptyStats(),
       combo: 0,
@@ -570,7 +572,12 @@ export function castSpell(state: GameState, fighterId: string, slotIndex: number
   const perfect = isPerfectDraw(q)
   slot.weaponId = dealWeaponId(state, f, slotIndex, fusedId ? undefined : weapon.id)
   slot.readyAt =
-    state.time + C.spinMs * (hasStatus(state, f, 'haste') ? C.hasteSpinMultiplier : 1) * (perfect ? C.perfect.spinMultiplier : 1) * f.mods.spin
+    state.time +
+    C.spinMs *
+      (hasStatus(state, f, 'haste') ? C.hasteSpinMultiplier : 1) *
+      (hasStatus(state, f, 'chill') ? C.chill.spin : 1) *
+      (perfect ? C.perfect.spinMultiplier : 1) *
+      f.mods.spin
 
   f.drawReadyAt = state.time + drawCooldownFor(state, f, weapon)
   f.held = makeHeld(state, f, weapon, q)
@@ -603,6 +610,7 @@ export function drawCooldownFor(state: GameState, f: Fighter, weapon: Weapon): n
     C.drawCooldownMs[weapon.category] *
     (hasStatus(state, f, 'haste') ? C.hasteSpinMultiplier : 1) *
     (hasStatus(state, f, 'soaked') ? C.soakedCooldown : 1) *
+    (hasStatus(state, f, 'chill') ? C.chill.cooldown : 1) *
     f.mods.cooldown
   )
 }
@@ -780,6 +788,11 @@ export function eat(state: GameState, fighterId: string): GameEvent[] {
   const events: GameEvent[] = []
   if (weapon.heal) events.push(heal(f, Math.round(weapon.heal * qualityMultiplier(f.held.quality))))
   if (weapon.status) events.push(applyStatus(state, f, weapon.status))
+  if (weapon.cleanse) {
+    const cleared = BAD_STATUSES.filter((id) => f.status[id] > state.time)
+    for (const id of BAD_STATUSES) f.status[id] = 0
+    events.push({ type: 'cleansed', fighterId: f.id, statuses: cleared })
+  }
   f.held = null
   return events
 }
@@ -953,6 +966,10 @@ function resolveShield(state: GameState, p: Projectile, target: Fighter, at: Vec
     events.push({ type: 'reflected', targetId: target.id, ownerId: owner.id, weaponId: p.weaponId, pos: at })
   } else {
     events.push({ type: 'blocked', targetId: target.id, weaponId: p.weaponId, shieldWeaponId: sh.weapon.id, pos: at, ...(free ? { free: true } : {}) })
+  }
+  // Tường Băng: whoever hit it is chilled.
+  if (spec.chillOnBlock && owner && isAlive(owner) && owner.team !== target.team) {
+    events.push(applyStatus(state, owner, { id: 'chill', durationMs: spec.chillOnBlock }))
   }
   if (sh.held.charges <= 0) {
     events.push({ type: 'shield-broken', fighterId: target.id, weaponId: sh.weapon.id })

@@ -21,7 +21,10 @@ export type UseMode =
   | 'eat' // bring it to your mouth (bottom of the screen) and hold
   | 'summon' // grab and release → a creature flies over and fights
 
-export type StatusId = 'stun' | 'stink' | 'haste' | 'regen' | 'soaked' | 'spicy'
+export type StatusId = 'stun' | 'stink' | 'haste' | 'regen' | 'soaked' | 'spicy' | 'chill'
+
+/** Bad statuses that Ca Cao Nóng washes away. */
+export const BAD_STATUSES: StatusId[] = ['stun', 'stink', 'soaked', 'chill']
 
 export interface StatusOnHit {
   id: StatusId
@@ -62,6 +65,8 @@ export interface ShieldSpec {
   catch?: boolean
   /** Quạt Mo: stops ground waves at any height, and a block while fanning (swinging) costs no hit. */
   sweep?: boolean
+  /** Tường Băng: whoever's attack it blocks is chilled for this long (ms). */
+  chillOnBlock?: number
 }
 
 export interface Weapon {
@@ -81,6 +86,8 @@ export interface Weapon {
   ammo?: number
   heal?: number
   status?: StatusOnHit
+  /** Ca Cao Nóng: eating it clears bad statuses (BAD_STATUSES). */
+  cleanse?: boolean
   /** Ground shockwave (hammer). */
   ground?: { damage: number; speed: number; laneWidth: number; onHit?: StatusOnHit }
   /** Beam damage per second. */
@@ -172,6 +179,11 @@ export const WEAPONS: Weapon[] = [
     projectile: { damage: 14, speed: 7, gravity: 0, radius: 0.22, homing: 3.2 },
   },
   {
+    id: 'snowball', name: 'Cầu Tuyết', emoji: '❄️', glyph: 'line-h', category: 'attack', use: 'throw', weight: 6,
+    howTo: 'Ném nắm tuyết — trúng là đối thủ lạnh cóng: bài quay chậm, vẽ chậm 5 giây',
+    projectile: { damage: 12, speed: 16, gravity: 0.7, radius: 0.15, onHit: { id: 'chill', durationMs: 5000 } },
+  },
+  {
     id: 'slingshot', name: 'Ná Thun', emoji: '🪀', glyph: 'v', category: 'attack', use: 'bow', weight: 6,
     howTo: 'Kéo ná như kéo cung — viên sỏi xuyên qua khiên (khiên mất 1 lần đỡ)',
     projectile: { damage: 15, speed: 32, gravity: 0.2, radius: 0.08, pierce: 0.6 },
@@ -209,6 +221,11 @@ export const WEAPONS: Weapon[] = [
     howTo: 'Quạt to chặn cả sóng đất ở mọi độ cao. Phẩy quạt đúng lúc đòn tới thì không mất lượt đỡ',
     shield: { durationMs: 5000, radius: 0.2, charges: 2, sweep: true },
   },
+  {
+    id: 'ice-wall', name: 'Tường Băng', emoji: '🧊', glyph: 'caret', category: 'defense', use: 'shield', weight: 5,
+    howTo: 'Tấm băng to nhưng chỉ đỡ 1 đòn — ai đánh vào là bị lạnh cóng 4 giây',
+    shield: { durationMs: 4500, radius: 0.25, charges: 1, chillOnBlock: 4000 },
+  },
 
   // ── Support ───────────────────────────────────────────────
   {
@@ -220,6 +237,11 @@ export const WEAPONS: Weapon[] = [
     id: 'milk-tea', name: 'Trà Sữa Full Topping', emoji: '🧋', glyph: 'heart', category: 'support', use: 'eat', weight: 5,
     howTo: 'Nắm đưa xuống miệng để hút — hồi máu + rút bài nhanh',
     heal: 10, status: { id: 'haste', durationMs: 8000 },
+  },
+  {
+    id: 'cocoa', name: 'Ca Cao Nóng', emoji: '☕', glyph: 'heart', category: 'support', use: 'eat', weight: 4,
+    howTo: 'Uống ca cao nóng: hồi máu và xua tan choáng, bốc mùi, ướt sũng, lạnh cóng',
+    heal: 12, cleanse: true,
   },
 
   {

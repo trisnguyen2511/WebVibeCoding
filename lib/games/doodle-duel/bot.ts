@@ -40,7 +40,7 @@ import {
 } from './engine'
 import { HAZARDS } from './hazards'
 import { Vec3, add, len, scale, sub, v3 } from './vec'
-import { UseMode, Weapon, fusionOf, getWeapon } from './weapons'
+import { BAD_STATUSES, UseMode, Weapon, fusionOf, getWeapon } from './weapons'
 
 const W = DUEL_CONFIG.world
 
@@ -266,6 +266,12 @@ export class BotBrain {
     const defense = reflector ?? shields[0]
     if (threats.length && defense && random(state) < this.spec.react) {
       this.startDrawing(state, bot, defense.id, this.thinkTime(state, bot, 0.6))
+      return
+    }
+    // Ca Cao Nóng: drink it to shake off a bad status.
+    const cocoa = ready.find((w) => w.cleanse)
+    if (cocoa && BAD_STATUSES.some((id) => id !== 'stun' && hasStatus(state, bot, id)) && random(state) < 0.6) {
+      this.startDrawing(state, bot, cocoa.id, this.thinkTime(state, bot))
       return
     }
     const food = ready.find((w) => w.category === 'support')

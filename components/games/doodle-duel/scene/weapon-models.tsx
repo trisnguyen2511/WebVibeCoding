@@ -434,6 +434,113 @@ function Coconut() {
   )
 }
 
+/** Cầu Tuyết: a lumpy packed snowball with a frosty glow. */
+function Snowball() {
+  const ref = useRef<THREE.Group>(null)
+  useFrame((_, dt) => {
+    if (ref.current) ref.current.rotation.x += dt * 6
+  })
+  return (
+    <group ref={ref}>
+      <mesh>
+        <icosahedronGeometry args={[0.072, 1]} />
+        <meshStandardMaterial color="#F8FAFC" roughness={0.9} emissive="#BAE6FD" emissiveIntensity={0.35} flatShading />
+      </mesh>
+      {[0, 1, 2, 3].map((i) => (
+        <mesh key={i} position={[Math.cos(i * 1.7) * 0.055, Math.sin(i * 2.3) * 0.05, Math.sin(i * 1.7) * 0.055]}>
+          <icosahedronGeometry args={[0.03, 0]} />
+          <meshStandardMaterial color="#E0F2FE" roughness={0.9} flatShading />
+        </mesh>
+      ))}
+      <mesh>
+        <icosahedronGeometry args={[0.1, 1]} />
+        <Glow color="#A5F3FC" intensity={1.4} opacity={0.18} />
+      </mesh>
+    </group>
+  )
+}
+
+/** Tường Băng: a big frosted ice pane with crystal cracks. */
+function IceWall({ r, ghost }: { r: number; ghost?: boolean }) {
+  const crack = useMemo(() => {
+    const pts: THREE.Vector3[] = []
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + 0.3
+      pts.push(new THREE.Vector3(0, 0, 0), new THREE.Vector3(Math.cos(a) * r * 0.85, Math.sin(a) * r * 0.85, 0))
+    }
+    return new THREE.BufferGeometry().setFromPoints(pts)
+  }, [r])
+  return (
+    <group>
+      <mesh>
+        <circleGeometry args={[r, 6]} />
+        <meshPhysicalMaterial color="#BAE6FD" roughness={0.15} transmission={0.5} transparent opacity={ghost ? 0.25 : 0.5} side={THREE.DoubleSide} depthWrite={false} emissive="#38BDF8" emissiveIntensity={0.25} />
+      </mesh>
+      <lineSegments geometry={crack} position={[0, 0, 0.003]}>
+        <lineBasicMaterial color="#F0F9FF" transparent opacity={ghost ? 0.4 : 0.9} />
+      </lineSegments>
+      <mesh>
+        <torusGeometry args={[r, r * 0.05, 6, 6]} />
+        <Glow color="#A5F3FC" intensity={2.4} />
+      </mesh>
+      {[0, 1, 2, 3, 4, 5].map((i) => (
+        <mesh key={i} position={[Math.cos((i / 6) * Math.PI * 2) * r, Math.sin((i / 6) * Math.PI * 2) * r, 0]} rotation={[0, 0, (i / 6) * Math.PI * 2]}>
+          <coneGeometry args={[r * 0.08, r * 0.3, 4]} />
+          <Glow color="#E0F2FE" intensity={1.6} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+/** Ca Cao Nóng: a mug of hot cocoa with a marshmallow and steam. */
+function Cocoa() {
+  const steam = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    const g = steam.current
+    if (!g) return
+    g.children.forEach((c, i) => {
+      const t = (clock.elapsedTime * 0.6 + i / 3) % 1
+      c.position.y = 0.06 + t * 0.09
+      c.scale.setScalar(0.6 + t)
+      const m = (c as THREE.Mesh).material as THREE.MeshBasicMaterial
+      m.opacity = 0.45 * (1 - t)
+    })
+  })
+  return (
+    <group>
+      <mesh>
+        <cylinderGeometry args={[0.048, 0.042, 0.1, 20]} />
+        <Mat color="#B91C1C" rough={0.4} />
+      </mesh>
+      <mesh position={[0, 0.048, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.042, 20]} />
+        <Mat color="#5C2E14" rough={0.3} />
+      </mesh>
+      <mesh position={[0.012, 0.055, -0.01]}>
+        <boxGeometry args={[0.022, 0.016, 0.022]} />
+        <Mat color="#FAFAFA" rough={0.8} />
+      </mesh>
+      <mesh position={[0.055, 0, 0]} rotation={[0, 0, Math.PI / 2]}>
+        <torusGeometry args={[0.024, 0.007, 8, 16, Math.PI]} />
+        <Mat color="#B91C1C" rough={0.4} />
+      </mesh>
+      <mesh position={[0, 0.02, 0]}>
+        <torusGeometry args={[0.0485, 0.004, 6, 24]} />
+        <Glow color="#FDE68A" intensity={1.2} />
+      </mesh>
+      <group ref={steam}>
+        {[0, 1, 2].map((i) => (
+          <mesh key={i} position={[(i - 1) * 0.015, 0.06, 0]}>
+            <sphereGeometry args={[0.012, 8, 6]} />
+            <meshBasicMaterial color="#F5F5F4" transparent opacity={0.4} depthWrite={false} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  )
+}
+
 function Kite() {
   const tail = useRef<THREE.Group>(null)
   useFrame(({ clock }) => {
@@ -1105,6 +1212,12 @@ export function WeaponModel({ weaponId, variant = 'held', shieldRadius = 0.17, l
       return <Coconut />
     case 'kite':
       return <Kite />
+    case 'snowball':
+      return <Snowball />
+    case 'ice-wall':
+      return <IceWall r={shieldRadius} ghost={ghost} />
+    case 'cocoa':
+      return <Cocoa />
     case 'banh-mi':
       return <BanhMi />
     case 'milk-tea':
@@ -1200,6 +1313,9 @@ export const WEAPON_COLOR: Record<string, string> = {
   coconut: '#A16207',
   kite: '#DC2626',
   'palm-fan': '#FDE68A',
+  snowball: '#A5F3FC',
+  'ice-wall': '#7DD3FC',
+  cocoa: '#B45309',
   'fire-arrow': '#F97316',
   'steam-bomb': '#FDBA74',
   'storm-hammer': '#38BDF8',
