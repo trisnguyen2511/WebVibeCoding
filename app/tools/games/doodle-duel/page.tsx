@@ -60,6 +60,8 @@ interface LobbySettings {
   practiceDeck: string[]
   /** The on-screen hand is a left hand. */
   leftHanded: boolean
+  /** 🎁 Hộp Quà Bí Ẩn in matches. */
+  gifts: boolean
 }
 
 const DEFAULTS: LobbySettings = {
@@ -77,6 +79,7 @@ const DEFAULTS: LobbySettings = {
   arena: 'random',
   practiceDeck: [],
   leftHanded: false,
+  gifts: true,
 }
 
 const SENSITIVITY_LABEL: Record<HandSensitivity, string> = { low: 'Thấp', mid: 'Vừa', high: 'Cao' }
@@ -242,6 +245,7 @@ export default function DoodleDuelPage() {
         sensitivity: s.sensitivity,
         notice: p.notice,
         leftHanded: s.leftHanded,
+        gifts: s.gifts !== false,
         practiceDeck: !net && s.mode === 'practice' ? s.practiceDeck : undefined,
       },
     })
@@ -311,6 +315,7 @@ export default function DoodleDuelPage() {
         sensitivity: s.sensitivity,
         notice: r.floor === 0 ? p.notice : null,
         leftHanded: s.leftHanded,
+        gifts: s.gifts !== false,
       },
     })
   }
@@ -362,6 +367,7 @@ export default function DoodleDuelPage() {
         sensitivity: s.sensitivity,
         notice: p.notice,
         leftHanded: s.leftHanded,
+        gifts: s.gifts !== false,
       },
     })
   }
@@ -415,6 +421,7 @@ export default function DoodleDuelPage() {
         sensitivity: s.sensitivity,
         notice: p.notice,
         leftHanded: s.leftHanded,
+        gifts: s.gifts !== false,
       },
     })
   }
@@ -466,6 +473,7 @@ export default function DoodleDuelPage() {
         sensitivity: s.sensitivity,
         notice: p.notice,
         leftHanded: s.leftHanded,
+        gifts: s.gifts !== false,
       },
     })
   }
@@ -956,6 +964,12 @@ export default function DoodleDuelPage() {
             <Toggle on={s.hazards} onChange={(v) => update({ hazards: v })} label="🌧️ Thời tiết & phân tâm" hint="Mưa, gió, cúp điện, muỗi, quảng cáo, mẹ gọi…" />
             <Toggle on={s.gyro} onChange={(v) => update({ gyro: v })} label="🧭 Xoay máy để nhìn quanh" hint="Nghiêng / xoay điện thoại để ngó quanh sân đấu" />
             <Toggle on={s.sound} onChange={(v) => update({ sound: v })} label="🔊 Âm thanh" hint="Hiệu ứng âm thanh tổng hợp" />
+            <Toggle
+              on={s.gifts !== false}
+              onChange={(v) => update({ gifts: v })}
+              label="🎁 Hộp quà bí ẩn"
+              hint="Thỉnh thoảng có hộp quà bay giữa sân — ném/bắn trúng trước để nhận vũ khí Hợp Thể"
+            />
             <Toggle
               on={s.leftHanded}
               onChange={(v) => update({ leftHanded: v })}

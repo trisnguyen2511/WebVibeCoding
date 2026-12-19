@@ -214,6 +214,65 @@ function Beams({ rt }: { rt: React.MutableRefObject<Runtime> }) {
   )
 }
 
+/** 🎁 Hộp Quà Bí Ẩn: a bobbing gift mid-field with a glowing halo; blinks before it vanishes. */
+function GiftBox({ rt }: { rt: React.MutableRefObject<Runtime> }) {
+  const group = useRef<THREE.Group>(null)
+  const box = useRef<THREE.Group>(null)
+  const halo = useRef<THREE.Mesh>(null)
+  const R = DUEL_CONFIG.gifts.radius
+  useFrame(({ clock }) => {
+    const g = group.current
+    const gift = rt.current.state.gift
+    if (!g) return
+    g.visible = !!gift
+    if (!gift) return
+    const t = clock.elapsedTime
+    const left = gift.expiresAt - rt.current.state.time
+    const born = Math.min(1, (rt.current.state.time - gift.spawnedAt) / 350)
+    g.position.set(gift.pos.x, gift.pos.y + Math.sin(t * 2.4) * 0.06, gift.pos.z)
+    g.scale.setScalar(born * (1 + Math.sin(t * 6) * 0.04))
+    if (box.current) box.current.rotation.set(Math.sin(t * 1.3) * 0.25, t * 1.6, 0)
+    if (halo.current) {
+      halo.current.rotation.z = t * 0.8
+      const blink = left < 2500 ? (Math.sin(t * 22) > 0 ? 1 : 0.25) : 1
+      ;(halo.current.material as THREE.MeshBasicMaterial).opacity = 0.55 * blink
+      halo.current.lookAt(0, gift.pos.y, 0)
+    }
+  })
+  const s = R * 0.9
+  return (
+    <group ref={group} visible={false}>
+      <group ref={box}>
+        <mesh>
+          <boxGeometry args={[s, s * 0.8, s]} />
+          <meshStandardMaterial color="#DC2626" roughness={0.45} emissive="#7F1D1D" emissiveIntensity={0.5} />
+        </mesh>
+        <mesh position={[0, s * 0.45, 0]}>
+          <boxGeometry args={[s * 1.08, s * 0.18, s * 1.08]} />
+          <meshStandardMaterial color="#B91C1C" roughness={0.4} />
+        </mesh>
+        {[0, 1].map((i) => (
+          <mesh key={i} rotation={[0, (i * Math.PI) / 2, 0]}>
+            <boxGeometry args={[s * 1.1, s * 0.96, s * 0.16]} />
+            <meshStandardMaterial color="#FDE047" roughness={0.3} metalness={0.4} emissive="#CA8A04" emissiveIntensity={0.6} />
+          </mesh>
+        ))}
+        {[-1, 1].map((k) => (
+          <mesh key={k} position={[k * s * 0.18, s * 0.66, 0]} rotation={[0, 0, k * 0.7]}>
+            <torusGeometry args={[s * 0.16, s * 0.05, 8, 16]} />
+            <meshStandardMaterial color="#FDE047" roughness={0.3} metalness={0.4} emissive="#CA8A04" emissiveIntensity={0.6} />
+          </mesh>
+        ))}
+      </group>
+      <mesh ref={halo}>
+        <ringGeometry args={[R * 0.95, R * 1.12, 40]} />
+        <meshBasicMaterial color={new THREE.Color(2.6, 2.1, 0.4)} toneMapped={false} transparent opacity={0.55} side={THREE.DoubleSide} blending={THREE.AdditiveBlending} depthWrite={false} />
+      </mesh>
+      <pointLight color="#FDE047" intensity={1.2} distance={2.2} />
+    </group>
+  )
+}
+
 export function Projectiles({ rt }: { rt: React.MutableRefObject<Runtime> }) {
   const projectileIds = useIds(rt, (r) => r.state.projectiles)
   const creatureIds = useIds(rt, (r) => r.state.creatures)
@@ -227,6 +286,7 @@ export function Projectiles({ rt }: { rt: React.MutableRefObject<Runtime> }) {
       ))}
       <IncomingMarkers rt={rt} />
       <Beams rt={rt} />
+      <GiftBox rt={rt} />
     </group>
   )
 }

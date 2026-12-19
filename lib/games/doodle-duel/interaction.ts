@@ -63,6 +63,8 @@ export interface ControllerContext {
   target: Vec3
   /** × gravity for this match (Thử Thách Hôm Nay: Trọng lực Mặt Trăng). Default 1. */
   gravity?: number
+  /** 🎁 A gift floating mid-field (world), if any: a throw flicked at it goes for it. */
+  gift?: Vec3 | null
 }
 
 interface Hist {
@@ -249,7 +251,16 @@ export class HandController {
           const missPx = Math.max(-cam.width, Math.min(cam.width, landX - tgt.x))
           const missM = missPx * metresPerPixel(cam, Math.max(1, tgt.depth)) * (1 - C.throw.aimAssist)
           const power = peak.speed / C.throw.idealFlickSpeed
-          const aimPoint = add(target, v3(missM, (Math.max(0.6, Math.min(1.5, power)) - 1) * C.throw.powerVerticalError, 0))
+          let aimPoint = add(target, v3(missM, (Math.max(0.6, Math.min(1.5, power)) - 1) * C.throw.powerVerticalError, 0))
+          // 🎁 Flicked closer to the gift than to the opponent: it goes for the gift.
+          if (ctx.gift) {
+            const g = worldToScreen(cam, ctx.gift)
+            const tG = peak.vy < 0 ? Math.max(0, (g.y - peak.y) / peak.vy) : 0
+            const missG = peak.x + peak.vx * tG - g.x
+            if (Math.abs(missG) < Math.abs(missPx) && Math.abs(missG) < cam.width * C.throw.giftAimShare) {
+              aimPoint = add(ctx.gift, v3(missG * metresPerPixel(cam, Math.max(1, g.depth)) * (1 - C.throw.aimAssist), 0, 0))
+            }
+          }
           const speed = spec.speed * Math.max(0.75, Math.min(1.3, power))
           frame.actions.push({ type: 'throw', velocity: aimVelocity(handWorld, aimPoint, speed, spec.gravity * (ctx.gravity ?? 1)), power })
         } else if (falling && s.t >= this.armedAt && !strong) {

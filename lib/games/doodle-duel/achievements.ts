@@ -33,6 +33,8 @@ export interface MatchSummary {
   questsDone?: number
   /** Where it was fought. */
   arena?: string
+  /** 🎁 Gifts grabbed this match. */
+  gifts?: number
 }
 
 export interface Profile {
@@ -59,10 +61,12 @@ export interface Profile {
   fusions: number
   /** Daily quests finished (ever). */
   questsDone: number
+  /** 🎁 Gifts grabbed (ever). */
+  gifts: number
 }
 
 export function emptyProfile(): Profile {
-  return { v: 1, matches: 0, wins: 0, perfects: 0, reflects: 0, blocks: 0, eats: 0, damage: 0, bestCombo: 0, weapons: {}, winsBy: {}, unlocked: [], fastestWinMs: null, bestRank: 0, bossesBeaten: [], fusions: 0, questsDone: 0 }
+  return { v: 1, matches: 0, wins: 0, perfects: 0, reflects: 0, blocks: 0, eats: 0, damage: 0, bestCombo: 0, weapons: {}, winsBy: {}, unlocked: [], fastestWinMs: null, bestRank: 0, bossesBeaten: [], fusions: 0, questsDone: 0, gifts: 0 }
 }
 
 export const PROFILE_KEY = 'doodle-duel-profile-v1'
@@ -117,6 +121,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'boss-1', name: 'Trùm Cũng Phải Gục', emoji: '👊', desc: 'Hạ 1 trùm trong Đấu Trùm', progress: (p) => [Math.min(p.bossesBeaten.length, 1), 1] },
   { id: 'boss-all', name: 'Dẹp Loạn Khu Phố', emoji: '🏮', desc: 'Hạ 3 trùm khác nhau', progress: (p) => [Math.min(p.bossesBeaten.length, 3), 3] },
   { id: 'fuse-1', name: 'Giả Kim Tập Sự', emoji: '⚗️', desc: 'Hợp thể lần đầu', progress: (p) => [Math.min(p.fusions, 1), 1] },
+  { id: 'gift-10', name: 'Thợ Săn Quà', emoji: '🎁', desc: 'Giật 10 hộp quà bí ẩn', progress: (p) => [Math.min(p.gifts, 10), 10] },
   { id: 'fuse-25', name: 'Đại Giả Kim', emoji: '🧪', desc: 'Hợp thể 25 lần', progress: (p) => [Math.min(p.fusions, 25), 25] },
   { id: 'quests-15', name: 'Chăm Chỉ Mỗi Ngày', emoji: '📜', desc: 'Xong 15 nhiệm vụ hằng ngày → mở Găng Mực Tàu', progress: (p) => [Math.min(p.questsDone, 15), 15] },
   { id: 'boss-alchemist', name: 'Nổ Phòng Thí Nghiệm', emoji: '💥', desc: 'Hạ Lão Giả Kim', progress: (p) => [p.bossesBeaten.includes('alchemist') ? 1 : 0, 1] },
@@ -145,6 +150,7 @@ export function recordMatch(prev: Profile, m: MatchSummary): { profile: Profile;
   if (m.rankPoints !== undefined) p.bestRank = Math.max(p.bestRank, m.rankPoints)
   if (m.won && m.bossId && !p.bossesBeaten.includes(m.bossId)) p.bossesBeaten.push(m.bossId)
   p.fusions += m.fusions ?? 0
+  p.gifts += m.gifts ?? 0
   if (m.questsDone !== undefined) p.questsDone = Math.max(p.questsDone, m.questsDone)
   for (const w of m.weapons) p.weapons[w] = (p.weapons[w] ?? 0) + 1
   const unlocked: Achievement[] = []

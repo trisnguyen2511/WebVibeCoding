@@ -78,6 +78,14 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
 
+## Hộp Quà Bí Ẩn (v28)
+- `CreateGameOptions.gifts` → `GameState.giftsEnabled / gift / nextGiftAt`. `stepGifts`: first gift 20 s after the fight starts, then every 22–32 s; floats 9 s at 0.35 ≤ |x| ≤ 0.7 (off the line of fire, still on a 390 px portrait screen), y 1.0–1.7, 45–65 % of the way between the fighters (`config.gifts`).
+- `stepProjectiles` 1b: the first missile (not a spark, not reflected) passing within 0.38 m + its radius takes it → `takeGift`: a random fusion weapon (quality 0.8) replaces the thrower's held weapon; the missile flies on. Events `gift-spawn / gift-taken / gift-expired`.
+- Aiming: guns/bows aim at the screen point anyway; a throw flicked closer to the gift than to the opponent (within 14 % of the screen width, `throw.giftAimShare`) is aimed at the gift. Bots: `DifficultySpec.gift` 0.2 / 0.45 / 0.6 / 0.7 chance to shoot at a gift that will last ≥ 1.5 s.
+- Online: only the host spawns gifts; `mirrorState` mirrors `gift.pos`. Off in the tutorial; lobby toggle `gifts` (default on).
+- Sim bot vs same bot, 40 seeds, hazards on: gifts/match 2.0 / 1.5 / 1.2 / 1.3 spawned, 0.97 / 0.93 / 1.02 / 1.10 taken (easy bots get about half, nightmare 87 %); match length 76 / 52 / 44 / 43 s (gifts off: 85 / 53 / 48 / 45); win share unchanged.
+- Quest `gift-1` (tier 2), achievement `gift-10` Thợ Săn Quà.
+
 ## Đêm Noel arena (v26)
 - Arena `noel`: floor `snow`, `Noel` props (2 instanced-ornament trees off to the sides, gifts, 2 snowmen, light strings, `Snowfall` points 700), music theme G major 108 bpm.
 

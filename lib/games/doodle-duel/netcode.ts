@@ -64,6 +64,7 @@ export function mirrorState(s: GameState): GameState {
     vel: mirrorDir(p.vel),
   }))
   c.creatures = c.creatures.map((k) => ({ ...k, ownerId: swapId(k.ownerId), targetId: swapId(k.targetId), pos: mirrorPoint(k.pos), side: -k.side }))
+  if (c.gift) c.gift = { ...c.gift, pos: mirrorPoint(c.gift.pos) }
   c.windDir = -c.windDir
   c.winnerTeam = c.winnerTeam === null ? null : swapTeam(c.winnerTeam)
   return c
