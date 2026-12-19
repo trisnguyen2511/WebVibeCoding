@@ -12,6 +12,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 45,
+    date: '2026-12-20',
+    title: '⚖️ Tập Đỡ Đòn dễ thở hơn',
+    emoji: '⚖️',
+    items: [
+      'Mô phỏng cho thấy cả máy Ác Mộng chỉ chặn được khoảng một nửa số đòn → hạ mốc sao: ⭐ 30%, ⭐⭐ 50%, ⭐⭐⭐ 70%.',
+    ],
+  },
+  {
     version: 44,
     date: '2026-12-20',
     title: '🛡️ Chế độ mới: Tập Đỡ Đòn',

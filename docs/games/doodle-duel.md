@@ -148,7 +148,7 @@ Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất
 
 ## Tập Đỡ Đòn (v44)
 
-- `lib/games/doodle-duel/drill.ts`: bộ bài người chơi chỉ có phòng thủ, bộ bài bù nhìn chỉ có tấn công; điểm = đỡ + 2×(phản/hút); sao theo tỉ lệ chặn (≥6 lượt; 40/65/85%); kỷ lục ở `doodle-duel-drill-v1`.
+- `lib/games/doodle-duel/drill.ts`: bộ bài người chơi chỉ có phòng thủ, bộ bài bù nhìn chỉ có tấn công; điểm = đỡ + 2×(phản/hút); sao theo tỉ lệ chặn (≥6 lượt; 30/50/70% — chỉnh theo mô phỏng: bot Ác Mộng phòng thủ chặn TB 47%, trung bình 1,4⭐; bot Khó 0,75⭐); kỷ lục ở `doodle-duel-drill-v1`.
 - Engine: `CreateGameOptions.timeLimitMs` → `state.endsAt`; hết giờ phát `time-up`, đội có tỉ lệ máu cao hơn thắng (hòa → null).
 - Bot bắt đầu ở mức Thường, lên Khó khi còn nửa thời gian. Không có phân tâm, quà, bài ép.
 

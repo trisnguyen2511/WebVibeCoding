@@ -47,7 +47,7 @@ export function drillStars(s: DrillScore): number {
   const total = s.blocks + s.reflects + s.hits
   if (total < 6) return 0
   const a = drillAccuracy(s)
-  return a >= 0.85 ? 3 : a >= 0.65 ? 2 : a >= 0.4 ? 1 : 0
+  return a >= 0.7 ? 3 : a >= 0.5 ? 2 : a >= 0.3 ? 1 : 0
 }
 
 export interface DrillRecord {
