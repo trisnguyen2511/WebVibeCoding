@@ -108,7 +108,9 @@ describe('doodle-duel Hợp Thể (fusion)', () => {
         const x = getWeapon(id)
         // A gun's power is its whole magazine.
         const shot = x.projectile ? x.projectile.damage * (x.use === 'gun' ? x.ammo ?? 1 : 1) : undefined
-        return shot ?? x.ground?.damage ?? x.heal ?? (x.shield ? x.shield.charges * x.shield.durationMs : 0)
+        // A healing cat's power is everything it can heal.
+        const cat = x.creature?.guardHeal ? (x.creature.guardHeal * x.creature.lifeMs) / x.creature.fireEveryMs : undefined
+        return shot ?? cat ?? x.ground?.damage ?? x.heal ?? (x.shield ? x.shield.charges * x.shield.durationMs : 0)
       }
       expect(power(w.id)).toBeGreaterThan(Math.max(power(w.fusion[0]), power(w.fusion[1])) - 1e-9)
     }
@@ -190,5 +192,21 @@ describe('doodle-duel Hợp Thể (fusion)', () => {
       castSpell(s, 'p', i % 4, 0.6)
       for (const c of p.cards.filter((_, k) => k === i % 4)) expect(['bow', 'fireball']).toContain(c.weaponId)
     }
+  })
+
+  it('Tết recipes: cat + lì xì → Mèo Phát Lộc, fireworks + lì xì → Pháo Lì Xì', () => {
+    expect(fusionOf('lucky-cat', 'li-xi')).toBe('cat-fortune')
+    expect(fusionOf('li-xi', 'fireworks')).toBe('firecracker')
+    const s = newGame()
+    give(s, 'p', 'li-xi', 0.5)
+    give(s, 'p', 'lucky-cat', 0.8, 1)
+    expect(f(s, 'p').held?.weaponId).toBe('cat-fortune')
+    const cat = getWeapon('cat-fortune').creature!
+    const base = getWeapon('lucky-cat').creature!
+    expect(cat.guardHeal!).toBeGreaterThan(base.guardHeal!)
+    expect(cat.hp).toBeGreaterThan(base.hp)
+    const fc = getWeapon('firecracker').projectile!.split!
+    const fw = getWeapon('fireworks').projectile!.split!
+    expect(fc.count * fc.damage).toBeGreaterThan(fw.count * fw.damage)
   })
 })

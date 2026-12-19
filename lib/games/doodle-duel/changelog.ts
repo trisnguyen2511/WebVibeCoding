@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 39,
+    date: '2026-12-20',
+    title: '⚗️ Hợp Thể Tết: Mèo Phát Lộc & Pháo Lì Xì',
+    emoji: '🧨',
+    items: [
+      '😸 Mèo Phát Lộc = Mèo Thần Tài + Lì Xì: mèo vàng to khoẻ (28 máu), hồi 4 máu mỗi 1,5 giây trong 12 giây.',
+      '🧨 Pháo Lì Xì = Pháo Hoa Tết + Lì Xì: tràng pháo đỏ nổ thành 7 tia lửa — khiên nhỏ gần như không đỡ hết.',
+      'Táo Quân có sẵn Pháo Hoa và Lì Xì trong bộ bài — coi chừng ông hợp thể pháo!',
+    ],
+  },
+  {
     version: 38,
     date: '2026-12-20',
     title: 'Triệu hồi mới: 🐱 Mèo Thần Tài',

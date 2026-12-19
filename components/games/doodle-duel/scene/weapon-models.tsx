@@ -1373,6 +1373,20 @@ export function WeaponModel({ weaponId, variant = 'held', shieldRadius = 0.17, l
       return <LiXi />
     case 'lucky-cat':
       return <LuckyCat scale={1.6} />
+    case 'cat-fortune':
+      return (
+        <FusionAura a="#FACC15" b="#DC2626" r={0.13}>
+          <LuckyCat scale={1.9} />
+        </FusionAura>
+      )
+    case 'firecracker':
+      return spark ? (
+        <Spark />
+      ) : (
+        <FusionAura a="#DC2626" b="#FACC15" r={0.11}>
+          <Firework />
+        </FusionAura>
+      )
     case 'banh-mi':
       return <BanhMi />
     case 'milk-tea':
@@ -1497,6 +1511,8 @@ export const WEAPON_COLOR: Record<string, string> = {
   'banh-chung': '#22C55E',
   'li-xi': '#DC2626',
   'lucky-cat': '#FDE047',
+  'cat-fortune': '#FACC15',
+  firecracker: '#EF4444',
   'fire-arrow': '#F97316',
   'steam-bomb': '#FDBA74',
   'storm-hammer': '#38BDF8',
