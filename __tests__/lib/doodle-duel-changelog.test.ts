@@ -1,4 +1,4 @@
-import { LATEST_RELEASE, RELEASE_NOTES, releasePage, unseenCount } from '@/lib/games/doodle-duel/changelog'
+import { LATEST_RELEASE, RELEASE_NOTES, pageWindow, releasePage, unseenCount } from '@/lib/games/doodle-duel/changelog'
 
 describe('doodle-duel release notes', () => {
   it('are listed newest first with unique versions and real content', () => {
@@ -22,5 +22,12 @@ describe('doodle-duel release notes', () => {
   it('counts releases you have not seen yet', () => {
     expect(unseenCount(LATEST_RELEASE)).toBe(0)
     expect(unseenCount(0)).toBe(RELEASE_NOTES.length)
+  })
+
+  it('shows at most 7 page dots, centred on the current page', () => {
+    expect(pageWindow(0, 3)).toEqual([0, 1, 2])
+    expect(pageWindow(0, 31)).toEqual([0, 1, 2, 3, 4, 5, 6])
+    expect(pageWindow(15, 31)).toEqual([12, 13, 14, 15, 16, 17, 18])
+    expect(pageWindow(30, 31)).toEqual([24, 25, 26, 27, 28, 29, 30])
   })
 })

@@ -12,6 +12,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 62,
+    date: '2026-12-20',
+    title: 'Sửa bảng "Có gì mới"',
+    emoji: '🛠️',
+    items: [
+      'Đã hơn 60 bản cập nhật nên dãy chấm phân trang tràn khỏi màn hình điện thoại — giờ chỉ hiện 7 chấm quanh trang đang xem, kèm số trang (vd 1/31).',
+    ],
+  },
+  {
     version: 61,
     date: '2026-12-20',
     title: 'Hợp Thể mới: ☃️ Ông Già Tuyết',
@@ -699,6 +708,13 @@ export function releasePage(page: number, perPage: number): { notes: ReleaseNote
   const pages = Math.max(1, Math.ceil(RELEASE_NOTES.length / perPage))
   const p = Math.max(0, Math.min(pages - 1, page))
   return { notes: RELEASE_NOTES.slice(p * perPage, p * perPage + perPage), pages, page: p }
+}
+
+/** The page dots to show: at most `size`, centred on the current page (so the row fits on a phone). */
+export function pageWindow(page: number, pages: number, size = 7): number[] {
+  const n = Math.min(size, pages)
+  const start = Math.max(0, Math.min(pages - n, page - Math.floor(n / 2)))
+  return Array.from({ length: n }, (_, i) => start + i)
 }
 
 /** How many releases came out after the one you last saw. */
