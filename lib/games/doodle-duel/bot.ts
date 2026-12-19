@@ -40,7 +40,7 @@ import {
 } from './engine'
 import { HAZARDS } from './hazards'
 import { Vec3, add, len, scale, sub, v3 } from './vec'
-import { Weapon, getWeapon } from './weapons'
+import { UseMode, Weapon, getWeapon } from './weapons'
 
 const W = DUEL_CONFIG.world
 
@@ -68,28 +68,91 @@ export interface DifficultySpec {
   strafeSpeed: number
   quality: [number, number]
   maxHp: number
+  style: BotStyle
 }
+
+/** How a bot likes to fight — so each opponent feels different (still the same rules). */
+export interface BotStyle {
+  /** Shown on the lobby card, e.g. "Xả đạn". */
+  title: string
+  /** × chance to pick a weapon by how it's used. */
+  use: Partial<Record<UseMode, number>>
+  /** Eats when below this share of its HP. */
+  eatBelow: number
+  /** Chance to raise a shield with nothing flying at it. */
+  idleShield: number
+  /** Under attack, goes for a shield that reflects if it has one. */
+  prefersReflect: boolean
+  /** Speech bubbles (flavour only). */
+  quips: Record<QuipMoment, string[]>
+}
+
+export type QuipMoment = 'start' | 'hurt' | 'low' | 'win' | 'lose' | 'perfect'
 
 export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   easy: {
     label: 'Dễ', botName: 'Lười Biếng', look: 'sloth', avatar: '🦥',
     thinkMs: [2800, 4200], misdraw: 0.25, react: 0.3, reactDelayMs: 650, aimError: 0.85,
     shieldError: 0.35, handSpeed: 1.6, dodge: 0.1, strafeSpeed: 0.7, quality: [0.3, 0.7], maxHp: 90,
+    style: {
+      title: 'Ăn no rồi tính', use: { throw: 1.4 }, eatBelow: 0.7, idleShield: 0.55, prefersReflect: false,
+      quips: {
+        start: ['Đánh nhẹ thôi nha… tui mới ngủ dậy 🥱', 'Chờ tui ăn xong ổ bánh mì đã…'],
+        hurt: ['Ui da! Nhẹ tay chút!', 'Đang ăn mà cũng đánh 😢'],
+        low: ['Thôi… cho tui xin miếng phở…', 'Hết pin rồi, cho sạc tí 🔋'],
+        win: ['Ủa… tui thắng hả? Đi ngủ tiếp 😴'],
+        lose: ['Tui đi ngủ đây, bye 😴', 'Mai đấu tiếp, giờ ăn đã…'],
+        perfect: ['Hihi, nét này đẹp chưa?'],
+      },
+    },
   },
   normal: {
     label: 'Thường', botName: 'Rô-bốt Cục Súc', look: 'robot', avatar: '🤖',
     thinkMs: [2500, 3600], misdraw: 0.14, react: 0.55, reactDelayMs: 450, aimError: 0.6,
     shieldError: 0.22, handSpeed: 2.4, dodge: 0.25, strafeSpeed: 1.1, quality: [0.45, 0.85], maxHp: 100,
+    style: {
+      title: 'Xả đạn liên tục', use: { gun: 3, bow: 1.6, throw: 1.2 }, eatBelow: 0.45, idleShield: 0.25, prefersReflect: false,
+      quips: {
+        start: ['KHỞI ĐỘNG CHẾ ĐỘ CHIẾN ĐẤU 🤖', 'Đã khoá mục tiêu. Bíp bíp.'],
+        hurt: ['LỖI 404: KHÔNG TÌM THẤY KHIÊN', 'Cảnh báo: hư hại vỏ ngoài!'],
+        low: ['Pin yếu… pin yếu…', 'Đang chuyển sang chế độ… tiết kiệm…'],
+        win: ['Nhiệm vụ hoàn thành. Bíp.', 'Con người: 0 — Rô-bốt: 1'],
+        lose: ['Hệ thống… sập… 💥', 'Cần cập nhật phần mềm…'],
+        perfect: ['Độ chính xác 100%.'],
+      },
+    },
   },
   hard: {
     label: 'Khó', botName: 'Trùm Khu Phố', look: 'boss', avatar: '👹',
     thinkMs: [1700, 2600], misdraw: 0.07, react: 0.75, reactDelayMs: 300, aimError: 0.4,
     shieldError: 0.12, handSpeed: 3.4, dodge: 0.4, strafeSpeed: 1.6, quality: [0.6, 0.95], maxHp: 115,
+    style: {
+      title: 'Đập búa, cào vuốt', use: { slam: 3, slash: 3 }, eatBelow: 0.4, idleShield: 0.4, prefersReflect: false,
+      quips: {
+        start: ['Khu này của tao! 👹', 'Nộp phí bảo kê bằng máu đi!'],
+        hurt: ['Mày dám?!', 'Gãi ngứa hả?'],
+        low: ['Tao… chưa xong đâu!', 'Anh em đâu hết rồi?!'],
+        win: ['Về nhà tập thêm đi nhóc.', 'Khu phố vẫn là của tao 😤'],
+        lose: ['Được… mày được lắm…', 'Tao sẽ quay lại! 👹'],
+        perfect: ['Nhìn cho kỹ nè!'],
+      },
+    },
   },
   nightmare: {
     label: 'Ác Mộng', botName: 'Ác Mộng Mùa Thi', look: 'skull', avatar: '💀',
     thinkMs: [1000, 1600], misdraw: 0.03, react: 0.9, reactDelayMs: 180, aimError: 0.2,
     shieldError: 0.06, handSpeed: 4.5, dodge: 0.55, strafeSpeed: 2.2, quality: [0.75, 1], maxHp: 135,
+    style: {
+      title: 'Triệu hồi & phản đòn', use: { summon: 3, beam: 2 }, eatBelow: 0.35, idleShield: 0.45, prefersReflect: true,
+      quips: {
+        start: ['Mùa thi tới rồi… 💀', 'Ngươi đã ôn bài chưa?'],
+        hurt: ['Câu này… không có trong đề!', 'Hừm, cũng có học bài.'],
+        low: ['Không thể nào… điểm liệt?!', 'Ta sẽ phúc khảo!'],
+        win: ['Rớt rồi. Hẹn kỳ thi lại 💀', 'Điểm 0 tròn trĩnh.'],
+        lose: ['Ngươi… qua môn rồi…', 'Ta sẽ trở lại mùa thi sau…'],
+        perfect: ['Chữ đẹp như in.'],
+      },
+    },
   },
 }
 
@@ -183,13 +246,16 @@ export class BotBrain {
     const ready = this.readyWeapons(state, bot)
     if (ready.length === 0) return
     const threats = this.threats(state, bot)
-    const defense = ready.find((w) => w.category === 'defense')
+    const style = this.spec.style
+    const shields = ready.filter((w) => w.category === 'defense')
+    const reflector = style.prefersReflect ? shields.find((w) => w.shield?.reflect || w.shield?.autoReflect) : undefined
+    const defense = reflector ?? shields[0]
     if (threats.length && defense && random(state) < this.spec.react) {
       this.startDrawing(state, bot, defense.id, this.thinkTime(state, bot, 0.6))
       return
     }
     const food = ready.find((w) => w.category === 'support')
-    if (food && bot.hp < bot.maxHp * 0.45 && random(state) < 0.7) {
+    if (food && bot.hp < bot.maxHp * style.eatBelow && random(state) < 0.7) {
       this.startDrawing(state, bot, food.id, this.thinkTime(state, bot))
       return
     }
@@ -198,12 +264,24 @@ export class BotBrain {
       const greedy = this.difficulty === 'hard' || this.difficulty === 'nightmare' ? 0.55 : 0.2
       const strength = (w: Weapon) => w.projectile?.damage ?? w.ground?.damage ?? (w.beamDps ? w.beamDps * 2 : 10)
       const sorted = offense.slice().sort((a, b) => strength(b) - strength(a))
-      const pick = random(state) < greedy ? sorted[0] : offense[Math.floor(random(state) * offense.length)]
+      const pick = random(state) < greedy ? sorted[0] : this.pickByStyle(state, offense)
       this.startDrawing(state, bot, pick.id, this.thinkTime(state, bot))
       return
     }
-    if (defense && random(state) < 0.4) this.startDrawing(state, bot, defense.id, this.thinkTime(state, bot))
+    if (defense && random(state) < style.idleShield) this.startDrawing(state, bot, defense.id, this.thinkTime(state, bot))
     else this.idleUntil = state.time + 700
+  }
+
+  /** Random pick, weighted towards the weapons this bot likes. */
+  private pickByStyle(state: GameState, options: Weapon[]): Weapon {
+    const weight = (w: Weapon) => this.spec.style.use[w.use] ?? 1
+    const total = options.reduce((s, w) => s + weight(w), 0)
+    let r = random(state) * total
+    for (const w of options) {
+      r -= weight(w)
+      if (r <= 0) return w
+    }
+    return options[options.length - 1]
   }
 
   private moveHandTowards(bot: Fighter, goal: Vec3, dtMs: number, speed: number): Vec3 {

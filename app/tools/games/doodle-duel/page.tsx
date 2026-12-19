@@ -468,8 +468,8 @@ export default function DoodleDuelPage() {
     )
   }
 
-  const modes: { id: BattleMode; avatar: string; name: string; label: string }[] = [
-    ...DIFFICULTY_ORDER.map((d) => ({ id: d, avatar: DIFFICULTIES[d].avatar, name: DIFFICULTIES[d].botName, label: DIFFICULTIES[d].label })),
+  const modes: { id: BattleMode; avatar: string; name: string; label: string; style?: string }[] = [
+    ...DIFFICULTY_ORDER.map((d) => ({ id: d, avatar: DIFFICULTIES[d].avatar, name: DIFFICULTIES[d].botName, label: DIFFICULTIES[d].label, style: DIFFICULTIES[d].style.title })),
     { id: 'practice', avatar: '🎃', name: 'Bù Nhìn Tập Đánh', label: 'Luyện tập' },
   ]
 
@@ -521,6 +521,7 @@ export default function DoodleDuelPage() {
                   <div className="text-3xl">{m.avatar}</div>
                   <div className="mt-1 text-xs font-semibold text-fg">{m.name}</div>
                   <div className={`text-[11px] ${active ? 'text-accent-soft' : 'text-muted'}`}>{m.label}</div>
+                  {m.style && <div className="mt-0.5 text-[10px] italic text-muted">“{m.style}”</div>}
                 </button>
               )
             })}

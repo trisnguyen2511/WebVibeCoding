@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 11,
+    date: '2026-12-20',
+    title: 'Mỗi đối thủ một tính cách',
+    emoji: '💬',
+    items: [
+      '🦥 Lười Biếng "ăn no rồi tính" — hơi xước là lôi bánh mì ra ăn, hay giơ khiên.',
+      '🤖 Rô-bốt Cục Súc "xả đạn" — mê súng nước và cung. 👹 Trùm Khu Phố mê búa sấm và vuốt sói.',
+      '💀 Ác Mộng Mùa Thi "triệu hồi & phản đòn" — bị ném là giơ chảo / gương dội lại, khoái thả rồng.',
+      'Đối thủ biết nói: mở màn, bị đánh đau, sắp thua, thắng/thua đều có câu riêng 💬.',
+    ],
+  },
+  {
     version: 10,
     date: '2026-12-20',
     title: '3 đấu trường mới',

@@ -9,7 +9,7 @@
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { angleDiff, cameraAngles, CameraAngles } from '@/lib/games/doodle-duel/ar-view'
-import { BotBrain, DIFFICULTIES, Difficulty } from '@/lib/games/doodle-duel/bot'
+import { BotBrain, DIFFICULTIES, Difficulty, QuipMoment } from '@/lib/games/doodle-duel/bot'
 import { screenToWorld, worldToScreen } from '@/lib/games/doodle-duel/camera-model'
 import {
   GameEvent,
@@ -347,6 +347,23 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   /** What the player did this match, for the profile / achievements. */
   const matchLogRef = useRef({ startedAt: 0, perfects: 0, bestCombo: 0, weapons: [] as string[], eats: 0, recorded: false })
   const [unlocks, setUnlocks] = useState<Achievement[]>([])
+  // The bot's speech bubble (flavour; bot matches only).
+  const [quip, setQuip] = useState<{ text: string; key: number } | null>(null)
+  const quipRef = useRef({ lastAt: -1e9, lowSaid: false })
+  const botQuips = !net && settings.mode !== 'practice' ? DIFFICULTIES[settings.mode as Difficulty].style.quips : null
+  const say = useCallback(
+    (moment: QuipMoment, chance = 1, force = false) => {
+      if (!botQuips || Math.random() > chance) return
+      const now = performance.now()
+      if (!force && now - quipRef.current.lastAt < 4000) return
+      quipRef.current.lastAt = now
+      const lines = botQuips[moment]
+      const key = now
+      setQuip({ text: lines[Math.floor(Math.random() * lines.length)], key })
+      window.setTimeout(() => setQuip((q) => (q?.key === key ? null : q)), 2800)
+    },
+    [botQuips]
+  )
   const [netStatus, setNetStatus] = useState<LinkStatus | null>(net ? net.link.status : null)
   const [rivalWantsRematch, setRivalWantsRematch] = useState(false)
   const [askedRematch, setAskedRematch] = useState(false)
@@ -462,6 +479,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     setResult(null)
     matchLogRef.current = { startedAt: 0, perfects: 0, bestCombo: 0, weapons: [], eats: 0, recorded: false }
     setUnlocks([])
+    quipRef.current = { lastAt: -1e9, lowSaid: false }
+    setQuip(null)
     if (settings.notice) pushToast(settings.notice, 'info')
     if (tower) setBanner({ emoji: '🗼', text: tower.title, key: performance.now() })
     if (daily) setBanner({ emoji: '📅', text: daily.title, key: performance.now() })
@@ -574,6 +593,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       switch (e.type) {
         case 'fight-start':
           matchLogRef.current.startedAt = rt.state.time
+          window.setTimeout(() => say('start', 1, true), 700)
           sfx.countdown(true)
           setBanner({ emoji: '⚔️', text: 'CHIẾN THÔI!', key: now })
           break
@@ -591,7 +611,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             }
           } else if (opp) {
             spawnBurst(rt, opp.hand, '#C4B5FD', now, { count: 16, speed: 1.5 })
-            if (e.perfect) floatAt('✨ Hoàn hảo', add(oppHead, v3(0, 0.5, 0)), '#FDE047', 18)
+            if (e.perfect) {
+              floatAt('✨ Hoàn hảo', add(oppHead, v3(0, 0.5, 0)), '#FDE047', 18)
+              say('perfect', 0.4)
+            }
           }
           break
         case 'combo':
@@ -631,6 +654,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             spawnBurst(rt, e.pos, WEAPON_COLOR[e.weaponId] ?? '#A78BFA', now, { count: 26, speed: 3.5 })
             floatAt(`-${e.damage}`, add(e.pos, v3(0, 0.4, 0)), '#FDE047', 40)
             if (e.status) floatAt(STATUS_LABEL[e.status] ?? '', add(oppHead, v3(0, 0.4, 0)), '#FAFAFA', 20)
+            if (opp && opp.hp > 0 && opp.hp < opp.maxHp * 0.3 && !quipRef.current.lowSaid) {
+              quipRef.current.lowSaid = true
+              say('low', 1, true)
+            } else if (e.damage >= 12) say('hurt', 0.35)
           }
           break
         case 'blocked':
@@ -756,6 +783,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         }
         case 'game-over': {
           const won = e.winnerTeam === 0
+          say(won ? 'lose' : 'win', 1, true)
           const log = matchLogRef.current
           if (!log.recorded && me) {
             log.recorded = true
@@ -795,7 +823,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
       }
     }
-  }, [floatAt, pushToast, glove.ink, net, tower, daily, settings.mode])
+  }, [floatAt, pushToast, glove.ink, net, tower, daily, settings.mode, say])
 
   // ── a finished drawing → recognise → weapon in hand ────────
   const finishDrawing = useCallback((points: StrokePoint[], now: number) => {
@@ -1494,6 +1522,16 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           </div>
 
           {/* ── Banner ── */}
+          {quip && !result && (
+            <div key={quip.key} className="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-6" style={{ top: 'calc(max(12px, env(safe-area-inset-top)) + 152px)' }}>
+              <div className="relative max-w-[85%] animate-pop-in rounded-2xl bg-[#FAFAFA] px-3 py-1.5 text-center text-xs font-semibold text-[#08080E] shadow-lg">
+                <span className="absolute -bottom-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 bg-[#FAFAFA]" />
+                <span className="relative">
+                  {hud?.opp.avatar} {quip.text}
+                </span>
+              </div>
+            </div>
+          )}
           {banner && (
             <div key={banner.key} className="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-4" style={{ top: 'calc(max(12px, env(safe-area-inset-top)) + 100px)' }}>
               <div
