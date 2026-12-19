@@ -110,6 +110,9 @@ export const DUEL_CONFIG = {
   },
 
   /** Phở: heal this much every `everyMs` while "regen" lasts. */
+  /** Ướt sũng: drawing cooldown × this. Cay xé lưỡi: damage dealt × this. */
+  soakedCooldown: 1.5,
+  spicyDamage: 1.3,
   regen: {
     perTick: 2,
     everyMs: 500,

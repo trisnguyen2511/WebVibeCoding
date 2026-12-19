@@ -748,6 +748,176 @@ function Pellet({ color }: { color: string }) {
   )
 }
 
+/** A wobbling water balloon with a knot. */
+function WaterBalloon() {
+  const ref = useRef<THREE.Mesh>(null)
+  useFrame(({ clock }) => {
+    const m = ref.current
+    if (!m) return
+    const t = clock.elapsedTime * 7
+    m.scale.set(1 + Math.sin(t) * 0.06, 1.1 - Math.sin(t) * 0.06, 1 + Math.cos(t) * 0.05)
+  })
+  return (
+    <group>
+      <mesh ref={ref}>
+        <sphereGeometry args={[0.075, 24, 18]} />
+        <meshPhysicalMaterial color="#38BDF8" roughness={0.05} metalness={0} transmission={0.5} thickness={0.05} clearcoat={1} transparent opacity={0.85} />
+      </mesh>
+      <mesh position={[0, -0.085, 0]}>
+        <coneGeometry args={[0.014, 0.025, 8]} />
+        <Mat color="#0EA5E9" rough={0.4} />
+      </mesh>
+      <mesh position={[-0.025, 0.03, 0.06]}>
+        <sphereGeometry args={[0.012, 8, 6]} />
+        <meshBasicMaterial color="#FFFFFF" transparent opacity={0.8} />
+      </mesh>
+    </group>
+  )
+}
+
+/** Where the slingshot's band is tied, in the fork's own frame. */
+export const SLING_SCALE = 1.1
+export const SLING_TIPS: [number, number, number][] = [
+  [-0.05 * SLING_SCALE, 0.058 * SLING_SCALE, 0],
+  [0.05 * SLING_SCALE, 0.058 * SLING_SCALE, 0],
+]
+
+/** Just the wooden Y-fork (the band is drawn separately while you pull it). */
+export function SlingshotFork() {
+  return (
+    <group scale={SLING_SCALE}>
+      <mesh position={[0, -0.06, 0]}>
+        <cylinderGeometry args={[0.012, 0.014, 0.11, 8]} />
+        <Mat color="#92400E" rough={0.8} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 0.028, 0.025, 0]} rotation={[0, 0, -s * 0.5]}>
+          <cylinderGeometry args={[0.01, 0.012, 0.075, 8]} />
+          <Mat color="#A16207" rough={0.8} />
+        </mesh>
+      ))}
+    </group>
+  )
+}
+
+/** Y-shaped wooden slingshot with a rubber band. */
+function Slingshot() {
+  return (
+    <group>
+      <mesh position={[0, -0.06, 0]}>
+        <cylinderGeometry args={[0.012, 0.014, 0.11, 8]} />
+        <Mat color="#92400E" rough={0.8} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 0.028, 0.025, 0]} rotation={[0, 0, -s * 0.5]}>
+          <cylinderGeometry args={[0.01, 0.012, 0.075, 8]} />
+          <Mat color="#A16207" rough={0.8} />
+        </mesh>
+      ))}
+      <mesh position={[0, 0.055, 0.006]}>
+        <boxGeometry args={[0.09, 0.006, 0.006]} />
+        <Mat color="#DC2626" rough={0.5} />
+      </mesh>
+      <mesh position={[0, 0.055, 0.012]}>
+        <sphereGeometry args={[0.012, 8, 6]} />
+        <Mat color="#A8A29E" rough={0.9} />
+      </mesh>
+    </group>
+  )
+}
+
+function Pebble() {
+  return (
+    <mesh scale={[1, 0.8, 0.9]}>
+      <icosahedronGeometry args={[0.035, 0]} />
+      <meshStandardMaterial color="#A8A29E" roughness={0.9} flatShading emissive="#FDE047" emissiveIntensity={0.25} />
+    </mesh>
+  )
+}
+
+/** Horseshoe magnet held up like a shield, crackling at the poles. */
+function Magnet({ r, ghost }: { r: number; ghost?: boolean }) {
+  const field = useRef<THREE.Mesh>(null)
+  useFrame(({ clock }) => {
+    if (field.current) field.current.rotation.z = clock.elapsedTime * 2
+  })
+  const op = ghost ? 0.7 : 1
+  // In your own view the glove hides the middle: lift the magnet above your fingers.
+  return (
+    <group position={[0, ghost ? r * 0.8 : 0, 0]}>
+      <mesh rotation={[0, 0, Math.PI]}>
+        <torusGeometry args={[r, r * 0.26, 12, 32, Math.PI]} />
+        <meshStandardMaterial color="#DC2626" roughness={0.35} metalness={0.3} transparent={ghost} opacity={op} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <group key={s}>
+          <mesh position={[s * r, r * 0.3, 0]}>
+            <cylinderGeometry args={[r * 0.26, r * 0.26, r * 0.6, 16]} />
+            <meshStandardMaterial color="#DC2626" roughness={0.35} metalness={0.3} transparent={ghost} opacity={op} />
+          </mesh>
+          <mesh position={[s * r, r * 0.72, 0]}>
+            <cylinderGeometry args={[r * 0.26, r * 0.26, r * 0.26, 16]} />
+            <meshStandardMaterial color="#E5E7EB" roughness={0.2} metalness={1} transparent={ghost} opacity={op} />
+          </mesh>
+        </group>
+      ))}
+      <mesh ref={field} position={[0, r * 0.45, 0]}>
+        <torusGeometry args={[r * 1.35, r * 0.03, 6, 40]} />
+        <Glow color="#F87171" intensity={2.4} opacity={ghost ? 0.25 : 0.6} />
+      </mesh>
+    </group>
+  )
+}
+
+/** A clay pot of bubbling red tom-yum with chillies. */
+function LauThai() {
+  const bubbles = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    bubbles.current?.children.forEach((c, i) => {
+      const t = (clock.elapsedTime * 0.9 + i / 4) % 1
+      c.position.y = 0.035 + t * 0.09
+      const m = (c as THREE.Mesh).material as THREE.MeshBasicMaterial
+      m.opacity = 0.5 * (1 - t)
+    })
+  })
+  return (
+    <group>
+      <mesh>
+        <cylinderGeometry args={[0.085, 0.07, 0.07, 24, 1, true]} />
+        <meshStandardMaterial color="#78350F" roughness={0.7} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[0, -0.035, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.07, 24]} />
+        <Mat color="#78350F" />
+      </mesh>
+      <mesh position={[0, 0.025, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.08, 24]} />
+        <Glow color="#EF4444" intensity={0.9} />
+      </mesh>
+      {[0, 1, 2].map((i) => (
+        <mesh key={i} position={[Math.cos(i * 2.2) * 0.04, 0.03, Math.sin(i * 2.2) * 0.04]} rotation={[0, i, Math.PI / 2]}>
+          <capsuleGeometry args={[0.007, 0.03, 4, 8]} />
+          <Mat color={i === 1 ? '#16A34A' : '#DC2626'} rough={0.4} />
+        </mesh>
+      ))}
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 0.092, 0.015, 0]} rotation={[0, 0, Math.PI / 2]}>
+          <torusGeometry args={[0.014, 0.004, 6, 12]} />
+          <Mat color="#451A03" />
+        </mesh>
+      ))}
+      <group ref={bubbles}>
+        {[0, 1, 2, 3].map((i) => (
+          <mesh key={i} position={[Math.cos(i * 1.7) * 0.03, 0.04, Math.sin(i * 1.7) * 0.03]}>
+            <sphereGeometry args={[0.014, 8, 6]} />
+            <meshBasicMaterial color="#FECACA" transparent opacity={0.4} depthWrite={false} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  )
+}
+
 export type ModelVariant = 'held' | 'flying'
 
 interface WeaponModelProps {
@@ -809,6 +979,20 @@ export function WeaponModel({ weaponId, variant = 'held', shieldRadius = 0.17, l
       return <MilkTea />
     case 'paper-dragon':
       return variant === 'flying' ? <Pellet color="#FB923C" /> : <PaperDragon />
+    case 'water-balloon':
+      return <WaterBalloon />
+    case 'slingshot':
+      return variant === 'flying' ? (
+        <Pebble />
+      ) : (
+        <group scale={1.8} position={[0, 0.07, 0]}>
+          <Slingshot />
+        </group>
+      )
+    case 'magnet':
+      return <Magnet r={shieldRadius} ghost={ghost} />
+    case 'lau-thai':
+      return <LauThai />
     default:
       return <Pellet color="#A78BFA" />
   }
@@ -832,4 +1016,8 @@ export const WEAPON_COLOR: Record<string, string> = {
   'mam-tom': '#A3E635',
   'magic-mirror': '#7DD3FC',
   hornets: '#FACC15',
+  'water-balloon': '#38BDF8',
+  slingshot: '#E5E7EB',
+  magnet: '#F87171',
+  'lau-thai': '#EF4444',
 }

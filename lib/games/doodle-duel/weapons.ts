@@ -21,7 +21,7 @@ export type UseMode =
   | 'eat' // bring it to your mouth (bottom of the screen) and hold
   | 'summon' // grab and release → a creature flies over and fights
 
-export type StatusId = 'stun' | 'stink' | 'haste' | 'regen'
+export type StatusId = 'stun' | 'stink' | 'haste' | 'regen' | 'soaked' | 'spicy'
 
 export interface StatusOnHit {
   id: StatusId
@@ -45,6 +45,8 @@ export interface ProjectileSpec {
   split?: { afterMs: number; count: number; damage: number; speed: number; spread: number }
   /** Boomerang: if it misses, it flies back into your hand. */
   returns?: boolean
+  /** Goes through a shield once (using up one of its hits), keeping this share of its damage. */
+  pierce?: number
 }
 
 export interface ShieldSpec {
@@ -56,6 +58,8 @@ export interface ShieldSpec {
   reflect?: boolean
   /** Sends every flying attack back by itself (no swing needed). */
   autoReflect?: boolean
+  /** Magnet: a thrown item that hits it sticks — and is now in YOUR hand to throw back. */
+  catch?: boolean
 }
 
 export interface Weapon {
@@ -150,6 +154,16 @@ export const WEAPONS: Weapon[] = [
     howTo: 'Ném gà — trúng thì… hên xui',
     projectile: { damage: 14, speed: 12, gravity: 0.35, radius: 0.22, chaos: true },
   },
+  {
+    id: 'water-balloon', name: 'Bóng Nước', emoji: '🎈', glyph: 'circle', category: 'attack', use: 'throw', weight: 6,
+    howTo: 'Ném bóng nước — trúng là đối thủ ướt sũng, vẽ chậm hẳn 6 giây',
+    projectile: { damage: 7, speed: 13, gravity: 0.4, radius: 0.24, onHit: { id: 'soaked', durationMs: 6000 } },
+  },
+  {
+    id: 'slingshot', name: 'Ná Thun', emoji: '🪀', glyph: 'v', category: 'attack', use: 'bow', weight: 6,
+    howTo: 'Kéo ná như kéo cung — viên sỏi xuyên qua khiên (khiên mất 1 lần đỡ)',
+    projectile: { damage: 15, speed: 32, gravity: 0.2, radius: 0.08, pierce: 0.6 },
+  },
 
   // ── Defense ───────────────────────────────────────────────
   {
@@ -172,6 +186,11 @@ export const WEAPONS: Weapon[] = [
     howTo: 'Ô to — che được nhiều, nhưng chỉ 2 lần',
     shield: { durationMs: 6000, radius: 0.24, charges: 2 },
   },
+  {
+    id: 'magnet', name: 'Nam Châm', emoji: '🧲', glyph: 'heart', category: 'defense', use: 'shield', weight: 5,
+    howTo: 'Hút dính đồ bị ném tới — món đó nằm luôn trong tay bạn, ném trả!',
+    shield: { durationMs: 6000, radius: 0.16, charges: 1, catch: true },
+  },
 
   // ── Support ───────────────────────────────────────────────
   {
@@ -189,6 +208,11 @@ export const WEAPONS: Weapon[] = [
     id: 'pho-bo', name: 'Phở Bò Tái Nạm', emoji: '🍜', glyph: 'w', category: 'support', use: 'eat', weight: 5,
     howTo: 'Húp phở — hồi máu từ từ trong 5 giây',
     heal: 6, status: { id: 'regen', durationMs: 5000 },
+  },
+  {
+    id: 'lau-thai', name: 'Lẩu Thái Cay', emoji: '🌶️', glyph: 'spiral', category: 'support', use: 'eat', weight: 5,
+    howTo: 'Húp lẩu cay — hồi chút máu, 7 giây sau đánh đau hơn 30%',
+    heal: 5, status: { id: 'spicy', durationMs: 7000 },
   },
 
   // ── Summon ────────────────────────────────────────────────
