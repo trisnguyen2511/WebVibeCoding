@@ -1,4 +1,4 @@
-import { BOSSES, BOSS_BY_ID, BOSS_OFF_DECK, BossId, bossRules, isBossId, parseBossRecords, recordBoss } from '@/lib/games/doodle-duel/boss'
+import { BOSSES, BOSS_BY_ID, BOSS_OFF_DECK, BossId, bossRules, isBossId, nightmareBoss, nightmareUnlocked, parseBossRecords, recordBoss } from '@/lib/games/doodle-duel/boss'
 import { COUNTDOWN_MS, DEFAULT_MODS, GameEvent, GameState, createGame, getFighter, hasStatus, step } from '@/lib/games/doodle-duel/engine'
 import { WEAPONS, fusionOf } from '@/lib/games/doodle-duel/weapons'
 import { BotBrain } from '@/lib/games/doodle-duel/bot'
@@ -129,7 +129,12 @@ describe('doodle-duel bosses', () => {
     let r = recordBoss({}, 'landlady', false, 50000, 1)
     r = recordBoss(r, 'landlady', true, 70000, 2)
     r = recordBoss(r, 'landlady', true, 60000, 2)
-    expect(r.landlady).toEqual({ tries: 3, wins: 2, bestMs: 60000, bestPhase: 2 })
+    expect(r.landlady).toEqual({ tries: 3, wins: 2, bestMs: 60000, bestPhase: 2, nmWins: 0 })
+    r = recordBoss(r, 'landlady', true, 90000, 2, true)
+    r = recordBoss(r, 'landlady', false, 20000, 0, true)
+    expect(r.landlady).toEqual({ tries: 5, wins: 3, bestMs: 60000, bestPhase: 2, nmWins: 1 })
+    // Old saves without nmWins read as 0.
+    expect(parseBossRecords('{"proctor":{"tries":2,"wins":1,"bestMs":5000,"bestPhase":2}}').proctor?.nmWins).toBe(0)
     expect(parseBossRecords(JSON.stringify(r))).toEqual(r)
     expect(parseBossRecords('{"nope":{"tries":1}}')).toEqual({})
     expect(parseBossRecords('bad')).toEqual({})
@@ -191,5 +196,21 @@ describe('boss flavour', () => {
     }
     expect(lanterns).toBeGreaterThan(0)
     expect(rabbits).toBeGreaterThan(0)
+  })
+
+  it('😈 Ác Mộng: one brain smarter in every phase, a bit more HP, same id; opens after a normal win', () => {
+    for (const b of BOSSES) {
+      const nm = nightmareBoss(b)
+      expect(nm.id).toBe(b.id)
+      expect(nm.maxHp).toBeGreaterThan(b.maxHp)
+      nm.phases.forEach((p, i) => {
+        const order = ['easy', 'normal', 'hard', 'nightmare']
+        expect(order.indexOf(p.brain)).toBe(Math.min(3, order.indexOf(b.phases[i].brain) + 1))
+        expect(p.deck).toEqual(b.phases[i].deck)
+      })
+    }
+    expect(nightmareUnlocked({}, 'landlady')).toBe(false)
+    expect(nightmareUnlocked(recordBoss({}, 'landlady', false, 1000, 1), 'landlady')).toBe(false)
+    expect(nightmareUnlocked(recordBoss({}, 'landlady', true, 1000, 2), 'landlady')).toBe(true)
   })
 })

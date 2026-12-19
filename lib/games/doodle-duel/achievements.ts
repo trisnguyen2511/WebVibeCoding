@@ -1,6 +1,7 @@
 // Player profile + achievements, kept on the phone (localStorage). Pure: the
 // UI passes a match summary in and gets the new profile and what unlocked.
 
+import { BOSSES } from './boss'
 import { FUSIONS, WEAPONS } from './weapons'
 
 export type MatchMode = 'easy' | 'normal' | 'hard' | 'nightmare' | 'practice' | 'online' | 'tower' | 'daily' | 'boss'
@@ -29,6 +30,8 @@ export interface MatchSummary {
   rankPoints?: number
   /** Đấu Trùm: which boss this was. */
   bossId?: string
+  /** 😈 Ác Mộng version of the boss. */
+  bossNightmare?: boolean
   /** Hợp Thể: weapons fused this match. */
   fusions?: number
   /** Nhiệm vụ: quests finished ever, after this match. */
@@ -71,10 +74,12 @@ export interface Profile {
   /** Best stars in Tập Đỡ Đòn / Tập Bắn Bia. */
   drillStars: number
   aimStars: number
+  /** Bosses beaten in 😈 Ác Mộng. */
+  nightmareBosses: string[]
 }
 
 export function emptyProfile(): Profile {
-  return { v: 1, matches: 0, wins: 0, perfects: 0, reflects: 0, blocks: 0, eats: 0, damage: 0, bestCombo: 0, weapons: {}, winsBy: {}, unlocked: [], fastestWinMs: null, bestRank: 0, bossesBeaten: [], fusions: 0, questsDone: 0, gifts: 0, drillStars: 0, aimStars: 0 }
+  return { v: 1, matches: 0, wins: 0, perfects: 0, reflects: 0, blocks: 0, eats: 0, damage: 0, bestCombo: 0, weapons: {}, winsBy: {}, unlocked: [], fastestWinMs: null, bestRank: 0, bossesBeaten: [], fusions: 0, questsDone: 0, gifts: 0, drillStars: 0, aimStars: 0, nightmareBosses: [] }
 }
 
 export const PROFILE_KEY = 'doodle-duel-profile-v1'
@@ -84,7 +89,7 @@ export function parseProfile(raw: string | null): Profile {
   try {
     const p = JSON.parse(raw) as Partial<Profile>
     if (p.v !== 1) return emptyProfile()
-    return { ...emptyProfile(), ...p, weapons: { ...(p.weapons ?? {}) }, winsBy: { ...(p.winsBy ?? {}) }, unlocked: [...(p.unlocked ?? [])], bossesBeaten: [...(p.bossesBeaten ?? [])] }
+    return { ...emptyProfile(), ...p, weapons: { ...(p.weapons ?? {}) }, winsBy: { ...(p.winsBy ?? {}) }, unlocked: [...(p.unlocked ?? [])], bossesBeaten: [...(p.bossesBeaten ?? [])], nightmareBosses: [...(p.nightmareBosses ?? [])] }
   } catch {
     return emptyProfile()
   }
@@ -143,6 +148,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'noel-win', name: 'Giáng Sinh An Lành', emoji: '🎄', desc: 'Thắng 1 trận ở Đêm Noel → mở Găng Băng Giá', progress: (_, m) => [realWin(m) && m?.arena === 'noel' ? 1 : 0, 1] },
   { id: 'drill-3', name: 'Thành Đồng Vách Sắt', emoji: '🛡️', desc: 'Đạt ⭐⭐⭐ ở Tập Đỡ Đòn', progress: (p) => [p.drillStars, 3] },
   { id: 'aim-3', name: 'Bách Phát Bách Trúng', emoji: '🎯', desc: 'Đạt ⭐⭐⭐ ở Tập Bắn Bia', progress: (p) => [p.aimStars, 3] },
+  { id: 'boss-nm-1', name: 'Ác Mộng Của Trùm', emoji: '😈', desc: 'Hạ 1 trùm ở chế độ Ác Mộng', progress: (p) => [Math.min(p.nightmareBosses.length, 1), 1] },
+  { id: 'boss-nm-all', name: 'Không Ai Cản Nổi', emoji: '🌋', desc: `Hạ cả ${BOSSES.length} trùm ở chế độ Ác Mộng`, progress: (p) => [p.nightmareBosses.filter((id) => BOSSES.some((b) => b.id === id)).length, BOSSES.length] },
   { id: 'damage-5k', name: 'Máy Xay Sát Thương', emoji: '💥', desc: 'Gây tổng 5.000 sát thương', progress: (p) => [p.damage, 5000] },
 ]
 
@@ -150,7 +157,7 @@ export const ACHIEVEMENT_BY_ID: Record<string, Achievement> = Object.fromEntries
 
 /** Add a finished match to the profile. Returns the new profile and the achievements unlocked by it. */
 export function recordMatch(prev: Profile, m: MatchSummary): { profile: Profile; unlocked: Achievement[] } {
-  const p: Profile = { ...prev, weapons: { ...prev.weapons }, winsBy: { ...prev.winsBy }, unlocked: [...prev.unlocked], bossesBeaten: [...prev.bossesBeaten] }
+  const p: Profile = { ...prev, weapons: { ...prev.weapons }, winsBy: { ...prev.winsBy }, unlocked: [...prev.unlocked], bossesBeaten: [...prev.bossesBeaten], nightmareBosses: [...prev.nightmareBosses] }
   p.matches++
   const counts = m.mode !== 'practice'
   if (m.won && counts) {
@@ -166,6 +173,7 @@ export function recordMatch(prev: Profile, m: MatchSummary): { profile: Profile;
   p.bestCombo = Math.max(p.bestCombo, m.bestCombo)
   if (m.rankPoints !== undefined) p.bestRank = Math.max(p.bestRank, m.rankPoints)
   if (m.won && m.bossId && !p.bossesBeaten.includes(m.bossId)) p.bossesBeaten.push(m.bossId)
+  if (m.won && m.bossId && m.bossNightmare && !p.nightmareBosses.includes(m.bossId)) p.nightmareBosses.push(m.bossId)
   p.fusions += m.fusions ?? 0
   p.gifts += m.gifts ?? 0
   p.drillStars = Math.max(p.drillStars, m.drillStars ?? 0)

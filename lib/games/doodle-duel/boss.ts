@@ -410,6 +410,32 @@ export function bossRules(b: BossSpec): BossPhaseRule[] {
   return b.phases.map((p) => ({ below: p.below, title: p.title, mods: p.mods, deck: fullDeck(p.deck), heal: p.heal, status: p.status }))
 }
 
+// ── 😈 Ác Mộng: a harder take on a boss you've already beaten ──
+
+/**
+ * Tuning for the nightmare version of every boss. The smarter brain alone takes
+ * a nightmare-level bot from ~80-95% wins down to ~15-50% (see docs), so the
+ * numbers only get a light touch.
+ */
+export const BOSS_NIGHTMARE = { hp: 1.1 }
+
+const HARDER: Record<Difficulty, Difficulty> = { easy: 'normal', normal: 'hard', hard: 'nightmare', nightmare: 'nightmare' }
+
+/** The same boss, one brain smarter in every phase and a bit tougher. */
+export function nightmareBoss(b: BossSpec): BossSpec {
+  return {
+    ...b,
+    name: `${b.name} 😈`,
+    maxHp: Math.round(b.maxHp * BOSS_NIGHTMARE.hp),
+    phases: b.phases.map((p) => ({ ...p, brain: HARDER[p.brain] })),
+  }
+}
+
+/** Nightmare mode opens once you've beaten that boss normally. */
+export function nightmareUnlocked(recs: BossRecords, id: BossId): boolean {
+  return (recs[id]?.wins ?? 0) > 0
+}
+
 // ── records (localStorage in the UI) ──────────────────────────
 
 export const BOSS_KEY = 'doodle-duel-boss-v1'
@@ -420,6 +446,8 @@ export interface BossRecord {
   bestMs: number | null
   /** Furthest phase reached (0-based), even when you lost. */
   bestPhase: number
+  /** 😈 Ác Mộng wins. */
+  nmWins: number
 }
 
 export type BossRecords = Partial<Record<BossId, BossRecord>>
@@ -434,7 +462,7 @@ export function parseBossRecords(raw: string | null): BossRecords {
       if (!isBossId(k) || !v || typeof v !== 'object') continue
       const r = v as Record<string, unknown>
       const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.floor(x) : 0)
-      out[k] = { tries: n(r.tries), wins: n(r.wins), bestMs: typeof r.bestMs === 'number' && r.bestMs > 0 ? r.bestMs : null, bestPhase: n(r.bestPhase) }
+      out[k] = { tries: n(r.tries), wins: n(r.wins), bestMs: typeof r.bestMs === 'number' && r.bestMs > 0 ? r.bestMs : null, bestPhase: n(r.bestPhase), nmWins: n(r.nmWins) }
     }
     return out
   } catch {
@@ -442,8 +470,8 @@ export function parseBossRecords(raw: string | null): BossRecords {
   }
 }
 
-export function recordBoss(recs: BossRecords, id: BossId, won: boolean, durationMs: number, phase: number): BossRecords {
-  const prev = recs[id] ?? { tries: 0, wins: 0, bestMs: null, bestPhase: 0 }
+export function recordBoss(recs: BossRecords, id: BossId, won: boolean, durationMs: number, phase: number, nightmare = false): BossRecords {
+  const prev = recs[id] ?? { tries: 0, wins: 0, bestMs: null, bestPhase: 0, nmWins: 0 }
   return {
     ...recs,
     [id]: {
@@ -451,6 +479,7 @@ export function recordBoss(recs: BossRecords, id: BossId, won: boolean, duration
       wins: prev.wins + (won ? 1 : 0),
       bestMs: won ? (prev.bestMs === null ? durationMs : Math.min(prev.bestMs, durationMs)) : prev.bestMs,
       bestPhase: Math.max(prev.bestPhase, phase),
+      nmWins: prev.nmWins + (won && nightmare ? 1 : 0),
     },
   }
 }

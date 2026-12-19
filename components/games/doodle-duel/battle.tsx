@@ -214,6 +214,8 @@ export interface DrillSession {
 /** Đấu Trùm: which boss, and where to report the result (phase = furthest phase reached, 0-based). */
 export interface BossMatchSession {
   spec: BossSpec
+  /** 😈 Ác Mộng: `spec` is already the harder version; this only marks it for the profile. */
+  nightmare?: boolean
   onFinish: (won: boolean, durationMs: number, phase: number) => void
   /** Đại Chiến Trùm: one fight of a run through every boss. */
   rush?: {
@@ -1297,6 +1299,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 rushCleared: !!boss?.rush && won && boss.rush.stage + 1 >= boss.rush.stages,
                 rankPoints,
                 bossId: boss?.spec.id,
+                bossNightmare: !!boss?.nightmare,
               })
               window.localStorage.setItem(PROFILE_KEY, JSON.stringify(profile))
               setUnlocks(unlocked)
