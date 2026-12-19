@@ -12,6 +12,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 33,
+    date: '2026-12-20',
+    title: 'Đấu trường mới: 🏫 Sân Trường Giờ Ra Chơi',
+    emoji: '🏫',
+    items: [
+      'Sân xi măng trước dãy lớp học vàng mái ngói đỏ với bảng "TRƯỜNG VẼ PHÉP", cây phượng nở đỏ rực rơi cánh hoa, trống trường, ghế đá và tấm bảng đen vẽ sẵn các nét phép.',
+      'Nhạc nền riêng "Giờ ra chơi" — nhịp nhanh, vui tươi.',
+    ],
+  },
+  {
     version: 32,
     date: '2026-12-20',
     title: '📈 Bảng tổng kết trận',
