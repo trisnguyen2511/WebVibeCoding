@@ -46,4 +46,5 @@ public/workbox-*.js
 public/worker-*.js
 .claude/*
 !.claude/skills
+!.claude/rules
 **/__pycache__/
