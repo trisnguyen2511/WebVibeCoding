@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 40,
+    date: '2026-12-20',
+    title: '📖 Sổ tay sưu tầm',
+    emoji: '📖',
+    items: [
+      'Kho vũ khí ở sảnh giờ đếm bạn đã vẽ mỗi món bao nhiêu lần (×12…); món chưa vẽ lần nào sẽ mờ đi.',
+      'Công thức Hợp Thể chưa khám phá hiện ❓ ??? — chỉ ghi gợi ý "cầm món A, vẽ món B". Hợp thể xong mới lộ tên và chỉ số.',
+      'Thành tựu mới 📖 Bậc Thầy Hợp Thể: mở đủ mọi công thức.',
+    ],
+  },
+  {
     version: 39,
     date: '2026-12-20',
     title: '⚗️ Hợp Thể Tết: Mèo Phát Lộc & Pháo Lì Xì',
