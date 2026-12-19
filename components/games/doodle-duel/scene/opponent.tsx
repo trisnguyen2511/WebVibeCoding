@@ -33,9 +33,41 @@ const LOOKS: Record<OpponentLook, LookSpec> = {
   dragon: { robe: '#dc2626', trim: '#facc15', skin: '#ef4444', eyes: new THREE.Color(0.05, 0.05, 0.05) },
   alchemist: { robe: '#065f46', trim: '#a3e635', skin: '#d6b48c', eyes: new THREE.Color(0.6, 3, 0.8) },
   snowqueen: { robe: '#0c4a6e', trim: '#a5f3fc', skin: '#e0f2fe', eyes: new THREE.Color(0.5, 2.4, 3.2) },
+  taoquan: { robe: '#b91c1c', trim: '#facc15', skin: '#f2c9a0', eyes: new THREE.Color(0.1, 0.08, 0.06) },
 }
 
-const BOSS_LOOKS: OpponentLook[] = ['landlady', 'proctor', 'dragon', 'alchemist', 'snowqueen']
+const BOSS_LOOKS: OpponentLook[] = ['landlady', 'proctor', 'dragon', 'alchemist', 'snowqueen', 'taoquan']
+
+/** Táo Quân's golden carp, circling his head. */
+function TaoCarp() {
+  const ref = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    const g = ref.current
+    if (!g) return
+    const t = clock.elapsedTime * 1.3
+    g.position.set(Math.cos(t) * 0.48, 0.05 + Math.sin(t * 2) * 0.06, Math.sin(t) * 0.3)
+    g.rotation.y = -t
+    g.rotation.z = Math.sin(t * 6) * 0.15
+  })
+  return (
+    <group ref={ref}>
+      <mesh scale={[1, 0.6, 0.45]}>
+        <sphereGeometry args={[0.09, 12, 10]} />
+        <meshStandardMaterial color="#f59e0b" metalness={0.6} roughness={0.3} emissive="#b45309" emissiveIntensity={0.5} />
+      </mesh>
+      <mesh position={[0, 0, -0.11]} rotation={[Math.PI / 2, 0, 0]} scale={[1, 1, 0.3]}>
+        <coneGeometry args={[0.06, 0.08, 4]} />
+        <meshStandardMaterial color="#ef4444" emissive="#dc2626" emissiveIntensity={0.6} />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 0.03, 0.02, 0.07]}>
+          <sphereGeometry args={[0.01, 6, 6]} />
+          <meshBasicMaterial color="#18181b" />
+        </mesh>
+      ))}
+    </group>
+  )
+}
 
 function Head({ look, spec }: { look: OpponentLook; spec: LookSpec }) {
   const eyes = (
@@ -201,6 +233,61 @@ function Head({ look, spec }: { look: OpponentLook; spec: LookSpec }) {
             <coneGeometry args={[0.13, 0.34, 12]} />
             <meshStandardMaterial color="#e4e4e7" roughness={0.95} />
           </mesh>
+        </group>
+      )
+    case 'taoquan':
+      return (
+        <group>
+          <mesh>
+            <sphereGeometry args={[0.27, 20, 16]} />
+            <meshStandardMaterial color={spec.skin} roughness={0.7} />
+          </mesh>
+          {/* Mũ cánh chuồn: black cap with two flat wings sticking out sideways */}
+          <mesh position={[0, 0.19, -0.02]}>
+            <cylinderGeometry args={[0.22, 0.27, 0.2, 20]} />
+            <meshStandardMaterial color="#18181b" roughness={0.5} />
+          </mesh>
+          <mesh position={[0, 0.27, -0.1]}>
+            <cylinderGeometry args={[0.16, 0.2, 0.16, 18]} />
+            <meshStandardMaterial color="#18181b" roughness={0.5} />
+          </mesh>
+          <mesh position={[0, 0.12, 0.02]} rotation={[Math.PI / 2 - 0.15, 0, 0]}>
+            <torusGeometry args={[0.255, 0.018, 6, 28]} />
+            <meshStandardMaterial color={spec.trim} metalness={0.8} roughness={0.25} />
+          </mesh>
+          {[-1, 1].map((s) => (
+            <group key={s} position={[s * 0.36, 0.25, -0.1]} rotation={[0, 0, s * 0.12]}>
+              <mesh>
+                <boxGeometry args={[0.28, 0.1, 0.012]} />
+                <meshStandardMaterial color="#18181b" roughness={0.5} />
+              </mesh>
+              <mesh position={[s * 0.08, 0, 0.008]}>
+                <circleGeometry args={[0.03, 12]} />
+                <meshStandardMaterial color={spec.trim} metalness={0.7} roughness={0.3} />
+              </mesh>
+            </group>
+          ))}
+          {eyes}
+          {/* Rosy cheeks */}
+          {[-1, 1].map((s) => (
+            <mesh key={s} position={[s * 0.17, -0.05, 0.2]} scale={[1, 0.7, 0.4]}>
+              <sphereGeometry args={[0.05, 10, 8]} />
+              <meshStandardMaterial color="#f87171" roughness={0.8} transparent opacity={0.7} />
+            </mesh>
+          ))}
+          {/* Long thin mustache and a little goatee */}
+          {[-1, 1].map((s) => (
+            <mesh key={s} position={[s * 0.1, -0.09, 0.25]} rotation={[0, 0, s * -1.1]}>
+              <cylinderGeometry args={[0.012, 0.004, 0.2, 5]} />
+              <meshStandardMaterial color="#18181b" />
+            </mesh>
+          ))}
+          <mesh position={[0, -0.25, 0.2]} rotation={[Math.PI - 0.4, 0, 0]}>
+            <coneGeometry args={[0.04, 0.16, 8]} />
+            <meshStandardMaterial color="#18181b" roughness={0.9} />
+          </mesh>
+          {/* A golden carp swimming around his head */}
+          <TaoCarp />
         </group>
       )
     case 'snowqueen':
