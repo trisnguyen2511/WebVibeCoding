@@ -12,6 +12,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 18,
+    date: '2026-12-20',
+    title: 'Đấu Trùm: 3 trùm, mỗi trùm 3 giai đoạn',
+    emoji: '👑',
+    items: [
+      '🧹 Bà Chủ Trọ (★★): dép, chảo → tiền điện nước (bóng nước, súng nước, tổ ong) → CÚP NƯỚC! nổi điên tăng tốc.',
+      '📏 Thầy Giám Thị (★★): cung, phi tiêu → ná thun xuyên khiên + nam châm hút đồ → "Hết giờ!" laser và gương phản đòn.',
+      '🐲 Rồng Giấy Tết (★★★): pháo hoa → gọi rồng con → lẩu cay, hút máu khi đánh trúng.',
+      'Thanh máu trùm có vạch chia giai đoạn; qua mỗi vạch trùm hét, đổi bộ bài, vòng lửa dưới chân to dần.',
+      'Thành tựu mới: 👊 Trùm Cũng Phải Gục, 🏮 Dẹp Loạn Khu Phố (hạ cả 3 trùm). Thẻ trùm trên sảnh lưu số lượt, thời gian nhanh nhất và giai đoạn xa nhất.',
+    ],
+  },
+  {
     version: 17,
     date: '2026-12-20',
     title: 'Thành tựu hạng & Găng Vương Miện',

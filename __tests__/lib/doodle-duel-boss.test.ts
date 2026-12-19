@@ -1,0 +1,141 @@
+import { BOSSES, BOSS_BY_ID, BOSS_OFF_DECK, BossId, bossRules, isBossId, parseBossRecords, recordBoss } from '@/lib/games/doodle-duel/boss'
+import { COUNTDOWN_MS, DEFAULT_MODS, GameEvent, GameState, createGame, getFighter, hasStatus, step } from '@/lib/games/doodle-duel/engine'
+import { WEAPONS } from '@/lib/games/doodle-duel/weapons'
+
+const IDS = new Set(WEAPONS.map((w) => w.id))
+
+function bossGame(id: BossId = 'landlady'): GameState {
+  const b = BOSS_BY_ID[id]
+  const s = createGame({ seed: 3, hazardsEnabled: false, boss: { fighterId: 'b', phases: bossRules(b) } }, [
+    { id: 'p', name: 'P', avatar: '', team: 0, isBot: false },
+    { id: 'b', name: b.name, avatar: b.avatar, team: 1, isBot: true, maxHp: b.maxHp },
+  ])
+  step(s, COUNTDOWN_MS)
+  return s
+}
+const boss = (s: GameState) => {
+  const f = getFighter(s, 'b')
+  if (!f) throw new Error('no boss')
+  return f
+}
+
+describe('doodle-duel bosses', () => {
+  it('every boss has three phases that start at full health and step down', () => {
+    for (const b of BOSSES) {
+      expect(b.phases).toHaveLength(3)
+      expect(b.phases[0].below).toBe(1)
+      for (let i = 1; i < b.phases.length; i++) expect(b.phases[i].below).toBeLessThan(b.phases[i - 1].below)
+      for (const p of b.phases) for (const id of Object.keys(p.deck ?? {})) expect(IDS.has(id)).toBe(true)
+      expect(b.stars).toBeGreaterThanOrEqual(1)
+      expect(b.stars).toBeLessThanOrEqual(3)
+    }
+    expect(isBossId('proctor')).toBe(true)
+    expect(isBossId('nope')).toBe(false)
+  })
+
+  it('starts in phase 1 with that phase’s deck', () => {
+    const s = bossGame()
+    expect(s.boss?.phase).toBe(0)
+    const deck = BOSS_BY_ID.landlady.phases[0].deck ?? {}
+    for (const [id, w] of Object.entries(deck)) expect(boss(s).deck?.[id]).toBe(w)
+    expect(boss(s).deck?.dart).toBe(BOSS_OFF_DECK)
+  })
+
+  it('the deck decides which weapons the boss is dealt', () => {
+    let fromDeck = 0
+    let total = 0
+    for (let seed = 1; seed <= 30; seed++) {
+      const s = createGame({ seed, hazardsEnabled: false, boss: { fighterId: 'b', phases: bossRules(BOSS_BY_ID.proctor) } }, [
+        { id: 'p', name: 'P', avatar: '', team: 0, isBot: false },
+        { id: 'b', name: 'B', avatar: '', team: 1, isBot: true },
+      ])
+      const deck = BOSS_BY_ID.proctor.phases[0].deck ?? {}
+      for (const c of boss(s).cards) {
+        total++
+        if (c.weaponId in deck) fromDeck++
+      }
+    }
+    // Deck weapons are 3 of 26 but everything else is dealt × 0.2: most cards come from the deck.
+    expect(fromDeck / total).toBeGreaterThan(0.5)
+  })
+
+  it('dropping below a threshold moves to the next phase once, with an event, mods, heal and status', () => {
+    const s = bossGame('landlady')
+    const b = boss(s)
+    b.hp = Math.floor(b.maxHp * 0.6)
+    let ev: GameEvent[] = step(s, 16)
+    expect(ev.filter((e) => e.type === 'boss-phase')).toHaveLength(1)
+    expect(s.boss?.phase).toBe(1)
+    expect(b.mods.damage).toBeCloseTo(BOSS_BY_ID.landlady.phases[1].mods.damage ?? 1)
+    ev = step(s, 16)
+    expect(ev.some((e) => e.type === 'boss-phase')).toBe(false)
+
+    const before = Math.floor(b.maxHp * 0.3)
+    b.hp = before
+    ev = step(s, 16)
+    const ph = ev.find((e) => e.type === 'boss-phase')
+    expect(ph && ph.type === 'boss-phase' && ph.title).toBe(BOSS_BY_ID.landlady.phases[2].title)
+    expect(b.hp).toBe(before + BOSS_BY_ID.landlady.phases[2].heal)
+    expect(hasStatus(s, b, 'haste')).toBe(true)
+    expect(b.mods.cooldown).toBeCloseTo(0.9)
+  })
+
+  it('the new phase re-deals cards from its deck', () => {
+    const deck = BOSS_BY_ID['paper-dragon'].phases[1].deck ?? {}
+    let inDeck = 0
+    let total = 0
+    for (let seed = 1; seed <= 20; seed++) {
+      const s = createGame({ seed, hazardsEnabled: false, boss: { fighterId: 'b', phases: bossRules(BOSS_BY_ID['paper-dragon']) } }, [
+        { id: 'p', name: 'P', avatar: '', team: 0, isBot: false },
+        { id: 'b', name: 'B', avatar: '', team: 1, isBot: true, maxHp: 100 },
+      ])
+      step(s, COUNTDOWN_MS)
+      boss(s).hp = 50
+      step(s, 16)
+      for (const c of boss(s).cards) {
+        total++
+        if (c.weaponId in deck) inDeck++
+      }
+    }
+    // 4 of 26 weapons would be ~15% by chance; glyph de-duplication in a hand caps how many can show at once.
+    expect(inDeck / total).toBeGreaterThan(0.25)
+  })
+
+  it('a phase skipped by a big hit is reached on the following step', () => {
+    const s = bossGame('proctor')
+    const b = boss(s)
+    b.hp = 5
+    step(s, 16)
+    expect(s.boss?.phase).toBe(1)
+    step(s, 16)
+    expect(s.boss?.phase).toBe(2)
+  })
+
+  it('ordinary matches have no boss and keep default mods', () => {
+    const s = createGame({ seed: 1, hazardsEnabled: false }, [
+      { id: 'p', name: 'P', avatar: '', team: 0, isBot: false },
+      { id: 'b', name: 'B', avatar: '', team: 1, isBot: true },
+    ])
+    expect(s.boss).toBeNull()
+    expect(boss(s).mods).toEqual(DEFAULT_MODS)
+  })
+
+  it('records tries, wins, best time and furthest phase', () => {
+    let r = recordBoss({}, 'landlady', false, 50000, 1)
+    r = recordBoss(r, 'landlady', true, 70000, 2)
+    r = recordBoss(r, 'landlady', true, 60000, 2)
+    expect(r.landlady).toEqual({ tries: 3, wins: 2, bestMs: 60000, bestPhase: 2 })
+    expect(parseBossRecords(JSON.stringify(r))).toEqual(r)
+    expect(parseBossRecords('{"nope":{"tries":1}}')).toEqual({})
+    expect(parseBossRecords('bad')).toEqual({})
+  })
+})
+
+describe('boss flavour', () => {
+  it('every boss has lines for every moment and a shout for every phase', () => {
+    for (const b of BOSSES) {
+      for (const k of ['start', 'hurt', 'low', 'win', 'lose', 'perfect'] as const) expect(b.quips[k].length).toBeGreaterThan(0)
+      for (const p of b.phases) expect(p.shout.length).toBeGreaterThan(0)
+    }
+  })
+})

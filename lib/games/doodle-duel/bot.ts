@@ -199,7 +199,12 @@ export class BotBrain {
   private nextStrafeAt = 0
   private hand: Vec3 | null = null
 
-  constructor(private readonly botId: string, private readonly difficulty: Difficulty) {}
+  constructor(private readonly botId: string, private difficulty: Difficulty) {}
+
+  /** Đấu Trùm: a new phase can swap the brain (aim, reactions, think time). */
+  setDifficulty(d: Difficulty) {
+    this.difficulty = d
+  }
 
   private get spec(): DifficultySpec {
     return DIFFICULTIES[this.difficulty]

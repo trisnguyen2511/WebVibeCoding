@@ -134,6 +134,8 @@ export interface Fighter {
   /** Drawing is on cooldown until this game time (see DUEL_CONFIG.drawCooldownMs). */
   drawReadyAt: number
   mods: FighterMods
+  /** × deal weight per weapon id for this fighter only (bosses); stacks on match rules. */
+  deck?: Record<string, number> | null
 }
 
 export type ProjectileKind = 'missile' | 'ground'
@@ -208,6 +210,27 @@ export interface GameState {
   rngState: number
   /** Match-wide rule changes (Thử Thách Hôm Nay). */
   rules: MatchRules
+  /** Đấu Trùm: the boss changes phase as its health drops. */
+  boss: BossState | null
+}
+
+/** One stage of a boss fight. The boss still plays by the normal rules — only its numbers and deck change. */
+export interface BossPhaseRule {
+  /** Starts when the boss's HP share drops to this or below (first phase: 1). */
+  below: number
+  title: string
+  mods: Partial<FighterMods>
+  deck: Record<string, number> | null
+  /** HP restored when the phase starts. */
+  heal: number
+  /** Status the boss gets for this phase (e.g. haste when enraged), for durationMs. */
+  status: { id: StatusId; durationMs: number } | null
+}
+
+export interface BossState {
+  fighterId: string
+  phases: BossPhaseRule[]
+  phase: number
 }
 
 /** Rules that bend the whole match. Defaults = normal game. */
@@ -250,6 +273,7 @@ export type GameEvent =
   | { type: 'burst'; weaponId: string; pos: Vec3; count: number }
   | { type: 'returned'; fighterId: string; weaponId: string }
   | { type: 'pierced'; targetId: string; weaponId: string; pos: Vec3 }
+  | { type: 'boss-phase'; fighterId: string; phase: number; title: string }
   | { type: 'caught'; fighterId: string; weaponId: string; pos: Vec3 }
   | { type: 'beam-hit'; targetId: string; ownerId: string; damage: number }
   | { type: 'shuffle'; fighterId: string }
@@ -268,6 +292,7 @@ export interface FighterSpec {
   /** Start with less than full health (Leo Tháp carries health between floors). */
   hp?: number
   mods?: Partial<FighterMods>
+  deck?: Record<string, number> | null
 }
 
 export interface CreateGameOptions {
@@ -279,6 +304,7 @@ export interface CreateGameOptions {
    */
   pvp?: boolean
   rules?: Partial<MatchRules>
+  boss?: { fighterId: string; phases: BossPhaseRule[] }
 }
 
 // ── RNG (mulberry32, state kept inside GameState) ─────────────
@@ -334,6 +360,7 @@ export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameS
     nextId: 1,
     rngState: opts.seed | 0,
     rules: { ...DEFAULT_RULES, ...opts.rules },
+    boss: opts.boss ? { fighterId: opts.boss.fighterId, phases: opts.boss.phases, phase: 0 } : null,
   }
   specs.forEach((spec, i) => {
     const maxHp = spec.maxHp ?? START_HP
@@ -362,10 +389,38 @@ export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameS
       comboUntil: 0,
       drawReadyAt: 0,
     }
+    const first = state.boss?.fighterId === fighter.id ? state.boss.phases[0] : null
+    if (first) applyBossPhase(fighter, first, spec.mods)
     for (let s = 0; s < HAND_SIZE; s++) fighter.cards.push({ weaponId: dealWeaponId(state, fighter, s), readyAt: 0 })
     state.fighters.push(fighter)
   })
   return state
+}
+
+function applyBossPhase(f: Fighter, ph: BossPhaseRule, base?: Partial<FighterMods>) {
+  f.mods = { ...DEFAULT_MODS, ...base, ...ph.mods }
+  f.deck = ph.deck
+}
+
+/** Đấu Trùm: move the boss to its next phase once its health is low enough. */
+function stepBoss(state: GameState): GameEvent[] {
+  const b = state.boss
+  if (!b) return []
+  const f = getFighter(state, b.fighterId)
+  if (!f || !isAlive(f)) return []
+  const next = b.phases[b.phase + 1]
+  if (!next || f.hp / f.maxHp > next.below) return []
+  b.phase++
+  applyBossPhase(f, next)
+  const events: GameEvent[] = [{ type: 'boss-phase', fighterId: f.id, phase: b.phase, title: next.title }]
+  if (next.heal > 0) events.push(heal(f, next.heal))
+  if (next.status) f.status[next.status.id] = state.time + next.status.durationMs
+  // The new deck shows up straight away: every card that isn't being drawn is re-dealt.
+  f.cards.forEach((c, i) => {
+    if (f.intent && c.weaponId === f.intent.weaponId) return
+    c.weaponId = dealWeaponId(state, f, i)
+  })
+  return events
 }
 
 const isOffense = (w: Weapon) => w.category === 'attack' || w.category === 'summon'
@@ -378,7 +433,11 @@ export function dealWeaponId(state: GameState, fighter: Fighter, slot: number): 
   const others = fighter.cards.filter((_, i) => i !== slot).map((s) => getWeapon(s.weaponId))
   const otherGlyphs = others.map((w) => w.glyph)
   const ww = state.rules.weaponWeights
-  const weighted = ww ? WEAPONS.map((w) => ({ ...w, weight: w.weight * (ww[w.id] ?? 1) })).filter((w) => w.weight > 0) : WEAPONS
+  const deck = fighter.deck
+  const weighted =
+    ww || deck
+      ? WEAPONS.map((w) => ({ ...w, weight: w.weight * (ww?.[w.id] ?? 1) * (deck?.[w.id] ?? 1) })).filter((w) => w.weight > 0)
+      : WEAPONS
   const all = weighted.length ? weighted : WEAPONS
   let pool = all.filter((w) => !otherGlyphs.includes(w.glyph) && !otherGlyphs.some((g) => areConfusable(g, w.glyph)))
   const lastSlot = others.length >= HAND_SIZE - 1
@@ -1212,6 +1271,7 @@ export function step(state: GameState, dtMs: number): GameEvent[] {
   }
   if ((state.phase as GamePhase) !== 'over') events.push(...stepCreatures(state, dtMs))
   if ((state.phase as GamePhase) !== 'over') events.push(...stepBeams(state, dtMs))
+  if ((state.phase as GamePhase) !== 'over') events.push(...stepBoss(state))
   events.push(...stepHazards(state))
   return events
 }

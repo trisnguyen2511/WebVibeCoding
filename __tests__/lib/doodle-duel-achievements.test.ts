@@ -142,3 +142,16 @@ describe('rank achievements', () => {
     expect(parseProfile(JSON.stringify({ ...p, bestRank: undefined })).bestRank).toBe(0)
   })
 })
+
+describe('boss achievements', () => {
+  it('beating a boss counts once per boss; all three unlock Dẹp Loạn Khu Phố', () => {
+    let r = recordMatch(emptyProfile(), match({ mode: 'boss', bossId: 'landlady' }))
+    expect(r.unlocked.map((a) => a.id)).toContain('boss-1')
+    r = recordMatch(r.profile, match({ mode: 'boss', bossId: 'landlady' }))
+    r = recordMatch(r.profile, match({ mode: 'boss', bossId: 'proctor', won: false }))
+    expect(r.profile.bossesBeaten).toEqual(['landlady'])
+    r = recordMatch(r.profile, match({ mode: 'boss', bossId: 'proctor' }))
+    r = recordMatch(r.profile, match({ mode: 'boss', bossId: 'paper-dragon' }))
+    expect(r.unlocked.map((a) => a.id)).toContain('boss-all')
+  })
+})

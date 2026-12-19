@@ -3,7 +3,7 @@
 
 import { WEAPONS } from './weapons'
 
-export type MatchMode = 'easy' | 'normal' | 'hard' | 'nightmare' | 'practice' | 'online' | 'tower' | 'daily'
+export type MatchMode = 'easy' | 'normal' | 'hard' | 'nightmare' | 'practice' | 'online' | 'tower' | 'daily' | 'boss'
 
 /** What happened in one finished match, from the player's side. */
 export interface MatchSummary {
@@ -25,6 +25,8 @@ export interface MatchSummary {
   towerCleared?: boolean
   /** Ladder points after this match (ranked matches only). */
   rankPoints?: number
+  /** Đấu Trùm: which boss this was. */
+  bossId?: string
 }
 
 export interface Profile {
@@ -45,10 +47,12 @@ export interface Profile {
   fastestWinMs: number | null
   /** Highest ladder points ever reached. */
   bestRank: number
+  /** Bosses beaten at least once (Đấu Trùm). */
+  bossesBeaten: string[]
 }
 
 export function emptyProfile(): Profile {
-  return { v: 1, matches: 0, wins: 0, perfects: 0, reflects: 0, blocks: 0, eats: 0, damage: 0, bestCombo: 0, weapons: {}, winsBy: {}, unlocked: [], fastestWinMs: null, bestRank: 0 }
+  return { v: 1, matches: 0, wins: 0, perfects: 0, reflects: 0, blocks: 0, eats: 0, damage: 0, bestCombo: 0, weapons: {}, winsBy: {}, unlocked: [], fastestWinMs: null, bestRank: 0, bossesBeaten: [] }
 }
 
 export const PROFILE_KEY = 'doodle-duel-profile-v1'
@@ -58,7 +62,7 @@ export function parseProfile(raw: string | null): Profile {
   try {
     const p = JSON.parse(raw) as Partial<Profile>
     if (p.v !== 1) return emptyProfile()
-    return { ...emptyProfile(), ...p, weapons: { ...(p.weapons ?? {}) }, winsBy: { ...(p.winsBy ?? {}) }, unlocked: [...(p.unlocked ?? [])] }
+    return { ...emptyProfile(), ...p, weapons: { ...(p.weapons ?? {}) }, winsBy: { ...(p.winsBy ?? {}) }, unlocked: [...(p.unlocked ?? [])], bossesBeaten: [...(p.bossesBeaten ?? [])] }
   } catch {
     return emptyProfile()
   }
@@ -100,6 +104,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'rank-gold', name: 'Ánh Vàng', emoji: '🥇', desc: 'Lên hạng Vàng', progress: (p) => [Math.min(p.bestRank, 250), 250] },
   { id: 'rank-diamond', name: 'Kim Cương Bất Hoại', emoji: '💎', desc: 'Lên hạng Kim Cương', progress: (p) => [Math.min(p.bestRank, 700), 700] },
   { id: 'rank-legend', name: 'Huyền Thoại Sống', emoji: '👑', desc: 'Lên hạng Huyền Thoại → mở Găng Vương Miện', progress: (p) => [Math.min(p.bestRank, 1000), 1000] },
+  { id: 'boss-1', name: 'Trùm Cũng Phải Gục', emoji: '👊', desc: 'Hạ 1 trùm trong Đấu Trùm', progress: (p) => [Math.min(p.bossesBeaten.length, 1), 1] },
+  { id: 'boss-all', name: 'Dẹp Loạn Khu Phố', emoji: '🏮', desc: 'Hạ cả 3 trùm', progress: (p) => [Math.min(p.bossesBeaten.length, 3), 3] },
   { id: 'damage-5k', name: 'Máy Xay Sát Thương', emoji: '💥', desc: 'Gây tổng 5.000 sát thương', progress: (p) => [p.damage, 5000] },
 ]
 
@@ -107,7 +113,7 @@ export const ACHIEVEMENT_BY_ID: Record<string, Achievement> = Object.fromEntries
 
 /** Add a finished match to the profile. Returns the new profile and the achievements unlocked by it. */
 export function recordMatch(prev: Profile, m: MatchSummary): { profile: Profile; unlocked: Achievement[] } {
-  const p: Profile = { ...prev, weapons: { ...prev.weapons }, winsBy: { ...prev.winsBy }, unlocked: [...prev.unlocked] }
+  const p: Profile = { ...prev, weapons: { ...prev.weapons }, winsBy: { ...prev.winsBy }, unlocked: [...prev.unlocked], bossesBeaten: [...prev.bossesBeaten] }
   p.matches++
   const counts = m.mode !== 'practice'
   if (m.won && counts) {
@@ -122,6 +128,7 @@ export function recordMatch(prev: Profile, m: MatchSummary): { profile: Profile;
   p.damage += m.damageDealt
   p.bestCombo = Math.max(p.bestCombo, m.bestCombo)
   if (m.rankPoints !== undefined) p.bestRank = Math.max(p.bestRank, m.rankPoints)
+  if (m.won && m.bossId && !p.bossesBeaten.includes(m.bossId)) p.bossesBeaten.push(m.bossId)
   for (const w of m.weapons) p.weapons[w] = (p.weapons[w] ?? 0) + 1
   const unlocked: Achievement[] = []
   for (const a of ACHIEVEMENTS) {

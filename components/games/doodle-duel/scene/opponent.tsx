@@ -27,7 +27,13 @@ const LOOKS: Record<OpponentLook, LookSpec> = {
   dummy: { robe: '#a16207', trim: '#fde68a', skin: '#f97316', eyes: new THREE.Color(3, 1.8, 0.3) },
   // Multiplayer: your friend, as a hooded duel mage.
   rival: { robe: '#1e3a8a', trim: '#38bdf8', skin: '#1e1b4b', eyes: new THREE.Color(0.4, 2.6, 3.2) },
+  // Đấu Trùm.
+  landlady: { robe: '#be185d', trim: '#fde047', skin: '#f2c9a0', eyes: new THREE.Color(0.15, 0.1, 0.1) },
+  proctor: { robe: '#1e3a5f', trim: '#e5e7eb', skin: '#e8c39e', eyes: new THREE.Color(0.4, 2.2, 3) },
+  dragon: { robe: '#dc2626', trim: '#facc15', skin: '#ef4444', eyes: new THREE.Color(0.05, 0.05, 0.05) },
 }
+
+const BOSS_LOOKS: OpponentLook[] = ['landlady', 'proctor', 'dragon']
 
 function Head({ look, spec }: { look: OpponentLook; spec: LookSpec }) {
   const eyes = (
@@ -41,6 +47,122 @@ function Head({ look, spec }: { look: OpponentLook; spec: LookSpec }) {
     </>
   )
   switch (look) {
+    case 'landlady':
+      return (
+        <group>
+          <mesh>
+            <sphereGeometry args={[0.28, 20, 16]} />
+            <meshStandardMaterial color={spec.skin} roughness={0.7} />
+          </mesh>
+          {/* Hair cap + bun with pink curlers */}
+          <mesh position={[0, 0.08, -0.04]} scale={[1.06, 0.9, 1.04]}>
+            <sphereGeometry args={[0.29, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            <meshStandardMaterial color="#1c1917" roughness={0.8} />
+          </mesh>
+          {[-0.14, 0, 0.14].map((x, i) => (
+            <mesh key={i} position={[x, 0.3, 0.02]} rotation={[0, 0, Math.PI / 2]}>
+              <cylinderGeometry args={[0.05, 0.05, 0.12, 12]} />
+              <meshStandardMaterial color={i === 1 ? '#f472b6' : '#f9a8d4'} roughness={0.4} />
+            </mesh>
+          ))}
+          {eyes}
+          {/* Red lipstick, a stern line */}
+          <mesh position={[0, -0.12, 0.25]} scale={[1, 0.35, 1]}>
+            <torusGeometry args={[0.055, 0.018, 6, 14]} />
+            <meshStandardMaterial color="#dc2626" roughness={0.3} />
+          </mesh>
+          {/* Little hoop earrings */}
+          {[-1, 1].map((s) => (
+            <mesh key={s} position={[s * 0.28, -0.08, 0]}>
+              <torusGeometry args={[0.035, 0.008, 6, 14]} />
+              <meshStandardMaterial color="#facc15" metalness={1} roughness={0.2} />
+            </mesh>
+          ))}
+        </group>
+      )
+    case 'proctor':
+      return (
+        <group>
+          <mesh>
+            <sphereGeometry args={[0.27, 20, 16]} />
+            <meshStandardMaterial color={spec.skin} roughness={0.7} />
+          </mesh>
+          {/* Neat side-parted hair */}
+          <mesh position={[0.02, 0.1, -0.03]} rotation={[0, 0, -0.12]} scale={[1.05, 0.75, 1.05]}>
+            <sphereGeometry args={[0.28, 20, 14, 0, Math.PI * 2, 0, Math.PI / 2]} />
+            <meshStandardMaterial color="#27272a" roughness={0.5} />
+          </mesh>
+          {/* Big square glasses with glowing lenses */}
+          {[-1, 1].map((s) => (
+            <group key={s} position={[s * 0.1, 0.03, 0.26]}>
+              <mesh>
+                <boxGeometry args={[0.13, 0.1, 0.012]} />
+                <meshBasicMaterial color={spec.eyes} toneMapped={false} transparent opacity={0.85} />
+              </mesh>
+              <mesh position={[0, 0, 0.008]}>
+                <torusGeometry args={[0.075, 0.012, 4, 4]} />
+                <meshStandardMaterial color="#09090b" />
+              </mesh>
+            </group>
+          ))}
+          <mesh position={[0, 0.03, 0.27]}>
+            <boxGeometry args={[0.06, 0.015, 0.015]} />
+            <meshStandardMaterial color="#09090b" />
+          </mesh>
+          {/* Moustache */}
+          <mesh position={[0, -0.1, 0.25]} rotation={[0, 0, Math.PI / 2]} scale={[0.5, 1, 0.6]}>
+            <capsuleGeometry args={[0.03, 0.12, 4, 8]} />
+            <meshStandardMaterial color="#27272a" roughness={0.7} />
+          </mesh>
+        </group>
+      )
+    case 'dragon':
+      return (
+        <group>
+          {/* Lion-dance head: big red box with a gold brow and a wide grin */}
+          <mesh scale={[1, 0.9, 1]}>
+            <boxGeometry args={[0.6, 0.48, 0.52]} />
+            <meshStandardMaterial color={spec.skin} roughness={0.5} />
+          </mesh>
+          <mesh position={[0, 0.2, 0.2]}>
+            <boxGeometry args={[0.62, 0.08, 0.16]} />
+            <meshStandardMaterial color={spec.trim} metalness={0.7} roughness={0.25} />
+          </mesh>
+          {[-1, 1].map((s) => (
+            <group key={s} position={[s * 0.15, 0.06, 0.25]}>
+              <mesh>
+                <sphereGeometry args={[0.09, 14, 12]} />
+                <meshStandardMaterial color="#fafafa" roughness={0.3} />
+              </mesh>
+              <mesh position={[0, 0, 0.07]}>
+                <sphereGeometry args={[0.045, 10, 8]} />
+                <meshBasicMaterial color={spec.eyes} />
+              </mesh>
+            </group>
+          ))}
+          <mesh position={[0, -0.13, 0.27]} rotation={[0, 0, Math.PI]} scale={[1.6, 0.6, 1]}>
+            <torusGeometry args={[0.1, 0.025, 6, 16, Math.PI]} />
+            <meshStandardMaterial color="#fafafa" />
+          </mesh>
+          {/* Horn, whiskers and a golden mane */}
+          <mesh position={[0, 0.36, 0.02]}>
+            <coneGeometry args={[0.06, 0.22, 10]} />
+            <meshStandardMaterial color={spec.trim} metalness={0.8} roughness={0.2} />
+          </mesh>
+          {[-1, 1].map((s) => (
+            <mesh key={s} position={[s * 0.38, -0.05, 0.22]} rotation={[0, 0, s * 0.3]}>
+              <cylinderGeometry args={[0.008, 0.004, 0.3, 4]} />
+              <meshStandardMaterial color={spec.trim} />
+            </mesh>
+          ))}
+          {Array.from({ length: 8 }, (_, i) => (
+            <mesh key={i} position={[Math.cos((i / 8) * Math.PI * 2) * 0.34, Math.sin((i / 8) * Math.PI * 2) * 0.28, -0.2]}>
+              <sphereGeometry args={[0.07, 8, 6]} />
+              <meshStandardMaterial color={i % 2 ? '#fde047' : '#fb923c'} roughness={0.9} />
+            </mesh>
+          ))}
+        </group>
+      )
     case 'robot':
       return (
         <group>
@@ -270,6 +392,9 @@ export function Opponent({ rt }: { rt: React.MutableRefObject<Runtime> }) {
   const [intent, setIntent] = useState<string | null>(null)
   const spec = LOOKS[rt.current.look]
   const look = rt.current.look
+  const isBoss = BOSS_LOOKS.includes(look)
+  const aura = useRef<THREE.Mesh>(null)
+  const auraMat = useRef<THREE.MeshBasicMaterial>(null)
 
   useFrame(({ clock }) => {
     const { state } = rt.current
@@ -324,6 +449,15 @@ export function Opponent({ rt }: { rt: React.MutableRefObject<Runtime> }) {
         c.scale.setScalar(0.4 + k)
       })
     }
+    if (aura.current && auraMat.current) {
+      // Đấu Trùm: a fiery ring that grows with every phase.
+      const phase = state.boss?.phase ?? 0
+      aura.current.visible = alive && phase > 0
+      aura.current.position.set(f.body.x, 0.08, f.body.z)
+      const pulse = 1 + Math.sin(t * (3 + phase * 2)) * 0.08
+      aura.current.scale.setScalar((0.9 + phase * 0.25) * pulse)
+      auraMat.current.color.setRGB(3, phase > 1 ? 0.35 : 1.3, 0.2)
+    }
     if (flash.current) {
       const since = performance.now() - rt.current.oppHitAt
       flash.current.opacity = Math.max(0, 0.55 - since / 300)
@@ -335,8 +469,12 @@ export function Opponent({ rt }: { rt: React.MutableRefObject<Runtime> }) {
 
   return (
     <group>
+      <mesh ref={aura} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
+        <ringGeometry args={[0.75, 0.95, 40]} />
+        <meshBasicMaterial ref={auraMat} transparent opacity={0.7} toneMapped={false} depthWrite={false} side={THREE.DoubleSide} />
+      </mesh>
       <group ref={body}>
-        <group scale={1.15}>
+        <group scale={isBoss ? 1.35 : 1.15}>
         {/* Robe */}
         <mesh position={[0, 0.75, 0]}>
           <cylinderGeometry args={[0.24, 0.55, 1.3, 24, 1, true]} />
