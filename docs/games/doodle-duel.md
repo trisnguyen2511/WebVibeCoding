@@ -146,6 +146,13 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 điểm. Lưu `doodle-duel-trainer-v1` (lần vẽ, nhận ra, cao nhất, tổng, hoàn hảo). Sao: ★ TB ≥ 55% (≥3 lần), ★★ có
 Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất ×2 + phần còn lại, không lặp liền nhau.
 
+## Gói Tết (v35)
+- **Bao Lì Xì** (`lucky`, eat): mở ra theo `LIXI_OUTCOMES` (35% vũ khí Hợp Thể vào tay, 30% +20 máu, 20% nhanh tay 7s
+  + hồi dần 4s, 15% "tiền âm phủ" +2). Số liệu ở `config.liXi`. Bot mở khi không bị đánh tới (50%).
+- **Bánh Chưng** (shield `healOnBlock: 5`): r 0.22, 2 lần đỡ, 5.5s.
+- Luật ngày `tet`. Mô phỏng 40 trận/cặp: thời lượng trận không đổi (Khó vs Khó 47s, Thường vs Thường 58→61s);
+  bot mở lì xì ~0.3 lần/trận, ngang các món hồi máu khác.
+
 ## Đại Chiến Trùm (v34)
 `boss-rush.ts` (thuần, có test): 5 trùm theo `RUSH_ORDER`, người chơi 130 máu mang qua các trận, thắng thì hồi
 50% máu đã mất (`rushWin`), trùm còn 75% máu. Kỷ lục lưu ở `doodle-duel-rush-v1` (lần thử, phá đảo, trùm xa nhất,

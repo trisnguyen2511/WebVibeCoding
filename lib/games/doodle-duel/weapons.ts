@@ -67,6 +67,8 @@ export interface ShieldSpec {
   sweep?: boolean
   /** Tường Băng: whoever's attack it blocks is chilled for this long (ms). */
   chillOnBlock?: number
+  /** Bánh Chưng: every block gives you a bite — heal this much. */
+  healOnBlock?: number
 }
 
 export interface Weapon {
@@ -88,6 +90,8 @@ export interface Weapon {
   status?: StatusOnHit
   /** Ca Cao Nóng: eating it clears bad statuses (BAD_STATUSES). */
   cleanse?: boolean
+  /** Bao Lì Xì: opening it rolls a LIXI_OUTCOMES result. */
+  lucky?: boolean
   /** Ground shockwave (hammer). */
   ground?: { damage: number; speed: number; laneWidth: number; onHit?: StatusOnHit }
   /** Beam damage per second. */
@@ -226,8 +230,18 @@ export const WEAPONS: Weapon[] = [
     howTo: 'Tấm băng to nhưng chỉ đỡ 1 đòn — ai đánh vào là bị lạnh cóng 4 giây',
     shield: { durationMs: 4500, radius: 0.25, charges: 1, chillOnBlock: 4000 },
   },
+  {
+    id: 'banh-chung', name: 'Bánh Chưng', emoji: '🟩', glyph: 'w', category: 'defense', use: 'shield', weight: 5,
+    howTo: 'Khiên vuông to, đỡ 2 đòn — mỗi lần đỡ được cắn một miếng, hồi 5 máu',
+    shield: { durationMs: 5500, radius: 0.22, charges: 2, healOnBlock: 5 },
+  },
 
   // ── Support ───────────────────────────────────────────────
+  {
+    id: 'li-xi', name: 'Bao Lì Xì', emoji: '🧧', glyph: 'triangle', category: 'support', use: 'eat', weight: 5,
+    howTo: 'Đưa lên miệng để mở bao — hên thì ra vũ khí Hợp Thể hoặc nhiều máu, xui thì… tiền âm phủ',
+    lucky: true,
+  },
   {
     id: 'banh-mi', name: 'Bánh Mì', emoji: '🥖', glyph: 'line-v', category: 'support', use: 'eat', weight: 6,
     howTo: 'Nắm (hoặc giữ ngón) đưa xuống miệng — mép dưới màn hình — và giữ',
@@ -353,6 +367,20 @@ export const CHICKEN_OUTCOMES: ChickenOutcome[] = [
   { id: 'egg', label: 'Gà đẻ trứng — người ném được hồi máu 🥚', weight: 25 },
   { id: 'betrayal', label: 'Gà quay về mổ chủ 🤡', weight: 20 },
   { id: 'giant', label: 'GÀ KHỔNG LỒ!!!', weight: 15 },
+]
+
+export interface LiXiOutcome {
+  id: 'fusion' | 'jackpot' | 'haste' | 'empty'
+  label: string
+  weight: number
+}
+
+/** What's inside the red envelope — rolled when you open it (numbers in config `liXi`). */
+export const LIXI_OUTCOMES: LiXiOutcome[] = [
+  { id: 'fusion', label: '🧧 Lì xì vũ khí Hợp Thể!', weight: 35 },
+  { id: 'jackpot', label: '🧧 Lì xì to — hồi nhiều máu!', weight: 30 },
+  { id: 'haste', label: '🧧 Lì xì may mắn — tay nhanh như gió!', weight: 20 },
+  { id: 'empty', label: '🧧 Toàn tiền âm phủ… 🤡', weight: 15 },
 ]
 
 export const CATEGORY_LABEL: Record<WeaponCategory, string> = {

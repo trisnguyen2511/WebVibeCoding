@@ -868,6 +868,31 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           }
           break
         }
+        case 'li-xi': {
+          const f = getFighter(rt.state, e.fighterId)
+          if (f) {
+            spawnBurst(rt, f.body, '#DC2626', now, { count: 30, speed: 2, ring: true })
+            if (e.outcome !== 'empty') spawnBurst(rt, f.body, '#FDE047', now, { count: 40, speed: 2.6 })
+          }
+          const lw = e.weaponId ? getWeapon(e.weaponId) : null
+          if (e.outcome === 'empty') sfx.chicken()
+          else sfx.reflect()
+          if (e.fighterId === ME) {
+            if (lw) {
+              armDraw(false)
+              setBanner({ emoji: '🧧', text: `LÌ XÌ: ${lw.emoji} ${lw.name}!`, key: now })
+              pushToast(`🧧 ${lw.howTo}`, 'good', 'lixihow')
+              controllerRef.current.reset()
+            } else {
+              pushToast(e.label, e.outcome === 'empty' ? 'bad' : 'good', 'lixi')
+            }
+            vibrate(e.outcome === 'empty' ? 40 : [30, 30, 60])
+          } else {
+            floatAt(lw ? `🧧 ${lw.emoji} ${lw.name}!` : e.label, add(oppHead, v3(0, 0.5, 0)), '#FDE047', 20)
+            if (lw) pushToast(`🧧 Đối thủ mở lì xì ra ${lw.emoji} ${lw.name}!`, 'bad', 'opplixi')
+          }
+          break
+        }
         case 'gift-expired':
           spawnBurst(rt, e.pos, '#A78BFA', now, { count: 16, speed: 0.8 })
           floatAt('🎁 Quà bay mất…', e.pos, '#A78BFA', 18)
@@ -921,7 +946,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           spawnBurst(rt, e.pos, '#C4B5FD', now, { count: 16, speed: e.targetId === ME ? 0.8 : 2.5, ring: true })
           if (e.targetId === ME) {
             vibrate(30)
-            floatAt(e.free ? 'PHẨY BAY! 🍃' : e.shieldWeaponId === 'ice-wall' ? 'ĐÓNG BĂNG! 🧊' : 'CHẶN! 🛡️', add(e.pos, v3(0, 0.08, 0)), '#C4B5FD', 30)
+            floatAt(e.free ? 'PHẨY BAY! 🍃' : e.shieldWeaponId === 'ice-wall' ? 'ĐÓNG BĂNG! 🧊' : e.shieldWeaponId === 'banh-chung' ? 'CHẶN! 🟩 Măm!' : 'CHẶN! 🛡️', add(e.pos, v3(0, 0.08, 0)), '#C4B5FD', 30)
           } else {
             floatAt('Bị chặn!', add(e.pos, v3(0, 0.3, 0)), '#FAFAFA', 22)
           }

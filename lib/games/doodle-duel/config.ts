@@ -118,6 +118,8 @@ export const DUEL_CONFIG = {
   soakedCooldown: 1.5,
   /** Lạnh cóng (Cầu Tuyết, Tường Băng): × card respin and × drawing cooldown. */
   chill: { spin: 2.2, cooldown: 1.25 },
+  /** Bao Lì Xì outcomes (see LIXI_OUTCOMES). */
+  liXi: { fusionQuality: 0.8, jackpotHeal: 20, hasteMs: 7000, regenMs: 4000, emptyHeal: 2 },
   spicyDamage: 1.3,
   regen: {
     perTick: 2,

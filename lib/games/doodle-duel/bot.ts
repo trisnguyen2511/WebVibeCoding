@@ -274,7 +274,13 @@ export class BotBrain {
       this.startDrawing(state, bot, cocoa.id, this.thinkTime(state, bot))
       return
     }
-    const food = ready.find((w) => w.category === 'support')
+    // Bao Lì Xì: open it whenever things are calm — it's a gamble, not a heal.
+    const envelope = ready.find((w) => w.lucky)
+    if (envelope && !threats.length && random(state) < 0.5) {
+      this.startDrawing(state, bot, envelope.id, this.thinkTime(state, bot))
+      return
+    }
+    const food = ready.find((w) => w.category === 'support' && !w.lucky)
     if (food && bot.hp < bot.maxHp * style.eatBelow && random(state) < 0.7) {
       this.startDrawing(state, bot, food.id, this.thinkTime(state, bot))
       return

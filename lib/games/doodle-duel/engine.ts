@@ -28,6 +28,8 @@ import {
 } from './vec'
 import {
   CHICKEN_OUTCOMES,
+  LIXI_OUTCOMES,
+  LiXiOutcome,
   BAD_STATUSES,
   ChickenOutcome,
   FUSIONS,
@@ -298,6 +300,7 @@ export type GameEvent =
   | { type: 'beam-hit'; targetId: string; ownerId: string; damage: number }
   | { type: 'shuffle'; fighterId: string }
   | { type: 'cleansed'; fighterId: string; statuses: StatusId[] }
+  | { type: 'li-xi'; fighterId: string; outcome: LiXiOutcome['id']; label: string; weaponId?: string }
   | { type: 'gift-spawn'; pos: Vec3 }
   | { type: 'gift-taken'; fighterId: string; weaponId: string; pos: Vec3 }
   | { type: 'gift-expired'; pos: Vec3 }
@@ -798,6 +801,30 @@ export function eat(state: GameState, fighterId: string): GameEvent[] {
     events.push({ type: 'cleansed', fighterId: f.id, statuses: cleared })
   }
   f.held = null
+  if (weapon.lucky) events.push(...openLiXi(state, f))
+  return events
+}
+
+/** Bao Lì Xì: roll what's inside. */
+export function openLiXi(state: GameState, f: Fighter, forced?: LiXiOutcome['id']): GameEvent[] {
+  const L = C.liXi
+  const outcome = (forced && LIXI_OUTCOMES.find((o) => o.id === forced)) || pickWeighted(state, LIXI_OUTCOMES)
+  const events: GameEvent[] = []
+  let weaponId: string | undefined
+  if (outcome.id === 'fusion') {
+    const w = FUSIONS[Math.floor(random(state) * FUSIONS.length) % FUSIONS.length]
+    f.held = makeHeld(state, f, w, L.fusionQuality)
+    f.intent = null
+    weaponId = w.id
+  } else if (outcome.id === 'jackpot') {
+    events.push(heal(f, L.jackpotHeal))
+  } else if (outcome.id === 'haste') {
+    events.push(applyStatus(state, f, { id: 'haste', durationMs: L.hasteMs }))
+    events.push(applyStatus(state, f, { id: 'regen', durationMs: L.regenMs }))
+  } else {
+    events.push(heal(f, L.emptyHeal))
+  }
+  events.unshift({ type: 'li-xi', fighterId: f.id, outcome: outcome.id, label: outcome.label, ...(weaponId ? { weaponId } : {}) })
   return events
 }
 
@@ -971,6 +998,8 @@ function resolveShield(state: GameState, p: Projectile, target: Fighter, at: Vec
   } else {
     events.push({ type: 'blocked', targetId: target.id, weaponId: p.weaponId, shieldWeaponId: sh.weapon.id, pos: at, ...(free ? { free: true } : {}) })
   }
+  // Bánh Chưng: a bite for every block.
+  if (spec.healOnBlock && isAlive(target)) events.push(heal(target, spec.healOnBlock))
   // Tường Băng: whoever hit it is chilled.
   if (spec.chillOnBlock && owner && isAlive(owner) && owner.team !== target.team) {
     events.push(applyStatus(state, owner, { id: 'chill', durationMs: spec.chillOnBlock }))
