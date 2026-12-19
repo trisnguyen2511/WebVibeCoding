@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 36,
+    date: '2026-12-20',
+    title: 'Trùm mới: 🏮 Táo Quân',
+    emoji: '🏮',
+    items: [
+      'Táo Quân đội mũ cánh chuồn, cá chép vàng bơi quanh đầu, đánh ở Chợ Đêm: dọn bếp cuối năm → cưỡi cá chép → báo cáo Ngọc Hoàng.',
+      'Ông dùng Pháo Hoa Tết, Bánh Chưng (đỡ là hồi máu!) và Lì Xì — mẹo: Ná Thun xuyên khiên bánh chưng.',
+      'Hạ Táo Quân để mở thành tựu 🏮 Tiễn Ông Táo và găng huyền thoại 🏮 Găng Cá Chép vảy vàng đỏ.',
+    ],
+  },
+  {
     version: 35,
     date: '2026-12-20',
     title: '🧧 Gói vũ khí Tết',

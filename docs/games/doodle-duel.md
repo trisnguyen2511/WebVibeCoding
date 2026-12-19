@@ -146,6 +146,12 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 điểm. Lưu `doodle-duel-trainer-v1` (lần vẽ, nhận ra, cao nhất, tổng, hoàn hảo). Sao: ★ TB ≥ 55% (≥3 lần), ★★ có
 Hoàn hảo, ★★★ ≥5 lần TB ≥ 75%. Ôn 10 hình: 5 hình yếu nhất ×2 + phần còn lại, không lặp liền nhau.
 
+## Táo Quân (v36)
+Trùm 3★, 160 máu, sân Chợ Đêm. Giai đoạn: Thường → Khó (hồi chiêu ×0.92) → Khó (sát thương ×1.1, +6 máu, nhanh tay 5s).
+Bộ bài nghiêng về Pháo Hoa Tết, Bánh Chưng, Lì Xì. Bản đầu (170 máu, hồi dần 6s, Bánh Chưng ×2.5) quá khó — bot Khó chỉ
+thắng 10%, Ác Mộng 70%; sau khi chỉnh: 33% / 83% (30 seed), ngang các trùm 3★ khác. Không thêm vào Đại Chiến Trùm
+(giữ 5 trùm). Thưởng: thành tựu `boss-tao` → găng `carp`.
+
 ## Gói Tết (v35)
 - **Bao Lì Xì** (`lucky`, eat): mở ra theo `LIXI_OUTCOMES` (35% vũ khí Hợp Thể vào tay, 30% +20 máu, 20% nhanh tay 7s
   + hồi dần 4s, 15% "tiền âm phủ" +2). Số liệu ở `config.liXi`. Bot mở khi không bị đánh tới (50%).

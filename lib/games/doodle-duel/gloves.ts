@@ -2,7 +2,7 @@
 // (components/games/doodle-duel/scene/glove-hand.tsx) reads these numbers.
 // Gloves change looks and ink colour only, never gameplay.
 
-export type GloveId = 'arcane' | 'boxer' | 'dishwash' | 'golden' | 'robot' | 'bone' | 'ember' | 'woolly' | 'bare' | 'jade-dragon' | 'galaxy' | 'neon' | 'crown' | 'ink' | 'frost' | 'blossom'
+export type GloveId = 'arcane' | 'boxer' | 'dishwash' | 'golden' | 'robot' | 'bone' | 'ember' | 'woolly' | 'bare' | 'jade-dragon' | 'galaxy' | 'neon' | 'crown' | 'ink' | 'frost' | 'blossom' | 'carp'
 
 export interface GloveSurface {
   color: string
@@ -302,6 +302,23 @@ export const GLOVES: GloveSpec[] = [
     fx: 'petal',
     ink: '#F9A8D4',
     unlock: 'boss-snowqueen',
+  },
+  {
+    id: 'carp',
+    name: 'Găng Cá Chép',
+    emoji: '🏮',
+    blurb: 'Vảy cá chép vàng đỏ, lấp lánh như đèn lồng — quà Táo Quân để lại trước khi về trời',
+    base: { color: '#DC2626', roughness: 0.35, metalness: 0.45, sheen: '#FCA5A5', emissive: '#7F1D1D', emissiveIntensity: 0.25 },
+    tips: { color: '#FACC15', roughness: 0.25, metalness: 0.8, emissive: '#CA8A04', emissiveIntensity: 0.5 },
+    knuckles: { color: '#F59E0B', roughness: 0.3, metalness: 0.7, emissive: '#B45309', emissiveIntensity: 0.35 },
+    cuff: { color: '#FACC15', roughness: 0.3, metalness: 0.85, emissive: '#A16207', emissiveIntensity: 0.3, length: 0.09, radius: 1.18, rim: true },
+    thickness: 1,
+    rim: '#FDE047',
+    rimStrength: 0.8,
+    emblem: { kind: 'gem', color: '#FACC15' },
+    fx: 'ember',
+    ink: '#FCD34D',
+    unlock: 'boss-tao',
   },
 ]
 

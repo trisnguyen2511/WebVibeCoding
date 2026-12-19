@@ -8,8 +8,8 @@ import { Difficulty, QuipMoment } from './bot'
 import { BossPhaseRule, FighterMods } from './engine'
 import { StatusId, WEAPONS } from './weapons'
 
-export type BossId = 'landlady' | 'proctor' | 'paper-dragon' | 'alchemist' | 'snow-queen'
-export type BossLook = 'landlady' | 'proctor' | 'dragon' | 'alchemist' | 'snowqueen'
+export type BossId = 'landlady' | 'proctor' | 'paper-dragon' | 'alchemist' | 'snow-queen' | 'tao-quan'
+export type BossLook = 'landlady' | 'proctor' | 'dragon' | 'alchemist' | 'snowqueen' | 'taoquan'
 
 export interface BossPhaseSpec {
   /** Starts at this HP share (first phase: 1). */
@@ -284,6 +284,56 @@ export const BOSSES: BossSpec[] = [
         mods: { damage: 1.1, shieldCharges: 1 },
         deck: { snowball: 3, bow: 2.5, 'water-gun': 2.5, 'ice-wall': 2, cocoa: 2 },
         heal: 10,
+        status: { id: 'haste', durationMs: 5000 },
+      },
+    ],
+  },
+  {
+    id: 'tao-quan',
+    name: 'Táo Quân',
+    avatar: '🏮',
+    look: 'taoquan',
+    arena: 'night-market',
+    blurb: '23 tháng Chạp cưỡi cá chép về trời báo cáo — pháo hoa, bánh chưng và lì xì. Phá khiên bánh chưng bằng Ná Thun!',
+    stars: 3,
+    maxHp: 160,
+    quips: {
+      start: ['Cuối năm rồi, để ta ghi sổ…', 'Cá chép đâu, chuẩn bị bay!'],
+      hurt: ['Ghi vào sổ nhé!', 'Ui, rơi mất mũ cánh chuồn!'],
+      low: ['Thôi… báo cáo tốt cho nhà này vậy', 'Cá chép ơi chở ta đi!'],
+      win: ['Năm nay báo cáo xấu nha 📜', 'Ăn Tết vui vẻ… trừ ngươi'],
+      lose: ['Ta về trời báo cáo tốt cho ngươi!', 'Chúc mừng năm mới! 🧧'],
+      perfect: ['Nét chữ đẹp như ông đồ!'],
+    },
+    phases: [
+      {
+        below: 1,
+        title: 'Dọn bếp cuối năm',
+        shout: 'Dọn dẹp đón Tết nào!',
+        brain: 'normal',
+        mods: {},
+        deck: { fireworks: 3.5, 'frying-pan': 2.5, 'banh-chung': 1.5, coconut: 2, 'li-xi': 1.5 },
+        heal: 0,
+        status: null,
+      },
+      {
+        below: 0.66,
+        title: 'Cưỡi cá chép',
+        shout: 'Cá chép hoá rồng!',
+        brain: 'hard',
+        mods: { cooldown: 0.92 },
+        deck: { fireworks: 3, 'water-balloon': 3, kite: 2.5, 'banh-chung': 1.5, 'paper-dragon': 2 },
+        heal: 0,
+        status: null,
+      },
+      {
+        below: 0.33,
+        title: 'Báo cáo Ngọc Hoàng',
+        shout: 'Sổ đã ghi, pháo đã nổ!!',
+        brain: 'hard',
+        mods: { damage: 1.1 },
+        deck: { fireworks: 3.5, 'thunder-hammer': 2.5, bow: 2, 'li-xi': 2.5, 'banh-chung': 1.5 },
+        heal: 6,
         status: { id: 'haste', durationMs: 5000 },
       },
     ],
