@@ -191,4 +191,16 @@ describe('boss achievements', () => {
     expect(r.unlocked.map((a) => a.id)).toContain('boss-hang')
     expect(GLOVES.find((g) => g.unlock === 'boss-hang')?.id).toBe('moon')
   })
+
+  it('😈 nightmare boss wins are tracked separately and unlock their achievements', () => {
+    const a = recordMatch(emptyProfile(), match({ mode: 'boss', bossId: 'landlady' }))
+    expect(a.profile.nightmareBosses).toEqual([])
+    const b = recordMatch(a.profile, match({ mode: 'boss', bossId: 'landlady', bossNightmare: true }))
+    expect(b.profile.nightmareBosses).toEqual(['landlady'])
+    expect(b.unlocked.map((x) => x.id)).toContain('boss-nm-1')
+    const c = recordMatch(b.profile, match({ mode: 'boss', bossId: 'proctor', bossNightmare: true, won: false }))
+    expect(c.profile.nightmareBosses).toEqual(['landlady'])
+    expect(parseProfile(JSON.stringify({ v: 1 })).nightmareBosses).toEqual([])
+  })
 })
+

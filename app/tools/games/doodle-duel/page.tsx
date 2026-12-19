@@ -16,7 +16,7 @@ import { PRACTICE_DECK_MAX, PracticeDeck } from '@/components/games/doodle-duel/
 import { QUESTS_KEY, QuestState, emptyQuests, parseQuests } from '@/lib/games/doodle-duel/quests'
 import { BossCards } from '@/components/games/doodle-duel/boss-cards'
 import { GlyphTrainer } from '@/components/games/doodle-duel/glyph-trainer'
-import { BOSS_BY_ID, BOSS_KEY, BossId, BossRecords, parseBossRecords, recordBoss } from '@/lib/games/doodle-duel/boss'
+import { BOSS_BY_ID, BOSS_KEY, BossId, BossRecords, nightmareBoss, nightmareUnlocked, parseBossRecords, recordBoss } from '@/lib/games/doodle-duel/boss'
 import {
   RUSH_BOSS_HP,
   RUSH_KEY,
@@ -600,9 +600,12 @@ export default function DoodleDuelPage() {
       /* storage off */
     }
   }, [session])
+  const [bossNm, setBossNm] = useState(false)
+  const bossNmOn = !!bossPick && bossNm && nightmareUnlocked(bossRecs, bossPick)
   const startBoss = async () => {
     if (!bossPick) return
-    const spec = BOSS_BY_ID[bossPick]
+    const nm = bossNmOn
+    const spec = nm ? nightmareBoss(BOSS_BY_ID[bossPick]) : BOSS_BY_ID[bossPick]
     const p = await prepare()
     setSession({
       key: Date.now(),
@@ -611,9 +614,10 @@ export default function DoodleDuelPage() {
       net: null,
       boss: {
         spec,
+        nightmare: nm,
         onFinish: (won, ms, phase) => {
           try {
-            const next = recordBoss(parseBossRecords(localStorage.getItem(BOSS_KEY)), spec.id, won, ms, phase)
+            const next = recordBoss(parseBossRecords(localStorage.getItem(BOSS_KEY)), spec.id, won, ms, phase, nm)
             localStorage.setItem(BOSS_KEY, JSON.stringify(next))
           } catch {
             /* storage off */
@@ -887,6 +891,8 @@ export default function DoodleDuelPage() {
           <BossCards
             records={bossRecs}
             picked={bossPick}
+            nightmare={bossNm}
+            onNightmare={setBossNm}
             onPick={(id) => {
               setBossPick(id)
               setDailyMode(false)
@@ -1368,7 +1374,7 @@ export default function DoodleDuelPage() {
               disabled={starting}
               className="w-full rounded-2xl bg-accent py-3.5 font-display text-base font-bold text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
             >
-              {starting ? 'Đang mở camera…' : `👑 ĐẤU TRÙM — ${BOSS_BY_ID[bossPick].avatar} ${BOSS_BY_ID[bossPick].name}`}
+              {starting ? 'Đang mở camera…' : `${bossNmOn ? '😈' : '👑'} ĐẤU TRÙM — ${BOSS_BY_ID[bossPick].avatar} ${BOSS_BY_ID[bossPick].name}${bossNmOn ? ' (Ác Mộng)' : ''}`}
             </button>
           ) : dailyMode && challenge ? (
             <button

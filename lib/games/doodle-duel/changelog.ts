@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 52,
+    date: '2026-12-20',
+    title: '😈 Trùm chế độ Ác Mộng',
+    emoji: '😈',
+    items: [
+      'Hạ một trùm xong sẽ mở công tắc 😈 Ác Mộng cho trùm đó: trùm khôn hơn một bậc ở mọi giai đoạn (giai đoạn cuối chơi như máy Ác Mộng) và thêm 10% máu.',
+      'Thẻ trùm hiện huy hiệu 😈×N số lần hạ ở Ác Mộng.',
+      'Thành tựu mới: 😈 Ác Mộng Của Trùm (hạ 1 trùm) và 🌋 Không Ai Cản Nổi (hạ cả 7 trùm ở Ác Mộng).',
+    ],
+  },
+  {
     version: 51,
     date: '2026-12-20',
     title: '📸 Thẻ Chiến Binh',
