@@ -23,6 +23,7 @@ import {
   hasStatus,
   heldWeapon,
   FighterMods,
+  START_HP,
   drawCooldownLeft,
   isPerfectDraw,
   isSlotReady,
@@ -40,6 +41,7 @@ import {
 import { GlyphId } from '@/lib/games/doodle-duel/glyphs'
 import { HAZARDS, HazardId } from '@/lib/games/doodle-duel/hazards'
 import { AirPen, AirPenFrame } from '@/lib/games/doodle-duel/air-pen'
+import type { DailySetup } from '@/lib/games/doodle-duel/daily'
 import { Achievement, MatchMode, PROFILE_KEY, parseProfile, recordMatch } from '@/lib/games/doodle-duel/achievements'
 import { OneEuro, PointSetFilter, easeFactor } from '@/lib/games/doodle-duel/filters'
 import { GloveId, getGlove } from '@/lib/games/doodle-duel/gloves'
@@ -118,6 +120,14 @@ export interface TowerFloorSession {
   onLose: () => void
 }
 
+/** Thử Thách Hôm Nay: the day's seed and merged mutators. */
+export interface DailyMatchSession {
+  title: string
+  seed: number
+  setup: DailySetup
+  onFinish: (won: boolean, durationMs: number) => void
+}
+
 interface BattleProps {
   settings: BattleSettings
   stream: MediaStream | null
@@ -128,6 +138,7 @@ interface BattleProps {
   net?: NetSession | null
   /** Set while climbing Leo Tháp. */
   tower?: TowerFloorSession | null
+  daily?: DailyMatchSession | null
 }
 
 const ME = PLAYER_ID
@@ -285,7 +296,7 @@ function lookFor(mode: BattleMode): OpponentLook {
   return mode === 'practice' ? 'dummy' : DIFFICULTIES[mode].look
 }
 
-export function Battle({ settings, stream, mirrored, onExit, onRematch, net = null, tower = null }: BattleProps) {
+export function Battle({ settings, stream, mirrored, onExit, onRematch, net = null, tower = null, daily = null }: BattleProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   const inkRef = useRef<HTMLCanvasElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
@@ -394,10 +405,19 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       ])
       state = net.role === 'host' ? hostView : mirrorState(hostView)
     } else {
-      state = createGame({ seed: (Date.now() & 0x7fffffff) | 0, hazardsEnabled: settings.hazards }, [
+      const dset = daily?.setup
+      state = createGame(
+        {
+          seed: daily ? daily.seed : (Date.now() & 0x7fffffff) | 0,
+          hazardsEnabled: settings.hazards || !!dset?.hazards,
+          rules: dset?.rules,
+        },
+        [
         tower
           ? { id: ME, name: 'Bạn', avatar: '🫵', team: 0, isBot: false, hp: tower.hp, maxHp: tower.maxHp, mods: tower.mods }
-          : { id: ME, name: 'Bạn', avatar: '🫵', team: 0, isBot: false },
+          : dset
+            ? { id: ME, name: 'Bạn', avatar: '🫵', team: 0, isBot: false, maxHp: Math.round(START_HP * dset.playerHpMul), mods: dset.playerMods }
+            : { id: ME, name: 'Bạn', avatar: '🫵', team: 0, isBot: false },
         practice
           ? { id: OPP, name: 'Bù Nhìn Tập Đánh', avatar: '🎃', team: 1, isBot: true, maxHp: 300 }
           : {
@@ -406,9 +426,11 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               avatar: spec?.avatar ?? '🤖',
               team: 1,
               isBot: true,
-              maxHp: Math.round((spec?.maxHp ?? 100) * (tower?.botHpMul ?? 1)),
+              maxHp: Math.round((spec?.maxHp ?? 100) * (tower?.botHpMul ?? 1) * (dset?.botHpMul ?? 1)),
+              mods: dset?.botMods,
             },
-      ])
+        ],
+      )
     }
     // Practice only: ?cards=fireworks,non-la,… deals those cards (handy for trying a weapon).
     const forced = practice ? new URLSearchParams(window.location.search).get('cards') : null
@@ -435,7 +457,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     setUnlocks([])
     if (settings.notice) pushToast(settings.notice, 'info')
     if (tower) setBanner({ emoji: '🗼', text: tower.title, key: performance.now() })
-  }, [settings, pushToast, net, tower])
+    if (daily) setBanner({ emoji: '📅', text: daily.title, key: performance.now() })
+  }, [settings, pushToast, net, tower, daily])
 
   // ── multiplayer link ───────────────────────────────────────
   useEffect(() => {
@@ -729,7 +752,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           const log = matchLogRef.current
           if (!log.recorded && me) {
             log.recorded = true
-            const mode: MatchMode = net ? 'online' : tower ? 'tower' : settings.mode
+            const mode: MatchMode = net ? 'online' : tower ? 'tower' : daily ? 'daily' : settings.mode
             try {
               const { profile, unlocked } = recordMatch(parseProfile(window.localStorage.getItem(PROFILE_KEY)), {
                 mode,
@@ -752,6 +775,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             } catch {
               // Private mode / storage full: the match still ends normally.
             }
+            daily?.onFinish(won, Math.max(0, rt.state.time - log.startedAt))
           }
           window.setTimeout(() => {
             if (won) sfx.win()
@@ -764,7 +788,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
       }
     }
-  }, [floatAt, pushToast, glove.ink, net, tower, settings.mode])
+  }, [floatAt, pushToast, glove.ink, net, tower, daily, settings.mode])
 
   // ── a finished drawing → recognise → weapon in hand ────────
   const finishDrawing = useCallback((points: StrokePoint[], now: number) => {
@@ -1101,7 +1125,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
 
       // 3. Gesture controller → actions (not while a drawing is in progress).
       const ctlWeapon = pen.down || c.hasInk ? null : currentWeapon()
-      lastFrame = controllerRef.current.update(sample, { cam, weapon: ctlWeapon, target: opp.body })
+      lastFrame = controllerRef.current.update(sample, { cam, weapon: ctlWeapon, target: opp.body, gravity: rtRef.current.state.rules.gravity })
       for (const a of lastFrame.actions) applyAction(a, now)
       last = { ...input, pen }
     }

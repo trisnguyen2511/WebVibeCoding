@@ -61,6 +61,8 @@ export interface ControllerContext {
   weapon: Weapon | null
   /** Opponent body centre (world). */
   target: Vec3
+  /** × gravity for this match (Thử Thách Hôm Nay: Trọng lực Mặt Trăng). Default 1. */
+  gravity?: number
 }
 
 interface Hist {
@@ -249,7 +251,7 @@ export class HandController {
           const power = peak.speed / C.throw.idealFlickSpeed
           const aimPoint = add(target, v3(missM, (Math.max(0.6, Math.min(1.5, power)) - 1) * C.throw.powerVerticalError, 0))
           const speed = spec.speed * Math.max(0.75, Math.min(1.3, power))
-          frame.actions.push({ type: 'throw', velocity: aimVelocity(handWorld, aimPoint, speed, spec.gravity), power })
+          frame.actions.push({ type: 'throw', velocity: aimVelocity(handWorld, aimPoint, speed, spec.gravity * (ctx.gravity ?? 1)), power })
         } else if (falling && s.t >= this.armedAt && !strong) {
           frame.actions.push({ type: 'weak-throw' })
         }
@@ -259,7 +261,7 @@ export class HandController {
         frame.aim = { x: s.x, y: s.y }
         if (rising && weapon.projectile) {
           const aimPoint = pointAtTargetDepth(cam, s.x, s.y, targetZ)
-          frame.actions.push({ type: 'shot', velocity: aimVelocity(handWorld, aimPoint, weapon.projectile.speed, weapon.projectile.gravity) })
+          frame.actions.push({ type: 'shot', velocity: aimVelocity(handWorld, aimPoint, weapon.projectile.speed, weapon.projectile.gravity * (ctx.gravity ?? 1)) })
         }
         break
       }
@@ -277,7 +279,7 @@ export class HandController {
               const aimPoint = pointAtTargetDepth(cam, grab.x, grab.y, targetZ)
               const from = screenToWorld(cam, grab.x, grab.y, handDistance(s.depth))
               const speed = weapon.projectile.speed * (0.55 + 0.45 * charge)
-              frame.actions.push({ type: 'bow', velocity: aimVelocity(from, aimPoint, speed, weapon.projectile.gravity), charge })
+              frame.actions.push({ type: 'bow', velocity: aimVelocity(from, aimPoint, speed, weapon.projectile.gravity * (ctx.gravity ?? 1)), charge })
             }
           }
         }

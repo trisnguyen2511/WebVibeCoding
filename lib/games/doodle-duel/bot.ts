@@ -275,7 +275,7 @@ export class BotBrain {
           if (w.use === 'summon') events.push(...summon(state, bot.id))
           else if (w.projectile) {
             const speed = w.projectile.speed * randomRange(state, 0.9, 1.1)
-            events.push(...throwHeld(state, bot.id, aimVelocity(bot.hand, aimPoint(), speed, w.projectile.gravity), 1))
+            events.push(...throwHeld(state, bot.id, aimVelocity(bot.hand, aimPoint(), speed, w.projectile.gravity * state.rules.gravity), 1))
           }
           this.use = null
         }
@@ -283,7 +283,7 @@ export class BotBrain {
       case 'gun':
         goal = add(rest, v3(0, 0.1, 0.15))
         if (state.time >= plan.at && w.projectile) {
-          events.push(...fireShot(state, bot.id, aimVelocity(bot.hand, aimPoint(), w.projectile.speed, w.projectile.gravity)))
+          events.push(...fireShot(state, bot.id, aimVelocity(bot.hand, aimPoint(), w.projectile.speed, w.projectile.gravity * state.rules.gravity)))
           plan.shots++
           plan.at = state.time + randomRange(state, 260, 420)
           if (!bot.held) this.use = null
@@ -293,7 +293,7 @@ export class BotBrain {
         goal = add(rest, v3(0, 0.15, -0.3 * Math.min(1, (state.time - (plan.at - 700)) / 700)))
         if (state.time >= plan.at + 400 && w.projectile) {
           const charge = randomRange(state, 0.7, 1)
-          events.push(...releaseBow(state, bot.id, aimVelocity(bot.hand, aimPoint(), w.projectile.speed * (0.55 + 0.45 * charge), w.projectile.gravity), charge))
+          events.push(...releaseBow(state, bot.id, aimVelocity(bot.hand, aimPoint(), w.projectile.speed * (0.55 + 0.45 * charge), w.projectile.gravity * state.rules.gravity), charge))
           this.use = null
         }
         break

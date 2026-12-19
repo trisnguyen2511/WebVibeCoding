@@ -3,7 +3,7 @@
 
 import { WEAPONS } from './weapons'
 
-export type MatchMode = 'easy' | 'normal' | 'hard' | 'nightmare' | 'practice' | 'online' | 'tower'
+export type MatchMode = 'easy' | 'normal' | 'hard' | 'nightmare' | 'practice' | 'online' | 'tower' | 'daily'
 
 /** What happened in one finished match, from the player's side. */
 export interface MatchSummary {
@@ -90,6 +90,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'chicken-10', name: 'Thánh Gà', emoji: '🐔', desc: 'Vẽ Con Gà 10 lần', progress: (p) => [p.weapons.chicken ?? 0, 10] },
   { id: 'arsenal', name: 'Nhà Sưu Tầm', emoji: '🧰', desc: `Vẽ đủ cả ${WEAPONS.length} món`, progress: (p) => [distinctWeapons(p), WEAPONS.length] },
   { id: 'online-win', name: 'Bạn Bè Là Để Hạ', emoji: '👥', desc: 'Thắng 1 trận online', progress: (p) => [p.winsBy.online ?? 0, 1] },
+  { id: 'daily-1', name: 'Điểm Danh', emoji: '📅', desc: 'Thắng 1 Thử Thách Hôm Nay', progress: (p) => [p.winsBy.daily ?? 0, 1] },
+  { id: 'daily-7', name: 'Chuyên Cần', emoji: '🗓️', desc: 'Thắng 7 Thử Thách Hôm Nay', progress: (p) => [p.winsBy.daily ?? 0, 7] },
   { id: 'tower-clear', name: 'Chinh Phục Tháp', emoji: '🗼', desc: 'Leo hết Leo Tháp → mở Găng Neon', progress: (_, m) => [m?.towerCleared ? 1 : 0, 1] },
   { id: 'damage-5k', name: 'Máy Xay Sát Thương', emoji: '💥', desc: 'Gây tổng 5.000 sát thương', progress: (p) => [p.damage, 5000] },
 ]

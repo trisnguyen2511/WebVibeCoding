@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 9,
+    date: '2026-12-20',
+    title: 'Thử Thách Hôm Nay',
+    emoji: '📅',
+    items: [
+      'Mỗi ngày một thử thách mới, giống nhau trên mọi điện thoại: 1 đối thủ + 2 luật chơi biến tấu.',
+      '12 luật biến tấu: Trọng Lực Mặt Trăng 🌙, Đêm Ma Cà Rồng 🧛, Lễ Hội Gà 🐔, Bão Về 🌪️, Kèo Dưới 🐭, Đòn Nặng 💥…',
+      'Lưu số lượt thử, thời gian thắng nhanh nhất và chuỗi ngày thắng liên tiếp 🔥. Thêm 2 thành tựu Điểm Danh & Chuyên Cần.',
+    ],
+  },
+  {
     version: 8,
     date: '2026-12-20',
     title: 'Hồ sơ, 19 thành tựu & găng huyền thoại',
