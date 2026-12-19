@@ -106,7 +106,9 @@ describe('doodle-duel Hợp Thể (fusion)', () => {
     for (const w of FUSIONS) {
       const power = (id: string) => {
         const x = getWeapon(id)
-        return x.projectile?.damage ?? x.ground?.damage ?? x.heal ?? (x.shield ? x.shield.charges * x.shield.durationMs : 0)
+        // A gun's power is its whole magazine.
+        const shot = x.projectile ? x.projectile.damage * (x.use === 'gun' ? x.ammo ?? 1 : 1) : undefined
+        return shot ?? x.ground?.damage ?? x.heal ?? (x.shield ? x.shield.charges * x.shield.durationMs : 0)
       }
       expect(power(w.id)).toBeGreaterThan(Math.max(power(w.fusion[0]), power(w.fusion[1])) - 1e-9)
     }
