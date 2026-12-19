@@ -9,6 +9,7 @@ import { ACHIEVEMENT_BY_ID, PROFILE_KEY, Profile, emptyProfile, parseProfile } f
 import type { BattleMode, BattleSettings, DailyMatchSession, HandSensitivity, NetSession, TowerFloorSession } from '@/components/games/doodle-duel/battle'
 import { DailyCard } from '@/components/games/doodle-duel/daily-card'
 import { ARENAS, ArenaChoice, isArenaChoice } from '@/lib/games/doodle-duel/arenas'
+import { TUTORIAL_DONE_KEY } from '@/lib/games/doodle-duel/tutorial'
 import { DAILY_KEY, DailyRecords, MUTATOR_BY_ID, dailyChallenge, dailySetup, dailyStreak, dateKey, parseDaily, recordDaily } from '@/lib/games/doodle-duel/daily'
 import { PerkPick, TowerEnd } from '@/components/games/doodle-duel/tower-screens'
 import { PerkId, TOWER_BEST_KEY, TOWER_FLOORS, TowerRun, applyPerk, clearFloor, isTowerCleared, modsFor, newRun, perkChoices, readBest } from '@/lib/games/doodle-duel/tower'
@@ -72,6 +73,7 @@ interface Session {
   net: NetSession | null
   tower?: TowerFloorSession | null
   daily?: DailyMatchSession | null
+  tutorial?: boolean
 }
 
 /** Camera + sensors opened from a tap, ready to start a match with. */
@@ -295,6 +297,39 @@ export default function DoodleDuelPage() {
     setTowerScreen(null)
   }
 
+  // ── Hướng dẫn chơi ──
+  const [tutorialDone, setTutorialDone] = useState(true)
+  useEffect(() => {
+    if (session) return
+    try {
+      setTutorialDone(localStorage.getItem(TUTORIAL_DONE_KEY) === '1')
+    } catch {
+      /* storage off */
+    }
+  }, [session])
+  const startTutorial = async () => {
+    const p = await prepare()
+    setSession({
+      key: Date.now(),
+      stream: p.stream,
+      mirrored: p.mirrored,
+      net: null,
+      tutorial: true,
+      settings: {
+        mode: 'practice',
+        hazards: false,
+        useHand: !!p.stream,
+        useGyro: p.gyro,
+        sound: s.sound,
+        glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
+        arena: s.arena,
+        lens: p.lens,
+        sensitivity: s.sensitivity,
+        notice: p.notice,
+      },
+    })
+  }
+
   // ── Thử Thách Hôm Nay ──
   const [dailyMode, setDailyMode] = useState(false)
   const [today, setToday] = useState<string | null>(null)
@@ -442,6 +477,7 @@ export default function DoodleDuelPage() {
           net={session.net}
           tower={session.tower ?? null}
           daily={session.daily ?? null}
+          tutorial={session.tutorial ?? false}
         />
       </ToolShell>
     )
@@ -498,6 +534,24 @@ export default function DoodleDuelPage() {
             </p>
           </div>
         </section>
+
+        {/* Tutorial */}
+        <button
+          onClick={startTutorial}
+          disabled={starting}
+          className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all disabled:opacity-60 ${
+            tutorialDone ? 'border-border bg-surface hover:border-accent/40' : 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]'
+          }`}
+        >
+          <span className="text-3xl">📘</span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-xs font-semibold text-fg">{tutorialDone ? 'Hướng dẫn chơi' : 'Lần đầu chơi? Học trong 1 phút'}</span>
+            <span className={`block text-[11px] ${tutorialDone ? 'text-muted' : 'text-accent-soft'}`}>
+              4 bước với bù nhìn: vẽ bùa · ném · đỡ đòn · hồi máu{tutorialDone ? ' · ✓ đã học' : ''}
+            </span>
+          </span>
+          <span className="text-sm text-muted">▶</span>
+        </button>
 
         {/* Opponent */}
         <section>

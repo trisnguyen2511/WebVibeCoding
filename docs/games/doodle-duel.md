@@ -91,6 +91,10 @@ trình Khó qua tầng 5 ở 60% lượt và phá đảo 12%, trình Ác Mộng 
 `arenas.ts` (dữ liệu: bầu trời, sương, ánh sáng, sàn) + `scene/arena.tsx` / `scene/arena-props.tsx`. Chỉ đổi cảnh.
 Online/daily lấy đấu trường theo seed để hai máy giống nhau.
 
+## Hướng dẫn chơi (v13)
+`tutorial.ts`: các bước + `advanceTutorial(step, events)` (thuần, có test). `battle.tsx` lo phần hiệu ứng: đưa lá bài
+cần dùng, bù nhìn ném chậm ở bước đỡ đòn, hạ máu còn 70 ở bước ăn.
+
 ## Balance (bot vs người đứng im, trung vị 40 seed, có combo + hồi chiêu vẽ)
 Dễ ~68s · Thường ~36s · Khó ~25s · Ác Mộng ~18s (người chơi biết đỡ/đánh sẽ lâu hơn nhiều — đỡ được
 một đòn là cắt combo của máy). Trước khi có hồi chiêu: 65 / 30 / 21 / 13s.
