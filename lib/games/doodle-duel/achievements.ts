@@ -40,6 +40,8 @@ export interface MatchSummary {
   arena?: string
   /** 🎁 Gifts grabbed this match. */
   gifts?: number
+  /** Distractions dealt with this match (frost wiped, all sky lanterns released, lion given lì xì). */
+  cleared?: number
   /** Tập Đỡ Đòn / Tập Bắn Bia: stars earned (0-3). */
   drillStars?: number
   aimStars?: number
@@ -76,10 +78,12 @@ export interface Profile {
   aimStars: number
   /** Bosses beaten in 😈 Ác Mộng. */
   nightmareBosses: string[]
+  /** Distractions dealt with (ever). */
+  cleared: number
 }
 
 export function emptyProfile(): Profile {
-  return { v: 1, matches: 0, wins: 0, perfects: 0, reflects: 0, blocks: 0, eats: 0, damage: 0, bestCombo: 0, weapons: {}, winsBy: {}, unlocked: [], fastestWinMs: null, bestRank: 0, bossesBeaten: [], fusions: 0, questsDone: 0, gifts: 0, drillStars: 0, aimStars: 0, nightmareBosses: [] }
+  return { v: 1, matches: 0, wins: 0, perfects: 0, reflects: 0, blocks: 0, eats: 0, damage: 0, bestCombo: 0, weapons: {}, winsBy: {}, unlocked: [], fastestWinMs: null, bestRank: 0, bossesBeaten: [], fusions: 0, questsDone: 0, gifts: 0, drillStars: 0, aimStars: 0, nightmareBosses: [], cleared: 0 }
 }
 
 export const PROFILE_KEY = 'doodle-duel-profile-v1'
@@ -148,6 +152,7 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'noel-win', name: 'Giáng Sinh An Lành', emoji: '🎄', desc: 'Thắng 1 trận ở Đêm Noel → mở Găng Băng Giá', progress: (_, m) => [realWin(m) && m?.arena === 'noel' ? 1 : 0, 1] },
   { id: 'santa-10', name: 'Ông Già Noel Bất Đắc Dĩ', emoji: '🎅', desc: 'Vẽ Ông Già Noel 10 lần', progress: (p) => [p.weapons['ong-gia-noel'] ?? 0, 10] },
   { id: 'candy-20', name: 'Nghiện Kẹo Gậy', emoji: '🍭', desc: 'Vẽ Kẹo Gậy 20 lần → mở Găng Kẹo Gậy', progress: (p) => [p.weapons['keo-gay'] ?? 0, 20] },
+  { id: 'clear-10', name: 'Tâm Bất Biến', emoji: '🧘', desc: 'Xử lý 10 phân tâm: lau kính đóng băng, thả hết đèn trời, lì xì cho lân', progress: (p) => [Math.min(p.cleared, 10), 10] },
   { id: 'drill-3', name: 'Thành Đồng Vách Sắt', emoji: '🛡️', desc: 'Đạt ⭐⭐⭐ ở Tập Đỡ Đòn', progress: (p) => [p.drillStars, 3] },
   { id: 'aim-3', name: 'Bách Phát Bách Trúng', emoji: '🎯', desc: 'Đạt ⭐⭐⭐ ở Tập Bắn Bia', progress: (p) => [p.aimStars, 3] },
   { id: 'boss-nm-1', name: 'Ác Mộng Của Trùm', emoji: '😈', desc: 'Hạ 1 trùm ở chế độ Ác Mộng', progress: (p) => [Math.min(p.nightmareBosses.length, 1), 1] },
@@ -178,6 +183,7 @@ export function recordMatch(prev: Profile, m: MatchSummary): { profile: Profile;
   if (m.won && m.bossId && m.bossNightmare && !p.nightmareBosses.includes(m.bossId)) p.nightmareBosses.push(m.bossId)
   p.fusions += m.fusions ?? 0
   p.gifts += m.gifts ?? 0
+  p.cleared += m.cleared ?? 0
   p.drillStars = Math.max(p.drillStars, m.drillStars ?? 0)
   p.aimStars = Math.max(p.aimStars, m.aimStars ?? 0)
   if (m.questsDone !== undefined) p.questsDone = Math.max(p.questsDone, m.questsDone)
