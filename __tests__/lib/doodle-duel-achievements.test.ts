@@ -31,7 +31,7 @@ describe('doodle-duel achievements', () => {
   it('ids are unique and every legendary glove points at a real achievement', () => {
     expect(new Set(ACHIEVEMENTS.map((a) => a.id)).size).toBe(ACHIEVEMENTS.length)
     const legendary = GLOVES.filter((g) => g.unlock)
-    expect(legendary.length).toBe(9)
+    expect(legendary.length).toBe(10)
     for (const g of legendary) expect(ACHIEVEMENT_BY_ID[g.unlock as string]).toBeDefined()
   })
 
@@ -210,5 +210,6 @@ describe('boss achievements', () => {
     expect(b.unlocked.map((x) => x.id)).toContain('santa-10')
     const c = recordMatch(b.profile, match({ weapons: Array(19).fill('keo-gay') }))
     expect(c.unlocked.map((x) => x.id)).toContain('candy-20')
+    expect(GLOVES.find((g) => g.unlock === 'candy-20')?.id).toBe('candy')
   })
 })
