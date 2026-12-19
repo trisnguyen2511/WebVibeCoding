@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 44,
+    date: '2026-12-20',
+    title: '🛡️ Chế độ mới: Tập Đỡ Đòn',
+    emoji: '🛡️',
+    items: [
+      '60 giây đứng trước 🎯 Bù Nhìn Ném Đồ — nó chỉ biết ném, bắn, chém; bạn chỉ có bài phòng thủ (gương, khiên, chảo, nam châm…).',
+      'Nửa sau bù nhìn ⚡ tăng tốc. Đỡ được +1 điểm, phản đòn hoặc hút dính +2 điểm.',
+      'Chấm ⭐ theo tỉ lệ chặn trúng, lưu kỷ lục điểm cao nhất ngay trên sảnh.',
+    ],
+  },
+  {
     version: 43,
     date: '2026-12-20',
     title: '⚖️ Cân bằng vũ khí',
