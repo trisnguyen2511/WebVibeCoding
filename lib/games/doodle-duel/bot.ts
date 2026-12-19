@@ -12,7 +12,7 @@ import {
   GameState,
   aimVelocity,
   castSpell,
-  creatureHoverPoint,
+  creatureGoal,
   drawCooldownLeft,
   dropHeld,
   eat,
@@ -369,10 +369,7 @@ export class BotBrain {
     const aimPoint = (): Vec3 => {
       if (plan.gift && state.gift) return state.gift.pos
       const c = plan.creatureTarget !== null ? state.creatures.find((x) => x.id === plan.creatureTarget) : undefined
-      if (c) {
-        const enemy = getFighter(state, c.targetId)
-        return enemy ? creatureHoverPoint(c, enemy) : c.pos
-      }
+      if (c) return creatureGoal(state, c)
       return this.aimAtPlayer(state, target)
     }
     const windUp = add(rest, v3(0.1, 0.35, -0.25))

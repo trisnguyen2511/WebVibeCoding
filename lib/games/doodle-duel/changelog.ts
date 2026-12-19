@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 38,
+    date: '2026-12-20',
+    title: 'Triệu hồi mới: 🐱 Mèo Thần Tài',
+    emoji: '🐱',
+    items: [
+      'Vẽ hình ngôi sao để gọi Mèo Thần Tài: mèo ngồi cạnh bạn, vẫy tay hồi 3 máu mỗi 1,5 giây trong 10 giây (≈18 máu).',
+      'Mèo còn làm mồi nhử — đối thủ thường phải tốn đòn để hạ nó, đòn to bay lệch cũng có thể trúng mèo thay vì bạn.',
+      'Thông báo triệu hồi giờ gọi đúng tên: 🐉 Rồng Giấy, 🐝 Tổ Ong hay 🐱 Mèo.',
+    ],
+  },
+  {
     version: 37,
     date: '2026-12-20',
     title: 'Đấu trường mới: 🧨 Phố Hoa Ngày Tết',

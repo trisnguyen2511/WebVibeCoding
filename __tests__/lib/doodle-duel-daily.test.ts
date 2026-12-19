@@ -184,6 +184,9 @@ describe('doodle-duel daily challenge', () => {
   it('Lò Giả Kim: holding a weapon deals its fusion partner far more often', () => {
     const partnerRate = (fusionDeal: number) => {
       const s = game({ fusionDeal })
+      // Fix the rest of the hand so its glyphs never block the partners (circle, line-h).
+      const p = f(s, 'p')
+      p.cards = ['bow', 'thunder-hammer', 'claws', 'umbrella'].map((weaponId) => ({ weaponId, readyAt: 0 }))
       let hits = 0
       for (let i = 0; i < 600; i++) if (['fireball', 'snowball'].includes(dealWeaponId(s, f(s, 'p'), 0, 'bow'))) hits++
       return hits

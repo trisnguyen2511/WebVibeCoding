@@ -118,6 +118,8 @@ export const DUEL_CONFIG = {
   soakedCooldown: 1.5,
   /** Lạnh cóng (Cầu Tuyết, Tường Băng): × card respin and × drawing cooldown. */
   chill: { spin: 2.2, cooldown: 1.25 },
+  /** Mèo Thần Tài: where it sits relative to its owner (m) — in view on a portrait phone, aside enough that thin shots fly past. */
+  creatures: { guardSide: 0.38, guardUp: 0.5, guardAhead: 1.8 },
   /** Bao Lì Xì outcomes (see LIXI_OUTCOMES). */
   liXi: { fusionQuality: 0.8, jackpotHeal: 20, hasteMs: 7000, regenMs: 4000, emptyHeal: 2 },
   spicyDamage: 1.3,

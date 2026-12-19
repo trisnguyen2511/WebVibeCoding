@@ -289,7 +289,7 @@ export type GameEvent =
   | { type: 'chicken'; ownerId: string; outcome: ChickenOutcome['id']; label: string; pos: Vec3 }
   | { type: 'summon'; creatureId: number; ownerId: string }
   | { type: 'creature-hit'; creatureId: number; damage: number; pos: Vec3 }
-  | { type: 'creature-down'; creatureId: number; ownerId: string; pos: Vec3 }
+  | { type: 'creature-down'; creatureId: number; ownerId: string; pos: Vec3; weaponId: string }
   | { type: 'creature-fire'; creatureId: number }
   | { type: 'burst'; weaponId: string; pos: Vec3; count: number }
   | { type: 'returned'; fighterId: string; weaponId: string }
@@ -846,7 +846,7 @@ export function summon(state: GameState, fighterId: string): GameEvent[] {
     maxHp: Math.round(weapon.creature.hp * qualityMultiplier(f.held.quality)),
     bornAt: state.time,
     expiresAt: state.time + weapon.creature.lifeMs,
-    nextFireAt: state.time + 1800,
+    nextFireAt: state.time + (weapon.creature.guardHeal ? 800 : 1800),
     side,
   }
   f.held = null
@@ -1239,6 +1239,21 @@ export function creatureHoverPoint(c: Creature, target: Fighter): Vec3 {
   return v3(target.body.x + c.side * 1.1, target.body.y + 0.75, target.body.z + target.forwardZ * 2.6)
 }
 
+/** Mèo Thần Tài sits up beside its owner, a little in front and off to one side. */
+export function guardPoint(c: Creature, owner: Fighter): Vec3 {
+  return v3(owner.body.x + c.side * C.creatures.guardSide, owner.body.y + C.creatures.guardUp, owner.body.z + owner.forwardZ * C.creatures.guardAhead)
+}
+
+/** Where a creature is heading right now. */
+export function creatureGoal(state: GameState, c: Creature): Vec3 {
+  if (getWeapon(c.weaponId).creature?.guardHeal) {
+    const owner = getFighter(state, c.ownerId)
+    if (owner) return guardPoint(c, owner)
+  }
+  const target = getFighter(state, c.targetId)
+  return target ? creatureHoverPoint(c, target) : c.pos
+}
+
 function stepCreatures(state: GameState, dtMs: number): GameEvent[] {
   const events: GameEvent[] = []
   const h = dtMs / 1000
@@ -1247,16 +1262,22 @@ function stepCreatures(state: GameState, dtMs: number): GameEvent[] {
     const target = getFighter(state, c.targetId)
     const owner = getFighter(state, c.ownerId)
     if (c.hp <= 0 || state.time >= c.expiresAt || !target || !isAlive(target) || !owner || !isAlive(owner)) {
-      events.push({ type: 'creature-down', creatureId: c.id, ownerId: c.ownerId, pos: c.pos })
+      events.push({ type: 'creature-down', creatureId: c.id, ownerId: c.ownerId, pos: c.pos, weaponId: c.weaponId })
       continue
     }
-    const goal = creatureHoverPoint(c, target)
+    const goal = creatureGoal(state, c)
     const to = sub(goal, c.pos)
     const d = len(to)
     const step = Math.min(d, 5 * h)
     c.pos = d > 1e-3 ? add(c.pos, scale(norm(to), step)) : c.pos
     const weapon = getWeapon(c.weaponId)
-    if (weapon.creature && d < 0.4 && state.time >= c.nextFireAt) {
+    if (weapon.creature?.guardHeal) {
+      if (d < 0.4 && state.time >= c.nextFireAt) {
+        c.nextFireAt = state.time + weapon.creature.fireEveryMs
+        events.push(heal(owner, weapon.creature.guardHeal))
+        events.push({ type: 'creature-fire', creatureId: c.id })
+      }
+    } else if (weapon.creature && d < 0.4 && state.time >= c.nextFireAt) {
       c.nextFireAt = state.time + weapon.creature.fireEveryMs
       const spec = weapon.creature.fire
       const aimAt = target.forwardZ === -1 ? target.body : add(target.body, v3(0, 0.1, 0))

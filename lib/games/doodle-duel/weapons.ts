@@ -97,7 +97,14 @@ export interface Weapon {
   /** Beam damage per second. */
   beamDps?: number
   /** Summoned creature. */
-  creature?: { hp: number; lifeMs: number; fireEveryMs: number; fire: ProjectileSpec }
+  creature?: {
+    hp: number
+    lifeMs: number
+    fireEveryMs: number
+    fire: ProjectileSpec
+    /** Mèo Thần Tài: stays by its owner instead, healing this much every `fireEveryMs` (no shots). */
+    guardHeal?: number
+  }
 }
 
 export const WEAPONS: Weapon[] = [
@@ -279,6 +286,11 @@ export const WEAPONS: Weapon[] = [
     id: 'hornets', name: 'Tổ Ong Vò Vẽ', emoji: '🐝', glyph: 'zigzag', category: 'summon', use: 'summon', weight: 4,
     howTo: 'Thả tổ ong — bầy ong chích liên tục, ít máu, ném trúng là tan',
     creature: { hp: 8, lifeMs: 7000, fireEveryMs: 650, fire: { damage: 3, speed: 13, gravity: 0, radius: 0.08 } },
+  },
+  {
+    id: 'lucky-cat', name: 'Mèo Thần Tài', emoji: '🐱', glyph: 'star', category: 'summon', use: 'summon', weight: 4,
+    howTo: 'Thả mèo ra — mèo ngồi cạnh bạn vẫy tay hồi máu, đối thủ phải tốn đòn để hạ nó',
+    creature: { hp: 18, lifeMs: 10000, fireEveryMs: 1500, fire: { damage: 0, speed: 0, gravity: 0, radius: 0 }, guardHeal: 3 },
   },
 ]
 
