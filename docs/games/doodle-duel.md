@@ -75,6 +75,14 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
 
+## Leo hạng (v15)
+`rank.ts`: điểm hạng cho trận với máy (Dễ/Thường/Khó/Ác Mộng) và online; luyện tập, Leo Tháp, Thử Thách Hôm Nay
+không tính. Bậc: Đồng 0 · Bạc 100 · Vàng 250 · Bạch Kim 450 · Kim Cương 700 · Huyền Thoại 1000.
+Thắng +8/15/24/34 (online 26), thua −16/12/8/4 (online 12). Thắng đối thủ dưới "bậc thoải mái" (Dễ ≤ Bạc,
+Thường ≤ Vàng, Khó ≤ Bạch Kim) thì điểm giảm một nửa mỗi bậc vượt. Thưởng: +25% × máu còn, +12%/trận chuỗi
+thắng (tối đa 3). Thua không rớt bậc. Mô phỏng người chơi khá (thắng 80% Thường, 55% Khó, 30% Ác Mộng, đánh
+đối thủ gợi ý): Bạc sau 7 trận, Vàng 16, Bạch Kim 37, Kim Cương 56, Huyền Thoại ~103.
+
 ## Leo Tháp (v7)
 7 tầng (Dễ → Thường ×2 → Khó ×2 → Ác Mộng → Trùm), máu mang theo + hồi 40/tầng, 1 bùa/tầng (`tower.ts`,
 modifier trong `Fighter.mods`). Mô phỏng 40 lượt, bot đóng vai người chơi: trình Thường dừng ở tầng 3–4,
