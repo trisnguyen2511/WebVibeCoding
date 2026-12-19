@@ -84,14 +84,17 @@ describe('doodle-duel Tập Đỡ Đòn', () => {
     const sc = { blocks: 10, reflects: 2, hits: 3 }
     expect(drillPoints(sc)).toBe(14)
     expect(drillAccuracy(sc)).toBeCloseTo(12 / 15)
-    expect(drillStars(sc)).toBe(2)
+    expect(drillStars(sc)).toBe(3) // 80%
+    expect(drillStars({ blocks: 5, reflects: 0, hits: 5 })).toBe(2) // 50%
+    expect(drillStars({ blocks: 3, reflects: 0, hits: 7 })).toBe(1) // 30%
+    expect(drillStars({ blocks: 2, reflects: 0, hits: 8 })).toBe(0)
     expect(drillStars({ blocks: 3, reflects: 0, hits: 0 })).toBe(0) // too few attempts
     expect(drillStars({ blocks: 18, reflects: 1, hits: 1 })).toBe(3)
     const r1 = recordDrill(emptyDrillRecord(), sc)
     expect(r1.newBest).toBe(true)
     const r2 = recordDrill(r1.record, { blocks: 1, reflects: 0, hits: 9 })
     expect(r2.newBest).toBe(false)
-    expect(r2.record).toEqual({ tries: 2, bestPoints: 14, bestStars: 2 })
+    expect(r2.record).toEqual({ tries: 2, bestPoints: 14, bestStars: 3 })
     expect(parseDrillRecord(JSON.stringify(r2.record))).toEqual(r2.record)
     expect(parseDrillRecord('{bad')).toEqual(emptyDrillRecord())
     expect(parseDrillRecord(JSON.stringify({ tries: -3, bestPoints: 'x', bestStars: 9 }))).toEqual({ tries: 0, bestPoints: 0, bestStars: 3 })
