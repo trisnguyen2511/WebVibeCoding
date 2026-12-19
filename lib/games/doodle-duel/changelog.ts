@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 46,
+    date: '2026-12-20',
+    title: '🎯 Chế độ mới: Tập Bắn Bia',
+    emoji: '🎯',
+    items: [
+      'Ngược lại với Tập Đỡ Đòn: 60 giây, bạn chỉ có vũ khí tấn công, 🛡️ Bù Nhìn Cầm Khiên chỉ biết đỡ và không bao giờ đánh lại.',
+      'Nửa sau bù nhìn ⚡ giơ khiên nhanh hơn — đọc xem nó đang cầm gì rồi đánh vòng qua.',
+      'Điểm = tổng sát thương: ⭐ 70 · ⭐⭐ 140 · ⭐⭐⭐ 210 (đo bằng mô phỏng: máy Khó trung bình ~150, Ác Mộng ~220). Kỷ lục lưu riêng.',
+    ],
+  },
+  {
     version: 45,
     date: '2026-12-20',
     title: '⚖️ Tập Đỡ Đòn dễ thở hơn',

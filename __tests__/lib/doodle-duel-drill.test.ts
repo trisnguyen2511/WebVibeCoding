@@ -5,6 +5,12 @@ import {
   DRILL_BOT_HP,
   DRILL_MS,
   DRILL_PLAYER_HP,
+  AIM_STAR_DAMAGE,
+  aimAccuracy,
+  aimBotDeck,
+  aimPlayerDeck,
+  aimPoints,
+  aimStars,
   botDrillDeck,
   drillAccuracy,
   drillPoints,
@@ -12,6 +18,7 @@ import {
   emptyDrillRecord,
   parseDrillRecord,
   playerDrillDeck,
+  recordAim,
   recordDrill,
 } from '@/lib/games/doodle-duel/drill'
 
@@ -98,5 +105,42 @@ describe('doodle-duel Tập Đỡ Đòn', () => {
     expect(parseDrillRecord(JSON.stringify(r2.record))).toEqual(r2.record)
     expect(parseDrillRecord('{bad')).toEqual(emptyDrillRecord())
     expect(parseDrillRecord(JSON.stringify({ tries: -3, bestPoints: 'x', bestStars: 9 }))).toEqual({ tries: 0, bestPoints: 0, bestStars: 3 })
+  })
+
+  it('Tập Bắn Bia: you only get attacks, the dummy only shields — and it never hits back', () => {
+    for (const [id, w] of Object.entries(aimPlayerDeck())) if (w > 0) expect(getWeapon(id)?.category).toBe('attack')
+    for (const [id, w] of Object.entries(aimBotDeck())) if (w > 0) expect(getWeapon(id)?.category).toBe('defense')
+    const s = createGame({ seed: 4, hazardsEnabled: false, gifts: false, timeLimitMs: DRILL_MS }, [
+      { id: 'p', name: 'P', avatar: '', team: 0, isBot: true, maxHp: DRILL_PLAYER_HP, deck: aimPlayerDeck() },
+      { id: 'b', name: 'B', avatar: '', team: 1, isBot: true, maxHp: DRILL_BOT_HP, deck: aimBotDeck() },
+    ])
+    const P = new BotBrain('p', 'hard')
+    const B = new BotBrain('b', 'normal')
+    let dealt = 0
+    let stopped = 0
+    for (let t = 0; t < COUNTDOWN_MS + DRILL_MS + 500 && s.phase !== 'over'; t += 50) {
+      for (const e of [...P.update(s, 50), ...B.update(s, 50), ...step(s, 50)]) {
+        if (e.type === 'hit' && e.targetId === 'b') dealt += e.damage
+        if (e.type === 'blocked' && e.targetId === 'b') stopped++
+      }
+    }
+    expect(s.phase).toBe('over')
+    expect(dealt).toBeGreaterThan(AIM_STAR_DAMAGE[0])
+    expect(getFighter(s, 'p')!.hp).toBe(DRILL_PLAYER_HP)
+    expect(stopped).toBeGreaterThan(0) // the dummy does put its shields up
+  })
+
+  it('Tập Bắn Bia scoring, stars and the record', () => {
+    const a = { damage: 150.4, landed: 12, stopped: 4 }
+    expect(aimPoints(a)).toBe(150)
+    expect(aimAccuracy(a)).toBeCloseTo(0.75)
+    expect(aimAccuracy({ damage: 0, landed: 0, stopped: 0 })).toBe(0)
+    expect(aimStars(a)).toBe(2)
+    expect(aimStars({ damage: AIM_STAR_DAMAGE[0] - 1, landed: 3, stopped: 0 })).toBe(0)
+    expect(aimStars({ damage: AIM_STAR_DAMAGE[2], landed: 20, stopped: 0 })).toBe(3)
+    const r1 = recordAim(emptyDrillRecord(), a)
+    expect(r1).toEqual({ record: { tries: 1, bestPoints: 150, bestStars: 2 }, newBest: true })
+    const r2 = recordAim(r1.record, { damage: 40, landed: 2, stopped: 9 })
+    expect(r2).toEqual({ record: { tries: 2, bestPoints: 150, bestStars: 2 }, newBest: false })
   })
 })
