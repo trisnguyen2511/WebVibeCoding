@@ -79,12 +79,16 @@ interface DeviceOrientationEventiOS {
 const CATEGORY_ORDER: WeaponCategory[] = ['attack', 'defense', 'support', 'summon']
 
 function weaponStat(w: Weapon): string | null {
+  if (w.projectile?.split) return `nổ ${w.projectile.split.count} tia × ${w.projectile.split.damage} dmg`
+  if (w.projectile?.returns) return `${w.projectile.damage} dmg · trượt thì bay về`
+  if (w.shield?.autoReflect) return 'tự phản đòn · 1 lần'
+  if (w.heal && w.status?.id === 'regen') return `+${w.heal} rồi hồi dần`
   if (w.projectile) return `${w.projectile.damage} dmg${w.ammo ? ` × ${w.ammo}` : ''}`
   if (w.ground) return `${w.ground.damage} dmg · sóng đất`
   if (w.beamDps) return `${w.beamDps} dmg/s`
   if (w.shield) return `${w.shield.charges} lần đỡ${w.shield.reflect ? ' · phản đòn' : ''}`
   if (w.heal) return `+${w.heal} máu`
-  if (w.creature) return `rồng ${w.creature.hp} máu`
+  if (w.creature) return `${w.creature.hp} máu · bắn mỗi ${(w.creature.fireEveryMs / 1000).toFixed(1)}s`
   return null
 }
 

@@ -49,7 +49,7 @@ import { MIN_DRAWING_SIZE, StrokePoint, drawingSize, recognize } from '@/lib/gam
 import { setMuted, sfx, vibrate } from '@/lib/games/doodle-duel/sfx'
 import { AIR_DRAWING_GAP_MS, AIR_MAX_DRAWING_MS, DRAWING_GAP_MS, MAX_DRAWING_MS, StrokeCollector } from '@/lib/games/doodle-duel/stroke'
 import { Vec3, add, sub, v3 } from '@/lib/games/doodle-duel/vec'
-import { CATEGORY_LABEL, WeaponCategory, getWeapon } from '@/lib/games/doodle-duel/weapons'
+import { CATEGORY_LABEL, WEAPONS, WeaponCategory, getWeapon } from '@/lib/games/doodle-duel/weapons'
 import {
   NetAction,
   NetMessage,
@@ -113,6 +113,7 @@ interface BattleProps {
 }
 
 const ME = PLAYER_ID
+const WEAPON_IDS = new Set(WEAPONS.map((w) => w.id))
 const OPP = OPPONENT_ID
 /** Wind pushes your drawing sideways at this many px per second. */
 const WIND_DRIFT_PX_PER_S = 110
@@ -138,7 +139,7 @@ const SCAM_ADS = [
   { title: '🎁 TRÚNG THƯỞNG 1 TỶ', body: 'Bấm vào đây để nhận, chỉ còn 00:00:03 giây!' },
 ]
 
-const STATUS_LABEL: Record<string, string> = { stun: '💫 Choáng!', stink: '🤢 Bốc mùi!', haste: '⚡ Tăng tốc!' }
+const STATUS_LABEL: Record<string, string> = { stun: '💫 Choáng!', stink: '🤢 Bốc mùi!', haste: '⚡ Tăng tốc!', regen: '🍜 Hồi máu dần…' }
 
 // ── HUD snapshot (10 Hz) ─────────────────────────────────────
 
@@ -379,6 +380,14 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           : { id: OPP, name: spec?.botName ?? 'Bot', avatar: spec?.avatar ?? '🤖', team: 1, isBot: true, maxHp: spec?.maxHp },
       ])
     }
+    // Practice only: ?cards=fireworks,non-la,… deals those cards (handy for trying a weapon).
+    const forced = practice ? new URLSearchParams(window.location.search).get('cards') : null
+    if (forced) {
+      const me = getFighter(state, ME)
+      forced.split(',').filter((id) => WEAPON_IDS.has(id)).slice(0, me?.cards.length ?? 0).forEach((id, i) => {
+        if (me) me.cards[i] = { weaponId: id, readyAt: 0 }
+      })
+    }
     const rt = createRuntime(state, net ? 'rival' : lookFor(settings.mode))
     rt.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     rtRef.current = rt
@@ -580,14 +589,16 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           if (e.ownerId === ME) pushToast('🎯 Trượt rồi — vung thẳng về phía đối thủ', 'bad', 'miss')
           break
         case 'heal': {
-          sfx.heal()
+          if (e.amount <= 0) break
+          // Small regen ticks: no sound spam.
+          if (e.amount > 3) sfx.heal()
           const f = getFighter(rt.state, e.fighterId)
           if (f) floatAt(`+${e.amount}`, e.fighterId === ME ? myFront : oppHead, '#4ADE80', 38)
           if (f && e.fighterId === OPP) spawnBurst(rt, f.body, '#4ADE80', now, { count: 20, speed: 1.2 })
           break
         }
         case 'status':
-          if (e.fighterId === ME && e.status === 'haste') pushToast(STATUS_LABEL.haste, 'good')
+          if (e.fighterId === ME && (e.status === 'haste' || e.status === 'regen')) pushToast(STATUS_LABEL[e.status], 'good')
           break
         case 'shield-broken':
           if (e.fighterId === ME) pushToast('🛡️ Khiên vỡ rồi!', 'bad')
@@ -604,6 +615,18 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           sfx.cast()
           if (e.ownerId === ME) pushToast('🐉 Rồng giấy xuất kích!', 'good')
           else pushToast('🐉 Đối thủ thả rồng — ném trúng để hạ nó!', 'bad')
+          break
+        case 'burst':
+          sfx.hit()
+          spawnBurst(rt, e.pos, '#F472B6', now, { count: 36, speed: 3, ring: true })
+          spawnBurst(rt, e.pos, '#FDE047', now, { count: 20, speed: 2 })
+          break
+        case 'returned':
+          if (e.fighterId === ME) {
+            pushToast('🪃 Nón lá bay về tay — ném lại!', 'good', 'returned')
+            if (me) spawnBurst(rt, me.hand, '#FDE68A', now, { count: 14, speed: 0.8, ring: true })
+            controllerRef.current.reset()
+          }
           break
         case 'creature-hit':
           sfx.hit()

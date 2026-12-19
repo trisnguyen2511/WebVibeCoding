@@ -498,6 +498,224 @@ export function PaperDragon({ scale = 1 }: { scale?: number }) {
   )
 }
 
+
+/** Tết firework rocket: red tube, gold cone, fizzing fuse. */
+function Firework() {
+  const fuse = useRef<THREE.Mesh>(null)
+  useFrame(({ clock }) => {
+    if (fuse.current) fuse.current.scale.setScalar(0.8 + Math.sin(clock.elapsedTime * 40) * 0.35)
+  })
+  return (
+    <group>
+      <mesh rotation={[Math.PI / 2, 0, 0]}>
+        <cylinderGeometry args={[0.022, 0.022, 0.16, 12]} />
+        <Mat color="#DC2626" rough={0.5} />
+      </mesh>
+      {[-0.04, 0.03].map((z) => (
+        <mesh key={z} rotation={[Math.PI / 2, 0, 0]} position={[0, 0, z]}>
+          <cylinderGeometry args={[0.0235, 0.0235, 0.012, 12]} />
+          <Glow color="#FBBF24" intensity={1.2} />
+        </mesh>
+      ))}
+      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -0.105]}>
+        <coneGeometry args={[0.026, 0.05, 12]} />
+        <Mat color="#FBBF24" metal={0.6} rough={0.3} />
+      </mesh>
+      <mesh ref={fuse} position={[0, 0, 0.095]}>
+        <sphereGeometry args={[0.014, 8, 6]} />
+        <Glow color="#FFF3B0" intensity={5} />
+      </mesh>
+    </group>
+  )
+}
+
+/** A firework spark after the burst. */
+function Spark() {
+  return (
+    <group>
+      <mesh>
+        <octahedronGeometry args={[0.03, 0]} />
+        <Glow color="#FFF3B0" intensity={5} />
+      </mesh>
+      <mesh>
+        <sphereGeometry args={[0.05, 8, 6]} />
+        <Glow color="#F472B6" intensity={2} opacity={0.5} />
+      </mesh>
+    </group>
+  )
+}
+
+/** Conical palm-leaf hat (nón lá), flies spinning flat. */
+function NonLa() {
+  return (
+    <group rotation={[Math.PI / 2, 0, 0]}>
+      <mesh>
+        <coneGeometry args={[0.13, 0.08, 28, 1, true]} />
+        <meshStandardMaterial color="#E7D39B" roughness={0.85} side={THREE.DoubleSide} />
+      </mesh>
+      {[0.012, -0.018].map((y, i) => (
+        <mesh key={y} position={[0, y, 0]} rotation={[Math.PI / 2, 0, 0]}>
+          <torusGeometry args={[0.13 * (0.5 - y / 0.08) * (i ? 1 : 0.68), 0.002, 4, 32]} />
+          <Mat color="#B45309" />
+        </mesh>
+      ))}
+      <mesh position={[0, -0.04, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.13, 0.004, 6, 36]} />
+        <Glow color="#FDE68A" intensity={1.4} />
+      </mesh>
+    </group>
+  )
+}
+
+/** Shrimp-paste bomb: a purple jar with a lit wick and a stink cloud. */
+function MamTom() {
+  const cloud = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    if (cloud.current) cloud.current.rotation.y = clock.elapsedTime * 1.5
+  })
+  return (
+    <group>
+      <mesh>
+        <sphereGeometry args={[0.07, 18, 14]} />
+        <Mat color="#7E22CE" rough={0.4} />
+      </mesh>
+      <mesh position={[0, 0.07, 0]}>
+        <cylinderGeometry args={[0.03, 0.035, 0.03, 14]} />
+        <Mat color="#3B0764" />
+      </mesh>
+      <mesh position={[0, 0.1, 0]}>
+        <sphereGeometry args={[0.012, 8, 6]} />
+        <Glow color="#FDBA74" intensity={4} />
+      </mesh>
+      <group ref={cloud}>
+        {[0, 1, 2, 3].map((i) => (
+          <mesh key={i} position={[Math.cos(i * 1.6) * 0.08, 0.02 + (i % 2) * 0.03, Math.sin(i * 1.6) * 0.08]}>
+            <sphereGeometry args={[0.03, 8, 6]} />
+            <Glow color="#A3E635" intensity={1} opacity={0.45} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  )
+}
+
+/** Oval magic mirror with a silver frame. */
+function MagicMirror({ r, ghost }: { r: number; ghost?: boolean }) {
+  return (
+    <group scale={[1, 1.25, 1]}>
+      <mesh>
+        <circleGeometry args={[r, 40]} />
+        <meshStandardMaterial color="#E0F2FE" emissive="#7DD3FC" emissiveIntensity={0.9} metalness={1} roughness={0.05} transparent opacity={ghost ? 0.35 : 0.9} side={THREE.DoubleSide} depthWrite={!ghost} toneMapped={false} />
+      </mesh>
+      <mesh>
+        <torusGeometry args={[r, r * 0.09, 10, 48]} />
+        <Mat color="#E5E7EB" metal={1} rough={0.2} />
+      </mesh>
+      <mesh position={[0, r * 1.05, 0]}>
+        <octahedronGeometry args={[r * 0.16, 0]} />
+        <Glow color="#F0ABFC" intensity={3} />
+      </mesh>
+      <mesh position={[-r * 0.35, r * 0.35, -0.003]} rotation={[0, 0, 0.7]}>
+        <planeGeometry args={[r * 0.12, r * 0.6]} />
+        <meshBasicMaterial color="#FFFFFF" transparent opacity={0.6} />
+      </mesh>
+    </group>
+  )
+}
+
+/** A steaming bowl of phở. */
+function PhoBo() {
+  const steam = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    const g = steam.current
+    if (!g) return
+    g.children.forEach((c, i) => {
+      const t = (clock.elapsedTime * 0.6 + i / 3) % 1
+      c.position.y = 0.05 + t * 0.12
+      c.scale.setScalar(0.6 + t)
+      const m = (c as THREE.Mesh).material as THREE.MeshBasicMaterial
+      m.opacity = 0.35 * (1 - t)
+    })
+  })
+  return (
+    <group>
+      <mesh>
+        <sphereGeometry args={[0.08, 24, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2]} />
+        <meshStandardMaterial color="#FAFAFA" roughness={0.3} side={THREE.DoubleSide} />
+      </mesh>
+      <mesh position={[0, -0.001, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.075, 24]} />
+        <Mat color="#B45309" rough={0.3} />
+      </mesh>
+      {[0, 1, 2].map((i) => (
+        <mesh key={i} position={[Math.cos(i * 2.1) * 0.035, 0.004, Math.sin(i * 2.1) * 0.035]} rotation={[-Math.PI / 2, 0, i]}>
+          <planeGeometry args={[0.035, 0.022]} />
+          <Mat color={i === 1 ? '#7F1D1D' : '#16A34A'} />
+        </mesh>
+      ))}
+      <mesh position={[0, -0.045, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.08, 0.005, 6, 32]} />
+        <Glow color="#38BDF8" intensity={1.2} />
+      </mesh>
+      <group ref={steam}>
+        {[0, 1, 2].map((i) => (
+          <mesh key={i} position={[(i - 1) * 0.025, 0.06, 0]}>
+            <sphereGeometry args={[0.018, 8, 6]} />
+            <meshBasicMaterial color="#FFFFFF" transparent opacity={0.3} depthWrite={false} />
+          </mesh>
+        ))}
+      </group>
+    </group>
+  )
+}
+
+/** A papery hornet nest (held) — the swarm uses <HornetSwarm>. */
+function Hive() {
+  return (
+    <group>
+      {[0, 1, 2, 3].map((i) => (
+        <mesh key={i} position={[0, 0.045 - i * 0.03, 0]} scale={[1 - Math.abs(i - 1.3) * 0.18, 0.5, 1 - Math.abs(i - 1.3) * 0.18]}>
+          <sphereGeometry args={[0.065, 16, 10]} />
+          <Mat color={i % 2 ? '#A16207' : '#CA8A04'} rough={0.9} />
+        </mesh>
+      ))}
+      <mesh position={[0, -0.03, 0.055]}>
+        <circleGeometry args={[0.018, 12]} />
+        <meshBasicMaterial color="#1C1917" />
+      </mesh>
+    </group>
+  )
+}
+
+/** A buzzing ball of hornets (the summoned creature). */
+export function HornetSwarm({ scale = 1 }: { scale?: number }) {
+  const ref = useRef<THREE.Group>(null)
+  useFrame(({ clock }) => {
+    const g = ref.current
+    if (!g) return
+    const t = clock.elapsedTime
+    g.children.forEach((c, i) => {
+      c.position.set(Math.sin(t * (5 + i) + i) * 0.07, Math.cos(t * (6 + i * 0.7) + i * 2) * 0.05, Math.sin(t * (4 + i * 0.5) + i * 3) * 0.06)
+    })
+  })
+  return (
+    <group ref={ref} scale={scale}>
+      {Array.from({ length: 7 }, (_, i) => (
+        <group key={i}>
+          <mesh scale={[0.8, 0.8, 1.4]}>
+            <sphereGeometry args={[0.014, 8, 6]} />
+            <meshStandardMaterial color={i % 2 ? '#FACC15' : '#1C1917'} emissive={i % 2 ? '#854D0E' : '#000000'} />
+          </mesh>
+          <mesh position={[0, 0.012, 0]} rotation={[0, 0, 0.4]}>
+            <planeGeometry args={[0.028, 0.012]} />
+            <meshBasicMaterial color="#E0F2FE" transparent opacity={0.6} side={THREE.DoubleSide} />
+          </mesh>
+        </group>
+      ))}
+    </group>
+  )
+}
+
 /** Shockwave travelling along the ground (hammer slam). */
 function GroundWave({ width }: { width: number }) {
   const ref = useRef<THREE.Group>(null)
@@ -540,11 +758,25 @@ interface WeaponModelProps {
   laneWidth?: number
   /** See-through version (your own shield, held in front of your eyes). */
   ghost?: boolean
+  /** A small fragment (firework spark). */
+  spark?: boolean
 }
 
 /** The 3D model of a weapon, held in a hand or flying as a projectile. */
-export function WeaponModel({ weaponId, variant = 'held', shieldRadius = 0.17, laneWidth = 1, ghost = false }: WeaponModelProps) {
+export function WeaponModel({ weaponId, variant = 'held', shieldRadius = 0.17, laneWidth = 1, ghost = false, spark = false }: WeaponModelProps) {
   switch (weaponId) {
+    case 'fireworks':
+      return spark ? <Spark /> : <Firework />
+    case 'non-la':
+      return <NonLa />
+    case 'mam-tom':
+      return <MamTom />
+    case 'magic-mirror':
+      return <MagicMirror r={shieldRadius} ghost={ghost} />
+    case 'pho-bo':
+      return <PhoBo />
+    case 'hornets':
+      return variant === 'flying' ? <Pellet color="#FACC15" /> : <Hive />
     case 'fireball':
       return <Fireball />
     case 'dart':
@@ -595,4 +827,9 @@ export const WEAPON_COLOR: Record<string, string> = {
   'laser-glasses': '#F43F5E',
   chicken: '#FAFAFA',
   'paper-dragon': '#FB923C',
+  fireworks: '#F472B6',
+  'non-la': '#FDE68A',
+  'mam-tom': '#A3E635',
+  'magic-mirror': '#7DD3FC',
+  hornets: '#FACC15',
 }

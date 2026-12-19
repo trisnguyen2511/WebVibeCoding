@@ -21,7 +21,7 @@ export type UseMode =
   | 'eat' // bring it to your mouth (bottom of the screen) and hold
   | 'summon' // grab and release → a creature flies over and fights
 
-export type StatusId = 'stun' | 'stink' | 'haste'
+export type StatusId = 'stun' | 'stink' | 'haste' | 'regen'
 
 export interface StatusOnHit {
   id: StatusId
@@ -41,6 +41,10 @@ export interface ProjectileSpec {
   onHit?: StatusOnHit
   /** Chicken: rolls a random outcome on impact. */
   chaos?: boolean
+  /** Fireworks: after flying this long it bursts into `count` sparks aimed around the target. */
+  split?: { afterMs: number; count: number; damage: number; speed: number; spread: number }
+  /** Boomerang: if it misses, it flies back into your hand. */
+  returns?: boolean
 }
 
 export interface ShieldSpec {
@@ -50,6 +54,8 @@ export interface ShieldSpec {
   charges: number
   /** Swing it at impact time to send the attack back. */
   reflect?: boolean
+  /** Sends every flying attack back by itself (no swing needed). */
+  autoReflect?: boolean
 }
 
 export interface Weapon {
@@ -125,6 +131,21 @@ export const WEAPONS: Weapon[] = [
     howTo: 'Chụm ngón (hoặc giữ chạm) để bắn tia, rê tay lên đối thủ',
   },
   {
+    id: 'fireworks', name: 'Pháo Hoa Tết', emoji: '🎆', glyph: 'caret', category: 'attack', use: 'throw', weight: 6,
+    howTo: 'Ném lên — giữa đường nổ thành 5 tia lửa, khiên khó đỡ hết',
+    projectile: { damage: 15, speed: 13, gravity: 0.25, radius: 0.14, split: { afterMs: 380, count: 5, damage: 4, speed: 15, spread: 0.55 } },
+  },
+  {
+    id: 'non-la', name: 'Nón Lá Bay', emoji: '🪃', glyph: 'arc', category: 'attack', use: 'throw', weight: 6,
+    howTo: 'Ném xoáy — trượt thì nón tự bay về tay, ném lại được',
+    projectile: { damage: 10, speed: 16, gravity: 0.05, radius: 0.2, homing: 5, returns: true },
+  },
+  {
+    id: 'mam-tom', name: 'Bom Mắm Tôm', emoji: '🦐', glyph: 'bolt', category: 'attack', use: 'throw', weight: 5,
+    howTo: 'Bom to, dễ trúng — nổ là đối thủ thối inh, vẽ chậm hẳn',
+    projectile: { damage: 8, speed: 12, gravity: 0.45, radius: 0.36, onHit: { id: 'stink', durationMs: 7000 } },
+  },
+  {
     id: 'chicken', name: 'Con Gà Hên Xui', emoji: '🐔', glyph: 'star', category: 'attack', use: 'throw', weight: 5,
     howTo: 'Ném gà — trúng thì… hên xui',
     projectile: { damage: 14, speed: 12, gravity: 0.35, radius: 0.22, chaos: true },
@@ -140,6 +161,11 @@ export const WEAPONS: Weapon[] = [
     id: 'frying-pan', name: 'Chảo Gang', emoji: '🍳', glyph: 'v', category: 'defense', use: 'shield', weight: 7,
     howTo: 'Vung chảo đúng lúc đòn tới để đánh bật lại!',
     shield: { durationMs: 6000, radius: 0.13, charges: 2, reflect: true },
+  },
+  {
+    id: 'magic-mirror', name: 'Gương Thần', emoji: '🪞', glyph: 'infinity', category: 'defense', use: 'shield', weight: 5,
+    howTo: 'Gương nhỏ — đòn bay trúng gương là tự dội ngược lại, 1 lần',
+    shield: { durationMs: 5000, radius: 0.12, charges: 1, autoReflect: true },
   },
   {
     id: 'umbrella', name: 'Ô Dù', emoji: '☂️', glyph: 'caret', category: 'defense', use: 'shield', weight: 7,
@@ -159,11 +185,22 @@ export const WEAPONS: Weapon[] = [
     heal: 10, status: { id: 'haste', durationMs: 8000 },
   },
 
+  {
+    id: 'pho-bo', name: 'Phở Bò Tái Nạm', emoji: '🍜', glyph: 'w', category: 'support', use: 'eat', weight: 5,
+    howTo: 'Húp phở — hồi máu từ từ trong 5 giây',
+    heal: 6, status: { id: 'regen', durationMs: 5000 },
+  },
+
   // ── Summon ────────────────────────────────────────────────
   {
     id: 'paper-dragon', name: 'Rồng Giấy', emoji: '🐉', glyph: 'spiral', category: 'summon', use: 'summon', weight: 5,
     howTo: 'Nắm rồi thả — rồng bay sang phun lửa. Ném trúng rồng địch để hạ nó',
     creature: { hp: 14, lifeMs: 9000, fireEveryMs: 1400, fire: { damage: 5, speed: 9, gravity: 0, radius: 0.15 } },
+  },
+  {
+    id: 'hornets', name: 'Tổ Ong Vò Vẽ', emoji: '🐝', glyph: 'zigzag', category: 'summon', use: 'summon', weight: 4,
+    howTo: 'Thả tổ ong — bầy ong chích liên tục, ít máu, ném trúng là tan',
+    creature: { hp: 8, lifeMs: 7000, fireEveryMs: 650, fire: { damage: 3, speed: 13, gravity: 0, radius: 0.08 } },
   },
 ]
 
