@@ -1038,6 +1038,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               weapons: log.weapons,
               eats: log.eats,
               fusions: log.fusions,
+              arena: arenaId,
             }
             if (!tutorial) {
               try {
@@ -1077,7 +1078,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
       }
     }
-  }, [floatAt, pushToast, glove.ink, net, tower, daily, boss, settings.mode, say, tutorial, goTutorialStep, showEmote])
+  }, [floatAt, pushToast, glove.ink, net, tower, daily, boss, settings.mode, say, tutorial, goTutorialStep, showEmote, arenaId])
 
   // ── a finished drawing → recognise → weapon in hand ────────
   const finishDrawing = useCallback((points: StrokePoint[], now: number) => {

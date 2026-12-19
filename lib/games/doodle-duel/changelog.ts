@@ -12,6 +12,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 27,
+    date: '2026-12-20',
+    title: 'Quà Noel: ❄️ Găng Băng Giá',
+    emoji: '❄️',
+    items: [
+      'Găng tay huyền thoại mới: pha lê băng trong veo, đầu ngón phát sáng xanh lạnh, cổ tay lông trắng, tuyết bay quanh tay, mực vẽ màu băng.',
+      'Cách mở: thắng 1 trận (không tính luyện tập) ở đấu trường 🎄 Đêm Noel — thành tựu "Giáng Sinh An Lành".',
+    ],
+  },
+  {
     version: 26,
     date: '2026-12-20',
     title: 'Đấu trường mới: 🎄 Đêm Noel',
