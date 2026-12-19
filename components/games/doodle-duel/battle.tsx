@@ -529,7 +529,13 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const glove = getGlove(settings.glove)
   // Online / daily: from the seed so everyone sees the same place.
   const [arenaId] = useState<ArenaId>(() =>
-    net ? arenaForSeed(net.seed) : daily ? arenaForSeed(daily.seed) : resolveArena(settings.arena, Math.random())
+    net
+      ? arenaForSeed(net.seed)
+      : daily
+        ? arenaForSeed(daily.seed)
+        : boss?.spec.arena && settings.arena === 'random'
+          ? boss.spec.arena
+          : resolveArena(settings.arena, Math.random())
   )
   const [quality] = useState<'high' | 'low'>(() =>
     typeof navigator !== 'undefined' && (navigator.hardwareConcurrency ?? 8) <= 4 ? 'low' : 'high'

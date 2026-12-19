@@ -3,12 +3,13 @@
 // (mods), which weapons it tends to be dealt (deck), its brain and a status.
 // Pure data + helpers; the engine reads the phase rules (BossPhaseRule).
 
+import { ArenaId } from './arenas'
 import { Difficulty, QuipMoment } from './bot'
 import { BossPhaseRule, FighterMods } from './engine'
 import { StatusId, WEAPONS } from './weapons'
 
-export type BossId = 'landlady' | 'proctor' | 'paper-dragon' | 'alchemist'
-export type BossLook = 'landlady' | 'proctor' | 'dragon' | 'alchemist'
+export type BossId = 'landlady' | 'proctor' | 'paper-dragon' | 'alchemist' | 'snow-queen'
+export type BossLook = 'landlady' | 'proctor' | 'dragon' | 'alchemist' | 'snowqueen'
 
 export interface BossPhaseSpec {
   /** Starts at this HP share (first phase: 1). */
@@ -36,6 +37,8 @@ export interface BossSpec {
   phases: BossPhaseSpec[]
   /** Speech bubbles (flavour only); phase shouts come from the phases. */
   quips: Record<QuipMoment, string[]>
+  /** Home arena, used when the player leaves the arena on "random". */
+  arena?: ArenaId
 }
 
 export const BOSSES: BossSpec[] = [
@@ -231,6 +234,56 @@ export const BOSSES: BossSpec[] = [
         mods: { damage: 1.1, cooldown: 0.85 },
         deck: { bow: 2, fireball: 2, 'pho-bo': 2, 'lau-thai': 2, 'thunder-hammer': 2, 'water-gun': 2 },
         heal: 12,
+        status: { id: 'haste', durationMs: 5000 },
+      },
+    ],
+  },
+  {
+    id: 'snow-queen',
+    name: 'Nữ Hoàng Tuyết',
+    avatar: '❄️',
+    look: 'snowqueen',
+    arena: 'noel',
+    blurb: 'Cầu tuyết, tường băng, mũi tên băng — dính lạnh cóng là bài quay chậm. Mang theo ☕ Ca Cao Nóng!',
+    stars: 3,
+    maxHp: 165,
+    quips: {
+      start: ['Mùa đông tới rồi… ❄️', 'Ngươi có mang áo ấm không?'],
+      hurt: ['Nứt băng rồi!', 'Ngươi dám làm tan chảy ta?'],
+      low: ['Băng… đang tan…', 'Nắng lên rồi sao?!'],
+      win: ['Đóng băng vĩnh viễn ❄️', 'Ở lại làm người tuyết nhé'],
+      lose: ['Xuân về… ta đi đây…', 'Năm sau ta sẽ lạnh hơn!'],
+      perfect: ['Nét vẽ trong như pha lê.'],
+    },
+    phases: [
+      {
+        below: 1,
+        title: 'Tuyết đầu mùa',
+        shout: 'Tuyết rơi rồi kìa…',
+        brain: 'normal',
+        mods: {},
+        deck: { snowball: 4, 'ice-wall': 2.5, dart: 2, cocoa: 1.5 },
+        heal: 0,
+        status: null,
+      },
+      {
+        below: 0.66,
+        title: 'Bão tuyết',
+        shout: 'Gió bấc nổi lên!',
+        brain: 'hard',
+        mods: { cooldown: 0.9 },
+        deck: { snowball: 3.5, bow: 3, 'water-gun': 3, kite: 2, 'ice-wall': 1.5 },
+        heal: 0,
+        status: null,
+      },
+      {
+        below: 0.33,
+        title: 'Kỷ Băng Hà',
+        shout: 'Tất cả… đóng băng!!',
+        brain: 'hard',
+        mods: { damage: 1.1, shieldCharges: 1 },
+        deck: { snowball: 3, bow: 2.5, 'water-gun': 2.5, 'ice-wall': 2, cocoa: 2 },
+        heal: 10,
         status: { id: 'haste', durationMs: 5000 },
       },
     ],

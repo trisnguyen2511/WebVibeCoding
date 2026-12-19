@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 30,
+    date: '2026-12-20',
+    title: 'Trùm mới: ❄️ Nữ Hoàng Tuyết + Hợp Thể băng',
+    emoji: '👸',
+    items: [
+      'Đấu Trùm có thêm Nữ Hoàng Tuyết (3★, 165 máu) — đánh ở sân 🎄 Đêm Noel: Tuyết đầu mùa → Bão tuyết → Kỷ Băng Hà. Bà hay ném cầu tuyết, dựng tường băng và hợp thể vũ khí băng. Nhớ để dành ☕ Ca Cao Nóng!',
+      'Hợp Thể mới: 🏹 Cung + ❄️ Cầu Tuyết = 🧊 Mũi Tên Băng (26 sát thương, lạnh cóng 6 giây). 🔫 Súng Nước + ❄️ Cầu Tuyết = 🌨️ Súng Bắn Băng (5 viên, mỗi viên làm lạnh cóng).',
+      'Hộp Quà Bí Ẩn giờ cũng có thể cho ra 2 vũ khí băng mới. Thành tựu mới: 🌸 Xuân Về — hạ Nữ Hoàng Tuyết.',
+    ],
+  },
+  {
     version: 29,
     date: '2026-12-20',
     title: 'Gói vũ khí Mùa Đông ❄️',
