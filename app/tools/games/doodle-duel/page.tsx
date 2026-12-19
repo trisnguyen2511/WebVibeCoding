@@ -41,6 +41,7 @@ interface LobbySettings {
   hazards: boolean
   gyro: boolean
   sound: boolean
+  music: boolean
   glove: GloveId
   lens: LensChoice
   sensitivity: HandSensitivity
@@ -57,6 +58,7 @@ const DEFAULTS: LobbySettings = {
   hazards: true,
   gyro: false,
   sound: true,
+  music: true,
   glove: DEFAULT_GLOVE,
   lens: 'normal',
   sensitivity: 'mid',
@@ -214,6 +216,7 @@ export default function DoodleDuelPage() {
         useHand: !!p.stream,
         useGyro: p.gyro,
         sound: s.sound,
+        music: s.music !== false,
         glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         arena: s.arena,
         lens: p.lens,
@@ -280,6 +283,7 @@ export default function DoodleDuelPage() {
         useHand: !!p.stream,
         useGyro: p.gyro,
         sound: s.sound,
+        music: s.music !== false,
         glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         arena: s.arena,
         lens: p.lens,
@@ -329,6 +333,7 @@ export default function DoodleDuelPage() {
         useHand: !!p.stream,
         useGyro: p.gyro,
         sound: s.sound,
+        music: s.music !== false,
         glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         arena: s.arena,
         lens: p.lens,
@@ -380,6 +385,7 @@ export default function DoodleDuelPage() {
         useHand: !!p.stream,
         useGyro: p.gyro,
         sound: s.sound,
+        music: s.music !== false,
         glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         arena: s.arena,
         lens: p.lens,
@@ -831,6 +837,12 @@ export default function DoodleDuelPage() {
             <Toggle on={s.hazards} onChange={(v) => update({ hazards: v })} label="🌧️ Thời tiết & phân tâm" hint="Mưa, gió, cúp điện, muỗi, quảng cáo, mẹ gọi…" />
             <Toggle on={s.gyro} onChange={(v) => update({ gyro: v })} label="🧭 Xoay máy để nhìn quanh" hint="Nghiêng / xoay điện thoại để ngó quanh sân đấu" />
             <Toggle on={s.sound} onChange={(v) => update({ sound: v })} label="🔊 Âm thanh" hint="Hiệu ứng âm thanh tổng hợp" />
+            <Toggle
+              on={s.sound && s.music}
+              onChange={(v) => update(v ? { music: true, sound: true } : { music: false })}
+              label="🎵 Nhạc nền"
+              hint="Nhạc tự sinh theo từng đấu trường, dồn dập hơn khi ai đó sắp gục"
+            />
           </div>
           <p className="mt-3 text-[11px] text-muted">
             🔒 Camera không hiển thị và không gửi đi đâu — chỉ xử lý ngay trên máy để bắt cử động tay. Lần đầu cần tải mô hình nhận diện tay (~8MB). Máy tính không có camera sau thì chọn Cảm ứng / chuột.

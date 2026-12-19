@@ -14,6 +14,15 @@ function audio(): AudioContext | null {
   return ctx
 }
 
+/** The shared AudioContext (null while muted / on the server) — the music player uses it too. */
+export function sharedAudio(): AudioContext | null {
+  return audio()
+}
+
+export function isMuted(): boolean {
+  return muted
+}
+
 function tone(freq: number, dur: number, type: OscillatorType, vol = 0.2, slideTo?: number, delay = 0) {
   const c = audio()
   if (!c) return

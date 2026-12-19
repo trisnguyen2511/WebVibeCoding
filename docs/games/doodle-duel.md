@@ -75,6 +75,13 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
 
+## Nhạc nền (v16)
+`music.ts` (thuần, có seed): mỗi đấu trường một `MusicTheme` (bpm, giọng, thang âm, vòng hợp âm 4 ô nhịp, lưới
+trống 16 bước, swing). `barNotes(theme, bar, intensity, seed)` sinh pad + bass + trống + giai điệu (đi bộ theo
+thang âm, cùng nhịp điệu trong 1 vòng, đổi ở ô cuối). `intensityFor(hp mình, hp địch)` 0.25 → 1 khi ai đó thấp máu:
+thêm kick/snare, hi-hat dày gấp đôi, bass chồng quãng tám. `music-player.ts` lên lịch nốt trước 0.35s bằng Web Audio
+(dùng chung AudioContext với `sfx.ts`), mờ dần khi hết trận. Cài đặt `music` (mặc định bật, cần Âm thanh bật).
+
 ## Leo hạng (v15)
 `rank.ts`: điểm hạng cho trận với máy (Dễ/Thường/Khó/Ác Mộng) và online; luyện tập, Leo Tháp, Thử Thách Hôm Nay
 không tính. Bậc: Đồng 0 · Bạc 100 · Vàng 250 · Bạch Kim 450 · Kim Cương 700 · Huyền Thoại 1000.
