@@ -1,6 +1,6 @@
 import { AIR_AUTO_FINISH_MS, AirPen, POSE_HOLD_MS, PoseOrNone } from '@/lib/games/doodle-duel/air-pen'
 import { DUEL_CONFIG } from '@/lib/games/doodle-duel/config'
-import { COUNTDOWN_MS, GameEvent, GameState, aimVelocity, castSpell, createGame, getFighter, step, throwHeld } from '@/lib/games/doodle-duel/engine'
+import { COUNTDOWN_MS, GameEvent, GameState, aimVelocity, castSpell, createGame, drawCooldownLeft, getFighter, recordFizzle, step, throwHeld } from '@/lib/games/doodle-duel/engine'
 import { OneEuro, PointSetFilter, SCREEN_PX_FILTER, easeFactor } from '@/lib/games/doodle-duel/filters'
 import { DEFAULT_GLOVE, GLOVES, getGlove, isGloveId } from '@/lib/games/doodle-duel/gloves'
 import { depthFromPalm, reachOffset, templateHand } from '@/lib/games/doodle-duel/hand-model'
@@ -216,6 +216,7 @@ const fighter = (s: GameState, id: string) => {
 function fireballHit(s: GameState, from: string, to: string): Extract<GameEvent, { type: 'hit' }> {
   const f = fighter(s, from)
   f.cards[0] = { weaponId: 'fireball', readyAt: 0 }
+  f.drawReadyAt = 0
   castSpell(s, from, 0, 0.6)
   const spec = getWeapon('fireball').projectile!
   throwHeld(s, from, aimVelocity(f.hand, fighter(s, to).body, spec.speed, spec.gravity), 1)
@@ -267,11 +268,47 @@ describe('doodle-duel perfect drawings', () => {
     p.cards[0] = { weaponId: 'fireball', readyAt: 0 }
     p.cards[1] = { weaponId: 'dart', readyAt: 0 }
     const sloppy = castSpell(s, 'p', 0, 0.5)[0]
+    p.drawReadyAt = 0
     const clean = castSpell(s, 'p', 1, 0.95)[0]
     expect(sloppy).toMatchObject({ type: 'cast', perfect: false })
     expect(clean).toMatchObject({ type: 'cast', perfect: true })
     const t0 = s.time
     expect(p.cards[0].readyAt - t0).toBeCloseTo(DUEL_CONFIG.spinMs)
     expect(p.cards[1].readyAt - t0).toBeCloseTo(DUEL_CONFIG.spinMs * DUEL_CONFIG.perfect.spinMultiplier)
+  })
+})
+
+describe('doodle-duel draw cooldown', () => {
+  it('after a weapon appears you cannot draw again until the cooldown is over', () => {
+    const s = newGame()
+    const p = fighter(s, 'p')
+    p.cards[0] = { weaponId: 'fireball', readyAt: 0 }
+    p.cards[1] = { weaponId: 'star-shield', readyAt: 0 }
+    expect(castSpell(s, 'p', 0, 0.6)[0]).toMatchObject({ type: 'cast' })
+    expect(drawCooldownLeft(s, p)).toBe(DUEL_CONFIG.drawCooldownMs.attack)
+    expect(castSpell(s, 'p', 1, 0.6)[0]).toMatchObject({ type: 'fizzle', reason: 'cooldown' })
+    expect(p.held?.weaponId).toBe('fireball') // the fizzle doesn't take your weapon away
+    for (let t = 0; t < DUEL_CONFIG.drawCooldownMs.attack; t += 50) step(s, 50)
+    expect(drawCooldownLeft(s, p)).toBe(0)
+    expect(castSpell(s, 'p', 1, 0.6)[0]).toMatchObject({ type: 'cast', weaponId: 'star-shield' })
+  })
+
+  it('the cooldown depends on what you drew, and haste halves it', () => {
+    const s = newGame()
+    const p = fighter(s, 'p')
+    p.cards[0] = { weaponId: 'paper-dragon', readyAt: 0 }
+    castSpell(s, 'p', 0, 0.6)
+    expect(drawCooldownLeft(s, p)).toBe(DUEL_CONFIG.drawCooldownMs.summon)
+    p.drawReadyAt = 0
+    p.status.haste = s.time + 5000
+    p.cards[1] = { weaponId: 'umbrella', readyAt: 0 }
+    castSpell(s, 'p', 1, 0.6)
+    expect(drawCooldownLeft(s, p)).toBe(DUEL_CONFIG.drawCooldownMs.defense * DUEL_CONFIG.hasteSpinMultiplier)
+  })
+
+  it('a failed drawing does not start the cooldown', () => {
+    const s = newGame()
+    recordFizzle(s, 'p')
+    expect(drawCooldownLeft(s, fighter(s, 'p'))).toBe(0)
   })
 })

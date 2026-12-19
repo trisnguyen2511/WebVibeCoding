@@ -14,6 +14,18 @@ export const DUEL_CONFIG = {
   qualityPowerMin: 0.7,
   qualityPowerRange: 0.5,
 
+  /**
+   * After a weapon appears in your hand you can't draw again for a moment —
+   * long enough to use what you just drew instead of spamming glyphs.
+   * Per weapon category, in ms (haste halves it).
+   */
+  drawCooldownMs: {
+    attack: 2000,
+    defense: 1500,
+    support: 3000,
+    summon: 4000,
+  },
+
   /** A clean drawing ("Hoàn hảo!") also makes its card slot respin faster. */
   perfect: {
     quality: 0.85,
@@ -49,13 +61,13 @@ export const DUEL_CONFIG = {
 
   throw: {
     /** Upward flick speed (screen heights per second) needed to throw at all. */
-    minFlickSpeed: 0.9,
+    minFlickSpeed: 0.7,
     /** Flick speed that counts as a "perfect" full-power throw. */
-    idealFlickSpeed: 2.6,
+    idealFlickSpeed: 2,
     /** 0..1 — how much the game corrects your sideways aim towards the target. */
-    aimAssist: 0.45,
+    aimAssist: 0.65,
     /** Metres of vertical aim error per 1.0 of over/under-power. */
-    powerVerticalError: 0.7,
+    powerVerticalError: 0.4,
   },
   bow: {
     /** Pull distance (screen heights) for a full draw. */
@@ -64,11 +76,11 @@ export const DUEL_CONFIG = {
   },
   slam: {
     /** Downward hand speed (screen heights / s) that counts as a slam. */
-    minSpeed: 1.8,
+    minSpeed: 1.2,
   },
   slash: {
     /** Sideways hand speed (screen widths / s) that counts as a swipe. */
-    minSpeed: 1.6,
+    minSpeed: 1.1,
     waves: 3,
     spreadM: 0.5,
   },

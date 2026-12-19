@@ -111,6 +111,8 @@ export interface Fighter {
   combo: number
   /** The combo drops back to 0 at this game time. */
   comboUntil: number
+  /** Drawing is on cooldown until this game time (see DUEL_CONFIG.drawCooldownMs). */
+  drawReadyAt: number
 }
 
 export type ProjectileKind = 'missile' | 'ground'
@@ -176,7 +178,7 @@ export interface GameState {
   rngState: number
 }
 
-export type FizzleReason = 'unrecognized' | 'stunned' | 'not-ready' | 'not-fighting' | 'busy'
+export type FizzleReason = 'unrecognized' | 'stunned' | 'not-ready' | 'not-fighting' | 'busy' | 'cooldown'
 
 export type GameEvent =
   | { type: 'fight-start' }
@@ -293,6 +295,7 @@ export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameS
       stats: emptyStats(),
       combo: 0,
       comboUntil: 0,
+      drawReadyAt: 0,
     }
     for (let s = 0; s < HAND_SIZE; s++) fighter.cards.push({ weaponId: dealWeaponId(state, fighter, s), readyAt: 0 })
     state.fighters.push(fighter)
@@ -390,6 +393,7 @@ export function castSpell(state: GameState, fighterId: string, slotIndex: number
     f.stats.fizzles++
     return [{ type: 'fizzle', fighterId, reason: 'stunned' }]
   }
+  if (state.time < f.drawReadyAt) return [{ type: 'fizzle', fighterId, reason: 'cooldown' }]
   const slot = f.cards[slotIndex]
   if (!slot || !isSlotReady(state, slot)) return [{ type: 'fizzle', fighterId, reason: 'not-ready' }]
   const weapon = getWeapon(slot.weaponId)
@@ -404,6 +408,7 @@ export function castSpell(state: GameState, fighterId: string, slotIndex: number
   slot.readyAt =
     state.time + C.spinMs * (hasStatus(state, f, 'haste') ? C.hasteSpinMultiplier : 1) * (perfect ? C.perfect.spinMultiplier : 1)
 
+  f.drawReadyAt = state.time + drawCooldownFor(state, f, weapon)
   const lifetime = weapon.shield ? weapon.shield.durationMs * (0.85 + 0.3 * q) : C.heldTimeoutMs
   f.held = {
     weaponId: weapon.id,
@@ -419,6 +424,16 @@ export function castSpell(state: GameState, fighterId: string, slotIndex: number
     beamLastTick: state.time,
   }
   return [{ type: 'cast', fighterId, weaponId: weapon.id, quality: q, perfect }]
+}
+
+/** How long drawing is locked after `weapon` appears in f's hand. */
+export function drawCooldownFor(state: GameState, f: Fighter, weapon: Weapon): number {
+  return C.drawCooldownMs[weapon.category] * (hasStatus(state, f, 'haste') ? C.hasteSpinMultiplier : 1)
+}
+
+/** Ms left before fighter f may draw again (0 = ready). */
+export function drawCooldownLeft(state: GameState, f: Fighter): number {
+  return Math.max(0, f.drawReadyAt - state.time)
 }
 
 export function recordFizzle(state: GameState, fighterId: string, reason: FizzleReason = 'unrecognized'): GameEvent {
