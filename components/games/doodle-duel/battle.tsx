@@ -219,6 +219,7 @@ const STATUS_LABEL: Record<string, string> = {
   regen: '🍜 Hồi máu dần…',
   soaked: '💦 Ướt sũng — vẽ chậm!',
   spicy: '🌶️ Cay xé lưỡi — đánh đau hơn!',
+  chill: '🥶 Lạnh cóng — bài quay chậm!',
 }
 
 // ── HUD snapshot (10 Hz) ─────────────────────────────────────
@@ -239,6 +240,7 @@ interface HudFighter {
   haste: boolean
   soaked: boolean
   spicy: boolean
+  chill: boolean
 }
 
 interface Hud {
@@ -299,6 +301,7 @@ function snapshotFighter(state: GameState, id: string): HudFighter {
     haste: hasStatus(state, f, 'haste'),
     soaked: hasStatus(state, f, 'soaked'),
     spicy: hasStatus(state, f, 'spicy'),
+    chill: hasStatus(state, f, 'chill'),
   }
 }
 
@@ -869,13 +872,14 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             rt.shakeUntil = now + 320
             setHurtKey(now)
             floatAt(`-${e.damage}`, myFront, '#F87171', 46)
-            if (e.status) pushToast(STATUS_LABEL[e.status] ?? '', 'bad')
+            // (chill is announced by its own 'status' event)
+            if (e.status && e.status !== 'chill') pushToast(STATUS_LABEL[e.status] ?? '', 'bad')
           } else {
             sfx.hit()
             rt.oppHitAt = now
             spawnBurst(rt, e.pos, WEAPON_COLOR[e.weaponId] ?? '#A78BFA', now, { count: 26, speed: 3.5 })
             floatAt(`-${e.damage}`, add(e.pos, v3(0, 0.4, 0)), '#FDE047', 40)
-            if (e.status) floatAt(STATUS_LABEL[e.status] ?? '', add(oppHead, v3(0, 0.4, 0)), '#FAFAFA', 20)
+            if (e.status && e.status !== 'chill') floatAt(STATUS_LABEL[e.status] ?? '', add(oppHead, v3(0, 0.4, 0)), '#FAFAFA', 20)
             if (opp && opp.hp > 0 && opp.hp < opp.maxHp * 0.3 && !quipRef.current.lowSaid) {
               quipRef.current.lowSaid = true
               say('low', 1, true)
@@ -887,7 +891,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           spawnBurst(rt, e.pos, '#C4B5FD', now, { count: 16, speed: e.targetId === ME ? 0.8 : 2.5, ring: true })
           if (e.targetId === ME) {
             vibrate(30)
-            floatAt(e.free ? 'PHẨY BAY! 🍃' : 'CHẶN! 🛡️', add(e.pos, v3(0, 0.08, 0)), '#C4B5FD', 30)
+            floatAt(e.free ? 'PHẨY BAY! 🍃' : e.shieldWeaponId === 'ice-wall' ? 'ĐÓNG BĂNG! 🧊' : 'CHẶN! 🛡️', add(e.pos, v3(0, 0.08, 0)), '#C4B5FD', 30)
           } else {
             floatAt('Bị chặn!', add(e.pos, v3(0, 0.3, 0)), '#FAFAFA', 22)
           }
@@ -918,7 +922,21 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         case 'status':
           if (e.fighterId === ME && (e.status === 'haste' || e.status === 'regen' || e.status === 'spicy')) pushToast(STATUS_LABEL[e.status], 'good')
           if (e.fighterId === OPP && e.status === 'spicy') pushToast('🌶️ Đối thủ ăn cay — đòn sắp tới đau hơn!', 'bad', 'oppspicy')
+          // Lạnh cóng (Cầu Tuyết hit or Tường Băng block).
+          if (e.status === 'chill') {
+            const f = getFighter(rt.state, e.fighterId)
+            if (f) spawnBurst(rt, f.body, '#A5F3FC', now, { count: 20, speed: 1, ring: true })
+            if (e.fighterId === ME) pushToast(STATUS_LABEL.chill, 'bad', 'chill')
+            else floatAt('🥶 Lạnh cóng!', add(oppHead, v3(0, 0.35, 0)), '#A5F3FC', 20)
+          }
           break
+        case 'cleansed': {
+          const f = getFighter(rt.state, e.fighterId)
+          if (f) spawnBurst(rt, f.body, '#FDE68A', now, { count: 26, speed: 1.2, ring: true })
+          if (e.fighterId === ME) pushToast(e.statuses.length ? '☕ Ấm người — hết hiệu ứng xấu!' : '☕ Ca cao nóng hổi!', 'good', 'cleanse')
+          else if (e.statuses.length) floatAt('☕ Giải hiệu ứng!', add(oppHead, v3(0, 0.45, 0)), '#FDE68A', 20)
+          break
+        }
         case 'shield-broken':
           if (e.fighterId === ME) pushToast('🛡️ Khiên vỡ rồi!', 'bad')
           else floatAt('Khiên vỡ!', oppHead, '#FAFAFA', 22)
@@ -1752,6 +1770,14 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       <DuelScene rt={rtRef} onTick={tickRef} quality={quality} glove={glove} arena={arenaId} />
       <canvas ref={inkRef} className="pointer-events-none absolute inset-0" />
 
+      {/* Lạnh cóng: frost creeping in from the edges */}
+      {hud?.me.chill && (
+        <div
+          className="pointer-events-none absolute inset-0 z-10"
+          style={{ background: 'radial-gradient(ellipse at center, transparent 55%, rgba(165,243,252,0.35) 85%, rgba(224,242,254,0.6) 100%)' }}
+        />
+      )}
+
       {/* Hurt flash */}
       {hurtKey > 0 && (
         <div
@@ -2239,6 +2265,7 @@ function FighterBar({ f, mine = false, phases }: { f: HudFighter; mine?: boolean
             {f.haste && ' ⚡'}
             {f.soaked && ' 💦'}
             {f.spicy && ' 🌶️'}
+            {f.chill && ' 🥶'}
             {f.combo >= 2 && (
               <span className="ml-1.5 rounded-full bg-accent/50 px-1.5 py-px font-mono text-[10px] text-white">🔥x{f.combo}</span>
             )}

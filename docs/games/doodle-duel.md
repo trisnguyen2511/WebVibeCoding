@@ -78,6 +78,11 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
 
+## Winter pack (v29)
+- Status `chill` (`config.chill`): card respin × 2.2, drawing cooldown × 1.25. `BAD_STATUSES` = stun, stink, soaked, chill.
+- `snowball` (line-h, throw): 12 dmg, speed 16, gravity 0.7, chill 5 s. `ice-wall` (caret, shield): 4.5 s, r 0.25, 1 charge, `chillOnBlock` 4 s on the attacker. `cocoa` (heart, eat): +12, `cleanse` → event `cleansed` with the statuses removed; bots drink it when they carry a bad status (not stun).
+- Sim hard vs hard 60 seeds: snowball 7.0 dmg/cast at 11 dmg (median ≈ 10) → 12. TTK easy 79 / normal 57 / hard 46 / nightmare 43 s (unchanged).
+
 ## Hộp Quà Bí Ẩn (v28)
 - `CreateGameOptions.gifts` → `GameState.giftsEnabled / gift / nextGiftAt`. `stepGifts`: first gift 20 s after the fight starts, then every 22–32 s; floats 9 s at 0.35 ≤ |x| ≤ 0.7 (off the line of fire, still on a 390 px portrait screen), y 1.0–1.7, 45–65 % of the way between the fighters (`config.gifts`).
 - `stepProjectiles` 1b: the first missile (not a spark, not reflected) passing within 0.38 m + its radius takes it → `takeGift`: a random fusion weapon (quality 0.8) replaces the thrower's held weapon; the missile flies on. Events `gift-spawn / gift-taken / gift-expired`.

@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 29,
+    date: '2026-12-20',
+    title: 'Gói vũ khí Mùa Đông ❄️',
+    emoji: '❄️',
+    items: [
+      '❄️ Cầu Tuyết (vẽ gạch ngang): ném nắm tuyết, trúng là đối thủ 🥶 lạnh cóng 5 giây — lá bài quay chậm gấp đôi, vẽ xong phải chờ lâu hơn.',
+      '🧊 Tường Băng (vẽ dấu mũ ^): tấm băng to dễ đỡ nhưng chỉ chặn 1 đòn — ai đánh vào là bị lạnh cóng 4 giây.',
+      '☕ Ca Cao Nóng (vẽ trái tim): hồi máu và xua tan choáng, bốc mùi, ướt sũng, lạnh cóng (giữ lại hiệu ứng tốt). Bot cũng biết uống khi bị dính hiệu ứng xấu.',
+      'Khi bạn bị lạnh cóng, mép màn hình đóng băng xanh nhạt để dễ nhận biết.',
+    ],
+  },
+  {
     version: 28,
     date: '2026-12-20',
     title: '🎁 Hộp Quà Bí Ẩn',
