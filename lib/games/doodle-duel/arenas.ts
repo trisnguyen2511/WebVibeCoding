@@ -1,7 +1,7 @@
 // Arenas (đấu trường): where the duel happens. Looks only — every arena plays
 // exactly the same. Pure data; components/games/doodle-duel/scene/arena*.tsx draws them.
 
-export type ArenaId = 'rooftop' | 'night-market' | 'beach' | 'pine-hill'
+export type ArenaId = 'rooftop' | 'night-market' | 'beach' | 'pine-hill' | 'noel'
 export type ArenaChoice = ArenaId | 'random'
 
 export interface ArenaSpec {
@@ -17,7 +17,7 @@ export interface ArenaSpec {
   stars: boolean
   fog: { color: string; near: number; far: number }
   light: { sky: string; ground: string; hemi: number; sun: string; sunIntensity: number }
-  floor: 'tiles' | 'asphalt' | 'sand' | 'planks'
+  floor: 'tiles' | 'asphalt' | 'sand' | 'planks' | 'snow'
   /** Ring the fighters stand in. */
   rune: [number, number, number]
 }
@@ -78,6 +78,20 @@ export const ARENAS: ArenaSpec[] = [
     light: { sky: '#dfe6f5', ground: '#3d4a33', hemi: 1.2, sun: '#ffd9c2', sunIntensity: 1.6 },
     floor: 'planks',
     rune: [0.6, 1.8, 1.2],
+  },
+  {
+    id: 'noel',
+    name: 'Đêm Noel',
+    emoji: '🎄',
+    blurb: 'Tuyết rơi, cây thông khổng lồ đầy đèn, quà và người tuyết',
+    sky: { top: '#020617', mid: '#0c1a3a', low: '#1e3a5f', glow: '#bfdbfe' },
+    sunDir: [0.3, 0.35, -1],
+    disc: { color: [1.8, 1.8, 2.1], size: 5 },
+    stars: true,
+    fog: { color: '#1e2a44', near: 14, far: 70 },
+    light: { sky: '#bcd4ff', ground: '#e2e8f0', hemi: 1.0, sun: '#dbeafe', sunIntensity: 1.1 },
+    floor: 'snow',
+    rune: [0.5, 2.2, 1.0],
   },
 ]
 

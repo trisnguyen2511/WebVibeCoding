@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 26,
+    date: '2026-12-20',
+    title: 'Đấu trường mới: 🎄 Đêm Noel',
+    emoji: '🎄',
+    items: [
+      'Sân tuyết trắng giữa rừng thông, tuyết rơi lất phất, hai cây thông Noel đầy đèn với ngôi sao lấp lánh, hộp quà và hai ông người tuyết quàng khăn đỏ.',
+      'Nhạc nền riêng "Chuông ngân đêm Noel" (Sol trưởng, 108 nhịp/phút) — vẫn tự dồn dập khi có người sắp gục.',
+      'Cây thông đặt lệch sang hai bên để không lẫn với đối thủ và đường bay của đòn đánh.',
+      'Chọn trong "Đấu trường" trên sảnh, hoặc để Ngẫu nhiên.',
+    ],
+  },
+  {
     version: 25,
     date: '2026-12-20',
     title: 'Vũ khí mới: Trái Dừa, Diều Sáo, Quạt Mo',

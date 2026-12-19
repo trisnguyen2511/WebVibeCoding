@@ -480,3 +480,188 @@ export function PineHill() {
     </group>
   )
 }
+
+// ── Đêm Noel ─────────────────────────────────────────────────
+
+function XmasTree({ position, scale = 1 }: { position: [number, number, number]; scale?: number }) {
+  const ornaments = useRef<THREE.InstancedMesh>(null)
+  const star = useRef<THREE.Mesh>(null)
+  const balls = useMemo(() => {
+    const rnd = seeded(41)
+    const cols = ['#ef4444', '#facc15', '#60a5fa', '#f472b6', '#fafafa', '#34d399']
+    const out: { p: THREE.Vector3; c: THREE.Color }[] = []
+    for (let i = 0; i < 90; i++) {
+      const h = rnd() * 0.92
+      const r = (1 - h) * 2.3 + 0.12
+      const a = rnd() * Math.PI * 2
+      out.push({ p: new THREE.Vector3(Math.cos(a) * r, 0.9 + h * 5.2, Math.sin(a) * r), c: new THREE.Color(cols[i % cols.length]).multiplyScalar(1.3) })
+    }
+    return out
+  }, [])
+  useEffect(() => {
+    const m = ornaments.current
+    if (!m) return
+    const mat = new THREE.Matrix4()
+    balls.forEach((b, i) => {
+      m.setMatrixAt(i, mat.makeTranslation(b.p.x, b.p.y, b.p.z))
+      m.setColorAt(i, b.c)
+    })
+    m.instanceMatrix.needsUpdate = true
+    if (m.instanceColor) m.instanceColor.needsUpdate = true
+  }, [balls])
+  useFrame(({ clock }) => {
+    if (star.current) {
+      star.current.rotation.y = clock.elapsedTime * 0.8
+      const k = 1 + Math.sin(clock.elapsedTime * 3) * 0.08
+      star.current.scale.setScalar(k)
+    }
+  })
+  return (
+    <group position={position} scale={scale}>
+      <mesh position={[0, 0.5, 0]}>
+        <cylinderGeometry args={[0.28, 0.36, 1, 10]} />
+        <meshStandardMaterial color="#5b3b22" roughness={0.9} />
+      </mesh>
+      {[0, 1, 2, 3].map((k) => (
+        <group key={k}>
+          <mesh position={[0, 1.6 + k * 1.25, 0]}>
+            <coneGeometry args={[2.5 - k * 0.55, 2.1, 14]} />
+            <meshStandardMaterial color={k % 2 ? '#14532d' : '#166534'} roughness={0.85} />
+          </mesh>
+          {/* snow on the branches */}
+          <mesh position={[0, 1.6 + k * 1.25 + 0.55, 0]}>
+            <coneGeometry args={[(2.5 - k * 0.55) * 0.55, 0.35, 14, 1, true]} />
+            <meshStandardMaterial color="#f8fafc" roughness={1} side={THREE.DoubleSide} />
+          </mesh>
+        </group>
+      ))}
+      <instancedMesh ref={ornaments} args={[undefined, undefined, balls.length]}>
+        <sphereGeometry args={[0.09, 10, 8]} />
+        <meshBasicMaterial toneMapped={false} />
+      </instancedMesh>
+      <mesh ref={star} position={[0, 6.75, 0]}>
+        <octahedronGeometry args={[0.38, 0]} />
+        <meshBasicMaterial color={new THREE.Color(3, 2.4, 0.6)} toneMapped={false} />
+      </mesh>
+      <pointLight position={[0, 6.7, 0.6]} color="#fde68a" intensity={4} distance={8} decay={1.6} />
+    </group>
+  )
+}
+
+function Gift({ position, color, ribbon, size = 0.5, rot = 0 }: { position: [number, number, number]; color: string; ribbon: string; size?: number; rot?: number }) {
+  return (
+    <group position={[position[0], position[1] + size / 2, position[2]]} rotation={[0, rot, 0]}>
+      <mesh>
+        <boxGeometry args={[size, size, size]} />
+        <meshStandardMaterial color={color} roughness={0.5} />
+      </mesh>
+      <mesh>
+        <boxGeometry args={[size * 1.02, size * 1.02, size * 0.16]} />
+        <meshStandardMaterial color={ribbon} roughness={0.3} metalness={0.4} />
+      </mesh>
+      <mesh>
+        <boxGeometry args={[size * 0.16, size * 1.02, size * 1.02]} />
+        <meshStandardMaterial color={ribbon} roughness={0.3} metalness={0.4} />
+      </mesh>
+      <mesh position={[0, size * 0.56, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[size * 0.14, size * 0.05, 6, 12]} />
+        <meshStandardMaterial color={ribbon} roughness={0.3} metalness={0.4} />
+      </mesh>
+    </group>
+  )
+}
+
+function Snowman({ position, rot = 0 }: { position: [number, number, number]; rot?: number }) {
+  return (
+    <group position={position} rotation={[0, rot, 0]}>
+      {[
+        [0.55, 0.5],
+        [0.4, 1.25],
+        [0.28, 1.83],
+      ].map(([r, y]) => (
+        <mesh key={y} position={[0, y, 0]}>
+          <sphereGeometry args={[r, 18, 14]} />
+          <meshStandardMaterial color="#f8fafc" roughness={0.95} />
+        </mesh>
+      ))}
+      <mesh position={[0, 1.82, 0.3]} rotation={[Math.PI / 2, 0, 0]}>
+        <coneGeometry args={[0.045, 0.28, 8]} />
+        <meshStandardMaterial color="#f97316" />
+      </mesh>
+      {[-1, 1].map((s) => (
+        <mesh key={s} position={[s * 0.1, 1.92, 0.24]}>
+          <sphereGeometry args={[0.035, 8, 6]} />
+          <meshStandardMaterial color="#0f172a" />
+        </mesh>
+      ))}
+      {/* red scarf and a top hat */}
+      <mesh position={[0, 1.58, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.27, 0.06, 8, 20]} />
+        <meshStandardMaterial color="#dc2626" roughness={0.8} />
+      </mesh>
+      <mesh position={[0, 2.12, 0]}>
+        <cylinderGeometry args={[0.32, 0.32, 0.04, 16]} />
+        <meshStandardMaterial color="#0f172a" />
+      </mesh>
+      <mesh position={[0, 2.3, 0]}>
+        <cylinderGeometry args={[0.2, 0.2, 0.34, 16]} />
+        <meshStandardMaterial color="#0f172a" />
+      </mesh>
+    </group>
+  )
+}
+
+/** Gentle snowfall around the arena (looks only; it never hides the opponent). */
+function Snowfall({ count = 700 }: { count?: number }) {
+  const pts = useRef<THREE.Points>(null)
+  const geo = useMemo(() => {
+    const rnd = seeded(77)
+    const pos = new Float32Array(count * 3)
+    for (let i = 0; i < count; i++) {
+      pos[i * 3] = (rnd() - 0.5) * 30
+      pos[i * 3 + 1] = rnd() * 12
+      pos[i * 3 + 2] = BACK_Z - 8 + rnd() * 22
+    }
+    const g = new THREE.BufferGeometry()
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3))
+    return g
+  }, [count])
+  useFrame(({ clock }, dt) => {
+    const p = pts.current
+    if (!p) return
+    const a = p.geometry.getAttribute('position') as THREE.BufferAttribute
+    const arr = a.array as Float32Array
+    const t = clock.elapsedTime
+    for (let i = 0; i < count; i++) {
+      arr[i * 3 + 1] -= dt * (0.6 + (i % 5) * 0.12)
+      arr[i * 3] += Math.sin(t * 0.8 + i) * dt * 0.15
+      if (arr[i * 3 + 1] < 0) arr[i * 3 + 1] += 12
+    }
+    a.needsUpdate = true
+  })
+  return (
+    <points ref={pts} geometry={geo}>
+      <pointsMaterial color="#f8fafc" size={0.07} sizeAttenuation transparent opacity={0.85} depthWrite={false} />
+    </points>
+  )
+}
+
+export function Noel() {
+  return (
+    <group>
+      <PineForest />
+      <Snowfall />
+      {/* The big tree stands off to the side so the opponent stays easy to read. */}
+      <XmasTree position={[-3.3, 0, BACK_Z + 0.4]} scale={0.95} />
+      <XmasTree position={[3.6, 0, BACK_Z - 1.5]} scale={0.6} />
+      <Gift position={[-1.6, 0, BACK_Z + 1.5]} color="#dc2626" ribbon="#facc15" size={0.55} rot={0.3} />
+      <Gift position={[-1.0, 0, BACK_Z + 1.9]} color="#2563eb" ribbon="#f8fafc" size={0.4} rot={-0.4} />
+      <Gift position={[2.2, 0, BACK_Z + 1.3]} color="#16a34a" ribbon="#ef4444" size={0.5} rot={0.8} />
+      <Gift position={[2.7, 0, BACK_Z + 1.8]} color="#a855f7" ribbon="#fde68a" size={0.34} rot={0.1} />
+      <Snowman position={[-ARENA_X + 0.9, 0, -6.5]} rot={0.6} />
+      <Snowman position={[ARENA_X - 1, 0, -2.5]} rot={-0.7} />
+      <LightString z={-4} y={3.7} sag={0.6} colors={['#ef4444', '#facc15', '#22c55e', '#60a5fa']} />
+      <LightString z={-7.5} y={3.4} sag={0.7} colors={['#facc15', '#ef4444', '#f8fafc']} />
+    </group>
+  )
+}

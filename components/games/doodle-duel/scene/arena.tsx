@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { ARENA_BY_ID, ArenaId, ArenaSpec } from '@/lib/games/doodle-duel/arenas'
 import { HazardId } from '@/lib/games/doodle-duel/hazards'
-import { Beach, NightMarket, PineHill } from './arena-props'
+import { Beach, NightMarket, Noel, PineHill } from './arena-props'
 import { Runtime } from './runtime'
 
 export const ARENA_X = 5.5
@@ -208,6 +208,21 @@ function floorTexture(kind: ArenaSpec['floor']): THREE.CanvasTexture {
       for (let x = 0; x <= 256; x += 8) ctx.lineTo(x, y + Math.sin(x / 20 + y) * 4)
       ctx.stroke()
     }
+  } else if (ctx && kind === 'snow') {
+    const rnd = seeded(17)
+    ctx.fillStyle = '#e8eef7'
+    ctx.fillRect(0, 0, 256, 256)
+    for (let i = 0; i < 2600; i++) {
+      ctx.fillStyle = `hsl(${205 + rnd() * 20}, ${20 + rnd() * 25}%, ${78 + rnd() * 20}%)`
+      ctx.fillRect(rnd() * 256, rnd() * 256, 2, 2)
+    }
+    // Footprints and soft drifts.
+    ctx.fillStyle = 'rgba(148,163,184,0.22)'
+    for (let i = 0; i < 14; i++) {
+      ctx.beginPath()
+      ctx.ellipse(rnd() * 256, rnd() * 256, 5, 9, rnd() * Math.PI, 0, Math.PI * 2)
+      ctx.fill()
+    }
   } else if (ctx && kind === 'planks') {
     const rnd = seeded(13)
     for (let x = 0; x < 8; x++) {
@@ -253,14 +268,14 @@ function floorTexture(kind: ArenaSpec['floor']): THREE.CanvasTexture {
 function Floor({ kind }: { kind: ArenaSpec['floor'] }) {
   const tex = useMemo(() => floorTexture(kind), [kind])
   // Sand and asphalt run on past the arena so there's no edge in view.
-  const wide = kind === 'sand' || kind === 'asphalt'
+  const wide = kind === 'sand' || kind === 'asphalt' || kind === 'snow'
   const w = wide ? ARENA_X * 8 : ARENA_X * 2
   const len = wide ? FRONT_Z - BACK_Z + 6 : FRONT_Z - BACK_Z
   if (wide) tex.repeat.set(w / 4, len / 4)
   return (
     <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, (FRONT_Z + BACK_Z) / 2 - (wide ? 3 : 0)]} receiveShadow>
       <planeGeometry args={[w, len]} />
-      <meshStandardMaterial map={tex} roughness={kind === 'asphalt' ? 0.75 : kind === 'sand' ? 0.95 : 0.55} metalness={0.05} />
+      <meshStandardMaterial map={tex} roughness={kind === 'asphalt' ? 0.75 : kind === 'sand' || kind === 'snow' ? 0.95 : 0.55} metalness={0.05} />
     </mesh>
   )
 }
@@ -547,6 +562,7 @@ export function Arena({ rt, arena = 'rooftop' }: { rt: React.MutableRefObject<Ru
       {arena === 'night-market' && <NightMarket />}
       {arena === 'beach' && <Beach />}
       {arena === 'pine-hill' && <PineHill />}
+      {arena === 'noel' && <Noel />}
     </group>
   )
 }

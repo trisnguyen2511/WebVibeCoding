@@ -78,6 +78,9 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
 
+## Đêm Noel arena (v26)
+- Arena `noel`: floor `snow`, `Noel` props (2 instanced-ornament trees off to the sides, gifts, 2 snowmen, light strings, `Snowfall` points 700), music theme G major 108 bpm.
+
 ## Weapon pack 4 (v25)
 - `coconut` (line-v, throw): 22 dmg, speed 11, gravity 1, stun 900 ms. `kite` (triangle, throw): 14 dmg, speed 7, gravity 0, homing 3.2. `palm-fan` (s, shield): 5 s, r 0.2, 2 charges, `sweep` = blocks ground waves at any height + a swinging block costs no charge (`blocked.free`).
 - Sim hard vs hard, 50 seeds: dmg/cast coconut 9.7, kite 11.6 (was 15.2 at 16 dmg → cut to 14), attack median ≈ 9.5; palm-fan 0.33 blocks/cast (star-shield 0.64). TTK easy 79 / normal 59 / hard 45 / nightmare 47 s.
