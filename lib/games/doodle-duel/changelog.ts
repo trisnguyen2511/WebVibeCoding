@@ -12,6 +12,27 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 85,
+    date: '2026-12-20',
+    title: '📤 Khoe kết quả trận',
+    emoji: '📤',
+    items: [
+      'Màn kết quả có nút "📤 Khoe kết quả": tạo ảnh đẹp THẮNG / THUA / HÒA kèm đối thủ, sân, găng, thời gian, máu còn, sát thương, combo, nét hoàn hảo, vũ khí ruột và hạng.',
+      'Gửi thẳng qua Zalo/Messenger nếu máy hỗ trợ; không thì có nút "Tải ảnh" và "Chép liên kết" để rủ bạn vào đấu.',
+    ],
+  },
+  {
+    version: 84,
+    date: '2026-12-20',
+    title: '👁️ Đối thủ và đòn bay nổi bật hơn',
+    emoji: '👁️',
+    items: [
+      'Đối thủ có viền sáng riêng theo từng sân (xanh trên Sân Thượng, vàng ở Đêm Noel, viền mực tối ở Bãi Biển…) và bóng dưới chân — không còn bị lẫn vào nền.',
+      'Cảnh xa mờ hơn một chút, đèn nhà cao tầng dịu lại để làn đấu là chỗ sáng nhất.',
+      'Đòn bay có quầng sáng, chấm bóng dưới đất cho biết đường bay và độ cao, đòn nhắm vào bạn có vệt đuôi rõ hơn để dễ canh đỡ.',
+    ],
+  },
+  {
     version: 83,
     date: '2026-12-20',
     title: '🔔 Sảnh có âm thanh & cảm giác bấm',
