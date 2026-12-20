@@ -39,6 +39,7 @@ import {
   Projectile,
 } from './engine'
 import { HAZARDS } from './hazards'
+import { RELEASE_DELAY_MS, WindUp, setWindUp, threatTone } from './telegraph'
 import { Vec3, add, len, scale, sub, v3 } from './vec'
 import { BAD_STATUSES, UseMode, Weapon, fusionOf, getWeapon } from './weapons'
 
@@ -60,6 +61,13 @@ export interface DifficultySpec {
   reactDelayMs: number
   /** Radius (m) of random aim error on throws/shots. */
   aimError: number
+  /**
+   * Telegraph: ms between the weapon appearing in its hand and the attack
+   * coming out (plus RELEASE_DELAY_MS for bows / slams / slashes). The scene
+   * shows it as a glow + filling ring so you can raise a shield in time.
+   * Never below MIN_WIND_UP_MS.
+   */
+  windUpMs: [number, number]
   /** How precisely it places its shield (m) and how fast it moves it (m/s). */
   shieldError: number
   handSpeed: number
@@ -96,7 +104,7 @@ export type QuipMoment = 'start' | 'hurt' | 'low' | 'win' | 'lose' | 'perfect'
 export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   easy: {
     label: 'Dễ', botName: 'Lười Biếng', look: 'sloth', avatar: '🦥',
-    thinkMs: [2800, 4200], misdraw: 0.25, react: 0.3, reactDelayMs: 650, aimError: 0.85,
+    thinkMs: [2800, 4200], misdraw: 0.25, react: 0.3, reactDelayMs: 650, aimError: 0.85, windUpMs: [800, 1100],
     shieldError: 0.35, handSpeed: 1.6, dodge: 0.1, strafeSpeed: 0.7, quality: [0.3, 0.7], maxHp: 90, fuse: 0.1, gift: 0.2,
     style: {
       title: 'Ăn no rồi tính', use: { throw: 1.4 }, eatBelow: 0.7, idleShield: 0.55, prefersReflect: false,
@@ -112,7 +120,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   },
   normal: {
     label: 'Thường', botName: 'Rô-bốt Cục Súc', look: 'robot', avatar: '🤖',
-    thinkMs: [2500, 3600], misdraw: 0.14, react: 0.55, reactDelayMs: 450, aimError: 0.6,
+    thinkMs: [2500, 3600], misdraw: 0.14, react: 0.55, reactDelayMs: 450, aimError: 0.6, windUpMs: [650, 900],
     shieldError: 0.22, handSpeed: 2.4, dodge: 0.25, strafeSpeed: 1.1, quality: [0.45, 0.85], maxHp: 100, fuse: 0.35, gift: 0.45,
     style: {
       title: 'Xả đạn liên tục', use: { gun: 3, bow: 1.6, throw: 1.2 }, eatBelow: 0.45, idleShield: 0.25, prefersReflect: false,
@@ -128,7 +136,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   },
   hard: {
     label: 'Khó', botName: 'Trùm Khu Phố', look: 'boss', avatar: '👹',
-    thinkMs: [1700, 2600], misdraw: 0.07, react: 0.75, reactDelayMs: 300, aimError: 0.4,
+    thinkMs: [1700, 2600], misdraw: 0.07, react: 0.75, reactDelayMs: 300, aimError: 0.4, windUpMs: [480, 700],
     shieldError: 0.12, handSpeed: 3.4, dodge: 0.4, strafeSpeed: 1.6, quality: [0.6, 0.95], maxHp: 115, fuse: 0.7, gift: 0.6,
     style: {
       title: 'Đập búa, cào vuốt', use: { slam: 3, slash: 3 }, eatBelow: 0.4, idleShield: 0.4, prefersReflect: false,
@@ -144,7 +152,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   },
   nightmare: {
     label: 'Ác Mộng', botName: 'Ác Mộng Mùa Thi', look: 'skull', avatar: '💀',
-    thinkMs: [1000, 1600], misdraw: 0.03, react: 0.9, reactDelayMs: 180, aimError: 0.2,
+    thinkMs: [1000, 1600], misdraw: 0.03, react: 0.9, reactDelayMs: 180, aimError: 0.2, windUpMs: [380, 520],
     shieldError: 0.06, handSpeed: 4.5, dodge: 0.55, strafeSpeed: 2.2, quality: [0.75, 1], maxHp: 135, fuse: 0.9, gift: 0.7,
     style: {
       title: 'Triệu hồi & phản đòn', use: { summon: 3, beam: 2 }, eatBelow: 0.35, idleShield: 0.45, prefersReflect: true,
@@ -161,6 +169,9 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
 }
 
 export const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'normal', 'hard', 'nightmare']
+
+/** Even the nightmare bot winds up at least this long before an attack comes out. */
+export const MIN_WIND_UP_MS = 350
 
 interface DrawPlan {
   weaponId: string
@@ -207,6 +218,8 @@ export class BotBrain {
   /** Hợp Thể: the held weapon (by its `since`) we already decided about, and the card to fuse with. */
   private fuseCheckedFor = -1
   private fusePartner: string | null = null
+  /** The wind-up currently shown to the player (see telegraph.ts). */
+  private windUp: WindUp | null = null
 
   constructor(private readonly botId: string, private difficulty: Difficulty) {}
 
@@ -343,6 +356,23 @@ export class BotBrain {
     return add(target.body, v3(Math.cos(a) * r, Math.sin(a) * r * 0.7, 0))
   }
 
+  /** Telegraph: publish when the held weapon's attack will come out. */
+  private announce(state: GameState, bot: Fighter, w: Weapon, startedAt: number, at: number) {
+    const releaseAt = at + RELEASE_DELAY_MS[w.use]
+    if (releaseAt <= startedAt || !bot.held) {
+      this.clearWindUp(state)
+      return
+    }
+    this.windUp = { weaponId: w.id, use: w.use, tone: threatTone(w), heldSince: bot.held.since, startedAt, releaseAt }
+    setWindUp(state, this.botId, this.windUp)
+  }
+
+  private clearWindUp(state: GameState) {
+    if (!this.windUp) return
+    this.windUp = null
+    setWindUp(state, this.botId, null)
+  }
+
   /** Use the held weapon. Returns events and the hand goal for this frame. */
   private useHeld(state: GameState, bot: Fighter, w: Weapon, dtMs: number): { events: GameEvent[]; goal: Vec3; vel: Vec3 } {
     const target = enemyOf(state, bot)
@@ -359,11 +389,12 @@ export class BotBrain {
         !huntCreature && !!g && g.expiresAt - state.time > 1500 && (w.use === 'throw' || w.use === 'gun' || w.use === 'bow') && random(state) < this.spec.gift
       this.use = {
         gift: huntGift,
-        at: state.time + (w.use === 'shield' ? 0 : randomRange(state, 350, 750)),
+        at: state.time + (w.use === 'shield' ? 0 : randomRange(state, this.spec.windUpMs[0], this.spec.windUpMs[1])),
         shots: 0,
         creatureTarget: huntCreature && enemyCreature ? enemyCreature.id : null,
         giveUpAt: state.time + randomRange(state, 2500, 4000),
       }
+      this.announce(state, bot, w, state.time, this.use.at)
     }
     const plan = this.use
     const aimPoint = (): Vec3 => {
@@ -393,11 +424,12 @@ export class BotBrain {
           plan.shots++
           plan.at = state.time + randomRange(state, 260, 420)
           if (!bot.held) this.use = null
+          else this.announce(state, bot, w, state.time, plan.at)
         }
         break
       case 'bow':
         goal = add(rest, v3(0, 0.15, -0.3 * Math.min(1, (state.time - (plan.at - 700)) / 700)))
-        if (state.time >= plan.at + 400 && w.projectile) {
+        if (state.time >= plan.at + RELEASE_DELAY_MS.bow && w.projectile) {
           const charge = randomRange(state, 0.7, 1)
           events.push(...releaseBow(state, bot.id, aimVelocity(bot.hand, aimPoint(), w.projectile.speed * (0.55 + 0.45 * charge), w.projectile.gravity * state.rules.gravity), charge))
           this.use = null
@@ -405,7 +437,7 @@ export class BotBrain {
         break
       case 'slam':
         goal = state.time < plan.at ? add(rest, v3(0, 0.6, 0)) : add(rest, v3(0, -0.6, 0.1))
-        if (state.time >= plan.at + 150) {
+        if (state.time >= plan.at + RELEASE_DELAY_MS.slam) {
           const lane = target.body.x + randomRange(state, -this.spec.aimError, this.spec.aimError)
           events.push(...slam(state, bot.id, lane))
           this.use = null
@@ -413,7 +445,7 @@ export class BotBrain {
         break
       case 'slash':
         goal = state.time < plan.at ? add(rest, v3(0.5, 0.1, 0)) : add(rest, v3(-0.6, 0, 0.1))
-        if (state.time >= plan.at + 120 && w.projectile) {
+        if (state.time >= plan.at + RELEASE_DELAY_MS.slash && w.projectile) {
           const base = this.aimAtPlayer(state, target)
           const vs = [-0.5, 0, 0.5].map((o) => aimVelocity(bot.hand, add(base, v3(o, 0, 0)), w.projectile?.speed ?? 18, 0))
           events.push(...slash(state, bot.id, vs))
@@ -423,6 +455,7 @@ export class BotBrain {
       case 'beam': {
         goal = add(rest, v3(0, 0.2, 0.1))
         const on = state.time >= plan.at
+        if (on) this.clearWindUp(state)
         const wobble = v3(Math.sin(state.time / 300) * this.spec.aimError * 0.6, Math.cos(state.time / 410) * this.spec.aimError * 0.4, 0)
         const origin = add(bot.body, v3(0, 0.35, 0.3))
         setBeam(state, bot.id, on, origin, sub(add(target.body, wobble), origin))
@@ -430,7 +463,7 @@ export class BotBrain {
       }
       case 'eat':
         goal = add(bot.body, v3(0, 0.25, 0.25))
-        if (state.time >= plan.at + 300) {
+        if (state.time >= plan.at + RELEASE_DELAY_MS.eat) {
           events.push(...eat(state, bot.id))
           this.use = null
         }
@@ -498,6 +531,7 @@ export class BotBrain {
     if (!bot || !isAlive(bot) || state.phase !== 'fight') {
       this.draw = null
       this.use = null
+      this.clearWindUp(state)
       return []
     }
     const events: GameEvent[] = []
@@ -507,6 +541,7 @@ export class BotBrain {
     if (hasStatus(state, bot, 'stun')) {
       this.draw = null
       this.use = null
+      this.clearWindUp(state)
       setIntent(state, bot.id, null)
       return events
     }
@@ -570,6 +605,8 @@ export class BotBrain {
         this.chooseAction(state, bot)
       }
     }
+    // The attack came out (or the weapon is gone): stop telegraphing it.
+    if (this.windUp && (!this.use || bot.held?.since !== this.windUp.heldSince)) this.clearWindUp(state)
     const newHand = this.moveHandTowards(bot, goal, dtMs, held?.use === 'shield' ? this.spec.handSpeed : 4)
     const moveVel = scale(sub(newHand, this.hand ?? bot.hand), 1000 / Math.max(1, dtMs))
     this.hand = newHand
