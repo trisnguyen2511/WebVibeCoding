@@ -12,6 +12,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 108,
+    date: '2026-12-20',
+    title: '⏳ Báo khi bot giữ đòn chờ khiên bạn tắt',
+    emoji: '⏳',
+    items: [
+      'Khi bot quyết định giữ đòn chờ khiên của bạn hết giờ, góc màn hiện "⏳ … giữ đòn, chờ khiên bạn tắt — chuẩn bị né!" — đúng lúc để bấm nút né hoặc vẽ khiên mới.',
+    ],
+  },
+  {
     version: 107,
     date: '2026-12-20',
     title: '☝️ Cam AR: đầu ngón tay vẽ nằm đúng trên nét',

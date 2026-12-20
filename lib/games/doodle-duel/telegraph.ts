@@ -25,6 +25,8 @@ export interface WindUp {
   startedAt: number
   /** Game time the attack comes out. */
   releaseAt: number
+  /** Holding the attack until your shield fades (bot patience) — the UI can say so. */
+  waiting?: boolean
 }
 
 /**

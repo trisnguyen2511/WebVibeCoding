@@ -445,7 +445,7 @@ export class BotBrain {
       this.clearWindUp(state)
       return
     }
-    this.windUp = { weaponId: w.id, use: w.use, tone: threatTone(w), heldSince: bot.held.since, startedAt, releaseAt }
+    this.windUp = { weaponId: w.id, use: w.use, tone: threatTone(w), heldSince: bot.held.since, startedAt, releaseAt, ...(this.use?.waitShield ? { waiting: true } : {}) }
     setWindUp(state, this.botId, this.windUp)
   }
 
