@@ -1683,7 +1683,7 @@ function StartChip({ quick, label, grow = true, onClick, children }: { quick: st
         grow ? 'min-w-0 flex-1' : 'shrink-0'
       }`}
     >
-      <span className="min-w-0 truncate">{children}</span>
+      <span className="line-clamp-2 min-w-0 break-words text-center leading-tight">{children}</span>
     </button>
   )
 }

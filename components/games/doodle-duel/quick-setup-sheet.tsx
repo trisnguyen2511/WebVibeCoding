@@ -157,12 +157,12 @@ export function QuickSetupSheet({
                   type="button"
                   aria-pressed={on}
                   onClick={() => onArena(a.id)}
-                  className={`overflow-hidden rounded-xl border text-left transition ${FOCUS} ${on ? 'border-accent' : 'border-border hover:border-accent/40'}`}
+                  className={`flex flex-col overflow-hidden rounded-xl border text-left transition ${FOCUS} ${on ? 'border-accent' : 'border-border hover:border-accent/40'}`}
                 >
                   <span aria-hidden className="flex h-7 items-end px-2 pb-0.5 text-base" style={{ background: `linear-gradient(180deg, ${a.sky.top}, ${a.sky.mid} 55%, ${a.sky.low})` }}>
                     {a.emoji}
                   </span>
-                  <span className={`block truncate px-2 py-1.5 text-[11px] font-semibold ${on ? 'bg-accent/15 text-fg' : 'text-muted'}`}>{a.name}</span>
+                  <span className={`line-clamp-2 flex-1 px-2 py-1.5 text-[11px] font-semibold leading-tight ${on ? 'bg-accent/15 text-fg' : 'text-muted'}`}>{a.name}</span>
                 </button>
               )
             })}
