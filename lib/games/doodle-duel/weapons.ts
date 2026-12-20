@@ -20,11 +20,23 @@ export type UseMode =
   | 'beam' // pinch/grab to fire, move your hand to aim the beam
   | 'eat' // bring it to your mouth (bottom of the screen) and hold
   | 'summon' // grab and release → a creature flies over and fights
+  | 'blast' // Găng Phản Lực: hold (the open-palm sign / a press) to charge, it fires when full (or on release)
+  | 'snap' // Găng Lục Ngọc: snap your fingers (camera) / double-tap → instant strike on the opponent
 
-export type StatusId = 'stun' | 'stink' | 'haste' | 'regen' | 'soaked' | 'spicy' | 'chill'
+/**
+ * Siêu Anh Hùng pack: the hand sign a camera player must make to use the item
+ * (touch players tap / hold / double-tap instead — see hand-sign.ts).
+ *   spider → index + little finger out, middle + ring folded (thumb either way)
+ *   palm   → open palm towards the camera, fingers up
+ *   fist   → a tight fist (no free open-hand swings)
+ *   snap   → pinch, then flick the fingers apart quickly
+ */
+export type HandSign = 'spider' | 'palm' | 'fist' | 'snap'
+
+export type StatusId = 'stun' | 'stink' | 'haste' | 'regen' | 'soaked' | 'spicy' | 'chill' | 'webbed'
 
 /** Bad statuses that Ca Cao Nóng washes away. */
-export const BAD_STATUSES: StatusId[] = ['stun', 'stink', 'soaked', 'chill']
+export const BAD_STATUSES: StatusId[] = ['stun', 'stink', 'soaked', 'chill', 'webbed']
 
 export interface StatusOnHit {
   id: StatusId
@@ -52,6 +64,8 @@ export interface ProjectileSpec {
   pierce?: number
   /** Đèn Ông Sao: bounces off a shield this many times, floats back and comes in again. */
   bounces?: number
+  /** Khiên Bay Hồi Lực: comes back to the thrower's hand after it hits, is blocked or misses. */
+  boomerang?: boolean
 }
 
 export interface ShieldSpec {
@@ -71,6 +85,13 @@ export interface ShieldSpec {
   chillOnBlock?: number
   /** Bánh Chưng: every block gives you a bite — heal this much. */
   healOnBlock?: number
+  /** Khiên Bay Hồi Lực: can also be flicked at the opponent (uses `projectile`) this many times; it flies back to your hand. */
+  throws?: number
+  /**
+   * Vòng Cổng Không Gian: the next flying attack that reaches it is swallowed and dropped onto
+   * whoever sent it, from above (their shield can't stop it).
+   */
+  portal?: boolean
 }
 
 export interface Weapon {
@@ -94,6 +115,12 @@ export interface Weapon {
   cleanse?: boolean
   /** Bao Lì Xì: opening it rolls a LIXI_OUTCOMES result. */
   lucky?: boolean
+  /** Siêu Anh Hùng: the hand sign a camera player makes to use it (see HandSign). */
+  sign?: HandSign
+  /** Given to YOU when you use it (Nắm Đấm Cuồng Nộ: a burst of haste after the slam). */
+  selfStatus?: StatusOnHit
+  /** Găng Lục Ngọc: the snap's instant hit (strips the target's held item / shield). */
+  snap?: { damage: number }
   /** Ground shockwave (hammer). */
   ground?: { damage: number; speed: number; laneWidth: number; onHit?: StatusOnHit }
   /** Beam damage per second. */
@@ -212,6 +239,29 @@ export const WEAPONS: Weapon[] = [
     projectile: { damage: 15, speed: 32, gravity: 0.2, radius: 0.08, pierce: 0.6 },
   },
 
+  // ── Siêu Anh Hùng (original hero gadgets — the hand sign is the trigger) ──
+  {
+    id: 'web-shooter', name: 'Tơ Nhện Bắn Tay', emoji: '🕸️', glyph: 'spiral', category: 'attack', use: 'gun', weight: 5, ammo: 3, sign: 'spider',
+    howTo: 'Camera: giơ ngón trỏ + ngón út, gập ngón giữa + áp út (ngón cái tuỳ) — mỗi lần ra dấu là 1 phát tơ. Chạm: chạm để bắn. Trúng là bị dính tơ: không né được, ném chậm hẳn',
+    projectile: { damage: 5, speed: 22, gravity: 0.05, radius: 0.13, onHit: { id: 'webbed', durationMs: 2500 } },
+  },
+  {
+    id: 'repulsor-glove', name: 'Găng Phản Lực', emoji: '🖐️', glyph: 'triangle', category: 'attack', use: 'blast', weight: 5, ammo: 2, sign: 'palm',
+    howTo: 'Camera: xoè bàn tay hướng vào camera, ngón tay dựng lên, giữ ~0,5 giây để nạp — đầy là tự bắn. Chạm: giữ để nạp, thả ra để bắn. 2 phát',
+    projectile: { damage: 11, speed: 30, gravity: 0, radius: 0.17 },
+  },
+  {
+    id: 'rage-fist', name: 'Nắm Đấm Cuồng Nộ', emoji: '👊', glyph: 'v', category: 'attack', use: 'slam', weight: 5, sign: 'fist',
+    howTo: 'Camera: nắm chặt tay rồi đấm mạnh xuống (xoè tay vung không tính). Chạm: vuốt mạnh xuống. Sóng đất to + bạn nhanh tay 3 giây',
+    ground: { damage: 18, speed: 9, laneWidth: 1.35 },
+    selfStatus: { id: 'haste', durationMs: 3000 },
+  },
+  {
+    id: 'six-gem-gauntlet', name: 'Găng Lục Ngọc', emoji: '💎', glyph: 'star', category: 'attack', use: 'snap', weight: 1.5, sign: 'snap',
+    howTo: 'Hiếm! Camera: chụm ngón cái với ngón giữa rồi búng bật ra thật nhanh. Chạm: chạm 2 lần liền. Đối thủ rơi món đang cầm (cả khiên) và mất máu — chỉ né được bằng nghiêng người đúng lúc',
+    snap: { damage: 16 },
+  },
+
   // ── Defense ───────────────────────────────────────────────
   {
     id: 'star-shield', name: 'Khiên Sao', emoji: '🛡️', glyph: 'triangle', category: 'defense', use: 'shield', weight: 9,
@@ -253,6 +303,17 @@ export const WEAPONS: Weapon[] = [
     id: 'banh-chung', name: 'Bánh Chưng', emoji: '🟩', glyph: 'w', category: 'defense', use: 'shield', weight: 5,
     howTo: 'Khiên vuông to, đỡ 2 đòn — mỗi lần đỡ được cắn một miếng, hồi 5 máu',
     shield: { durationMs: 5500, radius: 0.31, charges: 2, healOnBlock: 5 },
+  },
+  {
+    id: 'boomerang-shield', name: 'Khiên Bay Hồi Lực', emoji: '🥏', glyph: 'arc', category: 'defense', use: 'shield', weight: 5,
+    howTo: 'Giơ lên đỡ như khiên — hoặc nắm chặt (giữ chạm) vung mạnh lên để phóng: khiên bay tới rồi tự quay về tay. Phóng được 2 lần',
+    shield: { durationMs: 6000, radius: 0.23, charges: 2, throws: 2 },
+    projectile: { damage: 11, speed: 17, gravity: 0.05, radius: 0.2, homing: 4, boomerang: true },
+  },
+  {
+    id: 'portal-ring', name: 'Vòng Cổng Không Gian', emoji: '🌀', glyph: 'circle', category: 'defense', use: 'shield', weight: 4,
+    howTo: 'Giơ vòng cổng ra đón đòn: đòn bay tới bị nuốt mất rồi rơi từ trên trời xuống đầu kẻ ném — khiên của họ không đỡ được. 1 lần',
+    shield: { durationMs: 5000, radius: 0.25, charges: 1, portal: true },
   },
 
   // ── Support ───────────────────────────────────────────────
@@ -458,4 +519,17 @@ export const USE_LABEL: Record<UseMode, string> = {
   beam: 'Chiếu tia',
   eat: 'Ăn',
   summon: 'Thả',
+  blast: 'Nạp & bắn',
+  snap: 'Búng tay',
 }
+
+/** What a hand sign looks like, for the HUD hint and the codex (emoji + short Vietnamese text). */
+export const SIGN_HINT: Record<HandSign, { emoji: string; text: string; touch: string }> = {
+  spider: { emoji: '🤟', text: 'Trỏ + út giơ lên, giữa + áp út gập', touch: 'Chạm để bắn tơ' },
+  palm: { emoji: '✋', text: 'Xoè tay hướng vào cam, giữ để nạp', touch: 'Giữ chạm để nạp, thả ra để bắn' },
+  fist: { emoji: '✊', text: 'Nắm chặt tay rồi đấm xuống', touch: 'Vuốt mạnh xuống' },
+  snap: { emoji: '🫰', text: 'Chụm cái + giữa rồi búng bật ra', touch: 'Chạm 2 lần liền' },
+}
+
+/** The Siêu Anh Hùng pack (for tests, docs and the online capability check). */
+export const HERO_IDS = ['web-shooter', 'repulsor-glove', 'rage-fist', 'six-gem-gauntlet', 'boomerang-shield', 'portal-ring'] as const

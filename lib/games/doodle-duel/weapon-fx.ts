@@ -208,6 +208,43 @@ export const WEAPON_FX: Record<string, WeaponFx> = {
   'cat-fortune': { cast: join(meow(1.2), coins(1).map((x) => ({ ...x, at: (x.at ?? 0) + 0.25 }))), launch: join(meow(0.9), bell(1.2, 0.1, 0.3)), impact: coins(1.3), fx: { layers: [L('spark', GOLD, 22, 2, 1), L('confetti', ['#DC2626', '#FDE047'], 10, 1.6, 2)] } },
   firecracker: { cast: crackle(1, 3), launch: join(whoosh(1.1), sizzle(1.4).slice(0, 1)), impact: firecrackers(1), fx: { layers: [L('spark', ['#DC2626', '#FDE047', '#FFFFFF'], 40, 4, 3), L('confetti', ['#DC2626', '#FACC15'], 24, 2.4, 3, 1.1, 1.2), L('puff', SMOKE, 8, 0.8, -1, 2.6, 1)], ring: '#DC2626', heavy: true } },
   'ruoc-den': { cast: join(bell(1, 0.1), sparkle(1.2)), launch: join(whoosh(0.9, 0.35, 0.16), bell(1.3, 0.08, 0.1)), impact: join(bell(0.8, 0.16), boom(1.6), sparkle(1)), fx: { layers: [L('spark', GOLD, 36, 3.4, 1), L('confetti', ['#EF4444', '#FDE047', '#F97316'], 18, 2.2, 2, 1.2)], ring: '#FACC15', heavy: true } },
+  // Siêu Anh Hùng
+  'web-shooter': {
+    cast: [n('noise', 2600, 0.18, 0.16, { to: 5200, q: 6 }), n('sine', 900, 0.12, 0.06, { to: 1400 })],
+    launch: [n('noise', 5200, 0.07, 0.28, { to: 2200, q: 5 }), n('triangle', 1900, 0.06, 0.08, { to: 900, at: 0.01 })],
+    impact: join(squish(1.3), [n('noise', 3000, 0.18, 0.16, { to: 900, q: 4, at: 0.03 })]),
+    fx: { layers: [L('drop', ['#FFFFFF', '#E5E7EB', '#D1D5DB'], 22, 2.2, 3, 0.9, 0.9), L('confetti', ['#F9FAFB'], 8, 1.4, 1, 1.4, 1.1)], ring: '#F9FAFB' },
+  },
+  'repulsor-glove': {
+    cast: [n('sine', 180, 0.4, 0.12, { to: 1400 }), n('triangle', 2800, 0.12, 0.05, { at: 0.3 })],
+    launch: join([n('sawtooth', 260, 0.32, 0.16, { to: 70, filter: 'lowpass', q: 2 })], [n('noise', 4200, 0.22, 0.24, { to: 900, q: 1.2 })], [n('sine', 1600, 0.18, 0.08, { to: 400 })]),
+    impact: join(boom(1.4), [n('noise', 6500, 0.12, 0.16, { filter: 'highpass' })]),
+    fx: { layers: [L('spark', ['#E0F2FE', '#7DD3FC', '#FFFFFF'], 36, 4.2, 1), L('puff', ['#BAE6FD', '#FFFFFF'], 8, 1, -0.8, 2.4, 0.8)], ring: '#7DD3FC', heavy: true },
+  },
+  'rage-fist': {
+    cast: join(roar(0.8), [n('sine', 70, 0.3, 0.2, { to: 50 })]),
+    launch: join(whoosh(0.4, 0.3, 0.32), [n('sine', 110, 0.2, 0.3, { to: 40, at: 0.12 })]),
+    impact: join(boom(0.8), crunch(0.7), thud(0.6, 0.5)),
+    fx: { layers: [L('chunk', ['#57534E', '#78716C', '#A8A29E'], 26, 3.6, 9, 1.4), L('puff', ['#D6D3D1', '#A8A29E'], 10, 1.4, -0.6, 3, 1), L('spark', ['#FB923C', '#FDE047'], 14, 3, 3)], ring: '#FB923C', heavy: true },
+  },
+  'six-gem-gauntlet': {
+    cast: join(bell(0.8, 0.12), shimmer(1.1, 520)),
+    launch: join([n('noise', 4500, 0.025, 0.4, { q: 2 }), n('square', 2200, 0.02, 0.12, { filter: 'bandpass', q: 5 })], bell(1.2, 0.1, 0.05)),
+    impact: join(bell(0.6, 0.18), [n('noise', 1800, 0.6, 0.14, { to: 300, filter: 'lowpass', at: 0.05 })], tinkle(0.9, 0.1)),
+    fx: { layers: [L('shard', ['#34D399', '#A7F3D0', '#F0FDFA', '#0D9488'], 30, 3.2, 1.5, 1), L('spark', ['#6EE7B7', '#FFFFFF'], 20, 2.4, -0.4)], ring: '#34D399', heavy: true },
+  },
+  'boomerang-shield': {
+    cast: shieldUp(1.15),
+    launch: join(wobble(1.4), wobble(1.8).map((x) => ({ ...x, at: (x.at ?? 0) + 0.2 }))),
+    impact: join(clang(1.1, 0.16), [n('triangle', 900, 0.2, 0.08, { to: 1300, at: 0.05 })]),
+    fx: { layers: [L('spark', ['#FDE68A', '#60A5FA', '#FFFFFF'], 24, 3, 2.5)], ring: '#60A5FA' },
+  },
+  'portal-ring': {
+    cast: join(sparkle(0.8), [n('noise', 900, 0.4, 0.12, { to: 3000, q: 3 })]),
+    launch: join(shimmer(0.9, 440), [n('noise', 600, 0.5, 0.1, { to: 2400, q: 2 })]),
+    impact: join([n('noise', 3200, 0.35, 0.2, { to: 400, q: 2 })], sparkle(1.3), [n('sine', 880, 0.3, 0.08, { to: 220 })]),
+    fx: { layers: [L('spark', ['#22D3EE', '#E879F9', '#FFFFFF'], 30, 2.2, 0), L('confetti', ['#67E8F9', '#F0ABFC'], 12, 1.6, 0.5, 1, 1)], ring: '#22D3EE' },
+  },
   'ong-gia-tuyet': { cast: join(jingle(0.9), tinkle(1.1)), launch: join(hoHo(0.85), tinkle(1.3, 0.3)), impact: join([n('noise', 1100, 0.22, 0.3, { to: 300, filter: 'lowpass' })], tinkle(1.1, 0.04)), fx: { layers: [L('puff', ['#FFFFFF', '#E0F2FE'], 12, 1.6, 1.5, 2.2, 0.9), L('shard', ICE, 12, 2.4, 4, 0.8)], ring: '#A5F3FC' } },
 }
 

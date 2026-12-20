@@ -12,6 +12,7 @@ import {
   GameState,
   aimVelocity,
   canDodge,
+  canThrowShield,
   castSpell,
   creatureGoal,
   dodge,
@@ -20,6 +21,7 @@ import {
   dropHeld,
   eat,
   enemyOf,
+  fireBlast,
   fireShot,
   getFighter,
   hasStatus,
@@ -39,6 +41,7 @@ import {
   setTarget,
   slam,
   slash,
+  snapFingers,
   summon,
   throwHeld,
   Projectile,
@@ -153,7 +156,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
     thinkMs: [2500, 3600], misdraw: 0.14, react: 0.55, reactDelayMs: 450, readWindUp: 0.25, waitOutShield: 0, aimError: 0.6, windUpMs: [650, 900],
     shieldError: 0.22, handSpeed: 2.4, trackDodge: 0.25, dodge: 0.25, strafeSpeed: 1.1, quality: [0.45, 0.85], maxHp: 100, fuse: 0.35, gift: 0.45,
     style: {
-      title: 'Xả đạn liên tục', use: { gun: 3, bow: 1.6, throw: 1.2 }, eatBelow: 0.45, idleShield: 0.25, prefersReflect: false,
+      title: 'Xả đạn liên tục', use: { gun: 3, bow: 1.6, throw: 1.2, blast: 1.6 }, eatBelow: 0.45, idleShield: 0.25, prefersReflect: false,
       quips: {
         start: ['KHỞI ĐỘNG CHẾ ĐỘ CHIẾN ĐẤU 🤖', 'Đã khoá mục tiêu. Bíp bíp.'],
         hurt: ['LỖI 404: KHÔNG TÌM THẤY KHIÊN', 'Cảnh báo: hư hại vỏ ngoài!'],
@@ -185,7 +188,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
     thinkMs: [1400, 2100], misdraw: 0.03, react: 0.9, reactDelayMs: 180, readWindUp: 0.5, waitOutShield: 0.4, aimError: 0.2, windUpMs: [380, 520],
     shieldError: 0.06, handSpeed: 4.5, trackDodge: 0.75, dodge: 0.55, strafeSpeed: 1.8, quality: [0.75, 1], maxHp: 125, fuse: 0.9, gift: 0.7,
     style: {
-      title: 'Triệu hồi & phản đòn', use: { summon: 3, beam: 2 }, eatBelow: 0.35, idleShield: 0.45, prefersReflect: true,
+      title: 'Triệu hồi & phản đòn', use: { summon: 3, beam: 2, blast: 2, snap: 2 }, eatBelow: 0.35, idleShield: 0.45, prefersReflect: true,
       quips: {
         start: ['Mùa thi tới rồi… 💀', 'Ngươi đã ôn bài chưa?'],
         hurt: ['Câu này… không có trong đề!', 'Hừm, cũng có học bài.'],
@@ -361,7 +364,7 @@ export class BotBrain {
     const offense = ready.filter(isOffense)
     if (offense.length) {
       const greedy = this.difficulty === 'hard' || this.difficulty === 'nightmare' ? 0.55 : 0.2
-      const strength = (w: Weapon) => w.projectile?.damage ?? w.ground?.damage ?? (w.beamDps ? w.beamDps * 2 : 10)
+      const strength = (w: Weapon) => w.snap?.damage ?? w.projectile?.damage ?? w.ground?.damage ?? (w.beamDps ? w.beamDps * 2 : 10)
       const sorted = offense.slice().sort((a, b) => strength(b) - strength(a))
       const pick = random(state) < greedy ? sorted[0] : this.pickByStyle(state, offense)
       this.startDrawing(state, bot, pick.id, this.thinkTime(state, bot))
@@ -556,6 +559,25 @@ export class BotBrain {
         setBeam(state, bot.id, on, origin, sub(add(target.body, wobble), origin))
         break
       }
+      case 'blast': {
+        // Găng Phản Lực: palm forward, charging (the wind-up ring + glow), then a full blast; again for the second.
+        goal = add(rest, v3(0, 0.2, 0.15))
+        if (state.time >= plan.at + RELEASE_DELAY_MS.blast && w.projectile) {
+          events.push(...fireBlast(state, bot.id, aimVelocity(bot.hand, aimPoint(), w.projectile.speed, w.projectile.gravity * state.rules.gravity), 1))
+          plan.at = state.time + randomRange(state, this.spec.windUpMs[0], this.spec.windUpMs[1])
+          if (!bot.held) this.use = null
+          else this.announce(state, bot, w, state.time, plan.at)
+        }
+        break
+      }
+      case 'snap':
+        // Găng Lục Ngọc: the gems light up over a long wind-up (RELEASE_DELAY_MS.snap) — lean away on the snap.
+        goal = add(rest, v3(0, 0.35, 0.05))
+        if (state.time >= plan.at + RELEASE_DELAY_MS.snap) {
+          events.push(...snapFingers(state, bot.id))
+          this.use = null
+        }
+        break
       case 'eat':
         goal = add(bot.body, v3(0, 0.25, 0.25))
         if (state.time >= plan.at + RELEASE_DELAY_MS.eat) {
@@ -585,6 +607,10 @@ export class BotBrain {
           const s = (shieldZ - o.z) / (d.z || 1e-6)
           goal = add(o, scale(d, s))
           plan.giveUpAt = state.time + 1500
+        } else if (state.time >= plan.giveUpAt && canThrowShield(bot) && w.projectile) {
+          // Khiên Bay Hồi Lực: nothing coming — fling it (it flies back), instead of putting it away.
+          events.push(...throwHeld(state, bot.id, aimVelocity(bot.hand, this.aimAtPlayer(state, target), w.projectile.speed, w.projectile.gravity * state.rules.gravity), 1))
+          this.use = null
         } else if (state.time >= plan.giveUpAt && this.readyWeapons(state, bot).some(isOffense)) {
           dropHeld(state, bot.id)
           this.use = null
@@ -613,6 +639,8 @@ export class BotBrain {
           ? { key: foe.held.since, since: foe.held.since, w: getWeapon(foe.held.weaponId) }
           : null
     if (!tell || state.time - tell.since < this.spec.reactDelayMs) return false
+    // No shield stops a snap (it knocks the shield out of your hand).
+    if (tell.w.snap) return false
     // The weapon appearing in hand (held.since) is the same attack as the glyph it finished (intent.castAt).
     const same = Math.abs(tell.key - this.windUpRead.key) < SAME_ATTACK_MS
     if (same && !this.windUpRead.shield) return false

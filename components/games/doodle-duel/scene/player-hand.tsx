@@ -17,7 +17,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { getFighter } from '@/lib/games/doodle-duel/engine'
 import { GloveSpec } from '@/lib/games/doodle-duel/gloves'
-import { HoldSpec, REF_PALM_M, STRING_HOLD, easeGrip, gripWeight, holdFor, shieldHandle, shieldPresentScale } from '@/lib/games/doodle-duel/grip'
+import { HoldSpec, REF_PALM_M, STRING_HOLD, easeGrip, gripWeight, holdFor, shieldHandle, shieldPresentScale, signHoldFor } from '@/lib/games/doodle-duel/grip'
 import { easePivotWeight, handScalePivot, scaleJointsAbout } from '@/lib/games/doodle-duel/hand-size'
 import { Vec3 } from '@/lib/games/doodle-duel/vec'
 import {
@@ -198,10 +198,12 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
     const pulling = w?.use === 'bow' && !!r.bowAnchor
     const holding = !!w && !h.drawing
     if (w && holding) {
-      const id = pulling ? '#string' : w.id
+      // Siêu Anh Hùng: while the item's hand sign is made (or fired on touch) the glove takes that shape.
+      const sign = !pulling && r.handSign && w.sign === r.handSign ? r.handSign : null
+      const id = pulling ? '#string' : sign ? `${w.id}#${sign}` : w.id
       if (id !== s.holdId) {
         s.holdId = id
-        s.hold = pulling ? STRING_HOLD : holdFor(w)
+        s.hold = pulling ? STRING_HOLD : sign ? signHoldFor(w, sign) : holdFor(w)
         s.holdShield = !pulling && w.use === 'shield'
       }
     }
@@ -223,7 +225,8 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
     if (s.frameOk && k > 0 && hold) {
       // A new item (or a new grip) raises it into the fist and re-calibrates the neutral wrist;
       // finding the hand again only re-calibrates.
-      const key = `${s.holdId}|${side}`
+      // (A hand sign is the same item: no equip raise when it comes and goes.)
+      const key = `${s.holdId.split('#')[0] || s.holdId}|${side}`
       if (key !== s.vmKey || s.vmGap === 'grip') resetViewmodel(s.vm, true)
       else if (s.vmGap === 'lost') resetViewmodel(s.vm, false)
       s.vmKey = key
@@ -351,7 +354,7 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
     if (knob.current) knob.current.visible = false
     if (wg) wg.visible = !!w && !charging
     if (wg && pg && pv && me && w && !charging) {
-      const hold = s.hold && s.holdId === w.id ? s.hold : holdFor(w)
+      const hold = s.hold && (s.holdId === w.id || s.holdId.startsWith(`${w.id}#`)) ? s.hold : holdFor(w)
       const framed = view.visible && s.frameOk && s.vmGap === 'none'
       const rest: RestPose = restPose(hold, s.side, hold.grip === 'gun' && view.engaged)
       const L = s.vmOut.length > 0 ? s.vmOut.length : REF_PALM_M

@@ -43,6 +43,10 @@ export const RELEASE_DELAY_MS: Record<UseMode, number> = {
   slash: 120,
   eat: 300,
   shield: 0,
+  // Găng Phản Lực: the palm charges up, glowing, before the blast.
+  blast: 350,
+  // Găng Lục Ngọc: a long, loud gem glow before the snap — it strips your shield, so you must be able to lean away in time.
+  snap: 900,
 }
 
 /**
@@ -60,6 +64,8 @@ export const WIND_UP_POSE: Record<UseMode, { x: number; y: number; back: number 
   slash: { x: 0.3, y: 0.1, back: 0.1 },
   eat: { x: 0, y: 0, back: 0 },
   shield: { x: 0, y: 0, back: 0 },
+  blast: { x: 0, y: 0.12, back: 0.1 },
+  snap: { x: 0, y: 0.32, back: -0.05 },
 }
 
 /** Colours of the telegraph (in-game FX, not UI chrome). Attack heats from orange to red. */

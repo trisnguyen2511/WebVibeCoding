@@ -24,6 +24,12 @@ export type GripKind =
   | 'gun' // fist round a pistol grip, index on the trigger
   | 'handle' // fist round a shield's handle / shaft
   | 'string' // pulling a bow string: thumb + index pinch, the rest tucked
+  // ── Siêu Anh Hùng: gauntlets are WORN (the glove itself wears them), so these are hand shapes ──
+  | 'worn' // relaxed, fingers a little curled (a gauntlet on the wrist, nothing in the hand)
+  | 'fist' // a tight fist (Nắm Đấm Cuồng Nộ)
+  | 'spider' // index + little finger out, middle + ring folded, thumb out (web shooter sign)
+  | 'palm' // open palm, fingers up and together (repulsor)
+  | 'snap' // thumb pressed on the middle finger, ready to snap
 
 /** Target flexion (radians) at the knuckle, middle and end joint of one finger. */
 export type Hinge = readonly [number, number, number]
@@ -65,6 +71,18 @@ export const GRIP_CURL: Record<GripKind, FingerCurl> = {
   ball: { thumbBend: [0.5, 0.3], thumb: [1.1, 0.3, 0.8], index: [0.45, 0.35, 0.4], middle: [0.35, 0.5, 0.4], ring: [0.35, 0.45, 0.4], pinky: [0.5, 0.35, 0.3] },
   pinch: { thumbBend: [1.5, 0], thumb: [1.2, 0.05, 0.05], index: [0.2, 1.55, 0.85], middle: [1.25, 1.8, 1.2], ring: [1.25, 1.8, 1.2], pinky: [0.8, 1.3, 0.85] },
   string: { thumbBend: [1.5, 0], thumb: [1.15, 0.05, 0.05], index: [0.25, 1.45, 0.8], middle: [1.1, 1.6, 1.0], ring: [1.15, 1.65, 1.05], pinky: [0.8, 1.3, 0.85] },
+  ...HERO_CURL(),
+}
+
+/** Hand shapes for the worn hero gauntlets and their signs (see HandSign in weapons.ts). */
+function HERO_CURL(): Record<'worn' | 'fist' | 'spider' | 'palm' | 'snap', FingerCurl> {
+  return {
+    worn: { thumbBend: [0.35, 0.25], thumb: [0.35, 0.15, 0.15], index: [0.2, 0.3, 0.2], middle: [0.25, 0.35, 0.25], ring: [0.3, 0.4, 0.3], pinky: [0.35, 0.4, 0.3] },
+    fist: { thumbBend: [0.7, 0.55], thumb: [1.05, 0.45, 0.35], index: [1.45, 1.6, 0.9], middle: [1.5, 1.65, 0.9], ring: [1.5, 1.6, 0.9], pinky: [1.4, 1.5, 0.85] },
+    spider: { thumbBend: [-0.4, 0.1], thumb: [0.15, 0.05, 0.05], index: [0.02, 0.04, 0.02], middle: [1.5, 1.75, 0.95], ring: [1.5, 1.75, 0.95], pinky: [0.02, 0.06, 0.04] },
+    palm: { thumbBend: [-0.1, 0.1], thumb: [0.1, 0.05, 0.05], index: [0, 0.02, 0], middle: [0, 0.02, 0], ring: [0, 0.02, 0], pinky: [0.02, 0.02, 0] },
+    snap: { thumbBend: [0.9, 0.7], thumb: [1.1, 0.25, 0.2], index: [0.35, 0.45, 0.25], middle: [0.75, 1.05, 0.55], ring: [1.3, 1.55, 0.9], pinky: [1.3, 1.45, 0.85] },
+  }
 }
 
 /** Gun: how much further the index bends while the trigger is pulled. */
@@ -366,6 +384,12 @@ export const GRIP_BASE: Record<GripKind, HoldBase> = {
   ball: { grip: 'ball', axis: 'fingers', anchor: [0, 1.0, 0.35], present: deg(-18, 4, 35) },
   pinch: { grip: 'pinch', axis: 'fingers', anchor: [-0.2, 0.5, 0.45], present: deg(-35, 15, 30) },
   string: { grip: 'string', axis: 'fingers', anchor: [-0.2, 0.5, 0.45], present: deg(-12, 9, 23) },
+  // Worn gauntlets: the back of the hand to you, fingers up, turned a little in — the device sits on the wrist.
+  worn: { grip: 'worn', axis: 'fingers', anchor: [0, -0.75, -0.05], present: deg(-15, -20, 15) },
+  fist: { grip: 'fist', axis: 'fingers', anchor: [0, 0.35, 0.05], present: deg(-25, -35, 20) },
+  spider: { grip: 'spider', axis: 'fingers', anchor: [0, -0.75, -0.05], present: deg(-10, -10, 10) },
+  palm: { grip: 'palm', axis: 'fingers', anchor: [0, -0.75, -0.05], present: deg(0, -5, 5) },
+  snap: { grip: 'snap', axis: 'fingers', anchor: [0, -0.75, -0.05], present: deg(-30, -15, 25) },
 }
 
 const DEFAULT_BY_USE: Record<UseMode, GripKind> = {
@@ -378,6 +402,8 @@ const DEFAULT_BY_USE: Record<UseMode, GripKind> = {
   eat: 'ball',
   summon: 'ball',
   shield: 'handle',
+  blast: 'worn',
+  snap: 'worn',
 }
 
 type Pose = {
@@ -471,6 +497,27 @@ export const HOLDS: Record<string, Pose> = {
   'magnet-pan': { present: PAN_PRESENT },
   'palm-fan': { present: PAN_PRESENT },
   umbrella: { present: deg(-80, -65, 15) },
+  // ── Siêu Anh Hùng: gauntlets are worn on the wrist (authored at real size: scale 1) ──
+  'web-shooter': { grip: 'worn', scale: 1 },
+  'repulsor-glove': { grip: 'worn', scale: 1 },
+  'six-gem-gauntlet': { grip: 'worn', scale: 1 },
+  'rage-fist': { grip: 'fist', scale: 1 },
+}
+
+/**
+ * While the player makes an item's hand sign (camera) or fires it (touch), the glove takes the
+ * sign's shape; the worn device keeps its place on the wrist. Cached per item + sign.
+ */
+const signHoldCache = new Map<string, HoldSpec>()
+export function signHoldFor(weapon: Pick<Weapon, 'id' | 'use'>, sign: 'spider' | 'palm' | 'snap' | 'fist'): HoldSpec {
+  const key = `${weapon.id}|${sign}`
+  const hit = signHoldCache.get(key)
+  if (hit) return hit
+  const own = holdFor(weapon)
+  const base = GRIP_BASE[sign]
+  const spec: HoldSpec = { ...own, grip: sign, present: base.present, anchor: own.grip === 'fist' ? own.anchor : base.anchor }
+  signHoldCache.set(key, spec)
+  return spec
 }
 
 const SHIELD_SCALE = 1
@@ -625,6 +672,8 @@ export const SHIELD_HANDLES: Record<string, ShieldHandle> = {
   'magnet-pan': { kind: 'pan', depth: 0.1, attach: [0, -0.97, 0] },
   'palm-fan': { kind: 'stem', depth: 0.1, attach: [0, -1.12, 0] },
   umbrella: { kind: 'shaft', depth: 0.22, attach: [0, 0, 0] },
+  'boomerang-shield': { kind: 'bar', depth: 0.06, attach: [0, 0, 0] },
+  'portal-ring': { kind: 'bar', depth: 0.06, attach: [0, -1, 0] },
 }
 
 export function shieldHandle(id: string): ShieldHandle {

@@ -7,6 +7,7 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { HERO_COLORS, HeroModel } from './hero-models'
 
 interface GlowProps {
   color: string
@@ -1742,6 +1743,14 @@ export function WeaponModel({ weaponId, variant = 'held', shieldRadius = 0.17, l
           </group>
         </FusionAura>
       )
+    // ── Siêu Anh Hùng (hero-models.tsx) ──
+    case 'web-shooter':
+    case 'repulsor-glove':
+    case 'rage-fist':
+    case 'six-gem-gauntlet':
+    case 'boomerang-shield':
+    case 'portal-ring':
+      return <HeroModel weaponId={weaponId} variant={variant} shieldRadius={shieldRadius} laneWidth={laneWidth} ghost={ghost} />
     default:
       return <Pellet color="#A78BFA" />
   }
@@ -1793,4 +1802,5 @@ export const WEAPON_COLOR: Record<string, string> = {
   'hotpot-deluxe': '#EF4444',
   'ice-arrow': '#A5F3FC',
   'ice-gun': '#7DD3FC',
+  ...HERO_COLORS,
 }

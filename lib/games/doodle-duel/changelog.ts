@@ -12,6 +12,21 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 116,
+    date: '2026-12-20',
+    title: '🦸 Bộ món Siêu Anh Hùng — ra dấu tay mới dùng được',
+    emoji: '🦸',
+    items: [
+      '6 món mới lấy cảm hứng từ phim siêu anh hùng (tạo hình riêng của game): Tơ Nhện Bắn Tay, Găng Phản Lực, Nắm Đấm Cuồng Nộ, Găng Lục Ngọc, Khiên Bay Hồi Lực và Vòng Cổng Không Gian.',
+      'Tơ Nhện Bắn Tay 🤟: giơ ngón trỏ + ngón út (gập 2 ngón giữa) để bắn tơ — trúng là đối thủ bị dính tơ: không né được và đồ ném ra bay chậm hẳn. Chạm màn hình: chạm để bắn.',
+      'Găng Phản Lực ✋: xoè bàn tay hướng về camera giữ khoảng nửa giây để nạp rồi bắn tia năng lượng; buông sớm thì yếu hơn. Chạm màn hình: giữ để nạp, thả để bắn.',
+      'Nắm Đấm Cuồng Nộ ✊: nắm chặt tay rồi đấm xuống — sóng đất rộng lao về đối thủ, còn bạn được tăng tốc vài giây.',
+      'Găng Lục Ngọc 🫰 (hiếm): chụm ngón cái vào ngón giữa rồi búng thật nhanh — đối thủ rơi mất món đang cầm (cả khiên) và mất nhiều máu. Chỉ né nghiêng người mới tránh được, nên khi máy cầm món này sẽ báo trước rất rõ. Chạm màn hình: chạm đúp.',
+      'Khiên Bay Hồi Lực: đỡ đòn như khiên thường, nhưng nắm tay hất mạnh là ném được — bay vòng lại về tay (ném tối đa 2 lần, vẫn hết hạn theo giờ của khiên). Vòng Cổng Không Gian: nuốt đòn kế tiếp bay vào bạn rồi thả nó rơi từ trên đầu đối thủ xuống, khiên của họ không đỡ được.',
+      'Khung món đang cầm hiện gợi ý dấu tay; dùng camera mà cầm lâu chưa ra dấu, game nhắc nhẹ cách làm. Chạm màn hình: bàn tay mẫu tự ra dấu khi bắn. Chơi online với bạn dùng bản cũ thì bộ món này không được chia, để không ai bị kẹt.',
+    ],
+  },
+  {
     version: 114,
     date: '2026-12-20',
     title: '✊ Tay cầm đồ kiểu game FPS',

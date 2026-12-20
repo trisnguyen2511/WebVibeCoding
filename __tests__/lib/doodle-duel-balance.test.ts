@@ -56,7 +56,7 @@ interface MatchResult {
   shieldUp: [number, number]
 }
 
-const TRACKED: StatusId[] = ['stun', 'chill', 'soaked', 'stink']
+const TRACKED: StatusId[] = ['stun', 'chill', 'soaked', 'stink', 'webbed']
 
 function play(seed: number, proxy: PlayerProxy, opp: { difficulty: Difficulty; maxHp?: number; boss?: BossSpec }, hazards = true): MatchResult {
   const boss = opp.boss

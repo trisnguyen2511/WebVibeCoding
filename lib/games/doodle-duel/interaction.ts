@@ -37,6 +37,8 @@ export interface HandSample {
    * as a swing.
    */
   fresh?: boolean
+  /** Găng Lục Ngọc: a snap happened on this sample (camera snap / touch double-tap). */
+  snap?: boolean
 }
 
 export type HandAction =
@@ -49,6 +51,8 @@ export type HandAction =
   | { type: 'beam'; on: boolean; origin: Vec3; dir: Vec3 }
   | { type: 'eat' }
   | { type: 'summon' }
+  | { type: 'blast'; velocity: Vec3; charge: number }
+  | { type: 'snap' }
 
 export interface ControllerFrame {
   actions: HandAction[]
@@ -58,6 +62,8 @@ export interface ControllerFrame {
   bowCharge: number
   /** 0..1 eating progress. */
   eatProgress: number
+  /** 0..1 Găng Phản Lực charge (for the glow / HUD). */
+  blastCharge: number
   /** Screen point the weapon is aimed at (gun / beam / bow), if any. */
   aim: { x: number; y: number } | null
 }
@@ -135,8 +141,10 @@ export class HandController {
   private fired = false
   private releasedAt = -1e9
   private peak: SwingPeak = NO_PEAK
+  private blastSince: number | null = null
 
   reset() {
+    this.blastSince = null
     this.hist = []
     this.prevEngaged = false
     this.bowGrab = null
@@ -189,6 +197,47 @@ export class HandController {
     return scale(sub(b.world, a.world), 1 / dt)
   }
 
+  /**
+   * Swing up (towards the opponent): it flies at the swing's fastest moment — when the hand
+   * starts slowing down, or when you let go, whichever comes first. `factor` × the flick speed
+   * needed (a throwable shield needs a harder flick, so moving it around never throws it).
+   */
+  private flick(s: HandSample, ctx: ControllerContext, frame: ControllerFrame, spec: NonNullable<Weapon['projectile']>, handWorld: Vec3, falling: boolean, factor: number, weakHint: boolean) {
+    const { cam, target } = ctx
+    const span = gestureSpan(cam)
+    const tgt = worldToScreen(cam, target)
+    const rv = this.recentVelocity()
+    const up = -rv.vy / span.h
+    const peak = this.trackSwing(s, up, rv.vx, rv.vy)
+    const strong = peak && peak.speed >= C.throw.minFlickSpeed * factor
+    const slowing = strong && peak && up < peak.raw * C.throw.releaseSlowdown
+    if (strong && peak && (slowing || falling) && s.t >= this.armedAt) {
+      this.fired = true
+      // Extend the flick on screen up to the opponent's height and see how far off it lands.
+      const tParam = peak.vy < 0 ? Math.max(0, (tgt.y - peak.y) / peak.vy) : 0
+      const landX = peak.x + peak.vx * tParam
+      const missPx = Math.max(-cam.width, Math.min(cam.width, landX - tgt.x))
+      const missM = missPx * metresPerPixel(cam, Math.max(1, tgt.depth)) * (1 - C.throw.aimAssist)
+      // Power from the real hand speed: an open-hand (camera) swing has to be faster to
+      // count at all, but once it does it hits as hard as the same swing with a fist.
+      const power = peak.raw / C.throw.idealFlickSpeed
+      let aimPoint = add(target, v3(missM, (Math.max(0.6, Math.min(1.5, power)) - 1) * C.throw.powerVerticalError, 0))
+      // 🎁 Flicked closer to the gift than to the opponent: it goes for the gift.
+      if (ctx.gift) {
+        const g = worldToScreen(cam, ctx.gift)
+        const tG = peak.vy < 0 ? Math.max(0, (g.y - peak.y) / peak.vy) : 0
+        const missG = peak.x + peak.vx * tG - g.x
+        if (Math.abs(missG) < Math.abs(missPx) && Math.abs(missG) < span.w * C.throw.giftAimShare) {
+          aimPoint = add(ctx.gift, v3(missG * metresPerPixel(cam, Math.max(1, g.depth)) * (1 - C.throw.aimAssist), 0, 0))
+        }
+      }
+      const speed = spec.speed * Math.max(0.75, Math.min(1.3, power))
+      frame.actions.push({ type: 'throw', velocity: aimVelocity(handWorld, aimPoint, speed, spec.gravity * (ctx.gravity ?? 1)), power })
+    } else if (weakHint && falling && s.t >= this.armedAt && !strong) {
+      frame.actions.push({ type: 'weak-throw' })
+    }
+  }
+
   update(s: HandSample, ctx: ControllerContext): ControllerFrame {
     const { cam, weapon, target } = ctx
     // A shield is held out at arm's length (same screen point, further away) so it
@@ -214,6 +263,7 @@ export class HandController {
       this.armedAt = s.t + ARM_DELAY_MS
       this.fired = false
       this.peak = NO_PEAK
+      this.blastSince = null
     }
 
     const frame: ControllerFrame = {
@@ -222,6 +272,7 @@ export class HandController {
       handVel: this.worldVelocity(),
       bowCharge: 0,
       eatProgress: 0,
+      blastCharge: 0,
       aim: null,
     }
     const rising = s.engaged && !this.prevEngaged
@@ -251,41 +302,8 @@ export class HandController {
         break
       }
       case 'throw': {
-        if (this.fired) break
-        // Swing up (towards the opponent): it flies at the swing's fastest moment —
-        // when the hand starts slowing down, or when you let go, whichever comes first.
-        const rv = this.recentVelocity()
-        const up = -rv.vy / span.h
-        const peak = this.trackSwing(s, up, rv.vx, rv.vy)
-        const strong = peak && peak.speed >= C.throw.minFlickSpeed
-        const slowing = strong && peak && up < peak.raw * C.throw.releaseSlowdown
-        if (strong && peak && (slowing || falling) && s.t >= this.armedAt) {
-          this.fired = true
-          const spec = weapon.projectile
-          if (!spec) break
-          // Extend the flick on screen up to the opponent's height and see how far off it lands.
-          const tParam = peak.vy < 0 ? Math.max(0, (tgt.y - peak.y) / peak.vy) : 0
-          const landX = peak.x + peak.vx * tParam
-          const missPx = Math.max(-cam.width, Math.min(cam.width, landX - tgt.x))
-          const missM = missPx * metresPerPixel(cam, Math.max(1, tgt.depth)) * (1 - C.throw.aimAssist)
-          // Power from the real hand speed: an open-hand (camera) swing has to be faster to
-          // count at all, but once it does it hits as hard as the same swing with a fist.
-          const power = peak.raw / C.throw.idealFlickSpeed
-          let aimPoint = add(target, v3(missM, (Math.max(0.6, Math.min(1.5, power)) - 1) * C.throw.powerVerticalError, 0))
-          // 🎁 Flicked closer to the gift than to the opponent: it goes for the gift.
-          if (ctx.gift) {
-            const g = worldToScreen(cam, ctx.gift)
-            const tG = peak.vy < 0 ? Math.max(0, (g.y - peak.y) / peak.vy) : 0
-            const missG = peak.x + peak.vx * tG - g.x
-            if (Math.abs(missG) < Math.abs(missPx) && Math.abs(missG) < span.w * C.throw.giftAimShare) {
-              aimPoint = add(ctx.gift, v3(missG * metresPerPixel(cam, Math.max(1, g.depth)) * (1 - C.throw.aimAssist), 0, 0))
-            }
-          }
-          const speed = spec.speed * Math.max(0.75, Math.min(1.3, power))
-          frame.actions.push({ type: 'throw', velocity: aimVelocity(handWorld, aimPoint, speed, spec.gravity * (ctx.gravity ?? 1)), power })
-        } else if (falling && s.t >= this.armedAt && !strong) {
-          frame.actions.push({ type: 'weak-throw' })
-        }
+        if (this.fired || !weapon.projectile) break
+        this.flick(s, ctx, frame, weapon.projectile, handWorld, falling, 1, true)
         break
       }
       case 'gun': {
@@ -365,8 +383,45 @@ export class HandController {
         }
         break
       }
-      case 'shield':
+      case 'shield': {
+        // Khiên Bay Hồi Lực: a hard flick with the hand gripped (fist / finger down) throws it.
+        if (this.fired || !weapon.projectile || !weapon.shield?.throws) break
+        this.flick({ ...s, freeSwing: false }, ctx, frame, weapon.projectile, handWorld, falling, C.heroes.shieldFlickFactor, false)
         break
+      }
+      case 'blast': {
+        // Găng Phản Lực: hold (palm sign / finger down) to charge; full → it fires; let go earlier → a weaker blast.
+        frame.aim = { x: s.x, y: s.y }
+        const spec = weapon.projectile
+        if (!spec) break
+        const H = C.heroes
+        const fire = (charge: number) => {
+          const aimPoint = pointAtTargetDepth(cam, s.x, s.y, targetZ)
+          frame.actions.push({ type: 'blast', velocity: aimVelocity(handWorld, aimPoint, spec.speed, spec.gravity * (ctx.gravity ?? 1)), charge })
+        }
+        if (s.engaged && !this.usedThisGrab && s.t >= this.armedAt) {
+          if (this.blastSince === null) this.blastSince = s.t
+          const charge = Math.min(1, (s.t - this.blastSince) / H.blastChargeMs)
+          frame.blastCharge = charge
+          if (charge >= 1) {
+            fire(1)
+            this.blastSince = null
+            this.usedThisGrab = true
+          }
+        } else if (!s.engaged && this.blastSince !== null) {
+          const charge = Math.min(1, (s.t - this.blastSince) / H.blastChargeMs)
+          this.blastSince = null
+          if (charge >= H.blastMinCharge) fire(charge)
+        }
+        break
+      }
+      case 'snap': {
+        if (s.snap && s.t >= this.armedAt && !this.fired) {
+          this.fired = true
+          frame.actions.push({ type: 'snap' })
+        }
+        break
+      }
     }
     return frame
   }

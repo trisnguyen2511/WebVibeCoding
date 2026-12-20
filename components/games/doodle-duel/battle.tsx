@@ -26,6 +26,7 @@ import {
   dropHeld,
   eat,
   enemyOf,
+  fireBlast,
   fireShot,
   getFighter,
   hasStatus,
@@ -47,6 +48,7 @@ import {
   setTarget,
   slam,
   slash,
+  snapFingers,
   step,
   summon,
   throwHeld,
@@ -128,16 +130,18 @@ import { MusicPlayer } from '@/lib/games/doodle-duel/music-player'
 import { intensityFor } from '@/lib/games/doodle-duel/music'
 import { AIR_DRAWING_GAP_MS, AIR_MAX_DRAWING_MS, DRAWING_GAP_MS, MAX_DRAWING_MS, StrokeCollector } from '@/lib/games/doodle-duel/stroke'
 import { Vec3, add, sub, v3 } from '@/lib/games/doodle-duel/vec'
-import { CATEGORY_LABEL, WEAPONS, WeaponCategory, fusionOf, getWeapon } from '@/lib/games/doodle-duel/weapons'
+import { CATEGORY_LABEL, HandSign, SIGN_HINT, WEAPONS, WeaponCategory, fusionOf, getWeapon } from '@/lib/games/doodle-duel/weapons'
 import {
   EMOTES,
   EMOTE_COOLDOWN_MS,
   EmoteId,
   NetAction,
+  NetCap,
   NetMessage,
   PlayerCard,
   SNAPSHOT_HZ,
   applyNetAction,
+  heroWeightsFor,
   applyRemoteHand,
   eventsForGuest,
   keepLocalDodge,
@@ -170,6 +174,8 @@ import {
 } from '@/lib/games/doodle-duel/onboarding'
 import { OPPONENT_ID, OpponentLook, PLAYER_ID, Runtime, createRuntime, spawnBurst, spawnImpact } from './scene/runtime'
 import { WEAPON_COLOR } from './scene/weapon-models'
+import { HERO_LIVE } from './scene/hero-models'
+import { DoubleTap, SignPenGate, SignTracker, SnapDetector, classifySign, signEngaged, signHintDue } from '@/lib/games/doodle-duel/hand-sign'
 
 const DuelScene = dynamic(() => import('./scene/duel-scene').then((m) => m.DuelScene), {
   ssr: false,
@@ -225,6 +231,8 @@ export interface NetSession {
   rival: PlayerCard
   /** Room rule "📷 Chỉ vẽ bằng cam AR": screen touches never draw / swing / throw (both phones). */
   arOnly?: boolean
+  /** What the rival's build understands (from its `hello`); an older build without 'heroes' never gets dealt the hero items. */
+  rivalCaps?: NetCap[] | null
 }
 
 /** One floor of a Leo Tháp climb. */
@@ -344,6 +352,7 @@ const STATUS_LABEL: Record<string, string> = {
   soaked: '💦 Ướt sũng — vẽ chậm!',
   spicy: '🌶️ Cay xé lưỡi — đánh đau hơn!',
   chill: '🥶 Lạnh cóng — bài quay chậm!',
+  webbed: '🕸️ Dính tơ — không né được, ném chậm!',
 }
 
 // ── HUD snapshot (10 Hz) ─────────────────────────────────────
@@ -382,6 +391,8 @@ interface Hud {
   /** Timed matches: ms left (null = no clock). */
   timeLeft: number | null
   bowCharge: number
+  /** Repulsor-style blast: charge 0–1 while holding. */
+  blastCharge: number
   eatProgress: number
   /** Live guess of what you're drawing right now. */
   match: { slot: number; quality: number } | null
@@ -467,6 +478,7 @@ function snapshot(rt: Runtime, match: Hud['match'], handPose: Hud['handPose'] = 
     hazardLeft: state.hazard ? Math.max(0, state.hazard.endsAt - state.time) : 0,
     timeLeft: state.endsAt !== null && state.phase === 'fight' ? Math.max(0, state.endsAt - state.time) : null,
     bowCharge: rt.bowCharge,
+    blastCharge: HERO_LIVE.charge,
     eatProgress: rt.eatProgress,
     match,
     handPose,
@@ -554,6 +566,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const strokeStartRef = useRef(0)
   const trackerRef = useRef<HandTracker | null>(null)
   const airPenRef = useRef(new AirPen())
+  // Siêu Anh Hùng hand signs (camera) + the touch double-tap snap.
+  const signRef = useRef({ tracker: new SignTracker(), snap: new SnapDetector(), gate: new SignPenGate(), tap: new DoubleTap(), raw: null as ReturnType<typeof classifySign>, lastSignAt: -1e9, heldKey: '', heldSince: 0, hintAt: -1e9 })
+  /** The sign the glove shows (touch: briefly after firing a sign item; camera: while you make it). */
+  const shownSignRef = useRef<{ sign: HandSign | null; until: number }>({ sign: null, until: 0 })
   const lmFilterRef = useRef(new PointSetFilter())
   const depthFilterRef = useRef(new OneEuro({ minCutoff: 1, beta: 4, dCutoff: 1 }))
   /** Camera hand: filtered landmarks (screen px, after reach gain) and the eased copy that is drawn. */
@@ -810,7 +826,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       const host = net.role === 'host' ? net.me : net.rival
       const guest = net.role === 'host' ? net.rival : net.me
       // The host's hazard switches decide the room: the guest mirrors the host's snapshots (rules included).
-      const hostRules = net.role === 'host' ? { hazardPool: resolveHazardPool(null, settings.hazardsOff ?? []) } : undefined
+      const hostRules = net.role === 'host' ? { hazardPool: resolveHazardPool(null, settings.hazardsOff ?? []), weaponWeights: heroWeightsFor(net.rivalCaps) } : undefined
       const hostView = createGame({ seed: net.seed, hazardsEnabled: net.hazards, pvp: true, gifts: net.role === 'host' && settings.gifts !== false, rules: hostRules }, [
         { id: ME, name: host.name, avatar: host.avatar, team: 0, isBot: false },
         { id: OPP, name: guest.name, avatar: guest.avatar, team: 1, isBot: false },
@@ -1241,6 +1257,11 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           } else if (opp) {
             playWeapon(e.weaponId, 'cast', { vol: 0.45 })
             spawnBurst(rt, opp.hand, '#C4B5FD', now, { count: 16, speed: 1.5 })
+            // Găng Lục Ngọc: no shield stops it — say so loudly while there is time to lean away.
+            if (getWeapon(e.weaponId).snap) {
+              pushToast('💎 Đối thủ đeo Găng Lục Ngọc — khi ngọc loé sáng, bấm Nghiêng né ngay!', 'bad', 'opp-snap')
+              spawnBurst(rt, opp.hand, '#34D399', now, { count: 30, speed: 1.2, ring: true })
+            }
             if (e.perfect) {
               floatAt('✨ Hoàn hảo', add(oppHead, v3(0, 0.5, 0)), '#FDE047', 18)
               say('perfect', 0.4)
@@ -1517,7 +1538,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
         case 'returned':
           if (e.fighterId === ME) {
-            pushToast('🪃 Nón lá bay về tay — ném lại!', 'good', 'returned')
+            pushToast(e.weaponId === 'boomerang-shield' ? '🥏 Khiên bay về tay — đỡ tiếp hoặc phóng lần nữa!' : '🪃 Nón lá bay về tay — ném lại!', 'good', 'returned')
             if (me) spawnBurst(rt, me.hand, '#FDE68A', now, { count: 14, speed: 0.8, ring: true })
             controllerRef.current.reset()
           }
@@ -1533,6 +1554,33 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           floatAt(e.targetId === ME ? 'XUYÊN KHIÊN! 🪀' : 'Xuyên khiên!', add(e.pos, v3(0, 0.15, 0)), '#FDE047', 26)
           if (e.targetId === ME) vibrate(40)
           break
+        case 'portal': {
+          playWeapon('portal-ring', 'impact')
+          spawnImpact(rt, e.pos, weaponFx('portal-ring').fx, now)
+          if (e.fighterId === ME) floatAt('🌀 NUỐT! Rơi xuống đầu nó…', add(e.pos, v3(0, 0.15, 0)), '#67E8F9', 26)
+          else pushToast('🌀 Đòn của bạn chui vào cổng — nhìn lên trời, né đi!', 'bad', 'portal')
+          break
+        }
+        case 'portal-exit':
+          spawnImpact(rt, e.pos, weaponFx('portal-ring').fx, now)
+          spawnBurst(rt, e.pos, '#E879F9', now, { count: 0, ring: true, scale: 1.4 })
+          break
+        case 'snap': {
+          HERO_LIVE.snapAt = performance.now()
+          playWeapon('six-gem-gauntlet', 'launch', e.fighterId === ME ? {} : { vol: 0.8 })
+          spawnImpact(rt, e.pos, weaponFx('six-gem-gauntlet').fx, now)
+          if (!e.hit) floatAt('💨 Né được cú búng!', add(e.pos, v3(0, 0.5, 0)), '#A7F3D0', 24)
+          else if (e.stripped) {
+            const lost = getWeapon(e.stripped).name
+            if (e.targetId === ME) pushToast(`💎 Búng tay! ${lost} bị đánh rơi`, 'bad', 'snapped')
+            else floatAt(`💎 Rơi ${lost}!`, add(oppHead, v3(0, 0.55, 0)), '#6EE7B7', 24)
+          } else if (e.targetId !== ME) floatAt('💎 BÚNG!', add(oppHead, v3(0, 0.55, 0)), '#6EE7B7', 26)
+          if (e.targetId === ME) {
+            armDraw(false)
+            controllerRef.current.reset()
+          }
+          break
+        }
         case 'caught':
           sfx.block()
           spawnBurst(rt, e.pos, '#F87171', now, { count: 24, speed: 1.4, ring: true })
@@ -1832,6 +1880,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   // ── apply a gesture action to the engine ───────────────────
   const applyAction = useCallback((a: HandAction, now: number) => {
     const state = rtRef.current.state
+    // Touch: the glove forms the item's hand sign for a moment as it fires (camera players make it themselves).
+    const heldNow = getFighter(state, ME)?.held
+    const heldSign = heldNow ? getWeapon(heldNow.weaponId).sign : undefined
+    if (heldSign && heldSign !== 'fist' && (a.type === 'shot' || a.type === 'blast' || a.type === 'snap')) shownSignRef.current = { sign: heldSign, until: now + (a.type === 'snap' ? 450 : 320) }
     if (net?.role === 'guest') {
       // The guest's game is a mirror: actions go to the host, results come back as events.
       if (a.type === 'weak-throw') pushToast('↗️ Vung nhanh, dứt khoát về phía đối thủ để ném', 'info', 'weak')
@@ -1849,6 +1901,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         setBeam(state, ME, a.on, a.origin, a.dir)
       } else if (a.type === 'eat') sendAct({ a: 'eat' })
       else if (a.type === 'summon') sendAct({ a: 'summon' })
+      else if (a.type === 'blast') sendAct({ a: 'blast', velocity: a.velocity, charge: a.charge })
+      else if (a.type === 'snap') sendAct({ a: 'snap' })
       return
     }
     let ev: GameEvent[] = []
@@ -1881,6 +1935,13 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         break
       case 'summon':
         ev = summon(state, ME)
+        break
+      case 'blast':
+        ev = fireBlast(state, ME, a.velocity, a.charge)
+        if (ev.length && !rtRef.current.reducedMotion) rtRef.current.shakeUntil = now + 120
+        break
+      case 'snap':
+        ev = snapFingers(state, ME)
         break
     }
     if (ev.length) handleEvents(ev, now)
@@ -2055,6 +2116,27 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         ch.palmNorm = frame.palmSize / lensScale
         ch.pose = frame.pose
       }
+      // Siêu Anh Hùng: read the hand sign on every new camera frame (and the snap movement).
+      const sg = signRef.current
+      const heldSign = currentWeapon()?.sign ?? null
+      let snapPulse = false
+      if (fresh) {
+        sg.raw = frame.landmarks ? classifySign(frame.landmarks) : null
+        snapPulse = heldSign === 'snap' && sg.snap.update(now, frame.landmarks ?? null)
+      }
+      const signFrame = sg.tracker.update(now, sg.raw)
+      if (heldSign && (signFrame.sign === heldSign || snapPulse || (heldSign === 'fist' && ch.pose === 'grab'))) sg.lastSignAt = now
+      // Gentle nudge: holding a sign item for a while without ever making its sign.
+      const heldKey = heldSign ? `${currentWeapon()?.id ?? ''}@${getFighter(rt.state, ME)?.held?.since ?? 0}` : ''
+      if (heldKey !== sg.heldKey) {
+        sg.heldKey = heldKey
+        sg.heldSince = now
+      }
+      if (heldSign && ch.screen && signHintDue(heldSign, now, sg.heldSince, sg.lastSignAt) && now - sg.hintAt > 6000) {
+        sg.hintAt = now
+        const h = SIGN_HINT[heldSign]
+        pushToast(`${h.emoji} Ra dấu tay để dùng: ${h.text}`, 'info', 'sign-hint')
+      }
       if (ch.screen && (!lost || now - ch.seenAt < HAND_LOST_GRACE_MS)) {
         handFromCamera = true
         touchQueueRef.current = []
@@ -2066,13 +2148,15 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           ? prev.map((d, i) => ({ x: d.x + (target[i].x - d.x) * k, y: d.y + (target[i].y - d.y) * k, z: (d.z ?? 0) + ((target[i].z ?? 0) - (d.z ?? 0)) * k }))
           : target.map((p) => ({ ...p }))
         // While the hand is briefly lost, keep its last pose so a stroke isn't cut.
-        const pf = airPenRef.current.update(now, lost ? ch.pose : frame.pose, { hasInk: c.hasInk, holding: !!currentWeapon() })
+        // While a 🤟 item is held, the sign itself (read as ☝️ by the basic poses) never starts a drawing.
+        const pf = airPenRef.current.update(now, sg.gate.filter(now, lost ? ch.pose : frame.pose, sg.raw, heldSign), { hasInk: c.hasInk, holding: !!currentWeapon() })
         const palm = palmCenter(target)
         const tip = target[INDEX_TIP]
         airRef.current = { pen: pf, tip: ch.display[INDEX_TIP] }
-        const engaged = (pf.pose === 'grab' || pf.pose === 'pinch') && !pf.penDown
+        // Sign items only work while their sign is made (🤟 / ✋ debounced, ✊ for the rage fist, the snap from its movement).
+        const engaged = signEngaged(heldSign, signFrame.sign, pf.pose, (pf.pose === 'grab' || pf.pose === 'pinch') && !pf.penDown) && !pf.penDown
         inputs.push({
-          sample: { t: now, x: palm.x, y: palm.y, depth: ch.depth, engaged, tracked: true, freeSwing: !pf.penDown },
+          sample: { t: now, x: palm.x, y: palm.y, depth: ch.depth, engaged, tracked: true, freeSwing: !pf.penDown && heldSign !== 'fist', snap: snapPulse },
           pen: { down: pf.penDown, x: tip.x, y: tip.y },
           air: pf,
         })
@@ -2089,6 +2173,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           ch.palmNorm / HAND_DISPLAY_SCALE
         )
         rt.hand = { visible: true, joints, pose: pf.pose, engaged, drawing: pf.penDown }
+        shownSignRef.current = { sign: heldSign && !pf.penDown && (heldSign === 'fist' ? pf.pose === 'grab' : heldSign === 'snap' ? snapPulse || pf.pose === 'pinch' : signFrame.sign === heldSign) ? heldSign : null, until: now + 150 }
       } else if (ch.screen) {
         // Hand gone for good: start fresh next time it shows up.
         ch.screen = null
@@ -2097,6 +2182,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         depthFilterRef.current.reset()
         airPenRef.current.reset()
         airRef.current = { pen: null, tip: null }
+        signRef.current.tracker.reset()
+        signRef.current.snap.reset()
+        signRef.current.gate.reset()
       }
     }
     if (!handFromCamera && !inputAllowed(arOnly, 'touch')) {
@@ -2128,9 +2216,11 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         if (pressed) gestureRef.current = { down: true, weapon: weaponNow }
         if (!q.down) gestureRef.current = { down: false, weapon: false }
         const weaponGesture = gestureRef.current.weapon
+        // Găng Lục Ngọc on touch: two quick taps = the snap.
+        const tapSnap = pressed && weaponGesture && currentWeapon()?.use === 'snap' && signRef.current.tap.press(q.t, q.x, q.y)
         inputs.push({
           // A press lands wherever the finger touches — that jump from the resting hand isn't a swing.
-          sample: { t: q.t, x: q.x, y: q.y, depth: 0.5, engaged: q.down && weaponGesture, tracked: true, fresh: pressed },
+          sample: { t: q.t, x: q.x, y: q.y, depth: 0.5, engaged: q.down && weaponGesture, tracked: true, fresh: pressed, snap: tapSnap },
           pen: { down: q.down && !weaponGesture, x: q.x, y: q.y },
         })
       }
@@ -2195,6 +2285,11 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       const w = pen.down || c.hasInk ? null : currentWeapon()
       rt.bowCharge = lastFrame.bowCharge
       rt.eatProgress = lastFrame.eatProgress
+      HERO_LIVE.charge = w?.use === 'blast' ? lastFrame.blastCharge : 0
+      // Găng Phản Lực on touch: the palm opens while it charges.
+      if (!handFromCamera && w?.use === 'blast' && lastFrame.blastCharge > 0) shownSignRef.current = { sign: 'palm', until: now + 120 }
+      const shown = shownSignRef.current
+      rt.handSign = w?.sign && now < shown.until && shown.sign === w.sign ? shown.sign : null
       rt.bowAnchor = w?.use === 'bow' && lastFrame.aim && sample.engaged ? screenToWorld(cam, lastFrame.aim.x, lastFrame.aim.y, handDistance(sample.depth)) : null
       aimRef.current = w && (w.use === 'gun' || w.use === 'beam') && sample.tracked ? lastFrame.aim : null
       setHand(state, ME, sample.tracked ? lastFrame.handWorld : restingHand(me.body, me.forwardZ, true), lastFrame.handVel)
@@ -3055,8 +3150,15 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                         {heldW.use === 'beam' && `${(hud.me.held.ammo / 1000).toFixed(1)}s`}
                         {heldW.use === 'shield' && `${hud.me.held.charges} lần đỡ${hud.me.held.left !== null ? ` · ${(hud.me.held.left / 1000).toFixed(1)}s` : ''}`}
                         {heldW.use === 'bow' && hud.bowCharge > 0 && `kéo ${Math.round(hud.bowCharge * 100)}%`}
+                        {heldW.use === 'blast' && `${hud.me.held.ammo} phát${hud.blastCharge > 0 ? ` · nạp ${Math.round(hud.blastCharge * 100)}%` : ''}`}
+                        {heldW.use === 'snap' && '1 lần'}
                       </span>
                     </div>
+                    {heldW.sign && (
+                      <div className="text-[11px] font-semibold leading-tight text-accent-soft">
+                        <span aria-hidden>{SIGN_HINT[heldW.sign].emoji}</span> {usingCamera ? SIGN_HINT[heldW.sign].text : SIGN_HINT[heldW.sign].touch}
+                      </div>
+                    )}
                     <div className="text-[11px] leading-tight text-white/75 [@media(max-height:500px)]:hidden">{heldW.howTo}</div>
                     {(() => {
                       // Shields: time left before they fade. Gun / laser: shots or beam time left. Others stay until used: no bar.

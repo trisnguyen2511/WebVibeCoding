@@ -74,6 +74,8 @@ export interface Held {
   beamDir: Vec3
   beamAccum: number
   beamLastTick: number
+  /** Khiên Bay Hồi Lực: flicks left before it is used up (missing = can't be thrown). */
+  throwsLeft?: number
 }
 
 /** Telegraph of what a fighter is drawing right now. */
@@ -200,6 +202,13 @@ export interface Projectile {
   bouncedAt?: number
   /** Already counted as dodged (so one shot credits one dodge). */
   dodged?: boolean
+  /**
+   * Khiên Bay Hồi Lực in flight: what goes back into the thrower's hand once it has
+   * hit, been blocked or missed (shield hits left, flicks left, when it fades, quality).
+   */
+  returnHeld?: { charges: number; throwsLeft: number; expiresAt: number | null; quality: number }
+  /** Vòng Cổng: dropped through a portal — no shield can stop it. */
+  portaled?: boolean
 }
 
 export interface Creature {
@@ -344,6 +353,12 @@ export type GameEvent =
   | { type: 'time-up' }
   | { type: 'game-over'; winnerTeam: number | null }
   | { type: 'target'; fighterId: string; targetId: string }
+  /** Vòng Cổng: `fighterId`'s portal swallowed an attack (pos: where) that will fall on `targetId`. */
+  | { type: 'portal'; fighterId: string; targetId: string; weaponId: string; pos: Vec3 }
+  /** …and here it comes out, above `targetId`. */
+  | { type: 'portal-exit'; targetId: string; weaponId: string; pos: Vec3 }
+  /** Găng Lục Ngọc: the snap (hit = not side-stepped; stripped = the item knocked out of the target's hand). */
+  | { type: 'snap'; fighterId: string; targetId: string; hit: boolean; stripped: string | null; pos: Vec3 }
 
 export interface FighterSpec {
   id: string
@@ -455,7 +470,7 @@ export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameS
       handVel: v3(),
       cards: [],
       held: null,
-      status: { stun: 0, stink: 0, haste: 0, regen: 0, soaked: 0, spicy: 0, chill: 0 },
+      status: { stun: 0, stink: 0, haste: 0, regen: 0, soaked: 0, spicy: 0, chill: 0, webbed: 0 },
       intent: null,
       stats: emptyStats(),
       combo: 0,
@@ -693,6 +708,7 @@ export function castSpell(state: GameState, fighterId: string, slotIndex: number
 function makeHeld(state: GameState, f: Fighter, weapon: Weapon, q: number): Held {
   const lifetime = heldLifetimeMs(weapon, q)
   return {
+    ...(weapon.shield?.throws ? { throwsLeft: weapon.shield.throws } : {}),
     weaponId: weapon.id,
     quality: q,
     since: state.time,
@@ -809,9 +825,9 @@ export function dodgeBound(f: Fighter): number {
   return f.isBot ? W.opponentStrafe : DG.maxX
 }
 
-/** Could f dodge towards dir right now (fighting, not stunned, off cooldown, not against the edge)? */
+/** Could f dodge towards dir right now (fighting, not stunned or webbed, off cooldown, not against the edge)? */
 export function canDodge(state: GameState, f: Fighter | undefined, dir: 1 | -1): f is Fighter {
-  if (!f || !isAlive(f) || state.phase !== 'fight' || hasStatus(state, f, 'stun')) return false
+  if (!f || !isAlive(f) || state.phase !== 'fight' || hasStatus(state, f, 'stun') || hasStatus(state, f, 'webbed')) return false
   if (state.time < (f.dodgeReadyAt ?? 0)) return false
   const b = dodgeBound(f)
   const to = Math.max(-b, Math.min(b, f.body.x + dir * DG.distance))
@@ -884,6 +900,8 @@ function spawnMissile(
   velocity: Vec3,
   damage: number
 ): GameEvent {
+  // Dính tơ: everything it launches is slower — same path (gravity and homing × k²), more time to react.
+  const k = hasStatus(state, owner, 'webbed') ? C.heroes.webbedSpeed : 1
   const p: Projectile = {
     id: state.nextId++,
     weaponId: weapon.id,
@@ -891,11 +909,11 @@ function spawnMissile(
     targetId: target.id,
     kind: 'missile',
     pos: from,
-    vel: velocity,
+    vel: k === 1 ? velocity : scale(velocity, k),
     radius: spec.radius,
     damage: Math.max(1, Math.round(damage)),
-    gravity: spec.gravity * state.rules.gravity,
-    homing: spec.homing ?? 0,
+    gravity: spec.gravity * state.rules.gravity * k * k,
+    homing: (spec.homing ?? 0) * k * k,
     onHit: spec.onHit ?? null,
     chaos: !!spec.chaos,
     reflected: false,
@@ -910,15 +928,29 @@ function spawnMissile(
   return { type: 'launch', projectileId: p.id, ownerId: owner.id, weaponId: weapon.id }
 }
 
-/** Throw the held weapon with the given launch velocity (m/s). */
+/** Khiên Bay Hồi Lực: a held shield that can still be flicked at the opponent. */
+export function canThrowShield(f: Fighter): boolean {
+  const w = heldWeapon(f)
+  return !!w && !!f.held && w.use === 'shield' && !!w.shield?.throws && !!w.projectile && (f.held.throwsLeft ?? 0) > 0
+}
+
+/** Throw the held weapon with the given launch velocity (m/s). A throwable shield flies and comes back. */
 export function throwHeld(state: GameState, fighterId: string, velocity: Vec3, power = 1): GameEvent[] {
   const f = getFighter(state, fighterId)
-  if (!canUse(state, f, 'throw') || !f.held) return []
+  const shieldThrow = !!f && canThrowShield(f)
+  if (!canUse(state, f, shieldThrow ? 'shield' : 'throw') || !f.held) return []
   const weapon = getWeapon(f.held.weaponId)
   const target = enemyOf(state, f)
   if (!weapon.projectile || !target) return []
-  const dmg = weapon.projectile.damage * qualityMultiplier(f.held.quality) * Math.max(0.7, Math.min(1.2, power))
+  const held = f.held
+  const dmg = weapon.projectile.damage * qualityMultiplier(held.quality) * Math.max(0.7, Math.min(1.2, power))
   const ev = spawnMissile(state, f, target, weapon, weapon.projectile, f.hand, velocity, dmg)
+  if (shieldThrow && weapon.projectile.boomerang) {
+    // Flicks left after this one: at 0 it is used up and doesn't come back.
+    const throwsLeft = (held.throwsLeft ?? 1) - 1
+    const p = state.projectiles[state.projectiles.length - 1]
+    if (throwsLeft > 0 && p) p.returnHeld = { charges: held.charges, throwsLeft, expiresAt: held.expiresAt, quality: held.quality }
+  }
   f.held = null
   return [ev]
 }
@@ -949,6 +981,52 @@ export function releaseBow(state: GameState, fighterId: string, velocity: Vec3, 
   return [spawnMissile(state, f, target, weapon, weapon.projectile, f.hand, velocity, dmg)]
 }
 
+/**
+ * Găng Phản Lực: fire one charged blast (`charge` 0..1 = how long the palm sign / press was held,
+ * see DUEL_CONFIG.heroes). Below blastMinCharge nothing comes out.
+ */
+export function fireBlast(state: GameState, fighterId: string, velocity: Vec3, charge: number): GameEvent[] {
+  const f = getFighter(state, fighterId)
+  if (!canUse(state, f, 'blast') || !f.held) return []
+  const weapon = getWeapon(f.held.weaponId)
+  const target = enemyOf(state, f)
+  const H = C.heroes
+  if (!weapon.projectile || !target || !(charge >= H.blastMinCharge)) return []
+  const c = Math.min(1, charge)
+  const dmg = weapon.projectile.damage * qualityMultiplier(f.held.quality) * (H.blastBase + H.blastSpan * c)
+  const ev = spawnMissile(state, f, target, weapon, weapon.projectile, f.hand, velocity, dmg)
+  f.held.ammo--
+  if (f.held.ammo <= 0) f.held = null
+  return [ev]
+}
+
+/**
+ * Găng Lục Ngọc: snap — the target drops whatever it holds (its shield too) and takes the hit,
+ * unless it is in the middle of a side-step (the only answer: read the telegraph and lean).
+ * One use either way.
+ */
+export function snapFingers(state: GameState, fighterId: string): GameEvent[] {
+  const f = getFighter(state, fighterId)
+  if (!canUse(state, f, 'snap') || !f.held) return []
+  const weapon = getWeapon(f.held.weaponId)
+  const target = enemyOf(state, f)
+  if (!weapon.snap || !target) return []
+  const q = f.held.quality
+  f.held = null
+  const pos = { ...target.body }
+  if (isDodging(target, state.time)) {
+    return [
+      { type: 'snap', fighterId: f.id, targetId: target.id, hit: false, stripped: null, pos },
+      { type: 'dodged', fighterId: target.id, ownerId: f.id, weaponId: weapon.id, pos, perfect: true },
+    ]
+  }
+  const stripped = target.held ? target.held.weaponId : null
+  target.held = null
+  const events: GameEvent[] = [{ type: 'snap', fighterId: f.id, targetId: target.id, hit: true, stripped, pos }]
+  events.push(...damageFighter(state, target, f, weapon.id, weapon.snap.damage * qualityMultiplier(q), null, pos))
+  return events
+}
+
 /** Slam the held hammer: a shockwave runs along the ground in lane `laneX`. */
 export function slam(state: GameState, fighterId: string, laneX: number): GameEvent[] {
   const f = getFighter(state, fighterId)
@@ -977,7 +1055,10 @@ export function slam(state: GameState, fighterId: string, laneX: number): GameEv
   }
   f.held = null
   state.projectiles.push(p)
-  return [{ type: 'launch', projectileId: p.id, ownerId: f.id, weaponId: weapon.id }]
+  const events: GameEvent[] = [{ type: 'launch', projectileId: p.id, ownerId: f.id, weaponId: weapon.id }]
+  // Nắm Đấm Cuồng Nộ: the rage carries on into your hands.
+  if (weapon.selfStatus) events.push(applyStatus(state, f, weapon.selfStatus))
+  return events
 }
 
 /** Swipe the held claws: one flying wave per velocity. */
@@ -1180,10 +1261,15 @@ function resolveShield(state: GameState, p: Projectile, target: Fighter, at: Vec
   if (!sh || !sh.weapon.shield) return []
   const spec = sh.weapon.shield
   const caught = getWeapon(p.weaponId)
+  const sender = getFighter(state, p.ownerId)
+  if (spec.portal && p.kind === 'missile' && !p.spark && sender && isAlive(sender) && sender.team !== target.team) {
+    return portalRedirect(state, p, target, sender, sh.held, sh.weapon, at)
+  }
   if (spec.catch && p.kind === 'missile' && !p.spark && caught.use === 'throw' && isAlive(target)) {
     // The magnet keeps it: the shield is gone and the item is in your hand, ready to throw back.
     target.stats.blocks++
-    target.held = makeHeld(state, target, caught, p.returnQuality ?? 0.7)
+    target.held = makeHeld(state, target, caught, p.returnQuality ?? p.returnHeld?.quality ?? 0.7)
+    p.returnHeld = undefined
     return [{ type: 'caught', fighterId: target.id, weaponId: caught.id, pos: at }]
   }
   const swinging = len(target.handVel) >= C.shield.reflectSpeed
@@ -1215,7 +1301,10 @@ function resolveShield(state: GameState, p: Projectile, target: Fighter, at: Vec
       bornAt: state.time,
       splitAt: undefined,
       returnQuality: undefined,
+      returnHeld: undefined,
     })
+    // Batted away: a thrown boomerang-shield is lost.
+    p.returnHeld = undefined
     events.push({ type: 'reflected', targetId: target.id, ownerId: owner.id, weaponId: p.weaponId, pos: at })
   } else {
     events.push({ type: 'blocked', targetId: target.id, weaponId: p.weaponId, shieldWeaponId: sh.weapon.id, pos: at, ...(free ? { free: true } : {}) })
@@ -1231,6 +1320,72 @@ function resolveShield(state: GameState, p: Projectile, target: Fighter, at: Vec
     target.held = null
   }
   return events
+}
+
+/**
+ * Vòng Cổng Không Gian: swallow the attack and drop it on whoever sent it, from above —
+ * it is now the portal holder's attack, can't be reflected again and no shield stops it.
+ */
+function portalRedirect(state: GameState, p: Projectile, target: Fighter, sender: Fighter, held: Held, shield: Weapon, at: Vec3): GameEvent[] {
+  const H = C.heroes
+  held.charges--
+  target.stats.blocks++
+  const drop = add(sender.body, v3(0, H.portalDropHeight, sender.forwardZ * 0.4))
+  state.projectiles.push({
+    ...p,
+    id: state.nextId++,
+    ownerId: target.id,
+    targetId: sender.id,
+    pos: drop,
+    vel: aimVelocity(drop, sender.body, H.portalDropSpeed, p.gravity),
+    homing: 0,
+    reflected: true,
+    portaled: true,
+    bornAt: state.time,
+    splitAt: undefined,
+    returnQuality: undefined,
+    returnHeld: undefined,
+    bounces: undefined,
+    bouncedAt: undefined,
+    pierce: undefined,
+    pierced: undefined,
+  })
+  // The thrown boomerang-shield is gone into the portal (it doesn't fly home).
+  p.returnHeld = undefined
+  const events: GameEvent[] = [
+    { type: 'portal', fighterId: target.id, targetId: sender.id, weaponId: p.weaponId, pos: at },
+    { type: 'portal-exit', targetId: sender.id, weaponId: p.weaponId, pos: drop },
+  ]
+  if (held.charges <= 0) {
+    events.push({ type: 'shield-broken', fighterId: target.id, weaponId: shield.id })
+    target.held = null
+  }
+  return events
+}
+
+/** Khiên Bay Hồi Lực: done flying (hit, blocked or missed) — back into its thrower's free hand, if it hasn't faded meanwhile. */
+function returnShield(state: GameState, p: Projectile): GameEvent[] {
+  const back = p.returnHeld
+  const owner = getFighter(state, p.ownerId)
+  p.returnHeld = undefined
+  if (!back || !owner || !isAlive(owner) || owner.held || hasStatus(state, owner, 'stun')) return []
+  if (back.expiresAt !== null && state.time >= back.expiresAt) return []
+  owner.held = {
+    weaponId: p.weaponId,
+    quality: back.quality,
+    // Coming back is not "raising it just in time": no free perfect-block window.
+    since: state.time - C.shield.perfectWindowMs - 1,
+    expiresAt: back.expiresAt,
+    ammo: 1,
+    charges: back.charges,
+    beamOn: false,
+    beamOrigin: owner.hand,
+    beamDir: v3(0, 0, owner.forwardZ),
+    beamAccum: 0,
+    beamLastTick: state.time,
+    throwsLeft: back.throwsLeft,
+  }
+  return [{ type: 'returned', fighterId: owner.id, weaponId: p.weaponId }]
 }
 
 /**
@@ -1262,6 +1417,12 @@ function pierceShield(state: GameState, p: Projectile, target: Fighter, at: Vec3
     target.held = null
   }
   return events
+}
+
+/** A shield a pebble can't punch through: it gets stuck to a magnet / swallowed by a portal. */
+function swallows(target: Fighter): boolean {
+  const s = activeShield(target)?.weapon.shield
+  return !!s && (!!s.catch || !!s.portal)
 }
 
 function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
@@ -1325,8 +1486,8 @@ function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
 
     // 2. Shield.
     // A pebble that already punched through flies on: the shield can't catch it twice.
-    const shieldAt = p.pierced ? null : shieldContact(target, prev, p)
-    if (shieldAt && p.pierce && !p.pierced && !activeShield(target)?.weapon.shield?.catch) {
+    const shieldAt = p.pierced || p.portaled ? null : shieldContact(target, prev, p)
+    if (shieldAt && p.pierce && !p.pierced && !swallows(target)) {
       events.push(...pierceShield(state, p, target, shieldAt))
     } else if (shieldAt) {
       events.push(...shieldOutcome(state, p, target, shieldAt, dead))
@@ -1367,8 +1528,8 @@ function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
       const seg = segmentPointDistance(prev, p.pos, target.body)
       if (seg.d < hitRadius + p.radius) {
         dead.add(p.id)
-        const guard = p.pierced ? null : shieldContact(target, prev, p, true)
-        if (guard && p.pierce && !p.pierced && !activeShield(target)?.weapon.shield?.catch) {
+        const guard = p.pierced || p.portaled ? null : shieldContact(target, prev, p, true)
+        if (guard && p.pierce && !p.pierced && !swallows(target)) {
           events.push(...pierceShield(state, p, target, guard))
         } else if (guard) {
           dead.delete(p.id)
@@ -1395,7 +1556,11 @@ function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
       if (p.returnQuality !== undefined && owner) events.push(...returnToHand(state, owner, p))
     }
   }
-  if (dead.size) state.projectiles = state.projectiles.filter((p) => !dead.has(p.id))
+  if (dead.size) {
+    // Khiên Bay Hồi Lực: whatever stopped it (a body, a shield, a creature, another shot, the floor), it flies home.
+    for (const p of state.projectiles) if (dead.has(p.id) && p.returnHeld) events.push(...returnShield(state, p))
+    state.projectiles = state.projectiles.filter((p) => !dead.has(p.id))
+  }
   return events
 }
 

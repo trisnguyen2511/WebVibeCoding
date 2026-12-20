@@ -76,7 +76,7 @@ describe('doodle-duel codex', () => {
     expect(shields.every((e) => e.weapon.use === 'shield')).toBe(true)
     expect(filterCodex(all, { filter: 'fusion', query: '' })).toHaveLength(FUSIONS.length)
     expect(filterCodex(all, { filter: 'melee', query: '' }).map((e) => e.weapon.use).sort()).toEqual(
-      all.filter((e) => e.weapon.use === 'slam' || e.weapon.use === 'slash').map((e) => e.weapon.use).sort(),
+      all.filter((e) => e.weapon.use === 'slam' || e.weapon.use === 'slash' || e.weapon.use === 'snap').map((e) => e.weapon.use).sort(),
     )
   })
 

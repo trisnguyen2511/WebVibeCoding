@@ -6,6 +6,7 @@ import { CameraModel, makeCamera } from '@/lib/games/doodle-duel/camera-model'
 import { GameState } from '@/lib/games/doodle-duel/engine'
 import { HAND_SCALE_DEFAULT } from '@/lib/games/doodle-duel/hand-size'
 import { HandPose } from '@/lib/games/doodle-duel/hand-pose'
+import type { HandSign } from '@/lib/games/doodle-duel/weapons'
 import { Vec3 } from '@/lib/games/doodle-duel/vec'
 import { ImpactFx, ParticleShape } from '@/lib/games/doodle-duel/weapon-fx'
 
@@ -79,6 +80,8 @@ export interface Runtime {
   bowAnchor: Vec3 | null
   bowCharge: number
   eatProgress: number
+  /** Siêu Anh Hùng: the hand sign the glove shows right now (null = the item's normal grip). */
+  handSign: HandSign | null
   bursts: Burst[]
   nextBurstId: number
   /** performance.now() times. */
@@ -101,6 +104,7 @@ export function createRuntime(state: GameState, look: OpponentLook): Runtime {
     bowAnchor: null,
     bowCharge: 0,
     eatProgress: 0,
+    handSign: null,
     bursts: [],
     nextBurstId: 1,
     shakeUntil: 0,

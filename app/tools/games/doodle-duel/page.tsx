@@ -829,7 +829,7 @@ export default function DoodleDuelPage() {
   const [arCamFailed, setArCamFailed] = useState(false)
   const netFor = (seed: number, hazards: boolean, arOnly: boolean): NetSession | null => {
     const room = roomRef.current
-    return room && room.rival ? { role: room.role, link: room.link, seed, hazards, me, rival: room.rival, arOnly } : null
+    return room && room.rival ? { role: room.role, link: room.link, seed, hazards, me, rival: room.rival, arOnly, rivalCaps: room.rivalCaps } : null
   }
   const onHostStart = (seed: number, hazards: boolean, arOnly: boolean) => {
     // Guest: the host started (or restarted) the match.

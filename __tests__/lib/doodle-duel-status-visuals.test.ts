@@ -50,7 +50,7 @@ describe('doodle-duel status visuals', () => {
   })
 
   it('lists the active visuals in draw order', () => {
-    const status: Record<StatusId, number> = { stun: 0, stink: 500, haste: 0, regen: 0, soaked: 0, spicy: 0, chill: 2000 }
+    const status: Record<StatusId, number> = { stun: 0, stink: 500, haste: 0, regen: 0, soaked: 0, spicy: 0, chill: 2000, webbed: 0 }
     expect(activeStatusFx(status, 100)).toEqual(['frost', 'fumes'])
     expect(activeStatusFx(status, 1000)).toEqual(['frost'])
     expect(activeStatusFx(status, 3000)).toEqual([])

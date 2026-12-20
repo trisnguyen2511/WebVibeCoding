@@ -21,7 +21,7 @@ export function readArOnly(v: unknown): boolean {
 
 /** The capabilities a `hello` announced (an older build sends none). */
 export function readCaps(v: unknown): NetCap[] {
-  return Array.isArray(v) ? v.filter((c): c is NetCap => c === 'ar-only') : []
+  return Array.isArray(v) ? v.filter((c): c is NetCap => c === 'ar-only' || c === 'heroes') : []
 }
 
 export type InputSource = 'camera' | 'touch'

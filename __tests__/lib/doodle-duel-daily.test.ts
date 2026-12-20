@@ -196,10 +196,14 @@ describe('doodle-duel daily challenge', () => {
 
   it('Kỷ Băng Hà: winter weapons are dealt far more often', () => {
     const set = dailySetup({ key: 'k', seed: 1, difficulty: 'normal', mutators: ['ice-age', 'moon'] })
+    // Same rest of the hand in both games, so its glyphs block the same cards (line-h, caret, heart stay free).
+    const hand = ['bow', 'thunder-hammer', 'claws', 'star-shield'].map((weaponId) => ({ weaponId, readyAt: 0 }))
     const s = game(set.rules)
+    f(s, 'p').cards = hand.map((c) => ({ ...c }))
     let winter = 0
     for (let i = 0; i < 1000; i++) if (['snowball', 'ice-wall', 'cocoa'].includes(dealWeaponId(s, f(s, 'p'), 0))) winter++
     const base = game(undefined)
+    f(base, 'p').cards = hand.map((c) => ({ ...c }))
     let winter0 = 0
     for (let i = 0; i < 1000; i++) if (['snowball', 'ice-wall', 'cocoa'].includes(dealWeaponId(base, f(base, 'p'), 0))) winter0++
     expect(winter).toBeGreaterThan(winter0 * 2)

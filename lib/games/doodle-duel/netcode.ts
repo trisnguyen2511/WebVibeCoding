@@ -14,6 +14,7 @@ import {
   dodgeX,
   dropHeld,
   eat,
+  fireBlast,
   fireShot,
   getFighter,
   recordFizzle,
@@ -24,9 +25,11 @@ import {
   setTarget,
   slam,
   slash,
+  snapFingers,
   summon,
   throwHeld,
 } from './engine'
+import { HERO_IDS } from './weapons'
 import { Vec3, v3 } from './vec'
 
 const L = DUEL_CONFIG.world.arenaLength
@@ -111,6 +114,10 @@ export type NetAction =
   | { a: 'target'; id: string }
   /** Nghiêng & né: dir is ±1 along the sender's own x axis. */
   | { a: 'dodge'; dir: 1 | -1 }
+  /** Găng Phản Lực (v116+; older hosts ignore it). */
+  | { a: 'blast'; velocity: Vec3; charge: number }
+  /** Găng Lục Ngọc (v116+; older hosts ignore it). */
+  | { a: 'snap' }
 
 export interface PlayerCard {
   name: string
@@ -123,8 +130,17 @@ export interface PlayerCard {
  * none — the room can then tell "this rival can't apply that rule" instead of
  * bumping NET_VERSION and refusing them outright.
  */
-export type NetCap = 'ar-only'
-export const NET_CAPS: NetCap[] = ['ar-only']
+export type NetCap = 'ar-only' | 'heroes'
+export const NET_CAPS: NetCap[] = ['ar-only', 'heroes']
+
+/**
+ * A rival on a build without the Siêu Anh Hùng items ('heroes' not announced) couldn't even draw
+ * them: the host then never deals them (deal weight 0). null = no change.
+ */
+export function heroWeightsFor(rivalCaps: readonly NetCap[] | null | undefined): Record<string, number> | null {
+  if (rivalCaps && rivalCaps.includes('heroes')) return null
+  return Object.fromEntries(HERO_IDS.map((id) => [id, 0]))
+}
 
 export type NetMessage =
   | { t: 'hello'; v: number; player: PlayerCard; caps?: NetCap[] }
@@ -187,6 +203,8 @@ export function mirrorAction(x: NetAction): NetAction {
       return { ...x, id: swapId(x.id) }
     case 'dodge':
       return { ...x, dir: mirrorDodgeDir(x.dir) }
+    case 'blast':
+      return { ...x, velocity: mirrorDir(x.velocity) }
     default:
       return x
   }
@@ -223,6 +241,10 @@ export function applyNetAction(state: GameState, id: string, x: NetAction): Game
       return setTarget(state, id, x.id)
     case 'dodge':
       return dodge(state, id, x.dir)
+    case 'blast':
+      return fireBlast(state, id, x.velocity, x.charge)
+    case 'snap':
+      return snapFingers(state, id)
     case 'intent': {
       const f = getFighter(state, id)
       if (!f) return []

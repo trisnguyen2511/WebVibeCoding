@@ -6,7 +6,7 @@
 
 import type { StatusId } from './weapons'
 
-export type StatusFxKind = 'stars' | 'frost' | 'drips' | 'fumes' | 'flames' | 'speed-lines' | 'plus'
+export type StatusFxKind = 'stars' | 'frost' | 'drips' | 'fumes' | 'flames' | 'speed-lines' | 'plus' | 'web'
 
 /** One visual per status. A Record so a new StatusId fails to compile until it gets one. */
 export const STATUS_FX: Record<StatusId, StatusFxKind> = {
@@ -17,10 +17,11 @@ export const STATUS_FX: Record<StatusId, StatusFxKind> = {
   spicy: 'flames',
   haste: 'speed-lines',
   regen: 'plus',
+  webbed: 'web',
 }
 
 /** Every status that has a visual, in draw order. */
-export const STATUS_FX_ORDER: readonly StatusId[] = ['stun', 'chill', 'soaked', 'stink', 'spicy', 'haste', 'regen']
+export const STATUS_FX_ORDER: readonly StatusId[] = ['stun', 'webbed', 'chill', 'soaked', 'stink', 'spicy', 'haste', 'regen']
 
 /** The visual shrinks during the last this-many ms of a status. */
 export const STATUS_FX_FADE_MS = 600

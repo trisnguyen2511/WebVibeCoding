@@ -93,6 +93,7 @@ export function StatusFx({ rt, fighterId }: { rt: React.MutableRefObject<Runtime
   const flames = useRef<THREE.Group>(null)
   const speed = useRef<THREE.Group>(null)
   const plus = useRef<THREE.Group>(null)
+  const web = useRef<THREE.Group>(null)
 
   const starGeo = useMemo(makeStarGeometry, [])
   const stinkGeo = useMemo(makeStinkLineGeometry, [])
@@ -132,6 +133,17 @@ export function StatusFx({ rt, fighterId }: { rt: React.MutableRefObject<Runtime
           c.position.y = Math.sin(t * 4 + i * 1.7) * 0.035
           c.rotation.set(0, -st.rotation.y, still ? 0 : t * 2.5 + i)
         }
+      }
+    }
+
+    // Webbed: white strands wrapped round the body, tugging a little.
+    const sWeb = statusFxStrength(f.status.webbed, now)
+    const wb = web.current
+    if (wb) {
+      wb.visible = sWeb > 0
+      if (wb.visible) {
+        wb.scale.setScalar(0.9 + 0.1 * sWeb)
+        wb.rotation.y = still ? 0 : Math.sin(t * 2) * 0.08
       }
     }
 
@@ -261,6 +273,21 @@ export function StatusFx({ rt, fighterId }: { rt: React.MutableRefObject<Runtime
             </mesh>
           )
         })}
+      </group>
+
+      <group ref={web} position={[0, 0.98, 0]} visible={false}>
+        {[-0.45, -0.15, 0.15, 0.45].map((y, i) => (
+          <mesh key={y} position={[0, y, 0]} rotation={[Math.PI / 2 + (i % 2 ? 0.35 : -0.35), 0, i]}>
+            <torusGeometry args={[0.68 - Math.abs(y) * 0.25, 0.012, 4, 28]} />
+            <meshBasicMaterial color="#F8FAFC" toneMapped={false} transparent opacity={0.9} />
+          </mesh>
+        ))}
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <mesh key={`s${i}`} position={[Math.cos(i) * 0.66, 0, Math.sin(i) * 0.66]} rotation={[0, -i, 0.25 * (i % 2 ? 1 : -1)]}>
+            <cylinderGeometry args={[0.008, 0.008, 1.2, 3]} />
+            <meshBasicMaterial color="#E2E8F0" toneMapped={false} transparent opacity={0.75} />
+          </mesh>
+        ))}
       </group>
 
       <group ref={frost} position={[0, 0.98, 0]} visible={false}>

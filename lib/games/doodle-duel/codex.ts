@@ -11,6 +11,7 @@ import {
   BAD_STATUSES,
   CATEGORY_LABEL,
   FUSIONS,
+  SIGN_HINT,
   StatusId,
   USE_LABEL,
   UseMode,
@@ -70,6 +71,8 @@ const USE_GROUP: Record<UseMode, Exclude<CodexFilter, 'all' | 'fusion'>> = {
   shield: 'shield',
   eat: 'eat',
   summon: 'summon',
+  blast: 'ranged',
+  snap: 'melee',
 }
 
 /** The use-type chip an item belongs to (fusions also belong to 'fusion'). */
@@ -150,6 +153,12 @@ export function fmtSeconds(ms: number): string {
 
 /** One-line stat summary used on compact cards. */
 export function weaponSummary(w: Weapon): string | null {
+  if (w.snap) return `${w.snap.damage} dmg · đánh rơi đồ / khiên`
+  if (w.shield?.portal) return 'nuốt đòn · thả lên đầu kẻ ném'
+  if (w.shield?.throws) return `${w.shield.charges} lần đỡ · phóng ${w.shield.throws} lần, tự bay về`
+  if (w.use === 'blast' && w.projectile) return `${w.projectile.damage} dmg × ${w.ammo ?? 1} · nạp rồi bắn`
+  if (w.projectile?.onHit?.id === 'webbed') return `${w.projectile.damage} dmg × ${w.ammo ?? 1} · dính tơ`
+  if (w.selfStatus && w.ground) return `${w.ground.damage} dmg · sóng đất + nhanh tay`
   if (w.projectile?.split) return `nổ ${w.projectile.split.count} tia × ${w.projectile.split.damage} dmg`
   if (w.projectile?.returns) return `${w.projectile.damage} dmg · trượt thì bay về`
   if (w.shield?.autoReflect) return 'tự phản đòn · 1 lần'
@@ -186,9 +195,10 @@ const ALL = [...WEAPONS, ...FUSIONS]
 
 /** Damage one use can deal at most (before drawing quality / combo). */
 export function totalDamage(w: Weapon): number {
+  if (w.snap) return w.snap.damage
   if (w.projectile) {
     const p = w.projectile
-    const shots = w.use === 'gun' ? w.ammo ?? 1 : w.use === 'slash' ? C.slash.waves : 1
+    const shots = w.use === 'gun' || w.use === 'blast' ? w.ammo ?? 1 : w.use === 'slash' ? C.slash.waves : 1
     return p.damage * shots + (p.split ? p.split.count * p.split.damage : 0)
   }
   if (w.ground) return w.ground.damage
@@ -219,12 +229,13 @@ export function codexStats(w: Weapon): CodexStat[] {
   const p = w.projectile
   if (p) {
     let value = `${p.damage}`
-    if (w.use === 'gun' && w.ammo) value = `${p.damage} × ${w.ammo} phát`
+    if ((w.use === 'gun' || w.use === 'blast') && w.ammo) value = `${p.damage} × ${w.ammo} phát`
     else if (w.use === 'slash') value = `${p.damage} × ${C.slash.waves} vết`
     if (p.split) value = `${p.damage} + ${p.split.count}×${p.split.damage}`
     out.push({ label: 'Sát thương', value, rel: rel(dmg, MAX_DAMAGE) })
   } else if (w.ground) out.push({ label: 'Sát thương', value: `${w.ground.damage}`, rel: rel(dmg, MAX_DAMAGE) })
   else if (w.beamDps) out.push({ label: 'Sát thương', value: `${w.beamDps}/giây`, rel: rel(dmg, MAX_DAMAGE) })
+  else if (w.snap) out.push({ label: 'Sát thương', value: `${w.snap.damage}`, rel: rel(dmg, MAX_DAMAGE) })
   else if (w.creature && !w.creature.guardHeal) out.push({ label: 'Sát thương', value: `${w.creature.fire.damage}/phát`, rel: rel(dmg, MAX_DAMAGE) })
 
   const heal = totalHeal(w)
@@ -289,6 +300,12 @@ export const STATUS_INFO: Record<StatusId, { emoji: string; name: string; desc: 
     bad: false,
   },
   spicy: { emoji: '🌶️', name: 'Cay xé lưỡi', desc: `Đòn của bạn đau hơn ${Math.round((C.spicyDamage - 1) * 100)}%.`, bad: false },
+  webbed: {
+    emoji: '🕸️',
+    name: 'Dính tơ',
+    desc: `Không nghiêng né được, đồ bạn ném / bắn bay chậm còn ${Math.round(C.heroes.webbedSpeed * 100)}% (đối thủ dễ đỡ).`,
+    bad: true,
+  },
 }
 
 export interface CodexEffect {
@@ -309,6 +326,7 @@ export function codexEffects(w: Weapon): CodexEffect[] {
   if (fire) out.push({ id: fire.id, durationMs: fire.durationMs, on: 'enemy', when: 'mỗi phát trúng' })
   if (w.shield?.chillOnBlock) out.push({ id: 'chill', durationMs: w.shield.chillOnBlock, on: 'enemy', when: 'khi đỡ được đòn' })
   if (w.status) out.push({ id: w.status.id, durationMs: w.status.durationMs, on: 'self', when: 'khi ăn' })
+  if (w.selfStatus) out.push({ id: w.selfStatus.id, durationMs: w.selfStatus.durationMs, on: 'self', when: 'khi dùng' })
   return out
 }
 
@@ -330,6 +348,11 @@ export function codexTraits(w: Weapon): string[] {
   if (w.shield?.catch) t.push('🧲 Hút dính đồ bị ném tới — món đó vào tay bạn')
   if (w.shield?.sweep) t.push('🍃 Chặn sóng đất ở mọi độ cao; phẩy đúng lúc thì không mất lượt đỡ')
   if (w.shield?.healOnBlock) t.push(`🟩 Mỗi lần đỡ hồi ${w.shield.healOnBlock} máu`)
+  if (w.sign) t.push(`${SIGN_HINT[w.sign].emoji} Ra dấu tay (camera): ${SIGN_HINT[w.sign].text.toLowerCase()} · Chạm: ${SIGN_HINT[w.sign].touch.toLowerCase()}`)
+  if (w.shield?.throws) t.push(`🥏 Nắm chặt vung lên để phóng — trúng hay trượt cũng tự bay về tay (tối đa ${w.shield.throws} lần)`)
+  if (w.shield?.portal) t.push('🌀 Nuốt đòn bay tới rồi thả từ trên trời xuống đầu kẻ ném — khiên của họ không đỡ được')
+  if (w.use === 'blast') t.push(`🔋 Giữ ${fmtSeconds(C.heroes.blastChargeMs)} để nạp đầy; thả sớm thì bắn yếu hơn`)
+  if (w.snap) t.push('🫰 Trúng ngay lập tức, đánh rơi món đối thủ đang cầm (kể cả khiên) — chỉ né được bằng nghiêng người đúng lúc')
   if (w.cleanse) t.push(`🧼 Xoá ${BAD_STATUSES.map((s) => STATUS_INFO[s].name.toLowerCase()).join(', ')}`)
   if (w.lucky) t.push('🧧 Mở ra hên xui: vũ khí Hợp Thể, nhiều máu, tay nhanh — hoặc tiền âm phủ')
   if (w.creature?.guardHeal) t.push('🐾 Ngồi cạnh bạn hồi máu, không bắn — đối thủ phải hạ nó')
@@ -345,7 +368,7 @@ export interface CodexCounter {
 }
 
 const CARDS = WEAPONS
-const isMissile = (w: Weapon) => !!w.projectile && (w.use === 'throw' || w.use === 'bow' || w.use === 'gun' || w.use === 'slash')
+const isMissile = (w: Weapon) => !!w.projectile && (w.use === 'throw' || w.use === 'bow' || w.use === 'gun' || w.use === 'slash' || w.use === 'blast')
 
 /**
  * "Khắc chế bởi…": dealt cards that beat this item, derived from the rules
@@ -382,6 +405,10 @@ export function counteredBy(w: Weapon): CodexCounter[] {
         .sort((a, b) => (b.shield?.radius ?? 0) - (a.shield?.radius ?? 0))
         .map((x) => x.id),
     )
+  }
+  if (w.snap) {
+    // No shield stops a snap: knock the gauntlet out of their hand first — or lean away right on the snap.
+    add('Choáng làm rơi găng trước khi kịp búng (hoặc nghiêng né đúng lúc)', CARDS.filter((x) => (x.projectile?.onHit ?? x.ground?.onHit)?.id === 'stun').map((x) => x.id))
   }
   if (w.creature) {
     add(

@@ -172,6 +172,30 @@ export const DUEL_CONFIG = {
     botMaxHoming: 10,
   },
 
+  /**
+   * Siêu Anh Hùng pack (weapons.ts: web-shooter, repulsor-glove, rage-fist,
+   * six-gem-gauntlet, boomerang-shield, portal-ring).
+   */
+  heroes: {
+    /**
+     * Dính tơ (webbed): can't side-step, and everything you launch flies at this share of its
+     * speed (gravity and homing scaled by its square, so it follows the same path — just slower).
+     */
+    webbedSpeed: 0.65,
+    /** Găng Phản Lực: hold this long to charge fully (it fires by itself when full). */
+    blastChargeMs: 500,
+    /** Letting go earlier fires only at this much charge or more (less: nothing happens). */
+    blastMinCharge: 0.4,
+    /** Damage × (base + span × charge). */
+    blastBase: 0.45,
+    blastSpan: 0.55,
+    /** Vòng Cổng: where the swallowed attack reappears above its sender (m) and how fast it drops (m/s). */
+    portalDropHeight: 2.6,
+    portalDropSpeed: 7,
+    /** Khiên Bay: a touch / camera flick must be this much faster than a throw (so moving the shield around never throws it). */
+    shieldFlickFactor: 1.5,
+  },
+
   /** Opposing projectiles closer than (r1 + r2) × this annihilate each other. */
   interceptFactor: 1.0,
 

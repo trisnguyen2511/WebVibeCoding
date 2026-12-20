@@ -94,9 +94,9 @@ export function aimPlayerDeck(): Record<string, number> {
   return Object.fromEntries(WEAPONS.map((w) => [w.id, w.category === 'attack' ? 1 : 0]))
 }
 
-/** The dummy's deck for Tập Bắn Bia: shields only (it never hits back). */
+/** The dummy's deck for Tập Bắn Bia: shields only (it never hits back — so no shield that can be thrown or drops your attack back on you). */
 export function aimBotDeck(): Record<string, number> {
-  return playerDrillDeck()
+  return Object.fromEntries(WEAPONS.map((w) => [w.id, w.category === 'defense' && !w.shield?.throws && !w.shield?.portal ? 1 : 0]))
 }
 
 export interface AimScore {
