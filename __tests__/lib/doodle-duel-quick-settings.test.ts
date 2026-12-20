@@ -9,7 +9,7 @@ describe('doodle-duel quick settings (⏸ menu)', () => {
 
   it('fills defaults for old saves (Rung on, volume full, right hand)', () => {
     const q = quickFrom({ sound: true, music: true, sensitivity: 'low' })
-    expect(q).toEqual({ sound: true, sfxVolume: 1, music: true, sensitivity: 'low', leftHanded: false, haptics: true })
+    expect(q).toEqual({ sound: true, sfxVolume: 1, music: true, sensitivity: 'low', leftHanded: false, haptics: true, handScale: 0.8 })
     expect(quickFrom({ sound: true, music: true, sensitivity: 'low', haptics: false }).haptics).toBe(false)
   })
 
@@ -22,6 +22,13 @@ describe('doodle-duel quick settings (⏸ menu)', () => {
   it('clamps the volume', () => {
     expect(applyQuick(base, { sfxVolume: 3 }).sfxVolume).toBe(1)
     expect(applyQuick(base, { sfxVolume: -1 }).sfxVolume).toBe(0)
+  })
+
+  it('carries and clamps the hand size (Cỡ bàn tay)', () => {
+    expect(quickFrom({ sound: true, music: true, sensitivity: 'low', handScale: 1.1 }).handScale).toBe(1.1)
+    expect(applyQuick(base, { handScale: 5 }).handScale).toBe(1.2)
+    expect(applyQuick(base, { handScale: 0.1 }).handScale).toBe(0.6)
+    expect(quickDiff(base, applyQuick(base, { handScale: 0.7 }))).toEqual({ handScale: 0.7 })
   })
 
   it('reports only what changed', () => {

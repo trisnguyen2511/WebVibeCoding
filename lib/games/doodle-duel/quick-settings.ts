@@ -1,6 +1,8 @@
 // Cài đặt nhanh: the few lobby settings that can change mid-match from the ⏸ menu.
 // Pure helpers; the battle screen applies them and the lobby persists them.
 
+import { parseHandScale } from './hand-size'
+
 /** The lobby's saved settings (shared with app/tools/games/doodle-duel/page.tsx). */
 export const SETTINGS_KEY = 'doodle-duel-settings-v2'
 
@@ -21,6 +23,8 @@ export interface QuickSettings {
   leftHanded: boolean
   /** Rung. */
   haptics: boolean
+  /** Cỡ bàn tay (on-screen glove size, see hand-size.ts). */
+  handScale: number
 }
 
 export interface QuickSettingsSource {
@@ -30,6 +34,7 @@ export interface QuickSettingsSource {
   sensitivity: QuickSensitivity
   leftHanded?: boolean
   haptics?: boolean
+  handScale?: number
 }
 
 const clampVolume = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1)
@@ -43,6 +48,7 @@ export function quickFrom(s: QuickSettingsSource): QuickSettings {
     sensitivity: s.sensitivity,
     leftHanded: !!s.leftHanded,
     haptics: s.haptics !== false,
+    handScale: parseHandScale(s.handScale),
   }
 }
 
@@ -50,6 +56,7 @@ export function quickFrom(s: QuickSettingsSource): QuickSettings {
 export function applyQuick(cur: QuickSettings, patch: Partial<QuickSettings>): QuickSettings {
   const next = { ...cur, ...patch }
   if (patch.sfxVolume !== undefined) next.sfxVolume = clampVolume(patch.sfxVolume)
+  if (patch.handScale !== undefined) next.handScale = parseHandScale(patch.handScale)
   if (patch.music === true) next.sound = true
   return next
 }

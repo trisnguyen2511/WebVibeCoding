@@ -7,9 +7,11 @@ import { useCallback, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { getFighter } from '@/lib/games/doodle-duel/engine'
 import { GloveSpec } from '@/lib/games/doodle-duel/gloves'
+import { easePivotWeight, handScalePivot, scaleJointsAbout } from '@/lib/games/doodle-duel/hand-size'
+import { Vec3 } from '@/lib/games/doodle-duel/vec'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
 import { GloveHand } from './glove-hand'
-import { PLAYER_ID, Runtime } from './runtime'
+import { PLAYER_ID, PlayerHandView, Runtime } from './runtime'
 import { BOW_TIPS, BowFrame, SLING_TIPS, SlingshotFork, WeaponModel } from './weapon-models'
 
 /** Held pose tweaks per use mode (relative to the camera-aligned hand frame). */
@@ -30,7 +32,34 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
   const weaponGroup = useRef<THREE.Group>(null)
   const bowGroup = useRef<THREE.Group>(null)
   const [held, setHeld] = useState<string | null>(null)
-  const source = useCallback(() => rt.current.hand, [rt])
+  // Cỡ bàn tay: the drawn joints are scaled around the palm (or, while drawing, the
+  // index tip so it stays on the stroke). Buffers are reused — no per-frame allocation.
+  const sized = useRef<{ view: PlayerHandView; joints: Vec3[]; pivot: Vec3; tipWeight: number; at: number }>({
+    view: { visible: false, joints: [], pose: 'none', engaged: false, drawing: false },
+    joints: [],
+    pivot: { x: 0, y: 0, z: 0 },
+    tipWeight: 0,
+    at: -1,
+  })
+  const source = useCallback(() => {
+    const r = rt.current
+    const h = r.hand
+    const sc = r.handScale
+    if (!h.visible || h.joints.length < 21 || Math.abs(sc - 1) < 1e-3) return h
+    const s = sized.current
+    const now = performance.now()
+    s.tipWeight = s.at < 0 ? (h.drawing ? 1 : 0) : easePivotWeight(s.tipWeight, h.drawing, now - s.at)
+    s.at = now
+    handScalePivot(h.joints, s.tipWeight, s.pivot)
+    scaleJointsAbout(h.joints, s.pivot, sc, s.joints)
+    const v = s.view
+    v.visible = h.visible
+    v.joints = s.joints
+    v.pose = h.pose
+    v.engaged = h.engaged
+    v.drawing = h.drawing
+    return v
+  }, [rt])
 
   // Turn the bow a little so you see its curve instead of its edge.
   const bowTurn = useMemo(() => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.5, 0)), [])
@@ -57,6 +86,8 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
       wg.visible = !!w && !charging
       wg.position.set(me.hand.x, me.hand.y, me.hand.z)
       wg.quaternion.copy(camera.quaternion)
+      // The weapon is sized with the hand (a shield keeps its real blocking size).
+      wg.scale.setScalar(w && w.use !== 'shield' ? r.handScale : 1)
       if (w?.use === 'throw' || w?.use === 'summon') {
         wg.position.y += Math.sin(clock.elapsedTime * 3) * 0.004
       }
@@ -68,6 +99,7 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
       bg.visible = !!anchor && !!heldId && getWeapon(heldId).use === 'bow'
       if (anchor && me) {
         bg.position.set(anchor.x, anchor.y, anchor.z)
+        bg.scale.setScalar(r.handScale)
         bg.quaternion.copy(camera.quaternion)
         if (!sling) bg.quaternion.multiply(bowTurn)
         const tips = sling ? SLING_TIPS : BOW_TIPS
