@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 68,
+    date: '2026-12-20',
+    title: '🎵 Nhạc riêng từng sân + sảnh gọn gàng',
+    emoji: '🎵',
+    items: [
+      'Mỗi sân có "nhạc cụ" riêng: Phố Tết tiếng đàn tranh, Sân Trường kiểu chiptune, Đêm Noel chuông leng keng, Đêm Rằm sáo trúc, Biển marimba, Sân Thượng lo-fi…',
+      'Tiếng thắng là kèn chiến thắng, thua là kèn "tò tí te" buồn; đếm ngược có tiếng "GO" rõ ràng. Khi có tiếng nổ lớn, nhạc nền tự nhỏ lại một chút cho nghe rõ.',
+      'Sảnh có thanh nhảy nhanh: Chơi ngay · Nhiệm vụ · Trùm · Găng · Sân · Kho đồ · Thành tựu · Cài đặt. Danh sách dài (găng, sân, kho đồ, thành tựu) được thu gọn và nhớ trạng thái.',
+      'Nút VÀO TRẬN ghi rõ sẽ dùng camera hay cảm ứng, găng và sân nào; sửa lỗi chọn Thử Thách Hôm Nay sau khi chọn trùm mà nút vẫn ghi "ĐẤU TRÙM". Các nút nhỏ được làm to hơn cho dễ bấm.',
+    ],
+  },
+  {
     version: 67,
     date: '2026-12-20',
     title: '❤️‍🔥 Trận đấu dễ đọc hơn',
