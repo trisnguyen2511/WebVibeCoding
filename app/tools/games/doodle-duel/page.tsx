@@ -46,7 +46,7 @@ import type { PlayerCard } from '@/lib/games/doodle-duel/netcode'
 import { CameraOption, LensChoice, openHandCamera, probeCameras } from '@/components/games/doodle-duel/camera'
 import { DIFFICULTIES, DIFFICULTY_ORDER } from '@/lib/games/doodle-duel/bot'
 import { DEFAULT_GLOVE, GLOVES, GloveId, getGlove, isGloveId } from '@/lib/games/doodle-duel/gloves'
-import { HAZARDS, HAZARD_IDS } from '@/lib/games/doodle-duel/hazards'
+import { HAZARDS, HAZARD_IDS, HazardId, enabledHazards, parseHazardsOff, setHazardsMaster } from '@/lib/games/doodle-duel/hazards'
 import { playWeapon, setMuted, setSfxVolume, sfx } from '@/lib/games/doodle-duel/sfx'
 import { parseSfxVolume, volumeLabel } from '@/lib/games/doodle-duel/sound-preview'
 import { Codex } from '@/components/games/doodle-duel/codex'
@@ -67,6 +67,7 @@ import {
   winRateLabel,
 } from '@/lib/games/doodle-duel/lobby-nav'
 import { QuickSection, QuickSetupSheet } from '@/components/games/doodle-duel/quick-setup-sheet'
+import { HazardSettingsButton } from '@/components/games/doodle-duel/hazard-settings'
 import { TAP } from '@/components/games/doodle-duel/ui'
 import { UI_SFX_AREA, useLobbySfx } from '@/components/games/doodle-duel/use-ui-sfx'
 import { setHapticsEnabled } from '@/lib/games/doodle-duel/haptics'
@@ -95,7 +96,10 @@ type InputMode = 'camera' | 'touch'
 interface LobbySettings {
   mode: BattleMode
   input: InputMode
+  /** Master switch for weather & distractions. */
   hazards: boolean
+  /** Hazards switched off one by one in "Tuỳ chỉnh…" (missing in older saves = none). */
+  hazardsOff: HazardId[]
   gyro: boolean
   sound: boolean
   music: boolean
@@ -123,6 +127,7 @@ const DEFAULTS: LobbySettings = {
   mode: 'normal',
   input: 'camera',
   hazards: true,
+  hazardsOff: [],
   gyro: false,
   sound: true,
   music: true,
@@ -232,7 +237,7 @@ export default function DoodleDuelPage() {
         const practiceDeck = Array.isArray(saved.practiceDeck)
           ? saved.practiceDeck.filter((id): id is string => typeof id === 'string' && WEAPONS.some((w) => w.id === id)).slice(0, PRACTICE_DECK_MAX)
           : []
-        setS({ ...saved, practiceDeck, sfxVolume: parseSfxVolume(saved.sfxVolume), glove: isGloveId(saved.glove) ? saved.glove : DEFAULT_GLOVE, arena: isArenaChoice(saved.arena) ? saved.arena : 'random' })
+        setS({ ...saved, practiceDeck, hazards: saved.hazards !== false, hazardsOff: parseHazardsOff(saved.hazardsOff), sfxVolume: parseSfxVolume(saved.sfxVolume), glove: isGloveId(saved.glove) ? saved.glove : DEFAULT_GLOVE, arena: isArenaChoice(saved.arena) ? saved.arena : 'random' })
       }
       else if (!window.matchMedia('(pointer: coarse)').matches) setS({ ...DEFAULTS, input: 'touch' })
     } catch {
@@ -302,6 +307,7 @@ export default function DoodleDuelPage() {
       settings: {
         mode: s.mode,
         hazards: net ? net.hazards : s.hazards,
+        hazardsOff: s.hazardsOff,
         useHand: !!p.stream,
         useGyro: p.gyro,
         sound: s.sound,
@@ -386,6 +392,7 @@ export default function DoodleDuelPage() {
       settings: {
         mode: s.mode === 'practice' ? 'normal' : s.mode,
         hazards: s.hazards || e.hazards,
+        hazardsOff: s.hazardsOff,
         useHand: !!p.stream,
         useGyro: p.gyro,
         sound: s.sound,
@@ -456,6 +463,7 @@ export default function DoodleDuelPage() {
       settings: {
         mode: floor.difficulty,
         hazards: s.hazards,
+        hazardsOff: s.hazardsOff,
         useHand: !!p.stream,
         useGyro: p.gyro,
         sound: s.sound,
@@ -566,6 +574,7 @@ export default function DoodleDuelPage() {
       settings: {
         mode: challenge.difficulty,
         hazards: s.hazards,
+        hazardsOff: s.hazardsOff,
         useHand: !!p.stream,
         useGyro: p.gyro,
         sound: s.sound,
@@ -643,6 +652,7 @@ export default function DoodleDuelPage() {
       settings: {
         mode: spec.phases[0].brain,
         hazards: s.hazards,
+        hazardsOff: s.hazardsOff,
         useHand: !!p.stream,
         useGyro: p.gyro,
         sound: s.sound,
@@ -765,6 +775,7 @@ export default function DoodleDuelPage() {
       settings: {
         mode: spec.phases[0].brain,
         hazards: s.hazards,
+        hazardsOff: s.hazardsOff,
         useHand: !!p.stream,
         useGyro: p.gyro,
         sound: s.sound,
@@ -1522,7 +1533,13 @@ export default function DoodleDuelPage() {
           </SettingsGroup>
 
           <SettingsGroup title="Trong trận">
-            <Toggle on={s.hazards} onChange={(v) => update({ hazards: v })} label="🌧️ Thời tiết & phân tâm" hint="Mưa, gió, cúp điện, muỗi, quảng cáo, mẹ gọi…" />
+            <Toggle
+              on={s.hazards}
+              onChange={(v) => update(setHazardsMaster(s, v))}
+              label="🌧️ Thời tiết & phân tâm"
+              hint="Mưa, gió, cúp điện, muỗi, quảng cáo, mẹ gọi…"
+            />
+            <HazardSettingsButton master={s.hazards} off={s.hazardsOff} onChange={update} />
             <Toggle
               on={s.gifts !== false}
               onChange={(v) => update({ gifts: v })}
@@ -1582,7 +1599,11 @@ export default function DoodleDuelPage() {
           <h3 className="mb-2 font-display text-sm font-semibold text-fg">Thời tiết & phân tâm</h3>
           <div className="flex flex-wrap gap-1.5">
             {HAZARD_IDS.map((id) => (
-              <span key={id} className="rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] text-fg" title={HAZARDS[id].warning}>
+              <span
+                key={id}
+                className={`rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] text-fg ${enabledHazards(s).includes(id) ? '' : 'opacity-40 line-through'}`}
+                title={HAZARDS[id].warning}
+              >
                 {HAZARDS[id].emoji} {HAZARDS[id].name}
               </span>
             ))}

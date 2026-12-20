@@ -43,7 +43,7 @@ import {
   throwHeld,
 } from '@/lib/games/doodle-duel/engine'
 import { GlyphId } from '@/lib/games/doodle-duel/glyphs'
-import { HAZARDS, HAZARD_IDS, HazardId } from '@/lib/games/doodle-duel/hazards'
+import { HAZARDS, HAZARD_IDS, HazardId, resolveHazardPool } from '@/lib/games/doodle-duel/hazards'
 import {
   DRILL_BOT_HP,
   DRILL_MS,
@@ -162,6 +162,8 @@ export type CameraLens = 'normal' | 'ultra'
 export interface BattleSettings {
   mode: BattleMode
   hazards: boolean
+  /** Hazards switched off one by one in the lobby (a mode's only hazard still happens). */
+  hazardsOff?: HazardId[]
   useHand: boolean
   useGyro: boolean
   sound: boolean
@@ -730,7 +732,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       // Both phones build the same match from the host's point of view; the guest then turns it around.
       const host = net.role === 'host' ? net.me : net.rival
       const guest = net.role === 'host' ? net.rival : net.me
-      const hostView = createGame({ seed: net.seed, hazardsEnabled: net.hazards, pvp: true, gifts: net.role === 'host' && settings.gifts !== false }, [
+      // The host's hazard switches decide the room: the guest mirrors the host's snapshots (rules included).
+      const hostRules = net.role === 'host' ? { hazardPool: resolveHazardPool(null, settings.hazardsOff ?? []) } : undefined
+      const hostView = createGame({ seed: net.seed, hazardsEnabled: net.hazards, pvp: true, gifts: net.role === 'host' && settings.gifts !== false, rules: hostRules }, [
         { id: ME, name: host.name, avatar: host.avatar, team: 0, isBot: false },
         { id: OPP, name: guest.name, avatar: guest.avatar, team: 1, isBot: false },
       ])
@@ -746,12 +750,15 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       const dset = daily?.setup
       // Practice only: ?hazard=lion-dance makes that hazard come back again and again (to try it out).
       const forcedHazard = practice ? HAZARD_IDS.find((h) => h === new URLSearchParams(window.location.search).get('hazard')) : undefined
+      const modeRules = dset?.rules ?? settings.rules
       state = createGame(
         {
           seed: daily ? daily.seed : (Date.now() & 0x7fffffff) | 0,
           hazardsEnabled: settings.hazards || !!dset?.hazards || !!forcedHazard,
           gifts: (settings.gifts !== false || !!dset?.gifts) && !tutorial,
-          rules: forcedHazard ? { ...(dset?.rules ?? {}), hazardPool: [forcedHazard], hazardGap: 0.3 } : (dset?.rules ?? settings.rules),
+          rules: forcedHazard
+            ? { ...(dset?.rules ?? {}), hazardPool: [forcedHazard], hazardGap: 0.3 }
+            : { ...modeRules, hazardPool: resolveHazardPool(modeRules?.hazardPool, settings.hazardsOff ?? []) },
           boss: boss ? { fighterId: OPP, phases: bossRules(boss.spec) } : undefined,
         },
         [
