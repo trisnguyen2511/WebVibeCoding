@@ -4,6 +4,7 @@
 
 import type { HandLandmarker } from '@mediapipe/tasks-vision'
 import { classifyPose, HandPose, INDEX_TIP, Landmark, palmCenter, palmSize } from './hand-pose'
+import { portraitMetric } from './orientation'
 
 /** Must match the installed @mediapipe/tasks-vision version. */
 const WASM_VERSION = '1.5.0'
@@ -18,7 +19,7 @@ export interface HandFrame {
   /** All 21 landmarks (normalised video coords), for drawing the virtual hand. */
   landmarks: Landmark[] | null
   palm: Landmark | null
-  /** Wrist → middle knuckle distance (normalised); bigger = hand closer. */
+  /** Wrist → middle knuckle distance (normalised, portrait units — same upright or sideways); bigger = hand closer. */
   palmSize: number
 }
 
@@ -65,13 +66,15 @@ export class HandTracker {
     this.lastVideoTime = video.currentTime
     const result = this.landmarker.detectForVideo(video, nowMs)
     const hand = result.landmarks[0]
-    this.lastFrame = hand
+    // Pose and palm size in portrait units, so a sideways phone (rotated camera frames) reads the hand the same.
+    const metric = hand ? portraitMetric(hand, video.videoWidth, video.videoHeight) : null
+    this.lastFrame = hand && metric
       ? {
           tip: hand[INDEX_TIP],
-          pose: classifyPose(hand),
+          pose: classifyPose(metric),
           landmarks: hand.map((l) => ({ x: l.x, y: l.y, z: l.z })),
           palm: palmCenter(hand),
-          palmSize: palmSize(hand),
+          palmSize: palmSize(metric),
         }
       : NO_HAND
     return this.lastFrame

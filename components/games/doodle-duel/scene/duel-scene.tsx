@@ -10,7 +10,7 @@ import type { EffectComposer as PostComposer } from 'postprocessing'
 import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { DprConfig, clampDpr, meterFrame, newDprMeter } from '@/lib/games/doodle-duel/adaptive-dpr'
-import { DEFAULT_FOV_V } from '@/lib/games/doodle-duel/camera-model'
+import { DEFAULT_FOV_V, resizeCamera } from '@/lib/games/doodle-duel/camera-model'
 import { GloveSpec } from '@/lib/games/doodle-duel/gloves'
 import { Arena } from './arena'
 import { Bursts, Weather } from './effects'
@@ -31,8 +31,9 @@ function Driver({ rt, onTick }: DriverProps) {
   const shakeT = useRef(0)
   useFrame((_, delta) => {
     const r = rt.current
-    // Only replace the camera model when the canvas size actually changed (no per-frame object).
-    if (r.cam.width !== size.width || r.cam.height !== size.height) r.cam = { ...r.cam, width: size.width, height: size.height }
+    // Size and FOV follow the canvas (portrait ↔ landscape) before input runs, so aim matches the view.
+    // resizeCamera returns the same object when the size is unchanged (no per-frame allocation).
+    r.cam = resizeCamera(r.cam, size.width, size.height)
     const now = performance.now()
     onTick.current(Math.min(100, delta * 1000), now)
 
