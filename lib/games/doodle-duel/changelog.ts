@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 88,
+    date: '2026-12-20',
+    title: '📷 Kiểm tra camera trước khi vào trận',
+    emoji: '📷',
+    items: [
+      'Cài đặt → Điều khiển → "📷 Kiểm tra camera": xem trước camera với khung xương bàn tay, biết ngay máy có thấy tay không.',
+      'Thanh khoảng cách nhắc "lại gần / ra xa", báo khi phòng quá tối hoặc ngược sáng.',
+      'Thử 3 cử chỉ ☝️ chỉ (vẽ), ✊ nắm (xong), ✌️ chữ V (xoá) — làm đúng sẽ được tích ✓.',
+      'Đổi ống kính 1x/0.5x, độ nhạy và tay trái ngay tại đó; bấm "Xong" là tắt camera.',
+    ],
+  },
+  {
     version: 87,
     date: '2026-12-20',
     title: '✨ Tóm tắt cập nhật khi quay lại',

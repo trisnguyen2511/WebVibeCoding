@@ -85,6 +85,9 @@ const Battle = dynamic(() => import('@/components/games/doodle-duel/battle').the
   ),
 })
 
+// 📷 Kiểm tra camera: opens the camera + hand-tracking AI, so client-only and on demand.
+const CameraCheck = dynamic(() => import('@/components/games/doodle-duel/camera-check').then((m) => m.CameraCheck), { ssr: false })
+
 const SETTINGS_KEY = 'doodle-duel-settings-v2'
 
 type InputMode = 'camera' | 'touch'
@@ -354,6 +357,7 @@ export default function DoodleDuelPage() {
 
   // ── Start bar quick setup (opponent / arena / controls without scrolling) ──
   const [quick, setQuick] = useState<QuickSection | null>(null)
+  const [camCheck, setCamCheck] = useState(false)
   const closeQuick = useCallback(() => setQuick(null), [])
   // The fixed start bar grows with its chips / an error line: pad the page by its real height.
   const [startBarH, setStartBarH] = useState(152)
@@ -1395,6 +1399,16 @@ export default function DoodleDuelPage() {
               ))}
             </div>
             {s.input === 'camera' && (
+              <button
+                type="button"
+                onClick={() => setCamCheck(true)}
+                className={`flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl border border-accent/50 bg-accent/10 px-3 text-xs font-semibold text-fg transition hover:border-accent ${FOCUS}`}
+              >
+                📷 Kiểm tra camera
+                <span className="font-normal text-muted">— xem máy có thấy tay không</span>
+              </button>
+            )}
+            {s.input === 'camera' && (
               <div className="space-y-3 rounded-xl border border-border p-3">
                 <div>
                   <div className="mb-1.5 text-xs font-semibold text-fg">📷 Ống kính</div>
@@ -1706,6 +1720,20 @@ export default function DoodleDuelPage() {
           onArena={(arena) => update({ arena })}
           input={s.input}
           onInput={(input) => update({ input })}
+        />
+      )}
+      {camCheck && (
+        <CameraCheck
+          lens={s.lens}
+          cameraId={s.cameraId}
+          sensitivity={s.sensitivity}
+          leftHanded={s.leftHanded}
+          onChange={update}
+          onTouch={() => {
+            update({ input: 'touch' })
+            setCamCheck(false)
+          }}
+          onClose={() => setCamCheck(false)}
         />
       )}
     </ToolShell>
