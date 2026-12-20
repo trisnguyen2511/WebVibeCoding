@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 91,
+    date: '2026-12-20',
+    title: '🪟 Mọi bảng bật lên dùng chung một kiểu',
+    emoji: '🪟',
+    items: [
+      'Thiết lập trận, Thống kê, Có gì mới, chi tiết Kho đồ, Kiểm tra camera, Thẻ chiến binh, ảnh khoe kết quả… giờ cùng một kiểu: cùng tiêu đề, cùng nút ✕ to, nút chính luôn nằm dưới cùng.',
+      'Vuốt thanh nắm xuống để đóng bảng; Esc chỉ đóng bảng trên cùng; mở bảng chồng bảng không bị lỗi cuộn.',
+      'Bảng nào cũng có tiếng mở/đóng, giữ tiêu điểm đúng chỗ khi dùng bàn phím, và đổi màu đúng theo giao diện sáng/tối.',
+      'Hỏi lại trước khi bỏ cuộc Leo Tháp giờ là hộp thoại rõ ràng.',
+    ],
+  },
+  {
     version: 90,
     date: '2026-12-20',
     title: '⚖️ Cân bằng lại độ khó',
