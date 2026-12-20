@@ -1,9 +1,10 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Profile } from '@/lib/games/doodle-duel/achievements'
 import { PlayerCard, buildPlayerCard } from '@/lib/games/doodle-duel/player-card'
 import { RankState } from '@/lib/games/doodle-duel/rank'
-import { BACKDROP_IN, FOCUS, SHEET_IN, TAP } from './ui'
+import { Sheet } from './sheet'
+import { BTN_PRIMARY, BTN_SECONDARY, FOCUS, TAP } from './ui'
 
 const W = 1080
 const H = 1350
@@ -119,14 +120,6 @@ function drawCard(c: PlayerCard, name: string): string {
 export function PlayerCardButton({ profile, rank, onStats }: { profile: Profile; rank: RankState; onStats?: () => void }) {
   const [img, setImg] = useState<string | null>(null)
   const [name, setName] = useState('Chiến binh')
-  useEffect(() => {
-    if (!img) return
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setImg(null)
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  }, [img])
   const open = (n: string) => setImg(drawCard(buildPlayerCard(profile, rank), n.trim() || 'Chiến binh'))
   const share = async () => {
     if (!img) return
@@ -158,44 +151,45 @@ export function PlayerCardButton({ profile, rank, onStats }: { profile: Profile;
         </button>
       )}
       <button
+        type="button"
         onClick={() => open(name)}
+        aria-haspopup="dialog"
         className={`mt-2 min-h-[48px] w-full rounded-2xl border border-accent/50 bg-accent/10 py-2.5 text-[13px] font-semibold text-accent-soft transition hover:bg-accent/20 ${FOCUS} ${TAP}`}
       >
         📸 Tạo thẻ chiến binh để khoe
       </button>
       {img && (
-        <div className={`fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm ${BACKDROP_IN}`} onClick={() => setImg(null)}>
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Thẻ chiến binh"
-            className={`max-h-full w-full max-w-sm overflow-y-auto rounded-3xl border border-border bg-surface p-4 ${SHEET_IN}`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={img} alt="Thẻ chiến binh" className="w-full rounded-2xl" />
-            <label className="mt-3 block text-[11px] text-fg/70">
-              Tên trên thẻ
-              <input
-                value={name}
-                maxLength={18}
-                onChange={(e) => {
-                  setName(e.target.value)
-                  open(e.target.value)
-                }}
-                className="mt-1 min-h-[44px] w-full rounded-xl border border-border bg-background px-3 py-2 text-base text-fg outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent-soft"
-              />
-            </label>
-            <div className="mt-3 grid grid-cols-2 gap-2">
-              <button onClick={() => setImg(null)} className={`min-h-[44px] rounded-xl border border-border py-2.5 text-sm font-semibold text-fg/80 ${FOCUS} ${TAP}`}>
+        <Sheet
+          icon="📸"
+          title="Thẻ chiến binh"
+          description="Đặt tên rồi chia sẻ hoặc tải ảnh về để khoe"
+          onClose={() => setImg(null)}
+          footer={
+            <div className="grid grid-cols-2 gap-2">
+              <button type="button" onClick={() => setImg(null)} className={`${BTN_SECONDARY} ${FOCUS} ${TAP}`}>
                 Đóng
               </button>
-              <button onClick={share} className={`min-h-[44px] rounded-xl bg-accent py-2.5 text-sm font-bold text-white ${FOCUS} ${TAP}`}>
+              <button type="button" onClick={share} className={`${BTN_PRIMARY} ${FOCUS} ${TAP}`}>
                 Chia sẻ / Tải về
               </button>
             </div>
-          </div>
-        </div>
+          }
+        >
+          {/* eslint-disable-next-line @next/next/no-img-element -- a local data: URL */}
+          <img src={img} alt="Thẻ chiến binh" className="mx-auto mt-1 block h-auto max-h-[52dvh] w-auto max-w-full rounded-2xl border border-border" />
+          <label className="mt-3 block text-[11px] text-fg/70">
+            Tên trên thẻ
+            <input
+              value={name}
+              maxLength={18}
+              onChange={(e) => {
+                setName(e.target.value)
+                open(e.target.value)
+              }}
+              className="mt-1 min-h-[44px] w-full rounded-xl border border-border bg-background px-3 py-2 text-base text-fg outline-none focus:border-accent focus-visible:ring-2 focus-visible:ring-accent-soft"
+            />
+          </label>
+        </Sheet>
       )}
     </>
   )

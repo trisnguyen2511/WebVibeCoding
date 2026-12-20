@@ -19,7 +19,8 @@ import {
   perkStackTag,
   recordGain,
 } from '@/lib/games/doodle-duel/tower-ux'
-import { FOCUS, Pill, TEXT_2, TEXT_3 } from './ui'
+import { Sheet } from './sheet'
+import { BTN_PRIMARY, BTN_SECONDARY, FOCUS, Pill, TAP, TEXT_2, TEXT_3 } from './ui'
 
 const TOTAL = TOWER_FLOORS.length
 
@@ -208,14 +209,11 @@ export function PerkPick({ run, choices, onPick, onQuit }: { run: TowerRun; choi
     if (picked) onPick(picked)
   }
 
-  // Keyboard: 1/2/3 picks a card, Enter climbs, Esc backs out of "Bỏ cuộc".
+  // Keyboard: 1/2/3 picks a card, Enter climbs.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.altKey || e.ctrlKey || e.metaKey) return
-      if (e.key === 'Escape' && confirmQuit) {
-        setConfirmQuit(false)
-        return
-      }
+      // While "Bỏ cuộc?" is open its sheet owns the keys (Escape = stay).
       if (confirmQuit) return
       const n = Number(e.key)
       if (Number.isInteger(n) && n >= 1 && n <= choices.length) {
@@ -230,10 +228,6 @@ export function PerkPick({ run, choices, onPick, onQuit }: { run: TowerRun; choi
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [choices.length, confirmQuit, picked, onPick])
-
-  useEffect(() => {
-    if (confirmQuit) stayRef.current?.focus()
-  }, [confirmQuit])
 
   const onArrow = (e: ReactKeyboardEvent, i: number) => {
     if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
@@ -356,53 +350,55 @@ export function PerkPick({ run, choices, onPick, onQuit }: { run: TowerRun; choi
       </section>
 
       <div className="sticky bottom-0 z-10 -mx-4 bg-gradient-to-t from-background via-background/95 to-background/0 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-5">
-        {confirmQuit ? (
-          <div role="alertdialog" aria-labelledby="quit-title" aria-describedby="quit-desc" className="rounded-2xl border border-border bg-surface p-3">
-            <p id="quit-title" className="font-display text-sm font-bold text-fg">
-              Bỏ cuộc lượt leo này?
-            </p>
-            <p id="quit-desc" className={`mt-0.5 text-[11px] leading-snug ${TEXT_2}`}>
+        <button
+          type="button"
+          onClick={confirm}
+          disabled={!picked}
+          className={`min-h-[56px] w-full rounded-2xl px-4 text-base font-bold transition motion-reduce:transition-none ${
+            picked
+              ? 'bg-accent text-white shadow-lg shadow-accent/30 active:scale-[0.98] motion-reduce:active:scale-100'
+              : 'cursor-not-allowed border border-border bg-surface text-fg/50'
+          } ${FOCUS}`}
+        >
+          {picked ? (
+            <>
+              {PERK_BY_ID[picked].emoji} Lấy {PERK_BY_ID[picked].name} · Leo tầng <span className="font-mono">{nextN}</span>
+            </>
+          ) : (
+            'Chạm 1 lá bùa để chọn'
+          )}
+        </button>
+      </div>
+
+      {confirmQuit && (
+        <Sheet
+          role="alertdialog"
+          hideClose
+          icon="🏳️"
+          title="Bỏ cuộc lượt leo này?"
+          description={
+            <>
               Mất <span className="font-mono">{run.perks.length}</span> lá bùa và tiến độ{' '}
               <span className="font-mono">
                 {run.floor}/{TOTAL}
               </span>{' '}
               tầng. Kỷ lục vẫn được giữ.
-            </p>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <button
-                ref={stayRef}
-                type="button"
-                onClick={() => setConfirmQuit(false)}
-                className={`min-h-[44px] rounded-xl bg-accent text-sm font-bold text-white ${FOCUS}`}
-              >
+            </>
+          }
+          onClose={() => setConfirmQuit(false)}
+          initialFocus={stayRef}
+          footer={
+            <div className="grid grid-cols-2 gap-2">
+              <button ref={stayRef} type="button" onClick={() => setConfirmQuit(false)} className={`${BTN_PRIMARY} ${FOCUS} ${TAP}`}>
                 Leo tiếp
               </button>
-              <button type="button" onClick={onQuit} className={`min-h-[44px] rounded-xl border border-border text-sm font-semibold text-fg ${FOCUS}`}>
+              <button type="button" onClick={onQuit} className={`${BTN_SECONDARY} ${FOCUS} ${TAP}`}>
                 Bỏ cuộc
               </button>
             </div>
-          </div>
-        ) : (
-          <button
-            type="button"
-            onClick={confirm}
-            disabled={!picked}
-            className={`min-h-[56px] w-full rounded-2xl px-4 text-base font-bold transition motion-reduce:transition-none ${
-              picked
-                ? 'bg-accent text-white shadow-lg shadow-accent/30 active:scale-[0.98] motion-reduce:active:scale-100'
-                : 'cursor-not-allowed border border-border bg-surface text-fg/50'
-            } ${FOCUS}`}
-          >
-            {picked ? (
-              <>
-                {PERK_BY_ID[picked].emoji} Lấy {PERK_BY_ID[picked].name} · Leo tầng <span className="font-mono">{nextN}</span>
-              </>
-            ) : (
-              'Chạm 1 lá bùa để chọn'
-            )}
-          </button>
-        )}
-      </div>
+          }
+        />
+      )}
     </div>
   )
 }
