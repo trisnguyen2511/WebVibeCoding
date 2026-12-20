@@ -3852,7 +3852,7 @@ function Card({
       </span>
       <div className={`flex flex-col items-center transition-opacity ${dimmed ? 'opacity-45 grayscale-[50%]' : ''}`}>
         {ready ? (
-          <GlyphPreview glyph={w.glyph} className="h-11 w-11 [@media(max-height:500px)]:h-8 [@media(max-height:500px)]:w-8" />
+          <GlyphPreview key={w.glyph} glyph={w.glyph} className="h-11 w-11 [@media(max-height:500px)]:h-8 [@media(max-height:500px)]:w-8" />
         ) : (
           <div className="flex h-11 w-11 items-center justify-center [@media(max-height:500px)]:h-8 [@media(max-height:500px)]:w-8" aria-hidden>
             <span className="text-xl motion-safe:animate-spin">🎰</span>

@@ -3,7 +3,7 @@
 // over the middle of the screen where you draw. With reduced motion it is a
 // still picture (start dot, numbered direction arrow) instead.
 
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { GLYPHS, GlyphId, GlyphPoint } from '@/lib/games/doodle-duel/glyphs'
 import { GHOST_TRACE_MS, glyphPathD, pointAlong } from '@/lib/games/doodle-duel/onboarding'
 
@@ -30,7 +30,6 @@ function usePrefersReducedMotion(): boolean {
 
 export function GhostGlyph({ shape, label, className }: { shape: GhostShape; label: string; className?: string }) {
   const reduced = usePrefersReducedMotion()
-  const uid = useId().replace(/:/g, '')
   const pts = shape === 'flick' ? FLICK : GLYPHS[shape].points
   const d = glyphPathD(pts)
   const start = pts[0]
@@ -45,20 +44,13 @@ export function GhostGlyph({ shape, label, className }: { shape: GhostShape; lab
   return (
     <div className={`pointer-events-none flex flex-col items-center ${className ?? ''}`} role="img" aria-label={`Gợi ý: ${label}`}>
       <svg viewBox="-0.15 -0.15 1.3 1.3" className="h-[min(52vw,220px,38vh)] w-[min(52vw,220px,38vh)] overflow-visible" aria-hidden>
-        <defs>
-          <filter id={`gg-${uid}`} x="-50%" y="-50%" width="200%" height="200%">
-            <feGaussianBlur stdDeviation="0.025" result="b" />
-            <feMerge>
-              <feMergeNode in="b" />
-              <feMergeNode in="SourceGraphic" />
-            </feMerge>
-          </filter>
-        </defs>
         {/* The whole shape, faint and dashed: trace over it. */}
         <path d={d} fill="none" stroke="#FAFAFA" strokeOpacity={0.35} strokeWidth={0.05} strokeDasharray="0.04 0.05" strokeLinecap="round" strokeLinejoin="round" />
         <path d={`M${a1.x} ${a1.y} L${end.x} ${end.y} L${a2.x} ${a2.y}`} fill="none" stroke="#FAFAFA" strokeOpacity={0.45} strokeWidth={0.045} strokeLinecap="round" strokeLinejoin="round" />
         {reduced ? (
-          <g filter={`url(#gg-${uid})`}>
+          <g>
+            {/* Glow without an SVG filter (iPhone Safari drops elements whose filter it can't resolve). */}
+            <path d={d} fill="none" stroke="#A78BFA" strokeOpacity={0.22} strokeWidth={0.15} strokeLinecap="round" strokeLinejoin="round" />
             <path d={d} fill="none" stroke="#A78BFA" strokeOpacity={0.75} strokeWidth={0.06} strokeLinecap="round" strokeLinejoin="round" />
             <circle cx={mid.x} cy={mid.y} r={0.06} fill="#0F0F1A" stroke="#A78BFA" strokeWidth={0.02} />
             <text x={mid.x} y={mid.y + 0.022} textAnchor="middle" fontSize={0.065} fontWeight={700} fill="#FAFAFA">
@@ -66,8 +58,12 @@ export function GhostGlyph({ shape, label, className }: { shape: GhostShape; lab
             </text>
           </g>
         ) : (
-          <g filter={`url(#gg-${uid})`}>
-            {/* The bright part grows along the stroke, in time with the finger. */}
+          <g>
+            {/* The bright part grows along the stroke, in time with the finger (glow = a wide faint copy under it). */}
+            <path d={d} pathLength={1} fill="none" stroke="#A78BFA" strokeOpacity={0.25} strokeWidth={0.17} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 1">
+              <animate attributeName="stroke-dashoffset" values="1;0;0" keyTimes="0;0.8;1" dur={dur} repeatCount="indefinite" />
+              <animate attributeName="opacity" values="1;1;0" keyTimes="0;0.85;1" dur={dur} repeatCount="indefinite" />
+            </path>
             <path d={d} pathLength={1} fill="none" stroke="#A78BFA" strokeWidth={0.07} strokeLinecap="round" strokeLinejoin="round" strokeDasharray="1 1">
               <animate attributeName="stroke-dashoffset" values="1;0;0" keyTimes="0;0.8;1" dur={dur} repeatCount="indefinite" />
               <animate attributeName="opacity" values="1;1;0" keyTimes="0;0.85;1" dur={dur} repeatCount="indefinite" />

@@ -12,6 +12,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 113,
+    date: '2026-12-20',
+    title: '🍎 Sửa lỗi iPhone không hiện hình mẫu trên thẻ',
+    emoji: '🍎',
+    items: [
+      'Trên iPhone, một số thẻ (vd. Gương Thần, Quạt Mo, Mèo Thần Tài) không hiện hình mẫu để vẽ. Nguyên nhân: hiệu ứng phát sáng dùng bộ lọc SVG, và Safari ẩn luôn hình khi thẻ được chia lại món mới ở cùng ô. Giờ hiệu ứng phát sáng được vẽ bằng nét mờ bên dưới, không dùng bộ lọc nữa — hiện đủ trên mọi máy.',
+      'Hình gợi ý "vẽ thế nào" giữa màn hình cũng được sửa tương tự.',
+    ],
+  },
+  {
     version: 112,
     date: '2026-12-20',
     title: '🔭 Tự tìm ống góc rộng 0.6x trên Android',

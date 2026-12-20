@@ -1,4 +1,3 @@
-import { useId } from 'react'
 import { GLYPHS, GlyphId } from '@/lib/games/doodle-duel/glyphs'
 
 interface GlyphPreviewProps {
@@ -22,10 +21,15 @@ const TRACE_CSS = `
   .dd-glyph-head { animation: none; opacity: 1; }
 }`
 
-/** The shape to draw, as a glowing line with a dot marking where to start. */
+/**
+ * The shape to draw, as a glowing line with a dot marking where to start.
+ *
+ * The glow is a wide, faint copy of the line underneath — deliberately no SVG
+ * <filter>: iPhone Safari hides an element whose filter="url(#…)" it can't
+ * resolve, and a card that is re-dealt a new glyph in place (same slot) used to
+ * change the filter's id, so on iPhone those cards showed no shape at all.
+ */
 export function GlyphPreview({ glyph, className, dim = false, trace = false }: GlyphPreviewProps) {
-  // Unique per instance: the same glyph is often drawn several times on one page.
-  const filterId = `glow-${glyph}-${useId().replace(/:/g, '')}`
   const pts = GLYPHS[glyph].points
   const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(3)} ${p.y.toFixed(3)}`).join(' ')
   const start = pts[0]
@@ -37,18 +41,22 @@ export function GlyphPreview({ glyph, className, dim = false, trace = false }: G
   const a2 = { x: end.x - head * Math.cos(angle + 0.5), y: end.y - head * Math.sin(angle + 0.5) }
   return (
     <svg viewBox="-0.2 -0.2 1.4 1.4" className={className} aria-label={GLYPHS[glyph].label} role="img">
-      <defs>
-        <filter id={filterId} x="-50%" y="-50%" width="200%" height="200%">
-          <feGaussianBlur stdDeviation="0.04" result="b" />
-          <feMerge>
-            <feMergeNode in="b" />
-            <feMergeNode in="SourceGraphic" />
-          </feMerge>
-        </filter>
-      </defs>
       {trace && <style>{TRACE_CSS}</style>}
       {trace && <path d={d} fill="none" stroke="#A78BFA" strokeOpacity={0.22} strokeWidth={0.085} strokeLinecap="round" strokeLinejoin="round" />}
-      <g opacity={dim ? 0.3 : 1} filter={`url(#${filterId})`}>
+      <g opacity={dim ? 0.3 : 1}>
+        {/* Glow: wide and faint under the line. */}
+        <path
+          d={d}
+          fill="none"
+          stroke="#A78BFA"
+          strokeOpacity={0.28}
+          strokeWidth={0.2}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          pathLength={trace ? 1 : undefined}
+          className={trace ? 'dd-glyph-trace' : undefined}
+          data-glow
+        />
         <path
           d={d}
           fill="none"
