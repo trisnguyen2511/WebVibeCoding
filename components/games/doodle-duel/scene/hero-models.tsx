@@ -136,12 +136,12 @@ function RepulsorGlove() {
       </mesh>
       {/* Plate over the back of the hand */}
       <mesh position={[0, PALM_Y, 0.016]}>
-        <boxGeometry args={[0.062, 0.07, 0.008]} />
-        <Mat color="#0F766E" metal={0.6} rough={0.35} />
+        <boxGeometry args={[0.05, 0.056, 0.006]} />
+        <Mat color="#0D9488" metal={0.55} rough={0.35} />
       </mesh>
       <mesh position={[0, PALM_Y + 0.01, 0.021]}>
-        <boxGeometry args={[0.04, 0.012, 0.004]} />
-        <Mat color="#B45309" metal={0.8} rough={0.3} />
+        <boxGeometry args={[0.032, 0.008, 0.004]} />
+        <Mat color="#D97706" metal={0.8} rough={0.3} />
       </mesh>
       {/* Triangular emitter in the palm (its glow shows round the hand) */}
       <mesh position={[0, PALM_Y, -0.02]} rotation={[0, Math.PI, 0]}>
@@ -192,12 +192,12 @@ function RageFist() {
     <group>
       <mesh scale={[1.25, 1, 0.95]}>
         <dodecahedronGeometry args={[0.058, 0]} />
-        <Mat color="#57534E" rough={0.9} metal={0.05} />
+        <Mat color="#8A817C" rough={0.85} metal={0.05} />
       </mesh>
       {[-0.03, -0.01, 0.01, 0.03].map((x, i) => (
         <mesh key={x} position={[x * 1.3, 0.04 - Math.abs(x) * 0.3, -0.035]} rotation={[0.3, 0, i * 0.4]}>
           <dodecahedronGeometry args={[0.02, 0]} />
-          <Mat color="#78716C" rough={0.85} metal={0.05} />
+          <Mat color="#A8A29E" rough={0.8} metal={0.05} />
         </mesh>
       ))}
       <mesh position={[0, 0.0, 0.052]} rotation={[0, 0, 0.5]}>

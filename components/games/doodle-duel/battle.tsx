@@ -130,7 +130,7 @@ import { MusicPlayer } from '@/lib/games/doodle-duel/music-player'
 import { intensityFor } from '@/lib/games/doodle-duel/music'
 import { AIR_DRAWING_GAP_MS, AIR_MAX_DRAWING_MS, DRAWING_GAP_MS, MAX_DRAWING_MS, StrokeCollector } from '@/lib/games/doodle-duel/stroke'
 import { Vec3, add, sub, v3 } from '@/lib/games/doodle-duel/vec'
-import { CATEGORY_LABEL, HandSign, SIGN_HINT, WEAPONS, WeaponCategory, fusionOf, getWeapon } from '@/lib/games/doodle-duel/weapons'
+import { CATEGORY_LABEL, HandSign, SIGN_HINT, WEAPONS, Weapon, WeaponCategory, fusionOf, getWeapon } from '@/lib/games/doodle-duel/weapons'
 import {
   EMOTES,
   EMOTE_COOLDOWN_MS,
@@ -175,6 +175,7 @@ import {
 import { OPPONENT_ID, OpponentLook, PLAYER_ID, Runtime, createRuntime, spawnBurst, spawnImpact } from './scene/runtime'
 import { WEAPON_COLOR } from './scene/weapon-models'
 import { HERO_LIVE } from './scene/hero-models'
+import { holdFor } from '@/lib/games/doodle-duel/grip'
 import { DoubleTap, SignPenGate, SignTracker, SnapDetector, classifySign, signEngaged, signHintDue } from '@/lib/games/doodle-duel/hand-sign'
 
 const DuelScene = dynamic(() => import('./scene/duel-scene').then((m) => m.DuelScene), {
@@ -408,6 +409,12 @@ const POSE_LABEL: Record<HandPose | 'none', string> = {
   peace: '✌️',
   other: '🤙',
   none: '…',
+}
+
+/** Touch rest spot: worn gauntlets rest a little higher so the wrist device shows above the panel. */
+function restHolding(w: Weapon | null): boolean | 'worn' {
+  if (!w) return false
+  return holdFor(w).grip === 'worn' ? 'worn' : true
 }
 
 /** Could f step that way, ignoring the cooldown (the button shows that as its own ring)? */
@@ -1883,7 +1890,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     // Touch: the glove forms the item's hand sign for a moment as it fires (camera players make it themselves).
     const heldNow = getFighter(state, ME)?.held
     const heldSign = heldNow ? getWeapon(heldNow.weaponId).sign : undefined
-    if (heldSign && heldSign !== 'fist' && (a.type === 'shot' || a.type === 'blast' || a.type === 'snap')) shownSignRef.current = { sign: heldSign, until: now + (a.type === 'snap' ? 450 : 320) }
+    if (heldSign && heldSign !== 'fist' && (a.type === 'shot' || a.type === 'blast' || a.type === 'snap')) shownSignRef.current = { sign: heldSign, until: now + (a.type === 'snap' ? 650 : 500) }
     if (net?.role === 'guest') {
       // The guest's game is a mirror: actions go to the host, results come back as events.
       if (a.type === 'weak-throw') pushToast('↗️ Vung nhanh, dứt khoát về phía đối thủ để ném', 'info', 'weak')
@@ -2192,13 +2199,13 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       // the hand just rests until the camera sees the real one (on-screen buttons still work).
       touchQueueRef.current.length = 0
       gestureRef.current = { down: false, weapon: false }
-      const rest = touchRestPoint(screen.w, screen.h, quick.leftHanded, !!currentWeapon())
+      const rest = touchRestPoint(screen.w, screen.h, quick.leftHanded, restHolding(currentWeapon()))
       inputs.push({ sample: { t: now, x: rest.x, y: rest.y, depth: 0.5, engaged: false, tracked: false }, pen: { down: false, x: rest.x, y: rest.y } })
     } else if (!handFromCamera) {
       const queue = touchQueueRef.current.splice(0)
       const t = touchRef.current
       // Holding something: rest high so it shows above the panels; empty: tuck the hand low.
-      const rest = touchRestPoint(screen.w, screen.h, quick.leftHanded, !!currentWeapon())
+      const rest = touchRestPoint(screen.w, screen.h, quick.leftHanded, restHolding(currentWeapon()))
       if (!t.seen) touchRef.current = { ...t, ...rest, seen: true, lastAt: now }
       else if (!queue.length && !t.down && now - t.lastAt > 700 && currentWeapon()?.use !== 'shield') {
         // Idle: the hand drifts back down to its resting spot so it doesn't hide the opponent.
@@ -2289,6 +2296,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       HERO_LIVE.charge = w?.use === 'blast' ? lastFrame.blastCharge : 0
       // Găng Phản Lực on touch: the palm opens while it charges.
       if (!handFromCamera && w?.use === 'blast' && lastFrame.blastCharge > 0) shownSignRef.current = { sign: 'palm', until: now + 120 }
+      // Tơ Nhện Bắn Tay on touch: aiming with a finger down already shows the 🤟 sign,
+      // and the gauntlet's thumb presses on the middle finger, ready to snap (the second tap snaps).
+      if (!handFromCamera && w?.sign === 'snap' && sample.engaged) shownSignRef.current = { sign: 'snap', until: Math.max(shownSignRef.current.until, now + 120) }
+      if (!handFromCamera && w?.sign === 'spider' && sample.engaged) shownSignRef.current = { sign: 'spider', until: Math.max(shownSignRef.current.until, now + 120) }
       const shown = shownSignRef.current
       rt.handSign = w?.sign && now < shown.until && shown.sign === w.sign ? shown.sign : null
       rt.bowAnchor = w?.use === 'bow' && lastFrame.aim && sample.engaged ? screenToWorld(cam, lastFrame.aim.x, lastFrame.aim.y, handDistance(sample.depth)) : null

@@ -17,7 +17,7 @@ import {
   signEngaged,
   signHintDue,
 } from '@/lib/games/doodle-duel/hand-sign'
-import { ARM_DELAY_MS, HandAction, HandController, HandSample } from '@/lib/games/doodle-duel/interaction'
+import { ARM_DELAY_MS, HandAction, HandController, HandSample, touchRestPoint } from '@/lib/games/doodle-duel/interaction'
 import { v3 } from '@/lib/games/doodle-duel/vec'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
 
@@ -293,5 +293,17 @@ describe('hand controller — hero items', () => {
     expect(play('boomerang-shield', Array.from({ length: 12 }, () => ({ engaged: true })))).toEqual([])
     // A plain shield never flies.
     expect(play('star-shield', flick).some((a) => a.type === 'throw')).toBe(false)
+  })
+})
+
+describe('touch rest spot for worn gauntlets', () => {
+  it('rests a little higher than a held item so the wrist device clears the panel', () => {
+    for (const [w, h] of [[390, 844], [844, 390]]) {
+      const worn = touchRestPoint(w, h, false, 'worn')
+      const held = touchRestPoint(w, h, false, true)
+      expect(worn.x).toBe(held.x)
+      expect(worn.y).toBeLessThan(held.y)
+      expect(worn.y).toBeGreaterThan(h * 0.5)
+    }
   })
 })

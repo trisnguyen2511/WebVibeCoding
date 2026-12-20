@@ -434,10 +434,12 @@ export class HandController {
  * screen's HUD takes a bigger share, so a little higher still). An empty hand tucks low, out of the
  * way of the opponent.
  */
-export const TOUCH_REST = { x: 0.76, portraitY: 0.64, landscapeY: 0.62, emptyPortraitY: 0.84, emptyLandscapeY: 0.66 } as const
-export function touchRestPoint(w: number, h: number, leftHanded: boolean, holding = true): { x: number; y: number } {
+export const TOUCH_REST = { x: 0.76, portraitY: 0.64, landscapeY: 0.62, emptyPortraitY: 0.84, emptyLandscapeY: 0.66, wornLiftPortrait: 0.08, wornLiftLandscape: 0.05 } as const
+/** `holding: 'worn'` (Siêu Anh Hùng gauntlets on the wrist): a little higher still, so the wrist device clears the panel. */
+export function touchRestPoint(w: number, h: number, leftHanded: boolean, holding: boolean | 'worn' = true): { x: number; y: number } {
   const x = w * (leftHanded ? 1 - TOUCH_REST.x : TOUCH_REST.x)
   const land = w > h
-  const y = holding ? (land ? TOUCH_REST.landscapeY : TOUCH_REST.portraitY) : land ? TOUCH_REST.emptyLandscapeY : TOUCH_REST.emptyPortraitY
+  let y = holding ? (land ? TOUCH_REST.landscapeY : TOUCH_REST.portraitY) : land ? TOUCH_REST.emptyLandscapeY : TOUCH_REST.emptyPortraitY
+  if (holding === 'worn') y -= land ? TOUCH_REST.wornLiftLandscape : TOUCH_REST.wornLiftPortrait
   return { x, y: h * y }
 }
