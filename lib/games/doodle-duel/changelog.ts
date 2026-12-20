@@ -12,6 +12,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 109,
+    date: '2026-12-20',
+    title: '⚖️ Thường: bot không chờ khiên nữa',
+    emoji: '⚖️',
+    items: [
+      'Mức Thường là mức để tập: bot Thường không còn giữ đòn chờ khiên bạn tắt (chỉ Khó và Ác Mộng làm). Giơ khiên đúng lúc ở Thường dễ được đền đáp hơn.',
+    ],
+  },
+  {
     version: 108,
     date: '2026-12-20',
     title: '⏳ Báo khi bot giữ đòn chờ khiên bạn tắt',

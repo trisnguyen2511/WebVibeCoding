@@ -150,7 +150,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   },
   normal: {
     label: 'Thường', botName: 'Rô-bốt Cục Súc', look: 'robot', avatar: '🤖',
-    thinkMs: [2500, 3600], misdraw: 0.14, react: 0.55, reactDelayMs: 450, readWindUp: 0.25, waitOutShield: 0.1, aimError: 0.6, windUpMs: [650, 900],
+    thinkMs: [2500, 3600], misdraw: 0.14, react: 0.55, reactDelayMs: 450, readWindUp: 0.25, waitOutShield: 0, aimError: 0.6, windUpMs: [650, 900],
     shieldError: 0.22, handSpeed: 2.4, trackDodge: 0.25, dodge: 0.25, strafeSpeed: 1.1, quality: [0.45, 0.85], maxHp: 100, fuse: 0.35, gift: 0.45,
     style: {
       title: 'Xả đạn liên tục', use: { gun: 3, bow: 1.6, throw: 1.2 }, eatBelow: 0.45, idleShield: 0.25, prefersReflect: false,
