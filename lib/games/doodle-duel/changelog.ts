@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 70,
+    date: '2026-12-20',
+    title: '🎯 Đọc được đòn của đối thủ',
+    emoji: '🎯',
+    items: [
+      'Trước khi ném, đối thủ có vòng "lấy đà" trên đầu kèm hình món sắp tung ra — vòng chạy hết là đòn bay. Cam/đỏ là đòn đánh, xanh dương là khiên, xanh lá là đồ ăn.',
+      'Tay đối thủ kéo ra sau, món đồ phình to và rung lên, phát sáng theo màu đòn, có tiếng vút lấy đà — đủ thời gian giơ khiên hoặc né.',
+      'Bot dễ lấy đà lâu hơn (0,8–1,1 giây), bot Ác Mộng nhanh nhưng không bao giờ dưới 0,35 giây.',
+    ],
+  },
+  {
     version: 69,
     date: '2026-12-20',
     title: '😵 Bị trúng đòn nghe khác nhau theo từng vũ khí',
