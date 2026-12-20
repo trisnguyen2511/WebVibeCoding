@@ -38,6 +38,7 @@ import { TUTORIAL_DONE_KEY } from '@/lib/games/doodle-duel/tutorial'
 import { DAILY_KEY, DailyRecords, MUTATOR_BY_ID, dailyChallenge, dailySetup, dailyStreak, dateKey, parseDaily, recordDaily } from '@/lib/games/doodle-duel/daily'
 import { PerkId, TOWER_BEST_KEY, TOWER_FLOORS, TowerRun, applyPerk, clearFloor, isTowerCleared, modsFor, newRun, perkChoices, readBest } from '@/lib/games/doodle-duel/tower'
 import { OnlinePanel, useOnlineRoom } from '@/components/games/doodle-duel/online-room'
+import { arOnlyStartCheck } from '@/lib/games/doodle-duel/ar-only'
 import type { PlayerCard } from '@/lib/games/doodle-duel/netcode'
 import { CameraOption, LensChoice, openHandCamera, probeCameras } from '@/components/games/doodle-duel/camera'
 import { DIFFICULTIES, DIFFICULTY_ORDER } from '@/lib/games/doodle-duel/bot'
@@ -275,7 +276,8 @@ export default function DoodleDuelPage() {
 
   const stopStream = (stream: MediaStream | null) => stream?.getTracks().forEach((t) => t.stop())
 
-  const prepare = async (): Promise<Prepared> => {
+  /** `forceCamera`: an AR-only online room opens the camera even when the lobby is set to touch. */
+  const prepare = async (forceCamera = false): Promise<Prepared> => {
     sfx.unlock()
     setError(null)
     setStarting(true)
@@ -292,7 +294,7 @@ export default function DoodleDuelPage() {
     let mirrored = false
     let lens: LensChoice = 'normal'
     let notice: string | null = null
-    if (s.input === 'camera') {
+    if (s.input === 'camera' || forceCamera) {
       try {
         const cam = await openHandCamera({ lens: s.lens, cameraId: s.cameraId })
         stream = cam.stream
@@ -300,7 +302,11 @@ export default function DoodleDuelPage() {
         lens = cam.lens
         notice = cam.note
       } catch {
-        setError('Không mở được camera (chưa cấp quyền hoặc máy không có camera) — vào trận với chế độ cảm ứng.')
+        setError(
+          forceCamera
+            ? 'Không mở được camera (chưa cấp quyền hoặc máy không có camera) — phòng này chỉ cho vẽ bằng cam AR nên chưa vào trận được. Cấp quyền camera rồi thử lại, hoặc tắt tuỳ chọn Chỉ cam AR.'
+            : 'Không mở được camera (chưa cấp quyền hoặc máy không có camera) — vào trận với chế độ cảm ứng.'
+        )
         stream = null
       }
     }
@@ -818,18 +824,20 @@ export default function DoodleDuelPage() {
   const preparedRef = useRef<Prepared | null>(null)
   const me: PlayerCard = { name: s.name.trim() || 'Phù thuỷ', avatar: getGlove(s.glove).emoji, glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove }
   const roomRef = useRef<ReturnType<typeof useOnlineRoom>['room']>(null)
-  const netFor = (seed: number, hazards: boolean): NetSession | null => {
+  /** This phone's camera wouldn't open for an AR-only room (shown in the room's rules). */
+  const [arCamFailed, setArCamFailed] = useState(false)
+  const netFor = (seed: number, hazards: boolean, arOnly: boolean): NetSession | null => {
     const room = roomRef.current
-    return room && room.rival ? { role: room.role, link: room.link, seed, hazards, me, rival: room.rival } : null
+    return room && room.rival ? { role: room.role, link: room.link, seed, hazards, me, rival: room.rival, arOnly } : null
   }
-  const onHostStart = (seed: number, hazards: boolean) => {
+  const onHostStart = (seed: number, hazards: boolean, arOnly: boolean) => {
     // Guest: the host started (or restarted) the match.
     setSession((cur) => {
-      if (cur?.net) return { ...cur, key: Date.now(), net: { ...cur.net, seed, hazards }, settings: { ...cur.settings, hazards } }
+      if (cur?.net) return { ...cur, key: Date.now(), net: { ...cur.net, seed, hazards, arOnly }, settings: { ...cur.settings, hazards } }
       return cur
     })
     if (!sessionRef.current) {
-      const net = netFor(seed, hazards)
+      const net = netFor(seed, hazards, arOnly)
       if (net) launch(preparedRef.current ?? { stream: null, mirrored: false, lens: 'normal', notice: null, gyro: false }, net)
     }
   }
@@ -841,17 +849,46 @@ export default function DoodleDuelPage() {
   const hostStart = async () => {
     const room = onlineRoomHook.room
     if (!room?.rival) return
-    const p = await prepare()
+    const arOnly = room.arOnly
+    if (arOnly && !arOnlyStartCheck({ arOnly, rivalName: room.rival.name, rivalCaps: room.rivalCaps, rivalCam: room.rivalCam }).ok) return
+    const p = await prepare(arOnly)
+    if (arOnly && !p.stream) {
+      // AR-only and no camera here: don't start a match nobody could draw in.
+      setArCamFailed(true)
+      return
+    }
+    setArCamFailed(false)
     const seed = (Math.random() * 0x7fffffff) | 0
-    room.link.send({ t: 'start', seed, hazards: s.hazards })
-    const net = netFor(seed, s.hazards)
+    room.link.send({ t: 'start', seed, hazards: s.hazards, arOnly })
+    const net = netFor(seed, s.hazards, arOnly)
     if (net) launch(p, net)
   }
   const guestGetReady = async () => {
-    preparedRef.current = await prepare()
+    const arOnly = !!onlineRoomHook.room?.arOnly
+    const p = await prepare(arOnly)
+    if (arOnly) {
+      onlineRoomHook.sendCam(!!p.stream)
+      setArCamFailed(!p.stream)
+      // No camera, no AR-only match: stay not-ready (the host is told why).
+      if (!p.stream) return
+    }
+    preparedRef.current = p
     setGuestReady(true)
     onlineRoomHook.sendReady()
   }
+  // Guest: the host switched AR-only on — get ready again (the camera may need opening now).
+  const roomArOnly = !!onlineRoomHook.room?.arOnly
+  useEffect(() => {
+    setArCamFailed(false)
+    if (!roomArOnly) return
+    setGuestReady((was) => {
+      if (was) {
+        stopStream(preparedRef.current?.stream ?? null)
+        preparedRef.current = null
+      }
+      return false
+    })
+  }, [roomArOnly])
 
   const exit = useCallback(() => {
     setSession((cur) => {
@@ -872,7 +909,7 @@ export default function DoodleDuelPage() {
       if (cur.net) {
         // Host: a fresh match for both phones.
         const seed = (Math.random() * 0x7fffffff) | 0
-        cur.net.link.send({ t: 'start', seed, hazards: cur.net.hazards })
+        cur.net.link.send({ t: 'start', seed, hazards: cur.net.hazards, arOnly: !!cur.net.arOnly })
         return { ...cur, key: Date.now(), net: { ...cur.net, seed }, settings: { ...cur.settings, ...liveQuickRef.current } }
       }
       return { ...cur, key: Date.now(), settings: { ...cur.settings, ...liveQuickRef.current } }
@@ -1339,6 +1376,9 @@ export default function DoodleDuelPage() {
                 }}
                 ready={guestReady}
                 initialCode={roomFromUrl}
+                onArOnly={onlineRoomHook.setArOnly}
+                input={s.input}
+                camFailed={arCamFailed}
               />
             </div>
           )}
@@ -1727,7 +1767,9 @@ export default function DoodleDuelPage() {
                       : guestReady
                         ? '✅ Đã sẵn sàng — chờ chủ phòng bắt đầu'
                         : '✋ SẴN SÀNG'
-              const can = !starting && connected && (room?.role === 'host' ? room.rivalReady : !guestReady)
+              const rulesOk =
+                !room?.rival || room.role !== 'host' || arOnlyStartCheck({ arOnly: room.arOnly, rivalName: room.rival.name, rivalCaps: room.rivalCaps, rivalCam: room.rivalCam }).ok
+              const can = !starting && connected && rulesOk && (room?.role === 'host' ? room.rivalReady : !guestReady)
               return (
                 <button
                   onClick={room?.role === 'host' ? hostStart : guestGetReady}

@@ -14,7 +14,7 @@ import { DEFAULT_FOV_V, resizeCamera } from '@/lib/games/doodle-duel/camera-mode
 import { GloveSpec } from '@/lib/games/doodle-duel/gloves'
 import { Arena } from './arena'
 import { Bursts, Weather } from './effects'
-import { Opponent } from './opponent'
+import { Opponents } from './opponents'
 import { PlayerHand } from './player-hand'
 import { Projectiles } from './projectiles'
 import { releaseSharedTextures } from './readability'
@@ -143,7 +143,7 @@ export const DuelScene = memo(function DuelScene({ rt, onTick, quality, glove, a
     >
       <Driver rt={rt} onTick={onTick} />
       <Arena rt={rt} arena={arena} />
-      <Opponent rt={rt} arena={arena} />
+      <Opponents rt={rt} arena={arena} />
       <Projectiles rt={rt} arena={arena} />
       <Bursts rt={rt} />
       <Weather rt={rt} />

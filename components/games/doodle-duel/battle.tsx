@@ -21,12 +21,14 @@ import {
   createGame,
   dropHeld,
   eat,
+  enemyOf,
   fireShot,
   getFighter,
   hasStatus,
   heldWeapon,
   Fighter,
   FighterMods,
+  FighterSpec,
   MatchRules,
   START_HP,
   drawCooldownLeft,
@@ -38,6 +40,7 @@ import {
   setBeam,
   setHand,
   setIntent,
+  setTarget,
   slam,
   slash,
   step,
@@ -67,6 +70,9 @@ import {
   playerDrillDeck,
 } from '@/lib/games/doodle-duel/drill'
 import { AirPen, AirPenFrame } from '@/lib/games/doodle-duel/air-pen'
+import { AR_ONLY_BADGE, AR_ONLY_TOUCH_TOAST, arOnlyBattleNotice, inputAllowed } from '@/lib/games/doodle-duel/ar-only'
+import { TargetChip, aimTargetFor, targetChips, targetHint } from '@/lib/games/doodle-duel/targeting'
+import { DUEL_CONFIG } from '@/lib/games/doodle-duel/config'
 import type { DailySetup } from '@/lib/games/doodle-duel/daily'
 import {
   DUMMY_THROW_DELAY_MS,
@@ -204,6 +210,8 @@ export interface NetSession {
   hazards: boolean
   me: PlayerCard
   rival: PlayerCard
+  /** Room rule "📷 Chỉ vẽ bằng cam AR": screen touches never draw / swing / throw (both phones). */
+  arOnly?: boolean
 }
 
 /** One floor of a Leo Tháp climb. */
@@ -413,13 +421,26 @@ function snapshotFighter(state: GameState, id: string): HudFighter {
   }
 }
 
+/** `?foes=N` in practice: the extra dummies beyond the first (N clamped to 1–4). */
+function extraPracticeFoes(param: string | null): FighterSpec[] {
+  const n = Math.max(1, Math.min(4, Math.floor(Number(param)) || 1))
+  return Array.from({ length: n - 1 }, (_, k) => ({ id: `${OPP}${k + 2}`, name: `Bù Nhìn ${k + 2}`, avatar: '🎃', team: 1, isBot: true, maxHp: 300 }))
+}
+
+/** Who the player is attacking (the only opponent, or the chosen one among several). */
+function targetIdOf(state: GameState): string {
+  const me = getFighter(state, ME)
+  return (me && enemyOf(state, me)?.id) ?? OPP
+}
+
 function snapshot(rt: Runtime, match: Hud['match'], handPose: Hud['handPose'] = null): Hud {
   const { state } = rt
   return {
     phase: state.phase,
     countdown: Math.max(0, Math.ceil((state.countdownEndsAt - state.time) / 1000)),
     me: snapshotFighter(state, ME),
-    opp: snapshotFighter(state, OPP),
+    // Several opponents: the top bar follows the one you're attacking.
+    opp: snapshotFighter(state, targetIdOf(state)),
     hazard: state.hazard?.id ?? null,
     hazardLeft: state.hazard ? Math.max(0, state.hazard.endsAt - state.time) : 0,
     timeLeft: state.endsAt !== null && state.phase === 'fight' ? Math.max(0, state.endsAt - state.time) : null,
@@ -648,6 +669,13 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const [askedRematch, setAskedRematch] = useState(false)
   const isHost = net?.role === 'host'
   const isGuest = net?.role === 'guest'
+  /** AR-only room: only the camera hand plays (see lib/games/doodle-duel/ar-only.ts). */
+  const arOnly = !!net?.arOnly
+  /** Several opponents: the chips row (empty with one opponent). */
+  const [targets, setTargets] = useState<TargetChip[]>([])
+  const targetsKeyRef = useRef('')
+  /** A tapped target chip holds against the gyro aim until this performance.now() time. */
+  const manualTargetUntilRef = useRef(0)
 
   const [hud, setHud] = useState<Hud | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
@@ -792,6 +820,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               maxHp: Math.round((spec?.maxHp ?? 100) * (tower?.botHpMul ?? 1) * (dset?.botHpMul ?? 1)),
               mods: dset?.botMods,
             },
+          // Practice only: ?foes=3 lines up 2–4 training dummies (to try several-opponent targeting).
+          ...(practice ? extraPracticeFoes(new URLSearchParams(window.location.search).get('foes')) : []),
         ],
       )
     }
@@ -971,8 +1001,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   useEffect(() => {
     if (!camFail || !sceneLive) return
     if (camFail === 'declined') pushToast('✍️ Đang chơi bằng cảm ứng · đổi sang camera ở sảnh', 'info', 'camdeclined')
-    else if (net) pushToast(`📷 ${cameraFailureInfo(camFail).title} — trận này chơi bằng cảm ứng`, 'bad', 'camfail')
-  }, [camFail, sceneLive, pushToast, net])
+    else if (net && !arOnly) pushToast(`📷 ${cameraFailureInfo(camFail).title} — trận này chơi bằng cảm ứng`, 'bad', 'camfail')
+  }, [camFail, sceneLive, pushToast, net, arOnly])
   const dismissCamFail = useCallback(() => {
     camFailRef.current = false
     touchQueueRef.current.length = 0
@@ -1877,6 +1907,12 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     const look = settings.useGyro ? gyroRef.current.step(dt) : null
     if (look) rt.cam = { ...rt.cam, yaw: (-look.yaw * Math.PI) / 180, pitch: DEFAULT_PITCH + (look.pitch * Math.PI) / 180 }
     const cam = rt.cam
+    // Several opponents: turning the phone aims at whoever is nearest the middle of the view.
+    if (look && state.phase !== 'over') {
+      const want = aimTargetFor(state, me, { pos: cam.pos, yaw: cam.yaw }, { now, manualUntil: manualTargetUntilRef.current })
+      if (want) chooseTarget(want)
+    }
+    const aimAt = enemyOf(state, me) ?? opp
     const screen = { w: cam.width, h: cam.height }
     const lensScale = settings.lens === 'ultra' ? 0.55 : 1
     const reachGain = SENSITIVITY_GAIN[quick.sensitivity] * (settings.lens === 'ultra' ? 1.3 : 1)
@@ -1962,7 +1998,14 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         airRef.current = { pen: null, tip: null }
       }
     }
-    if (!handFromCamera) {
+    if (!handFromCamera && !inputAllowed(arOnly, 'touch')) {
+      // AR-only room: a finger on the arena never draws, swings, throws, aims or blocks —
+      // the hand just rests until the camera sees the real one (on-screen buttons still work).
+      touchQueueRef.current.length = 0
+      gestureRef.current = { down: false, weapon: false }
+      const rest = { x: screen.w * (quick.leftHanded ? 0.24 : 0.76), y: screen.h * 0.84 }
+      inputs.push({ sample: { t: now, x: rest.x, y: rest.y, depth: 0.5, engaged: false, tracked: false }, pen: { down: false, x: rest.x, y: rest.y } })
+    } else if (!handFromCamera) {
       const queue = touchQueueRef.current.splice(0)
       const t = touchRef.current
       const rest = { x: screen.w * (quick.leftHanded ? 0.24 : 0.76), y: screen.h * 0.84 }
@@ -2034,7 +2077,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
 
       // 3. Gesture controller → actions (not while a drawing is in progress).
       const ctlWeapon = pen.down || c.hasInk ? null : currentWeapon()
-      lastFrame = controllerRef.current.update(sample, { cam, weapon: ctlWeapon, target: opp.body, gravity: rtRef.current.state.rules.gravity, gift: rtRef.current.state.gift?.pos ?? null })
+      lastFrame = controllerRef.current.update(sample, { cam, weapon: ctlWeapon, target: aimAt.body, gravity: rtRef.current.state.rules.gravity, gift: rtRef.current.state.gift?.pos ?? null })
       for (const a of lastFrame.actions) applyAction(a, now)
       last = { ...input, pen }
     }
@@ -2176,6 +2219,12 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         inkActiveRef.current = ink
         setInkActive(ink)
       }
+      const chips = targetChips(state, me)
+      const chipsKey = chips.map((x) => `${x.id}:${x.selected ? 1 : 0}:${Math.round(x.hpShare * 20)}`).join('|')
+      if (chipsKey !== targetsKeyRef.current) {
+        targetsKeyRef.current = chipsKey
+        setTargets(chips)
+      }
       const foe = getFighter(state, OPP)
       if (state.phase === 'fight' && foe) sampleHp(reportRef.current, state.time - matchLogRef.current.startedAt, me.hp, foe.hp)
       if (musicRef.current?.playing && foe) musicRef.current.setIntensity(intensityFor(me.hp / me.maxHp, foe.hp / foe.maxHp))
@@ -2308,6 +2357,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     }
     const p = localPoint(e)
     const now = performance.now()
+    // AR-only room: say why the finger does nothing (the touch is dropped in the tick).
+    if (arOnly && rtRef.current.state.phase !== 'over') pushToast(AR_ONLY_TOUCH_TOAST, 'info', 'aronly')
     touchRef.current = { ...p, down: true, seen: true, lastAt: now }
     touchQueueRef.current.push({ t: now, ...p, down: true, start: true })
   }
@@ -2326,6 +2377,17 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     const t = touchRef.current
     touchRef.current = { ...t, down: false }
     touchQueueRef.current.push({ t: performance.now(), x: t.x, y: t.y, down: false })
+  }
+
+  /** Ask the engine to attack `id` (the guest also tells the host, whose game is the real one). */
+  const chooseTarget = (id: string) => {
+    if (isGuest) sendAct({ a: 'target', id })
+    setTarget(rtRef.current.state, ME, id)
+  }
+  /** Target chip tapped: pick it, and keep the gyro aim from undoing it for a moment. */
+  const pickTargetChip = (id: string) => {
+    manualTargetUntilRef.current = performance.now() + DUEL_CONFIG.targeting.manualHoldMs
+    chooseTarget(id)
   }
 
   const dropWeapon = () => {
@@ -2395,6 +2457,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const meStats = getFighter(rtRef.current.state, ME)?.stats
   const isPractice = settings.mode === 'practice'
   const usingCamera = settings.useHand && !!stream && handStatus !== 'error'
+  const arOnlyNotice = arOnlyBattleNotice({ arOnly, cameraUsable: usingCamera })
   const heldW = hud?.me.held ? getWeapon(hud.me.held.weaponId) : null
   const heldId = hud?.me.held?.weaponId
   const fusibleCard = heldId ? hud?.me.cards.find((c) => c.ready && fusionOf(heldId, c.weaponId)) : undefined
@@ -2625,7 +2688,12 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                   {handStatus === 'ready' &&
                     (hud.handPose ? `✋ ${POSE_LABEL[hud.handPose]}` : handSeen ? '✋ Mất dấu tay — đưa lại vào camera' : '✋ Đưa tay ra trước camera sau')}
                   {settings.lens === 'ultra' && <span className="font-mono text-white/70">· 0.5x</span>}
-                  {handStatus === 'error' && '✋ Không tải được AI tay — chơi bằng cảm ứng'}
+                  {handStatus === 'error' && (arOnly ? '✋ Không tải được AI tay' : '✋ Không tải được AI tay — chơi bằng cảm ứng')}
+                </span>
+              )}
+              {arOnly && (
+                <span className={`${HUD_CHIP} ${HUD_CHIP_ACCENT}`} data-ar-only-badge>
+                  {AR_ONLY_BADGE}
                 </span>
               )}
               {settings.useGyro && gyroActive && (
@@ -2639,6 +2707,31 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 </button>
               )}
             </div>
+
+            {/* Several opponents: who you're attacking (tap to switch; with the gyro on, turning the phone switches too). */}
+            {targets.length > 1 && !result && (
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5" data-target-chips>
+                <span className="text-[11px] font-semibold text-white/80 [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">{targetHint(settings.useGyro && gyroActive)}</span>
+                {targets.map((tg) => (
+                  <button
+                    key={tg.id}
+                    type="button"
+                    aria-pressed={tg.selected}
+                    aria-label={`Chọn mục tiêu ${tg.name}`}
+                    onClick={() => pickTargetChip(tg.id)}
+                    onPointerDown={(e) => e.stopPropagation()}
+                    className={`pointer-events-auto ${HUD_CHIP} ${tg.selected ? HUD_CHIP_ACCENT : HUD_CHIP_NEUTRAL} ${TAP_PAD} ${FOCUS_RING}`}
+                  >
+                    {tg.selected && <span aria-hidden>🎯</span>}
+                    <span aria-hidden>{tg.avatar}</span>
+                    <span className="max-w-[6.5rem] truncate">{tg.name}</span>
+                    <span aria-hidden className="h-1 w-8 shrink-0 overflow-hidden rounded-full bg-white/20">
+                      <span className="block h-full bg-accent-soft" style={{ width: `${Math.round(tg.hpShare * 100)}%` }} />
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
 
             {/* ── Below the bars: one column, so the tutorial card, banners and quips stack instead of overlapping
                  whatever the chip row above happens to hold (it can wrap to two lines on narrow phones). ── */}
@@ -2700,6 +2793,11 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                   </div>
                 )
               })()}
+              {arOnlyNotice && !result && (
+                <div role="alert" className={`pointer-events-auto w-full max-w-sm px-3 py-2 text-xs leading-snug ${HUD_CARD}`} onPointerDown={(e) => e.stopPropagation()}>
+                  {arOnlyNotice}
+                </div>
+              )}
               {banner && (
                 <div
                   key={banner.key}
@@ -2760,7 +2858,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               <div className="mt-4 max-w-xs rounded-2xl border border-white/10 bg-black/60 px-4 py-2.5 text-center text-sm leading-relaxed text-white/90 backdrop-blur-md [@media(max-height:500px)]:mt-2 [@media(max-height:500px)]:py-1.5 [@media(max-height:500px)]:text-xs">
                 {usingCamera
                   ? '☝️ Giơ 1 ngón để vẽ · ✊ nắm tay = xong · ✌️ hai ngón = xoá nét. Món đồ hiện trong tay — dùng như đồ thật!'
-                  : '✍️ Vẽ hình trên lá bài để triệu hồi · rồi chạm-kéo để dùng món đồ'}
+                  : arOnly
+                    ? '📷 Phòng chỉ cam AR — không vẽ bằng màn hình được'
+                    : '✍️ Vẽ hình trên lá bài để triệu hồi · rồi chạm-kéo để dùng món đồ'}
               </div>
             </div>
           )}
@@ -2910,7 +3010,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                       : 'Bấm “Bỏ” để vẽ món khác'
                   : usingCamera
                     ? '☝️ vẽ · ✋ nhấc bút · ✊ xong · ✌️ xoá nét'
-                    : '✍️ Vẽ lên màn hình'}
+                    : arOnly
+                      ? '📷 Chỉ vẽ bằng tay trước camera'
+                      : '✍️ Vẽ lên màn hình'}
               </p>
             </div>
           </div>
