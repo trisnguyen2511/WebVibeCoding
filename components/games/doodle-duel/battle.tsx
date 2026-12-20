@@ -95,6 +95,7 @@ import { MIN_DRAWING_SIZE, StrokePoint, drawingSize, recognize } from '@/lib/gam
 import { playSound, playWeapon, setMuted, setSfxVolume, sfx, vibrate } from '@/lib/games/doodle-duel/sfx'
 import { UI_SOUNDS, weaponFx } from '@/lib/games/doodle-duel/weapon-fx'
 import { hurtSound } from '@/lib/games/doodle-duel/hurt-sounds'
+import { blockedStyle, comboBonusLabel, comboSize, comboTimeLeft, drawGrade, floaterShadow, healStyle } from '@/lib/games/doodle-duel/combat-feedback'
 import { damageStyle, fizzleHint, heartbeatIntervalMs, HEARTBEAT, lowHpDanger, placeFloater, toastAllowed, type PlacedFloater } from '@/lib/games/doodle-duel/feel'
 import { MatchReport, closeHp, emptyReport, reportEvents, sampleHp } from '@/lib/games/doodle-duel/match-report'
 import { MusicPlayer } from '@/lib/games/doodle-duel/music-player'
@@ -317,6 +318,8 @@ interface HudFighter {
   held: { weaponId: string; left: number; total: number; ammo: number; charges: number } | null
   intent: { weaponId: string; progress: number } | null
   combo: number
+  /** Share (1 → 0) of the combo window left before the combo fades. */
+  comboLeft: number
   /** Drawing cooldown: ms left and its full length. */
   drawCooldown: { left: number; total: number } | null
   stun: boolean
@@ -376,6 +379,7 @@ function snapshotFighter(state: GameState, id: string): HudFighter {
       ? { weaponId: f.intent.weaponId, progress: (state.time - f.intent.startedAt) / Math.max(1, f.intent.castAt - f.intent.startedAt) }
       : null,
     combo: f.combo,
+    comboLeft: comboTimeLeft(f.combo, f.comboUntil, state.time),
     drawCooldown:
       f.drawReadyAt > state.time && f.held
         ? { left: f.drawReadyAt - state.time, total: Math.max(1, f.drawReadyAt - f.held.since) }
@@ -646,6 +650,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     setDrawArmed(on)
   }
   const [hurtKey, setHurtKey] = useState(0)
+  /** Bumps on every hit I land → the opponent's HP bar flashes (and shakes unless reduced motion). */
+  const [oppHitKey, setOppHitKey] = useState(0)
   const [result, setResult] = useState<'win' | 'lose' | null>(null)
   /** The in-match menu (⏸). Offline it also freezes the match; online the duel keeps going. */
   const [menuOpen, setMenuOpen] = useState(false)
@@ -1154,6 +1160,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               if (!rt.reducedMotion) rt.shakeUntil = now + 160
             }
             rt.oppHitAt = now
+            if (e.targetId === OPP && e.damage > 0) setOppHitKey(now)
             spawnImpact(rt, e.pos, weaponFx(e.weaponId).fx, now)
             const ds = damageStyle(e.damage, false)
             floatAt(ds.text, add(e.pos, v3(0, 0.4, 0)), ds.color, ds.size, ds.crit)
@@ -1172,7 +1179,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             vibrate(30)
             floatAt(e.free ? 'PHẨY BAY! 🍃' : e.shieldWeaponId === 'ice-wall' ? 'ĐÓNG BĂNG! 🧊' : e.shieldWeaponId === 'banh-chung' ? 'CHẶN! 🟩 Măm!' : 'CHẶN! 🛡️', add(e.pos, v3(0, 0.08, 0)), '#C4B5FD', 30)
           } else {
-            floatAt('Bị chặn!', add(e.pos, v3(0, 0.3, 0)), '#FAFAFA', 22)
+            const bs = blockedStyle()
+            floatAt(bs.text, add(e.pos, v3(0, 0.15, 0)), bs.color, bs.size)
+            floatAt('Bị đỡ!', add(e.pos, v3(0, 0.3, 0)), '#FAFAFA', 22)
           }
           break
         case 'reflected':
@@ -1187,7 +1196,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           floatAt('VA CHẠM! 💥', e.pos, '#FAFAFA', 24)
           break
         case 'miss':
-          if (e.ownerId === ME) pushToast('🎯 Trượt rồi — vung thẳng về phía đối thủ', 'bad', 'miss')
+          if (e.ownerId === ME) {
+            floatAt('Trượt!', add(oppHead, v3(0.45, 0.2, 0)), '#E4E4E7', 26)
+            pushToast('🎯 Trượt rồi — vung thẳng về phía đối thủ', 'bad', 'miss')
+          }
           break
         case 'eaten':
           playWeapon(e.weaponId, 'launch', e.fighterId === ME ? {} : { vol: 0.55 })
@@ -1197,7 +1209,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           // Small regen ticks: no sound spam.
           if (e.amount > 3) sfx.heal()
           const f = getFighter(rt.state, e.fighterId)
-          if (f) floatAt(`+${e.amount}`, e.fighterId === ME ? myFront : oppHead, '#4ADE80', 38)
+          if (f) {
+            const hs = healStyle(e.amount)
+            floatAt(hs.text, e.fighterId === ME ? myFront : oppHead, hs.color, hs.size)
+          }
           if (f && e.fighterId === OPP) spawnBurst(rt, f.body, '#4ADE80', now, { count: 20, speed: 1.2 })
           break
         }
@@ -1557,8 +1572,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     if (isPerfectDraw(res.quality)) {
       pushToast(`✨ HOÀN HẢO ${pct}% · ${weapon.emoji} ${weapon.name} · lá bài quay lại nhanh x2`, 'good')
     } else {
-      const grade = pct >= 60 ? 'Đẹp' : pct >= 35 ? 'Tạm' : 'Xấu hoắc'
-      pushToast(`${weapon.emoji} ${weapon.name} · nét ${pct}% ${grade}`, 'good')
+      const g = drawGrade(res.quality)
+      pushToast(`${weapon.emoji} ${weapon.name} · nét ${pct}% ${g.icon} ${g.label}`, 'good')
     }
   }, [handleEvents, pushToast, net, sendAct])
 
@@ -2330,13 +2345,16 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         {floaters.map((f) => (
           <span
             key={f.id}
-            className={`absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-display font-black ${f.crit ? 'animate-[dd-crit_1.1s_ease-out_forwards]' : 'animate-[dd-float_1.1s_ease-out_forwards]'}`}
+            className={`absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-display font-black tabular-nums leading-none ${
+              rtRef.current.reducedMotion ? 'animate-[dd-fade_1.1s_ease-out_forwards]' : f.crit ? 'animate-[dd-crit_1.1s_ease-out_forwards]' : 'animate-[dd-float_1.1s_ease-out_forwards]'
+            }`}
             style={{
               left: f.x,
               top: f.y,
               color: f.color,
               fontSize: f.size,
-              textShadow: f.crit ? `0 0 14px ${f.color}, 0 0 4px rgba(0,0,0,0.95), 0 3px 0 rgba(0,0,0,0.7)` : '0 0 12px rgba(0,0,0,0.9), 0 2px 0 rgba(0,0,0,0.6)',
+              // Dark outline on every label so yellow / white numbers read over any arena.
+              textShadow: floaterShadow(f.color, f.crit),
               WebkitTextStroke: f.crit ? '1px rgba(0,0,0,0.6)' : undefined,
             }}
           >
@@ -2367,7 +2385,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                   )}
                 </svg>
               </button>
-              <FighterBar f={hud.opp} phases={boss ? { at: rtRef.current.state.boss?.phase ?? 0, marks: boss.spec.phases.slice(1).map((p) => p.below), title: boss.spec.phases[rtRef.current.state.boss?.phase ?? 0]?.title ?? '' } : undefined} />
+              <FighterBar f={hud.opp} hitKey={oppHitKey} still={rtRef.current.reducedMotion} phases={boss ? { at: rtRef.current.state.boss?.phase ?? 0, marks: boss.spec.phases.slice(1).map((p) => p.below), title: boss.spec.phases[rtRef.current.state.boss?.phase ?? 0]?.title ?? '' } : undefined} />
             </div>
             {net && netStatus && (
               <div className="mt-1.5 flex justify-center">
@@ -2405,6 +2423,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               </div>
             )}
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              {hud.me.combo >= 2 && <ComboBadge combo={hud.me.combo} left={hud.me.comboLeft} still={rtRef.current.reducedMotion} />}
               {oppIntent && (
                 <span className="flex items-center gap-1.5 rounded-full border border-accent-soft/50 bg-accent/30 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md">
                   ✍️ Đang vẽ: {oppIntent.emoji} {oppIntent.name}
@@ -2655,11 +2674,11 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               </div>
               {hud.match && (
                 <div className="mt-1.5 flex justify-center">
-                  <span className="rounded-full border border-accent-soft/50 bg-black/60 px-2.5 py-0.5 text-[11px] font-semibold backdrop-blur-md">
-                    ✍️ Giống: {getWeapon(hud.me.cards[hud.match.slot].weaponId).emoji} {getWeapon(hud.me.cards[hud.match.slot].weaponId).name}{' '}
-                    <span className="font-mono text-accent-soft">{Math.round(hud.match.quality * 100)}%</span>
-                    {usingCamera && <span className="text-white/75"> · ✊ để chốt</span>}
-                  </span>
+                  <MatchChip
+                    weaponId={hud.me.cards[hud.match.slot].weaponId}
+                    quality={hud.match.quality}
+                    hint={usingCamera ? '✊ để chốt' : null}
+                  />
                 </div>
               )}
               <div
@@ -3150,6 +3169,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         @keyframes dd-shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px) rotate(-1deg)}40%{transform:translateX(7px) rotate(1deg)}60%{transform:translateX(-5px)}80%{transform:translateX(4px)}}
         @keyframes dd-float{0%{opacity:0;transform:translate(-50%,-30%) scale(0.6)}15%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-180%) scale(1)}}
         @keyframes dd-hurt{0%{opacity:1}100%{opacity:0}}
+        @keyframes dd-fade{0%{opacity:0}10%{opacity:1}70%{opacity:1}100%{opacity:0}}
+        @keyframes dd-pop{0%{transform:scale(0.6)}45%{transform:scale(1.25)}100%{transform:scale(1)}}
+        @keyframes dd-barhit{0%{opacity:0.85}100%{opacity:0}}
         @keyframes dd-crit{0%{opacity:0;transform:translate(-50%,-40%) scale(0.4) rotate(-8deg)}12%{opacity:1;transform:translate(-50%,-60%) scale(1.35) rotate(4deg)}25%{transform:translate(-50%,-70%) scale(1) rotate(0)}100%{opacity:0;transform:translate(-50%,-190%) scale(1)}}
         @keyframes dd-danger{0%,100%{opacity:0.55}15%{opacity:1}30%{opacity:0.7}45%{opacity:0.95}}
       `}</style>
@@ -3157,9 +3179,31 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   )
 }
 
-function FighterBar({ f, mine = false, phases }: { f: HudFighter; mine?: boolean; phases?: { at: number; marks: number[]; title: string } }) {
+function FighterBar({
+  f,
+  mine = false,
+  phases,
+  hitKey = 0,
+  still = false,
+}: {
+  f: HudFighter
+  mine?: boolean
+  phases?: { at: number; marks: number[]; title: string }
+  /** Changes on every hit taken → white flash (+ a small shake unless `still`). */
+  hitKey?: number
+  still?: boolean
+}) {
   const pct = Math.max(0, Math.min(100, (f.hp / f.maxHp) * 100))
   const tone = hpTone(f.hp, f.maxHp)
+  const barRef = useRef<HTMLDivElement>(null)
+  // Shake via WAAPI (not a remount) so the damage trail keeps animating underneath.
+  useEffect(() => {
+    if (!hitKey || still) return
+    barRef.current?.animate?.(
+      [{ transform: 'translateX(0)' }, { transform: 'translateX(-3px)' }, { transform: 'translateX(3px)' }, { transform: 'translateX(-2px)' }, { transform: 'translateX(0)' }],
+      { duration: 280, easing: 'ease-in-out' },
+    )
+  }, [hitKey, still])
   const fill =
     tone === 'low'
       ? 'linear-gradient(90deg,#DC2626,#F87171)'
@@ -3168,10 +3212,18 @@ function FighterBar({ f, mine = false, phases }: { f: HudFighter; mine?: boolean
         : 'linear-gradient(90deg,#A78BFA,#FAFAFA)'
   return (
     <div
-      className={`flex min-w-0 flex-1 items-center gap-2 rounded-2xl border bg-black/55 px-2.5 py-1.5 backdrop-blur-md ${tone === 'low' ? 'border-red-400/50' : 'border-white/15'}`}
+      ref={barRef}
+      className={`relative flex min-w-0 flex-1 items-center gap-2 rounded-2xl border bg-black/55 px-2.5 py-1.5 backdrop-blur-md ${tone === 'low' ? 'border-red-400/50' : 'border-white/15'}`}
       role="group"
       aria-label={`${mine ? 'Máu của bạn' : `Máu của ${f.name}`}: ${Math.ceil(f.hp)} trên ${f.maxHp}`}
     >
+      {hitKey > 0 && (
+        <span
+          key={hitKey}
+          className="pointer-events-none absolute inset-0 rounded-2xl border-2 border-white/80 bg-white/25 animate-[dd-barhit_0.35s_ease-out_forwards]"
+          aria-hidden
+        />
+      )}
       <span className="text-xl" aria-hidden>{f.avatar}</span>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
@@ -3224,6 +3276,68 @@ function FighterBar({ f, mine = false, phases }: { f: HudFighter; mine?: boolean
         )}
       </div>
     </div>
+  )
+}
+
+/** The streak you're on, with a ring that empties as the combo window runs out. */
+function ComboBadge({ combo, left, still }: { combo: number; left: number; still: boolean }) {
+  const r = 9
+  const len = 2 * Math.PI * r
+  const bonus = comboBonusLabel(combo)
+  return (
+    <span
+      role="status"
+      aria-label={`Combo ${combo}${bonus ? `, sát thương ${bonus}` : ''}`}
+      className="ml-auto flex items-center gap-1.5 rounded-full border border-orange-300/50 bg-black/65 py-0.5 pl-1 pr-2.5 backdrop-blur-md"
+    >
+      <svg viewBox="0 0 24 24" className="h-6 w-6 -rotate-90" aria-hidden>
+        <circle cx="12" cy="12" r={r} fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth="3" />
+        <circle
+          cx="12"
+          cy="12"
+          r={r}
+          fill="none"
+          stroke={left < 0.25 ? '#F87171' : '#FB923C'}
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeDasharray={len}
+          strokeDashoffset={len * (1 - left)}
+          style={{ transition: still ? undefined : 'stroke-dashoffset 0.12s linear' }}
+        />
+      </svg>
+      <span
+        key={combo}
+        className={`font-display font-black leading-none text-orange-300 ${still ? '' : 'animate-[dd-pop_0.3s_ease-out]'}`}
+        style={{ fontSize: comboSize(combo), textShadow: floaterShadow('#FB923C', false) }}
+      >
+        <span className="font-mono">x{combo}</span>
+      </span>
+      {bonus && <span className="font-mono text-[10px] font-semibold text-orange-200/90">{bonus}</span>}
+    </span>
+  )
+}
+
+/** Live guess of the drawing: what it looks like + a quality tier spelled out (not colour alone). */
+function MatchChip({ weaponId, quality, hint }: { weaponId: string; quality: number; hint: string | null }) {
+  const w = getWeapon(weaponId)
+  const g = drawGrade(quality)
+  return (
+    <span
+      className="flex items-center gap-1.5 rounded-full border bg-black/70 py-0.5 pl-2.5 pr-1 text-[11px] font-semibold backdrop-blur-md"
+      style={{ borderColor: `${g.color}80` }}
+      aria-live="polite"
+    >
+      <span>
+        ✍️ Giống: {w.emoji} {w.name}
+      </span>
+      <span className="font-mono" style={{ color: g.color }}>
+        {Math.round(quality * 100)}%
+      </span>
+      <span className="rounded-full px-1.5 py-px text-[10px] font-bold text-black" style={{ background: g.color }}>
+        {g.icon} {g.label}
+      </span>
+      {hint && <span className="pr-1.5 text-white/75">· {hint}</span>}
+    </span>
   )
 }
 
