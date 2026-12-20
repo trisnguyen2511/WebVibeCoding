@@ -105,6 +105,7 @@ import { GloveId, getGlove } from '@/lib/games/doodle-duel/gloves'
 import { depthFromPalm, landmarksToWorld, placeTemplateHand, reachOffset, videoToScreen } from '@/lib/games/doodle-duel/hand-model'
 import { HandPose, INDEX_TIP, Landmark, palmCenter } from '@/lib/games/doodle-duel/hand-pose'
 import { displayPivot, easePivotWeight } from '@/lib/games/doodle-duel/hand-size'
+import { getWindUp } from '@/lib/games/doodle-duel/telegraph'
 import type { HandFrame, HandTracker } from '@/lib/games/doodle-duel/hand-tracker'
 import { HandAction, HandController, HandSample, handDistance, touchRestPoint } from '@/lib/games/doodle-duel/interaction'
 import { MIN_DRAWING_SIZE, StrokePoint, drawingSize, recognize } from '@/lib/games/doodle-duel/recognizer'
@@ -569,6 +570,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const perfectBlockAtRef = useRef(-1)
   /** Camera mode: 0 = drawn hand shrinks around the palm, 1 = around the index tip (while drawing). */
   const camTipWeightRef = useRef(0)
+  /** heldSince of the bot weapon we already announced as "waiting out your shield". */
+  const waitToastRef = useRef(-1)
   /** Đỡ Hoàn Hảo coaching tip: read / write its small saved counter. */
   const updateShieldHint = useCallback((fn: (s: ShieldHintState) => ShieldHintState) => {
     try {
@@ -2281,7 +2284,15 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       botRef.current?.setDifficulty('hard')
       setBanner({ emoji: '⚡', text: drill.kind === 'aim' ? 'Tăng tốc! Bù nhìn đỡ nhanh hơn' : 'Tăng tốc! Bù nhìn ném nhanh hơn', key: now })
     }
-    if (botRef.current) events.push(...botRef.current.update(state, simDt))
+    if (botRef.current) {
+      events.push(...botRef.current.update(state, simDt))
+      // Bot patience: say once per weapon that it's holding its attack until your shield fades.
+      const wu = getWindUp(state, OPP)
+      if (wu?.waiting && waitToastRef.current !== wu.heldSince) {
+        waitToastRef.current = wu.heldSince
+        pushToast(`⏳ ${getFighter(state, OPP)?.name ?? 'Đối thủ'} giữ đòn, chờ khiên bạn tắt — chuẩn bị né!`, 'bad', 'wait-shield')
+      }
+    }
     if (tutorial && state.phase === 'fight') events.push(...tutorialTick(now))
     // The guest only predicts motion between snapshots; what happened comes from the host.
     if (events.length && !isGuest) handleEvents(events, now)

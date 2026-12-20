@@ -1,4 +1,5 @@
 import { BotBrain, DIFFICULTIES, SHIELD_WAIT_AFTER_MS, SHIELD_WAIT_MAX_MS, shieldFadeAt } from '@/lib/games/doodle-duel/bot'
+import { getWindUp } from '@/lib/games/doodle-duel/telegraph'
 import { COUNTDOWN_MS, GameEvent, GameState, castSpell, createGame, getFighter, step } from '@/lib/games/doodle-duel/engine'
 
 // Only defensive items time out, so a patient bot can hold its attack until your shield fades.
@@ -51,6 +52,17 @@ describe('doodle-duel bot patience (waits out your shield)', () => {
     expect(at).not.toBeNull()
     expect(at!).toBeGreaterThanOrEqual(fade!)
     expect(at!).toBeLessThanOrEqual(fade! + SHIELD_WAIT_AFTER_MS[1] + 50)
+  })
+
+  it('a waiting bot flags its wind-up so the HUD can warn you', () => {
+    DIFFICULTIES.hard.waitOutShield = 1
+    const s = game(3)
+    give(s, 'p', 'umbrella')
+    step(s, 2500)
+    give(s, 'b', 'dart')
+    const bot = new BotBrain('b', 'hard')
+    bot.update(s, 16)
+    expect(getWindUp(s, 'b')?.waiting).toBe(true)
   })
 
   it('an impatient bot throws on its normal wind-up, shield or not', () => {
