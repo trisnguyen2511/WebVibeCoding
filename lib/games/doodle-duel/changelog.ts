@@ -12,6 +12,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 87,
+    date: '2026-12-20',
+    title: '✨ Tóm tắt cập nhật khi quay lại',
+    emoji: '✨',
+    items: [
+      'Mở game sau một thời gian, bạn sẽ thấy bảng "Có gì mới từ lần trước" tóm tắt các bản cập nhật đã bỏ lỡ — chạm từng dòng để xem chi tiết, "Xem tất cả" để mở bảng Có gì mới.',
+      'Chỉ hiện một lần cho mỗi bản, không hiện với người chơi mới.',
+    ],
+  },
+  {
     version: 86,
     date: '2026-12-20',
     title: '🔥 Chuỗi ngày & quà mỗi ngày',
