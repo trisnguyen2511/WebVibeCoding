@@ -3,8 +3,8 @@
 // player cards, and tell each other when you're ready. The match itself is
 // run by <Battle net={…}>.
 
+import dynamic from 'next/dynamic'
 import { FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
-import { QRCodeSVG } from 'qrcode.react'
 import { NET_VERSION, NetMessage, PlayerCard } from '@/lib/games/doodle-duel/netcode'
 import { getGlove } from '@/lib/games/doodle-duel/gloves'
 import {
@@ -24,6 +24,12 @@ import {
 } from '@/lib/games/doodle-duel/online-room-ui'
 import { LinkRole, LinkStatus, PeerLink, SignalChannel, localSignal, makeRoomCode, normalizeRoomCode, openLink, supabaseSignal } from '@/lib/games/p2p'
 import { FOCUS, TEXT_2, TEXT_3 } from './ui'
+
+// The QR only shows once you host a room: keep the encoder out of the lobby's first load.
+const QRCodeSVG = dynamic(() => import('qrcode.react').then((m) => m.QRCodeSVG), {
+  ssr: false,
+  loading: () => <span className="block h-[112px] w-[112px]" aria-hidden />,
+})
 
 export interface OnlineRoom {
   role: LinkRole

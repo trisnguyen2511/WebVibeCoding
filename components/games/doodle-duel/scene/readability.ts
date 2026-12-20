@@ -67,3 +67,13 @@ export function softDotTexture(): THREE.CanvasTexture {
   dot = new THREE.CanvasTexture(c)
   return dot
 }
+
+/**
+ * Frees the shared textures' GPU copies when a scene unmounts. Each renderer that used a
+ * module-level texture registers a dispose listener on it, so without this every finished
+ * match's renderer (and its canvas + WebGL context) stays reachable. The texture itself
+ * stays cached and is simply re-uploaded by the next scene.
+ */
+export function releaseSharedTextures() {
+  dot?.dispose()
+}

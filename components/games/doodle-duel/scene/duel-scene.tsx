@@ -6,8 +6,10 @@ import type { ArenaId } from '@/lib/games/doodle-duel/arenas'
 
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing'
-import { useRef } from 'react'
+import type { EffectComposer as PostComposer } from 'postprocessing'
+import { memo, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { DprConfig, clampDpr, meterFrame, newDprMeter } from '@/lib/games/doodle-duel/adaptive-dpr'
 import { DEFAULT_FOV_V } from '@/lib/games/doodle-duel/camera-model'
 import { GloveSpec } from '@/lib/games/doodle-duel/gloves'
 import { Arena } from './arena'
@@ -15,6 +17,7 @@ import { Bursts, Weather } from './effects'
 import { Opponent } from './opponent'
 import { PlayerHand } from './player-hand'
 import { Projectiles } from './projectiles'
+import { releaseSharedTextures } from './readability'
 import { Runtime } from './runtime'
 
 interface DriverProps {
@@ -28,7 +31,8 @@ function Driver({ rt, onTick }: DriverProps) {
   const shakeT = useRef(0)
   useFrame((_, delta) => {
     const r = rt.current
-    r.cam = { ...r.cam, width: size.width, height: size.height }
+    // Only replace the camera model when the canvas size actually changed (no per-frame object).
+    if (r.cam.width !== size.width || r.cam.height !== size.height) r.cam = { ...r.cam, width: size.width, height: size.height }
     const now = performance.now()
     onTick.current(Math.min(100, delta * 1000), now)
 
@@ -54,6 +58,68 @@ function Driver({ rt, onTick }: DriverProps) {
   return null
 }
 
+/** DPR range per quality level (the device's own pixel ratio caps the top). */
+const DPR_RANGE: Record<'high' | 'low', [number, number]> = { high: [1, 1.75], low: [0.75, 1.25] }
+
+type ComposerRef = React.MutableRefObject<PostComposer | null>
+
+/** Drops the render resolution a notch while frames are slow, and restores it once they're fast. */
+function AdaptiveDpr({ quality, composer }: { quality: 'high' | 'low'; composer: ComposerRef }) {
+  const setDpr = useThree((s) => s.setDpr)
+  const cfg = useMemo<DprConfig>(() => {
+    const [lo, hi] = DPR_RANGE[quality]
+    const max = Math.min(hi, Math.max(lo, window.devicePixelRatio || 1))
+    return { min: Math.min(lo, max), max }
+  }, [quality])
+  const meter = useRef(newDprMeter(cfg))
+  useFrame((state, delta) => {
+    const m = meter.current
+    // A canvas resize re-applies the <Canvas dpr> range: follow it rather than fight it.
+    if (state.viewport.dpr !== m.dpr) m.dpr = clampDpr(state.viewport.dpr, cfg)
+    const before = m.dpr
+    const next = meterFrame(m, delta * 1000, cfg)
+    if (next === before) return
+    setDpr(next)
+    // The post-processing buffers are sized from the renderer's pixel ratio.
+    composer.current?.setSize(state.size.width, state.size.height)
+  })
+  return null
+}
+
+/** Bloom + vignette. Disposed with the scene: @react-three/postprocessing never disposes its
+ *  composer, and the composer's shared full-screen triangle would otherwise keep every past
+ *  match's WebGL renderer alive. */
+function PostFx({ quality, composer }: { quality: 'high' | 'low'; composer: ComposerRef }) {
+  useEffect(
+    () => () => {
+      composer.current?.dispose()
+      composer.current = null
+      // Module-level textures hold a dispose listener per renderer that used them.
+      releaseSharedTextures()
+    },
+    [composer]
+  )
+  return (
+    <EffectComposer
+      ref={(c: PostComposer | null) => {
+        if (c) composer.current = c
+      }}
+      multisampling={0}
+      enableNormalPass={false}
+      frameBufferType={THREE.UnsignedByteType}
+    >
+      <Bloom mipmapBlur intensity={quality === 'high' ? 1.1 : 0.8} luminanceThreshold={0.8} luminanceSmoothing={0.15} radius={0.65} />
+      <Vignette eskil={false} offset={0.25} darkness={0.55} />
+    </EffectComposer>
+  )
+}
+
+/** Releases module-level shared GPU resources when the scene goes away (no-fx path). */
+function SharedCleanup() {
+  useEffect(() => () => releaseSharedTextures(), [])
+  return null
+}
+
 interface DuelSceneProps {
   rt: React.MutableRefObject<Runtime>
   onTick: React.MutableRefObject<(dtMs: number, now: number) => void>
@@ -62,12 +128,15 @@ interface DuelSceneProps {
   arena: ArenaId
 }
 
-export function DuelScene({ rt, onTick, quality, glove, arena }: DuelSceneProps) {
+/** Memoised: the battle screen re-renders ~10×/s for its HUD, and every re-render here would
+ *  reconcile the whole three.js tree. All props are refs or stable values. */
+export const DuelScene = memo(function DuelScene({ rt, onTick, quality, glove, arena }: DuelSceneProps) {
   const noFx = typeof window !== 'undefined' && window.location.search.includes('nofx')
+  const composer = useRef<PostComposer | null>(null)
   return (
     <Canvas
       className="absolute inset-0"
-      dpr={quality === 'high' ? [1, 1.75] : [0.75, 1.25]}
+      dpr={DPR_RANGE[quality]}
       gl={{ antialias: false, powerPreference: 'high-performance' }}
       camera={{ fov: DEFAULT_FOV_V, near: 0.03, far: 400, position: [0, 1.6, 0] }}
     >
@@ -78,12 +147,8 @@ export function DuelScene({ rt, onTick, quality, glove, arena }: DuelSceneProps)
       <Bursts rt={rt} />
       <Weather rt={rt} />
       <PlayerHand rt={rt} glove={glove} />
-      {!noFx && (
-      <EffectComposer multisampling={0} enableNormalPass={false} frameBufferType={THREE.UnsignedByteType}>
-        <Bloom mipmapBlur intensity={quality === 'high' ? 1.1 : 0.8} luminanceThreshold={0.8} luminanceSmoothing={0.15} radius={0.65} />
-        <Vignette eskil={false} offset={0.25} darkness={0.55} />
-      </EffectComposer>
-      )}
+      <AdaptiveDpr quality={quality} composer={composer} />
+      {noFx ? <SharedCleanup /> : <PostFx quality={quality} composer={composer} />}
     </Canvas>
   )
-}
+})
