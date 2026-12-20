@@ -1,5 +1,6 @@
 'use client'
 import { DIFFICULTIES } from '@/lib/games/doodle-duel/bot'
+import { FOCUS, PANEL, ProgressBar, TEXT_2 } from './ui'
 import { RANK_LOSS, RankResult, RankState, RankedMode, rankProgress, suggestedDifficulty, winPoints } from '@/lib/games/doodle-duel/rank'
 
 interface Props {
@@ -15,30 +16,36 @@ export function RankCard({ rank, mode, onPickSuggested }: Props) {
   const sug = suggestedDifficulty(rank.points)
   const sugBot = DIFFICULTIES[sug]
   return (
-    <div className="mb-2 rounded-2xl border border-border bg-surface p-3">
+    <div className={`mb-2 ${PANEL}`}>
       <div className="flex items-center gap-3">
-        <span className="text-3xl leading-none">{p.tier.emoji}</span>
+        <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent/15 text-2xl leading-none">
+          {p.tier.emoji}
+        </span>
         <span className="min-w-0 flex-1">
-          <span className="flex items-baseline gap-2">
+          <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
             <span className="font-display text-sm font-bold text-fg">Hạng {p.tier.name}</span>
-            <span className="font-mono text-[11px] text-accent-soft">{rank.points} điểm</span>
+            <span className="font-mono text-[11px] font-semibold text-accent-soft">{rank.points} điểm</span>
             {rank.streak >= 2 && <span className="font-mono text-[10px] text-accent-soft">🔥 {rank.streak} trận thắng</span>}
           </span>
-          <span className="mt-1 block h-1.5 overflow-hidden rounded-full bg-background">
-            <span className="block h-full rounded-full bg-accent transition-all" style={{ width: `${Math.round(p.frac * 100)}%` }} />
-          </span>
-          <span className="mt-1 block font-mono text-[10px] text-muted">
+          <ProgressBar
+            value={p.frac}
+            size="md"
+            label={p.next ? `Tiến độ lên hạng ${p.next.name}` : 'Đã ở hạng cao nhất'}
+            done={!p.next}
+            className="mt-1.5"
+          />
+          <span className={`mt-1 block font-mono text-[10px] ${TEXT_2}`}>
             {p.next ? `còn ${p.toNext} điểm lên ${p.next.emoji} ${p.next.name}` : 'Đỉnh cao rồi — giữ vững phong độ!'}
             {rank.played > 0 ? ` · ${rank.won}/${rank.played} thắng` : ''}
           </span>
         </span>
       </div>
-      <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px]">
-        <span className="font-mono text-muted">
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-2 text-[11px]">
+        <span className={`font-mono ${TEXT_2}`}>
           {mode ? (
             <>
-              Đối thủ đang chọn: <span className="text-fg">thắng +{winPoints(rank.points, mode)}</span> ·{' '}
-              <span className="text-fg">thua −{Math.min(RANK_LOSS[mode], rank.points - p.tier.min)}</span>
+              Đối thủ đang chọn: <span className="font-semibold text-accent-soft">thắng +{winPoints(rank.points, mode)}</span> ·{' '}
+              <span className="font-semibold text-fg">thua −{Math.min(RANK_LOSS[mode], rank.points - p.tier.min)}</span>
             </>
           ) : (
             'Chế độ này không tính điểm hạng'
@@ -47,7 +54,7 @@ export function RankCard({ rank, mode, onPickSuggested }: Props) {
         {mode !== sug && (
           <button
             onClick={() => onPickSuggested(sug)}
-            className="min-h-[40px] rounded-full border border-accent/50 px-3 py-1 font-semibold text-accent-soft hover:bg-accent/15"
+            className={`min-h-[44px] rounded-full border border-accent/50 px-3 py-1 font-semibold text-accent-soft hover:bg-accent/15 ${FOCUS}`}
           >
             Hợp hạng: {sugBot.avatar} {sugBot.label}
           </button>
