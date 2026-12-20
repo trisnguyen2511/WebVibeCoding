@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { ToolShell } from '@/components/tool-shell'
+import { LandscapeHint } from '@/components/games/doodle-duel/landscape-hint'
 import { AchievementBoard } from '@/components/games/doodle-duel/achievement-board'
 import { PlayerCardButton } from '@/components/games/doodle-duel/player-card'
 import { GlovePicker } from '@/components/games/doodle-duel/glove-picker'
@@ -163,7 +164,8 @@ const CARD_ON = 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3
 const CARD_OFF = 'border-border bg-surface hover:border-accent/40'
 
 /** The big start button (every variant). */
-const CTA = `min-h-[52px] w-full rounded-2xl bg-accent px-3 py-3 font-display text-base font-bold leading-tight text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60 motion-reduce:active:scale-100 ${FOCUS}`
+// Phone held sideways (short landscape): the start button sits beside the chips, one slim row.
+const CTA = `min-h-[52px] w-full rounded-2xl bg-accent px-3 py-3 font-display text-base font-bold leading-tight text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60 motion-reduce:active:scale-100 [@media(orientation:landscape)_and_(max-height:500px)]:min-h-[44px] [@media(orientation:landscape)_and_(max-height:500px)]:w-[44%] [@media(orientation:landscape)_and_(max-height:500px)]:shrink-0 [@media(orientation:landscape)_and_(max-height:500px)]:py-2 [@media(orientation:landscape)_and_(max-height:500px)]:text-sm ${FOCUS}`
 
 const SENSITIVITY_LABEL: Record<HandSensitivity, string> = { low: 'Thấp', mid: 'Vừa', high: 'Cao' }
 
@@ -980,6 +982,7 @@ export default function DoodleDuelPage() {
       {/* Bottom padding = the fixed start bar's measured height (it already includes the iPhone home indicator) + air. */}
       <div {...UI_SFX_AREA} className="space-y-6" style={{ paddingBottom: `calc(${startBarH}px + 1.5rem)` }}>
         <LobbyJumpBar onJump={jumpTo} />
+        <LandscapeHint />
 
         {returning ? (
           /* Returning player: slim title bar + quick links — the first screen goes to playing. */
@@ -1646,14 +1649,14 @@ export default function DoodleDuelPage() {
         className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/90 px-3 pt-2 backdrop-blur-md"
         style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
       >
-        <div className="mx-auto max-w-4xl">
+        <div className="mx-auto max-w-4xl [@media(orientation:landscape)_and_(max-height:500px)]:flex [@media(orientation:landscape)_and_(max-height:500px)]:flex-wrap [@media(orientation:landscape)_and_(max-height:500px)]:items-center [@media(orientation:landscape)_and_(max-height:500px)]:gap-2">
           {error && (
-            <p role="alert" className="mb-2 text-center text-xs text-accent-soft">
+            <p role="alert" className="mb-2 text-center text-xs text-accent-soft [@media(orientation:landscape)_and_(max-height:500px)]:mb-0 [@media(orientation:landscape)_and_(max-height:500px)]:basis-full">
               {error}
             </p>
           )}
           {/* What the start button will use — each chip is a shortcut to change it (camera opens on tap, so say it up front). */}
-          <div className="mb-2 flex gap-1" role="group" aria-label="Thiết lập trận — chạm để đổi">
+          <div className="mb-2 flex gap-1 [@media(orientation:landscape)_and_(max-height:500px)]:mb-0 [@media(orientation:landscape)_and_(max-height:500px)]:min-w-0 [@media(orientation:landscape)_and_(max-height:500px)]:flex-1" role="group" aria-label="Thiết lập trận — chạm để đổi">
             <StartChip quick="opponent" grow={false} label={`Đổi đối thủ (đang chọn: ${playChip})`} onClick={() => setQuick('opponent')}>
               {playChip}
             </StartChip>

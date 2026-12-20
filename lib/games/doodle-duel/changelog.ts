@@ -12,6 +12,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 97,
+    date: '2026-12-20',
+    title: '🔄 Chơi màn ngang — sân đấu rộng, đẹp hơn',
+    emoji: '🔄',
+    items: [
+      'Xoay ngang điện thoại là có góc nhìn toàn cảnh: tầm nhìn ngang 90°, không méo viền, đối thủ to rõ hơn ~1,6 lần so với trước khi cầm ngang.',
+      'Xoay giữa trận cũng được: camera, bàn tay, nét vẽ và hướng ném tự khớp lại; con quay (gyro) tự căn thẳng sau khi xoay.',
+      'Cam AR cầm ngang: sửa lỗi tay bị tính to gấp ~1,8 lần (tưởng đưa tay quá gần, dễ nhận nhầm thành chụm) — giờ ngang hay dọc đều nhận như nhau.',
+      'Vuốt ném có lực như nhau dù dọc hay ngang. Sảnh màn ngang gọn: thanh "Vào trận" một hàng, thanh mục tự ẩn khi cuộn.',
+      'Gợi ý nhỏ "Xoay ngang để nhìn rộng hơn" hiện một lần trên điện thoại (bấm ✕ để ẩn hẳn). Không khoá xoay màn hình.',
+    ],
+  },
+  {
     version: 96,
     date: '2026-12-20',
     title: '⚡ Mở nhanh hơn, đánh mượt hơn',

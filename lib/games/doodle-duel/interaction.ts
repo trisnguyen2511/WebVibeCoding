@@ -7,7 +7,7 @@
 // fire on a pinch, release a pulled bow, slam on a fast downward move, etc.
 // Pure logic (no DOM, no three.js) so every gesture is unit-testable.
 
-import { CameraModel, metresPerPixel, screenRay, screenToWorld, worldToScreen } from './camera-model'
+import { CameraModel, gestureSpan, metresPerPixel, screenRay, screenToWorld, worldToScreen } from './camera-model'
 import { DUEL_CONFIG } from './config'
 import { aimVelocity } from './engine'
 import { Vec3, add, scale, sub, v3 } from './vec'
@@ -228,6 +228,9 @@ export class HandController {
     }
 
     const { vx, vy } = this.screenVelocity()
+    // Swing speeds are measured against the portrait-shaped span, so a flick is
+    // just as strong with the phone held sideways (see gestureSpan).
+    const span = gestureSpan(cam)
     const tgt = worldToScreen(cam, target)
     const targetZ = target.z
 
@@ -245,7 +248,7 @@ export class HandController {
         // Swing up (towards the opponent): it flies at the swing's fastest moment —
         // when the hand starts slowing down, or when you let go, whichever comes first.
         const rv = this.recentVelocity()
-        const up = -rv.vy / cam.height
+        const up = -rv.vy / span.h
         const peak = this.trackSwing(s, up, rv.vx, rv.vy)
         const strong = peak && peak.speed >= C.throw.minFlickSpeed
         const slowing = strong && peak && up < peak.raw * C.throw.releaseSlowdown
@@ -267,7 +270,7 @@ export class HandController {
             const g = worldToScreen(cam, ctx.gift)
             const tG = peak.vy < 0 ? Math.max(0, (g.y - peak.y) / peak.vy) : 0
             const missG = peak.x + peak.vx * tG - g.x
-            if (Math.abs(missG) < Math.abs(missPx) && Math.abs(missG) < cam.width * C.throw.giftAimShare) {
+            if (Math.abs(missG) < Math.abs(missPx) && Math.abs(missG) < span.w * C.throw.giftAimShare) {
               aimPoint = add(ctx.gift, v3(missG * metresPerPixel(cam, Math.max(1, g.depth)) * (1 - C.throw.aimAssist), 0, 0))
             }
           }
@@ -309,7 +312,7 @@ export class HandController {
       case 'slam': {
         if (this.fired) break
         const rv = this.recentVelocity()
-        const peak = this.trackSwing(s, rv.vy / cam.height, rv.vx, rv.vy)
+        const peak = this.trackSwing(s, rv.vy / span.h, rv.vx, rv.vy)
         if (peak && peak.speed >= C.slam.minSpeed) {
           this.fired = true
           frame.actions.push({ type: 'slam', laneX: pointAtTargetDepth(cam, peak.x, tgt.y, targetZ).x })
@@ -319,7 +322,7 @@ export class HandController {
       case 'slash': {
         if (this.fired || !weapon.projectile) break
         const rv = this.recentVelocity()
-        const peak = this.trackSwing(s, Math.abs(rv.vx) / cam.width, rv.vx, rv.vy)
+        const peak = this.trackSwing(s, Math.abs(rv.vx) / span.w, rv.vx, rv.vy)
         if (peak && peak.speed >= C.slash.minSpeed) {
           this.fired = true
           const base = pointAtTargetDepth(cam, s.x, tgt.y, targetZ)
