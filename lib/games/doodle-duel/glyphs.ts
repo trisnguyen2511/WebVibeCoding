@@ -31,6 +31,8 @@ export interface Glyph {
   label: string
   /** One continuous stroke — the order is the suggested drawing direction. */
   points: GlyphPoint[]
+  /** Other shapes that also count as this glyph (e.g. a spiral wound the other way). */
+  alternates?: GlyphPoint[][]
 }
 
 function poly(...pts: [number, number][]): GlyphPoint[] {
@@ -101,7 +103,8 @@ export const GLYPHS: Record<GlyphId, Glyph> = {
     label: 'Chữ S',
     points: [...arc(0.5, 0.25, 0.25, -30, -270, 20), ...arc(0.5, 0.75, 0.25, -90, 150, 20).slice(1)],
   },
-  spiral: { id: 'spiral', label: 'Xoắn ốc', points: spiral() },
+  // Left- or right-handed, a spiral may be wound either way: its mirror image counts too.
+  spiral: { id: 'spiral', label: 'Xoắn ốc', points: spiral(), alternates: [spiral().map((p) => ({ x: 1 - p.x, y: p.y }))] },
   star: { id: 'star', label: 'Ngôi sao', points: star() },
   heart: { id: 'heart', label: 'Trái tim', points: heart() },
   infinity: { id: 'infinity', label: 'Vô cực ∞', points: infinity() },
