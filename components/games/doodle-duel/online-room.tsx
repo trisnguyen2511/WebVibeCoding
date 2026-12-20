@@ -5,7 +5,8 @@
 
 import dynamic from 'next/dynamic'
 import { FormEvent, useCallback, useEffect, useId, useRef, useState } from 'react'
-import { NET_VERSION, NetMessage, PlayerCard } from '@/lib/games/doodle-duel/netcode'
+import { NET_CAPS, NET_VERSION, NetCap, NetMessage, PlayerCard } from '@/lib/games/doodle-duel/netcode'
+import { AR_ONLY_BADGE, AR_ONLY_DESC, AR_ONLY_LABEL, InputSource, arOnlyPlayerStatus, arOnlyStartCheck, readArOnly, readCaps } from '@/lib/games/doodle-duel/ar-only'
 import { getGlove } from '@/lib/games/doodle-duel/gloves'
 import {
   PhaseTone,
@@ -50,6 +51,12 @@ export interface OnlineRoom {
   openedAt: number
   /** Open the same room again (same role + code) — the retry button. */
   reopen: () => void
+  /** Room rule (host decides, guest mirrors): both players may only draw with the camera. */
+  arOnly: boolean
+  /** What the rival's build understands (null until their hello; [] = an older build). */
+  rivalCaps: NetCap[] | null
+  /** Guest told us whether their camera opened (null = not yet / not needed). */
+  rivalCam: boolean | null
 }
 
 const isLocalNet = () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('net') === 'local'
@@ -94,7 +101,7 @@ export function onlineAvailable(): boolean {
 }
 
 /** One room at a time. `onStart` fires on the guest when the host starts a match (also for rematches). */
-export function useOnlineRoom(me: PlayerCard, onStart: (seed: number, hazards: boolean) => void) {
+export function useOnlineRoom(me: PlayerCard, onStart: (seed: number, hazards: boolean, arOnly: boolean) => void) {
   const [room, setRoom] = useState<OnlineRoom | null>(null)
   const roomRef = useRef<OnlineRoom | null>(null)
   roomRef.current = room
@@ -104,6 +111,8 @@ export function useOnlineRoom(me: PlayerCard, onStart: (seed: number, hazards: b
   startRef.current = onStart
   /** Guest pressed "ready" — say it again if we reconnect to the host. */
   const meReadyRef = useRef(false)
+  /** Host: the room's AR-only rule (kept across reopening the room). */
+  const arOnlyRef = useRef(false)
 
   const open = useCallback((role: LinkRole, code: string) => {
     roomRef.current?.link.close()
@@ -119,11 +128,12 @@ export function useOnlineRoom(me: PlayerCard, onStart: (seed: number, hazards: b
     })
     const l = openLink<NetMessage>(role, signal)
     link = l
-    const sayHello = () => l.send({ t: 'hello', v: NET_VERSION, player: meRef.current })
+    const sayHello = () => l.send({ t: 'hello', v: NET_VERSION, player: meRef.current, caps: NET_CAPS })
+    const sayRules = () => l.send({ t: 'rules', arOnly: arOnlyRef.current })
     l.onStatus((st) => {
       patch({ status: st })
       if (st === 'open' || st === 'relay') sayHello()
-      if (st === 'closed') patch({ rival: null, rivalReady: false })
+      if (st === 'closed') patch({ rival: null, rivalReady: false, rivalCaps: null, rivalCam: null })
     })
     l.onMessage((m) => {
       if (m.t === 'hello') {
@@ -137,10 +147,24 @@ export function useOnlineRoom(me: PlayerCard, onStart: (seed: number, hazards: b
             window.setTimeout(sayHello, 0) // make sure they got ours too
             if (role === 'guest' && meReadyRef.current) window.setTimeout(() => l.send({ t: 'ready' }), 0)
           }
-          return { ...r, rival: m.player, hadRival: true, error: null, versionMismatch: false }
+          return { ...r, rival: m.player, hadRival: true, error: null, versionMismatch: false, rivalCaps: readCaps(m.caps) }
         })
+        // Host: (re)tell the guest the room's rules every time they say hello.
+        if (role === 'host') window.setTimeout(sayRules, 0)
       } else if (m.t === 'ready') patch({ rivalReady: true })
-      else if (m.t === 'start') startRef.current(m.seed, m.hazards)
+      else if (m.t === 'rules') {
+        if (role !== 'guest') return
+        const on = readArOnly(m.arOnly)
+        setRoom((r) => {
+          if (!r || r.link !== l || r.arOnly === on) return r
+          // Switched on: everyone gets ready again (the guest may need to open the camera now).
+          if (on) meReadyRef.current = false
+          return { ...r, arOnly: on }
+        })
+      } else if (m.t === 'cam') {
+        if (role !== 'host') return
+        patch(m.ok === true ? { rivalCam: true } : { rivalCam: false, rivalReady: false })
+      } else if (m.t === 'start') startRef.current(m.seed, m.hazards, readArOnly(m.arOnly))
       else if (m.t === 'leave') patch({ rivalReady: false })
     })
     setRoom({
@@ -158,10 +182,16 @@ export function useOnlineRoom(me: PlayerCard, onStart: (seed: number, hazards: b
       versionMismatch: false,
       openedAt: Date.now(),
       reopen: () => open(role, code),
+      arOnly: role === 'host' ? arOnlyRef.current : false,
+      rivalCaps: null,
+      rivalCam: null,
     })
   }, [])
 
-  const create = useCallback(() => open('host', makeRoomCode()), [open])
+  const create = useCallback(() => {
+    arOnlyRef.current = false
+    open('host', makeRoomCode())
+  }, [open])
   const join = useCallback(
     (input: string): boolean => {
       const code = normalizeRoomCode(cleanRoomInput(input))
@@ -181,6 +211,18 @@ export function useOnlineRoom(me: PlayerCard, onStart: (seed: number, hazards: b
     meReadyRef.current = true
     roomRef.current?.link.send({ t: 'ready' })
   }, [])
+  /** Host: switch the AR-only rule (switching it on asks the guest to get ready again). */
+  const setArOnly = useCallback((on: boolean) => {
+    const r = roomRef.current
+    if (!r || r.role !== 'host' || arOnlyRef.current === on) return
+    arOnlyRef.current = on
+    setRoom((cur) => (cur && cur.link === r.link ? { ...cur, arOnly: on, ...(on ? { rivalReady: false, rivalCam: null } : {}) } : cur))
+    r.link.send({ t: 'rules', arOnly: on })
+  }, [])
+  /** Guest: tell the host whether the camera opened (AR-only rooms). */
+  const sendCam = useCallback((ok: boolean) => {
+    roomRef.current?.link.send({ t: 'cam', ok })
+  }, [])
   /** After a match: the guest must say "ready" again. */
   const resetReady = useCallback(() => {
     meReadyRef.current = false
@@ -190,7 +232,7 @@ export function useOnlineRoom(me: PlayerCard, onStart: (seed: number, hazards: b
   // Close the link when leaving the page.
   useEffect(() => () => roomRef.current?.link.close(), [])
 
-  return { room, create, join, leave, sendReady, resetReady }
+  return { room, create, join, leave, sendReady, resetReady, setArOnly, sendCam }
 }
 
 // ── small helpers ─────────────────────────────────────────────
@@ -298,6 +340,61 @@ function PlayerRow({ player, you, tag, ready }: { player: PlayerCard | null; you
   )
 }
 
+/** Luật phòng: the host's switches (the guest sees them read-only, before the match). */
+function RoomRules({ room, host, input, camFailed, onArOnly }: { room: OnlineRoom; host: boolean; input: InputSource; camFailed: boolean; onArOnly?: (on: boolean) => void }) {
+  const on = room.arOnly
+  const mine = arOnlyPlayerStatus({ arOnly: on, input, cameraFailed: camFailed })
+  const rivalName = room.rival?.name || 'Bạn kia'
+  const start = host ? arOnlyStartCheck({ arOnly: on, rivalName, rivalCaps: room.rivalCaps, rivalCam: room.rivalCam }) : null
+  return (
+    <div className={`mt-3 rounded-xl border p-3 ${on ? 'border-accent/60 bg-accent/[0.06]' : 'border-border bg-background/60'}`} data-room-rules>
+      <div className="flex items-center justify-between gap-2">
+        <span className={`text-[11px] font-semibold uppercase tracking-wider ${TEXT_2}`}>Luật phòng</span>
+        {!host && <span className={`text-[10px] ${TEXT_3}`}>Chủ phòng chọn</span>}
+      </div>
+      {host ? (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={on}
+          onClick={() => onArOnly?.(!on)}
+          className={`mt-1.5 flex min-h-[44px] w-full items-center gap-3 rounded-lg text-left ${FOCUS}`}
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-fg">{AR_ONLY_LABEL}</span>
+            <span className={`block text-[11px] leading-snug ${TEXT_2}`}>{AR_ONLY_DESC}</span>
+          </span>
+          <span aria-hidden className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? 'bg-accent' : 'bg-overlay/15'}`}>
+            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-0.5'}`} />
+          </span>
+        </button>
+      ) : (
+        <div className="mt-1.5 flex min-h-[44px] items-center gap-3">
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-semibold text-fg">{AR_ONLY_LABEL}</span>
+            <span className={`block text-[11px] leading-snug ${TEXT_2}`}>{on ? AR_ONLY_DESC : 'Tắt — vẽ bằng camera hay cảm ứng đều được.'}</span>
+          </span>
+          <span className={`shrink-0 rounded-full px-2 py-1 text-[10px] font-bold ${on ? 'bg-accent text-white' : `bg-overlay/[0.07] ${TEXT_2}`}`}>{on ? 'BẬT' : 'TẮT'}</span>
+        </div>
+      )}
+      {on && (
+        <p className="mt-2 inline-flex items-center gap-1 rounded-full bg-accent/20 px-2 py-0.5 text-[10px] font-bold text-accent-soft">{AR_ONLY_BADGE}</p>
+      )}
+      {mine.message && (
+        <p role={mine.status === 'camera-failed' ? 'alert' : undefined} className={`mt-2 text-[11px] leading-snug ${mine.status === 'camera-failed' ? 'text-red-400' : TEXT_2}`}>
+          {mine.status === 'camera-failed' ? '⛔ ' : '📷 '}
+          {mine.message}
+        </p>
+      )}
+      {start && !start.ok && start.reason && (
+        <p role="alert" className="mt-2 text-[11px] leading-snug text-red-400">
+          ⚠️ {start.reason}
+        </p>
+      )}
+    </div>
+  )
+}
+
 // ── the panel ─────────────────────────────────────────────────
 
 export function OnlinePanel({
@@ -309,6 +406,9 @@ export function OnlinePanel({
   onLeave,
   ready,
   initialCode,
+  onArOnly,
+  input = 'camera',
+  camFailed = false,
 }: {
   room: OnlineRoom | null
   me: PlayerCard
@@ -319,6 +419,12 @@ export function OnlinePanel({
   /** Guest: already pressed "ready". */
   ready: boolean
   initialCode: string | null
+  /** Host: switch the room's "📷 Chỉ vẽ bằng cam AR" rule. */
+  onArOnly?: (on: boolean) => void
+  /** How this player plays when the room doesn't force anything. */
+  input?: InputSource
+  /** This phone's camera wouldn't open for an AR-only match. */
+  camFailed?: boolean
 }) {
   const [code, setCode] = useState(() => cleanRoomInput(initialCode ?? ''))
   const [tried, setTried] = useState(false)
@@ -613,6 +719,8 @@ export function OnlinePanel({
         </div>
         <PlayerRow player={room.rival} you={false} tag={host ? 'guest' : 'host'} ready={room.rivalReady} />
       </div>
+
+      <RoomRules room={room} host={host} input={input} camFailed={camFailed} onArOnly={onArOnly} />
 
       <button
         type="button"

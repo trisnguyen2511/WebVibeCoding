@@ -675,7 +675,8 @@ function AirGlyph({ glyph, color, progressRef }: { glyph: keyof typeof GLYPHS; c
   )
 }
 
-export function Opponent({ rt, arena = 'rooftop' }: { rt: React.MutableRefObject<Runtime>; arena?: ArenaId }) {
+/** One opponent. `fighterId` picks which (several opponents = one of these each). */
+export function Opponent({ rt, arena = 'rooftop', fighterId = OPPONENT_ID }: { rt: React.MutableRefObject<Runtime>; arena?: ArenaId; fighterId?: string }) {
   const body = useRef<THREE.Group>(null)
   const handR = useRef<THREE.Group>(null)
   const handL = useRef<THREE.Group>(null)
@@ -709,7 +710,7 @@ export function Opponent({ rt, arena = 'rooftop' }: { rt: React.MutableRefObject
 
   useFrame(({ clock }) => {
     const { state } = rt.current
-    const f = getFighter(state, OPPONENT_ID)
+    const f = getFighter(state, fighterId)
     if (!f) return
     const t = clock.elapsedTime
     const alive = f.hp > 0
@@ -720,7 +721,7 @@ export function Opponent({ rt, arena = 'rooftop' }: { rt: React.MutableRefObject
 
     const bob = alive ? Math.sin(t * 2.2) * 0.06 : 0
     const still = rt.current.reducedMotion
-    const wind = alive && f.held ? getWindUp(state, OPPONENT_ID) : null
+    const wind = alive && f.held ? getWindUp(state, fighterId) : null
     const wp = wind ? windUpProgress(wind, state.time) : 0
     // Ease-out so the pull-back is clear early, then holds until the release snaps it forward.
     const pull = wind ? 1 - (1 - wp) * (1 - wp) : 0
@@ -841,7 +842,7 @@ export function Opponent({ rt, arena = 'rooftop' }: { rt: React.MutableRefObject
           <meshBasicMaterial ref={flash} color="#ff4d4d" transparent opacity={0} depthWrite={false} toneMapped={false} />
         </mesh>
         {/* Stun / chill / soaked / stink / spicy / haste / regen, for exactly as long as they last */}
-        <StatusFx rt={rt} fighterId={OPPONENT_ID} />
+        <StatusFx rt={rt} fighterId={fighterId} />
         </group>
       </group>
 
@@ -865,7 +866,7 @@ export function Opponent({ rt, arena = 'rooftop' }: { rt: React.MutableRefObject
       </group>
 
       <group ref={glyphGroup}>{glyph && intent && <AirGlyph key={glyph} glyph={glyph} color={glyphColor(intent)} progressRef={progressRef} />}</group>
-      <WindUpTell rt={rt} fighterId={OPPONENT_ID} height={isBoss ? 3.05 : 2.65} />
+      <WindUpTell rt={rt} fighterId={fighterId} height={isBoss ? 3.05 : 2.65} />
     </group>
   )
 }

@@ -32,6 +32,7 @@ import {
   setBodyX,
   setHand,
   setIntent,
+  setTarget,
   slam,
   slash,
   summon,
@@ -39,6 +40,7 @@ import {
   Projectile,
 } from './engine'
 import { HAZARDS } from './hazards'
+import { botPickTarget } from './targeting'
 import { RELEASE_DELAY_MS, WindUp, getWindUp, setWindUp, threatTone } from './telegraph'
 import { Vec3, add, len, scale, sub, v3 } from './vec'
 import { BAD_STATUSES, UseMode, Weapon, fusionOf, getWeapon } from './weapons'
@@ -612,6 +614,9 @@ export class BotBrain {
       return []
     }
     const events: GameEvent[] = []
+    // Several opponents: the bot picks its own target (one opponent: nothing to pick).
+    const pick = botPickTarget(state, bot)
+    if (pick) events.push(...setTarget(state, bot.id, pick))
     const threats = this.threats(state, bot)
     this.strafe(state, bot, dtMs, threats)
 

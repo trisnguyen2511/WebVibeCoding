@@ -18,6 +18,7 @@ import {
   setBeam,
   setHand,
   setIntent,
+  setTarget,
   slam,
   slash,
   summon,
@@ -54,6 +55,7 @@ export function mirrorState(s: GameState): GameState {
       hand: mirrorPoint(f.hand),
       handVel: mirrorDir(f.handVel),
       held: f.held ? { ...f.held, beamOrigin: mirrorPoint(f.held.beamOrigin), beamDir: mirrorDir(f.held.beamDir) } : null,
+      ...(f.targetId ? { targetId: swapId(f.targetId) } : {}),
     }))
     .reverse()
   c.projectiles = c.projectiles.map((p) => ({
@@ -97,6 +99,8 @@ export type NetAction =
   | { a: 'summon' }
   | { a: 'drop' }
   | { a: 'intent'; weaponId: string | null }
+  /** Several opponents: who I'm attacking (a fighter id in MY view). */
+  | { a: 'target'; id: string }
 
 export interface PlayerCard {
   name: string
@@ -104,9 +108,22 @@ export interface PlayerCard {
   glove: string
 }
 
+/**
+ * Optional features a build understands, announced in `hello`. Older builds send
+ * none — the room can then tell "this rival can't apply that rule" instead of
+ * bumping NET_VERSION and refusing them outright.
+ */
+export type NetCap = 'ar-only'
+export const NET_CAPS: NetCap[] = ['ar-only']
+
 export type NetMessage =
-  | { t: 'hello'; v: number; player: PlayerCard }
-  | { t: 'start'; seed: number; hazards: boolean }
+  | { t: 'hello'; v: number; player: PlayerCard; caps?: NetCap[] }
+  /** `arOnly` (host's room rule): both phones may only draw with the camera. Missing = off (older host). */
+  | { t: 'start'; seed: number; hazards: boolean; arOnly?: boolean }
+  /** Host → guest, in the lobby: the room's rules changed (sent on connect and on every change). */
+  | { t: 'rules'; arOnly: boolean }
+  /** Guest → host, in the lobby: whether my camera opened (AR-only rooms need it). */
+  | { t: 'cam'; ok: boolean }
   | { t: 'snap'; state: GameState }
   | { t: 'events'; events: GameEvent[] }
   | { t: 'act'; action: NetAction }
@@ -156,6 +173,8 @@ export function mirrorAction(x: NetAction): NetAction {
       return { ...x, velocities: x.velocities.map(mirrorDir) }
     case 'beam':
       return { ...x, origin: mirrorPoint(x.origin), dir: mirrorDir(x.dir) }
+    case 'target':
+      return { ...x, id: swapId(x.id) }
     default:
       return x
   }
@@ -188,6 +207,8 @@ export function applyNetAction(state: GameState, id: string, x: NetAction): Game
     case 'drop':
       dropHeld(state, id)
       return []
+    case 'target':
+      return setTarget(state, id, x.id)
     case 'intent': {
       const f = getFighter(state, id)
       if (!f) return []
@@ -195,6 +216,9 @@ export function applyNetAction(state: GameState, id: string, x: NetAction): Game
       else if (f.intent?.weaponId !== x.weaponId) setIntent(state, id, { weaponId: x.weaponId, startedAt: state.time, castAt: state.time + REMOTE_INTENT_MS })
       return []
     }
+    default:
+      // A newer peer may send actions this build doesn't know: ignore them instead of crashing.
+      return []
   }
 }
 

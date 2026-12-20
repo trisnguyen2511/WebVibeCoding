@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 99,
+    date: '2026-12-20',
+    title: '📷 Phòng "Chỉ vẽ bằng cam AR" + xoay để chọn mục tiêu',
+    emoji: '📷',
+    items: [
+      'Đấu online: chủ phòng bật "📷 Chỉ vẽ bằng cam AR" trong mục Luật phòng — cả hai chỉ được vẽ, ném, đỡ bằng tay thật trước camera, chạm/vuốt màn hình không tính. Khách thấy rõ luật trước khi Sẵn sàng.',
+      'Ai đang chọn Cảm ứng sẽ được mở camera khi bấm Sẵn sàng; không mở được camera thì có hướng dẫn và chủ phòng được báo để tắt luật. Các nút (tạm dừng, né, Bỏ…) vẫn bấm bình thường.',
+      'Khi có nhiều đối thủ: xoay máy để nhắm — đối thủ gần giữa tầm nhìn nhất là mục tiêu, có mũi tên và vòng sáng trên đầu. Không dùng con quay thì chạm tên đối thủ để chọn.',
+      'Đánh với một đối thủ vẫn y như cũ. Bản game cũ hơn vẫn vào phòng được (chỉ không dùng được luật mới).',
+    ],
+  },
+  {
     version: 98,
     date: '2026-12-20',
     title: '🛡️ Khiên đáng dùng: Đỡ Hoàn Hảo',

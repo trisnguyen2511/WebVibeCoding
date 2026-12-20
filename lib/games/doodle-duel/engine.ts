@@ -142,6 +142,12 @@ export interface Fighter {
   mods: FighterMods
   /** × deal weight per weapon id for this fighter only (bosses); stacks on match rules. */
   deck?: Record<string, number> | null
+  /**
+   * Who this fighter is attacking when there are several opponents (set with
+   * `setTarget`: the player's aim, a bot's own rule). Missing / dead / an ally
+   * → the nearest living opponent (see `enemyOf`).
+   */
+  targetId?: string | null
 }
 
 export type ProjectileKind = 'missile' | 'ground'
@@ -317,6 +323,7 @@ export type GameEvent =
   | { type: 'ko'; fighterId: string }
   | { type: 'time-up' }
   | { type: 'game-over'; winnerTeam: number | null }
+  | { type: 'target'; fighterId: string; targetId: string }
 
 export interface FighterSpec {
   id: string
@@ -409,9 +416,11 @@ export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameS
   specs.forEach((spec, i) => {
     const maxHp = spec.maxHp ?? START_HP
     const isPlayerSide = i === 0
+    // Several opponents stand side by side across the far end (one opponent: dead centre, as always).
+    const lineupX = isPlayerSide ? 0 : (i - 1 - (specs.length - 2) / 2) * W.lineupSpacing
     const body = isPlayerSide
       ? v3(W.playerHead.x, W.playerHead.y, W.playerHead.z)
-      : v3(0, opts.pvp ? W.playerHead.y : W.opponentBodyY, -W.arenaLength)
+      : v3(lineupX, opts.pvp ? W.playerHead.y : W.opponentBodyY, -W.arenaLength)
     const forwardZ = isPlayerSide ? -1 : 1
     const { mods, hp, ...rest } = spec
     const fighter: Fighter = {
@@ -524,8 +533,52 @@ export function isSlotReady(state: GameState, slot: CardSlot): boolean {
   return slot.readyAt <= state.time
 }
 
+/** A fighter `f` may attack: alive and on another team. */
+export function isValidTarget(f: Fighter, o: Fighter | undefined): o is Fighter {
+  return !!o && o.id !== f.id && o.team !== f.team && isAlive(o)
+}
+
+/**
+ * Who `f` attacks: its chosen `targetId` when that is still a living opponent,
+ * otherwise the nearest living opponent (first in line on a tie). With one
+ * opponent this is simply that opponent.
+ */
 export function enemyOf(state: GameState, f: Fighter): Fighter | undefined {
-  return state.fighters.find((o) => o.team !== f.team && isAlive(o))
+  const picked = f.targetId ? getFighter(state, f.targetId) : undefined
+  if (isValidTarget(f, picked)) return picked
+  let best: Fighter | undefined
+  let bestD = Infinity
+  for (const o of state.fighters) {
+    if (!isValidTarget(f, o)) continue
+    const d = Math.hypot(o.body.x - f.body.x, o.body.y - f.body.y, o.body.z - f.body.z)
+    if (d < bestD - 1e-9) {
+      best = o
+      bestD = d
+    }
+  }
+  return best
+}
+
+/** Every living opponent of `f`, in line-up order. */
+export function opponentsOf(state: GameState, f: Fighter): Fighter[] {
+  return state.fighters.filter((o) => isValidTarget(f, o))
+}
+
+/**
+ * Choose who `fighterId` attacks (explicit action: the player's aim / a tap on a
+ * target chip, a bot's pick, the guest's choice online). Rejected (no change, no
+ * event) unless `targetId` is a living opponent. `null` clears the choice.
+ */
+export function setTarget(state: GameState, fighterId: string, targetId: string | null): GameEvent[] {
+  const f = getFighter(state, fighterId)
+  if (!f) return []
+  if (targetId === null) {
+    f.targetId = null
+    return []
+  }
+  if (!isValidTarget(f, getFighter(state, targetId)) || f.targetId === targetId) return []
+  f.targetId = targetId
+  return [{ type: 'target', fighterId, targetId }]
 }
 
 export function heldWeapon(f: Fighter): Weapon | null {

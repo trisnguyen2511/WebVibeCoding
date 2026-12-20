@@ -56,6 +56,8 @@ export const DUEL_CONFIG = {
     opponentHitRadius: 0.7,
     /** Multiplayer: both players are humans holding phones — same, fairer target size. */
     pvpHitRadius: 0.55,
+    /** Several opponents: metres between neighbours in the line-up at the far end. */
+    lineupSpacing: 2.4,
     /** How far the opponent can strafe left/right. */
     opponentStrafe: 2.4,
     groundY: 0.12,
@@ -217,5 +219,16 @@ export const DUEL_CONFIG = {
     edgeQuality: 0.3,
     /** best/second distance in the hand above which it is too ambiguous to pick. */
     rejectRatio: 0.9,
+  },
+
+  /**
+   * Several opponents: you attack the one nearest the middle of your view.
+   * Turning the camera (gyro look-around) changes target, with hysteresis.
+   */
+  targeting: {
+    /** A new opponent must sit this many degrees closer to the view's centre than the current one to take over. */
+    switchMarginDeg: 6,
+    /** After tapping a target chip, the aim leaves that choice alone for this long (ms). */
+    manualHoldMs: 2500,
   },
 } as const
