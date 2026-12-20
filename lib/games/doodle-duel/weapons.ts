@@ -169,7 +169,7 @@ export const WEAPONS: Weapon[] = [
   {
     id: 'mam-tom', name: 'Bom Mắm Tôm', emoji: '🦐', glyph: 'bolt', category: 'attack', use: 'throw', weight: 5,
     howTo: 'Bom to, dễ trúng — nổ là đối thủ thối inh, vẽ chậm hẳn',
-    projectile: { damage: 8, speed: 12, gravity: 0.45, radius: 0.36, onHit: { id: 'stink', durationMs: 7000 } },
+    projectile: { damage: 11, speed: 12, gravity: 0.45, radius: 0.36, onHit: { id: 'stink', durationMs: 7000 } },
   },
   {
     id: 'chicken', name: 'Con Gà Hên Xui', emoji: '🐔', glyph: 'star', category: 'attack', use: 'throw', weight: 5,
