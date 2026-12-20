@@ -66,7 +66,15 @@ export function BossCards({ records, picked, onPick, nightmare, onNightmare }: P
         })}
       </div>
       {picked && (
-        <div className="mt-2 flex items-center gap-2 rounded-xl border border-border bg-background/60 p-2.5">
+        // The whole row is the switch — the little pill alone is too small to hit on a phone.
+        <button
+          type="button"
+          role="switch"
+          aria-checked={canNm && nightmare}
+          disabled={!canNm}
+          onClick={() => onNightmare(!nightmare)}
+          className="mt-2 flex min-h-[48px] w-full items-center gap-2 rounded-xl border border-border bg-background/60 p-2.5 text-left transition hover:border-accent/40 disabled:cursor-not-allowed disabled:hover:border-border"
+        >
           <span className={`text-2xl ${canNm ? '' : 'opacity-40 grayscale'}`}>😈</span>
           <span className="min-w-0 flex-1">
             <span className="block text-xs font-semibold text-fg">Chế độ Ác Mộng</span>
@@ -76,17 +84,10 @@ export function BossCards({ records, picked, onPick, nightmare, onNightmare }: P
                 : `Hạ ${BOSS_BY_ID[picked].name} một lần để mở`}
             </span>
           </span>
-          <button
-            role="switch"
-            aria-checked={canNm && nightmare}
-            aria-label="Chế độ Ác Mộng"
-            disabled={!canNm}
-            onClick={() => onNightmare(!nightmare)}
-            className={`relative h-6 w-11 shrink-0 rounded-full transition disabled:opacity-40 ${canNm && nightmare ? 'bg-accent' : 'bg-border'}`}
-          >
+          <span aria-hidden className={`relative h-6 w-11 shrink-0 rounded-full transition ${canNm ? '' : 'opacity-40'} ${canNm && nightmare ? 'bg-accent' : 'bg-border'}`}>
             <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${canNm && nightmare ? 'left-[22px]' : 'left-0.5'}`} />
-          </button>
-        </div>
+          </span>
+        </button>
       )}
     </div>
   )

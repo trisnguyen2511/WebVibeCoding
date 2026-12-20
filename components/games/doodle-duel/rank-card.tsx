@@ -47,7 +47,7 @@ export function RankCard({ rank, mode, onPickSuggested }: Props) {
         {mode !== sug && (
           <button
             onClick={() => onPickSuggested(sug)}
-            className="rounded-full border border-accent/50 px-2.5 py-1 font-semibold text-accent-soft hover:bg-accent/15"
+            className="min-h-[40px] rounded-full border border-accent/50 px-3 py-1 font-semibold text-accent-soft hover:bg-accent/15"
           >
             Hợp hạng: {sugBot.avatar} {sugBot.label}
           </button>

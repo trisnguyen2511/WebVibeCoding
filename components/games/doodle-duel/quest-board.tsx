@@ -87,7 +87,7 @@ export function QuestBoard({ state }: { state: QuestState }) {
       </p>
       {state.history.length > 0 && (
         <div className="mt-2 border-t border-border pt-2">
-          <button onClick={() => setShowHistory((v) => !v)} className="flex w-full items-center justify-between text-left" aria-expanded={showHistory}>
+          <button onClick={() => setShowHistory((v) => !v)} className="flex min-h-[40px] w-full items-center justify-between text-left" aria-expanded={showHistory}>
             <span className="text-xs font-semibold text-fg">🕘 Lịch sử {state.history.length} trận gần đây</span>
             <span className="font-mono text-[10px] text-muted">
               {stats.played > 0 && `${stats.wins}/${stats.played} thắng · ${Math.round(stats.winRate * 100)}% `}
