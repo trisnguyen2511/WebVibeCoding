@@ -253,6 +253,7 @@ export type UiCue =
   | 'countdownGo'
   | 'win'
   | 'lose'
+  | 'draw'
   | 'gift'
   | 'zap'
   | 'chicken'
@@ -260,7 +261,7 @@ export type UiCue =
   | 'whoosh'
 
 /** Pitched, musical cues: played without random pitch jitter so they stay in tune. */
-export const TUNED_CUES: readonly UiCue[] = ['heal', 'countdownTick', 'countdownGo', 'win', 'lose', 'gift']
+export const TUNED_CUES: readonly UiCue[] = ['heal', 'countdownTick', 'countdownGo', 'win', 'lose', 'draw', 'gift']
 
 // Note names used by the fanfares (Hz).
 const G4 = 392
@@ -344,6 +345,14 @@ export const UI_CUES: Record<UiCue, Sound> = {
     brass(277.18, 0.3, 0.12, 0.64, 267),
     brass(261.63, 0.52, 0.13, 0.96, 220),
     n('triangle', 130.81, 0.5, 0.08, { at: 0.96, to: 110 })
+  ),
+  // Draw: two even stabs and an open fifth that neither rises nor sinks — "bất phân thắng bại".
+  draw: join(
+    brass(G4, 0.16, 0.12, 0),
+    brass(G4, 0.16, 0.12, 0.2),
+    brass(C5, 0.7, 0.11, 0.42),
+    brass(G5, 0.7, 0.09, 0.42),
+    n('sine', 130.81, 0.6, 0.16, { at: 0.42 })
   ),
   // A gift appears: sleigh-bell sparkle.
   gift: join(
