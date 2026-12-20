@@ -356,9 +356,13 @@ export function openLink<T>(role: LinkRole, signal: SignalChannel): PeerLink<T> 
     outbox = []
   }, RELAY_FLUSH_MS)
 
-  void signal.ready().then(() => {
-    if (role === 'guest' && !closed) signal.send('hello', { from: myId })
-  })
+  // A failed signalling connect is reported by the transport (watchdog / status); don't leave it unhandled here.
+  void signal
+    .ready()
+    .then(() => {
+      if (role === 'guest' && !closed) signal.send('hello', { from: myId })
+    })
+    .catch(() => undefined)
 
   return {
     role,

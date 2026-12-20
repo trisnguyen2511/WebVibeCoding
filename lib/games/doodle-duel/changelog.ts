@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 96,
+    date: '2026-12-20',
+    title: '⚡ Mở nhanh hơn, đánh mượt hơn',
+    emoji: '⚡',
+    items: [
+      'Sảnh tải nhẹ hơn ~1/3 (303 → 203 kB): bảng tin, thống kê, luyện bùa, Leo Tháp và phần đấu online chỉ tải khi bạn mở.',
+      'Sửa lỗi rò bộ nhớ: trước đây mỗi lần "Chơi lại" lại giữ thêm một khung 3D cũ, chơi lâu sẽ nặng dần — giờ không còn.',
+      'Trong trận giảm gần một nửa việc vẽ lại không cần thiết; máy yếu tự hạ độ phân giải khi giật rồi nâng lại khi mượt.',
+    ],
+  },
+  {
     version: 95,
     date: '2026-12-20',
     title: '✋ Tự chỉnh cỡ bàn tay — mặc định nhỏ gọn hơn',
