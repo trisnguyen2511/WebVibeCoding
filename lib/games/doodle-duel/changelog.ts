@@ -12,6 +12,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 80,
+    date: '2026-12-20',
+    title: '💥 Số sát thương & combo dễ đọc hơn',
+    emoji: '💥',
+    items: [
+      'Số sát thương có viền tối, đọc rõ trên mọi sân; đòn càng mạnh số càng to, hồi máu màu xanh có dấu "+".',
+      'Đòn bị đỡ hiện "🛡 0 · Bị đỡ!", ném trượt hiện "Trượt!" ngay cạnh đối thủ.',
+      'Huy hiệu combo ở góc trên (vd x2 +20%) với vòng đếm thời gian còn lại trước khi combo tắt — chuyển đỏ khi sắp hết.',
+      'Độ giống hình bùa chia 4 mức có chữ và biểu tượng: Hoàn hảo / Tốt / Tạm / Hỏng.',
+      'Thanh máu đối thủ loé sáng và rung nhẹ mỗi khi trúng đòn (tắt rung nếu bạn chọn giảm chuyển động).',
+    ],
+  },
+  {
     version: 79,
     date: '2026-12-20',
     title: '🧤 Tủ găng mới: xem thử trước khi đeo',
