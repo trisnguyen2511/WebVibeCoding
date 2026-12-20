@@ -17,7 +17,8 @@ export interface CameraModel {
 }
 
 export const DEFAULT_CAMERA_POS: Vec3 = { x: 0, y: 1.6, z: 0 }
-export const DEFAULT_FOV_V = 62
+/** Wide enough that the arena feels open and the opponent sits further back. */
+export const DEFAULT_FOV_V = 72
 export const DEFAULT_PITCH = -0.07
 
 export function makeCamera(width: number, height: number, yaw = 0, pitch = DEFAULT_PITCH): CameraModel {
