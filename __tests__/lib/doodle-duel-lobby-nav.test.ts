@@ -4,7 +4,12 @@ import {
   LOBBY_SECTIONS,
   activeSection,
   collapsibleFor,
+  edgeFades,
+  isReturningPlayer,
   parseOpenState,
+  playChipLabel,
+  playKind,
+  winRateLabel,
   sectionAnchor,
 } from '@/lib/games/doodle-duel/lobby-nav'
 
@@ -73,5 +78,62 @@ describe('doodle-duel lobby navigation', () => {
     expect(collapsibleFor('achievements')).toBe('achievements')
     expect(collapsibleFor('play')).toBeNull()
     expect(collapsibleFor('settings')).toBeNull()
+  })
+})
+
+describe('doodle-duel lobby first screen & start bar', () => {
+  it('treats tutorial graduates and anyone with a match as returning players', () => {
+    expect(isReturningPlayer(0, false)).toBe(false)
+    expect(isReturningPlayer(0, true)).toBe(true)
+    expect(isReturningPlayer(3, false)).toBe(true)
+  })
+
+  it('formats the win rate, clamped and with a dash before the first match', () => {
+    expect(winRateLabel(0, 0)).toBe('—')
+    expect(winRateLabel(31, 52)).toBe('60%')
+    expect(winRateLabel(5, 5)).toBe('100%')
+    expect(winRateLabel(9, 5)).toBe('100%')
+    expect(winRateLabel(-1, 5)).toBe('0%')
+    expect(winRateLabel(1, Number.NaN)).toBe('—')
+  })
+
+  it('fades only the edges that still hide chips', () => {
+    expect(edgeFades(0, 300, 300)).toEqual({ left: false, right: false })
+    expect(edgeFades(0, 700, 390)).toEqual({ left: false, right: true })
+    expect(edgeFades(150, 700, 390)).toEqual({ left: true, right: true })
+    expect(edgeFades(310, 700, 390)).toEqual({ left: true, right: false })
+    expect(edgeFades(307, 700, 390)).toEqual({ left: true, right: false })
+  })
+
+  it('names what the start button will launch with the same precedence as the button', () => {
+    const none = { online: false, boss: false, daily: false, drill: false as const, rush: false, tower: false }
+    expect(playKind(none)).toBe('duel')
+    expect(playKind({ ...none, tower: true })).toBe('tower')
+    expect(playKind({ ...none, tower: true, rush: true })).toBe('rush')
+    expect(playKind({ ...none, rush: true, drill: 'aim' })).toBe('drill-aim')
+    expect(playKind({ ...none, drill: 'shield', daily: true })).toBe('daily')
+    expect(playKind({ ...none, daily: true, boss: true })).toBe('boss')
+    expect(playKind({ ...none, online: true, boss: true, tower: true })).toBe('online')
+    expect(playKind({ ...none, online: true, daily: true })).toBe('daily')
+  })
+
+  it('labels the play chip with the bot for a normal duel', () => {
+    expect(playChipLabel('duel', { avatar: '🤖', label: 'Thường' })).toBe('🤖 Thường')
+    expect(playChipLabel('tower', { avatar: '🤖', label: 'Thường' })).toBe('🗼 Leo tháp')
+    expect(playChipLabel('online', { avatar: '🤖', label: 'Thường' })).toBe('👥 Bạn bè')
+  })
+})
+
+describe('doodle-duel jump bar at the bottom of the page', () => {
+  it('lights the lowest on-screen section once the page cannot scroll further', () => {
+    const boxes = [
+      { id: 'settings' as const, top: -900, bottom: -300 },
+      { id: 'codex' as const, top: -200, bottom: 60 },
+      { id: 'achievements' as const, top: 420, bottom: 640 },
+    ]
+    expect(activeSection(boxes, 140)).toBe('codex')
+    expect(activeSection(boxes, 140, { viewportH: 844 })).toBe('achievements')
+    // Nothing on screen: fall back to the reading-line rule.
+    expect(activeSection([{ id: 'codex', top: -500, bottom: -10 }], 140, { viewportH: 844 })).toBe('codex')
   })
 })

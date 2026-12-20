@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { playWeapon, sfx } from '@/lib/games/doodle-duel/sfx'
 import { weaponFx } from '@/lib/games/doodle-duel/weapon-fx'
 import { previewDuration, previewSchedule } from '@/lib/games/doodle-duel/sound-preview'
+import { FOCUS } from './ui'
 
 /** Only one codex preview plays at a time — starting another stops the previous one. */
 let stopActive: (() => void) | null = null
@@ -48,11 +49,12 @@ export function WeaponSoundButton({ weaponId, name, enabled }: { weaponId: strin
       type="button"
       onClick={play}
       disabled={!enabled}
-      aria-label={enabled ? `Nghe âm thanh ${name}` : 'Âm thanh đang tắt'}
+      aria-label={enabled ? `Nghe âm thanh ${name}` : `Âm thanh đang tắt — bật trong cài đặt để nghe ${name}`}
+      aria-pressed={enabled ? playing : undefined}
       title={enabled ? 'Nghe tiếng niệm → phóng → trúng đích' : 'Bật 🔊 Âm thanh trong cài đặt để nghe'}
-      className={`mt-1 inline-flex min-h-[40px] items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+      className={`mt-1 inline-flex min-h-[44px] items-center gap-1 rounded-lg border px-3 py-1 text-[11px] font-semibold transition ${FOCUS} ${
         !enabled
-          ? 'cursor-not-allowed border-border text-muted'
+          ? 'cursor-not-allowed border-dashed border-border text-fg/50'
           : playing
             ? 'border-accent bg-accent/20 text-fg'
             : 'border-border text-accent-soft hover:border-accent/40'

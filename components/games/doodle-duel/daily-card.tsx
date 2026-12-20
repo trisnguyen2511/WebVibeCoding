@@ -1,6 +1,7 @@
 'use client'
 import { DIFFICULTIES } from '@/lib/games/doodle-duel/bot'
 import { DailyChallenge, DailyRecord, MUTATOR_BY_ID } from '@/lib/games/doodle-duel/daily'
+import { FOCUS, Pill, ROW, TEXT_2, TEXT_3 } from './ui'
 
 interface Props {
   challenge: DailyChallenge
@@ -16,45 +17,49 @@ export function DailyCard({ challenge, record, streak, active, onSelect }: Props
   return (
     <button
       onClick={onSelect}
-      className={`mt-2 w-full rounded-2xl border p-3 text-left transition-all ${
+      aria-pressed={active}
+      className={`mt-2 w-full rounded-2xl border p-3.5 text-left transition-all ${FOCUS} ${
         active ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
       }`}
     >
-      <div className="flex items-center gap-3">
-        <span className="text-3xl">📅</span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-xs font-semibold text-fg">
-            Thử Thách Hôm Nay <span className="font-mono text-[10px] text-muted">{challenge.key}</span>
-          </span>
-          <span className={`block text-[11px] ${active ? 'text-accent-soft' : 'text-muted'}`}>
-            {bot.avatar} {bot.botName} · {bot.label}
-          </span>
+      <div className="flex items-center gap-2">
+        <span aria-hidden className="text-lg leading-none">
+          📅
         </span>
-        <span className="shrink-0 text-right">
-          {record?.won ? (
-            <span className="block rounded-full bg-accent px-2 py-0.5 font-mono text-[9px] font-bold text-white">✓ ĐÃ THẮNG</span>
-          ) : (
-            <span className="block rounded-full border border-accent/50 px-2 py-0.5 font-mono text-[9px] font-bold text-accent-soft">MỚI MỖI NGÀY</span>
-          )}
-          {streak > 0 && <span className="mt-1 block font-mono text-[10px] text-accent-soft">🔥 chuỗi {streak} ngày</span>}
+        <span className="min-w-0 flex-1 truncate font-display text-sm font-semibold text-fg">Thử Thách Hôm Nay</span>
+        {record?.won ? <Pill tone="solid">✓ ĐÃ THẮNG</Pill> : <Pill tone="outline">MỚI MỖI NGÀY</Pill>}
+      </div>
+      <div className="mt-2 flex items-center gap-2.5">
+        <span aria-hidden className="text-3xl leading-none">
+          {bot.avatar}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-[13px] font-semibold text-fg">{bot.botName}</span>
+          <span className={`block text-[11px] ${active ? 'text-accent-soft' : TEXT_2}`}>Đối thủ: {bot.label}</span>
+        </span>
+        <span className="shrink-0 text-right font-mono text-[10px]">
+          <span className={`block ${TEXT_3}`}>{challenge.key}</span>
+          {streak > 0 && <span className="block text-accent-soft">🔥 {streak} ngày</span>}
         </span>
       </div>
-      <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+      <div className="mt-2.5 grid gap-1.5 sm:grid-cols-2">
         {challenge.mutators.map((id) => {
           const m = MUTATOR_BY_ID[id]
           return (
-            <div key={id} className="flex items-start gap-2 rounded-xl border border-border bg-background/60 px-2 py-1.5">
-              <span className="text-lg leading-none">{m.emoji}</span>
+            <div key={id} className={`flex items-start gap-2 px-2.5 py-2 ${ROW}`}>
+              <span aria-hidden className="text-lg leading-none">
+                {m.emoji}
+              </span>
               <span className="min-w-0">
                 <span className="block text-[11px] font-semibold text-fg">{m.name}</span>
-                <span className="block text-[10px] leading-snug text-muted">{m.desc}</span>
+                <span className={`block text-[11px] leading-snug ${TEXT_2}`}>{m.desc}</span>
               </span>
             </div>
           )
         })}
       </div>
       {record && (
-        <div className="mt-1.5 font-mono text-[10px] text-muted">
+        <div className={`mt-2 font-mono text-[10px] ${TEXT_2}`}>
           {record.tries} lượt thử{record.bestMs !== null ? ` · thắng nhanh nhất ${(record.bestMs / 1000).toFixed(1)}s` : ''}
         </div>
       )}

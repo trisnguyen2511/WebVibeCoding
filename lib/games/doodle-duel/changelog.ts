@@ -12,6 +12,21 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 71,
+    date: '2026-12-20',
+    title: '✨ Sảnh mới gọn và dễ dùng hơn',
+    emoji: '✨',
+    items: [
+      'Người chơi cũ thấy ô tiêu đề gọn (số trận, % thắng, combo cao nhất) thay cho đoạn giới thiệu dài; người mới vẫn có hướng dẫn đầy đủ.',
+      'Các nút nhỏ phía trên nút VÀO TRẬN bấm được: đổi đối thủ, sân, cách điều khiển ngay trong bảng "Thiết lập trận" — khỏi phải cuộn.',
+      'Thanh nhảy mục có viền mờ báo còn mục bị khuất, mục đang xem tự cuộn vào giữa.',
+      'Cài đặt chia nhóm Điều khiển / Âm thanh / Trong trận, công tắc to dễ bấm.',
+      'Nhiệm vụ, thành tựu, trùm, Có gì mới, Luyện Vẽ dùng chung một kiểu thẻ: thanh tiến độ rõ, sao ★★☆, trạng thái xong / đang làm / chưa làm khác nhau rõ.',
+      'Trùm hiện 3 giai đoạn bằng nhãn: ✓ đã phá / gục ở đây / chưa tới. Sửa lỗi số tiến độ thành tựu bị cắt mất.',
+      'Chữ phụ sáng hơn, nút to ít nhất 44px, có viền khi dùng bàn phím.',
+    ],
+  },
+  {
     version: 70,
     date: '2026-12-20',
     title: '🎯 Đọc được đòn của đối thủ',
