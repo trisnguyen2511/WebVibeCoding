@@ -2,7 +2,7 @@
 // "📤 Khoe kết quả": draws the 1080×1350 result card on an offscreen canvas, then hands it to
 // the share sheet (Zalo / Messenger…) or, where files can't be shared, shows a preview to save.
 
-import { KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   Measure,
@@ -19,6 +19,8 @@ import {
   shareFileName,
   shareMessage,
 } from '@/lib/games/doodle-duel/share-card'
+import { Sheet } from './sheet'
+import { BTN_PRIMARY, BTN_SECONDARY, FOCUS, TAP } from './ui'
 
 const C = {
   bg: '#08080E',
@@ -482,31 +484,7 @@ export function ShareResultButton({ getData, className = '' }: { getData: () => 
 }
 
 function ShareSheet({ preview, onClose, say }: { preview: Preview; onClose: () => void; say: (t: string) => void }) {
-  const ref = useRef<HTMLDivElement>(null)
   const firstRef = useRef<HTMLButtonElement>(null)
-  useEffect(() => {
-    firstRef.current?.focus({ preventScroll: true })
-  }, [])
-  const onKey = (e: KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === 'Escape') {
-      e.stopPropagation()
-      onClose()
-      return
-    }
-    if (e.key !== 'Tab' || !ref.current) return
-    // Keep Tab inside the sheet.
-    const els = Array.from(ref.current.querySelectorAll<HTMLElement>('button:not([disabled]), a[href]'))
-    if (!els.length) return
-    const first = els[0]
-    const last = els[els.length - 1]
-    if (e.shiftKey && document.activeElement === first) {
-      e.preventDefault()
-      last.focus()
-    } else if (!e.shiftKey && document.activeElement === last) {
-      e.preventDefault()
-      first.focus()
-    }
-  }
   const download = () => {
     const a = document.createElement('a')
     a.href = preview.src
@@ -526,57 +504,31 @@ function ShareSheet({ preview, onClose, say }: { preview: Preview; onClose: () =
   }
   const word = outcomeWord(preview.data.outcome)
   return (
-    <div
-      className="fixed inset-0 z-[70] flex items-end justify-center bg-black/80 backdrop-blur-sm sm:items-center"
-      style={{ padding: 'max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left))' }}
-      onPointerDown={(e) => {
-        e.stopPropagation()
-        if (e.target === e.currentTarget) onClose()
-      }}
-      onKeyDown={onKey}
-    >
-      <div
-        ref={ref}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="dd-share-title"
-        className="flex max-h-full w-full max-w-sm flex-col overflow-hidden rounded-3xl border border-border bg-[#0F0F1A] text-left text-white shadow-[0_0_60px_rgba(124,58,237,0.35)] motion-safe:animate-panel-in"
-      >
-        <div className="flex items-center justify-between gap-2 border-b border-border py-1 pl-5 pr-1.5">
-          <h2 id="dd-share-title" className="font-display text-base font-bold">📤 Khoe kết quả</h2>
-          <button type="button" onClick={onClose} aria-label="Đóng" className={`grid h-11 w-11 place-items-center rounded-full text-lg text-white/80 hover:bg-white/5 ${FOCUS_RING}`}>
-            ✕
-          </button>
-        </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-5 pt-4">
-          {/* eslint-disable-next-line @next/next/no-img-element -- a local blob: URL, nothing for next/image to optimise */}
-          <img
-            src={preview.src}
-            alt={`Thẻ kết quả Doodle Duel 3D: ${word} — ${preview.data.oppName}, ${preview.data.arena}`}
-            width={SHARE_CARD_W}
-            height={SHARE_CARD_H}
-            className="mx-auto block h-auto max-h-[52vh] w-auto max-w-full rounded-2xl border border-border"
-          />
-          <p className="mt-2 text-center text-xs text-white/70">Tải ảnh rồi gửi lên Zalo, Messenger hay story nhé!</p>
-        </div>
-        <div className="grid grid-cols-2 gap-2 px-5 pb-4 pt-3">
-          <button
-            ref={firstRef}
-            type="button"
-            onClick={download}
-            className={`min-h-11 rounded-xl bg-accent px-3 text-sm font-bold shadow-[0_0_24px_rgba(124,58,237,0.5)] active:scale-[0.98] ${FOCUS_RING}`}
-          >
+    <Sheet
+      icon="📤"
+      title="Khoe kết quả"
+      description="Tải ảnh rồi gửi lên Zalo, Messenger hay story nhé!"
+      onClose={onClose}
+      initialFocus={firstRef}
+      footer={
+        <div className="grid grid-cols-2 gap-2">
+          <button ref={firstRef} type="button" onClick={download} className={`${BTN_PRIMARY} ${FOCUS} ${TAP}`}>
             ⬇️ Tải ảnh
           </button>
-          <button
-            type="button"
-            onClick={copy}
-            className={`min-h-11 rounded-xl border border-white/15 bg-white/5 px-3 text-sm font-semibold text-white/90 active:scale-[0.98] ${FOCUS_RING}`}
-          >
+          <button type="button" onClick={copy} className={`${BTN_SECONDARY} ${FOCUS} ${TAP}`}>
             🔗 Chép liên kết
           </button>
         </div>
-      </div>
-    </div>
+      }
+    >
+      {/* eslint-disable-next-line @next/next/no-img-element -- a local blob: URL, nothing for next/image to optimise */}
+      <img
+        src={preview.src}
+        alt={`Thẻ kết quả Doodle Duel 3D: ${word} — ${preview.data.oppName}, ${preview.data.arena}`}
+        width={SHARE_CARD_W}
+        height={SHARE_CARD_H}
+        className="mx-auto mt-1 block h-auto max-h-[52dvh] w-auto max-w-full rounded-2xl border border-border"
+      />
+    </Sheet>
   )
 }
