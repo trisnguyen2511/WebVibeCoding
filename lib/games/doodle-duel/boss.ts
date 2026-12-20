@@ -8,6 +8,12 @@ import { Difficulty, QuipMoment } from './bot'
 import { BossPhaseRule, FighterMods } from './engine'
 import { StatusId, WEAPONS } from './weapons'
 
+
+/**
+ * Bosses side-step less often than a bot of the same brain (× its dodge chance): they're big,
+ * and their phase brains (Khó) would otherwise make boss fights harder than before dodging existed.
+ */
+export const BOSS_DODGE_SCALE = 0.5
 export type BossId = 'landlady' | 'proctor' | 'paper-dragon' | 'alchemist' | 'snow-queen' | 'tao-quan' | 'chi-hang'
 export type BossLook = 'landlady' | 'proctor' | 'dragon' | 'alchemist' | 'snowqueen' | 'taoquan' | 'chihang'
 

@@ -5,7 +5,7 @@
 //
 // DUEL_SIM_SEEDS=60 DUEL_SIM_REPORT=1 npx jest doodle-duel-balance  → prints the full tables.
 
-import { BOSSES, BossSpec, bossRules, nightmareBoss } from '@/lib/games/doodle-duel/boss'
+import { BOSSES, BOSS_DODGE_SCALE, BossSpec, bossRules, nightmareBoss } from '@/lib/games/doodle-duel/boss'
 import { BotBrain, DIFFICULTIES, DIFFICULTY_ORDER, Difficulty, DifficultySpec } from '@/lib/games/doodle-duel/bot'
 import { COUNTDOWN_MS, GameEvent, GameState, activeShield, createGame, step } from '@/lib/games/doodle-duel/engine'
 import { StatusId, getWeapon } from '@/lib/games/doodle-duel/weapons'
@@ -66,7 +66,7 @@ function play(seed: number, proxy: PlayerProxy, opp: { difficulty: Difficulty; m
   ])
   step(s, COUNTDOWN_MS)
   const me = proxy === 'idle' ? null : new BotBrain('p', isSpecProxy(proxy) ? (`sim-${proxy}` as Difficulty) : proxy)
-  const bot = new BotBrain('b', boss ? boss.phases[0].brain : opp.difficulty)
+  const bot = new BotBrain('b', boss ? boss.phases[0].brain : opp.difficulty, boss ? { dodgeScale: BOSS_DODGE_SCALE } : {})
   const r: MatchResult = {
     winner: null, ms: 0, casts: [{}, {}], damage: [{}, {}], status: [{}, {}], longestStun: 0, fusions: 0, blocks: [0, 0], perfect: [0, 0], shieldUp: [0, 0],
   }
