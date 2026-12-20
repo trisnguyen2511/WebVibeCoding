@@ -66,7 +66,16 @@ import { QuickSection, QuickSetupSheet } from '@/components/games/doodle-duel/qu
 import { WEAPONS } from '@/lib/games/doodle-duel/weapons'
 
 // three.js + camera + MediaPipe only exist client-side.
-const Battle = dynamic(() => import('@/components/games/doodle-duel/battle').then((m) => m.Battle), { ssr: false })
+const Battle = dynamic(() => import('@/components/games/doodle-duel/battle').then((m) => m.Battle), {
+  ssr: false,
+  // Shown for the moment between tapping VÀO TRẬN and the duel screen's own loader.
+  loading: () => (
+    <div className="fixed inset-0 z-50 flex flex-col items-center justify-center gap-3 bg-[#08080E] text-sm text-white/80" role="status">
+      <span className="h-8 w-8 animate-spin rounded-full border-2 border-accent-soft/30 border-t-accent-soft motion-reduce:animate-none" aria-hidden />
+      Đang vào trận…
+    </div>
+  ),
+})
 const GlovePreview = dynamic(() => import('@/components/games/doodle-duel/glove-preview').then((m) => m.GlovePreview), {
   ssr: false,
   loading: () => <div className="flex h-full items-center justify-center text-xs text-muted">Đang may găng…</div>,

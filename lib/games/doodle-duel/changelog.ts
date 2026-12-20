@@ -12,6 +12,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 78,
+    date: '2026-12-20',
+    title: '📸 Vào trận mượt hơn, hướng dẫn rõ hơn',
+    emoji: '📸',
+    items: [
+      'Màn chờ vào trận mới: Bạn VS đối thủ, thanh % và các bước đang chuẩn bị, kèm 💡 mẹo hôm nay. Máy chậm sẽ có nút "Về sảnh". Không còn khoảng trắng khi bấm VÀO TRẬN.',
+      'Trước khi xin quyền camera, game giải thích rõ: camera chỉ nhận dạng tay, xử lý ngay trên máy, không ghi hình. Có lựa chọn "Chơi bằng cảm ứng".',
+      'Camera lỗi (bị chặn, không có camera, đang bận…) thì báo bằng tiếng Việt kèm các bước sửa, bấm một nút là chơi bằng cảm ứng ngay.',
+      'Mất dấu tay sẽ có khung ✋ "Giơ tay…" và viền sáng nhẹ, không che thao tác.',
+      'Hướng dẫn 4 bước Vẽ / Ném / Đỡ / Ăn có chip tiến độ, lời nhắc theo món đang cầm và "✓ Tuyệt!" khi làm đúng. Ngón tay mẫu vẽ thử hình bùa nếu bạn chưa vẽ sau 4 giây.',
+    ],
+  },
+  {
     version: 77,
     date: '2026-12-20',
     title: '🔭 Góc nhìn thoáng hơn, tay nhỏ gọn',
