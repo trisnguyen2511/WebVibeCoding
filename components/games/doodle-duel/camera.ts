@@ -13,6 +13,7 @@
 
 import { CameraFailureKind, classifyCameraError } from '@/lib/games/doodle-duel/onboarding'
 import { CAMERA_CAPTURE } from '@/lib/games/doodle-duel/camera-frame'
+import { CamInfo, cameraIndex, isFrontLabel, looksUnnamed, isUltraLabel as isUltraName, pickUltraWide, ultraCandidates } from '@/lib/games/doodle-duel/lens-pick'
 
 export type LensChoice = 'normal' | 'ultra'
 
@@ -28,7 +29,10 @@ export interface OpenedCamera {
 export interface CameraOption {
   deviceId: string
   label: string
+  /** The ultra-wide lens: named so by the browser, or found by looking at the cameras. */
   ultra: boolean
+  /** Probably the main 1× lens. */
+  main: boolean
 }
 
 interface ZoomRange {
@@ -38,8 +42,6 @@ interface ZoomConstraintSet extends MediaTrackConstraintSet {
   zoom?: number
 }
 
-const ULTRA_RE = /ultra[\s-]?wide|ultrawide|siêu rộng|0[.,]5\s?x/i
-const FRONT_RE = /front|trước|user|facetime|selfie/i
 
 // Sensor-shaped (4:3) at 30 fps: a 16:9 or 60 fps mode is a crop of the sensor
 // and throws away the edges of the view, where your hand goes (worst on 0.5×).
@@ -49,7 +51,7 @@ const VIDEO_BASE: MediaTrackConstraints = {
   frameRate: { ideal: CAMERA_CAPTURE.frameRate, max: CAMERA_CAPTURE.maxFrameRate },
 }
 
-export const isUltraLabel = (label: string) => ULTRA_RE.test(label)
+export const isUltraLabel = isUltraName
 
 function isMirrored(stream: MediaStream): boolean {
   const facing = stream.getVideoTracks()[0]?.getSettings().facingMode
@@ -82,12 +84,84 @@ async function zoomOutFully(stream: MediaStream): Promise<boolean> {
   }
 }
 
+const ULTRA_GUESS_KEY = 'doodle-duel-ultra-guess-v1'
+
+/** The rear camera we found (or the player picked) as the ultra-wide, on phones that don't name it. */
+export function getUltraGuess(): string | null {
+  try {
+    return window.localStorage.getItem(ULTRA_GUESS_KEY)
+  } catch {
+    return null
+  }
+}
+export function rememberUltra(deviceId: string | null) {
+  try {
+    if (deviceId) window.localStorage.setItem(ULTRA_GUESS_KEY, deviceId)
+    else window.localStorage.removeItem(ULTRA_GUESS_KEY)
+  } catch {
+    /* storage off */
+  }
+}
+
 /** Rear-facing cameras with their labels (labels need camera permission first). */
 export async function listBackCameras(): Promise<CameraOption[]> {
   const devices = await navigator.mediaDevices.enumerateDevices()
-  return devices
-    .filter((d) => d.kind === 'videoinput' && !FRONT_RE.test(d.label))
-    .map((d, i) => ({ deviceId: d.deviceId, label: d.label || `Camera ${i + 1}`, ultra: isUltraLabel(d.label) }))
+  const back = devices.filter((d) => d.kind === 'videoinput' && !isFrontLabel(d.label))
+  const guess = getUltraGuess()
+  const named = back.some((d) => isUltraLabel(d.label))
+  const mainIdx = Math.max(
+    0,
+    back.findIndex((d) => cameraIndex(d.label) === 0 || /^back camera$/i.test(d.label.trim()))
+  )
+  return back.map((d, i) => ({
+    deviceId: d.deviceId,
+    label: d.label || `Camera ${i + 1}`,
+    ultra: isUltraLabel(d.label) || (!named && d.deviceId === guess),
+    main: i === mainIdx && !isUltraLabel(d.label),
+  }))
+}
+
+interface FocusCaps {
+  focusMode?: string[]
+  focusDistance?: { min?: number; max?: number }
+}
+
+/** What a camera can do (resolution, focus), read from an open track. */
+function camInfoFrom(track: MediaStreamTrack, deviceId: string, label: string, isDefault: boolean): CamInfo {
+  const caps = (track.getCapabilities?.() ?? {}) as MediaTrackCapabilities & FocusCaps
+  const w = caps.width?.max
+  const h = caps.height?.max
+  const modes = Array.isArray(caps.focusMode) ? caps.focusMode : null
+  return {
+    deviceId,
+    label,
+    isDefault,
+    maxPixels: w && h ? w * h : null,
+    focusMin: typeof caps.focusDistance?.min === 'number' && caps.focusDistance.min > 0 ? caps.focusDistance.min : null,
+    fixedFocus: !!modes && !modes.includes('continuous') && !modes.includes('single-shot'),
+  }
+}
+
+/**
+ * Android names its cameras "camera2 N, facing back", so the ultra-wide isn't
+ * labelled. Open each other rear camera for a moment, read what it can do and
+ * pick the likely ultra-wide (see lens-pick.ts). Call with no camera open —
+ * many phones can't run two at once.
+ */
+async function guessUltra(back: CameraOption[], defaultId: string | undefined): Promise<string | null> {
+  const infos: CamInfo[] = back.map((c) => ({ deviceId: c.deviceId, label: c.label, isDefault: c.deviceId === defaultId, maxPixels: null, focusMin: null, fixedFocus: false }))
+  for (const c of ultraCandidates(infos)) {
+    try {
+      const s = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: c.deviceId } }, audio: false })
+      const t = s.getVideoTracks()[0]
+      const i = infos.findIndex((x) => x.deviceId === c.deviceId)
+      if (t && i >= 0) infos[i] = camInfoFrom(t, c.deviceId, c.label, false)
+      stop(s)
+    } catch {
+      /* can't open this one — leave it unrated */
+    }
+  }
+  return pickUltraWide(infos)?.deviceId ?? null
 }
 
 /** Ask for camera permission once so device labels become readable, then list cameras. */
@@ -170,10 +244,12 @@ async function openHandCameraRaw(opts: { lens: LensChoice; cameraId: string | nu
     await zoomOutFully(stream)
     return { stream, mirrored: isMirrored(stream), lens: 'ultra', note: null }
   }
+  let back: CameraOption[] = []
   try {
-    const ultra = (await listBackCameras()).find((c) => c.ultra)
-    if (ultra) {
-      const wide = await navigator.mediaDevices.getUserMedia({ video: { ...VIDEO_BASE, deviceId: { exact: ultra.deviceId } }, audio: false })
+    back = await listBackCameras()
+    const named = back.find((c) => isUltraLabel(c.label))
+    if (named) {
+      const wide = await navigator.mediaDevices.getUserMedia({ video: { ...VIDEO_BASE, deviceId: { exact: named.deviceId } }, audio: false })
       stop(stream)
       stream = wide
       await zoomOutFully(stream)
@@ -183,17 +259,42 @@ async function openHandCameraRaw(opts: { lens: LensChoice; cameraId: string | nu
     /* keep the normal camera */
   }
 
-  // 3. Zoom below 1× (or a camera that opened zoomed in and can widen).
+  // 3. Zoom below 1× on the main camera (the browser switches lens itself).
   const track = stream.getVideoTracks()[0]
   const caps = (track?.getCapabilities?.() ?? {}) as MediaTrackCapabilities & ZoomRange
   if (track && caps.zoom && caps.zoom.min < 1 && (await zoomOutFully(stream))) {
     return { stream, mirrored: isMirrored(stream), lens: 'ultra', note: null }
   }
+
+  // 4. Unnamed extra rear cameras (Android: "camera2 2, facing back") — find the ultra-wide among them.
+  const defaultId = track?.getSettings().deviceId
+  const others = back.filter((c) => c.deviceId !== defaultId && (c.ultra || looksUnnamed(c.label)))
+  if (others.length > 0) {
+    let pick = others.find((c) => c.ultra)?.deviceId ?? null
+    stop(stream)
+    try {
+      if (!pick) {
+        pick = await guessUltra(back, defaultId)
+        if (pick) rememberUltra(pick)
+      }
+      if (pick) {
+        const wide = await navigator.mediaDevices.getUserMedia({ video: { ...VIDEO_BASE, deviceId: { exact: pick } }, audio: false })
+        await zoomOutFully(wide)
+        return { stream: wide, mirrored: isMirrored(wide), lens: 'ultra', note: null }
+      }
+    } catch {
+      /* fall back to the main camera below */
+    }
+    stream = await navigator.mediaDevices.getUserMedia({ video: { ...VIDEO_BASE, facingMode: { ideal: 'environment' } }, audio: false })
+  }
   return {
     stream,
     mirrored: isMirrored(stream),
     lens: 'normal',
-    note: '📷 Trình duyệt không cho mở ống 0.5x — đang dùng ống thường. Thử “Chọn camera” ở sảnh.',
+    note:
+      others.length > 0
+        ? '📷 Không mở được ống góc rộng — đang dùng ống thường. Thử chọn từng ống trong “📷 Kiểm tra camera”.'
+        : '📷 Trình duyệt trên máy này chỉ cho dùng ống chính (không thấy ống 0.5–0.6x) — đang dùng ống thường, khung hình đã lấy rộng nhất.',
   }
 }
 

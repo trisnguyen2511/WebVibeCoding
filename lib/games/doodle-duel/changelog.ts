@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 112,
+    date: '2026-12-20',
+    title: '🔭 Tự tìm ống góc rộng 0.6x trên Android',
+    emoji: '🔭',
+    items: [
+      'Sửa lỗi máy Android có ống 0.6x (vd. Redmi K70) vẫn báo "không hỗ trợ": trình duyệt Android không ghi tên ống ("camera2 2, facing back"), nên game giờ tự mở thử từng ống, bỏ qua ống macro / đo độ sâu và chọn ống góc rộng. Lần sau nhớ luôn, không phải dò lại.',
+      'Kiểm tra camera có thêm danh sách "Thử từng ống của máy": bấm từng ống để xem ngay khung hình, chọn ống thấy rộng nhất. Ống bạn chọn sẽ được nhớ làm ống góc rộng.',
+      'Nếu trình duyệt thật sự chỉ cho dùng ống chính, game nói rõ điều đó thay vì chỉ báo "không hỗ trợ".',
+    ],
+  },
+  {
     version: 111,
     date: '2026-12-20',
     title: '📷 Dùng trọn khung hình camera + ô theo dõi tay',

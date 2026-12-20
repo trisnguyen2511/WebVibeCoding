@@ -29,7 +29,8 @@ import {
   readinessText,
   updateChecklist,
 } from '@/lib/games/doodle-duel/camera-check'
-import { LensChoice, openHandCamera, peekCameraFailure } from './camera'
+import { CameraOption, LensChoice, listBackCameras, openHandCamera, peekCameraFailure, rememberUltra } from './camera'
+import { cameraDisplayName } from '@/lib/games/doodle-duel/lens-pick'
 import { Sheet } from './sheet'
 import { BTN_PRIMARY, FOCUS, TAP } from './ui'
 
@@ -95,6 +96,9 @@ export function CameraCheck({ lens, cameraId, sensitivity, leftHanded, onChange,
   const [ultraMissing, setUltraMissing] = useState(false)
   const [hud, setHud] = useState<Hud>(EMPTY_HUD)
   const [everGood, setEverGood] = useState(false)
+  /** Rear cameras on this phone (readable once the camera is open), to try each lens. */
+  const [backCams, setBackCams] = useState<CameraOption[] | null>(null)
+  const [liveId, setLiveId] = useState<string | null>(null)
   /** The camera picture's real size (shown whole, never cropped). */
   const [vidSize, setVidSize] = useState<{ w: number; h: number } | null>(null)
   const readVidSize = useCallback(() => {
@@ -135,6 +139,14 @@ export function CameraCheck({ lens, cameraId, sensitivity, leftHanded, onChange,
           void v.play().catch(() => {})
         }
         setCam({ kind: 'live', mirrored: c.mirrored, lens: c.lens, note: c.note })
+        setLiveId(c.stream.getVideoTracks()[0]?.getSettings().deviceId ?? null)
+        listBackCameras()
+          .then((list) => {
+            if (!cancelled) setBackCams(list)
+          })
+          .catch(() => {
+            if (!cancelled) setBackCams([])
+          })
       })
       .catch(() => {
         if (!cancelled) setCam({ kind: 'failed', reason: peekCameraFailure() ?? 'unknown' })
@@ -498,7 +510,11 @@ export function CameraCheck({ lens, cameraId, sensitivity, leftHanded, onChange,
             {(
               [
                 { id: 'normal', title: '1x', desc: 'Ống thường' },
-                { id: 'ultra', title: '0.5x', desc: ultraMissing ? 'Máy không hỗ trợ' : 'Góc rộng, thấy tay rộng hơn' },
+                {
+                  id: 'ultra',
+                  title: '0.5–0.6x',
+                  desc: ultraMissing ? (backCams && backCams.length > 1 ? 'Chưa mở được — thử từng ống bên dưới' : 'Trình duyệt không cho dùng') : 'Góc rộng, thấy tay rộng hơn',
+                },
               ] as const
             ).map((o) => {
               const on = lens === o.id && !cameraId
@@ -520,6 +536,36 @@ export function CameraCheck({ lens, cameraId, sensitivity, leftHanded, onChange,
               )
             })}
           </div>
+          {backCams && backCams.length > 1 && (
+            <div className="mt-2">
+              <div className="mb-1 text-[11px] text-muted">Thử từng ống của máy — chọn ống thấy rộng nhất trong khung trên:</div>
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Chọn ống camera">
+                {backCams.map((c, i) => {
+                  const on = liveId === c.deviceId
+                  return (
+                    <button
+                      key={c.deviceId}
+                      type="button"
+                      aria-pressed={on}
+                      disabled={opening}
+                      onClick={() => {
+                        // A lens other than the main one, picked by the player, is their ultra-wide.
+                        if (!c.main) rememberUltra(c.deviceId)
+                        onChange({ cameraId: c.main ? null : c.deviceId, lens: c.main ? 'normal' : 'ultra' })
+                      }}
+                      className={`min-h-11 rounded-full border px-3 py-1 text-[11px] transition disabled:opacity-60 ${FOCUS} ${
+                        on ? 'border-accent bg-accent/15 font-semibold' : 'border-border text-muted hover:border-accent/40'
+                      }`}
+                    >
+                      {c.ultra ? '🔭 ' : '📷 '}
+                      {cameraDisplayName(c.label, i, { ultra: c.ultra, main: c.main })}
+                      {(c.ultra || c.main) && <span className="ml-1 font-mono text-[10px] opacity-70">{c.label.replace(/,.*$/, '')}</span>}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
         </div>
         <div role="group" aria-labelledby="dd-camcheck-sens">
           <div id="dd-camcheck-sens" className="mb-1.5 text-xs font-semibold">

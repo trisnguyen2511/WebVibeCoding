@@ -40,7 +40,8 @@ import { PerkId, TOWER_BEST_KEY, TOWER_FLOORS, TowerRun, applyPerk, clearFloor, 
 import { OnlinePanel, useOnlineRoom } from '@/components/games/doodle-duel/online-room'
 import { arOnlyStartCheck } from '@/lib/games/doodle-duel/ar-only'
 import type { PlayerCard } from '@/lib/games/doodle-duel/netcode'
-import { CameraOption, LensChoice, openHandCamera, probeCameras } from '@/components/games/doodle-duel/camera'
+import { CameraOption, LensChoice, openHandCamera, probeCameras, rememberUltra } from '@/components/games/doodle-duel/camera'
+import { cameraDisplayName } from '@/lib/games/doodle-duel/lens-pick'
 import { DIFFICULTIES, DIFFICULTY_ORDER } from '@/lib/games/doodle-duel/bot'
 import { DEFAULT_GLOVE, GLOVES, GloveId, getGlove, isGloveId } from '@/lib/games/doodle-duel/gloves'
 import { HAZARDS, HAZARD_IDS, HazardId, enabledHazards, parseHazardsOff, setHazardsMaster } from '@/lib/games/doodle-duel/hazards'
@@ -1486,7 +1487,7 @@ export default function DoodleDuelPage() {
                     {(
                       [
                         { id: 'normal', title: 'Thường 1x', desc: 'Ống chính' },
-                        { id: 'ultra', title: 'Góc rộng 0.5x', desc: 'Thấy tay rộng hơn (nếu máy có)' },
+                        { id: 'ultra', title: 'Góc rộng 0.5–0.6x', desc: 'Thấy tay rộng hơn (tự tìm ống)' },
                       ] as const
                     ).map((o) => (
                       <button
@@ -1518,14 +1519,17 @@ export default function DoodleDuelPage() {
                         <button
                           key={c.deviceId}
                           type="button"
-                          aria-pressed={s.cameraId === c.deviceId}
-                          onClick={() => update({ cameraId: c.deviceId, lens: c.ultra ? 'ultra' : s.lens })}
+                          aria-pressed={c.main ? !s.cameraId && s.lens === 'normal' : s.cameraId === c.deviceId}
+                          onClick={() => {
+                            if (!c.main) rememberUltra(c.deviceId)
+                            update({ cameraId: c.main ? null : c.deviceId, lens: c.main ? 'normal' : 'ultra' })
+                          }}
                           className={`min-h-[44px] rounded-full border px-3 py-1 text-[11px] transition ${FOCUS} ${
-                            s.cameraId === c.deviceId ? 'border-accent bg-accent/15 text-fg' : 'border-border text-muted hover:border-accent/40'
+                            (c.main ? !s.cameraId && s.lens === 'normal' : s.cameraId === c.deviceId) ? 'border-accent bg-accent/15 text-fg' : 'border-border text-muted hover:border-accent/40'
                           }`}
                         >
                           {c.ultra ? '🔭 ' : '📷 '}
-                          {c.label || `Camera ${i + 1}`}
+                          {cameraDisplayName(c.label, i, { ultra: c.ultra, main: c.main })}
                         </button>
                       ))}
                     </div>
