@@ -117,7 +117,7 @@ import {
 import type { LinkStatus, PeerLink } from '@/lib/games/p2p'
 import { FROST, FrostGrid, frostClearedFraction, frostGrid, wipeFrost } from '@/lib/games/doodle-duel/frost'
 import { GlyphPreview } from './glyph-preview'
-import { OPPONENT_ID, OpponentLook, PLAYER_ID, Runtime, createRuntime, spawnBurst } from './scene/runtime'
+import { OPPONENT_ID, OpponentLook, PLAYER_ID, Runtime, createRuntime, spawnBurst, spawnImpact } from './scene/runtime'
 import { WEAPON_COLOR } from './scene/weapon-models'
 
 const DuelScene = dynamic(() => import('./scene/duel-scene').then((m) => m.DuelScene), {
@@ -1036,7 +1036,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               if (!rt.reducedMotion) rt.shakeUntil = now + 160
             }
             rt.oppHitAt = now
-            spawnBurst(rt, e.pos, WEAPON_COLOR[e.weaponId] ?? '#A78BFA', now, { count: 26, speed: 3.5 })
+            spawnImpact(rt, e.pos, weaponFx(e.weaponId).fx, now)
             floatAt(`-${e.damage}`, add(e.pos, v3(0, 0.4, 0)), '#FDE047', 40)
             if (e.status && e.status !== 'chill') floatAt(STATUS_LABEL[e.status] ?? '', add(oppHead, v3(0, 0.4, 0)), '#FAFAFA', 20)
             if (opp && opp.hp > 0 && opp.hp < opp.maxHp * 0.3 && !quipRef.current.lowSaid) {
@@ -1047,7 +1047,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
         case 'blocked':
           playWeapon(e.shieldWeaponId, 'impact', e.targetId === ME ? {} : { vol: 0.6 })
-          spawnBurst(rt, e.pos, '#C4B5FD', now, { count: 16, speed: e.targetId === ME ? 0.8 : 2.5, ring: true })
+          if (e.targetId === ME) spawnBurst(rt, e.pos, '#C4B5FD', now, { count: 16, speed: 0.8, ring: true })
+          else spawnImpact(rt, e.pos, weaponFx(e.shieldWeaponId).fx, now)
           if (e.targetId === ME) {
             vibrate(30)
             floatAt(e.free ? 'PHẨY BAY! 🍃' : e.shieldWeaponId === 'ice-wall' ? 'ĐÓNG BĂNG! 🧊' : e.shieldWeaponId === 'banh-chung' ? 'CHẶN! 🟩 Măm!' : 'CHẶN! 🛡️', add(e.pos, v3(0, 0.08, 0)), '#C4B5FD', 30)

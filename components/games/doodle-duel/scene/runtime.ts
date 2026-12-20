@@ -6,6 +6,7 @@ import { CameraModel, makeCamera } from '@/lib/games/doodle-duel/camera-model'
 import { GameState } from '@/lib/games/doodle-duel/engine'
 import { HandPose } from '@/lib/games/doodle-duel/hand-pose'
 import { Vec3 } from '@/lib/games/doodle-duel/vec'
+import { ImpactFx, ParticleShape } from '@/lib/games/doodle-duel/weapon-fx'
 
 export const PLAYER_ID = 'me'
 export const OPPONENT_ID = 'opp'
@@ -23,6 +24,32 @@ export interface Burst {
   ring?: boolean
   /** Spark / ring size multiplier (small for effects right in front of the camera). */
   size: number
+  /** Particle look (default 'spark'). */
+  shape?: ParticleShape
+  /** Per-particle colours, picked by hash (default: just `color`). */
+  colors?: string[]
+  /** Downward pull; negative rises like smoke (default 4). */
+  gravity?: number
+  /** Seconds (default BURST_LIFE). */
+  life?: number
+  /** Particle size multiplier on top of `size` (default 1). */
+  scale?: number
+}
+
+export const BURST_LIFE = 0.75
+export const BURST_GRAVITY = 4
+/** Most bursts alive at once; the oldest is dropped beyond this. */
+export const MAX_BURSTS = 40
+
+export interface BurstOpts {
+  count?: number
+  speed?: number
+  ring?: boolean
+  shape?: ParticleShape
+  colors?: string[]
+  gravity?: number
+  life?: number
+  scale?: number
 }
 
 export interface PlayerHandView {
@@ -75,10 +102,49 @@ export function createRuntime(state: GameState, look: OpponentLook): Runtime {
   }
 }
 
-export function spawnBurst(rt: Runtime, pos: Vec3, color: string, now: number, opts: { count?: number; speed?: number; ring?: boolean } = {}) {
+export function spawnBurst(rt: Runtime, pos: Vec3, color: string, now: number, opts: BurstOpts = {}) {
   // Effects close to the camera (your hand, your shield) are scaled down so they don't fill the screen.
   const d = Math.hypot(pos.x - rt.cam.pos.x, pos.y - rt.cam.pos.y, pos.z - rt.cam.pos.z)
   const size = Math.max(0.12, Math.min(1, d / 4))
-  rt.bursts.push({ id: rt.nextBurstId++, pos, color, born: now, count: opts.count ?? 18, speed: (opts.speed ?? 3) * size, ring: opts.ring, size })
-  if (rt.bursts.length > 24) rt.bursts.shift()
+  const b: Burst = { id: rt.nextBurstId++, pos, color, born: now, count: opts.count ?? 18, speed: (opts.speed ?? 3) * size, ring: opts.ring, size }
+  if (opts.shape && opts.shape !== 'spark') b.shape = opts.shape
+  if (opts.colors && opts.colors.length > 0) b.colors = opts.colors
+  if (opts.gravity !== undefined) b.gravity = opts.gravity
+  if (opts.life !== undefined && opts.life > 0) b.life = opts.life
+  if (opts.scale !== undefined && opts.scale > 0) b.scale = opts.scale
+  rt.bursts.push(b)
+  while (rt.bursts.length > MAX_BURSTS) rt.bursts.shift()
+}
+
+/** A weapon's own impact: one burst per particle layer, plus its shock ring. */
+export function spawnImpact(rt: Runtime, pos: Vec3, fx: ImpactFx, now: number) {
+  for (const l of fx.layers) {
+    if (l.count <= 0 || l.colors.length === 0) continue
+    spawnBurst(rt, pos, l.colors[0], now, {
+      count: l.count,
+      speed: l.speed,
+      shape: l.shape,
+      colors: l.colors,
+      gravity: l.gravity,
+      life: l.life,
+      scale: l.size,
+    })
+  }
+  if (fx.ring) spawnBurst(rt, pos, fx.ring, now, { count: 0, ring: true, scale: fx.heavy ? 1.5 : 1 })
+}
+
+/** Deterministic colour pick: h in [0, 1) chooses one of `colors` (falls back to `fallback`). */
+export function pickColor(colors: readonly string[] | undefined, h: number, fallback: string): string {
+  if (!colors || colors.length === 0) return fallback
+  const i = Math.min(colors.length - 1, Math.max(0, Math.floor(h * colors.length)))
+  return colors[i]
+}
+
+/** Smoke-puff size curve over its life k in [0, 1]: swells quickly, then shrinks away. */
+export function puffScale(k: number): number {
+  if (k <= 0) return 0.4
+  if (k >= 1) return 0
+  if (k < 0.3) return 0.4 + 0.6 * (k / 0.3)
+  const t = (k - 0.3) / 0.7
+  return 1 - t * t
 }
