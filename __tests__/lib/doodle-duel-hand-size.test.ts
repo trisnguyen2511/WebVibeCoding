@@ -124,3 +124,21 @@ describe('doodle-duel hand size (Cỡ bàn tay)', () => {
     expect(easePivotWeight(1, false, 1000)).toBe(0)
   })
 })
+
+import { displayPivot } from '@/lib/games/doodle-duel/hand-size'
+
+describe('doodle-duel camera hand: drawn fingertip on the stroke', () => {
+  const palm = { x: 200, y: 600 }
+  const tip = { x: 230, y: 480 }
+  const shrink = (p: { x: number; y: number }, c: { x: number; y: number }, s: number) => ({ x: c.x + (p.x - c.x) * s, y: c.y + (p.y - c.y) * s })
+  it('while drawing (weight 1) the shrunk hand keeps its index tip exactly where the stroke is', () => {
+    const c = displayPivot(palm, tip, 1)
+    expect(shrink(tip, c, 0.8)).toEqual(tip)
+  })
+  it('at rest (weight 0) it shrinks around the palm, so the tip falls short of the real one', () => {
+    const c = displayPivot(palm, tip, 0)
+    expect(c).toEqual(palm)
+    const t = shrink(tip, c, 0.8)
+    expect(Math.hypot(t.x - tip.x, t.y - tip.y)).toBeGreaterThan(10)
+  })
+})

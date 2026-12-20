@@ -12,6 +12,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 107,
+    date: '2026-12-20',
+    title: '☝️ Cam AR: đầu ngón tay vẽ nằm đúng trên nét',
+    emoji: '☝️',
+    items: [
+      'Chơi bằng camera: trước đây bàn tay vẽ trên màn hình được thu nhỏ quanh lòng bàn tay nên đầu ngón trỏ nằm hụt khỏi nét vẽ một đoạn. Giờ lúc vẽ, tay thu nhỏ quanh đầu ngón — đầu ngón nằm đúng trên nét; thả bút là tay trượt êm về như cũ.',
+    ],
+  },
+  {
     version: 106,
     date: '2026-12-20',
     title: '👑 Trùm né ít hơn',

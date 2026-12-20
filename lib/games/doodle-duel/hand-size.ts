@@ -103,3 +103,12 @@ export function easePivotWeight(cur: number, drawing: boolean, dtMs: number, hal
   const next = cur + (target - cur) * k
   return Math.abs(next - target) < 1e-3 ? target : next
 }
+
+/**
+ * Camera mode: the screen point the drawn hand is shrunk around — the palm centre normally,
+ * the index tip while drawing (weight 1), so the drawn fingertip stays on the stroke.
+ */
+export function displayPivot(palm: { x: number; y: number }, tip: { x: number; y: number }, tipWeight: number): { x: number; y: number } {
+  const w = Math.max(0, Math.min(1, tipWeight))
+  return { x: palm.x + (tip.x - palm.x) * w, y: palm.y + (tip.y - palm.y) * w }
+}
