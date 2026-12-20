@@ -397,6 +397,12 @@ describe('doodle-duel touch hand resting spot', () => {
     expect(touchRestPoint(390, 844, false).y).toBeLessThan(844 * 0.7)
     expect(touchRestPoint(390, 844, true).x).toBeCloseTo(390 * 0.24)
   })
+  it('an empty hand tucks low (out of the way); holding something it rests high — a press below the resting hand is still never a swing', () => {
+    expect(touchRestPoint(390, 844, false, false)).toEqual({ x: 390 * 0.76, y: 844 * 0.84 })
+    expect(touchRestPoint(390, 844, false, true).y).toBeLessThan(touchRestPoint(390, 844, false, false).y)
+    expect(touchRestPoint(844, 390, false, false).y).toBeGreaterThan(touchRestPoint(844, 390, false, true).y)
+    // the press jump is covered by HandSample.fresh whichever spot the hand rests at (see the touch tests above)
+  })
   it('rests higher on a short landscape screen so it is not hidden behind the cards', () => {
     const land = touchRestPoint(844, 390, false)
     expect(land.y / 390).toBeLessThan(0.66)

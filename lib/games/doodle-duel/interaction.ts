@@ -428,13 +428,16 @@ export class HandController {
 }
 
 /**
- * Where the touch-mode hand rests when you're not touching (screen px): on the drawing-hand side,
- * high enough that what it holds shows above the weapon panel and card tray (portrait: the item sits
- * around 55 % of the height, the wrist tucked behind the panel). On a short landscape screen the
- * bottom HUD takes a bigger share of the height, so the hand rests a little higher still.
+ * Where the touch-mode hand rests when you're not touching (screen px): on the drawing-hand side.
+ * Holding something it rests high enough that the item shows above the weapon panel and card tray
+ * (portrait: the item around 55 % of the height, the wrist tucked behind the panel; a short landscape
+ * screen's HUD takes a bigger share, so a little higher still). An empty hand tucks low, out of the
+ * way of the opponent.
  */
-export const TOUCH_REST = { x: 0.76, portraitY: 0.64, landscapeY: 0.62 } as const
-export function touchRestPoint(w: number, h: number, leftHanded: boolean): { x: number; y: number } {
+export const TOUCH_REST = { x: 0.76, portraitY: 0.64, landscapeY: 0.62, emptyPortraitY: 0.84, emptyLandscapeY: 0.66 } as const
+export function touchRestPoint(w: number, h: number, leftHanded: boolean, holding = true): { x: number; y: number } {
   const x = w * (leftHanded ? 1 - TOUCH_REST.x : TOUCH_REST.x)
-  return { x, y: h * (w > h ? TOUCH_REST.landscapeY : TOUCH_REST.portraitY) }
+  const land = w > h
+  const y = holding ? (land ? TOUCH_REST.landscapeY : TOUCH_REST.portraitY) : land ? TOUCH_REST.emptyLandscapeY : TOUCH_REST.emptyPortraitY
+  return { x, y: h * y }
 }

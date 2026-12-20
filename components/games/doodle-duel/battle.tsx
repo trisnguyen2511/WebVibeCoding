@@ -2192,12 +2192,13 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       // the hand just rests until the camera sees the real one (on-screen buttons still work).
       touchQueueRef.current.length = 0
       gestureRef.current = { down: false, weapon: false }
-      const rest = touchRestPoint(screen.w, screen.h, quick.leftHanded)
+      const rest = touchRestPoint(screen.w, screen.h, quick.leftHanded, !!currentWeapon())
       inputs.push({ sample: { t: now, x: rest.x, y: rest.y, depth: 0.5, engaged: false, tracked: false }, pen: { down: false, x: rest.x, y: rest.y } })
     } else if (!handFromCamera) {
       const queue = touchQueueRef.current.splice(0)
       const t = touchRef.current
-      const rest = touchRestPoint(screen.w, screen.h, quick.leftHanded)
+      // Holding something: rest high so it shows above the panels; empty: tuck the hand low.
+      const rest = touchRestPoint(screen.w, screen.h, quick.leftHanded, !!currentWeapon())
       if (!t.seen) touchRef.current = { ...t, ...rest, seen: true, lastAt: now }
       else if (!queue.length && !t.down && now - t.lastAt > 700 && currentWeapon()?.use !== 'shield') {
         // Idle: the hand drifts back down to its resting spot so it doesn't hide the opponent.
@@ -2291,7 +2292,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       const shown = shownSignRef.current
       rt.handSign = w?.sign && now < shown.until && shown.sign === w.sign ? shown.sign : null
       rt.bowAnchor = w?.use === 'bow' && lastFrame.aim && sample.engaged ? screenToWorld(cam, lastFrame.aim.x, lastFrame.aim.y, handDistance(sample.depth)) : null
-      aimRef.current = w && (w.use === 'gun' || w.use === 'beam') && sample.tracked ? lastFrame.aim : null
+      // Touch: the reticle shows only while the finger is down (at rest it would sit on the knuckles).
+      aimRef.current = w && (w.use === 'gun' || w.use === 'beam') && sample.tracked && (handFromCamera || sample.engaged) ? lastFrame.aim : null
       setHand(state, ME, sample.tracked ? lastFrame.handWorld : restingHand(me.body, me.forwardZ, true), lastFrame.handVel)
       if (!handFromCamera) {
         // Template hand under the finger, in a pose that matches what you're doing.

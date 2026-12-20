@@ -19,6 +19,7 @@ import {
   holdRotation,
   itemBasis,
   presentJoints,
+  SHIELD_MAX_OFFSET,
   shieldHandle,
   shieldPresentScale,
 } from '@/lib/games/doodle-duel/grip'
@@ -155,7 +156,7 @@ describe('doodle-duel grip — finger curl', () => {
     }
   })
 
-  it('ball grip: the ball rests on the fingertips, not hidden inside the fist', () => {
+  it('ball grip: the ball sits in the cupped hand (out of the palm), fingertips curled onto it', () => {
     const j = right()
     const f = frameOf(j)
     const out: Vec3[] = []
@@ -167,12 +168,12 @@ describe('doodle-duel grip — finger curl', () => {
     for (const t of [8, 12, 16]) {
       const d = dist(out[t], centre)
       expect(Math.abs(d - radius)).toBeLessThan(0.35 * f.length)
-      // FPS-style presenting cradle: the ball sits past the curled fingertips (fully readable)
-      expect(d).toBeGreaterThan(radius * 0.5)
+      // curled: closer to the ball than the open fingertip was
+      expect(Math.abs(d - radius)).toBeLessThan(Math.abs(dist(j[t], centre) - radius))
     }
-    // ...and further out along the fingers than the knuckles.
-    const up = (p: Vec3) => (p.x - j[0].x) * f.up.x + (p.y - j[0].y) * f.up.y + (p.z - j[0].z) * f.up.z
-    expect(up(centre)).toBeGreaterThan(up(j[9]))
+    // the ball sits out of the palm (on the palm side), not inside the hand
+    const outward = (centre.x - f.origin.x) * f.normal.x + (centre.y - f.origin.y) * f.normal.y + (centre.z - f.origin.z) * f.normal.z
+    expect(outward).toBeGreaterThan(0.4 * f.length)
   })
 
   it('pinch grip brings the thumb and index tips together', () => {
@@ -282,6 +283,31 @@ describe('doodle-duel grip — holds', () => {
     expect(shieldHandle('frying-pan').kind).toBe('pan')
     expect(shieldHandle('umbrella').kind).toBe('shaft')
     expect(shieldHandle('palm-fan').kind).toBe('stem')
+  })
+
+  it('pans / fan: the handle leaves the rim and runs into a fist that sits off-centre, the block point still inside the face', () => {
+    for (const w of all.filter((x) => x.use === 'shield')) {
+      const sh = shieldHandle(w.id)
+      // the blocking point (the fist) always stays inside the drawn face
+      expect(Math.hypot(sh.offset[0], sh.offset[1])).toBeLessThanOrEqual(SHIELD_MAX_OFFSET)
+    }
+    for (const id of ['frying-pan', 'magnet-pan', 'palm-fan']) {
+      const sh = shieldHandle(id)
+      const [ax, ay] = sh.attach
+      const [ox, oy] = sh.offset
+      // handle at (or past) the rim
+      expect(Math.hypot(ax, ay)).toBeGreaterThanOrEqual(0.95)
+      // fist clearly off-centre…
+      expect(Math.hypot(ox, oy)).toBeGreaterThanOrEqual(0.4)
+      // …towards the handle: the fist (at −offset from the face centre) lies between the centre and the rim attach
+      expect(-(ax * ox + ay * oy)).toBeGreaterThan(0)
+      const fx = -ox
+      const fy = -oy
+      expect(Math.hypot(fx, fy)).toBeLessThan(Math.hypot(ax, ay))
+    }
+    // pans: the handle comes off the lower corner on your hand's side
+    expect(shieldHandle('frying-pan').attach[0]).toBeGreaterThan(0.5)
+    expect(shieldHandle('frying-pan').attach[1]).toBeLessThan(-0.5)
   })
 
   it('mirrors the model pose for a left hand', () => {

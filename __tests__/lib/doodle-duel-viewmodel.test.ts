@@ -2,12 +2,12 @@
 // have an authored camera-fixed rest pose; the tracked wrist only nudges it.
 import fixture from './fixtures/doodle-duel-fist-landmarks.json'
 import { mapHandToScreen } from '@/lib/games/doodle-duel/camera-frame'
-import { CameraModel, makeCamera, screenRay } from '@/lib/games/doodle-duel/camera-model'
+import { CameraModel, makeCamera, screenRay, screenToWorld, worldToScreen } from '@/lib/games/doodle-duel/camera-model'
 import { OneEuro, P3, PointSetFilter, easeFactor } from '@/lib/games/doodle-duel/filters'
-import { GRIP_BASE, GripKind, HOLDS, HoldSpec, STRING_HOLD, holdFor } from '@/lib/games/doodle-duel/grip'
+import { GRIP_BASE, GripKind, HOLDS, HoldSpec, REF_PALM_M, STRING_HOLD, holdFor } from '@/lib/games/doodle-duel/grip'
 import { HAND_BONES, TEMPLATE_ROLL, depthFromPalm, landmarksToWorld, placeTemplateHand, templateHand } from '@/lib/games/doodle-duel/hand-model'
 import { Landmark, palmCenter, palmSize } from '@/lib/games/doodle-duel/hand-pose'
-import { handDistance } from '@/lib/games/doodle-duel/interaction'
+import { TOUCH_REST, handDistance } from '@/lib/games/doodle-duel/interaction'
 import { portraitMetric } from '@/lib/games/doodle-duel/orientation'
 import { Vec3, dist } from '@/lib/games/doodle-duel/vec'
 import {
@@ -24,7 +24,15 @@ import {
   createItemPose,
   createViewmodelOutput,
   createViewmodelState,
+  createSideLatch,
+  eyeRayLocal,
   gloveJoints,
+  measureSide,
+  rayDelta,
+  rayQuat,
+  screenRayLocal,
+  stepBowSlot,
+  stepSideLatch,
   handQuat,
   liftedOrigin,
   mirrorQuat,
@@ -193,7 +201,7 @@ function turnVertical(frames: { t: number; lm: LM | null }[], deg: number) {
 }
 
 /** battle.tsx: mapHandToScreen → One-Euro → 22 ms display ease → landmarksToWorld (×0.8) → viewmodel at 60 fps. */
-function runRecorded(frames: { t: number; lm: LM | null }[], lens = 1): { t: number; q: Quat }[] {
+function runRecorded(frames: { t: number; lm: LM | null }[], lens = 1, onJoints?: (joints: Vec3[], t: number) => void): { t: number; q: Quat }[] {
   const lmF = new PointSetFilter()
   const dF = new OneEuro({ minCutoff: 1, beta: 4, dCutoff: 1 })
   let screen: P3[] | null = null
@@ -222,6 +230,7 @@ function runRecorded(frames: { t: number; lm: LM | null }[], lens = 1): { t: num
     display = display ? display.map((d, i) => ({ x: d.x + (target[i].x - d.x) * k, y: d.y + (target[i].y - d.y) * k, z: (d.z ?? 0) + ((target[i].z ?? 0) - (d.z ?? 0)) * k })) : target.map((p) => ({ ...p }))
     const pc = palmCenter(display as Landmark[])
     const joints = landmarksToWorld(cam, display as Landmark[], (l) => ({ x: pc.x + (l.x - pc.x) * 0.8, y: pc.y + (l.y - pc.y) * 0.8 }), handDistance(depth), palmNorm / 0.8)
+    onJoints?.(joints, t)
     stepViewmodel(s, input(joints, DT, { reduced: true }), out)
     res.push({ t, q: { ...out.q } })
   }
@@ -477,13 +486,50 @@ describe('doodle-duel viewmodel — authored rest poses for every item', () => {
     for (const w of ALL.filter((x) => x.use === 'bow')) expect(Math.abs(lean(y(restPose(holdFor(w), 1).basis)))).toBeLessThanOrEqual(8)
   })
 
-  it('balls and summons sit on the fingers: centre ≥ 0.3 palm lengths above the index knuckle; figures stand upright (±10°)', () => {
+  // Palm normal (out of the palm) of a rest hand, camera-local.
+  const palmNormal = (r: { joints: Vec3[] }) => {
+    const J = r.joints
+    const a = { x: J[17].x - J[5].x, y: J[17].y - J[5].y, z: J[17].z - J[5].z }
+    const u = { x: J[9].x - J[0].x, y: J[9].y - J[0].y, z: J[9].z - J[0].z }
+    const n = { x: -(a.y * u.z - a.z * u.y), y: -(a.z * u.x - a.x * u.z), z: -(a.x * u.y - a.y * u.x) }
+    const l = Math.hypot(n.x, n.y, n.z)
+    return { x: n.x / l, y: n.y / l, z: n.z / l }
+  }
+  // Distal finger joints in front of a ball (radius R palm lengths, centre c) and inside its outline.
+  const covering = (r: { joints: Vec3[] }, c: Vec3, R: number) =>
+    [7, 8, 11, 12, 15, 16, 19, 20].filter((j) => {
+      const p = r.joints[j]
+      const dxy = Math.hypot(p.x - c.x, p.y - c.y)
+      return dxy < R && p.z > c.z + Math.sqrt(R * R - dxy * dxy)
+    }).length
+
+  it('balls and summons: palm turned up, fingers curled round the ball, the ball itself at least ~60 % visible; figures upright (±10°)', () => {
     for (const w of ALL) {
       const hold = holdFor(w)
       if (hold.grip !== 'ball') continue
       const r = restPose(hold, 1)
-      expect(r.anchor.y - r.joints[5].y).toBeGreaterThanOrEqual(0.3)
+      expect(palmNormal(r).y).toBeGreaterThan(0.6)
+      const R = 0.5 // ball items are scaled to about half a palm length in radius
+      // the ball sits up in the hand, not hidden inside the fist
+      expect(r.anchor.y).toBeGreaterThan(0.3)
+      // no more than 2 of the 8 finger-end joints cross in front of it
+      expect(covering(r, r.anchor, R)).toBeLessThanOrEqual(2)
+      // at least 3 fingertips reach its surface (it is held, not balanced on straight fingers)
+      const wrap = [8, 12, 16, 20].filter((t) => Math.abs(dist(r.joints[t], r.anchor) - R) < 0.35).length
+      expect(wrap).toBeGreaterThanOrEqual(3)
       if (w.use === 'summon' || w.use === 'throw') expect(Math.abs(lean(y(r.item)))).toBeLessThanOrEqual(10)
+    }
+  })
+
+  it('bowls sit on an open, palm-up hand (fingers nearly straight, nothing in front of the bowl)', () => {
+    for (const id of ['pho-bo', 'lau-thai', 'hotpot-deluxe']) {
+      const hold = holdFor(ALL.find((w) => w.id === id)!)
+      expect(hold.grip).toBe('tray')
+      expect(hold.upright).toBe(true)
+      const r = restPose(hold, 1)
+      expect(palmNormal(r).y).toBeGreaterThan(0.8)
+      expect(r.anchor.y).toBeGreaterThan(0.2)
+      expect(covering(r, r.anchor, 0.5)).toBe(0)
     }
   })
 
@@ -751,7 +797,7 @@ describe('doodle-duel viewmodel — touch template and tracking loss', () => {
     expect(stepLostBlend(1, false, 75)).toBeCloseTo(0.5, 9)
   })
 
-  it('handedness comes from the setting: an edge-on hand flipping sides never mirrors the glove', () => {
+  it('touch: handedness comes from the setting — an edge-on hand flipping sides never mirrors the glove', () => {
     // Palm normal sign flipping every 100 ms (an edge-on hand's noise) — the measured hand rotation stays continuous.
     const q = quat()
     let prev: Quat | null = null
@@ -767,5 +813,154 @@ describe('doodle-duel viewmodel — touch template and tracking loss', () => {
     handQuat(hand(0, 0, 0, -1), -1, left)
     // a left hand (with the setting) reads as the right one mirrored — never as a flipped right hand
     expect(quatAngle(mirrorQuat(right, quat()), left)).toBeLessThan(1e-6)
+  })
+})
+
+describe('doodle-duel viewmodel — perspective, handedness latch, bow slot (round 2)', () => {
+  const W = SCREEN.w
+  const H = SCREEN.h
+  /** Screen lean (deg, + = top to the right) of a model segment held at screen point (fx, fy). */
+  function screenLean(item: Quat, fx: number, fy: number, withRay: boolean): number {
+    const palm = screenToWorld(cam, fx * W, fy * H, handDistance(0.5))
+    const ref = screenRayLocal(TOUCH_REST.x, TOUCH_REST.portraitY, cam.fovV, W / H, { x: 0, y: 0, z: 0 })
+    const ray = eyeRayLocal(AX, palm, { x: 0, y: 0, z: 0 })
+    const qRay = withRay ? rayDelta(ray, ref, quat()) : quat()
+    const q = quatMul(quatMul(Q_CAM, qRay, quat()), item, quat())
+    const a = rotateVec(q, { x: 0, y: 1, z: 0 }, { x: 0, y: 0, z: 0 })
+    const top = { x: palm.x + a.x * 0.25, y: palm.y + a.y * 0.25, z: palm.z + a.z * 0.25 }
+    const s0 = worldToScreen(cam, palm)
+    const s1 = worldToScreen(cam, top)
+    return Math.atan2(s1.x - s0.x, s0.y - s1.y) * R2D
+  }
+  const SPOTS: [number, number][] = [
+    [0.3, 0.62], // left
+    [0.62, 0.6], // mid
+    [0.85, 0.66], // right
+    [0.6, 0.4], // high
+    [TOUCH_REST.x, TOUCH_REST.portraitY], // resting spot
+  ]
+
+  it('rayQuat turns −z exactly onto the ray, with no roll (camera up stays in the vertical plane)', () => {
+    for (const d of [{ x: 0.3, y: -0.2, z: -0.93 }, { x: -0.5, y: 0.4, z: -0.77 }, { x: 0, y: 0, z: -1 }]) {
+      const l = Math.hypot(d.x, d.y, d.z)
+      const u = { x: d.x / l, y: d.y / l, z: d.z / l }
+      const q = rayQuat(u, quat())
+      const f = rotateVec(q, { x: 0, y: 0, z: -1 }, { x: 0, y: 0, z: 0 })
+      expect(dist(f, u)).toBeLessThan(1e-9)
+      // the turned right axis stays horizontal (no roll)
+      expect(Math.abs(rotateVec(q, { x: 1, y: 0, z: 0 }, { x: 0, y: 0, z: 0 }).y)).toBeLessThan(1e-9)
+    }
+    // at the resting spot the perspective turn is exactly nothing
+    const ref = screenRayLocal(TOUCH_REST.x, TOUCH_REST.portraitY, cam.fovV, W / H, { x: 0, y: 0, z: 0 })
+    expect(quatAngle(rayDelta(ref, ref, quat()), quat())).toBeLessThan(1e-9)
+  })
+
+  it('a hammer keeps its on-screen lean anywhere on screen (left / mid / right / high / rest: spread < 8°)', () => {
+    for (const id of ['thunder-hammer', 'storm-hammer', 'keo-gay', 'fireworks']) {
+      const item = restPose(holdFor(ALL.find((w) => w.id === id)!), 1).item
+      const leans = SPOTS.map(([fx, fy]) => screenLean(item, fx, fy, true))
+      expect(Math.max(...leans) - Math.min(...leans)).toBeLessThan(8)
+    }
+    // (without the ray term the same hammer fans out more)
+    const item = restPose(holdFor(ALL.find((w) => w.id === 'thunder-hammer')!), 1).item
+    const raw = SPOTS.map(([fx, fy]) => screenLean(item, fx, fy, false))
+    const fixed = SPOTS.map(([fx, fy]) => screenLean(item, fx, fy, true))
+    expect(Math.max(...fixed) - Math.min(...fixed)).toBeLessThan(Math.max(...raw) - Math.min(...raw))
+  })
+
+  it('camera hand: left / right is read when the grip starts and kept for the whole hold', () => {
+    const right = hand(0, 0, 0, 1)
+    const left = hand(0, 0, 0, -1)
+    expect(measureSide(right, AX.eye)).toBe(1)
+    expect(measureSide(left, AX.eye)).toBe(-1)
+    // grip starts with a left hand (setting says right): the glove is a left hand
+    const l = createSideLatch()
+    expect(stepSideLatch(l, measureSide(left, AX.eye), true, 16, 1)).toBe(-1)
+    // later the edge-on fist reads the other way every other frame — never flips
+    for (let t = 0; t < 3000; t += 16) expect(stepSideLatch(l, t % 32 ? 1 : -1, false, 16, 1)).toBe(-1)
+    // even a steady opposite reading after the latch window keeps the side until the next grip
+    for (let t = 0; t < 1000; t += 16) expect(stepSideLatch(l, 1, false, 16, 1)).toBe(-1)
+    expect(stepSideLatch(l, 1, true, 16, -1)).toBe(1) // next grip: read afresh
+  })
+
+  it('recorded fist (incl. turning edge-on): the latched glove side never changes during a hold, while per-frame readings may', () => {
+    for (const name of Object.keys(FIX.clips)) {
+      const l = createSideLatch()
+      const sides: number[] = []
+      const raw: number[] = []
+      let first = true
+      runRecorded(clipLm(name), 1, (j) => {
+        const m = measureSide(j, AX.eye)
+        raw.push(m)
+        sides.push(stepSideLatch(l, m, first, 1000 / 60, 1))
+        first = false
+      })
+      expect(new Set(sides).size).toBe(1)
+      // and it is the hand the camera mostly sees
+      const majority = raw.filter((v) => v === sides[0]).length / raw.length
+      expect(majority).toBeGreaterThan(0.5)
+    }
+  })
+
+  it('camera hand: a steady different reading in the first 350 ms (the fist still forming) wins once', () => {
+    const l = createSideLatch()
+    stepSideLatch(l, 1, true, 16, 1)
+    let side: 1 | -1 = 1
+    for (let t = 0; t < 200; t += 16) side = stepSideLatch(l, -1, false, 16, 1)
+    expect(side).toBe(-1)
+    // a short blip inside the window does not switch back
+    for (let t = 0; t < 80; t += 16) side = stepSideLatch(l, 1, false, 16, 1)
+    expect(side).toBe(-1)
+    // no reading (degenerate joints) at grip start: the setting decides
+    expect(stepSideLatch(createSideLatch(), 0, true, 16, -1)).toBe(-1)
+  })
+
+  it('bow pull: glove + bow glide to the fixed screen slot in 150 ms and back, never jumping', () => {
+    let b = 0
+    let prev = 0
+    for (let t = 0; t < 150; t += 16) {
+      b = stepBowSlot(b, true, 16)
+      expect(b - prev).toBeLessThanOrEqual(16 / 150 + 1e-9)
+      prev = b
+    }
+    expect(stepBowSlot(b, true, 16)).toBe(1)
+    expect(stepBowSlot(1, false, 75)).toBeCloseTo(0.5, 9)
+  })
+
+  // Bow model (weapon-models.tsx): limb tips at y = ±BOW_R·sin(0.45π), z = BOW_R·(1 − cos(0.45π)), BOW_R = 0.22.
+  const BOW_R = 0.22
+  const TIPS = [1, -1].map((s) => ({ x: 0, y: s * BOW_R * Math.sin(Math.PI * 0.45), z: BOW_R * (1 - Math.cos(Math.PI * 0.45)) }))
+
+  it('bow in the fist at the resting spot: both limb tips above 70 % of the screen height (clear of the weapon panel)', () => {
+    for (const id of ['bow', 'fire-arrow', 'ice-arrow']) {
+      const hold = holdFor(ALL.find((w) => w.id === id)!)
+      const r = restPose(hold, 1)
+      const palm = screenToWorld(cam, TOUCH_REST.x * W, TOUCH_REST.portraitY * H, handDistance(0.5))
+      for (const tip of TIPS) {
+        const m = { x: tip.x - hold.pivot[0], y: tip.y - hold.pivot[1], z: tip.z - hold.pivot[2] }
+        const p = rotateVec(r.item, m, { x: 0, y: 0, z: 0 })
+        const k = hold.scale / REF_PALM_M
+        const loc = { x: r.anchor.x + p.x * k, y: r.anchor.y + p.y * k, z: r.anchor.z + p.z * k }
+        const wv = rotateVec(Q_CAM, loc, { x: 0, y: 0, z: 0 })
+        const P = { x: palm.x + wv.x * REF_PALM_M, y: palm.y + wv.y * REF_PALM_M, z: palm.z + wv.z * REF_PALM_M }
+        expect(worldToScreen(cam, P).y / H).toBeLessThan(0.7)
+      }
+    }
+  })
+
+  it('bow while pulling: drawn in its slot with both limb tips on screen and above the panel, whatever the press point', () => {
+    const slot = VIEWMODEL.bowSlot
+    for (const depth of [0, 0.5, 1]) {
+      const D = handDistance(depth)
+      const dir = screenRayLocal(slot.x, slot.y, cam.fovV, W / H, { x: 0, y: 0, z: 0 })
+      const centre = toWorld({ x: dir.x * D, y: dir.y * D, z: dir.z * D })
+      for (const tip of TIPS) {
+        const P = toWorld({ x: dir.x * D + tip.x * slot.scale, y: dir.y * D + tip.y * slot.scale, z: dir.z * D + tip.z * slot.scale })
+        const sy = worldToScreen(cam, P).y / H
+        expect(sy).toBeGreaterThan(0.08)
+        expect(sy).toBeLessThan(0.74)
+      }
+      expect(worldToScreen(cam, centre).x / W).toBeCloseTo(slot.x, 1)
+    }
   })
 })

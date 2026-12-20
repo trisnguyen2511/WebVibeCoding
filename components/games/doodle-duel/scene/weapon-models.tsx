@@ -378,14 +378,14 @@ function ShieldBand({ r, inner, color, emissive, metal = 0.2 }: { r: number; inn
 function FryingPan({ r, ghost }: { r: number; ghost?: boolean }) {
   return (
     <group>
-      {/* Held: the cast-iron wall is solid, the bottom see-through (your fist holds the handle — drawn by player-hand). */}
+      {/* Held: a solid pan (your fist holds the handle from the rim — drawn by player-hand). */}
       <mesh rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[r, r * 0.85, r * 0.22, 32, 1, true]} />
         <meshStandardMaterial color="#27272A" metalness={0.8} roughness={0.35} side={THREE.DoubleSide} />
       </mesh>
       <mesh position={[0, 0, r * 0.1]}>
-        <circleGeometry args={[ghost ? r * 0.68 : r * 0.85, 32]} />
-        <meshStandardMaterial color="#3F3F46" metalness={0.9} roughness={0.25} side={THREE.DoubleSide} transparent={ghost} opacity={ghost ? 0.38 : 1} depthWrite={!ghost} />
+        <circleGeometry args={[r * 0.85, 32]} />
+        <meshStandardMaterial color="#3F3F46" metalness={0.9} roughness={0.25} side={THREE.DoubleSide} />
       </mesh>
       {ghost ? (
         <group position={[0, 0, r * 0.1]}>
@@ -704,7 +704,7 @@ function Kite() {
 }
 
 function PalmFan({ r, ghost }: { r: number; ghost?: boolean }) {
-  const op = ghost ? 0.45 : 0.92
+  const op = ghost ? 0.6 : 0.92
   return (
     <group>
       {/* Areca-sheath fan: a broad leaf blade with ribs, on a short handle */}

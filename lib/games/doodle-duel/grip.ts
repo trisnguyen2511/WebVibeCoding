@@ -24,6 +24,7 @@ export type GripKind =
   | 'gun' // fist round a pistol grip, index on the trigger
   | 'handle' // fist round a shield's handle / shaft
   | 'string' // pulling a bow string: thumb + index pinch, the rest tucked
+  | 'tray' // open hand, palm up, a bowl sitting on it
   // ── Siêu Anh Hùng: gauntlets are WORN (the glove itself wears them), so these are hand shapes ──
   | 'worn' // relaxed, fingers a little curled (a gauntlet on the wrist, nothing in the hand)
   | 'fist' // a tight fist (Nắm Đấm Cuồng Nộ)
@@ -68,9 +69,12 @@ export const GRIP_CURL: Record<GripKind, FingerCurl> = {
   power: POWER,
   handle: POWER,
   gun: { ...POWER, index: [0.35, 0.55, 0.3] },
-  ball: { thumbBend: [0.5, 0.3], thumb: [1.1, 0.3, 0.8], index: [0.45, 0.35, 0.4], middle: [0.35, 0.5, 0.4], ring: [0.35, 0.45, 0.4], pinky: [0.5, 0.35, 0.3] },
+  // Fingers curled up round the lower third of the ball (not a flat "stop" hand).
+  ball: { thumbBend: [0.5, 0.3], thumb: [1.1, 0.3, 0.7], index: [0.8, 0.85, 0.6], middle: [0.75, 0.9, 0.6], ring: [0.8, 0.9, 0.6], pinky: [0.9, 0.85, 0.5] },
   pinch: { thumbBend: [1.5, 0], thumb: [1.2, 0.05, 0.05], index: [0.2, 1.55, 0.85], middle: [1.25, 1.8, 1.2], ring: [1.25, 1.8, 1.2], pinky: [0.8, 1.3, 0.85] },
   string: { thumbBend: [1.5, 0], thumb: [1.15, 0.05, 0.05], index: [0.25, 1.45, 0.8], middle: [1.1, 1.6, 1.0], ring: [1.15, 1.65, 1.05], pinky: [0.8, 1.3, 0.85] },
+  // Nearly flat, fingers a little cupped so the bowl doesn't slide off.
+  tray: { thumbBend: [0.3, 0.2], thumb: [0.5, 0.1, 0.1], index: [0.2, 0.25, 0.15], middle: [0.2, 0.25, 0.15], ring: [0.22, 0.25, 0.15], pinky: [0.3, 0.25, 0.15] },
   ...HERO_CURL(),
 }
 
@@ -381,9 +385,10 @@ export const GRIP_BASE: Record<GripKind, HoldBase> = {
   power: { grip: 'power', axis: 'thumb', anchor: [0, 0.3, 0.3], present: FIST },
   handle: { grip: 'handle', axis: 'thumb', anchor: [0, 0.3, 0.3], present: deg(-80, -65, 20) },
   gun: { grip: 'gun', axis: 'barrel', anchor: [0, 0.3, 0.3], present: deg(-80, -95, 25) },
-  ball: { grip: 'ball', axis: 'fingers', anchor: [0, 1.0, 0.35], present: deg(-18, 4, 35) },
+  ball: { grip: 'ball', axis: 'fingers', anchor: [0, 0.4, 0.6], present: deg(70, -15, -110) },
   pinch: { grip: 'pinch', axis: 'fingers', anchor: [-0.2, 0.5, 0.45], present: deg(-35, 15, 30) },
   string: { grip: 'string', axis: 'fingers', anchor: [-0.2, 0.5, 0.45], present: deg(-12, 9, 23) },
+  tray: { grip: 'tray', axis: 'fingers', anchor: [0, 0.2, 0.5], present: deg(80, 10, -108) },
   // Worn gauntlets: the back of the hand to you, fingers up, turned a little in — the device sits on the wrist.
   worn: { grip: 'worn', axis: 'fingers', anchor: [0, -0.75, -0.05], present: deg(-15, -20, 15) },
   fist: { grip: 'fist', axis: 'fingers', anchor: [0, 0.35, 0.05], present: deg(-25, -35, 20) },
@@ -427,10 +432,12 @@ const BALL_FACE = face(-20, 12)
 const FIGURE_FACE = face(-20, 8)
 /** Bow / slingshot: limb upright, turned so the curve shows. */
 const BOW_PRESENT = deg(-82, -65, 25)
+/** Bow / slingshot size and lift in the fist: both limb tips clear the weapon panel. */
+const BOW_SCALE = 0.48
+const BOW_PIVOT: readonly [number, number, number] = [0, -0.12, 0]
 /** Cups: held in the fist like a handle (thumb on top), the cup itself stands upright, rim a little towards you. */
 const CUP_PRESENT = FIST
-/** Bowls: level, opening towards you. */
-const BOWL_PRESENT = deg(-18, 4, 35)
+/** Bowls: level on an open palm-up hand, opening a little towards you. */
 const BOWL_FACE = face(-15, 20)
 /** Pan handle / fan stem runs from the rim into the fist. */
 const PAN_PRESENT = deg(-72, -65, 20)
@@ -451,7 +458,7 @@ export const HOLDS: Record<string, Pose> = {
   'steam-bomb': { scale: 0.36, face: BALL_FACE },
   // ── thrown: thin things pinched ──
   dart: { grip: 'pinch', pivot: [0, 0, 0], scale: 0.75, face: face(45, 8), aim: true },
-  'flip-flop': { grip: 'pinch', pivot: [0, 0, 0.1], rot: [-0.3, 0, 0], scale: 0.7, aim: true },
+  'flip-flop': { grip: 'pinch', pivot: [0, 0, 0.1], scale: 0.7, face: face(-25, 65), aim: true },
   'non-la': { grip: 'pinch', pivot: [0, -0.13, 0], scale: 0.42, aim: true },
   kite: { grip: 'pinch', pivot: [0, -0.11, 0], scale: 0.62, aim: true },
   // ── thrown: rockets and lanterns on a stick, in a fist ──
@@ -460,10 +467,10 @@ export const HOLDS: Record<string, Pose> = {
   'den-ong-sao': { grip: 'power', pivot: [0, -0.17, 0.05], rot: [-0.5, 0, 0], scale: 0.58 },
   'ruoc-den': { grip: 'power', pivot: [0, -0.22, 0.07], rot: [-0.5, 0, 0], scale: 0.52 },
   // ── bow & slingshot: the grip in the fist (while pulling, the visible hand pinches the string) ──
-  bow: { grip: 'power', pivot: [0, 0, 0], rot: [0, 0.5, 0], scale: 0.62, present: BOW_PRESENT },
-  'fire-arrow': { grip: 'power', pivot: [0, 0, 0], rot: [0, 0.5, 0], scale: 0.62, present: BOW_PRESENT },
-  'ice-arrow': { grip: 'power', pivot: [0, 0, 0], rot: [0, 0.5, 0], scale: 0.62, present: BOW_PRESENT },
-  slingshot: { grip: 'power', pivot: [0, -0.04, 0], scale: 0.62, present: BOW_PRESENT },
+  bow: { grip: 'power', pivot: BOW_PIVOT, rot: [0, 0.5, 0], scale: BOW_SCALE, present: BOW_PRESENT },
+  'fire-arrow': { grip: 'power', pivot: BOW_PIVOT, rot: [0, 0.5, 0], scale: BOW_SCALE, present: BOW_PRESENT },
+  'ice-arrow': { grip: 'power', pivot: BOW_PIVOT, rot: [0, 0.5, 0], scale: BOW_SCALE, present: BOW_PRESENT },
+  slingshot: { grip: 'power', pivot: [0, -0.1, 0], scale: BOW_SCALE, present: BOW_PRESENT },
   // ── guns: the grip in the fist, barrel towards the opponent, turned a little to show its side ──
   'water-gun': { pivot: [0, -0.06, 0.04], anchor: [0, 0.22, 0.25], rot: [0, 0.4, 0], scale: 0.7 },
   'ice-gun': { pivot: [0, -0.06, 0.04], anchor: [0, 0.22, 0.25], rot: [0, 0.4, 0], scale: 0.7 },
@@ -474,15 +481,15 @@ export const HOLDS: Record<string, Pose> = {
   claws: { grip: 'power', axis: 'fingers', anchor: [-0.1, 0.3, -0.1], pivot: [0, 0, 0], scale: 0.7, face: face(-20, 25) },
   'keo-gay': { pivot: [0, 0, -0.03], rot: [-HALF_PI, 0, 0], scale: 0.72 },
   // ── beam: glasses pinched by the bridge, lenses towards you ──
-  'laser-glasses': { grip: 'pinch', pivot: [0, -0.012, 0], scale: 0.62, face: face(-10, 5) },
+  'laser-glasses': { grip: 'pinch', pivot: [0, -0.012, 0], scale: 0.62, face: face(-55, 20) },
   // ── food ──
   // bread across the fist, two thirds of it towards the middle of the screen
   'banh-mi': { grip: 'power', pivot: [-0.06, 0, 0], scale: 0.62, face: face(160, 0, 20) },
   'milk-tea': { grip: 'power', anchor: [0, 0.3, 0.55], pivot: [0, -0.01, 0], scale: 0.72, present: CUP_PRESENT, face: face(0, 12), upright: true },
   cocoa: { grip: 'power', anchor: [0, 0.3, 0.55], pivot: [0, 0, 0], scale: 0.72, present: CUP_PRESENT, face: face(34, 12), upright: true },
-  'pho-bo': { scale: 0.6, pivot: [0, 0.03, 0], present: BOWL_PRESENT, face: BOWL_FACE, upright: true },
-  'lau-thai': { scale: 0.55, pivot: [0, 0.02, 0], present: BOWL_PRESENT, face: BOWL_FACE, upright: true },
-  'hotpot-deluxe': { scale: 0.48, pivot: [0, 0.02, 0], present: BOWL_PRESENT, face: BOWL_FACE, upright: true },
+  'pho-bo': { grip: 'tray', scale: 0.6, pivot: [0, 0.03, 0], face: BOWL_FACE, upright: true },
+  'lau-thai': { grip: 'tray', scale: 0.55, pivot: [0, 0.02, 0], face: BOWL_FACE, upright: true },
+  'hotpot-deluxe': { grip: 'tray', scale: 0.48, pivot: [0, 0.02, 0], face: BOWL_FACE, upright: true },
   'li-xi': { grip: 'pinch', pivot: [0, -0.07, 0], scale: 0.55, present: deg(-20, 10, 20), face: face(-15, 5), upright: true },
   // ── summons: held like a ball ──
   'paper-dragon': { scale: 0.6, pivot: [0, 0, 0.06], face: face(-35, 0) },
@@ -657,25 +664,36 @@ export interface ShieldHandle {
   kind: ShieldHandleKind
   /** How far behind the face the fist is (model metres, before the shield is scaled into the hand). */
   depth: number
-  /** Where the handle leaves the shield, in shield radii (model space, +z towards you). */
+  /** Where the handle leaves the shield, in shield radii (model space, +z towards you; x mirrored for a left hand). */
   attach: readonly [number, number, number]
+  /**
+   * The face is drawn shifted by this much (shield radii, model space; x mirrored for a left hand) so
+   * the fist sits off-centre near the handle — kept well inside the face so it still covers the
+   * point where it blocks.
+   */
+  offset: readonly [number, number, number]
 }
+
+/** Largest face shift (shield radii): the blocking point always stays inside the drawn face. */
+export const SHIELD_MAX_OFFSET = 0.7
 
 /** How each held shield is gripped (unlisted shields get a bar). */
 export const SHIELD_HANDLES: Record<string, ShieldHandle> = {
-  'star-shield': { kind: 'bar', depth: 0.06, attach: [0, 0, 0] },
-  'magic-mirror': { kind: 'bar', depth: 0.06, attach: [0, 0, 0] },
-  'ice-wall': { kind: 'bar', depth: 0.06, attach: [0, 0, 0] },
-  'banh-chung': { kind: 'bar', depth: 0.06, attach: [0, 0, 0.3] },
-  magnet: { kind: 'bar', depth: 0.05, attach: [0, -0.2, 0] },
-  'frying-pan': { kind: 'pan', depth: 0.1, attach: [0, -0.97, 0] },
-  'magnet-pan': { kind: 'pan', depth: 0.1, attach: [0, -0.97, 0] },
-  'palm-fan': { kind: 'stem', depth: 0.1, attach: [0, -1.12, 0] },
-  umbrella: { kind: 'shaft', depth: 0.22, attach: [0, 0, 0] },
-  'boomerang-shield': { kind: 'bar', depth: 0.06, attach: [0, 0, 0] },
-  'portal-ring': { kind: 'bar', depth: 0.06, attach: [0, -1, 0] },
+  'star-shield': { kind: 'bar', depth: 0.06, attach: [0, 0, 0], offset: [0, 0, 0] },
+  'magic-mirror': { kind: 'bar', depth: 0.06, attach: [0, 0, 0], offset: [0, 0, 0] },
+  'ice-wall': { kind: 'bar', depth: 0.06, attach: [0, 0, 0], offset: [0, 0, 0] },
+  'banh-chung': { kind: 'bar', depth: 0.06, attach: [0, 0, 0.3], offset: [0, 0, 0] },
+  magnet: { kind: 'bar', depth: 0.05, attach: [0, -0.2, 0], offset: [0, 0, 0] },
+  // Pans: the handle leaves the rim at the lower corner and runs into the fist, which sits off-centre.
+  'frying-pan': { kind: 'pan', depth: 0.1, attach: [0.75, -0.75, 0.3], offset: [-0.42, 0.42, 0] },
+  'magnet-pan': { kind: 'pan', depth: 0.1, attach: [0.75, -0.75, 0.3], offset: [-0.42, 0.42, 0] },
+  // Fan: held low on its stem.
+  'palm-fan': { kind: 'stem', depth: 0.1, attach: [0, -1.12, 0], offset: [0, 0.6, 0] },
+  umbrella: { kind: 'shaft', depth: 0.22, attach: [0, 0, 0], offset: [0, 0, 0] },
+  'boomerang-shield': { kind: 'bar', depth: 0.06, attach: [0, 0, 0], offset: [0, 0, 0] },
+  'portal-ring': { kind: 'bar', depth: 0.06, attach: [0, -1, 0], offset: [0, 0, 0] },
 }
 
 export function shieldHandle(id: string): ShieldHandle {
-  return SHIELD_HANDLES[id] ?? { kind: 'bar', depth: 0.06, attach: [0, 0, 0] }
+  return SHIELD_HANDLES[id] ?? { kind: 'bar', depth: 0.06, attach: [0, 0, 0], offset: [0, 0, 0] }
 }
