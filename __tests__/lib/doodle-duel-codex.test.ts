@@ -6,6 +6,7 @@ import {
   codexProgress,
   codexRecipes,
   codexStats,
+  heldLifeLabel,
   codexTraits,
   counteredBy,
   filterCodex,
@@ -111,6 +112,14 @@ describe('doodle-duel codex', () => {
       for (const s of stats) if (s.rel !== undefined) expect(s.rel).toBeLessThanOrEqual(1)
       expect(weaponSummary(w)).not.toBeNull()
     }
+  })
+
+  it('says how long an item stays in your hand: shields fade, attacks are kept until used', () => {
+    const shield = codexStats(getWeapon('star-shield')).find((s) => s.label === 'Trên tay')
+    expect(shield?.value).toMatch(/s – .*s$/)
+    expect(heldLifeLabel(getWeapon('dart'))).toBe('tới khi dùng')
+    expect(heldLifeLabel(getWeapon('water-gun'))).toBe('tới khi hết đạn')
+    expect(heldLifeLabel(getWeapon('laser-glasses'))).toBe('tới khi hết tia')
   })
 
   it('reads damage and healing from the data', () => {
