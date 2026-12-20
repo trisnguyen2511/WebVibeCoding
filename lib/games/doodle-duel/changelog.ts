@@ -12,6 +12,20 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 72,
+    date: '2026-12-20',
+    title: '⏸ Tạm dừng & màn kết quả dễ dùng hơn',
+    emoji: '⏸',
+    items: [
+      'Nút ✕ góc trên đổi thành ⏸ Tạm dừng — không còn lỡ tay thoát trận. Có "Tiếp tục" và "Thoát trận"; chuyển app hay bấm Esc cũng tự dừng.',
+      'Màn kết quả: nút "Chơi lại" và "Về sảnh" luôn nằm dưới cùng, không phải cuộn. Thêm thời gian trận và máu còn lại; hạng, nhiệm vụ, thành tựu lên trước biểu đồ.',
+      'Thông báo trong trận dời xuống ngay trên thanh máu, không che đối thủ và tâm ngắm nữa.',
+      'Thẻ bùa nói rõ vì sao chưa dùng được (choáng, hồi chiêu, đang chia bài); hồi chiêu là thanh mỏng nên vẫn nhìn thấy hình bùa.',
+      'Thanh máu: phần máu vừa mất còn vệt trắng một chút, dưới 30% chuyển đỏ, có vạch chia 1/4.',
+      'Xoay ngang điện thoại: HUD dưới chia 2 cột, nhường chỗ cho sân đấu.',
+    ],
+  },
+  {
     version: 71,
     date: '2026-12-20',
     title: '✨ Sảnh mới gọn và dễ dùng hơn',
