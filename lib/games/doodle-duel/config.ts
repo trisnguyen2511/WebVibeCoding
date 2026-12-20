@@ -76,6 +76,8 @@ export const DUEL_CONFIG = {
     giftAimShare: 0.14,
     /** Metres of vertical aim error per 1.0 of over/under-power. */
     powerVerticalError: 0.4,
+    /** A throw leaves the hand once its upward speed drops below this share of the swing's peak. */
+    releaseSlowdown: 0.6,
   },
   bow: {
     /** Pull distance (screen heights) for a full draw. */
@@ -83,8 +85,12 @@ export const DUEL_CONFIG = {
     minPull: 0.05,
   },
   slam: {
-    /** Downward hand speed (screen heights / s) that counts as a slam. */
-    minSpeed: 1.2,
+    /**
+     * Downward hand speed (screen heights / s) that counts as a slam. Was 1.2:
+     * an open-hand camera slam over a quarter of the screen (×1.25 free-swing
+     * factor) didn't register.
+     */
+    minSpeed: 1.0,
   },
   slash: {
     /** Sideways hand speed (screen widths / s) that counts as a swipe. */
@@ -104,6 +110,21 @@ export const DUEL_CONFIG = {
     /** Hand speed (m/s) at impact that turns a frying-pan block into a reflect. */
     reflectSpeed: 1.1,
     reflectSpeedBoost: 1.25,
+  },
+  /** Swing / flick detection (interaction.ts). */
+  swing: {
+    /** Hand positions kept for velocity (ms). */
+    historyMs: 140,
+    /** Velocity for swings is measured over this short window, so the peak of a quick flick isn't averaged away. */
+    velocityWindowMs: 90,
+    /** A swing's fastest moment still counts this long afterwards (you may open your hand a bit late). */
+    memoryMs: 320,
+    /** A swing that ends by opening the hand still counts for this long after letting go. */
+    releaseGraceMs: 220,
+    /** A weapon can't be swung for this long after it appears (the gesture that summoned it isn't a swing). */
+    armDelayMs: 280,
+    /** Free swings (no grip, camera) must be this much faster to count, so moving your hand around doesn't throw. */
+    freeSwingFactor: 1.25,
   },
   /** Opposing projectiles closer than (r1 + r2) × this annihilate each other. */
   interceptFactor: 1.0,
@@ -157,5 +178,37 @@ export const DUEL_CONFIG = {
     firstMs: 14000,
     gapMs: [10000, 17000] as [number, number],
     quakeShuffleMs: 2400,
+  },
+
+  /**
+   * Glyph recognizer ($P point cloud + tangents). Tuned on synthetic player
+   * drawings in __tests__/lib/doodle-duel-glyph-eval.test.ts — re-run it after
+   * changing any of these.
+   */
+  recognizer: {
+    /** Points every drawing / template is resampled to. */
+    points: 32,
+    /** A drawing may be slanted this far (°) either way and still match; V vs ^ stay apart. */
+    maxRotationDeg: 24,
+    /** Rotation steps tried on each side of upright (finer = slower, a bit more tolerant). */
+    rotationSteps: 2,
+    /** Templates are also matched this much wider / taller (1 = off). */
+    maxStretch: 1.25,
+    /** Distance added to a stretched match. */
+    stretchPenalty: 0.1,
+    /** Pen-up gaps shorter than this share of the drawing's size are bridged (every glyph is one stroke). */
+    bridgeGap: 0.3,
+    /** Distance (32-point $P units) at or below which a drawing scores 100%. */
+    perfectDistance: 0.55,
+    /** A careful drawing lands around here… */
+    goodDistance: 1.0,
+    /** …and scores this. */
+    goodQuality: 0.8,
+    /** Distance at or above which a drawing matches nothing — whatever the hand. */
+    rejectDistance: 1.4,
+    /** What a drawing that only just passes scores (a scribble never beats a careful drawing). */
+    edgeQuality: 0.3,
+    /** best/second distance in the hand above which it is too ambiguous to pick. */
+    rejectRatio: 0.9,
   },
 } as const

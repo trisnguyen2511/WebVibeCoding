@@ -149,6 +149,74 @@ describe('doodle-duel hand controller', () => {
     expect(play('thunder-hammer', path).actions).toHaveLength(0)
   })
 
+  // ── realistic sampled swings: minimum-jerk motion (a real hand's bell-shaped
+  // speed profile), tracker at `trackerHz` but fed every 60 Hz frame (the
+  // battle screen repeats the last tracked position between camera frames).
+  const minJerk = (u: number) => {
+    const k = Math.max(0, Math.min(1, u))
+    return 10 * k ** 3 - 15 * k ** 4 + 6 * k ** 5
+  }
+  function swingActions(
+    weaponId: string,
+    from: [number, number],
+    to: [number, number],
+    durMs: number,
+    opts: { trackerHz: number; grip: boolean; releaseAtEnd?: boolean }
+  ): HandAction[] {
+    const ctl = new HandController()
+    const weapon = getWeapon(weaponId)
+    const out: HandAction[] = []
+    const start = 600
+    let held = from
+    let lastTrack = -1e9
+    ctl.update({ t: 0, x: from[0], y: from[1], depth: 0.5, engaged: opts.grip, tracked: true, freeSwing: true }, { cam, weapon, target })
+    for (let t = 1000 / 60; t < start + durMs + 400; t += 1000 / 60) {
+      if (t - lastTrack >= 1000 / opts.trackerHz - 0.01) {
+        lastTrack = t
+        const u = minJerk((t - start) / durMs)
+        held = [from[0] + (to[0] - from[0]) * u, from[1] + (to[1] - from[1]) * u]
+      }
+      const engaged = opts.grip && !(opts.releaseAtEnd && t > start + durMs + 30)
+      out.push(...ctl.update({ t, x: held[0], y: held[1], depth: 0.5, engaged, tracked: true, freeSwing: true }, { cam, weapon, target }).actions)
+    }
+    return out
+  }
+
+  it('camera: an open-hand throw hits as hard as the same swing with a fist (the free-swing factor only gates)', () => {
+    const fist = swingActions('fireball', [tgt.x, 700], [tgt.x, 450], 300, { trackerHz: 30, grip: true, releaseAtEnd: true }).find((a) => a.type === 'throw')
+    const open = swingActions('fireball', [tgt.x, 700], [tgt.x, 450], 300, { trackerHz: 30, grip: false }).find((a) => a.type === 'throw')
+    if (!fist || fist.type !== 'throw' || !open || open.type !== 'throw') throw new Error('no throw')
+    expect(open.power).toBeCloseTo(fist.power, 1)
+  })
+
+  it('camera: an open hand still has to swing faster than a fist for it to count', () => {
+    // Peak ≈ 0.78 screen heights/s: enough with a fist (0.7), not open-handed (0.7 × 1.25).
+    const from: [number, number] = [tgt.x, 700]
+    const to: [number, number] = [tgt.x, 700 - 0.78 * 844 * 0.5 / 1.875]
+    expect(swingActions('fireball', from, to, 500, { trackerHz: 30, grip: true, releaseAtEnd: true }).some((a) => a.type === 'throw')).toBe(true)
+    expect(swingActions('fireball', from, to, 500, { trackerHz: 30, grip: false }).some((a) => a.type === 'throw')).toBe(false)
+  })
+
+  it('camera at 30 or 20 fps: a flick throws exactly once, on target', () => {
+    for (const trackerHz of [30, 20]) {
+      const thr = swingActions('fireball', [tgt.x, 700], [tgt.x, 430], 280, { trackerHz, grip: true }).filter((a) => a.type === 'throw')
+      expect(thr).toHaveLength(1)
+      const t0 = thr[0]
+      if (t0.type !== 'throw') throw new Error('no throw')
+      expect(Math.abs(t0.velocity.x)).toBeLessThan(0.3)
+    }
+  })
+
+  it('hammer (camera, open hand): a smash over a quarter of the screen registers (was too strict)', () => {
+    const acts = swingActions('thunder-hammer', [200, 300], [200, 500], 300, { trackerHz: 30, grip: false })
+    expect(acts.filter((a) => a.type === 'slam')).toHaveLength(1)
+  })
+
+  it('hammer: calmly lowering the hand to rest does not slam', () => {
+    expect(swingActions('thunder-hammer', [200, 300], [200, 500], 700, { trackerHz: 30, grip: true }).some((a) => a.type === 'slam')).toBe(false)
+    expect(swingActions('thunder-hammer', [200, 300], [200, 600], 900, { trackerHz: 30, grip: false }).some((a) => a.type === 'slam')).toBe(false)
+  })
+
   it('claws: a fast sideways swipe sends three waves', () => {
     const path = line([30, 500], [370, 500], 5, true)
     const sl = play('claws', path).actions.find((a) => a.type === 'slash')
