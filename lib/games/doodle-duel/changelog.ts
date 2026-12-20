@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 66,
+    date: '2026-12-20',
+    title: '💥 Mỗi món một kiểu nổ + thấy rõ hiệu ứng',
+    emoji: '💥',
+    items: [
+      'Trúng đòn giờ văng đúng chất món đó: Bóng Nước tóe giọt nước, Trái Dừa văng mảnh gáo, Pháo Hoa rắc kim tuyến, Cầu Lửa tóe lửa kèm khói, Mắm Tôm bốc mùi, Cầu Tuyết vỡ băng… Khiên đỡ đòn cũng có kiểu riêng.',
+      'Đối thủ hiện rõ đang bị gì: choáng (sao xoay trên đầu), lạnh cóng (phủ băng), ướt sũng (nhỏ nước), bốc mùi, ăn cay (lửa bên tai), tăng tốc, hồi máu. Hiệu ứng thu nhỏ lại ngay trước khi hết.',
+      'Kho vũ khí ở sảnh có nút 🔊 Nghe để nghe tiếng riêng của từng món (công thức Hợp Thể chưa mở thì vẫn giấu).',
+      'Cài đặt có thêm thanh 🎚️ Âm lượng hiệu ứng (0–100%), tách riêng với nhạc nền.',
+    ],
+  },
+  {
     version: 65,
     date: '2026-12-20',
     title: '🔊 Mỗi món một âm thanh',
