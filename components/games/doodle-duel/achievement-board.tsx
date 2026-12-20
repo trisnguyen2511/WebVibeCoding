@@ -4,8 +4,11 @@ import { ACHIEVEMENTS, Profile, achievementProgress } from '@/lib/games/doodle-d
 
 const COLLAPSED = 6
 
-/** Lobby "Hồ sơ & thành tựu": a few totals and every achievement with its progress. */
-export function AchievementBoard({ profile }: { profile: Profile }) {
+/**
+ * Lobby "Hồ sơ & thành tựu": a few totals and every achievement with its progress.
+ * With `onToggle` the header folds the achievement list away (totals stay visible).
+ */
+export function AchievementBoard({ profile, open = true, onToggle }: { profile: Profile; open?: boolean; onToggle?: () => void }) {
   const [all, setAll] = useState(false)
   const rows = ACHIEVEMENTS.map((a) => ({ a, ...achievementProgress(profile, a) }))
   // Unlocked first is boring; show the ones closest to done first, finished ones last.
@@ -16,13 +19,30 @@ export function AchievementBoard({ profile }: { profile: Profile }) {
 
   return (
     <section className="rounded-2xl border border-border bg-surface p-4">
-      <div className="flex items-center gap-2">
-        <span className="text-lg">🏆</span>
-        <h3 className="flex-1 font-display text-sm font-semibold text-fg">Hồ sơ & thành tựu</h3>
-        <span className="font-mono text-[11px] text-accent-soft">
-          {done}/{rows.length}
-        </span>
-      </div>
+      {onToggle ? (
+        <button
+          type="button"
+          onClick={onToggle}
+          aria-expanded={open}
+          aria-controls="dd-achievement-list"
+          className="flex min-h-[44px] w-full items-center gap-2 rounded-xl text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+        >
+          <span className="text-lg">🏆</span>
+          <h3 className="flex-1 font-display text-sm font-semibold text-fg">Hồ sơ & thành tựu</h3>
+          <span className="font-mono text-[11px] text-accent-soft">
+            {done}/{rows.length}
+          </span>
+          <span className="shrink-0 whitespace-nowrap text-[11px] font-semibold text-accent-soft">{open ? 'Thu gọn ▲' : 'Mở ▼'}</span>
+        </button>
+      ) : (
+        <div className="flex items-center gap-2">
+          <span className="text-lg">🏆</span>
+          <h3 className="flex-1 font-display text-sm font-semibold text-fg">Hồ sơ & thành tựu</h3>
+          <span className="font-mono text-[11px] text-accent-soft">
+            {done}/{rows.length}
+          </span>
+        </div>
+      )}
       <div className="mt-3 grid grid-cols-4 gap-1.5 text-center">
         {[
           { label: 'Trận', value: profile.matches },
@@ -36,6 +56,8 @@ export function AchievementBoard({ profile }: { profile: Profile }) {
           </div>
         ))}
       </div>
+      {open && (
+      <div id="dd-achievement-list">
       <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
         {shown.map(({ a, done: ok, cur, target }) => (
           <li key={a.id} className={`flex items-center gap-2 rounded-xl border p-2 ${ok ? 'border-accent/50 bg-accent/10' : 'border-border bg-background/60'}`}>
@@ -56,9 +78,11 @@ export function AchievementBoard({ profile }: { profile: Profile }) {
         ))}
       </ul>
       {rows.length > COLLAPSED && (
-        <button onClick={() => setAll((v) => !v)} className="mt-2 w-full rounded-xl border border-border py-1.5 text-[11px] font-semibold text-muted hover:text-fg">
-          {all ? 'Thu gọn ▲' : `Xem tất cả ${rows.length} thành tựu ▼`}
+        <button onClick={() => setAll((v) => !v)} className="mt-2 min-h-[40px] w-full rounded-xl border border-border py-1.5 text-[11px] font-semibold text-muted hover:text-fg">
+          {all ? `Chỉ xem ${COLLAPSED} cái gần xong ▲` : `Xem tất cả ${rows.length} thành tựu ▼`}
         </button>
+      )}
+      </div>
       )}
     </section>
   )

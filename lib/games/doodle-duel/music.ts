@@ -37,6 +37,34 @@ export interface MusicTheme {
   hat: string
   /** Chance a lead step holds a note (before intensity). */
   density: number
+  /** How the instruments are voiced — what makes each arena sound like itself. */
+  timbre: Timbre
+}
+
+/** Instrument feel for one theme (all times in seconds). */
+export interface Timbre {
+  /** Lead envelope: fade-in, and the longest a lead note rings (short = plucked). */
+  leadAttack: number
+  leadRelease: number
+  /** Lead low-pass cutoff, Hz (low = muffled lo-fi, high = bright chiptune). */
+  leadCutoff: number
+  /** Lead vibrato depth in cents (0 = none) — flutes and voices wobble, chips don't. */
+  vibrato: number
+  /** Second lead oscillator: pitch ratio (1.003 = chorus, 2/3/4 = bell/marimba overtone; 0 = none). */
+  layer: number
+  /** Echo send 0..0.45 (feedback delay on the lead). */
+  echo: number
+  /** Echo time in 16th steps. */
+  echoSteps: number
+  /** Pad oscillator and its cutoff. */
+  pad: OscillatorKind
+  padCutoff: number
+  /** Kick start pitch, Hz (low = big drum, high = small trống / tom). */
+  kickHz: number
+  /** Snare band centre, Hz (low = hand drum, high = crisp snare / clap). */
+  snareHz: number
+  /** Hat length, seconds (long = shaker, short = tick). */
+  hatLen: number
 }
 
 /** Same names as Web Audio's OscillatorType, kept here so this file has no DOM types. */
@@ -47,8 +75,8 @@ export const THEMES: Record<ArenaId, MusicTheme> = {
     name: 'Rước đèn tháng Tám',
     bpm: 100,
     root: 64, // E
-    scale: [0, 2, 4, 7, 9],
-    progression: [0, 3, 4, 0],
+    scale: [0, 3, 5, 7, 10], // minor pentatonic — a wistful lantern-night flute (điệu Nam)
+    progression: [0, 2, 3, 0],
     lead: 'sine',
     bass: 'triangle',
     swing: 0.15,
@@ -56,6 +84,7 @@ export const THEMES: Record<ArenaId, MusicTheme> = {
     snare: '....x.......x..o',
     hat: 'x.o.x.o.x.o.x.o.',
     density: 0.42,
+    timbre: { leadAttack: 0.04, leadRelease: 0.5, leadCutoff: 2600, vibrato: 18, layer: 0, echo: 0.3, echoSteps: 3, pad: 'sine', padCutoff: 700, kickHz: 110, snareHz: 900, hatLen: 0.05 },
   },
   tet: {
     name: 'Xuân đã về',
@@ -70,6 +99,7 @@ export const THEMES: Record<ArenaId, MusicTheme> = {
     snare: '....x.......x.x.',
     hat: '..x...x...x...x.',
     density: 0.48,
+    timbre: { leadAttack: 0.004, leadRelease: 0.32, leadCutoff: 4200, vibrato: 0, layer: 2, echo: 0.22, echoSteps: 3, pad: 'triangle', padCutoff: 1100, kickHz: 160, snareHz: 1200, hatLen: 0.03 },
   },
   school: {
     name: 'Giờ ra chơi',
@@ -84,6 +114,7 @@ export const THEMES: Record<ArenaId, MusicTheme> = {
     snare: '....x.......x..o',
     hat: 'x.x.x.x.x.x.x.x.',
     density: 0.42,
+    timbre: { leadAttack: 0.003, leadRelease: 0.16, leadCutoff: 6000, vibrato: 0, layer: 0, echo: 0.12, echoSteps: 2, pad: 'square', padCutoff: 800, kickHz: 150, snareHz: 2200, hatLen: 0.025 },
   },
   noel: {
     name: 'Chuông ngân đêm Noel',
@@ -98,6 +129,7 @@ export const THEMES: Record<ArenaId, MusicTheme> = {
     snare: '....x.......x...',
     hat: 'x.x.x.x.x.x.x.x.',
     density: 0.38,
+    timbre: { leadAttack: 0.003, leadRelease: 0.7, leadCutoff: 5200, vibrato: 0, layer: 4, echo: 0.32, echoSteps: 3, pad: 'triangle', padCutoff: 1000, kickHz: 120, snareHz: 1800, hatLen: 0.06 },
   },
   rooftop: {
     name: 'Hoàng hôn lo-fi',
@@ -112,27 +144,29 @@ export const THEMES: Record<ArenaId, MusicTheme> = {
     snare: '....x.......x...',
     hat: 'x.o.x.o.x.o.x.oo',
     density: 0.32,
+    timbre: { leadAttack: 0.02, leadRelease: 0.55, leadCutoff: 1400, vibrato: 6, layer: 1.006, echo: 0.2, echoSteps: 6, pad: 'sawtooth', padCutoff: 500, kickHz: 120, snareHz: 1500, hatLen: 0.035 },
   },
   'night-market': {
     name: 'Chợ đêm rộn ràng',
     bpm: 116,
     root: 57, // A
-    scale: [0, 2, 4, 7, 9], // major pentatonic
-    progression: [0, 3, 4, 0],
-    lead: 'square',
+    scale: [0, 2, 4, 5, 7, 9, 10], // mixolydian — bouncy street-food groove
+    progression: [0, 6, 3, 0],
+    lead: 'sawtooth',
     bass: 'triangle',
     swing: 0.05,
     kick: 'x...x...x...x...',
     snare: '....x.......x..o',
     hat: '..x...x...x...x.',
     density: 0.42,
+    timbre: { leadAttack: 0.003, leadRelease: 0.2, leadCutoff: 2400, vibrato: 0, layer: 1.008, echo: 0.18, echoSteps: 3, pad: 'square', padCutoff: 600, kickHz: 150, snareHz: 1900, hatLen: 0.045 },
   },
   beach: {
     name: 'Biển chiều chill',
     bpm: 96,
     root: 65, // F
-    scale: [0, 2, 4, 5, 7, 9, 11], // major
-    progression: [0, 4, 5, 3],
+    scale: [0, 2, 4, 6, 7, 9, 11], // lydian — dreamy marimba by the sea
+    progression: [0, 1, 4, 0],
     lead: 'sine',
     bass: 'triangle',
     swing: 0.1,
@@ -140,6 +174,7 @@ export const THEMES: Record<ArenaId, MusicTheme> = {
     snare: '......x.......x.',
     hat: 'o.x.o.x.o.x.o.x.',
     density: 0.36,
+    timbre: { leadAttack: 0.003, leadRelease: 0.28, leadCutoff: 3600, vibrato: 0, layer: 3, echo: 0.25, echoSteps: 3, pad: 'sine', padCutoff: 800, kickHz: 100, snareHz: 700, hatLen: 0.09 },
   },
   'pine-hill': {
     name: 'Đồi thông sương sớm',
@@ -147,13 +182,14 @@ export const THEMES: Record<ArenaId, MusicTheme> = {
     root: 64, // E
     scale: [0, 2, 3, 5, 7, 8, 10], // natural minor
     progression: [0, 5, 2, 6],
-    lead: 'sine',
+    lead: 'triangle',
     bass: 'sine',
     swing: 0,
     kick: 'x.........x.....',
     snare: '........o.......',
     hat: '....o.......o...',
     density: 0.22,
+    timbre: { leadAttack: 0.12, leadRelease: 0.9, leadCutoff: 1800, vibrato: 10, layer: 0, echo: 0.42, echoSteps: 6, pad: 'sawtooth', padCutoff: 420, kickHz: 90, snareHz: 1000, hatLen: 0.03 },
   },
 }
 
