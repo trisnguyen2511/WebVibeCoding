@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 65,
+    date: '2026-12-20',
+    title: '🔊 Mỗi món một âm thanh',
+    emoji: '🔊',
+    items: [
+      'Cả 50 món giờ có bộ tiếng riêng cho 3 khoảnh khắc: lúc vẽ ra, lúc ném/bắn/vung (hoặc giơ khiên, ăn uống, thả sinh vật) và lúc trúng.',
+      'Ví dụ: Cầu Lửa nổ lách tách, Bóng Nước "bụp" rồi tóe nước, Chảo Gang kêu "keng", Dép Tổ Ong "bốp", Ông Già Noel "hô hô" kèm chuông, Mèo Thần Tài "meo" rồi leng keng tiền.',
+      'Đòn nặng (Búa Thần Sấm, Sầu Riêng, Trái Dừa, Pháo Lì Xì…) làm màn hình rung nhẹ và khựng lại một nhịp.',
+      'Âm thanh đi qua bộ nén chung nên nhiều tiếng cùng lúc không bị rè; mỗi lần phát lệch cao độ một chút cho đỡ nhàm.',
+    ],
+  },
+  {
     version: 64,
     date: '2026-12-20',
     title: '🧘 Phân tâm giờ được tính điểm',
