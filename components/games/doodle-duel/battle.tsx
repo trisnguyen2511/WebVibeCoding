@@ -81,6 +81,8 @@ import { Achievement, MatchMode, PROFILE_KEY, parseProfile, recordMatch } from '
 import { RANK_KEY, RankResult, applyRanked, isRankedMode, parseRank } from '@/lib/games/doodle-duel/rank'
 import { RankResultLine } from './rank-card'
 import { MatchReportPanel } from './match-report-panel'
+import { ShareResultButton } from './share-card'
+import { buildShareCard } from '@/lib/games/doodle-duel/share-card'
 import { CardBlock, cardBlock, cardBlockLabel, formatCooldown, formatMatchClock, hpTone } from '@/lib/games/doodle-duel/hud-format'
 import { QUESTS_KEY, QuestDef, applyQuestMatch, parseQuests, questText } from '@/lib/games/doodle-duel/quests'
 import { dateKey } from '@/lib/games/doodle-duel/daily'
@@ -2333,6 +2335,33 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const danger = hud && hud.phase === 'fight' ? lowHpDanger(hud.me.hp, hud.me.maxHp) : 0
   const drawCdLeft = hud?.me.drawCooldown && hud.phase === 'fight' ? hud.me.drawCooldown.left : null
   const matchMs = result ? Math.max(0, rtRef.current.state.time - matchLogRef.current.startedAt) : 0
+  // "📤 Khoe kết quả": the result card's data, read when the button is tapped.
+  const shareData = () => {
+    if (!result || !hud) return null
+    const st = rtRef.current.state
+    const meF = getFighter(st, ME)
+    const oppF = getFighter(st, OPP)
+    const log = matchLogRef.current
+    return buildShareCard({
+      outcome: st.winnerTeam === null ? 'draw' : result,
+      oppName: hud.opp.name,
+      oppAvatar: hud.opp.avatar,
+      arenaId,
+      gloveId: settings.glove,
+      durationMs: matchMs,
+      hpLeft: meF?.hp ?? hud.me.hp,
+      maxHp: meF?.maxHp ?? hud.me.maxHp,
+      oppHpLeft: oppF?.hp ?? hud.opp.hp,
+      oppMaxHp: oppF?.maxHp ?? hud.opp.maxHp,
+      damageDealt: meF?.stats.damageDealt ?? 0,
+      bestCombo: log.bestCombo,
+      perfects: log.perfects,
+      weapons: log.weapons,
+      rank: rankResult,
+      date: new Date(),
+      origin: window.location.origin,
+    })
+  }
   // Onboarding overlays.
   const holdingId = hud?.me.held?.weaponId ?? null
   const tutNeed = tutorial ? TUTORIAL_STEP_BY_ID[tutStep].weaponId : null
@@ -3214,6 +3243,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               </button>
             </div>
             )}
+            {!tutorial && !drill && <ShareResultButton getData={shareData} className="mt-2" />}
             {isHost && rivalWantsRematch && <p className="mt-2 text-xs text-accent-soft" role="status">🔁 {hud?.opp.name} muốn đấu lại!</p>}
             {net && netStatus === 'closed' && <p className="mt-2 text-xs text-white/70">Đối thủ đã rời phòng.</p>}
           </div>
