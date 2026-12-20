@@ -214,3 +214,12 @@ describe('boss flavour', () => {
     expect(nightmareUnlocked(recordBoss({}, 'landlady', true, 1000, 2), 'landlady')).toBe(true)
   })
 })
+
+import { BOSS_DODGE_SCALE as DODGE_SCALE } from '@/lib/games/doodle-duel/boss'
+
+describe('doodle-duel bosses and the side-step', () => {
+  it('bosses side-step less often than a bot of the same brain, but still sometimes', () => {
+    expect(DODGE_SCALE).toBeGreaterThan(0)
+    expect(DODGE_SCALE).toBeLessThan(1)
+  })
+})

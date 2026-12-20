@@ -99,7 +99,7 @@ import { MatchOutcome, matchOutcome, resultHeadline } from '@/lib/games/doodle-d
 import { CardBlock, cardBlock, cardBlockLabel, formatCooldown, formatMatchClock, heldMeterFraction, hpTone, statusIcons } from '@/lib/games/doodle-duel/hud-format'
 import { QUESTS_KEY, QuestDef, applyQuestMatch, parseQuests, questText } from '@/lib/games/doodle-duel/quests'
 import { dateKey } from '@/lib/games/doodle-duel/daily'
-import { BossSpec, bossRules } from '@/lib/games/doodle-duel/boss'
+import { BOSS_DODGE_SCALE, BossSpec, bossRules } from '@/lib/games/doodle-duel/boss'
 import { OneEuro, PointSetFilter, easeFactor } from '@/lib/games/doodle-duel/filters'
 import { GloveId, getGlove } from '@/lib/games/doodle-duel/gloves'
 import { depthFromPalm, landmarksToWorld, placeTemplateHand, reachOffset, videoToScreen } from '@/lib/games/doodle-duel/hand-model'
@@ -868,7 +868,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     rt.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     rt.handScale = quickRef.current.handScale
     rtRef.current = rt
-    botRef.current = drill ? new BotBrain(OPP, 'normal', { canDodge: false }) : practice || net ? null : new BotBrain(OPP, boss ? boss.spec.phases[0].brain : (settings.mode as Difficulty))
+    botRef.current = drill ? new BotBrain(OPP, 'normal', { canDodge: false }) : practice || net ? null : new BotBrain(OPP, boss ? boss.spec.phases[0].brain : (settings.mode as Difficulty), boss ? { dodgeScale: BOSS_DODGE_SCALE } : {})
     controllerRef.current = new HandController()
     collectorRef.current = new StrokeCollector()
     netInboxRef.current = []

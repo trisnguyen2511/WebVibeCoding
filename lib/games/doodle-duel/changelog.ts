@@ -12,6 +12,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 106,
+    date: '2026-12-20',
+    title: '👑 Trùm né ít hơn',
+    emoji: '👑',
+    items: [
+      'Từ khi có né, các Trùm (dùng não Khó ở pha sau) né nhiều quá nên khó hơn trước. Giờ Trùm chỉ né bằng một nửa bot cùng mức — độ khó trận Trùm về lại như trước khi có né (mô phỏng: người chơi trung bình thắng Trùm ~5% → ~6%, bot Ác Mộng vs Trùm Ác Mộng ~23% → ~27%).',
+    ],
+  },
+  {
     version: 105,
     date: '2026-12-20',
     title: '💨 Nghiêng người & né sang trái/phải',

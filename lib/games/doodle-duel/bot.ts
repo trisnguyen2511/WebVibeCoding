@@ -275,8 +275,11 @@ export class BotBrain {
   /** The enemy attack (intent.castAt / held.since) we already decided whether to shield against. */
   private windUpRead = { key: -1e9, shield: false }
 
-  /** `canDodge: false` for opponents that stand their ground (the Tập Đỡ Đòn scarecrow). */
-  constructor(private readonly botId: string, private difficulty: Difficulty, private readonly opts: { canDodge?: boolean } = {}) {}
+  /**
+   * `canDodge: false` for opponents that stand their ground (the Tập Đỡ Đòn scarecrow);
+   * `dodgeScale` × the difficulty's dodge chance (bosses: BOSS_DODGE_SCALE — big and slow to sidestep).
+   */
+  constructor(private readonly botId: string, private difficulty: Difficulty, private readonly opts: { canDodge?: boolean; dodgeScale?: number } = {}) {}
 
   /** Đấu Trùm: a new phase can swap the brain (aim, reactions, think time). */
   setDifficulty(d: Difficulty) {
@@ -405,7 +408,7 @@ export class BotBrain {
     const homingWait = !!danger && danger.p.homing > 0 && (danger.p.homing >= DG.botMaxHoming || danger.cross.t * 1000 > DG.botHomingLateMs)
     if (danger && !homingWait && this.opts.canDodge !== false && !this.reacted.has(-danger.p.id) && state.time - danger.p.bornAt > (this.spec.dodgeDelayMs ?? this.spec.reactDelayMs)) {
       this.reacted.add(-danger.p.id)
-      if (random(state) < this.spec.dodge) {
+      if (random(state) < this.spec.dodge * (this.opts.dodgeScale ?? 1)) {
         // Step away from where it will cross; against the edge, the other way if that still clears it.
         const away: 1 | -1 = danger.cross.x >= bot.body.x ? -1 : 1
         const dir = canDodge(state, bot, away) ? away : canDodge(state, bot, away === 1 ? -1 : 1) ? (away === 1 ? -1 : 1) : null
