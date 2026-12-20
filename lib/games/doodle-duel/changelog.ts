@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 67,
+    date: '2026-12-20',
+    title: '❤️‍🔥 Trận đấu dễ đọc hơn',
+    emoji: '❤️‍🔥',
+    items: [
+      'Máu dưới 25%: viền màn hình đỏ dần và tim đập "thình thịch" nhanh hơn khi sắp gục.',
+      'Số sát thương to/nhỏ theo độ mạnh; đòn từ 15 trở lên hiện "-18!" nổi bật. Nhiều số cùng lúc thì xếp chồng lên nhau, không đè nhau.',
+      'Vẽ hỏng giờ nói rõ lý do: bài còn đang quay (không tính là vẽ hỏng), hoặc "hơi giống 🔥 … — vẽ to & rõ nét hơn". Chơi online cũng báo vì sao không vẽ được.',
+      'Cùng một thông báo không lặp lại liên tục nữa. Rung màn hình tôn trọng chế độ giảm chuyển động.',
+    ],
+  },
+  {
     version: 66,
     date: '2026-12-20',
     title: '💥 Mỗi món một kiểu nổ + thấy rõ hiệu ứng',
