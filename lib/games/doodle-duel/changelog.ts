@@ -12,6 +12,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 102,
+    date: '2026-12-20',
+    title: '📖 Kho đồ ghi rõ món nào hết giờ',
+    emoji: '📖',
+    items: [
+      'Mỗi món trong Kho đồ có thêm dòng "Trên tay": khiên ghi khoảng thời gian (vẽ đẹp thì lâu hơn), súng "tới khi hết đạn", Kính Laser "tới khi hết tia", còn lại "tới khi dùng".',
+    ],
+  },
+  {
     version: 101,
     date: '2026-12-20',
     title: '🤖 Bot biết chờ khiên bạn hết giờ',

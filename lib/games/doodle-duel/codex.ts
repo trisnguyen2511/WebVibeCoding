@@ -5,6 +5,7 @@
 // change shows up in the codex by itself.
 
 import { DUEL_CONFIG as C } from './config'
+import { heldLifetimeMs } from './engine'
 import { GLYPHS } from './glyphs'
 import {
   BAD_STATUSES,
@@ -234,8 +235,8 @@ export function codexStats(w: Weapon): CodexStat[] {
 
   if (w.shield) {
     out.push({ label: 'Đỡ được', value: `${w.shield.charges} đòn` })
-    out.push({ label: 'Giữ khiên', value: fmtSeconds(w.shield.durationMs) })
   }
+  out.push({ label: 'Trên tay', value: heldLifeLabel(w) })
   if (w.beamDps && w.ammo) out.push({ label: 'Thời lượng tia', value: fmtSeconds(w.ammo) })
   if (w.creature) {
     out.push({ label: 'Máu', value: `${w.creature.hp}` })
@@ -246,6 +247,14 @@ export function codexStats(w: Weapon): CodexStat[] {
   // No bar: a longer cooldown is worse, so a "fuller" bar would read the wrong way.
   out.push({ label: 'Hồi chiêu vẽ', value: fmtSeconds(cd) })
   return out
+}
+
+/** How long the item stays in your hand: a shield fades (longer for a cleaner drawing); everything else is kept until used. */
+export function heldLifeLabel(w: Weapon): string {
+  const lo = heldLifetimeMs(w, 0)
+  const hi = heldLifetimeMs(w, 1)
+  if (lo === null || hi === null) return w.use === 'gun' ? 'tới khi hết đạn' : w.use === 'beam' ? 'tới khi hết tia' : 'tới khi dùng'
+  return `${fmtSeconds(lo)} – ${fmtSeconds(hi)}`
 }
 
 /** "×0,7–1,2": how much a drawing's quality scales the item's power. */
