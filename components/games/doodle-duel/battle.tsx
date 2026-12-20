@@ -104,6 +104,7 @@ import type { HandFrame, HandTracker } from '@/lib/games/doodle-duel/hand-tracke
 import { HandAction, HandController, HandSample, handDistance, touchRestPoint } from '@/lib/games/doodle-duel/interaction'
 import { MIN_DRAWING_SIZE, StrokePoint, drawingSize, recognize } from '@/lib/games/doodle-duel/recognizer'
 import { playSound, playWeapon, setMuted, setSfxVolume, sfx } from '@/lib/games/doodle-duel/sfx'
+import { SHIELD_HINT, SHIELD_HINT_KEY, ShieldHintState, noteShieldHintShown, notePerfectBlock, parseShieldHint, shouldShowShieldHint } from '@/lib/games/doodle-duel/shield-hint'
 import { buzzCue, hapticFor, hapticsSupported, setHapticsEnabled, vibrate } from '@/lib/games/doodle-duel/haptics'
 import { QuickSettings, SETTINGS_KEY, applyQuick, mergeStoredSettings, quickDiff, quickFrom } from '@/lib/games/doodle-duel/quick-settings'
 import { PauseSettings } from '@/components/games/doodle-duel/pause-settings'
@@ -550,6 +551,15 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const slowUntilRef = useRef(0)
   /** When the last 'perfect-block' event was shown (its paired blocked/reflected skip their caption). */
   const perfectBlockAtRef = useRef(-1)
+  /** Đỡ Hoàn Hảo coaching tip: read / write its small saved counter. */
+  const updateShieldHint = useCallback((fn: (s: ShieldHintState) => ShieldHintState) => {
+    try {
+      const next = fn(parseShieldHint(window.localStorage.getItem(SHIELD_HINT_KEY)))
+      window.localStorage.setItem(SHIELD_HINT_KEY, JSON.stringify(next))
+    } catch {
+      /* storage off: no tip bookkeeping */
+    }
+  }, [])
   const touchRef = useRef<TouchState>({ x: 0, y: 0, down: false, seen: false, lastAt: -1e9 })
   const touchQueueRef = useRef<{ t: number; x: number; y: number; down: boolean; start?: boolean }[]>([])
   const gestureRef = useRef<{ down: boolean; weapon: boolean }>({ down: false, weapon: false })
@@ -1187,6 +1197,11 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             log.weapons.push(e.weaponId)
             if (e.perfect) log.perfects++
             if (getWeapon(e.weaponId).use === 'eat') log.eats++
+            if (getWeapon(e.weaponId).use === 'shield') updateShieldHint((h) => {
+              if (!shouldShowShieldHint(h)) return h
+              pushToast(SHIELD_HINT.text, 'info', 'shield-hint')
+              return noteShieldHintShown(h)
+            })
             playWeapon(e.weaponId, 'cast')
             if (me) spawnBurst(rt, me.hand, e.perfect ? '#FDE047' : glove.ink, now, { count: e.perfect ? 40 : 24, speed: e.perfect ? 1.2 : 0.8, ring: e.perfect })
             if (e.perfect) sfx.heal()
@@ -1332,6 +1347,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           sfx.perfectBlock()
           spawnBurst(rt, e.pos, '#FDE047', now, { count: 28, speed: 1.2, ring: true })
           if (e.fighterId === ME) {
+            updateShieldHint(notePerfectBlock)
             floatAt('ĐỠ HOÀN HẢO! ✨', add(e.pos, v3(0, 0.12, 0)), '#FDE047', 34, true)
             pushToast('✨ Đỡ hoàn hảo — không mất lượt khiên, bùa hồi ngay, đòn bật lại ×1,5', 'good', 'perfect-block')
           } else floatAt('Đỡ hoàn hảo!', add(e.pos, v3(0, 0.3, 0)), '#FAFAFA', 24)
@@ -1683,7 +1699,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
       }
     }
-  }, [floatAt, pushToast, glove.ink, net, tower, daily, boss, settings.mode, say, tutorial, goTutorialStep, showEmote, arenaId, drill])
+  }, [floatAt, pushToast, glove.ink, net, tower, daily, boss, settings.mode, say, tutorial, goTutorialStep, showEmote, arenaId, drill, updateShieldHint])
 
   // ── a finished drawing → recognise → weapon in hand ────────
   const finishDrawing = useCallback((points: StrokePoint[], now: number) => {

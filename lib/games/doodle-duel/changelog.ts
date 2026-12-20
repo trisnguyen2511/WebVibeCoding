@@ -12,6 +12,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 104,
+    date: '2026-12-20',
+    title: '🛡️ Mẹo Đỡ Hoàn Hảo khi giơ khiên',
+    emoji: '🛡️',
+    items: [
+      'Mấy lần đầu giơ khiên sẽ hiện mẹo ngắn: giơ ngay trước khi đòn tới (≤ 0,8 giây) để Đỡ Hoàn Hảo. Làm được 2 lần (hoặc đã xem 5 lần) là mẹo tự tắt.',
+    ],
+  },
+  {
     version: 103,
     date: '2026-12-20',
     title: '✋ Màn ngang: bàn tay không còn trốn sau thẻ bài',
