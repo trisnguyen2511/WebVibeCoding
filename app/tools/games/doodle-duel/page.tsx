@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { ToolShell } from '@/components/tool-shell'
 import { WhatsNew } from '@/components/games/doodle-duel/whats-new'
+import { UpdatePopup } from '@/components/games/doodle-duel/update-popup'
 import { AchievementBoard } from '@/components/games/doodle-duel/achievement-board'
 import { PlayerCardButton } from '@/components/games/doodle-duel/player-card'
 import { StatsPanel } from '@/components/games/doodle-duel/stats-panel'
@@ -1583,6 +1584,7 @@ export default function DoodleDuelPage() {
 
         {/* Release notes */}
         <WhatsNew />
+        <UpdatePopup blocked={starting || statsOpen || quick !== null || roomFromUrl !== null} />
       </div>
 
       {/* Start */}

@@ -1,18 +1,56 @@
 'use client'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { LATEST_RELEASE, releasePage, unseenCount } from '@/lib/games/doodle-duel/changelog'
+import { WHATS_NEW_KEY, markSeen, parseWhatsNewPrefs, type WhatsNewPrefs } from '@/lib/games/doodle-duel/update-popup'
 import { FOCUS, Pill, ProgressBar, ROW, TAP, TEXT_2, TEXT_3 } from './ui'
 
-const PREFS_KEY = 'doodle-duel-whats-new'
 const PER_PAGE = 2
 /** Notes longer than this (characters, all items) start folded to a few lines. */
 const LONG_NOTE = 260
+/** DOM id of the board (the update popup's "Xem tất cả" jumps here). */
+export const WHATS_NEW_ID = 'dd-whats-new'
+/** Window event that opens the board and brings it into view. */
+const OPEN_EVENT = 'dd-whats-new-open'
 
-interface Prefs {
-  /** Show the board at all. */
-  show: boolean
-  /** Newest release the player has already looked at. */
-  seen: number
+type Prefs = WhatsNewPrefs
+
+function readStored(): WhatsNewPrefs | null {
+  try {
+    return parseWhatsNewPrefs(localStorage.getItem(WHATS_NEW_KEY))
+  } catch {
+    return null
+  }
+}
+
+function writeStored(p: WhatsNewPrefs) {
+  try {
+    localStorage.setItem(WHATS_NEW_KEY, JSON.stringify(p))
+  } catch {
+    /* ignore */
+  }
+}
+
+/**
+ * The "seen" marker as it was when this page load began (null = never stored).
+ * The board marks everything seen as soon as it shows, so the update popup reads
+ * this snapshot instead of the live value — both stay on the same marker.
+ */
+let visitBase: { seen: number | null } | null = null
+export function seenAtVisitStart(): number | null {
+  if (!visitBase) visitBase = { seen: readStored()?.seen ?? null }
+  return visitBase.seen
+}
+
+/** The popup was dismissed: everything up to the latest release counts as seen, for good. */
+export function markAllSeen() {
+  seenAtVisitStart()
+  writeStored(markSeen(readStored(), LATEST_RELEASE))
+  visitBase = { seen: LATEST_RELEASE }
+}
+
+/** Open the board (turning it on if hidden) and scroll to it. */
+export function openWhatsNewBoard() {
+  window.dispatchEvent(new Event(OPEN_EVENT))
 }
 
 /** "Có gì mới" — paged release notes at the bottom of the lobby, with an on/off toggle. */
@@ -21,35 +59,44 @@ export function WhatsNew() {
   const [page, setPage] = useState(0)
   const [unseen, setUnseen] = useState(0)
   const [expanded, setExpanded] = useState<number[]>([])
+  const sectionRef = useRef<HTMLElement>(null)
+  const toggleRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
+    // Snapshot the marker for the update popup before the board moves it.
+    seenAtVisitStart()
     // First visit: only the latest release counts as new.
-    let p: Prefs = { show: true, seen: LATEST_RELEASE - 1 }
-    try {
-      const raw = localStorage.getItem(PREFS_KEY)
-      if (raw) p = { ...p, ...(JSON.parse(raw) as Partial<Prefs>) }
-    } catch {
-      /* ignore */
-    }
+    let p: Prefs = readStored() ?? { show: true, seen: LATEST_RELEASE - 1 }
     setUnseen(unseenCount(p.seen))
     // Showing the board counts as having seen what's new (the badge stays for this visit).
-    if (p.show) p = { ...p, seen: LATEST_RELEASE }
+    if (p.show) p = markSeen(p, LATEST_RELEASE)
     setPrefs(p)
-    try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify(p))
-    } catch {
-      /* ignore */
-    }
+    writeStored(p)
   }, [])
 
   const save = (next: Prefs) => {
     setPrefs(next)
-    try {
-      localStorage.setItem(PREFS_KEY, JSON.stringify(next))
-    } catch {
-      /* ignore */
-    }
+    writeStored(next)
   }
+
+  // "Xem tất cả" from the update popup: show the board, jump to it, focus its header.
+  useEffect(() => {
+    const onOpen = () => {
+      const next = markSeen(readStored(), LATEST_RELEASE)
+      const shown = { ...next, show: true }
+      setPrefs(shown)
+      writeStored(shown)
+      setPage(0)
+      setExpanded([])
+      requestAnimationFrame(() => {
+        const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        sectionRef.current?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+        toggleRef.current?.focus({ preventScroll: true })
+      })
+    }
+    window.addEventListener(OPEN_EVENT, onOpen)
+    return () => window.removeEventListener(OPEN_EVENT, onOpen)
+  }, [])
 
   const { notes, pages, page: p } = releasePage(page, PER_PAGE)
   const go = (i: number) => {
@@ -58,8 +105,9 @@ export function WhatsNew() {
   }
 
   return (
-    <section className="rounded-2xl border border-border bg-surface">
+    <section ref={sectionRef} id={WHATS_NEW_ID} className="scroll-mt-4 rounded-2xl border border-border bg-surface">
       <button
+        ref={toggleRef}
         type="button"
         role="switch"
         aria-checked={prefs.show}
