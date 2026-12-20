@@ -6,10 +6,11 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { getFighter, hasStatus } from '@/lib/games/doodle-duel/engine'
+import { getFighter } from '@/lib/games/doodle-duel/engine'
 import { GLYPHS } from '@/lib/games/doodle-duel/glyphs'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
 import { OPPONENT_ID, OpponentLook, Runtime } from './runtime'
+import { StatusFx } from './status-fx'
 import { MoonRabbit, WeaponModel } from './weapon-models'
 
 interface LookSpec {
@@ -659,8 +660,6 @@ export function Opponent({ rt }: { rt: React.MutableRefObject<Runtime> }) {
   const handR = useRef<THREE.Group>(null)
   const handL = useRef<THREE.Group>(null)
   const glyphGroup = useRef<THREE.Group>(null)
-  const stars = useRef<THREE.Group>(null)
-  const stink = useRef<THREE.Group>(null)
   const flash = useRef<THREE.MeshBasicMaterial>(null)
   const progressRef = useRef(0)
   const [held, setHeld] = useState<string | null>(null)
@@ -710,20 +709,6 @@ export function Opponent({ rt }: { rt: React.MutableRefObject<Runtime> }) {
       handL.current.position.set(f.body.x - 0.5, f.body.y - 0.1 + Math.sin(t * 2.6) * 0.07 + bob, f.body.z + 0.35)
     }
     if (glyphGroup.current) glyphGroup.current.position.set(f.body.x, 2.75 + bob, f.body.z + 0.4)
-    if (stars.current) {
-      stars.current.visible = hasStatus(state, f, 'stun')
-      stars.current.position.set(f.body.x, 2.35 + bob, f.body.z)
-      stars.current.rotation.y = t * 5
-    }
-    if (stink.current) {
-      stink.current.visible = hasStatus(state, f, 'stink')
-      stink.current.position.set(f.body.x, 1.2, f.body.z)
-      stink.current.children.forEach((c, i) => {
-        const k = (t * 0.6 + i / stink.current!.children.length) % 1
-        c.position.set(Math.sin(i * 2.1) * 0.5, k * 1.4, Math.cos(i * 1.7) * 0.4)
-        c.scale.setScalar(0.4 + k)
-      })
-    }
     if (aura.current && auraMat.current) {
       // Đấu Trùm: a fiery ring that grows with every phase.
       const phase = state.boss?.phase ?? 0
@@ -776,6 +761,8 @@ export function Opponent({ rt }: { rt: React.MutableRefObject<Runtime> }) {
           <sphereGeometry args={[0.75, 16, 12]} />
           <meshBasicMaterial ref={flash} color="#ff4d4d" transparent opacity={0} depthWrite={false} toneMapped={false} />
         </mesh>
+        {/* Stun / chill / soaked / stink / spicy / haste / regen, for exactly as long as they last */}
+        <StatusFx rt={rt} fighterId={OPPONENT_ID} />
         </group>
       </group>
 
@@ -792,23 +779,6 @@ export function Opponent({ rt }: { rt: React.MutableRefObject<Runtime> }) {
       </group>
 
       <group ref={glyphGroup}>{glyph && <AirGlyph key={glyph} glyph={glyph} progressRef={progressRef} />}</group>
-
-      <group ref={stars}>
-        {[0, 1, 2].map((i) => (
-          <mesh key={i} position={[Math.cos((i * Math.PI * 2) / 3) * 0.3, 0, Math.sin((i * Math.PI * 2) / 3) * 0.3]}>
-            <octahedronGeometry args={[0.06, 0]} />
-            <meshBasicMaterial color={new THREE.Color(3, 2.6, 0.4)} toneMapped={false} />
-          </mesh>
-        ))}
-      </group>
-      <group ref={stink}>
-        {Array.from({ length: 6 }, (_, i) => (
-          <mesh key={i}>
-            <sphereGeometry args={[0.14, 10, 8]} />
-            <meshStandardMaterial color="#84cc16" transparent opacity={0.35} depthWrite={false} />
-          </mesh>
-        ))}
-      </group>
     </group>
   )
 }
