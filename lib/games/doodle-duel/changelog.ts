@@ -12,6 +12,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 69,
+    date: '2026-12-20',
+    title: '😵 Bị trúng đòn nghe khác nhau theo từng vũ khí',
+    emoji: '😵',
+    items: [
+      'Trước đây trúng đòn gì cũng một tiếng "bụp". Giờ mỗi vũ khí của đối thủ có tiếng va chạm riêng sát tai, cộng phản ứng của bạn theo loại đòn: bị đốt (phừng + xèo + "á!"), bị tạt nước (ụp + hít hà), đóng băng (rắc + run cầm cập), bị đập ("hự"), bị chém (xoẹt + nhói), giật điện (rè rè), dính mắm tôm (oẹ), nổ sát tai (ầm + ù tai), bị mổ/chích, trúng phép (leng keng), trúng đồ mềm (bẹp).',
+      'Đòn càng mạnh tiếng càng to và tiếng kêu càng trầm.',
+    ],
+  },
+  {
     version: 68,
     date: '2026-12-20',
     title: '🎵 Nhạc riêng từng sân + sảnh gọn gàng',
