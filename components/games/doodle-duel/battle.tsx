@@ -191,6 +191,8 @@ export interface BattleSettings {
   rules?: Partial<MatchRules>
   /** Rung on hits / blocks / the result (default on). */
   haptics?: boolean
+  /** Cỡ bàn tay: on-screen hand size (see lib/games/doodle-duel/hand-size.ts). */
+  handScale?: number
 }
 
 /** A multiplayer match: the host runs the game, the guest mirrors it. */
@@ -800,6 +802,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     }
     const rt = createRuntime(state, net ? 'rival' : boss ? boss.spec.look : practice && !drill && arenaId === 'noel' ? 'snowman' : lookFor(settings.mode))
     rt.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    rt.handScale = quickRef.current.handScale
     rtRef.current = rt
     botRef.current = drill ? new BotBrain(OPP, 'normal') : practice || net ? null : new BotBrain(OPP, boss ? boss.spec.phases[0].brain : (settings.mode as Difficulty))
     controllerRef.current = new HandController()
@@ -869,6 +872,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       if (!Object.keys(diff).length) return
       quickRef.current = next
       setQuick(next)
+      // Cỡ bàn tay shows at once, even while paused (the scene reads it every frame).
+      rtRef.current.handScale = next.handScale
       if (onSettingsChange) onSettingsChange(diff)
       else {
         try {

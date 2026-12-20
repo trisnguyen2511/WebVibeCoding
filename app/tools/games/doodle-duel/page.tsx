@@ -49,6 +49,7 @@ import { DEFAULT_GLOVE, GLOVES, GloveId, getGlove, isGloveId } from '@/lib/games
 import { HAZARDS, HAZARD_IDS, HazardId, enabledHazards, parseHazardsOff, setHazardsMaster } from '@/lib/games/doodle-duel/hazards'
 import { playWeapon, setMuted, setSfxVolume, sfx } from '@/lib/games/doodle-duel/sfx'
 import { parseSfxVolume, volumeLabel } from '@/lib/games/doodle-duel/sound-preview'
+import { HAND_SCALE_DEFAULT, HAND_SCALE_MAX, HAND_SCALE_MIN, HAND_SCALE_STEP, handScaleLabel, parseHandScale } from '@/lib/games/doodle-duel/hand-size'
 import { Codex } from '@/components/games/doodle-duel/codex'
 import type { GlyphId } from '@/lib/games/doodle-duel/glyphs'
 import { CollapseHeader, LobbyJumpBar } from '@/components/games/doodle-duel/lobby-nav'
@@ -121,6 +122,8 @@ interface LobbySettings {
   gifts: boolean
   /** 📳 Rung on hits / blocks / the result. */
   haptics: boolean
+  /** ✋ Cỡ bàn tay (missing in older saves = default). */
+  handScale?: number
 }
 
 const DEFAULTS: LobbySettings = {
@@ -132,6 +135,7 @@ const DEFAULTS: LobbySettings = {
   sound: true,
   music: true,
   sfxVolume: 1,
+  handScale: HAND_SCALE_DEFAULT,
   glove: DEFAULT_GLOVE,
   lens: 'normal',
   sensitivity: 'mid',
@@ -237,7 +241,7 @@ export default function DoodleDuelPage() {
         const practiceDeck = Array.isArray(saved.practiceDeck)
           ? saved.practiceDeck.filter((id): id is string => typeof id === 'string' && WEAPONS.some((w) => w.id === id)).slice(0, PRACTICE_DECK_MAX)
           : []
-        setS({ ...saved, practiceDeck, hazards: saved.hazards !== false, hazardsOff: parseHazardsOff(saved.hazardsOff), sfxVolume: parseSfxVolume(saved.sfxVolume), glove: isGloveId(saved.glove) ? saved.glove : DEFAULT_GLOVE, arena: isArenaChoice(saved.arena) ? saved.arena : 'random' })
+        setS({ ...saved, practiceDeck, hazards: saved.hazards !== false, hazardsOff: parseHazardsOff(saved.hazardsOff), sfxVolume: parseSfxVolume(saved.sfxVolume), handScale: parseHandScale(saved.handScale), glove: isGloveId(saved.glove) ? saved.glove : DEFAULT_GLOVE, arena: isArenaChoice(saved.arena) ? saved.arena : 'random' })
       }
       else if (!window.matchMedia('(pointer: coarse)').matches) setS({ ...DEFAULTS, input: 'touch' })
     } catch {
@@ -313,6 +317,7 @@ export default function DoodleDuelPage() {
         sound: s.sound,
         music: s.music !== false,
         sfxVolume: parseSfxVolume(s.sfxVolume),
+        handScale: parseHandScale(s.handScale),
         glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         arena: s.arena,
         lens: p.lens,
@@ -398,6 +403,7 @@ export default function DoodleDuelPage() {
         sound: s.sound,
         music: s.music !== false,
         sfxVolume: parseSfxVolume(s.sfxVolume),
+        handScale: parseHandScale(s.handScale),
         glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         arena: e.arena,
         lens: p.lens,
@@ -469,6 +475,7 @@ export default function DoodleDuelPage() {
         sound: s.sound,
         music: s.music !== false,
         sfxVolume: parseSfxVolume(s.sfxVolume),
+        handScale: parseHandScale(s.handScale),
         glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         arena: s.arena,
         lens: p.lens,
@@ -523,6 +530,7 @@ export default function DoodleDuelPage() {
         sound: s.sound,
         music: s.music !== false,
         sfxVolume: parseSfxVolume(s.sfxVolume),
+        handScale: parseHandScale(s.handScale),
         glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         arena: s.arena,
         lens: p.lens,
@@ -580,6 +588,7 @@ export default function DoodleDuelPage() {
         sound: s.sound,
         music: s.music !== false,
         sfxVolume: parseSfxVolume(s.sfxVolume),
+        handScale: parseHandScale(s.handScale),
         glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         arena: s.arena,
         lens: p.lens,
@@ -658,6 +667,7 @@ export default function DoodleDuelPage() {
         sound: s.sound,
         music: s.music !== false,
         sfxVolume: parseSfxVolume(s.sfxVolume),
+        handScale: parseHandScale(s.handScale),
         glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         arena: s.arena,
         lens: p.lens,
@@ -721,6 +731,7 @@ export default function DoodleDuelPage() {
         sound: s.sound,
         music: s.music !== false,
         sfxVolume: parseSfxVolume(s.sfxVolume),
+        handScale: parseHandScale(s.handScale),
         glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         arena: s.arena,
         lens: p.lens,
@@ -781,6 +792,7 @@ export default function DoodleDuelPage() {
         sound: s.sound,
         music: s.music !== false,
         sfxVolume: parseSfxVolume(s.sfxVolume),
+        handScale: parseHandScale(s.handScale),
         glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         arena: s.arena,
         lens: p.lens,
@@ -1502,6 +1514,7 @@ export default function DoodleDuelPage() {
               label="🫲 Tay trái"
               hint="Bàn tay ảo là tay trái và nghỉ ở góc trái màn hình — cho người thuận tay trái"
             />
+            <HandScaleSlider value={parseHandScale(s.handScale)} onChange={(v) => update({ handScale: v })} />
           </SettingsGroup>
 
           <SettingsGroup title="Âm thanh">
@@ -1816,6 +1829,31 @@ function SfxVolumeSlider({
           className="mt-1.5 h-8 w-full cursor-pointer accent-accent disabled:cursor-not-allowed"
         />
         <div className="text-[11px] text-muted">Tiếng vũ khí, trúng đòn, đỡ đòn… (nhạc nền không đổi)</div>
+      </div>
+    </label>
+  )
+}
+
+function HandScaleSlider({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  return (
+    <label className="flex w-full items-center gap-3 rounded-xl border border-border px-3 py-2">
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-xs font-semibold text-fg">✋ Cỡ bàn tay</span>
+          <span className="font-mono text-[11px] text-accent-soft">{handScaleLabel(value)}</span>
+        </div>
+        <input
+          type="range"
+          min={Math.round(HAND_SCALE_MIN * 100)}
+          max={Math.round(HAND_SCALE_MAX * 100)}
+          step={Math.round(HAND_SCALE_STEP * 100)}
+          value={Math.round(value * 100)}
+          onChange={(e) => onChange(parseHandScale(Number(e.target.value) / 100))}
+          aria-label="Cỡ bàn tay"
+          aria-valuetext={handScaleLabel(value)}
+          className="mt-1.5 h-8 w-full cursor-pointer accent-accent"
+        />
+        <div className="text-[11px] text-muted">Tay nhỏ thì thấy sân đấu rộng hơn — chỉnh được cả trong trận (menu Tạm dừng)</div>
       </div>
     </label>
   )
