@@ -364,3 +364,14 @@ export class HandController {
     return frame
   }
 }
+
+/**
+ * Where the touch-mode hand rests when you're not touching (screen px): low on the drawing-hand
+ * side, fingertips peeking just above the HUD. On a short landscape screen the bottom HUD takes a
+ * bigger share of the height, so the hand rests higher there or it would hide behind the cards.
+ */
+export const TOUCH_REST = { x: 0.76, portraitY: 0.84, landscapeY: 0.66 } as const
+export function touchRestPoint(w: number, h: number, leftHanded: boolean): { x: number; y: number } {
+  const x = w * (leftHanded ? 1 - TOUCH_REST.x : TOUCH_REST.x)
+  return { x, y: h * (w > h ? TOUCH_REST.landscapeY : TOUCH_REST.portraitY) }
+}

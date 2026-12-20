@@ -101,7 +101,7 @@ import { GloveId, getGlove } from '@/lib/games/doodle-duel/gloves'
 import { depthFromPalm, landmarksToWorld, placeTemplateHand, reachOffset, videoToScreen } from '@/lib/games/doodle-duel/hand-model'
 import { HandPose, INDEX_TIP, Landmark, palmCenter } from '@/lib/games/doodle-duel/hand-pose'
 import type { HandFrame, HandTracker } from '@/lib/games/doodle-duel/hand-tracker'
-import { HandAction, HandController, HandSample, handDistance } from '@/lib/games/doodle-duel/interaction'
+import { HandAction, HandController, HandSample, handDistance, touchRestPoint } from '@/lib/games/doodle-duel/interaction'
 import { MIN_DRAWING_SIZE, StrokePoint, drawingSize, recognize } from '@/lib/games/doodle-duel/recognizer'
 import { playSound, playWeapon, setMuted, setSfxVolume, sfx } from '@/lib/games/doodle-duel/sfx'
 import { buzzCue, hapticFor, hapticsSupported, setHapticsEnabled, vibrate } from '@/lib/games/doodle-duel/haptics'
@@ -2004,12 +2004,12 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       // the hand just rests until the camera sees the real one (on-screen buttons still work).
       touchQueueRef.current.length = 0
       gestureRef.current = { down: false, weapon: false }
-      const rest = { x: screen.w * (quick.leftHanded ? 0.24 : 0.76), y: screen.h * 0.84 }
+      const rest = touchRestPoint(screen.w, screen.h, quick.leftHanded)
       inputs.push({ sample: { t: now, x: rest.x, y: rest.y, depth: 0.5, engaged: false, tracked: false }, pen: { down: false, x: rest.x, y: rest.y } })
     } else if (!handFromCamera) {
       const queue = touchQueueRef.current.splice(0)
       const t = touchRef.current
-      const rest = { x: screen.w * (quick.leftHanded ? 0.24 : 0.76), y: screen.h * 0.84 }
+      const rest = touchRestPoint(screen.w, screen.h, quick.leftHanded)
       if (!t.seen) touchRef.current = { ...t, ...rest, seen: true, lastAt: now }
       else if (!queue.length && !t.down && now - t.lastAt > 700 && currentWeapon()?.use !== 'shield') {
         // Idle: the hand drifts back down to its resting spot so it doesn't hide the opponent.
