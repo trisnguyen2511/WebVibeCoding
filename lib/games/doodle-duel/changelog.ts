@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 110,
+    date: '2026-12-20',
+    title: '✊ Cầm đồ như thật',
+    emoji: '✊',
+    items: [
+      'Món đồ không còn "dính" vào tay nữa: các ngón tay tự khép lại ôm lấy món đồ, và món đồ xoay theo cổ tay.',
+      'Mỗi món có cách cầm riêng: bóng nằm gọn trong lòng bàn tay, búa / gậy kẹo / súng nắm ở cán, phi tiêu kẹp giữa hai ngón, đồ ăn đặt trong lòng bàn tay; Chảo, Ô và Quạt Mo nắm ở cán hoặc thân.',
+      'Khiên giờ được nắm bằng tay cầm phía sau: viền và tay cầm đặc, phần giữa trong suốt để bạn vẫn thấy đối thủ.',
+      'Khi đang vẽ ngón tay duỗi ra như cũ; chuyển qua lại mượt trong khoảng 0,15 giây. Lối chơi và cân bằng không đổi.',
+    ],
+  },
+  {
     version: 109,
     date: '2026-12-20',
     title: '⚖️ Thường: bot không chờ khiên nữa',
