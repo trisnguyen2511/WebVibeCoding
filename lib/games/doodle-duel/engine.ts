@@ -259,7 +259,7 @@ export interface BossState {
 export interface MatchRules {
   /** × deal weight per weapon id (0 = never dealt). Missing ids keep weight × 1. */
   weaponWeights: Record<string, number> | null
-  /** Only these hazards happen (null = all). */
+  /** Only these hazards happen (null = all, [] = none). */
   hazardPool: HazardId[] | null
   /** × gravity on everything that flies. */
   gravity: number
@@ -1397,6 +1397,8 @@ function stepHazards(state: GameState): GameEvent[] {
     const pool = state.rules.hazardPool ?? HAZARD_IDS
     const fresh = pool.filter((h) => h !== state.lastHazard)
     const choices = fresh.length ? fresh : pool
+    // Every hazard switched off in the lobby: nothing happens (and nothing is drawn from the RNG).
+    if (choices.length === 0) return events
     const id = choices[Math.floor(random(state) * choices.length)]
     state.hazard = { id, startedAt: state.time, endsAt: state.time + HAZARDS[id].durationMs }
     state.lastHazard = id
