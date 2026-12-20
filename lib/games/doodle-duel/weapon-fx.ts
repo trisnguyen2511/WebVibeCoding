@@ -235,3 +235,156 @@ export const UI_SOUNDS = {
   pierce: join(tok(2), n('noise', 3000, 0.08, 0.2, { q: 4 })),
   intercept: join(clang(1.4, 0.12), thud(1, 0.25)),
 }
+
+// ── Game-moment cues (the old sfx.* one-liners, now real recipes) ──
+// Each stays under ~1.5 s and every note under 0.6 peak; they play through
+// the same compressor bus as weapon sounds so the volume slider applies.
+
+export type UiCue =
+  | 'cast'
+  | 'fizzle'
+  | 'hit'
+  | 'hurt'
+  | 'block'
+  | 'reflect'
+  | 'heal'
+  | 'hazard'
+  | 'countdownTick'
+  | 'countdownGo'
+  | 'win'
+  | 'lose'
+  | 'gift'
+  | 'zap'
+  | 'chicken'
+  | 'splat'
+  | 'whoosh'
+
+/** Pitched, musical cues: played without random pitch jitter so they stay in tune. */
+export const TUNED_CUES: readonly UiCue[] = ['heal', 'countdownTick', 'countdownGo', 'win', 'lose', 'gift']
+
+// Note names used by the fanfares (Hz).
+const G4 = 392
+const C5 = 523.25
+const E5 = 659.25
+const G5 = 783.99
+const C6 = 1046.5
+
+/** A brassy stab: a filtered saw for bite plus a triangle body. */
+const brass = (f: number, dur: number, vol: number, at: number, to?: number): Sound => [
+  n('sawtooth', f, dur, vol * 0.55, { at, filter: 'lowpass', q: 1.2, to }),
+  n('triangle', f, dur, vol, { at, to }),
+]
+
+export const UI_CUES: Record<UiCue, Sound> = {
+  // Ink turns into an item: a bright upward magic sweep.
+  cast: join(n('triangle', 320, 0.2, 0.16, { to: 960 }), n('sine', 1440, 0.14, 0.06, { at: 0.08 }), n('noise', 2400, 0.16, 0.06, { to: 5200, q: 2 })),
+  // Wrong drawing: the classic two-tone "nope" buzz, falling a fourth.
+  fizzle: join(
+    n('square', 233, 0.13, 0.11, { filter: 'lowpass', q: 2 }),
+    n('sawtooth', 236, 0.13, 0.06, { filter: 'lowpass' }),
+    n('square', 175, 0.26, 0.12, { at: 0.16, to: 165, filter: 'lowpass', q: 2 }),
+    n('sawtooth', 178, 0.26, 0.06, { at: 0.16, to: 168, filter: 'lowpass' })
+  ),
+  // A creature takes a hit: a crisp smack.
+  hit: join(n('noise', 1400, 0.1, 0.3, { to: 500, filter: 'lowpass' }), n('square', 170, 0.14, 0.1, { to: 70, filter: 'lowpass' }), n('noise', 3200, 0.03, 0.14, { q: 3 })),
+  // You get hit: a punchy low thump with a click on top so it reads on phone speakers.
+  hurt: join(
+    n('sine', 170, 0.3, 0.55, { to: 42 }),
+    n('noise', 700, 0.18, 0.32, { to: 140, filter: 'lowpass' }),
+    n('sawtooth', 95, 0.2, 0.1, { to: 48, filter: 'lowpass' }),
+    n('noise', 3500, 0.025, 0.16, { filter: 'highpass' })
+  ),
+  // Shield stops a hit: metallic ping with a short ring.
+  block: join(n('square', 1200, 0.12, 0.1, { to: 900 }), n('triangle', 1800, 0.22, 0.08, { to: 1500, at: 0.03 }), n('sine', 2700, 0.4, 0.04, { at: 0.03 })),
+  // Bounced back: two rising pings.
+  reflect: join(n('square', 600, 0.12, 0.1, { to: 1400 }), n('square', 1400, 0.15, 0.08, { to: 2200, at: 0.08 }), n('triangle', 2800, 0.25, 0.05, { at: 0.13 })),
+  // Healing: a warm major arpeggio with a sparkle on top.
+  heal: join(
+    n('sine', C5, 0.32, 0.14),
+    n('sine', E5, 0.3, 0.13, { at: 0.08 }),
+    n('sine', G5, 0.34, 0.13, { at: 0.16 }),
+    n('triangle', C6 * 1.5, 0.3, 0.05, { at: 0.24 })
+  ),
+  // Arena hazard: falling two-tone siren over a low rumble.
+  hazard: join(
+    n('sawtooth', 440, 0.3, 0.11, { to: 330, filter: 'lowpass' }),
+    n('sawtooth', 330, 0.42, 0.11, { to: 220, at: 0.26, filter: 'lowpass' }),
+    n('noise', 220, 0.65, 0.22, { to: 90, filter: 'lowpass' })
+  ),
+  // 3, 2, 1: short woodblock tick.
+  countdownTick: join(n('sine', 880, 0.1, 0.22), n('triangle', 1760, 0.05, 0.06), n('noise', 4200, 0.02, 0.1, { q: 3 })),
+  // GO!: an octave-up chord stab, a kick and a rising swoosh — nothing like the ticks.
+  countdownGo: join(
+    n('sine', 150, 0.25, 0.4, { to: 48 }),
+    brass(C5, 0.5, 0.11, 0),
+    brass(E5, 0.5, 0.1, 0),
+    brass(G5, 0.5, 0.1, 0),
+    n('triangle', C6, 0.55, 0.1),
+    n('noise', 800, 0.38, 0.14, { to: 4800, q: 1.4 })
+  ),
+  // Victory: "ta-ta-ta-TAAA" into a full C-major chord, a cymbal and sparkles.
+  win: join(
+    brass(G4, 0.12, 0.13, 0),
+    brass(G4, 0.12, 0.13, 0.13),
+    brass(G4, 0.12, 0.13, 0.26),
+    brass(C5, 0.9, 0.12, 0.4),
+    brass(E5, 0.9, 0.1, 0.4),
+    brass(G5, 0.9, 0.1, 0.4),
+    n('triangle', C6, 0.9, 0.08, { at: 0.4 }),
+    n('sine', 130.81, 0.7, 0.22, { at: 0.4 }),
+    n('noise', 7000, 0.8, 0.1, { at: 0.4, filter: 'highpass' }),
+    n('triangle', 2093, 0.18, 0.05, { at: 0.55 }),
+    n('triangle', 2637, 0.2, 0.05, { at: 0.65 }),
+    n('triangle', 3136, 0.25, 0.04, { at: 0.75 })
+  ),
+  // Defeat: a sad trombone — "wah wah wah waaah", the last one sinking.
+  lose: join(
+    brass(311.13, 0.3, 0.12, 0, 300),
+    brass(293.66, 0.3, 0.12, 0.32, 283),
+    brass(277.18, 0.3, 0.12, 0.64, 267),
+    brass(261.63, 0.52, 0.13, 0.96, 220),
+    n('triangle', 130.81, 0.5, 0.08, { at: 0.96, to: 110 })
+  ),
+  // A gift appears: sleigh-bell sparkle.
+  gift: join(
+    [C6, 1318.5, 1568, 2093].map((f, i) => n('triangle', f, 0.14, 0.08, { at: i * 0.06 })),
+    [0, 0.06, 0.12].map((t) => n('noise', 7500, 0.04, 0.05, { filter: 'highpass', at: t }))
+  ),
+  // Laser beam tick: tiny electric fizz.
+  zap: join(n('sawtooth', 1500, 0.07, 0.05, { to: 1100 }), n('noise', 6000, 0.05, 0.04, { filter: 'highpass' })),
+  chicken: join(cluck(1), n('sawtooth', 520, 0.16, 0.07, { to: 820, at: 0.3, filter: 'bandpass', q: 3 })),
+  // Wet splat (adverts / ink blots).
+  splat: join(n('noise', 900, 0.12, 0.3, { to: 280, filter: 'lowpass' }), n('sine', 210, 0.1, 0.14, { to: 80 })),
+  // Ink wiped away.
+  whoosh: join(whoosh(1, 0.22, 0.18), n('sine', 520, 0.2, 0.05, { to: 180 })),
+}
+
+// ── Music ducking ──────────────────────────────────────────────────
+
+/** Music level while ducked (0.6 = 40% quieter), how long, and what's "big". */
+export const DUCK = {
+  level: 0.6,
+  ms: 400,
+  /** Peak summed note volume (after the play's vol multiplier) that triggers a duck. */
+  threshold: 0.9,
+} as const
+
+/** Loudest moment of a sound: the biggest sum of note peaks sounding at once. */
+export function soundPeak(s: Sound): number {
+  let peak = 0
+  for (const a of s) {
+    const t = a.at ?? 0
+    let sum = 0
+    for (const b of s) {
+      const bt = b.at ?? 0
+      if (bt <= t && t < bt + b.dur) sum += b.vol
+    }
+    peak = Math.max(peak, sum)
+  }
+  return peak
+}
+
+/** Does playing `s` at `volMul` deserve pushing the music down? */
+export function shouldDuck(s: Sound, volMul = 1): boolean {
+  return soundPeak(s) * volMul >= DUCK.threshold
+}
