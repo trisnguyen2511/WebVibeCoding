@@ -19,6 +19,10 @@ import {
   aimVelocity,
   castSpell,
   createGame,
+  dodge,
+  dodgeCooldownLeft,
+  dodgeLean,
+  canDodge,
   dropHeld,
   eat,
   enemyOf,
@@ -103,7 +107,8 @@ import { HandPose, INDEX_TIP, Landmark, palmCenter } from '@/lib/games/doodle-du
 import type { HandFrame, HandTracker } from '@/lib/games/doodle-duel/hand-tracker'
 import { HandAction, HandController, HandSample, handDistance, touchRestPoint } from '@/lib/games/doodle-duel/interaction'
 import { MIN_DRAWING_SIZE, StrokePoint, drawingSize, recognize } from '@/lib/games/doodle-duel/recognizer'
-import { playSound, playWeapon, setMuted, setSfxVolume, sfx } from '@/lib/games/doodle-duel/sfx'
+import { playCue, playSound, playWeapon, setMuted, setSfxVolume, sfx } from '@/lib/games/doodle-duel/sfx'
+import { dodgeButtonSide, dodgeFeedback, dodgeKeyDir, dodgeRoll, dodgeYaw } from '@/lib/games/doodle-duel/dodge-ui'
 import { buzzCue, hapticFor, hapticsSupported, setHapticsEnabled, vibrate } from '@/lib/games/doodle-duel/haptics'
 import { QuickSettings, SETTINGS_KEY, applyQuick, mergeStoredSettings, quickDiff, quickFrom } from '@/lib/games/doodle-duel/quick-settings'
 import { PauseSettings } from '@/components/games/doodle-duel/pause-settings'
@@ -129,6 +134,7 @@ import {
   applyNetAction,
   applyRemoteHand,
   eventsForGuest,
+  keepLocalDodge,
   keepLocalHand,
   mirrorAction,
   mirrorState,
@@ -137,6 +143,7 @@ import type { LinkStatus, PeerLink } from '@/lib/games/p2p'
 import { FROST, FrostGrid, frostClearedFraction, frostGrid, wipeFrost } from '@/lib/games/doodle-duel/frost'
 import { GlyphPreview } from './glyph-preview'
 import { GhostGlyph } from './ghost-glyph'
+import { DodgeButtons } from './dodge-buttons'
 import { HUD_CARD, HUD_CHIP, HUD_CHIP_ACCENT, HUD_CHIP_NEUTRAL, HUD_PANEL, HUD_TOAST, TAP_PAD } from './hud-styles'
 import { CameraFailureCard, HandTrackHint, LoadingScreen, TutorialChips, TutorialFlash } from './onboarding-ui'
 import { clearCameraFailure, peekCameraFailure } from './camera'
@@ -349,6 +356,8 @@ interface HudFighter {
   comboLeft: number
   /** Drawing cooldown: ms left and its full length. */
   drawCooldown: { left: number; total: number } | null
+  /** Nghiêng & né: cooldown ms left (0 = ready) and which ways a step fits (+x = right on your screen). */
+  dodge: { left: number; canLeft: boolean; canRight: boolean }
   stun: boolean
   stink: boolean
   haste: boolean
@@ -384,6 +393,11 @@ const POSE_LABEL: Record<HandPose | 'none', string> = {
   none: '…',
 }
 
+/** Could f step that way, ignoring the cooldown (the button shows that as its own ring)? */
+function canDodgeNow(state: GameState, f: Fighter, dir: 1 | -1): boolean {
+  return canDodge(state, { ...f, dodgeReadyAt: 0 }, dir)
+}
+
 function snapshotFighter(state: GameState, id: string): HudFighter {
   const f = getFighter(state, id)
   if (!f) throw new Error(`missing fighter ${id}`)
@@ -413,6 +427,7 @@ function snapshotFighter(state: GameState, id: string): HudFighter {
         : f.drawReadyAt > state.time
           ? { left: f.drawReadyAt - state.time, total: f.drawReadyAt - state.time }
           : null,
+    dodge: { left: dodgeCooldownLeft(state, f), canLeft: canDodgeNow(state, f, -1), canRight: canDodgeNow(state, f, 1) },
     stun: hasStatus(state, f, 'stun'),
     stink: hasStatus(state, f, 'stink'),
     haste: hasStatus(state, f, 'haste'),
@@ -550,6 +565,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const slowUntilRef = useRef(0)
   /** When the last 'perfect-block' event was shown (its paired blocked/reflected skip their caption). */
   const perfectBlockAtRef = useRef(-1)
+  /** performance.now() of the rival's last successful side-step (its "miss" then isn't your bad aim). */
+  const oppDodgedAtRef = useRef(-1e9)
+  /** Gyro look-around yaw (radians); the side-step's own turn is added on top each frame. */
+  const lookYawRef = useRef(0)
   const touchRef = useRef<TouchState>({ x: 0, y: 0, down: false, seen: false, lastAt: -1e9 })
   const touchQueueRef = useRef<{ t: number; x: number; y: number; down: boolean; start?: boolean }[]>([])
   const gestureRef = useRef<{ down: boolean; weapon: boolean }>({ down: false, weapon: false })
@@ -834,11 +853,12 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         if (me) me.cards[i] = { weaponId: id, readyAt: 0 }
       })
     }
+    lookYawRef.current = 0
     const rt = createRuntime(state, net ? 'rival' : boss ? boss.spec.look : practice && !drill && arenaId === 'noel' ? 'snowman' : lookFor(settings.mode))
     rt.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     rt.handScale = quickRef.current.handScale
     rtRef.current = rt
-    botRef.current = drill ? new BotBrain(OPP, 'normal') : practice || net ? null : new BotBrain(OPP, boss ? boss.spec.phases[0].brain : (settings.mode as Difficulty))
+    botRef.current = drill ? new BotBrain(OPP, 'normal', { canDodge: false }) : practice || net ? null : new BotBrain(OPP, boss ? boss.spec.phases[0].brain : (settings.mode as Difficulty))
     controllerRef.current = new HandController()
     collectorRef.current = new StrokeCollector()
     netInboxRef.current = []
@@ -1362,10 +1382,32 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
         case 'miss':
           if (e.ownerId === ME) {
-            floatAt('Trượt!', add(oppHead, v3(0.45, 0.2, 0)), '#E4E4E7', 26)
-            pushToast('🎯 Trượt rồi — vung thẳng về phía đối thủ', 'bad', 'miss')
+            // Side-stepped (already said "Né mất rồi!"): not a bad throw, so no aiming tip.
+            const dodged = now - oppDodgedAtRef.current < 900
+            if (!dodged) {
+              floatAt('Trượt!', add(oppHead, v3(0.45, 0.2, 0)), '#E4E4E7', 26)
+              pushToast('🎯 Trượt rồi — vung thẳng về phía đối thủ', 'bad', 'miss')
+            }
           }
           break
+        case 'dodge': {
+          // Nghiêng & né: a whoosh from the side the dodger goes (yours is centred, the rival's panned).
+          const f = getFighter(rt.state, e.fighterId)
+          const pan = e.fighterId === ME ? e.dir * 0.3 : Math.max(-0.8, Math.min(0.8, (f?.body.x ?? 0) / 3 + e.dir * 0.3))
+          playCue('whoosh', { vol: e.fighterId === ME ? 0.7 : 0.5, pan })
+          break
+        }
+        case 'dodged': {
+          const fb = dodgeFeedback(e, ME)
+          if (!fb) break
+          if (fb.mine) {
+            floatAt(fb.text, add(myFront, v3(0, 0.25, 0)), fb.perfect ? '#FDE047' : '#A5F3FC', fb.perfect ? 32 : 26, fb.perfect)
+          } else {
+            oppDodgedAtRef.current = now
+            floatAt(fb.text, add(oppHead, v3(0, 0.3, 0)), '#E4E4E7', 24)
+          }
+          break
+        }
         case 'eaten':
           playWeapon(e.weaponId, 'launch', e.fighterId === ME ? {} : { vol: 0.55 })
           break
@@ -1745,6 +1787,19 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     }
   }, [handleEvents, pushToast, net, sendAct])
 
+  // ── Nghiêng & né: the side-step buttons / A–D keys ─────────
+  const doDodge = useCallback((dir: 1 | -1) => {
+    if (pausedRef.current) return
+    const now = performance.now()
+    const state = rtRef.current.state
+    // Online guest: step straight away on this phone (predicted) and tell the host, which runs the real one;
+    // snapshots keep the prediction until the host's copy lands (netcode keepLocalDodge).
+    const ev = dodge(state, ME, dir)
+    if (!ev.length) return
+    if (net?.role === 'guest') sendAct({ a: 'dodge', dir })
+    handleEvents(ev, now)
+  }, [handleEvents, net, sendAct])
+
   // ── apply a gesture action to the engine ───────────────────
   const applyAction = useCallback((a: HandAction, now: number) => {
     const state = rtRef.current.state
@@ -1894,8 +1949,13 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           } else if (m.t === 'hand') applyRemoteHand(rt.state, OPP, m.pos, m.vel)
         } else if (m.t === 'snap') {
           keepLocalHand(m.state, rt.state, ME)
+          keepLocalDodge(m.state, rt.state, ME)
           rt.state = m.state
-        } else if (m.t === 'events') handleEvents(m.events, now)
+        } else if (m.t === 'events') {
+          // Our own side-step already played (predicted) when we pressed the button.
+          const evs = m.events.filter((e) => !(e.type === 'dodge' && e.fighterId === ME))
+          if (evs.length) handleEvents(evs, now)
+        }
       }
     }
     const state = rt.state
@@ -1906,7 +1966,17 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     // Optional gyro look-around — stabilised, advanced once per frame. Input
     // below and the renderer both read this same rt.cam, so aim matches view.
     const look = settings.useGyro ? gyroRef.current.step(dt) : null
-    if (look) rt.cam = { ...rt.cam, yaw: (-look.yaw * Math.PI) / 180, pitch: DEFAULT_PITCH + (look.pitch * Math.PI) / 180 }
+    if (look) {
+      lookYawRef.current = (-look.yaw * Math.PI) / 180
+      rt.cam = { ...rt.cam, pitch: DEFAULT_PITCH + (look.pitch * Math.PI) / 180 }
+    }
+    // Nghiêng & né: your eyes go where your body steps (still facing the arena's middle line, so the
+    // rival stays in view), tilted with the lean (reduced motion: barely tilted, just the slide).
+    // Set before input runs, so aiming and the shield follow the moved view.
+    const camX = me.body.x
+    const camYaw = lookYawRef.current + dodgeYaw(camX)
+    const camRoll = dodgeRoll(dodgeLean(me.dodge, state.time), rt.reducedMotion)
+    if (rt.cam.pos.x !== camX || rt.cam.yaw !== camYaw || (rt.cam.roll ?? 0) !== camRoll) rt.cam = { ...rt.cam, pos: { ...rt.cam.pos, x: camX }, yaw: camYaw, roll: camRoll }
     const cam = rt.cam
     // Several opponents: turning the phone aims at whoever is nearest the middle of the view.
     if (look && state.phase !== 'over') {
@@ -2419,6 +2489,15 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   useEffect(() => {
     if (!menuAllowed) return
     const onKey = (e: KeyboardEvent) => {
+      // Desktop: A / D or ← / → side-step (not while typing in a field, not with the menu open).
+      const dir = dodgeKeyDir(e.key)
+      if (dir !== null) {
+        const typing = e.target instanceof HTMLElement && (e.target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName))
+        if (menuOpen || typing || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+        e.preventDefault()
+        doDodge(dir)
+        return
+      }
       if (e.key !== 'Escape') return
       e.preventDefault()
       if (menuOpen) closeMenu()
@@ -2433,7 +2512,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       window.removeEventListener('keydown', onKey)
       document.removeEventListener('visibilitychange', onHide)
     }
-  }, [menuAllowed, menuOpen, net, openMenu, closeMenu])
+  }, [menuAllowed, menuOpen, net, openMenu, closeMenu, doDodge])
   // The result card opens with "Chơi lại" focused, so Enter / Space replays.
   useEffect(() => {
     if (!result) return
@@ -2822,6 +2901,18 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             </div>
           </div>
 
+          {/* ── Nghiêng & né: side-step buttons under the hand that doesn't draw (not in the drawing tutorial) ── */}
+          {!tutorial && !result && hud.phase !== 'over' && (
+            <DodgeButtons
+              side={dodgeButtonSide(quick.leftHanded)}
+              cooldownLeft={hud.me.dodge.left}
+              canLeft={hud.me.dodge.canLeft}
+              canRight={hud.me.dodge.canRight}
+              disabled={hud.phase !== 'fight' || hud.me.stun || hud.me.hp <= 0 || menuOpen}
+              onDodge={doDodge}
+            />
+          )}
+
           {/* ── How to draw: ghost trace over the drawing area ── */}
           {(ghost || flickHint) && (
             <div className="pointer-events-none absolute inset-x-0 top-[44%] z-[15] flex -translate-y-1/2 justify-center [@media(max-height:500px)]:top-[40%]">
@@ -2886,7 +2977,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               {/* Short landscape: the lane moves over the left column (held weapon) and keeps the newest two,
                   so a burst of messages never covers the opponent in the middle of the screen. */}
               <div
-                className="absolute inset-x-0 bottom-full mb-2 flex flex-col items-center gap-1.5 px-2 [@media(max-height:500px)]:right-[52%] [@media(max-height:500px)]:items-start [@media(max-height:500px)]:px-0 [@media(max-height:500px)]:[&>*:nth-last-child(n+3)]:hidden"
+                // Short landscape, right-handed: keep the lane clear of the side-step buttons on the left edge.
+                className={`absolute inset-x-0 bottom-full mb-2 flex flex-col items-center gap-1.5 px-2 [@media(max-height:500px)]:right-[52%] [@media(max-height:500px)]:items-start [@media(max-height:500px)]:px-0 [@media(max-height:500px)]:[&>*:nth-last-child(n+3)]:hidden ${
+                  !quick.leftHanded && !tutorial ? '[@media(max-height:500px)]:pl-14' : ''
+                }`}
                 role="status"
                 aria-live="polite"
               >

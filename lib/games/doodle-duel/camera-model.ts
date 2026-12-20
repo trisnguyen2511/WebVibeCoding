@@ -10,6 +10,8 @@ export interface CameraModel {
   yaw: number
   /** Radians; positive = look up. */
   pitch: number
+  /** Radians around the view axis, like three.js rotation.z: positive = head tilts left (Nghiêng & né). Default 0. */
+  roll?: number
   /** Vertical field of view in degrees. */
   fovV: number
   width: number
@@ -75,14 +77,18 @@ function basis(cam: CameraModel) {
   const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw)
   const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch)
   const forward = v3(-sy * cp, sp, -cy * cp)
-  const right = v3(cy, 0, -sy)
+  const right0 = v3(cy, 0, -sy)
   // up = right × forward
-  const up = v3(
-    right.y * forward.z - right.z * forward.y,
-    right.z * forward.x - right.x * forward.z,
-    right.x * forward.y - right.y * forward.x
+  const up0 = v3(
+    right0.y * forward.z - right0.z * forward.y,
+    right0.z * forward.x - right0.x * forward.z,
+    right0.x * forward.y - right0.y * forward.x
   )
-  return { forward, right, up }
+  const r = cam.roll ?? 0
+  if (r === 0) return { forward, right: right0, up: up0 }
+  // Tilt the screen axes around the view direction (same as three.js's Euler 'YXZ' z angle).
+  const cr = Math.cos(r), sr = Math.sin(r)
+  return { forward, right: add(scale(right0, cr), scale(up0, sr)), up: add(scale(up0, cr), scale(right0, -sr)) }
 }
 
 /** Direction (unit) of the ray through screen pixel (x, y). */
