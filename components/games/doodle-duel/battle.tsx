@@ -83,6 +83,7 @@ import { RankResultLine } from './rank-card'
 import { MatchReportPanel } from './match-report-panel'
 import { ShareResultButton } from './share-card'
 import { buildShareCard } from '@/lib/games/doodle-duel/share-card'
+import { MatchOutcome, matchOutcome, resultHeadline } from '@/lib/games/doodle-duel/match-result'
 import { CardBlock, cardBlock, cardBlockLabel, formatCooldown, formatMatchClock, hpTone } from '@/lib/games/doodle-duel/hud-format'
 import { QUESTS_KEY, QuestDef, applyQuestMatch, parseQuests, questText } from '@/lib/games/doodle-duel/quests'
 import { dateKey } from '@/lib/games/doodle-duel/daily'
@@ -666,7 +667,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const [hurtKey, setHurtKey] = useState(0)
   /** Bumps on every hit I land → the opponent's HP bar flashes (and shakes unless reduced motion). */
   const [oppHitKey, setOppHitKey] = useState(0)
-  const [result, setResult] = useState<'win' | 'lose' | null>(null)
+  const [result, setResult] = useState<MatchOutcome | null>(null)
   /** The in-match menu (⏸). Offline it also freezes the match; online the duel keeps going. */
   const [menuOpen, setMenuOpen] = useState(false)
   const replayRef = useRef<HTMLButtonElement>(null)
@@ -1494,8 +1495,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             }
             break
           }
-          const won = e.winnerTeam === 0
-          say(won ? 'lose' : 'win', 1, true)
+          const outcome = matchOutcome(e.winnerTeam, me?.team ?? 0)
+          const won = outcome === 'win'
+          // The bot's quip is from its side; a draw gets none.
+          if (outcome !== 'draw') say(won ? 'lose' : 'win', 1, true)
           const log = matchLogRef.current
           if (!log.recorded && me) {
             log.recorded = true
@@ -1503,7 +1506,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             let rankPoints: number | undefined
             if (isRankedMode(mode)) {
               try {
-                const r = applyRanked(parseRank(window.localStorage.getItem(RANK_KEY)), { mode, won, hpLeft: me.hp, maxHp: me.maxHp })
+                const r = applyRanked(parseRank(window.localStorage.getItem(RANK_KEY)), { mode, won, draw: outcome === 'draw', hpLeft: me.hp, maxHp: me.maxHp })
                 window.localStorage.setItem(RANK_KEY, JSON.stringify(r.state))
                 setRankResult(r)
                 rankPoints = r.state.points
@@ -1568,9 +1571,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             setReport({ ...rep, dealt: { ...rep.dealt }, taken: { ...rep.taken }, hp: rep.hp.slice() })
           }
           window.setTimeout(() => {
-            if (won) sfx.win()
+            if (outcome === 'win') sfx.win()
+            else if (outcome === 'draw') sfx.draw()
             else sfx.lose()
-            setResult(won ? 'win' : 'lose')
+            setResult(outcome)
           }, 1200)
           break
         }
@@ -2343,7 +2347,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     const oppF = getFighter(st, OPP)
     const log = matchLogRef.current
     return buildShareCard({
-      outcome: st.winnerTeam === null ? 'draw' : result,
+      outcome: result,
       oppName: hud.opp.name,
       oppAvatar: hud.opp.avatar,
       arenaId,
@@ -3117,32 +3121,43 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               </>
             ) : (
               <>
-            <div className={`relative mx-auto flex h-20 w-20 items-center justify-center rounded-full text-5xl ${result === 'win' ? 'bg-accent/25 shadow-[0_0_40px_rgba(124,58,237,0.6)]' : 'bg-white/5'}`} aria-hidden>
-              {result === 'win' ? '🏆' : '💀'}
-            </div>
-            <h2
-              id="dd-result-title"
-              className={`mt-2 font-display text-3xl font-bold tracking-wide ${result === 'win' ? 'text-accent-soft drop-shadow-[0_0_18px_rgba(167,139,250,0.6)]' : 'text-white/90'}`}
-            >
-              {result === 'win' ? 'CHIẾN THẮNG!' : 'THUA RỒI…'}
-            </h2>
-            <p className="mt-1 text-sm text-white/75">
-              {result === 'win'
-                ? isPractice && !net
-                  ? 'Bù nhìn đã gục ngã 🎃'
-                  : `Bạn đã hạ ${hud?.opp.name}`
-                : net
-                  ? `${hud?.opp.name} thắng ván này — phục thù không?`
-                  : `${hud?.opp.name} quá mạnh — thử lại nhé!`}
-            </p>
+            {(() => {
+              const head = resultHeadline(result, { oppName: hud?.opp.name ?? 'Đối thủ', online: !!net, practice: isPractice })
+              return (
+                <>
+                  <div
+                    className={`relative mx-auto flex h-20 w-20 items-center justify-center rounded-full text-5xl [@media(max-height:500px)]:h-12 [@media(max-height:500px)]:w-12 [@media(max-height:500px)]:text-3xl ${
+                      result === 'win' ? 'bg-accent/25 shadow-[0_0_40px_rgba(124,58,237,0.6)]' : result === 'draw' ? 'bg-accent/10' : 'bg-white/5'
+                    }`}
+                    aria-hidden
+                  >
+                    {head.icon}
+                  </div>
+                  <h2
+                    id="dd-result-title"
+                    className={`mt-2 font-display text-3xl font-bold tracking-wide ${
+                      result === 'win' ? 'text-accent-soft drop-shadow-[0_0_18px_rgba(167,139,250,0.6)]' : result === 'draw' ? 'text-accent-soft' : 'text-white/90'
+                    }`}
+                  >
+                    {head.title}
+                  </h2>
+                  <p className="mt-1 text-sm text-white/75">{head.line}</p>
+                </>
+              )
+            })()}
             <div className="mt-2 flex flex-wrap justify-center gap-1.5 text-[11px]">
               <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-white/80">
                 ⏱️ <span className="font-mono">{formatMatchClock(matchMs)}</span>
               </span>
               {hud && (
                 <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-white/80">
-                  ❤️ còn <span className="font-mono">{Math.ceil(result === 'win' ? hud.me.hp : hud.opp.hp)}</span>
-                  {result === 'win' ? '' : ` (${hud.opp.name})`}
+                  ❤️ còn <span className="font-mono">{Math.ceil(result === 'lose' ? hud.opp.hp : hud.me.hp)}</span>
+                  {result === 'lose' ? ` (${hud.opp.name})` : result === 'draw' ? (
+                    <>
+                      {' · '}
+                      {hud.opp.name} <span className="font-mono">{Math.ceil(hud.opp.hp)}</span>
+                    </>
+                  ) : ''}
                 </span>
               )}
             </div>

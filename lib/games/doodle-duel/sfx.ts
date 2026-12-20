@@ -223,6 +223,9 @@ export const sfx = {
   lose() {
     playCue('lose', { duck: true })
   },
+  draw() {
+    playCue('draw', { duck: true })
+  },
   splat() {
     playCue('splat')
   },

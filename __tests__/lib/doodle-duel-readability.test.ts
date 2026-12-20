@@ -6,6 +6,8 @@ import {
   groundDotStyle,
   hexToRgb,
   isDarkBackdrop,
+  NEAR_CAMERA_FADE,
+  nearCameraScale,
   readabilityFor,
   relativeLuminance,
 } from '@/lib/games/doodle-duel/arena-readability'
@@ -66,5 +68,23 @@ describe('doodle-duel arena readability', () => {
     expect(high.opacity).toBeLessThan(low.opacity)
     expect(flyingShadow(-3)).toEqual(flyingShadow(0))
     expect(flyingShadow(99).opacity).toBeGreaterThan(0)
+  })
+
+  it('incoming models shrink away near the camera but stay full size at the shield', () => {
+    expect(nearCameraScale(5)).toBe(1)
+    expect(nearCameraScale(NEAR_CAMERA_FADE.far)).toBe(1)
+    expect(nearCameraScale(NEAR_CAMERA_FADE.near)).toBe(0)
+    expect(nearCameraScale(0.3)).toBe(0)
+    expect(nearCameraScale(-1)).toBe(0)
+    // The shield is held 1.3 m out: a block still shows the model almost full size.
+    expect(nearCameraScale(1.3)).toBeGreaterThan(0.85)
+    let prev = 0
+    for (let d = 0.6; d <= 1.5; d += 0.05) {
+      const s = nearCameraScale(d)
+      expect(s).toBeGreaterThanOrEqual(prev)
+      prev = s
+    }
+    // Your own throw leaves your hand at full size.
+    expect(nearCameraScale(0.4, false)).toBe(1)
   })
 })
