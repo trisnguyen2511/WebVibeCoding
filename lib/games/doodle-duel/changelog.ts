@@ -12,6 +12,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 82,
+    date: '2026-12-20',
+    title: '📊 Bảng thống kê của bạn',
+    emoji: '📊',
+    items: [
+      'Nút "📊 Thống kê của bạn" ở sảnh: số trận, tỉ lệ thắng, chuỗi thắng dài nhất, combo cao nhất, nét hoàn hảo, tổng sát thương.',
+      'Phong độ 10 trận gần nhất (✓/✗), tiến độ lên hạng, tỉ lệ thắng theo từng đối thủ và 5 món bạn dùng nhiều nhất.',
+    ],
+  },
+  {
     version: 81,
     date: '2026-12-20',
     title: '📳 Cài đặt nhanh trong trận + rung',
