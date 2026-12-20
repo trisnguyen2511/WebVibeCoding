@@ -10,7 +10,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { HandTracker } from '@/lib/games/doodle-duel/hand-tracker'
 import { AirPen, PoseOrNone } from '@/lib/games/doodle-duel/air-pen'
-import { HAND_BONES, videoToScreen } from '@/lib/games/doodle-duel/hand-model'
+import { HAND_BONES } from '@/lib/games/doodle-duel/hand-model'
+import { fitVideo, pictureCoverage, videoPointInBox } from '@/lib/games/doodle-duel/camera-frame'
 import { INDEX_TIP } from '@/lib/games/doodle-duel/hand-pose'
 import { CameraFailureKind, cameraFailureInfo, handTrackState } from '@/lib/games/doodle-duel/onboarding'
 import { QuickSensitivity, SENSITIVITY_OPTIONS } from '@/lib/games/doodle-duel/quick-settings'
@@ -94,6 +95,12 @@ export function CameraCheck({ lens, cameraId, sensitivity, leftHanded, onChange,
   const [ultraMissing, setUltraMissing] = useState(false)
   const [hud, setHud] = useState<Hud>(EMPTY_HUD)
   const [everGood, setEverGood] = useState(false)
+  /** The camera picture's real size (shown whole, never cropped). */
+  const [vidSize, setVidSize] = useState<{ w: number; h: number } | null>(null)
+  const readVidSize = useCallback(() => {
+    const v = videoRef.current
+    if (v && v.videoWidth > 0 && v.videoHeight > 0) setVidSize((o) => (o && o.w === v.videoWidth && o.h === v.videoHeight ? o : { w: v.videoWidth, h: v.videoHeight }))
+  }, [])
   const checkRef = useRef<ChecklistState>(emptyChecklist())
 
   const release = useCallback(() => {
@@ -232,17 +239,22 @@ export function CameraCheck({ lens, cameraId, sensitivity, leftHanded, onChange,
         if (ctx) {
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
           ctx.clearRect(0, 0, w, h)
-          if (!landmarks && live) {
-            // Where to put the hand.
+          const vid = { w: video.videoWidth || w, h: video.videoHeight || h }
+          if (live) {
+            // The whole picture is shown; the dashed box is the part that spans
+            // the game screen (palm inside it = drawn hand on screen).
+            const f = fitVideo(vid, { w, h }, 'contain')
+            const cover = pictureCoverage(vid, { w: window.innerWidth || 390, h: window.innerHeight || 844 })
+            const bw = f.w * cover.x
+            const bh = f.h * cover.y
             ctx.setLineDash([8, 6])
-            ctx.strokeStyle = 'rgba(255,255,255,0.45)'
+            ctx.strokeStyle = landmarks ? 'rgba(255,255,255,0.22)' : 'rgba(255,255,255,0.5)'
             ctx.lineWidth = 2
-            ctx.strokeRect(w * 0.25, h * 0.2, w * 0.5, h * 0.6)
+            ctx.strokeRect(f.ox + (f.w - bw) / 2, f.oy + (f.h - bh) / 2, bw, bh)
             ctx.setLineDash([])
           }
           if (landmarks) {
-            const vid = { w: video.videoWidth || w, h: video.videoHeight || h }
-            const pts = landmarks.map((l) => videoToScreen(l, vid, { w, h }, mirroredRef.current))
+            const pts = landmarks.map((l) => videoPointInBox(l, vid, { w, h }, mirroredRef.current, 'contain'))
             ctx.lineCap = 'round'
             ctx.strokeStyle = 'rgba(94,234,212,0.95)'
             ctx.lineWidth = 3
@@ -300,14 +312,20 @@ export function CameraCheck({ lens, cameraId, sensitivity, leftHanded, onChange,
       }
     >
       {/* Preview */}
-      <div className="relative h-[44dvh] min-h-[240px] w-full overflow-hidden rounded-2xl border border-border bg-black">
+      {/* The whole camera picture (object-contain), so you see everything the hand AI sees. */}
+      <div
+        className="relative mx-auto max-h-[52dvh] min-h-[240px] w-full shrink-0 overflow-hidden rounded-2xl border border-border bg-black"
+        style={{ aspectRatio: vidSize ? `${vidSize.w} / ${vidSize.h}` : '3 / 4' }}
+      >
         <video
           ref={videoRef}
           playsInline
           muted
           autoPlay
           aria-label="Hình camera trực tiếp"
-          className="absolute inset-0 h-full w-full object-cover"
+          onLoadedMetadata={readVidSize}
+          onResize={readVidSize}
+          className="absolute inset-0 h-full w-full object-contain"
           style={{ transform: cam.kind === 'live' && cam.mirrored ? 'scaleX(-1)' : undefined }}
         />
         <canvas ref={canvasRef} aria-hidden className="absolute inset-0 h-full w-full" />
@@ -321,6 +339,12 @@ export function CameraCheck({ lens, cameraId, sensitivity, leftHanded, onChange,
             </span>
             {hud.seen && POSE_LABEL[hud.pose] && (
               <span className="rounded-full bg-black/65 px-2.5 py-1 text-xs text-white/90">{POSE_LABEL[hud.pose]}</span>
+            )}
+            {vidSize && (
+              <span className="ml-auto rounded-full bg-black/65 px-2.5 py-1 font-mono text-[11px] text-white/80" title="Kích thước khung hình camera (hiện toàn bộ, không cắt)">
+                {vidSize.w}×{vidSize.h}
+                {cam.lens === 'ultra' ? ' · 0.5x' : ''}
+              </span>
             )}
           </div>
         )}

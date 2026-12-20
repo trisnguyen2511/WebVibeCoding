@@ -12,6 +12,7 @@
 // can explain it (in Vietnamese) and carry on with touch.
 
 import { CameraFailureKind, classifyCameraError } from '@/lib/games/doodle-duel/onboarding'
+import { CAMERA_CAPTURE } from '@/lib/games/doodle-duel/camera-frame'
 
 export type LensChoice = 'normal' | 'ultra'
 
@@ -40,10 +41,12 @@ interface ZoomConstraintSet extends MediaTrackConstraintSet {
 const ULTRA_RE = /ultra[\s-]?wide|ultrawide|siêu rộng|0[.,]5\s?x/i
 const FRONT_RE = /front|trước|user|facetime|selfie/i
 
+// Sensor-shaped (4:3) at 30 fps: a 16:9 or 60 fps mode is a crop of the sensor
+// and throws away the edges of the view, where your hand goes (worst on 0.5×).
 const VIDEO_BASE: MediaTrackConstraints = {
-  width: { ideal: 960 },
-  height: { ideal: 540 },
-  frameRate: { ideal: 60, max: 60 },
+  width: { ideal: CAMERA_CAPTURE.width },
+  height: { ideal: CAMERA_CAPTURE.height },
+  frameRate: { ideal: CAMERA_CAPTURE.frameRate, max: CAMERA_CAPTURE.maxFrameRate },
 }
 
 export const isUltraLabel = (label: string) => ULTRA_RE.test(label)
@@ -54,6 +57,30 @@ function isMirrored(stream: MediaStream): boolean {
 }
 
 const stop = (s: MediaStream) => s.getTracks().forEach((t) => t.stop())
+
+interface ZoomSettings {
+  zoom?: number
+}
+
+/**
+ * Zoom all the way out when the camera allows it. Some phones open the wide
+ * lens already zoomed in (a "virtual" camera that starts at the main lens's
+ * view); for the 0.5× choice we want the widest view it has.
+ */
+async function zoomOutFully(stream: MediaStream): Promise<boolean> {
+  const track = stream.getVideoTracks()[0]
+  const caps = (track?.getCapabilities?.() ?? {}) as MediaTrackCapabilities & ZoomRange
+  if (!track || !caps.zoom) return false
+  const now = (track.getSettings() as MediaTrackSettings & ZoomSettings).zoom
+  if (now !== undefined && now <= caps.zoom.min) return false
+  try {
+    const adv: ZoomConstraintSet = { zoom: caps.zoom.min }
+    await track.applyConstraints({ advanced: [adv] })
+    return true
+  } catch {
+    return false
+  }
+}
 
 /** Rear-facing cameras with their labels (labels need camera permission first). */
 export async function listBackCameras(): Promise<CameraOption[]> {
@@ -127,7 +154,9 @@ async function openHandCameraRaw(opts: { lens: LensChoice; cameraId: string | nu
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { ...VIDEO_BASE, deviceId: { exact: opts.cameraId } }, audio: false })
       const label = stream.getVideoTracks()[0]?.label ?? ''
-      return { stream, mirrored: isMirrored(stream), lens: isUltraLabel(label) || opts.lens === 'ultra' ? 'ultra' : 'normal', note: null }
+      const ultra = isUltraLabel(label) || opts.lens === 'ultra'
+      if (ultra) await zoomOutFully(stream)
+      return { stream, mirrored: isMirrored(stream), lens: ultra ? 'ultra' : 'normal', note: null }
     } catch {
       // The saved camera is gone (new phone, browser reset) — fall through to the default.
     }
@@ -137,30 +166,28 @@ async function openHandCameraRaw(opts: { lens: LensChoice; cameraId: string | nu
 
   // 2. A camera labelled as the ultra-wide one.
   const current = stream.getVideoTracks()[0]
-  if (current && isUltraLabel(current.label)) return { stream, mirrored: isMirrored(stream), lens: 'ultra', note: null }
+  if (current && isUltraLabel(current.label)) {
+    await zoomOutFully(stream)
+    return { stream, mirrored: isMirrored(stream), lens: 'ultra', note: null }
+  }
   try {
     const ultra = (await listBackCameras()).find((c) => c.ultra)
     if (ultra) {
       const wide = await navigator.mediaDevices.getUserMedia({ video: { ...VIDEO_BASE, deviceId: { exact: ultra.deviceId } }, audio: false })
       stop(stream)
       stream = wide
+      await zoomOutFully(stream)
       return { stream, mirrored: isMirrored(stream), lens: 'ultra', note: null }
     }
   } catch {
     /* keep the normal camera */
   }
 
-  // 3. Zoom below 1×.
+  // 3. Zoom below 1× (or a camera that opened zoomed in and can widen).
   const track = stream.getVideoTracks()[0]
   const caps = (track?.getCapabilities?.() ?? {}) as MediaTrackCapabilities & ZoomRange
-  if (track && caps.zoom && caps.zoom.min < 1) {
-    try {
-      const adv: ZoomConstraintSet = { zoom: caps.zoom.min }
-      await track.applyConstraints({ advanced: [adv] })
-      return { stream, mirrored: isMirrored(stream), lens: 'ultra', note: null }
-    } catch {
-      /* not supported after all */
-    }
+  if (track && caps.zoom && caps.zoom.min < 1 && (await zoomOutFully(stream))) {
+    return { stream, mirrored: isMirrored(stream), lens: 'ultra', note: null }
   }
   return {
     stream,

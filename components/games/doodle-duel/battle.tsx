@@ -102,7 +102,10 @@ import { dateKey } from '@/lib/games/doodle-duel/daily'
 import { BOSS_DODGE_SCALE, BossSpec, bossRules } from '@/lib/games/doodle-duel/boss'
 import { OneEuro, PointSetFilter, easeFactor } from '@/lib/games/doodle-duel/filters'
 import { GloveId, getGlove } from '@/lib/games/doodle-duel/gloves'
-import { depthFromPalm, landmarksToWorld, placeTemplateHand, reachOffset, videoToScreen } from '@/lib/games/doodle-duel/hand-model'
+import { depthFromPalm, landmarksToWorld, placeTemplateHand } from '@/lib/games/doodle-duel/hand-model'
+import { mapHandToScreen, palmOfLandmarks } from '@/lib/games/doodle-duel/camera-frame'
+import type { MonitorSample } from '@/lib/games/doodle-duel/hand-monitor'
+import { HandMonitor } from './hand-monitor'
 import { HandPose, INDEX_TIP, Landmark, palmCenter } from '@/lib/games/doodle-duel/hand-pose'
 import { displayPivot, easePivotWeight } from '@/lib/games/doodle-duel/hand-size'
 import { getWindUp } from '@/lib/games/doodle-duel/telegraph'
@@ -554,6 +557,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const lmFilterRef = useRef(new PointSetFilter())
   const depthFilterRef = useRef(new OneEuro({ minCutoff: 1, beta: 4, dCutoff: 1 }))
   /** Camera hand: filtered landmarks (screen px, after reach gain) and the eased copy that is drawn. */
+  /** Latest palm position in the camera picture, for the corner hand monitor. */
+  const handMonRef = useRef<MonitorSample | null>(null)
   const camHandRef = useRef<{
     frame: HandFrame | null
     seenAt: number
@@ -2038,14 +2043,12 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         }
         ch.seenAt = now
         const vid = { w: video.videoWidth || screen.w, h: video.videoHeight || screen.h }
-        const raw = frame.landmarks.map((l) => {
-          const p = videoToScreen(l, vid, screen, mirrored)
-          return { x: p.x, y: p.y, z: l.z ?? 0 }
-        })
+        // The whole camera picture spans the screen (palm × sensitivity), fingers keep their shape.
+        const raw = mapHandToScreen(frame.landmarks, vid, screen, mirrored, reachGain)
+        const palmN = palmOfLandmarks(frame.landmarks)
+        if (palmN) handMonRef.current = { palm: palmN, at: now, video: vid, screen, mirrored, gain: reachGain }
         // One Euro filter: steady when still, no lag on a fast flick.
-        const filtered = lmFilterRef.current.filter(raw, now)
-        const off = reachOffset(palmCenter(filtered), screen, reachGain)
-        ch.screen = filtered.map((p) => ({ x: p.x + off.x, y: p.y + off.y, z: p.z }))
+        ch.screen = lmFilterRef.current.filter(raw, now)
         ch.depth = Math.max(0, Math.min(1, depthFilterRef.current.filter(depthFromPalm(frame.palmSize, lensScale), now)))
         ch.palmNorm = frame.palmSize / lensScale
         ch.pose = frame.pose
@@ -2762,7 +2765,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               </div>
             )}
             {/* Status chips: what the rival is up to, timers, hazards, sensors. The combo always sits top-right. */}
-            <div className="mt-2 flex min-h-8 flex-wrap items-center gap-1.5">
+            <div className="mt-2 flex items-start gap-2">
+            <div className="flex min-h-8 min-w-0 flex-1 flex-wrap items-center gap-1.5">
               {hud.me.combo >= 2 && <ComboBadge combo={hud.me.combo} left={hud.me.comboLeft} still={rtRef.current.reducedMotion} />}
               {oppIntent && (
                 <span className={`${HUD_CHIP} ${HUD_CHIP_ACCENT}`}>
@@ -2819,6 +2823,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                   🧭 Bật con quay
                 </button>
               )}
+            </div>
+              {settings.useHand && stream && <HandMonitor sample={handMonRef} />}
             </div>
 
             {/* Several opponents: who you're attacking (tap to switch; with the gyro on, turning the phone switches too). */}

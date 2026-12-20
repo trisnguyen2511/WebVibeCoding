@@ -12,6 +12,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 111,
+    date: '2026-12-20',
+    title: '📷 Dùng trọn khung hình camera + ô theo dõi tay',
+    emoji: '📷',
+    items: [
+      'Camera không còn bị cắt (crop) gần nữa: game xin khung hình 4:3 đúng hình dạng cảm biến thay vì 16:9 / 60 khung hình (vốn cắt mất mép ảnh), nên thấy được tay ở rộng hơn hẳn.',
+      'Ống 0.5x: sửa lỗi bị gần hơn ống thường. Game giờ tự thu phóng ra mức rộng nhất mà máy cho phép.',
+      'Trong trận, toàn bộ khung hình camera được trải ra hết màn hình: chỗ nào camera còn thấy tay thì bàn tay vẽ trên màn hình vẫn nằm trong màn hình, không trôi ra ngoài.',
+      'Ô theo dõi tay ở góc trên bên phải: ô vuông là khung camera, chấm là lòng bàn tay của bạn. Chấm ở giữa = tay ở giữa, tay lệch trái thì chấm lệch trái. Chấm xanh = chuẩn, vàng = đã chạm mép màn hình, đỏ = sắp ra khỏi camera, "?" = mất dấu tay.',
+      'Kiểm tra camera hiện toàn bộ khung hình (không cắt), kèm kích thước khung hình và khung nét đứt cho biết phần nào ứng với màn hình trận.',
+    ],
+  },
+  {
     version: 110,
     date: '2026-12-20',
     title: '✊ Cầm đồ như thật',
