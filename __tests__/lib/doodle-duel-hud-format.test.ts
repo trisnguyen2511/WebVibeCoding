@@ -1,4 +1,4 @@
-import { cardBlock, cardBlockLabel, formatCooldown, formatMatchClock, hpTone } from '@/lib/games/doodle-duel/hud-format'
+import { cardBlock, cardBlockLabel, formatCooldown, formatMatchClock, hpTone, statusIcons } from '@/lib/games/doodle-duel/hud-format'
 
 describe('doodle-duel HUD formatting', () => {
   it('formats a match length as m:ss', () => {
@@ -44,5 +44,15 @@ describe('doodle-duel HUD formatting', () => {
     expect(hpTone(59, 100)).toBe('warn')
     expect(hpTone(29, 100)).toBe('low')
     expect(hpTone(0, 0)).toBe('low')
+  })
+
+  it('lists status icons in a fixed order (bad effects first), each with a Vietnamese label', () => {
+    const none = { stun: false, stink: false, haste: false, soaked: false, spicy: false, chill: false }
+    expect(statusIcons(none)).toEqual([])
+    const some = statusIcons({ ...none, haste: true, stun: true, chill: true })
+    expect(some.map((s) => s.icon)).toEqual(['💫', '🥶', '⚡'])
+    expect(some.every((s) => s.label.length > 0)).toBe(true)
+    // Same flags in any order → same icon order (no shuffling between HUD updates).
+    expect(statusIcons({ ...none, chill: true, stun: true, haste: true })).toEqual(some)
   })
 })
