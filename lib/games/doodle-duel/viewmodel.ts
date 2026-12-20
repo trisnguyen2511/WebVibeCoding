@@ -108,6 +108,19 @@ export const VIEWMODEL = {
   maxRoll: 12 * DEG,
   /** Item blends between the hand and its floating fallback over this long when tracking is lost / found (ms). */
   lostBlendMs: 150,
+  /**
+   * Camera hand: which hand it is (left / right) is decided when the grip starts and kept for the
+   * whole hold. During the first `latchMs` a different reading that lasts `switchMs` still wins
+   * (the fist was still forming); after that it is locked.
+   */
+  side: { latchMs: 350, switchMs: 120 },
+  /**
+   * Bow / slingshot while pulling: drawn at a fixed spot on the screen (x, y as fractions of the
+   * width / height; x mirrored for a left hand) instead of where the press landed, so it never
+   * hides behind the panels. Glides there (and back) over `blendMs`; drawn at `scale` (the same size
+   * as in the fist) so both limb tips stay on screen.
+   */
+  bowSlot: { x: 0.6, y: 0.54, blendMs: 150, scale: 0.5 },
 } as const
 
 // ── quaternions ──────────────────────────────────────────────
@@ -615,6 +628,14 @@ function buildRest(hold: HoldSpec, trigger: boolean): RestPose {
   const turned = presentJoints(open, f, LOCAL_VIEWER, hold.present, 1, [])
   const f1 = createHandFrame()
   handFrame(turned, LOCAL_VIEWER, f1)
+  if (f1.side !== 1) {
+    // It is a right hand whichever way it faces: a palm turned up / to you must not read as a left
+    // hand seen from the back (that would curl the fingers and put the item on the wrong side).
+    f1.normal.x = -f1.normal.x
+    f1.normal.y = -f1.normal.y
+    f1.normal.z = -f1.normal.z
+    f1.side = 1
+  }
   const curled = curlJoints(turned, f1, GRIP_CURL[hold.grip], 1, [], hold.grip === 'gun' && trigger ? TRIGGER_PULL : undefined)
   const L = f1.length
   const o = f1.origin
@@ -1117,4 +1138,120 @@ export function copyItemPose(a: ItemPose, out: ItemPose): ItemPose {
 export function stepLostBlend(current: number, lost: boolean, dtMs: number): number {
   const step = Math.max(0, dtMs) / VIEWMODEL.lostBlendMs
   return lost ? Math.min(1, current + step) : Math.max(0, current - step)
+}
+
+// ── perspective: seen from the same angle anywhere on screen ──
+
+/**
+ * Yaw (about the camera's up) then pitch (about its right) that turns the camera's forward (−z)
+ * onto `dir` (camera-local, unit). No roll — the item never tilts towards the corners.
+ */
+export function rayQuat(dir: Vec3, o: Quat): Quat {
+  const yaw = Math.atan2(-dir.x, -dir.z)
+  const pitch = Math.asin(clamp(dir.y, -1, 1))
+  const cy = Math.cos(yaw / 2)
+  const sy = Math.sin(yaw / 2)
+  const cp = Math.cos(pitch / 2)
+  const sp = Math.sin(pitch / 2)
+  // Ry(yaw) · Rx(pitch)
+  o.x = cy * sp
+  o.y = sy * cp
+  o.z = -sy * sp
+  o.w = cy * cp
+  return o
+}
+
+const rq1 = quat()
+const rq2 = quat()
+/**
+ * Rest poses are authored as seen at the touch resting spot (`ref`, camera-local ray). Wherever
+ * the hand is (`dir`), this turns the whole viewmodel so the eye sees it from that same angle —
+ * a hammer keeps its lean instead of fanning out towards the edges under perspective.
+ */
+export function rayDelta(dir: Vec3, ref: Vec3, o: Quat): Quat {
+  rayQuat(dir, rq1)
+  rayQuat(ref, rq2)
+  return quatMul(rq1, quatConj(rq2, rq2), o)
+}
+
+/** Camera-local unit ray through screen point (fx, fy) (fractions of width / height, y down). */
+export function screenRayLocal(fx: number, fy: number, fovVDeg: number, aspect: number, o: Vec3): Vec3 {
+  const ty = Math.tan((fovVDeg * DEG) / 2)
+  const x = (2 * fx - 1) * ty * aspect
+  const y = (1 - 2 * fy) * ty
+  const l = Math.hypot(x, y, 1)
+  o.x = x / l
+  o.y = y / l
+  o.z = -1 / l
+  return o
+}
+
+/** Camera-local unit ray from the eye to a world point. */
+export function eyeRayLocal(cam: ViewAxes, p: Vec3, o: Vec3): Vec3 {
+  const dx = p.x - cam.eye.x
+  const dy = p.y - cam.eye.y
+  const dz = p.z - cam.eye.z
+  const x = dx * cam.right.x + dy * cam.right.y + dz * cam.right.z
+  const y = dx * cam.up.x + dy * cam.up.y + dz * cam.up.z
+  const z = dx * cam.back.x + dy * cam.back.y + dz * cam.back.z
+  const l = Math.hypot(x, y, z)
+  if (l < 1e-9) {
+    o.x = 0
+    o.y = 0
+    o.z = -1
+    return o
+  }
+  o.x = x / l
+  o.y = y / l
+  o.z = z / l
+  return o
+}
+
+// ── handedness of a tracked hand, latched per grip ───────────
+
+export interface SideLatch {
+  side: 1 | -1
+  /** Time since the grip started (ms). */
+  sinceMs: number
+  /** How long the other side has been read in a row (ms). */
+  otherMs: number
+}
+
+export const createSideLatch = (side: 1 | -1 = 1): SideLatch => ({ side, sinceMs: 0, otherMs: 0 })
+
+/**
+ * One frame of the per-grip handedness latch. `reset` = a grip starts (take the reading, or
+ * `fallback` if there is none); then only an early, steady disagreement can change it.
+ */
+export function stepSideLatch(l: SideLatch, measured: 1 | -1 | 0, reset: boolean, dtMs: number, fallback: 1 | -1): 1 | -1 {
+  const { latchMs, switchMs } = VIEWMODEL.side
+  if (reset) {
+    l.side = measured === 0 ? fallback : measured
+    l.sinceMs = 0
+    l.otherMs = 0
+    return l.side
+  }
+  const dt = Math.max(0, dtMs)
+  if (l.sinceMs < latchMs && measured !== 0 && measured !== l.side) {
+    l.otherMs += dt
+    if (l.otherMs >= switchMs) {
+      l.side = measured
+      l.otherMs = 0
+    }
+  } else l.otherMs = 0
+  l.sinceMs += dt
+  return l.side
+}
+
+const sideFrame = createHandFrame()
+/** Which hand the tracked joints are (1 right, −1 left, 0 unknown) — the back of the hand faces the camera. */
+export function measureSide(joints: readonly Vec3[], eye: Vec3): 1 | -1 | 0 {
+  if (!handFrame(joints, eye, sideFrame)) return 0
+  return sideFrame.side
+}
+
+/** Glide factor (0…1) of the bow towards its screen slot while pulling, one frame. */
+export function stepBowSlot(current: number, pulling: boolean, dtMs: number): number {
+  const step = Math.max(0, dtMs) / VIEWMODEL.bowSlot.blendMs
+  return pulling ? Math.min(1, current + step) : Math.max(0, current - step)
 }

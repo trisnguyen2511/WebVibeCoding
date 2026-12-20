@@ -24,14 +24,22 @@ import {
   ItemPose,
   Quat,
   RestPose,
+  ViewmodelInput,
   ViewmodelOutput,
   ViewmodelState,
   blendItemPose,
   copyItemPose,
   createItemPose,
   createViewAxes,
+  createSideLatch,
   createViewmodelOutput,
   createViewmodelState,
+  eyeRayLocal,
+  measureSide,
+  rayDelta,
+  screenRayLocal,
+  stepBowSlot,
+  stepSideLatch,
   VIEWMODEL,
   gloveJoints,
   liftedOrigin,
@@ -51,6 +59,7 @@ import {
   viewmodelClass,
 } from '@/lib/games/doodle-duel/viewmodel'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
+import { TOUCH_REST } from '@/lib/games/doodle-duel/interaction'
 import { GloveHand } from './glove-hand'
 import { OPPONENT_ID, PLAYER_ID, PlayerHandView, Runtime } from './runtime'
 import { BOW_TIPS, BowFrame, SLING_TIPS, SlingshotFork, WeaponModel } from './weapon-models'
@@ -97,7 +106,17 @@ interface GripState {
   qCam: Quat
   qView: Quat
   side: 1 | -1
+  /** Camera hand: left / right decided once per grip (touch uses the setting). */
+  latch: ReturnType<typeof createSideLatch>
+  /** Perspective: camera-local rays to the palm and to the touch resting spot, and the turn between them. */
+  ray: Vec3
+  refRay: Vec3
+  qRay: Quat
+  qTmp: Quat
   aimDir: Vec3
+  /** Reused per frame (no allocation in the hot loop). */
+  aim: { forward: Vec3; target: Vec3 }
+  vmIn: ViewmodelInput
   /** Where the viewmodel is drawn: the palm centre plus breathing (glove and item together). */
   origin: Vec3
   /** Switching between the tracked hand and the touch template (camera lost / found): blend from here. */
@@ -105,6 +124,11 @@ interface GripState {
   switchMs: number
   fromOrigin: Vec3
   fromQ: Quat
+  /** Bow pull: glide (0…1) of glove + bow from the press point to the fixed screen slot, and the full offset. */
+  bowBlend: number
+  bowDelta: Vec3
+  bowShift: Vec3
+  shifted: Vec3[]
 }
 
 const smooth = (t: number) => t * t * (3 - 2 * t)
@@ -154,12 +178,23 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
     qCam: quat(),
     qView: quat(),
     side: 1,
+    latch: createSideLatch(),
+    ray: { x: 0, y: 0, z: -1 },
+    refRay: { x: 0, y: 0, z: -1 },
+    qRay: quat(),
+    qTmp: quat(),
     aimDir: { x: 0, y: 0, z: -1 },
+    aim: { forward: { x: 0, y: 0, z: -1 }, target: { x: 0, y: 0, z: -1 } },
+    vmIn: { dtMs: 0, cls: 'default', tracked: null, cam: createViewAxes(), side: 1, palm: { x: 0, y: 0, z: 0 }, length: 0, aim: null, reduced: false },
     origin: { x: 0, y: 0, z: 0 },
     wasTemplate: null,
     switchMs: 1e9,
     fromOrigin: { x: 0, y: 0, z: 0 },
     fromQ: quat(),
+    bowBlend: 0,
+    bowDelta: { x: 0, y: 0, z: 0 },
+    bowShift: { x: 0, y: 0, z: 0 },
+    shifted: [],
   })
 
   /**
@@ -208,8 +243,6 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
     // Drawing: the index finger must stay on the stroke — no curl at all, at once.
     s.amount = h.drawing ? 0 : easeGrip(s.amount, holding, dt)
     const k = gripWeight(s.amount)
-    const side: 1 | -1 = r.leftHanded ? -1 : 1
-    s.side = side
     const cq = camera.quaternion
     s.qCam.x = cq.x
     s.qCam.y = cq.y
@@ -220,17 +253,29 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
     s.frameOk = length > 1e-6
     let drawn = joints
     const hold = s.hold
+    const setting: 1 | -1 = r.leftHanded ? -1 : 1
+    // Perspective: the rest pose is authored as seen at the touch resting spot.
+    const pc = camera as THREE.PerspectiveCamera
+    const fov = pc.isPerspectiveCamera ? pc.fov : 72
+    const aspect = pc.isPerspectiveCamera ? pc.aspect : 390 / 844
+    screenRayLocal(setting === 1 ? TOUCH_REST.x : 1 - TOUCH_REST.x, aspect > 1 ? TOUCH_REST.landscapeY : TOUCH_REST.portraitY, fov, aspect, s.refRay)
     if (s.frameOk && k > 0 && hold) {
       // A new item (or a new grip) raises it into the fist and re-calibrates the neutral wrist;
       // finding the hand again only re-calibrates.
-      const key = `${s.holdId}|${side}`
-      if (key !== s.vmKey || s.vmGap === 'grip') resetViewmodel(s.vm, true)
+      const fresh = s.holdId !== s.vmKey || s.vmGap !== 'none'
+      if (s.holdId !== s.vmKey || s.vmGap === 'grip') resetViewmodel(s.vm, true)
       else if (s.vmGap === 'lost') resetViewmodel(s.vm, false)
-      s.vmKey = key
+      s.vmKey = s.holdId
       s.vmGap = 'none'
+      // Which hand: touch follows the setting; a camera hand is read once when the grip starts and
+      // kept for the whole hold (a fist seen edge-on must never flip the glove mid-hold).
+      const side: 1 | -1 = h.template ? setting : stepSideLatch(s.latch, measureSide(h.joints, camera.position), fresh, dt, setting)
+      s.side = side
       const rest = restPose(hold, side, hold.grip === 'gun' && h.engaged)
+      eyeRayLocal(s.cam, s.palm, s.ray)
+      rayDelta(s.ray, s.refRay, s.qRay)
       // Aimed items turn a little towards the opponent.
-      let aim: { forward: Vec3; target: Vec3 } | null = null
+      let aim: ViewmodelInput['aim'] = null
       const opp = hold.aim ? getFighter(r.state, OPPONENT_ID) : undefined
       if (opp) {
         const d = s.aimDir
@@ -242,15 +287,24 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
           d.x /= l
           d.y /= l
           d.z /= l
-          rotateVec(quatConj(s.qCam, s.qView), d, d)
-          aim = { forward: rest.forward, target: d }
+          // Into the viewmodel's own frame (camera · perspective turn).
+          rotateVec(quatConj(quatMul(s.qCam, s.qRay, s.qTmp), s.qView), d, d)
+          s.aim.forward = rest.forward
+          s.aim.target = d
+          aim = s.aim
         }
       }
-      stepViewmodel(
-        s.vm,
-        { dtMs: dt, cls: viewmodelClass(hold, s.holdShield), tracked: h.template ? null : h.joints, cam: s.cam, side, palm: s.palm, length, aim, reduced: r.reducedMotion },
-        s.vmOut
-      )
+      const vin = s.vmIn
+      vin.dtMs = dt
+      vin.cls = viewmodelClass(hold, s.holdShield)
+      vin.tracked = h.template ? null : h.joints
+      vin.cam = s.cam
+      vin.side = side
+      vin.palm = s.palm
+      vin.length = length
+      vin.aim = aim
+      vin.reduced = r.reducedMotion
+      stepViewmodel(s.vm, vin, s.vmOut)
       // The camera lost (or found) the hand and the input swapped between the tracked hand and the
       // touch template: glide from where the viewmodel was instead of jumping.
       const template = !!h.template
@@ -262,7 +316,7 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
         s.switchMs = 0
       }
       s.wasTemplate = template
-      quatMul(s.qCam, s.vmOut.q, s.qView)
+      quatMul(quatMul(s.qCam, s.qRay, s.qTmp), s.vmOut.q, s.qView)
       liftedOrigin(s.palm, s.cam.up, s.vmOut.breathLift, s.vmOut.length, s.origin)
       if (s.switchMs < VIEWMODEL.lostBlendMs) {
         s.switchMs += dt
@@ -276,6 +330,39 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
     } else {
       if (s.vmGap === 'none') s.vmGap = 'grip'
       s.wasTemplate = null
+      s.side = setting
+    }
+
+    // Bow pull: glove and bow glide together to a fixed spot on the screen (the press point can be
+    // behind the panels); the pull itself (hand relative to the press point) is unchanged.
+    const anchor = pulling ? r.bowAnchor : null
+    if (anchor) {
+      const slot = VIEWMODEL.bowSlot
+      screenRayLocal(setting === 1 ? slot.x : 1 - slot.x, slot.y, fov, aspect, s.ray)
+      const ex = anchor.x - s.cam.eye.x
+      const ey = anchor.y - s.cam.eye.y
+      const ez = anchor.z - s.cam.eye.z
+      const D = Math.hypot(ex, ey, ez)
+      const c = s.cam
+      s.bowDelta.x = c.eye.x + (c.right.x * s.ray.x + c.up.x * s.ray.y + c.back.x * s.ray.z) * D - anchor.x
+      s.bowDelta.y = c.eye.y + (c.right.y * s.ray.x + c.up.y * s.ray.y + c.back.y * s.ray.z) * D - anchor.y
+      s.bowDelta.z = c.eye.z + (c.right.z * s.ray.x + c.up.z * s.ray.y + c.back.z * s.ray.z) * D - anchor.z
+    }
+    s.bowBlend = stepBowSlot(s.bowBlend, !!anchor, dt)
+    const b = smooth(s.bowBlend)
+    s.bowShift.x = s.bowDelta.x * b
+    s.bowShift.y = s.bowDelta.y * b
+    s.bowShift.z = s.bowDelta.z * b
+    if (b > 0) {
+      const out = s.shifted
+      for (let i = 0; i < drawn.length; i++) {
+        const p = out[i] ?? (out[i] = { x: 0, y: 0, z: 0 })
+        p.x = drawn[i].x + s.bowShift.x
+        p.y = drawn[i].y + s.bowShift.y
+        p.z = drawn[i].z + s.bowShift.z
+      }
+      out.length = drawn.length
+      drawn = out
     }
 
     const v = s.view
@@ -300,6 +387,8 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
       p: { x: 0, y: 0, z: 0 } as Vec3,
       y: { x: 0, y: 1, z: 0 } as Vec3,
       qa: quat(),
+      qr: quat(),
+      ray: { x: 0, y: 0, z: -1 } as Vec3,
       lastId: '' as string,
       /** Item in the hand (last known), floating at the engine's hand point, and as shown. */
       inHand: createItemPose(),
@@ -380,13 +469,15 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
         wg.position.copy(eye).addScaledVector(tmp.c.subVectors(H, eye), sc)
         if (framed) wg.quaternion.set(s.qView.x, s.qView.y, s.qView.z, s.qView.w)
         else wg.quaternion.slerp(camera.quaternion, Math.min(1, dt / 150))
+        // Pans / fan: the face sits off-centre so the fist is near its handle (block point still inside).
+        const rad = w.shield.radius
+        wg.position.add(tmp.c.set(hs.offset[0] * s.side * rad, hs.offset[1] * rad, hs.offset[2] * rad).multiplyScalar(sc).applyQuaternion(wg.quaternion))
         pg.scale.setScalar(sc)
         pv.position.set(0, 0, 0)
         const pm = post.current
         if (framed && pm) {
           // Where the handle leaves the shield, in the world.
-          const rad = w.shield.radius
-          const A = tmp.c.set(hs.attach[0] * rad, hs.attach[1] * rad, hs.attach[2] * rad).multiplyScalar(sc).applyQuaternion(wg.quaternion).add(wg.position)
+          const A = tmp.c.set(hs.attach[0] * s.side * rad, hs.attach[1] * rad, hs.attach[2] * rad).multiplyScalar(sc).applyQuaternion(wg.quaternion).add(wg.position)
           const G = tmp.b
           pm.visible = true
           if (hs.kind === 'bar') {
@@ -431,7 +522,9 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
         f.pos.x = me.hand.x
         f.pos.y = me.hand.y
         f.pos.z = me.hand.z
-        quatMul(s.qCam, rest.item, f.q)
+        eyeRayLocal(s.cam, f.pos, tmp.ray)
+        rayDelta(tmp.ray, s.refRay, tmp.qr)
+        quatMul(quatMul(s.qCam, tmp.qr, tmp.qa), rest.item, f.q)
         f.scale = hold.scale * r.handScale
         if (tmp.lost <= 0) copyItemPose(tmp.inHand, tmp.shown)
         else if (tmp.lost >= 1) copyItemPose(f, tmp.shown)
@@ -447,8 +540,8 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
       const sling = heldId === 'slingshot'
       bg.visible = !!anchor && !!w && w.use === 'bow'
       if (anchor && me) {
-        bg.position.set(anchor.x, anchor.y, anchor.z)
-        bg.scale.setScalar(r.handScale)
+        bg.position.set(anchor.x + s.bowShift.x, anchor.y + s.bowShift.y, anchor.z + s.bowShift.z)
+        bg.scale.setScalar(r.handScale * VIEWMODEL.bowSlot.scale)
         bg.quaternion.copy(camera.quaternion)
         if (!sling) bg.quaternion.multiply(bowTurn)
         const tips = sling ? SLING_TIPS : BOW_TIPS

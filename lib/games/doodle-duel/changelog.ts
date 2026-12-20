@@ -12,6 +12,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 115,
+    date: '2026-12-20',
+    title: '🏹 Chỉnh tiếp tay cầm: cung, chảo, bóng, bát',
+    emoji: '🏹',
+    items: [
+      'Cung / ná khi kéo dây luôn hiện ở giữa-phải màn hình (không còn bị khung thông tin che); lúc cầm cung nhỏ lại để thấy đủ hai đầu.',
+      'Chảo và Chảo Nam Châm giờ đặc, tay nắm cán từ vành chảo, nắm tay lệch về một bên; Quạt Mo cầm thấp trên cán.',
+      'Bóng, quà triệu hồi: tay ngửa, các ngón cong ôm lấy món đồ. Bát phở / lẩu đặt trên lòng bàn tay mở.',
+      'Camera: game nhận tay trái / phải một lần lúc bắt đầu nắm và giữ nguyên tới khi thả — không còn đổi tay giữa chừng.',
+      'Món dài (búa…) giữ nguyên độ nghiêng ở mọi chỗ trên màn hình. Tay rỗng nghỉ thấp, cầm đồ mới nâng lên; tâm ngắm súng chỉ hiện khi đang chạm.',
+    ],
+  },
+  {
     version: 114,
     date: '2026-12-20',
     title: '✊ Tay cầm đồ kiểu game FPS',
