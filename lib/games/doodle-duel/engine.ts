@@ -291,6 +291,7 @@ export type GameEvent =
   | { type: 'eaten'; fighterId: string; weaponId: string }
   | { type: 'status'; fighterId: string; status: StatusId }
   | { type: 'shield-broken'; fighterId: string; weaponId: string }
+  | { type: 'perfect-block'; fighterId: string; weaponId: string; shieldWeaponId: string; pos: Vec3 }
   | { type: 'held-expired'; fighterId: string; weaponId: string }
   | { type: 'chicken'; ownerId: string; outcome: ChickenOutcome['id']; label: string; pos: Vec3 }
   | { type: 'summon'; creatureId: number; ownerId: string }
@@ -535,6 +536,15 @@ export function heldWeapon(f: Fighter): Weapon | null {
 export function activeShield(f: Fighter): { weapon: Weapon; held: Held } | null {
   const w = heldWeapon(f)
   return w && w.use === 'shield' && f.held && f.held.charges > 0 ? { weapon: w, held: f.held } : null
+}
+
+/**
+ * Đỡ hoàn hảo: the shield came up just before the attack reached it — the
+ * defender read the wind-up and raised it in time (holding one up all along
+ * doesn't count).
+ */
+export function isPerfectBlock(state: GameState, held: Held): boolean {
+  return state.time - held.since <= C.shield.perfectWindowMs
 }
 
 /** A drawing at least this clean counts as perfect. */
@@ -984,13 +994,19 @@ function resolveShield(state: GameState, p: Projectile, target: Fighter, at: Vec
     return [{ type: 'caught', fighterId: target.id, weaponId: caught.id, pos: at }]
   }
   const swinging = len(target.handVel) >= C.shield.reflectSpeed
-  // Quạt Mo: a block made while fanning is free.
-  const free = !!spec.sweep && swinging
+  const perfect = isPerfectBlock(state, sh.held)
+  // Quạt Mo: a block made while fanning is free. Đỡ hoàn hảo: so is one made just after raising the shield.
+  const free = (!!spec.sweep && swinging) || perfect
   if (!free) sh.held.charges--
   target.stats.blocks++
   const events: GameEvent[] = []
   const owner = getFighter(state, p.ownerId)
-  if ((spec.autoReflect || (spec.reflect && swinging)) && !p.reflected && p.kind === 'missile' && owner && isAlive(owner)) {
+  if (perfect) {
+    events.push({ type: 'perfect-block', fighterId: target.id, weaponId: p.weaponId, shieldWeaponId: sh.weapon.id, pos: at })
+    target.drawReadyAt = Math.min(target.drawReadyAt, state.time)
+  }
+  const sendBack = spec.autoReflect || (spec.reflect && swinging) || perfect
+  if (sendBack && !p.reflected && p.kind === 'missile' && owner && isAlive(owner)) {
     target.stats.reflects++
     const speed = len(p.vel) * C.shield.reflectSpeedBoost
     state.projectiles.push({
@@ -1000,6 +1016,7 @@ function resolveShield(state: GameState, p: Projectile, target: Fighter, at: Vec
       targetId: owner.id,
       pos: at,
       vel: aimVelocity(at, owner.body, speed, p.gravity),
+      damage: perfect ? Math.round(p.damage * C.shield.perfectReflectDamage) : p.damage,
       homing: 0,
       reflected: true,
       bornAt: state.time,

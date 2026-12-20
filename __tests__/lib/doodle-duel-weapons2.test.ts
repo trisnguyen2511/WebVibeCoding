@@ -72,6 +72,7 @@ describe('doodle-duel weapon pack 2', () => {
     const s = newGame()
     give(s, 'b', 'magic-mirror')
     const b = f(s, 'b')
+    b.held!.since -= DUEL_CONFIG.shield.perfectWindowMs + 1 // raised long ago: a plain block, not a perfect one
     give(s, 'p', 'dart')
     const p = f(s, 'p')
     // Hold the mirror right in the dart's path.

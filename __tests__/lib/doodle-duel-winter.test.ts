@@ -79,6 +79,7 @@ describe('doodle-duel winter pack', () => {
     const s = newGame()
     give(s, 'b', 'ice-wall')
     const b = f(s, 'b')
+    b.held!.since -= DUEL_CONFIG.shield.perfectWindowMs + 1 // raised long ago: a plain block, not a perfect one
     const at = v3(b.body.x, b.body.y, b.body.z + b.forwardZ * 0.55)
     setHand(s, 'b', at, v3())
     throwAt(s, 'p', 'fireball', b.body)

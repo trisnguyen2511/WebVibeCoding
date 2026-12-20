@@ -39,7 +39,7 @@ import {
   Projectile,
 } from './engine'
 import { HAZARDS } from './hazards'
-import { RELEASE_DELAY_MS, WindUp, setWindUp, threatTone } from './telegraph'
+import { RELEASE_DELAY_MS, WindUp, getWindUp, setWindUp, threatTone } from './telegraph'
 import { Vec3, add, len, scale, sub, v3 } from './vec'
 import { BAD_STATUSES, UseMode, Weapon, fusionOf, getWeapon } from './weapons'
 
@@ -55,10 +55,16 @@ export interface DifficultySpec {
   avatar: string
   thinkMs: [number, number]
   misdraw: number
-  /** Chance to react to an incoming attack (raise/move a shield, swing the pan, dodge). */
+  /** Chance to draw a shield at an attack already flying at it (only when it can be up in time). */
   react: number
-  /** Delay before it starts reacting to something flying at it. */
+  /** Delay before it starts reacting to something flying at it (or to your wind-up). */
   reactDelayMs: number
+  /**
+   * Reads your telegraph: chance (once per attack) to answer the attack glyph you
+   * are drawing / the attack you are winding up with a shield, timed to come up
+   * just before it lands — a perfect block (DUEL_CONFIG.shield.perfectWindowMs).
+   */
+  readWindUp: number
   /** Radius (m) of random aim error on throws/shots. */
   aimError: number
   /**
@@ -104,7 +110,7 @@ export type QuipMoment = 'start' | 'hurt' | 'low' | 'win' | 'lose' | 'perfect'
 export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   easy: {
     label: 'Dễ', botName: 'Lười Biếng', look: 'sloth', avatar: '🦥',
-    thinkMs: [2800, 4200], misdraw: 0.25, react: 0.3, reactDelayMs: 650, aimError: 0.85, windUpMs: [800, 1100],
+    thinkMs: [2800, 4200], misdraw: 0.25, react: 0.3, reactDelayMs: 650, readWindUp: 0.1, aimError: 0.85, windUpMs: [800, 1100],
     shieldError: 0.35, handSpeed: 1.6, dodge: 0.1, strafeSpeed: 0.7, quality: [0.3, 0.7], maxHp: 100, fuse: 0.1, gift: 0.2,
     style: {
       title: 'Ăn no rồi tính', use: { throw: 1.4 }, eatBelow: 0.7, idleShield: 0.55, prefersReflect: false,
@@ -120,7 +126,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   },
   normal: {
     label: 'Thường', botName: 'Rô-bốt Cục Súc', look: 'robot', avatar: '🤖',
-    thinkMs: [2500, 3600], misdraw: 0.14, react: 0.55, reactDelayMs: 450, aimError: 0.6, windUpMs: [650, 900],
+    thinkMs: [2500, 3600], misdraw: 0.14, react: 0.55, reactDelayMs: 450, readWindUp: 0.25, aimError: 0.6, windUpMs: [650, 900],
     shieldError: 0.22, handSpeed: 2.4, dodge: 0.25, strafeSpeed: 1.1, quality: [0.45, 0.85], maxHp: 100, fuse: 0.35, gift: 0.45,
     style: {
       title: 'Xả đạn liên tục', use: { gun: 3, bow: 1.6, throw: 1.2 }, eatBelow: 0.45, idleShield: 0.25, prefersReflect: false,
@@ -136,7 +142,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   },
   hard: {
     label: 'Khó', botName: 'Trùm Khu Phố', look: 'boss', avatar: '👹',
-    thinkMs: [2100, 3000], misdraw: 0.1, react: 0.75, reactDelayMs: 300, aimError: 0.4, windUpMs: [480, 700],
+    thinkMs: [2100, 3000], misdraw: 0.1, react: 0.75, reactDelayMs: 300, readWindUp: 0.4, aimError: 0.4, windUpMs: [480, 700],
     shieldError: 0.12, handSpeed: 3.4, dodge: 0.4, strafeSpeed: 1.3, quality: [0.6, 0.95], maxHp: 105, fuse: 0.7, gift: 0.6,
     style: {
       title: 'Đập búa, cào vuốt', use: { slam: 3, slash: 3 }, eatBelow: 0.4, idleShield: 0.4, prefersReflect: false,
@@ -152,7 +158,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   },
   nightmare: {
     label: 'Ác Mộng', botName: 'Ác Mộng Mùa Thi', look: 'skull', avatar: '💀',
-    thinkMs: [1400, 2100], misdraw: 0.03, react: 0.9, reactDelayMs: 180, aimError: 0.2, windUpMs: [380, 520],
+    thinkMs: [1400, 2100], misdraw: 0.03, react: 0.9, reactDelayMs: 180, readWindUp: 0.5, aimError: 0.2, windUpMs: [380, 520],
     shieldError: 0.06, handSpeed: 4.5, dodge: 0.55, strafeSpeed: 1.8, quality: [0.75, 1], maxHp: 125, fuse: 0.9, gift: 0.7,
     style: {
       title: 'Triệu hồi & phản đòn', use: { summon: 3, beam: 2 }, eatBelow: 0.35, idleShield: 0.45, prefersReflect: true,
@@ -172,6 +178,13 @@ export const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'normal', 'hard', 'nightm
 
 /** Even the nightmare bot winds up at least this long before an attack comes out. */
 export const MIN_WIND_UP_MS = 350
+
+/** A shield drawn in reaction (to a shot or a wind-up) is drawn this much faster than a normal pick. */
+export const REACT_THINK_FACTOR = 0.6
+/** A glyph finishing (intent.castAt) and the weapon appearing (held.since) this close together are one attack. */
+const SAME_ATTACK_MS = 400
+/** Reading a telegraph, it starts drawing the shield once the attack is due within its drawing time + this (ms). */
+export const READ_TIMING_SLACK_MS = 300
 
 interface DrawPlan {
   weaponId: string
@@ -220,6 +233,8 @@ export class BotBrain {
   private fusePartner: string | null = null
   /** The wind-up currently shown to the player (see telegraph.ts). */
   private windUp: WindUp | null = null
+  /** The enemy attack (intent.castAt / held.since) we already decided whether to shield against. */
+  private windUpRead = { key: -1e9, shield: false }
 
   constructor(private readonly botId: string, private difficulty: Difficulty) {}
 
@@ -277,8 +292,10 @@ export class BotBrain {
     const shields = ready.filter((w) => w.category === 'defense')
     const reflector = style.prefersReflect ? shields.find((w) => w.shield?.reflect || w.shield?.autoReflect) : undefined
     const defense = reflector ?? shields[0]
-    if (threats.length && defense && random(state) < this.spec.react) {
-      this.startDrawing(state, bot, defense.id, this.thinkTime(state, bot, 0.6))
+    // Only if the shield can be up before the first shot lands (drawing one after it is wasted).
+    const inTime = threats.length > 0 && threats[0].cross.t * 1000 > this.reactDrawMs()
+    if (threats.length && defense && inTime && random(state) < this.spec.react) {
+      this.startDrawing(state, bot, defense.id, this.thinkTime(state, bot, REACT_THINK_FACTOR))
       return
     }
     // Ca Cao Nóng: drink it to shake off a bad status.
@@ -473,21 +490,16 @@ export class BotBrain {
         const threats = this.threats(state, bot).filter((t) => state.time - t.p.bornAt > this.spec.reactDelayMs)
         const player = target
         const beamOn = player.held?.beamOn
-        goal = add(rest, v3(-0.2, 0.05, 0))
+        goal = this.guardPoint(bot, player, shieldZ)
         if (threats.length) {
+          // Holding a shield, it always tries to put it in the way; how well is shieldError / handSpeed / reactDelayMs.
           const t = threats[0]
-          if (!this.reacted.has(t.p.id)) {
-            this.reacted.add(t.p.id)
-            if (random(state) >= this.spec.react) this.reacted.add(t.p.id * 1000)
-          }
-          if (!this.reacted.has(t.p.id * 1000)) {
-            const cross = predictCrossing(t.p, shieldZ) ?? { x: t.cross.x, y: t.cross.y, t: 0.3 }
-            const err = this.spec.shieldError
-            goal = t.p.kind === 'ground'
-              ? v3(cross.x, bot.body.y - 0.5, shieldZ)
-              : v3(cross.x + Math.sin(state.time / 97) * err, cross.y + Math.cos(state.time / 89) * err, shieldZ)
-            if ((w.shield?.reflect || w.shield?.sweep) && cross.t < 0.14) vel = v3(0, 0, 3)
-          }
+          const cross = predictCrossing(t.p, shieldZ) ?? { x: t.cross.x, y: t.cross.y, t: 0.3 }
+          const err = this.spec.shieldError
+          goal = t.p.kind === 'ground'
+            ? v3(cross.x, bot.body.y - 0.5, shieldZ)
+            : v3(cross.x + Math.sin(state.time / 97) * err, cross.y + Math.cos(state.time / 89) * err, shieldZ)
+          if ((w.shield?.reflect || w.shield?.sweep) && cross.t < 0.14) vel = v3(0, 0, 3)
           plan.giveUpAt = state.time + 2500
         } else if (beamOn && player.held) {
           const o = player.held.beamOrigin
@@ -503,6 +515,71 @@ export class BotBrain {
       }
     }
     return { events, goal, vel }
+  }
+
+  /**
+   * Reading the telegraph: the enemy is drawing an attack glyph (its intent) or
+   * holds an attack it is about to throw (its wind-up) — exactly what you see on
+   * screen. Once per attack it decides (`readWindUp`) whether to answer with a
+   * shield; if so it waits, idle, so the shield comes up just before the attack
+   * lands (a perfect block), and gives up if it can no longer make it in time.
+   * Returns true while it is busy with that (waiting or drawing the shield).
+   */
+  private readEnemyWindUp(state: GameState, bot: Fighter): boolean {
+    const foe = this.spec.readWindUp > 0 && !this.draw ? enemyOf(state, bot) : undefined
+    if (!foe) return false
+    const tell =
+      foe.intent && getWeapon(foe.intent.weaponId).category === 'attack'
+        ? { key: foe.intent.castAt, since: foe.intent.startedAt, w: getWeapon(foe.intent.weaponId) }
+        : foe.held && getWeapon(foe.held.weaponId).category === 'attack'
+          ? { key: foe.held.since, since: foe.held.since, w: getWeapon(foe.held.weaponId) }
+          : null
+    if (!tell || state.time - tell.since < this.spec.reactDelayMs) return false
+    // The weapon appearing in hand (held.since) is the same attack as the glyph it finished (intent.castAt).
+    const same = Math.abs(tell.key - this.windUpRead.key) < SAME_ATTACK_MS
+    if (same && !this.windUpRead.shield) return false
+    const shields = this.readyWeapons(state, bot).filter((w) => w.category === 'defense')
+    if (!shields.length) return false
+    if (!same) this.windUpRead = { key: tell.key, shield: random(state) < this.spec.readWindUp }
+    this.windUpRead.key = tell.key
+    if (!this.windUpRead.shield) return false
+    // Like a player watching the wind-up ring: raise it just in time, not too early and never too late.
+    const lead = this.expectedImpact(state, foe, bot, tell.w, tell.key) - (state.time + this.reactDrawMs() + drawCooldownLeft(state, bot))
+    if (lead < 0) {
+      this.windUpRead.shield = false
+      return false
+    }
+    if (lead > READ_TIMING_SLACK_MS || drawCooldownLeft(state, bot) > 0) return true
+    this.windUpRead.shield = false
+    const reflector = this.spec.style.prefersReflect ? shields.find((w) => w.shield?.reflect || w.shield?.autoReflect) : undefined
+    this.startDrawing(state, bot, (reflector ?? shields[0]).id, this.thinkTime(state, bot, REACT_THINK_FACTOR))
+    return true
+  }
+
+  /** How long drawing a shield in reaction usually takes this bot (ms). */
+  private reactDrawMs(): number {
+    return ((this.spec.thinkMs[0] + this.spec.thinkMs[1]) / 2) * REACT_THINK_FACTOR
+  }
+
+  /** When the enemy's telegraphed attack should reach us, judged from what's on screen (glyph → wind-up ring → flight). */
+  private expectedImpact(state: GameState, foe: Fighter, bot: Fighter, w: Weapon, appearsAt: number): number {
+    const speed = w.projectile?.speed ?? w.ground?.speed ?? 12
+    const flightMs = (1000 * Math.abs(foe.body.z - bot.body.z)) / speed
+    // Before the ring shows (still drawing / no ring for a person), assume the quickest wind-up: better early than late.
+    const release = getWindUp(state, foe.id)?.releaseAt ?? appearsAt + MIN_WIND_UP_MS + RELEASE_DELAY_MS[w.use]
+    return Math.max(state.time, release) + flightMs
+  }
+
+  /**
+   * Guard stance: with nothing flying yet, hold the shield on the line from the
+   * enemy's hand to our body — where its next attack will come through (low for
+   * a hammer slam) — instead of down at our side.
+   */
+  private guardPoint(bot: Fighter, foe: Fighter, shieldZ: number): Vec3 {
+    if (foe.held && getWeapon(foe.held.weaponId).use === 'slam') return v3(bot.body.x, bot.body.y - 0.5, shieldZ)
+    const from = foe.hand
+    const k = (shieldZ - from.z) / (bot.body.z - from.z || 1e-6)
+    return add(from, scale(sub(bot.body, from), Math.max(0, Math.min(1, k))))
   }
 
   /** Hợp Thể: once per held weapon, maybe pick a ready card that fuses with it. */
@@ -583,6 +660,7 @@ export class BotBrain {
       vel = r.vel
     } else {
       this.use = null
+      const reading = this.readEnemyWindUp(state, bot)
       if (this.draw) {
         // Drawing: the hand traces in front of the body.
         const p = (state.time % 900) / 900
@@ -601,7 +679,7 @@ export class BotBrain {
             }
           }
         }
-      } else if (state.time >= this.idleUntil && drawCooldownLeft(state, bot) <= 0) {
+      } else if (!reading && state.time >= this.idleUntil && drawCooldownLeft(state, bot) <= 0) {
         this.chooseAction(state, bot)
       }
     }

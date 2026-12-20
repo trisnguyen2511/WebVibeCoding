@@ -55,6 +55,7 @@ describe('doodle-duel Tết pack', () => {
     const s = newGame()
     give(s, 'b', 'banh-chung')
     const b = f(s, 'b')
+    b.held!.since -= DUEL_CONFIG.shield.perfectWindowMs + 1 // raised long ago: a plain block, not a perfect one
     b.hp = 100
     const at = v3(b.body.x, b.body.y, b.body.z + b.forwardZ * 0.55)
     setHand(s, 'b', at, v3())

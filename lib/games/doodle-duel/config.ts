@@ -110,6 +110,13 @@ export const DUEL_CONFIG = {
     /** Hand speed (m/s) at impact that turns a frying-pan block into a reflect. */
     reflectSpeed: 1.1,
     reflectSpeedBoost: 1.25,
+    /**
+     * Đỡ hoàn hảo: a block that lands within this long after the shield appeared
+     * (you raised it just in time — read the wind-up) costs no hit, ends your
+     * drawing cooldown and sends a flying attack back, this much harder.
+     */
+    perfectWindowMs: 800,
+    perfectReflectDamage: 1.5,
   },
   /** Swing / flick detection (interaction.ts). */
   swing: {

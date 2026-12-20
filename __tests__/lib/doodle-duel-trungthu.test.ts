@@ -33,6 +33,7 @@ function run(s: GameState, ms: number): GameEvent[] {
 function holdShield(s: GameState, weaponId: string) {
   give(s, 'b', weaponId)
   const b = f(s, 'b')
+  b.held!.since -= DUEL_CONFIG.shield.perfectWindowMs + 1 // raised long ago: plain blocks, not perfect ones
   const at = v3(b.body.x, b.body.y, b.body.z + b.forwardZ * 0.55)
   setHand(s, 'b', at, v3())
 }

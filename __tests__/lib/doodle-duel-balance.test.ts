@@ -7,7 +7,7 @@
 
 import { BOSSES, BossSpec, bossRules, nightmareBoss } from '@/lib/games/doodle-duel/boss'
 import { BotBrain, DIFFICULTIES, DIFFICULTY_ORDER, Difficulty, DifficultySpec } from '@/lib/games/doodle-duel/bot'
-import { COUNTDOWN_MS, GameEvent, GameState, createGame, step } from '@/lib/games/doodle-duel/engine'
+import { COUNTDOWN_MS, GameEvent, GameState, activeShield, createGame, step } from '@/lib/games/doodle-duel/engine'
 import { StatusId, getWeapon } from '@/lib/games/doodle-duel/weapons'
 
 const SEEDS = Number(process.env.DUEL_SIM_SEEDS ?? 30)
@@ -24,8 +24,16 @@ const HUMAN: DifficultySpec = {
 }
 const HUMAN_ID = 'sim-human' as Difficulty
 ;(DIFFICULTIES as Record<string, DifficultySpec>)[HUMAN_ID] = HUMAN
+/** The same player who never draws a shield: attacks only. */
+const ATTACKER: DifficultySpec = { ...HUMAN, react: 0, readWindUp: 0, style: { ...HUMAN.style, idleShield: 0 } }
+/** The same player who reads the wind-up: raises a shield on most attacks it sees coming (and places it like HUMAN). */
+const READER: DifficultySpec = { ...HUMAN, readWindUp: 0.8, style: { ...HUMAN.style, idleShield: 0 } }
+const PROXY_SPECS = { human: HUMAN, attacker: ATTACKER, reader: READER } as const
+type SpecProxy = keyof typeof PROXY_SPECS
+for (const [k, v] of Object.entries(PROXY_SPECS)) (DIFFICULTIES as Record<string, DifficultySpec>)[`sim-${k}`] = v
 
-type PlayerProxy = 'idle' | 'human' | Difficulty
+type PlayerProxy = 'idle' | SpecProxy | Difficulty
+const isSpecProxy = (p: PlayerProxy): p is SpecProxy => p in PROXY_SPECS
 
 interface MatchResult {
   winner: number | null
@@ -38,6 +46,12 @@ interface MatchResult {
   /** Longest unbroken stun (ms) on either side. */
   longestStun: number
   fusions: number
+  /** Attacks stopped by a shield (blocked, reflected or caught), per side that held the shield. */
+  blocks: [number, number]
+  /** Perfect blocks (the shield came up just before the hit), per side. */
+  perfect: [number, number]
+  /** Share of the fight each side held a working shield. */
+  shieldUp: [number, number]
 }
 
 const TRACKED: StatusId[] = ['stun', 'chill', 'soaked', 'stink']
@@ -49,9 +63,11 @@ function play(seed: number, proxy: PlayerProxy, opp: { difficulty: Difficulty; m
     { id: 'b', name: 'B', avatar: '', team: 1, isBot: true, maxHp: boss ? boss.maxHp : (opp.maxHp ?? DIFFICULTIES[opp.difficulty].maxHp) },
   ])
   step(s, COUNTDOWN_MS)
-  const me = proxy === 'idle' ? null : new BotBrain('p', proxy === 'human' ? HUMAN_ID : proxy)
+  const me = proxy === 'idle' ? null : new BotBrain('p', isSpecProxy(proxy) ? (`sim-${proxy}` as Difficulty) : proxy)
   const bot = new BotBrain('b', boss ? boss.phases[0].brain : opp.difficulty)
-  const r: MatchResult = { winner: null, ms: 0, casts: [{}, {}], damage: [{}, {}], status: [{}, {}], longestStun: 0, fusions: 0 }
+  const r: MatchResult = {
+    winner: null, ms: 0, casts: [{}, {}], damage: [{}, {}], status: [{}, {}], longestStun: 0, fusions: 0, blocks: [0, 0], perfect: [0, 0], shieldUp: [0, 0],
+  }
   const side = (id: string) => (id === 'p' ? 0 : 1)
   const stunRun = [0, 0]
   const onEvents = (evs: GameEvent[]) => {
@@ -65,6 +81,9 @@ function play(seed: number, proxy: PlayerProxy, opp: { difficulty: Difficulty; m
             : null
       if (got) r.casts[side(got.who)][got.id] = (r.casts[side(got.who)][got.id] ?? 0) + 1
       if (e.type === 'fused') r.fusions++
+      if (e.type === 'blocked' || e.type === 'reflected') r.blocks[side(e.targetId)]++
+      if (e.type === 'caught') r.blocks[side(e.fighterId)]++
+      if (e.type === 'perfect-block') r.perfect[side(e.fighterId)]++
       if (e.type === 'hit' && e.ownerId !== e.targetId) r.damage[side(e.ownerId)][e.weaponId] = (r.damage[side(e.ownerId)][e.weaponId] ?? 0) + e.damage
       if (e.type === 'boss-phase' && boss) bot.setDifficulty(boss.phases[e.phase].brain)
     }
@@ -76,12 +95,14 @@ function play(seed: number, proxy: PlayerProxy, opp: { difficulty: Difficulty; m
     onEvents(bot.update(s, DT))
     r.ms += DT
     s.fighters.forEach((f, i) => {
+      if (activeShield(f)) r.shieldUp[i] += DT
       for (const id of TRACKED) if (f.status[id] > s.time) r.status[i][id] = (r.status[i][id] ?? 0) + DT
       stunRun[i] = f.status.stun > s.time ? stunRun[i] + DT : 0
       r.longestStun = Math.max(r.longestStun, stunRun[i])
     })
   }
   for (const i of [0, 1]) for (const id of TRACKED) r.status[i][id] = (r.status[i][id] ?? 0) / Math.max(1, r.ms)
+  for (const i of [0, 1]) r.shieldUp[i] /= Math.max(1, r.ms)
   r.winner = s.phase === 'over' ? s.winnerTeam : null
   return r
 }
@@ -169,6 +190,7 @@ describe('doodle-duel balance simulation', () => {
       console.log(`status uptime (worst difficulty avg) player: ${st(0)} | bot: ${st(1)}`)
     }
     // Balance pass (Dec 2026, 100 seeds): Dễ 89% · Thường 63% · Khó 30% · Ác Mộng 1% for this proxy.
+    // Perfect-block pass (bots now read the telegraph and shield): Dễ 93% · Thường 59% · Khó 27% · Ác Mộng 1%.
     for (let i = 1; i < w.length; i++) expect(w[i]).toBeLessThan(w[i - 1])
     expect(w[0]).toBeGreaterThanOrEqual(0.75)
     expect(w[1]).toBeGreaterThanOrEqual(0.4)
@@ -202,5 +224,50 @@ describe('doodle-duel balance simulation', () => {
       expect(nmPlayer.playerWin).toBeGreaterThan(0)
     }
     if (REPORT) console.log(['| Trùm | người thắng | máy Khó thắng | máy Ác Mộng thắng | Ác Mộng vs trùm 😈 | trận (s) |', '|---|---|---|---|---|---|', ...rows].join('\n'))
+  })
+})
+
+describe('doodle-duel shields: reading the wind-up pays off', () => {
+  jest.setTimeout(600_000)
+  const proxies: SpecProxy[] = ['attacker', 'reader', 'human']
+  const res = Object.fromEntries(proxies.map((p) => [p, Object.fromEntries(DIFFICULTY_ORDER.map((d) => [d, run(p, { difficulty: d })]))])) as Record<
+    SpecProxy,
+    Record<Difficulty, Summary>
+  >
+  const avg = (s: Summary, f: (r: MatchResult) => number) => s.results.reduce((a, r) => a + f(r), 0) / s.results.length
+
+  if (REPORT) {
+    const rows = proxies.flatMap((p) =>
+      DIFFICULTY_ORDER.map((d) => {
+        const s = res[p][d]
+        return `| ${p} | ${d} | ${pct(s.playerWin)} | ${avg(s, (r) => r.blocks[0]).toFixed(2)} | ${avg(s, (r) => r.perfect[0]).toFixed(2)} | ${pct(avg(s, (r) => r.shieldUp[0]))} | ${avg(s, (r) => r.blocks[1]).toFixed(2)} | ${avg(s, (r) => r.perfect[1]).toFixed(2)} | ${pct(avg(s, (r) => r.shieldUp[1]))} | ${s.medianS.toFixed(0)} | ${pct(s.draws / s.results.length)} |`
+      })
+    )
+    console.log(
+      ['| Người chơi | Mức | Thắng | Chặn/trận (người) | Chặn hoàn hảo | Giơ khiên % | Chặn/trận (máy) | Hoàn hảo (máy) | Khiên máy % | Trận (s) | Hoà |', '|---|---|---|---|---|---|---|---|---|---|---|', ...rows].join('\n')
+    )
+  }
+
+  it('a player who shields on the wind-up does at least as well as one who only attacks (Thường, Khó)', () => {
+    // Perfect-block pass (Dec 2026, 200 seeds): Thường 63% vs 63%, Khó 40% vs 28% (before: 19% vs 67%, 9% vs 35%).
+    // Thường is a coin flip within sim noise (±5% at 100 seeds), so it gets a tolerance; Khó must be a clear gain.
+    expect(res.reader.normal.playerWin).toBeGreaterThanOrEqual(res.attacker.normal.playerWin - 0.1)
+    expect(res.reader.hard.playerWin).toBeGreaterThan(res.attacker.hard.playerWin)
+  })
+
+  it('shielding never turns into turtling: no permanent shield, no stalemates, no endless matches', () => {
+    for (const p of proxies)
+      for (const d of DIFFICULTY_ORDER) {
+        const s = res[p][d]
+        expect(avg(s, (r) => r.shieldUp[0])).toBeLessThan(0.5)
+        expect(avg(s, (r) => r.shieldUp[1])).toBeLessThan(0.5)
+        expect(s.medianS).toBeLessThan(90)
+        expect(s.draws).toBeLessThanOrEqual(Math.ceil(SEEDS * 0.1))
+      }
+  })
+
+  it('no difficulty becomes trivial for the shielding player', () => {
+    expect(res.reader.hard.playerWin).toBeLessThan(0.75)
+    expect(res.reader.nightmare.playerWin).toBeLessThan(0.35)
   })
 })
