@@ -12,6 +12,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 94,
+    date: '2026-12-20',
+    title: '📱 Xoay nhìn quanh mượt, hết rung + HUD gọn mọi màn hình',
+    emoji: '📱',
+    items: [
+      'Nhìn quanh bằng con quay (gyro): khử rung tay ~85%, camera cập nhật mỗi khung hình nên mượt cả trên màn 120Hz, không còn giật từng nấc.',
+      'Đứng yên thì khung hình đứng yên; quay nhanh thì camera theo kịp ngay. Chạm mép góc quay thì dừng êm, "Nhìn thẳng lại" lướt về thay vì giật.',
+      'Màn ngang: thông báo dồn sang trái (tối đa 2 cái), thẻ hướng dẫn gọn bên phải, không che bùa mờ hay đối thủ.',
+      'Menu tạm dừng chia 2 cột khi màn thấp; nút kết quả gom một hàng; chữ nhỏ nhất 11px, số không còn nhảy chiều rộng.',
+      'Combo không còn hiện hai lần; biểu tượng trạng thái có nhãn tiếng Việt; các nút nhỏ (tắt quảng cáo, Mẹ Gọi…) dễ bấm hơn.',
+    ],
+  },
+  {
     version: 93,
     date: '2026-12-20',
     title: '🌦️ Tự chọn từng loại thời tiết & phân tâm',

@@ -8,9 +8,10 @@
 
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { angleDiff, cameraAngles, CameraAngles } from '@/lib/games/doodle-duel/ar-view'
+import { cameraAngles } from '@/lib/games/doodle-duel/ar-view'
+import { GYRO_LOOK, GYRO_LOOK_REDUCED_MOTION, LookFilter } from '@/lib/games/doodle-duel/look-filter'
 import { BotBrain, DIFFICULTIES, Difficulty, QuipMoment } from '@/lib/games/doodle-duel/bot'
-import { screenToWorld, worldToScreen } from '@/lib/games/doodle-duel/camera-model'
+import { DEFAULT_PITCH, screenToWorld, worldToScreen } from '@/lib/games/doodle-duel/camera-model'
 import {
   GameEvent,
   GameState,
@@ -84,7 +85,7 @@ import { MatchReportPanel } from './match-report-panel'
 import { ShareResultButton } from './share-card'
 import { buildShareCard } from '@/lib/games/doodle-duel/share-card'
 import { MatchOutcome, matchOutcome, resultHeadline } from '@/lib/games/doodle-duel/match-result'
-import { CardBlock, cardBlock, cardBlockLabel, formatCooldown, formatMatchClock, hpTone } from '@/lib/games/doodle-duel/hud-format'
+import { CardBlock, cardBlock, cardBlockLabel, formatCooldown, formatMatchClock, hpTone, statusIcons } from '@/lib/games/doodle-duel/hud-format'
 import { QUESTS_KEY, QuestDef, applyQuestMatch, parseQuests, questText } from '@/lib/games/doodle-duel/quests'
 import { dateKey } from '@/lib/games/doodle-duel/daily'
 import { BossSpec, bossRules } from '@/lib/games/doodle-duel/boss'
@@ -129,6 +130,7 @@ import type { LinkStatus, PeerLink } from '@/lib/games/p2p'
 import { FROST, FrostGrid, frostClearedFraction, frostGrid, wipeFrost } from '@/lib/games/doodle-duel/frost'
 import { GlyphPreview } from './glyph-preview'
 import { GhostGlyph } from './ghost-glyph'
+import { HUD_CARD, HUD_CHIP, HUD_CHIP_ACCENT, HUD_CHIP_NEUTRAL, HUD_PANEL, HUD_TOAST, TAP_PAD } from './hud-styles'
 import { CameraFailureCard, HandTrackHint, LoadingScreen, TutorialChips, TutorialFlash } from './onboarding-ui'
 import { clearCameraFailure, peekCameraFailure } from './camera'
 import {
@@ -526,7 +528,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const gestureRef = useRef<{ down: boolean; weapon: boolean }>({ down: false, weapon: false })
   const inkFlashRef = useRef<{ points: StrokePoint[]; ok: boolean; born: number } | null>(null)
   const aimRef = useRef<{ x: number; y: number } | null>(null)
-  const gyroRef = useRef<{ cam: CameraAngles | null; anchor: CameraAngles | null }>({ cam: null, anchor: null })
+  /** Stabilised gyro look-around: sensor events go in, one smoothed camera angle per frame comes out. */
+  const gyroRef = useRef<LookFilter>(new LookFilter())
   const lastHudRef = useRef(0)
   const lastCountdownRef = useRef(-1)
   const toastIdRef = useRef(0)
@@ -1008,14 +1011,16 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   // ── gyroscope look-around (optional) ───────────────────────
   useEffect(() => {
     if (!settings.useGyro) return
+    // The event handler only records the sample; the camera moves once per
+    // rendered frame (in the tick), smoothed and independent of sensor rate.
+    const g = gyroRef.current
+    g.reset()
+    g.setParams(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? GYRO_LOOK_REDUCED_MOTION : GYRO_LOOK)
     const onOrient = (e: DeviceOrientationEvent) => {
       if (e.alpha === null || e.beta === null || e.gamma === null) return
-      const g = gyroRef.current
-      g.cam = cameraAngles(e.alpha, e.beta, e.gamma)
-      if (!g.anchor) {
-        g.anchor = { ...g.cam }
-        setGyroActive(true)
-      }
+      const first = !g.ready
+      g.push(cameraAngles(e.alpha, e.beta, e.gamma), performance.now())
+      if (first && g.ready) setGyroActive(true)
     }
     window.addEventListener('deviceorientation', onOrient)
     return () => window.removeEventListener('deviceorientation', onOrient)
@@ -1809,13 +1814,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     const opp = getFighter(state, OPP)
     if (!me || !opp) return
 
-    // Optional gyro look-around.
-    const g = gyroRef.current
-    if (settings.useGyro && g.cam && g.anchor) {
-      const yaw = Math.max(-50, Math.min(50, angleDiff(g.cam.yaw, g.anchor.yaw)))
-      const pitch = Math.max(-30, Math.min(30, g.cam.pitch - g.anchor.pitch))
-      rt.cam = { ...rt.cam, yaw: (-yaw * Math.PI) / 180, pitch: -0.07 + (pitch * Math.PI) / 180 }
-    }
+    // Optional gyro look-around — stabilised, advanced once per frame. Input
+    // below and the renderer both read this same rt.cam, so aim matches view.
+    const look = settings.useGyro ? gyroRef.current.step(dt) : null
+    if (look) rt.cam = { ...rt.cam, yaw: (-look.yaw * Math.PI) / 180, pitch: DEFAULT_PITCH + (look.pitch * Math.PI) / 180 }
     const cam = rt.cam
     const screen = { w: cam.width, h: cam.height }
     const lensScale = settings.lens === 'ultra' ? 0.55 : 1
@@ -2330,10 +2332,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     const DOE = DeviceOrientationEvent as unknown as DeviceOrientationEventiOS
     if (typeof DOE.requestPermission === 'function') await DOE.requestPermission().catch(() => 'denied')
   }
-  const recenter = () => {
-    const g = gyroRef.current
-    if (g.cam) g.anchor = { ...g.cam }
-  }
+  const recenter = () => gyroRef.current.recentre()
 
   const meStats = getFighter(rtRef.current.state, ME)?.stats
   const isPractice = settings.mode === 'practice'
@@ -2467,13 +2466,18 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       {hud && (
         <>
           {/* ── Top HUD ── */}
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-20 p-3" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 z-20 pb-3"
+            style={{ paddingTop: 'max(12px, env(safe-area-inset-top))', paddingLeft: 'max(12px, env(safe-area-inset-left))', paddingRight: 'max(12px, env(safe-area-inset-right))' }}
+          >
+            {/* Same width as the bottom HUD so both edges line up (wide landscape included). */}
+            <div className="mx-auto max-w-md [@media(max-height:500px)]:max-w-2xl">
             <div className="flex items-center gap-2">
               <button
                 onClick={openMenu}
                 onPointerDown={(e) => e.stopPropagation()}
                 disabled={!menuAllowed}
-                className={`pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-black/55 backdrop-blur-md transition hover:border-accent-soft active:scale-95 disabled:opacity-40 ${FOCUS_RING}`}
+                className={`pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-black/60 backdrop-blur-md transition hover:border-accent-soft active:scale-95 disabled:opacity-40 ${FOCUS_RING}`}
                 aria-label={net ? 'Menu trận đấu' : 'Tạm dừng'}
                 aria-haspopup="dialog"
                 aria-expanded={menuOpen}
@@ -2489,10 +2493,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               <FighterBar f={hud.opp} hitKey={oppHitKey} still={rtRef.current.reducedMotion} phases={boss ? { at: rtRef.current.state.boss?.phase ?? 0, marks: boss.spec.phases.slice(1).map((p) => p.below), title: boss.spec.phases[rtRef.current.state.boss?.phase ?? 0]?.title ?? '' } : undefined} />
             </div>
             {net && netStatus && (
-              <div className="mt-1.5 flex justify-center">
+              <div className="mt-1.5 flex items-center justify-center">
                 <span
-                  className={`rounded-full border px-2 py-0.5 font-mono text-[10px] backdrop-blur-md ${
-                    netStatus === 'open' ? 'border-emerald-400/40 bg-black/50 text-emerald-300' : netStatus === 'relay' ? 'border-amber-300/40 bg-black/50 text-amber-200' : 'border-red-400/50 bg-black/60 text-red-300'
+                  className={`${HUD_CHIP} bg-black/60 font-mono tabular-nums ${
+                    netStatus === 'open' ? 'border-emerald-400/40 text-emerald-300' : netStatus === 'relay' ? 'border-amber-300/40 text-amber-200' : 'border-red-400/50 text-red-300'
                   }`}
                 >
                   {netStatus === 'open' ? '🟢 P2P' : netStatus === 'relay' ? '🟡 Relay' : netStatus === 'lost' ? '🔴 Mất kết nối…' : '⚪ Đã ngắt'}
@@ -2501,7 +2505,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 <button
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={() => setEmoteOpen((v) => !v)}
-                  className={`pointer-events-auto ml-1.5 flex h-8 min-w-11 items-center justify-center rounded-full border border-white/15 bg-black/50 px-2 text-sm backdrop-blur-md ${FOCUS_RING}`}
+                  className={`pointer-events-auto ml-1.5 flex h-8 min-w-11 items-center justify-center rounded-full border border-white/15 bg-black/60 px-2 text-sm backdrop-blur-md ${TAP_PAD} ${FOCUS_RING}`}
                   aria-label="Biểu cảm"
                   aria-expanded={emoteOpen}
                 >
@@ -2523,26 +2527,27 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 ))}
               </div>
             )}
-            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+            {/* Status chips: what the rival is up to, timers, hazards, sensors. The combo always sits top-right. */}
+            <div className="mt-2 flex min-h-8 flex-wrap items-center gap-1.5">
               {hud.me.combo >= 2 && <ComboBadge combo={hud.me.combo} left={hud.me.comboLeft} still={rtRef.current.reducedMotion} />}
               {oppIntent && (
-                <span className="flex items-center gap-1.5 rounded-full border border-accent-soft/50 bg-accent/30 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md">
-                  ✍️ Đang vẽ: {oppIntent.emoji} {oppIntent.name}
-                  <span className="h-1 w-10 overflow-hidden rounded-full bg-white/20">
+                <span className={`${HUD_CHIP} ${HUD_CHIP_ACCENT}`}>
+                  <span className="truncate">✍️ Đang vẽ: {oppIntent.emoji} {oppIntent.name}</span>
+                  <span className="h-1 w-10 shrink-0 overflow-hidden rounded-full bg-white/20">
                     <span className="block h-full bg-accent-soft" style={{ width: `${Math.min(100, hud.opp.intent ? hud.opp.intent.progress * 100 : 0)}%` }} />
                   </span>
                 </span>
               )}
               {!oppIntent && oppHeld && (
-                <span className="rounded-full border border-white/15 bg-black/55 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md">
-                  {oppHeld.category === 'defense' ? '🛡️ Đang cầm' : '⚠️ Sắp dùng'}: {oppHeld.emoji} {oppHeld.name}
+                <span className={`${HUD_CHIP} ${HUD_CHIP_NEUTRAL}`}>
+                  <span className="truncate">{oppHeld.category === 'defense' ? '🛡️ Đang cầm' : '⚠️ Sắp dùng'}: {oppHeld.emoji} {oppHeld.name}</span>
                 </span>
               )}
               {hud.timeLeft !== null && (
-                <span className="rounded-full border border-accent-soft/50 bg-accent/30 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md">
-                  ⏱️ <span className="font-mono">{Math.ceil(hud.timeLeft / 1000)}s</span>
+                <span className={`${HUD_CHIP} ${HUD_CHIP_ACCENT}`}>
+                  ⏱️ <span className="inline-block min-w-[3ch] text-right font-mono tabular-nums">{Math.ceil(hud.timeLeft / 1000)}s</span>
                   {drill && (
-                    <span className="ml-1.5 font-mono text-white/70">
+                    <span className="font-mono tabular-nums text-white/75">
                       {aimDrill
                         ? `🎯${Math.round(drillRef.current.damage)} · 🛡️${drillRef.current.stopped}`
                         : `🛡️${drillRef.current.blocks + drillRef.current.reflects} · 💥${drillRef.current.hits}`}
@@ -2551,128 +2556,128 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 </span>
               )}
               {hud.hazard && (
-                <span className="rounded-full border border-white/15 bg-black/55 px-2.5 py-1 text-[11px] font-semibold backdrop-blur-md">
-                  {HAZARDS[hud.hazard].emoji} {HAZARDS[hud.hazard].name}{' '}
-                  <span className="font-mono text-white/60">{Math.ceil(hud.hazardLeft / 1000)}s</span>
+                <span className={`${HUD_CHIP} ${HUD_CHIP_NEUTRAL}`}>
+                  <span className="truncate">{HAZARDS[hud.hazard].emoji} {HAZARDS[hud.hazard].name}</span>
+                  <span className="font-mono tabular-nums text-white/70">{Math.ceil(hud.hazardLeft / 1000)}s</span>
                 </span>
               )}
               {settings.useHand && stream && (
-                <span className="rounded-full border border-white/15 bg-black/55 px-2.5 py-1 text-[11px] backdrop-blur-md">
+                <span className={`${HUD_CHIP} ${HUD_CHIP_NEUTRAL} min-w-0 truncate`}>
                   {handStatus === 'loading' && '✋ Đang tải AI nhận diện tay…'}
                   {handStatus === 'ready' &&
                     (hud.handPose ? `✋ ${POSE_LABEL[hud.handPose]}` : handSeen ? '✋ Mất dấu tay — đưa lại vào camera' : '✋ Đưa tay ra trước camera sau')}
-                  {settings.lens === 'ultra' && <span className="ml-1 font-mono text-white/60">· 0.5x</span>}
+                  {settings.lens === 'ultra' && <span className="font-mono text-white/70">· 0.5x</span>}
                   {handStatus === 'error' && '✋ Không tải được AI tay — chơi bằng cảm ứng'}
                 </span>
               )}
               {settings.useGyro && gyroActive && (
-                <button onClick={recenter} onPointerDown={(e) => e.stopPropagation()} className="pointer-events-auto rounded-full border border-white/15 bg-black/55 px-2.5 py-1 text-[11px] backdrop-blur-md">
+                <button onClick={recenter} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto ${HUD_CHIP} ${HUD_CHIP_NEUTRAL} ${TAP_PAD} ${FOCUS_RING}`}>
                   🧭 Nhìn thẳng lại
                 </button>
               )}
               {settings.useGyro && !gyroActive && (
-                <button onClick={askGyroPermission} onPointerDown={(e) => e.stopPropagation()} className="pointer-events-auto rounded-full border border-white/15 bg-black/55 px-2.5 py-1 text-[11px] text-white/70 backdrop-blur-md">
+                <button onClick={askGyroPermission} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto ${HUD_CHIP} ${HUD_CHIP_NEUTRAL} ${TAP_PAD} ${FOCUS_RING}`}>
                   🧭 Bật con quay
                 </button>
               )}
             </div>
-          </div>
 
-          {/* ── Banner ── */}
-          {tutorial && !result && (() => {
-            const st = TUTORIAL_STEP_BY_ID[tutStep]
-            const n = stepIndex(tutStep)
-            const done = tutStep === 'done'
-            const nudge = tutorialNudge(tutStep, holdingId, usingCamera)
-            return (
-              <div
-                className="pointer-events-none absolute inset-x-0 z-30 flex justify-center px-3"
-                style={{ top: done ? '30%' : 'calc(max(12px, env(safe-area-inset-top)) + 96px)' }}
-              >
-                <div
-                  key={tutStep}
-                  className="pointer-events-auto w-full max-w-sm animate-pop-in rounded-2xl border border-accent-soft/50 bg-[#0F0F1A]/90 p-3 shadow-[0_0_30px_rgba(124,58,237,0.45)] backdrop-blur-md"
-                  onPointerDown={(e) => e.stopPropagation()}
-                >
-                  <div className="flex items-center gap-2">
-                    <span className="text-2xl">{st.emoji}</span>
-                    <span className="flex-1 font-display text-sm font-bold">{st.title}</span>
+            {/* ── Below the bars: one column, so the tutorial card, banners and quips stack instead of overlapping
+                 whatever the chip row above happens to hold (it can wrap to two lines on narrow phones). ── */}
+            <div className="relative mt-2 flex flex-col items-center gap-2">
+              {tutorial && !result && (() => {
+                const st = TUTORIAL_STEP_BY_ID[tutStep]
+                const n = stepIndex(tutStep)
+                const done = tutStep === 'done'
+                const nudge = tutorialNudge(tutStep, holdingId, usingCamera)
+                return (
+                  <div
+                    key={tutStep}
+                    // Short landscape: a compact card on the right, clear of the ghost trace, the opponent and the toast lane (left).
+                    className={`pointer-events-auto w-full max-w-sm animate-pop-in p-3 ${HUD_CARD} [@media(max-height:500px)]:absolute [@media(max-height:500px)]:right-0 [@media(max-height:500px)]:top-0 [@media(max-height:500px)]:z-10 [@media(max-height:500px)]:max-w-[17rem] [@media(max-height:500px)]:p-2.5`}
+                    onPointerDown={(e) => e.stopPropagation()}
+                  >
+                    <div className="flex items-center gap-2">
+                      <span className="text-2xl [@media(max-height:500px)]:text-xl" aria-hidden>{st.emoji}</span>
+                      <span className="min-w-0 flex-1 truncate font-display text-sm font-bold">{st.title}</span>
+                      {!done && (
+                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-accent-soft">
+                          Bước {n + 1}/{TUTORIAL_COUNT}
+                        </span>
+                      )}
+                      {!done && (
+                        // Landscape: skip moves up here (the chip row is dropped to keep the card short).
+                        <button onClick={onExit} className={`-my-2 -mr-1 hidden min-h-11 shrink-0 rounded-lg px-1.5 text-[11px] text-white/75 underline underline-offset-2 [@media(max-height:500px)]:block ${FOCUS_RING}`} aria-label="Bỏ qua hướng dẫn">
+                          Bỏ qua
+                        </button>
+                      )}
+                    </div>
+                    <p className="mt-1 text-xs leading-relaxed text-white/80 [@media(max-height:500px)]:text-[11px] [@media(max-height:500px)]:leading-snug">{usingCamera ? st.hand : st.touch}</p>
+                    {nudge && (
+                      <p className="mt-1.5 flex items-center gap-1.5 rounded-lg bg-accent/20 px-2 py-1 text-[11px] font-semibold text-accent-soft">
+                        <span aria-hidden>👉</span>
+                        {nudge}
+                      </p>
+                    )}
                     {!done && (
-                      <span className="font-mono text-[10px] text-accent-soft">
-                        Bước {n + 1}/{TUTORIAL_COUNT}
-                      </span>
+                      <div className="mt-2 flex items-center gap-2 [@media(max-height:500px)]:hidden">
+                        <div className="flex min-w-0 flex-1">
+                          <TutorialChips chips={tutorialChips(tutStep)} />
+                        </div>
+                        <button onClick={onExit} className={`-my-2 ml-auto min-h-11 shrink-0 rounded-lg px-1.5 text-[11px] text-white/75 underline underline-offset-2 ${FOCUS_RING}`} aria-label="Bỏ qua hướng dẫn">
+                          Bỏ qua
+                        </button>
+                      </div>
+                    )}
+                    {done && (
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <button onClick={onExit} className={`min-h-11 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold ${FOCUS_RING}`}>
+                          Về sảnh
+                        </button>
+                        <button onClick={onRematch} className={`min-h-11 rounded-xl bg-accent text-xs font-bold shadow-[0_0_20px_rgba(124,58,237,0.6)] ${FOCUS_RING}`}>
+                          Tập lại từ đầu 🔁
+                        </button>
+                      </div>
                     )}
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-white/80">{usingCamera ? st.hand : st.touch}</p>
-                  {nudge && (
-                    <p className="mt-1.5 flex items-center gap-1.5 rounded-lg bg-accent/20 px-2 py-1 text-[11px] font-semibold text-accent-soft">
-                      <span aria-hidden>👉</span>
-                      {nudge}
-                    </p>
-                  )}
-                  {!done && (
-                    <div className="mt-2 flex items-center gap-2">
-                      <TutorialChips chips={tutorialChips(tutStep)} />
-                      <button onClick={onExit} className={`-my-2 min-h-11 shrink-0 rounded-lg px-1.5 text-[11px] text-white/70 underline underline-offset-2 ${FOCUS_RING}`} aria-label="Bỏ qua hướng dẫn">
-                        Bỏ qua
-                      </button>
-                    </div>
-                  )}
-                  {done && (
-                    <div className="mt-3 grid grid-cols-2 gap-2">
-                      <button onClick={onExit} className={`min-h-11 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold ${FOCUS_RING}`}>
-                        Về sảnh
-                      </button>
-                      <button onClick={onRematch} className={`min-h-11 rounded-xl bg-accent text-xs font-bold shadow-[0_0_20px_rgba(124,58,237,0.6)] ${FOCUS_RING}`}>
-                        Tập lại từ đầu 🔁
-                      </button>
-                    </div>
-                  )}
+                )
+              })()}
+              {banner && (
+                <div
+                  key={banner.key}
+                  className={`flex max-w-full animate-gesture-burst items-center gap-2 px-4 py-2 ${HUD_CARD} bg-black/70 shadow-[0_0_40px_rgba(124,58,237,0.45)]`}
+                  onAnimationEnd={() => window.setTimeout(() => setBanner((b) => (b?.key === banner.key ? null : b)), 1600)}
+                >
+                  <span className="text-2xl" aria-hidden>{banner.emoji}</span>
+                  <span className="font-display text-sm font-bold">{banner.text}</span>
                 </div>
-              </div>
-            )
-          })()}
-          {myEmote && !result && (
-            <div key={myEmote.key} className="pointer-events-none absolute inset-x-0 bottom-[200px] z-20 flex justify-center px-6">
-              <div className="animate-pop-in rounded-2xl border border-accent-soft/50 bg-accent/80 px-3 py-1.5 text-xs font-semibold text-white shadow-lg backdrop-blur-md">
-                Bạn: {myEmote.text}
-              </div>
+              )}
+              {quip && !result && (
+                <div key={quip.key} className="relative max-w-[85%] animate-pop-in rounded-2xl bg-[#FAFAFA] px-3 py-1.5 text-center text-xs font-semibold text-[#08080E] shadow-lg">
+                  {/* Last in the column, so the speech tail points down at the rival in the arena with nothing in between. */}
+                  <span className="absolute -bottom-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 bg-[#FAFAFA]" />
+                  <span className="relative">
+                    {hud?.opp.avatar} {quip.text}
+                  </span>
+                </div>
+              )}
             </div>
-          )}
-          {quip && !result && (
-            <div key={quip.key} className="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-6" style={{ top: 'calc(max(12px, env(safe-area-inset-top)) + 152px)' }}>
-              <div className="relative max-w-[85%] animate-pop-in rounded-2xl bg-[#FAFAFA] px-3 py-1.5 text-center text-xs font-semibold text-[#08080E] shadow-lg">
-                <span className="absolute -bottom-1.5 left-1/2 h-3 w-3 -translate-x-1/2 rotate-45 bg-[#FAFAFA]" />
-                <span className="relative">
-                  {hud?.opp.avatar} {quip.text}
-                </span>
-              </div>
             </div>
-          )}
-          {banner && (
-            <div key={banner.key} className="pointer-events-none absolute inset-x-0 z-20 flex justify-center px-4" style={{ top: 'calc(max(12px, env(safe-area-inset-top)) + 100px)' }}>
-              <div
-                className="flex animate-gesture-burst items-center gap-2 rounded-2xl border border-accent-soft/50 bg-black/70 px-4 py-2 shadow-[0_0_40px_rgba(124,58,237,0.45)] backdrop-blur-md"
-                onAnimationEnd={() => window.setTimeout(() => setBanner((b) => (b?.key === banner.key ? null : b)), 1600)}
-              >
-                <span className="text-2xl">{banner.emoji}</span>
-                <span className="font-display text-sm font-bold">{banner.text}</span>
-              </div>
-            </div>
-          )}
+          </div>
 
           {/* ── How to draw: ghost trace over the drawing area ── */}
           {(ghost || flickHint) && (
-            <div className="pointer-events-none absolute inset-x-0 top-[44%] z-[15] flex -translate-y-1/2 justify-center">
+            <div className="pointer-events-none absolute inset-x-0 top-[44%] z-[15] flex -translate-y-1/2 justify-center [@media(max-height:500px)]:top-[40%]">
               {ghost ? (
                 <GhostGlyph
                   key={ghost}
                   shape={ghost}
                   label={`${usingCamera ? '☝️' : '✍️'} Vẽ ${ghostWeapon ? `${ghostWeapon.emoji} ${ghostWeapon.name}` : ''} theo nét mờ · từ chấm trắng`}
-                  className="opacity-90"
+                  // Short landscape tutorial: the step card already says this, and the caption would run under it.
+                  className={`opacity-90 ${tutorial ? '[@media(max-height:500px)]:[&>span]:hidden' : ''}`}
                 />
               ) : (
-                <GhostGlyph shape="flick" label="Chạm quả cầu · kéo vút lên · thả tay" className="opacity-90" />
+                <GhostGlyph shape="flick" label="Chạm quả cầu · kéo vút lên · thả tay" className="opacity-90 [@media(max-height:500px)]:[&>span]:hidden" />
               )}
             </div>
           )}
@@ -2685,9 +2690,13 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
 
           {/* ── Countdown ── */}
           {hud.phase === 'countdown' && (
-            <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/35 px-6" role="status" aria-live="assertive">
-              <div className="rounded-full bg-black/55 px-3 py-1 font-display text-xs font-bold uppercase tracking-[0.3em] text-white/90 backdrop-blur-md">Chuẩn bị</div>
-              <div key={hud.countdown} className="motion-safe:animate-pop-in font-mono text-8xl font-bold text-accent-soft drop-shadow-[0_0_30px_rgba(124,58,237,0.9)] [@media(max-height:500px)]:text-6xl">
+            <div
+              className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/35 px-6 [@media(max-height:500px)]:justify-start [@media(max-height:500px)]:pt-[max(88px,calc(env(safe-area-inset-top)+76px))]"
+              role="status"
+              aria-live="assertive"
+            >
+              <div className="rounded-full bg-black/60 px-3 py-1 font-display text-xs font-bold uppercase tracking-[0.3em] text-white/90 backdrop-blur-md">Chuẩn bị</div>
+              <div key={hud.countdown} className="motion-safe:animate-pop-in mt-1 font-mono text-8xl font-bold leading-none tabular-nums text-accent-soft drop-shadow-[0_0_30px_rgba(124,58,237,0.9)] [@media(max-height:500px)]:text-6xl">
                 {hud.countdown}
               </div>
               <div className="mt-4 max-w-xs rounded-2xl border border-white/10 bg-black/60 px-4 py-2.5 text-center text-sm leading-relaxed text-white/90 backdrop-blur-md [@media(max-height:500px)]:mt-2 [@media(max-height:500px)]:py-1.5 [@media(max-height:500px)]:text-xs">
@@ -2701,8 +2710,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           {/* ── Mouth zone for food ── */}
           {heldW?.use === 'eat' && (
             <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex h-[20%] items-start justify-center border-t-2 border-dashed border-green-400/60 bg-gradient-to-t from-green-500/25 to-transparent pt-2">
-              <span className="rounded-full bg-black/60 px-3 py-1 text-xs font-semibold">
-                👄 Nắm / giữ ngón đưa xuống đây {hud.eatProgress > 0 && <span className="font-mono">{Math.round(hud.eatProgress * 100)}%</span>}
+              <span className="rounded-full border border-green-400/50 bg-black/60 px-3 py-1 text-xs font-semibold backdrop-blur-md">
+                👄 Nắm / giữ ngón đưa xuống đây {hud.eatProgress > 0 && <span className="inline-block min-w-[4ch] text-right font-mono tabular-nums">{Math.round(hud.eatProgress * 100)}%</span>}
               </span>
             </div>
           )}
@@ -2715,26 +2724,37 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             {/* Short landscape phones ([@media(max-height:500px)]): the HUD squeezes so the arena stays visible. */}
             <div className="relative mx-auto max-w-md [@media(max-height:500px)]:max-w-2xl">
               {/* ── Toasts: a lane just above the hand, clear of the opponent and the aim ── */}
-              <div className="absolute inset-x-0 bottom-full mb-2 flex flex-col items-center gap-1.5 px-2" role="status" aria-live="polite">
+              {/* Short landscape: the lane moves over the left column (held weapon) and keeps the newest two,
+                  so a burst of messages never covers the opponent in the middle of the screen. */}
+              <div
+                className="absolute inset-x-0 bottom-full mb-2 flex flex-col items-center gap-1.5 px-2 [@media(max-height:500px)]:right-[52%] [@media(max-height:500px)]:items-start [@media(max-height:500px)]:px-0 [@media(max-height:500px)]:[&>*:nth-last-child(n+3)]:hidden"
+                role="status"
+                aria-live="polite"
+              >
                 {toasts.map((t) => (
                   <div
                     key={t.id}
-                    className={`max-w-full animate-msg-in rounded-full border px-3 py-1.5 text-center text-xs font-semibold leading-snug shadow-lg backdrop-blur-md ${
+                    className={`animate-msg-in ${HUD_TOAST} [@media(max-height:500px)]:text-left ${
                       t.tone === 'good' ? 'border-accent-soft/60 bg-accent/60' : t.tone === 'bad' ? 'border-white/25 bg-black/80 text-white' : 'border-white/15 bg-black/70'
                     }`}
                   >
                     {t.text}
                   </div>
                 ))}
+                {myEmote && !result && (
+                  <div key={`emote-${myEmote.key}`} className={`animate-pop-in ${HUD_TOAST} border-accent-soft/50 bg-accent/80 text-white`}>
+                    Bạn: {myEmote.text}
+                  </div>
+                )}
               </div>
               <div className="[@media(max-height:500px)]:grid [@media(max-height:500px)]:grid-cols-2 [@media(max-height:500px)]:items-end [@media(max-height:500px)]:gap-2">
               {heldW && hud.me.held && (
-                <div className="mb-2 flex items-center gap-2 rounded-2xl border border-accent-soft/50 bg-black/65 px-3 py-2 backdrop-blur-md [@media(max-height:500px)]:mb-0 [@media(max-height:500px)]:py-1">
-                  <span className="text-2xl">{heldW.emoji}</span>
+                <div className={`mb-2 flex items-center gap-2 border-accent-soft/50 px-3 py-2 ${HUD_PANEL} [@media(max-height:500px)]:mb-0 [@media(max-height:500px)]:py-1`}>
+                  <span className="text-2xl" aria-hidden>{heldW.emoji}</span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="truncate font-display text-xs font-bold">{heldW.name}</span>
-                      <span className="shrink-0 font-mono text-[11px] text-white/85">
+                      <span className="shrink-0 font-mono text-[11px] tabular-nums text-white/85">
                         {heldW.use === 'gun' && `${hud.me.held.ammo} phát`}
                         {heldW.use === 'beam' && `${(hud.me.held.ammo / 1000).toFixed(1)}s`}
                         {heldW.use === 'shield' && `${hud.me.held.charges} lần đỡ`}
@@ -2810,12 +2830,12 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                       </div>
                     )}
                     <div className="flex h-full items-center justify-center">
-                      <span className="flex items-center gap-1.5 rounded-full border border-white/15 bg-black/80 px-3 py-1 text-xs font-bold shadow-lg">
+                      <span className="flex items-center gap-1.5 rounded-full border border-white/15 bg-black/80 px-3 py-1 text-xs font-bold shadow-lg backdrop-blur-md">
                         {hud.me.stun ? (
                           '💫 Choáng — chưa vẽ được'
                         ) : (
                           <>
-                            ⏳ Hồi chiêu vẽ <span className="font-mono text-accent-soft">{formatCooldown(drawCdLeft ?? 0)}</span>
+                            ⏳ Hồi chiêu vẽ <span className="inline-block min-w-[4ch] text-right font-mono tabular-nums text-accent-soft">{formatCooldown(drawCdLeft ?? 0)}</span>
                           </>
                         )}
                       </span>
@@ -2844,7 +2864,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         <div className="absolute inset-x-6 top-[30%] z-30 rounded-2xl border-4 border-yellow-300 bg-gradient-to-br from-red-600 to-orange-500 p-4 text-center shadow-2xl" onPointerDown={(e) => e.stopPropagation()}>
           <button
             onClick={() => { setAd(null); sfx.splat() }}
-            className={`absolute flex h-6 w-6 items-center justify-center rounded-full bg-black/40 text-[10px] ${['left-1 top-1', 'right-1 top-1', 'bottom-1 left-1', 'bottom-1 right-1'][ad.corner]}`}
+            className={`absolute flex h-6 w-6 items-center justify-center rounded-full bg-black/40 text-[11px] after:absolute after:-inset-2.5 after:content-[''] ${['left-1 top-1', 'right-1 top-1', 'bottom-1 left-1', 'bottom-1 right-1'][ad.corner]}`}
             aria-label="Đóng quảng cáo"
           >
             ✕
@@ -2961,7 +2981,11 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
 
       {/* ── Mom is calling ── */}
       {momCall && (
-        <div className="absolute inset-x-3 top-3 z-30 animate-panel-in rounded-3xl border border-white/15 bg-[#1c1c28]/95 p-4 shadow-2xl backdrop-blur-xl" onPointerDown={(e) => e.stopPropagation()}>
+        <div
+          className="absolute inset-x-3 z-30 mx-auto max-w-md animate-panel-in rounded-3xl border border-white/15 bg-[#1c1c28]/95 p-4 shadow-2xl backdrop-blur-xl"
+          style={{ top: 'max(12px, env(safe-area-inset-top))' }}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
           {momCall === 'ringing' ? (
             <>
               <div className="flex items-center gap-3">
@@ -2972,12 +2996,12 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 </div>
               </div>
               <div className="mt-3 grid grid-cols-2 gap-2">
-                <button onClick={() => setMomCall(null)} className="rounded-full bg-red-500 py-2 text-sm font-bold">Từ chối</button>
-                <button onClick={() => setMomCall('answered')} className="rounded-full bg-green-500 py-2 text-sm font-bold">Nghe</button>
+                <button onClick={() => setMomCall(null)} className={`min-h-11 rounded-full bg-red-500 text-sm font-bold ${FOCUS_RING}`}>Từ chối</button>
+                <button onClick={() => setMomCall('answered')} className={`min-h-11 rounded-full bg-green-500 text-sm font-bold ${FOCUS_RING}`}>Nghe</button>
               </div>
             </>
           ) : (
-            <button onClick={() => setMomCall(null)} className="w-full text-left text-sm">
+            <button onClick={() => setMomCall(null)} className={`min-h-11 w-full text-left text-sm ${FOCUS_RING}`}>
               👩 &quot;Con đang làm gì đó?&quot; — 🫵 &quot;Con đang đấu phép mẹ ơi!&quot; <span className="text-white/50">(chạm để cúp)</span>
             </button>
           )}
@@ -2991,7 +3015,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             <div className="text-5xl">🔌</div>
             <h2 className="mt-2 font-display text-xl font-bold">Đối thủ đã rời phòng</h2>
             <p className="mt-1 text-sm text-white/60">Kết nối giữa hai máy đã ngắt.</p>
-            <button onClick={onExit} className="mt-4 w-full rounded-xl bg-accent py-2.5 text-sm font-bold">Về sảnh</button>
+            <button onClick={onExit} className={`mt-4 min-h-12 w-full rounded-xl bg-accent text-sm font-bold ${FOCUS_RING}`}>Về sảnh</button>
           </div>
         </div>
       )}
@@ -3010,7 +3034,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             role="dialog"
             aria-modal="true"
             aria-labelledby="dd-menu-title"
-            className="max-h-full w-full max-w-sm animate-panel-in overflow-y-auto overscroll-contain rounded-3xl border border-border bg-[#0F0F1A]/95 p-5 shadow-[0_0_50px_rgba(124,58,237,0.3)]"
+            // Short landscape: two columns (resume / leave on the left, quick settings on the right) so nothing needs scrolling.
+            className="max-h-full w-full max-w-sm animate-panel-in overflow-y-auto overscroll-contain rounded-3xl border border-border bg-[#0F0F1A]/95 p-5 shadow-[0_0_50px_rgba(124,58,237,0.3)] [@media(max-height:500px)]:grid [@media(max-height:500px)]:max-w-2xl [@media(max-height:500px)]:grid-cols-2 [@media(max-height:500px)]:grid-rows-[auto_auto_auto_auto_1fr] [@media(max-height:500px)]:content-start [@media(max-height:500px)]:gap-x-4 [@media(max-height:500px)]:p-4"
             style={{ touchAction: 'pan-y' }}
           >
             <div className="flex items-center justify-between gap-3">
@@ -3023,8 +3048,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             </div>
             <div className="mt-4 grid grid-cols-2 gap-2">
               {[hud.me, hud.opp].map((f, i) => (
-                <div key={i} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
-                  <div className="truncate text-[11px] text-white/65">
+                <div key={i} className="min-w-0 rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+                  <div className="truncate text-[11px] text-white/70">
                     {f.avatar} {i === 0 ? 'Bạn' : f.name}
                   </div>
                   <div className="font-mono text-lg font-bold tabular-nums">
@@ -3041,6 +3066,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             >
               ▶ {net ? 'Quay lại trận' : 'Tiếp tục'}
             </button>
+            <div className="[@media(max-height:500px)]:col-start-2 [@media(max-height:500px)]:row-span-5 [@media(max-height:500px)]:row-start-1">
             <PauseSettings
               value={quick}
               onChange={changeQuick}
@@ -3052,9 +3078,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               }}
               fullscreen={{ supported: fsSupported, active: fsActive, toggle: toggleFullscreen }}
             />
+            </div>
             <button
               onClick={leave}
-              className={`mt-2 flex h-11 w-full items-center justify-center rounded-xl border border-white/15 bg-white/5 text-sm font-semibold text-white/90 hover:border-red-400/60 hover:text-red-200 ${FOCUS_RING}`}
+              className={`mt-2 flex h-11 w-full items-center justify-center rounded-xl border border-white/15 bg-white/5 text-sm font-semibold text-white/90 hover:border-red-400/60 hover:text-red-200 [@media(max-height:500px)]:mt-3 ${FOCUS_RING}`}
             >
               {tutorial ? 'Thoát hướng dẫn' : net ? 'Rời phòng' : 'Thoát trận'}
             </button>
@@ -3214,7 +3241,11 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             {report && !tutorial && <MatchReportPanel report={report} oppName={hud?.opp.name ?? 'Đối thủ'} />}
           </div>
           {/* Actions stay pinned under the scrolling details: "Chơi lại" is always one tap away. */}
-          <div className="shrink-0 border-t border-border bg-[#0F0F1A] px-5 pb-4 pt-3">
+          <div
+            className={`shrink-0 border-t border-border bg-[#0F0F1A] px-5 pb-4 pt-3 [@media(max-height:500px)]:pb-3 [@media(max-height:500px)]:pt-2 ${
+              !tutorial && !drill ? '[@media(max-height:500px)]:grid [@media(max-height:500px)]:grid-cols-[2fr_1fr] [@media(max-height:500px)]:items-stretch [@media(max-height:500px)]:gap-2' : ''
+            }`}
+          >
             {boss?.rush ? (
               <div className="grid gap-2">
                 {result === 'win' ? (
@@ -3265,9 +3296,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               </button>
             </div>
             )}
-            {!tutorial && !drill && <ShareResultButton getData={shareData} className="mt-2" />}
-            {isHost && rivalWantsRematch && <p className="mt-2 text-xs text-accent-soft" role="status">🔁 {hud?.opp.name} muốn đấu lại!</p>}
-            {net && netStatus === 'closed' && <p className="mt-2 text-xs text-white/70">Đối thủ đã rời phòng.</p>}
+            {!tutorial && !drill && <ShareResultButton getData={shareData} className="mt-2 [@media(max-height:500px)]:mt-0 [@media(max-height:500px)]:h-full" />}
+            {isHost && rivalWantsRematch && <p className="mt-2 text-xs text-accent-soft [@media(max-height:500px)]:col-span-full [@media(max-height:500px)]:mt-0" role="status">🔁 {hud?.opp.name} muốn đấu lại!</p>}
+            {net && netStatus === 'closed' && <p className="mt-2 text-xs text-white/70 [@media(max-height:500px)]:col-span-full [@media(max-height:500px)]:mt-0">Đối thủ đã rời phòng.</p>}
           </div>
           </div>
         </div>
@@ -3320,6 +3351,7 @@ function FighterBar({
 }) {
   const pct = Math.max(0, Math.min(100, (f.hp / f.maxHp) * 100))
   const tone = hpTone(f.hp, f.maxHp)
+  const statuses = statusIcons(f)
   const barRef = useRef<HTMLDivElement>(null)
   // Shake via WAAPI (not a remount) so the damage trail keeps animating underneath.
   useEffect(() => {
@@ -3338,7 +3370,7 @@ function FighterBar({
   return (
     <div
       ref={barRef}
-      className={`relative flex min-w-0 flex-1 items-center gap-2 rounded-2xl border bg-black/55 px-2.5 py-1.5 backdrop-blur-md ${tone === 'low' ? 'border-red-400/50' : 'border-white/15'}`}
+      className={`relative flex min-w-0 flex-1 items-center gap-2 px-2.5 py-1.5 ${HUD_PANEL} ${tone === 'low' ? 'border-red-400/50' : 'border-white/15'}`}
       role="group"
       aria-label={`${mine ? 'Máu của bạn' : `Máu của ${f.name}`}: ${Math.ceil(f.hp)} trên ${f.maxHp}`}
     >
@@ -3351,20 +3383,26 @@ function FighterBar({
       )}
       <span className="text-xl" aria-hidden>{f.avatar}</span>
       <div className="min-w-0 flex-1">
-        <div className="flex items-baseline justify-between gap-2">
-          <span className="truncate font-display text-xs font-semibold">
-            {f.name}
-            {f.stun && ' 💫'}
-            {f.stink && ' 🤢'}
-            {f.haste && ' ⚡'}
-            {f.soaked && ' 💦'}
-            {f.spicy && ' 🌶️'}
-            {f.chill && ' 🥶'}
-            {f.combo >= 2 && (
-              <span className="ml-1.5 rounded-full bg-accent/60 px-1.5 py-px font-mono text-[10px] text-white">🔥x{f.combo}</span>
-            )}
-          </span>
-          <span className={`shrink-0 font-mono text-xs font-semibold tabular-nums ${tone === 'low' ? 'text-red-300' : 'text-white/90'}`}>
+        <div className="flex items-center gap-1.5">
+          {/* Long names truncate; status icons and the rival's combo never get cut off. */}
+          <span className="min-w-0 truncate font-display text-xs font-semibold">{f.name}</span>
+          {statuses.length > 0 && (
+            <span className="flex shrink-0 items-center gap-0.5 text-xs leading-none">
+              {statuses.map((st) => (
+                <span key={st.icon} role="img" aria-label={st.label} title={st.label}>
+                  {st.icon}
+                </span>
+              ))}
+            </span>
+          )}
+          {!mine && f.combo >= 2 && (
+            <span className="shrink-0 rounded-full bg-accent/60 px-1.5 font-mono text-[11px] leading-4 tabular-nums text-white">🔥x{f.combo}</span>
+          )}
+          <span
+            className={`ml-auto shrink-0 text-right font-mono text-xs font-semibold tabular-nums ${tone === 'low' ? 'text-red-300' : 'text-white/90'}`}
+            // Reserve room for the widest value ("300/300") so the name never jitters as HP ticks down.
+            style={{ minWidth: `${String(f.maxHp).length * 2 + 1}ch` }}
+          >
             {Math.ceil(f.hp)}
             <span className="font-normal text-white/60">/{f.maxHp}</span>
           </span>
@@ -3394,7 +3432,7 @@ function FighterBar({
                 <span key={m} className="absolute top-0 h-2.5 w-0.5 bg-black/80" style={{ left: `${m * 100}%` }} />
               ))}
             </div>
-            <div className="mt-0.5 truncate font-mono text-[10px] text-white/70">
+            <div className="mt-0.5 truncate font-mono text-[11px] text-white/75">
               Giai đoạn {phases.at + 1}/{phases.marks.length + 1} · {phases.title}
             </div>
           </>
@@ -3413,7 +3451,8 @@ function ComboBadge({ combo, left, still }: { combo: number; left: number; still
     <span
       role="status"
       aria-label={`Combo ${combo}${bonus ? `, sát thương ${bonus}` : ''}`}
-      className="ml-auto flex items-center gap-1.5 rounded-full border border-orange-300/50 bg-black/65 py-0.5 pl-1 pr-2.5 backdrop-blur-md"
+      // Always the top-right corner, fixed height: the number grows with the streak but the row never jumps.
+      className="order-last ml-auto flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-orange-300/50 bg-black/60 pl-1 pr-2.5 backdrop-blur-md"
     >
       <svg viewBox="0 0 24 24" className="h-6 w-6 -rotate-90" aria-hidden>
         <circle cx="12" cy="12" r={r} fill="none" stroke="rgba(255,255,255,0.15)" strokeWidth="3" />
@@ -3432,12 +3471,12 @@ function ComboBadge({ combo, left, still }: { combo: number; left: number; still
       </svg>
       <span
         key={combo}
-        className={`font-display font-black leading-none text-orange-300 ${still ? '' : 'animate-[dd-pop_0.3s_ease-out]'}`}
+        className={`font-display font-black leading-[0.8] text-orange-300 ${still ? '' : 'animate-[dd-pop_0.3s_ease-out]'}`}
         style={{ fontSize: comboSize(combo), textShadow: floaterShadow('#FB923C', false) }}
       >
-        <span className="font-mono">x{combo}</span>
+        <span className="font-mono tabular-nums">x{combo}</span>
       </span>
-      {bonus && <span className="font-mono text-[10px] font-semibold text-orange-200/90">{bonus}</span>}
+      {bonus && <span className="font-mono text-[11px] font-semibold tabular-nums text-orange-200">{bonus}</span>}
     </span>
   )
 }
@@ -3448,20 +3487,20 @@ function MatchChip({ weaponId, quality, hint }: { weaponId: string; quality: num
   const g = drawGrade(quality)
   return (
     <span
-      className="flex items-center gap-1.5 rounded-full border bg-black/70 py-0.5 pl-2.5 pr-1 text-[11px] font-semibold backdrop-blur-md"
+      className={`${HUD_CHIP} bg-black/70 py-0.5 pl-2.5 pr-1`}
       style={{ borderColor: `${g.color}80` }}
       aria-live="polite"
     >
-      <span>
+      <span className="min-w-0 truncate">
         ✍️ Giống: {w.emoji} {w.name}
       </span>
-      <span className="font-mono" style={{ color: g.color }}>
+      <span className="inline-block min-w-[4ch] shrink-0 text-right font-mono tabular-nums" style={{ color: g.color }}>
         {Math.round(quality * 100)}%
       </span>
-      <span className="rounded-full px-1.5 py-px text-[10px] font-bold text-black" style={{ background: g.color }}>
+      <span className="shrink-0 rounded-full px-1.5 py-px text-[11px] font-bold text-black" style={{ background: g.color }}>
         {g.icon} {g.label}
       </span>
-      {hint && <span className="pr-1.5 text-white/75">· {hint}</span>}
+      {hint && <span className="shrink-0 pr-1.5 text-white/75">· {hint}</span>}
     </span>
   )
 }
@@ -3501,14 +3540,14 @@ function Card({
       }`}
     >
       {matched !== null && (
-        <span className="absolute -top-2 right-0.5 rounded-full bg-accent px-1.5 font-mono text-[10px] font-bold">{Math.round(matched * 100)}%</span>
+        <span className="absolute -top-2 right-0.5 z-10 rounded-full bg-accent px-1.5 font-mono text-[11px] font-bold leading-4 tabular-nums">{Math.round(matched * 100)}%</span>
       )}
       {fw && matched === null && (
-        <span className="absolute -top-2 right-0.5 z-10 whitespace-nowrap rounded-full border border-accent-soft bg-accent px-1.5 py-px text-[10px] font-bold shadow-[0_0_12px_rgba(167,139,250,0.9)]" title={`Vẽ để hợp thể thành ${fw.name}`}>
+        <span className="absolute -top-2 right-0.5 z-10 whitespace-nowrap rounded-full border border-accent-soft bg-accent px-1.5 text-[11px] font-bold leading-4 shadow-[0_0_12px_rgba(167,139,250,0.9)]" title={`Vẽ để hợp thể thành ${fw.name}`}>
           ⚗️{fw.emoji}
         </span>
       )}
-      <span className="absolute left-1 top-1 text-[10px]" title={CATEGORY_LABEL[w.category]} aria-hidden>
+      <span className="absolute left-1 top-1 text-[11px] leading-none" title={CATEGORY_LABEL[w.category]} aria-hidden>
         {CATEGORY_ICON[w.category]}
       </span>
       <div className={`flex flex-col items-center transition-opacity ${dimmed ? 'opacity-45 grayscale-[50%]' : ''}`}>
@@ -3521,7 +3560,7 @@ function Card({
         )}
         <span className={`text-lg leading-none ${ready ? '' : 'opacity-40'} [@media(max-height:500px)]:hidden`} aria-hidden>{w.emoji}</span>
       </div>
-      <span className="mt-0.5 line-clamp-1 w-full text-center text-[10px] font-semibold leading-tight">
+      <span className="mt-0.5 line-clamp-1 w-full text-center text-[11px] font-semibold leading-tight">
         {block === 'dealing' ? <span className="text-white/70">Đang chia…</span> : w.name}
       </span>
     </div>

@@ -12,6 +12,7 @@ import {
   TutorialChip,
   TutorialFeedback,
 } from '@/lib/games/doodle-duel/onboarding'
+import { HUD_CARD } from './hud-styles'
 
 const FOCUS_RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-soft focus-visible:ring-offset-2 focus-visible:ring-offset-[#0F0F1A]'
 
@@ -204,7 +205,7 @@ export function HandTrackHint({ state, top }: { state: Exclude<HandTrackState, '
           <span className={`text-4xl drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)] ${lost ? 'opacity-70' : ''} motion-safe:animate-pulse`}>✋</span>
           {lost && <span className="absolute right-2 top-1.5 font-display text-lg font-black text-accent-soft">?</span>}
         </div>
-        <span className="mt-2 rounded-full border border-accent-soft/50 bg-black/70 px-3 py-1.5 text-xs font-semibold backdrop-blur-md">
+        <span className="mx-3 mt-2 rounded-2xl border border-accent-soft/50 bg-black/70 px-3 py-1.5 text-center text-xs font-semibold backdrop-blur-md">
           {lost ? 'Mất dấu tay — đưa tay vào giữa khung camera' : 'Giơ tay ra trước camera sau để bắt đầu'}
         </span>
       </div>
@@ -220,7 +221,7 @@ export function TutorialChips({ chips }: { chips: TutorialChip[] }) {
         <li
           key={c.id}
           aria-current={c.state === 'active' ? 'step' : undefined}
-          className={`flex min-w-0 flex-1 items-center justify-center gap-1 rounded-full border px-1 py-1 text-[10px] font-semibold ${
+          className={`flex min-h-6 min-w-0 flex-1 items-center justify-center gap-1 rounded-full border px-1 py-0.5 text-[11px] font-semibold leading-tight ${
             c.state === 'done'
               ? 'border-accent-soft/40 bg-accent/25 text-accent-soft'
               : c.state === 'active'
@@ -241,7 +242,7 @@ export function TutorialFlash({ feedback }: { feedback: TutorialFeedback }) {
   const ok = feedback.kind === 'success'
   return (
     <div className="pointer-events-none absolute inset-x-0 top-[40%] z-30 flex justify-center px-6" role="status" aria-live="assertive">
-      <div className="flex motion-safe:animate-pop-in flex-col items-center gap-2 rounded-3xl border border-accent-soft/50 bg-[#0F0F1A]/90 px-5 py-4 text-center shadow-[0_0_40px_rgba(124,58,237,0.5)] backdrop-blur-md">
+      <div className={`flex motion-safe:animate-pop-in flex-col items-center gap-2 px-5 py-4 text-center ${HUD_CARD}`}>
         <span className={`flex h-12 w-12 items-center justify-center rounded-full text-2xl font-black ${ok ? 'bg-accent text-white' : 'bg-white/10'}`} aria-hidden>
           {ok ? '✓' : '↺'}
         </span>
