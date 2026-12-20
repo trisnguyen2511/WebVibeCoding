@@ -6,10 +6,24 @@ interface GlyphPreviewProps {
   className?: string
   /** Dim the shape (card still spinning / unusable). */
   dim?: boolean
+  /** Codex: loop a "pen drawing it" trace over a faint ghost (static under prefers-reduced-motion). */
+  trace?: boolean
 }
 
+// The trace loops: draw (0–60%), hold the finished shape, start again. Reduced
+// motion shows the finished shape only.
+const TRACE_CSS = `
+@keyframes dd-glyph-trace { 0% { stroke-dashoffset: 1 } 60%, 100% { stroke-dashoffset: 0 } }
+@keyframes dd-glyph-head { 0%, 55% { opacity: 0 } 65%, 100% { opacity: 1 } }
+.dd-glyph-trace { stroke-dasharray: 1 1; animation: dd-glyph-trace 2.2s cubic-bezier(.45,.05,.55,.95) infinite; }
+.dd-glyph-head { animation: dd-glyph-head 2.2s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .dd-glyph-trace { animation: none; stroke-dasharray: none; }
+  .dd-glyph-head { animation: none; opacity: 1; }
+}`
+
 /** The shape to draw, as a glowing line with a dot marking where to start. */
-export function GlyphPreview({ glyph, className, dim = false }: GlyphPreviewProps) {
+export function GlyphPreview({ glyph, className, dim = false, trace = false }: GlyphPreviewProps) {
   // Unique per instance: the same glyph is often drawn several times on one page.
   const filterId = `glow-${glyph}-${useId().replace(/:/g, '')}`
   const pts = GLYPHS[glyph].points
@@ -32,9 +46,21 @@ export function GlyphPreview({ glyph, className, dim = false }: GlyphPreviewProp
           </feMerge>
         </filter>
       </defs>
+      {trace && <style>{TRACE_CSS}</style>}
+      {trace && <path d={d} fill="none" stroke="#A78BFA" strokeOpacity={0.22} strokeWidth={0.085} strokeLinecap="round" strokeLinejoin="round" />}
       <g opacity={dim ? 0.3 : 1} filter={`url(#${filterId})`}>
-        <path d={d} fill="none" stroke="#A78BFA" strokeWidth={0.085} strokeLinecap="round" strokeLinejoin="round" />
         <path
+          d={d}
+          fill="none"
+          stroke="#A78BFA"
+          strokeWidth={0.085}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          pathLength={trace ? 1 : undefined}
+          className={trace ? 'dd-glyph-trace' : undefined}
+        />
+        <path
+          className={trace ? 'dd-glyph-head' : undefined}
           d={`M${a1.x} ${a1.y} L${end.x} ${end.y} L${a2.x} ${a2.y}`}
           fill="none"
           stroke="#A78BFA"

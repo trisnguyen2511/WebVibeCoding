@@ -12,6 +12,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 75,
+    date: '2026-12-20',
+    title: '📖 Kho đồ mới: tìm, lọc, xem chi tiết',
+    emoji: '📖',
+    items: [
+      'Ô tìm kiếm gõ không dấu cũng ra ("cau lua", "khien"). Lọc theo Ném & bắn / Cận chiến / Khiên / Ăn uống / Triệu hồi / Hợp thể, hoặc chỉ món chưa dùng.',
+      'Lưới 50 món gọn gàng: hình bùa, số lần đã dùng, món mới, món hợp thể chưa mở hiện "??? bí ẩn" kèm công thức.',
+      'Chạm một món mở bảng chi tiết: hình bùa tự vẽ mẫu, chỉ số sát thương / tốc độ / hồi chiêu có thanh so sánh, hiệu ứng giải thích bằng lời dễ hiểu.',
+      'Mục "Khắc chế bởi…" tự tính từ dữ liệu — chạm để xem món khắc chế.',
+      'Nút tắt: 🔊 Nghe, ✏️ Luyện hình này, 🎯 Mang vào trận tập.',
+    ],
+  },
+  {
     version: 74,
     date: '2026-12-20',
     title: '👥 Phòng đấu với bạn bè dễ vào hơn',

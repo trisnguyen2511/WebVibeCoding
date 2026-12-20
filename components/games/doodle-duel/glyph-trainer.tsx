@@ -14,9 +14,9 @@ type Mode = { kind: 'free'; glyph: GlyphId } | { kind: 'drill'; plan: GlyphId[];
 const INK = '#A78BFA'
 
 /** Luyện Vẽ: draw each glyph on a pad and see how a duel would read it. */
-export function GlyphTrainer({ onExit }: { onExit: () => void }) {
+export function GlyphTrainer({ onExit, initialGlyph = 'circle' }: { onExit: () => void; initialGlyph?: GlyphId }) {
   const [recs, setRecs] = useState<TrainerRecords>({})
-  const [mode, setMode] = useState<Mode>({ kind: 'free', glyph: 'circle' })
+  const [mode, setMode] = useState<Mode>({ kind: 'free', glyph: initialGlyph })
   const [result, setResult] = useState<DrawingScore | null>(null)
   const [ghost, setGhost] = useState(true)
   const canvasRef = useRef<HTMLCanvasElement>(null)
