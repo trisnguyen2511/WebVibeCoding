@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { ACHIEVEMENTS, Profile, achievementProgress } from '@/lib/games/doodle-duel/achievements'
 import { fraction, itemState, splitReward } from '@/lib/games/doodle-duel/panel-ui'
-import { FOCUS, PANEL, Pill, ProgressBar, ROW, StateDot, TEXT_2 } from './ui'
+import { FOCUS, PANEL, Pill, ProgressBar, ROW, StateDot, TAP, TEXT_2 } from './ui'
 
 const COLLAPSED = 6
 
@@ -39,7 +39,7 @@ export function AchievementBoard({ profile, open = true, onToggle }: { profile: 
           onClick={onToggle}
           aria-expanded={open}
           aria-controls="dd-achievement-list"
-          className={`flex min-h-[44px] w-full items-center gap-2 rounded-xl text-left ${FOCUS}`}
+          className={`flex min-h-[44px] w-full items-center gap-2 rounded-xl text-left ${FOCUS} ${TAP}`}
         >
           {title}
           <span className="shrink-0 whitespace-nowrap text-[11px] font-semibold text-accent-soft">{open ? 'Thu gọn ▲' : 'Mở ▼'}</span>
@@ -104,7 +104,7 @@ export function AchievementBoard({ profile, open = true, onToggle }: { profile: 
             <button
               onClick={() => setAll((v) => !v)}
               aria-expanded={all}
-              className={`mt-2 min-h-[44px] w-full rounded-xl border border-border py-1.5 text-[11px] font-semibold text-fg/80 hover:border-accent/40 hover:text-fg ${FOCUS}`}
+              className={`mt-2 min-h-[44px] w-full rounded-xl border border-border py-1.5 text-[11px] font-semibold text-fg/80 hover:border-accent/40 hover:text-fg ${FOCUS} ${TAP}`}
             >
               {all ? `Chỉ xem ${COLLAPSED} cái gần xong ▲` : `Xem tất cả ${rows.length} thành tựu ▼`}
             </button>

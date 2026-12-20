@@ -1,6 +1,6 @@
 'use client'
 import { DIFFICULTIES } from '@/lib/games/doodle-duel/bot'
-import { FOCUS, PANEL, ProgressBar, TEXT_2 } from './ui'
+import { FOCUS, PANEL, ProgressBar, TAP, TEXT_2 } from './ui'
 import { RANK_LOSS, RankResult, RankState, RankedMode, rankProgress, suggestedDifficulty, winPoints } from '@/lib/games/doodle-duel/rank'
 
 interface Props {
@@ -54,7 +54,7 @@ export function RankCard({ rank, mode, onPickSuggested }: Props) {
         {mode !== sug && (
           <button
             onClick={() => onPickSuggested(sug)}
-            className={`min-h-[44px] rounded-full border border-accent/50 px-3 py-1 font-semibold text-accent-soft hover:bg-accent/15 ${FOCUS}`}
+            className={`min-h-[44px] rounded-full border border-accent/50 px-3 py-1 font-semibold text-accent-soft hover:bg-accent/15 ${FOCUS} ${TAP}`}
           >
             Hợp hạng: {sugBot.avatar} {sugBot.label}
           </button>

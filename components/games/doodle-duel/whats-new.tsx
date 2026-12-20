@@ -1,7 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { LATEST_RELEASE, releasePage, unseenCount } from '@/lib/games/doodle-duel/changelog'
-import { FOCUS, Pill, ProgressBar, ROW, TEXT_2, TEXT_3 } from './ui'
+import { FOCUS, Pill, ProgressBar, ROW, TAP, TEXT_2, TEXT_3 } from './ui'
 
 const PREFS_KEY = 'doodle-duel-whats-new'
 const PER_PAGE = 2
@@ -64,7 +64,7 @@ export function WhatsNew() {
         role="switch"
         aria-checked={prefs.show}
         onClick={() => save({ show: !prefs.show, seen: prefs.show ? prefs.seen : LATEST_RELEASE })}
-        className={`flex min-h-[52px] w-full items-center gap-2 rounded-2xl px-3.5 py-2.5 text-left ${FOCUS}`}
+        className={`flex min-h-[52px] w-full items-center gap-2 rounded-2xl px-3.5 py-2.5 text-left ${FOCUS} ${TAP}`}
       >
         <span aria-hidden className="text-lg leading-none">
           📰
@@ -117,7 +117,7 @@ export function WhatsNew() {
                       onClick={() => setExpanded((e) => (open ? e.filter((v) => v !== n.version) : [...e, n.version]))}
                       aria-expanded={open}
                       aria-controls={`dd-note-${n.version}`}
-                      className={`-mb-2 min-h-[44px] rounded-lg px-1 text-[11px] font-semibold text-accent-soft ${FOCUS}`}
+                      className={`-mb-2 min-h-[44px] rounded-lg px-1 text-[11px] font-semibold text-accent-soft ${FOCUS} ${TAP}`}
                     >
                       {open ? 'Thu gọn ▲' : 'Đọc hết ▼'}
                     </button>
@@ -131,13 +131,13 @@ export function WhatsNew() {
               <button
                 onClick={() => go(p - 1)}
                 disabled={p === 0}
-                className={`min-h-[44px] whitespace-nowrap rounded-xl border border-border px-3 text-xs font-semibold text-fg transition hover:border-accent/40 disabled:opacity-30 disabled:hover:border-border ${FOCUS}`}
+                className={`min-h-[44px] whitespace-nowrap rounded-xl border border-border px-3 text-xs font-semibold text-fg transition hover:border-accent/40 disabled:opacity-30 disabled:hover:border-border ${FOCUS} ${TAP}`}
               >
                 ← Mới hơn
               </button>
               <div className="flex min-w-0 flex-col items-center gap-1">
                 {p > 0 ? (
-                  <button onClick={() => go(0)} aria-label="Về trang mới nhất" className={`min-h-[28px] rounded-lg px-1.5 font-mono text-[11px] font-semibold text-fg ${FOCUS}`}>
+                  <button onClick={() => go(0)} aria-label="Về trang mới nhất" className={`min-h-[28px] rounded-lg px-1.5 font-mono text-[11px] font-semibold text-fg ${FOCUS} ${TAP}`}>
                     {p + 1}/{pages} <span className="text-accent-soft">⤒</span>
                   </button>
                 ) : (
@@ -150,7 +150,7 @@ export function WhatsNew() {
               <button
                 onClick={() => go(p + 1)}
                 disabled={p >= pages - 1}
-                className={`min-h-[44px] whitespace-nowrap rounded-xl border border-border px-3 text-xs font-semibold text-fg transition hover:border-accent/40 disabled:opacity-30 disabled:hover:border-border ${FOCUS}`}
+                className={`min-h-[44px] whitespace-nowrap rounded-xl border border-border px-3 text-xs font-semibold text-fg transition hover:border-accent/40 disabled:opacity-30 disabled:hover:border-border ${FOCUS} ${TAP}`}
               >
                 Cũ hơn →
               </button>

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Profile } from '@/lib/games/doodle-duel/achievements'
 import { PlayerCard, buildPlayerCard } from '@/lib/games/doodle-duel/player-card'
 import { RankState } from '@/lib/games/doodle-duel/rank'
-import { FOCUS } from './ui'
+import { BACKDROP_IN, FOCUS, SHEET_IN, TAP } from './ui'
 
 const W = 1080
 const H = 1350
@@ -152,24 +152,24 @@ export function PlayerCardButton({ profile, rank, onStats }: { profile: Profile;
           type="button"
           onClick={onStats}
           aria-haspopup="dialog"
-          className={`mt-2 min-h-[48px] w-full rounded-2xl border border-accent/50 bg-accent/10 py-2.5 text-[13px] font-semibold text-accent-soft transition hover:bg-accent/20 ${FOCUS}`}
+          className={`mt-2 min-h-[48px] w-full rounded-2xl border border-accent/50 bg-accent/10 py-2.5 text-[13px] font-semibold text-accent-soft transition hover:bg-accent/20 ${FOCUS} ${TAP}`}
         >
           📊 Thống kê của bạn
         </button>
       )}
       <button
         onClick={() => open(name)}
-        className={`mt-2 min-h-[48px] w-full rounded-2xl border border-accent/50 bg-accent/10 py-2.5 text-[13px] font-semibold text-accent-soft transition hover:bg-accent/20 ${FOCUS}`}
+        className={`mt-2 min-h-[48px] w-full rounded-2xl border border-accent/50 bg-accent/10 py-2.5 text-[13px] font-semibold text-accent-soft transition hover:bg-accent/20 ${FOCUS} ${TAP}`}
       >
         📸 Tạo thẻ chiến binh để khoe
       </button>
       {img && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm" onClick={() => setImg(null)}>
+        <div className={`fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm ${BACKDROP_IN}`} onClick={() => setImg(null)}>
           <div
             role="dialog"
             aria-modal="true"
             aria-label="Thẻ chiến binh"
-            className="max-h-full w-full max-w-sm overflow-y-auto rounded-3xl border border-border bg-surface p-4"
+            className={`max-h-full w-full max-w-sm overflow-y-auto rounded-3xl border border-border bg-surface p-4 ${SHEET_IN}`}
             onClick={(e) => e.stopPropagation()}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -187,10 +187,10 @@ export function PlayerCardButton({ profile, rank, onStats }: { profile: Profile;
               />
             </label>
             <div className="mt-3 grid grid-cols-2 gap-2">
-              <button onClick={() => setImg(null)} className={`min-h-[44px] rounded-xl border border-border py-2.5 text-sm font-semibold text-fg/80 ${FOCUS}`}>
+              <button onClick={() => setImg(null)} className={`min-h-[44px] rounded-xl border border-border py-2.5 text-sm font-semibold text-fg/80 ${FOCUS} ${TAP}`}>
                 Đóng
               </button>
-              <button onClick={share} className={`min-h-[44px] rounded-xl bg-accent py-2.5 text-sm font-bold text-white ${FOCUS}`}>
+              <button onClick={share} className={`min-h-[44px] rounded-xl bg-accent py-2.5 text-sm font-bold text-white ${FOCUS} ${TAP}`}>
                 Chia sẻ / Tải về
               </button>
             </div>

@@ -65,6 +65,9 @@ import {
   winRateLabel,
 } from '@/lib/games/doodle-duel/lobby-nav'
 import { QuickSection, QuickSetupSheet } from '@/components/games/doodle-duel/quick-setup-sheet'
+import { TAP } from '@/components/games/doodle-duel/ui'
+import { UI_SFX_AREA, useLobbySfx } from '@/components/games/doodle-duel/use-ui-sfx'
+import { setHapticsEnabled } from '@/lib/games/doodle-duel/haptics'
 import { WEAPONS } from '@/lib/games/doodle-duel/weapons'
 import type { QuickSettings } from '@/lib/games/doodle-duel/quick-settings'
 
@@ -134,8 +137,8 @@ const DEFAULTS: LobbySettings = {
 /** Jump-bar targets: clear the sticky header + chip bar, no focus ring when focused by a jump. */
 const ANCHOR = 'scroll-mt-32 outline-none'
 
-/** Keyboard focus ring shared by every lobby control. */
-const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background'
+/** Keyboard focus ring + press feedback shared by every lobby control. */
+const FOCUS = `focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background ${TAP}`
 
 /** Picked / idle look of the big selectable lobby cards. */
 const CARD_ON = 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]'
@@ -237,6 +240,10 @@ export default function DoodleDuelPage() {
     setMuted(!s.sound)
     setSfxVolume(parseSfxVolume(s.sfxVolume))
   }, [s.sound, s.sfxVolume])
+
+  // Lobby taps: tick / toggle / whoosh / bonk (+ a tiny Rung buzz on the ones that matter).
+  useLobbySfx()
+  useEffect(() => setHapticsEnabled(s.haptics !== false), [s.haptics])
 
   const update = (patch: Partial<LobbySettings>) => {
     setS((prev) => {
@@ -938,7 +945,7 @@ export default function DoodleDuelPage() {
   return (
     <ToolShell name="Doodle Duel" icon="🪄" description="Vẽ Là Chiến — đấu phép góc nhìn thứ nhất bằng tay thật">
       {/* Bottom padding = the fixed start bar's measured height (it already includes the iPhone home indicator) + air. */}
-      <div className="space-y-6" style={{ paddingBottom: `calc(${startBarH}px + 1.5rem)` }}>
+      <div {...UI_SFX_AREA} className="space-y-6" style={{ paddingBottom: `calc(${startBarH}px + 1.5rem)` }}>
         <LobbyJumpBar onJump={jumpTo} />
 
         {returning ? (
@@ -1578,6 +1585,7 @@ export default function DoodleDuelPage() {
       {/* Start */}
       <div
         ref={startBarRef}
+        {...UI_SFX_AREA}
         className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/90 px-3 pt-2 backdrop-blur-md"
         style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
       >

@@ -1,6 +1,6 @@
 'use client'
 import { FUSIONS, WEAPONS, getWeapon } from '@/lib/games/doodle-duel/weapons'
-import { FOCUS, PANEL, PanelHeader, TEXT_2 } from './ui'
+import { FOCUS, PANEL, PanelHeader, TAP, TEXT_2 } from './ui'
 
 export const PRACTICE_DECK_MAX = 8
 
@@ -9,7 +9,7 @@ interface Props {
   onChange: (deck: string[]) => void
 }
 
-const CHIP = `min-h-[44px] rounded-full border px-3 py-1 text-[11px] transition ${FOCUS}`
+const CHIP = `min-h-[44px] rounded-full border px-3 py-1 text-[11px] transition ${FOCUS} ${TAP}`
 
 /** Luyện tập: pick which weapons you're dealt (or a fusion recipe to try). */
 export function PracticeDeck({ deck, onChange }: Props) {
@@ -63,7 +63,7 @@ export function PracticeDeck({ deck, onChange }: Props) {
               disabled={blocked}
               aria-pressed={on}
               aria-label={`${w.name}${on ? ' (đã chọn)' : ''}`}
-              className={`relative flex min-h-[52px] flex-col items-center justify-center rounded-lg border px-0.5 py-1 transition-all ${FOCUS} ${
+              className={`relative flex min-h-[52px] flex-col items-center justify-center rounded-lg border px-0.5 py-1 transition-all ${FOCUS} ${TAP} ${
                 on ? 'border-accent bg-accent/20' : 'border-border bg-background/60 hover:border-accent/40'
               } ${blocked ? 'cursor-not-allowed opacity-35' : ''}`}
             >

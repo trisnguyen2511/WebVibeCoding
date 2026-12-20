@@ -3,6 +3,8 @@ import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import type { BattleMode } from '@/components/games/doodle-duel/battle'
 import { ARENAS, ArenaChoice } from '@/lib/games/doodle-duel/arenas'
+import { BACKDROP_IN, SHEET_IN, TAP } from './ui'
+import { UI_SFX_AREA, useSheetSfx } from './use-ui-sfx'
 
 export type QuickSection = 'opponent' | 'arena' | 'input'
 
@@ -50,6 +52,7 @@ export function QuickSetupSheet({
   const panelRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef(onClose)
   closeRef.current = onClose
+  useSheetSfx()
 
   // Lock the page behind, focus the requested group, close on Escape, keep Tab inside.
   useEffect(() => {
@@ -90,14 +93,14 @@ export function QuickSetupSheet({
 
   // Portalled to <body> so it sits above the page header's stacking context too.
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center">
-      <button type="button" aria-label="Đóng thiết lập nhanh" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" />
+    <div {...UI_SFX_AREA} className="fixed inset-0 z-50 flex items-end justify-center">
+      <button type="button" aria-label="Đóng thiết lập nhanh" tabIndex={-1} onClick={onClose} className={`absolute inset-0 bg-black/60 backdrop-blur-[2px] ${BACKDROP_IN}`} />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="dd-quick-title"
-        className="relative max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-b-0 border-border bg-surface px-4 pt-2 shadow-[0_-10px_40px_rgba(0,0,0,0.45)]"
+        className={`relative max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-b-0 border-border bg-surface px-4 pt-2 shadow-[0_-10px_40px_rgba(0,0,0,0.45)] ${SHEET_IN}`}
         style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
       >
         <div aria-hidden className="mx-auto mb-2 h-1 w-10 rounded-full bg-border" />
@@ -109,7 +112,7 @@ export function QuickSetupSheet({
             type="button"
             onClick={onClose}
             aria-label="Đóng"
-            className={`flex h-11 w-11 items-center justify-center rounded-full border border-border text-muted transition hover:text-fg ${FOCUS}`}
+            className={`flex h-11 w-11 items-center justify-center rounded-full border border-border text-muted transition hover:text-fg ${FOCUS} ${TAP}`}
           >
             ✕
           </button>
@@ -130,7 +133,7 @@ export function QuickSetupSheet({
                   aria-pressed={on}
                   aria-label={`${m.name} — ${m.label}`}
                   onClick={() => onMode(m.id)}
-                  className={`flex min-h-[64px] flex-col items-center justify-center rounded-xl border px-0.5 py-1.5 transition ${FOCUS} ${
+                  className={`flex min-h-[64px] flex-col items-center justify-center rounded-xl border px-0.5 py-1.5 transition ${FOCUS} ${TAP} ${
                     on ? 'border-accent bg-accent/15' : 'border-border hover:border-accent/40'
                   }`}
                 >
@@ -157,7 +160,7 @@ export function QuickSetupSheet({
                   type="button"
                   aria-pressed={on}
                   onClick={() => onArena(a.id)}
-                  className={`flex flex-col overflow-hidden rounded-xl border text-left transition ${FOCUS} ${on ? 'border-accent' : 'border-border hover:border-accent/40'}`}
+                  className={`flex flex-col overflow-hidden rounded-xl border text-left transition ${FOCUS} ${TAP} ${on ? 'border-accent' : 'border-border hover:border-accent/40'}`}
                 >
                   <span aria-hidden className="flex h-7 items-end px-2 pb-0.5 text-base" style={{ background: `linear-gradient(180deg, ${a.sky.top}, ${a.sky.mid} 55%, ${a.sky.low})` }}>
                     {a.emoji}
@@ -187,7 +190,7 @@ export function QuickSetupSheet({
                   type="button"
                   aria-pressed={on}
                   onClick={() => onInput(o.id)}
-                  className={`min-h-[52px] rounded-xl border px-3 py-1.5 text-left transition ${FOCUS} ${on ? 'border-accent bg-accent/15' : 'border-border hover:border-accent/40'}`}
+                  className={`min-h-[52px] rounded-xl border px-3 py-1.5 text-left transition ${FOCUS} ${TAP} ${on ? 'border-accent bg-accent/15' : 'border-border hover:border-accent/40'}`}
                 >
                   <span className="block text-xs font-semibold text-fg">{o.label}</span>
                   <span className="block text-[10px] text-muted">{o.hint}</span>
@@ -200,7 +203,7 @@ export function QuickSetupSheet({
         <button
           type="button"
           onClick={onClose}
-          className={`mt-4 min-h-[48px] w-full rounded-2xl bg-accent font-display text-sm font-bold text-white transition active:scale-[0.98] motion-reduce:active:scale-100 ${FOCUS}`}
+          className={`mt-4 min-h-[48px] w-full rounded-2xl bg-accent font-display text-sm font-bold text-white transition active:scale-[0.98] motion-reduce:active:scale-100 ${FOCUS} ${TAP}`}
         >
           Xong
         </button>

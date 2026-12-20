@@ -46,6 +46,7 @@ export function WeaponSoundButton({ weaponId, name, enabled }: { weaponId: strin
 
   return (
     <button
+      data-sfx="none"
       type="button"
       onClick={play}
       disabled={!enabled}

@@ -359,6 +359,34 @@ export const UI_CUES: Record<UiCue, Sound> = {
   whoosh: join(whoosh(1, 0.22, 0.18), n('sine', 520, 0.2, 0.05, { to: 180 })),
 }
 
+// ── Lobby / menu cues ─────────────────────────────────────────────
+// Tiny, quiet sounds for taps in the menus (never loud enough to duck music).
+// Static arrays: playSound dedupes repeats by object identity.
+
+export type LobbyCue = 'tick' | 'toggleOn' | 'toggleOff' | 'open' | 'close' | 'equip' | 'claim' | 'error'
+
+export const LOBBY_CUES: Record<LobbyCue, Sound> = {
+  // Chip / tab select: a soft woodblock tick.
+  tick: join(n('sine', 1320, 0.04, 0.12, { to: 1100 }), n('noise', 5200, 0.015, 0.05, { q: 4 })),
+  // Switch on: two quick rising blips.
+  toggleOn: join(n('triangle', 660, 0.05, 0.14, { to: 760 }), n('triangle', 990, 0.07, 0.12, { at: 0.045 })),
+  // Switch off: the same blips, falling.
+  toggleOff: join(n('triangle', 880, 0.05, 0.13, { to: 760 }), n('triangle', 520, 0.08, 0.12, { at: 0.045, to: 470 })),
+  // Sheet slides up: a short airy whoosh rising, with a faint glint.
+  open: join(n('noise', 600, 0.16, 0.1, { to: 2600, q: 1.2 }), n('sine', 740, 0.12, 0.05, { to: 1100, at: 0.03 })),
+  // Sheet goes away: the whoosh falling.
+  close: join(n('noise', 2200, 0.14, 0.09, { to: 520, q: 1.2 }), n('sine', 900, 0.1, 0.04, { to: 560 })),
+  // Glove equipped: a little sparkle run.
+  equip: join(
+    [1318.5, 1568, 2093].map((f, i) => n('triangle', f, 0.12, 0.1, { at: i * 0.05 })),
+    n('noise', 7200, 0.08, 0.04, { filter: 'highpass', at: 0.1 })
+  ),
+  // Reward claimed: a bright two-note chime (major third) with a soft ring.
+  claim: join(n('sine', E5, 0.18, 0.14), n('sine', G5 * 1.25, 0.3, 0.13, { at: 0.09 }), n('triangle', C6 * 2, 0.22, 0.04, { at: 0.12 })),
+  // Disabled tap: a dull, low "bonk".
+  error: join(n('triangle', 180, 0.12, 0.2, { to: 120 }), n('sine', 120, 0.1, 0.12, { to: 90 }), n('noise', 500, 0.04, 0.06, { filter: 'lowpass' })),
+}
+
 // ── Music ducking ──────────────────────────────────────────────────
 
 /** Music level while ducked (0.6 = 40% quieter), how long, and what's "big". */

@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 83,
+    date: '2026-12-20',
+    title: '🔔 Sảnh có âm thanh & cảm giác bấm',
+    emoji: '🔔',
+    items: [
+      'Bấm nút, chọn thẻ nghe "tách" nhẹ; bật/tắt công tắc có tiếng lên/xuống; mở/đóng bảng có tiếng vút; đeo găng có tiếng lấp lánh; bấm nút bị khoá kêu "bộp" (theo âm lượng và tắt tiếng của bạn).',
+      'Nút và thẻ lún nhẹ khi bấm, bảng trượt lên mượt mà (tắt hiệu ứng nếu bạn chọn giảm chuyển động).',
+      'Rung rất nhẹ khi bật/tắt, đeo găng, mở bảng (theo công tắc Rung).',
+    ],
+  },
+  {
     version: 82,
     date: '2026-12-20',
     title: '📊 Bảng thống kê của bạn',
