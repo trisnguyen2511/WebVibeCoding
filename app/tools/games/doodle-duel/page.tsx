@@ -2,7 +2,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { ToolShell } from '@/components/tool-shell'
-import { GlyphPreview } from '@/components/games/doodle-duel/glyph-preview'
 import { WhatsNew } from '@/components/games/doodle-duel/whats-new'
 import { AchievementBoard } from '@/components/games/doodle-duel/achievement-board'
 import { PlayerCardButton } from '@/components/games/doodle-duel/player-card'
@@ -46,7 +45,8 @@ import { DEFAULT_GLOVE, GLOVES, GloveId, getGlove, isGloveId } from '@/lib/games
 import { HAZARDS, HAZARD_IDS } from '@/lib/games/doodle-duel/hazards'
 import { playWeapon, setMuted, setSfxVolume, sfx } from '@/lib/games/doodle-duel/sfx'
 import { parseSfxVolume, volumeLabel } from '@/lib/games/doodle-duel/sound-preview'
-import { WeaponSoundButton } from '@/components/games/doodle-duel/weapon-sound-button'
+import { Codex } from '@/components/games/doodle-duel/codex'
+import type { GlyphId } from '@/lib/games/doodle-duel/glyphs'
 import { CollapseHeader, LobbyJumpBar } from '@/components/games/doodle-duel/lobby-nav'
 import {
   COLLAPSE_KEY,
@@ -63,7 +63,7 @@ import {
   winRateLabel,
 } from '@/lib/games/doodle-duel/lobby-nav'
 import { QuickSection, QuickSetupSheet } from '@/components/games/doodle-duel/quick-setup-sheet'
-import { CATEGORY_LABEL, FUSIONS, USE_LABEL, WEAPONS, Weapon, WeaponCategory, getWeapon } from '@/lib/games/doodle-duel/weapons'
+import { WEAPONS } from '@/lib/games/doodle-duel/weapons'
 
 // three.js + camera + MediaPipe only exist client-side.
 const Battle = dynamic(() => import('@/components/games/doodle-duel/battle').then((m) => m.Battle), { ssr: false })
@@ -162,34 +162,6 @@ interface Prepared {
 
 interface DeviceOrientationEventiOS {
   requestPermission?: () => Promise<'granted' | 'denied'>
-}
-
-const CATEGORY_ORDER: WeaponCategory[] = ['attack', 'defense', 'support', 'summon']
-
-function weaponStat(w: Weapon): string | null {
-  if (w.projectile?.split) return `nổ ${w.projectile.split.count} tia × ${w.projectile.split.damage} dmg`
-  if (w.projectile?.returns) return `${w.projectile.damage} dmg · trượt thì bay về`
-  if (w.shield?.autoReflect) return 'tự phản đòn · 1 lần'
-  if (w.shield?.catch) return 'hút dính đồ ném · ném trả'
-  if (w.projectile?.bounces) return `${w.projectile.damage} dmg · nảy khỏi khiên ${w.projectile.bounces} lần`
-  if (w.projectile?.pierce) return `${w.projectile.damage} dmg · xuyên khiên`
-  if (w.projectile?.onHit?.id === 'soaked') return `${w.projectile.damage} dmg · ướt sũng`
-  if (w.projectile?.onHit?.id === 'chill') return `${w.projectile.damage} dmg · lạnh cóng`
-  if (w.projectile?.onHit?.id === 'stun') return `${w.projectile.damage} dmg · choáng ${(w.projectile.onHit.durationMs / 1000).toFixed(1)}s`
-  if (w.shield?.chillOnBlock) return `${w.shield.charges} lần đỡ · đóng băng kẻ đánh`
-  if (w.shield?.healOnBlock) return `${w.shield.charges} lần đỡ · +${w.shield.healOnBlock} mỗi lần`
-  if (w.creature?.guardHeal) return `+${w.creature.guardHeal} máu / ${w.creature.fireEveryMs / 1000}s · ${w.creature.lifeMs / 1000}s`
-  if (w.lucky) return 'hên xui: Hợp Thể / +máu / nhanh tay'
-  if (w.cleanse) return `+${w.heal ?? 0} · giải hiệu ứng xấu`
-  if (w.heal && w.status?.id === 'spicy') return `+${w.heal} · đánh +30%`
-  if (w.heal && w.status?.id === 'regen') return `+${w.heal} rồi hồi dần`
-  if (w.projectile) return `${w.projectile.damage} dmg${w.ammo ? ` × ${w.ammo}` : ''}`
-  if (w.ground) return `${w.ground.damage} dmg · sóng đất`
-  if (w.beamDps) return `${w.beamDps} dmg/s`
-  if (w.shield) return `${w.shield.charges} lần đỡ${w.shield.reflect ? ' · phản đòn' : ''}`
-  if (w.heal) return `+${w.heal} máu`
-  if (w.creature) return `${w.creature.hp} máu · bắn mỗi ${(w.creature.fireEveryMs / 1000).toFixed(1)}s`
-  return null
 }
 
 export default function DoodleDuelPage() {
@@ -719,6 +691,7 @@ export default function DoodleDuelPage() {
 
   // ── Luyện Vẽ ──
   const [trainerOpen, setTrainerOpen] = useState(false)
+  const [trainerGlyph, setTrainerGlyph] = useState<GlyphId | undefined>(undefined)
 
   // ── Đấu Trùm ──
   const [bossPick, setBossPick] = useState<BossId | null>(null)
@@ -881,7 +854,13 @@ export default function DoodleDuelPage() {
   if (trainerOpen) {
     return (
       <ToolShell name="Doodle Duel" icon="🪄" description="Luyện Vẽ">
-        <GlyphTrainer onExit={() => setTrainerOpen(false)} />
+        <GlyphTrainer
+          initialGlyph={trainerGlyph}
+          onExit={() => {
+            setTrainerOpen(false)
+            setTrainerGlyph(undefined)
+          }}
+        />
       </ToolShell>
     )
   }
@@ -1565,108 +1544,25 @@ export default function DoodleDuelPage() {
           </ol>
         </section>
 
-        {/* Arsenal */}
-        <section id={sectionAnchor('codex')} tabIndex={-1} className={ANCHOR}>
-          <CollapseHeader
-            open={openLists.codex}
-            onToggle={() => setListOpen('codex', !openLists.codex)}
-            controls="dd-codex-list"
-            title={`📖 Kho vũ khí · ${WEAPONS.length} món`}
-            summary={
-              <>
-                <span className="font-mono text-accent-soft">
-                  đã vẽ {WEAPONS.filter((w) => (profile.weapons[w.id] ?? 0) > 0).length}/{WEAPONS.length}
-                </span>{' '}
-                · cách vẽ, chỉ số & 🔊 nghe tiếng từng món
-              </>
-            }
-          />
-          {openLists.codex && (
-          <div id="dd-codex-list" className="mt-2">
-          <p className="mb-2 text-[11px] text-muted">Món nào chưa vẽ lần nào sẽ mờ đi — vẽ đủ hết để mở thành tựu 🧰 Nhà Sưu Tầm. Bấm 🔊 Nghe để nghe tiếng riêng của từng món: niệm → phóng → trúng đích.</p>
-          {CATEGORY_ORDER.map((cat) => (
-            <div key={cat} className="mb-3">
-              <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">{CATEGORY_LABEL[cat]}</div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                {WEAPONS.filter((w) => w.category === cat).map((w) => {
-                  const used = profile.weapons[w.id] ?? 0
-                  return (
-                  <div key={w.id} className={`relative flex items-center gap-2 rounded-xl border border-border bg-surface p-2 ${used ? '' : 'opacity-50'}`}>
-                    <span className="absolute right-1.5 top-1 font-mono text-[9px] text-muted">{used ? `×${used}` : 'chưa vẽ'}</span>
-                    <div className="relative shrink-0 rounded-lg bg-background p-0.5">
-                      <GlyphPreview glyph={w.glyph} className="h-10 w-10" />
-                    </div>
-                    <div className="min-w-0">
-                      <div className="truncate pr-6 text-xs font-semibold text-fg">
-                        {w.emoji} {w.name}
-                      </div>
-                      <div className="text-[10px] leading-tight text-muted">{w.howTo}</div>
-                      <div className="mt-0.5 font-mono text-[10px] text-accent-soft">
-                        {USE_LABEL[w.use]}
-                        {weaponStat(w) ? ` · ${weaponStat(w)}` : ''}
-                      </div>
-                      <WeaponSoundButton weaponId={w.id} name={w.name} enabled={s.sound} />
-                    </div>
-                  </div>
-                  )
-                })}
-              </div>
-            </div>
-          ))}
-          </div>
-          )}
-        </section>
-
-        {/* Hợp Thể recipes */}
-        <section>
-          <CollapseHeader
-            open={openLists.fusions}
-            onToggle={() => setListOpen('fusions', !openLists.fusions)}
-            controls="dd-fusions-list"
-            title={`⚗️ Hợp Thể · ${FUSIONS.length} công thức`}
-            summary={
-              <>
-                <span className="font-mono text-accent-soft">
-                  đã mở {FUSIONS.filter((w) => (profile.weapons[w.id] ?? 0) > 0).length}/{FUSIONS.length}
-                </span>{' '}
-                · ghép hai món thành một món mạnh hơn
-              </>
-            }
-          />
-          {openLists.fusions && (
-          <div id="dd-fusions-list" className="mt-2">
-          <p className="mb-2 text-[11px] text-muted">Đang cầm một món, vẽ thêm lá bài “bạn đôi” của nó → hai món nhập làm một, mạnh hơn hẳn. Lá bài nào hợp được sẽ có nhãn ⚗️.</p>
-          <div className="grid gap-2 sm:grid-cols-2">
-            {FUSIONS.map((w) => {
-              const [a, b] = w.fusion.map(getWeapon)
-              const used = profile.weapons[w.id] ?? 0
-              return (
-                <div key={w.id} className={`relative flex items-center gap-2 rounded-xl border bg-surface p-2 ${used ? 'border-accent/40' : 'border-dashed border-border'}`}>
-                  <span className="absolute right-1.5 top-1 font-mono text-[9px] text-muted">{used ? `×${used}` : 'chưa mở'}</span>
-                  <span className="shrink-0 rounded-lg bg-background px-1.5 py-1 text-base" title={`${a.name} + ${b.name}`}>
-                    {a.emoji}<span className="mx-0.5 text-[10px] text-muted">+</span>{b.emoji}
-                  </span>
-                  <span className="text-muted">→</span>
-                  <div className="min-w-0">
-                    <div className="truncate pr-9 text-xs font-semibold text-fg">{used ? `${w.emoji} ${w.name}` : '❓ ???'}</div>
-                    <div className="text-[10px] leading-tight text-muted">
-                      {used ? w.howTo : `Cầm ${a.name}, vẽ thêm ${b.name} (hoặc ngược lại) để khám phá.`}
-                    </div>
-                    {used > 0 && (
-                      <div className="mt-0.5 font-mono text-[10px] text-accent-soft">
-                        {USE_LABEL[w.use]}
-                        {weaponStat(w) ? ` · ${weaponStat(w)}` : ''}
-                      </div>
-                    )}
-                    {used > 0 && <WeaponSoundButton weaponId={w.id} name={w.name} enabled={s.sound} />}
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-          </div>
-          )}
-        </section>
+        {/* Kho đồ: every card + Hợp Thể, searchable, with a detail sheet per item */}
+        <Codex
+          id={sectionAnchor('codex')}
+          className={ANCHOR}
+          open={openLists.codex}
+          onToggle={() => setListOpen('codex', !openLists.codex)}
+          usage={profile.weapons}
+          sound={s.sound}
+          practiceDeck={s.practiceDeck}
+          onPracticeDeck={(practiceDeck) => {
+            pickMode('practice')
+            update({ practiceDeck })
+          }}
+          onTrain={(glyph) => {
+            setTrainerGlyph(glyph)
+            setTrainerOpen(true)
+            window.scrollTo({ top: 0 })
+          }}
+        />
 
         {/* Hazards */}
         <section>
