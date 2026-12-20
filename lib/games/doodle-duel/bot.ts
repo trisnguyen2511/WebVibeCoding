@@ -67,6 +67,12 @@ export interface DifficultySpec {
    * just before it lands — a perfect block (DUEL_CONFIG.shield.perfectWindowMs).
    */
   readWindUp: number
+  /**
+   * Patience: chance (once per attack) to keep a held attack while your shield is up and
+   * release it just after the shield fades (only defensive items time out). The wind-up ring
+   * fills slowly the whole time, so you can see it coming.
+   */
+  waitOutShield: number
   /** Radius (m) of random aim error on throws/shots. */
   aimError: number
   /**
@@ -112,7 +118,7 @@ export type QuipMoment = 'start' | 'hurt' | 'low' | 'win' | 'lose' | 'perfect'
 export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   easy: {
     label: 'Dễ', botName: 'Lười Biếng', look: 'sloth', avatar: '🦥',
-    thinkMs: [2800, 4200], misdraw: 0.25, react: 0.3, reactDelayMs: 650, readWindUp: 0.1, aimError: 0.85, windUpMs: [800, 1100],
+    thinkMs: [2800, 4200], misdraw: 0.25, react: 0.3, reactDelayMs: 650, readWindUp: 0.1, waitOutShield: 0, aimError: 0.85, windUpMs: [800, 1100],
     shieldError: 0.35, handSpeed: 1.6, dodge: 0.1, strafeSpeed: 0.7, quality: [0.3, 0.7], maxHp: 100, fuse: 0.1, gift: 0.2,
     style: {
       title: 'Ăn no rồi tính', use: { throw: 1.4 }, eatBelow: 0.7, idleShield: 0.55, prefersReflect: false,
@@ -128,7 +134,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   },
   normal: {
     label: 'Thường', botName: 'Rô-bốt Cục Súc', look: 'robot', avatar: '🤖',
-    thinkMs: [2500, 3600], misdraw: 0.14, react: 0.55, reactDelayMs: 450, readWindUp: 0.25, aimError: 0.6, windUpMs: [650, 900],
+    thinkMs: [2500, 3600], misdraw: 0.14, react: 0.55, reactDelayMs: 450, readWindUp: 0.25, waitOutShield: 0.1, aimError: 0.6, windUpMs: [650, 900],
     shieldError: 0.22, handSpeed: 2.4, dodge: 0.25, strafeSpeed: 1.1, quality: [0.45, 0.85], maxHp: 100, fuse: 0.35, gift: 0.45,
     style: {
       title: 'Xả đạn liên tục', use: { gun: 3, bow: 1.6, throw: 1.2 }, eatBelow: 0.45, idleShield: 0.25, prefersReflect: false,
@@ -144,7 +150,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   },
   hard: {
     label: 'Khó', botName: 'Trùm Khu Phố', look: 'boss', avatar: '👹',
-    thinkMs: [2100, 3000], misdraw: 0.1, react: 0.75, reactDelayMs: 300, readWindUp: 0.4, aimError: 0.4, windUpMs: [480, 700],
+    thinkMs: [2100, 3000], misdraw: 0.1, react: 0.75, reactDelayMs: 300, readWindUp: 0.4, waitOutShield: 0.3, aimError: 0.4, windUpMs: [480, 700],
     shieldError: 0.12, handSpeed: 3.4, dodge: 0.4, strafeSpeed: 1.3, quality: [0.6, 0.95], maxHp: 105, fuse: 0.7, gift: 0.6,
     style: {
       title: 'Đập búa, cào vuốt', use: { slam: 3, slash: 3 }, eatBelow: 0.4, idleShield: 0.4, prefersReflect: false,
@@ -160,7 +166,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   },
   nightmare: {
     label: 'Ác Mộng', botName: 'Ác Mộng Mùa Thi', look: 'skull', avatar: '💀',
-    thinkMs: [1400, 2100], misdraw: 0.03, react: 0.9, reactDelayMs: 180, readWindUp: 0.5, aimError: 0.2, windUpMs: [380, 520],
+    thinkMs: [1400, 2100], misdraw: 0.03, react: 0.9, reactDelayMs: 180, readWindUp: 0.5, waitOutShield: 0.4, aimError: 0.2, windUpMs: [380, 520],
     shieldError: 0.06, handSpeed: 4.5, dodge: 0.55, strafeSpeed: 1.8, quality: [0.75, 1], maxHp: 125, fuse: 0.9, gift: 0.7,
     style: {
       title: 'Triệu hồi & phản đòn', use: { summon: 3, beam: 2 }, eatBelow: 0.35, idleShield: 0.45, prefersReflect: true,
@@ -180,6 +186,19 @@ export const DIFFICULTY_ORDER: Difficulty[] = ['easy', 'normal', 'hard', 'nightm
 
 /** Even the nightmare bot winds up at least this long before an attack comes out. */
 export const MIN_WIND_UP_MS = 350
+
+/** A bot waits out your shield only if it fades within this long (ms); longer, it just attacks. */
+export const SHIELD_WAIT_MAX_MS = 4500
+/** …and releases this long after the shield is gone (ms). */
+export const SHIELD_WAIT_AFTER_MS: [number, number] = [150, 400]
+/** Attacks a shield can stop, so worth holding until it fades. */
+const WAITS_FOR_SHIELD: readonly UseMode[] = ['throw', 'bow', 'gun', 'slam', 'slash']
+
+/** When f's shield fades, or null if it holds no timed defensive item. */
+export function shieldFadeAt(f: Fighter): number | null {
+  if (!f.held || f.held.expiresAt === null) return null
+  return getWeapon(f.held.weaponId).shield ? f.held.expiresAt : null
+}
 
 /** A shield drawn in reaction (to a shot or a wind-up) is drawn this much faster than a normal pick. */
 export const REACT_THINK_FACTOR = 0.6
@@ -206,6 +225,8 @@ interface UsePlan {
   gift: boolean
   /** Shield: when to give up holding it with nothing coming. */
   giveUpAt: number
+  /** Holding the attack until the target's shield fades. */
+  waitShield: boolean
 }
 
 const isOffense = (w: Weapon) => w.category === 'attack' || w.category === 'summon'
@@ -406,16 +427,29 @@ export class BotBrain {
       const g = state.gift
       const huntGift =
         !huntCreature && !!g && g.expiresAt - state.time > 1500 && (w.use === 'throw' || w.use === 'gun' || w.use === 'bow') && random(state) < this.spec.gift
+      let at = state.time + (w.use === 'shield' ? 0 : randomRange(state, this.spec.windUpMs[0], this.spec.windUpMs[1]))
+      // Patience: your shield will fade soon — keep the attack and throw just after it does.
+      const fade = shieldFadeAt(target)
+      const waitShield =
+        !huntCreature && !huntGift && WAITS_FOR_SHIELD.includes(w.use) && fade !== null && fade > at && fade - state.time <= SHIELD_WAIT_MAX_MS && random(state) < this.spec.waitOutShield
+      if (waitShield && fade !== null) at = fade + randomRange(state, SHIELD_WAIT_AFTER_MS[0], SHIELD_WAIT_AFTER_MS[1])
       this.use = {
         gift: huntGift,
-        at: state.time + (w.use === 'shield' ? 0 : randomRange(state, this.spec.windUpMs[0], this.spec.windUpMs[1])),
+        at,
         shots: 0,
         creatureTarget: huntCreature && enemyCreature ? enemyCreature.id : null,
         giveUpAt: state.time + randomRange(state, 2500, 4000),
+        waitShield,
       }
       this.announce(state, bot, w, state.time, this.use.at)
     }
     const plan = this.use
+    // Waiting out a shield that went early (its charges are used up): attack after a normal wind-up.
+    if (plan.waitShield && shieldFadeAt(target) === null) {
+      plan.waitShield = false
+      plan.at = Math.min(plan.at, state.time + this.spec.windUpMs[0])
+      this.announce(state, bot, w, state.time, plan.at)
+    }
     const aimPoint = (): Vec3 => {
       if (plan.gift && state.gift) return state.gift.pos
       const c = plan.creatureTarget !== null ? state.creatures.find((x) => x.id === plan.creatureTarget) : undefined

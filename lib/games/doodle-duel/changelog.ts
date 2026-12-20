@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 101,
+    date: '2026-12-20',
+    title: '🤖 Bot biết chờ khiên bạn hết giờ',
+    emoji: '🤖',
+    items: [
+      'Vì giờ chỉ khiên mới hết giờ, bot Thường/Khó/Ác Mộng đôi khi giữ đòn, chờ khiên của bạn tắt rồi mới ném (bot Dễ thì không). Vòng sạc trên tay bot đầy chậm suốt lúc chờ — bạn thấy trước để né hoặc giơ khiên mới.',
+      'Khiên của bạn vỡ sớm (hết lượt đỡ) thì bot đang chờ sẽ ra đòn ngay sau đó.',
+      'Đã chạy lại mô phỏng 100 trận/mức: đọc thế rồi giơ khiên vẫn lợi hơn chỉ lao vào đánh ở mức Khó (35% so với 26%).',
+    ],
+  },
+  {
     version: 100,
     date: '2026-12-20',
     title: '⏳ Đồ tấn công cầm tới khi dùng — chỉ khiên mới hết giờ',
