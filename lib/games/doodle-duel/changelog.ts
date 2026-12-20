@@ -12,6 +12,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 92,
+    date: '2026-12-20',
+    title: '✍️ Vẽ bùa nhận chuẩn hơn, vung tay ăn hơn',
+    emoji: '✍️',
+    items: [
+      'Vẽ đúng mà vẫn "hỏng" gần như không còn (1,2% → 0,2%); hình vẽ hơi nghiêng (tới ±24°), hơi to/hẹp, xoắn ốc vẽ ngược chiều đều được nhận.',
+      'Nhấc tay giữa chừng một chút không bị mất nét. Vẽ cẩn thận thường được ≥85%; điểm % chỉ phụ thuộc nét vẽ của bạn, không đổi theo các thẻ khác trên tay.',
+      'Vẽ bậy bạ giờ hầu như không ra chiêu (82% → 9%), và nếu lọt thì yếu hơn hẳn — vẽ cẩn thận luôn có lợi.',
+      'Hai thẻ giống nhau không còn "nhảy qua lại" giữa hai món.',
+      'Camera: ném bằng tay xoè mạnh bằng tay nắm; đập búa dễ nhận hơn mà hạ tay bình thường vẫn không bị tính là đập.',
+    ],
+  },
+  {
     version: 91,
     date: '2026-12-20',
     title: '🪟 Mọi bảng bật lên dùng chung một kiểu',

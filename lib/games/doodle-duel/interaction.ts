@@ -74,21 +74,23 @@ interface Hist {
   world: Vec3
 }
 
-const HISTORY_MS = 140
-/** Velocity for swings is measured over this short window, so the peak of a quick flick isn't averaged away. */
-const SWING_VELOCITY_MS = 90
-/** A swing's fastest moment still counts this long afterwards (you may open your hand a bit late). */
-const SWING_MEMORY_MS = 320
-/** A swing that ends by opening the hand still counts for this long after letting go. */
-const RELEASE_GRACE_MS = 220
+const HISTORY_MS = C.swing.historyMs
+const SWING_VELOCITY_MS = C.swing.velocityWindowMs
+const SWING_MEMORY_MS = C.swing.memoryMs
+const RELEASE_GRACE_MS = C.swing.releaseGraceMs
 /** A weapon can't be swung for this long after it appears (the gesture that summoned it isn't a swing). */
-export const ARM_DELAY_MS = 280
-/** Free swings (no grip, camera) must be this much faster, so moving your hand around doesn't throw. */
-const FREE_SWING_FACTOR = 1.25
+export const ARM_DELAY_MS = C.swing.armDelayMs
+const FREE_SWING_FACTOR = C.swing.freeSwingFactor
 
 interface SwingPeak {
-  /** Peak speed in the weapon's direction (screen heights or widths per second). */
+  /**
+   * Peak speed in the weapon's direction (screen heights or widths per second),
+   * divided by how much faster this kind of swing has to be (free swings) — only
+   * used to decide whether the swing counts.
+   */
   speed: number
+  /** The hand's real peak speed — what a throw's power is measured from. */
+  raw: number
   vx: number
   vy: number
   x: number
@@ -96,7 +98,7 @@ interface SwingPeak {
   t: number
 }
 
-const NO_PEAK: SwingPeak = { speed: 0, vx: 0, vy: 0, x: 0, y: 0, t: -1e9 }
+const NO_PEAK: SwingPeak = { speed: 0, raw: 0, vx: 0, vy: 0, x: 0, y: 0, t: -1e9 }
 
 /**
  * Distance from the camera to the hand, from its apparent depth. Held a bit
@@ -159,7 +161,7 @@ export class HandController {
     const need = gripped ? 1 : s.freeSwing ? FREE_SWING_FACTOR : Infinity
     if (s.t - this.peak.t > SWING_MEMORY_MS) this.peak = NO_PEAK
     if (s.t >= this.armedAt && Number.isFinite(need) && speed / need > this.peak.speed) {
-      this.peak = { speed: speed / need, vx, vy, x: s.x, y: s.y, t: s.t }
+      this.peak = { speed: speed / need, raw: speed, vx, vy, x: s.x, y: s.y, t: s.t }
     }
     return this.peak.speed > 0 ? this.peak : null
   }
@@ -246,7 +248,7 @@ export class HandController {
         const up = -rv.vy / cam.height
         const peak = this.trackSwing(s, up, rv.vx, rv.vy)
         const strong = peak && peak.speed >= C.throw.minFlickSpeed
-        const slowing = strong && peak && up < peak.speed * 0.6
+        const slowing = strong && peak && up < peak.raw * C.throw.releaseSlowdown
         if (strong && peak && (slowing || falling) && s.t >= this.armedAt) {
           this.fired = true
           const spec = weapon.projectile
@@ -256,7 +258,9 @@ export class HandController {
           const landX = peak.x + peak.vx * tParam
           const missPx = Math.max(-cam.width, Math.min(cam.width, landX - tgt.x))
           const missM = missPx * metresPerPixel(cam, Math.max(1, tgt.depth)) * (1 - C.throw.aimAssist)
-          const power = peak.speed / C.throw.idealFlickSpeed
+          // Power from the real hand speed: an open-hand (camera) swing has to be faster to
+          // count at all, but once it does it hits as hard as the same swing with a fist.
+          const power = peak.raw / C.throw.idealFlickSpeed
           let aimPoint = add(target, v3(missM, (Math.max(0.6, Math.min(1.5, power)) - 1) * C.throw.powerVerticalError, 0))
           // 🎁 Flicked closer to the gift than to the opponent: it goes for the gift.
           if (ctx.gift) {
