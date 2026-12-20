@@ -1,5 +1,7 @@
 // Synthesised sound effects (Web Audio) — no audio files to host.
 
+import { Sound, weaponFx } from './weapon-fx'
+
 let ctx: AudioContext | null = null
 let muted = false
 
@@ -53,6 +55,122 @@ function noise(dur: number, vol = 0.2, delay = 0) {
   src.buffer = buf
   src.connect(gain).connect(c.destination)
   src.start(t0)
+}
+
+let master: GainNode | null = null
+let sfxVolume = 1
+let voices = 0
+const lastPlayed = new Map<Sound, number>()
+
+/** 0..1 volume for sound effects (music has its own). */
+export function setSfxVolume(v: number) {
+  sfxVolume = Math.max(0, Math.min(1, v))
+  if (master) master.gain.value = sfxVolume
+}
+
+/** Every effect goes through one compressor so a big moment can't clip. */
+function bus(c: AudioContext): AudioNode {
+  if (!master) {
+    const comp = c.createDynamicsCompressor()
+    comp.threshold.value = -14
+    comp.ratio.value = 6
+    comp.attack.value = 0.003
+    comp.release.value = 0.15
+    master = c.createGain()
+    master.gain.value = sfxVolume
+    master.connect(comp).connect(c.destination)
+  }
+  return master
+}
+
+export interface PlayOpts {
+  /** -1 (left) .. 1 (right). */
+  pan?: number
+  /** Extra gain multiplier (e.g. 0.5 for the opponent's own sounds). */
+  vol?: number
+  /** Random ±5% pitch so repeats don't sound identical (default on). */
+  jitter?: boolean
+}
+
+/** Plays a recipe from weapon-fx.ts. Silently skips when muted or too many sounds are already playing. */
+export function playSound(sound: Sound, opts: PlayOpts = {}) {
+  const c = audio()
+  if (!c || !sound.length) return
+  const now = c.currentTime
+  // Same sound twice within 40 ms (a volley) → once.
+  if ((lastPlayed.get(sound) ?? -1) > now - 0.04) return
+  lastPlayed.set(sound, now)
+  if (voices > 40) return
+  const out = bus(c)
+  const p = opts.jitter === false ? 1 : 0.95 + Math.random() * 0.1
+  const gainMul = opts.vol ?? 1
+  let dest: AudioNode = out
+  if (opts.pan && typeof c.createStereoPanner === 'function') {
+    const pan = c.createStereoPanner()
+    pan.pan.value = Math.max(-1, Math.min(1, opts.pan))
+    pan.connect(out)
+    dest = pan
+  }
+  for (const nt of sound) {
+    const t0 = now + (nt.at ?? 0)
+    const end = t0 + nt.dur
+    const g = c.createGain()
+    g.gain.setValueAtTime(0.0001, t0)
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, nt.vol * gainMul), t0 + Math.min(0.012, nt.dur / 3))
+    g.gain.exponentialRampToValueAtTime(0.0001, end)
+    let src: AudioScheduledSourceNode
+    let head: AudioNode
+    if (nt.wave === 'noise') {
+      const b = c.createBufferSource()
+      b.buffer = noiseBuffer(c)
+      b.loop = true
+      src = b
+      const filt = c.createBiquadFilter()
+      filt.type = nt.filter ?? 'bandpass'
+      filt.Q.value = nt.q ?? 1
+      filt.frequency.setValueAtTime(nt.f * p, t0)
+      if (nt.to) filt.frequency.exponentialRampToValueAtTime(nt.to * p, end)
+      b.connect(filt)
+      head = filt
+    } else {
+      const o = c.createOscillator()
+      o.type = nt.wave
+      o.frequency.setValueAtTime(nt.f * p, t0)
+      if (nt.to) o.frequency.exponentialRampToValueAtTime(nt.to * p, end)
+      src = o
+      head = o
+      if (nt.filter) {
+        const filt = c.createBiquadFilter()
+        filt.type = nt.filter
+        filt.Q.value = nt.q ?? 1
+        filt.frequency.value = Math.min(8000, nt.f * p * 4)
+        o.connect(filt)
+        head = filt
+      }
+    }
+    head.connect(g).connect(dest)
+    voices++
+    src.onended = () => {
+      voices--
+    }
+    src.start(t0)
+    src.stop(end + 0.03)
+  }
+}
+
+let noiseBuf: AudioBuffer | null = null
+function noiseBuffer(c: AudioContext): AudioBuffer {
+  if (!noiseBuf || noiseBuf.sampleRate !== c.sampleRate) {
+    noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate)
+    const d = noiseBuf.getChannelData(0)
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+  }
+  return noiseBuf
+}
+
+/** A weapon's own sound for one moment of its life. */
+export function playWeapon(weaponId: string, part: 'cast' | 'launch' | 'impact', opts: PlayOpts = {}) {
+  playSound(weaponFx(weaponId)[part], opts)
 }
 
 export const sfx = {
