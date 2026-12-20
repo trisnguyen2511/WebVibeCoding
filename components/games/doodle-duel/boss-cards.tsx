@@ -15,7 +15,7 @@ interface Props {
 const PHASE_STYLE: Record<PhaseState, string> = {
   cleared: 'border-accent bg-accent text-white',
   reached: 'border-accent-soft bg-accent/15 text-accent-soft',
-  locked: 'border-dashed border-fg/15 text-fg/35',
+  locked: 'border-dashed border-fg/20 text-fg/55',
 }
 const PHASE_WORD: Record<PhaseState, string> = { cleared: 'đã phá', reached: 'gục ở đây', locked: 'chưa tới' }
 
@@ -72,7 +72,7 @@ export function BossCards({ records, picked, onPick, nightmare, onNightmare }: P
                     className={`flex min-w-0 items-center gap-1 rounded-md border px-1.5 py-1 ${PHASE_STYLE[phases[i]]}`}
                   >
                     <span className="shrink-0 font-mono text-[9px] font-bold">{phases[i] === 'cleared' ? '✓' : i + 1}</span>
-                    <span className="min-w-0 truncate text-[9px] leading-tight">{p.title}</span>
+                    <span className="line-clamp-2 min-w-0 break-words text-[9px] leading-tight">{p.title}</span>
                   </li>
                 ))}
               </ol>
