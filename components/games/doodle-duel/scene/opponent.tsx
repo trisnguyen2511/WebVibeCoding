@@ -1,16 +1,20 @@
 'use client'
 // The opponent: an original floating mascot (one look per difficulty) with
-// two magic gloves. You see it draw its glyph in the air (that is the
-// telegraph), then the weapon appears in its glove and it uses it.
+// two magic gloves. You see it draw its glyph in the air (WHAT is coming —
+// warm for attacks, cool for shields / food), then the weapon appears in its
+// glove and it winds up (WHEN: the weapon glows and grows, the arm pulls
+// back, a ring above its head fills and completes on release).
 
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { getFighter } from '@/lib/games/doodle-duel/engine'
 import { GLYPHS } from '@/lib/games/doodle-duel/glyphs'
+import { WIND_UP_POSE, getWindUp, threatTone, windUpProgress } from '@/lib/games/doodle-duel/telegraph'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
 import { OPPONENT_ID, OpponentLook, Runtime } from './runtime'
 import { StatusFx } from './status-fx'
+import { WindUpTell, windUpColor } from './wind-up-tell'
 import { MoonRabbit, WeaponModel } from './weapon-models'
 
 interface LookSpec {
@@ -625,7 +629,20 @@ function Glove({ color }: { color: string }) {
 }
 
 /** The glyph the opponent is drawing, revealed stroke by stroke. */
-function AirGlyph({ glyph, progressRef }: { glyph: keyof typeof GLYPHS; progressRef: React.MutableRefObject<number> }) {
+/** Glyph stroke colour by what it will become: warm attack, cool shield, green food/support. */
+const GLYPH_TONE = {
+  attack: new THREE.Color(3, 1.1, 0.25),
+  defense: new THREE.Color(0.35, 1.7, 3),
+  support: new THREE.Color(0.5, 2.6, 0.8),
+} as const
+
+function glyphColor(weaponId: string): THREE.Color {
+  const w = getWeapon(weaponId)
+  if (threatTone(w) === 'attack') return GLYPH_TONE.attack
+  return w.category === 'support' ? GLYPH_TONE.support : GLYPH_TONE.defense
+}
+
+function AirGlyph({ glyph, color, progressRef }: { glyph: keyof typeof GLYPHS; color: THREE.Color; progressRef: React.MutableRefObject<number> }) {
   const { geo, segs } = useMemo(() => {
     const pts = GLYPHS[glyph].points.map((p) => new THREE.Vector3((p.x - 0.5) * 0.95, (0.5 - p.y) * 0.95, 0))
     const curve = new THREE.CatmullRomCurve3(pts, false, 'catmullrom', 0.2)
@@ -645,7 +662,7 @@ function AirGlyph({ glyph, progressRef }: { glyph: keyof typeof GLYPHS; progress
   return (
     <group>
       <mesh geometry={geo}>
-        <meshBasicMaterial color={new THREE.Color(1.6, 0.9, 3)} toneMapped={false} />
+        <meshBasicMaterial color={color} toneMapped={false} />
       </mesh>
       <mesh ref={tip}>
         <sphereGeometry args={[0.05, 10, 8]} />
@@ -669,6 +686,12 @@ export function Opponent({ rt }: { rt: React.MutableRefObject<Runtime> }) {
   const isBoss = BOSS_LOOKS.includes(look)
   const aura = useRef<THREE.Mesh>(null)
   const auraMat = useRef<THREE.MeshBasicMaterial>(null)
+  // Wind-up: the held weapon swells and a glow builds in the glove.
+  const heldGroup = useRef<THREE.Group>(null)
+  const charge = useRef<THREE.Mesh>(null)
+  const chargeMat = useRef<THREE.MeshBasicMaterial>(null)
+  const chargeColor = useMemo(() => new THREE.Color(), [])
+  const handGoal = useMemo(() => new THREE.Vector3(), [])
 
   useFrame(({ clock }) => {
     const { state } = rt.current
@@ -682,10 +705,16 @@ export function Opponent({ rt }: { rt: React.MutableRefObject<Runtime> }) {
     if (intentId !== intent) setIntent(intentId)
 
     const bob = alive ? Math.sin(t * 2.2) * 0.06 : 0
+    const still = rt.current.reducedMotion
+    const wind = alive && f.held ? getWindUp(state, OPPONENT_ID) : null
+    const wp = wind ? windUpProgress(wind, state.time) : 0
+    // Ease-out so the pull-back is clear early, then holds until the release snaps it forward.
+    const pull = wind ? 1 - (1 - wp) * (1 - wp) : 0
     if (body.current) {
       body.current.position.set(f.body.x, bob, f.body.z)
-      // KO: topple over.
-      const targetRot = alive ? Math.sin(t * 1.3) * 0.04 : -1.35
+      // KO: topple over. Winding up an attack: lean back into it.
+      const lean = wind && wind.tone === 'attack' ? -0.14 * pull : 0
+      const targetRot = alive ? Math.sin(t * 1.3) * 0.04 + lean : -1.35
       body.current.rotation.x += (targetRot - body.current.rotation.x) * 0.08
       body.current.rotation.z = alive ? Math.sin(t * 0.9) * 0.05 : 0
     }
@@ -702,7 +731,31 @@ export function Opponent({ rt }: { rt: React.MutableRefObject<Runtime> }) {
           handR.current.position.lerp(wp.add(new THREE.Vector3(0, 0, 0.12)), 0.5)
         }
       } else {
-        handR.current.position.lerp(new THREE.Vector3(f.hand.x, f.hand.y + bob, f.hand.z), 0.6)
+        handGoal.set(f.hand.x, f.hand.y + bob, f.hand.z)
+        if (wind) {
+          // Pull the glove back (away from you) and up; on release it snaps forward = the throw.
+          const pose = WIND_UP_POSE[wind.use]
+          const side = Math.sign(f.hand.x - f.body.x) || 1
+          handGoal.x += side * pose.x * pull
+          handGoal.y += pose.y * pull
+          handGoal.z -= f.forwardZ * pose.back * pull
+        }
+        handR.current.position.lerp(handGoal, 0.6)
+      }
+    }
+    if (heldGroup.current) {
+      // The weapon grows up to +35% as the release nears (a little tremble at the end).
+      const tremble = wind && wp > 0.75 && !still ? Math.sin(t * 40) * 0.04 : 0
+      heldGroup.current.scale.setScalar((heldGroup.current.userData.base as number) * (1 + 0.35 * pull + tremble))
+    }
+    if (charge.current && chargeMat.current) {
+      charge.current.visible = !!wind
+      if (wind) {
+        windUpColor(wind, wp, chargeColor)
+        chargeMat.current.color.copy(chargeColor).multiplyScalar(1.8)
+        chargeMat.current.opacity = 0.18 + 0.5 * wp
+        const pulse = still ? 1 : 1 + Math.sin(t * (wp > 0.75 ? 24 : 8)) * 0.08
+        charge.current.scale.setScalar((0.12 + 0.13 * wp) * pulse)
       }
     }
     if (handL.current) {
@@ -726,6 +779,7 @@ export function Opponent({ rt }: { rt: React.MutableRefObject<Runtime> }) {
 
   const w = held ? getWeapon(held) : null
   const glyph = intent ? getWeapon(intent).glyph : null
+  const heldScale = w ? (w.use === 'shield' ? 1 : 2.2) : 1
 
   return (
     <group>
@@ -769,16 +823,22 @@ export function Opponent({ rt }: { rt: React.MutableRefObject<Runtime> }) {
       <group ref={handR}>
         <Glove color={spec.trim} />
         {w && (
-          <group rotation={[0, Math.PI, 0]} position={[0, 0.02, 0.06]} scale={w.use === 'shield' ? 1 : 2.2}>
+          <group ref={heldGroup} rotation={[0, Math.PI, 0]} position={[0, 0.02, 0.06]} scale={heldScale} userData={{ base: heldScale }}>
             <WeaponModel weaponId={w.id} shieldRadius={w.shield?.radius} />
           </group>
         )}
+        {/* Wind-up glow around the glove + weapon */}
+        <mesh ref={charge} visible={false} position={[0, 0.03, 0.06]}>
+          <sphereGeometry args={[1, 16, 12]} />
+          <meshBasicMaterial ref={chargeMat} transparent opacity={0} depthWrite={false} toneMapped={false} blending={THREE.AdditiveBlending} />
+        </mesh>
       </group>
       <group ref={handL}>
         <Glove color={spec.trim} />
       </group>
 
-      <group ref={glyphGroup}>{glyph && <AirGlyph key={glyph} glyph={glyph} progressRef={progressRef} />}</group>
+      <group ref={glyphGroup}>{glyph && intent && <AirGlyph key={glyph} glyph={glyph} color={glyphColor(intent)} progressRef={progressRef} />}</group>
+      <WindUpTell rt={rt} fighterId={OPPONENT_ID} height={isBoss ? 3.05 : 2.65} />
     </group>
   )
 }
