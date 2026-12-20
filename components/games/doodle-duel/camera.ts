@@ -6,6 +6,12 @@
 //   2. a camera whose label says it is the ultra-wide one (iOS Safari: "Back Ultra Wide Camera"),
 //   3. the zoom control, when it can go below 1× (some Android phones),
 // and otherwise fall back to the normal lens with a note.
+//
+// The first time, a short "why we need the camera" sheet comes before the
+// browser's prompt; when opening fails, the reason is kept so the duel screen
+// can explain it (in Vietnamese) and carry on with touch.
+
+import { CameraFailureKind, classifyCameraError } from '@/lib/games/doodle-duel/onboarding'
 
 export type LensChoice = 'normal' | 'ultra'
 
@@ -67,7 +73,56 @@ export async function probeCameras(): Promise<CameraOption[]> {
   }
 }
 
+const PRIMED_KEY = 'doodle-duel-camera-primed-v1'
+let lastFailure: CameraFailureKind | null = null
+
+/** Why the last openHandCamera() failed (null after a success). */
+export const peekCameraFailure = (): CameraFailureKind | null => lastFailure
+export const clearCameraFailure = () => {
+  lastFailure = null
+}
+
+/** Show the explainer only when the browser is about to ask (or we can't tell and never asked). */
+async function needsPrimer(): Promise<boolean> {
+  if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) return false
+  try {
+    const status = await navigator.permissions.query({ name: 'camera' as PermissionName })
+    return status.state === 'prompt'
+  } catch {
+    try {
+      return window.localStorage.getItem(PRIMED_KEY) !== '1'
+    } catch {
+      return true
+    }
+  }
+}
+
+function errorName(e: unknown): string {
+  if (e && typeof e === 'object' && 'name' in e && typeof e.name === 'string') return e.name
+  return 'Error'
+}
+
 export async function openHandCamera(opts: { lens: LensChoice; cameraId: string | null }): Promise<OpenedCamera> {
+  try {
+    if (await needsPrimer()) {
+      const { askCameraPrimer } = await import('./camera-primer')
+      if (!(await askCameraPrimer())) throw new DOMException('Người chơi chọn cảm ứng', 'Declined')
+    }
+    const cam = await openHandCameraRaw(opts)
+    lastFailure = null
+    try {
+      window.localStorage.setItem(PRIMED_KEY, '1')
+    } catch {
+      /* storage off */
+    }
+    return cam
+  } catch (e) {
+    lastFailure = classifyCameraError(errorName(e), { secure: window.isSecureContext, hasMediaDevices: !!navigator.mediaDevices?.getUserMedia })
+    throw e
+  }
+}
+
+async function openHandCameraRaw(opts: { lens: LensChoice; cameraId: string | null }): Promise<OpenedCamera> {
   if (opts.cameraId) {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { ...VIDEO_BASE, deviceId: { exact: opts.cameraId } }, audio: false })
@@ -113,4 +168,16 @@ export async function openHandCamera(opts: { lens: LensChoice; cameraId: string 
     lens: 'normal',
     note: '📷 Trình duyệt không cho mở ống 0.5x — đang dùng ống thường. Thử “Chọn camera” ở sảnh.',
   }
+}
+
+// Warm the duel screen and its 3D scene while the player is still in the lobby,
+// so tapping VÀO TRẬN doesn't sit on a blank screen while they download.
+// (The lobby imports this module; the hand-tracking AI stays lazy.)
+if (typeof window !== 'undefined') {
+  const warm = () => {
+    void import('./battle').catch(() => {})
+    void import('./scene/duel-scene').catch(() => {})
+  }
+  const idle = (window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }).requestIdleCallback
+  window.setTimeout(() => (idle ? idle(warm, { timeout: 2000 }) : warm()), 600)
 }
