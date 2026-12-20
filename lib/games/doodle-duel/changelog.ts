@@ -12,6 +12,19 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 74,
+    date: '2026-12-20',
+    title: '👥 Phòng đấu với bạn bè dễ vào hơn',
+    emoji: '👥',
+    items: [
+      'Tách rõ "Tạo phòng mới" và "Vào phòng của bạn". Ô nhập mã tự viết hoa, bỏ ký tự thừa, dán cả link mời cũng tự lấy mã; có nút "Dán mã".',
+      'Mã phòng to, có nút "Chép mã" và "Gửi link mời" (chia sẻ thẳng qua Zalo/Messenger nếu máy hỗ trợ).',
+      'Thanh tiến trình Tạo phòng → Chờ bạn → Kết nối → Sẵn sàng, kèm đồng hồ và ping; biết đang nối trực tiếp hay qua máy chủ.',
+      'Báo lỗi dễ hiểu kèm nút thử lại: không thấy phòng, phòng đầy, bạn đã rời, mất kết nối máy chủ, khác phiên bản.',
+      'Mỗi người chơi hiện tên, găng và trạng thái sẵn sàng; rời phòng khi đang có bạn sẽ hỏi lại cho chắc.',
+    ],
+  },
+  {
     version: 73,
     date: '2026-12-20',
     title: '🧤 Bao tay kín mu bàn tay, đẹp hơn',
