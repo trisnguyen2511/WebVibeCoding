@@ -5,8 +5,9 @@ import { ToolShell } from '@/components/tool-shell'
 import { WhatsNew } from '@/components/games/doodle-duel/whats-new'
 import { AchievementBoard } from '@/components/games/doodle-duel/achievement-board'
 import { PlayerCardButton } from '@/components/games/doodle-duel/player-card'
+import { GlovePicker } from '@/components/games/doodle-duel/glove-picker'
 import { SeasonEvent, eventDaysLeft, eventFor } from '@/lib/games/doodle-duel/events'
-import { ACHIEVEMENT_BY_ID, PROFILE_KEY, Profile, emptyProfile, parseProfile } from '@/lib/games/doodle-duel/achievements'
+import { PROFILE_KEY, Profile, emptyProfile, parseProfile } from '@/lib/games/doodle-duel/achievements'
 import { AIM_KEY, DRILL_KEY, DRILL_MS, DrillKind, DrillRecord, emptyDrillRecord, parseDrillRecord, recordAim, recordDrill } from '@/lib/games/doodle-duel/drill'
 import type { BattleMode, BattleSettings, BossMatchSession, DailyMatchSession, DrillSession, HandSensitivity, NetSession, TowerFloorSession } from '@/components/games/doodle-duel/battle'
 import { DailyCard } from '@/components/games/doodle-duel/daily-card'
@@ -75,10 +76,6 @@ const Battle = dynamic(() => import('@/components/games/doodle-duel/battle').the
       Đang vào trận…
     </div>
   ),
-})
-const GlovePreview = dynamic(() => import('@/components/games/doodle-duel/glove-preview').then((m) => m.GlovePreview), {
-  ssr: false,
-  loading: () => <div className="flex h-full items-center justify-center text-xs text-muted">Đang may găng…</div>,
 })
 
 const SETTINGS_KEY = 'doodle-duel-settings-v2'
@@ -179,7 +176,6 @@ export default function DoodleDuelPage() {
   const [profile, setProfile] = useState<Profile>(emptyProfile)
   const [rank, setRank] = useState<RankState>(emptyRank)
   const [quests, setQuests] = useState<QuestState | null>(null)
-  const [gloveHint, setGloveHint] = useState<string | null>(null)
   const gloveLocked = (id: GloveId) => {
     const need = getGlove(id).unlock
     return !!need && !profile.unlocked.includes(need)
@@ -1299,51 +1295,7 @@ export default function DoodleDuelPage() {
               </>
             }
           />
-          {openLists.gloves && (
-          <div id="dd-gloves-list" className="mt-2 overflow-hidden rounded-3xl border border-border bg-surface">
-            <div className="h-52 bg-[radial-gradient(ellipse_at_center,rgba(124,58,237,0.35),transparent_70%)]">
-              <GlovePreview gloveId={s.glove} />
-            </div>
-            <div className="px-3 pb-2 text-center">
-              <div className="font-display text-sm font-bold text-fg">
-                {getGlove(s.glove).emoji} {getGlove(s.glove).name}
-              </div>
-              <div className="text-[11px] text-muted">{getGlove(s.glove).blurb}</div>
-            </div>
-            <div className="grid grid-cols-3 gap-1.5 border-t border-border p-2 sm:grid-cols-6">
-              {GLOVES.map((g) => {
-                const locked = gloveLocked(g.id)
-                return (
-                  <button
-                    key={g.id}
-                    type="button"
-                    aria-pressed={s.glove === g.id}
-                    aria-label={locked ? `${g.name} — đang khoá` : g.name}
-                    onClick={() => {
-                      if (locked) {
-                        const a = g.unlock ? ACHIEVEMENT_BY_ID[g.unlock] : undefined
-                        setGloveHint(`🔒 ${g.name}: mở khoá bằng thành tựu ${a ? `${a.emoji} ${a.name} — ${a.desc}` : ''}`)
-                        return
-                      }
-                      setGloveHint(null)
-                      update({ glove: g.id })
-                    }}
-                    className={`relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-1.5 transition ${FOCUS} ${
-                      s.glove === g.id ? 'border-accent bg-accent/15' : 'border-border hover:border-accent/40'
-                    } ${locked ? 'opacity-50' : ''}`}
-                  >
-                    {g.unlock && <span className="absolute right-1 top-0.5 text-[10px]">{locked ? '🔒' : '👑'}</span>}
-                    <span className="h-4 w-4 rounded-full border border-white/20" style={{ background: g.base.color, boxShadow: `0 0 10px ${g.rim}` }} />
-                    <span className="text-[10px] font-semibold leading-tight text-fg">
-                      {g.emoji} {g.name}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-            {gloveHint && <p className="border-t border-border px-3 py-2 text-[11px] text-accent-soft">{gloveHint}</p>}
-          </div>
-          )}
+          {openLists.gloves && <GlovePicker equipped={wornGlove.id} profile={profile} onEquip={(glove) => update({ glove })} />}
         </section>
 
         {/* Arena */}

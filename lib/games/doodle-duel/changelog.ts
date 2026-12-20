@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 79,
+    date: '2026-12-20',
+    title: '🧤 Tủ găng mới: xem thử trước khi đeo',
+    emoji: '🧤',
+    items: [
+      'Chạm một găng là xem thử ngay trên mô hình 3D — kể cả găng chưa mở — mà không đổi găng đang đeo. Muốn đổi thì bấm "🧤 Đeo găng này".',
+      'Găng chưa mở ghi rõ cách mở kèm tiến độ (vd "Lên hạng Huyền Thoại 640/1000"); có dòng "🎯 Sắp mở" cho găng bạn gần có nhất.',
+      'Ô găng hiện đúng màu găng, dấu 👑 huyền thoại, 🔒, và nhãn MỚI cho găng vừa mở.',
+      'Kéo ngang để xoay găng, chọn tư thế Xoè / Nắm / Chỉ. Khung xem thử luôn nằm trên khi cuộn danh sách.',
+    ],
+  },
+  {
     version: 78,
     date: '2026-12-20',
     title: '📸 Vào trận mượt hơn, hướng dẫn rõ hơn',
