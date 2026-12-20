@@ -92,7 +92,7 @@ import { MatchReportPanel } from './match-report-panel'
 import { ShareResultButton } from './share-card'
 import { buildShareCard } from '@/lib/games/doodle-duel/share-card'
 import { MatchOutcome, matchOutcome, resultHeadline } from '@/lib/games/doodle-duel/match-result'
-import { CardBlock, cardBlock, cardBlockLabel, formatCooldown, formatMatchClock, hpTone, statusIcons } from '@/lib/games/doodle-duel/hud-format'
+import { CardBlock, cardBlock, cardBlockLabel, formatCooldown, formatMatchClock, heldMeterFraction, hpTone, statusIcons } from '@/lib/games/doodle-duel/hud-format'
 import { QUESTS_KEY, QuestDef, applyQuestMatch, parseQuests, questText } from '@/lib/games/doodle-duel/quests'
 import { dateKey } from '@/lib/games/doodle-duel/daily'
 import { BossSpec, bossRules } from '@/lib/games/doodle-duel/boss'
@@ -341,7 +341,8 @@ interface HudFighter {
   hp: number
   maxHp: number
   cards: { weaponId: string; ready: boolean }[]
-  held: { weaponId: string; left: number; total: number; ammo: number; charges: number } | null
+  /** left/total: ms until a defensive item fades (null = kept until used). */
+  held: { weaponId: string; left: number | null; total: number; ammo: number; charges: number } | null
   intent: { weaponId: string; progress: number } | null
   combo: number
   /** Share (1 → 0) of the combo window left before the combo fades. */
@@ -395,8 +396,8 @@ function snapshotFighter(state: GameState, id: string): HudFighter {
     held: f.held
       ? {
           weaponId: f.held.weaponId,
-          left: Math.max(0, f.held.expiresAt - state.time),
-          total: Math.max(1, f.held.expiresAt - f.held.since),
+          left: f.held.expiresAt === null ? null : Math.max(0, f.held.expiresAt - state.time),
+          total: f.held.expiresAt === null ? 1 : Math.max(1, f.held.expiresAt - f.held.since),
           ammo: f.held.ammo,
           charges: f.held.charges,
         }
@@ -1418,7 +1419,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         }
         case 'held-expired':
           if (e.fighterId === ME) armDraw(false)
-          if (e.fighterId === ME) pushToast(`⌛ ${getWeapon(e.weaponId).name} tan biến`, 'info')
+          if (e.fighterId === ME) pushToast(`⌛ ${getWeapon(e.weaponId).name} hết thời gian`, 'info')
           break
         case 'chicken':
           sfx.chicken()
@@ -2915,14 +2916,20 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                       <span className="shrink-0 font-mono text-[11px] tabular-nums text-white/85">
                         {heldW.use === 'gun' && `${hud.me.held.ammo} phát`}
                         {heldW.use === 'beam' && `${(hud.me.held.ammo / 1000).toFixed(1)}s`}
-                        {heldW.use === 'shield' && `${hud.me.held.charges} lần đỡ`}
+                        {heldW.use === 'shield' && `${hud.me.held.charges} lần đỡ${hud.me.held.left !== null ? ` · ${(hud.me.held.left / 1000).toFixed(1)}s` : ''}`}
                         {heldW.use === 'bow' && hud.bowCharge > 0 && `kéo ${Math.round(hud.bowCharge * 100)}%`}
                       </span>
                     </div>
                     <div className="text-[11px] leading-tight text-white/75 [@media(max-height:500px)]:hidden">{heldW.howTo}</div>
-                    <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/10">
-                      <div className="h-full rounded-full bg-accent-soft" style={{ width: `${(hud.me.held.left / hud.me.held.total) * 100}%` }} />
-                    </div>
+                    {(() => {
+                      // Shields: time left before they fade. Gun / laser: shots or beam time left. Others stay until used: no bar.
+                      const frac = heldMeterFraction(heldW, hud.me.held)
+                      return frac === null ? null : (
+                        <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/10">
+                          <div className="h-full rounded-full bg-accent-soft" style={{ width: `${frac * 100}%` }} />
+                        </div>
+                      )
+                    })()}
                   </div>
                   {!usingCamera && fusibleCard && !hud.me.drawCooldown && (
                     <button

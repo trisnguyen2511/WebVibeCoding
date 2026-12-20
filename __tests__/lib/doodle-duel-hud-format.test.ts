@@ -56,3 +56,19 @@ describe('doodle-duel HUD formatting', () => {
     expect(statusIcons({ ...none, chill: true, stun: true, haste: true })).toEqual(some)
   })
 })
+
+import { heldMeterFraction } from '@/lib/games/doodle-duel/hud-format'
+
+describe('doodle-duel held-item meter', () => {
+  it('a shield shows its time left before it fades', () => {
+    expect(heldMeterFraction({ use: 'shield' }, { left: 1500, total: 6000, ammo: 1 })).toBeCloseTo(0.25)
+  })
+  it('a gun / laser shows shots or beam time left', () => {
+    expect(heldMeterFraction({ use: 'gun', ammo: 6 }, { left: null, total: 1, ammo: 3 })).toBeCloseTo(0.5)
+    expect(heldMeterFraction({ use: 'beam', ammo: 3000 }, { left: null, total: 1, ammo: 3000 })).toBe(1)
+  })
+  it('a thrown attack or food is kept until used: no meter', () => {
+    expect(heldMeterFraction({ use: 'throw' }, { left: null, total: 1, ammo: 1 })).toBeNull()
+    expect(heldMeterFraction({ use: 'eat' }, { left: null, total: 1, ammo: 1 })).toBeNull()
+  })
+})

@@ -216,7 +216,7 @@ export const WEAPONS: Weapon[] = [
   {
     id: 'star-shield', name: 'Khiên Sao', emoji: '🛡️', glyph: 'triangle', category: 'defense', use: 'shield', weight: 9,
     howTo: 'Đưa khiên ra đúng chỗ đòn đang bay tới. Hạ thấp để đỡ sóng đất',
-    shield: { durationMs: 7000, radius: 0.24, charges: 3 },
+    shield: { durationMs: 6000, radius: 0.24, charges: 3 },
   },
   {
     id: 'frying-pan', name: 'Chảo Gang', emoji: '🍳', glyph: 'v', category: 'defense', use: 'shield', weight: 7,
@@ -347,7 +347,7 @@ export const FUSIONS: FusionWeapon[] = [
     id: 'magnet-pan', name: 'Chảo Nam Châm', emoji: '🥘', glyph: 'v', category: 'defense', use: 'shield', weight: 0,
     fusion: ['frying-pan', 'magnet'],
     howTo: 'Chảo + Nam Châm: hút dính đồ ném tới, vung đúng lúc để phản các đòn khác',
-    shield: { durationMs: 7000, radius: 0.22, charges: 2, reflect: true, catch: true },
+    shield: { durationMs: 6000, radius: 0.22, charges: 2, reflect: true, catch: true },
   },
   {
     id: 'hotpot-deluxe', name: 'Lẩu Phở Thập Cẩm', emoji: '🍲', glyph: 'spiral', category: 'support', use: 'eat', weight: 0,

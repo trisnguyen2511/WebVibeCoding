@@ -7,8 +7,11 @@ export const DUEL_CONFIG = {
   /** How long a used card slot "spins" before a new card lands in it. */
   spinMs: 1100,
   hasteSpinMultiplier: 0.5,
-  /** A drawn weapon you never use fades away after this long. */
-  heldTimeoutMs: 9000,
+  /**
+   * Only defensive items fade from your hand: a shield lasts its durationMs × (base + span × draw quality).
+   * Attacks, food and summons stay until used (or replaced by your next drawing, or dropped with "Bỏ").
+   */
+  heldLifetime: { shieldQualityBase: 0.85, shieldQualitySpan: 0.3 },
   /** Hợp Thể: chance that the card dealt after a cast is a fusion partner of what you now hold. */
   fusionDealChance: 0.35,
 

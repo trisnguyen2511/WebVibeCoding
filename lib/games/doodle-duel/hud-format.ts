@@ -91,3 +91,17 @@ const STATUS_ICONS: { key: keyof StatusFlags; icon: string; label: string }[] = 
 export function statusIcons(f: StatusFlags): StatusIcon[] {
   return STATUS_ICONS.filter((s) => f[s.key]).map(({ icon, label }) => ({ icon, label }))
 }
+
+/**
+ * The thin meter under the held item: a shield's time left before it fades, a gun's shots or the
+ * laser's beam time left. Items kept until used (thrown attacks, food, summons) get no meter: null.
+ */
+export function heldMeterFraction(
+  weapon: { use: string; ammo?: number },
+  held: { left: number | null; total: number; ammo: number }
+): number | null {
+  const clamp = (x: number) => Math.max(0, Math.min(1, x))
+  if (held.left !== null) return clamp(held.left / Math.max(1, held.total))
+  if ((weapon.use === 'gun' || weapon.use === 'beam') && weapon.ammo) return clamp(held.ammo / weapon.ammo)
+  return null
+}
