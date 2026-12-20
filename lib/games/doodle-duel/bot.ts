@@ -105,7 +105,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   easy: {
     label: 'Dễ', botName: 'Lười Biếng', look: 'sloth', avatar: '🦥',
     thinkMs: [2800, 4200], misdraw: 0.25, react: 0.3, reactDelayMs: 650, aimError: 0.85, windUpMs: [800, 1100],
-    shieldError: 0.35, handSpeed: 1.6, dodge: 0.1, strafeSpeed: 0.7, quality: [0.3, 0.7], maxHp: 90, fuse: 0.1, gift: 0.2,
+    shieldError: 0.35, handSpeed: 1.6, dodge: 0.1, strafeSpeed: 0.7, quality: [0.3, 0.7], maxHp: 100, fuse: 0.1, gift: 0.2,
     style: {
       title: 'Ăn no rồi tính', use: { throw: 1.4 }, eatBelow: 0.7, idleShield: 0.55, prefersReflect: false,
       quips: {
@@ -136,8 +136,8 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   },
   hard: {
     label: 'Khó', botName: 'Trùm Khu Phố', look: 'boss', avatar: '👹',
-    thinkMs: [1700, 2600], misdraw: 0.07, react: 0.75, reactDelayMs: 300, aimError: 0.4, windUpMs: [480, 700],
-    shieldError: 0.12, handSpeed: 3.4, dodge: 0.4, strafeSpeed: 1.6, quality: [0.6, 0.95], maxHp: 115, fuse: 0.7, gift: 0.6,
+    thinkMs: [2100, 3000], misdraw: 0.1, react: 0.75, reactDelayMs: 300, aimError: 0.4, windUpMs: [480, 700],
+    shieldError: 0.12, handSpeed: 3.4, dodge: 0.4, strafeSpeed: 1.3, quality: [0.6, 0.95], maxHp: 105, fuse: 0.7, gift: 0.6,
     style: {
       title: 'Đập búa, cào vuốt', use: { slam: 3, slash: 3 }, eatBelow: 0.4, idleShield: 0.4, prefersReflect: false,
       quips: {
@@ -152,8 +152,8 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   },
   nightmare: {
     label: 'Ác Mộng', botName: 'Ác Mộng Mùa Thi', look: 'skull', avatar: '💀',
-    thinkMs: [1000, 1600], misdraw: 0.03, react: 0.9, reactDelayMs: 180, aimError: 0.2, windUpMs: [380, 520],
-    shieldError: 0.06, handSpeed: 4.5, dodge: 0.55, strafeSpeed: 2.2, quality: [0.75, 1], maxHp: 135, fuse: 0.9, gift: 0.7,
+    thinkMs: [1400, 2100], misdraw: 0.03, react: 0.9, reactDelayMs: 180, aimError: 0.2, windUpMs: [380, 520],
+    shieldError: 0.06, handSpeed: 4.5, dodge: 0.55, strafeSpeed: 1.8, quality: [0.75, 1], maxHp: 125, fuse: 0.9, gift: 0.7,
     style: {
       title: 'Triệu hồi & phản đòn', use: { summon: 3, beam: 2 }, eatBelow: 0.35, idleShield: 0.45, prefersReflect: true,
       quips: {

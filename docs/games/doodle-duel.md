@@ -78,6 +78,11 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
 
+## Balance pass (Dec 2026)
+- `__tests__/lib/doodle-duel-balance.test.ts`: sim vs a "human proxy" (bot brain on the player's side, Thường-like pace, cannot strafe, no dodge) + vs idle + bot vs bot + bosses. `DUEL_SIM_SEEDS=100 DUEL_SIM_REPORT=1` prints the tables.
+- Before → after (100 seeds, human win %): Dễ 91 → 89, Thường 60 → 63, Khó 12 → 30, Ác Mộng 0 → 1. Changes: Khó think 1.7–2.6 → 2.1–3.0 s, misdraw 0.07 → 0.1, strafe 1.6 → 1.3, HP 115 → 105; Ác Mộng think 1.0–1.6 → 1.4–2.1 s, strafe 2.2 → 1.8, HP 135 → 125; Dễ HP 90 → 100 (longer matches); Bom Mắm Tôm 8 → 11 dmg (was 0.40× attack median).
+- Open: Ác Mộng stays ~0–8 % for the proxy unless it is paced like Khó; matches vs the proxy are 32–52 s (goal 60–120); bots block ~0.1 attacks per match (they draw a shield only after a shot is already flying).
+
 ## Sân Trường arena (v33)
 - Arena `school`: floor `court` (wide concrete), `School` props — `SchoolBuilding` (2 floors, instanced windows, canvas sign, roof prism) 9 m behind the back edge, 2 `PhuongTree` (instanced blossom clumps), red petal `Snowfall`, `SchoolDrum`, `Chalkboard` (canvas glyph doodles), stone benches. Music `school`: C major pentatonic, 124 bpm, square lead.
 
