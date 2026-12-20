@@ -1,7 +1,7 @@
 'use client'
 // The player's hand, drawn as a solid gloved hand from 21 joints (MediaPipe
-// layout): rounded finger segments, a padded palm, knuckle caps, a cuff and an
-// emblem, lit by its own small key light + reflections and an edge glow so it
+// layout): tapered finger segments, a closed padded palm shell (glove-shape.ts),
+// knuckle caps, a stitched seam, a cuff and an emblem, lit by its own small key light + reflections and an edge glow so it
 // reads clearly against the sky. The look comes from a GloveSpec (gloves.ts).
 // Used in the duel and in the lobby's glove preview.
 
@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 import { GloveSpec, GloveSurface } from '@/lib/games/doodle-duel/gloves'
+import { JOINT_R, PALM_SEGMENTS, PALM_VERTS, REF_PALM, SEAM_ROW, createPalmScratch, palmShellIndex, seamSpans, writePalmShell } from '@/lib/games/doodle-duel/glove-shape'
 import { HAND_BONES } from '@/lib/games/doodle-duel/hand-model'
 import type { Vec3 } from '@/lib/games/doodle-duel/vec'
 
@@ -20,23 +21,20 @@ export interface HandSource {
   engaged: boolean
 }
 
-/** Joint radii (m) for a hand whose wrist → middle-knuckle length is REF_PALM. */
-const JOINT_R = [
-  0.017, // wrist
-  0.0125, 0.0118, 0.0108, 0.0098, // thumb
-  0.0104, 0.0096, 0.0089, 0.0083, // index
-  0.0107, 0.0098, 0.009, 0.0084, // middle
-  0.0102, 0.0093, 0.0086, 0.008, // ring
-  0.0094, 0.0084, 0.0077, 0.0071, // pinky
-]
-const REF_PALM = 0.0774
-const PALM_HALF = 0.0115
 const TIPS = [4, 8, 12, 16, 20]
 const KNUCKLES = [5, 9, 13, 17]
-const OTHER_JOINTS = [0, 1, 2, 3, 6, 7, 10, 11, 14, 15, 18, 19]
-const PALM_RING = [0, 1, 5, 9, 13, 17]
-/** Bones along the palm's edge get the palm's thickness so the palm looks padded. */
-const PALM_EDGE = new Set(['0-1', '0-5', '0-17', '5-9', '9-13', '13-17'])
+/** Rounded joints along the fingers (the wrist and knuckles are covered by the palm shell). */
+const FINGER_JOINTS = [1, 2, 3, 6, 7, 10, 11, 14, 15, 18, 19]
+/** The palm's own bones live inside the palm shell; only finger segments are drawn. */
+const PALM_BONES = new Set(['0-1', '0-5', '0-17', '5-9', '9-13', '13-17'])
+const FINGER_BONES = HAND_BONES.filter(([a, b]) => !PALM_BONES.has(`${a}-${b}`))
+/** How far (× its radius) the thumb's base joint is sunk towards the palm side. */
+const THUMB_SINK = 0.55
+/** Finger segments taper: radius at the far joint ÷ radius at the near joint. */
+const TAPER = 0.925
+/** One stitch per outline span along the sides and wrist of the back. */
+const STITCH_SPANS = seamSpans()
+const STITCH_COUNT = STITCH_SPANS.length
 
 // ── materials ────────────────────────────────────────────────
 
@@ -185,6 +183,16 @@ export function GloveHand({ glove, source, inkColor }: { glove: GloveSpec; sourc
       tips: makeMaterial(glove.tips ?? glove.base, glove, env),
       knuckles: makeMaterial(glove.knuckles ?? glove.base, glove, env),
       cuff: glove.cuff ? makeMaterial(glove.cuff, glove, env) : null,
+      nails: glove.nails ? makeMaterial(glove.nails, glove, env) : null,
+      stitch: glove.stitch
+        ? new THREE.MeshStandardMaterial({
+            color: glove.stitch.color,
+            roughness: 0.7,
+            metalness: 0,
+            emissive: glove.stitch.color,
+            emissiveIntensity: glove.stitch.glow ?? 0.12,
+          })
+        : null,
     }),
     [glove, env]
   )
@@ -194,6 +202,8 @@ export function GloveHand({ glove, source, inkColor }: { glove: GloveSpec; sourc
       mats.tips.dispose()
       mats.knuckles.dispose()
       mats.cuff?.dispose()
+      mats.nails?.dispose()
+      mats.stitch?.dispose()
     },
     [mats]
   )
@@ -202,6 +212,8 @@ export function GloveHand({ glove, source, inkColor }: { glove: GloveSpec; sourc
   const joints = useRef<THREE.InstancedMesh>(null)
   const tips = useRef<THREE.InstancedMesh>(null)
   const knuckles = useRef<THREE.InstancedMesh>(null)
+  const nails = useRef<THREE.InstancedMesh>(null)
+  const stitches = useRef<THREE.InstancedMesh>(null)
   const palm = useRef<THREE.Mesh>(null)
   const cuff = useRef<THREE.Group>(null)
   const emblem = useRef<THREE.Group>(null)
@@ -209,32 +221,48 @@ export function GloveHand({ glove, source, inkColor }: { glove: GloveSpec; sourc
   const light = useRef<THREE.PointLight>(null)
 
   const tmp = useMemo(() => new THREE.Object3D(), [])
-  const v = useMemo(() => ({ a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), d: new THREE.Vector3(), n: new THREE.Vector3(), x: new THREE.Vector3(), m: new THREE.Matrix4() }), [])
+  const v = useMemo(
+    () => ({
+      a: new THREE.Vector3(),
+      b: new THREE.Vector3(),
+      c: new THREE.Vector3(),
+      d: new THREE.Vector3(),
+      x: new THREE.Vector3(),
+      y: new THREE.Vector3(),
+      n: new THREE.Vector3(),
+      nx: new THREE.Vector3(),
+      ny: new THREE.Vector3(),
+      m: new THREE.Matrix4(),
+      cam: { x: 0, y: 0, z: 0 },
+    }),
+    []
+  )
+  const shape = useMemo(() => createPalmScratch(), [])
   const palmGeo = useMemo(() => {
     const g = new THREE.BufferGeometry()
-    const n = PALM_RING.length
-    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array((n * 2 + 2) * 3), 3))
-    const idx: number[] = []
-    const top = (i: number) => i % n
-    const bot = (i: number) => n + (i % n)
-    const ct = n * 2
-    const cb = n * 2 + 1
-    for (let i = 0; i < n; i++) {
-      idx.push(ct, top(i), top(i + 1))
-      idx.push(cb, bot(i + 1), bot(i))
-      idx.push(top(i), bot(i), bot(i + 1), top(i), bot(i + 1), top(i + 1))
-    }
-    g.setIndex(idx)
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(PALM_VERTS * 3), 3))
+    g.setIndex(palmShellIndex())
     return g
   }, [])
+  useEffect(() => () => palmGeo.dispose(), [palmGeo])
   const boltGeo = useMemo(() => new THREE.ExtrudeGeometry(boltShape(), { depth: 0.25, bevelEnabled: false }), [])
   const sparkColor = useMemo(() => new THREE.Color(inkColor ?? glove.ink).multiplyScalar(3.2), [inkColor, glove.ink])
   const emblemColor = useMemo(() => (glove.emblem ? new THREE.Color(glove.emblem.color).multiplyScalar(2.2) : new THREE.Color()), [glove.emblem])
 
   useFrame(({ clock }) => {
     const src = source()
-    const show = src.visible && src.joints.length === 21
-    for (const o of [bones.current, joints.current, tips.current, knuckles.current, palm.current, cuff.current, emblem.current]) {
+    let show = src.visible && src.joints.length === 21
+    const J = src.joints
+    const k = show ? Math.max(0.5, Math.min(2, Math.hypot(J[9].x - J[0].x, J[9].y - J[0].y, J[9].z - J[0].z) / REF_PALM)) * glove.thickness : 1
+    // Closed palm shell (also gives the hand's frame: x across, y to the fingers, n = back).
+    const pos = palmGeo.attributes.position as THREE.BufferAttribute
+    if (show) {
+      v.cam.x = camera.position.x
+      v.cam.y = camera.position.y
+      v.cam.z = camera.position.z
+      show = writePalmShell(J, k, v.cam, shape, pos.array as Float32Array)
+    }
+    for (const o of [bones.current, joints.current, tips.current, knuckles.current, nails.current, stitches.current, palm.current, cuff.current, emblem.current]) {
       if (o) o.visible = show
     }
     if (spark.current) spark.current.visible = show && src.drawing
@@ -244,89 +272,142 @@ export function GloveHand({ glove, source, inkColor }: { glove: GloveSpec; sourc
       light.current.position.copy(camera.position).add(v.a.set(-0.25, 0.3, 0).applyQuaternion(camera.quaternion))
     }
     if (!show) return
-    const J = src.joints
-    const P = (i: number, out: THREE.Vector3) => out.set(J[i].x, J[i].y, J[i].z)
-    const k = Math.max(0.5, Math.min(2, Math.hypot(J[9].x - J[0].x, J[9].y - J[0].y, J[9].z - J[0].z) / REF_PALM)) * glove.thickness
+    pos.needsUpdate = true
+    palmGeo.computeVertexNormals()
+    palmGeo.computeBoundingSphere()
+    const X = v.x.fromArray(shape.x)
+    const Y = v.y.fromArray(shape.y)
+    const N = v.n.fromArray(shape.n)
     const r = (i: number) => JOINT_R[i] * k
-    const palmHalf = PALM_HALF * k
+    // The thumb's base joint sits a little towards the palm, so it bulges under the
+    // shell (thenar pad) instead of poking out of the back of the hand as a ball.
+    const P = (i: number, out: THREE.Vector3) => {
+      out.set(J[i].x, J[i].y, J[i].z)
+      return i === 1 ? out.addScaledVector(N, -r(1) * THUMB_SINK) : out
+    }
 
-    // Finger segments + padded palm edges.
+    // Finger segments: tapered tubes from joint to joint.
     const bm = bones.current
     if (bm) {
-      HAND_BONES.forEach(([a, b], i) => {
+      FINGER_BONES.forEach(([a, b], i) => {
         P(a, v.a)
         P(b, v.b)
         v.c.subVectors(v.b, v.a)
         const length = v.c.length()
-        const edge = PALM_EDGE.has(`${a}-${b}`)
-        const w = edge ? palmHalf : Math.min(r(a), r(b))
+        const w = Math.max(r(a) * 0.98, r(b) / TAPER)
         tmp.position.addVectors(v.a, v.b).multiplyScalar(0.5)
-        tmp.quaternion.setFromUnitVectors(UP, v.c.normalize())
+        tmp.quaternion.setFromUnitVectors(UP, length > 1e-6 ? v.c.multiplyScalar(1 / length) : UP)
         tmp.scale.set(w, Math.max(1e-4, length), w)
         tmp.updateMatrix()
         bm.setMatrixAt(i, tmp.matrix)
       })
       bm.instanceMatrix.needsUpdate = true
     }
-    const placeJoints = (mesh: THREE.InstancedMesh | null, ids: number[], grow: number, radius?: (i: number) => number) => {
+    const placeJoints = (mesh: THREE.InstancedMesh | null, ids: number[], grow: number) => {
       if (!mesh) return
       ids.forEach((ji, i) => {
-        tmp.position.set(J[ji].x, J[ji].y, J[ji].z)
+        P(ji, tmp.position)
         tmp.quaternion.identity()
-        tmp.scale.setScalar((radius ? radius(ji) : r(ji)) * grow)
+        tmp.scale.setScalar(r(ji) * grow)
         tmp.updateMatrix()
         mesh.setMatrixAt(i, tmp.matrix)
       })
       mesh.instanceMatrix.needsUpdate = true
     }
-    placeJoints(joints.current, OTHER_JOINTS, 1, (ji) => (ji === 0 || ji === 1 ? Math.max(r(ji), palmHalf) : r(ji)))
-    placeJoints(tips.current, TIPS, 1.02)
-    placeJoints(knuckles.current, KNUCKLES, 1.14, (ji) => Math.max(r(ji), palmHalf))
+    placeJoints(joints.current, FINGER_JOINTS, 1)
+    placeJoints(tips.current, TIPS, 1.03)
 
-    // Palm slab between the palm-edge joints, thickness along the palm normal.
+    // Knuckle caps: flattened domes sitting on the back of the palm shell.
+    const km = knuckles.current
+    if (km) {
+      v.m.makeBasis(X, Y, N)
+      tmp.quaternion.setFromRotationMatrix(v.m)
+      // Studs / caps in their own material stand out more than plain knuckles.
+      const lift = glove.knuckles ? 0.42 : 0.3
+      KNUCKLES.forEach((ji, i) => {
+        const rr = r(ji)
+        P(ji, tmp.position).addScaledVector(N, rr * lift)
+        tmp.scale.set(rr * 1.1, rr * 0.96, rr * 0.7)
+        tmp.updateMatrix()
+        km.setMatrixAt(i, tmp.matrix)
+      })
+      km.instanceMatrix.needsUpdate = true
+    }
+
+    // Fingernails on the last segment's back (bent with the finger).
+    const nm = nails.current
+    if (nm) {
+      TIPS.forEach((ti, i) => {
+        P(ti, v.a)
+        P(ti - 1, v.b)
+        const d = v.c.subVectors(v.a, v.b)
+        const segLen = d.length()
+        d.multiplyScalar(1 / Math.max(1e-6, segLen))
+        const up = v.nx.crossVectors(X, d)
+        if (up.lengthSq() < 1e-8) up.copy(N)
+        up.normalize()
+        const side = v.ny.crossVectors(d, up)
+        v.m.makeBasis(side, d, up)
+        tmp.quaternion.setFromRotationMatrix(v.m)
+        const rr = r(ti)
+        tmp.position.copy(v.a).addScaledVector(d, -segLen * 0.3).addScaledVector(up, rr * 0.74)
+        tmp.scale.set(rr * 0.74, Math.max(rr * 0.9, segLen * 0.42), rr * 0.32)
+        tmp.updateMatrix()
+        nm.setMatrixAt(i, tmp.matrix)
+      })
+      nm.instanceMatrix.needsUpdate = true
+    }
+
+    // Stitched seam around the back panel: short dashes along one ring of the shell.
+    const sm = stitches.current
+    if (sm) {
+      const arr = pos.array as Float32Array
+      const nrm = (palmGeo.attributes.normal as THREE.BufferAttribute).array as Float32Array
+      const row = SEAM_ROW * PALM_SEGMENTS
+      let n = 0
+      for (const span of STITCH_SPANS) {
+        // The shell walks the outline backwards when it is mirrored.
+        const s0 = shape.ccw ? span : PALM_SEGMENTS - 1 - span
+        const s1 = shape.ccw ? (span + 1) % PALM_SEGMENTS : (s0 + PALM_SEGMENTS - 1) % PALM_SEGMENTS
+        const i0 = (row + s0) * 3
+        const i1 = (row + s1) * 3
+        v.a.fromArray(arr, i0)
+        v.b.fromArray(arr, i1)
+        v.c.subVectors(v.b, v.a)
+        const segLen = v.c.length()
+        v.c.multiplyScalar(1 / Math.max(1e-6, segLen))
+        v.d.fromArray(nrm, i0).add(v.nx.fromArray(nrm, i1)).normalize()
+        v.ny.crossVectors(v.c, v.d).normalize()
+        v.d.crossVectors(v.ny, v.c)
+        v.m.makeBasis(v.c, v.d, v.ny)
+        tmp.quaternion.setFromRotationMatrix(v.m)
+        tmp.position.lerpVectors(v.a, v.b, 0.5).addScaledVector(v.d, 0.00035 * k)
+        tmp.scale.set(segLen * 0.55, 0.0009 * k, 0.0011 * k)
+        tmp.updateMatrix()
+        sm.setMatrixAt(n++, tmp.matrix)
+      }
+      sm.instanceMatrix.needsUpdate = true
+    }
+
+    // Cuff and emblem frame: y from the fingers towards the wrist, z = back of the hand.
+    v.nx.copy(X).negate()
+    v.ny.copy(Y).negate()
+    v.m.makeBasis(v.nx, v.ny, N)
     P(0, v.a)
-    P(5, v.b)
-    P(17, v.c)
-    v.n.subVectors(v.b, v.a).cross(v.d.subVectors(v.c, v.a)).normalize()
-    // Make the normal point at the camera: that side is the back of the hand you see.
-    if (v.n.dot(v.d.subVectors(camera.position, v.a)) < 0) v.n.negate()
-    const pos = palmGeo.attributes.position as THREE.BufferAttribute
-    const n = PALM_RING.length
-    v.x.set(0, 0, 0)
-    PALM_RING.forEach((ji, i) => {
-      P(ji, v.b)
-      v.x.add(v.b)
-      pos.setXYZ(i, v.b.x + v.n.x * palmHalf, v.b.y + v.n.y * palmHalf, v.b.z + v.n.z * palmHalf)
-      pos.setXYZ(n + i, v.b.x - v.n.x * palmHalf, v.b.y - v.n.y * palmHalf, v.b.z - v.n.z * palmHalf)
-    })
-    v.x.multiplyScalar(1 / n)
-    pos.setXYZ(n * 2, v.x.x + v.n.x * palmHalf * 1.15, v.x.y + v.n.y * palmHalf * 1.15, v.x.z + v.n.z * palmHalf * 1.15)
-    pos.setXYZ(n * 2 + 1, v.x.x - v.n.x * palmHalf, v.x.y - v.n.y * palmHalf, v.x.z - v.n.z * palmHalf)
-    pos.needsUpdate = true
-    palmGeo.computeVertexNormals()
-    palmGeo.computeBoundingSphere()
-
-    // Basis of the hand: y = from the fingers towards the wrist (the cuff's axis), z = palm normal.
-    P(0, v.a)
-    P(9, v.b)
-    const yAxis = v.c.subVectors(v.a, v.b).normalize()
-    const xAxis = v.d.copy(yAxis).cross(v.n).normalize()
-    const zAxis = new THREE.Vector3().crossVectors(xAxis, yAxis)
-    v.m.makeBasis(xAxis, yAxis, zAxis)
-
     const cg = cuff.current
     if (cg && glove.cuff) {
       const len = (glove.cuff.length * 0.75 * k) / glove.thickness
       const halfWidth = 0.023 * (k / glove.thickness) * glove.cuff.radius
-      cg.position.copy(v.a).addScaledVector(yAxis, -0.006 * k)
+      // Starts a little past the wrist joint so it overlaps the end of the palm.
+      cg.position.copy(v.a).addScaledVector(Y, 0.004 * k)
       cg.quaternion.setFromRotationMatrix(v.m)
       cg.scale.set(halfWidth, len, halfWidth * 0.72)
     }
     const eg = emblem.current
     if (eg && glove.emblem) {
-      eg.position.copy(v.x).addScaledVector(v.n, palmHalf * 1.2)
-      eg.quaternion.setFromRotationMatrix(v.m)
       const s = k / glove.thickness
+      eg.position.fromArray(shape.back).addScaledVector(N, 0.0012 * s)
+      eg.quaternion.setFromRotationMatrix(v.m)
       eg.scale.setScalar(s)
       eg.children.forEach((c) => {
         c.rotation.z = glove.emblem?.kind === 'gem' ? clock.elapsedTime * 0.8 : 0
@@ -341,10 +422,11 @@ export function GloveHand({ glove, source, inkColor }: { glove: GloveSpec; sourc
   return (
     <group>
       <pointLight ref={light} color="#fff1e0" intensity={1.6} distance={1.6} decay={2} />
-      <instancedMesh ref={bones} args={[undefined, mats.base, HAND_BONES.length]} frustumCulled={false} renderOrder={5}>
-        <cylinderGeometry args={[1, 1, 1, 14, 1, true]} />
+      <mesh ref={palm} geometry={palmGeo} material={mats.base} frustumCulled={false} renderOrder={5} />
+      <instancedMesh ref={bones} args={[undefined, mats.base, FINGER_BONES.length]} frustumCulled={false} renderOrder={5}>
+        <cylinderGeometry args={[TAPER, 1, 1, 16, 1, true]} />
       </instancedMesh>
-      <instancedMesh ref={joints} args={[undefined, mats.base, OTHER_JOINTS.length]} frustumCulled={false} renderOrder={5}>
+      <instancedMesh ref={joints} args={[undefined, mats.base, FINGER_JOINTS.length]} frustumCulled={false} renderOrder={5}>
         <sphereGeometry args={[1, 16, 12]} />
       </instancedMesh>
       <instancedMesh ref={tips} args={[undefined, mats.tips, TIPS.length]} frustumCulled={false} renderOrder={5}>
@@ -353,7 +435,16 @@ export function GloveHand({ glove, source, inkColor }: { glove: GloveSpec; sourc
       <instancedMesh ref={knuckles} args={[undefined, mats.knuckles, KNUCKLES.length]} frustumCulled={false} renderOrder={5}>
         <sphereGeometry args={[1, 16, 12]} />
       </instancedMesh>
-      <mesh ref={palm} geometry={palmGeo} material={mats.base} frustumCulled={false} renderOrder={5} />
+      {mats.nails && (
+        <instancedMesh ref={nails} args={[undefined, mats.nails, TIPS.length]} frustumCulled={false} renderOrder={5}>
+          <sphereGeometry args={[1, 12, 8]} />
+        </instancedMesh>
+      )}
+      {mats.stitch && (
+        <instancedMesh ref={stitches} args={[undefined, mats.stitch, STITCH_COUNT]} frustumCulled={false} renderOrder={5}>
+          <boxGeometry args={[1, 1, 1]} />
+        </instancedMesh>
+      )}
       {glove.cuff && mats.cuff && (
         <group ref={cuff}>
           {/* Unit cuff: radius 1, from the wrist (y = 0) back along +y. */}
