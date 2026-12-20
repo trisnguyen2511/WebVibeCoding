@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 73,
+    date: '2026-12-20',
+    title: '🧤 Bao tay kín mu bàn tay, đẹp hơn',
+    emoji: '🧤',
+    items: [
+      'Sửa lỗi lủng lỗ ở mu bàn tay: lòng bàn tay giờ là một khối liền, phồng nhẹ ở mu, mỏng dần về cổ tay và luồn vào trong ống tay — găng nào, tay trái hay tay phải cũng kín.',
+      'Ngón tay thon dần tự nhiên thay vì như chuỗi hạt; khớp ngón là gờ tròn nằm trên mu tay (găng Đấu Sĩ có đinh tán nổi rõ).',
+      'Thêm đường chỉ may dọc mép mu tay và cổ tay cho 16 găng; Tay Trần có móng tay.',
+      'Găng Cung Trăng bớt chói, nhìn rõ hình bàn tay trong trận.',
+    ],
+  },
+  {
     version: 72,
     date: '2026-12-20',
     title: '⏸ Tạm dừng & màn kết quả dễ dùng hơn',
