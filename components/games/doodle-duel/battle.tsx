@@ -91,7 +91,8 @@ import { HandPose, INDEX_TIP, Landmark, palmCenter } from '@/lib/games/doodle-du
 import type { HandFrame, HandTracker } from '@/lib/games/doodle-duel/hand-tracker'
 import { HandAction, HandController, HandSample, handDistance } from '@/lib/games/doodle-duel/interaction'
 import { MIN_DRAWING_SIZE, StrokePoint, drawingSize, recognize } from '@/lib/games/doodle-duel/recognizer'
-import { setMuted, sfx, vibrate } from '@/lib/games/doodle-duel/sfx'
+import { playSound, playWeapon, setMuted, setSfxVolume, sfx, vibrate } from '@/lib/games/doodle-duel/sfx'
+import { UI_SOUNDS, weaponFx } from '@/lib/games/doodle-duel/weapon-fx'
 import { MatchReport, closeHp, emptyReport, reportEvents, sampleHp } from '@/lib/games/doodle-duel/match-report'
 import { MusicPlayer } from '@/lib/games/doodle-duel/music-player'
 import { intensityFor } from '@/lib/games/doodle-duel/music'
@@ -136,6 +137,8 @@ export interface BattleSettings {
   useHand: boolean
   useGyro: boolean
   sound: boolean
+  /** Sound-effect volume 0..1 (default 1). */
+  sfxVolume?: number
   /** Procedural arena music (only while sound is on). */
   music: boolean
   glove: GloveId
@@ -641,6 +644,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   // ── create the match ───────────────────────────────────────
   useEffect(() => {
     setMuted(!settings.sound)
+    setSfxVolume(settings.sfxVolume ?? 1)
     const practice = settings.mode === 'practice' && !net
     const spec = practice || net ? null : DIFFICULTIES[settings.mode as Difficulty]
     let state: GameState
@@ -905,13 +909,14 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             log.weapons.push(e.weaponId)
             if (e.perfect) log.perfects++
             if (getWeapon(e.weaponId).use === 'eat') log.eats++
-            sfx.cast()
+            playWeapon(e.weaponId, 'cast')
             if (me) spawnBurst(rt, me.hand, e.perfect ? '#FDE047' : glove.ink, now, { count: e.perfect ? 40 : 24, speed: e.perfect ? 1.2 : 0.8, ring: e.perfect })
             if (e.perfect) {
               sfx.heal()
               vibrate([20, 30, 20])
             }
           } else if (opp) {
+            playWeapon(e.weaponId, 'cast', { vol: 0.45 })
             spawnBurst(rt, opp.hand, '#C4B5FD', now, { count: 16, speed: 1.5 })
             if (e.perfect) {
               floatAt('✨ Hoàn hảo', add(oppHead, v3(0, 0.5, 0)), '#FDE047', 18)
@@ -1011,11 +1016,12 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           }
           break
         case 'launch':
-          if (e.ownerId === ME) sfx.whoosh()
+          playWeapon(e.weaponId, 'launch', e.ownerId === ME ? {} : { vol: 0.55 })
           break
         case 'hit':
           if (e.targetId === ME) {
             sfx.hurt()
+            playWeapon(e.weaponId, 'impact', { vol: 0.7 })
             vibrate([60, 40, 120])
             rt.hurtAt = now
             rt.shakeUntil = now + 320
@@ -1024,7 +1030,11 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             // (chill is announced by its own 'status' event)
             if (e.status && e.status !== 'chill') pushToast(STATUS_LABEL[e.status] ?? '', 'bad')
           } else {
-            sfx.hit()
+            playWeapon(e.weaponId, 'impact')
+            if (weaponFx(e.weaponId).fx.heavy) {
+              slowUntilRef.current = Math.max(slowUntilRef.current, now + 90)
+              if (!rt.reducedMotion) rt.shakeUntil = now + 160
+            }
             rt.oppHitAt = now
             spawnBurst(rt, e.pos, WEAPON_COLOR[e.weaponId] ?? '#A78BFA', now, { count: 26, speed: 3.5 })
             floatAt(`-${e.damage}`, add(e.pos, v3(0, 0.4, 0)), '#FDE047', 40)
@@ -1036,7 +1046,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           }
           break
         case 'blocked':
-          sfx.block()
+          playWeapon(e.shieldWeaponId, 'impact', e.targetId === ME ? {} : { vol: 0.6 })
           spawnBurst(rt, e.pos, '#C4B5FD', now, { count: 16, speed: e.targetId === ME ? 0.8 : 2.5, ring: true })
           if (e.targetId === ME) {
             vibrate(30)
@@ -1052,12 +1062,15 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           floatAt(e.targetId === ME ? 'PHẢN ĐÒN! 🍳' : 'Bị phản đòn!', add(e.pos, v3(0, 0.1, 0)), '#FDE047', 32)
           break
         case 'intercept':
-          sfx.block()
+          playSound(UI_SOUNDS.intercept)
           spawnBurst(rt, e.pos, '#FAFAFA', now, { count: 30, speed: 3, ring: true })
           floatAt('VA CHẠM! 💥', e.pos, '#FAFAFA', 24)
           break
         case 'miss':
           if (e.ownerId === ME) pushToast('🎯 Trượt rồi — vung thẳng về phía đối thủ', 'bad', 'miss')
+          break
+        case 'eaten':
+          playWeapon(e.weaponId, 'launch', e.fighterId === ME ? {} : { vol: 0.55 })
           break
         case 'heal': {
           if (e.amount <= 0) break
@@ -1113,8 +1126,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           floatAt(`🐔 ${e.label}`, add(e.pos, v3(0, 0.6, 0)), '#FAFAFA', 20)
           break
         case 'summon': {
-          sfx.cast()
           const cw = rt.state.creatures.find((c) => c.id === e.creatureId)?.weaponId
+          if (cw) playWeapon(cw, 'launch', e.ownerId === ME ? {} : { vol: 0.6 })
+          else playSound(UI_SOUNDS.summonPoof)
           if (cw === 'lucky-cat' || cw === 'cat-fortune') {
             if (e.ownerId === ME) pushToast('🐱 Mèo Thần Tài vẫy tay — hồi máu dần cho bạn!', 'good')
             else pushToast('🐱 Đối thủ có Mèo Thần Tài hồi máu — ném trúng để hạ nó!', 'bad')
@@ -1126,7 +1140,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
         }
         case 'burst':
-          sfx.hit()
+          playWeapon(e.weaponId, 'impact')
           spawnBurst(rt, e.pos, '#F472B6', now, { count: 36, speed: 3, ring: true })
           spawnBurst(rt, e.pos, '#FDE047', now, { count: 20, speed: 2 })
           break
@@ -1138,12 +1152,12 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           }
           break
         case 'bounced':
-          sfx.block()
+          playSound(UI_SOUNDS.bounce)
           spawnBurst(rt, e.pos, '#FDE68A', now, { count: 14, speed: 2 })
           floatAt(e.targetId === ME ? '🌟 Đèn nảy lại — đỡ tiếp!' : '🌟 Nảy lại!', add(e.pos, v3(0, 0.2, 0)), '#FDE68A', 24)
           break
         case 'pierced':
-          sfx.hit()
+          playSound(UI_SOUNDS.pierce)
           spawnBurst(rt, e.pos, '#E5E7EB', now, { count: 18, speed: 2.4 })
           floatAt(e.targetId === ME ? 'XUYÊN KHIÊN! 🪀' : 'Xuyên khiên!', add(e.pos, v3(0, 0.15, 0)), '#FDE047', 26)
           if (e.targetId === ME) vibrate(40)
@@ -1161,7 +1175,11 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           sfx.hit()
           spawnBurst(rt, e.pos, '#FB923C', now, { count: 14, speed: 2 })
           break
+        case 'creature-fire':
+          playSound(UI_SOUNDS.creatureFire, { vol: 0.6 })
+          break
         case 'creature-down':
+          playSound(UI_SOUNDS.creatureDown)
           spawnBurst(rt, e.pos, '#FBBF24', now, { count: 34, speed: 3 })
           floatAt(CREATURE_DOWN[e.weaponId] ?? '💥 Rồng rụng!', e.pos, '#FBBF24', 22)
           break

@@ -288,6 +288,7 @@ export type GameEvent =
   | { type: 'intercept'; weaponA: string; weaponB: string; pos: Vec3 }
   | { type: 'miss'; ownerId: string; weaponId: string; pos: Vec3 }
   | { type: 'heal'; fighterId: string; amount: number }
+  | { type: 'eaten'; fighterId: string; weaponId: string }
   | { type: 'status'; fighterId: string; status: StatusId }
   | { type: 'shield-broken'; fighterId: string; weaponId: string }
   | { type: 'held-expired'; fighterId: string; weaponId: string }
@@ -803,7 +804,7 @@ export function eat(state: GameState, fighterId: string): GameEvent[] {
   const f = getFighter(state, fighterId)
   if (!canUse(state, f, 'eat') || !f.held) return []
   const weapon = getWeapon(f.held.weaponId)
-  const events: GameEvent[] = []
+  const events: GameEvent[] = [{ type: 'eaten', fighterId: f.id, weaponId: weapon.id }]
   if (weapon.heal) events.push(heal(f, Math.round(weapon.heal * qualityMultiplier(f.held.quality))))
   if (weapon.status) events.push(applyStatus(state, f, weapon.status))
   if (weapon.cleanse) {

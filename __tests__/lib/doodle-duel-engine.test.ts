@@ -305,7 +305,10 @@ describe('doodle-duel engine: 3D physics', () => {
     const p = fighter(s, 'p')
     p.hp = 50
     give(s, 'p', 'banh-mi')
-    expect(eat(s, 'p')[0]).toMatchObject({ type: 'heal' })
+    const eaten = eat(s, 'p')
+    // First the 'eaten' event (the UI plays that food's own sound), then the heal.
+    expect(eaten[0]).toEqual({ type: 'eaten', fighterId: 'p', weaponId: 'banh-mi' })
+    expect(eaten[1]).toMatchObject({ type: 'heal' })
     expect(p.hp).toBeGreaterThan(60)
     give(s, 'p', 'milk-tea')
     const ev = eat(s, 'p')
