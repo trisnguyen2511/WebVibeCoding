@@ -1,8 +1,9 @@
 'use client'
 
 // Cài đặt nhanh inside the ⏸ menu: sound, music, Rung, hand sensitivity / left hand,
-// and fullscreen. Every change applies at once; the battle screen persists it.
+// hand size, and fullscreen. Every change applies at once; the battle screen persists it.
 
+import { HAND_SCALE_MAX, HAND_SCALE_MIN, HAND_SCALE_STEP, handScaleLabel, parseHandScale } from '@/lib/games/doodle-duel/hand-size'
 import { QuickSettings, SENSITIVITY_OPTIONS, percentLabel } from '@/lib/games/doodle-duel/quick-settings'
 
 const FOCUS_RING = 'outline-none focus-visible:ring-2 focus-visible:ring-accent-soft focus-visible:ring-offset-2 focus-visible:ring-offset-[#0F0F1A]'
@@ -113,6 +114,23 @@ export function PauseSettings({ value, onChange, cameraMode, canVibrate, onPrevi
         ) : (
           <Switch on={value.leftHanded} onChange={(v) => onChange({ leftHanded: v })} label="🫲 Tay trái" hint="Bàn tay nghỉ ở góc trái màn hình" />
         )}
+        <label className="block px-1 py-2">
+          <span className="flex items-baseline justify-between gap-2">
+            <span className="text-sm font-semibold text-white/90">✋ Cỡ bàn tay</span>
+            <span className="font-mono text-xs tabular-nums text-accent-soft">{handScaleLabel(value.handScale)}</span>
+          </span>
+          <input
+            type="range"
+            min={Math.round(HAND_SCALE_MIN * 100)}
+            max={Math.round(HAND_SCALE_MAX * 100)}
+            step={Math.round(HAND_SCALE_STEP * 100)}
+            value={Math.round(value.handScale * 100)}
+            onChange={(e) => onChange({ handScale: parseHandScale(Number(e.target.value) / 100) })}
+            aria-label="Cỡ bàn tay"
+            aria-valuetext={handScaleLabel(value.handScale)}
+            className="h-8 w-full cursor-pointer accent-accent"
+          />
+        </label>
       </div>
 
       {fullscreen.supported && (
