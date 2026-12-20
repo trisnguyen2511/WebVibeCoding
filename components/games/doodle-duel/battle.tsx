@@ -104,6 +104,7 @@ import { OneEuro, PointSetFilter, easeFactor } from '@/lib/games/doodle-duel/fil
 import { GloveId, getGlove } from '@/lib/games/doodle-duel/gloves'
 import { depthFromPalm, landmarksToWorld, placeTemplateHand, reachOffset, videoToScreen } from '@/lib/games/doodle-duel/hand-model'
 import { HandPose, INDEX_TIP, Landmark, palmCenter } from '@/lib/games/doodle-duel/hand-pose'
+import { displayPivot, easePivotWeight } from '@/lib/games/doodle-duel/hand-size'
 import type { HandFrame, HandTracker } from '@/lib/games/doodle-duel/hand-tracker'
 import { HandAction, HandController, HandSample, handDistance, touchRestPoint } from '@/lib/games/doodle-duel/interaction'
 import { MIN_DRAWING_SIZE, StrokePoint, drawingSize, recognize } from '@/lib/games/doodle-duel/recognizer'
@@ -566,6 +567,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const slowUntilRef = useRef(0)
   /** When the last 'perfect-block' event was shown (its paired blocked/reflected skip their caption). */
   const perfectBlockAtRef = useRef(-1)
+  /** Camera mode: 0 = drawn hand shrinks around the palm, 1 = around the index tip (while drawing). */
+  const camTipWeightRef = useRef(0)
   /** Đỡ Hoàn Hảo coaching tip: read / write its small saved counter. */
   const updateShieldHint = useCallback((fn: (s: ShieldHintState) => ShieldHintState) => {
     try {
@@ -2066,7 +2069,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           air: pf,
         })
         const shown = ch.display
-        const pc = palmCenter(shown)
+        // Shrink the drawn hand around the palm — but around the fingertip while the pen is down,
+        // so the drawn index tip sits on the stroke instead of short of it (eased: no jump).
+        camTipWeightRef.current = easePivotWeight(camTipWeightRef.current, pf.penDown, dt)
+        const pc = displayPivot(palmCenter(shown), shown[INDEX_TIP], camTipWeightRef.current)
         const joints = landmarksToWorld(
           cam,
           shown,
