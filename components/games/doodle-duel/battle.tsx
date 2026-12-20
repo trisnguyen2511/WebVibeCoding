@@ -2202,7 +2202,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           const d = sub(screenToWorld(cam, sample.x, sample.y, dist), joints[8])
           joints = joints.map((j) => add(j, d))
         }
-        rt.hand = { visible: true, joints, pose, engaged: sample.engaged, drawing: pen.down }
+        rt.hand = { visible: true, joints, pose, engaged: sample.engaged, drawing: pen.down, template: true }
       }
     }
 

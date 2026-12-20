@@ -13,6 +13,7 @@ import type { ArenaId } from '@/lib/games/doodle-duel/arenas'
 import { dodgeLean, getFighter } from '@/lib/games/doodle-duel/engine'
 import { opponentLeanZ } from '@/lib/games/doodle-duel/dodge-ui'
 import { GLYPHS } from '@/lib/games/doodle-duel/glyphs'
+import { holdFor } from '@/lib/games/doodle-duel/grip'
 import { WIND_UP_POSE, getWindUp, threatTone, windUpProgress } from '@/lib/games/doodle-duel/telegraph'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
 import { applySilhouette, makeRimUniforms, softDotTexture } from './readability'
@@ -804,6 +805,7 @@ export function Opponent({ rt, arena = 'rooftop', fighterId = OPPONENT_ID }: { r
   const w = held ? getWeapon(held) : null
   const glyph = intent ? getWeapon(intent).glyph : null
   const heldScale = w ? (w.use === 'shield' ? 1 : 2.2) : 1
+  const hold = useMemo(() => (w ? holdFor(w) : null), [w])
 
   return (
     <group>
@@ -854,7 +856,12 @@ export function Opponent({ rt, arena = 'rooftop', fighterId = OPPONENT_ID }: { r
         </group>
         {w && (
           <group ref={heldGroup} rotation={[0, Math.PI, 0]} position={[0, 0.02, 0.06]} scale={heldScale} userData={{ base: heldScale }}>
-            <WeaponModel weaponId={w.id} shieldRadius={w.shield?.radius} />
+            {/* Held by its handle / grip, posed like in your own hand (grip.ts). */}
+            <group rotation={hold && w.use !== 'shield' ? [hold.rot[0], hold.rot[1], hold.rot[2]] : [0, 0, 0]}>
+              <group position={hold && w.use !== 'shield' ? [-hold.pivot[0], -hold.pivot[1], -hold.pivot[2]] : [0, 0, 0]}>
+                <WeaponModel weaponId={w.id} shieldRadius={w.shield?.radius} />
+              </group>
+            </group>
           </group>
         )}
         {/* Wind-up glow around the glove + weapon */}

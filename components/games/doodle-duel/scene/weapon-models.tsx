@@ -337,42 +337,64 @@ function starShape(outer: number, inner: number, points = 5): THREE.Shape {
   return s
 }
 
-/** Shields are drawn at their real hit radius `r` (metres), facing ±z. */
+/**
+ * Shields are drawn at their real hit radius `r` (metres), facing ±z.
+ * `ghost` = your own, held in front of your eyes: a solid rim and band, a see-through middle
+ * (the glove grips a handle behind it, drawn by player-hand), and no handle of its own.
+ */
 function StarShield({ r, ghost }: { r: number; ghost?: boolean }) {
   const star = useMemo(() => starShape(r * 0.62, r * 0.27), [r])
   return (
     <group>
       <mesh>
-        <circleGeometry args={[r, 40]} />
-        <meshStandardMaterial color="#7C3AED" emissive="#7C3AED" emissiveIntensity={0.6} transparent opacity={0.32} side={THREE.DoubleSide} depthWrite={false} toneMapped={false} />
+        <circleGeometry args={[ghost ? r * 0.8 : r, 40]} />
+        <meshStandardMaterial color="#7C3AED" emissive="#7C3AED" emissiveIntensity={0.6} transparent opacity={ghost ? 0.26 : 0.32} side={THREE.DoubleSide} depthWrite={false} toneMapped={false} />
       </mesh>
+      {ghost && <ShieldBand r={r} inner={0.8} color="#6D28D9" emissive="#7C3AED" />}
       <mesh>
-        <torusGeometry args={[r, r * 0.06, 8, 48]} />
+        <torusGeometry args={[r, r * (ghost ? 0.075 : 0.06), 8, 48]} />
         <Glow color="#C4B5FD" intensity={2.6} />
       </mesh>
       <mesh position={[0, 0, -0.004]}>
         <shapeGeometry args={[star]} />
-        <Glow color="#FDE68A" intensity={1.6} opacity={ghost ? 0.35 : 0.9} />
+        <Glow color="#FDE68A" intensity={1.6} opacity={ghost ? 0.45 : 0.9} />
       </mesh>
     </group>
+  )
+}
+
+/** The solid outer band of a held shield (its middle stays see-through). */
+function ShieldBand({ r, inner, color, emissive, metal = 0.2 }: { r: number; inner: number; color: string; emissive?: string; metal?: number }) {
+  return (
+    <mesh>
+      <ringGeometry args={[r * inner, r, 48, 1]} />
+      <meshStandardMaterial color={color} emissive={emissive ?? '#000000'} emissiveIntensity={emissive ? 0.45 : 0} metalness={metal} roughness={0.45} side={THREE.DoubleSide} transparent opacity={0.88} depthWrite={false} />
+    </mesh>
   )
 }
 
 function FryingPan({ r, ghost }: { r: number; ghost?: boolean }) {
   return (
     <group>
+      {/* Held: the cast-iron wall is solid, the bottom see-through (your fist holds the handle — drawn by player-hand). */}
       <mesh rotation={[Math.PI / 2, 0, 0]}>
         <cylinderGeometry args={[r, r * 0.85, r * 0.22, 32, 1, true]} />
-        <meshStandardMaterial color="#27272A" metalness={0.8} roughness={0.35} side={THREE.DoubleSide} transparent={ghost} opacity={ghost ? 0.55 : 1} />
+        <meshStandardMaterial color="#27272A" metalness={0.8} roughness={0.35} side={THREE.DoubleSide} />
       </mesh>
       <mesh position={[0, 0, r * 0.1]}>
-        <circleGeometry args={[r * 0.85, 32]} />
-        <meshStandardMaterial color="#3F3F46" metalness={0.9} roughness={0.25} side={THREE.DoubleSide} transparent={ghost} opacity={ghost ? 0.4 : 1} depthWrite={!ghost} />
+        <circleGeometry args={[ghost ? r * 0.68 : r * 0.85, 32]} />
+        <meshStandardMaterial color="#3F3F46" metalness={0.9} roughness={0.25} side={THREE.DoubleSide} transparent={ghost} opacity={ghost ? 0.38 : 1} depthWrite={!ghost} />
       </mesh>
-      <mesh position={[0, -r * 1.55, r * 0.05]}>
-        <boxGeometry args={[0.03, r * 1.3, 0.025]} />
-        <Mat color="#18181B" />
-      </mesh>
+      {ghost ? (
+        <group position={[0, 0, r * 0.1]}>
+          <ShieldBand r={r * 0.85} inner={0.8} color="#3F3F46" metal={0.9} />
+        </group>
+      ) : (
+        <mesh position={[0, -r * 1.55, r * 0.05]}>
+          <boxGeometry args={[0.03, r * 1.3, 0.025]} />
+          <Mat color="#18181B" />
+        </mesh>
+      )}
       <mesh position={[0, 0, -r * 0.1]}>
         <torusGeometry args={[r * 0.98, 0.006, 6, 40]} />
         <Glow color="#FDBA74" intensity={1.6} />
@@ -386,20 +408,27 @@ function Umbrella({ r, ghost }: { r: number; ghost?: boolean }) {
     <group>
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0, -0.02]}>
         <coneGeometry args={[r, r * 0.45, 8, 1, true]} />
-        <meshStandardMaterial color="#EC4899" roughness={0.7} side={THREE.DoubleSide} transparent opacity={ghost ? 0.45 : 0.82} depthWrite={!ghost} />
+        <meshStandardMaterial color="#EC4899" roughness={0.7} side={THREE.DoubleSide} transparent opacity={ghost ? 0.42 : 0.82} depthWrite={!ghost} />
       </mesh>
+      {ghost && (
+        <group position={[0, 0, -0.02 - r * 0.2]}>
+          <ShieldBand r={r * 0.98} inner={0.82} color="#DB2777" />
+        </group>
+      )}
       {Array.from({ length: 8 }, (_, i) => (
         <mesh key={i} rotation={[0, 0, (i * Math.PI) / 4]} position={[0, 0, 0]}>
           <boxGeometry args={[0.004, r * 2, 0.004]} />
           <Mat color="#FAFAFA" />
         </mesh>
       ))}
-      <mesh position={[0, -0.03, 0.12]} rotation={[Math.PI / 2, 0, 0]}>
-        <cylinderGeometry args={[0.006, 0.006, 0.26, 6]} />
-        <Mat color="#18181B" />
-      </mesh>
+      {!ghost && (
+        <mesh position={[0, -0.03, 0.12]} rotation={[Math.PI / 2, 0, 0]}>
+          <cylinderGeometry args={[0.006, 0.006, 0.26, 6]} />
+          <Mat color="#18181B" />
+        </mesh>
+      )}
       <mesh>
-        <torusGeometry args={[r, 0.006, 6, 40]} />
+        <torusGeometry args={[r, ghost ? 0.009 : 0.006, 6, 40]} />
         <Glow color="#F9A8D4" intensity={2} />
       </mesh>
     </group>
@@ -476,6 +505,12 @@ function IceWall({ r, ghost }: { r: number; ghost?: boolean }) {
         <circleGeometry args={[r, 6]} />
         <meshPhysicalMaterial color="#BAE6FD" roughness={0.15} transmission={0.5} transparent opacity={ghost ? 0.25 : 0.5} side={THREE.DoubleSide} depthWrite={false} emissive="#38BDF8" emissiveIntensity={0.25} />
       </mesh>
+      {ghost && (
+        <mesh>
+          <ringGeometry args={[r * 0.8, r, 6, 1]} />
+          <meshStandardMaterial color="#7DD3FC" emissive="#38BDF8" emissiveIntensity={0.4} roughness={0.2} side={THREE.DoubleSide} transparent opacity={0.75} depthWrite={false} />
+        </mesh>
+      )}
       <lineSegments geometry={crack} position={[0, 0, 0.003]}>
         <lineBasicMaterial color="#F0F9FF" transparent opacity={ghost ? 0.4 : 0.9} />
       </lineSegments>
@@ -513,11 +548,11 @@ function BanhChung({ r, ghost }: { r: number; ghost?: boolean }) {
         <group key={o}>
           <mesh position={[side * o, 0, 0]}>
             <boxGeometry args={[side * 0.05, side * 1.02, side * 0.4]} />
-            <meshStandardMaterial color="#FDE68A" roughness={0.6} transparent={ghost} opacity={op} />
+            <meshStandardMaterial color="#FDE68A" roughness={0.6} />
           </mesh>
           <mesh position={[0, side * o, 0]}>
             <boxGeometry args={[side * 1.02, side * 0.05, side * 0.4]} />
-            <meshStandardMaterial color="#FDE68A" roughness={0.6} transparent={ghost} opacity={op} />
+            <meshStandardMaterial color="#FDE68A" roughness={0.6} />
           </mesh>
         </group>
       ))}
@@ -667,7 +702,7 @@ function Kite() {
 }
 
 function PalmFan({ r, ghost }: { r: number; ghost?: boolean }) {
-  const op = ghost ? 0.5 : 0.92
+  const op = ghost ? 0.45 : 0.92
   return (
     <group>
       {/* Areca-sheath fan: a broad leaf blade with ribs, on a short handle */}
@@ -681,12 +716,18 @@ function PalmFan({ r, ghost }: { r: number; ghost?: boolean }) {
           <Mat color="#A16207" />
         </mesh>
       ))}
-      <mesh position={[0, -r * 1.2, 0]}>
-        <cylinderGeometry args={[0.009, 0.011, r * 0.8, 8]} />
-        <Mat color="#78350F" />
-      </mesh>
-      <mesh>
-        <torusGeometry args={[r, 0.005, 6, 40]} />
+      {ghost ? (
+        <group scale={[1, 1.15, 1]}>
+          <ShieldBand r={r} inner={0.82} color="#B08A57" />
+        </group>
+      ) : (
+        <mesh position={[0, -r * 1.2, 0]}>
+          <cylinderGeometry args={[0.009, 0.011, r * 0.8, 8]} />
+          <Mat color="#78350F" />
+        </mesh>
+      )}
+      <mesh scale={[1, ghost ? 1.15 : 1, 1]}>
+        <torusGeometry args={[r, ghost ? 0.008 : 0.005, 6, 40]} />
         <Glow color="#FDE68A" intensity={1.8} />
       </mesh>
     </group>
@@ -895,7 +936,7 @@ function MagicMirror({ r, ghost }: { r: number; ghost?: boolean }) {
         <meshStandardMaterial color="#E0F2FE" emissive="#7DD3FC" emissiveIntensity={0.9} metalness={1} roughness={0.05} transparent opacity={ghost ? 0.35 : 0.9} side={THREE.DoubleSide} depthWrite={!ghost} toneMapped={false} />
       </mesh>
       <mesh>
-        <torusGeometry args={[r, r * 0.09, 10, 48]} />
+        <torusGeometry args={[r, r * (ghost ? 0.11 : 0.09), 10, 48]} />
         <Mat color="#E5E7EB" metal={1} rough={0.2} />
       </mesh>
       <mesh position={[0, r * 1.05, 0]}>
@@ -1198,7 +1239,7 @@ function Magnet({ r, ghost }: { r: number; ghost?: boolean }) {
   useFrame(({ clock }) => {
     if (field.current) field.current.rotation.z = clock.elapsedTime * 2
   })
-  const op = ghost ? 0.7 : 1
+  const op = 1
   // In your own view the glove hides the middle: lift the magnet above your fingers.
   return (
     <group position={[0, ghost ? r * 0.8 : 0, 0]}>

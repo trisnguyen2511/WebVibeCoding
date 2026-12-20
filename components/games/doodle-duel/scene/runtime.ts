@@ -62,6 +62,8 @@ export interface PlayerHandView {
   engaged: boolean
   /** Index finger is drawing. */
   drawing: boolean
+  /** A template hand (touch / mouse), not a tracked one: the scene may turn it to show a grip better. */
+  template?: boolean
 }
 
 export interface Runtime {
