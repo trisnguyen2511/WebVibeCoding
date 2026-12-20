@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 93,
+    date: '2026-12-20',
+    title: '🌦️ Tự chọn từng loại thời tiết & phân tâm',
+    emoji: '🌦️',
+    items: [
+      'Cài đặt → Trong trận → "⚙️ Tuỳ chỉnh…": bật/tắt riêng từng loại — Mưa, Gió, Sương Mù, Cúp Điện, Động Đất, Bầy Muỗi, Quảng Cáo, Mẹ Gọi, Múa Lân, Đèn Trời, Kính Đóng Băng.',
+      'Mỗi loại có mô tả ngắn và cách gỡ (🛡️) ngay bên dưới; có nút Tắt hết / Bật hết.',
+      'Sự kiện và thử thách ngày vẫn giữ ít nhất một loại đặc trưng của nó (ví dụ Tết luôn có Múa Lân).',
+      'Đấu online: theo cài đặt của chủ phòng, hai bên thấy cùng một thứ.',
+    ],
+  },
+  {
     version: 92,
     date: '2026-12-20',
     title: '✍️ Vẽ bùa nhận chuẩn hơn, vung tay ăn hơn',
