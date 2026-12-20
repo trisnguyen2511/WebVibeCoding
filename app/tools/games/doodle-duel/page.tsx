@@ -44,7 +44,9 @@ import { CameraOption, LensChoice, openHandCamera, probeCameras } from '@/compon
 import { DIFFICULTIES, DIFFICULTY_ORDER } from '@/lib/games/doodle-duel/bot'
 import { DEFAULT_GLOVE, GLOVES, GloveId, getGlove, isGloveId } from '@/lib/games/doodle-duel/gloves'
 import { HAZARDS, HAZARD_IDS } from '@/lib/games/doodle-duel/hazards'
-import { sfx } from '@/lib/games/doodle-duel/sfx'
+import { playWeapon, setMuted, setSfxVolume, sfx } from '@/lib/games/doodle-duel/sfx'
+import { parseSfxVolume, volumeLabel } from '@/lib/games/doodle-duel/sound-preview'
+import { WeaponSoundButton } from '@/components/games/doodle-duel/weapon-sound-button'
 import { CATEGORY_LABEL, FUSIONS, USE_LABEL, WEAPONS, Weapon, WeaponCategory, getWeapon } from '@/lib/games/doodle-duel/weapons'
 
 // three.js + camera + MediaPipe only exist client-side.
@@ -65,6 +67,8 @@ interface LobbySettings {
   gyro: boolean
   sound: boolean
   music: boolean
+  /** Âm lượng hiệu ứng 0..1 (missing in older saves = 1). */
+  sfxVolume?: number
   glove: GloveId
   lens: LensChoice
   sensitivity: HandSensitivity
@@ -88,6 +92,7 @@ const DEFAULTS: LobbySettings = {
   gyro: false,
   sound: true,
   music: true,
+  sfxVolume: 1,
   glove: DEFAULT_GLOVE,
   lens: 'normal',
   sensitivity: 'mid',
@@ -101,9 +106,12 @@ const DEFAULTS: LobbySettings = {
 
 const SENSITIVITY_LABEL: Record<HandSensitivity, string> = { low: 'Thấp', mid: 'Vừa', high: 'Cao' }
 
+/** Battle settings plus the lobby's SFX volume (the battle screen reads it when wired). */
+type SessionSettings = BattleSettings & { sfxVolume?: number }
+
 interface Session {
   key: number
-  settings: BattleSettings
+  settings: SessionSettings
   stream: MediaStream | null
   mirrored: boolean
   net: NetSession | null
@@ -201,13 +209,19 @@ export default function DoodleDuelPage() {
         const practiceDeck = Array.isArray(saved.practiceDeck)
           ? saved.practiceDeck.filter((id): id is string => typeof id === 'string' && WEAPONS.some((w) => w.id === id)).slice(0, PRACTICE_DECK_MAX)
           : []
-        setS({ ...saved, practiceDeck, glove: isGloveId(saved.glove) ? saved.glove : DEFAULT_GLOVE, arena: isArenaChoice(saved.arena) ? saved.arena : 'random' })
+        setS({ ...saved, practiceDeck, sfxVolume: parseSfxVolume(saved.sfxVolume), glove: isGloveId(saved.glove) ? saved.glove : DEFAULT_GLOVE, arena: isArenaChoice(saved.arena) ? saved.arena : 'random' })
       }
       else if (!window.matchMedia('(pointer: coarse)').matches) setS({ ...DEFAULTS, input: 'touch' })
     } catch {
       /* ignore bad saved settings */
     }
   }, [])
+
+  // Keep the shared sound player in step with the lobby settings (codex previews, battle).
+  useEffect(() => {
+    setMuted(!s.sound)
+    setSfxVolume(parseSfxVolume(s.sfxVolume))
+  }, [s.sound, s.sfxVolume])
 
   const update = (patch: Partial<LobbySettings>) => {
     setS((prev) => {
@@ -265,6 +279,7 @@ export default function DoodleDuelPage() {
         useGyro: p.gyro,
         sound: s.sound,
         music: s.music !== false,
+        sfxVolume: parseSfxVolume(s.sfxVolume),
         glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         arena: s.arena,
         lens: p.lens,
@@ -296,6 +311,7 @@ export default function DoodleDuelPage() {
         useGyro: p.gyro,
         sound: s.sound,
         music: s.music !== false,
+        sfxVolume: parseSfxVolume(s.sfxVolume),
         glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         arena: e.arena,
         lens: p.lens,
@@ -364,6 +380,7 @@ export default function DoodleDuelPage() {
         useGyro: p.gyro,
         sound: s.sound,
         music: s.music !== false,
+        sfxVolume: parseSfxVolume(s.sfxVolume),
         glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         arena: s.arena,
         lens: p.lens,
@@ -416,6 +433,7 @@ export default function DoodleDuelPage() {
         useGyro: p.gyro,
         sound: s.sound,
         music: s.music !== false,
+        sfxVolume: parseSfxVolume(s.sfxVolume),
         glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         arena: s.arena,
         lens: p.lens,
@@ -470,6 +488,7 @@ export default function DoodleDuelPage() {
         useGyro: p.gyro,
         sound: s.sound,
         music: s.music !== false,
+        sfxVolume: parseSfxVolume(s.sfxVolume),
         glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         arena: s.arena,
         lens: p.lens,
@@ -545,6 +564,7 @@ export default function DoodleDuelPage() {
         useGyro: p.gyro,
         sound: s.sound,
         music: s.music !== false,
+        sfxVolume: parseSfxVolume(s.sfxVolume),
         glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         arena: s.arena,
         lens: p.lens,
@@ -606,6 +626,7 @@ export default function DoodleDuelPage() {
         useGyro: p.gyro,
         sound: s.sound,
         music: s.music !== false,
+        sfxVolume: parseSfxVolume(s.sfxVolume),
         glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         arena: s.arena,
         lens: p.lens,
@@ -662,6 +683,7 @@ export default function DoodleDuelPage() {
         useGyro: p.gyro,
         sound: s.sound,
         music: s.music !== false,
+        sfxVolume: parseSfxVolume(s.sfxVolume),
         glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove,
         arena: s.arena,
         lens: p.lens,
@@ -1288,6 +1310,18 @@ export default function DoodleDuelPage() {
             <Toggle on={s.hazards} onChange={(v) => update({ hazards: v })} label="🌧️ Thời tiết & phân tâm" hint="Mưa, gió, cúp điện, muỗi, quảng cáo, mẹ gọi…" />
             <Toggle on={s.gyro} onChange={(v) => update({ gyro: v })} label="🧭 Xoay máy để nhìn quanh" hint="Nghiêng / xoay điện thoại để ngó quanh sân đấu" />
             <Toggle on={s.sound} onChange={(v) => update({ sound: v })} label="🔊 Âm thanh" hint="Hiệu ứng âm thanh tổng hợp" />
+            <SfxVolumeSlider
+              value={parseSfxVolume(s.sfxVolume)}
+              enabled={s.sound}
+              onChange={(v) => {
+                setSfxVolume(v)
+                update({ sfxVolume: v })
+              }}
+              onPreview={() => {
+                sfx.unlock()
+                playWeapon(WEAPONS[0].id, 'impact', { jitter: false })
+              }}
+            />
             <Toggle
               on={s.gifts !== false}
               onChange={(v) => update({ gifts: v })}
@@ -1341,7 +1375,7 @@ export default function DoodleDuelPage() {
               đã vẽ {WEAPONS.filter((w) => (profile.weapons[w.id] ?? 0) > 0).length}/{WEAPONS.length}
             </span>
           </div>
-          <p className="mb-2 text-[11px] text-muted">Món nào chưa vẽ lần nào sẽ mờ đi — vẽ đủ hết để mở thành tựu 🧰 Nhà Sưu Tầm.</p>
+          <p className="mb-2 text-[11px] text-muted">Món nào chưa vẽ lần nào sẽ mờ đi — vẽ đủ hết để mở thành tựu 🧰 Nhà Sưu Tầm. Bấm 🔊 Nghe để nghe tiếng riêng của từng món: niệm → phóng → trúng đích.</p>
           {CATEGORY_ORDER.map((cat) => (
             <div key={cat} className="mb-3">
               <div className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">{CATEGORY_LABEL[cat]}</div>
@@ -1363,6 +1397,7 @@ export default function DoodleDuelPage() {
                         {USE_LABEL[w.use]}
                         {weaponStat(w) ? ` · ${weaponStat(w)}` : ''}
                       </div>
+                      <WeaponSoundButton weaponId={w.id} name={w.name} enabled={s.sound} />
                     </div>
                   </div>
                   )
@@ -1403,6 +1438,7 @@ export default function DoodleDuelPage() {
                         {weaponStat(w) ? ` · ${weaponStat(w)}` : ''}
                       </div>
                     )}
+                    {used > 0 && <WeaponSoundButton weaponId={w.id} name={w.name} enabled={s.sound} />}
                   </div>
                 </div>
               )
@@ -1516,6 +1552,43 @@ export default function DoodleDuelPage() {
         </div>
       </div>
     </ToolShell>
+  )
+}
+
+function SfxVolumeSlider({
+  value,
+  enabled,
+  onChange,
+  onPreview,
+}: {
+  value: number
+  enabled: boolean
+  onChange: (v: number) => void
+  onPreview: () => void
+}) {
+  return (
+    <label className={`flex w-full items-center gap-3 rounded-xl border border-border px-3 py-2 ${enabled ? '' : 'opacity-50'}`}>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-baseline justify-between gap-2">
+          <span className="text-xs font-semibold text-fg">🎚️ Âm lượng hiệu ứng</span>
+          <span className="font-mono text-[11px] text-accent-soft">{enabled ? volumeLabel(value) : 'tắt'}</span>
+        </div>
+        <input
+          type="range"
+          min={0}
+          max={100}
+          step={5}
+          value={Math.round(value * 100)}
+          disabled={!enabled}
+          onChange={(e) => onChange(Number(e.target.value) / 100)}
+          onPointerUp={onPreview}
+          onKeyUp={onPreview}
+          aria-label="Âm lượng hiệu ứng"
+          className="mt-1.5 h-6 w-full cursor-pointer accent-accent disabled:cursor-not-allowed"
+        />
+        <div className="text-[11px] text-muted">Tiếng vũ khí, trúng đòn, đỡ đòn… (nhạc nền không đổi)</div>
+      </div>
+    </label>
   )
 }
 
