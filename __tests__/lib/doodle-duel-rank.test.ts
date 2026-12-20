@@ -123,4 +123,15 @@ describe('doodle-duel rank ladder', () => {
     expect(reachedAt['huyen-thoai']).toBeGreaterThan(60)
     expect(reachedAt['huyen-thoai']).toBeLessThan(400)
   })
+
+  it('a draw neither gains nor loses points and keeps the win streak', () => {
+    const prev = { v: 1 as const, points: 300, best: 320, streak: 3, played: 10, won: 7 }
+    const r = applyRanked(prev, { mode: 'hard', won: false, draw: true, hpLeft: 40, maxHp: 100 })
+    expect(r.delta).toBe(0)
+    expect(r.state.points).toBe(300)
+    expect(r.state.streak).toBe(3)
+    expect(r.state.played).toBe(11)
+    expect(r.state.won).toBe(7)
+    expect(r.promoted).toBeNull()
+  })
 })

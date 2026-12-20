@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 89,
+    date: '2026-12-20',
+    title: '🤝 Trận hòa ra hòa, đòn bay không che mắt',
+    emoji: '🤝',
+    items: [
+      'Trận hòa giờ hiện 🤝 "HÒA!" với máu hai bên, có âm thanh riêng — không còn ghi "THUA RỒI…". Ảnh khoe kết quả cũng ghi HÒA.',
+      'Hòa ở trận xếp hạng không mất điểm và vẫn giữ chuỗi thắng.',
+      'Đòn bay tới sát mặt (nhất là Nón Lá) thu nhỏ dần rồi biến mất thay vì che kín màn hình — trúng hay đỡ vẫn tính như cũ.',
+      'Màn kết quả khi xoay ngang điện thoại gọn hơn.',
+    ],
+  },
+  {
     version: 88,
     date: '2026-12-20',
     title: '📷 Kiểm tra camera trước khi vào trận',

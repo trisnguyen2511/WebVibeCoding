@@ -87,7 +87,7 @@ export function PauseSettings({ value, onChange, cameraMode, canVibrate, onPrevi
           on={value.haptics && canVibrate}
           onChange={(v) => canVibrate && onChange({ haptics: v })}
           label="📳 Rung"
-          hint={canVibrate ? 'Khi trúng đòn, đỡ đòn, thắng / thua' : 'Máy / trình duyệt này không hỗ trợ rung'}
+          hint={canVibrate ? 'Khi trúng đòn, đỡ đòn, thắng / thua / hòa' : 'Máy / trình duyệt này không hỗ trợ rung'}
         />
         {cameraMode ? (
           <div role="group" aria-labelledby="dd-quick-sens" className="py-2">

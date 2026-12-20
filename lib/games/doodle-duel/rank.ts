@@ -108,10 +108,13 @@ export function winPoints(points: number, mode: RankedMode): number {
  * Score one ranked match. Losing never drops you out of a tier you've
  * reached (tier floors), so a bad night can't undo a promotion.
  */
-export function applyRanked(prev: RankState, m: { mode: RankedMode; won: boolean; hpLeft: number; maxHp: number }): RankResult {
+export function applyRanked(prev: RankState, m: { mode: RankedMode; won: boolean; draw?: boolean; hpLeft: number; maxHp: number }): RankResult {
   const before = tierIndex(prev.points)
   let delta: number
-  if (m.won) {
+  if (m.draw && !m.won) {
+    // A draw neither gains nor loses points, and keeps your win streak alive.
+    delta = 0
+  } else if (m.won) {
     const hp = m.maxHp > 0 ? Math.max(0, Math.min(1, m.hpLeft / m.maxHp)) : 0
     const base = winPoints(prev.points, m.mode)
     delta = base + Math.round(base * RANK_HP_BONUS * hp) + Math.round(base * RANK_STREAK_PER * Math.min(prev.streak, RANK_STREAK_MAX))
@@ -126,7 +129,7 @@ export function applyRanked(prev: RankState, m: { mode: RankedMode; won: boolean
       v: 1,
       points,
       best: Math.max(prev.best, points),
-      streak: m.won ? prev.streak + 1 : 0,
+      streak: m.won ? prev.streak + 1 : m.draw ? prev.streak : 0,
       played: prev.played + 1,
       won: prev.won + (m.won ? 1 : 0),
     },

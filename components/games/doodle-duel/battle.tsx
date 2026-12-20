@@ -1506,7 +1506,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             let rankPoints: number | undefined
             if (isRankedMode(mode)) {
               try {
-                const r = applyRanked(parseRank(window.localStorage.getItem(RANK_KEY)), { mode, won, hpLeft: me.hp, maxHp: me.maxHp })
+                const r = applyRanked(parseRank(window.localStorage.getItem(RANK_KEY)), { mode, won, draw: outcome === 'draw', hpLeft: me.hp, maxHp: me.maxHp })
                 window.localStorage.setItem(RANK_KEY, JSON.stringify(r.state))
                 setRankResult(r)
                 rankPoints = r.state.points
