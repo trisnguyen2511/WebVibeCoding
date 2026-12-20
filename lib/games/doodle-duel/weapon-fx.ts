@@ -7,7 +7,7 @@
 //   launch — thrown / fired / swung (shield raised, food eaten, creature released)
 //   impact — it lands on someone (for shields: it stops a hit)
 
-import { WEAPONS } from './weapons'
+import { WEAPON_BY_ID } from './weapons'
 
 export type Wave = 'sine' | 'square' | 'sawtooth' | 'triangle' | 'noise'
 export type FilterKind = 'lowpass' | 'highpass' | 'bandpass'
@@ -219,7 +219,7 @@ export function weaponFx(id: string): WeaponFx {
 }
 
 /** Every weapon that exists, so tests can check nothing falls back. */
-export const FX_WEAPON_IDS = WEAPONS.map((w) => w.id)
+export const FX_WEAPON_IDS = Object.keys(WEAPON_BY_ID)
 
 /** Total length of a sound, seconds. */
 export function soundLength(s: Sound): number {

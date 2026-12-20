@@ -93,6 +93,7 @@ import { HandAction, HandController, HandSample, handDistance } from '@/lib/game
 import { MIN_DRAWING_SIZE, StrokePoint, drawingSize, recognize } from '@/lib/games/doodle-duel/recognizer'
 import { playSound, playWeapon, setMuted, setSfxVolume, sfx, vibrate } from '@/lib/games/doodle-duel/sfx'
 import { UI_SOUNDS, weaponFx } from '@/lib/games/doodle-duel/weapon-fx'
+import { hurtSound } from '@/lib/games/doodle-duel/hurt-sounds'
 import { damageStyle, fizzleHint, heartbeatIntervalMs, HEARTBEAT, lowHpDanger, placeFloater, toastAllowed, type PlacedFloater } from '@/lib/games/doodle-duel/feel'
 import { MatchReport, closeHp, emptyReport, reportEvents, sampleHp } from '@/lib/games/doodle-duel/match-report'
 import { MusicPlayer } from '@/lib/games/doodle-duel/music-player'
@@ -1032,8 +1033,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
         case 'hit':
           if (e.targetId === ME) {
-            sfx.hurt()
-            playWeapon(e.weaponId, 'impact', { vol: 0.7 })
+            // Every weapon hurts differently: its own impact up close + how you react (burnt, soaked, frozen…).
+            playSound(hurtSound(e.weaponId, e.damage))
             vibrate([60, 40, 120])
             rt.hurtAt = now
             if (!rt.reducedMotion) rt.shakeUntil = now + 320
