@@ -138,6 +138,40 @@ export const DUEL_CONFIG = {
     /** Free swings (no grip, camera) must be this much faster to count, so moving your hand around doesn't throw. */
     freeSwingFactor: 1.25,
   },
+  /**
+   * Nghiêng & né (side-step dodge, on-screen buttons / A–D): lean towards a
+   * side, then step a fixed distance. Shots aimed where you stood fly past;
+   * homing ones curve after you unless you go late, and big or fast ones need
+   * an early read (the wind-up). One dodge per cooldown.
+   */
+  dodge: {
+    /** Lean phase: the body tips over and starts to shift. */
+    leanMs: 120,
+    /** Share of the distance already covered when the lean ends. */
+    leanShare: 0.15,
+    /** Step phase after the lean. */
+    moveMs: 230,
+    /** Metres moved sideways per dodge. */
+    distance: 0.95,
+    /** Can't dodge again until this long after the last one started. */
+    cooldownMs: 2800,
+    /** People stay within ±this of the centre line (m); bots use world.opponentStrafe. */
+    maxX: 1.5,
+    /** A step shorter than this (pressed against the edge) doesn't start. */
+    minStep: 0.1,
+    /** A shot slipped by this soon after the dodge started counts as "Né đẹp!". */
+    perfectMs: 450,
+    /** A shot thrown up to this long after the step ended (aimed a beat late) still credits the dodge. */
+    creditMs: 150,
+    /** Presentation: body / camera roll at full lean (degrees); the lean eases back over recoverMs after the step. */
+    leanDeg: 8,
+    recoverMs: 160,
+    /** Bots save a dodge against a homing shot until it is this close (ms)… */
+    botHomingLateMs: 420,
+    /** …and don't try at all against homing this strong (it turns faster than any step). */
+    botMaxHoming: 10,
+  },
+
   /** Opposing projectiles closer than (r1 + r2) × this annihilate each other. */
   interceptFactor: 1.0,
 
