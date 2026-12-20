@@ -26,13 +26,17 @@ const SPIN_FLAT = new Set(['non-la'])
 /** Re-render a list only when the set of ids changes. */
 function useIds<T extends { id: number }>(rt: React.MutableRefObject<Runtime>, pick: (r: Runtime) => T[]): number[] {
   const [ids, setIds] = useState<number[]>([])
-  const key = useRef('')
+  const last = useRef<number[]>([])
   useFrame(() => {
     const list = pick(rt.current)
-    const k = list.map((p) => p.id).join(',')
-    if (k !== key.current) {
-      key.current = k
-      setIds(list.map((p) => p.id))
+    // Compare in place: no per-frame string / array allocation while the set is unchanged.
+    const prev = last.current
+    let same = prev.length === list.length
+    for (let i = 0; same && i < list.length; i++) same = prev[i] === list[i].id
+    if (!same) {
+      const next = list.map((p) => p.id)
+      last.current = next
+      setIds(next)
     }
   })
   return ids
@@ -68,6 +72,7 @@ function ProjectileView({ rt, id, look }: { rt: React.MutableRefObject<Runtime>;
   const glowColor = useMemo(() => color.clone().multiplyScalar(look.glow * (incoming ? 0.6 : 0.4)), [color, look.glow, incoming])
   const castColor = useMemo(() => color.clone().multiplyScalar(0.38), [color])
   const tmp = useMemo(() => new THREE.Object3D(), [])
+  const lookAt = useMemo(() => new THREE.Vector3(), [])
 
   useFrame((_, dt) => {
     const p = rt.current.state.projectiles.find((x) => x.id === id)
@@ -77,8 +82,7 @@ function ProjectileView({ rt, id, look }: { rt: React.MutableRefObject<Runtime>;
     if (kind === 'ground') {
       g.rotation.set(0, 0, 0)
     } else {
-      const look = new THREE.Vector3(p.pos.x - p.vel.x, p.pos.y - p.vel.y, p.pos.z - p.vel.z)
-      g.lookAt(look)
+      g.lookAt(lookAt.set(p.pos.x - p.vel.x, p.pos.y - p.vel.y, p.pos.z - p.vel.z))
     }
     if (spin.current && SPINNING.has(weaponId)) spin.current.rotation.x -= dt * 14
     if (spin.current && SPIN_FLAT.has(weaponId)) spin.current.rotation.z += dt * 20
@@ -116,8 +120,9 @@ function ProjectileView({ rt, id, look }: { rt: React.MutableRefObject<Runtime>;
       groundMat.current.opacity = sh.opacity * (look.groundDot === 'glow' ? 0.8 : 1)
     }
     const h = history.current
-    h.unshift(new THREE.Vector3(p.pos.x, p.pos.y, p.pos.z))
-    if (h.length > TRAIL) h.pop()
+    // Recycle the oldest trail point once the trail is full (no per-frame Vector3).
+    const head = h.length >= TRAIL ? (h.pop() as THREE.Vector3) : new THREE.Vector3()
+    h.unshift(head.set(p.pos.x, p.pos.y, p.pos.z))
     const m = trail.current
     if (m) {
       for (let i = 0; i < TRAIL; i++) {

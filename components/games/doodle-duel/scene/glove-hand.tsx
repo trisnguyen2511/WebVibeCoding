@@ -133,7 +133,7 @@ function GloveFx({ glove, source }: { glove: GloveSpec; source: () => HandSource
       if (q.life <= 0) {
         // Respawn: embers and sparkles at the fingertips, snow around the whole hand.
         const at = fx === 'snow' || fx === 'petal' ? j[(i * 7) % 21] : j[TIPS[i % TIPS.length]]
-        q.p.set(at.x, at.y, at.z).add(new THREE.Vector3((Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.03).multiplyScalar(scale))
+        q.p.set(at.x + (Math.random() - 0.5) * 0.03 * scale, at.y + (Math.random() - 0.5) * 0.03 * scale, at.z + (Math.random() - 0.5) * 0.03 * scale)
         if (fx === 'ember') q.v.set((Math.random() - 0.5) * 0.04, 0.08 + Math.random() * 0.08, (Math.random() - 0.5) * 0.04)
         else if (fx === 'snow') q.v.set((Math.random() - 0.5) * 0.03, -0.03 - Math.random() * 0.03, (Math.random() - 0.5) * 0.02)
         // Petals drift sideways as they fall.

@@ -6,7 +6,7 @@
 //
 // Shared helper for the Games feature (lib/games/*.ts) — no game logic here.
 
-import { getSupabaseBrowser } from '@/lib/supabase-browser'
+import type { RealtimeChannel } from '@supabase/supabase-js'
 
 export type LinkRole = 'host' | 'guest'
 export type LinkStatus = 'waiting' | 'connecting' | 'open' | 'relay' | 'lost' | 'closed'
@@ -76,23 +76,38 @@ export function normalizeRoomCode(input: string): string | null {
 // ── Signalling transports ─────────────────────────────────────
 
 export function supabaseSignal(room: string): SignalChannel {
-  const sb = getSupabaseBrowser()
-  const ch = sb.channel(`game-link-${room}`, { config: { broadcast: { self: false } } })
+  // The Supabase client is loaded on first use, so pages that only *might* go online
+  // don't ship it in their first load. Calls made before it arrives queue on `chP` in order.
+  const sbP = import('@/lib/supabase-browser').then((m) => m.getSupabaseBrowser())
+  const chP: Promise<RealtimeChannel> = sbP.then((sb) => sb.channel(`game-link-${room}`, { config: { broadcast: { self: false } } }))
+  // Never leave a rejected promise unobserved (offline / chunk load failure / no config):
+  // that failure is reported through ready() instead.
+  chP.catch(() => undefined)
   const handlers: [string, (p: Record<string, unknown>) => void][] = []
   let resolveReady: () => void = () => undefined
-  const ready = new Promise<void>((r) => (resolveReady = r))
+  let rejectReady: (e: unknown) => void = () => undefined
+  const ready = new Promise<void>((res, rej) => {
+    resolveReady = res
+    rejectReady = rej
+  })
   let subscribed = false
+  let closed = false
   const ensure = () => {
     if (subscribed) return
     subscribed = true
-    for (const [event, cb] of handlers) ch.on('broadcast', { event }, ({ payload }) => cb(payload as Record<string, unknown>))
-    ch.subscribe((status) => {
-      if (status === 'SUBSCRIBED') resolveReady()
-    })
+    void chP
+      .then((ch) => {
+        if (closed) return
+        for (const [event, cb] of handlers) ch.on('broadcast', { event }, ({ payload }) => cb(payload as Record<string, unknown>))
+        ch.subscribe((status) => {
+          if (status === 'SUBSCRIBED') resolveReady()
+        })
+      })
+      .catch((e: unknown) => rejectReady(e))
   }
   return {
     send: (event, payload) => {
-      void ch.send({ type: 'broadcast', event, payload })
+      void chP.then((ch) => ch.send({ type: 'broadcast', event, payload })).catch(() => undefined)
     },
     on: (event, cb) => {
       handlers.push([event, cb])
@@ -102,7 +117,10 @@ export function supabaseSignal(room: string): SignalChannel {
       return ready
     },
     close: () => {
-      void sb.removeChannel(ch)
+      closed = true
+      void Promise.all([sbP, chP])
+        .then(([sb, ch]) => sb.removeChannel(ch))
+        .catch(() => undefined)
     },
   }
 }

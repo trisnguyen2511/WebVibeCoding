@@ -746,9 +746,10 @@ export function Opponent({ rt, arena = 'rooftop' }: { rt: React.MutableRefObject
         // Glove follows the tip of the glyph being drawn.
         const tip = glyphGroup.current.children[0]?.children[1]
         if (tip) {
-          const wp = new THREE.Vector3()
-          tip.getWorldPosition(wp)
-          handR.current.position.lerp(wp.add(new THREE.Vector3(0, 0, 0.12)), 0.5)
+          // handGoal doubles as scratch here (it's only read in the other branch): no per-frame vectors.
+          tip.getWorldPosition(handGoal)
+          handGoal.z += 0.12
+          handR.current.position.lerp(handGoal, 0.5)
         }
       } else {
         handGoal.set(f.hand.x, f.hand.y + bob, f.hand.z)

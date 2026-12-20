@@ -63,6 +63,7 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
 
   // Turn the bow a little so you see its curve instead of its edge.
   const bowTurn = useMemo(() => new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0.5, 0)), [])
+  const scratch = useMemo(() => new THREE.Vector3(), [])
   const stringGeo = useMemo(() => {
     const g = new THREE.BufferGeometry()
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(9), 3))
@@ -104,9 +105,8 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
         if (!sling) bg.quaternion.multiply(bowTurn)
         const tips = sling ? SLING_TIPS : BOW_TIPS
         const pos = stringGeo.attributes.position as THREE.BufferAttribute
-        const local = (v: THREE.Vector3) => bg.worldToLocal(v.clone())
         bg.updateMatrixWorld()
-        const handLocal = local(new THREE.Vector3(me.hand.x, me.hand.y, me.hand.z))
+        const handLocal = bg.worldToLocal(scratch.set(me.hand.x, me.hand.y, me.hand.z))
         pos.setXYZ(0, ...tips[0])
         pos.setXYZ(1, handLocal.x, handLocal.y, handLocal.z)
         pos.setXYZ(2, ...tips[1])
