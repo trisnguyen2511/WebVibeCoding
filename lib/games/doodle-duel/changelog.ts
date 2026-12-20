@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 86,
+    date: '2026-12-20',
+    title: '🔥 Chuỗi ngày & quà mỗi ngày',
+    emoji: '🔥',
+    items: [
+      'Thẻ "Chuỗi ngày" ở sảnh với lịch 7 ngày: ✓ ngày đã nhận, vòng sáng "hôm nay", ngày sau gạch đứt.',
+      'Bấm "Nhận quà hôm nay" mỗi ngày: ngày 3 mở huy hiệu 🔥 Ba Ngày Liền, ngày 7 mở 🌟 Tròn Một Tuần.',
+      'Lỡ một ngày trong tuần vẫn được giữ chuỗi (đóng băng chuỗi) — lỡ nhiều hơn thì "Bắt đầu lại nào!". Có lưu kỷ lục chuỗi dài nhất.',
+    ],
+  },
+  {
     version: 85,
     date: '2026-12-20',
     title: '📤 Khoe kết quả trận',

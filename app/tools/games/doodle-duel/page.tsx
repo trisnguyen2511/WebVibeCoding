@@ -14,6 +14,7 @@ import type { BattleMode, BattleSettings, BossMatchSession, DailyMatchSession, D
 import { DailyCard } from '@/components/games/doodle-duel/daily-card'
 import { RankCard } from '@/components/games/doodle-duel/rank-card'
 import { QuestBoard } from '@/components/games/doodle-duel/quest-board'
+import { StreakCard } from '@/components/games/doodle-duel/streak-card'
 import { PRACTICE_DECK_MAX, PracticeDeck } from '@/components/games/doodle-duel/practice-deck'
 import { QUESTS_KEY, QuestState, emptyQuests, parseQuests } from '@/lib/games/doodle-duel/quests'
 import { BossCards } from '@/components/games/doodle-duel/boss-cards'
@@ -1091,6 +1092,8 @@ export default function DoodleDuelPage() {
             </div>
           </section>
         )}
+
+        <StreakCard profile={profile} onProfile={setProfile} />
 
         <div id={sectionAnchor('quests')} tabIndex={-1} className={ANCHOR}>
           {quests && <QuestBoard state={quests} />}
