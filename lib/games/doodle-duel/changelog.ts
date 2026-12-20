@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 81,
+    date: '2026-12-20',
+    title: '📳 Cài đặt nhanh trong trận + rung',
+    emoji: '📳',
+    items: [
+      'Menu ⏸ Tạm dừng có Cài đặt nhanh: âm lượng hiệu ứng, nhạc nền, rung, độ nhạy tay (camera) hoặc tay trái (cảm ứng) — đổi là có hiệu lực ngay và được lưu lại.',
+      'Rung theo trận đấu: bị trúng đòn rung mạnh nhẹ theo sát thương, đánh trúng "tách" một cái, đỡ được rung đôi, thắng / thua có kiểu rung riêng. Tắt được bằng công tắc "Rung".',
+      'Nút "Toàn màn hình" trong menu tạm dừng (trên máy hỗ trợ).',
+      'Sửa chữ bị cắt "…" trên điện thoại nhỏ: tên giai đoạn trùm, tên sân trong Thiết lập trận, nút găng/sân trên nút VÀO TRẬN.',
+    ],
+  },
+  {
     version: 80,
     date: '2026-12-20',
     title: '💥 Số sát thương & combo dễ đọc hơn',
