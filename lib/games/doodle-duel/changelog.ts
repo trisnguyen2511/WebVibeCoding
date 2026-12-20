@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 105,
+    date: '2026-12-20',
+    title: '💨 Nghiêng người & né sang trái/phải',
+    emoji: '💨',
+    items: [
+      'Hai nút tròn ở mép màn bên tay không vẽ: nút trên né sang PHẢI, nút dưới né sang TRÁI. Bấm là nghiêng người rồi bước ngang ~1 m — vừa né chiêu vừa đổi chỗ. Bật "Tay trái" thì hai nút sang mép phải (trên vẫn là phải, dưới là trái). Máy tính: A/D hoặc ←/→.',
+      'Né đúng lúc đối thủ ra đòn là đòn bay trượt — hiện "Né đẹp! 💨". Hồi chiêu 2,8 giây (vòng quanh nút). Đòn đuổi mạnh như Dép Tổ Ong vẫn khó né; né quá sớm thì bot giỏi sẽ ném đón đầu.',
+      'Bot cũng biết né (Dễ ít, Ác Mộng nhiều) và nghiêng người trước khi bước để bạn đọc được. Đấu online: né của hai bên đồng bộ, thấy đối thủ nghiêng và lướt ngang trên màn mình.',
+      'Camera nghiêng nhẹ theo bước né (giảm còn rất ít nếu bật giảm chuyển động), vẫn nhắm chuẩn và dùng được cùng con quay, màn ngang và phòng "Chỉ cam AR".',
+    ],
+  },
+  {
     version: 104,
     date: '2026-12-20',
     title: '🛡️ Mẹo Đỡ Hoàn Hảo khi giơ khiên',
