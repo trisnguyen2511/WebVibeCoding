@@ -93,6 +93,7 @@ import { HandAction, HandController, HandSample, handDistance } from '@/lib/game
 import { MIN_DRAWING_SIZE, StrokePoint, drawingSize, recognize } from '@/lib/games/doodle-duel/recognizer'
 import { playSound, playWeapon, setMuted, setSfxVolume, sfx, vibrate } from '@/lib/games/doodle-duel/sfx'
 import { UI_SOUNDS, weaponFx } from '@/lib/games/doodle-duel/weapon-fx'
+import { damageStyle, fizzleHint, heartbeatIntervalMs, HEARTBEAT, lowHpDanger, placeFloater, toastAllowed, type PlacedFloater } from '@/lib/games/doodle-duel/feel'
 import { MatchReport, closeHp, emptyReport, reportEvents, sampleHp } from '@/lib/games/doodle-duel/match-report'
 import { MusicPlayer } from '@/lib/games/doodle-duel/music-player'
 import { intensityFor } from '@/lib/games/doodle-duel/music'
@@ -398,6 +399,7 @@ interface Floater {
   y: number
   color: string
   size: number
+  crit: boolean
 }
 
 type HandStatus = 'off' | 'loading' | 'ready' | 'error'
@@ -486,6 +488,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const lastCountdownRef = useRef(-1)
   const toastIdRef = useRef(0)
   const lastToastAtRef = useRef<Record<string, number>>({})
+  const placedRef = useRef<PlacedFloater[]>([])
+  const heartRef = useRef(0)
   const lastZapRef = useRef(0)
   const handSeenRef = useRef(false)
   const tickRef = useRef<(dtMs: number, now: number) => void>(() => {})
@@ -620,24 +624,28 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   )
 
   const pushToast = useCallback((text: string, tone: Toast['tone'] = 'info', throttleKey?: string) => {
-    if (throttleKey) {
-      const now = performance.now()
-      if (now - (lastToastAtRef.current[throttleKey] ?? -1e9) < 2500) return
-      lastToastAtRef.current[throttleKey] = now
-    }
+    if (!text) return
+    // Keyed toasts: once per 2.5s. Everything else: the same text at most once per 1.5s.
+    const now = performance.now()
+    if (throttleKey ? !toastAllowed(lastToastAtRef.current, throttleKey, now, 2500) : !toastAllowed(lastToastAtRef.current, `t:${text}`, now)) return
     const id = ++toastIdRef.current
     setToasts((t) => [...t.slice(-2), { id, text, tone }])
     window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 1900)
   }, [])
 
-  const floatAt = useCallback((text: string, world: Vec3, color: string, size = 28) => {
+  const floatAt = useCallback((text: string, world: Vec3, color: string, size = 28, crit = false) => {
     const cam = rtRef.current.cam
     const s = worldToScreen(cam, world)
     if (s.behind) return
     const id = ++toastIdRef.current
-    const x = Math.max(30, Math.min(cam.width - 30, s.x))
-    const y = Math.max(80, Math.min(cam.height - 160, s.y))
-    setFloaters((f) => [...f.slice(-7), { id, text, x, y, color, size }])
+    const now = performance.now()
+    // Keep long labels on a 390px screen: clamp by the label's rough half-width, not a fixed 30px.
+    const half = Math.min(cam.width / 2 - 8, Math.max(30, text.length * size * 0.28))
+    const x = Math.max(half + 8, Math.min(cam.width - half - 8, s.x))
+    // Stack instead of overlapping when several labels pop at once.
+    const y = placeFloater(placedRef.current, x, Math.max(80, Math.min(cam.height - 160, s.y)), size, now)
+    placedRef.current = [...placedRef.current.filter((p) => now - p.born < 1100).slice(-7), { x, y, size, born: now }]
+    setFloaters((f) => [...f.slice(-7), { id, text, x, y, color, size, crit }])
     window.setTimeout(() => setFloaters((f) => f.filter((x2) => x2.id !== id)), 1100)
   }, [])
 
@@ -1013,6 +1021,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           if (e.fighterId === OPP && e.reason === 'unrecognized') {
             floatAt('Vẽ hỏng 😅', oppHead, '#FAFAFA', 20)
             if (opp) spawnBurst(rt, add(opp.body, v3(0, 0.2, 0.75)), '#71717A', now, { count: 14, speed: 1 })
+          } else if (e.fighterId === ME && e.reason !== 'unrecognized') {
+            // Online: the host turned my drawing down — say why (my own checks normally catch this first).
+            const me2 = getFighter(rt.state, ME)
+            pushToast(fizzleHint(e.reason, { cooldownMs: me2 ? drawCooldownLeft(rt.state, me2) : undefined }), 'bad', 'fizzle')
           }
           break
         case 'launch':
@@ -1024,9 +1036,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             playWeapon(e.weaponId, 'impact', { vol: 0.7 })
             vibrate([60, 40, 120])
             rt.hurtAt = now
-            rt.shakeUntil = now + 320
+            if (!rt.reducedMotion) rt.shakeUntil = now + 320
             setHurtKey(now)
-            floatAt(`-${e.damage}`, myFront, '#F87171', 46)
+            const ds = damageStyle(e.damage, true)
+            floatAt(ds.text, myFront, ds.color, ds.size, ds.crit)
             // (chill is announced by its own 'status' event)
             if (e.status && e.status !== 'chill') pushToast(STATUS_LABEL[e.status] ?? '', 'bad')
           } else {
@@ -1037,7 +1050,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             }
             rt.oppHitAt = now
             spawnImpact(rt, e.pos, weaponFx(e.weaponId).fx, now)
-            floatAt(`-${e.damage}`, add(e.pos, v3(0, 0.4, 0)), '#FDE047', 40)
+            const ds = damageStyle(e.damage, false)
+            floatAt(ds.text, add(e.pos, v3(0, 0.4, 0)), ds.color, ds.size, ds.crit)
             if (e.status && e.status !== 'chill') floatAt(STATUS_LABEL[e.status] ?? '', add(oppHead, v3(0, 0.4, 0)), '#FAFAFA', 20)
             if (opp && opp.hp > 0 && opp.hp < opp.maxHp * 0.3 && !quipRef.current.lowSaid) {
               quipRef.current.lowSaid = true
@@ -1399,16 +1413,23 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     }
     if (hasStatus(state, me, 'stun')) {
       inkFlashRef.current = { points, ok: false, born: now }
-      pushToast('💫 Đang choáng — chờ chút!', 'bad')
+      pushToast(fizzleHint('stunned'), 'bad', 'stun')
       return
     }
     const cooling = drawCooldownLeft(state, me)
     if (cooling > 0) {
       inkFlashRef.current = { points, ok: false, born: now }
-      pushToast(`⏳ Hồi chiêu vẽ ${(cooling / 1000).toFixed(1)}s — dùng món đang cầm đi!`, 'info', 'cooldown')
+      pushToast(fizzleHint('cooldown', { cooldownMs: cooling }), 'info', 'cooldown')
       return
     }
     const slots = readySlots(state, me)
+    if (!slots.length) {
+      // Every card is still spinning: not a bad drawing, so don't count it as one — just say when.
+      inkFlashRef.current = { points, ok: false, born: now }
+      const nextCardMs = Math.min(...me.cards.map((c) => c.readyAt - state.time))
+      pushToast(fizzleHint('not-ready', { nextCardMs: Number.isFinite(nextCardMs) ? nextCardMs : undefined }), 'info', 'notready')
+      return
+    }
     const candidates = uniqueGlyphs(slots)
     const res = recognize(points, candidates)
     if (!res.glyph) {
@@ -1416,7 +1437,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       if (net?.role === 'guest') sendAct({ a: 'fizzle' })
       else handleEvents([recordFizzle(state, ME)], now)
       sfx.fizzle()
-      pushToast('🤔 Không nhận ra — vẽ giống hình trên lá bài nhé', 'bad')
+      const near = res.ranking[0] ? slots.find((s) => s.glyph === res.ranking[0].glyph) : undefined
+      const nw = near ? getWeapon(near.weaponId) : null
+      pushToast(fizzleHint('unrecognized', { closest: nw ? `${nw.emoji} ${nw.name}` : undefined }), 'bad', 'unrec')
       return
     }
     const slot = pickSlot(slots, res.glyph, me.held?.weaponId)
@@ -1447,7 +1470,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       else if (a.type === 'bow') sendAct({ a: 'bow', velocity: a.velocity, charge: a.charge })
       else if (a.type === 'slam') {
         sendAct({ a: 'slam', laneX: a.laneX })
-        rtRef.current.shakeUntil = now + 250
+        if (!rtRef.current.reducedMotion) rtRef.current.shakeUntil = now + 250
       } else if (a.type === 'slash') sendAct({ a: 'slash', velocities: a.velocities })
       else if (a.type === 'beam') {
         sendAct({ a: 'beam', on: a.on, origin: a.origin, dir: a.dir })
@@ -1473,7 +1496,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         break
       case 'slam':
         ev = slam(state, ME, a.laneX)
-        if (ev.length) rtRef.current.shakeUntil = now + 250
+        if (ev.length && !rtRef.current.reducedMotion) rtRef.current.shakeUntil = now + 250
         break
       case 'slash':
         ev = slash(state, ME, a.velocities)
@@ -1882,6 +1905,12 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       const foe = getFighter(state, OPP)
       if (state.phase === 'fight' && foe) sampleHp(reportRef.current, state.time - matchLogRef.current.startedAt, me.hp, foe.hp)
       if (musicRef.current?.playing && foe) musicRef.current.setIntensity(intensityFor(me.hp / me.maxHp, foe.hp / foe.maxHp))
+      // Low HP: a soft heartbeat that quickens as you get closer to 0.
+      const danger = state.phase === 'fight' ? lowHpDanger(me.hp, me.maxHp) : 0
+      if (danger > 0 && now >= heartRef.current) {
+        playSound(HEARTBEAT, { vol: 0.55 + danger * 0.45, jitter: false })
+        heartRef.current = now + heartbeatIntervalMs(danger)
+      }
       if (net) {
         // Show the other player what you're drawing (like the bot's telegraph).
         const wid = match && state.phase === 'fight' ? me.cards[match.slot]?.weaponId ?? null : null
@@ -2060,6 +2089,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const fusibleCard = heldId ? hud?.me.cards.find((c) => c.ready && fusionOf(heldId, c.weaponId)) : undefined
   const oppIntent = hud?.opp.intent ? getWeapon(hud.opp.intent.weaponId) : null
   const oppHeld = hud?.opp.held ? getWeapon(hud.opp.held.weaponId) : null
+  const danger = hud && hud.phase === 'fight' ? lowHpDanger(hud.me.hp, hud.me.maxHp) : 0
 
   return (
     <div
@@ -2085,6 +2115,17 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         />
       )}
 
+      {/* Low HP: red vignette (pulses with the heartbeat; static with reduced motion) */}
+      {danger > 0 && (
+        <div
+          className="pointer-events-none absolute inset-0 z-10"
+          style={{
+            background: `radial-gradient(ellipse at center, transparent 50%, rgba(220,38,38,${(0.22 + danger * 0.3).toFixed(2)}) 100%)`,
+            animation: rtRef.current.reducedMotion ? undefined : `dd-danger ${heartbeatIntervalMs(danger)}ms ease-in-out infinite`,
+          }}
+        />
+      )}
+
       {/* Hurt flash */}
       {hurtKey > 0 && (
         <div
@@ -2099,8 +2140,15 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         {floaters.map((f) => (
           <span
             key={f.id}
-            className="absolute -translate-x-1/2 -translate-y-1/2 animate-[dd-float_1.1s_ease-out_forwards] whitespace-nowrap font-display font-black"
-            style={{ left: f.x, top: f.y, color: f.color, fontSize: f.size, textShadow: '0 0 12px rgba(0,0,0,0.9), 0 2px 0 rgba(0,0,0,0.6)' }}
+            className={`absolute -translate-x-1/2 -translate-y-1/2 whitespace-nowrap font-display font-black ${f.crit ? 'animate-[dd-crit_1.1s_ease-out_forwards]' : 'animate-[dd-float_1.1s_ease-out_forwards]'}`}
+            style={{
+              left: f.x,
+              top: f.y,
+              color: f.color,
+              fontSize: f.size,
+              textShadow: f.crit ? `0 0 14px ${f.color}, 0 0 4px rgba(0,0,0,0.95), 0 3px 0 rgba(0,0,0,0.7)` : '0 0 12px rgba(0,0,0,0.9), 0 2px 0 rgba(0,0,0,0.6)',
+              WebkitTextStroke: f.crit ? '1px rgba(0,0,0,0.6)' : undefined,
+            }}
           >
             {f.text}
           </span>
@@ -2732,6 +2780,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         @keyframes dd-shake{0%,100%{transform:translateX(0)}20%{transform:translateX(-8px) rotate(-1deg)}40%{transform:translateX(7px) rotate(1deg)}60%{transform:translateX(-5px)}80%{transform:translateX(4px)}}
         @keyframes dd-float{0%{opacity:0;transform:translate(-50%,-30%) scale(0.6)}15%{opacity:1;transform:translate(-50%,-60%) scale(1.15)}100%{opacity:0;transform:translate(-50%,-180%) scale(1)}}
         @keyframes dd-hurt{0%{opacity:1}100%{opacity:0}}
+        @keyframes dd-crit{0%{opacity:0;transform:translate(-50%,-40%) scale(0.4) rotate(-8deg)}12%{opacity:1;transform:translate(-50%,-60%) scale(1.35) rotate(4deg)}25%{transform:translate(-50%,-70%) scale(1) rotate(0)}100%{opacity:0;transform:translate(-50%,-190%) scale(1)}}
+        @keyframes dd-danger{0%,100%{opacity:0.55}15%{opacity:1}30%{opacity:0.7}45%{opacity:0.95}}
       `}</style>
     </div>
   )
@@ -2763,7 +2813,7 @@ function FighterBar({ f, mine = false, phases }: { f: HudFighter; mine?: boolean
         </div>
         <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/10">
           <div
-            className={`h-full rounded-full transition-[width] duration-300 ${low ? 'animate-pulse' : ''}`}
+            className={`h-full rounded-full transition-[width] duration-300 ${low ? 'motion-safe:animate-pulse' : ''}`}
             style={{
               width: `${pct}%`,
               background: mine ? 'linear-gradient(90deg,#7C3AED,#A78BFA)' : 'linear-gradient(90deg,#A78BFA,#FAFAFA)',
