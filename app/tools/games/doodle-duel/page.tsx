@@ -5,6 +5,7 @@ import { ToolShell } from '@/components/tool-shell'
 import { WhatsNew } from '@/components/games/doodle-duel/whats-new'
 import { AchievementBoard } from '@/components/games/doodle-duel/achievement-board'
 import { PlayerCardButton } from '@/components/games/doodle-duel/player-card'
+import { StatsPanel } from '@/components/games/doodle-duel/stats-panel'
 import { GlovePicker } from '@/components/games/doodle-duel/glove-picker'
 import { SeasonEvent, eventDaysLeft, eventFor } from '@/lib/games/doodle-duel/events'
 import { PROFILE_KEY, Profile, emptyProfile, parseProfile } from '@/lib/games/doodle-duel/achievements'
@@ -176,6 +177,7 @@ export default function DoodleDuelPage() {
   const [profile, setProfile] = useState<Profile>(emptyProfile)
   const [rank, setRank] = useState<RankState>(emptyRank)
   const [quests, setQuests] = useState<QuestState | null>(null)
+  const [statsOpen, setStatsOpen] = useState(false)
   const gloveLocked = (id: GloveId) => {
     const need = getGlove(id).unlock
     return !!need && !profile.unlocked.includes(need)
@@ -1540,7 +1542,8 @@ export default function DoodleDuelPage() {
         {/* Profile + achievements */}
         <div id={sectionAnchor('achievements')} tabIndex={-1} className={ANCHOR}>
           <AchievementBoard profile={profile} open={openLists.achievements} onToggle={() => setListOpen('achievements', !openLists.achievements)} />
-          <PlayerCardButton profile={profile} rank={rank} />
+          <PlayerCardButton profile={profile} rank={rank} onStats={() => setStatsOpen(true)} />
+          {statsOpen && <StatsPanel profile={profile} rank={rank} history={quests?.history ?? []} onClose={() => setStatsOpen(false)} />}
         </div>
 
         {/* Release notes */}

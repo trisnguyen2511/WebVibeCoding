@@ -115,8 +115,8 @@ function drawCard(c: PlayerCard, name: string): string {
   return cv.toDataURL('image/png')
 }
 
-/** Lobby button: build the card image, then download or share it. */
-export function PlayerCardButton({ profile, rank }: { profile: Profile; rank: RankState }) {
+/** Lobby button: build the card image, then download or share it (plus the 📊 Thống kê opener when `onStats` is given). */
+export function PlayerCardButton({ profile, rank, onStats }: { profile: Profile; rank: RankState; onStats?: () => void }) {
   const [img, setImg] = useState<string | null>(null)
   const [name, setName] = useState('Chiến binh')
   useEffect(() => {
@@ -147,6 +147,16 @@ export function PlayerCardButton({ profile, rank }: { profile: Profile; rank: Ra
   }
   return (
     <>
+      {onStats && (
+        <button
+          type="button"
+          onClick={onStats}
+          aria-haspopup="dialog"
+          className={`mt-2 min-h-[48px] w-full rounded-2xl border border-accent/50 bg-accent/10 py-2.5 text-[13px] font-semibold text-accent-soft transition hover:bg-accent/20 ${FOCUS}`}
+        >
+          📊 Thống kê của bạn
+        </button>
+      )}
       <button
         onClick={() => open(name)}
         className={`mt-2 min-h-[48px] w-full rounded-2xl border border-accent/50 bg-accent/10 py-2.5 text-[13px] font-semibold text-accent-soft transition hover:bg-accent/20 ${FOCUS}`}
