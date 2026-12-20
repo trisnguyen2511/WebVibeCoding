@@ -160,7 +160,7 @@ export function Skyline() {
       {buildings.map((b, i) => (
         <mesh key={i} position={b.pos}>
           <boxGeometry args={b.size} />
-          <meshStandardMaterial color={b.hue} emissive="#ffffff" emissiveMap={b.tex} emissiveIntensity={1.6} roughness={0.9} />
+          <meshStandardMaterial color={b.hue} emissive="#ffffff" emissiveMap={b.tex} emissiveIntensity={1.15} roughness={0.9} />
         </mesh>
       ))}
       {/* A couple of rooftop neon signs in the distance. */}
