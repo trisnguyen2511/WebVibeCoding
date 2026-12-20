@@ -1,7 +1,7 @@
 'use client'
 import { BOSSES, BOSS_BY_ID, BOSS_NIGHTMARE, BossId, BossRecords, nightmareUnlocked } from '@/lib/games/doodle-duel/boss'
 import { PhaseState, bossPhaseStates, bossProgressLabel } from '@/lib/games/doodle-duel/panel-ui'
-import { FOCUS, PANEL, PanelHeader, Pill, Stars, TEXT_2, TEXT_3 } from './ui'
+import { FOCUS, PANEL, PanelHeader, Pill, Stars, TAP, TEXT_2, TEXT_3 } from './ui'
 
 interface Props {
   records: BossRecords
@@ -42,7 +42,7 @@ export function BossCards({ records, picked, onPick, nightmare, onNightmare }: P
               key={b.id}
               onClick={() => onPick(b.id)}
               aria-pressed={active}
-              className={`rounded-xl border p-2.5 text-left transition-all ${FOCUS} ${
+              className={`rounded-xl border p-2.5 text-left transition-all ${FOCUS} ${TAP} ${
                 active ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-background/60 hover:border-accent/40'
               }`}
             >
@@ -96,7 +96,7 @@ export function BossCards({ records, picked, onPick, nightmare, onNightmare }: P
           aria-checked={canNm && nightmare}
           disabled={!canNm}
           onClick={() => onNightmare(!nightmare)}
-          className={`mt-2 flex min-h-[48px] w-full items-center gap-2 rounded-xl border border-border bg-background/60 p-2.5 text-left transition hover:border-accent/40 disabled:cursor-not-allowed disabled:hover:border-border ${FOCUS}`}
+          className={`mt-2 flex min-h-[48px] w-full items-center gap-2 rounded-xl border border-border bg-background/60 p-2.5 text-left transition hover:border-accent/40 disabled:cursor-not-allowed disabled:hover:border-border ${FOCUS} ${TAP}`}
         >
           <span aria-hidden className={`text-2xl ${canNm ? '' : 'opacity-40 grayscale'}`}>
             😈

@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import { LOBBY_SECTIONS, LobbySectionId, SectionBox, activeSection, edgeFades } from '@/lib/games/doodle-duel/lobby-nav'
+import { TAP } from './ui'
 
 /** px from the top of the viewport where a section counts as "being read" (header + this bar + a bit). */
 const READ_LINE = 140
@@ -85,7 +86,7 @@ export function LobbyJumpBar({ onJump }: { onJump: (id: LobbySectionId) => void 
               data-section={s.id}
               onClick={() => onJump(s.id)}
               aria-current={on ? 'location' : undefined}
-              className={`flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              className={`flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition ${TAP} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 on ? 'border-accent bg-accent/20 text-fg' : 'border-border bg-surface text-muted hover:border-accent/40 hover:text-fg'
               }`}
             >
@@ -133,7 +134,7 @@ export function CollapseHeader({
       onClick={onToggle}
       aria-expanded={open}
       aria-controls={controls}
-      className={`flex min-h-[48px] w-full items-center gap-2 rounded-2xl border px-3 py-2 text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+      className={`flex min-h-[48px] w-full items-center gap-2 rounded-2xl border px-3 py-2 text-left transition ${TAP} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
         open ? 'border-border bg-transparent' : 'border-border bg-surface hover:border-accent/40'
       }`}
     >

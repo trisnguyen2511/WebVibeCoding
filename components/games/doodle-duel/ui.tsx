@@ -9,6 +9,16 @@ export const ROW = 'rounded-xl border border-border bg-background/60'
 /** Keyboard focus ring for every tappable thing in the panels. */
 export const FOCUS =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-soft focus-visible:ring-offset-2 focus-visible:ring-offset-background'
+/**
+ * Press feedback for every tappable button / card: a quick brighten, plus a tiny
+ * squash only when motion is OK (reduced motion keeps it still). Pair with an
+ * element's own `transition` so the squash eases back.
+ */
+export const TAP = 'active:brightness-110 motion-safe:active:scale-[0.97]'
+/** Bottom-sheet panel entrance: slides up + fades in (motion-safe only). */
+export const SHEET_IN = 'motion-safe:animate-sheet-up'
+/** Sheet / modal backdrop: fades in (motion-safe only). */
+export const BACKDROP_IN = 'motion-safe:animate-fade-in'
 /** Secondary text that must stay readable (descriptions, labels). */
 export const TEXT_2 = 'text-fg/70'
 /** Minor text (dates, hints). */

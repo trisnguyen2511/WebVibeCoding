@@ -22,7 +22,7 @@ import {
   unlockInfo,
 } from '@/lib/games/doodle-duel/glove-picker'
 import type { PreviewPose } from './glove-preview'
-import { FOCUS, Pill, ProgressBar, ROW, TEXT_2, TEXT_3 } from './ui'
+import { FOCUS, Pill, ProgressBar, ROW, TAP, TEXT_2, TEXT_3 } from './ui'
 
 const GlovePreview = dynamic(() => import('./glove-preview').then((m) => m.GlovePreview), {
   ssr: false,
@@ -132,7 +132,7 @@ export function GlovePicker({ equipped, profile, onEquip }: { equipped: GloveId;
                   aria-label={p.label}
                   title={p.label}
                   onClick={() => setPosePick(p.id)}
-                  className={`flex h-9 min-w-[44px] items-center justify-center gap-1 rounded-full px-2 text-[11px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${
+                  className={`flex h-9 min-w-[44px] items-center justify-center gap-1 rounded-full px-2 text-[11px] font-semibold transition-colors motion-reduce:transition-none ${FOCUS} ${TAP} ${
                     pose === p.id ? 'bg-accent text-white' : TEXT_2
                   }`}
                 >
@@ -165,7 +165,7 @@ export function GlovePicker({ equipped, profile, onEquip }: { equipped: GloveId;
                 onClick={() => setPreviewId(equipped)}
                 aria-label={`Xem lại găng đang đeo: ${wornGlove.name}`}
                 title="Xem lại găng đang đeo"
-                className={`group -my-2 flex min-h-[44px] shrink-0 items-center rounded-full ${FOCUS}`}
+                className={`group -my-2 flex min-h-[44px] shrink-0 items-center rounded-full ${FOCUS} ${TAP}`}
               >
                 <span aria-hidden className="flex items-center gap-1 rounded-full border border-accent-soft/50 px-2 py-1 text-[11px] font-semibold text-accent-soft group-hover:bg-accent/15">
                   ↩ {wornGlove.emoji}
@@ -202,7 +202,8 @@ export function GlovePicker({ equipped, profile, onEquip }: { equipped: GloveId;
               <button
                 type="button"
                 onClick={() => onEquip(previewId)}
-                className={`min-h-[44px] w-full rounded-xl bg-accent text-sm font-bold text-white shadow-[0_0_20px_rgba(124,58,237,0.35)] transition hover:brightness-110 active:scale-[0.99] motion-reduce:transition-none ${FOCUS}`}
+                data-sfx="equip"
+                className={`min-h-[44px] w-full rounded-xl bg-accent text-sm font-bold text-white shadow-[0_0_20px_rgba(124,58,237,0.35)] transition hover:brightness-110 motion-reduce:transition-none ${FOCUS} ${TAP}`}
               >
                 🧤 Đeo găng này
               </button>
@@ -225,7 +226,7 @@ export function GlovePicker({ equipped, profile, onEquip }: { equipped: GloveId;
           <button
             type="button"
             onClick={() => look(nearest.glove)}
-            className={`mt-2 flex min-h-[44px] w-full items-center gap-2 rounded-xl px-2 text-left text-[11px] ${TEXT_2} hover:bg-overlay/[0.05] ${FOCUS}`}
+            className={`mt-2 flex min-h-[44px] w-full items-center gap-2 rounded-xl px-2 text-left text-[11px] ${TEXT_2} hover:bg-overlay/[0.05] ${FOCUS} ${TAP}`}
           >
             <span aria-hidden>🎯</span>
             <span className="min-w-0 flex-1 truncate">
@@ -249,7 +250,7 @@ export function GlovePicker({ equipped, profile, onEquip }: { equipped: GloveId;
                 aria-pressed={on}
                 aria-label={state ? `${g.name} — ${state}` : g.name}
                 onClick={() => look(g)}
-                className={`relative flex min-h-[76px] scroll-mb-28 scroll-mt-[440px] flex-col items-center justify-start gap-1 rounded-xl border px-1 pb-1.5 pt-2 transition-colors motion-reduce:transition-none ${FOCUS} ${
+                className={`relative flex min-h-[76px] scroll-mb-28 scroll-mt-[440px] flex-col items-center justify-start gap-1 rounded-xl border px-1 pb-1.5 pt-2 transition-colors motion-reduce:transition-none ${FOCUS} ${TAP} ${
                   on ? 'border-accent bg-accent/15 shadow-[0_0_14px_rgba(124,58,237,0.3)]' : 'border-border bg-background/40 hover:border-accent/40'
                 }`}
               >
