@@ -12,6 +12,29 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 77,
+    date: '2026-12-20',
+    title: '🔭 Góc nhìn thoáng hơn, tay nhỏ gọn',
+    emoji: '🔭',
+    items: [
+      'Camera mở rộng hơn: thấy được nhiều sân đấu hơn, đối thủ lùi ra xa, nhìn trực quan và thoáng hơn.',
+      'Bàn tay/găng nhỏ lại khoảng 30% nên không còn che đối thủ — tay vẫn nằm đúng dưới ngón tay bạn, cách chơi và sức mạnh không đổi.',
+    ],
+  },
+  {
+    version: 76,
+    date: '2026-12-20',
+    title: '🗼 Leo Tháp: bản đồ tầng & chọn bùa dễ hơn',
+    emoji: '🗼',
+    items: [
+      'Bản đồ 7 tầng: tầng đã qua ✓, tầng đang leo, tầng trùm 👑, tầng kỷ lục 🚩.',
+      'Thẻ đối thủ tầng kế: ai, kiểu đánh, máu bao nhiêu; tầng cuối có nhãn TRÙM CUỐI.',
+      'Thẻ bùa to, ghi rõ hiệu quả bằng số và tổng sau khi cộng dồn (vd +32% → +52%). Chạm để chọn rồi bấm nút xác nhận — không lỡ tay vào trận nữa.',
+      'Hiện bộ bùa đang có, thanh máu xem trước, và hỏi lại trước khi "Bỏ cuộc".',
+      'Màn kết thúc có nút 🗼 Leo lại to rõ và nhãn KỶ LỤC MỚI khi phá kỷ lục thật.',
+    ],
+  },
+  {
     version: 75,
     date: '2026-12-20',
     title: '📖 Kho đồ mới: tìm, lọc, xem chi tiết',

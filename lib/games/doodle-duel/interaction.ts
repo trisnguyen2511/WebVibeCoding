@@ -98,9 +98,15 @@ interface SwingPeak {
 
 const NO_PEAK: SwingPeak = { speed: 0, vx: 0, vy: 0, x: 0, y: 0, t: -1e9 }
 
-/** Distance from the camera to the hand, from its apparent depth. */
+/**
+ * Distance from the camera to the hand, from its apparent depth. Held a bit
+ * further out than arm's length so the glove stays small on screen and the
+ * arena stays visible (the hand still sits exactly under the finger).
+ */
+export const HAND_NEAR_M = 0.92
+export const HAND_PUSH_M = 0.36
 export function handDistance(depth: number): number {
-  return 0.78 - 0.33 * Math.max(0, Math.min(1, depth))
+  return HAND_NEAR_M - HAND_PUSH_M * Math.max(0, Math.min(1, depth))
 }
 
 /** Point where the ray through screen (x, y) reaches the target's depth plane. */
