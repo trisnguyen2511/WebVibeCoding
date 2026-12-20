@@ -63,7 +63,8 @@ export interface Held {
   weaponId: string
   quality: number
   since: number
-  expiresAt: number
+  /** Defensive items fade at this time; null = kept until used up (attacks, food, summons). */
+  expiresAt: number | null
   /** gun: shots left · beam: ms of beam left. */
   ammo: number
   /** shield: hits left. */
@@ -669,12 +670,12 @@ export function castSpell(state: GameState, fighterId: string, slotIndex: number
 
 /** A weapon appearing in f's hand (drawn, or caught with the magnet). */
 function makeHeld(state: GameState, f: Fighter, weapon: Weapon, q: number): Held {
-  const lifetime = weapon.shield ? weapon.shield.durationMs * (0.85 + 0.3 * q) : C.heldTimeoutMs
+  const lifetime = heldLifetimeMs(weapon, q)
   return {
     weaponId: weapon.id,
     quality: q,
     since: state.time,
-    expiresAt: state.time + lifetime,
+    expiresAt: lifetime === null ? null : state.time + lifetime,
     ammo: weapon.ammo ?? 1,
     charges: weapon.shield ? weapon.shield.charges + f.mods.shieldCharges : 0,
     beamOn: false,
@@ -683,6 +684,17 @@ function makeHeld(state: GameState, f: Fighter, weapon: Weapon, q: number): Held
     beamAccum: 0,
     beamLastTick: state.time,
   }
+}
+
+/**
+ * How long `weapon` stays in your hand before it fades, or null if it stays until used.
+ * Only defensive items time out (a shield is a timed window you have to place well);
+ * attacks, food and summons are spent by using them (a gun by its shots, the laser by its beam time).
+ */
+export function heldLifetimeMs(weapon: Weapon, quality: number): number | null {
+  if (!weapon.shield) return null
+  const L = C.heldLifetime
+  return weapon.shield.durationMs * (L.shieldQualityBase + L.shieldQualitySpan * Math.max(0, Math.min(1, quality)))
 }
 
 /** How long drawing is locked after `weapon` appears in f's hand. */
@@ -1322,7 +1334,7 @@ function returnToHand(state: GameState, owner: Fighter, p: Projectile): GameEven
     weaponId: p.weaponId,
     quality: p.returnQuality ?? 0.6,
     since: state.time,
-    expiresAt: state.time + C.heldTimeoutMs,
+    expiresAt: null,
     ammo: 1,
     charges: 0,
     beamOn: false,
@@ -1511,7 +1523,7 @@ export function step(state: GameState, dtMs: number): GameEvent[] {
         events.push(heal(f, C.regen.perTick))
       }
     }
-    if (f.held && state.time >= f.held.expiresAt) {
+    if (f.held && f.held.expiresAt !== null && state.time >= f.held.expiresAt) {
       events.push({ type: 'held-expired', fighterId: f.id, weaponId: f.held.weaponId })
       f.held = null
     }

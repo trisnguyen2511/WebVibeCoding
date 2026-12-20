@@ -11,6 +11,7 @@ import {
   eat,
   fireShot,
   getFighter,
+  heldLifetimeMs,
   isSlotReady,
   releaseBow,
   setBeam,
@@ -23,7 +24,7 @@ import {
 } from '@/lib/games/doodle-duel/engine'
 import { areConfusable } from '@/lib/games/doodle-duel/glyphs'
 import { add, sub, v3 } from '@/lib/games/doodle-duel/vec'
-import { getWeapon } from '@/lib/games/doodle-duel/weapons'
+import { WEAPONS, getWeapon } from '@/lib/games/doodle-duel/weapons'
 
 function newGame(seed = 1, hazards = false, botHp?: number): GameState {
   const s = createGame({ seed, hazardsEnabled: hazards }, [
@@ -102,12 +103,25 @@ describe('doodle-duel engine: drawing and the card hand', () => {
     }
   })
 
-  it('held weapons time out', () => {
-    const s = newGame()
-    give(s, 'p', 'dart')
-    const ev = run(s, DUEL_CONFIG.heldTimeoutMs + 100)
-    expect(ev.some((e) => e.type === 'held-expired')).toBe(true)
-    expect(fighter(s, 'p').held).toBeNull()
+  it('attacks, food and summons stay in your hand until used — they never time out', () => {
+    for (const id of ['dart', 'water-gun', 'laser-glasses', 'banh-mi', 'paper-dragon']) {
+      const s = newGame()
+      give(s, 'p', id)
+      expect(fighter(s, 'p').held?.expiresAt).toBeNull()
+      const ev = run(s, 30000)
+      expect(ev.some((e) => e.type === 'held-expired')).toBe(false)
+      expect(fighter(s, 'p').held?.weaponId).toBe(id)
+    }
+  })
+
+  it('defensive items fade after their duration (longer for a cleaner drawing)', () => {
+    const w = getWeapon('star-shield')
+    const low = heldLifetimeMs(w, 0)
+    const high = heldLifetimeMs(w, 1)
+    expect(low).not.toBeNull()
+    expect(high!).toBeGreaterThan(low!)
+    for (const sw of WEAPONS.filter((x) => x.category === 'defense')) expect(heldLifetimeMs(sw, 0.7)).not.toBeNull()
+    for (const aw of WEAPONS.filter((x) => x.category !== 'defense')) expect(heldLifetimeMs(aw, 0.7)).toBeNull()
   })
 })
 
@@ -125,6 +139,20 @@ describe('doodle-duel engine: 3D physics', () => {
     const hit = ev.find((e) => e.type === 'hit')
     expect(hit).toMatchObject({ targetId: 'b', weaponId: 'fireball' })
     expect(b.hp).toBeLessThan(b.maxHp)
+  })
+
+  it('you can keep an attack and wait out the shield: it fades, your held dart does not', () => {
+    const s = newGame()
+    give(s, 'b', 'star-shield', 0.6)
+    give(s, 'p', 'dart')
+    const p = fighter(s, 'p')
+    const b = fighter(s, 'b')
+    const ev = run(s, 9000)
+    expect(ev.some((e) => e.type === 'held-expired' && e.fighterId === 'b')).toBe(true)
+    expect(b.held).toBeNull()
+    expect(p.held?.weaponId).toBe('dart')
+    throwHeld(s, 'p', aimVelocity(p.hand, b.body, 26, 0))
+    expect(run(s, 1500).some((e) => e.type === 'hit' && e.targetId === 'b')).toBe(true)
   })
 
   it('a throw aimed wide misses', () => {

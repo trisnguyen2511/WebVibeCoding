@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 100,
+    date: '2026-12-20',
+    title: '⏳ Đồ tấn công cầm tới khi dùng — chỉ khiên mới hết giờ',
+    emoji: '⏳',
+    items: [
+      'Món tấn công (ném, cung, búa, vuốt…), đồ ăn và thú triệu hồi không còn tự biến mất sau 9 giây — cầm tới khi bạn dùng, vẽ món khác đè lên hoặc bấm "Bỏ".',
+      'Súng hết đạn, Kính Laser hết thời gian bắn tia là hết; thú triệu hồi vẫn ở lại sân trong thời gian của nó.',
+      'Chỉ đồ phòng thủ mới có hạn: thanh dưới món đang cầm và dòng "x lần đỡ · 4.2s" cho biết khiên còn bao lâu. Vẽ khiên càng đẹp càng lâu.',
+      'Cân bằng: Khiên Sao và Chảo Nam Châm 7 → 6 giây. Giờ có thể giữ đòn chờ khiên đối thủ hết giờ rồi mới ném — và ngược lại, giơ khiên đúng lúc (Đỡ Hoàn Hảo) quan trọng hơn giơ sớm.',
+    ],
+  },
+  {
     version: 99,
     date: '2026-12-20',
     title: '📷 Phòng "Chỉ vẽ bằng cam AR" + xoay để chọn mục tiêu',
