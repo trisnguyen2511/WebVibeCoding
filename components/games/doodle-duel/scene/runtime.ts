@@ -73,6 +73,8 @@ export interface Runtime {
   hand: PlayerHandView
   /** Cỡ bàn tay: the drawn hand (and held weapon) is scaled by this (live from the ⏸ menu). */
   handScale: number
+  /** Thuận tay trái (settings): which hand the glove is — never guessed per frame from the tracker. */
+  leftHanded: boolean
   /** World point where the bow is held (while drawing the string). */
   bowAnchor: Vec3 | null
   bowCharge: number
@@ -95,6 +97,7 @@ export function createRuntime(state: GameState, look: OpponentLook): Runtime {
     look,
     hand: { visible: false, joints: [], pose: 'none', engaged: false, drawing: false },
     handScale: HAND_SCALE_DEFAULT,
+    leftHanded: false,
     bowAnchor: null,
     bowCharge: 0,
     eatProgress: 0,

@@ -180,8 +180,9 @@ function Hammer() {
 function Claws() {
   return (
     <group>
-      <mesh>
-        <sphereGeometry args={[0.05, 12, 8]} />
+      {/* A knuckle bar across the back of the fist (a ball here read as a lump in the hand). */}
+      <mesh position={[0, 0.02, -0.03]}>
+        <boxGeometry args={[0.1, 0.03, 0.045]} />
         <Mat color="#57534E" rough={0.9} />
       </mesh>
       {[-1, 0, 1].map((i) => (
@@ -1524,8 +1525,8 @@ function FusionAura({ a, b, r = 0.11, children }: { a: string; b: string; r?: nu
   const ring = useRef<THREE.Group>(null)
   useFrame(({ clock }) => {
     if (!ring.current) return
+    // Spins in its own plane only: a wobbling tilt read as the item jittering in the hand.
     ring.current.rotation.z = clock.elapsedTime * 3
-    ring.current.rotation.x = Math.sin(clock.elapsedTime * 1.7) * 0.5
   })
   return (
     <group>

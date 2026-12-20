@@ -311,7 +311,8 @@ export function curlJoints(joints: readonly Vec3[], frame: HandFrame, curl: Fing
 export interface HoldSpec {
   grip: GripKind
   /** Which hand direction is the item's +y: up the fingers, or out past the thumb (a handle through the fist). */
-  axis: 'fingers' | 'thumb'
+  /** 'barrel': +y out past the thumb like 'thumb', but the model's −z runs along the fingers (a pistol's barrel over the index). */
+  axis: 'fingers' | 'thumb' | 'barrel'
   /** Where the item's pivot sits: across (towards the little finger), up (towards the fingers), out of the palm — in palm lengths from the palm centre. */
   anchor: readonly [number, number, number]
   /** Model-space point that sits at the anchor (e.g. the middle of the hammer's handle). */
@@ -320,23 +321,51 @@ export interface HoldSpec {
   rot: readonly [number, number, number]
   /** Model scale for a hand whose palm is REF_PALM_M long. */
   scale: number
-  /** [roll, pitch, yaw] given to the drawn hand while holding (see presentJoints). */
+  /**
+   * [roll, pitch, yaw] (radians) that turn the template hand (back of the hand to you, fingers up)
+   * into this item's authored rest pose — fixed relative to the camera, like an FPS viewmodel
+   * (see presentJoints and viewmodel.ts restPose). The tracked wrist only nudges it.
+   */
   present: readonly [number, number, number]
+  /**
+   * Optional camera-fixed model orientation [yaw, pitch, roll] (radians, right hand; yaw about the
+   * camera's up axis (+z turns towards +x), pitch about its right axis (top tips towards you), roll
+   * about the view axis): replaces the hand-derived frame + `rot` for things that must read square
+   * to the viewer (balls, bowls, figures, darts). Mirrored for a left hand.
+   */
+  face?: readonly [number, number, number]
+  /** Would spill (cups, bowls, food): never rolls or pitches with the wrist. */
+  upright: boolean
+  /** Points at the target (guns, darts): the viewmodel turns a little towards the aim point. */
+  aim: boolean
 }
 
 /** Palm length (m) of the touch template hand at Cỡ bàn tay 100% — item scales are relative to it. */
 export const REF_PALM_M = 0.0776
 
-type HoldBase = Omit<HoldSpec, 'pivot' | 'rot' | 'scale'>
+type HoldBase = Omit<HoldSpec, 'pivot' | 'rot' | 'scale' | 'upright' | 'aim' | 'face'>
 
-/** Defaults per grip. */
+/** [roll, pitch, yaw] in degrees → radians (rest poses are authored in degrees). */
+const deg = (roll: number, pitch: number, yaw: number): readonly [number, number, number] => [(roll * Math.PI) / 180, (pitch * Math.PI) / 180, (yaw * Math.PI) / 180]
+
+/**
+ * The FPS fist: fingers reach into the screen so the forearm comes in from the lower corner, the
+ * knuckles face out, and a handle through the fist stands up leaning ~15° towards the middle.
+ */
+const FIST = deg(-70, -65, 25)
+
+/**
+ * Defaults per grip — each one an authored, camera-fixed rest pose (FPS viewmodel):
+ * handles stand head-up leaning a little towards the middle of the screen, a ball
+ * sits on the curled fingers with the palm turned up and in, a pinched item faces you.
+ */
 export const GRIP_BASE: Record<GripKind, HoldBase> = {
-  power: { grip: 'power', axis: 'thumb', anchor: [0, 0.3, 0.3], present: [-0.8, 0.1, 0.5] },
-  handle: { grip: 'handle', axis: 'thumb', anchor: [0, 0.3, 0.3], present: [-0.8, 0.1, 0.35] },
-  gun: { grip: 'gun', axis: 'thumb', anchor: [0, 0.3, 0.3], present: [-0.7, 0.1, 0.55] },
-  ball: { grip: 'ball', axis: 'fingers', anchor: [0, 0.45, 0.72], present: [-0.25, 0.3, 0.9] },
-  pinch: { grip: 'pinch', axis: 'fingers', anchor: [-0.2, 0.5, 0.45], present: [-0.6, 0.25, 0.5] },
-  string: { grip: 'string', axis: 'fingers', anchor: [-0.2, 0.5, 0.45], present: [-0.2, 0.15, 0.4] },
+  power: { grip: 'power', axis: 'thumb', anchor: [0, 0.3, 0.3], present: FIST },
+  handle: { grip: 'handle', axis: 'thumb', anchor: [0, 0.3, 0.3], present: deg(-80, -65, 20) },
+  gun: { grip: 'gun', axis: 'barrel', anchor: [0, 0.3, 0.3], present: deg(-80, -95, 25) },
+  ball: { grip: 'ball', axis: 'fingers', anchor: [0, 1.0, 0.35], present: deg(-18, 4, 35) },
+  pinch: { grip: 'pinch', axis: 'fingers', anchor: [-0.2, 0.5, 0.45], present: deg(-35, 15, 30) },
+  string: { grip: 'string', axis: 'fingers', anchor: [-0.2, 0.5, 0.45], present: deg(-12, 9, 23) },
 }
 
 const DEFAULT_BY_USE: Record<UseMode, GripKind> = {
@@ -351,9 +380,34 @@ const DEFAULT_BY_USE: Record<UseMode, GripKind> = {
   shield: 'handle',
 }
 
-type Pose = { grip?: GripKind; axis?: HoldSpec['axis']; anchor?: HoldSpec['anchor']; pivot?: HoldSpec['pivot']; rot?: HoldSpec['rot']; scale?: number; present?: HoldSpec['present'] }
+type Pose = {
+  grip?: GripKind
+  axis?: HoldSpec['axis']
+  anchor?: HoldSpec['anchor']
+  pivot?: HoldSpec['pivot']
+  rot?: HoldSpec['rot']
+  scale?: number
+  present?: HoldSpec['present']
+  face?: HoldSpec['face']
+  upright?: boolean
+  aim?: boolean
+}
 
 const HALF_PI = Math.PI / 2
+/** Camera-fixed model orientation from degrees [yaw, pitch, roll] (see HoldSpec.face). */
+const face = (yaw: number, pitch: number, roll = 0): readonly [number, number, number] => deg(yaw, pitch, roll)
+/** Balls and figures sit on the curled fingers, front to you, turned a little towards the middle. */
+const BALL_FACE = face(-20, 12)
+const FIGURE_FACE = face(-20, 8)
+/** Bow / slingshot: limb upright, turned so the curve shows. */
+const BOW_PRESENT = deg(-82, -65, 25)
+/** Cups: held in the fist like a handle (thumb on top), the cup itself stands upright, rim a little towards you. */
+const CUP_PRESENT = FIST
+/** Bowls: level, opening towards you. */
+const BOWL_PRESENT = deg(-18, 4, 35)
+const BOWL_FACE = face(-15, 20)
+/** Pan handle / fan stem runs from the rim into the fist. */
+const PAN_PRESENT = deg(-72, -65, 20)
 
 /**
  * Per-item poses (anything missing comes from the use mode's default grip).
@@ -361,56 +415,62 @@ const HALF_PI = Math.PI / 2
  */
 export const HOLDS: Record<string, Pose> = {
   // ── thrown: balls in a cupped hand ──
-  fireball: { scale: 0.4 },
-  durian: { scale: 0.44, pivot: [0, 0.01, 0] },
-  coconut: { scale: 0.5 },
-  snowball: { scale: 0.57 },
-  'water-balloon': { scale: 0.55, pivot: [0, -0.01, 0] },
-  'mam-tom': { scale: 0.57, pivot: [0, 0.01, 0] },
-  chicken: { scale: 0.5, rot: [0, 0.5, 0] },
-  'steam-bomb': { scale: 0.36 },
+  fireball: { scale: 0.4, face: BALL_FACE },
+  durian: { scale: 0.42, pivot: [0, 0.01, 0], face: BALL_FACE },
+  coconut: { scale: 0.5, face: BALL_FACE },
+  snowball: { scale: 0.47, face: BALL_FACE },
+  'water-balloon': { scale: 0.55, pivot: [0, -0.01, 0], face: BALL_FACE },
+  'mam-tom': { scale: 0.57, pivot: [0, 0.01, 0], face: BALL_FACE },
+  chicken: { scale: 0.5, face: face(-35, 10) },
+  'steam-bomb': { scale: 0.36, face: BALL_FACE },
   // ── thrown: thin things pinched ──
-  dart: { grip: 'pinch', pivot: [0, 0, 0.02], rot: [0.5, 0, 0], scale: 0.62 },
-  'flip-flop': { grip: 'pinch', pivot: [0, 0, 0.1], rot: [-1.25, 0, 0], scale: 0.6 },
-  'non-la': { grip: 'pinch', pivot: [0, -0.12, 0], scale: 0.55 },
-  kite: { grip: 'pinch', pivot: [0, -0.11, 0], scale: 0.62 },
+  dart: { grip: 'pinch', pivot: [0, 0, 0], scale: 0.75, face: face(45, 8), aim: true },
+  'flip-flop': { grip: 'pinch', pivot: [0, 0, 0.1], rot: [-0.3, 0, 0], scale: 0.7, aim: true },
+  'non-la': { grip: 'pinch', pivot: [0, -0.13, 0], scale: 0.42, aim: true },
+  kite: { grip: 'pinch', pivot: [0, -0.11, 0], scale: 0.62, aim: true },
   // ── thrown: rockets and lanterns on a stick, in a fist ──
   fireworks: { grip: 'power', pivot: [0, 0, 0.04], rot: [HALF_PI, 0, 0], scale: 0.72 },
   firecracker: { grip: 'power', pivot: [0, 0, 0.04], rot: [HALF_PI, 0, 0], scale: 0.72 },
-  'den-ong-sao': { grip: 'power', pivot: [0, -0.14, 0.045], rot: [-0.5, 0, 0], scale: 0.75 },
-  'ruoc-den': { grip: 'power', pivot: [0, -0.19, 0.06], rot: [-0.5, 0, 0], scale: 0.62 },
+  'den-ong-sao': { grip: 'power', pivot: [0, -0.17, 0.05], rot: [-0.5, 0, 0], scale: 0.58 },
+  'ruoc-den': { grip: 'power', pivot: [0, -0.22, 0.07], rot: [-0.5, 0, 0], scale: 0.52 },
   // ── bow & slingshot: the grip in the fist (while pulling, the visible hand pinches the string) ──
-  bow: { grip: 'power', pivot: [0, 0, 0], rot: [0, 0.5, 0], scale: 0.62 },
-  'fire-arrow': { grip: 'power', pivot: [0, 0, 0], rot: [0, 0.5, 0], scale: 0.62 },
-  'ice-arrow': { grip: 'power', pivot: [0, 0, 0], rot: [0, 0.5, 0], scale: 0.62 },
-  slingshot: { grip: 'power', pivot: [0, -0.04, 0], scale: 0.62 },
+  bow: { grip: 'power', pivot: [0, 0, 0], rot: [0, 0.5, 0], scale: 0.62, present: BOW_PRESENT },
+  'fire-arrow': { grip: 'power', pivot: [0, 0, 0], rot: [0, 0.5, 0], scale: 0.62, present: BOW_PRESENT },
+  'ice-arrow': { grip: 'power', pivot: [0, 0, 0], rot: [0, 0.5, 0], scale: 0.62, present: BOW_PRESENT },
+  slingshot: { grip: 'power', pivot: [0, -0.04, 0], scale: 0.62, present: BOW_PRESENT },
   // ── guns: the grip in the fist, barrel towards the opponent, turned a little to show its side ──
-  'water-gun': { pivot: [0, -0.055, 0.04], rot: [0, 0.4, 0], scale: 0.7 },
-  'ice-gun': { pivot: [0, -0.055, 0.04], rot: [0, 0.4, 0], scale: 0.7 },
+  'water-gun': { pivot: [0, -0.06, 0.04], anchor: [0, 0.22, 0.25], rot: [0, 0.4, 0], scale: 0.7 },
+  'ice-gun': { pivot: [0, -0.06, 0.04], anchor: [0, 0.22, 0.25], rot: [0, 0.4, 0], scale: 0.7 },
   // ── hammers: handle in the fist, head up ──
-  'thunder-hammer': { pivot: [0, -0.07, 0], scale: 0.7 },
-  'storm-hammer': { pivot: [0, -0.07, 0], scale: 0.7 },
+  'thunder-hammer': { pivot: [0, -0.07, 0], scale: 0.56 },
+  'storm-hammer': { pivot: [0, -0.07, 0], scale: 0.56 },
   // ── slash ──
-  claws: { grip: 'power', axis: 'fingers', anchor: [0, 0.55, 0.15], pivot: [0, 0, 0], scale: 0.62, present: [0, 0.1, 0.3] },
+  claws: { grip: 'power', axis: 'fingers', anchor: [-0.1, 0.3, -0.1], pivot: [0, 0, 0], scale: 0.7, face: face(-20, 25) },
   'keo-gay': { pivot: [0, 0, -0.03], rot: [-HALF_PI, 0, 0], scale: 0.72 },
   // ── beam: glasses pinched by the bridge, lenses towards you ──
-  'laser-glasses': { grip: 'pinch', pivot: [0, -0.012, 0], scale: 0.62 },
+  'laser-glasses': { grip: 'pinch', pivot: [0, -0.012, 0], scale: 0.62, face: face(-10, 5) },
   // ── food ──
-  'banh-mi': { grip: 'power', pivot: [0, 0, 0], rot: [0, 0, HALF_PI], scale: 0.62 },
-  'milk-tea': { grip: 'power', anchor: [0, 0.3, 0.55], pivot: [0, -0.01, 0], rot: [0, 0, 0], scale: 0.6 },
-  cocoa: { grip: 'power', anchor: [0, 0.3, 0.55], pivot: [0, 0, 0], rot: [0, 0.6, 0], scale: 0.62 },
-  'pho-bo': { scale: 0.6, pivot: [0, 0.03, 0] },
-  'lau-thai': { scale: 0.55, pivot: [0, 0.02, 0] },
-  'hotpot-deluxe': { scale: 0.48, pivot: [0, 0.02, 0] },
-  'li-xi': { grip: 'pinch', pivot: [0, -0.055, 0], scale: 0.6 },
+  // bread across the fist, two thirds of it towards the middle of the screen
+  'banh-mi': { grip: 'power', pivot: [-0.06, 0, 0], scale: 0.62, face: face(160, 0, 20) },
+  'milk-tea': { grip: 'power', anchor: [0, 0.3, 0.55], pivot: [0, -0.01, 0], scale: 0.72, present: CUP_PRESENT, face: face(0, 12), upright: true },
+  cocoa: { grip: 'power', anchor: [0, 0.3, 0.55], pivot: [0, 0, 0], scale: 0.72, present: CUP_PRESENT, face: face(34, 12), upright: true },
+  'pho-bo': { scale: 0.6, pivot: [0, 0.03, 0], present: BOWL_PRESENT, face: BOWL_FACE, upright: true },
+  'lau-thai': { scale: 0.55, pivot: [0, 0.02, 0], present: BOWL_PRESENT, face: BOWL_FACE, upright: true },
+  'hotpot-deluxe': { scale: 0.48, pivot: [0, 0.02, 0], present: BOWL_PRESENT, face: BOWL_FACE, upright: true },
+  'li-xi': { grip: 'pinch', pivot: [0, -0.07, 0], scale: 0.55, present: deg(-20, 10, 20), face: face(-15, 5), upright: true },
   // ── summons: held like a ball ──
-  'paper-dragon': { scale: 0.6, pivot: [0, 0, 0.06], rot: [-0.3, 0.5, 0] },
-  hornets: { scale: 0.62 },
-  'ong-gia-noel': { scale: 0.62 },
-  'ong-gia-tuyet': { scale: 0.55 },
-  'tho-ngoc': { scale: 0.62 },
-  'lucky-cat': { scale: 0.62 },
-  'cat-fortune': { scale: 0.52 },
+  'paper-dragon': { scale: 0.6, pivot: [0, 0, 0.06], face: face(-35, 0) },
+  hornets: { scale: 0.62, face: FIGURE_FACE },
+  'ong-gia-noel': { scale: 0.62, face: FIGURE_FACE },
+  'ong-gia-tuyet': { scale: 0.55, face: FIGURE_FACE },
+  'tho-ngoc': { scale: 0.62, face: FIGURE_FACE },
+  'lucky-cat': { scale: 0.62, face: FIGURE_FACE },
+  'cat-fortune': { scale: 0.52, face: FIGURE_FACE },
+  // ── shields: the grip behind the face (the face itself stays square to the camera) ──
+  'frying-pan': { present: PAN_PRESENT },
+  'magnet-pan': { present: PAN_PRESENT },
+  'palm-fan': { present: PAN_PRESENT },
+  umbrella: { present: deg(-80, -65, 15) },
 }
 
 const SHIELD_SCALE = 1
@@ -439,11 +499,14 @@ function buildHold(weapon: Pick<Weapon, 'id' | 'use'>): HoldSpec {
     rot: own.rot ?? [0, 0, 0],
     scale: own.scale ?? (weapon.use === 'shield' ? SHIELD_SCALE : 0.6),
     present: own.present ?? base.present,
+    face: own.face,
+    upright: own.upright ?? false,
+    aim: own.aim ?? weapon.use === 'gun',
   }
 }
 
 /** Pulling a bow / slingshot: the visible hand pinches the string (the bow itself floats at the aim point). */
-export const STRING_HOLD: HoldSpec = { ...GRIP_BASE.string, pivot: [0, 0, 0], rot: [0, 0, 0], scale: 1 }
+export const STRING_HOLD: HoldSpec = { ...GRIP_BASE.string, pivot: [0, 0, 0], rot: [0, 0, 0], scale: 1, upright: false, aim: false }
 
 /** World point of a hold anchor (palm lengths in the hand frame), written into out. */
 export function anchorPoint(frame: HandFrame, anchor: readonly [number, number, number], out: Vec3): Vec3 {
@@ -482,7 +545,12 @@ export function itemBasis(frame: HandFrame, axis: HoldSpec['axis'], out: Basis):
     setV(out.y, -frame.across.x + frame.up.x * HANDLE_TILT, -frame.across.y + frame.up.y * HANDLE_TILT, -frame.across.z + frame.up.z * HANDLE_TILT)
     normalize(out.y)
   }
-  setV(out.z, -frame.normal.x, -frame.normal.y, -frame.normal.z)
+  if (axis === 'barrel') {
+    // −z along the fingers (made perpendicular to the grip axis).
+    const k = dot(frame.up, out.y)
+    setV(out.z, -(frame.up.x - out.y.x * k), -(frame.up.y - out.y.y * k), -(frame.up.z - out.y.z * k))
+    normalize(out.z)
+  } else setV(out.z, -frame.normal.x, -frame.normal.y, -frame.normal.z)
   crossInto(out.y, out.z, out.x)
   return out
 }

@@ -102,7 +102,7 @@ import { dateKey } from '@/lib/games/doodle-duel/daily'
 import { BOSS_DODGE_SCALE, BossSpec, bossRules } from '@/lib/games/doodle-duel/boss'
 import { OneEuro, PointSetFilter, easeFactor } from '@/lib/games/doodle-duel/filters'
 import { GloveId, getGlove } from '@/lib/games/doodle-duel/gloves'
-import { depthFromPalm, landmarksToWorld, placeTemplateHand } from '@/lib/games/doodle-duel/hand-model'
+import { TEMPLATE_ROLL, depthFromPalm, landmarksToWorld, placeTemplateHand } from '@/lib/games/doodle-duel/hand-model'
 import { mapHandToScreen, palmOfLandmarks } from '@/lib/games/doodle-duel/camera-frame'
 import type { MonitorSample } from '@/lib/games/doodle-duel/hand-monitor'
 import { HandMonitor } from './hand-monitor'
@@ -878,6 +878,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     const rt = createRuntime(state, net ? 'rival' : boss ? boss.spec.look : practice && !drill && arenaId === 'noel' ? 'snowman' : lookFor(settings.mode))
     rt.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     rt.handScale = quickRef.current.handScale
+    rt.leftHanded = !!quickRef.current.leftHanded
     rtRef.current = rt
     botRef.current = drill ? new BotBrain(OPP, 'normal', { canDodge: false }) : practice || net ? null : new BotBrain(OPP, boss ? boss.spec.phases[0].brain : (settings.mode as Difficulty), boss ? { dodgeScale: BOSS_DODGE_SCALE } : {})
     controllerRef.current = new HandController()
@@ -949,6 +950,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       setQuick(next)
       // Cỡ bàn tay shows at once, even while paused (the scene reads it every frame).
       rtRef.current.handScale = next.handScale
+      rtRef.current.leftHanded = !!next.leftHanded
       if (onSettingsChange) onSettingsChange(diff)
       else {
         try {
@@ -2122,11 +2124,13 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         // With ink already on screen, a new press continues the drawing instead.
         const weaponNow = !!currentWeapon() && !c.hasInk && !drawArmRef.current
         // A new press always starts a new gesture (even if the previous release was lost).
-        if (q.down && (q.start || !gestureRef.current.down)) gestureRef.current = { down: true, weapon: weaponNow }
+        const pressed = q.down && (q.start || !gestureRef.current.down)
+        if (pressed) gestureRef.current = { down: true, weapon: weaponNow }
         if (!q.down) gestureRef.current = { down: false, weapon: false }
         const weaponGesture = gestureRef.current.weapon
         inputs.push({
-          sample: { t: q.t, x: q.x, y: q.y, depth: 0.5, engaged: q.down && weaponGesture, tracked: true },
+          // A press lands wherever the finger touches — that jump from the resting hand isn't a swing.
+          sample: { t: q.t, x: q.x, y: q.y, depth: 0.5, engaged: q.down && weaponGesture, tracked: true, fresh: pressed },
           pen: { down: q.down && !weaponGesture, x: q.x, y: q.y },
         })
       }
@@ -2199,7 +2203,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         const pose: HandPose = pen.down ? 'point' : sample.engaged ? (w && ['bow', 'gun', 'beam'].includes(w.use) ? 'pinch' : 'grab') : 'open'
         const dist = handDistance(0.5)
         const lefty = quick.leftHanded
-        let joints = placeTemplateHand(cam, sample.x, sample.y, dist, pose, -0.25 + (sample.x / screen.w - 0.5) * 0.4 * (lefty ? -1 : 1), lefty)
+        let joints = placeTemplateHand(cam, sample.x, sample.y, dist, pose, TEMPLATE_ROLL, lefty)
         if (pen.down) {
           // Put the index fingertip exactly under the finger.
           const d = sub(screenToWorld(cam, sample.x, sample.y, dist), joints[8])

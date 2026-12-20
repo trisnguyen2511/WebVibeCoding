@@ -55,6 +55,12 @@ export function templateHand(pose: HandPose | 'none'): Vec3[] {
   return out.map(([x, y, z]) => v3(x, y, z))
 }
 
+/**
+ * Roll (rad) of the touch template hand — a constant, so the hand (and what it holds)
+ * never rocks as you drag it across the screen (placeTemplateHand mirrors it for a left hand).
+ */
+export const TEMPLATE_ROLL = -0.25
+
 /** Camera basis vectors (right, up = right × forward, back) for orienting the template hand. */
 function camBasis(cam: CameraModel) {
   const fwd = screenRay(cam, cam.width / 2, cam.height / 2)

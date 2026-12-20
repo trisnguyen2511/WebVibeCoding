@@ -144,6 +144,41 @@ describe('doodle-duel hand controller', () => {
     expect(play('thunder-hammer', path).actions.filter((a) => a.type === 'slam')).toHaveLength(1)
   })
 
+  it('touch: a new press far from the resting hand is a jump, not a swing (fresh)', () => {
+    // The hand rests mid-screen; the finger lands well below it, then holds still.
+    const run = (fresh: boolean, weaponId: string, y: number) => {
+      const ctl = new HandController()
+      const weapon = getWeapon(weaponId)
+      const out: HandAction[] = []
+      for (let t = 0; t <= ARM_DELAY_MS + 200; t += 16) {
+        out.push(...ctl.update({ t, x: 296, y: 540, depth: 0.5, engaged: false, tracked: true }, { cam, weapon, target }).actions)
+      }
+      const t0 = ARM_DELAY_MS + 216
+      for (let i = 0; i < 20; i++) {
+        const s: HandSample = { t: t0 + 16 * i, x: 296, y, depth: 0.5, engaged: true, tracked: true, fresh: fresh && i === 0 }
+        out.push(...ctl.update(s, { cam, weapon, target }).actions)
+      }
+      return out
+    }
+    expect(run(true, 'thunder-hammer', 710)).toHaveLength(0)
+    expect(run(true, 'fireball', 300)).toHaveLength(0)
+    // Without the flag the jump would read as a smash (why the flag exists).
+    expect(run(false, 'thunder-hammer', 710).some((a) => a.type === 'slam')).toBe(true)
+  })
+
+  it('touch: a real smash right after a fresh press still slams', () => {
+    const ctl = new HandController()
+    const weapon = getWeapon('thunder-hammer')
+    ctl.update({ t: 0, x: 296, y: 540, depth: 0.5, engaged: false, tracked: true }, { cam, weapon, target })
+    const t0 = ARM_DELAY_MS + 16
+    const acts: HandAction[] = []
+    acts.push(...ctl.update({ t: t0, x: 200, y: 300, depth: 0.5, engaged: true, tracked: true, fresh: true }, { cam, weapon, target }).actions)
+    line([200, 300], [200, 800], 6, true).forEach(([x, y, engaged], i) => {
+      acts.push(...ctl.update({ t: t0 + 16 * (i + 1), x, y, depth: 0.5, engaged, tracked: true }, { cam, weapon, target }).actions)
+    })
+    expect(acts.filter((a) => a.type === 'slam')).toHaveLength(1)
+  })
+
   it('hammer: a slow move does not slam', () => {
     const path = line([200, 300], [200, 400], 30, true)
     expect(play('thunder-hammer', path).actions).toHaveLength(0)
@@ -356,13 +391,15 @@ describe('doodle-duel gesture → engine (end to end)', () => {
 import { touchRestPoint } from '@/lib/games/doodle-duel/interaction'
 
 describe('doodle-duel touch hand resting spot', () => {
-  it('rests low on the drawing-hand side in portrait, mirrored for left-handers', () => {
-    expect(touchRestPoint(390, 844, false)).toEqual({ x: 390 * 0.76, y: 844 * 0.84 })
+  it('rests on the drawing-hand side in portrait, above the weapon panel and card tray, mirrored for left-handers', () => {
+    expect(touchRestPoint(390, 844, false)).toEqual({ x: 390 * 0.76, y: 844 * 0.64 })
+    // the weapon panel starts around 72 % of a 390×844 portrait screen
+    expect(touchRestPoint(390, 844, false).y).toBeLessThan(844 * 0.7)
     expect(touchRestPoint(390, 844, true).x).toBeCloseTo(390 * 0.24)
   })
   it('rests higher on a short landscape screen so it is not hidden behind the cards', () => {
     const land = touchRestPoint(844, 390, false)
-    expect(land.y / 390).toBeLessThan(0.84)
+    expect(land.y / 390).toBeLessThan(0.66)
     expect(land.y).toBeLessThan(390 - 100)
   })
 })

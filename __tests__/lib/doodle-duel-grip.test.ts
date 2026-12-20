@@ -155,7 +155,7 @@ describe('doodle-duel grip — finger curl', () => {
     }
   })
 
-  it('ball grip: the fingertips end near the ball surface', () => {
+  it('ball grip: the ball rests on the fingertips, not hidden inside the fist', () => {
     const j = right()
     const f = frameOf(j)
     const out: Vec3[] = []
@@ -167,9 +167,12 @@ describe('doodle-duel grip — finger curl', () => {
     for (const t of [8, 12, 16]) {
       const d = dist(out[t], centre)
       expect(Math.abs(d - radius)).toBeLessThan(0.35 * f.length)
-      // closer to the ball than the open fingertip was
-      expect(Math.abs(d - radius)).toBeLessThan(Math.abs(dist(j[t], centre) - radius))
+      // FPS-style presenting cradle: the ball sits past the curled fingertips (fully readable)
+      expect(d).toBeGreaterThan(radius * 0.5)
     }
+    // ...and further out along the fingers than the knuckles.
+    const up = (p: Vec3) => (p.x - j[0].x) * f.up.x + (p.y - j[0].y) * f.up.y + (p.z - j[0].z) * f.up.z
+    expect(up(centre)).toBeGreaterThan(up(j[9]))
   })
 
   it('pinch grip brings the thumb and index tips together', () => {
@@ -251,7 +254,7 @@ describe('doodle-duel grip — holds', () => {
     for (const w of all) {
       const h = holdFor(w)
       expect(GRIPS).toContain(h.grip)
-      expect(['fingers', 'thumb']).toContain(h.axis)
+      expect(['fingers', 'thumb', 'barrel']).toContain(h.axis)
       for (const n of [...h.anchor, ...h.pivot, ...h.rot, ...h.present, h.scale]) expect(Number.isFinite(n)).toBe(true)
       expect(h.scale).toBeGreaterThan(0.2)
       expect(h.scale).toBeLessThanOrEqual(1)

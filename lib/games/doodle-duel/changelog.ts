@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 114,
+    date: '2026-12-20',
+    title: '✊ Tay cầm đồ kiểu game FPS',
+    emoji: '✊',
+    items: [
+      'Làm lại cách tay cầm toàn bộ 50 món (38 thẻ + 12 món hợp thể): mỗi món có tư thế cầm cố định như game bắn súng góc nhìn thứ nhất — búa dựng đầu lên, súng chĩa vào giữa màn hình, khiên dựng thẳng, cốc / bát / đồ ăn luôn đứng thẳng, bóng nằm gọn trên tay nhìn rõ.',
+      'Tay và món đồ di chuyển liền một khối, không còn nghiêng qua nghiêng lại khi bạn chỉ kéo tay. Với camera, cổ tay chỉ làm món đồ nghiêng nhẹ (đã lọc rung), không lật theo từng khung hình; mất dấu tay thì giữ nguyên tư thế rồi chuyển mượt.',
+      'Chạm màn hình: tay nghỉ cao hơn (không bị khung thông tin che), và một lần chạm xa chỗ tay nghỉ không còn bị tính nhầm là cú vung búa.',
+      'Thêm lắc nhẹ khi di chuyển, nhịp thở khi đứng yên và động tác nâng đồ khi vừa cầm — tắt hết nếu máy bật "giảm chuyển động".',
+    ],
+  },
+  {
     version: 113,
     date: '2026-12-20',
     title: '🍎 Sửa lỗi iPhone không hiện hình mẫu trên thẻ',

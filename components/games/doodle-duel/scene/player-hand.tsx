@@ -2,43 +2,57 @@
 // Your virtual hand (a gloved hand built from the 21 tracked joints, or a
 // template pose in touch mode), holding whatever weapon you drew.
 //
-// The item is GRIPPED, not stuck on: while you hold something the drawn
-// fingers close round it (lib/games/doodle-duel/grip.ts — presentation only,
-// gesture detection still reads the real joints), and the item sits in the
-// hand's own frame, so it turns with your wrist. Shields are drawn pulled in to
-// your fist (scaled so they cover exactly the screen area where they block),
-// with your fist round a handle behind them.
+// Held items are drawn like an FPS viewmodel (lib/games/doodle-duel/viewmodel.ts):
+// glove and item share ONE authored rest pose per grip, fixed relative to the
+// camera; the tracked wrist only nudges it (filtered, dead-banded, softly
+// capped), plus a little sway, breathing and an equip raise. The glove's
+// fingers snap to the authored grip (presentation only — gesture detection
+// still reads the real joints) and the item is rigid with the fist. The
+// position is always the tracked palm, so gameplay never changes. Shields are
+// drawn pulled in to your fist (scaled so they cover exactly the screen area
+// where they block), with your fist round a handle behind them.
 
 import { useFrame, useThree } from '@react-three/fiber'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { getFighter } from '@/lib/games/doodle-duel/engine'
 import { GloveSpec } from '@/lib/games/doodle-duel/gloves'
-import {
-  GRIP_CURL,
-  HoldSpec,
-  REF_PALM_M,
-  STRING_HOLD,
-  TRIGGER_PULL,
-  anchorPoint,
-  copyHandFrame,
-  createBasis,
-  createHandFrame,
-  curlJoints,
-  easeGrip,
-  gripWeight,
-  handFrame,
-  holdFor,
-  itemBasis,
-  presentJoints,
-  shieldHandle,
-  shieldPresentScale,
-} from '@/lib/games/doodle-duel/grip'
+import { HoldSpec, REF_PALM_M, STRING_HOLD, easeGrip, gripWeight, holdFor, shieldHandle, shieldPresentScale } from '@/lib/games/doodle-duel/grip'
 import { easePivotWeight, handScalePivot, scaleJointsAbout } from '@/lib/games/doodle-duel/hand-size'
 import { Vec3 } from '@/lib/games/doodle-duel/vec'
+import {
+  ItemPose,
+  Quat,
+  RestPose,
+  ViewmodelOutput,
+  ViewmodelState,
+  blendItemPose,
+  copyItemPose,
+  createItemPose,
+  createViewAxes,
+  createViewmodelOutput,
+  createViewmodelState,
+  VIEWMODEL,
+  gloveJoints,
+  liftedOrigin,
+  palmOf,
+  placeItem,
+  quat,
+  quatConj,
+  quatCopy,
+  quatMul,
+  quatSlerp,
+  resetViewmodel,
+  restPose,
+  rotateVec,
+  stepLostBlend,
+  stepViewmodel,
+  viewAxesFrom,
+  viewmodelClass,
+} from '@/lib/games/doodle-duel/viewmodel'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
 import { GloveHand } from './glove-hand'
-import { PLAYER_ID, PlayerHandView, Runtime } from './runtime'
+import { OPPONENT_ID, PLAYER_ID, PlayerHandView, Runtime } from './runtime'
 import { BOW_TIPS, BowFrame, SLING_TIPS, SlingshotFork, WeaponModel } from './weapon-models'
 
 /** Colour of each held shield's handle / strap. */
@@ -53,32 +67,47 @@ const HANDLE_COLOR: Record<string, string> = {
   'palm-fan': '#78350F',
   umbrella: '#27272A',
 }
-/** Item rotation follows the hand frame with this half-life (hides tracker jitter, adds a little weight). */
-const ROT_HALF_LIFE_MS = 28
 const UP = new THREE.Vector3(0, 1, 0)
-/** How much of a grip's presentation turn a camera-tracked hand gets (the touch template gets all of it). */
-const TRACKED_PRESENT = 0.5
 
 interface GripState {
   view: PlayerHandView
   sized: Vec3[]
-  presented: Vec3[]
   curled: Vec3[]
   pivot: Vec3
   tipWeight: number
   at: number
   memoT: number
   memoH: PlayerHandView | null
-  /** Frame of the scaled joints, and of the joints as drawn (after the touch-mode turn). */
-  f0: ReturnType<typeof createHandFrame>
-  f: ReturnType<typeof createHandFrame>
+  /** Palm centre of the drawn hand, and whether the joints were usable this frame. */
+  palm: Vec3
   frameOk: boolean
   /** 0…1, how closed the fingers are (linear; eased with gripWeight). */
   amount: number
   hold: HoldSpec | null
   holdId: string
-  viewer: Vec3
+  /** Use mode of the held item (kept while the fingers open after it is thrown). */
+  holdShield: boolean
+  /** Viewmodel: state, output, camera axes / orientation, and camera · viewmodel rotation. */
+  vm: ViewmodelState
+  vmOut: ViewmodelOutput
+  vmKey: string
+  /** Why the viewmodel is not running: not yet / no grip (next grip raises the item) or hand lost (no raise). */
+  vmGap: 'grip' | 'lost' | 'none'
+  cam: ReturnType<typeof createViewAxes>
+  qCam: Quat
+  qView: Quat
+  side: 1 | -1
+  aimDir: Vec3
+  /** Where the viewmodel is drawn: the palm centre plus breathing (glove and item together). */
+  origin: Vec3
+  /** Switching between the tracked hand and the touch template (camera lost / found): blend from here. */
+  wasTemplate: boolean | null
+  switchMs: number
+  fromOrigin: Vec3
+  fromQ: Quat
 }
+
+const smooth = (t: number) => t * t * (3 - 2 * t)
 
 /** Place a unit cylinder (radius 1, height 1 along y) between a and b. */
 function placeBetween(mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3, radius: number, tmp: THREE.Vector3) {
@@ -88,6 +117,7 @@ function placeBetween(mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3, radi
   if (length > 1e-6) mesh.quaternion.setFromUnitVectors(UP, tmp.multiplyScalar(1 / length))
   mesh.scale.set(radius, Math.max(1e-4, length), radius)
 }
+
 
 export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>; glove: GloveSpec }) {
   const { camera, clock } = useThree()
@@ -104,26 +134,39 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
   const st = useRef<GripState>({
     view: { visible: false, joints: [], pose: 'none', engaged: false, drawing: false },
     sized: [],
-    presented: [],
     curled: [],
     pivot: { x: 0, y: 0, z: 0 },
     tipWeight: 0,
     at: -1,
     memoT: -1,
     memoH: null,
-    f0: createHandFrame(),
-    f: createHandFrame(),
+    palm: { x: 0, y: 0, z: 0 },
     frameOk: false,
     amount: 0,
     hold: null,
     holdId: '',
-    viewer: { x: 0, y: 0, z: 0 },
+    holdShield: false,
+    vm: createViewmodelState(),
+    vmOut: createViewmodelOutput(),
+    vmKey: '',
+    vmGap: 'grip',
+    cam: createViewAxes(),
+    qCam: quat(),
+    qView: quat(),
+    side: 1,
+    aimDir: { x: 0, y: 0, z: -1 },
+    origin: { x: 0, y: 0, z: 0 },
+    wasTemplate: null,
+    switchMs: 1e9,
+    fromOrigin: { x: 0, y: 0, z: 0 },
+    fromQ: quat(),
   })
 
   /**
    * The hand as drawn: sized (Cỡ bàn tay — scaled around the palm, or the index tip while
-   * drawing so it stays on the stroke), turned a little in touch mode, fingers closed round
-   * the held item. Computed once per frame (the glove, its particles and the item share it).
+   * drawing so it stays on the stroke) and, while holding, snapped to the item's authored
+   * grip in the viewmodel pose. Computed once per frame (the glove, its particles and the
+   * item share it).
    */
   const source = useCallback((): PlayerHandView => {
     const r = rt.current
@@ -131,6 +174,7 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
     const s = st.current
     if (!h.visible || h.joints.length < 21) {
       s.frameOk = false
+      if (s.vmGap === 'none') s.vmGap = 'lost'
       return h
     }
     const t = clock.elapsedTime
@@ -158,24 +202,81 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
       if (id !== s.holdId) {
         s.holdId = id
         s.hold = pulling ? STRING_HOLD : holdFor(w)
+        s.holdShield = !pulling && w.use === 'shield'
       }
     }
     // Drawing: the index finger must stay on the stroke — no curl at all, at once.
     s.amount = h.drawing ? 0 : easeGrip(s.amount, holding, dt)
     const k = gripWeight(s.amount)
-    s.viewer.x = camera.position.x
-    s.viewer.y = camera.position.y
-    s.viewer.z = camera.position.z
-    s.frameOk = handFrame(joints, s.viewer, s.f0)
+    const side: 1 | -1 = r.leftHanded ? -1 : 1
+    s.side = side
+    const cq = camera.quaternion
+    s.qCam.x = cq.x
+    s.qCam.y = cq.y
+    s.qCam.z = cq.z
+    s.qCam.w = cq.w
+    viewAxesFrom(s.qCam, camera.position, s.cam)
+    const length = palmOf(joints, s.palm)
+    s.frameOk = length > 1e-6
     let drawn = joints
     const hold = s.hold
     if (s.frameOk && k > 0 && hold) {
-      // Turn the hand so the grip reads well: fully for the touch template, half for a tracked
-      // hand (a fixed offset on top of your real wrist, which still turns it 1:1).
-      drawn = presentJoints(joints, s.f0, s.viewer, hold.present, k * (h.template ? 1 : TRACKED_PRESENT), s.presented)
-      if (!handFrame(drawn, s.viewer, s.f)) copyHandFrame(s.f0, s.f)
-      drawn = curlJoints(drawn, s.f, GRIP_CURL[hold.grip], k, s.curled, hold.grip === 'gun' && h.engaged ? TRIGGER_PULL : undefined)
-    } else if (s.frameOk) copyHandFrame(s.f0, s.f)
+      // A new item (or a new grip) raises it into the fist and re-calibrates the neutral wrist;
+      // finding the hand again only re-calibrates.
+      const key = `${s.holdId}|${side}`
+      if (key !== s.vmKey || s.vmGap === 'grip') resetViewmodel(s.vm, true)
+      else if (s.vmGap === 'lost') resetViewmodel(s.vm, false)
+      s.vmKey = key
+      s.vmGap = 'none'
+      const rest = restPose(hold, side, hold.grip === 'gun' && h.engaged)
+      // Aimed items turn a little towards the opponent.
+      let aim: { forward: Vec3; target: Vec3 } | null = null
+      const opp = hold.aim ? getFighter(r.state, OPPONENT_ID) : undefined
+      if (opp) {
+        const d = s.aimDir
+        d.x = opp.body.x - s.palm.x
+        d.y = opp.body.y - s.palm.y
+        d.z = opp.body.z - s.palm.z
+        const l = Math.hypot(d.x, d.y, d.z)
+        if (l > 1e-6) {
+          d.x /= l
+          d.y /= l
+          d.z /= l
+          rotateVec(quatConj(s.qCam, s.qView), d, d)
+          aim = { forward: rest.forward, target: d }
+        }
+      }
+      stepViewmodel(
+        s.vm,
+        { dtMs: dt, cls: viewmodelClass(hold, s.holdShield), tracked: h.template ? null : h.joints, cam: s.cam, side, palm: s.palm, length, aim, reduced: r.reducedMotion },
+        s.vmOut
+      )
+      // The camera lost (or found) the hand and the input swapped between the tracked hand and the
+      // touch template: glide from where the viewmodel was instead of jumping.
+      const template = !!h.template
+      if (s.wasTemplate !== null && template !== s.wasTemplate) {
+        s.fromOrigin.x = s.origin.x
+        s.fromOrigin.y = s.origin.y
+        s.fromOrigin.z = s.origin.z
+        quatCopy(s.qView, s.fromQ)
+        s.switchMs = 0
+      }
+      s.wasTemplate = template
+      quatMul(s.qCam, s.vmOut.q, s.qView)
+      liftedOrigin(s.palm, s.cam.up, s.vmOut.breathLift, s.vmOut.length, s.origin)
+      if (s.switchMs < VIEWMODEL.lostBlendMs) {
+        s.switchMs += dt
+        const b = smooth(Math.min(1, s.switchMs / VIEWMODEL.lostBlendMs))
+        s.origin.x = s.fromOrigin.x + (s.origin.x - s.fromOrigin.x) * b
+        s.origin.y = s.fromOrigin.y + (s.origin.y - s.fromOrigin.y) * b
+        s.origin.z = s.fromOrigin.z + (s.origin.z - s.fromOrigin.z) * b
+        quatSlerp(s.fromQ, s.qView, b, s.qView)
+      }
+      drawn = gloveJoints(joints, rest, s.qView, s.origin, s.vmOut.length, k, side, s.curled)
+    } else {
+      if (s.vmGap === 'none') s.vmGap = 'grip'
+      s.wasTemplate = null
+    }
 
     const v = s.view
     v.visible = true
@@ -195,12 +296,18 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
       b: new THREE.Vector3(),
       c: new THREE.Vector3(),
       d: new THREE.Vector3(),
-      m: new THREE.Matrix4(),
       q: new THREE.Quaternion(),
-      basis: createBasis(),
       p: { x: 0, y: 0, z: 0 } as Vec3,
+      y: { x: 0, y: 1, z: 0 } as Vec3,
+      qa: quat(),
       lastId: '' as string,
-      snap: true,
+      /** Item in the hand (last known), floating at the engine's hand point, and as shown. */
+      inHand: createItemPose(),
+      floating: createItemPose(),
+      shown: createItemPose(),
+      /** 0 = in the hand … 1 = floating (no tracked hand); blended, never snapped. */
+      lost: 1,
+      at: -1,
     }),
     []
   )
@@ -219,7 +326,12 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
   }, [held, handleMat])
   useEffect(() => () => handleMat.dispose(), [handleMat])
 
-  useFrame(({ clock: c }, delta) => {
+  const setPose = (g: THREE.Object3D, p: ItemPose) => {
+    g.position.set(p.pos.x, p.pos.y, p.pos.z)
+    g.quaternion.set(p.q.x, p.q.y, p.q.z, p.q.w)
+  }
+
+  useFrame(() => {
     const r = rt.current
     const me = getFighter(r.state, PLAYER_ID)
     const heldId = me?.held && me.hp > 0 ? me.held.weaponId : null
@@ -231,54 +343,64 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
     const pv = pivotGroup.current
     const w = heldId ? getWeapon(heldId) : null
     const charging = w?.use === 'bow' && !!r.bowAnchor
+    const now = performance.now()
+    const dt = tmp.at < 0 ? 0 : Math.min(100, now - tmp.at)
+    tmp.at = now
     if (post.current) post.current.visible = false
     if (bar.current) bar.current.visible = false
     if (knob.current) knob.current.visible = false
     if (wg) wg.visible = !!w && !charging
     if (wg && pg && pv && me && w && !charging) {
       const hold = s.hold && s.holdId === w.id ? s.hold : holdFor(w)
-      const f = s.f
-      const framed = view.visible && s.frameOk
+      const framed = view.visible && s.frameOk && s.vmGap === 'none'
+      const rest: RestPose = restPose(hold, s.side, hold.grip === 'gun' && view.engaged)
+      const L = s.vmOut.length > 0 ? s.vmOut.length : REF_PALM_M
       if (tmp.lastId !== w.id) {
+        // A new item starts where the hand is (no blend from the previous item's spot).
         tmp.lastId = w.id
-        tmp.snap = true
+        tmp.lost = framed ? 0 : 1
       }
+      tmp.lost = stepLostBlend(tmp.lost, !framed, dt)
+      pg.rotation.set(0, 0, 0)
+      pv.position.set(-rest.pivot.x, -rest.pivot.y, -rest.pivot.z)
       if (w.use === 'shield' && w.shield) {
         // Shield: the fist closes round a handle behind it. The face is drawn pulled in to the fist
         // and scaled by the same factor, so it covers exactly the screen area where it blocks
-        // (centred on the engine's hand point).
+        // (centred on the engine's hand point); it only rolls a little with the viewmodel.
         const eye = camera.position
         const H = tmp.a.set(me.hand.x, me.hand.y, me.hand.z)
         const D = H.distanceTo(eye)
         const hs = shieldHandle(w.id)
         let sc = 1
         if (framed) {
-          anchorPoint(f, hold.anchor, tmp.p)
-          tmp.b.set(tmp.p.x, tmp.p.y, tmp.p.z)
+          rotateVec(s.qView, rest.anchor, tmp.p)
+          tmp.b.set(s.origin.x + tmp.p.x * L, s.origin.y + tmp.p.y * L, s.origin.z + tmp.p.z * L)
           sc = shieldPresentScale(D, tmp.b.distanceTo(eye), hs.depth)
         }
         wg.position.copy(eye).addScaledVector(tmp.c.subVectors(H, eye), sc)
-        wg.quaternion.copy(camera.quaternion)
-        pg.rotation.set(0, 0, 0)
+        if (framed) wg.quaternion.set(s.qView.x, s.qView.y, s.qView.z, s.qView.w)
+        else wg.quaternion.slerp(camera.quaternion, Math.min(1, dt / 150))
         pg.scale.setScalar(sc)
         pv.position.set(0, 0, 0)
         const pm = post.current
         if (framed && pm) {
           // Where the handle leaves the shield, in the world.
           const rad = w.shield.radius
-          const A = tmp.c.set(hs.attach[0] * rad, hs.attach[1] * rad, hs.attach[2] * rad).multiplyScalar(sc).applyQuaternion(camera.quaternion).add(wg.position)
+          const A = tmp.c.set(hs.attach[0] * rad, hs.attach[1] * rad, hs.attach[2] * rad).multiplyScalar(sc).applyQuaternion(wg.quaternion).add(wg.position)
           const G = tmp.b
-          const L = f.length
           pm.visible = true
           if (hs.kind === 'bar') {
-            // A post from the face back to a grip bar across the fist.
+            // A post from the face back to a grip bar across the fist (same rotation as the fist).
             placeBetween(pm, A, G, L * 0.07, tmp.d)
             const bm = bar.current
             if (bm) {
-              itemBasis(f, 'thumb', tmp.basis)
-              const y = tmp.basis.y
+              quatMul(s.qView, rest.basis, tmp.qa)
+              tmp.y.x = 0
+              tmp.y.y = 1
+              tmp.y.z = 0
+              rotateVec(tmp.qa, tmp.y, tmp.y)
               bm.visible = true
-              tmp.d.set(y.x, y.y, y.z)
+              tmp.d.set(tmp.y.x, tmp.y.y, tmp.y.z)
               bm.position.copy(G)
               bm.quaternion.setFromUnitVectors(UP, tmp.d)
               bm.scale.set(L * 0.13, L * 1.3, L * 0.13)
@@ -297,30 +419,25 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
             }
           }
         }
-      } else if (framed) {
-        // In the hand's frame: pivot at the grip anchor, turned with the wrist.
-        anchorPoint(f, hold.anchor, tmp.p)
-        itemBasis(f, hold.axis, tmp.basis)
-        const B = tmp.basis
-        tmp.m.makeBasis(tmp.c.set(B.x.x, B.x.y, B.x.z), tmp.d.set(B.y.x, B.y.y, B.y.z), tmp.a.set(B.z.x, B.z.y, B.z.z))
-        tmp.q.setFromRotationMatrix(tmp.m)
-        if (tmp.snap || r.reducedMotion) wg.quaternion.copy(tmp.q)
-        else wg.quaternion.slerp(tmp.q, 1 - Math.pow(0.5, (Math.min(0.1, delta) * 1000) / ROT_HALF_LIFE_MS))
-        wg.position.set(tmp.p.x, tmp.p.y, tmp.p.z)
-        if (!r.reducedMotion && (w.use === 'throw' || w.use === 'summon')) wg.position.y += Math.sin(c.elapsedTime * 3) * 0.0025
-        const side = f.side
-        pg.rotation.set(hold.rot[0], hold.rot[1] * side, hold.rot[2] * side)
-        pg.scale.setScalar(hold.scale * Math.max(0.3, Math.min(1.8, f.length / REF_PALM_M)))
-        pv.position.set(-hold.pivot[0] * side, -hold.pivot[1], -hold.pivot[2])
-        tmp.snap = false
       } else {
-        // No hand to hold it (camera lost the hand): float at the engine's hand point, facing you.
-        wg.position.set(me.hand.x, me.hand.y, me.hand.z)
-        wg.quaternion.copy(camera.quaternion)
-        pg.rotation.set(hold.rot[0], hold.rot[1], hold.rot[2])
-        pg.scale.setScalar(hold.scale * r.handScale)
-        pv.position.set(-hold.pivot[0], -hold.pivot[1], -hold.pivot[2])
-        tmp.snap = true
+        // In the fist: the viewmodel pose (rigid with the glove).
+        if (framed) {
+          const o = s.vmOut
+          placeItem(rest, s.qView, s.origin, L, s.cam.up, -o.drop, hold.scale * Math.max(0.3, Math.min(1.8, L / REF_PALM_M)) * o.scale, tmp.inHand)
+        }
+        // No hand to hold it (camera lost the hand): float at the engine's hand point in the same
+        // camera-fixed rest orientation — blended over VIEWMODEL.lostBlendMs, never snapped.
+        const f = tmp.floating
+        f.pos.x = me.hand.x
+        f.pos.y = me.hand.y
+        f.pos.z = me.hand.z
+        quatMul(s.qCam, rest.item, f.q)
+        f.scale = hold.scale * r.handScale
+        if (tmp.lost <= 0) copyItemPose(tmp.inHand, tmp.shown)
+        else if (tmp.lost >= 1) copyItemPose(f, tmp.shown)
+        else blendItemPose(tmp.inHand, f, smooth(tmp.lost), tmp.shown)
+        setPose(wg, tmp.shown)
+        pg.scale.setScalar(tmp.shown.scale)
       }
     } else tmp.lastId = ''
 

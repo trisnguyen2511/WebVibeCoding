@@ -31,6 +31,12 @@ export interface HandSample {
    * touch the finger has to be down, otherwise mouse hover would throw).
    */
   freeSwing?: boolean
+  /**
+   * The hand jumped here instead of moving (a new finger press lands wherever it
+   * touches, far from the resting hand): the motion before this sample doesn't count
+   * as a swing.
+   */
+  fresh?: boolean
 }
 
 export type HandAction =
@@ -189,6 +195,7 @@ export class HandController {
     // doesn't cover the whole view; everything else sits in your hand.
     const holdDist = weapon?.use === 'shield' ? C.shield.holdDistance : handDistance(s.depth)
     const handWorld = screenToWorld(cam, s.x, s.y, holdDist)
+    if (s.fresh) this.hist = []
     if (s.tracked) {
       this.hist.push({ t: s.t, x: s.x, y: s.y, world: handWorld })
       while (this.hist.length > 2 && s.t - this.hist[0].t > HISTORY_MS) this.hist.shift()
@@ -366,11 +373,12 @@ export class HandController {
 }
 
 /**
- * Where the touch-mode hand rests when you're not touching (screen px): low on the drawing-hand
- * side, fingertips peeking just above the HUD. On a short landscape screen the bottom HUD takes a
- * bigger share of the height, so the hand rests higher there or it would hide behind the cards.
+ * Where the touch-mode hand rests when you're not touching (screen px): on the drawing-hand side,
+ * high enough that what it holds shows above the weapon panel and card tray (portrait: the item sits
+ * around 55 % of the height, the wrist tucked behind the panel). On a short landscape screen the
+ * bottom HUD takes a bigger share of the height, so the hand rests a little higher still.
  */
-export const TOUCH_REST = { x: 0.76, portraitY: 0.84, landscapeY: 0.66 } as const
+export const TOUCH_REST = { x: 0.76, portraitY: 0.64, landscapeY: 0.62 } as const
 export function touchRestPoint(w: number, h: number, leftHanded: boolean): { x: number; y: number } {
   const x = w * (leftHanded ? 1 - TOUCH_REST.x : TOUCH_REST.x)
   return { x, y: h * (w > h ? TOUCH_REST.landscapeY : TOUCH_REST.portraitY) }
