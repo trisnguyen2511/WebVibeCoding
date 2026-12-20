@@ -1,5 +1,7 @@
 'use client'
 import { BOSSES, BOSS_BY_ID, BOSS_NIGHTMARE, BossId, BossRecords, nightmareUnlocked } from '@/lib/games/doodle-duel/boss'
+import { PhaseState, bossPhaseStates, bossProgressLabel } from '@/lib/games/doodle-duel/panel-ui'
+import { FOCUS, PANEL, PanelHeader, Pill, Stars, TEXT_2, TEXT_3 } from './ui'
 
 interface Props {
   records: BossRecords
@@ -10,57 +12,78 @@ interface Props {
   onNightmare: (on: boolean) => void
 }
 
+const PHASE_STYLE: Record<PhaseState, string> = {
+  cleared: 'border-accent bg-accent text-white',
+  reached: 'border-accent-soft bg-accent/15 text-accent-soft',
+  locked: 'border-dashed border-fg/15 text-fg/35',
+}
+const PHASE_WORD: Record<PhaseState, string> = { cleared: 'đã phá', reached: 'gục ở đây', locked: 'chưa tới' }
+
 /** Đấu Trùm on the lobby: one card per boss with its stars, phases and your record. */
 export function BossCards({ records, picked, onPick, nightmare, onNightmare }: Props) {
   const canNm = picked !== null && nightmareUnlocked(records, picked)
+  const beaten = BOSSES.filter((b) => (records[b.id]?.wins ?? 0) > 0).length
   return (
-    <div className="mt-2 rounded-2xl border border-border bg-surface p-3">
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="font-display text-xs font-semibold text-fg">👑 Đấu Trùm</span>
-        <span className="font-mono text-[10px] text-muted">
-          {BOSSES.filter((b) => (records[b.id]?.wins ?? 0) > 0).length}/{BOSSES.length} đã hạ
-        </span>
-      </div>
-      <p className="mt-0.5 text-[11px] text-muted">Mỗi trùm 3 giai đoạn — càng thấp máu càng đổi chiêu, càng hung.</p>
-      <div className="mt-2 grid gap-2 sm:grid-cols-2">
+    <div className={`mt-2 ${PANEL}`}>
+      <PanelHeader
+        icon="👑"
+        title="Đấu Trùm"
+        counter={`${beaten}/${BOSSES.length}`}
+        counterLabel={`Đã hạ ${beaten} trên ${BOSSES.length} trùm`}
+        sub="Mỗi trùm 3 giai đoạn — càng thấp máu càng đổi chiêu, càng hung."
+      />
+      <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
         {BOSSES.map((b) => {
           const r = records[b.id]
           const active = picked === b.id
+          const phases = bossPhaseStates(r, b.phases.length)
           return (
             <button
               key={b.id}
               onClick={() => onPick(b.id)}
-              className={`rounded-xl border p-2.5 text-left transition-all ${
+              aria-pressed={active}
+              className={`rounded-xl border p-2.5 text-left transition-all ${FOCUS} ${
                 active ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-background/60 hover:border-accent/40'
               }`}
             >
-              <div className="flex items-center gap-2">
-                <span className="text-3xl leading-none">{b.avatar}</span>
+              <div className="flex items-center gap-2.5">
+                <span aria-hidden className="text-3xl leading-none">
+                  {b.avatar}
+                </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-xs font-semibold text-fg">{b.name}</span>
-                  <span className="block font-mono text-[10px] text-accent-soft">
-                    {'★'.repeat(b.stars)}
-                    <span className="text-muted">{'★'.repeat(3 - b.stars)}</span> · {b.maxHp} máu
+                  <span className="block truncate text-[13px] font-semibold text-fg">{b.name}</span>
+                  <span className={`flex items-center gap-1.5 font-mono text-[10px] ${TEXT_2}`}>
+                    <Stars n={b.stars} className="text-[11px]" />
+                    <span aria-hidden>·</span>
+                    <span>{b.maxHp} máu</span>
                   </span>
                 </span>
-                {r && r.wins > 0 && <span className="rounded-full bg-accent px-1.5 py-0.5 font-mono text-[9px] font-bold text-white">✓ ĐÃ HẠ</span>}
-                {r && r.nmWins > 0 && <span className="rounded-full border border-accent px-1.5 py-0.5 font-mono text-[9px] font-bold text-accent-soft">😈×{r.nmWins}</span>}
+                <span className="flex shrink-0 flex-col items-end gap-1">
+                  {r && r.wins > 0 && <Pill tone="solid">✓ ĐÃ HẠ</Pill>}
+                  {r && r.nmWins > 0 && <Pill tone="outline">😈×{r.nmWins}</Pill>}
+                </span>
               </div>
-              <p className={`mt-1 text-[10px] leading-snug ${active ? 'text-accent-soft' : 'text-muted'}`}>{b.blurb}</p>
-              <div className="mt-1.5 flex gap-1">
+              <p className={`mt-1.5 line-clamp-2 text-[11px] leading-snug ${active ? 'text-accent-soft' : TEXT_2}`}>{b.blurb}</p>
+              <ol className="mt-2 grid grid-cols-3 gap-1" aria-label={`${b.name}: ${bossProgressLabel(r, b.phases.length)}`}>
                 {b.phases.map((p, i) => (
-                  <span
+                  <li
                     key={p.title}
-                    title={p.title}
-                    className={`h-1 flex-1 rounded-full ${r && (r.wins > 0 || r.bestPhase >= i) ? 'bg-accent' : 'bg-border'}`}
-                  />
+                    title={`Giai đoạn ${i + 1}: ${p.title} — ${PHASE_WORD[phases[i]]}`}
+                    className={`flex min-w-0 items-center gap-1 rounded-md border px-1.5 py-1 ${PHASE_STYLE[phases[i]]}`}
+                  >
+                    <span className="shrink-0 font-mono text-[9px] font-bold">{phases[i] === 'cleared' ? '✓' : i + 1}</span>
+                    <span className="min-w-0 truncate text-[9px] leading-tight">{p.title}</span>
+                  </li>
                 ))}
+              </ol>
+              <div className={`mt-1.5 flex items-center justify-between gap-2 font-mono text-[10px] ${TEXT_3}`}>
+                <span>{bossProgressLabel(r, b.phases.length)}</span>
+                {r && r.tries > 0 && (
+                  <span className="shrink-0">
+                    {r.tries} lượt{r.bestMs !== null ? ` · ⏱ ${(r.bestMs / 1000).toFixed(1)}s` : ''}
+                  </span>
+                )}
               </div>
-              {r && (
-                <div className="mt-1 font-mono text-[9px] text-muted">
-                  {r.tries} lượt{r.bestMs !== null ? ` · nhanh nhất ${(r.bestMs / 1000).toFixed(1)}s` : ` · tới giai đoạn ${r.bestPhase + 1}`}
-                </div>
-              )}
             </button>
           )
         })}
@@ -73,19 +96,21 @@ export function BossCards({ records, picked, onPick, nightmare, onNightmare }: P
           aria-checked={canNm && nightmare}
           disabled={!canNm}
           onClick={() => onNightmare(!nightmare)}
-          className="mt-2 flex min-h-[48px] w-full items-center gap-2 rounded-xl border border-border bg-background/60 p-2.5 text-left transition hover:border-accent/40 disabled:cursor-not-allowed disabled:hover:border-border"
+          className={`mt-2 flex min-h-[48px] w-full items-center gap-2 rounded-xl border border-border bg-background/60 p-2.5 text-left transition hover:border-accent/40 disabled:cursor-not-allowed disabled:hover:border-border ${FOCUS}`}
         >
-          <span className={`text-2xl ${canNm ? '' : 'opacity-40 grayscale'}`}>😈</span>
+          <span aria-hidden className={`text-2xl ${canNm ? '' : 'opacity-40 grayscale'}`}>
+            😈
+          </span>
           <span className="min-w-0 flex-1">
             <span className="block text-xs font-semibold text-fg">Chế độ Ác Mộng</span>
-            <span className="block text-[10px] leading-snug text-muted">
+            <span className={`block text-[11px] leading-snug ${TEXT_2}`}>
               {canNm
                 ? `${BOSS_BY_ID[picked].name} khôn hơn một bậc ở mọi giai đoạn · +${Math.round((BOSS_NIGHTMARE.hp - 1) * 100)}% máu`
-                : `Hạ ${BOSS_BY_ID[picked].name} một lần để mở`}
+                : `🔒 Hạ ${BOSS_BY_ID[picked].name} một lần để mở`}
             </span>
           </span>
-          <span aria-hidden className={`relative h-6 w-11 shrink-0 rounded-full transition ${canNm ? '' : 'opacity-40'} ${canNm && nightmare ? 'bg-accent' : 'bg-border'}`}>
-            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${canNm && nightmare ? 'left-[22px]' : 'left-0.5'}`} />
+          <span aria-hidden className={`relative h-6 w-11 shrink-0 rounded-full transition ${canNm ? '' : 'opacity-40'} ${canNm && nightmare ? 'bg-accent' : 'bg-overlay/15'}`}>
+            <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all motion-reduce:transition-none ${canNm && nightmare ? 'left-[22px]' : 'left-0.5'}`} />
           </span>
         </button>
       )}

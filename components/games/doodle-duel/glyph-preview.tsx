@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import { GLYPHS, GlyphId } from '@/lib/games/doodle-duel/glyphs'
 
 interface GlyphPreviewProps {
@@ -9,6 +10,8 @@ interface GlyphPreviewProps {
 
 /** The shape to draw, as a glowing line with a dot marking where to start. */
 export function GlyphPreview({ glyph, className, dim = false }: GlyphPreviewProps) {
+  // Unique per instance: the same glyph is often drawn several times on one page.
+  const filterId = `glow-${glyph}-${useId().replace(/:/g, '')}`
   const pts = GLYPHS[glyph].points
   const d = pts.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(3)} ${p.y.toFixed(3)}`).join(' ')
   const start = pts[0]
@@ -21,7 +24,7 @@ export function GlyphPreview({ glyph, className, dim = false }: GlyphPreviewProp
   return (
     <svg viewBox="-0.2 -0.2 1.4 1.4" className={className} aria-label={GLYPHS[glyph].label} role="img">
       <defs>
-        <filter id={`glow-${glyph}`} x="-50%" y="-50%" width="200%" height="200%">
+        <filter id={filterId} x="-50%" y="-50%" width="200%" height="200%">
           <feGaussianBlur stdDeviation="0.04" result="b" />
           <feMerge>
             <feMergeNode in="b" />
@@ -29,7 +32,7 @@ export function GlyphPreview({ glyph, className, dim = false }: GlyphPreviewProp
           </feMerge>
         </filter>
       </defs>
-      <g opacity={dim ? 0.3 : 1} filter={`url(#glow-${glyph})`}>
+      <g opacity={dim ? 0.3 : 1} filter={`url(#${filterId})`}>
         <path d={d} fill="none" stroke="#A78BFA" strokeWidth={0.085} strokeLinecap="round" strokeLinejoin="round" />
         <path
           d={`M${a1.x} ${a1.y} L${end.x} ${end.y} L${a2.x} ${a2.y}`}
