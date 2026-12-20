@@ -1,6 +1,5 @@
 'use client'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { createPortal } from 'react-dom'
+import { useEffect, useMemo, useState } from 'react'
 import { GLYPHS, GlyphId } from '@/lib/games/doodle-duel/glyphs'
 import { CATEGORY_LABEL, USE_LABEL, getWeapon } from '@/lib/games/doodle-duel/weapons'
 import {
@@ -26,8 +25,8 @@ import { CollapseHeader } from './lobby-nav'
 import { GlyphPreview } from './glyph-preview'
 import { WeaponSoundButton } from './weapon-sound-button'
 import { PRACTICE_DECK_MAX } from './practice-deck'
-import { BACKDROP_IN, FOCUS, ProgressBar, SHEET_IN, TAP, TEXT_2, TEXT_3 } from './ui'
-import { UI_SFX_AREA, useSheetSfx } from './use-ui-sfx'
+import { Sheet } from './sheet'
+import { BTN_PRIMARY, BTN_SECONDARY, FOCUS, ProgressBar, TAP, TEXT_2, TEXT_3 } from './ui'
 
 interface CodexProps {
   /** Section anchor for the lobby jump bar. */
@@ -275,52 +274,11 @@ function CodexSheet({
   onOpen: (id: string) => void
   onClose: () => void
 }) {
-  const panelRef = useRef<HTMLDivElement>(null)
-  const closeRef = useRef(onClose)
-  closeRef.current = onClose
-  useSheetSfx()
   const { weapon: w, used, locked, fusion } = entry
   const [note, setNote] = useState<string | null>(null)
 
-  // Lock the page, focus the close button, close on Escape, keep Tab inside, give focus back on close.
-  useEffect(() => {
-    const panel = panelRef.current
-    const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    panel?.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true })
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault()
-        closeRef.current()
-        return
-      }
-      if (e.key !== 'Tab' || !panel) return
-      const items = Array.from(panel.querySelectorAll<HTMLElement>('button:not([disabled]), [href], input, [tabindex]:not([tabindex="-1"])'))
-      if (items.length === 0) return
-      const head = items[0]
-      const tail = items[items.length - 1]
-      if (e.shiftKey && (document.activeElement === head || !panel.contains(document.activeElement))) {
-        e.preventDefault()
-        tail.focus()
-      } else if (!e.shiftKey && (document.activeElement === tail || !panel.contains(document.activeElement))) {
-        e.preventDefault()
-        head.focus()
-      }
-    }
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prevOverflow
-      opener?.focus({ preventScroll: true })
-    }
-  }, [])
-
-  // Jumping to another item from inside the sheet: back to the top, fresh note.
-  useEffect(() => {
-    panelRef.current?.scrollTo({ top: 0 })
-    setNote(null)
-  }, [w.id])
+  // Jumping to another item from inside the sheet: fresh note (the sheet scrolls back up via scrollKey).
+  useEffect(() => setNote(null), [w.id])
 
   const recipes = codexRecipes(w)
   const own = fusion ? recipes[0] : null
@@ -345,190 +303,32 @@ function CodexSheet({
     )
   }
 
-  return createPortal(
-    <div {...UI_SFX_AREA} className="fixed inset-0 z-50 flex items-end justify-center">
-      <button type="button" aria-label="Đóng chi tiết" tabIndex={-1} onClick={onClose} className={`absolute inset-0 bg-black/60 backdrop-blur-[2px] ${BACKDROP_IN}`} />
-      <div
-        ref={panelRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="dd-codex-title"
-        className={`relative max-h-[88dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl border border-b-0 border-border bg-surface px-4 pt-2 shadow-[0_-10px_40px_rgba(0,0,0,0.45)] ${SHEET_IN}`}
-        style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
-      >
-        <div aria-hidden className="mx-auto mb-2 h-1 w-10 rounded-full bg-border" />
-
-        {/* Header */}
-        <div className="flex items-start gap-3">
-          <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-background text-3xl leading-none">
-            {locked ? '❓' : w.emoji}
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2 id="dd-codex-title" className="font-display text-base font-bold leading-tight text-fg">
-              {locked ? 'Hợp thể bí ẩn' : w.name}
-            </h2>
-            <div className="mt-1 flex flex-wrap gap-1">
-              {fusion && <Tag>⚗️ Hợp thể</Tag>}
-              {!locked && <Tag>{CATEGORY_LABEL[w.category]}</Tag>}
-              {!locked && <Tag>{USE_LABEL[w.use]}</Tag>}
-              <Tag mono>{locked ? 'chưa mở' : used ? `đã dùng ×${used}` : 'chưa dùng'}</Tag>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Đóng"
-            data-autofocus
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border text-muted transition hover:text-fg ${FOCUS} ${TAP}`}
-          >
-            ✕
-          </button>
+  return (
+    <Sheet
+      icon={locked ? '❓' : w.emoji}
+      title={locked ? 'Hợp thể bí ẩn' : w.name}
+      meta={
+        <div className="flex flex-wrap gap-1">
+          {fusion && <Tag>⚗️ Hợp thể</Tag>}
+          {!locked && <Tag>{CATEGORY_LABEL[w.category]}</Tag>}
+          {!locked && <Tag>{USE_LABEL[w.use]}</Tag>}
+          <Tag mono>{locked ? 'chưa mở' : used ? `đã dùng ×${used}` : 'chưa dùng'}</Tag>
         </div>
-
-        {/* How to draw */}
-        <div className="mt-3 flex items-center gap-3 rounded-2xl border border-border bg-background/60 p-3">
-          <div className="shrink-0 rounded-xl bg-background p-1">
-            <GlyphPreview glyph={glyph} className="h-28 w-28" trace />
-          </div>
-          <div className="min-w-0 flex-1">
-            <div className={`text-[11px] uppercase tracking-wide ${TEXT_3}`}>{locked ? 'Vẽ thêm lá' : 'Vẽ hình'}</div>
-            <div className="font-display text-sm font-semibold text-fg">{GLYPHS[glyph].label}</div>
-            <p className={`mt-1 text-[11px] leading-snug ${TEXT_2}`}>Bắt đầu từ chấm trắng, một nét liền theo mũi tên.</p>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              <button
-                type="button"
-                onClick={() => onTrain(glyph)}
-                className={`inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-border px-3 text-[11px] font-semibold text-accent-soft transition hover:border-accent/40 ${FOCUS} ${TAP}`}
-              >
-                ✏️ Luyện hình này
-              </button>
-              {!locked && <WeaponSoundButton weaponId={w.id} name={w.name} enabled={sound} />}
-            </div>
-          </div>
-        </div>
-
-        {locked && own ? (
-          <p className={`mt-3 text-xs leading-relaxed ${TEXT_2}`}>
-            Cầm <b className="text-fg">{getWeapon(own.parts[0]).emoji} {getWeapon(own.parts[0]).name}</b>, vẽ thêm{' '}
-            <b className="text-fg">{getWeapon(own.parts[1]).emoji} {getWeapon(own.parts[1]).name}</b> (hoặc ngược lại) để khám phá món này.
-          </p>
-        ) : (
-          <p className={`mt-3 text-xs leading-relaxed ${TEXT_2}`}>
-            <span className="font-semibold text-fg">Cách dùng · {USE_LABEL[w.use]}:</span> {w.howTo}
-          </p>
-        )}
-
-        {/* Stats */}
-        {stats.length > 0 && (
-          <SheetBlock title="Chỉ số">
-            <dl className="grid grid-cols-2 gap-1.5">
-              {stats.map((st) => (
-                <div key={st.label} className="rounded-xl border border-border bg-background/60 px-2.5 py-2">
-                  <dt className={`text-[10px] ${TEXT_3}`}>{st.label}</dt>
-                  <dd className="font-mono text-sm font-semibold text-fg">{st.value}</dd>
-                  {st.rel !== undefined && (
-                    <div aria-hidden className="mt-1 h-1 overflow-hidden rounded-full bg-overlay/10">
-                      <div className="h-full rounded-full bg-accent-soft" style={{ width: `${Math.max(6, Math.round(st.rel * 100))}%` }} />
-                    </div>
-                  )}
-                </div>
-              ))}
-            </dl>
-            <p className={`mt-1.5 text-[10px] ${TEXT_3}`}>
-              Vẽ càng đẹp càng mạnh: <span className="font-mono text-accent-soft">{qualityRange()}</span> · vạch = so với món mạnh nhất kho
-            </p>
-          </SheetBlock>
-        )}
-
-        {/* Status effects */}
-        {effects.length > 0 && (
-          <SheetBlock title="Hiệu ứng">
-            <ul className="space-y-1.5">
-              {effects.map((e) => {
-                const info = STATUS_INFO[e.id]
-                return (
-                  <li key={`${e.id}-${e.on}`} className="rounded-xl border border-border bg-background/60 px-2.5 py-2">
-                    <div className="flex flex-wrap items-center gap-x-1.5 text-xs font-semibold text-fg">
-                      <span aria-hidden>{info.emoji}</span>
-                      {info.name}
-                      <span className={`font-normal ${TEXT_3}`}>
-                        · {e.on === 'enemy' ? 'đối thủ bị' : 'bạn được'} {e.when}
-                      </span>
-                      <span className="ml-auto font-mono text-[11px] text-accent-soft">{fmtSeconds(e.durationMs)}</span>
-                    </div>
-                    <p className={`mt-0.5 text-[11px] leading-snug ${TEXT_2}`}>{info.desc}</p>
-                  </li>
-                )
-              })}
-            </ul>
-          </SheetBlock>
-        )}
-
-        {traits.length > 0 && (
-          <SheetBlock title="Đặc tính">
-            <ul className={`space-y-1 text-[11px] leading-snug ${TEXT_2}`}>
-              {traits.map((t) => (
-                <li key={t}>{t}</li>
-              ))}
-            </ul>
-          </SheetBlock>
-        )}
-
-        {/* Counters */}
-        {counters.length > 0 && (
-          <SheetBlock title="Khắc chế bởi…">
-            <ul className="space-y-2">
-              {counters.map((c) => (
-                <li key={c.why}>
-                  <div className={`text-[11px] ${TEXT_2}`}>{c.why}</div>
-                  <div className="mt-1 flex flex-wrap gap-1.5">
-                    {c.ids.map((cid) => (
-                      <ItemChip key={cid} id={cid} onOpen={onOpen} />
-                    ))}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          </SheetBlock>
-        )}
-
-        {/* Fusion */}
-        {recipes.length > 0 && (
-          <SheetBlock title={fusion ? 'Công thức' : 'Hợp thể với'}>
-            <ul className="space-y-1.5">
-              {recipes.map((r) => {
-                const result = getWeapon(r.result)
-                return (
-                  <li key={r.result} className="flex flex-wrap items-center gap-1 text-[11px] text-muted">
-                    <ItemChip id={r.parts[0]} onOpen={onOpen} />
-                    <span aria-hidden>+</span>
-                    <ItemChip id={r.parts[1]} onOpen={onOpen} />
-                    <span aria-hidden>→</span>
-                    {fusion ? (
-                      <span className="font-semibold text-fg">{locked ? '❓ ???' : `${result.emoji} ${result.name}`}</span>
-                    ) : (
-                      <ItemChip id={r.result} onOpen={onOpen} hidden={isLocked(r.result)} />
-                    )}
-                  </li>
-                )
-              })}
-            </ul>
-            <p className={`mt-1.5 text-[10px] ${TEXT_3}`}>Đang cầm một món, vẽ lá “bạn đôi” của nó → hai món nhập làm một.</p>
-          </SheetBlock>
-        )}
-
-        {/* Practice */}
-        <div className="mt-4">
+      }
+      onClose={onClose}
+      scrollKey={w.id}
+      footer={
+        <>
           <button
             type="button"
             onClick={practice}
             disabled={deckFull}
-            className={`min-h-[48px] w-full rounded-2xl font-display text-sm font-bold transition active:scale-[0.98] motion-reduce:active:scale-100 ${FOCUS} ${TAP} ${
+            className={`w-full ${FOCUS} ${TAP} ${
               deckFull
-                ? 'cursor-not-allowed border border-dashed border-border text-muted'
+                ? 'min-h-[48px] cursor-not-allowed rounded-2xl border border-dashed border-border px-3 text-sm font-semibold text-fg/50'
                 : inDeck && !fusion
-                  ? 'border border-border text-fg hover:border-accent/40'
-                  : 'bg-accent text-white'
+                  ? BTN_SECONDARY
+                  : BTN_PRIMARY
             }`}
           >
             {deckFull
@@ -541,13 +341,144 @@ function CodexSheet({
                   ? '✓ Có trong bài tập · bỏ ra'
                   : '🎯 Mang vào trận tập'}
           </button>
-          <p role="status" className="mt-1.5 min-h-[16px] text-center text-[11px] text-accent-soft">
+          <p role="status" className={note ? 'mt-1.5 text-center text-[11px] text-accent-soft' : 'sr-only'}>
             {note}
           </p>
+        </>
+      }
+    >
+      {/* How to draw */}
+      <div className="mt-1 flex items-center gap-3 rounded-2xl border border-border bg-background/60 p-3">
+        <div className="shrink-0 rounded-xl bg-background p-1">
+          <GlyphPreview glyph={glyph} className="h-28 w-28" trace />
+        </div>
+        <div className="min-w-0 flex-1">
+          <div className={`text-[11px] uppercase tracking-wide ${TEXT_3}`}>{locked ? 'Vẽ thêm lá' : 'Vẽ hình'}</div>
+          <div className="font-display text-sm font-semibold text-fg">{GLYPHS[glyph].label}</div>
+          <p className={`mt-1 text-[11px] leading-snug ${TEXT_2}`}>Bắt đầu từ chấm trắng, một nét liền theo mũi tên.</p>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            <button
+              type="button"
+              onClick={() => onTrain(glyph)}
+              className={`inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-border px-3 text-[11px] font-semibold text-accent-soft transition hover:border-accent/40 ${FOCUS} ${TAP}`}
+            >
+              ✏️ Luyện hình này
+            </button>
+            {!locked && <WeaponSoundButton weaponId={w.id} name={w.name} enabled={sound} />}
+          </div>
         </div>
       </div>
-    </div>,
-    document.body,
+
+      {locked && own ? (
+        <p className={`mt-3 text-xs leading-relaxed ${TEXT_2}`}>
+          Cầm <b className="text-fg">{getWeapon(own.parts[0]).emoji} {getWeapon(own.parts[0]).name}</b>, vẽ thêm{' '}
+          <b className="text-fg">{getWeapon(own.parts[1]).emoji} {getWeapon(own.parts[1]).name}</b> (hoặc ngược lại) để khám phá món này.
+        </p>
+      ) : (
+        <p className={`mt-3 text-xs leading-relaxed ${TEXT_2}`}>
+          <span className="font-semibold text-fg">Cách dùng · {USE_LABEL[w.use]}:</span> {w.howTo}
+        </p>
+      )}
+
+      {/* Stats */}
+      {stats.length > 0 && (
+        <SheetBlock title="Chỉ số">
+          <dl className="grid grid-cols-2 gap-1.5">
+            {stats.map((st) => (
+              <div key={st.label} className="rounded-xl border border-border bg-background/60 px-2.5 py-2">
+                <dt className={`text-[10px] ${TEXT_3}`}>{st.label}</dt>
+                <dd className="font-mono text-sm font-semibold text-fg">{st.value}</dd>
+                {st.rel !== undefined && (
+                  <div aria-hidden className="mt-1 h-1 overflow-hidden rounded-full bg-overlay/10">
+                    <div className="h-full rounded-full bg-accent-soft" style={{ width: `${Math.max(6, Math.round(st.rel * 100))}%` }} />
+                  </div>
+                )}
+              </div>
+            ))}
+          </dl>
+          <p className={`mt-1.5 text-[10px] ${TEXT_3}`}>
+            Vẽ càng đẹp càng mạnh: <span className="font-mono text-accent-soft">{qualityRange()}</span> · vạch = so với món mạnh nhất kho
+          </p>
+        </SheetBlock>
+      )}
+
+      {/* Status effects */}
+      {effects.length > 0 && (
+        <SheetBlock title="Hiệu ứng">
+          <ul className="space-y-1.5">
+            {effects.map((e) => {
+              const info = STATUS_INFO[e.id]
+              return (
+                <li key={`${e.id}-${e.on}`} className="rounded-xl border border-border bg-background/60 px-2.5 py-2">
+                  <div className="flex flex-wrap items-center gap-x-1.5 text-xs font-semibold text-fg">
+                    <span aria-hidden>{info.emoji}</span>
+                    {info.name}
+                    <span className={`font-normal ${TEXT_3}`}>
+                      · {e.on === 'enemy' ? 'đối thủ bị' : 'bạn được'} {e.when}
+                    </span>
+                    <span className="ml-auto font-mono text-[11px] text-accent-soft">{fmtSeconds(e.durationMs)}</span>
+                  </div>
+                  <p className={`mt-0.5 text-[11px] leading-snug ${TEXT_2}`}>{info.desc}</p>
+                </li>
+              )
+            })}
+          </ul>
+        </SheetBlock>
+      )}
+
+      {traits.length > 0 && (
+        <SheetBlock title="Đặc tính">
+          <ul className={`space-y-1 text-[11px] leading-snug ${TEXT_2}`}>
+            {traits.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </SheetBlock>
+      )}
+
+      {/* Counters */}
+      {counters.length > 0 && (
+        <SheetBlock title="Khắc chế bởi…">
+          <ul className="space-y-2">
+            {counters.map((c) => (
+              <li key={c.why}>
+                <div className={`text-[11px] ${TEXT_2}`}>{c.why}</div>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {c.ids.map((cid) => (
+                    <ItemChip key={cid} id={cid} onOpen={onOpen} />
+                  ))}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </SheetBlock>
+      )}
+
+      {/* Fusion */}
+      {recipes.length > 0 && (
+        <SheetBlock title={fusion ? 'Công thức' : 'Hợp thể với'}>
+          <ul className="space-y-1.5">
+            {recipes.map((r) => {
+              const result = getWeapon(r.result)
+              return (
+                <li key={r.result} className="flex flex-wrap items-center gap-1 text-[11px] text-muted">
+                  <ItemChip id={r.parts[0]} onOpen={onOpen} />
+                  <span aria-hidden>+</span>
+                  <ItemChip id={r.parts[1]} onOpen={onOpen} />
+                  <span aria-hidden>→</span>
+                  {fusion ? (
+                    <span className="font-semibold text-fg">{locked ? '❓ ???' : `${result.emoji} ${result.name}`}</span>
+                  ) : (
+                    <ItemChip id={r.result} onOpen={onOpen} hidden={isLocked(r.result)} />
+                  )}
+                </li>
+              )
+            })}
+          </ul>
+          <p className={`mt-1.5 text-[10px] ${TEXT_3}`}>Đang cầm một món, vẽ lá “bạn đôi” của nó → hai món nhập làm một.</p>
+        </SheetBlock>
+      )}
+    </Sheet>
   )
 }
 

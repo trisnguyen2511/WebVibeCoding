@@ -19,6 +19,12 @@ export const TAP = 'active:brightness-110 motion-safe:active:scale-[0.97]'
 export const SHEET_IN = 'motion-safe:animate-sheet-up'
 /** Sheet / modal backdrop: fades in (motion-safe only). */
 export const BACKDROP_IN = 'motion-safe:animate-fade-in'
+/** Main action in a sheet footer ("Xong", "Chơi thôi!"…). Pair with FOCUS + TAP. */
+export const BTN_PRIMARY =
+  'min-h-[48px] rounded-2xl bg-accent px-3 font-display text-sm font-bold text-white transition disabled:cursor-not-allowed disabled:opacity-60'
+/** Second action next to BTN_PRIMARY ("Xem tất cả", "Bỏ cuộc"…). Pair with FOCUS + TAP. */
+export const BTN_SECONDARY =
+  'min-h-[48px] rounded-2xl border border-border bg-overlay/[0.04] px-3 text-sm font-semibold text-fg transition hover:border-accent/40'
 /** Secondary text that must stay readable (descriptions, labels). */
 export const TEXT_2 = 'text-fg/70'
 /** Minor text (dates, hints). */
