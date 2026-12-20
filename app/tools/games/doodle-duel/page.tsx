@@ -47,6 +47,8 @@ import { HAZARDS, HAZARD_IDS } from '@/lib/games/doodle-duel/hazards'
 import { playWeapon, setMuted, setSfxVolume, sfx } from '@/lib/games/doodle-duel/sfx'
 import { parseSfxVolume, volumeLabel } from '@/lib/games/doodle-duel/sound-preview'
 import { WeaponSoundButton } from '@/components/games/doodle-duel/weapon-sound-button'
+import { CollapseHeader, LobbyJumpBar } from '@/components/games/doodle-duel/lobby-nav'
+import { COLLAPSE_KEY, CollapsibleId, DEFAULT_OPEN, LobbySectionId, OpenState, collapsibleFor, parseOpenState, sectionAnchor } from '@/lib/games/doodle-duel/lobby-nav'
 import { CATEGORY_LABEL, FUSIONS, USE_LABEL, WEAPONS, Weapon, WeaponCategory, getWeapon } from '@/lib/games/doodle-duel/weapons'
 
 // three.js + camera + MediaPipe only exist client-side.
@@ -103,6 +105,9 @@ const DEFAULTS: LobbySettings = {
   leftHanded: false,
   gifts: true,
 }
+
+/** Jump-bar targets: clear the sticky header + chip bar, no focus ring when focused by a jump. */
+const ANCHOR = 'scroll-mt-32 outline-none'
 
 const SENSITIVITY_LABEL: Record<HandSensitivity, string> = { low: 'Thấp', mid: 'Vừa', high: 'Cao' }
 
@@ -293,6 +298,39 @@ export default function DoodleDuelPage() {
   }
 
   const start = async () => launch(await prepare(), null)
+
+  // ── Lobby navigation: remembered open/closed lists + jump bar ──
+  const [openLists, setOpenLists] = useState<OpenState>(DEFAULT_OPEN)
+  useEffect(() => {
+    try {
+      setOpenLists(parseOpenState(localStorage.getItem(COLLAPSE_KEY)))
+    } catch {
+      /* storage off */
+    }
+  }, [])
+  const setListOpen = (id: CollapsibleId, open: boolean) => {
+    setOpenLists((prev) => {
+      const next = { ...prev, [id]: open }
+      try {
+        localStorage.setItem(COLLAPSE_KEY, JSON.stringify(next))
+      } catch {
+        /* storage off */
+      }
+      return next
+    })
+  }
+  const jumpTo = (id: LobbySectionId) => {
+    const list = collapsibleFor(id)
+    if (list) setListOpen(list, true)
+    // Wait a frame so a list that was just opened has its height.
+    window.requestAnimationFrame(() => {
+      const el = document.getElementById(sectionAnchor(id))
+      if (!el) return
+      const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' })
+      el.focus({ preventScroll: true })
+    })
+  }
 
   // ── Sự kiện mùa ──
   const [season, setSeason] = useState<SeasonEvent | null>(null)
@@ -828,6 +866,10 @@ export default function DoodleDuelPage() {
     )
   }
 
+  const wornGlove = getGlove(gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove)
+  const pickedArena = ARENAS.find((a) => a.id === s.arena)
+  const arenaLabel = pickedArena ? `${pickedArena.emoji} ${pickedArena.name}` : '🎲 Sân ngẫu nhiên'
+
   const modes: { id: BattleMode; avatar: string; name: string; label: string; style?: string }[] = [
     ...DIFFICULTY_ORDER.map((d) => ({ id: d, avatar: DIFFICULTIES[d].avatar, name: DIFFICULTIES[d].botName, label: DIFFICULTIES[d].label, style: DIFFICULTIES[d].style.title })),
     { id: 'practice', avatar: '🎃', name: 'Bù Nhìn Tập Đánh', label: 'Luyện tập' },
@@ -835,7 +877,10 @@ export default function DoodleDuelPage() {
 
   return (
     <ToolShell name="Doodle Duel" icon="🪄" description="Vẽ Là Chiến — đấu phép góc nhìn thứ nhất bằng tay thật">
-      <div className="space-y-6 pb-24">
+      {/* Bottom padding clears the fixed start bar (+ iPhone home indicator, + an error line). */}
+      <div className="space-y-6" style={{ paddingBottom: 'calc(9.5rem + env(safe-area-inset-bottom))' }}>
+        <LobbyJumpBar onJump={jumpTo} />
+
         {/* Hero */}
         <section className="relative overflow-hidden rounded-3xl border border-accent/40 bg-surface p-6">
           <div className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-accent/30 blur-3xl" />
@@ -898,7 +943,7 @@ export default function DoodleDuelPage() {
             <div className="flex items-center gap-3">
               <span className="text-4xl">{season.emoji}</span>
               <span className="min-w-0 flex-1">
-                <span className="flex items-baseline gap-2">
+                <span className="flex flex-wrap items-baseline gap-x-2">
                   <span className="font-display text-sm font-bold text-fg">Sự kiện: {season.name}</span>
                   <span className="font-mono text-[10px] text-accent-soft">còn {eventDaysLeft(season, new Date())} ngày</span>
                 </span>
@@ -909,7 +954,7 @@ export default function DoodleDuelPage() {
               <button
                 onClick={() => startEvent(season)}
                 disabled={starting}
-                className="rounded-xl bg-accent py-2 text-xs font-bold text-white transition active:scale-[0.98] disabled:opacity-60"
+                className="min-h-[44px] rounded-xl bg-accent px-2 py-2 text-xs font-bold leading-tight text-white transition active:scale-[0.98] disabled:opacity-60"
               >
                 {starting ? 'Đang mở camera…' : `⚔️ Đấu sự kiện · ${modes.find((m) => m.id === (s.mode === 'practice' ? 'normal' : s.mode))?.name ?? ''}`}
               </button>
@@ -921,8 +966,9 @@ export default function DoodleDuelPage() {
                   setRushMode(false)
                   setDrillMode(false)
                   setOnline(false)
+                  jumpTo('bosses')
                 }}
-                className="rounded-xl border border-accent/50 py-2 text-xs font-semibold text-accent-soft"
+                className="min-h-[44px] rounded-xl border border-accent/50 px-2 py-2 text-xs font-semibold leading-tight text-accent-soft"
               >
                 👑 Trùm mùa: {BOSS_BY_ID[season.boss].avatar} {BOSS_BY_ID[season.boss].name}
               </button>
@@ -930,10 +976,12 @@ export default function DoodleDuelPage() {
           </section>
         )}
 
-        {quests && <QuestBoard state={quests} />}
+        <div id={sectionAnchor('quests')} tabIndex={-1} className={ANCHOR}>
+          {quests && <QuestBoard state={quests} />}
+        </div>
 
         {/* Opponent */}
-        <section>
+        <section id={sectionAnchor('play')} tabIndex={-1} className={ANCHOR}>
           <h3 className="mb-2 font-display text-sm font-semibold text-fg">Chọn đối thủ</h3>
           <RankCard
             rank={rank}
@@ -978,6 +1026,7 @@ export default function DoodleDuelPage() {
           {s.mode === 'practice' && !online && !towerMode && !rushMode && !drillMode && !dailyMode && !bossPick && (
             <PracticeDeck deck={s.practiceDeck} onChange={(practiceDeck) => update({ practiceDeck })} />
           )}
+          <div id={sectionAnchor('bosses')} tabIndex={-1} className={ANCHOR}>
           <BossCards
             records={bossRecs}
             picked={bossPick}
@@ -992,6 +1041,7 @@ export default function DoodleDuelPage() {
               setOnline(false)
             }}
           />
+          </div>
           {challenge && (
             <DailyCard
               challenge={challenge}
@@ -1000,6 +1050,8 @@ export default function DoodleDuelPage() {
               active={dailyMode}
               onSelect={() => {
                 setDailyMode(true)
+                // Otherwise a boss picked earlier keeps the start button on "ĐẤU TRÙM".
+                setBossPick(null)
                 setTowerMode(false)
                 setRushMode(false)
                 setDrillMode(false)
@@ -1147,9 +1199,24 @@ export default function DoodleDuelPage() {
         </section>
 
         {/* Gloves */}
-        <section>
-          <h3 className="mb-2 font-display text-sm font-semibold text-fg">Chọn găng tay</h3>
-          <div className="overflow-hidden rounded-3xl border border-border bg-surface">
+        <section id={sectionAnchor('gloves')} tabIndex={-1} className={ANCHOR}>
+          <CollapseHeader
+            open={openLists.gloves}
+            onToggle={() => setListOpen('gloves', !openLists.gloves)}
+            controls="dd-gloves-list"
+            title="🧤 Chọn găng tay"
+            summary={
+              <>
+                Đang đeo {getGlove(s.glove).emoji} {getGlove(s.glove).name} ·{' '}
+                <span className="font-mono">
+                  {GLOVES.filter((g) => !gloveLocked(g.id)).length}/{GLOVES.length}
+                </span>{' '}
+                đã mở
+              </>
+            }
+          />
+          {openLists.gloves && (
+          <div id="dd-gloves-list" className="mt-2 overflow-hidden rounded-3xl border border-border bg-surface">
             <div className="h-52 bg-[radial-gradient(ellipse_at_center,rgba(124,58,237,0.35),transparent_70%)]">
               <GlovePreview gloveId={s.glove} />
             </div>
@@ -1189,14 +1256,20 @@ export default function DoodleDuelPage() {
             </div>
             {gloveHint && <p className="border-t border-border px-3 py-2 text-[11px] text-accent-soft">{gloveHint}</p>}
           </div>
+          )}
         </section>
 
         {/* Arena */}
-        <section>
-          <h3 className="mb-2 font-display text-sm font-semibold text-fg">
-            Chọn đấu trường <span className="text-[11px] font-normal text-muted">· chỉ đổi cảnh, luật chơi như nhau</span>
-          </h3>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+        <section id={sectionAnchor('arenas')} tabIndex={-1} className={ANCHOR}>
+          <CollapseHeader
+            open={openLists.arenas}
+            onToggle={() => setListOpen('arenas', !openLists.arenas)}
+            controls="dd-arenas-list"
+            title="🏙️ Chọn đấu trường"
+            summary={`${arenaLabel} · chỉ đổi cảnh, luật chơi như nhau`}
+          />
+          {openLists.arenas && (
+          <div id="dd-arenas-list" className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
             {[{ id: 'random' as const, name: 'Ngẫu nhiên', emoji: '🎲', blurb: 'Mỗi trận một nơi', sky: { top: '#7C3AED', mid: '#A78BFA', low: '#1A1A2E' } }, ...ARENAS].map((a) => {
               const active = s.arena === a.id
               return (
@@ -1218,10 +1291,11 @@ export default function DoodleDuelPage() {
               )
             })}
           </div>
+          )}
         </section>
 
         {/* Settings */}
-        <section className="rounded-2xl border border-border bg-surface p-4">
+        <section id={sectionAnchor('settings')} tabIndex={-1} className={`${ANCHOR} rounded-2xl border border-border bg-surface p-4`}>
           <h3 className="mb-3 font-display text-sm font-semibold text-fg">Cách điều khiển</h3>
           <div className="grid grid-cols-2 gap-2">
             {(
@@ -1266,7 +1340,7 @@ export default function DoodleDuelPage() {
                     </button>
                   ))}
                 </div>
-                <button onClick={findCameras} disabled={probing} className="mt-1.5 text-[11px] text-accent-soft underline-offset-2 hover:underline">
+                <button onClick={findCameras} disabled={probing} className="mt-1 inline-flex min-h-[40px] items-center text-[11px] text-accent-soft underline-offset-2 hover:underline">
                   {probing ? 'Đang dò camera…' : 'Chọn camera cụ thể…'}
                 </button>
                 {cameras && (
@@ -1276,7 +1350,7 @@ export default function DoodleDuelPage() {
                       <button
                         key={c.deviceId}
                         onClick={() => update({ cameraId: c.deviceId, lens: c.ultra ? 'ultra' : s.lens })}
-                        className={`rounded-full border px-2.5 py-1 text-[11px] transition ${
+                        className={`min-h-[40px] rounded-full border px-3 py-1 text-[11px] transition ${
                           s.cameraId === c.deviceId ? 'border-accent bg-accent/15 text-fg' : 'border-border text-muted hover:border-accent/40'
                         }`}
                       >
@@ -1368,13 +1442,23 @@ export default function DoodleDuelPage() {
         </section>
 
         {/* Arsenal */}
-        <section>
-          <div className="mb-2 flex items-baseline justify-between gap-2">
-            <h3 className="font-display text-sm font-semibold text-fg">📖 Kho vũ khí · {WEAPONS.length} món</h3>
-            <span className="font-mono text-[11px] text-accent-soft">
-              đã vẽ {WEAPONS.filter((w) => (profile.weapons[w.id] ?? 0) > 0).length}/{WEAPONS.length}
-            </span>
-          </div>
+        <section id={sectionAnchor('codex')} tabIndex={-1} className={ANCHOR}>
+          <CollapseHeader
+            open={openLists.codex}
+            onToggle={() => setListOpen('codex', !openLists.codex)}
+            controls="dd-codex-list"
+            title={`📖 Kho vũ khí · ${WEAPONS.length} món`}
+            summary={
+              <>
+                <span className="font-mono text-accent-soft">
+                  đã vẽ {WEAPONS.filter((w) => (profile.weapons[w.id] ?? 0) > 0).length}/{WEAPONS.length}
+                </span>{' '}
+                · cách vẽ, chỉ số & 🔊 nghe tiếng từng món
+              </>
+            }
+          />
+          {openLists.codex && (
+          <div id="dd-codex-list" className="mt-2">
           <p className="mb-2 text-[11px] text-muted">Món nào chưa vẽ lần nào sẽ mờ đi — vẽ đủ hết để mở thành tựu 🧰 Nhà Sưu Tầm. Bấm 🔊 Nghe để nghe tiếng riêng của từng món: niệm → phóng → trúng đích.</p>
           {CATEGORY_ORDER.map((cat) => (
             <div key={cat} className="mb-3">
@@ -1405,16 +1489,28 @@ export default function DoodleDuelPage() {
               </div>
             </div>
           ))}
+          </div>
+          )}
         </section>
 
         {/* Hợp Thể recipes */}
         <section>
-          <div className="mb-1 flex items-baseline justify-between gap-2">
-            <h3 className="font-display text-sm font-semibold text-fg">⚗️ Hợp Thể · {FUSIONS.length} công thức</h3>
-            <span className="font-mono text-[11px] text-accent-soft">
-              đã mở {FUSIONS.filter((w) => (profile.weapons[w.id] ?? 0) > 0).length}/{FUSIONS.length}
-            </span>
-          </div>
+          <CollapseHeader
+            open={openLists.fusions}
+            onToggle={() => setListOpen('fusions', !openLists.fusions)}
+            controls="dd-fusions-list"
+            title={`⚗️ Hợp Thể · ${FUSIONS.length} công thức`}
+            summary={
+              <>
+                <span className="font-mono text-accent-soft">
+                  đã mở {FUSIONS.filter((w) => (profile.weapons[w.id] ?? 0) > 0).length}/{FUSIONS.length}
+                </span>{' '}
+                · ghép hai món thành một món mạnh hơn
+              </>
+            }
+          />
+          {openLists.fusions && (
+          <div id="dd-fusions-list" className="mt-2">
           <p className="mb-2 text-[11px] text-muted">Đang cầm một món, vẽ thêm lá bài “bạn đôi” của nó → hai món nhập làm một, mạnh hơn hẳn. Lá bài nào hợp được sẽ có nhãn ⚗️.</p>
           <div className="grid gap-2 sm:grid-cols-2">
             {FUSIONS.map((w) => {
@@ -1444,6 +1540,8 @@ export default function DoodleDuelPage() {
               )
             })}
           </div>
+          </div>
+          )}
         </section>
 
         {/* Hazards */}
@@ -1459,8 +1557,8 @@ export default function DoodleDuelPage() {
         </section>
 
         {/* Profile + achievements */}
-        <div>
-          <AchievementBoard profile={profile} />
+        <div id={sectionAnchor('achievements')} tabIndex={-1} className={ANCHOR}>
+          <AchievementBoard profile={profile} open={openLists.achievements} onToggle={() => setListOpen('achievements', !openLists.achievements)} />
           <PlayerCardButton profile={profile} rank={rank} />
         </div>
 
@@ -1472,11 +1570,16 @@ export default function DoodleDuelPage() {
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/85 p-3 backdrop-blur-md" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
         <div className="mx-auto max-w-4xl">
           {error && <p className="mb-2 text-center text-xs text-accent-soft">{error}</p>}
+          {/* What the start button will use — camera opens on tap, so say it up front. */}
+          <p className="mb-1.5 truncate text-center text-[11px] text-muted">
+            {s.input === 'camera' ? '✋ Tay thật (mở camera)' : '👆 Cảm ứng'} · {wornGlove.emoji} {wornGlove.name} ·{' '}
+            {arenaLabel}
+          </p>
           {bossPick && !online ? (
             <button
               onClick={startBoss}
               disabled={starting}
-              className="w-full rounded-2xl bg-accent py-3.5 font-display text-base font-bold text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
+              className="min-h-[52px] w-full rounded-2xl bg-accent px-3 py-3 font-display text-base font-bold leading-tight text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
             >
               {starting ? 'Đang mở camera…' : `${bossNmOn ? '😈' : '👑'} ĐẤU TRÙM — ${BOSS_BY_ID[bossPick].avatar} ${BOSS_BY_ID[bossPick].name}${bossNmOn ? ' (Ác Mộng)' : ''}`}
             </button>
@@ -1484,7 +1587,7 @@ export default function DoodleDuelPage() {
             <button
               onClick={startDaily}
               disabled={starting}
-              className="w-full rounded-2xl bg-accent py-3.5 font-display text-base font-bold text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
+              className="min-h-[52px] w-full rounded-2xl bg-accent px-3 py-3 font-display text-base font-bold leading-tight text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
             >
               {starting ? 'Đang mở camera…' : `📅 VÀO THỬ THÁCH — ${DIFFICULTIES[challenge.difficulty].botName}`}
             </button>
@@ -1492,7 +1595,7 @@ export default function DoodleDuelPage() {
             <button
               onClick={() => startDrill(drillMode)}
               disabled={starting}
-              className="w-full rounded-2xl bg-accent py-3.5 font-display text-base font-bold text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
+              className="min-h-[52px] w-full rounded-2xl bg-accent px-3 py-3 font-display text-base font-bold leading-tight text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
             >
               {starting ? 'Đang mở camera…' : drillMode === 'aim' ? '🎯 BẮT ĐẦU TẬP BẮN BIA' : '🛡️ BẮT ĐẦU TẬP ĐỠ ĐÒN'}
             </button>
@@ -1500,7 +1603,7 @@ export default function DoodleDuelPage() {
             <button
               onClick={startRush}
               disabled={starting}
-              className="w-full rounded-2xl bg-accent py-3.5 font-display text-base font-bold text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
+              className="min-h-[52px] w-full rounded-2xl bg-accent px-3 py-3 font-display text-base font-bold leading-tight text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
             >
               {starting ? 'Đang mở camera…' : '👑 BẮT ĐẦU ĐẠI CHIẾN TRÙM'}
             </button>
@@ -1508,7 +1611,7 @@ export default function DoodleDuelPage() {
             <button
               onClick={startTower}
               disabled={starting}
-              className="w-full rounded-2xl bg-accent py-3.5 font-display text-base font-bold text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
+              className="min-h-[52px] w-full rounded-2xl bg-accent px-3 py-3 font-display text-base font-bold leading-tight text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
             >
               {starting ? 'Đang mở camera…' : '🗼 BẮT ĐẦU LEO THÁP'}
             </button>
@@ -1534,7 +1637,7 @@ export default function DoodleDuelPage() {
                 <button
                   onClick={room?.role === 'host' ? hostStart : guestGetReady}
                   disabled={!can}
-                  className="w-full rounded-2xl bg-accent py-3.5 font-display text-base font-bold text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
+                  className="min-h-[52px] w-full rounded-2xl bg-accent px-3 py-3 font-display text-base font-bold leading-tight text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
                 >
                   {label}
                 </button>
@@ -1544,7 +1647,7 @@ export default function DoodleDuelPage() {
             <button
               onClick={start}
               disabled={starting}
-              className="w-full rounded-2xl bg-accent py-3.5 font-display text-base font-bold text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
+              className="min-h-[52px] w-full rounded-2xl bg-accent px-3 py-3 font-display text-base font-bold leading-tight text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
             >
               {starting ? 'Đang mở camera…' : `⚔️ VÀO TRẬN — ${modes.find((m) => m.id === s.mode)?.name ?? ''}`}
             </button>

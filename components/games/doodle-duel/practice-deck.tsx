@@ -26,7 +26,7 @@ export function PracticeDeck({ deck, onChange }: Props) {
       <div className="mt-2 flex flex-wrap gap-1.5">
         <button
           onClick={() => onChange([])}
-          className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold ${deck.length === 0 ? 'border-accent bg-accent/20 text-fg' : 'border-border text-muted hover:border-accent/40'}`}
+          className={`min-h-[40px] rounded-full border px-3 py-1 text-[11px] font-semibold ${deck.length === 0 ? 'border-accent bg-accent/20 text-fg' : 'border-border text-muted hover:border-accent/40'}`}
         >
           🎲 Ngẫu nhiên
         </button>
@@ -37,7 +37,7 @@ export function PracticeDeck({ deck, onChange }: Props) {
               key={f.id}
               onClick={() => onChange([...f.fusion])}
               title={`${getWeapon(f.fusion[0]).name} + ${getWeapon(f.fusion[1]).name} → ${f.name}`}
-              className={`rounded-full border px-2.5 py-1 text-[11px] ${on ? 'border-accent bg-accent/20 text-fg' : 'border-border text-muted hover:border-accent/40'}`}
+              className={`min-h-[40px] rounded-full border px-3 py-1 text-[11px] ${on ? 'border-accent bg-accent/20 text-fg' : 'border-border text-muted hover:border-accent/40'}`}
             >
               ⚗️ {getWeapon(f.fusion[0]).emoji}+{getWeapon(f.fusion[1]).emoji}→{f.emoji}
             </button>
@@ -54,7 +54,7 @@ export function PracticeDeck({ deck, onChange }: Props) {
               onClick={() => toggle(w.id)}
               disabled={full}
               aria-pressed={on}
-              className={`flex flex-col items-center rounded-lg border px-0.5 py-1 transition-all ${
+              className={`flex min-h-[44px] flex-col items-center justify-center rounded-lg border px-0.5 py-1 transition-all ${
                 on ? 'border-accent bg-accent/20' : 'border-border bg-background/60 hover:border-accent/40'
               } ${full ? 'opacity-40' : ''}`}
             >

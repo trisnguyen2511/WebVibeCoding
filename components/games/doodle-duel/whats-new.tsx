@@ -99,7 +99,7 @@ export function WhatsNew() {
               <button
                 onClick={() => setPage(p - 1)}
                 disabled={p === 0}
-                className="shrink-0 whitespace-nowrap rounded-lg border border-border px-3 py-1.5 text-[11px] font-semibold text-fg disabled:opacity-30"
+                className="min-h-[40px] shrink-0 whitespace-nowrap rounded-lg border border-border px-3 py-1.5 text-[11px] font-semibold text-fg disabled:opacity-30"
               >
                 ← Mới hơn
               </button>
@@ -119,7 +119,7 @@ export function WhatsNew() {
               <button
                 onClick={() => setPage(p + 1)}
                 disabled={p >= pages - 1}
-                className="shrink-0 whitespace-nowrap rounded-lg border border-border px-3 py-1.5 text-[11px] font-semibold text-fg disabled:opacity-30"
+                className="min-h-[40px] shrink-0 whitespace-nowrap rounded-lg border border-border px-3 py-1.5 text-[11px] font-semibold text-fg disabled:opacity-30"
               >
                 Cũ hơn →
               </button>

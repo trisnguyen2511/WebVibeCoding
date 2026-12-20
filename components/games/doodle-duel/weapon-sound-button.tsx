@@ -50,7 +50,7 @@ export function WeaponSoundButton({ weaponId, name, enabled }: { weaponId: strin
       disabled={!enabled}
       aria-label={enabled ? `Nghe âm thanh ${name}` : 'Âm thanh đang tắt'}
       title={enabled ? 'Nghe tiếng niệm → phóng → trúng đích' : 'Bật 🔊 Âm thanh trong cài đặt để nghe'}
-      className={`mt-1 inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-semibold transition ${
+      className={`mt-1 inline-flex min-h-[40px] items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
         !enabled
           ? 'cursor-not-allowed border-border text-muted'
           : playing
