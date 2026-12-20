@@ -48,7 +48,21 @@ import { playWeapon, setMuted, setSfxVolume, sfx } from '@/lib/games/doodle-duel
 import { parseSfxVolume, volumeLabel } from '@/lib/games/doodle-duel/sound-preview'
 import { WeaponSoundButton } from '@/components/games/doodle-duel/weapon-sound-button'
 import { CollapseHeader, LobbyJumpBar } from '@/components/games/doodle-duel/lobby-nav'
-import { COLLAPSE_KEY, CollapsibleId, DEFAULT_OPEN, LobbySectionId, OpenState, collapsibleFor, parseOpenState, sectionAnchor } from '@/lib/games/doodle-duel/lobby-nav'
+import {
+  COLLAPSE_KEY,
+  CollapsibleId,
+  DEFAULT_OPEN,
+  LobbySectionId,
+  OpenState,
+  collapsibleFor,
+  isReturningPlayer,
+  parseOpenState,
+  playChipLabel,
+  playKind,
+  sectionAnchor,
+  winRateLabel,
+} from '@/lib/games/doodle-duel/lobby-nav'
+import { QuickSection, QuickSetupSheet } from '@/components/games/doodle-duel/quick-setup-sheet'
 import { CATEGORY_LABEL, FUSIONS, USE_LABEL, WEAPONS, Weapon, WeaponCategory, getWeapon } from '@/lib/games/doodle-duel/weapons'
 
 // three.js + camera + MediaPipe only exist client-side.
@@ -108,6 +122,16 @@ const DEFAULTS: LobbySettings = {
 
 /** Jump-bar targets: clear the sticky header + chip bar, no focus ring when focused by a jump. */
 const ANCHOR = 'scroll-mt-32 outline-none'
+
+/** Keyboard focus ring shared by every lobby control. */
+const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-background'
+
+/** Picked / idle look of the big selectable lobby cards. */
+const CARD_ON = 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]'
+const CARD_OFF = 'border-border bg-surface hover:border-accent/40'
+
+/** The big start button (every variant). */
+const CTA = `min-h-[52px] w-full rounded-2xl bg-accent px-3 py-3 font-display text-base font-bold leading-tight text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60 motion-reduce:active:scale-100 ${FOCUS}`
 
 const SENSITIVITY_LABEL: Record<HandSensitivity, string> = { low: 'Thấp', mid: 'Vừa', high: 'Cao' }
 
@@ -331,6 +355,23 @@ export default function DoodleDuelPage() {
       el.focus({ preventScroll: true })
     })
   }
+
+  // ── Start bar quick setup (opponent / arena / controls without scrolling) ──
+  const [quick, setQuick] = useState<QuickSection | null>(null)
+  const closeQuick = useCallback(() => setQuick(null), [])
+  // The fixed start bar grows with its chips / an error line: pad the page by its real height.
+  const [startBarH, setStartBarH] = useState(152)
+  const startBarObs = useRef<ResizeObserver | null>(null)
+  const startBarRef = useCallback((el: HTMLDivElement | null) => {
+    startBarObs.current?.disconnect()
+    startBarObs.current = null
+    if (!el) return
+    setStartBarH(el.offsetHeight)
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => setStartBarH(el.offsetHeight))
+    ro.observe(el)
+    startBarObs.current = ro
+  }, [])
 
   // ── Sự kiện mùa ──
   const [season, setSeason] = useState<SeasonEvent | null>(null)
@@ -874,69 +915,132 @@ export default function DoodleDuelPage() {
     ...DIFFICULTY_ORDER.map((d) => ({ id: d, avatar: DIFFICULTIES[d].avatar, name: DIFFICULTIES[d].botName, label: DIFFICULTIES[d].label, style: DIFFICULTIES[d].style.title })),
     { id: 'practice', avatar: '🎃', name: 'Bù Nhìn Tập Đánh', label: 'Luyện tập' },
   ]
+  /** Normal duel vs a bot: clears every special mode (boss, tower, daily…). */
+  const pickMode = (id: BattleMode) => {
+    update({ mode: id })
+    setOnline(false)
+    setTowerMode(false)
+    setRushMode(false)
+    setDrillMode(false)
+    setDailyMode(false)
+    setBossPick(null)
+  }
+  const kind = playKind({ online, boss: !!bossPick, daily: dailyMode && !!challenge, drill: drillMode, rush: rushMode, tower: towerMode })
+  const duelPick = modes.find((m) => m.id === s.mode) ?? modes[1]
+  const playChip = playChipLabel(kind, duelPick)
+  const returning = isReturningPlayer(profile.matches, tutorialDone)
 
   return (
     <ToolShell name="Doodle Duel" icon="🪄" description="Vẽ Là Chiến — đấu phép góc nhìn thứ nhất bằng tay thật">
-      {/* Bottom padding clears the fixed start bar (+ iPhone home indicator, + an error line). */}
-      <div className="space-y-6" style={{ paddingBottom: 'calc(9.5rem + env(safe-area-inset-bottom))' }}>
+      {/* Bottom padding = the fixed start bar's measured height (it already includes the iPhone home indicator) + air. */}
+      <div className="space-y-6" style={{ paddingBottom: `calc(${startBarH}px + 1.5rem)` }}>
         <LobbyJumpBar onJump={jumpTo} />
 
-        {/* Hero */}
-        <section className="relative overflow-hidden rounded-3xl border border-accent/40 bg-surface p-6">
-          <div className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-accent/30 blur-3xl" />
-          <div className="pointer-events-none absolute -bottom-16 left-10 h-40 w-40 rounded-full bg-accent-soft/20 blur-3xl" />
-          <div className="relative">
-            <div className="flex gap-1 text-4xl">
-              <span className="animate-bounce [animation-delay:-0.2s]">✍️</span>
-              <span className="animate-bounce">⚔️</span>
-              <span className="animate-bounce [animation-delay:-0.4s]">🐔</span>
+        {returning ? (
+          /* Returning player: slim title bar + quick links — the first screen goes to playing. */
+          <section className="relative overflow-hidden rounded-2xl border border-accent/30 bg-surface p-3">
+            <div aria-hidden className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-accent/25 blur-3xl" />
+            <div className="relative flex items-center gap-3">
+              <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-2xl">
+                ✍️
+              </span>
+              <div className="min-w-0 flex-1">
+                <h2 className="font-display text-lg font-bold leading-tight text-fg">
+                  Doodle Duel <span className="text-accent-soft">3D</span>
+                </h2>
+                <p className="text-[11px] text-muted">
+                  <span className="font-mono text-fg">{profile.matches}</span> trận ·{' '}
+                  <span className="font-mono text-fg">{winRateLabel(profile.wins, profile.matches)}</span> thắng
+                  {profile.bestCombo > 1 && (
+                    <>
+                      {' '}
+                      · combo <span className="font-mono text-fg">×{profile.bestCombo}</span>
+                    </>
+                  )}
+                </p>
+              </div>
             </div>
-            <h2 className="mt-3 font-display text-3xl font-bold leading-tight text-fg">
-              Doodle Duel <span className="text-accent-soft">3D</span>
-            </h2>
-            <p className="font-display text-sm font-semibold text-accent-soft">VẼ LÀ CHIẾN</p>
-            <p className="mt-2 text-sm text-muted">
-              Đấu phép góc nhìn thứ nhất trên sân thượng Sài Gòn lúc hoàng hôn. Camera sau chỉ dùng để{' '}
-              <b className="text-fg">bắt cử động tay</b> — trên màn hình bạn thấy bàn tay phép thuật của mình. Vẽ bùa để
-              triệu hồi món đồ ngay trong tay, rồi <b className="text-fg">dùng nó như đồ thật</b>: vung tay ném dép, kéo
-              cung, giơ khiên chặn đòn, vung chảo phản đòn, đập búa xuống đất, đưa bánh mì lên miệng…
-            </p>
-          </div>
-        </section>
-
-        {/* Tutorial + glyph trainer */}
-        <div className="space-y-2">
-        <button
-          onClick={startTutorial}
-          disabled={starting}
-          className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all disabled:opacity-60 ${
-            tutorialDone ? 'border-border bg-surface hover:border-accent/40' : 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]'
-          }`}
-        >
-          <span className="text-3xl">📘</span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-xs font-semibold text-fg">{tutorialDone ? 'Hướng dẫn chơi' : 'Lần đầu chơi? Học trong 1 phút'}</span>
-            <span className={`block text-[11px] ${tutorialDone ? 'text-muted' : 'text-accent-soft'}`}>
-              4 bước với bù nhìn: vẽ bùa · ném · đỡ đòn · hồi máu{tutorialDone ? ' · ✓ đã học' : ''}
-            </span>
-          </span>
-          <span className="text-sm text-muted">▶</span>
-        </button>
-        <button
-          onClick={() => {
-            setTrainerOpen(true)
-            window.scrollTo(0, 0)
-          }}
-          className="flex w-full items-center gap-3 rounded-2xl border border-border bg-surface p-3 text-left transition-all hover:border-accent/40"
-        >
-          <span className="text-3xl">✍️</span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-xs font-semibold text-fg">Luyện Vẽ</span>
-            <span className="block text-[11px] text-muted">Tập từng hình bùa, xem % sức mạnh, ôn 10 hình còn yếu</span>
-          </span>
-          <span className="text-sm text-muted">▶</span>
-        </button>
-        </div>
+            <div className="relative mt-3 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={startTutorial}
+                disabled={starting}
+                className={`flex min-h-[44px] items-center gap-2 rounded-xl border border-border bg-background/40 px-3 text-left text-xs font-semibold text-fg transition hover:border-accent/40 disabled:opacity-60 ${FOCUS}`}
+              >
+                <span aria-hidden>📘</span>
+                <span className="min-w-0 flex-1 truncate">Hướng dẫn</span>
+                {tutorialDone && <span className="text-[10px] font-normal text-accent-soft">✓</span>}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTrainerOpen(true)
+                  window.scrollTo(0, 0)
+                }}
+                className={`flex min-h-[44px] items-center gap-2 rounded-xl border border-border bg-background/40 px-3 text-left text-xs font-semibold text-fg transition hover:border-accent/40 ${FOCUS}`}
+              >
+                <span aria-hidden>✍️</span>
+                <span className="min-w-0 flex-1 truncate">Luyện Vẽ</span>
+              </button>
+            </div>
+          </section>
+        ) : (
+          <>
+            {/* New player: the full pitch, then the tutorial as the obvious first step. */}
+            <section className="relative overflow-hidden rounded-3xl border border-accent/40 bg-surface p-5">
+              <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-accent/30 blur-3xl" />
+              <div aria-hidden className="pointer-events-none absolute -bottom-16 left-10 h-40 w-40 rounded-full bg-accent-soft/20 blur-3xl" />
+              <div className="relative">
+                <div aria-hidden className="flex gap-1 text-3xl">
+                  <span className="motion-safe:animate-bounce motion-safe:[animation-delay:-0.2s]">✍️</span>
+                  <span className="motion-safe:animate-bounce">⚔️</span>
+                  <span className="motion-safe:animate-bounce motion-safe:[animation-delay:-0.4s]">🐔</span>
+                </div>
+                <h2 className="mt-2 font-display text-3xl font-bold leading-tight text-fg">
+                  Doodle Duel <span className="text-accent-soft">3D</span>
+                </h2>
+                <p className="font-display text-sm font-semibold text-accent-soft">VẼ LÀ CHIẾN</p>
+                <p className="mt-2 text-sm leading-relaxed text-muted">
+                  Đấu phép góc nhìn thứ nhất trên sân thượng Sài Gòn. <b className="text-fg">Vẽ bùa</b> bằng ngón tay (camera sau chỉ bắt
+                  cử động tay) để triệu hồi món đồ, rồi <b className="text-fg">dùng nó như đồ thật</b>: ném dép, kéo cung, giơ khiên, đập
+                  búa, ăn bánh mì…
+                </p>
+              </div>
+            </section>
+            <div className="space-y-2">
+              <button
+                type="button"
+                onClick={startTutorial}
+                disabled={starting}
+                className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all disabled:opacity-60 ${CARD_ON} ${FOCUS}`}
+              >
+                <span aria-hidden className="text-3xl">📘</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-semibold text-fg">Lần đầu chơi? Học trong 1 phút</span>
+                  <span className="block text-[11px] text-accent-soft">4 bước với bù nhìn: vẽ bùa · ném · đỡ đòn · hồi máu</span>
+                </span>
+                <span aria-hidden className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-bold text-white">
+                  ▶ Học
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setTrainerOpen(true)
+                  window.scrollTo(0, 0)
+                }}
+                className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${CARD_OFF} ${FOCUS}`}
+              >
+                <span aria-hidden className="text-3xl">✍️</span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-xs font-semibold text-fg">Luyện Vẽ</span>
+                  <span className="block text-[11px] text-muted">Tập từng hình bùa, xem % sức mạnh, ôn 10 hình còn yếu</span>
+                </span>
+                <span aria-hidden className="text-sm text-muted">▶</span>
+              </button>
+            </div>
+          </>
+        )}
 
         {season && (
           <section className="rounded-2xl border border-accent/60 bg-gradient-to-br from-accent/25 via-surface to-surface p-3 shadow-[0_0_30px_rgba(124,58,237,0.25)]">
@@ -954,7 +1058,7 @@ export default function DoodleDuelPage() {
               <button
                 onClick={() => startEvent(season)}
                 disabled={starting}
-                className="min-h-[44px] rounded-xl bg-accent px-2 py-2 text-xs font-bold leading-tight text-white transition active:scale-[0.98] disabled:opacity-60"
+                className={`min-h-[44px] rounded-xl bg-accent px-2 py-2 text-xs font-bold leading-tight text-white transition active:scale-[0.98] disabled:opacity-60 motion-reduce:active:scale-100 ${FOCUS}`}
               >
                 {starting ? 'Đang mở camera…' : `⚔️ Đấu sự kiện · ${modes.find((m) => m.id === (s.mode === 'practice' ? 'normal' : s.mode))?.name ?? ''}`}
               </button>
@@ -968,7 +1072,7 @@ export default function DoodleDuelPage() {
                   setOnline(false)
                   jumpTo('bosses')
                 }}
-                className="min-h-[44px] rounded-xl border border-accent/50 px-2 py-2 text-xs font-semibold leading-tight text-accent-soft"
+                className={`min-h-[44px] rounded-xl border border-accent/50 px-2 py-2 text-xs font-semibold leading-tight text-accent-soft ${FOCUS}`}
               >
                 👑 Trùm mùa: {BOSS_BY_ID[season.boss].avatar} {BOSS_BY_ID[season.boss].name}
               </button>
@@ -986,15 +1090,7 @@ export default function DoodleDuelPage() {
           <RankCard
             rank={rank}
             mode={online ? 'online' : !towerMode && !rushMode && !drillMode && !dailyMode && !bossPick && isRankedMode(s.mode) ? s.mode : null}
-            onPickSuggested={(d) => {
-              update({ mode: d })
-              setOnline(false)
-              setTowerMode(false)
-              setRushMode(false)
-              setDrillMode(false)
-              setDailyMode(false)
-              setBossPick(null)
-            }}
+            onPickSuggested={pickMode}
           />
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {modes.map((m) => {
@@ -1002,23 +1098,22 @@ export default function DoodleDuelPage() {
               return (
                 <button
                   key={m.id}
-                  onClick={() => {
-                    update({ mode: m.id })
-                    setOnline(false)
-                    setTowerMode(false)
-                    setRushMode(false)
-                    setDrillMode(false)
-                    setDailyMode(false)
-                    setBossPick(null)
-                  }}
-                  className={`rounded-2xl border p-3 text-left transition-all ${
-                    active ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
-                  } ${m.id === 'practice' ? 'col-span-2 sm:col-span-1' : ''}`}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => pickMode(m.id)}
+                  className={`rounded-2xl border p-3 text-left transition-all ${active ? CARD_ON : CARD_OFF} ${FOCUS} ${
+                    m.id === 'practice' ? 'col-span-2 flex items-center gap-3 sm:col-span-1 sm:block' : ''
+                  }`}
                 >
-                  <div className="text-3xl">{m.avatar}</div>
-                  <div className="mt-1 text-xs font-semibold text-fg">{m.name}</div>
-                  <div className={`text-[11px] ${active ? 'text-accent-soft' : 'text-muted'}`}>{m.label}</div>
-                  {m.style && <div className="mt-0.5 text-[10px] italic text-muted">“{m.style}”</div>}
+                  <div aria-hidden className="text-3xl">{m.avatar}</div>
+                  <div className={m.id === 'practice' ? 'sm:mt-1' : 'mt-1'}>
+                    <div className="text-xs font-semibold text-fg">{m.name}</div>
+                    <div className={`text-[11px] ${active ? 'text-accent-soft' : 'text-muted'}`}>
+                      {m.label}
+                      {active && ' · đã chọn ✓'}
+                    </div>
+                    {m.style && <div className="mt-0.5 text-[10px] italic text-muted">“{m.style}”</div>}
+                  </div>
                 </button>
               )
             })}
@@ -1042,6 +1137,7 @@ export default function DoodleDuelPage() {
             }}
           />
           </div>
+          <h3 className="mb-2 mt-5 font-display text-sm font-semibold text-fg">Thử thách & chế độ khác</h3>
           {challenge && (
             <DailyCard
               challenge={challenge}
@@ -1068,9 +1164,9 @@ export default function DoodleDuelPage() {
               setDailyMode(false)
               setBossPick(null)
             }}
-            className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
-              towerMode ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
-            }`}
+            type="button"
+            aria-pressed={!!(towerMode)}
+            className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${towerMode ? CARD_ON : CARD_OFF} ${FOCUS}`}
           >
             <span className="text-3xl">🗼</span>
             <span className="min-w-0 flex-1">
@@ -1080,7 +1176,7 @@ export default function DoodleDuelPage() {
                 <span className="font-mono">{towerBest}/{TOWER_FLOORS.length}</span>
               </span>
             </span>
-            <span className="rounded-full bg-accent px-2 py-0.5 font-mono text-[9px] font-bold text-white">MỚI</span>
+            {towerBest === 0 && <NewBadge />}
           </button>
           <button
             onClick={() => {
@@ -1091,9 +1187,9 @@ export default function DoodleDuelPage() {
               setDailyMode(false)
               setBossPick(null)
             }}
-            className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
-              drillMode === 'shield' ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
-            }`}
+            type="button"
+            aria-pressed={!!(drillMode === 'shield')}
+            className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${drillMode === 'shield' ? CARD_ON : CARD_OFF} ${FOCUS}`}
           >
             <span className="text-3xl">🛡️</span>
             <span className="min-w-0 flex-1">
@@ -1103,7 +1199,7 @@ export default function DoodleDuelPage() {
                 {drillRec.bestStars > 0 && <span> · {'⭐'.repeat(drillRec.bestStars)}</span>}
               </span>
             </span>
-            <span className="rounded-full bg-accent px-2 py-0.5 font-mono text-[9px] font-bold text-white">MỚI</span>
+            {drillRec.bestPoints === 0 && <NewBadge />}
           </button>
           <button
             onClick={() => {
@@ -1114,9 +1210,9 @@ export default function DoodleDuelPage() {
               setDailyMode(false)
               setBossPick(null)
             }}
-            className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
-              drillMode === 'aim' ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
-            }`}
+            type="button"
+            aria-pressed={!!(drillMode === 'aim')}
+            className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${drillMode === 'aim' ? CARD_ON : CARD_OFF} ${FOCUS}`}
           >
             <span className="text-3xl">🎯</span>
             <span className="min-w-0 flex-1">
@@ -1126,7 +1222,7 @@ export default function DoodleDuelPage() {
                 {aimRec.bestStars > 0 && <span> · {'⭐'.repeat(aimRec.bestStars)}</span>}
               </span>
             </span>
-            <span className="rounded-full bg-accent px-2 py-0.5 font-mono text-[9px] font-bold text-white">MỚI</span>
+            {aimRec.bestPoints === 0 && <NewBadge />}
           </button>
           <button
             onClick={() => {
@@ -1137,9 +1233,9 @@ export default function DoodleDuelPage() {
               setDailyMode(false)
               setBossPick(null)
             }}
-            className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
-              rushMode ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
-            }`}
+            type="button"
+            aria-pressed={!!(rushMode)}
+            className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${rushMode ? CARD_ON : CARD_OFF} ${FOCUS}`}
           >
             <span className="text-3xl">👑</span>
             <span className="min-w-0 flex-1">
@@ -1157,7 +1253,7 @@ export default function DoodleDuelPage() {
                 </span>
               )}
             </span>
-            <span className="rounded-full bg-accent px-2 py-0.5 font-mono text-[9px] font-bold text-white">MỚI</span>
+            {rushRec.bestStage === 0 && !rushEnd && <NewBadge />}
           </button>
           <button
             onClick={() => {
@@ -1168,16 +1264,16 @@ export default function DoodleDuelPage() {
               setDailyMode(false)
               setBossPick(null)
             }}
-            className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${
-              online ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
-            }`}
+            type="button"
+            aria-pressed={!!(online)}
+            className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${online ? CARD_ON : CARD_OFF} ${FOCUS}`}
           >
             <span className="text-3xl">👥</span>
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-semibold text-fg">Đấu với bạn bè</span>
               <span className={`block text-[11px] ${online ? 'text-accent-soft' : 'text-muted'}`}>Mỗi người một điện thoại · vào phòng bằng mã / QR</span>
             </span>
-            <span className="rounded-full bg-accent px-2 py-0.5 font-mono text-[9px] font-bold text-white">MỚI</span>
+            {!(profile.winsBy.online ?? 0) && !online && <NewBadge />}
           </button>
           {online && (
             <div className="mt-2">
@@ -1232,6 +1328,9 @@ export default function DoodleDuelPage() {
                 return (
                   <button
                     key={g.id}
+                    type="button"
+                    aria-pressed={s.glove === g.id}
+                    aria-label={locked ? `${g.name} — đang khoá` : g.name}
                     onClick={() => {
                       if (locked) {
                         const a = g.unlock ? ACHIEVEMENT_BY_ID[g.unlock] : undefined
@@ -1241,7 +1340,7 @@ export default function DoodleDuelPage() {
                       setGloveHint(null)
                       update({ glove: g.id })
                     }}
-                    className={`relative flex flex-col items-center gap-0.5 rounded-xl border px-1 py-1.5 transition ${
+                    className={`relative flex min-h-[52px] flex-col items-center justify-center gap-0.5 rounded-xl border px-1 py-1.5 transition ${FOCUS} ${
                       s.glove === g.id ? 'border-accent bg-accent/15' : 'border-border hover:border-accent/40'
                     } ${locked ? 'opacity-50' : ''}`}
                   >
@@ -1275,8 +1374,10 @@ export default function DoodleDuelPage() {
               return (
                 <button
                   key={a.id}
+                  type="button"
+                  aria-pressed={active}
                   onClick={() => update({ arena: a.id })}
-                  className={`overflow-hidden rounded-2xl border text-left transition-all ${
+                  className={`overflow-hidden rounded-2xl border text-left transition-all ${FOCUS} ${
                     active ? 'border-accent shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border hover:border-accent/40'
                   } ${a.id === 'random' ? 'col-span-2 sm:col-span-1' : ''}`}
                 >
@@ -1296,93 +1397,117 @@ export default function DoodleDuelPage() {
 
         {/* Settings */}
         <section id={sectionAnchor('settings')} tabIndex={-1} className={`${ANCHOR} rounded-2xl border border-border bg-surface p-4`}>
-          <h3 className="mb-3 font-display text-sm font-semibold text-fg">Cách điều khiển</h3>
-          <div className="grid grid-cols-2 gap-2">
-            {(
-              [
-                { id: 'camera', icon: '✋', title: 'Tay thật', desc: 'Camera sau bắt cử động tay (không hiện hình camera)' },
-                { id: 'touch', icon: '👆', title: 'Cảm ứng / chuột', desc: 'Vẽ & kéo thả trên màn hình' },
-              ] as const
-            ).map((o) => (
-              <button
-                key={o.id}
-                onClick={() => update({ input: o.id })}
-                className={`rounded-xl border p-3 text-left transition ${
-                  s.input === o.id ? 'border-accent bg-accent/15' : 'border-border hover:border-accent/40'
-                }`}
-              >
-                <div className="text-xl">{o.icon}</div>
-                <div className="text-xs font-semibold text-fg">{o.title}</div>
-                <div className="text-[11px] text-muted">{o.desc}</div>
-              </button>
-            ))}
-          </div>
-          {s.input === 'camera' && (
-            <div className="mt-3 space-y-3 rounded-xl border border-border p-3">
-              <div>
-                <div className="mb-1.5 text-xs font-semibold text-fg">📷 Ống kính</div>
-                <div className="grid grid-cols-2 gap-1.5">
-                  {(
-                    [
-                      { id: 'normal', title: 'Thường 1x', desc: 'Ống chính' },
-                      { id: 'ultra', title: 'Góc rộng 0.5x', desc: 'Thấy tay rộng hơn (nếu máy có)' },
-                    ] as const
-                  ).map((o) => (
-                    <button
-                      key={o.id}
-                      onClick={() => update({ lens: o.id, cameraId: null })}
-                      className={`rounded-lg border px-2 py-1.5 text-left transition ${
-                        s.lens === o.id && !s.cameraId ? 'border-accent bg-accent/15' : 'border-border hover:border-accent/40'
-                      }`}
-                    >
-                      <div className="text-xs font-semibold text-fg">{o.title}</div>
-                      <div className="text-[10px] text-muted">{o.desc}</div>
-                    </button>
-                  ))}
-                </div>
-                <button onClick={findCameras} disabled={probing} className="mt-1 inline-flex min-h-[40px] items-center text-[11px] text-accent-soft underline-offset-2 hover:underline">
-                  {probing ? 'Đang dò camera…' : 'Chọn camera cụ thể…'}
+          <h3 className="font-display text-sm font-semibold text-fg">⚙️ Cài đặt</h3>
+
+          <SettingsGroup title="Điều khiển">
+            <div className="grid grid-cols-2 gap-2">
+              {(
+                [
+                  { id: 'camera', icon: '✋', title: 'Tay thật', desc: 'Camera sau bắt cử động tay (không hiện hình camera)' },
+                  { id: 'touch', icon: '👆', title: 'Cảm ứng / chuột', desc: 'Vẽ & kéo thả trên màn hình' },
+                ] as const
+              ).map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  aria-pressed={s.input === o.id}
+                  onClick={() => update({ input: o.id })}
+                  className={`rounded-xl border p-3 text-left transition ${FOCUS} ${
+                    s.input === o.id ? 'border-accent bg-accent/15' : 'border-border hover:border-accent/40'
+                  }`}
+                >
+                  <div aria-hidden className="text-xl">{o.icon}</div>
+                  <div className="text-xs font-semibold text-fg">{o.title}</div>
+                  <div className="text-[11px] text-muted">{o.desc}</div>
                 </button>
-                {cameras && (
-                  <div className="mt-1.5 flex flex-wrap gap-1.5">
-                    {cameras.length === 0 && <span className="text-[11px] text-muted">Không đọc được danh sách camera.</span>}
-                    {cameras.map((c, i) => (
+              ))}
+            </div>
+            {s.input === 'camera' && (
+              <div className="space-y-3 rounded-xl border border-border p-3">
+                <div>
+                  <div className="mb-1.5 text-xs font-semibold text-fg">📷 Ống kính</div>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(
+                      [
+                        { id: 'normal', title: 'Thường 1x', desc: 'Ống chính' },
+                        { id: 'ultra', title: 'Góc rộng 0.5x', desc: 'Thấy tay rộng hơn (nếu máy có)' },
+                      ] as const
+                    ).map((o) => (
                       <button
-                        key={c.deviceId}
-                        onClick={() => update({ cameraId: c.deviceId, lens: c.ultra ? 'ultra' : s.lens })}
-                        className={`min-h-[40px] rounded-full border px-3 py-1 text-[11px] transition ${
-                          s.cameraId === c.deviceId ? 'border-accent bg-accent/15 text-fg' : 'border-border text-muted hover:border-accent/40'
+                        key={o.id}
+                        type="button"
+                        aria-pressed={s.lens === o.id && !s.cameraId}
+                        onClick={() => update({ lens: o.id, cameraId: null })}
+                        className={`min-h-[44px] rounded-lg border px-2 py-1.5 text-left transition ${FOCUS} ${
+                          s.lens === o.id && !s.cameraId ? 'border-accent bg-accent/15' : 'border-border hover:border-accent/40'
                         }`}
                       >
-                        {c.ultra ? '🔭 ' : '📷 '}
-                        {c.label || `Camera ${i + 1}`}
+                        <div className="text-xs font-semibold text-fg">{o.title}</div>
+                        <div className="text-[10px] text-muted">{o.desc}</div>
                       </button>
                     ))}
                   </div>
-                )}
-              </div>
-              <div>
-                <div className="mb-1.5 text-xs font-semibold text-fg">✋ Độ nhạy tay</div>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(['low', 'mid', 'high'] as const).map((v) => (
-                    <button
-                      key={v}
-                      onClick={() => update({ sensitivity: v })}
-                      className={`rounded-lg border py-1.5 text-xs font-semibold transition ${
-                        s.sensitivity === v ? 'border-accent bg-accent/15 text-fg' : 'border-border text-muted hover:border-accent/40'
-                      }`}
-                    >
-                      {SENSITIVITY_LABEL[v]}
-                    </button>
-                  ))}
+                  <button
+                    type="button"
+                    onClick={findCameras}
+                    disabled={probing}
+                    className={`mt-1 inline-flex min-h-[44px] items-center rounded-lg text-[11px] text-accent-soft underline-offset-2 hover:underline ${FOCUS}`}
+                  >
+                    {probing ? 'Đang dò camera…' : 'Chọn camera cụ thể…'}
+                  </button>
+                  {cameras && (
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {cameras.length === 0 && <span className="text-[11px] text-muted">Không đọc được danh sách camera.</span>}
+                      {cameras.map((c, i) => (
+                        <button
+                          key={c.deviceId}
+                          type="button"
+                          aria-pressed={s.cameraId === c.deviceId}
+                          onClick={() => update({ cameraId: c.deviceId, lens: c.ultra ? 'ultra' : s.lens })}
+                          className={`min-h-[44px] rounded-full border px-3 py-1 text-[11px] transition ${FOCUS} ${
+                            s.cameraId === c.deviceId ? 'border-accent bg-accent/15 text-fg' : 'border-border text-muted hover:border-accent/40'
+                          }`}
+                        >
+                          {c.ultra ? '🔭 ' : '📷 '}
+                          {c.label || `Camera ${i + 1}`}
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <div className="mt-1 text-[10px] text-muted">Cao = cử động tay nhỏ cũng đi xa trên màn hình.</div>
+                <div role="group" aria-labelledby="dd-sensitivity">
+                  <div id="dd-sensitivity" className="mb-1.5 text-xs font-semibold text-fg">
+                    ✋ Độ nhạy tay
+                  </div>
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(['low', 'mid', 'high'] as const).map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        aria-pressed={s.sensitivity === v}
+                        onClick={() => update({ sensitivity: v })}
+                        className={`min-h-[44px] rounded-lg border py-1.5 text-xs font-semibold transition ${FOCUS} ${
+                          s.sensitivity === v ? 'border-accent bg-accent/15 text-fg' : 'border-border text-muted hover:border-accent/40'
+                        }`}
+                      >
+                        {SENSITIVITY_LABEL[v]}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="mt-1 text-[10px] text-muted">Cao = cử động tay nhỏ cũng đi xa trên màn hình.</div>
+                </div>
               </div>
-            </div>
-          )}
-          <div className="mt-3 space-y-2">
-            <Toggle on={s.hazards} onChange={(v) => update({ hazards: v })} label="🌧️ Thời tiết & phân tâm" hint="Mưa, gió, cúp điện, muỗi, quảng cáo, mẹ gọi…" />
+            )}
             <Toggle on={s.gyro} onChange={(v) => update({ gyro: v })} label="🧭 Xoay máy để nhìn quanh" hint="Nghiêng / xoay điện thoại để ngó quanh sân đấu" />
+            <Toggle
+              on={s.leftHanded}
+              onChange={(v) => update({ leftHanded: v })}
+              label="🫲 Tay trái"
+              hint="Bàn tay ảo là tay trái và nghỉ ở góc trái màn hình — cho người thuận tay trái"
+            />
+          </SettingsGroup>
+
+          <SettingsGroup title="Âm thanh">
             <Toggle on={s.sound} onChange={(v) => update({ sound: v })} label="🔊 Âm thanh" hint="Hiệu ứng âm thanh tổng hợp" />
             <SfxVolumeSlider
               value={parseSfxVolume(s.sfxVolume)}
@@ -1397,25 +1522,24 @@ export default function DoodleDuelPage() {
               }}
             />
             <Toggle
-              on={s.gifts !== false}
-              onChange={(v) => update({ gifts: v })}
-              label="🎁 Hộp quà bí ẩn"
-              hint="Thỉnh thoảng có hộp quà bay giữa sân — ném/bắn trúng trước để nhận vũ khí Hợp Thể"
-            />
-            <Toggle
-              on={s.leftHanded}
-              onChange={(v) => update({ leftHanded: v })}
-              label="🫲 Tay trái"
-              hint="Bàn tay ảo là tay trái và nghỉ ở góc trái màn hình — cho người thuận tay trái"
-            />
-            <Toggle
               on={s.sound && s.music}
               onChange={(v) => update(v ? { music: true, sound: true } : { music: false })}
               label="🎵 Nhạc nền"
               hint="Nhạc tự sinh theo từng đấu trường, dồn dập hơn khi ai đó sắp gục"
             />
-          </div>
-          <p className="mt-3 text-[11px] text-muted">
+          </SettingsGroup>
+
+          <SettingsGroup title="Trong trận">
+            <Toggle on={s.hazards} onChange={(v) => update({ hazards: v })} label="🌧️ Thời tiết & phân tâm" hint="Mưa, gió, cúp điện, muỗi, quảng cáo, mẹ gọi…" />
+            <Toggle
+              on={s.gifts !== false}
+              onChange={(v) => update({ gifts: v })}
+              label="🎁 Hộp quà bí ẩn"
+              hint="Thỉnh thoảng có hộp quà bay giữa sân — ném/bắn trúng trước để nhận vũ khí Hợp Thể"
+            />
+          </SettingsGroup>
+
+          <p className="mt-4 rounded-xl bg-background/50 p-3 text-[11px] leading-relaxed text-muted">
             🔒 Camera không hiển thị và không gửi đi đâu — chỉ xử lý ngay trên máy để bắt cử động tay. Lần đầu cần tải mô hình nhận diện tay (~8MB). Máy tính không có camera sau thì chọn Cảm ứng / chuột.
           </p>
         </section>
@@ -1567,19 +1691,37 @@ export default function DoodleDuelPage() {
       </div>
 
       {/* Start */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/85 p-3 backdrop-blur-md" style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}>
+      <div
+        ref={startBarRef}
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/90 px-3 pt-2 backdrop-blur-md"
+        style={{ paddingBottom: 'max(12px, env(safe-area-inset-bottom))' }}
+      >
         <div className="mx-auto max-w-4xl">
-          {error && <p className="mb-2 text-center text-xs text-accent-soft">{error}</p>}
-          {/* What the start button will use — camera opens on tap, so say it up front. */}
-          <p className="mb-1.5 truncate text-center text-[11px] text-muted">
-            {s.input === 'camera' ? '✋ Tay thật (mở camera)' : '👆 Cảm ứng'} · {wornGlove.emoji} {wornGlove.name} ·{' '}
-            {arenaLabel}
-          </p>
+          {error && (
+            <p role="alert" className="mb-2 text-center text-xs text-accent-soft">
+              {error}
+            </p>
+          )}
+          {/* What the start button will use — each chip is a shortcut to change it (camera opens on tap, so say it up front). */}
+          <div className="mb-2 flex gap-1" role="group" aria-label="Thiết lập trận — chạm để đổi">
+            <StartChip quick="opponent" grow={false} label={`Đổi đối thủ (đang chọn: ${playChip})`} onClick={() => setQuick('opponent')}>
+              {playChip}
+            </StartChip>
+            <StartChip quick="input" grow={false} label={`Đổi cách điều khiển (đang: ${s.input === 'camera' ? 'tay thật, mở camera' : 'cảm ứng'})`} onClick={() => setQuick('input')}>
+              {s.input === 'camera' ? '✋ Camera' : '👆 Chạm'}
+            </StartChip>
+            <StartChip quick="glove" label={`Đổi găng (đang đeo: ${wornGlove.name})`} onClick={() => jumpTo('gloves')}>
+              {wornGlove.emoji} {wornGlove.name}
+            </StartChip>
+            <StartChip quick="arena" label={`Đổi đấu trường (đang: ${pickedArena ? pickedArena.name : 'ngẫu nhiên'})`} onClick={() => setQuick('arena')}>
+              {arenaLabel}
+            </StartChip>
+          </div>
           {bossPick && !online ? (
             <button
               onClick={startBoss}
               disabled={starting}
-              className="min-h-[52px] w-full rounded-2xl bg-accent px-3 py-3 font-display text-base font-bold leading-tight text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
+              className={CTA}
             >
               {starting ? 'Đang mở camera…' : `${bossNmOn ? '😈' : '👑'} ĐẤU TRÙM — ${BOSS_BY_ID[bossPick].avatar} ${BOSS_BY_ID[bossPick].name}${bossNmOn ? ' (Ác Mộng)' : ''}`}
             </button>
@@ -1587,7 +1729,7 @@ export default function DoodleDuelPage() {
             <button
               onClick={startDaily}
               disabled={starting}
-              className="min-h-[52px] w-full rounded-2xl bg-accent px-3 py-3 font-display text-base font-bold leading-tight text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
+              className={CTA}
             >
               {starting ? 'Đang mở camera…' : `📅 VÀO THỬ THÁCH — ${DIFFICULTIES[challenge.difficulty].botName}`}
             </button>
@@ -1595,7 +1737,7 @@ export default function DoodleDuelPage() {
             <button
               onClick={() => startDrill(drillMode)}
               disabled={starting}
-              className="min-h-[52px] w-full rounded-2xl bg-accent px-3 py-3 font-display text-base font-bold leading-tight text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
+              className={CTA}
             >
               {starting ? 'Đang mở camera…' : drillMode === 'aim' ? '🎯 BẮT ĐẦU TẬP BẮN BIA' : '🛡️ BẮT ĐẦU TẬP ĐỠ ĐÒN'}
             </button>
@@ -1603,7 +1745,7 @@ export default function DoodleDuelPage() {
             <button
               onClick={startRush}
               disabled={starting}
-              className="min-h-[52px] w-full rounded-2xl bg-accent px-3 py-3 font-display text-base font-bold leading-tight text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
+              className={CTA}
             >
               {starting ? 'Đang mở camera…' : '👑 BẮT ĐẦU ĐẠI CHIẾN TRÙM'}
             </button>
@@ -1611,7 +1753,7 @@ export default function DoodleDuelPage() {
             <button
               onClick={startTower}
               disabled={starting}
-              className="min-h-[52px] w-full rounded-2xl bg-accent px-3 py-3 font-display text-base font-bold leading-tight text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
+              className={CTA}
             >
               {starting ? 'Đang mở camera…' : '🗼 BẮT ĐẦU LEO THÁP'}
             </button>
@@ -1637,7 +1779,7 @@ export default function DoodleDuelPage() {
                 <button
                   onClick={room?.role === 'host' ? hostStart : guestGetReady}
                   disabled={!can}
-                  className="min-h-[52px] w-full rounded-2xl bg-accent px-3 py-3 font-display text-base font-bold leading-tight text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
+                  className={CTA}
                 >
                   {label}
                 </button>
@@ -1647,15 +1789,51 @@ export default function DoodleDuelPage() {
             <button
               onClick={start}
               disabled={starting}
-              className="min-h-[52px] w-full rounded-2xl bg-accent px-3 py-3 font-display text-base font-bold leading-tight text-white shadow-[0_0_30px_rgba(124,58,237,0.55)] transition active:scale-[0.98] disabled:opacity-60"
+              className={CTA}
             >
               {starting ? 'Đang mở camera…' : `⚔️ VÀO TRẬN — ${modes.find((m) => m.id === s.mode)?.name ?? ''}`}
             </button>
           )}
         </div>
       </div>
+      {quick && (
+        <QuickSetupSheet
+          focus={quick}
+          onClose={closeQuick}
+          modes={modes}
+          mode={kind === 'duel' ? s.mode : null}
+          modeNote={kind === 'duel' ? null : `Đang chọn ${playChip} — chọn một đối thủ để quay về đấu thường.`}
+          onMode={pickMode}
+          arena={s.arena}
+          onArena={(arena) => update({ arena })}
+          input={s.input}
+          onInput={(input) => update({ input })}
+        />
+      )}
     </ToolShell>
   )
+}
+
+/** One tappable chip in the start bar's summary row: shows a setting, opens the place to change it. */
+function StartChip({ quick, label, grow = true, onClick, children }: { quick: string; label: string; grow?: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      data-quick={quick}
+      aria-label={label}
+      onClick={onClick}
+      className={`flex min-h-[40px] items-center justify-center rounded-full border border-border bg-surface px-2.5 text-[11px] font-semibold text-fg transition hover:border-accent/50 active:bg-accent/15 ${FOCUS} ${
+        grow ? 'min-w-0 flex-1' : 'shrink-0'
+      }`}
+    >
+      <span className="min-w-0 truncate">{children}</span>
+    </button>
+  )
+}
+
+/** "MỚI" on a mode the player hasn't tried yet (hidden once they have, so it keeps meaning something). */
+function NewBadge() {
+  return <span className="rounded-full bg-accent px-2 py-0.5 font-mono text-[9px] font-bold text-white">MỚI</span>
 }
 
 function SfxVolumeSlider({
@@ -1687,7 +1865,8 @@ function SfxVolumeSlider({
           onPointerUp={onPreview}
           onKeyUp={onPreview}
           aria-label="Âm lượng hiệu ứng"
-          className="mt-1.5 h-6 w-full cursor-pointer accent-accent disabled:cursor-not-allowed"
+          aria-valuetext={enabled ? volumeLabel(value) : 'tắt'}
+          className="mt-1.5 h-8 w-full cursor-pointer accent-accent disabled:cursor-not-allowed"
         />
         <div className="text-[11px] text-muted">Tiếng vũ khí, trúng đòn, đỡ đòn… (nhạc nền không đổi)</div>
       </div>
@@ -1697,14 +1876,30 @@ function SfxVolumeSlider({
 
 function Toggle({ on, onChange, label, hint }: { on: boolean; onChange: (v: boolean) => void; label: string; hint: string }) {
   return (
-    <button onClick={() => onChange(!on)} className="flex w-full items-center gap-3 rounded-xl border border-border px-3 py-2 text-left transition hover:border-accent/40">
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      onClick={() => onChange(!on)}
+      className={`flex min-h-[56px] w-full items-center gap-3 rounded-xl border border-border px-3 py-2 text-left transition hover:border-accent/40 ${FOCUS}`}
+    >
       <div className="min-w-0 flex-1">
         <div className="text-xs font-semibold text-fg">{label}</div>
         <div className="text-[11px] text-muted">{hint}</div>
       </div>
-      <span className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? 'bg-accent' : 'bg-border'}`}>
-        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? 'left-[22px]' : 'left-0.5'}`} />
+      <span aria-hidden className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? 'bg-accent' : 'bg-border'}`}>
+        <span className={`absolute top-1 h-5 w-5 rounded-full bg-white shadow transition-all motion-reduce:transition-none ${on ? 'left-6' : 'left-1'}`} />
       </span>
     </button>
+  )
+}
+
+/** One labelled block inside the settings card (Điều khiển / Âm thanh / Trong trận). */
+function SettingsGroup({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div role="group" aria-label={title} className="mt-4 space-y-2 border-t border-border pt-3 first-of-type:mt-3">
+      <div className="text-[11px] font-semibold uppercase tracking-wide text-muted">{title}</div>
+      {children}
+    </div>
   )
 }

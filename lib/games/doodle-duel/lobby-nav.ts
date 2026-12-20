@@ -36,10 +36,19 @@ export interface SectionBox {
  * Which chip to highlight: the innermost section that spans the reading line
  * (`line` px from the top of the viewport). Nested sections (Trùm inside Chơi
  * ngay) win over their parent. If no section spans the line, the last one that
- * has already scrolled past it; before the first one, nothing.
+ * has already scrolled past it; before the first one, nothing. Pass `end` when
+ * the page is scrolled to the bottom.
  */
-export function activeSection(boxes: SectionBox[], line: number): LobbySectionId | null {
+export function activeSection(boxes: SectionBox[], line: number, end?: { viewportH: number }): LobbySectionId | null {
   let best: SectionBox | null = null
+  // Scrolled to the very bottom: the last sections can never reach the reading
+  // line, so light the lowest one that is on screen instead.
+  if (end) {
+    for (const b of boxes) {
+      if (b.top < end.viewportH && b.bottom > 0 && (!best || b.top > best.top)) best = b
+    }
+    if (best) return best.id
+  }
   for (const b of boxes) {
     if (b.top <= line && b.bottom > line && (!best || b.top > best.top)) best = b
   }
@@ -84,4 +93,68 @@ export function parseOpenState(raw: string | null): OpenState {
 /** The list a jump-bar chip should open when tapped (null = nothing to open). */
 export function collapsibleFor(id: LobbySectionId): CollapsibleId | null {
   return id === 'gloves' || id === 'arenas' || id === 'codex' || id === 'achievements' ? id : null
+}
+
+// ── First screen ──
+
+/**
+ * Someone who has finished the tutorial or played a match already knows the
+ * pitch: the lobby shows a slim title bar instead of the full intro.
+ */
+export function isReturningPlayer(matches: number, tutorialDone: boolean): boolean {
+  return tutorialDone || matches > 0
+}
+
+/** Win rate for the slim title bar, e.g. "60%" — "—" before the first match. */
+export function winRateLabel(wins: number, matches: number): string {
+  if (!(matches > 0)) return '—'
+  const rate = Math.round((Math.min(Math.max(wins, 0), matches) / matches) * 100)
+  return `${rate}%`
+}
+
+// ── Jump bar edge fades ──
+
+/** Which edges of a sideways-scrolling strip still hide chips (a fade is drawn there). */
+export function edgeFades(scrollLeft: number, scrollWidth: number, clientWidth: number): { left: boolean; right: boolean } {
+  const slack = 4
+  return { left: scrollLeft > slack, right: scrollLeft + clientWidth < scrollWidth - slack }
+}
+
+// ── Start bar ──
+
+/** What the big start button will launch — same precedence as the button itself. */
+export type PlayKind = 'boss' | 'daily' | 'drill-aim' | 'drill-shield' | 'rush' | 'tower' | 'online' | 'duel'
+
+export interface PlayFlags {
+  online: boolean
+  boss: boolean
+  daily: boolean
+  drill: 'aim' | 'shield' | false
+  rush: boolean
+  tower: boolean
+}
+
+export function playKind(f: PlayFlags): PlayKind {
+  if (f.boss && !f.online) return 'boss'
+  if (f.daily) return 'daily'
+  if (f.drill && !f.online) return f.drill === 'aim' ? 'drill-aim' : 'drill-shield'
+  if (f.rush && !f.online) return 'rush'
+  if (f.tower && !f.online) return 'tower'
+  if (f.online) return 'online'
+  return 'duel'
+}
+
+const PLAY_CHIP: Record<Exclude<PlayKind, 'duel'>, string> = {
+  boss: '👑 Đấu trùm',
+  daily: '📅 Thử thách',
+  'drill-aim': '🎯 Bắn bia',
+  'drill-shield': '🛡️ Đỡ đòn',
+  rush: '👑 Đại chiến',
+  tower: '🗼 Leo tháp',
+  online: '👥 Bạn bè',
+}
+
+/** Short label of the "what am I playing" chip above the start button. */
+export function playChipLabel(kind: PlayKind, duel: { avatar: string; label: string }): string {
+  return kind === 'duel' ? `${duel.avatar} ${duel.label}` : PLAY_CHIP[kind]
 }

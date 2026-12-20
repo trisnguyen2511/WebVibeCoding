@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { LOBBY_SECTIONS, LobbySectionId, SectionBox, activeSection } from '@/lib/games/doodle-duel/lobby-nav'
+import { LOBBY_SECTIONS, LobbySectionId, SectionBox, activeSection, edgeFades } from '@/lib/games/doodle-duel/lobby-nav'
 
 /** px from the top of the viewport where a section counts as "being read" (header + this bar + a bit). */
 const READ_LINE = 140
@@ -11,7 +11,25 @@ const READ_LINE = 140
  */
 export function LobbyJumpBar({ onJump }: { onJump: (id: LobbySectionId) => void }) {
   const [active, setActive] = useState<LobbySectionId | null>(null)
+  const [fades, setFades] = useState({ left: false, right: false })
   const stripRef = useRef<HTMLDivElement>(null)
+
+  // Fade the edge(s) that still hide chips, so the strip reads as "scroll me".
+  useEffect(() => {
+    const strip = stripRef.current
+    if (!strip) return
+    const check = () => {
+      const next = edgeFades(strip.scrollLeft, strip.scrollWidth, strip.clientWidth)
+      setFades((prev) => (prev.left === next.left && prev.right === next.right ? prev : next))
+    }
+    check()
+    strip.addEventListener('scroll', check, { passive: true })
+    window.addEventListener('resize', check)
+    return () => {
+      strip.removeEventListener('scroll', check)
+      window.removeEventListener('resize', check)
+    }
+  }, [])
 
   useEffect(() => {
     let frame = 0
@@ -24,7 +42,9 @@ export function LobbyJumpBar({ onJump }: { onJump: (id: LobbySectionId) => void 
         const r = el.getBoundingClientRect()
         if (r.height > 0) boxes.push({ id: s.id, top: r.top, bottom: r.bottom })
       }
-      setActive(activeSection(boxes, READ_LINE))
+      const doc = document.documentElement
+      const atEnd = window.scrollY > 0 && window.innerHeight + window.scrollY >= doc.scrollHeight - 4
+      setActive(activeSection(boxes, READ_LINE, atEnd ? { viewportH: window.innerHeight } : undefined))
     }
     const onScroll = () => {
       if (!frame) frame = window.requestAnimationFrame(measure)
@@ -45,10 +65,12 @@ export function LobbyJumpBar({ onJump }: { onJump: (id: LobbySectionId) => void 
     if (!strip || !active) return
     const chip = strip.querySelector<HTMLElement>(`[data-section="${active}"]`)
     if (!chip) return
-    const left = chip.offsetLeft - 12
-    const right = chip.offsetLeft + chip.offsetWidth + 12 - strip.clientWidth
-    if (strip.scrollLeft > left) strip.scrollTo({ left })
-    else if (strip.scrollLeft < right) strip.scrollTo({ left: right })
+    // Leave room for the edge fade so the lit chip is never half-hidden under it.
+    const left = chip.offsetLeft - 32
+    const right = chip.offsetLeft + chip.offsetWidth + 32 - strip.clientWidth
+    const behavior: ScrollBehavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+    if (strip.scrollLeft > left) strip.scrollTo({ left: Math.max(0, left), behavior })
+    else if (strip.scrollLeft < right) strip.scrollTo({ left: right, behavior })
   }, [active])
 
   return (
@@ -73,6 +95,19 @@ export function LobbyJumpBar({ onJump }: { onJump: (id: LobbySectionId) => void 
           )
         })}
       </div>
+      {/* Edge fades: more chips hide there (the strip scrolls sideways at 390px). */}
+      <span
+        aria-hidden
+        className={`pointer-events-none absolute inset-y-0 left-0 w-8 bg-gradient-to-r from-background to-transparent transition-opacity ${fades.left ? 'opacity-100' : 'opacity-0'}`}
+      />
+      <span
+        aria-hidden
+        className={`pointer-events-none absolute inset-y-0 right-0 flex w-10 items-center justify-end bg-gradient-to-l from-background via-background/80 to-transparent pr-1 text-xs text-accent-soft transition-opacity ${
+          fades.right ? 'opacity-100' : 'opacity-0'
+        }`}
+      >
+        ›
+      </span>
     </nav>
   )
 }
