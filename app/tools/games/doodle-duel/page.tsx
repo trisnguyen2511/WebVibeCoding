@@ -2,11 +2,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { ToolShell } from '@/components/tool-shell'
-import { WhatsNew } from '@/components/games/doodle-duel/whats-new'
-import { UpdatePopup } from '@/components/games/doodle-duel/update-popup'
 import { AchievementBoard } from '@/components/games/doodle-duel/achievement-board'
 import { PlayerCardButton } from '@/components/games/doodle-duel/player-card'
-import { StatsPanel } from '@/components/games/doodle-duel/stats-panel'
 import { GlovePicker } from '@/components/games/doodle-duel/glove-picker'
 import { SeasonEvent, eventDaysLeft, eventFor } from '@/lib/games/doodle-duel/events'
 import { PROFILE_KEY, Profile, emptyProfile, parseProfile } from '@/lib/games/doodle-duel/achievements'
@@ -19,7 +16,6 @@ import { StreakCard } from '@/components/games/doodle-duel/streak-card'
 import { PRACTICE_DECK_MAX, PracticeDeck } from '@/components/games/doodle-duel/practice-deck'
 import { QUESTS_KEY, QuestState, emptyQuests, parseQuests } from '@/lib/games/doodle-duel/quests'
 import { BossCards } from '@/components/games/doodle-duel/boss-cards'
-import { GlyphTrainer } from '@/components/games/doodle-duel/glyph-trainer'
 import { BOSS_BY_ID, BOSS_KEY, BossId, BossRecords, nightmareBoss, nightmareUnlocked, parseBossRecords, recordBoss } from '@/lib/games/doodle-duel/boss'
 import {
   RUSH_BOSS_HP,
@@ -39,7 +35,6 @@ import { RANK_KEY, RankState, emptyRank, isRankedMode, parseRank } from '@/lib/g
 import { ARENAS, ArenaChoice, isArenaChoice } from '@/lib/games/doodle-duel/arenas'
 import { TUTORIAL_DONE_KEY } from '@/lib/games/doodle-duel/tutorial'
 import { DAILY_KEY, DailyRecords, MUTATOR_BY_ID, dailyChallenge, dailySetup, dailyStreak, dateKey, parseDaily, recordDaily } from '@/lib/games/doodle-duel/daily'
-import { PerkPick, TowerEnd } from '@/components/games/doodle-duel/tower-screens'
 import { PerkId, TOWER_BEST_KEY, TOWER_FLOORS, TowerRun, applyPerk, clearFloor, isTowerCleared, modsFor, newRun, perkChoices, readBest } from '@/lib/games/doodle-duel/tower'
 import { OnlinePanel, useOnlineRoom } from '@/components/games/doodle-duel/online-room'
 import type { PlayerCard } from '@/lib/games/doodle-duel/netcode'
@@ -87,6 +82,15 @@ const Battle = dynamic(() => import('@/components/games/doodle-duel/battle').the
 
 // 📷 Kiểm tra camera: opens the camera + hand-tracking AI, so client-only and on demand.
 const CameraCheck = dynamic(() => import('@/components/games/doodle-duel/camera-check').then((m) => m.CameraCheck), { ssr: false })
+
+// Rarely-opened or below-the-fold screens: split out of the lobby's first load.
+// Release notes (the changelog is large) sit at the very bottom; the update popup waits a few seconds anyway.
+const WhatsNew = dynamic(() => import('@/components/games/doodle-duel/whats-new').then((m) => m.WhatsNew), { ssr: false })
+const UpdatePopup = dynamic(() => import('@/components/games/doodle-duel/update-popup').then((m) => m.UpdatePopup), { ssr: false })
+const StatsPanel = dynamic(() => import('@/components/games/doodle-duel/stats-panel').then((m) => m.StatsPanel), { ssr: false })
+const GlyphTrainer = dynamic(() => import('@/components/games/doodle-duel/glyph-trainer').then((m) => m.GlyphTrainer), { ssr: false })
+const PerkPick = dynamic(() => import('@/components/games/doodle-duel/tower-screens').then((m) => m.PerkPick), { ssr: false })
+const TowerEnd = dynamic(() => import('@/components/games/doodle-duel/tower-screens').then((m) => m.TowerEnd), { ssr: false })
 
 const SETTINGS_KEY = 'doodle-duel-settings-v2'
 

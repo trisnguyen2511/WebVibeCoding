@@ -47,13 +47,14 @@ interface CodexProps {
 /** 📖 Kho đồ: every card and Hợp Thể, searchable, with a detail sheet per item. */
 export function Codex({ id, className, open, onToggle, usage, sound, practiceDeck, onPracticeDeck, onTrain }: CodexProps) {
   const entries = useMemo(() => codexEntries(usage), [usage])
-  const progress = codexProgress(entries)
+  const progress = useMemo(() => codexProgress(entries), [entries])
   const [filter, setFilter] = useState<CodexFilter>('all')
   const [query, setQuery] = useState('')
   const [unusedOnly, setUnusedOnly] = useState(false)
   const [detail, setDetail] = useState<string | null>(null)
-  const shown = filterCodex(entries, { filter, query, unusedOnly })
-  const counts = filterCounts(entries, query, unusedOnly)
+  // The lobby re-renders on every settings change: only filter while the list is open, and only when inputs change.
+  const shown = useMemo(() => (open ? filterCodex(entries, { filter, query, unusedOnly }) : []), [open, entries, filter, query, unusedOnly])
+  const counts = useMemo(() => (open ? filterCounts(entries, query, unusedOnly) : null), [open, entries, query, unusedOnly])
   const active = detail ? entries.find((e) => e.weapon.id === detail) ?? null : null
 
   return (
@@ -123,7 +124,7 @@ export function Codex({ id, className, open, onToggle, usage, sound, practiceDec
                   type="button"
                   role="radio"
                   aria-checked={on}
-                  aria-label={`${f.label} (${counts[f.id]} món)`}
+                  aria-label={`${f.label} (${counts?.[f.id] ?? 0} món)`}
                   onClick={() => setFilter(f.id)}
                   className={`flex min-h-[44px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition ${FOCUS} ${TAP} ${
                     on ? 'border-accent bg-accent/20 text-fg' : `border-border bg-surface ${TEXT_2} hover:border-accent/40`
@@ -131,7 +132,7 @@ export function Codex({ id, className, open, onToggle, usage, sound, practiceDec
                 >
                   <span aria-hidden>{f.emoji}</span>
                   {f.label}
-                  <span className={`font-mono text-[10px] ${on ? 'text-accent-soft' : 'text-muted'}`}>{counts[f.id]}</span>
+                  <span className={`font-mono text-[10px] ${on ? 'text-accent-soft' : 'text-muted'}`}>{counts?.[f.id] ?? 0}</span>
                 </button>
               )
             })}
