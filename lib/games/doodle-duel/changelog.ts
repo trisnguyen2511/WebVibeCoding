@@ -12,6 +12,15 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 103,
+    date: '2026-12-20',
+    title: '✋ Màn ngang: bàn tay không còn trốn sau thẻ bài',
+    emoji: '✋',
+    items: [
+      'Chơi màn ngang ở chế độ Cảm ứng, lúc nghỉ bàn tay giờ nằm ngay trên thanh máu (trước đây lặn hẳn sau hàng thẻ). Màn dọc giữ như cũ.',
+    ],
+  },
+  {
     version: 102,
     date: '2026-12-20',
     title: '📖 Kho đồ ghi rõ món nào hết giờ',

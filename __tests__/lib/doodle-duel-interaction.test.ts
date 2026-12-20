@@ -352,3 +352,17 @@ describe('doodle-duel gesture → engine (end to end)', () => {
     expect(b.hp).toBeLessThan(hp)
   })
 })
+
+import { touchRestPoint } from '@/lib/games/doodle-duel/interaction'
+
+describe('doodle-duel touch hand resting spot', () => {
+  it('rests low on the drawing-hand side in portrait, mirrored for left-handers', () => {
+    expect(touchRestPoint(390, 844, false)).toEqual({ x: 390 * 0.76, y: 844 * 0.84 })
+    expect(touchRestPoint(390, 844, true).x).toBeCloseTo(390 * 0.24)
+  })
+  it('rests higher on a short landscape screen so it is not hidden behind the cards', () => {
+    const land = touchRestPoint(844, 390, false)
+    expect(land.y / 390).toBeLessThan(0.84)
+    expect(land.y).toBeLessThan(390 - 100)
+  })
+})
