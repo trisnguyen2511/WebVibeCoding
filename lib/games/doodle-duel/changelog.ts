@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 90,
+    date: '2026-12-20',
+    title: '⚖️ Cân bằng lại độ khó',
+    emoji: '⚖️',
+    items: [
+      'Bot Khó nghĩ chậm hơn một chút, vẽ hỏng nhiều hơn, né chậm hơn và ít máu hơn (115 → 105) — trước đây gần như không thể thắng, giờ thắng được nếu chơi tốt.',
+      'Bot Ác Mộng vẫn là thử thách khó nhất nhưng bớt "ăn gian" tốc độ: nghĩ chậm hơn, né chậm hơn, máu 135 → 125.',
+      'Bot Dễ có thêm máu (90 → 100) để trận không kết thúc quá nhanh.',
+      'Bom Mắm Tôm mạnh hơn (sát thương 8 → 11) — trước đây yếu nhất trong nhóm đòn tấn công.',
+    ],
+  },
+  {
     version: 89,
     date: '2026-12-20',
     title: '🤝 Trận hòa ra hòa, đòn bay không che mắt',
