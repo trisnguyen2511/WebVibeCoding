@@ -65,6 +65,7 @@ import {
 } from '@/lib/games/doodle-duel/lobby-nav'
 import { QuickSection, QuickSetupSheet } from '@/components/games/doodle-duel/quick-setup-sheet'
 import { WEAPONS } from '@/lib/games/doodle-duel/weapons'
+import type { QuickSettings } from '@/lib/games/doodle-duel/quick-settings'
 
 // three.js + camera + MediaPipe only exist client-side.
 const Battle = dynamic(() => import('@/components/games/doodle-duel/battle').then((m) => m.Battle), {
@@ -105,6 +106,8 @@ interface LobbySettings {
   leftHanded: boolean
   /** 🎁 Hộp Quà Bí Ẩn in matches. */
   gifts: boolean
+  /** 📳 Rung on hits / blocks / the result. */
+  haptics: boolean
 }
 
 const DEFAULTS: LobbySettings = {
@@ -124,6 +127,7 @@ const DEFAULTS: LobbySettings = {
   practiceDeck: [],
   leftHanded: false,
   gifts: true,
+  haptics: true,
 }
 
 /** Jump-bar targets: clear the sticky header + chip bar, no focus ring when focused by a jump. */
@@ -180,9 +184,12 @@ export default function DoodleDuelPage() {
     const need = getGlove(id).unlock
     return !!need && !profile.unlocked.includes(need)
   }
+  /** Quick settings changed in the ⏸ menu this session — a rematch keeps them. */
+  const liveQuickRef = useRef<Partial<QuickSettings>>({})
   // Back in the lobby after a match: pick up new stats / unlocks.
   useEffect(() => {
     if (session) return
+    liveQuickRef.current = {}
     try {
       setProfile(parseProfile(localStorage.getItem(PROFILE_KEY)))
       setRank(parseRank(localStorage.getItem(RANK_KEY)))
@@ -292,6 +299,7 @@ export default function DoodleDuelPage() {
         sensitivity: s.sensitivity,
         notice: p.notice,
         leftHanded: s.leftHanded,
+        haptics: s.haptics !== false,
         gifts: s.gifts !== false,
         practiceDeck: !net && s.mode === 'practice' ? s.practiceDeck : undefined,
       },
@@ -374,6 +382,7 @@ export default function DoodleDuelPage() {
         sensitivity: s.sensitivity,
         notice: p.notice,
         leftHanded: s.leftHanded,
+        haptics: s.haptics !== false,
         gifts: s.gifts !== false,
         rules: e.rules,
       },
@@ -443,6 +452,7 @@ export default function DoodleDuelPage() {
         sensitivity: s.sensitivity,
         notice: r.floor === 0 ? p.notice : null,
         leftHanded: s.leftHanded,
+        haptics: s.haptics !== false,
         gifts: s.gifts !== false,
       },
     })
@@ -496,6 +506,7 @@ export default function DoodleDuelPage() {
         sensitivity: s.sensitivity,
         notice: p.notice,
         leftHanded: s.leftHanded,
+        haptics: s.haptics !== false,
         gifts: s.gifts !== false,
       },
     })
@@ -551,6 +562,7 @@ export default function DoodleDuelPage() {
         sensitivity: s.sensitivity,
         notice: p.notice,
         leftHanded: s.leftHanded,
+        haptics: s.haptics !== false,
         gifts: s.gifts !== false,
       },
     })
@@ -627,6 +639,7 @@ export default function DoodleDuelPage() {
         sensitivity: s.sensitivity,
         notice: r.stage === 0 ? p.notice : null,
         leftHanded: s.leftHanded,
+        haptics: s.haptics !== false,
         gifts: s.gifts !== false,
       },
     })
@@ -689,6 +702,7 @@ export default function DoodleDuelPage() {
         sensitivity: s.sensitivity,
         notice: p.notice,
         leftHanded: s.leftHanded,
+        haptics: s.haptics !== false,
         gifts: false,
       },
     })
@@ -747,6 +761,7 @@ export default function DoodleDuelPage() {
         sensitivity: s.sensitivity,
         notice: p.notice,
         leftHanded: s.leftHanded,
+        haptics: s.haptics !== false,
         gifts: s.gifts !== false,
       },
     })
@@ -814,9 +829,9 @@ export default function DoodleDuelPage() {
         // Host: a fresh match for both phones.
         const seed = (Math.random() * 0x7fffffff) | 0
         cur.net.link.send({ t: 'start', seed, hazards: cur.net.hazards })
-        return { ...cur, key: Date.now(), net: { ...cur.net, seed } }
+        return { ...cur, key: Date.now(), net: { ...cur.net, seed }, settings: { ...cur.settings, ...liveQuickRef.current } }
       }
-      return { ...cur, key: Date.now(), settings: { ...cur.settings } }
+      return { ...cur, key: Date.now(), settings: { ...cur.settings, ...liveQuickRef.current } }
     })
   }, [])
 
@@ -851,6 +866,10 @@ export default function DoodleDuelPage() {
           boss={session.boss ?? null}
           tutorial={session.tutorial ?? false}
           drill={session.drill ?? null}
+          onSettingsChange={(p) => {
+            liveQuickRef.current = { ...liveQuickRef.current, ...p }
+            update(p)
+          }}
         />
       </ToolShell>
     )
@@ -1466,6 +1485,12 @@ export default function DoodleDuelPage() {
               onChange={(v) => update(v ? { music: true, sound: true } : { music: false })}
               label="🎵 Nhạc nền"
               hint="Nhạc tự sinh theo từng đấu trường, dồn dập hơn khi ai đó sắp gục"
+            />
+            <Toggle
+              on={s.haptics !== false}
+              onChange={(v) => update({ haptics: v })}
+              label="📳 Rung"
+              hint="Rung nhẹ khi trúng đòn, đỡ đòn, thắng / thua (nếu máy hỗ trợ)"
             />
           </SettingsGroup>
 

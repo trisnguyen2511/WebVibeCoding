@@ -92,7 +92,11 @@ import { HandPose, INDEX_TIP, Landmark, palmCenter } from '@/lib/games/doodle-du
 import type { HandFrame, HandTracker } from '@/lib/games/doodle-duel/hand-tracker'
 import { HandAction, HandController, HandSample, handDistance } from '@/lib/games/doodle-duel/interaction'
 import { MIN_DRAWING_SIZE, StrokePoint, drawingSize, recognize } from '@/lib/games/doodle-duel/recognizer'
-import { playSound, playWeapon, setMuted, setSfxVolume, sfx, vibrate } from '@/lib/games/doodle-duel/sfx'
+import { playSound, playWeapon, setMuted, setSfxVolume, sfx } from '@/lib/games/doodle-duel/sfx'
+import { buzzCue, hapticFor, hapticsSupported, setHapticsEnabled, vibrate } from '@/lib/games/doodle-duel/haptics'
+import { QuickSettings, SETTINGS_KEY, applyQuick, mergeStoredSettings, quickDiff, quickFrom } from '@/lib/games/doodle-duel/quick-settings'
+import { PauseSettings } from '@/components/games/doodle-duel/pause-settings'
+import { enterFullscreen, exitFullscreen, fullscreenElement, fullscreenSupported, onFullscreenChange } from '@/components/games/doodle-duel/fullscreen'
 import { UI_SOUNDS, weaponFx } from '@/lib/games/doodle-duel/weapon-fx'
 import { hurtSound } from '@/lib/games/doodle-duel/hurt-sounds'
 import { blockedStyle, comboBonusLabel, comboSize, comboTimeLeft, drawGrade, floaterShadow, healStyle } from '@/lib/games/doodle-duel/combat-feedback'
@@ -178,6 +182,8 @@ export interface BattleSettings {
   gifts?: boolean
   /** Sự kiện mùa: extra match rules (deal weights, hazard pool). */
   rules?: Partial<MatchRules>
+  /** Rung on hits / blocks / the result (default on). */
+  haptics?: boolean
 }
 
 /** A multiplayer match: the host runs the game, the guest mirrors it. */
@@ -229,6 +235,8 @@ interface BattleProps {
   tutorial?: boolean
   /** Tập Đỡ Đòn: a timed shields-only drill. */
   drill?: DrillSession | null
+  /** A quick setting changed in the ⏸ menu (the lobby saves it). */
+  onSettingsChange?: (patch: Partial<QuickSettings>) => void
 }
 
 /** Tập Đỡ Đòn: the lobby's best, and where the score goes (returns true for a new best). */
@@ -478,8 +486,12 @@ function lookFor(mode: BattleMode): OpponentLook {
   return mode === 'practice' ? 'dummy' : DIFFICULTIES[mode].look
 }
 
-export function Battle({ settings, stream, mirrored, onExit, onRematch, net = null, tower = null, daily = null, boss = null, tutorial = false, drill = null }: BattleProps) {
+export function Battle({ settings, stream, mirrored, onExit, onRematch, net = null, tower = null, daily = null, boss = null, tutorial = false, drill = null, onSettingsChange }: BattleProps) {
   const rootRef = useRef<HTMLDivElement>(null)
+  /** Cài đặt nhanh (⏸ menu): start from the lobby's, change live — never touches the match itself. */
+  const [quick, setQuick] = useState<QuickSettings>(() => quickFrom(settings))
+  const quickRef = useRef(quick)
+  quickRef.current = quick
   const inkRef = useRef<HTMLCanvasElement>(null)
   const videoRef = useRef<HTMLVideoElement>(null)
   const rtRef = useRef<Runtime>(createRuntime(createGame({ seed: 1, hazardsEnabled: false }, []), lookFor(settings.mode)))
@@ -706,8 +718,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
 
   // ── create the match ───────────────────────────────────────
   useEffect(() => {
-    setMuted(!settings.sound)
-    setSfxVolume(settings.sfxVolume ?? 1)
+    setMuted(!quickRef.current.sound)
+    setSfxVolume(quickRef.current.sfxVolume)
     const practice = settings.mode === 'practice' && !net
     const spec = practice || net ? null : DIFFICULTIES[settings.mode as Difficulty]
     let state: GameState
@@ -821,12 +833,62 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
 
   // ── arena music: plays while a match is on, fades out at the result ──
   useEffect(() => {
-    if (!settings.music || !settings.sound || tutorial || result || (menuOpen && !net)) return
+    if (!quick.music || !quick.sound || tutorial || result || (menuOpen && !net)) return
     const player = musicRef.current ?? (musicRef.current = new MusicPlayer())
     player.setIntensity(0.25)
     player.start(arenaId, Math.floor(Math.random() * 0x7fffffff))
     return () => player.stop()
-  }, [settings.music, settings.sound, tutorial, result, arenaId, menuOpen, net])
+  }, [quick.music, quick.sound, tutorial, result, arenaId, menuOpen, net])
+
+  // ── Cài đặt nhanh: apply at once (sound player, Rung) ──
+  useEffect(() => {
+    setMuted(!quick.sound)
+    setSfxVolume(quick.sfxVolume)
+  }, [quick.sound, quick.sfxVolume])
+  useEffect(() => {
+    setHapticsEnabled(quick.haptics)
+  }, [quick.haptics])
+  const changeQuick = useCallback(
+    (patch: Partial<QuickSettings>) => {
+      const prev = quickRef.current
+      const next = applyQuick(prev, patch)
+      const diff = quickDiff(prev, next)
+      if (!Object.keys(diff).length) return
+      quickRef.current = next
+      setQuick(next)
+      if (onSettingsChange) onSettingsChange(diff)
+      else {
+        try {
+          window.localStorage.setItem(SETTINGS_KEY, mergeStoredSettings(window.localStorage.getItem(SETTINGS_KEY), diff))
+        } catch {
+          /* storage off: the change still applies to this match */
+        }
+      }
+    },
+    [onSettingsChange],
+  )
+  const [canVibrate] = useState(() => hapticsSupported())
+
+  // ── Toàn màn hình (⏸ menu) ──
+  const [fsSupported, setFsSupported] = useState(false)
+  const [fsActive, setFsActive] = useState(false)
+  useEffect(() => {
+    setFsSupported(fullscreenSupported(rootRef.current))
+    const sync = () => setFsActive(!!fullscreenElement())
+    sync()
+    const off = onFullscreenChange(sync)
+    return () => {
+      off()
+      // Leaving the duel leaves fullscreen too (the lobby is a normal page).
+      void exitFullscreen()
+    }
+  }, [])
+  const toggleFullscreen = useCallback(() => {
+    const root = rootRef.current
+    if (!root) return
+    if (fullscreenElement()) void exitFullscreen()
+    else void enterFullscreen(root)
+  }, [])
 
   // ── multiplayer link ───────────────────────────────────────
   useEffect(() => {
@@ -1007,7 +1069,11 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     const me = getFighter(rt.state, ME)
     const oppHead = opp ? add(opp.body, v3(0, 0.6, 0)) : v3(0, 2, -9)
     const myFront = me ? add(me.body, v3(0, -0.15, -1.2)) : v3(0, 1.4, -1.2)
+    const myTeam = me?.team ?? 0
     for (const e of events) {
+      // Rung: one pattern per event (hit / landed / blocked / perfect / result), gated so they never pile up.
+      const cue = hapticFor(e, { me: ME, myTeam })
+      if (cue) buzzCue(cue)
       switch (e.type) {
         case 'fight-start':
           matchLogRef.current.startedAt = rt.state.time
@@ -1030,10 +1096,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             if (getWeapon(e.weaponId).use === 'eat') log.eats++
             playWeapon(e.weaponId, 'cast')
             if (me) spawnBurst(rt, me.hand, e.perfect ? '#FDE047' : glove.ink, now, { count: e.perfect ? 40 : 24, speed: e.perfect ? 1.2 : 0.8, ring: e.perfect })
-            if (e.perfect) {
-              sfx.heal()
-              vibrate([20, 30, 20])
-            }
+            if (e.perfect) sfx.heal()
           } else if (opp) {
             playWeapon(e.weaponId, 'cast', { vol: 0.45 })
             spawnBurst(rt, opp.hand, '#C4B5FD', now, { count: 16, speed: 1.5 })
@@ -1145,7 +1208,6 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           if (e.targetId === ME) {
             // Every weapon hurts differently: its own impact up close + how you react (burnt, soaked, frozen…).
             playSound(hurtSound(e.weaponId, e.damage))
-            vibrate([60, 40, 120])
             rt.hurtAt = now
             if (!rt.reducedMotion) rt.shakeUntil = now + 320
             setHurtKey(now)
@@ -1176,7 +1238,6 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           if (e.targetId === ME) spawnBurst(rt, e.pos, '#C4B5FD', now, { count: 16, speed: 0.8, ring: true })
           else spawnImpact(rt, e.pos, weaponFx(e.shieldWeaponId).fx, now)
           if (e.targetId === ME) {
-            vibrate(30)
             floatAt(e.free ? 'PHẨY BAY! 🍃' : e.shieldWeaponId === 'ice-wall' ? 'ĐÓNG BĂNG! 🧊' : e.shieldWeaponId === 'banh-chung' ? 'CHẶN! 🟩 Măm!' : 'CHẶN! 🛡️', add(e.pos, v3(0, 0.08, 0)), '#C4B5FD', 30)
           } else {
             const bs = blockedStyle()
@@ -1745,7 +1806,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     const cam = rt.cam
     const screen = { w: cam.width, h: cam.height }
     const lensScale = settings.lens === 'ultra' ? 0.55 : 1
-    const reachGain = SENSITIVITY_GAIN[settings.sensitivity] * (settings.lens === 'ultra' ? 1.3 : 1)
+    const reachGain = SENSITIVITY_GAIN[quick.sensitivity] * (settings.lens === 'ultra' ? 1.3 : 1)
     const currentWeapon = () => (hasStatus(state, me, 'stun') || me.hp <= 0 ? null : heldWeapon(me))
 
     // 1. Input → a list of samples for this frame. The camera gives one per
@@ -1831,7 +1892,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     if (!handFromCamera) {
       const queue = touchQueueRef.current.splice(0)
       const t = touchRef.current
-      const rest = { x: screen.w * (settings.leftHanded ? 0.24 : 0.76), y: screen.h * 0.84 }
+      const rest = { x: screen.w * (quick.leftHanded ? 0.24 : 0.76), y: screen.h * 0.84 }
       if (!t.seen) touchRef.current = { ...t, ...rest, seen: true, lastAt: now }
       else if (!queue.length && !t.down && now - t.lastAt > 700 && currentWeapon()?.use !== 'shield') {
         // Idle: the hand drifts back down to its resting spot so it doesn't hide the opponent.
@@ -1922,7 +1983,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         // Template hand under the finger, in a pose that matches what you're doing.
         const pose: HandPose = pen.down ? 'point' : sample.engaged ? (w && ['bow', 'gun', 'beam'].includes(w.use) ? 'pinch' : 'grab') : 'open'
         const dist = handDistance(0.5)
-        const lefty = !!settings.leftHanded
+        const lefty = quick.leftHanded
         let joints = placeTemplateHand(cam, sample.x, sample.y, dist, pose, -0.25 + (sample.x / screen.w - 0.5) * 0.4 * (lefty ? -1 : 1), lefty)
         if (pen.down) {
           // Put the index fingertip exactly under the finger.
@@ -2909,7 +2970,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             role="dialog"
             aria-modal="true"
             aria-labelledby="dd-menu-title"
-            className="w-full max-w-sm animate-panel-in rounded-3xl border border-border bg-[#0F0F1A]/95 p-5 shadow-[0_0_50px_rgba(124,58,237,0.3)]"
+            className="max-h-full w-full max-w-sm animate-panel-in overflow-y-auto overscroll-contain rounded-3xl border border-border bg-[#0F0F1A]/95 p-5 shadow-[0_0_50px_rgba(124,58,237,0.3)]"
+            style={{ touchAction: 'pan-y' }}
           >
             <div className="flex items-center justify-between gap-3">
               <h2 id="dd-menu-title" className="font-display text-xl font-bold">
@@ -2939,6 +3001,17 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             >
               ▶ {net ? 'Quay lại trận' : 'Tiếp tục'}
             </button>
+            <PauseSettings
+              value={quick}
+              onChange={changeQuick}
+              cameraMode={usingCamera}
+              canVibrate={canVibrate}
+              onPreview={() => {
+                sfx.unlock()
+                playWeapon(WEAPONS[0].id, 'impact', { jitter: false })
+              }}
+              fullscreen={{ supported: fsSupported, active: fsActive, toggle: toggleFullscreen }}
+            />
             <button
               onClick={leave}
               className={`mt-2 flex h-11 w-full items-center justify-center rounded-xl border border-white/15 bg-white/5 text-sm font-semibold text-white/90 hover:border-red-400/60 hover:text-red-200 ${FOCUS_RING}`}
