@@ -149,6 +149,21 @@ export interface Fighter {
    * → the nearest living opponent (see `enemyOf`).
    */
   targetId?: string | null
+  /** Nghiêng & né: the latest side-step (kept after it ends, for its credit window and `seq`). */
+  dodge?: Dodge | null
+  /** Can't dodge again before this game time. */
+  dodgeReadyAt?: number
+}
+
+/** One side-step: lean towards `dir`, then slide from `fromX` to `toX` (see DUEL_CONFIG.dodge). */
+export interface Dodge {
+  /** +1 = towards +x, -1 = towards -x (world axes). */
+  dir: 1 | -1
+  startedAt: number
+  fromX: number
+  toX: number
+  /** Counts this fighter's dodges (1, 2, …) — lets an online guest match its prediction to the host's. */
+  seq: number
 }
 
 export type ProjectileKind = 'missile' | 'ground'
@@ -183,6 +198,8 @@ export interface Projectile {
   /** Đèn Ông Sao: bounces left, and when it last bounced (it may float away for a while). */
   bounces?: number
   bouncedAt?: number
+  /** Already counted as dodged (so one shot credits one dodge). */
+  dodged?: boolean
 }
 
 export interface Creature {
@@ -321,6 +338,8 @@ export type GameEvent =
   | { type: 'gift-expired'; pos: Vec3 }
   | { type: 'hazard-start'; hazard: HazardId }
   | { type: 'hazard-end'; hazard: HazardId }
+  | { type: 'dodge'; fighterId: string; dir: 1 | -1 }
+  | { type: 'dodged'; fighterId: string; ownerId: string; weaponId: string; pos: Vec3; perfect: boolean }
   | { type: 'ko'; fighterId: string }
   | { type: 'time-up' }
   | { type: 'game-over'; winnerTeam: number | null }
@@ -442,6 +461,8 @@ export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameS
       combo: 0,
       comboUntil: 0,
       drawReadyAt: 0,
+      dodge: null,
+      dodgeReadyAt: 0,
     }
     const first = state.boss?.fighterId === fighter.id ? state.boss.phases[0] : null
     if (first) applyBossPhase(fighter, first, spec.mods)
@@ -735,6 +756,113 @@ export function setBodyX(state: GameState, fighterId: string, x: number) {
   const dx = nx - f.body.x
   f.body = { ...f.body, x: nx }
   f.hand = { ...f.hand, x: f.hand.x + dx }
+}
+
+// ── Nghiêng & né (side-step dodge) ────────────────────────────
+
+const DG = C.dodge
+const easeOut = (k: number) => 1 - (1 - k) * (1 - k)
+const smooth = (k: number) => k * k * (3 - 2 * k)
+const clamp01 = (k: number) => Math.max(0, Math.min(1, k))
+
+/** Game time at which dodge d has finished moving. */
+export function dodgeEndsAt(d: Dodge): number {
+  return d.startedAt + DG.leanMs + DG.moveMs
+}
+
+/** Where (x) a dodging body is at game time t: a short lean that starts the shift, then a smooth step. */
+export function dodgeX(d: Dodge, t: number): number {
+  const e = t - d.startedAt
+  if (e <= 0) return d.fromX
+  const k = e < DG.leanMs ? DG.leanShare * easeOut(e / DG.leanMs) : DG.leanShare + (1 - DG.leanShare) * smooth(clamp01((e - DG.leanMs) / DG.moveMs))
+  return d.fromX + (d.toX - d.fromX) * k
+}
+
+/**
+ * How far over the dodger leans at time t, signed by direction (-1…1): tips
+ * in during the lean, holds through the start of the step, straightens up by
+ * the end (+ recoverMs). Presentation multiplies it by DUEL_CONFIG.dodge.leanDeg.
+ */
+export function dodgeLean(d: Dodge | null | undefined, t: number): number {
+  if (!d) return 0
+  const e = t - d.startedAt
+  if (e <= 0) return 0
+  let k: number
+  if (e < DG.leanMs) k = easeOut(e / DG.leanMs)
+  else if (e < DG.leanMs + DG.moveMs * 0.5) k = 1
+  else k = 1 - smooth(clamp01((e - DG.leanMs - DG.moveMs * 0.5) / (DG.moveMs * 0.5 + DG.recoverMs)))
+  return k * d.dir
+}
+
+/** Is fighter f in the middle of a side-step at game time t? */
+export function isDodging(f: Fighter, t: number): boolean {
+  return !!f.dodge && t >= f.dodge.startedAt && t < dodgeEndsAt(f.dodge)
+}
+
+/** Ms left before fighter f may dodge again (0 = ready). */
+export function dodgeCooldownLeft(state: GameState, f: Fighter): number {
+  return Math.max(0, (f.dodgeReadyAt ?? 0) - state.time)
+}
+
+/** How far sideways fighter f may stand (people: dodge.maxX; bots: the strafe range). */
+export function dodgeBound(f: Fighter): number {
+  return f.isBot ? W.opponentStrafe : DG.maxX
+}
+
+/** Could f dodge towards dir right now (fighting, not stunned, off cooldown, not against the edge)? */
+export function canDodge(state: GameState, f: Fighter | undefined, dir: 1 | -1): f is Fighter {
+  if (!f || !isAlive(f) || state.phase !== 'fight' || hasStatus(state, f, 'stun')) return false
+  if (state.time < (f.dodgeReadyAt ?? 0)) return false
+  const b = dodgeBound(f)
+  const to = Math.max(-b, Math.min(b, f.body.x + dir * DG.distance))
+  return Math.abs(to - f.body.x) >= DG.minStep
+}
+
+/** Lean, then step `dir` (±1 along world x) a fixed distance — shots aimed where you stood fly past. */
+export function dodge(state: GameState, fighterId: string, dir: 1 | -1): GameEvent[] {
+  const f = getFighter(state, fighterId)
+  if (!canDodge(state, f, dir)) return []
+  const b = dodgeBound(f)
+  const fromX = f.body.x
+  const toX = Math.max(-b, Math.min(b, fromX + dir * DG.distance))
+  f.dodge = { dir, startedAt: state.time, fromX, toX, seq: (f.dodge?.seq ?? 0) + 1 }
+  f.dodgeReadyAt = state.time + DG.cooldownMs
+  return [{ type: 'dodge', fighterId: f.id, dir }]
+}
+
+/** Move every dodging body to where its step has got to at game time t (the hand goes along). */
+function stepDodges(state: GameState, t: number, h: number) {
+  for (const f of state.fighters) {
+    const d = f.dodge
+    // Ends exactly on toX, then leaves the body alone (bots strafe, people stay put).
+    if (!d || t < d.startedAt || t - h >= dodgeEndsAt(d)) continue
+    const nx = dodgeX(d, t)
+    const dx = nx - f.body.x
+    if (dx === 0) continue
+    f.body = { ...f.body, x: nx }
+    f.hand = { ...f.hand, x: f.hand.x + dx }
+  }
+}
+
+/**
+ * A shot that just crossed the target's body plane without hitting: would it
+ * have hit where the target stood before its latest dodge? Then the dodge
+ * gets the credit ("Né!" / "Né đẹp!").
+ */
+function dodgeCredit(state: GameState, p: Projectile, target: Fighter, prev: Vec3): GameEvent[] {
+  const d = target.dodge
+  // Only shots already on their way (or thrown a beat after) were aimed at the old spot.
+  if (!d || p.dodged || state.time < d.startedAt || p.bornAt > dodgeEndsAt(d) + DG.creditMs) return []
+  const cross = crossZPlane(prev, p.pos, target.body.z)
+  if (!cross) return []
+  const stood = v3(d.fromX, target.body.y, target.body.z)
+  const wouldHit =
+    p.kind === 'ground'
+      ? Math.abs(cross.point.x - d.fromX) < p.laneWidth / 2 + 0.25
+      : segmentPointDistance(prev, p.pos, stood).d < target.hitRadius + p.radius
+  if (!wouldHit) return []
+  p.dodged = true
+  return [{ type: 'dodged', fighterId: target.id, ownerId: p.ownerId, weaponId: p.weaponId, pos: cross.point, perfect: state.time - d.startedAt <= DG.perfectMs }]
 }
 
 export function dropHeld(state: GameState, fighterId: string) {
@@ -1230,6 +1358,7 @@ function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
         if (Math.abs(cross.point.x - target.body.x) < p.laneWidth / 2 + 0.25) {
           events.push(...damageFighter(state, target, owner, p.weaponId, p.damage, p.onHit, v3(target.body.x, W.groundY + 0.4, target.body.z)))
         } else {
+          events.push(...dodgeCredit(state, p, target, prev))
           events.push({ type: 'miss', ownerId: p.ownerId, weaponId: p.weaponId, pos: cross.point })
         }
         continue
@@ -1252,6 +1381,9 @@ function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
         continue
       }
     }
+
+    // 4b. Slipped past a dodging target.
+    if (p.kind === 'missile' && target.dodge) events.push(...dodgeCredit(state, p, target, prev))
 
     // 5. Out of play.
     // A lantern knocked off a shield may float away for a moment before it turns back.
@@ -1533,6 +1665,7 @@ export function step(state: GameState, dtMs: number): GameEvent[] {
   while (remaining > 0 && (state.phase as GamePhase) !== 'over') {
     const h = Math.min(SUBSTEP_MS, remaining)
     remaining -= h
+    stepDodges(state, state.time - remaining, h)
     events.push(...stepProjectiles(state, h))
   }
   if ((state.phase as GamePhase) !== 'over') events.push(...stepCreatures(state, dtMs))

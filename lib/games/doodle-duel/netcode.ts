@@ -9,6 +9,9 @@ import {
   GameEvent,
   GameState,
   castSpell,
+  dodge,
+  dodgeEndsAt,
+  dodgeX,
   dropHeld,
   eat,
   fireShot,
@@ -56,6 +59,7 @@ export function mirrorState(s: GameState): GameState {
       handVel: mirrorDir(f.handVel),
       held: f.held ? { ...f.held, beamOrigin: mirrorPoint(f.held.beamOrigin), beamDir: mirrorDir(f.held.beamDir) } : null,
       ...(f.targetId ? { targetId: swapId(f.targetId) } : {}),
+      ...(f.dodge ? { dodge: { ...f.dodge, dir: mirrorDodgeDir(f.dodge.dir), fromX: -f.dodge.fromX || 0, toX: -f.dodge.toX || 0 } } : {}),
     }))
     .reverse()
   c.projectiles = c.projectiles.map((p) => ({
@@ -72,6 +76,9 @@ export function mirrorState(s: GameState): GameState {
   return c
 }
 
+/** A side-step to +x on one phone is a side-step to -x on the other. */
+export const mirrorDodgeDir = (d: 1 | -1): 1 | -1 => (d === 1 ? -1 : 1)
+
 export function mirrorEvent(e: GameEvent): GameEvent {
   const out = { ...e } as GameEvent & Record<string, unknown>
   for (const k of ['fighterId', 'ownerId', 'targetId'] as const) {
@@ -79,6 +86,7 @@ export function mirrorEvent(e: GameEvent): GameEvent {
     if (typeof v === 'string') out[k] = swapId(v)
   }
   if ('pos' in e) out.pos = mirrorPoint(e.pos)
+  if (e.type === 'dodge') out.dir = mirrorDodgeDir(e.dir)
   if (e.type === 'game-over') out.winnerTeam = e.winnerTeam === null ? null : swapTeam(e.winnerTeam)
   return out
 }
@@ -101,6 +109,8 @@ export type NetAction =
   | { a: 'intent'; weaponId: string | null }
   /** Several opponents: who I'm attacking (a fighter id in MY view). */
   | { a: 'target'; id: string }
+  /** Nghiêng & né: dir is ±1 along the sender's own x axis. */
+  | { a: 'dodge'; dir: 1 | -1 }
 
 export interface PlayerCard {
   name: string
@@ -175,6 +185,8 @@ export function mirrorAction(x: NetAction): NetAction {
       return { ...x, origin: mirrorPoint(x.origin), dir: mirrorDir(x.dir) }
     case 'target':
       return { ...x, id: swapId(x.id) }
+    case 'dodge':
+      return { ...x, dir: mirrorDodgeDir(x.dir) }
     default:
       return x
   }
@@ -209,6 +221,8 @@ export function applyNetAction(state: GameState, id: string, x: NetAction): Game
       return []
     case 'target':
       return setTarget(state, id, x.id)
+    case 'dodge':
+      return dodge(state, id, x.dir)
     case 'intent': {
       const f = getFighter(state, id)
       if (!f) return []
@@ -240,4 +254,28 @@ export function keepLocalHand(next: GameState, prev: GameState, id: string) {
     a.hand = b.hand
     a.handVel = b.handVel
   }
+}
+
+/**
+ * Guest: a side-step the local player just made is shown straight away
+ * (predicted), before the host's snapshot has it. While that step is moving —
+ * and, once the host has the same step (same `seq`), until the host's copy has
+ * finished too — snapshots keep the local one, so the camera never jumps back.
+ * After that the host's numbers take over (both end on the same spot). The host
+ * still decides what hits: it runs the same step from the same place, a few ms later.
+ */
+export function keepLocalDodge(next: GameState, prev: GameState, id: string) {
+  const a = getFighter(next, id)
+  const b = getFighter(prev, id)
+  const d = b?.dodge
+  if (!a || !b || !d) return
+  const hostSeq = a.dodge?.seq ?? 0
+  // The host is already past this step (or never heard of a prediction this old): trust it.
+  if (hostSeq > d.seq) return
+  const until = hostSeq === d.seq && a.dodge ? Math.max(dodgeEndsAt(d), dodgeEndsAt(a.dodge)) : dodgeEndsAt(d)
+  if (next.time >= until) return
+  // (The hand isn't moved: it is the local player's own hand, already placed from the moved camera.)
+  a.body = { ...a.body, x: dodgeX(d, next.time) }
+  a.dodge = { ...d }
+  a.dodgeReadyAt = Math.max(a.dodgeReadyAt ?? 0, b.dodgeReadyAt ?? 0)
 }

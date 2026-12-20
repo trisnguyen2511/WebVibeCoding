@@ -21,6 +21,7 @@ export const LOADING_TIPS: readonly string[] = [
   'Chỗ sáng, phông nền gọn giúp AI nhận tay chính xác hơn.',
   'Bấm ⏸ ở góc trên để tạm dừng bất cứ lúc nào (trừ trận online).',
   'Vẽ hỏng cũng không sao — máy sẽ gợi ý hình gần giống nhất.',
+  'Hai nút ➜ ở mép màn hình: nghiêng người rồi né sang bên. Né đúng lúc chiêu bay ra, đừng né sớm quá!',
 ]
 
 /** Day number since the Unix epoch in local time, used to rotate the tip. */

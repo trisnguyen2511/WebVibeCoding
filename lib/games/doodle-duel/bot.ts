@@ -11,8 +11,11 @@ import {
   GameEvent,
   GameState,
   aimVelocity,
+  canDodge,
   castSpell,
   creatureGoal,
+  dodge,
+  dodgeEndsAt,
   drawCooldownLeft,
   dropHeld,
   eat,
@@ -22,6 +25,7 @@ import {
   hasStatus,
   heldWeapon,
   isAlive,
+  isDodging,
   isSlotReady,
   random,
   randomRange,
@@ -46,6 +50,7 @@ import { Vec3, add, len, scale, sub, v3 } from './vec'
 import { BAD_STATUSES, UseMode, Weapon, fusionOf, getWeapon } from './weapons'
 
 const W = DUEL_CONFIG.world
+const DG = DUEL_CONFIG.dodge
 
 export type Difficulty = 'easy' | 'normal' | 'hard' | 'nightmare'
 
@@ -85,8 +90,19 @@ export interface DifficultySpec {
   /** How precisely it places its shield (m) and how fast it moves it (m/s). */
   shieldError: number
   handSpeed: number
-  /** Chance to sidestep a shot that would hit it. */
+  /**
+   * Nghiêng & né: chance to side-step (the same lean-then-step action as the
+   * player's buttons) a shot that would hit it, once it has seen the shot for
+   * reactDelayMs. The lean shows first, so you can read it.
+   */
   dodge: number
+  /** How long a shot must be in the air before it may side-step (default: reactDelayMs). */
+  dodgeDelayMs?: number
+  /**
+   * Chance it reads YOUR lean: if you are mid-step when it lets go, it aims
+   * where you are going (default 0). So dodge on the release, not before it.
+   */
+  trackDodge?: number
   strafeSpeed: number
   quality: [number, number]
   maxHp: number
@@ -135,7 +151,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   normal: {
     label: 'Thường', botName: 'Rô-bốt Cục Súc', look: 'robot', avatar: '🤖',
     thinkMs: [2500, 3600], misdraw: 0.14, react: 0.55, reactDelayMs: 450, readWindUp: 0.25, waitOutShield: 0.1, aimError: 0.6, windUpMs: [650, 900],
-    shieldError: 0.22, handSpeed: 2.4, dodge: 0.25, strafeSpeed: 1.1, quality: [0.45, 0.85], maxHp: 100, fuse: 0.35, gift: 0.45,
+    shieldError: 0.22, handSpeed: 2.4, trackDodge: 0.25, dodge: 0.25, strafeSpeed: 1.1, quality: [0.45, 0.85], maxHp: 100, fuse: 0.35, gift: 0.45,
     style: {
       title: 'Xả đạn liên tục', use: { gun: 3, bow: 1.6, throw: 1.2 }, eatBelow: 0.45, idleShield: 0.25, prefersReflect: false,
       quips: {
@@ -151,7 +167,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   hard: {
     label: 'Khó', botName: 'Trùm Khu Phố', look: 'boss', avatar: '👹',
     thinkMs: [2100, 3000], misdraw: 0.1, react: 0.75, reactDelayMs: 300, readWindUp: 0.4, waitOutShield: 0.3, aimError: 0.4, windUpMs: [480, 700],
-    shieldError: 0.12, handSpeed: 3.4, dodge: 0.4, strafeSpeed: 1.3, quality: [0.6, 0.95], maxHp: 105, fuse: 0.7, gift: 0.6,
+    shieldError: 0.12, handSpeed: 3.4, trackDodge: 0.5, dodge: 0.4, strafeSpeed: 1.3, quality: [0.6, 0.95], maxHp: 105, fuse: 0.7, gift: 0.6,
     style: {
       title: 'Đập búa, cào vuốt', use: { slam: 3, slash: 3 }, eatBelow: 0.4, idleShield: 0.4, prefersReflect: false,
       quips: {
@@ -167,7 +183,7 @@ export const DIFFICULTIES: Record<Difficulty, DifficultySpec> = {
   nightmare: {
     label: 'Ác Mộng', botName: 'Ác Mộng Mùa Thi', look: 'skull', avatar: '💀',
     thinkMs: [1400, 2100], misdraw: 0.03, react: 0.9, reactDelayMs: 180, readWindUp: 0.5, waitOutShield: 0.4, aimError: 0.2, windUpMs: [380, 520],
-    shieldError: 0.06, handSpeed: 4.5, dodge: 0.55, strafeSpeed: 1.8, quality: [0.75, 1], maxHp: 125, fuse: 0.9, gift: 0.7,
+    shieldError: 0.06, handSpeed: 4.5, trackDodge: 0.75, dodge: 0.55, strafeSpeed: 1.8, quality: [0.75, 1], maxHp: 125, fuse: 0.9, gift: 0.7,
     style: {
       title: 'Triệu hồi & phản đòn', use: { summon: 3, beam: 2 }, eatBelow: 0.35, idleShield: 0.45, prefersReflect: true,
       quips: {
@@ -259,7 +275,8 @@ export class BotBrain {
   /** The enemy attack (intent.castAt / held.since) we already decided whether to shield against. */
   private windUpRead = { key: -1e9, shield: false }
 
-  constructor(private readonly botId: string, private difficulty: Difficulty) {}
+  /** `canDodge: false` for opponents that stand their ground (the Tập Đỡ Đòn scarecrow). */
+  constructor(private readonly botId: string, private difficulty: Difficulty, private readonly opts: { canDodge?: boolean } = {}) {}
 
   /** Đấu Trùm: a new phase can swap the brain (aim, reactions, think time). */
   setDifficulty(d: Difficulty) {
@@ -371,29 +388,51 @@ export class BotBrain {
     return l > 1e-4 ? add(cur, scale(d, stepLen / l)) : cur
   }
 
-  private strafe(state: GameState, bot: Fighter, dtMs: number, threats: { p: Projectile; cross: { x: number } }[]) {
+  private strafe(state: GameState, bot: Fighter, dtMs: number, threats: { p: Projectile; cross: { x: number; t: number } }[]): GameEvent[] {
+    const events: GameEvent[] = []
+    if (bot.dodge && isDodging(bot, state.time)) {
+      // Mid side-step: the engine moves the body; settle where it lands afterwards.
+      this.strafeTarget = bot.dodge.toX
+      this.nextStrafeAt = Math.max(this.nextStrafeAt, dodgeEndsAt(bot.dodge) + 600)
+      return events
+    }
     if (state.time >= this.nextStrafeAt) {
       this.nextStrafeAt = state.time + randomRange(state, 1200, 2600)
       this.strafeTarget = randomRange(state, -W.opponentStrafe * 0.8, W.opponentStrafe * 0.8)
     }
     const danger = threats[0]
-    if (danger && !this.reacted.has(-danger.p.id) && state.time - danger.p.bornAt > this.spec.reactDelayMs) {
+    // Homing shots curve after a dodge made early: save it for the last moment (strong homing: don't bother).
+    const homingWait = !!danger && danger.p.homing > 0 && (danger.p.homing >= DG.botMaxHoming || danger.cross.t * 1000 > DG.botHomingLateMs)
+    if (danger && !homingWait && this.opts.canDodge !== false && !this.reacted.has(-danger.p.id) && state.time - danger.p.bornAt > (this.spec.dodgeDelayMs ?? this.spec.reactDelayMs)) {
       this.reacted.add(-danger.p.id)
-      if (random(state) < this.spec.dodge && !danger.p.homing) {
-        const away = danger.cross.x >= bot.body.x ? -1 : 1
-        this.strafeTarget = Math.max(-W.opponentStrafe, Math.min(W.opponentStrafe, bot.body.x + away * 1.6))
-        this.nextStrafeAt = state.time + 1500
+      if (random(state) < this.spec.dodge) {
+        // Step away from where it will cross; against the edge, the other way if that still clears it.
+        const away: 1 | -1 = danger.cross.x >= bot.body.x ? -1 : 1
+        const dir = canDodge(state, bot, away) ? away : canDodge(state, bot, away === 1 ? -1 : 1) ? (away === 1 ? -1 : 1) : null
+        if (dir !== null) {
+          events.push(...dodge(state, bot.id, dir))
+          if (bot.dodge) this.strafeTarget = bot.dodge.toX
+          return events
+        }
       }
     }
     const dx = this.strafeTarget - bot.body.x
     const maxStep = (this.spec.strafeSpeed * dtMs) / 1000
     if (Math.abs(dx) > 0.01) setBodyX(state, bot.id, bot.body.x + Math.sign(dx) * Math.min(Math.abs(dx), maxStep))
+    return events
+  }
+
+  /** Where the target stands — or, mid side-step and read (trackDodge), where it is stepping to. */
+  private targetSpot(state: GameState, target: Fighter): Vec3 {
+    const d = target.dodge
+    if (d && isDodging(target, state.time) && (this.spec.trackDodge ?? 0) > 0 && random(state) < (this.spec.trackDodge ?? 0)) return { ...target.body, x: d.toX }
+    return target.body
   }
 
   private aimAtPlayer(state: GameState, target: Fighter): Vec3 {
     const a = random(state) * Math.PI * 2
     const r = Math.sqrt(random(state)) * this.spec.aimError
-    return add(target.body, v3(Math.cos(a) * r, Math.sin(a) * r * 0.7, 0))
+    return add(this.targetSpot(state, target), v3(Math.cos(a) * r, Math.sin(a) * r * 0.7, 0))
   }
 
   /** Telegraph: publish when the held weapon's attack will come out. */
@@ -491,7 +530,7 @@ export class BotBrain {
       case 'slam':
         goal = state.time < plan.at ? add(rest, v3(0, 0.6, 0)) : add(rest, v3(0, -0.6, 0.1))
         if (state.time >= plan.at + RELEASE_DELAY_MS.slam) {
-          const lane = target.body.x + randomRange(state, -this.spec.aimError, this.spec.aimError)
+          const lane = this.targetSpot(state, target).x + randomRange(state, -this.spec.aimError, this.spec.aimError)
           events.push(...slam(state, bot.id, lane))
           this.use = null
         }
@@ -652,7 +691,7 @@ export class BotBrain {
     const pick = botPickTarget(state, bot)
     if (pick) events.push(...setTarget(state, bot.id, pick))
     const threats = this.threats(state, bot)
-    this.strafe(state, bot, dtMs, threats)
+    events.push(...this.strafe(state, bot, dtMs, threats))
 
     if (hasStatus(state, bot, 'stun')) {
       this.draw = null

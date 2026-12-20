@@ -28,7 +28,9 @@ const HUMAN_ID = 'sim-human' as Difficulty
 const ATTACKER: DifficultySpec = { ...HUMAN, react: 0, readWindUp: 0, style: { ...HUMAN.style, idleShield: 0 } }
 /** The same player who reads the wind-up: raises a shield on most attacks it sees coming (and places it like HUMAN). */
 const READER: DifficultySpec = { ...HUMAN, readWindUp: 0.8, style: { ...HUMAN.style, idleShield: 0 } }
-const PROXY_SPECS = { human: HUMAN, attacker: ATTACKER, reader: READER } as const
+/** The same player who uses the Nghiêng & né buttons well: side-steps 60% of the shots, 250 ms after they leave the hand. */
+const DODGER: DifficultySpec = { ...HUMAN, dodge: 0.6, dodgeDelayMs: 250 }
+const PROXY_SPECS = { human: HUMAN, attacker: ATTACKER, reader: READER, dodger: DODGER } as const
 type SpecProxy = keyof typeof PROXY_SPECS
 for (const [k, v] of Object.entries(PROXY_SPECS)) (DIFFICULTIES as Record<string, DifficultySpec>)[`sim-${k}`] = v
 
@@ -198,6 +200,22 @@ describe('doodle-duel balance simulation', () => {
     expect(w[2]).toBeGreaterThanOrEqual(0.12)
     expect(w[2]).toBeLessThanOrEqual(0.5)
     expect(w[3]).toBeLessThanOrEqual(0.2)
+  })
+
+  it('Nghiêng & né: side-stepping helps an average player without making any difficulty trivial', () => {
+    const dodger = Object.fromEntries(DIFFICULTY_ORDER.map((d) => [d, run('dodger', { difficulty: d })])) as Record<Difficulty, Summary>
+    if (REPORT)
+      console.log(
+        ['| Mức | Người (không né) | Người biết né | trận (s) |', '|---|---|---|---|']
+          .concat(DIFFICULTY_ORDER.map((d) => `| ${d} | ${pct(vsHuman[d].playerWin)} | ${pct(dodger[d].playerWin)} | ${dodger[d].medianS.toFixed(0)} |`))
+          .join('\n')
+      )
+    // Still a ladder, and the top is still a real fight.
+    for (let i = 1; i < DIFFICULTY_ORDER.length; i++) expect(dodger[DIFFICULTY_ORDER[i]].playerWin).toBeLessThanOrEqual(dodger[DIFFICULTY_ORDER[i - 1]].playerWin)
+    expect(dodger.hard.playerWin).toBeLessThanOrEqual(0.75)
+    expect(dodger.nightmare.playerWin).toBeLessThanOrEqual(0.35)
+    // Dodging is worth it in the middle of the ladder (allowing for sim noise).
+    expect(dodger.normal.playerWin + dodger.hard.playerWin).toBeGreaterThanOrEqual(vsHuman.normal.playerWin + vsHuman.hard.playerWin - 0.05)
   })
 
   it('matches against an average player are neither instant nor endless', () => {

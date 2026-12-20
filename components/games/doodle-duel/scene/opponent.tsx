@@ -10,7 +10,8 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { readabilityFor } from '@/lib/games/doodle-duel/arena-readability'
 import type { ArenaId } from '@/lib/games/doodle-duel/arenas'
-import { getFighter } from '@/lib/games/doodle-duel/engine'
+import { dodgeLean, getFighter } from '@/lib/games/doodle-duel/engine'
+import { opponentLeanZ } from '@/lib/games/doodle-duel/dodge-ui'
 import { GLYPHS } from '@/lib/games/doodle-duel/glyphs'
 import { WIND_UP_POSE, getWindUp, threatTone, windUpProgress } from '@/lib/games/doodle-duel/telegraph'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
@@ -737,7 +738,8 @@ export function Opponent({ rt, arena = 'rooftop', fighterId = OPPONENT_ID }: { r
       const lean = wind && wind.tone === 'attack' ? -0.14 * pull : 0
       const targetRot = alive ? Math.sin(t * 1.3) * 0.04 + lean : -1.35
       body.current.rotation.x += (targetRot - body.current.rotation.x) * 0.08
-      body.current.rotation.z = alive ? Math.sin(t * 0.9) * 0.05 : 0
+      // Nghiêng & né: it tips over the way it is about to step (the lean is the telegraph), then slides.
+      body.current.rotation.z = alive ? Math.sin(t * 0.9) * 0.05 + opponentLeanZ(dodgeLean(f.dodge, state.time)) : 0
     }
     if (f.intent) {
       progressRef.current = (state.time - f.intent.startedAt) / Math.max(1, f.intent.castAt - f.intent.startedAt)

@@ -54,7 +54,7 @@ function Driver({ rt, onTick }: DriverProps) {
     }
     cam.position.set(r.cam.pos.x + sx, r.cam.pos.y + sy, r.cam.pos.z)
     cam.rotation.order = 'YXZ'
-    cam.rotation.set(r.cam.pitch, r.cam.yaw, 0)
+    cam.rotation.set(r.cam.pitch, r.cam.yaw, r.cam.roll ?? 0)
   })
   return null
 }

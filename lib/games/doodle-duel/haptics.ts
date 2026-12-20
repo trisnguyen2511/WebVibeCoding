@@ -29,6 +29,9 @@ export const HAPTICS = {
   blocked: [18, 45, 18],
   perfectBlock: [18, 40, 18, 40, 45],
   perfect: 10,
+  /** Nghiêng & né: a tap as you push off, a double tick when a shot slips by. */
+  dodge: 12,
+  dodged: [12, 40, 12],
   win: [40, 60, 40, 60, 140],
   lose: [220, 110, 320],
   draw: [70, 90, 70],
@@ -62,6 +65,10 @@ export function hapticFor(e: GameEvent, ctx: HapticContext): HapticCue | null {
       return e.fighterId === ctx.me ? { pattern: [...HAPTICS.perfectBlock], priority: HAPTIC_PRIORITY.normal } : null
     case 'cast':
       return e.fighterId === ctx.me && e.perfect ? { pattern: HAPTICS.perfect, priority: HAPTIC_PRIORITY.tick } : null
+    case 'dodge':
+      return e.fighterId === ctx.me ? { pattern: HAPTICS.dodge, priority: HAPTIC_PRIORITY.tick } : null
+    case 'dodged':
+      return e.fighterId === ctx.me ? { pattern: [...HAPTICS.dodged], priority: HAPTIC_PRIORITY.normal } : null
     case 'game-over': {
       const pattern = e.winnerTeam === null ? HAPTICS.draw : e.winnerTeam === ctx.myTeam ? HAPTICS.win : HAPTICS.lose
       return { pattern: [...pattern], priority: HAPTIC_PRIORITY.result }
