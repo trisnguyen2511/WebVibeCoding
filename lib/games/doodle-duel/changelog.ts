@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 95,
+    date: '2026-12-20',
+    title: '✋ Tự chỉnh cỡ bàn tay — mặc định nhỏ gọn hơn',
+    emoji: '✋',
+    items: [
+      'Cài đặt → Điều khiển → "✋ Cỡ bàn tay": kéo từ 60% đến 120%. Mặc định giờ là 80% — tay nhỏ hơn, sân đấu thoáng hơn.',
+      'Chỉnh ngay trong trận ở menu ⏸ — đổi là thấy liền, không cần vào lại.',
+      'Khi vẽ, đầu ngón trỏ vẫn nằm đúng dưới nét ở mọi cỡ tay; món đồ đang cầm cũng to nhỏ theo tay.',
+    ],
+  },
+  {
     version: 94,
     date: '2026-12-20',
     title: '📱 Xoay nhìn quanh mượt, hết rung + HUD gọn mọi màn hình',
