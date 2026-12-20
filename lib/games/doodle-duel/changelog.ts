@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 98,
+    date: '2026-12-20',
+    title: '🛡️ Khiên đáng dùng: Đỡ Hoàn Hảo',
+    emoji: '🛡️',
+    items: [
+      'Đỡ Hoàn Hảo: giơ khiên ngay trước khi đòn tới (trong 0,8 giây) thì không mất lượt khiên, bùa hồi ngay và đòn bay bị bật lại mạnh ×1,5 — có chữ vàng "ĐỠ HOÀN HẢO! ✨", tiếng chuông và rung riêng.',
+      'Khiên to hơn ~40% (Khiên Sao, Chảo, Ô…) nên chặn được cả đòn ném hơi lệch.',
+      'Đọc thế đối thủ rồi giơ khiên giờ thắng nhiều hơn hẳn ở Khó (40% so với 28% chỉ lao vào đánh); giơ khiên quá sớm thì lợi ít hơn.',
+      'Bot cũng biết nhìn bạn vung tay rồi giơ khiên đúng lúc (Khó/Ác Mộng hay làm hơn), và không còn giơ khiên vô ích khi không kịp.',
+    ],
+  },
+  {
     version: 97,
     date: '2026-12-20',
     title: '🔄 Chơi màn ngang — sân đấu rộng, đẹp hơn',

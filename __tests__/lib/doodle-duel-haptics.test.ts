@@ -20,6 +20,14 @@ const pos = { x: 0, y: 1, z: -2 }
 const hit = (targetId: string, ownerId: string, damage: number): GameEvent => ({ type: 'hit', targetId, ownerId, weaponId: 'fireball', damage, status: null, pos })
 
 describe('doodle-duel haptics — event → pattern', () => {
+  it('my perfect block buzzes longer than a plain block; an opponent\'s is silent', () => {
+    const pb = (fighterId: string): GameEvent => ({ type: 'perfect-block', fighterId, weaponId: 'fireball', shieldWeaponId: 'star-shield', pos })
+    const mine = hapticFor(pb('me'), ctx)
+    expect(mine?.pattern).toEqual(HAPTICS.perfectBlock)
+    expect(patternLength(HAPTICS.perfectBlock)).toBeGreaterThan(patternLength(HAPTICS.blocked))
+    expect(hapticFor(pb('opp'), ctx)).toBeNull()
+  })
+
   it('getting hit buzzes harder for bigger damage', () => {
     const light = hapticFor(hit('me', 'opp', 4), ctx)
     const medium = hapticFor(hit('me', 'opp', HURT_MEDIUM_DAMAGE), ctx)
