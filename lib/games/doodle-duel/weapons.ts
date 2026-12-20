@@ -216,43 +216,43 @@ export const WEAPONS: Weapon[] = [
   {
     id: 'star-shield', name: 'Khiên Sao', emoji: '🛡️', glyph: 'triangle', category: 'defense', use: 'shield', weight: 9,
     howTo: 'Đưa khiên ra đúng chỗ đòn đang bay tới. Hạ thấp để đỡ sóng đất',
-    shield: { durationMs: 7000, radius: 0.17, charges: 3 },
+    shield: { durationMs: 7000, radius: 0.24, charges: 3 },
   },
   {
     id: 'frying-pan', name: 'Chảo Gang', emoji: '🍳', glyph: 'v', category: 'defense', use: 'shield', weight: 7,
     howTo: 'Vung chảo đúng lúc đòn tới để đánh bật lại!',
-    shield: { durationMs: 6000, radius: 0.13, charges: 2, reflect: true },
+    shield: { durationMs: 6000, radius: 0.18, charges: 2, reflect: true },
   },
   {
     id: 'magic-mirror', name: 'Gương Thần', emoji: '🪞', glyph: 'infinity', category: 'defense', use: 'shield', weight: 5,
     howTo: 'Gương nhỏ — đòn bay trúng gương là tự dội ngược lại, 1 lần',
-    shield: { durationMs: 5000, radius: 0.12, charges: 1, autoReflect: true },
+    shield: { durationMs: 5000, radius: 0.17, charges: 1, autoReflect: true },
   },
   {
     id: 'umbrella', name: 'Ô Dù', emoji: '☂️', glyph: 'caret', category: 'defense', use: 'shield', weight: 7,
     howTo: 'Ô to — che được nhiều, nhưng chỉ 2 lần',
-    shield: { durationMs: 6000, radius: 0.24, charges: 2 },
+    shield: { durationMs: 6000, radius: 0.34, charges: 2 },
   },
   {
     id: 'magnet', name: 'Nam Châm', emoji: '🧲', glyph: 'heart', category: 'defense', use: 'shield', weight: 5,
     howTo: 'Hút dính đồ bị ném tới — món đó nằm luôn trong tay bạn, ném trả!',
-    shield: { durationMs: 6000, radius: 0.16, charges: 1, catch: true },
+    shield: { durationMs: 6000, radius: 0.22, charges: 1, catch: true },
   },
 
   {
     id: 'palm-fan', name: 'Quạt Mo', emoji: '🍃', glyph: 's', category: 'defense', use: 'shield', weight: 6,
     howTo: 'Quạt to chặn cả sóng đất ở mọi độ cao. Phẩy quạt đúng lúc đòn tới thì không mất lượt đỡ',
-    shield: { durationMs: 5000, radius: 0.2, charges: 2, sweep: true },
+    shield: { durationMs: 5000, radius: 0.28, charges: 2, sweep: true },
   },
   {
     id: 'ice-wall', name: 'Tường Băng', emoji: '🧊', glyph: 'caret', category: 'defense', use: 'shield', weight: 5,
     howTo: 'Tấm băng to nhưng chỉ đỡ 1 đòn — ai đánh vào là bị lạnh cóng 4 giây',
-    shield: { durationMs: 4500, radius: 0.25, charges: 1, chillOnBlock: 4000 },
+    shield: { durationMs: 4500, radius: 0.35, charges: 1, chillOnBlock: 4000 },
   },
   {
     id: 'banh-chung', name: 'Bánh Chưng', emoji: '🟩', glyph: 'w', category: 'defense', use: 'shield', weight: 5,
     howTo: 'Khiên vuông to, đỡ 2 đòn — mỗi lần đỡ được cắn một miếng, hồi 5 máu',
-    shield: { durationMs: 5500, radius: 0.22, charges: 2, healOnBlock: 5 },
+    shield: { durationMs: 5500, radius: 0.31, charges: 2, healOnBlock: 5 },
   },
 
   // ── Support ───────────────────────────────────────────────
@@ -347,7 +347,7 @@ export const FUSIONS: FusionWeapon[] = [
     id: 'magnet-pan', name: 'Chảo Nam Châm', emoji: '🥘', glyph: 'v', category: 'defense', use: 'shield', weight: 0,
     fusion: ['frying-pan', 'magnet'],
     howTo: 'Chảo + Nam Châm: hút dính đồ ném tới, vung đúng lúc để phản các đòn khác',
-    shield: { durationMs: 7000, radius: 0.16, charges: 2, reflect: true, catch: true },
+    shield: { durationMs: 7000, radius: 0.22, charges: 2, reflect: true, catch: true },
   },
   {
     id: 'hotpot-deluxe', name: 'Lẩu Phở Thập Cẩm', emoji: '🍲', glyph: 'spiral', category: 'support', use: 'eat', weight: 0,

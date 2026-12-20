@@ -247,6 +247,7 @@ export type UiCue =
   | 'hurt'
   | 'block'
   | 'reflect'
+  | 'perfectBlock'
   | 'heal'
   | 'hazard'
   | 'countdownTick'
@@ -261,7 +262,7 @@ export type UiCue =
   | 'whoosh'
 
 /** Pitched, musical cues: played without random pitch jitter so they stay in tune. */
-export const TUNED_CUES: readonly UiCue[] = ['heal', 'countdownTick', 'countdownGo', 'win', 'lose', 'draw', 'gift']
+export const TUNED_CUES: readonly UiCue[] = ['perfectBlock', 'heal', 'countdownTick', 'countdownGo', 'win', 'lose', 'draw', 'gift']
 
 // Note names used by the fanfares (Hz).
 const G4 = 392
@@ -299,6 +300,13 @@ export const UI_CUES: Record<UiCue, Sound> = {
   block: join(n('square', 1200, 0.12, 0.1, { to: 900 }), n('triangle', 1800, 0.22, 0.08, { to: 1500, at: 0.03 }), n('sine', 2700, 0.4, 0.04, { at: 0.03 })),
   // Bounced back: two rising pings.
   reflect: join(n('square', 600, 0.12, 0.1, { to: 1400 }), n('square', 1400, 0.15, 0.08, { to: 2200, at: 0.08 }), n('triangle', 2800, 0.25, 0.05, { at: 0.13 })),
+  // Đỡ hoàn hảo: a crisp shield ping, then a bright rising bell chord (tuned, reads as a reward).
+  perfectBlock: join(
+    n('square', 1500, 0.08, 0.08, { to: 1100 }),
+    n('sine', G5, 0.3, 0.12, { at: 0.04 }),
+    n('sine', C6, 0.34, 0.12, { at: 0.1 }),
+    n('triangle', C6 * 2, 0.4, 0.05, { at: 0.16 })
+  ),
   // Healing: a warm major arpeggio with a sparkle on top.
   heal: join(
     n('sine', C5, 0.32, 0.14),

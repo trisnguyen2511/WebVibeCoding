@@ -526,6 +526,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const airRef = useRef<{ pen: AirPenFrame | null; tip: { x: number; y: number } | null }>({ pen: null, tip: null })
   const inkSourceRef = useRef<'air' | 'touch'>('touch')
   const slowUntilRef = useRef(0)
+  /** When the last 'perfect-block' event was shown (its paired blocked/reflected skip their caption). */
+  const perfectBlockAtRef = useRef(-1)
   const touchRef = useRef<TouchState>({ x: 0, y: 0, down: false, seen: false, lastAt: -1e9 })
   const touchQueueRef = useRef<{ t: number; x: number; y: number; down: boolean; start?: boolean }[]>([])
   const gestureRef = useRef<{ down: boolean; weapon: boolean }>({ down: false, weapon: false })
@@ -1293,8 +1295,19 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             } else if (e.damage >= 12) say('hurt', 0.35)
           }
           break
+        case 'perfect-block':
+          // Fires just before its 'blocked' / 'reflected': those skip their own caption this frame.
+          perfectBlockAtRef.current = now
+          sfx.perfectBlock()
+          spawnBurst(rt, e.pos, '#FDE047', now, { count: 28, speed: 1.2, ring: true })
+          if (e.fighterId === ME) {
+            floatAt('ĐỠ HOÀN HẢO! ✨', add(e.pos, v3(0, 0.12, 0)), '#FDE047', 34, true)
+            pushToast('✨ Đỡ hoàn hảo — không mất lượt khiên, bùa hồi ngay, đòn bật lại ×1,5', 'good', 'perfect-block')
+          } else floatAt('Đỡ hoàn hảo!', add(e.pos, v3(0, 0.3, 0)), '#FAFAFA', 24)
+          break
         case 'blocked':
           playWeapon(e.shieldWeaponId, 'impact', e.targetId === ME ? {} : { vol: 0.6 })
+          if (perfectBlockAtRef.current === now) break
           if (e.targetId === ME) spawnBurst(rt, e.pos, '#C4B5FD', now, { count: 16, speed: 0.8, ring: true })
           else spawnImpact(rt, e.pos, weaponFx(e.shieldWeaponId).fx, now)
           if (e.targetId === ME) {
@@ -1309,7 +1322,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           sfx.reflect()
           slowUntilRef.current = now + 200
           spawnBurst(rt, e.pos, '#FDBA74', now, { count: 22, speed: 1.6, ring: true })
-          floatAt(e.targetId === ME ? 'PHẢN ĐÒN! 🍳' : 'Bị phản đòn!', add(e.pos, v3(0, 0.1, 0)), '#FDE047', 32)
+          if (perfectBlockAtRef.current !== now) floatAt(e.targetId === ME ? 'PHẢN ĐÒN! 🍳' : 'Bị phản đòn!', add(e.pos, v3(0, 0.1, 0)), '#FDE047', 32)
           break
         case 'intercept':
           playSound(UI_SOUNDS.intercept)

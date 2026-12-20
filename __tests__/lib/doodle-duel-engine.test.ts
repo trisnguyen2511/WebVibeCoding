@@ -53,6 +53,11 @@ function run(s: GameState, ms: number, each?: () => void): GameEvent[] {
   return out
 }
 
+/** The shield in f's hand went up long ago: blocks with it are plain, not perfect. */
+function age(f: { held: { since: number } | null }) {
+  if (f.held) f.held.since -= DUEL_CONFIG.shield.perfectWindowMs + 1
+}
+
 const fighter = (s: GameState, id: string) => {
   const f = getFighter(s, id)
   if (!f) throw new Error('no fighter')
@@ -140,6 +145,7 @@ describe('doodle-duel engine: 3D physics', () => {
       give(s, 'b', 'star-shield')
       const p = fighter(s, 'p')
       const b = fighter(s, 'b')
+      age(b)
       const shieldZ = b.body.z + 0.55
       const v = aimVelocity(p.hand, b.body, 26, 0)
       // Where the dart crosses the shield plane:
@@ -164,6 +170,7 @@ describe('doodle-duel engine: 3D physics', () => {
     give(s, 'p', 'star-shield')
     const p = fighter(s, 'p')
     const b = fighter(s, 'b')
+    age(p)
     const spec = getWeapon('durian').projectile
     if (!spec) throw new Error()
     const v = aimVelocity(b.hand, p.body, spec.speed, spec.gravity)
@@ -189,6 +196,7 @@ describe('doodle-duel engine: 3D physics', () => {
       give(s, 'p', 'frying-pan')
       const p = fighter(s, 'p')
       const b = fighter(s, 'b')
+      age(p)
       const v = aimVelocity(b.hand, p.body, 26, 0)
       const panZ = p.body.z - 0.5
       const t = (panZ - b.hand.z) / v.z

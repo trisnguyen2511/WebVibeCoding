@@ -1,3 +1,4 @@
+import { DUEL_CONFIG } from '@/lib/games/doodle-duel/config'
 import { COUNTDOWN_MS, GameEvent, GameState, aimVelocity, castSpell, createGame, getFighter, hasStatus, setHand, slam, step, throwHeld } from '@/lib/games/doodle-duel/engine'
 import { add, v3 } from '@/lib/games/doodle-duel/vec'
 import { WEAPONS, getWeapon } from '@/lib/games/doodle-duel/weapons'
@@ -39,6 +40,7 @@ function throwAt(s: GameState, weaponId: string, at: ReturnType<typeof v3>) {
 function raiseFan(s: GameState) {
   give(s, 'b', 'palm-fan')
   const b = f(s, 'b')
+  b.held!.since -= DUEL_CONFIG.shield.perfectWindowMs + 1 // raised long ago: a plain block, not a perfect one
   const at = v3(b.body.x, b.body.y, b.body.z + b.forwardZ * 0.55)
   setHand(s, 'b', at, v3())
   return at

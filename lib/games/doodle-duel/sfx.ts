@@ -205,6 +205,9 @@ export const sfx = {
   reflect() {
     playCue('reflect')
   },
+  perfectBlock() {
+    playCue('perfectBlock')
+  },
   heal() {
     playCue('heal')
   },

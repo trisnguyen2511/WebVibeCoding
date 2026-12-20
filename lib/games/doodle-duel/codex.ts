@@ -359,7 +359,7 @@ export function counteredBy(w: Weapon): CodexCounter[] {
     if (p.split) {
       add(
         'Khiên to che được nhiều tia',
-        CARDS.filter((x) => (x.shield?.radius ?? 0) >= 0.22)
+        CARDS.filter((x) => (x.shield?.radius ?? 0) >= 0.3)
           .sort((a, b) => (b.shield?.radius ?? 0) - (a.shield?.radius ?? 0))
           .map((x) => x.id),
       )

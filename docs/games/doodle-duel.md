@@ -83,6 +83,12 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Before → after (100 seeds, human win %): Dễ 91 → 89, Thường 60 → 63, Khó 12 → 30, Ác Mộng 0 → 1. Changes: Khó think 1.7–2.6 → 2.1–3.0 s, misdraw 0.07 → 0.1, strafe 1.6 → 1.3, HP 115 → 105; Ác Mộng think 1.0–1.6 → 1.4–2.1 s, strafe 2.2 → 1.8, HP 135 → 125; Dễ HP 90 → 100 (longer matches); Bom Mắm Tôm 8 → 11 dmg (was 0.40× attack median).
 - Open: Ác Mộng stays ~0–8 % for the proxy unless it is paced like Khó; matches vs the proxy are 32–52 s (goal 60–120); bots block ~0.1 attacks per match (they draw a shield only after a shot is already flying).
 
+## Đỡ hoàn hảo — reading the wind-up pays (Dec 2026)
+- Engine: a block within `DUEL_CONFIG.shield.perfectWindowMs` (800 ms) of the shield appearing is perfect → no charge used, drawing cooldown ends, a flying attack goes back ×`perfectReflectDamage` (1.5). Event `perfect-block` (UI can show "Đỡ hoàn hảo!").
+- Shield hitbox radii ×1.4 (star 0.24, pan 0.18, mirror 0.17, umbrella 0.34, magnet 0.22, fan 0.28, ice wall 0.35, bánh chưng 0.31, magnet-pan 0.22); codex "big shield" threshold 0.22 → 0.3.
+- Bots: `readWindUp` 0.1 / 0.25 / 0.4 / 0.5 — answer the enemy's attack glyph / wind-up with a shield timed to come up just before it lands; reactive shields only when they can be up in time; a held shield always tracks the shot and guards the attack line.
+- Sim (200 seeds, reader vs attack-only stand-in): Thường 63 % vs 63 %, Khó 40 % vs 28 % (before: 19 % vs 67 %, 9 % vs 35 %). Bots block 0.1–0.9 attacks/match (was ~0.1). Shield uptime ≤ 10 %, no draws, matches 33–63 s.
+
 ## Sân Trường arena (v33)
 - Arena `school`: floor `court` (wide concrete), `School` props — `SchoolBuilding` (2 floors, instanced windows, canvas sign, roof prism) 9 m behind the back edge, 2 `PhuongTree` (instanced blossom clumps), red petal `Snowfall`, `SchoolDrum`, `Chalkboard` (canvas glyph doodles), stone benches. Music `school`: C major pentatonic, 124 bpm, square lead.
 

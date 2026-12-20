@@ -27,6 +27,7 @@ export const HAPTICS = {
   hurtHeavy: [90, 40, 170],
   landed: 14,
   blocked: [18, 45, 18],
+  perfectBlock: [18, 40, 18, 40, 45],
   perfect: 10,
   win: [40, 60, 40, 60, 140],
   lose: [220, 110, 320],
@@ -56,6 +57,9 @@ export function hapticFor(e: GameEvent, ctx: HapticContext): HapticCue | null {
       return null
     case 'blocked':
       return e.targetId === ctx.me ? { pattern: [...HAPTICS.blocked], priority: HAPTIC_PRIORITY.normal } : null
+    case 'perfect-block':
+      // Stronger than a plain block, so the well-timed shield is felt as well as seen.
+      return e.fighterId === ctx.me ? { pattern: [...HAPTICS.perfectBlock], priority: HAPTIC_PRIORITY.normal } : null
     case 'cast':
       return e.fighterId === ctx.me && e.perfect ? { pattern: HAPTICS.perfect, priority: HAPTIC_PRIORITY.tick } : null
     case 'game-over': {
