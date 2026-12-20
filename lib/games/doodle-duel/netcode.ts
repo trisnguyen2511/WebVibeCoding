@@ -216,6 +216,9 @@ export function applyNetAction(state: GameState, id: string, x: NetAction): Game
       else if (f.intent?.weaponId !== x.weaponId) setIntent(state, id, { weaponId: x.weaponId, startedAt: state.time, castAt: state.time + REMOTE_INTENT_MS })
       return []
     }
+    default:
+      // A newer peer may send actions this build doesn't know: ignore them instead of crashing.
+      return []
   }
 }
 

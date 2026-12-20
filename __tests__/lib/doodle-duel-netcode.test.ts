@@ -54,6 +54,12 @@ describe('doodle-duel multiplayer: symmetric arena', () => {
 })
 
 describe('doodle-duel multiplayer: guest actions reach the host', () => {
+  it('an action from a newer build that this one does not know is ignored, not a crash', () => {
+    const host = pvp()
+    const unknown = JSON.parse('{"a":"some-future-action","x":1}') as Parameters<typeof applyNetAction>[2]
+    expect(applyNetAction(host, NET_OPP, unknown)).toEqual([])
+  })
+
   it('a fireball the guest aims at the host (in their own view) hits the host', () => {
     const host = pvp()
     const guestId = NET_OPP
