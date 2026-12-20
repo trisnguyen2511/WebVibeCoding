@@ -5,7 +5,7 @@ import { DIFFICULTIES } from '@/lib/games/doodle-duel/bot'
 import { MatchRecord, QuestState, historyStats, isQuestDone, questText, questsForDay } from '@/lib/games/doodle-duel/quests'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
 import { fraction, itemState } from '@/lib/games/doodle-duel/panel-ui'
-import { FOCUS, PANEL, PanelHeader, Pill, ProgressBar, ROW, StateDot, Stars, TEXT_2, TEXT_3 } from './ui'
+import { FOCUS, PANEL, PanelHeader, Pill, ProgressBar, ROW, Stars, StateDot, TAP, TEXT_2, TEXT_3 } from './ui'
 
 const MODE_LABEL: Record<MatchMode, string> = {
   easy: `${DIFFICULTIES.easy.avatar} ${DIFFICULTIES.easy.label}`,
@@ -105,7 +105,7 @@ export function QuestBoard({ state }: { state: QuestState }) {
         <div className="mt-2.5 border-t border-border pt-1">
           <button
             onClick={() => setShowHistory((v) => !v)}
-            className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl text-left ${FOCUS}`}
+            className={`flex min-h-[44px] w-full items-center justify-between gap-2 rounded-xl text-left ${FOCUS} ${TAP}`}
             aria-expanded={showHistory}
             aria-controls="dd-quest-history"
           >

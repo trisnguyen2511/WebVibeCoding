@@ -1,7 +1,7 @@
 'use client'
 import { DIFFICULTIES } from '@/lib/games/doodle-duel/bot'
 import { DailyChallenge, DailyRecord, MUTATOR_BY_ID } from '@/lib/games/doodle-duel/daily'
-import { FOCUS, Pill, ROW, TEXT_2, TEXT_3 } from './ui'
+import { FOCUS, Pill, ROW, TAP, TEXT_2, TEXT_3 } from './ui'
 
 interface Props {
   challenge: DailyChallenge
@@ -18,7 +18,7 @@ export function DailyCard({ challenge, record, streak, active, onSelect }: Props
     <button
       onClick={onSelect}
       aria-pressed={active}
-      className={`mt-2 w-full rounded-2xl border p-3.5 text-left transition-all ${FOCUS} ${
+      className={`mt-2 w-full rounded-2xl border p-3.5 text-left transition-all ${FOCUS} ${TAP} ${
         active ? 'border-accent bg-accent/15 shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border bg-surface hover:border-accent/40'
       }`}
     >

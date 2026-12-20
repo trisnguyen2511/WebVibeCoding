@@ -26,7 +26,8 @@ import { CollapseHeader } from './lobby-nav'
 import { GlyphPreview } from './glyph-preview'
 import { WeaponSoundButton } from './weapon-sound-button'
 import { PRACTICE_DECK_MAX } from './practice-deck'
-import { FOCUS, ProgressBar, TEXT_2, TEXT_3 } from './ui'
+import { BACKDROP_IN, FOCUS, ProgressBar, SHEET_IN, TAP, TEXT_2, TEXT_3 } from './ui'
+import { UI_SFX_AREA, useSheetSfx } from './use-ui-sfx'
 
 interface CodexProps {
   /** Section anchor for the lobby jump bar. */
@@ -102,7 +103,7 @@ export function Codex({ id, className, open, onToggle, usage, sound, practiceDec
                 type="button"
                 onClick={() => setQuery('')}
                 aria-label="Xoá tìm kiếm"
-                className={`absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-xl text-muted hover:text-fg ${FOCUS}`}
+                className={`absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-xl text-muted hover:text-fg ${FOCUS} ${TAP}`}
               >
                 ✕
               </button>
@@ -125,7 +126,7 @@ export function Codex({ id, className, open, onToggle, usage, sound, practiceDec
                   aria-checked={on}
                   aria-label={`${f.label} (${counts[f.id]} món)`}
                   onClick={() => setFilter(f.id)}
-                  className={`flex min-h-[44px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition ${FOCUS} ${
+                  className={`flex min-h-[44px] shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-xs font-semibold transition ${FOCUS} ${TAP} ${
                     on ? 'border-accent bg-accent/20 text-fg' : `border-border bg-surface ${TEXT_2} hover:border-accent/40`
                   }`}
                 >
@@ -146,7 +147,7 @@ export function Codex({ id, className, open, onToggle, usage, sound, practiceDec
               type="button"
               aria-pressed={unusedOnly}
               onClick={() => setUnusedOnly((v) => !v)}
-              className={`flex min-h-[44px] items-center gap-1.5 rounded-full px-2 text-[11px] font-semibold transition ${FOCUS} ${unusedOnly ? 'text-accent-soft' : TEXT_2}`}
+              className={`flex min-h-[44px] items-center gap-1.5 rounded-full px-2 text-[11px] font-semibold transition ${FOCUS} ${TAP} ${unusedOnly ? 'text-accent-soft' : TEXT_2}`}
             >
               <span
                 aria-hidden
@@ -168,7 +169,7 @@ export function Codex({ id, className, open, onToggle, usage, sound, practiceDec
                   setFilter('all')
                   setUnusedOnly(false)
                 }}
-                className={`mt-2 min-h-[44px] rounded-xl border border-border px-4 text-xs font-semibold text-accent-soft hover:border-accent/40 ${FOCUS}`}
+                className={`mt-2 min-h-[44px] rounded-xl border border-border px-4 text-xs font-semibold text-accent-soft hover:border-accent/40 ${FOCUS} ${TAP}`}
               >
                 Xem cả kho
               </button>
@@ -213,7 +214,7 @@ function CodexTile({ entry, inDeck, onOpen }: { entry: CodexEntry; inDeck: boole
       aria-label={label}
       aria-haspopup="dialog"
       data-codex-item={w.id}
-      className={`relative flex h-full min-h-[118px] w-full flex-col items-center rounded-xl border px-1 pb-1.5 pt-2 text-center transition active:scale-[0.97] motion-reduce:active:scale-100 ${FOCUS} ${
+      className={`relative flex h-full min-h-[118px] w-full flex-col items-center rounded-xl border px-1 pb-1.5 pt-2 text-center transition active:scale-[0.97] motion-reduce:active:scale-100 ${FOCUS} ${TAP} ${
         locked
           ? 'border-dashed border-border bg-transparent'
           : used
@@ -277,6 +278,7 @@ function CodexSheet({
   const panelRef = useRef<HTMLDivElement>(null)
   const closeRef = useRef(onClose)
   closeRef.current = onClose
+  useSheetSfx()
   const { weapon: w, used, locked, fusion } = entry
   const [note, setNote] = useState<string | null>(null)
 
@@ -344,14 +346,14 @@ function CodexSheet({
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center">
-      <button type="button" aria-label="Đóng chi tiết" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" />
+    <div {...UI_SFX_AREA} className="fixed inset-0 z-50 flex items-end justify-center">
+      <button type="button" aria-label="Đóng chi tiết" tabIndex={-1} onClick={onClose} className={`absolute inset-0 bg-black/60 backdrop-blur-[2px] ${BACKDROP_IN}`} />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="dd-codex-title"
-        className="relative max-h-[88dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl border border-b-0 border-border bg-surface px-4 pt-2 shadow-[0_-10px_40px_rgba(0,0,0,0.45)]"
+        className={`relative max-h-[88dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-t-3xl border border-b-0 border-border bg-surface px-4 pt-2 shadow-[0_-10px_40px_rgba(0,0,0,0.45)] ${SHEET_IN}`}
         style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
       >
         <div aria-hidden className="mx-auto mb-2 h-1 w-10 rounded-full bg-border" />
@@ -377,7 +379,7 @@ function CodexSheet({
             onClick={onClose}
             aria-label="Đóng"
             data-autofocus
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border text-muted transition hover:text-fg ${FOCUS}`}
+            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-border text-muted transition hover:text-fg ${FOCUS} ${TAP}`}
           >
             ✕
           </button>
@@ -396,7 +398,7 @@ function CodexSheet({
               <button
                 type="button"
                 onClick={() => onTrain(glyph)}
-                className={`inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-border px-3 text-[11px] font-semibold text-accent-soft transition hover:border-accent/40 ${FOCUS}`}
+                className={`inline-flex min-h-[44px] items-center gap-1 rounded-lg border border-border px-3 text-[11px] font-semibold text-accent-soft transition hover:border-accent/40 ${FOCUS} ${TAP}`}
               >
                 ✏️ Luyện hình này
               </button>
@@ -521,7 +523,7 @@ function CodexSheet({
             type="button"
             onClick={practice}
             disabled={deckFull}
-            className={`min-h-[48px] w-full rounded-2xl font-display text-sm font-bold transition active:scale-[0.98] motion-reduce:active:scale-100 ${FOCUS} ${
+            className={`min-h-[48px] w-full rounded-2xl font-display text-sm font-bold transition active:scale-[0.98] motion-reduce:active:scale-100 ${FOCUS} ${TAP} ${
               deckFull
                 ? 'cursor-not-allowed border border-dashed border-border text-muted'
                 : inDeck && !fusion
@@ -570,7 +572,7 @@ function ItemChip({ id, onOpen, hidden = false }: { id: string; onOpen: (id: str
       type="button"
       onClick={() => onOpen(id)}
       aria-label={hidden ? 'Hợp thể chưa mở — xem công thức' : `Xem ${w.name}`}
-      className={`inline-flex min-h-[44px] items-center gap-1 rounded-full border border-border bg-background/60 px-2.5 text-[11px] font-semibold text-fg transition hover:border-accent/40 ${FOCUS}`}
+      className={`inline-flex min-h-[44px] items-center gap-1 rounded-full border border-border bg-background/60 px-2.5 text-[11px] font-semibold text-fg transition hover:border-accent/40 ${FOCUS} ${TAP}`}
     >
       <span aria-hidden>{hidden ? '❓' : w.emoji}</span>
       {hidden ? '???' : w.name}

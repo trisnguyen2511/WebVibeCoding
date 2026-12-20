@@ -6,7 +6,8 @@ import type { MatchRecord } from '@/lib/games/doodle-duel/quests'
 import type { RankState } from '@/lib/games/doodle-duel/rank'
 import { PlayerStats, buildStats, pct } from '@/lib/games/doodle-duel/stats'
 import { GlyphPreview } from './glyph-preview'
-import { FOCUS, ProgressBar, ROW, TEXT_2, TEXT_3 } from './ui'
+import { BACKDROP_IN, FOCUS, ProgressBar, ROW, SHEET_IN, TAP, TEXT_2, TEXT_3 } from './ui'
+import { UI_SFX_AREA, useSheetSfx } from './use-ui-sfx'
 
 const num = (n: number) => n.toLocaleString('vi-VN')
 
@@ -189,6 +190,7 @@ export function StatsPanel({ profile, rank, history, onClose }: { profile: Profi
   const closeBtn = useRef<HTMLButtonElement>(null)
   const closeRef = useRef(onClose)
   closeRef.current = onClose
+  useSheetSfx()
 
   // Lock the page behind, focus the close button, close on Escape, keep Tab inside.
   useEffect(() => {
@@ -225,14 +227,14 @@ export function StatsPanel({ profile, rank, history, onClose }: { profile: Profi
   }, [])
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center">
-      <button type="button" aria-label="Đóng thống kê" tabIndex={-1} onClick={onClose} className="absolute inset-0 bg-black/60 backdrop-blur-[2px]" />
+    <div {...UI_SFX_AREA} className="fixed inset-0 z-50 flex items-end justify-center">
+      <button type="button" aria-label="Đóng thống kê" tabIndex={-1} onClick={onClose} className={`absolute inset-0 bg-black/60 backdrop-blur-[2px] ${BACKDROP_IN}`} />
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="dd-stats-title"
-        className="relative max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-b-0 border-border bg-surface px-4 pt-2 shadow-[0_-10px_40px_rgba(0,0,0,0.45)]"
+        className={`relative max-h-[88dvh] w-full max-w-lg overflow-y-auto rounded-t-3xl border border-b-0 border-border bg-surface px-4 pt-2 shadow-[0_-10px_40px_rgba(0,0,0,0.45)] ${SHEET_IN}`}
         style={{ paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}
       >
         <div aria-hidden className="mx-auto mb-2 h-1 w-10 rounded-full bg-border" />
@@ -245,7 +247,7 @@ export function StatsPanel({ profile, rank, history, onClose }: { profile: Profi
             type="button"
             onClick={onClose}
             aria-label="Đóng"
-            className={`flex h-11 w-11 items-center justify-center rounded-full border border-border text-fg/70 transition hover:text-fg ${FOCUS}`}
+            className={`flex h-11 w-11 items-center justify-center rounded-full border border-border text-fg/70 transition hover:text-fg ${FOCUS} ${TAP}`}
           >
             ✕
           </button>
@@ -271,7 +273,7 @@ export function StatsPanel({ profile, rank, history, onClose }: { profile: Profi
           </>
         )}
 
-        <button type="button" onClick={onClose} className={`mt-4 min-h-[48px] w-full rounded-2xl bg-accent py-2.5 text-sm font-bold text-white ${FOCUS}`}>
+        <button type="button" onClick={onClose} className={`mt-4 min-h-[48px] w-full rounded-2xl bg-accent py-2.5 text-sm font-bold text-white ${FOCUS} ${TAP}`}>
           {s.empty ? 'Đi đánh thôi' : 'Xong'}
         </button>
       </div>

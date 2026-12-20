@@ -45,6 +45,14 @@ const config: Config = {
           '40%': { opacity: '1', transform: 'scale(1.2) rotate(4deg)' },
           '100%': { opacity: '1', transform: 'scale(1) rotate(0deg)' },
         },
+        'sheet-up': {
+          '0%': { opacity: '0', transform: 'translateY(24px)' },
+          '100%': { opacity: '1', transform: 'translateY(0)' },
+        },
+        'fade-in': {
+          '0%': { opacity: '0' },
+          '100%': { opacity: '1' },
+        },
         'typing-dot': {
           '0%, 60%, 100%': { transform: 'translateY(0)', opacity: '0.4' },
           '30%': { transform: 'translateY(-3px)', opacity: '1' },
@@ -56,6 +64,8 @@ const config: Config = {
         'panel-in': 'panel-in 0.16s ease-out',
         'gesture-burst': 'gesture-burst 0.45s cubic-bezier(0.34, 1.56, 0.64, 1)',
         'typing-dot': 'typing-dot 1.2s ease-in-out infinite',
+        'sheet-up': 'sheet-up 0.26s cubic-bezier(0.16, 1, 0.3, 1)',
+        'fade-in': 'fade-in 0.2s ease-out',
       },
     },
   },
