@@ -6,10 +6,13 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { flyingShadow, readabilityFor } from '@/lib/games/doodle-duel/arena-readability'
+import type { ArenaId } from '@/lib/games/doodle-duel/arenas'
 import { predictCrossing } from '@/lib/games/doodle-duel/bot'
 import { DUEL_CONFIG } from '@/lib/games/doodle-duel/config'
 import { activeShield, enemyOf, getFighter } from '@/lib/games/doodle-duel/engine'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
+import { softDotTexture } from './readability'
 import { PLAYER_ID, Runtime } from './runtime'
 import { HornetSwarm, LuckyCat, MoonRabbit, PaperDragon, Santa, WEAPON_COLOR, WeaponModel } from './weapon-models'
 
@@ -34,8 +37,22 @@ function useIds<T extends { id: number }>(rt: React.MutableRefObject<Runtime>, p
   return ids
 }
 
-function ProjectileView({ rt, id }: { rt: React.MutableRefObject<Runtime>; id: number }) {
+interface ProjectileLook {
+  /** Dark halo opacity behind a projectile (reads on bright skies). */
+  halo: number
+  /** Glow brightness multiplier (reads on dark, busy backdrops). */
+  glow: number
+  /** Dark shadow dot (light floors) or a cast glow in the weapon colour (dark floors). */
+  groundDot: 'shadow' | 'glow'
+}
+
+function ProjectileView({ rt, id, look }: { rt: React.MutableRefObject<Runtime>; id: number; look: ProjectileLook }) {
   const group = useRef<THREE.Group>(null)
+  const glow = useRef<THREE.Sprite>(null)
+  const halo = useRef<THREE.Sprite>(null)
+  const ground = useRef<THREE.Mesh>(null)
+  const groundMat = useRef<THREE.MeshBasicMaterial>(null)
+  const dotTex = useMemo(() => softDotTexture(), [])
   const spin = useRef<THREE.Group>(null)
   const trail = useRef<THREE.InstancedMesh>(null)
   const history = useRef<THREE.Vector3[]>([])
@@ -44,7 +61,11 @@ function ProjectileView({ rt, id }: { rt: React.MutableRefObject<Runtime>; id: n
   const kind = p0?.kind ?? 'missile'
   const laneWidth = p0?.laneWidth ?? 1
   const spark = !!p0?.spark
+  // Aimed at you: a stronger trail, glow and ground dot so you can time the block.
+  const incoming = p0?.targetId === PLAYER_ID
   const color = useMemo(() => new THREE.Color(WEAPON_COLOR[weaponId] ?? '#A78BFA').multiplyScalar(2.2), [weaponId])
+  const glowColor = useMemo(() => color.clone().multiplyScalar(look.glow * (incoming ? 0.6 : 0.4)), [color, look.glow, incoming])
+  const castColor = useMemo(() => color.clone().multiplyScalar(0.38), [color])
   const tmp = useMemo(() => new THREE.Object3D(), [])
 
   useFrame((_, dt) => {
@@ -60,19 +81,45 @@ function ProjectileView({ rt, id }: { rt: React.MutableRefObject<Runtime>; id: n
     }
     if (spin.current && SPINNING.has(weaponId)) spin.current.rotation.x -= dt * 14
     if (spin.current && SPIN_FLAT.has(weaponId)) spin.current.rotation.z += dt * 20
+    const cam = rt.current.cam.pos
+    const camD = Math.hypot(p.pos.x - cam.x, p.pos.y - cam.y, p.pos.z - cam.z)
+    // Fade the glow out right in front of your eyes so it never blinds you.
+    const nearK = Math.max(0, Math.min(1, (camD - 0.9) / 1.6))
+    const air = kind !== 'ground'
+    const big = incoming ? 1 : 0.75
+    if (glow.current) {
+      glow.current.visible = air && nearK > 0
+      glow.current.position.set(p.pos.x, p.pos.y, p.pos.z)
+      glow.current.scale.setScalar(0.42 * big)
+      glow.current.material.opacity = 0.7 * nearK
+    }
+    if (halo.current) {
+      halo.current.visible = air && nearK > 0
+      // Pushed a little away from the camera so it sits behind the model, not over it.
+      const k = 0.35 / Math.max(0.001, camD)
+      halo.current.position.set(p.pos.x + (p.pos.x - cam.x) * k, p.pos.y + (p.pos.y - cam.y) * k, p.pos.z + (p.pos.z - cam.z) * k)
+      halo.current.scale.setScalar(0.8 * big)
+      halo.current.material.opacity = look.halo * nearK
+    }
+    if (ground.current && groundMat.current) {
+      ground.current.visible = air
+      const sh = flyingShadow(p.pos.y)
+      ground.current.position.set(p.pos.x, 0.03, p.pos.z)
+      ground.current.scale.setScalar(sh.scale * big)
+      groundMat.current.opacity = sh.opacity * (look.groundDot === 'glow' ? 0.8 : 1)
+    }
     const h = history.current
     h.unshift(new THREE.Vector3(p.pos.x, p.pos.y, p.pos.z))
     if (h.length > TRAIL) h.pop()
     const m = trail.current
     if (m) {
-      const cam = rt.current.cam.pos
       for (let i = 0; i < TRAIL; i++) {
         const q = h[Math.min(i, h.length - 1)]
         tmp.position.copy(q)
         // No trail right in front of your eyes; thinner close up.
         const d = Math.hypot(q.x - cam.x, q.y - cam.y, q.z - cam.z)
         const near = Math.max(0, Math.min(1, (d - 1.2) / 2))
-        tmp.scale.setScalar(kind === 'ground' ? 0 : (1 - i / TRAIL) * 0.08 * near)
+        tmp.scale.setScalar(kind === 'ground' ? 0 : (1 - i / TRAIL) * (incoming ? 0.1 : 0.08) * near)
         tmp.updateMatrix()
         m.setMatrixAt(i, tmp.matrix)
       }
@@ -87,9 +134,25 @@ function ProjectileView({ rt, id }: { rt: React.MutableRefObject<Runtime>; id: n
           <WeaponModel weaponId={weaponId} variant="flying" laneWidth={laneWidth} spark={spark} />
         </group>
       </group>
+      {/* Dark halo just behind it (separates it from bright skies) and an additive glow (from city lights). */}
+      <sprite ref={halo} renderOrder={2} visible={false}>
+        <spriteMaterial map={dotTex} color="#05030a" transparent opacity={look.halo} depthWrite={false} toneMapped={false} />
+      </sprite>
+      <sprite ref={glow} renderOrder={3} visible={false}>
+        <spriteMaterial map={dotTex} color={glowColor} transparent opacity={0.7} depthWrite={false} toneMapped={false} blending={THREE.AdditiveBlending} />
+      </sprite>
+      {/* Ground dot under it: shows the lane it travels and (by size) its height. */}
+      <mesh ref={ground} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1} visible={false}>
+        <planeGeometry args={[1, 1]} />
+        {look.groundDot === 'glow' ? (
+          <meshBasicMaterial ref={groundMat} map={dotTex} color={castColor} transparent opacity={0.5} depthWrite={false} toneMapped={false} blending={THREE.AdditiveBlending} />
+        ) : (
+          <meshBasicMaterial ref={groundMat} map={dotTex} color="#000000" transparent opacity={0.5} depthWrite={false} toneMapped={false} />
+        )}
+      </mesh>
       <instancedMesh ref={trail} args={[undefined, undefined, TRAIL]} frustumCulled={false}>
         <sphereGeometry args={[1, 8, 6]} />
-        <meshBasicMaterial color={color} toneMapped={false} transparent opacity={0.55} blending={THREE.AdditiveBlending} depthWrite={false} />
+        <meshBasicMaterial color={color} toneMapped={false} transparent opacity={incoming ? 0.75 : 0.55} blending={THREE.AdditiveBlending} depthWrite={false} />
       </instancedMesh>
     </>
   )
@@ -142,7 +205,7 @@ function IncomingMarkers({ rt }: { rt: React.MutableRefObject<Runtime> }) {
         const y = p.kind === 'ground' ? me.body.y - 0.42 : cross.y
         ring.position.set(cross.x, y, planeZ)
         const s = 0.1 + cross.t * 0.25
-        ring.scale.setScalar(s * (1 + Math.sin(clock.elapsedTime * 20) * 0.08))
+        ring.scale.setScalar(s * (rt.current.reducedMotion ? 1 : 1 + Math.sin(clock.elapsedTime * 20) * 0.08))
       }
     }
     for (let i = n; i < MAX; i++) {
@@ -273,13 +336,17 @@ function GiftBox({ rt }: { rt: React.MutableRefObject<Runtime> }) {
   )
 }
 
-export function Projectiles({ rt }: { rt: React.MutableRefObject<Runtime> }) {
+export function Projectiles({ rt, arena = 'rooftop' }: { rt: React.MutableRefObject<Runtime>; arena?: ArenaId }) {
   const projectileIds = useIds(rt, (r) => r.state.projectiles)
+  const look = useMemo<ProjectileLook>(() => {
+    const r = readabilityFor(arena)
+    return { halo: r.projectileHalo, glow: r.projectileGlow, groundDot: r.groundDot }
+  }, [arena])
   const creatureIds = useIds(rt, (r) => r.state.creatures)
   return (
     <group>
       {projectileIds.map((id) => (
-        <ProjectileView key={id} rt={rt} id={id} />
+        <ProjectileView key={id} rt={rt} id={id} look={look} />
       ))}
       {creatureIds.map((id) => (
         <CreatureView key={id} rt={rt} id={id} />

@@ -15,7 +15,14 @@ export interface ArenaSpec {
   sunDir: [number, number, number]
   disc: { color: [number, number, number]; size: number }
   stars: boolean
+  /** Distance fog — also dims the far props so the duel lane stays the brightest area. */
   fog: { color: string; near: number; far: number }
+  /**
+   * Silhouette edge colour for the opponent, picked to contrast with this
+   * arena's backdrop (bright edge on dark arenas, dark edge on bright ones).
+   * See arena-readability.ts.
+   */
+  rim: string
   light: { sky: string; ground: string; hemi: number; sun: string; sunIntensity: number }
   floor: 'tiles' | 'asphalt' | 'sand' | 'planks' | 'snow' | 'court'
   /** Ring the fighters stand in. */
@@ -32,7 +39,8 @@ export const ARENAS: ArenaSpec[] = [
     sunDir: [0.25, 0.05, -1],
     disc: { color: [2.2, 1.1, 0.55], size: 9 },
     stars: true,
-    fog: { color: '#3b1f4a', near: 18, far: 90 },
+    fog: { color: '#3b1f4a', near: 12, far: 50 },
+    rim: '#67e8f9',
     light: { sky: '#c4a1ff', ground: '#4a2a1a', hemi: 1.1, sun: '#ffb27a', sunIntensity: 2.2 },
     floor: 'tiles',
     rune: [1.1, 0.6, 2.4],
@@ -46,7 +54,8 @@ export const ARENAS: ArenaSpec[] = [
     sunDir: [-0.35, 0.32, -1],
     disc: { color: [1.6, 1.6, 1.9], size: 4.5 },
     stars: true,
-    fog: { color: '#120d26', near: 16, far: 80 },
+    fog: { color: '#120d26', near: 12, far: 48 },
+    rim: '#fcd34d',
     light: { sky: '#8b9cff', ground: '#2a1520', hemi: 0.75, sun: '#b9c6ff', sunIntensity: 0.9 },
     floor: 'asphalt',
     rune: [2.2, 0.7, 0.5],
@@ -60,7 +69,8 @@ export const ARENAS: ArenaSpec[] = [
     sunDir: [0.4, 0.45, -1],
     disc: { color: [2.4, 2.2, 1.6], size: 6 },
     stars: false,
-    fog: { color: '#b9dcf2', near: 30, far: 140 },
+    fog: { color: '#b9dcf2', near: 24, far: 115 },
+    rim: '#1c1530',
     light: { sky: '#dff1ff', ground: '#c9a46a', hemi: 1.35, sun: '#fff3d6', sunIntensity: 2.4 },
     floor: 'sand',
     rune: [0.4, 1.4, 2.4],
@@ -75,6 +85,7 @@ export const ARENAS: ArenaSpec[] = [
     disc: { color: [2.0, 1.5, 1.2], size: 7 },
     stars: false,
     fog: { color: '#a9b3c4', near: 9, far: 52 },
+    rim: '#1f1a2e',
     light: { sky: '#dfe6f5', ground: '#3d4a33', hemi: 1.2, sun: '#ffd9c2', sunIntensity: 1.6 },
     floor: 'planks',
     rune: [0.6, 1.8, 1.2],
@@ -88,7 +99,8 @@ export const ARENAS: ArenaSpec[] = [
     sunDir: [0.3, 0.35, -1],
     disc: { color: [1.8, 1.8, 2.1], size: 5 },
     stars: true,
-    fog: { color: '#1e2a44', near: 14, far: 70 },
+    fog: { color: '#1e2a44', near: 12, far: 50 },
+    rim: '#fde68a',
     light: { sky: '#bcd4ff', ground: '#e2e8f0', hemi: 1.0, sun: '#dbeafe', sunIntensity: 1.1 },
     floor: 'snow',
     rune: [0.5, 2.2, 1.0],
@@ -102,7 +114,8 @@ export const ARENAS: ArenaSpec[] = [
     sunDir: [-0.45, 0.5, -1],
     disc: { color: [2.4, 2.2, 1.7], size: 6 },
     stars: false,
-    fog: { color: '#cfe3f2', near: 26, far: 120 },
+    fog: { color: '#cfe3f2', near: 22, far: 100 },
+    rim: '#1e1b2e',
     light: { sky: '#e6f3ff', ground: '#8a8178', hemi: 1.3, sun: '#fff1d6', sunIntensity: 2.2 },
     floor: 'court',
     rune: [2.2, 1.4, 0.3],
@@ -116,7 +129,8 @@ export const ARENAS: ArenaSpec[] = [
     sunDir: [0.4, 0.3, -1],
     disc: { color: [2.2, 1.9, 1.2], size: 4 },
     stars: true,
-    fog: { color: '#2a1022', near: 16, far: 80 },
+    fog: { color: '#2a1022', near: 12, far: 48 },
+    rim: '#5eead4',
     light: { sky: '#ffd7a8', ground: '#7c2d12', hemi: 1.1, sun: '#ffcf99', sunIntensity: 1.3 },
     floor: 'tiles',
     rune: [2.4, 1.6, 0.3],
@@ -130,7 +144,8 @@ export const ARENAS: ArenaSpec[] = [
     sunDir: [0.12, 0.26, -1],
     disc: { color: [2.6, 2.4, 1.8], size: 5 },
     stars: true,
-    fog: { color: '#100e2e', near: 18, far: 85 },
+    fog: { color: '#100e2e', near: 12, far: 52 },
+    rim: '#fde68a',
     light: { sky: '#c7d2fe', ground: '#312e81', hemi: 1.05, sun: '#fef3c7', sunIntensity: 1.25 },
     floor: 'tiles',
     rune: [2.2, 1.8, 0.6],
