@@ -80,10 +80,12 @@ export interface Profile {
   nightmareBosses: string[]
   /** Distractions dealt with (ever). */
   cleared: number
+  /** Longest daily login streak (Chuỗi ngày). */
+  bestStreak: number
 }
 
 export function emptyProfile(): Profile {
-  return { v: 1, matches: 0, wins: 0, perfects: 0, reflects: 0, blocks: 0, eats: 0, damage: 0, bestCombo: 0, weapons: {}, winsBy: {}, unlocked: [], fastestWinMs: null, bestRank: 0, bossesBeaten: [], fusions: 0, questsDone: 0, gifts: 0, drillStars: 0, aimStars: 0, nightmareBosses: [], cleared: 0 }
+  return { v: 1, matches: 0, wins: 0, perfects: 0, reflects: 0, blocks: 0, eats: 0, damage: 0, bestCombo: 0, weapons: {}, winsBy: {}, unlocked: [], fastestWinMs: null, bestRank: 0, bossesBeaten: [], fusions: 0, questsDone: 0, gifts: 0, drillStars: 0, aimStars: 0, nightmareBosses: [], cleared: 0, bestStreak: 0 }
 }
 
 export const PROFILE_KEY = 'doodle-duel-profile-v1'
@@ -157,6 +159,8 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'aim-3', name: 'Bách Phát Bách Trúng', emoji: '🎯', desc: 'Đạt ⭐⭐⭐ ở Tập Bắn Bia', progress: (p) => [p.aimStars, 3] },
   { id: 'boss-nm-1', name: 'Ác Mộng Của Trùm', emoji: '😈', desc: 'Hạ 1 trùm ở chế độ Ác Mộng', progress: (p) => [Math.min(p.nightmareBosses.length, 1), 1] },
   { id: 'boss-nm-all', name: 'Không Ai Cản Nổi', emoji: '🌋', desc: `Hạ cả ${BOSSES.length} trùm ở chế độ Ác Mộng`, progress: (p) => [p.nightmareBosses.filter((id) => BOSSES.some((b) => b.id === id)).length, BOSSES.length] },
+  { id: 'streak-3', name: 'Ba Ngày Liền', emoji: '🔥', desc: 'Nhận quà Chuỗi ngày 3 ngày liền', progress: (p) => [Math.min(p.bestStreak, 3), 3] },
+  { id: 'streak-7', name: 'Tròn Một Tuần', emoji: '🌟', desc: 'Nhận quà Chuỗi ngày 7 ngày liền', progress: (p) => [Math.min(p.bestStreak, 7), 7] },
   { id: 'damage-5k', name: 'Máy Xay Sát Thương', emoji: '💥', desc: 'Gây tổng 5.000 sát thương', progress: (p) => [p.damage, 5000] },
 ]
 
