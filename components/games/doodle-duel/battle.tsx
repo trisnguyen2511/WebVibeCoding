@@ -8,9 +8,10 @@
 
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { angleDiff, cameraAngles, CameraAngles } from '@/lib/games/doodle-duel/ar-view'
+import { cameraAngles } from '@/lib/games/doodle-duel/ar-view'
+import { GYRO_LOOK, GYRO_LOOK_REDUCED_MOTION, LookFilter } from '@/lib/games/doodle-duel/look-filter'
 import { BotBrain, DIFFICULTIES, Difficulty, QuipMoment } from '@/lib/games/doodle-duel/bot'
-import { screenToWorld, worldToScreen } from '@/lib/games/doodle-duel/camera-model'
+import { DEFAULT_PITCH, screenToWorld, worldToScreen } from '@/lib/games/doodle-duel/camera-model'
 import {
   GameEvent,
   GameState,
@@ -526,7 +527,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const gestureRef = useRef<{ down: boolean; weapon: boolean }>({ down: false, weapon: false })
   const inkFlashRef = useRef<{ points: StrokePoint[]; ok: boolean; born: number } | null>(null)
   const aimRef = useRef<{ x: number; y: number } | null>(null)
-  const gyroRef = useRef<{ cam: CameraAngles | null; anchor: CameraAngles | null }>({ cam: null, anchor: null })
+  /** Stabilised gyro look-around: sensor events go in, one smoothed camera angle per frame comes out. */
+  const gyroRef = useRef<LookFilter>(new LookFilter())
   const lastHudRef = useRef(0)
   const lastCountdownRef = useRef(-1)
   const toastIdRef = useRef(0)
@@ -1008,14 +1010,16 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   // ── gyroscope look-around (optional) ───────────────────────
   useEffect(() => {
     if (!settings.useGyro) return
+    // The event handler only records the sample; the camera moves once per
+    // rendered frame (in the tick), smoothed and independent of sensor rate.
+    const g = gyroRef.current
+    g.reset()
+    g.setParams(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? GYRO_LOOK_REDUCED_MOTION : GYRO_LOOK)
     const onOrient = (e: DeviceOrientationEvent) => {
       if (e.alpha === null || e.beta === null || e.gamma === null) return
-      const g = gyroRef.current
-      g.cam = cameraAngles(e.alpha, e.beta, e.gamma)
-      if (!g.anchor) {
-        g.anchor = { ...g.cam }
-        setGyroActive(true)
-      }
+      const first = !g.ready
+      g.push(cameraAngles(e.alpha, e.beta, e.gamma), performance.now())
+      if (first && g.ready) setGyroActive(true)
     }
     window.addEventListener('deviceorientation', onOrient)
     return () => window.removeEventListener('deviceorientation', onOrient)
@@ -1809,13 +1813,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     const opp = getFighter(state, OPP)
     if (!me || !opp) return
 
-    // Optional gyro look-around.
-    const g = gyroRef.current
-    if (settings.useGyro && g.cam && g.anchor) {
-      const yaw = Math.max(-50, Math.min(50, angleDiff(g.cam.yaw, g.anchor.yaw)))
-      const pitch = Math.max(-30, Math.min(30, g.cam.pitch - g.anchor.pitch))
-      rt.cam = { ...rt.cam, yaw: (-yaw * Math.PI) / 180, pitch: -0.07 + (pitch * Math.PI) / 180 }
-    }
+    // Optional gyro look-around — stabilised, advanced once per frame. Input
+    // below and the renderer both read this same rt.cam, so aim matches view.
+    const look = settings.useGyro ? gyroRef.current.step(dt) : null
+    if (look) rt.cam = { ...rt.cam, yaw: (-look.yaw * Math.PI) / 180, pitch: DEFAULT_PITCH + (look.pitch * Math.PI) / 180 }
     const cam = rt.cam
     const screen = { w: cam.width, h: cam.height }
     const lensScale = settings.lens === 'ultra' ? 0.55 : 1
@@ -2330,10 +2331,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     const DOE = DeviceOrientationEvent as unknown as DeviceOrientationEventiOS
     if (typeof DOE.requestPermission === 'function') await DOE.requestPermission().catch(() => 'denied')
   }
-  const recenter = () => {
-    const g = gyroRef.current
-    if (g.cam) g.anchor = { ...g.cam }
-  }
+  const recenter = () => gyroRef.current.recentre()
 
   const meStats = getFighter(rtRef.current.state, ME)?.stats
   const isPractice = settings.mode === 'practice'
