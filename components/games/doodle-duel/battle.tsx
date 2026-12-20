@@ -81,6 +81,7 @@ import { Achievement, MatchMode, PROFILE_KEY, parseProfile, recordMatch } from '
 import { RANK_KEY, RankResult, applyRanked, isRankedMode, parseRank } from '@/lib/games/doodle-duel/rank'
 import { RankResultLine } from './rank-card'
 import { MatchReportPanel } from './match-report-panel'
+import { CardBlock, cardBlock, cardBlockLabel, formatCooldown, formatMatchClock, hpTone } from '@/lib/games/doodle-duel/hud-format'
 import { QUESTS_KEY, QuestDef, applyQuestMatch, parseQuests, questText } from '@/lib/games/doodle-duel/quests'
 import { dateKey } from '@/lib/games/doodle-duel/daily'
 import { BossSpec, bossRules } from '@/lib/games/doodle-duel/boss'
@@ -265,6 +266,9 @@ const HAND_DISPLAY_SCALE = 0.8
 const AIR_TAIL_TRIM_MS = 170
 /** Time runs this much slower for a moment after big hits. */
 const HIT_STOP_SCALE = 0.3
+
+/** Keyboard focus ring for HUD / menu buttons (chrome palette). */
+const FOCUS_RING = 'outline-none focus-visible:ring-2 focus-visible:ring-accent-soft focus-visible:ring-offset-2 focus-visible:ring-offset-[#08080E]'
 
 const CATEGORY_ICON: Record<WeaponCategory, string> = { attack: '⚔️', defense: '🛡️', support: '💚', summon: '🐉' }
 
@@ -494,6 +498,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const lastZapRef = useRef(0)
   const handSeenRef = useRef(false)
   const tickRef = useRef<(dtMs: number, now: number) => void>(() => {})
+  /** Tạm dừng (offline only): the tick skips the simulation while the menu is open. */
+  const pausedRef = useRef(false)
   // Multiplayer plumbing.
   const netInboxRef = useRef<NetMessage[]>([])
   const netOutEventsRef = useRef<GameEvent[]>([])
@@ -602,6 +608,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   }
   const [hurtKey, setHurtKey] = useState(0)
   const [result, setResult] = useState<'win' | 'lose' | null>(null)
+  /** The in-match menu (⏸). Offline it also freezes the match; online the duel keeps going. */
+  const [menuOpen, setMenuOpen] = useState(false)
+  const replayRef = useRef<HTMLButtonElement>(null)
   // Tập Đỡ Đòn: running tally + the final score shown on the result card.
   const drillRef = useRef<DrillScore & AimScore & { ramped: boolean; sent: boolean }>({ blocks: 0, reflects: 0, hits: 0, damage: 0, landed: 0, stopped: 0, ramped: false, sent: false })
   const [drillResult, setDrillResult] = useState<{ score: DrillScore; aim: AimScore; newBest: boolean } | null>(null)
@@ -734,6 +743,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     setReport(null)
     setHud(snapshot(rt, null))
     setResult(null)
+    pausedRef.current = false
+    setMenuOpen(false)
     drillRef.current = { blocks: 0, reflects: 0, hits: 0, damage: 0, landed: 0, stopped: 0, ramped: false, sent: false }
     setDrillResult(null)
     matchLogRef.current = { startedAt: 0, perfects: 0, bestCombo: 0, weapons: [], eats: 0, fusions: 0, gifts: 0, cleared: 0, recorded: false }
@@ -763,12 +774,12 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
 
   // ── arena music: plays while a match is on, fades out at the result ──
   useEffect(() => {
-    if (!settings.music || !settings.sound || tutorial || result) return
+    if (!settings.music || !settings.sound || tutorial || result || (menuOpen && !net)) return
     const player = musicRef.current ?? (musicRef.current = new MusicPlayer())
     player.setIntensity(0.25)
     player.start(arenaId, Math.floor(Math.random() * 0x7fffffff))
     return () => player.stop()
-  }, [settings.music, settings.sound, tutorial, result, arenaId])
+  }, [settings.music, settings.sound, tutorial, result, arenaId, menuOpen, net])
 
   // ── multiplayer link ───────────────────────────────────────
   useEffect(() => {
@@ -1585,6 +1596,11 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   }
 
   tickRef.current = (dt: number, now: number) => {
+    // Tạm dừng: nothing moves (input is dropped so a stray touch doesn't fire on resume).
+    if (pausedRef.current) {
+      touchQueueRef.current.length = 0
+      return
+    }
     const rt = rtRef.current
     // 0. Multiplayer: take in what the other phone sent.
     if (net) {
@@ -2066,6 +2082,46 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     net?.link.send({ t: 'leave' })
     onExit()
   }
+  const openMenu = useCallback(() => {
+    // Online the other phone keeps playing, so the match can't be frozen.
+    pausedRef.current = !net
+    touchRef.current = { ...touchRef.current, down: false }
+    touchQueueRef.current.length = 0
+    setMenuOpen(true)
+  }, [net])
+  const closeMenu = useCallback(() => {
+    pausedRef.current = false
+    touchQueueRef.current.length = 0
+    setMenuOpen(false)
+  }, [])
+  const menuAllowed = !!hud && !result && !(net && netStatus === 'closed')
+  // Esc toggles the menu; switching apps / tabs mid-fight pauses an offline match.
+  useEffect(() => {
+    if (!menuAllowed) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      if (menuOpen) closeMenu()
+      else openMenu()
+    }
+    const onHide = () => {
+      if (document.visibilityState === 'hidden' && !net && !menuOpen && rtRef.current.state.phase === 'fight') openMenu()
+    }
+    window.addEventListener('keydown', onKey)
+    document.addEventListener('visibilitychange', onHide)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.removeEventListener('visibilitychange', onHide)
+    }
+  }, [menuAllowed, menuOpen, net, openMenu, closeMenu])
+  // The result card opens with "Chơi lại" focused, so Enter / Space replays.
+  useEffect(() => {
+    if (!result) return
+    pausedRef.current = false
+    setMenuOpen(false)
+    const id = window.setTimeout(() => replayRef.current?.focus({ preventScroll: true }), 350)
+    return () => window.clearTimeout(id)
+  }, [result])
   const askRematch = () => {
     if (isGuest) {
       net?.link.send({ t: 'rematch' })
@@ -2091,6 +2147,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const oppIntent = hud?.opp.intent ? getWeapon(hud.opp.intent.weaponId) : null
   const oppHeld = hud?.opp.held ? getWeapon(hud.opp.held.weaponId) : null
   const danger = hud && hud.phase === 'fight' ? lowHpDanger(hud.me.hp, hud.me.maxHp) : 0
+  const drawCdLeft = hud?.me.drawCooldown && hud.phase === 'fight' ? hud.me.drawCooldown.left : null
+  const matchMs = result ? Math.max(0, rtRef.current.state.time - matchLogRef.current.startedAt) : 0
 
   return (
     <div
@@ -2162,12 +2220,21 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           <div className="pointer-events-none absolute inset-x-0 top-0 z-20 p-3" style={{ paddingTop: 'max(12px, env(safe-area-inset-top))' }}>
             <div className="flex items-center gap-2">
               <button
-                onClick={leave}
+                onClick={openMenu}
                 onPointerDown={(e) => e.stopPropagation()}
-                className="pointer-events-auto flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-black/50 text-sm backdrop-blur-md transition hover:border-accent-soft"
-                aria-label="Thoát"
+                disabled={!menuAllowed}
+                className={`pointer-events-auto flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-black/55 backdrop-blur-md transition hover:border-accent-soft active:scale-95 disabled:opacity-40 ${FOCUS_RING}`}
+                aria-label={net ? 'Menu trận đấu' : 'Tạm dừng'}
+                aria-haspopup="dialog"
+                aria-expanded={menuOpen}
               >
-                ✕
+                <svg viewBox="0 0 16 16" className="h-4 w-4 fill-current" aria-hidden>
+                  {net ? (
+                    <path d="M2 3.5h12v1.6H2zm0 3.7h12v1.6H2zm0 3.7h12v1.6H2z" />
+                  ) : (
+                    <path d="M3.5 2.5h3v11h-3zm6 0h3v11h-3z" />
+                  )}
+                </svg>
               </button>
               <FighterBar f={hud.opp} phases={boss ? { at: rtRef.current.state.boss?.phase ?? 0, marks: boss.spec.phases.slice(1).map((p) => p.below), title: boss.spec.phases[rtRef.current.state.boss?.phase ?? 0]?.title ?? '' } : undefined} />
             </div>
@@ -2184,8 +2251,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 <button
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={() => setEmoteOpen((v) => !v)}
-                  className="pointer-events-auto ml-1.5 rounded-full border border-white/15 bg-black/50 px-2 py-0.5 text-[11px] backdrop-blur-md"
+                  className={`pointer-events-auto ml-1.5 flex h-8 min-w-11 items-center justify-center rounded-full border border-white/15 bg-black/50 px-2 text-sm backdrop-blur-md ${FOCUS_RING}`}
                   aria-label="Biểu cảm"
+                  aria-expanded={emoteOpen}
                 >
                   💬
                 </button>
@@ -2197,7 +2265,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                   <button
                     key={em.id}
                     onClick={() => sendEmote(em.id)}
-                    className="h-9 w-9 rounded-xl border border-white/15 bg-black/60 text-lg backdrop-blur-md active:scale-90"
+                    className={`h-11 w-11 rounded-xl border border-white/15 bg-black/60 text-lg backdrop-blur-md active:scale-90 ${FOCUS_RING}`}
                     aria-label={em.text}
                   >
                     {em.emoji}
@@ -2291,17 +2359,17 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                           <span key={i} className={`h-1 flex-1 rounded-full ${i < n ? 'bg-accent-soft' : i === n ? 'bg-accent' : 'bg-white/15'}`} />
                         ))}
                       </div>
-                      <button onClick={onExit} className="text-[10px] text-white/50 underline">
+                      <button onClick={onExit} className={`-my-2 min-h-11 rounded-lg px-2 text-[11px] text-white/70 underline underline-offset-2 ${FOCUS_RING}`}>
                         Bỏ qua
                       </button>
                     </div>
                   )}
                   {done && (
                     <div className="mt-3 grid grid-cols-2 gap-2">
-                      <button onClick={onExit} className="rounded-xl border border-white/15 bg-white/5 py-2 text-xs font-semibold">
+                      <button onClick={onExit} className={`min-h-11 rounded-xl border border-white/15 bg-white/5 text-xs font-semibold ${FOCUS_RING}`}>
                         Về sảnh
                       </button>
-                      <button onClick={onRematch} className="rounded-xl bg-accent py-2 text-xs font-bold shadow-[0_0_20px_rgba(124,58,237,0.6)]">
+                      <button onClick={onRematch} className={`min-h-11 rounded-xl bg-accent text-xs font-bold shadow-[0_0_20px_rgba(124,58,237,0.6)] ${FOCUS_RING}`}>
                         Tập lại từ đầu 🔁
                       </button>
                     </div>
@@ -2341,31 +2409,18 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
 
           {/* ── Countdown ── */}
           {hud.phase === 'countdown' && (
-            <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/25">
-              <div key={hud.countdown} className="animate-pop-in font-display text-8xl font-bold text-accent-soft drop-shadow-[0_0_30px_rgba(124,58,237,0.9)]">
+            <div className="pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-center bg-black/35 px-6" role="status" aria-live="assertive">
+              <div className="rounded-full bg-black/55 px-3 py-1 font-display text-xs font-bold uppercase tracking-[0.3em] text-white/90 backdrop-blur-md">Chuẩn bị</div>
+              <div key={hud.countdown} className="motion-safe:animate-pop-in font-mono text-8xl font-bold text-accent-soft drop-shadow-[0_0_30px_rgba(124,58,237,0.9)] [@media(max-height:500px)]:text-6xl">
                 {hud.countdown}
               </div>
-              <div className="mt-4 max-w-xs text-center text-sm text-white/85">
+              <div className="mt-4 max-w-xs rounded-2xl border border-white/10 bg-black/60 px-4 py-2.5 text-center text-sm leading-relaxed text-white/90 backdrop-blur-md [@media(max-height:500px)]:mt-2 [@media(max-height:500px)]:py-1.5 [@media(max-height:500px)]:text-xs">
                 {usingCamera
                   ? '☝️ Giơ 1 ngón để vẽ · ✊ nắm tay = xong · ✌️ hai ngón = xoá nét. Món đồ hiện trong tay — dùng như đồ thật!'
                   : '✍️ Vẽ hình trên lá bài để triệu hồi · rồi chạm-kéo để dùng món đồ'}
               </div>
             </div>
           )}
-
-          {/* ── Toasts ── */}
-          <div className="pointer-events-none absolute inset-x-0 top-[40%] z-20 flex flex-col items-center gap-1.5 px-4">
-            {toasts.map((t) => (
-              <div
-                key={t.id}
-                className={`animate-msg-in rounded-full border px-3 py-1.5 text-center text-xs font-semibold backdrop-blur-md ${
-                  t.tone === 'good' ? 'border-accent-soft/60 bg-accent/40' : t.tone === 'bad' ? 'border-white/20 bg-black/70 text-white/90' : 'border-white/15 bg-black/55'
-                }`}
-              >
-                {t.text}
-              </div>
-            ))}
-          </div>
 
           {/* ── Mouth zone for food ── */}
           {heldW?.use === 'eat' && (
@@ -2377,22 +2432,40 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           )}
 
           {/* ── Bottom HUD: held weapon, HP, cards ── */}
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 px-3 pt-3" style={{ paddingBottom: 'max(10px, env(safe-area-inset-bottom))' }}>
-            <div className="mx-auto max-w-md">
+          <div
+            className="pointer-events-none absolute inset-x-0 bottom-0 z-20 pt-3 [@media(max-height:500px)]:pt-1"
+            style={{ paddingBottom: 'max(10px, env(safe-area-inset-bottom))', paddingLeft: 'max(12px, env(safe-area-inset-left))', paddingRight: 'max(12px, env(safe-area-inset-right))' }}
+          >
+            {/* Short landscape phones ([@media(max-height:500px)]): the HUD squeezes so the arena stays visible. */}
+            <div className="relative mx-auto max-w-md [@media(max-height:500px)]:max-w-2xl">
+              {/* ── Toasts: a lane just above the hand, clear of the opponent and the aim ── */}
+              <div className="absolute inset-x-0 bottom-full mb-2 flex flex-col items-center gap-1.5 px-2" role="status" aria-live="polite">
+                {toasts.map((t) => (
+                  <div
+                    key={t.id}
+                    className={`max-w-full animate-msg-in rounded-full border px-3 py-1.5 text-center text-xs font-semibold leading-snug shadow-lg backdrop-blur-md ${
+                      t.tone === 'good' ? 'border-accent-soft/60 bg-accent/60' : t.tone === 'bad' ? 'border-white/25 bg-black/80 text-white' : 'border-white/15 bg-black/70'
+                    }`}
+                  >
+                    {t.text}
+                  </div>
+                ))}
+              </div>
+              <div className="[@media(max-height:500px)]:grid [@media(max-height:500px)]:grid-cols-2 [@media(max-height:500px)]:items-end [@media(max-height:500px)]:gap-2">
               {heldW && hud.me.held && (
-                <div className="mb-2 flex items-center gap-2 rounded-2xl border border-accent-soft/50 bg-black/60 px-3 py-2 backdrop-blur-md">
+                <div className="mb-2 flex items-center gap-2 rounded-2xl border border-accent-soft/50 bg-black/65 px-3 py-2 backdrop-blur-md [@media(max-height:500px)]:mb-0 [@media(max-height:500px)]:py-1">
                   <span className="text-2xl">{heldW.emoji}</span>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-baseline justify-between gap-2">
                       <span className="truncate font-display text-xs font-bold">{heldW.name}</span>
-                      <span className="shrink-0 font-mono text-[10px] text-white/60">
+                      <span className="shrink-0 font-mono text-[11px] text-white/85">
                         {heldW.use === 'gun' && `${hud.me.held.ammo} phát`}
                         {heldW.use === 'beam' && `${(hud.me.held.ammo / 1000).toFixed(1)}s`}
                         {heldW.use === 'shield' && `${hud.me.held.charges} lần đỡ`}
                         {heldW.use === 'bow' && hud.bowCharge > 0 && `kéo ${Math.round(hud.bowCharge * 100)}%`}
                       </span>
                     </div>
-                    <div className="text-[10px] leading-tight text-white/70">{heldW.howTo}</div>
+                    <div className="text-[11px] leading-tight text-white/75 [@media(max-height:500px)]:hidden">{heldW.howTo}</div>
                     <div className="mt-1 h-1 overflow-hidden rounded-full bg-white/10">
                       <div className="h-full rounded-full bg-accent-soft" style={{ width: `${(hud.me.held.left / hud.me.held.total) * 100}%` }} />
                     </div>
@@ -2401,9 +2474,11 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                     <button
                       onClick={() => armDraw(!drawArmed)}
                       onPointerDown={(e) => e.stopPropagation()}
-                      className={`pointer-events-auto shrink-0 rounded-xl border px-2.5 py-1.5 text-[11px] font-semibold ${
-                        drawArmed ? 'border-accent-soft bg-accent text-white' : 'animate-pulse border-accent-soft/60 bg-accent/30'
+                      className={`pointer-events-auto flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border px-2.5 text-xs font-semibold ${FOCUS_RING} ${
+                        drawArmed ? 'border-accent-soft bg-accent text-white' : 'motion-safe:animate-pulse border-accent-soft/60 bg-accent/30'
                       }`}
+                      aria-pressed={drawArmed}
+                      aria-label={drawArmed ? 'Đang chờ vẽ để hợp thể — bấm để huỷ' : `Hợp thể với ${getWeapon(fusibleCard.weaponId).name}`}
                     >
                       {drawArmed ? '✍️ Vẽ đi!' : '⚗️ Hợp'}
                     </button>
@@ -2411,47 +2486,68 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                   <button
                     onClick={dropWeapon}
                     onPointerDown={(e) => e.stopPropagation()}
-                    className="pointer-events-auto shrink-0 rounded-xl border border-white/15 bg-white/10 px-2.5 py-1.5 text-[11px] font-semibold"
+                    className={`pointer-events-auto flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl border border-white/15 bg-white/10 px-2.5 text-xs font-semibold active:scale-95 ${FOCUS_RING}`}
+                    aria-label={`Bỏ ${heldW.name} để vẽ món khác`}
                   >
                     Bỏ ✋
                   </button>
                 </div>
               )}
-              <FighterBar f={hud.me} mine />
+              <div className={heldW ? '' : `[@media(max-height:500px)]:col-span-2`}>
+                <FighterBar f={hud.me} mine />
+              </div>
+              </div>
               {hud.match && (
                 <div className="mt-1.5 flex justify-center">
                   <span className="rounded-full border border-accent-soft/50 bg-black/60 px-2.5 py-0.5 text-[11px] font-semibold backdrop-blur-md">
                     ✍️ Giống: {getWeapon(hud.me.cards[hud.match.slot].weaponId).emoji} {getWeapon(hud.me.cards[hud.match.slot].weaponId).name}{' '}
                     <span className="font-mono text-accent-soft">{Math.round(hud.match.quality * 100)}%</span>
-                    {usingCamera && <span className="text-white/60"> · ✊ để chốt</span>}
+                    {usingCamera && <span className="text-white/75"> · ✊ để chốt</span>}
                   </span>
                 </div>
               )}
-              <div key={cardsShake} className={`relative mt-2 grid grid-cols-4 gap-1.5 ${cardsShake ? 'animate-[dd-shake_0.4s_ease-in-out]' : ''}`}>
+              <div
+                key={cardsShake}
+                role="list"
+                aria-label="Bài trên tay"
+                className={`relative mt-2 grid grid-cols-4 gap-1.5 [@media(max-height:500px)]:mt-1 ${cardsShake && !rtRef.current.reducedMotion ? 'animate-[dd-shake_0.4s_ease-in-out]' : ''}`}
+              >
                 {hud.me.cards.map((card, i) => (
                   <Card
                     key={i}
                     weaponId={card.weaponId}
-                    ready={card.ready && !hud.me.stun}
+                    ready={card.ready}
+                    block={cardBlock({ phase: hud.phase, ready: card.ready, stunned: hud.me.stun, cooldownLeft: drawCdLeft })}
+                    cooldownLeft={drawCdLeft}
                     matched={hud.match?.slot === i ? hud.match.quality : null}
                     fuses={hud.me.held && card.ready ? fusionOf(hud.me.held.weaponId, card.weaponId) : null}
                   />
                 ))}
-                {hud.me.stun ? (
-                  <div className="absolute inset-0 flex items-center justify-center rounded-2xl bg-black/50 text-sm font-bold backdrop-blur-[2px]">💫 Choáng!</div>
-                ) : hud.me.drawCooldown && hud.phase === 'fight' ? (
-                  <div className="absolute inset-0 overflow-hidden rounded-2xl bg-black/45 backdrop-blur-[1px]">
-                    <div
-                      className="absolute inset-y-0 left-0 bg-accent/30 transition-[width] duration-100 ease-linear"
-                      style={{ width: `${(1 - hud.me.drawCooldown.left / hud.me.drawCooldown.total) * 100}%` }}
-                    />
-                    <div className="relative flex h-full items-center justify-center gap-1.5 text-sm font-bold">
-                      ⏳ Hồi chiêu vẽ <span className="font-mono text-accent-soft">{(hud.me.drawCooldown.left / 1000).toFixed(1)}s</span>
+                {hud.phase === 'fight' && (hud.me.stun || (hud.me.drawCooldown && drawCdLeft !== null)) && (
+                  <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl" aria-hidden>
+                    {!hud.me.stun && hud.me.drawCooldown && (
+                      <div className="absolute inset-x-0 top-0 h-1 bg-white/10">
+                        <div
+                          className="h-full bg-accent-soft transition-[width] duration-100 ease-linear"
+                          style={{ width: `${(1 - hud.me.drawCooldown.left / hud.me.drawCooldown.total) * 100}%` }}
+                        />
+                      </div>
+                    )}
+                    <div className="flex h-full items-center justify-center">
+                      <span className="flex items-center gap-1.5 rounded-full border border-white/15 bg-black/80 px-3 py-1 text-xs font-bold shadow-lg">
+                        {hud.me.stun ? (
+                          '💫 Choáng — chưa vẽ được'
+                        ) : (
+                          <>
+                            ⏳ Hồi chiêu vẽ <span className="font-mono text-accent-soft">{formatCooldown(drawCdLeft ?? 0)}</span>
+                          </>
+                        )}
+                      </span>
                     </div>
                   </div>
-                ) : null}
+                )}
               </div>
-              <p className="mt-1 text-center text-[10px] text-white/55">
+              <p className="mt-1 text-center text-[11px] text-white/75 [text-shadow:0_1px_2px_rgba(0,0,0,0.9)] [@media(max-height:500px)]:hidden">
                 {heldW
                   ? fusibleCard
                     ? `⚗️ Vẽ ${getWeapon(fusibleCard.weaponId).name} để hợp thể${usingCamera ? '' : ' (bấm “Hợp” trước)'}`
@@ -2624,21 +2720,91 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         </div>
       )}
 
+      {/* ── Tạm dừng / match menu ── */}
+      {menuOpen && menuAllowed && hud && (
+        <div
+          className="absolute inset-0 z-40 flex items-end justify-center bg-black/70 backdrop-blur-sm sm:items-center"
+          style={{ padding: 'max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left))' }}
+          onPointerDown={(e) => {
+            e.stopPropagation()
+            if (e.target === e.currentTarget) closeMenu()
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dd-menu-title"
+            className="w-full max-w-sm animate-panel-in rounded-3xl border border-border bg-[#0F0F1A]/95 p-5 shadow-[0_0_50px_rgba(124,58,237,0.3)]"
+          >
+            <div className="flex items-center justify-between gap-3">
+              <h2 id="dd-menu-title" className="font-display text-xl font-bold">
+                {net ? 'Menu trận' : 'Tạm dừng'}
+              </h2>
+              <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-[11px] text-white/75">
+                {net ? '🔴 Trận vẫn đang diễn ra' : 'Trận đã dừng lại'}
+              </span>
+            </div>
+            <div className="mt-4 grid grid-cols-2 gap-2">
+              {[hud.me, hud.opp].map((f, i) => (
+                <div key={i} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
+                  <div className="truncate text-[11px] text-white/65">
+                    {f.avatar} {i === 0 ? 'Bạn' : f.name}
+                  </div>
+                  <div className="font-mono text-lg font-bold tabular-nums">
+                    {Math.ceil(f.hp)}
+                    <span className="text-xs font-normal text-white/60">/{f.maxHp}</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <button
+              autoFocus
+              onClick={closeMenu}
+              className={`mt-4 flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-accent text-base font-bold shadow-[0_0_24px_rgba(124,58,237,0.6)] active:scale-[0.98] ${FOCUS_RING}`}
+            >
+              ▶ {net ? 'Quay lại trận' : 'Tiếp tục'}
+            </button>
+            <button
+              onClick={leave}
+              className={`mt-2 flex h-11 w-full items-center justify-center rounded-xl border border-white/15 bg-white/5 text-sm font-semibold text-white/90 hover:border-red-400/60 hover:text-red-200 ${FOCUS_RING}`}
+            >
+              {tutorial ? 'Thoát hướng dẫn' : net ? 'Rời phòng' : 'Thoát trận'}
+            </button>
+            <p className="mt-2 text-center text-[11px] text-white/60">
+              {tutorial ? 'Hướng dẫn đang dừng lại.' : net ? 'Rời phòng sẽ kết thúc trận cho cả hai người.' : 'Thoát giữa chừng thì trận này không được tính.'}
+              <span className="hidden sm:inline"> · Esc để đóng</span>
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* ── Result ── */}
       {result && (
-        <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 p-5 backdrop-blur-sm" onPointerDown={(e) => e.stopPropagation()}>
-          <div className="max-h-[92vh] w-full max-w-sm animate-pop-in overflow-y-auto rounded-3xl border border-accent-soft/40 bg-[#0F0F1A]/95 p-6 text-center shadow-[0_0_60px_rgba(124,58,237,0.35)]">
+        <div
+          className="absolute inset-0 z-40 flex items-center justify-center bg-black/75 backdrop-blur-sm"
+          style={{ padding: 'max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left))' }}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="dd-result-title"
+            className={`flex max-h-full w-full max-w-sm flex-col overflow-hidden rounded-3xl border bg-[#0F0F1A]/95 text-center motion-safe:animate-pop-in [@media(max-height:500px)]:max-w-xl ${
+              result === 'win' || drill ? 'border-accent-soft/50 shadow-[0_0_60px_rgba(124,58,237,0.45)]' : 'border-white/15 shadow-[0_0_40px_rgba(0,0,0,0.6)]'
+            }`}
+          >
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-4 pt-5">
             {aimDrill && drill && drillResult ? (
               <>
                 <div className="text-6xl">🎯</div>
-                <h2 className="mt-2 font-display text-2xl font-bold">HẾT GIỜ!</h2>
+                <h2 id="dd-result-title" className="mt-2 font-display text-2xl font-bold">HẾT GIỜ!</h2>
                 <div className="mt-1 text-3xl tracking-widest">
                   {[0, 1, 2].map((i) => (
                     <span key={i} className={i < aimStars(drillResult.aim) ? '' : 'opacity-25 grayscale'}>⭐</span>
                   ))}
                 </div>
                 <p className="mt-1 font-mono text-4xl font-bold text-accent-soft">{aimPoints(drillResult.aim)} sát thương</p>
-                <p className="text-sm text-white/60">
+                <p className="text-sm text-white/75">
                   {drillResult.newBest ? '🎉 Kỷ lục mới!' : `Kỷ lục: ${Math.max(drill.best, aimPoints(drillResult.aim))}`}
                 </p>
                 <div className="mt-4 grid grid-cols-3 gap-2 text-left">
@@ -2646,21 +2812,21 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                   <Stat label="Trúng" value={drillResult.aim.landed} />
                   <Stat label="Bị đỡ" value={drillResult.aim.stopped} />
                 </div>
-                <p className="mt-2 text-[11px] text-white/50">
+                <p className="mt-2 text-[11px] text-white/65">
                   Trúng {Math.round(aimAccuracy(drillResult.aim) * 100)}% số đòn · {AIM_STAR_DAMAGE.map((t, i) => `${'⭐'.repeat(i + 1)} ${t}`).join(' · ')} sát thương
                 </p>
               </>
             ) : drill && drillResult ? (
               <>
                 <div className="text-6xl">🛡️</div>
-                <h2 className="mt-2 font-display text-2xl font-bold">HẾT GIỜ!</h2>
+                <h2 id="dd-result-title" className="mt-2 font-display text-2xl font-bold">HẾT GIỜ!</h2>
                 <div className="mt-1 text-3xl tracking-widest">
                   {[0, 1, 2].map((i) => (
                     <span key={i} className={i < drillStars(drillResult.score) ? '' : 'opacity-25 grayscale'}>⭐</span>
                   ))}
                 </div>
                 <p className="mt-1 font-mono text-4xl font-bold text-accent-soft">{drillPoints(drillResult.score)} điểm</p>
-                <p className="text-sm text-white/60">
+                <p className="text-sm text-white/75">
                   {drillResult.newBest ? '🎉 Kỷ lục mới!' : `Kỷ lục: ${Math.max(drill.best, drillPoints(drillResult.score))} điểm`}
                 </p>
                 <div className="mt-4 grid grid-cols-3 gap-2 text-left">
@@ -2668,15 +2834,22 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                   <Stat label="Phản / hút" value={drillResult.score.reflects} />
                   <Stat label="Bị trúng" value={drillResult.score.hits} />
                 </div>
-                <p className="mt-2 text-[11px] text-white/50">
+                <p className="mt-2 text-[11px] text-white/65">
                   Chặn {Math.round(drillAccuracy(drillResult.score) * 100)}% số đòn · đỡ +1 điểm, phản đòn / hút dính +2 điểm
                 </p>
               </>
             ) : (
               <>
-            <div className="text-6xl">{result === 'win' ? '🏆' : '💀'}</div>
-            <h2 className="mt-2 font-display text-2xl font-bold">{result === 'win' ? 'CHIẾN THẮNG!' : 'THUA RỒI…'}</h2>
-            <p className="mt-1 text-sm text-white/60">
+            <div className={`relative mx-auto flex h-20 w-20 items-center justify-center rounded-full text-5xl ${result === 'win' ? 'bg-accent/25 shadow-[0_0_40px_rgba(124,58,237,0.6)]' : 'bg-white/5'}`} aria-hidden>
+              {result === 'win' ? '🏆' : '💀'}
+            </div>
+            <h2
+              id="dd-result-title"
+              className={`mt-2 font-display text-3xl font-bold tracking-wide ${result === 'win' ? 'text-accent-soft drop-shadow-[0_0_18px_rgba(167,139,250,0.6)]' : 'text-white/90'}`}
+            >
+              {result === 'win' ? 'CHIẾN THẮNG!' : 'THUA RỒI…'}
+            </h2>
+            <p className="mt-1 text-sm text-white/75">
               {result === 'win'
                 ? isPractice && !net
                   ? 'Bù nhìn đã gục ngã 🎃'
@@ -2685,19 +2858,29 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                   ? `${hud?.opp.name} thắng ván này — phục thù không?`
                   : `${hud?.opp.name} quá mạnh — thử lại nhé!`}
             </p>
+            <div className="mt-2 flex flex-wrap justify-center gap-1.5 text-[11px]">
+              <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-white/80">
+                ⏱️ <span className="font-mono">{formatMatchClock(matchMs)}</span>
+              </span>
+              {hud && (
+                <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-white/80">
+                  ❤️ còn <span className="font-mono">{Math.ceil(result === 'win' ? hud.me.hp : hud.opp.hp)}</span>
+                  {result === 'win' ? '' : ` (${hud.opp.name})`}
+                </span>
+              )}
+            </div>
             {meStats && (
-              <div className="mt-4 grid grid-cols-2 gap-2 text-left">
-                <Stat label="Món đã vẽ" value={meStats.casts} />
-                <Stat label="Vẽ hỏng" value={meStats.fizzles} />
+              <div className="mt-3 grid grid-cols-3 gap-1.5 text-left">
                 <Stat label="Sát thương" value={meStats.damageDealt} />
+                <Stat label="Món đã vẽ" value={meStats.casts} />
+                <Stat label="Nét đẹp TB" value={`${meStats.casts ? Math.round((meStats.qualitySum / meStats.casts) * 100) : 0}%`} />
                 <Stat label="Đỡ được" value={meStats.blocks} />
                 <Stat label="Phản đòn" value={meStats.reflects} />
-                <Stat label="Nét đẹp TB" value={`${meStats.casts ? Math.round((meStats.qualitySum / meStats.casts) * 100) : 0}%`} />
+                <Stat label="Vẽ hỏng" value={meStats.fizzles} />
               </div>
             )}
               </>
             )}
-            {report && !tutorial && <MatchReportPanel report={report} oppName={hud?.opp.name ?? 'Đối thủ'} />}
             {rankResult && <RankResultLine r={rankResult} />}
             {questsDone.list.length > 0 && (
               <div className="mt-3 rounded-2xl border border-accent-soft/40 bg-accent/10 p-3 text-left">
@@ -2714,7 +2897,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               </div>
             )}
             {unlocks.length > 0 && (
-              <div className="mt-4 rounded-2xl border border-accent-soft/40 bg-accent/15 p-3 text-left">
+              <div className="mt-3 rounded-2xl border border-accent-soft/40 bg-accent/15 p-3 text-left">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-accent-soft">🏆 Thành tựu mới!</p>
                 <ul className="mt-1.5 grid gap-1">
                   {unlocks.map((a) => (
@@ -2722,57 +2905,70 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                       <span className="text-xl">{a.emoji}</span>
                       <span className="min-w-0">
                         <span className="block font-semibold">{a.name}</span>
-                        <span className="block text-[11px] text-white/60">{a.desc}</span>
+                        <span className="block text-[11px] text-white/70">{a.desc}</span>
                       </span>
                     </li>
                   ))}
                 </ul>
               </div>
             )}
+            {report && !tutorial && <MatchReportPanel report={report} oppName={hud?.opp.name ?? 'Đối thủ'} />}
+          </div>
+          {/* Actions stay pinned under the scrolling details: "Chơi lại" is always one tap away. */}
+          <div className="shrink-0 border-t border-border bg-[#0F0F1A] px-5 pb-4 pt-3">
             {boss?.rush ? (
-              <div className="mt-5 grid gap-2">
+              <div className="grid gap-2">
                 {result === 'win' ? (
                   <button
                     onClick={() => boss.rush?.onNext(getFighter(rtRef.current.state, ME)?.hp ?? 1, Math.max(0, rtRef.current.state.time - matchLogRef.current.startedAt))}
-                    className="rounded-xl bg-accent py-2.5 text-sm font-bold shadow-[0_0_24px_rgba(124,58,237,0.6)]"
+                    ref={replayRef}
+                    className={`min-h-12 rounded-xl bg-accent px-3 text-sm font-bold shadow-[0_0_24px_rgba(124,58,237,0.6)] active:scale-[0.98] ${FOCUS_RING}`}
                   >
                     {boss.rush.stage + 1 >= boss.rush.stages ? '👑 Nhận ngôi Bá Chủ' : `⚔️ Trùm tiếp theo (${boss.rush.stage + 2}/${boss.rush.stages}) · hồi máu`}
                   </button>
                 ) : (
-                  <button onClick={boss.rush.onEnd} className="rounded-xl bg-accent py-2.5 text-sm font-bold">
+                  <button ref={replayRef} onClick={boss.rush.onEnd} className={`min-h-12 rounded-xl bg-accent px-3 text-sm font-bold active:scale-[0.98] ${FOCUS_RING}`}>
                     👑 Kết thúc — hạ được {boss.rush.stage}/{boss.rush.stages} trùm
                   </button>
                 )}
               </div>
             ) : tower ? (
-              <div className="mt-5 grid gap-2">
+              <div className="grid gap-2">
                 {result === 'win' ? (
                   <button
                     onClick={() => tower.onWin(getFighter(rtRef.current.state, ME)?.hp ?? 1)}
-                    className="rounded-xl bg-accent py-2.5 text-sm font-bold shadow-[0_0_24px_rgba(124,58,237,0.6)]"
+                    ref={replayRef}
+                    className={`min-h-12 rounded-xl bg-accent px-3 text-sm font-bold shadow-[0_0_24px_rgba(124,58,237,0.6)] active:scale-[0.98] ${FOCUS_RING}`}
                   >
                     {tower.floor + 1 >= tower.floors ? '🏆 Nhận cúp Leo Tháp' : `⬆️ Chọn bùa & lên tầng ${tower.floor + 2}`}
                   </button>
                 ) : (
-                  <button onClick={tower.onLose} className="rounded-xl bg-accent py-2.5 text-sm font-bold">
+                  <button ref={replayRef} onClick={tower.onLose} className={`min-h-12 rounded-xl bg-accent px-3 text-sm font-bold active:scale-[0.98] ${FOCUS_RING}`}>
                     🗼 Kết thúc — dừng ở tầng {tower.floor + 1}
                   </button>
                 )}
               </div>
             ) : (
-            <div className="mt-5 grid grid-cols-2 gap-2">
-              <button onClick={leave} className="rounded-xl border border-white/15 bg-white/5 py-2.5 text-sm font-semibold">Về sảnh</button>
+            <div className="grid grid-cols-[1fr_2fr] gap-2">
               <button
+                onClick={leave}
+                className={`min-h-12 rounded-xl border border-white/15 bg-white/5 text-sm font-semibold text-white/90 active:scale-[0.98] ${FOCUS_RING}`}
+              >
+                Về sảnh
+              </button>
+              <button
+                ref={replayRef}
                 onClick={askRematch}
                 disabled={askedRematch}
-                className="rounded-xl bg-accent py-2.5 text-sm font-bold shadow-[0_0_24px_rgba(124,58,237,0.6)] disabled:opacity-60"
+                className={`min-h-12 rounded-xl bg-accent text-base font-bold shadow-[0_0_24px_rgba(124,58,237,0.6)] active:scale-[0.98] disabled:opacity-60 disabled:shadow-none ${FOCUS_RING}`}
               >
                 {askedRematch ? 'Chờ chủ phòng…' : isHost && rivalWantsRematch ? 'Đấu lại ngay ⚔️' : 'Chơi lại ⚔️'}
               </button>
             </div>
             )}
-            {isHost && rivalWantsRematch && <p className="mt-2 text-xs text-accent-soft">🔁 {hud?.opp.name} muốn đấu lại!</p>}
-            {net && netStatus === 'closed' && <p className="mt-2 text-xs text-white/60">Đối thủ đã rời phòng.</p>}
+            {isHost && rivalWantsRematch && <p className="mt-2 text-xs text-accent-soft" role="status">🔁 {hud?.opp.name} muốn đấu lại!</p>}
+            {net && netStatus === 'closed' && <p className="mt-2 text-xs text-white/70">Đối thủ đã rời phòng.</p>}
+          </div>
           </div>
         </div>
       )}
@@ -2789,11 +2985,21 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
 }
 
 function FighterBar({ f, mine = false, phases }: { f: HudFighter; mine?: boolean; phases?: { at: number; marks: number[]; title: string } }) {
-  const pct = Math.max(0, (f.hp / f.maxHp) * 100)
-  const low = pct < 30
+  const pct = Math.max(0, Math.min(100, (f.hp / f.maxHp) * 100))
+  const tone = hpTone(f.hp, f.maxHp)
+  const fill =
+    tone === 'low'
+      ? 'linear-gradient(90deg,#DC2626,#F87171)'
+      : mine
+        ? 'linear-gradient(90deg,#7C3AED,#A78BFA)'
+        : 'linear-gradient(90deg,#A78BFA,#FAFAFA)'
   return (
-    <div className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl border border-white/15 bg-black/50 px-2.5 py-1.5 backdrop-blur-md">
-      <span className="text-xl">{f.avatar}</span>
+    <div
+      className={`flex min-w-0 flex-1 items-center gap-2 rounded-2xl border bg-black/55 px-2.5 py-1.5 backdrop-blur-md ${tone === 'low' ? 'border-red-400/50' : 'border-white/15'}`}
+      role="group"
+      aria-label={`${mine ? 'Máu của bạn' : `Máu của ${f.name}`}: ${Math.ceil(f.hp)} trên ${f.maxHp}`}
+    >
+      <span className="text-xl" aria-hidden>{f.avatar}</span>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <span className="truncate font-display text-xs font-semibold">
@@ -2805,31 +3011,40 @@ function FighterBar({ f, mine = false, phases }: { f: HudFighter; mine?: boolean
             {f.spicy && ' 🌶️'}
             {f.chill && ' 🥶'}
             {f.combo >= 2 && (
-              <span className="ml-1.5 rounded-full bg-accent/50 px-1.5 py-px font-mono text-[10px] text-white">🔥x{f.combo}</span>
+              <span className="ml-1.5 rounded-full bg-accent/60 px-1.5 py-px font-mono text-[10px] text-white">🔥x{f.combo}</span>
             )}
           </span>
-          <span className="font-mono text-[11px] text-white/70">
-            {Math.ceil(f.hp)}/{f.maxHp}
+          <span className={`shrink-0 font-mono text-xs font-semibold tabular-nums ${tone === 'low' ? 'text-red-300' : 'text-white/90'}`}>
+            {Math.ceil(f.hp)}
+            <span className="font-normal text-white/60">/{f.maxHp}</span>
           </span>
         </div>
-        <div className="mt-1 h-2 overflow-hidden rounded-full bg-white/10">
+        <div className="relative mt-1 h-2.5 overflow-hidden rounded-full bg-white/10">
+          {/* Damage trail: the lost chunk lingers, then drains — so you can read how big a hit was. */}
           <div
-            className={`h-full rounded-full transition-[width] duration-300 ${low ? 'motion-safe:animate-pulse' : ''}`}
+            className="absolute inset-y-0 left-0 rounded-full bg-white/45 transition-[width] delay-300 duration-700 ease-out"
+            style={{ width: `${pct}%` }}
+          />
+          <div
+            className={`absolute inset-y-0 left-0 rounded-full transition-[width] duration-150 ${tone === 'low' ? 'motion-safe:animate-pulse' : ''}`}
             style={{
               width: `${pct}%`,
-              background: mine ? 'linear-gradient(90deg,#7C3AED,#A78BFA)' : 'linear-gradient(90deg,#A78BFA,#FAFAFA)',
-              boxShadow: '0 0 12px rgba(167,139,250,0.7)',
+              background: fill,
+              boxShadow: tone === 'low' ? '0 0 12px rgba(248,113,113,0.7)' : '0 0 12px rgba(167,139,250,0.7)',
             }}
           />
+          {[25, 50, 75].map((m) => (
+            <span key={m} className="absolute inset-y-0 w-px bg-black/40" style={{ left: `${m}%` }} aria-hidden />
+          ))}
         </div>
         {phases && (
           <>
-            <div className="relative -mt-2 h-2">
+            <div className="relative -mt-2.5 h-2.5">
               {phases.marks.map((m) => (
-                <span key={m} className="absolute top-0 h-2 w-0.5 bg-black/70" style={{ left: `${m * 100}%` }} />
+                <span key={m} className="absolute top-0 h-2.5 w-0.5 bg-black/80" style={{ left: `${m * 100}%` }} />
               ))}
             </div>
-            <div className="mt-0.5 truncate font-mono text-[9px] text-white/60">
+            <div className="mt-0.5 truncate font-mono text-[10px] text-white/70">
               Giai đoạn {phases.at + 1}/{phases.marks.length + 1} · {phases.title}
             </div>
           </>
@@ -2839,50 +3054,73 @@ function FighterBar({ f, mine = false, phases }: { f: HudFighter; mine?: boolean
   )
 }
 
-function Card({ weaponId, ready, matched, fuses }: { weaponId: string; ready: boolean; matched: number | null; fuses: string | null }) {
+function Card({
+  weaponId,
+  ready,
+  block,
+  cooldownLeft,
+  matched,
+  fuses,
+}: {
+  weaponId: string
+  ready: boolean
+  block: CardBlock | null
+  cooldownLeft: number | null
+  matched: number | null
+  fuses: string | null
+}) {
   const w = getWeapon(weaponId)
   const fw = fuses ? getWeapon(fuses) : null
+  // Stunned / on cooldown: still show the glyph (so you can plan the next draw), just dimmed.
+  const dimmed = block === 'stun' || block === 'cooldown'
+  const usable = ready && block === null
   return (
     <div
+      role="listitem"
+      aria-label={`${w.name} (${CATEGORY_LABEL[w.category]}): ${cardBlockLabel(block, cooldownLeft)}${fw ? ` · hợp thể thành ${fw.name}` : ''}`}
       className={`relative flex flex-col items-center rounded-2xl border px-1 pb-1 pt-1 backdrop-blur-md transition-all duration-200 ${
         matched !== null
           ? '-translate-y-1.5 border-accent-soft bg-accent/35 shadow-[0_0_26px_rgba(167,139,250,0.75)]'
-          : fw && ready
+          : fw && usable
             ? 'border-accent-soft bg-accent/25 shadow-[0_0_22px_rgba(167,139,250,0.6)]'
-            : ready
-            ? 'animate-pop-in border-accent-soft/40 bg-black/55 shadow-[0_0_18px_rgba(124,58,237,0.25)]'
-            : 'border-white/10 bg-black/40'
+            : usable
+            ? 'motion-safe:animate-pop-in border-accent-soft/50 bg-black/60 shadow-[0_0_18px_rgba(124,58,237,0.25)]'
+            : 'border-white/10 bg-black/50'
       }`}
     >
       {matched !== null && (
-        <span className="absolute -top-2 right-0.5 rounded-full bg-accent px-1.5 font-mono text-[9px] font-bold">{Math.round(matched * 100)}%</span>
+        <span className="absolute -top-2 right-0.5 rounded-full bg-accent px-1.5 font-mono text-[10px] font-bold">{Math.round(matched * 100)}%</span>
       )}
       {fw && matched === null && (
         <span className="absolute -top-2 right-0.5 z-10 whitespace-nowrap rounded-full border border-accent-soft bg-accent px-1.5 py-px text-[10px] font-bold shadow-[0_0_12px_rgba(167,139,250,0.9)]" title={`Vẽ để hợp thể thành ${fw.name}`}>
           ⚗️{fw.emoji}
         </span>
       )}
-      <span className="absolute left-1 top-1 text-[9px]" title={CATEGORY_LABEL[w.category]}>
+      <span className="absolute left-1 top-1 text-[10px]" title={CATEGORY_LABEL[w.category]} aria-hidden>
         {CATEGORY_ICON[w.category]}
       </span>
-      {ready ? (
-        <GlyphPreview glyph={w.glyph} className="h-11 w-11" />
-      ) : (
-        <div className="flex h-11 w-11 items-center justify-center">
-          <span className="animate-spin text-xl">🎰</span>
-        </div>
-      )}
-      <span className={`text-lg leading-none ${ready ? '' : 'opacity-40'}`}>{w.emoji}</span>
-      <span className="mt-0.5 line-clamp-1 text-center text-[9px] font-semibold leading-tight">{w.name}</span>
+      <div className={`flex flex-col items-center transition-opacity ${dimmed ? 'opacity-45 grayscale-[50%]' : ''}`}>
+        {ready ? (
+          <GlyphPreview glyph={w.glyph} className="h-11 w-11 [@media(max-height:500px)]:h-8 [@media(max-height:500px)]:w-8" />
+        ) : (
+          <div className="flex h-11 w-11 items-center justify-center [@media(max-height:500px)]:h-8 [@media(max-height:500px)]:w-8" aria-hidden>
+            <span className="text-xl motion-safe:animate-spin">🎰</span>
+          </div>
+        )}
+        <span className={`text-lg leading-none ${ready ? '' : 'opacity-40'} [@media(max-height:500px)]:hidden`} aria-hidden>{w.emoji}</span>
+      </div>
+      <span className="mt-0.5 line-clamp-1 w-full text-center text-[10px] font-semibold leading-tight">
+        {block === 'dealing' ? <span className="text-white/70">Đang chia…</span> : w.name}
+      </span>
     </div>
   )
 }
 
 function Stat({ label, value }: { label: string; value: number | string }) {
   return (
-    <div className="rounded-xl border border-white/10 bg-white/5 px-3 py-2">
-      <div className="text-[10px] text-white/50">{label}</div>
-      <div className="font-mono text-lg font-bold">{value}</div>
+    <div className="rounded-xl border border-white/10 bg-white/5 px-2.5 py-1.5">
+      <div className="truncate text-[11px] text-white/65">{label}</div>
+      <div className="font-mono text-base font-bold tabular-nums">{value}</div>
     </div>
   )
 }
