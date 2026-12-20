@@ -73,8 +73,8 @@ export function DuelScene({ rt, onTick, quality, glove, arena }: DuelSceneProps)
     >
       <Driver rt={rt} onTick={onTick} />
       <Arena rt={rt} arena={arena} />
-      <Opponent rt={rt} />
-      <Projectiles rt={rt} />
+      <Opponent rt={rt} arena={arena} />
+      <Projectiles rt={rt} arena={arena} />
       <Bursts rt={rt} />
       <Weather rt={rt} />
       <PlayerHand rt={rt} glove={glove} />

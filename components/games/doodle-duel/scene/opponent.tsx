@@ -6,12 +6,15 @@
 // back, a ring above its head fills and completes on release).
 
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
+import { readabilityFor } from '@/lib/games/doodle-duel/arena-readability'
+import type { ArenaId } from '@/lib/games/doodle-duel/arenas'
 import { getFighter } from '@/lib/games/doodle-duel/engine'
 import { GLYPHS } from '@/lib/games/doodle-duel/glyphs'
 import { WIND_UP_POSE, getWindUp, threatTone, windUpProgress } from '@/lib/games/doodle-duel/telegraph'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
+import { applySilhouette, makeRimUniforms, softDotTexture } from './readability'
 import { OPPONENT_ID, OpponentLook, Runtime } from './runtime'
 import { StatusFx } from './status-fx'
 import { WindUpTell, windUpColor } from './wind-up-tell'
@@ -672,10 +675,17 @@ function AirGlyph({ glyph, color, progressRef }: { glyph: keyof typeof GLYPHS; c
   )
 }
 
-export function Opponent({ rt }: { rt: React.MutableRefObject<Runtime> }) {
+export function Opponent({ rt, arena = 'rooftop' }: { rt: React.MutableRefObject<Runtime>; arena?: ArenaId }) {
   const body = useRef<THREE.Group>(null)
   const handR = useRef<THREE.Group>(null)
   const handL = useRef<THREE.Group>(null)
+  const gloveR = useRef<THREE.Group>(null)
+  const shadow = useRef<THREE.Mesh>(null)
+  // Readability: a per-arena silhouette edge so the body reads against busy
+  // backdrops, and a soft contact shadow that anchors it to the floor.
+  const read = useMemo(() => readabilityFor(arena), [arena])
+  const rimU = useMemo(() => makeRimUniforms(read.rim, read.rimStrength), [read])
+  const dotTex = useMemo(() => softDotTexture(), [])
   const glyphGroup = useRef<THREE.Group>(null)
   const flash = useRef<THREE.MeshBasicMaterial>(null)
   const progressRef = useRef(0)
@@ -692,6 +702,10 @@ export function Opponent({ rt }: { rt: React.MutableRefObject<Runtime> }) {
   const chargeMat = useRef<THREE.MeshBasicMaterial>(null)
   const chargeColor = useMemo(() => new THREE.Color(), [])
   const handGoal = useMemo(() => new THREE.Vector3(), [])
+
+  useLayoutEffect(() => {
+    for (const g of [body.current, handL.current, gloveR.current]) if (g) applySilhouette(g, rimU)
+  }, [rimU, look])
 
   useFrame(({ clock }) => {
     const { state } = rt.current
@@ -710,6 +724,12 @@ export function Opponent({ rt }: { rt: React.MutableRefObject<Runtime> }) {
     const wp = wind ? windUpProgress(wind, state.time) : 0
     // Ease-out so the pull-back is clear early, then holds until the release snaps it forward.
     const pull = wind ? 1 - (1 - wp) * (1 - wp) : 0
+    if (shadow.current) {
+      // Smaller and lighter as the mascot bobs up; gone once it topples.
+      shadow.current.position.set(f.body.x, 0.025, f.body.z)
+      shadow.current.scale.setScalar((isBoss ? 1.25 : 1.05) * (1 - bob * 0.6))
+      ;(shadow.current.material as THREE.MeshBasicMaterial).opacity = alive ? read.shadowOpacity * (1 - bob * 1.5) : read.shadowOpacity * 0.5
+    }
     if (body.current) {
       body.current.position.set(f.body.x, bob, f.body.z)
       // KO: topple over. Winding up an attack: lean back into it.
@@ -783,6 +803,10 @@ export function Opponent({ rt }: { rt: React.MutableRefObject<Runtime> }) {
 
   return (
     <group>
+      <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]} renderOrder={1}>
+        <planeGeometry args={[2.5, 2.5]} />
+        <meshBasicMaterial map={dotTex} color="#000000" transparent opacity={read.shadowOpacity} depthWrite={false} toneMapped={false} />
+      </mesh>
       <mesh ref={aura} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
         <ringGeometry args={[0.75, 0.95, 40]} />
         <meshBasicMaterial ref={auraMat} transparent opacity={0.7} toneMapped={false} depthWrite={false} side={THREE.DoubleSide} />
@@ -821,7 +845,9 @@ export function Opponent({ rt }: { rt: React.MutableRefObject<Runtime> }) {
       </group>
 
       <group ref={handR}>
-        <Glove color={spec.trim} />
+        <group ref={gloveR}>
+          <Glove color={spec.trim} />
+        </group>
         {w && (
           <group ref={heldGroup} rotation={[0, Math.PI, 0]} position={[0, 0.02, 0.06]} scale={heldScale} userData={{ base: heldScale }}>
             <WeaponModel weaponId={w.id} shieldRadius={w.shield?.radius} />
