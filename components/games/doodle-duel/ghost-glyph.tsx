@@ -44,7 +44,7 @@ export function GhostGlyph({ shape, label, className }: { shape: GhostShape; lab
   const mid = pointAlong(pts, 0.35)
   return (
     <div className={`pointer-events-none flex flex-col items-center ${className ?? ''}`} role="img" aria-label={`Gợi ý: ${label}`}>
-      <svg viewBox="-0.15 -0.15 1.3 1.3" className="h-[min(52vw,220px)] w-[min(52vw,220px)] overflow-visible" aria-hidden>
+      <svg viewBox="-0.15 -0.15 1.3 1.3" className="h-[min(52vw,220px,38vh)] w-[min(52vw,220px,38vh)] overflow-visible" aria-hidden>
         <defs>
           <filter id={`gg-${uid}`} x="-50%" y="-50%" width="200%" height="200%">
             <feGaussianBlur stdDeviation="0.025" result="b" />

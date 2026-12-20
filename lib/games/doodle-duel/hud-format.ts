@@ -62,3 +62,32 @@ export function hpTone(hp: number, maxHp: number): 'ok' | 'warn' | 'low' {
   if (share < 0.6) return 'warn'
   return 'ok'
 }
+
+export interface StatusFlags {
+  stun: boolean
+  stink: boolean
+  haste: boolean
+  soaked: boolean
+  spicy: boolean
+  chill: boolean
+}
+
+export interface StatusIcon {
+  icon: string
+  /** Vietnamese name, for screen readers and the tooltip (the icon is not the only cue). */
+  label: string
+}
+
+const STATUS_ICONS: { key: keyof StatusFlags; icon: string; label: string }[] = [
+  { key: 'stun', icon: '💫', label: 'Choáng' },
+  { key: 'stink', icon: '🤢', label: 'Bốc mùi' },
+  { key: 'soaked', icon: '💦', label: 'Ướt sũng' },
+  { key: 'chill', icon: '🥶', label: 'Lạnh cóng' },
+  { key: 'haste', icon: '⚡', label: 'Tay nhanh' },
+  { key: 'spicy', icon: '🌶️', label: 'Cay xé' },
+]
+
+/** Active status effects next to a fighter's name: bad ones first, in a fixed order so icons don't shuffle. */
+export function statusIcons(f: StatusFlags): StatusIcon[] {
+  return STATUS_ICONS.filter((s) => f[s.key]).map(({ icon, label }) => ({ icon, label }))
+}

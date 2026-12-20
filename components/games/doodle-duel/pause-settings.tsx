@@ -41,7 +41,7 @@ function Switch({ on, onChange, label, hint }: { on: boolean; onChange: (v: bool
 export function PauseSettings({ value, onChange, cameraMode, canVibrate, onPreview, fullscreen }: Props) {
   const vol = value.sound ? percentLabel(value.sfxVolume) : 'tắt'
   return (
-    <section aria-labelledby="dd-quick-title" className="mt-4 rounded-2xl border border-border bg-black/25 px-3 pb-2 pt-3">
+    <section aria-labelledby="dd-quick-title" className="mt-4 rounded-2xl border border-border bg-black/25 px-3 pb-2 pt-3 [@media(max-height:500px)]:mt-0">
       <h3 id="dd-quick-title" className="text-[11px] font-semibold uppercase tracking-wide text-white/60">
         Cài đặt nhanh
       </h3>
