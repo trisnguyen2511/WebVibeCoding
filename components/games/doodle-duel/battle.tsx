@@ -120,14 +120,31 @@ import {
 import type { LinkStatus, PeerLink } from '@/lib/games/p2p'
 import { FROST, FrostGrid, frostClearedFraction, frostGrid, wipeFrost } from '@/lib/games/doodle-duel/frost'
 import { GlyphPreview } from './glyph-preview'
+import { GhostGlyph } from './ghost-glyph'
+import { CameraFailureCard, HandTrackHint, LoadingScreen, TutorialChips, TutorialFlash } from './onboarding-ui'
+import { clearCameraFailure, peekCameraFailure } from './camera'
+import {
+  FIRST_CAST_KEY,
+  HandTrackState,
+  TutorialFeedback,
+  cameraFailureInfo,
+  dayNumber,
+  drawHintGlyph,
+  handTrackState,
+  loadingChecklist,
+  loadingProgress,
+  tipOfTheDay,
+  tutorialChips,
+  tutorialFeedback,
+  tutorialNudge,
+} from '@/lib/games/doodle-duel/onboarding'
 import { OPPONENT_ID, OpponentLook, PLAYER_ID, Runtime, createRuntime, spawnBurst, spawnImpact } from './scene/runtime'
 import { WEAPON_COLOR } from './scene/weapon-models'
 
 const DuelScene = dynamic(() => import('./scene/duel-scene').then((m) => m.DuelScene), {
   ssr: false,
-  loading: () => (
-    <div className="absolute inset-0 flex items-center justify-center text-sm text-white/60">Đang dựng sân đấu…</div>
-  ),
+  // The battle screen draws its own loading screen (progress, checklist, tip) on top.
+  loading: () => null,
 })
 
 export type BattleMode = Difficulty | 'practice'
@@ -500,6 +517,26 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const tickRef = useRef<(dtMs: number, now: number) => void>(() => {})
   /** Tạm dừng (offline only): the tick skips the simulation while the menu is open. */
   const pausedRef = useRef(false)
+  // ── Onboarding: loading screen, camera failure, hand hint, first-draw ghost ──
+  const [codeReady, setCodeReady] = useState(false)
+  const [sceneLive, setSceneLive] = useState(false)
+  const sceneLiveRef = useRef(false)
+  const loadStartRef = useRef(0)
+  const [loadNow, setLoadNow] = useState(0)
+  const [loaderGone, setLoaderGone] = useState(false)
+  const [tipOffset, setTipOffset] = useState(0)
+  const [tipDay] = useState(() => dayNumber(new Date()))
+  /** "Camera" was picked but didn't open: why (read once, from the lobby's attempt). */
+  const [camFail, setCamFail] = useState(() => (stream ? null : peekCameraFailure()))
+  // Offline it's a card that holds the countdown; online (the rival can't be paused) just a toast.
+  const camFailRef = useRef(camFail !== null && camFail !== 'declined' && !net)
+  const [handTrack, setHandTrack] = useState<HandTrackState>('off')
+  const handTrackRef = useRef<HandTrackState>('off')
+  const [inkActive, setInkActive] = useState(false)
+  const inkActiveRef = useRef(false)
+  const [tutFlash, setTutFlash] = useState<(TutorialFeedback & { key: number }) | null>(null)
+  const [castBefore, setCastBefore] = useState(true)
+  const [castThisMatch, setCastThisMatch] = useState(false)
   // Multiplayer plumbing.
   const netInboxRef = useRef<NetMessage[]>([])
   const netOutEventsRef = useRef<GameEvent[]>([])
@@ -519,6 +556,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const dummyPlanRef = useRef<{ stage: 'wait' | 'intent' | 'held'; at: number }>({ stage: 'wait', at: 0 })
   const goTutorialStep = useCallback(
     (next: TutorialStepId, now: number) => {
+      const fb = tutorialFeedback(tutRef.current, next)
+      if (fb) setTutFlash({ ...fb, key: now })
       tutRef.current = next
       setTutStep(next)
       const state = rtRef.current.state
@@ -755,6 +794,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     setQuip(null)
     tutRef.current = 'draw'
     setTutStep('draw')
+    setTutFlash(null)
+    setCastThisMatch(false)
     if (settings.notice) pushToast(settings.notice, 'info')
     if (tower) setBanner({ emoji: '🗼', text: tower.title, key: performance.now() })
     if (daily) setBanner({ emoji: '📅', text: daily.title, key: performance.now() })
@@ -810,6 +851,50 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     net?.link.send({ t: 'act', action })
   }, [net])
 
+  // ── loading screen ─────────────────────────────────────────
+  useEffect(() => {
+    loadStartRef.current = performance.now()
+    let alive = true
+    // Same chunk as DuelScene: resolves once the 3D code has arrived.
+    import('./scene/duel-scene').then(() => alive && setCodeReady(true)).catch(() => {})
+    return () => {
+      alive = false
+    }
+  }, [])
+  useEffect(() => {
+    if (sceneLive) {
+      const id = window.setTimeout(() => setLoaderGone(true), 350)
+      return () => window.clearTimeout(id)
+    }
+    const id = window.setInterval(() => setLoadNow(performance.now()), 120)
+    return () => window.clearInterval(id)
+  }, [sceneLive])
+  useEffect(() => {
+    // Read once, then forget, so a later touch match doesn't show it again.
+    clearCameraFailure()
+    try {
+      const pro = parseProfile(window.localStorage.getItem(PROFILE_KEY))
+      setCastBefore(window.localStorage.getItem(FIRST_CAST_KEY) === '1' || pro.matches > 0)
+    } catch {
+      /* storage off: no first-draw ghost */
+    }
+  }, [])
+  useEffect(() => {
+    if (!camFail || !sceneLive) return
+    if (camFail === 'declined') pushToast('✍️ Đang chơi bằng cảm ứng · đổi sang camera ở sảnh', 'info', 'camdeclined')
+    else if (net) pushToast(`📷 ${cameraFailureInfo(camFail).title} — trận này chơi bằng cảm ứng`, 'bad', 'camfail')
+  }, [camFail, sceneLive, pushToast, net])
+  const dismissCamFail = useCallback(() => {
+    camFailRef.current = false
+    touchQueueRef.current.length = 0
+    setCamFail(null)
+  }, [])
+  useEffect(() => {
+    if (!tutFlash) return
+    const id = window.setTimeout(() => setTutFlash((f) => (f?.key === tutFlash.key ? null : f)), 1600)
+    return () => window.clearTimeout(id)
+  }, [tutFlash])
+
   // ── camera (hidden — only used to track the hand) ──────────
   useEffect(() => {
     const v = videoRef.current
@@ -831,14 +916,16 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         }
       })
       .catch(() => {
-        if (!cancelled) setHandStatus('error')
+        if (cancelled) return
+        setHandStatus('error')
+        pushToast('✋ Không tải được AI nhận tay (mạng yếu?) — trận này chơi bằng cảm ứng', 'bad', 'handai')
       })
     return () => {
       cancelled = true
       trackerRef.current?.close()
       trackerRef.current = null
     }
-  }, [settings.useHand, stream])
+  }, [settings.useHand, stream, pushToast])
 
   // ── gyroscope look-around (optional) ───────────────────────
   useEffect(() => {
@@ -925,6 +1012,12 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         case 'cast':
           if (e.fighterId === ME) {
             armDraw(false)
+            setCastThisMatch(true)
+            try {
+              window.localStorage.setItem(FIRST_CAST_KEY, '1')
+            } catch {
+              /* storage off */
+            }
             const log = matchLogRef.current
             log.weapons.push(e.weaponId)
             if (e.perfect) log.perfects++
@@ -1596,8 +1689,13 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   }
 
   tickRef.current = (dt: number, now: number) => {
+    if (!sceneLiveRef.current) {
+      sceneLiveRef.current = true
+      setSceneLive(true)
+    }
     // Tạm dừng: nothing moves (input is dropped so a stray touch doesn't fire on resume).
-    if (pausedRef.current) {
+    // The "camera didn't open" card also holds the countdown until it's read.
+    if (pausedRef.current || camFailRef.current) {
       touchQueueRef.current.length = 0
       return
     }
@@ -1919,6 +2017,16 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       lastHudRef.current = now
       const match = liveMatch()
       setHud(snapshot(rt, match, camHandRef.current.display ? airPenRef.current.pose : null))
+      const track = handTrackState({ active: !!trackerRef.current, seenAt: handSeenRef.current ? camHandRef.current.seenAt : null, now })
+      if (track !== handTrackRef.current) {
+        handTrackRef.current = track
+        setHandTrack(track)
+      }
+      const ink = collectorRef.current.hasInk
+      if (ink !== inkActiveRef.current) {
+        inkActiveRef.current = ink
+        setInkActive(ink)
+      }
       const foe = getFighter(state, OPP)
       if (state.phase === 'fight' && foe) sampleHp(reportRef.current, state.time - matchLogRef.current.startedAt, me.hp, foe.hp)
       if (musicRef.current?.playing && foe) musicRef.current.setIntensity(intensityFor(me.hp / me.maxHp, foe.hp / foe.maxHp))
@@ -2149,6 +2257,29 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const danger = hud && hud.phase === 'fight' ? lowHpDanger(hud.me.hp, hud.me.maxHp) : 0
   const drawCdLeft = hud?.me.drawCooldown && hud.phase === 'fight' ? hud.me.drawCooldown.left : null
   const matchMs = result ? Math.max(0, rtRef.current.state.time - matchLogRef.current.startedAt) : 0
+  // Onboarding overlays.
+  const holdingId = hud?.me.held?.weaponId ?? null
+  const tutNeed = tutorial ? TUTORIAL_STEP_BY_ID[tutStep].weaponId : null
+  const firstReady = hud?.me.cards.find((c) => c.ready)
+  const showHandHint = (handTrack === 'searching' || handTrack === 'lost') && !!hud && hud.phase !== 'over' && !result && !menuOpen
+  const ghost =
+    hud && !showHandHint && !result && !menuOpen && !net && !drill && !camFailRef.current
+      ? drawHintGlyph({
+          tutorialStep: tutorial ? tutStep : null,
+          tutorialGlyph: tutNeed && holdingId !== tutNeed ? getWeapon(tutNeed).glyph : null,
+          phase: hud.phase,
+          holding: !!holdingId && (!tutorial || holdingId === tutNeed),
+          drawing: inkActive || !!hud.match,
+          fightMs: hud.phase === 'fight' ? rtRef.current.state.time - matchLogRef.current.startedAt : 0,
+          castBefore,
+          castThisMatch,
+          firstReadyGlyph: firstReady ? getWeapon(firstReady.weaponId).glyph : null,
+        })
+      : null
+  const ghostWeapon = ghost ? (tutNeed ? getWeapon(tutNeed) : firstReady ? getWeapon(firstReady.weaponId) : null) : null
+  const flickHint = tutorial && !showHandHint && !result && !menuOpen && tutStep === 'throw' && holdingId === 'fireball' && !usingCamera && !inkActive && hud?.phase === 'fight'
+  const showLoader = !loaderGone
+  const camFailInfo = camFail && camFail !== 'declined' && !net && sceneLive ? cameraFailureInfo(camFail) : null
 
   return (
     <div
@@ -2332,6 +2463,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             const st = TUTORIAL_STEP_BY_ID[tutStep]
             const n = stepIndex(tutStep)
             const done = tutStep === 'done'
+            const nudge = tutorialNudge(tutStep, holdingId, usingCamera)
             return (
               <div
                 className="pointer-events-none absolute inset-x-0 z-30 flex justify-center px-3"
@@ -2351,15 +2483,17 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                       </span>
                     )}
                   </div>
-                  <p className="mt-1 text-xs leading-relaxed text-white/80">{settings.useHand ? st.hand : st.touch}</p>
+                  <p className="mt-1 text-xs leading-relaxed text-white/80">{usingCamera ? st.hand : st.touch}</p>
+                  {nudge && (
+                    <p className="mt-1.5 flex items-center gap-1.5 rounded-lg bg-accent/20 px-2 py-1 text-[11px] font-semibold text-accent-soft">
+                      <span aria-hidden>👉</span>
+                      {nudge}
+                    </p>
+                  )}
                   {!done && (
                     <div className="mt-2 flex items-center gap-2">
-                      <div className="flex flex-1 gap-1">
-                        {Array.from({ length: TUTORIAL_COUNT }, (_, i) => (
-                          <span key={i} className={`h-1 flex-1 rounded-full ${i < n ? 'bg-accent-soft' : i === n ? 'bg-accent' : 'bg-white/15'}`} />
-                        ))}
-                      </div>
-                      <button onClick={onExit} className={`-my-2 min-h-11 rounded-lg px-2 text-[11px] text-white/70 underline underline-offset-2 ${FOCUS_RING}`}>
+                      <TutorialChips chips={tutorialChips(tutStep)} />
+                      <button onClick={onExit} className={`-my-2 min-h-11 shrink-0 rounded-lg px-1.5 text-[11px] text-white/70 underline underline-offset-2 ${FOCUS_RING}`} aria-label="Bỏ qua hướng dẫn">
                         Bỏ qua
                       </button>
                     </div>
@@ -2406,6 +2540,28 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               </div>
             </div>
           )}
+
+          {/* ── How to draw: ghost trace over the drawing area ── */}
+          {(ghost || flickHint) && (
+            <div className="pointer-events-none absolute inset-x-0 top-[44%] z-[15] flex -translate-y-1/2 justify-center">
+              {ghost ? (
+                <GhostGlyph
+                  key={ghost}
+                  shape={ghost}
+                  label={`${usingCamera ? '☝️' : '✍️'} Vẽ ${ghostWeapon ? `${ghostWeapon.emoji} ${ghostWeapon.name}` : ''} theo nét mờ · từ chấm trắng`}
+                  className="opacity-90"
+                />
+              ) : (
+                <GhostGlyph shape="flick" label="Chạm quả cầu · kéo vút lên · thả tay" className="opacity-90" />
+              )}
+            </div>
+          )}
+
+          {showHandHint && (handTrack === 'searching' || handTrack === 'lost') && (
+            <HandTrackHint state={handTrack} top={tutorial ? 'calc(max(12px, env(safe-area-inset-top)) + 290px)' : 'calc(max(12px, env(safe-area-inset-top)) + 118px)'} />
+          )}
+
+          {tutFlash && !result && <TutorialFlash key={tutFlash.key} feedback={tutFlash} />}
 
           {/* ── Countdown ── */}
           {hud.phase === 'countdown' && (
@@ -2971,6 +3127,23 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           </div>
           </div>
         </div>
+      )}
+
+      {camFailInfo && <CameraFailureCard info={camFailInfo} onTouch={dismissCamFail} onExit={onExit} />}
+
+      {showLoader && (
+        <LoadingScreen
+          progress={loadingProgress({ codeReady, sceneReady: sceneLive, elapsedMs: loadNow - loadStartRef.current })}
+          items={loadingChecklist({ codeReady, sceneReady: sceneLive, hand: settings.useHand && stream ? (handStatus === 'off' ? 'loading' : handStatus) : null })}
+          elapsedMs={loadNow - loadStartRef.current}
+          tip={tipOfTheDay(tipDay, tipOffset)}
+          onNextTip={() => setTipOffset((o) => o + 1)}
+          me={hud ? { name: hud.me.name, avatar: hud.me.avatar } : null}
+          opp={hud ? { name: hud.opp.name, avatar: hud.opp.avatar } : null}
+          kicker={tutorial ? `Hướng dẫn · ${TUTORIAL_COUNT} bước` : net ? 'Đấu online' : drill ? 'Luyện tập' : 'Đang vào trận'}
+          leaving={sceneLive}
+          onExit={onExit}
+        />
       )}
 
       <style>{`
