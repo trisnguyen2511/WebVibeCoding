@@ -8,7 +8,7 @@ import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { Bloom, EffectComposer, Vignette } from '@react-three/postprocessing'
 import { useRef } from 'react'
 import * as THREE from 'three'
-import { DEFAULT_FOV_V } from '@/lib/games/doodle-duel/camera-model'
+import { DEFAULT_FOV_V, resizeCamera } from '@/lib/games/doodle-duel/camera-model'
 import { GloveSpec } from '@/lib/games/doodle-duel/gloves'
 import { Arena } from './arena'
 import { Bursts, Weather } from './effects'
@@ -28,7 +28,8 @@ function Driver({ rt, onTick }: DriverProps) {
   const shakeT = useRef(0)
   useFrame((_, delta) => {
     const r = rt.current
-    r.cam = { ...r.cam, width: size.width, height: size.height }
+    // Size and FOV follow the canvas (portrait ↔ landscape) before input runs, so aim matches the view.
+    r.cam = resizeCamera(r.cam, size.width, size.height)
     const now = performance.now()
     onTick.current(Math.min(100, delta * 1000), now)
 

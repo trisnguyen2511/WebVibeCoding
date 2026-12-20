@@ -16,6 +16,13 @@ const degOf = (r: number) => (r * 180) / Math.PI
 /**
  * Direction the rear camera looks at, from DeviceOrientation angles
  * (W3C intrinsic Z-X'-Y'' rotation). The camera looks along the device's -Z.
+ *
+ * Works the same whichever way the screen is turned (portrait, landscape
+ * either side, upside down): the full rotation is rebuilt, and only the
+ * camera's own axis is used — turning the phone sideways spins it *around*
+ * that axis, which changes neither heading nor tilt. (Reading beta / gamma
+ * directly as pitch / yaw would break in landscape, where their roles swap;
+ * this never does.) Roll is ignored, so the horizon stays level on screen.
  */
 export function cameraAngles(alpha: number, beta: number, gamma: number): CameraAngles {
   const cA = Math.cos(rad(alpha)), sA = Math.sin(rad(alpha))

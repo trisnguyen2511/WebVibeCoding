@@ -75,7 +75,7 @@ export function LobbyJumpBar({ onJump }: { onJump: (id: LobbySectionId) => void 
   }, [active])
 
   return (
-    <nav aria-label="Mục trong sảnh" className="sticky top-[53px] z-10 -mx-4 border-b border-border bg-background/85 backdrop-blur-md">
+    <nav aria-label="Mục trong sảnh" className="sticky top-[53px] z-10 -mx-4 border-b border-border bg-background/85 backdrop-blur-md [@media(orientation:landscape)_and_(max-height:500px)]:relative [@media(orientation:landscape)_and_(max-height:500px)]:top-0">
       <div ref={stripRef} className="flex gap-1.5 overflow-x-auto px-4 py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
         {LOBBY_SECTIONS.map((s) => {
           const on = active === s.id

@@ -21,8 +21,54 @@ export const DEFAULT_CAMERA_POS: Vec3 = { x: 0, y: 1.6, z: 0 }
 export const DEFAULT_FOV_V = 72
 export const DEFAULT_PITCH = -0.07
 
+/**
+ * Phone held sideways: a fixed 72° vertical view would open up to ~115°
+ * horizontally (fish-eye stretch at the edges, a tiny opponent). Instead the
+ * view keeps a natural ~90° horizontal panorama and the vertical angle
+ * narrows to fit — wider than portrait, the opponent framed bigger.
+ */
+export const LANDSCAPE_FOV_H = 90
+/** Never zoom in more than this, however wide the window (desktop, split screen). */
+export const MIN_FOV_V = 46
+
+const RAD = Math.PI / 180
+
+/**
+ * Vertical FOV (deg) for a screen of this size. Portrait and square-ish
+ * screens keep DEFAULT_FOV_V exactly; wider screens hold LANDSCAPE_FOV_H
+ * horizontally. Continuous, so rotating the phone never jumps the framing.
+ */
+export function fovForAspect(width: number, height: number): number {
+  if (!(width > 0) || !(height > 0)) return DEFAULT_FOV_V
+  const aspect = width / height
+  const fitH = (2 * Math.atan(Math.tan((LANDSCAPE_FOV_H / 2) * RAD) / aspect)) / RAD
+  return Math.max(MIN_FOV_V, Math.min(DEFAULT_FOV_V, fitH))
+}
+
+/** Horizontal FOV (deg) the camera actually shows. */
+export function horizontalFov(cam: Pick<CameraModel, 'fovV' | 'width' | 'height'>): number {
+  const aspect = cam.width / Math.max(1, cam.height)
+  return (2 * Math.atan(Math.tan((cam.fovV / 2) * RAD) * aspect)) / RAD
+}
+
+/**
+ * Orientation-free screen span for gesture speeds: the short side across,
+ * the long side up/down — exactly width × height in portrait. With the phone
+ * sideways, the same physical flick then measures the same as upright
+ * (dividing by the 390px landscape height would double every flick).
+ */
+export function gestureSpan(cam: Pick<CameraModel, 'width' | 'height'>): { w: number; h: number } {
+  return { w: Math.min(cam.width, cam.height), h: Math.max(cam.width, cam.height) }
+}
+
 export function makeCamera(width: number, height: number, yaw = 0, pitch = DEFAULT_PITCH): CameraModel {
-  return { pos: DEFAULT_CAMERA_POS, yaw, pitch, fovV: DEFAULT_FOV_V, width, height }
+  return { pos: DEFAULT_CAMERA_POS, yaw, pitch, fovV: fovForAspect(width, height), width, height }
+}
+
+/** The same camera on a resized / rotated screen (FOV follows the new aspect). */
+export function resizeCamera(cam: CameraModel, width: number, height: number): CameraModel {
+  if (cam.width === width && cam.height === height) return cam
+  return { ...cam, width, height, fovV: fovForAspect(width, height) }
 }
 
 function basis(cam: CameraModel) {

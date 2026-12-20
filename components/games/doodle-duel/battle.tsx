@@ -10,6 +10,7 @@ import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { cameraAngles } from '@/lib/games/doodle-duel/ar-view'
 import { GYRO_LOOK, GYRO_LOOK_REDUCED_MOTION, LookFilter } from '@/lib/games/doodle-duel/look-filter'
+import { readScreenAngle, ROTATE_SETTLE_MS } from '@/lib/games/doodle-duel/orientation'
 import { BotBrain, DIFFICULTIES, Difficulty, QuipMoment } from '@/lib/games/doodle-duel/bot'
 import { DEFAULT_PITCH, screenToWorld, worldToScreen } from '@/lib/games/doodle-duel/camera-model'
 import {
@@ -1025,6 +1026,45 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     window.addEventListener('deviceorientation', onOrient)
     return () => window.removeEventListener('deviceorientation', onOrient)
   }, [settings.useGyro])
+
+  // ── screen rotation (portrait ↔ landscape, mid-match too) ──
+  // The 3D view, FOV and aim follow the canvas size on their own (duel scene).
+  // Here: the camera frames rotate with the screen, so the tracked hand starts
+  // afresh instead of leaping across; the touch hand goes back to its resting
+  // spot; and once the phone settles in its new grip, where it points becomes
+  // the gyro's new centre (a glide, not a jump). Yaw/pitch themselves need no
+  // fixing: they come from the rear camera's axis, which turning the phone
+  // sideways doesn't move (see cameraAngles).
+  useEffect(() => {
+    const angle = () => readScreenAngle(window.screen?.orientation?.angle, (window as Window & { orientation?: number }).orientation)
+    let last = angle()
+    let settle = 0
+    const onTurn = () => {
+      const a = angle()
+      if (a === last) return
+      last = a
+      const ch = camHandRef.current
+      ch.screen = null
+      ch.display = null
+      lmFilterRef.current.reset()
+      depthFilterRef.current.reset()
+      airPenRef.current.reset()
+      airRef.current = { pen: null, tip: null }
+      if (!touchRef.current.down) touchRef.current = { ...touchRef.current, seen: false }
+      window.clearTimeout(settle)
+      settle = window.setTimeout(() => gyroRef.current.recentre(), ROTATE_SETTLE_MS)
+    }
+    const so = window.screen?.orientation
+    so?.addEventListener?.('change', onTurn)
+    window.addEventListener('orientationchange', onTurn)
+    window.addEventListener('resize', onTurn)
+    return () => {
+      window.clearTimeout(settle)
+      so?.removeEventListener?.('change', onTurn)
+      window.removeEventListener('orientationchange', onTurn)
+      window.removeEventListener('resize', onTurn)
+    }
+  }, [])
 
   // ── screen wake lock ───────────────────────────────────────
   useEffect(() => {
