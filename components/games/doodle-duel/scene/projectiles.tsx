@@ -6,9 +6,10 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
-import { flyingShadow, readabilityFor } from '@/lib/games/doodle-duel/arena-readability'
+import { flyingShadow, nearCameraScale, readabilityFor } from '@/lib/games/doodle-duel/arena-readability'
 import type { ArenaId } from '@/lib/games/doodle-duel/arenas'
 import { predictCrossing } from '@/lib/games/doodle-duel/bot'
+import { worldToScreen } from '@/lib/games/doodle-duel/camera-model'
 import { DUEL_CONFIG } from '@/lib/games/doodle-duel/config'
 import { activeShield, enemyOf, getFighter } from '@/lib/games/doodle-duel/engine'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
@@ -81,6 +82,12 @@ function ProjectileView({ rt, id, look }: { rt: React.MutableRefObject<Runtime>;
     }
     if (spin.current && SPINNING.has(weaponId)) spin.current.rotation.x -= dt * 14
     if (spin.current && SPIN_FLAT.has(weaponId)) spin.current.rotation.z += dt * 20
+    // Shrink the model away right in front of the camera so it never fills the screen.
+    const cp = rt.current.cam.pos
+    const approaching = p.vel.x * (cp.x - p.pos.x) + p.vel.y * (cp.y - p.pos.y) + p.vel.z * (cp.z - p.pos.z) > 0
+    const fit = nearCameraScale(worldToScreen(rt.current.cam, p.pos).depth, approaching)
+    g.scale.setScalar(Math.max(0.001, fit))
+    g.visible = fit > 0.01
     const cam = rt.current.cam.pos
     const camD = Math.hypot(p.pos.x - cam.x, p.pos.y - cam.y, p.pos.z - cam.z)
     // Fade the glow out right in front of your eyes so it never blinds you.
@@ -170,6 +177,9 @@ function CreatureView({ rt, id }: { rt: React.MutableRefObject<Runtime>; id: num
     const g = group.current
     if (!c || !g) return
     g.position.set(c.pos.x, c.pos.y, c.pos.z)
+    const fit = nearCameraScale(worldToScreen(rt.current.cam, c.pos).depth, c.targetId === PLAYER_ID)
+    g.scale.setScalar(Math.max(0.001, fit))
+    g.visible = fit > 0.01
     const target = getFighter(state, c.targetId)
     if (target) g.lookAt(2 * c.pos.x - target.body.x, 2 * c.pos.y - target.body.y, 2 * c.pos.z - target.body.z)
     if (hpBar.current) hpBar.current.scale.x = Math.max(0.01, c.hp / c.maxHp)

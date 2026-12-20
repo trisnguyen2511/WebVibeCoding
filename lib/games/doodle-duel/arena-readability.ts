@@ -87,3 +87,20 @@ export function flyingShadow(height: number): { scale: number; opacity: number }
   const h = Math.max(0, Math.min(4, height))
   return { scale: 0.36 + h * 0.1, opacity: 0.6 - h * 0.08 }
 }
+
+/** Projectile / creature models shrink away between these depths (metres in front of the camera). */
+export const NEAR_CAMERA_FADE = { near: 0.6, far: 1.5 } as const
+
+/**
+ * Model scale for something flying at `depth` metres in front of the camera
+ * (depth along the view direction; ≤ 0 = beside or behind you): full size
+ * from `far` out, easing to nothing at `near`, so a big model (a Nón Lá) never
+ * fills the screen as it reaches you. Only things coming at you shrink: your
+ * own throw leaves your hand at full size. Visual only — hits use the engine's positions.
+ */
+export function nearCameraScale(depth: number, approaching = true): number {
+  if (!approaching) return 1
+  const { near, far } = NEAR_CAMERA_FADE
+  const t = Math.max(0, Math.min(1, (depth - near) / (far - near)))
+  return t * t * (3 - 2 * t)
+}
