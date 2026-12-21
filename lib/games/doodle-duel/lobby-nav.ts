@@ -61,16 +61,34 @@ export function activeSection(boxes: SectionBox[], line: number, end?: { viewpor
 
 // ── Collapsible lists ──
 
-export type CollapsibleId = 'gloves' | 'arenas' | 'codex' | 'fusions' | 'achievements'
+/**
+ * Folded lobby parts. The lobby keeps only the main choices open (tutorial / Luyện Vẽ, opponent,
+ * controls, glove, arena); everything else sits below them, folded:
+ * audio = Âm thanh & trong trận settings, event = the seasonal event, daily = streak + quests,
+ * bosses = Đấu Trùm, modes = challenges & other modes (+ rank), howto = Cách chơi.
+ */
+export type CollapsibleId = 'gloves' | 'arenas' | 'codex' | 'fusions' | 'achievements' | 'audio' | 'event' | 'daily' | 'bosses' | 'modes' | 'howto'
 
-export const COLLAPSIBLE_IDS: CollapsibleId[] = ['gloves', 'arenas', 'codex', 'fusions', 'achievements']
+export const COLLAPSIBLE_IDS: CollapsibleId[] = ['gloves', 'arenas', 'codex', 'fusions', 'achievements', 'audio', 'event', 'daily', 'bosses', 'modes', 'howto']
 
 export const COLLAPSE_KEY = 'doodle-duel-lobby-open-v1'
 
 export type OpenState = Record<CollapsibleId, boolean>
 
 /** Long lists start closed so the lobby fits on a phone; the player's choice is remembered. */
-export const DEFAULT_OPEN: OpenState = { gloves: false, arenas: false, codex: false, fusions: false, achievements: false }
+export const DEFAULT_OPEN: OpenState = {
+  gloves: false,
+  arenas: false,
+  codex: false,
+  fusions: false,
+  achievements: false,
+  audio: false,
+  event: false,
+  daily: false,
+  bosses: false,
+  modes: false,
+  howto: false,
+}
 
 /** Reads the saved open/closed state; anything missing or malformed falls back to the default. */
 export function parseOpenState(raw: string | null): OpenState {
@@ -92,6 +110,8 @@ export function parseOpenState(raw: string | null): OpenState {
 
 /** The list a jump-bar chip should open when tapped (null = nothing to open). */
 export function collapsibleFor(id: LobbySectionId): CollapsibleId | null {
+  if (id === 'bosses') return 'bosses'
+  if (id === 'quests') return 'daily'
   return id === 'gloves' || id === 'arenas' || id === 'codex' || id === 'achievements' ? id : null
 }
 

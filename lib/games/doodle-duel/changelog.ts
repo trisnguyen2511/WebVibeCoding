@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 118,
+    date: '2026-12-21',
+    title: '🧹 Màn hình chính gọn gàng',
+    emoji: '🧹',
+    items: [
+      'Màn hình chính chỉ còn những thứ cần trước mắt: Hướng dẫn và Luyện Vẽ ở trên cùng, rồi Chọn đối thủ (4 rô-bốt, Bù Nhìn Tập Đánh, Đấu với bạn bè), Cài đặt điều khiển, Chọn găng và Chọn đấu trường.',
+      'Âm thanh, nhạc, rung, thời tiết và hộp quà gom vào mục "Âm thanh & trong trận" trong Cài đặt (bấm Mở để xem).',
+      'Mọi thứ khác nằm ở phần "Thêm" phía dưới và được thu gọn: sự kiện mùa, quà ngày & nhiệm vụ, Đấu Trùm, thử thách & chế độ khác (Leo Tháp, Tập Đỡ Đòn, Tập Bắn Bia, Đại Chiến Trùm, hạng), cách chơi, kho đồ, thành tựu. Game nhớ mục nào bạn để mở.',
+      'Bỏ thanh nhảy mục ở đầu trang; trang ngắn hơn khoảng 2/3.',
+    ],
+  },
+  {
     version: 117,
     date: '2026-12-21',
     title: '🕸️ Tơ Nhện: tay ngửa, thả lỏng, giật tay khi bắn',

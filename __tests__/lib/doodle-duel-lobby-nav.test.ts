@@ -78,6 +78,22 @@ describe('doodle-duel lobby navigation', () => {
     expect(collapsibleFor('achievements')).toBe('achievements')
     expect(collapsibleFor('play')).toBeNull()
     expect(collapsibleFor('settings')).toBeNull()
+    // Bosses and quests sit folded below the main choices: jumping there opens them.
+    expect(collapsibleFor('bosses')).toBe('bosses')
+    expect(collapsibleFor('quests')).toBe('daily')
+  })
+
+  it('keeps only the main choices open: everything below starts folded, and old saves still load', () => {
+    for (const id of ['audio', 'event', 'daily', 'bosses', 'modes', 'howto'] as const) {
+      expect(COLLAPSIBLE_IDS).toContain(id)
+      expect(DEFAULT_OPEN[id]).toBe(false)
+    }
+    // A save from before these parts existed: its lists keep their state, the new ones start folded.
+    const old = parseOpenState(JSON.stringify({ gloves: true, arenas: false, codex: true }))
+    expect(old.gloves).toBe(true)
+    expect(old.codex).toBe(true)
+    expect(old.modes).toBe(false)
+    expect(parseOpenState(JSON.stringify({ modes: true })).modes).toBe(true)
   })
 })
 

@@ -50,7 +50,7 @@ import { parseSfxVolume, volumeLabel } from '@/lib/games/doodle-duel/sound-previ
 import { HAND_SCALE_DEFAULT, HAND_SCALE_MAX, HAND_SCALE_MIN, HAND_SCALE_STEP, handScaleLabel, parseHandScale } from '@/lib/games/doodle-duel/hand-size'
 import { Codex } from '@/components/games/doodle-duel/codex'
 import type { GlyphId } from '@/lib/games/doodle-duel/glyphs'
-import { CollapseHeader, LobbyJumpBar } from '@/components/games/doodle-duel/lobby-nav'
+import { CollapseHeader } from '@/components/games/doodle-duel/lobby-nav'
 import {
   COLLAPSE_KEY,
   CollapsibleId,
@@ -1019,21 +1019,19 @@ export default function DoodleDuelPage() {
     <ToolShell name="Doodle Duel" icon="🪄" description="Vẽ Là Chiến — đấu phép góc nhìn thứ nhất bằng tay thật">
       {/* Bottom padding = the fixed start bar's measured height (it already includes the iPhone home indicator) + air. */}
       <div {...UI_SFX_AREA} className="space-y-6" style={{ paddingBottom: `calc(${startBarH}px + 1.5rem)` }}>
-        <LobbyJumpBar onJump={jumpTo} />
         <LandscapeHint />
-
-        {returning ? (
-          /* Returning player: slim title bar + quick links — the first screen goes to playing. */
-          <section className="relative overflow-hidden rounded-2xl border border-accent/30 bg-surface p-3">
-            <div aria-hidden className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-accent/25 blur-3xl" />
-            <div className="relative flex items-center gap-3">
-              <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-2xl">
-                ✍️
-              </span>
-              <div className="min-w-0 flex-1">
-                <h2 className="font-display text-lg font-bold leading-tight text-fg">
-                  Doodle Duel <span className="text-accent-soft">3D</span>
-                </h2>
+        {/* Header: title + the two practice buttons (the tutorial is the obvious first step for a new player). */}
+        <section className="relative overflow-hidden rounded-2xl border border-accent/30 bg-surface p-3">
+          <div aria-hidden className="pointer-events-none absolute -right-8 -top-10 h-28 w-28 rounded-full bg-accent/25 blur-3xl" />
+          <div className="relative flex items-center gap-3">
+            <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-accent/15 text-2xl">
+              ✍️
+            </span>
+            <div className="min-w-0 flex-1">
+              <h2 className="font-display text-lg font-bold leading-tight text-fg">
+                Doodle Duel <span className="text-accent-soft">3D</span>
+              </h2>
+              {returning ? (
                 <p className="text-[11px] text-muted">
                   <span className="font-mono text-fg">{profile.matches}</span> trận ·{' '}
                   <span className="font-mono text-fg">{winRateLabel(profile.wins, profile.matches)}</span> thắng
@@ -1044,142 +1042,47 @@ export default function DoodleDuelPage() {
                     </>
                   )}
                 </p>
-              </div>
+              ) : (
+                <p className="text-[11px] text-muted">Vẽ bùa bằng tay → nhận món đồ → dùng nó như đồ thật</p>
+              )}
             </div>
-            <div className="relative mt-3 grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={startTutorial}
-                disabled={starting}
-                className={`flex min-h-[44px] items-center gap-2 rounded-xl border border-border bg-background/40 px-3 text-left text-xs font-semibold text-fg transition hover:border-accent/40 disabled:opacity-60 ${FOCUS}`}
-              >
-                <span aria-hidden>📘</span>
-                <span className="min-w-0 flex-1 truncate">Hướng dẫn</span>
-                {tutorialDone && <span className="text-[10px] font-normal text-accent-soft">✓</span>}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTrainerOpen(true)
-                  window.scrollTo(0, 0)
-                }}
-                className={`flex min-h-[44px] items-center gap-2 rounded-xl border border-border bg-background/40 px-3 text-left text-xs font-semibold text-fg transition hover:border-accent/40 ${FOCUS}`}
-              >
-                <span aria-hidden>✍️</span>
-                <span className="min-w-0 flex-1 truncate">Luyện Vẽ</span>
-              </button>
-            </div>
-          </section>
-        ) : (
-          <>
-            {/* New player: the full pitch, then the tutorial as the obvious first step. */}
-            <section className="relative overflow-hidden rounded-3xl border border-accent/40 bg-surface p-5">
-              <div aria-hidden className="pointer-events-none absolute -right-10 -top-10 h-48 w-48 rounded-full bg-accent/30 blur-3xl" />
-              <div aria-hidden className="pointer-events-none absolute -bottom-16 left-10 h-40 w-40 rounded-full bg-accent-soft/20 blur-3xl" />
-              <div className="relative">
-                <div aria-hidden className="flex gap-1 text-3xl">
-                  <span className="motion-safe:animate-bounce motion-safe:[animation-delay:-0.2s]">✍️</span>
-                  <span className="motion-safe:animate-bounce">⚔️</span>
-                  <span className="motion-safe:animate-bounce motion-safe:[animation-delay:-0.4s]">🐔</span>
-                </div>
-                <h2 className="mt-2 font-display text-3xl font-bold leading-tight text-fg">
-                  Doodle Duel <span className="text-accent-soft">3D</span>
-                </h2>
-                <p className="font-display text-sm font-semibold text-accent-soft">VẼ LÀ CHIẾN</p>
-                <p className="mt-2 text-sm leading-relaxed text-muted">
-                  Đấu phép góc nhìn thứ nhất trên sân thượng Sài Gòn. <b className="text-fg">Vẽ bùa</b> bằng ngón tay (camera sau chỉ bắt
-                  cử động tay) để triệu hồi món đồ, rồi <b className="text-fg">dùng nó như đồ thật</b>: ném dép, kéo cung, giơ khiên, đập
-                  búa, ăn bánh mì…
-                </p>
-              </div>
-            </section>
-            <div className="space-y-2">
-              <button
-                type="button"
-                onClick={startTutorial}
-                disabled={starting}
-                className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all disabled:opacity-60 ${CARD_ON} ${FOCUS}`}
-              >
-                <span aria-hidden className="text-3xl">📘</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold text-fg">Lần đầu chơi? Học trong 1 phút</span>
-                  <span className="block text-[11px] text-accent-soft">4 bước với bù nhìn: vẽ bùa · ném · đỡ đòn · hồi máu</span>
-                </span>
-                <span aria-hidden className="rounded-full bg-accent px-2.5 py-1 text-[11px] font-bold text-white">
-                  ▶ Học
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setTrainerOpen(true)
-                  window.scrollTo(0, 0)
-                }}
-                className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${CARD_OFF} ${FOCUS}`}
-              >
-                <span aria-hidden className="text-3xl">✍️</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block text-xs font-semibold text-fg">Luyện Vẽ</span>
-                  <span className="block text-[11px] text-muted">Tập từng hình bùa, xem % sức mạnh, ôn 10 hình còn yếu</span>
-                </span>
-                <span aria-hidden className="text-sm text-muted">▶</span>
-              </button>
-            </div>
-          </>
-        )}
-
-        {season && (
-          <section className="rounded-2xl border border-accent/60 bg-gradient-to-br from-accent/25 via-surface to-surface p-3 shadow-[0_0_30px_rgba(124,58,237,0.25)]">
-            <div className="flex items-center gap-3">
-              <span className="text-4xl">{season.emoji}</span>
-              <span className="min-w-0 flex-1">
-                <span className="flex flex-wrap items-baseline gap-x-2">
-                  <span className="font-display text-sm font-bold text-fg">Sự kiện: {season.name}</span>
-                  <span className="font-mono text-[10px] text-accent-soft">còn {eventDaysLeft(season, new Date())} ngày</span>
-                </span>
-                <span className="block text-[11px] leading-snug text-muted">{season.blurb}</span>
+          </div>
+          <div className="relative mt-3 grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={startTutorial}
+              disabled={starting}
+              className={`flex min-h-[48px] items-center gap-2 rounded-xl border px-3 text-left text-xs font-semibold transition disabled:opacity-60 ${
+                returning ? 'border-border bg-background/40 text-fg hover:border-accent/40' : 'border-accent bg-accent text-white'
+              } ${FOCUS}`}
+            >
+              <span aria-hidden>📘</span>
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="block truncate">Hướng dẫn</span>
+                <span className={`block truncate text-[10px] font-normal ${returning ? 'text-muted' : 'text-white/80'}`}>{returning ? '4 bước · 1 phút' : 'Lần đầu? Học 1 phút'}</span>
               </span>
-            </div>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <button
-                onClick={() => startEvent(season)}
-                disabled={starting}
-                className={`min-h-[44px] rounded-xl bg-accent px-2 py-2 text-xs font-bold leading-tight text-white transition active:scale-[0.98] disabled:opacity-60 motion-reduce:active:scale-100 ${FOCUS}`}
-              >
-                {starting ? 'Đang mở camera…' : `⚔️ Đấu sự kiện · ${modes.find((m) => m.id === (s.mode === 'practice' ? 'normal' : s.mode))?.name ?? ''}`}
-              </button>
-              <button
-                onClick={() => {
-                  setBossPick(season.boss)
-                  setDailyMode(false)
-                  setTowerMode(false)
-                  setRushMode(false)
-                  setDrillMode(false)
-                  setOnline(false)
-                  jumpTo('bosses')
-                }}
-                className={`min-h-[44px] rounded-xl border border-accent/50 px-2 py-2 text-xs font-semibold leading-tight text-accent-soft ${FOCUS}`}
-              >
-                👑 Trùm mùa: {BOSS_BY_ID[season.boss].avatar} {BOSS_BY_ID[season.boss].name}
-              </button>
-            </div>
-          </section>
-        )}
+              {tutorialDone && <span className="text-[10px] font-normal text-accent-soft">✓</span>}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setTrainerOpen(true)
+                window.scrollTo(0, 0)
+              }}
+              className={`flex min-h-[48px] items-center gap-2 rounded-xl border border-border bg-background/40 px-3 text-left text-xs font-semibold text-fg transition hover:border-accent/40 ${FOCUS}`}
+            >
+              <span aria-hidden>✍️</span>
+              <span className="min-w-0 flex-1 leading-tight">
+                <span className="block truncate">Luyện Vẽ</span>
+                <span className="block truncate text-[10px] font-normal text-muted">Tập từng hình bùa</span>
+              </span>
+            </button>
+          </div>
+        </section>
 
-        <StreakCard profile={profile} onProfile={setProfile} />
-
-        <div id={sectionAnchor('quests')} tabIndex={-1} className={ANCHOR}>
-          {quests && <QuestBoard state={quests} />}
-        </div>
-
-        {/* Opponent */}
+        {/* Opponent: the bots, the practice dummy and friends — the main choice. */}
         <section id={sectionAnchor('play')} tabIndex={-1} className={ANCHOR}>
           <h3 className="mb-2 font-display text-sm font-semibold text-fg">Chọn đối thủ</h3>
-          <RankCard
-            rank={rank}
-            mode={online ? 'online' : !towerMode && !rushMode && !drillMode && !dailyMode && !bossPick && isRankedMode(s.mode) ? s.mode : null}
-            onPickSuggested={pickMode}
-          />
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
             {modes.map((m) => {
               const active = s.mode === m.id && !online && !towerMode && !rushMode && !drillMode && !dailyMode && !bossPick
@@ -1209,140 +1112,6 @@ export default function DoodleDuelPage() {
           {s.mode === 'practice' && !online && !towerMode && !rushMode && !drillMode && !dailyMode && !bossPick && (
             <PracticeDeck deck={s.practiceDeck} onChange={(practiceDeck) => update({ practiceDeck })} />
           )}
-          <div id={sectionAnchor('bosses')} tabIndex={-1} className={ANCHOR}>
-          <BossCards
-            records={bossRecs}
-            picked={bossPick}
-            nightmare={bossNm}
-            onNightmare={setBossNm}
-            onPick={(id) => {
-              setBossPick(id)
-              setDailyMode(false)
-              setTowerMode(false)
-              setRushMode(false)
-              setDrillMode(false)
-              setOnline(false)
-            }}
-          />
-          </div>
-          <h3 className="mb-2 mt-5 font-display text-sm font-semibold text-fg">Thử thách & chế độ khác</h3>
-          {challenge && (
-            <DailyCard
-              challenge={challenge}
-              record={dailyRecs[challenge.key] ?? null}
-              streak={dailyStreak(dailyRecs, new Date())}
-              active={dailyMode}
-              onSelect={() => {
-                setDailyMode(true)
-                // Otherwise a boss picked earlier keeps the start button on "ĐẤU TRÙM".
-                setBossPick(null)
-                setTowerMode(false)
-                setRushMode(false)
-                setDrillMode(false)
-                setOnline(false)
-              }}
-            />
-          )}
-          <button
-            onClick={() => {
-              setTowerMode(true)
-              setRushMode(false)
-              setDrillMode(false)
-              setOnline(false)
-              setDailyMode(false)
-              setBossPick(null)
-            }}
-            type="button"
-            aria-pressed={!!(towerMode)}
-            className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${towerMode ? CARD_ON : CARD_OFF} ${FOCUS}`}
-          >
-            <span className="text-3xl">🗼</span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold text-fg">Leo Tháp</span>
-              <span className={`block text-[11px] ${towerMode ? 'text-accent-soft' : 'text-muted'}`}>
-                {TOWER_FLOORS.length} tầng mạnh dần · giữ máu · chọn bùa sau mỗi tầng · kỷ lục{' '}
-                <span className="font-mono">{towerBest}/{TOWER_FLOORS.length}</span>
-              </span>
-            </span>
-            {towerBest === 0 && <NewBadge />}
-          </button>
-          <button
-            onClick={() => {
-              setDrillMode('shield')
-              setRushMode(false)
-              setTowerMode(false)
-              setOnline(false)
-              setDailyMode(false)
-              setBossPick(null)
-            }}
-            type="button"
-            aria-pressed={!!(drillMode === 'shield')}
-            className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${drillMode === 'shield' ? CARD_ON : CARD_OFF} ${FOCUS}`}
-          >
-            <span className="text-3xl">🛡️</span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold text-fg">Tập Đỡ Đòn</span>
-              <span className={`block text-[11px] ${drillMode === 'shield' ? 'text-accent-soft' : 'text-muted'}`}>
-                {DRILL_MS / 1000} giây · bù nhìn chỉ ném, bạn chỉ có khiên · kỷ lục <span className="font-mono">{drillRec.bestPoints}</span> điểm
-                {drillRec.bestStars > 0 && <span> · {'⭐'.repeat(drillRec.bestStars)}</span>}
-              </span>
-            </span>
-            {drillRec.bestPoints === 0 && <NewBadge />}
-          </button>
-          <button
-            onClick={() => {
-              setDrillMode('aim')
-              setRushMode(false)
-              setTowerMode(false)
-              setOnline(false)
-              setDailyMode(false)
-              setBossPick(null)
-            }}
-            type="button"
-            aria-pressed={!!(drillMode === 'aim')}
-            className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${drillMode === 'aim' ? CARD_ON : CARD_OFF} ${FOCUS}`}
-          >
-            <span className="text-3xl">🎯</span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold text-fg">Tập Bắn Bia</span>
-              <span className={`block text-[11px] ${drillMode === 'aim' ? 'text-accent-soft' : 'text-muted'}`}>
-                {DRILL_MS / 1000} giây · bù nhìn chỉ đỡ, bạn chỉ có vũ khí · kỷ lục <span className="font-mono">{aimRec.bestPoints}</span> sát thương
-                {aimRec.bestStars > 0 && <span> · {'⭐'.repeat(aimRec.bestStars)}</span>}
-              </span>
-            </span>
-            {aimRec.bestPoints === 0 && <NewBadge />}
-          </button>
-          <button
-            onClick={() => {
-              setRushMode(true)
-              setDrillMode(false)
-              setTowerMode(false)
-              setOnline(false)
-              setDailyMode(false)
-              setBossPick(null)
-            }}
-            type="button"
-            aria-pressed={!!(rushMode)}
-            className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${rushMode ? CARD_ON : CARD_OFF} ${FOCUS}`}
-          >
-            <span className="text-3xl">👑</span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-xs font-semibold text-fg">Đại Chiến Trùm</span>
-              <span className={`block text-[11px] ${rushMode ? 'text-accent-soft' : 'text-muted'}`}>
-                Hạ liền {RUSH_ORDER.length} trùm · giữ máu, hồi một nửa sau mỗi trận · xa nhất{' '}
-                <span className="font-mono">{rushRec.bestStage}/{RUSH_ORDER.length}</span>
-                {rushRec.bestMs !== null && <span className="font-mono"> · nhanh nhất {Math.round(rushRec.bestMs / 1000)}s</span>}
-              </span>
-              {rushEnd && (
-                <span className="mt-1 block text-[11px] text-fg">
-                  {isRushCleared(rushEnd)
-                    ? `🏆 Bá Chủ! Hạ cả ${RUSH_ORDER.length} trùm trong ${Math.round(rushEnd.timeMs / 1000)}s`
-                    : `Lần vừa rồi: hạ ${rushEnd.stage}/${RUSH_ORDER.length} trùm — gục trước ${BOSS_BY_ID[rushBoss(rushEnd)].avatar} ${BOSS_BY_ID[rushBoss(rushEnd)].name}`}
-                </span>
-              )}
-            </span>
-            {rushRec.bestStage === 0 && !rushEnd && <NewBadge />}
-          </button>
           <button
             onClick={() => {
               setOnline(true)
@@ -1382,63 +1151,6 @@ export default function DoodleDuelPage() {
                 camFailed={arCamFailed}
               />
             </div>
-          )}
-        </section>
-
-        {/* Gloves */}
-        <section id={sectionAnchor('gloves')} tabIndex={-1} className={ANCHOR}>
-          <CollapseHeader
-            open={openLists.gloves}
-            onToggle={() => setListOpen('gloves', !openLists.gloves)}
-            controls="dd-gloves-list"
-            title="🧤 Chọn găng tay"
-            summary={
-              <>
-                Đang đeo {getGlove(s.glove).emoji} {getGlove(s.glove).name} ·{' '}
-                <span className="font-mono">
-                  {GLOVES.filter((g) => !gloveLocked(g.id)).length}/{GLOVES.length}
-                </span>{' '}
-                đã mở
-              </>
-            }
-          />
-          {openLists.gloves && <GlovePicker equipped={wornGlove.id} profile={profile} onEquip={(glove) => update({ glove })} />}
-        </section>
-
-        {/* Arena */}
-        <section id={sectionAnchor('arenas')} tabIndex={-1} className={ANCHOR}>
-          <CollapseHeader
-            open={openLists.arenas}
-            onToggle={() => setListOpen('arenas', !openLists.arenas)}
-            controls="dd-arenas-list"
-            title="🏙️ Chọn đấu trường"
-            summary={`${arenaLabel} · chỉ đổi cảnh, luật chơi như nhau`}
-          />
-          {openLists.arenas && (
-          <div id="dd-arenas-list" className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
-            {[{ id: 'random' as const, name: 'Ngẫu nhiên', emoji: '🎲', blurb: 'Mỗi trận một nơi', sky: { top: '#7C3AED', mid: '#A78BFA', low: '#1A1A2E' } }, ...ARENAS].map((a) => {
-              const active = s.arena === a.id
-              return (
-                <button
-                  key={a.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => update({ arena: a.id })}
-                  className={`overflow-hidden rounded-2xl border text-left transition-all ${FOCUS} ${
-                    active ? 'border-accent shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border hover:border-accent/40'
-                  } ${a.id === 'random' ? 'col-span-2 sm:col-span-1' : ''}`}
-                >
-                  <div className="flex h-12 items-end px-2.5 pb-1 text-2xl" style={{ background: `linear-gradient(180deg, ${a.sky.top}, ${a.sky.mid} 55%, ${a.sky.low})` }}>
-                    {a.emoji}
-                  </div>
-                  <div className={`px-2.5 py-1.5 ${active ? 'bg-accent/15' : 'bg-surface'}`}>
-                    <div className="text-xs font-semibold text-fg">{a.name}</div>
-                    <div className={`text-[10px] leading-snug ${active ? 'text-accent-soft' : 'text-muted'}`}>{a.blurb}</div>
-                  </div>
-                </button>
-              )
-            })}
-          </div>
           )}
         </section>
 
@@ -1568,121 +1280,439 @@ export default function DoodleDuelPage() {
             <HandScaleSlider value={parseHandScale(s.handScale)} onChange={(v) => update({ handScale: v })} />
           </SettingsGroup>
 
-          <SettingsGroup title="Âm thanh">
-            <Toggle on={s.sound} onChange={(v) => update({ sound: v })} label="🔊 Âm thanh" hint="Hiệu ứng âm thanh tổng hợp" />
-            <SfxVolumeSlider
-              value={parseSfxVolume(s.sfxVolume)}
-              enabled={s.sound}
-              onChange={(v) => {
-                setSfxVolume(v)
-                update({ sfxVolume: v })
-              }}
-              onPreview={() => {
-                sfx.unlock()
-                playWeapon(WEAPONS[0].id, 'impact', { jitter: false })
-              }}
+          <div className="mt-3">
+            <CollapseHeader
+              open={openLists.audio}
+              onToggle={() => setListOpen('audio', !openLists.audio)}
+              controls="dd-audio-list"
+              title="🔊 Âm thanh & trong trận"
+              summary={`${s.sound ? 'Có tiếng' : 'Tắt tiếng'}${s.music && s.sound ? ' · nhạc' : ''} · thời tiết ${s.hazards ? 'bật' : 'tắt'} · hộp quà ${s.gifts !== false ? 'bật' : 'tắt'}`}
             />
-            <Toggle
-              on={s.sound && s.music}
-              onChange={(v) => update(v ? { music: true, sound: true } : { music: false })}
-              label="🎵 Nhạc nền"
-              hint="Nhạc tự sinh theo từng đấu trường, dồn dập hơn khi ai đó sắp gục"
-            />
-            <Toggle
-              on={s.haptics !== false}
-              onChange={(v) => update({ haptics: v })}
-              label="📳 Rung"
-              hint="Rung nhẹ khi trúng đòn, đỡ đòn, thắng / thua (nếu máy hỗ trợ)"
-            />
-          </SettingsGroup>
+            {openLists.audio && (
+              <div id="dd-audio-list">
+                <SettingsGroup title="Âm thanh">
+                  <Toggle on={s.sound} onChange={(v) => update({ sound: v })} label="🔊 Âm thanh" hint="Hiệu ứng âm thanh tổng hợp" />
+                  <SfxVolumeSlider
+                    value={parseSfxVolume(s.sfxVolume)}
+                    enabled={s.sound}
+                    onChange={(v) => {
+                      setSfxVolume(v)
+                      update({ sfxVolume: v })
+                    }}
+                    onPreview={() => {
+                      sfx.unlock()
+                      playWeapon(WEAPONS[0].id, 'impact', { jitter: false })
+                    }}
+                  />
+                  <Toggle
+                    on={s.sound && s.music}
+                    onChange={(v) => update(v ? { music: true, sound: true } : { music: false })}
+                    label="🎵 Nhạc nền"
+                    hint="Nhạc tự sinh theo từng đấu trường, dồn dập hơn khi ai đó sắp gục"
+                  />
+                  <Toggle
+                    on={s.haptics !== false}
+                    onChange={(v) => update({ haptics: v })}
+                    label="📳 Rung"
+                    hint="Rung nhẹ khi trúng đòn, đỡ đòn, thắng / thua (nếu máy hỗ trợ)"
+                  />
+                </SettingsGroup>
 
-          <SettingsGroup title="Trong trận">
-            <Toggle
-              on={s.hazards}
-              onChange={(v) => update(setHazardsMaster(s, v))}
-              label="🌧️ Thời tiết & phân tâm"
-              hint="Mưa, gió, cúp điện, muỗi, quảng cáo, mẹ gọi…"
-            />
-            <HazardSettingsButton master={s.hazards} off={s.hazardsOff} onChange={update} />
-            <Toggle
-              on={s.gifts !== false}
-              onChange={(v) => update({ gifts: v })}
-              label="🎁 Hộp quà bí ẩn"
-              hint="Thỉnh thoảng có hộp quà bay giữa sân — ném/bắn trúng trước để nhận vũ khí Hợp Thể"
-            />
-          </SettingsGroup>
+                <SettingsGroup title="Trong trận">
+                  <Toggle
+                    on={s.hazards}
+                    onChange={(v) => update(setHazardsMaster(s, v))}
+                    label="🌧️ Thời tiết & phân tâm"
+                    hint="Mưa, gió, cúp điện, muỗi, quảng cáo, mẹ gọi…"
+                  />
+                  <HazardSettingsButton master={s.hazards} off={s.hazardsOff} onChange={update} />
+                  <Toggle
+                    on={s.gifts !== false}
+                    onChange={(v) => update({ gifts: v })}
+                    label="🎁 Hộp quà bí ẩn"
+                    hint="Thỉnh thoảng có hộp quà bay giữa sân — ném/bắn trúng trước để nhận vũ khí Hợp Thể"
+                  />
+                </SettingsGroup>
 
-          <p className="mt-4 rounded-xl bg-background/50 p-3 text-[11px] leading-relaxed text-muted">
-            🔒 Camera không hiển thị và không gửi đi đâu — chỉ xử lý ngay trên máy để bắt cử động tay. Lần đầu cần tải mô hình nhận diện tay (~8MB). Máy tính không có camera sau thì chọn Cảm ứng / chuột.
-          </p>
-        </section>
-
-        {/* How to play */}
-        <section>
-          <h3 className="mb-2 font-display text-sm font-semibold text-fg">Cách chơi</h3>
-          <ol className="grid gap-2 sm:grid-cols-3">
-            {[
-              ['☝️', 'Vẽ bùa', 'Giơ 1 ngón để vẽ hình trên lá bài · ✊ nắm tay để chốt · ✌️ hai ngón để xoá. Lá bài sáng lên = đang giống. Vẽ đẹp ≥85% = Hoàn hảo, lá bài quay lại nhanh x2.'],
-              ['✊', 'Cầm & dùng', 'Món đồ hiện trong tay (vẽ xong phải chờ hồi chiêu mới vẽ tiếp). Vung mạnh về phía đối thủ để ném, chụm ngón kéo cung / bóp cò, đập xuống cho búa… ✌️ để bỏ món đang cầm. Đánh trúng liên tiếp = combo +10% mỗi đòn.'],
-              ['🛡️', 'Đỡ đòn', 'Nhìn đối thủ vẽ gì trên không. Vòng đỏ = chỗ đòn sẽ bay tới — đưa khiên vào đúng đó!'],
-            ].map(([icon, title, desc], i) => (
-              <li key={title} className="rounded-2xl border border-border bg-surface p-3">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent/20 font-mono text-[11px] text-accent-soft">{i + 1}</span>
-                  <span className="text-lg">{icon}</span>
-                  <span className="text-xs font-semibold text-fg">{title}</span>
-                </div>
-                <p className="mt-1 text-[11px] text-muted">{desc}</p>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        {/* Kho đồ: every card + Hợp Thể, searchable, with a detail sheet per item */}
-        <Codex
-          id={sectionAnchor('codex')}
-          className={ANCHOR}
-          open={openLists.codex}
-          onToggle={() => setListOpen('codex', !openLists.codex)}
-          usage={profile.weapons}
-          sound={s.sound}
-          practiceDeck={s.practiceDeck}
-          onPracticeDeck={(practiceDeck) => {
-            pickMode('practice')
-            update({ practiceDeck })
-          }}
-          onTrain={(glyph) => {
-            setTrainerGlyph(glyph)
-            setTrainerOpen(true)
-            window.scrollTo({ top: 0 })
-          }}
-        />
-
-        {/* Hazards */}
-        <section>
-          <h3 className="mb-2 font-display text-sm font-semibold text-fg">Thời tiết & phân tâm</h3>
-          <div className="flex flex-wrap gap-1.5">
-            {HAZARD_IDS.map((id) => (
-              <span
-                key={id}
-                className={`rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] text-fg ${enabledHazards(s).includes(id) ? '' : 'opacity-40 line-through'}`}
-                title={HAZARDS[id].warning}
-              >
-                {HAZARDS[id].emoji} {HAZARDS[id].name}
-              </span>
-            ))}
+                <p className="mt-4 rounded-xl bg-background/50 p-3 text-[11px] leading-relaxed text-muted">
+                  🔒 Camera không hiển thị và không gửi đi đâu — chỉ xử lý ngay trên máy để bắt cử động tay. Lần đầu cần tải mô hình nhận diện tay (~8MB). Máy tính không có camera sau thì chọn Cảm ứng / chuột.
+                </p>
+              </div>
+            )}
           </div>
         </section>
 
-        {/* Profile + achievements */}
-        <div id={sectionAnchor('achievements')} tabIndex={-1} className={ANCHOR}>
-          <AchievementBoard profile={profile} open={openLists.achievements} onToggle={() => setListOpen('achievements', !openLists.achievements)} />
-          <PlayerCardButton profile={profile} rank={rank} onStats={() => setStatsOpen(true)} />
-          {statsOpen && <StatsPanel profile={profile} rank={rank} history={quests?.history ?? []} onClose={() => setStatsOpen(false)} />}
-        </div>
+        {/* Gloves */}
+        <section id={sectionAnchor('gloves')} tabIndex={-1} className={ANCHOR}>
+          <CollapseHeader
+            open={openLists.gloves}
+            onToggle={() => setListOpen('gloves', !openLists.gloves)}
+            controls="dd-gloves-list"
+            title="🧤 Chọn găng tay"
+            summary={
+              <>
+                Đang đeo {getGlove(s.glove).emoji} {getGlove(s.glove).name} ·{' '}
+                <span className="font-mono">
+                  {GLOVES.filter((g) => !gloveLocked(g.id)).length}/{GLOVES.length}
+                </span>{' '}
+                đã mở
+              </>
+            }
+          />
+          {openLists.gloves && <GlovePicker equipped={wornGlove.id} profile={profile} onEquip={(glove) => update({ glove })} />}
+        </section>
 
-        {/* Release notes */}
-        <WhatsNew />
+        {/* Arena */}
+        <section id={sectionAnchor('arenas')} tabIndex={-1} className={ANCHOR}>
+          <CollapseHeader
+            open={openLists.arenas}
+            onToggle={() => setListOpen('arenas', !openLists.arenas)}
+            controls="dd-arenas-list"
+            title="🏙️ Chọn đấu trường"
+            summary={`${arenaLabel} · chỉ đổi cảnh, luật chơi như nhau`}
+          />
+          {openLists.arenas && (
+          <div id="dd-arenas-list" className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-5">
+            {[{ id: 'random' as const, name: 'Ngẫu nhiên', emoji: '🎲', blurb: 'Mỗi trận một nơi', sky: { top: '#7C3AED', mid: '#A78BFA', low: '#1A1A2E' } }, ...ARENAS].map((a) => {
+              const active = s.arena === a.id
+              return (
+                <button
+                  key={a.id}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() => update({ arena: a.id })}
+                  className={`overflow-hidden rounded-2xl border text-left transition-all ${FOCUS} ${
+                    active ? 'border-accent shadow-[0_0_24px_rgba(124,58,237,0.3)]' : 'border-border hover:border-accent/40'
+                  } ${a.id === 'random' ? 'col-span-2 sm:col-span-1' : ''}`}
+                >
+                  <div className="flex h-12 items-end px-2.5 pb-1 text-2xl" style={{ background: `linear-gradient(180deg, ${a.sky.top}, ${a.sky.mid} 55%, ${a.sky.low})` }}>
+                    {a.emoji}
+                  </div>
+                  <div className={`px-2.5 py-1.5 ${active ? 'bg-accent/15' : 'bg-surface'}`}>
+                    <div className="text-xs font-semibold text-fg">{a.name}</div>
+                    <div className={`text-[10px] leading-snug ${active ? 'text-accent-soft' : 'text-muted'}`}>{a.blurb}</div>
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+          )}
+        </section>
+
+        {/* Everything else: smaller, below, folded (the choice is remembered). */}
+        <div className="space-y-3 border-t border-border pt-5">
+          <h3 className="font-display text-xs font-semibold uppercase tracking-wide text-muted">Thêm</h3>
+          {season && (
+            <>
+              <section>
+                <CollapseHeader
+                  open={openLists.event}
+                  onToggle={() => setListOpen('event', !openLists.event)}
+                  controls="dd-event-list"
+                  title="🎉 Sự kiện mùa"
+                  summary={`${season.emoji} ${season.name} · còn ${eventDaysLeft(season, new Date())} ngày`}
+                />
+                {openLists.event && (
+                  <div id="dd-event-list" className="mt-2 space-y-2">
+                    <section className="rounded-2xl border border-accent/60 bg-gradient-to-br from-accent/25 via-surface to-surface p-3 shadow-[0_0_30px_rgba(124,58,237,0.25)]">
+                      <div className="flex items-center gap-3">
+                        <span className="text-4xl">{season.emoji}</span>
+                        <span className="min-w-0 flex-1">
+                          <span className="flex flex-wrap items-baseline gap-x-2">
+                            <span className="font-display text-sm font-bold text-fg">Sự kiện: {season.name}</span>
+                            <span className="font-mono text-[10px] text-accent-soft">còn {eventDaysLeft(season, new Date())} ngày</span>
+                          </span>
+                          <span className="block text-[11px] leading-snug text-muted">{season.blurb}</span>
+                        </span>
+                      </div>
+                      <div className="mt-2 grid grid-cols-2 gap-2">
+                        <button
+                          onClick={() => startEvent(season)}
+                          disabled={starting}
+                          className={`min-h-[44px] rounded-xl bg-accent px-2 py-2 text-xs font-bold leading-tight text-white transition active:scale-[0.98] disabled:opacity-60 motion-reduce:active:scale-100 ${FOCUS}`}
+                        >
+                          {starting ? 'Đang mở camera…' : `⚔️ Đấu sự kiện · ${modes.find((m) => m.id === (s.mode === 'practice' ? 'normal' : s.mode))?.name ?? ''}`}
+                        </button>
+                        <button
+                          onClick={() => {
+                            setBossPick(season.boss)
+                            setDailyMode(false)
+                            setTowerMode(false)
+                            setRushMode(false)
+                            setDrillMode(false)
+                            setOnline(false)
+                            jumpTo('bosses')
+                          }}
+                          className={`min-h-[44px] rounded-xl border border-accent/50 px-2 py-2 text-xs font-semibold leading-tight text-accent-soft ${FOCUS}`}
+                        >
+                          👑 Trùm mùa: {BOSS_BY_ID[season.boss].avatar} {BOSS_BY_ID[season.boss].name}
+                        </button>
+                      </div>
+                    </section>
+                  </div>
+                )}
+              </section>
+            </>
+          )}
+          <section id={sectionAnchor('quests')} tabIndex={-1} className={ANCHOR}>
+            <CollapseHeader
+              open={openLists.daily}
+              onToggle={() => setListOpen('daily', !openLists.daily)}
+              controls="dd-daily-list"
+              title="📜 Quà ngày & nhiệm vụ"
+              summary="Chuỗi ngày, quà hằng ngày, nhiệm vụ mở găng"
+            />
+            {openLists.daily && (
+              <div id="dd-daily-list" className="mt-2 space-y-2">
+                <StreakCard profile={profile} onProfile={setProfile} />
+
+                <div>
+                  {quests && <QuestBoard state={quests} />}
+                </div>
+              </div>
+            )}
+          </section>
+          <section id={sectionAnchor('bosses')} tabIndex={-1} className={ANCHOR}>
+            <CollapseHeader
+              open={openLists.bosses}
+              onToggle={() => setListOpen('bosses', !openLists.bosses)}
+              controls="dd-bosses-list"
+              title="👑 Đấu Trùm"
+              summary={`${Object.values(bossRecs).filter((r) => r && r.wins > 0).length} trùm đã hạ · mỗi trùm 3 giai đoạn`}
+            />
+            {openLists.bosses && (
+              <div id="dd-bosses-list" className="mt-2 space-y-2">
+                <div>
+                <BossCards
+                  records={bossRecs}
+                  picked={bossPick}
+                  nightmare={bossNm}
+                  onNightmare={setBossNm}
+                  onPick={(id) => {
+                    setBossPick(id)
+                    setDailyMode(false)
+                    setTowerMode(false)
+                    setRushMode(false)
+                    setDrillMode(false)
+                    setOnline(false)
+                  }}
+                />
+                </div>
+              </div>
+            )}
+          </section>
+          <section>
+            <CollapseHeader
+              open={openLists.modes}
+              onToggle={() => setListOpen('modes', !openLists.modes)}
+              controls="dd-modes-list"
+              title="🗼 Thử thách & chế độ khác"
+              summary="Thử thách hôm nay, Leo Tháp, Tập Đỡ Đòn, Tập Bắn Bia, Đại Chiến Trùm, hạng"
+            />
+            {openLists.modes && (
+              <div id="dd-modes-list" className="mt-2 space-y-2">
+                <RankCard
+                  rank={rank}
+                  mode={online ? 'online' : !towerMode && !rushMode && !drillMode && !dailyMode && !bossPick && isRankedMode(s.mode) ? s.mode : null}
+                  onPickSuggested={pickMode}
+                />
+                {challenge && (
+                  <DailyCard
+                    challenge={challenge}
+                    record={dailyRecs[challenge.key] ?? null}
+                    streak={dailyStreak(dailyRecs, new Date())}
+                    active={dailyMode}
+                    onSelect={() => {
+                      setDailyMode(true)
+                      // Otherwise a boss picked earlier keeps the start button on "ĐẤU TRÙM".
+                      setBossPick(null)
+                      setTowerMode(false)
+                      setRushMode(false)
+                      setDrillMode(false)
+                      setOnline(false)
+                    }}
+                  />
+                )}
+                <button
+                  onClick={() => {
+                    setTowerMode(true)
+                    setRushMode(false)
+                    setDrillMode(false)
+                    setOnline(false)
+                    setDailyMode(false)
+                    setBossPick(null)
+                  }}
+                  type="button"
+                  aria-pressed={!!(towerMode)}
+                  className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${towerMode ? CARD_ON : CARD_OFF} ${FOCUS}`}
+                >
+                  <span className="text-3xl">🗼</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-semibold text-fg">Leo Tháp</span>
+                    <span className={`block text-[11px] ${towerMode ? 'text-accent-soft' : 'text-muted'}`}>
+                      {TOWER_FLOORS.length} tầng mạnh dần · giữ máu · chọn bùa sau mỗi tầng · kỷ lục{' '}
+                      <span className="font-mono">{towerBest}/{TOWER_FLOORS.length}</span>
+                    </span>
+                  </span>
+                  {towerBest === 0 && <NewBadge />}
+                </button>
+                <button
+                  onClick={() => {
+                    setDrillMode('shield')
+                    setRushMode(false)
+                    setTowerMode(false)
+                    setOnline(false)
+                    setDailyMode(false)
+                    setBossPick(null)
+                  }}
+                  type="button"
+                  aria-pressed={!!(drillMode === 'shield')}
+                  className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${drillMode === 'shield' ? CARD_ON : CARD_OFF} ${FOCUS}`}
+                >
+                  <span className="text-3xl">🛡️</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-semibold text-fg">Tập Đỡ Đòn</span>
+                    <span className={`block text-[11px] ${drillMode === 'shield' ? 'text-accent-soft' : 'text-muted'}`}>
+                      {DRILL_MS / 1000} giây · bù nhìn chỉ ném, bạn chỉ có khiên · kỷ lục <span className="font-mono">{drillRec.bestPoints}</span> điểm
+                      {drillRec.bestStars > 0 && <span> · {'⭐'.repeat(drillRec.bestStars)}</span>}
+                    </span>
+                  </span>
+                  {drillRec.bestPoints === 0 && <NewBadge />}
+                </button>
+                <button
+                  onClick={() => {
+                    setDrillMode('aim')
+                    setRushMode(false)
+                    setTowerMode(false)
+                    setOnline(false)
+                    setDailyMode(false)
+                    setBossPick(null)
+                  }}
+                  type="button"
+                  aria-pressed={!!(drillMode === 'aim')}
+                  className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${drillMode === 'aim' ? CARD_ON : CARD_OFF} ${FOCUS}`}
+                >
+                  <span className="text-3xl">🎯</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-semibold text-fg">Tập Bắn Bia</span>
+                    <span className={`block text-[11px] ${drillMode === 'aim' ? 'text-accent-soft' : 'text-muted'}`}>
+                      {DRILL_MS / 1000} giây · bù nhìn chỉ đỡ, bạn chỉ có vũ khí · kỷ lục <span className="font-mono">{aimRec.bestPoints}</span> sát thương
+                      {aimRec.bestStars > 0 && <span> · {'⭐'.repeat(aimRec.bestStars)}</span>}
+                    </span>
+                  </span>
+                  {aimRec.bestPoints === 0 && <NewBadge />}
+                </button>
+                <button
+                  onClick={() => {
+                    setRushMode(true)
+                    setDrillMode(false)
+                    setTowerMode(false)
+                    setOnline(false)
+                    setDailyMode(false)
+                    setBossPick(null)
+                  }}
+                  type="button"
+                  aria-pressed={!!(rushMode)}
+                  className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${rushMode ? CARD_ON : CARD_OFF} ${FOCUS}`}
+                >
+                  <span className="text-3xl">👑</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-xs font-semibold text-fg">Đại Chiến Trùm</span>
+                    <span className={`block text-[11px] ${rushMode ? 'text-accent-soft' : 'text-muted'}`}>
+                      Hạ liền {RUSH_ORDER.length} trùm · giữ máu, hồi một nửa sau mỗi trận · xa nhất{' '}
+                      <span className="font-mono">{rushRec.bestStage}/{RUSH_ORDER.length}</span>
+                      {rushRec.bestMs !== null && <span className="font-mono"> · nhanh nhất {Math.round(rushRec.bestMs / 1000)}s</span>}
+                    </span>
+                    {rushEnd && (
+                      <span className="mt-1 block text-[11px] text-fg">
+                        {isRushCleared(rushEnd)
+                          ? `🏆 Bá Chủ! Hạ cả ${RUSH_ORDER.length} trùm trong ${Math.round(rushEnd.timeMs / 1000)}s`
+                          : `Lần vừa rồi: hạ ${rushEnd.stage}/${RUSH_ORDER.length} trùm — gục trước ${BOSS_BY_ID[rushBoss(rushEnd)].avatar} ${BOSS_BY_ID[rushBoss(rushEnd)].name}`}
+                      </span>
+                    )}
+                  </span>
+                  {rushRec.bestStage === 0 && !rushEnd && <NewBadge />}
+                </button>
+              </div>
+            )}
+          </section>
+          <section>
+            <CollapseHeader
+              open={openLists.howto}
+              onToggle={() => setListOpen('howto', !openLists.howto)}
+              controls="dd-howto-list"
+              title="📘 Cách chơi"
+              summary="Vẽ bùa · cầm & dùng · đỡ đòn · thời tiết"
+            />
+            {openLists.howto && (
+              <div id="dd-howto-list" className="mt-2 space-y-2">
+                <section>
+                  <ol className="grid gap-2 sm:grid-cols-3">
+                    {[
+                      ['☝️', 'Vẽ bùa', 'Giơ 1 ngón để vẽ hình trên lá bài · ✊ nắm tay để chốt · ✌️ hai ngón để xoá. Lá bài sáng lên = đang giống. Vẽ đẹp ≥85% = Hoàn hảo, lá bài quay lại nhanh x2.'],
+                      ['✊', 'Cầm & dùng', 'Món đồ hiện trong tay (vẽ xong phải chờ hồi chiêu mới vẽ tiếp). Vung mạnh về phía đối thủ để ném, chụm ngón kéo cung / bóp cò, đập xuống cho búa… ✌️ để bỏ món đang cầm. Đánh trúng liên tiếp = combo +10% mỗi đòn.'],
+                      ['🛡️', 'Đỡ đòn', 'Nhìn đối thủ vẽ gì trên không. Vòng đỏ = chỗ đòn sẽ bay tới — đưa khiên vào đúng đó!'],
+                    ].map(([icon, title, desc], i) => (
+                      <li key={title} className="rounded-2xl border border-border bg-surface p-3">
+                        <div className="flex items-center gap-2">
+                          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent/20 font-mono text-[11px] text-accent-soft">{i + 1}</span>
+                          <span className="text-lg">{icon}</span>
+                          <span className="text-xs font-semibold text-fg">{title}</span>
+                        </div>
+                        <p className="mt-1 text-[11px] text-muted">{desc}</p>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+
+                <section>
+                  <h4 className="mb-2 text-xs font-semibold text-fg">Thời tiết & phân tâm có thể gặp</h4>
+                  <div className="flex flex-wrap gap-1.5">
+                    {HAZARD_IDS.map((id) => (
+                      <span
+                        key={id}
+                        className={`rounded-full border border-border bg-surface px-2.5 py-1 text-[11px] text-fg ${enabledHazards(s).includes(id) ? '' : 'opacity-40 line-through'}`}
+                        title={HAZARDS[id].warning}
+                      >
+                        {HAZARDS[id].emoji} {HAZARDS[id].name}
+                      </span>
+                    ))}
+                  </div>
+                </section>
+
+              </div>
+            )}
+          </section>
+          {/* Kho đồ: every card + Hợp Thể, searchable, with a detail sheet per item */}
+          <Codex
+            id={sectionAnchor('codex')}
+            className={ANCHOR}
+            open={openLists.codex}
+            onToggle={() => setListOpen('codex', !openLists.codex)}
+            usage={profile.weapons}
+            sound={s.sound}
+            practiceDeck={s.practiceDeck}
+            onPracticeDeck={(practiceDeck) => {
+              pickMode('practice')
+              update({ practiceDeck })
+            }}
+            onTrain={(glyph) => {
+              setTrainerGlyph(glyph)
+              setTrainerOpen(true)
+              window.scrollTo({ top: 0 })
+            }}
+          />
+
+          {/* Profile + achievements */}
+          <div id={sectionAnchor('achievements')} tabIndex={-1} className={ANCHOR}>
+            <AchievementBoard profile={profile} open={openLists.achievements} onToggle={() => setListOpen('achievements', !openLists.achievements)} />
+            <PlayerCardButton profile={profile} rank={rank} onStats={() => setStatsOpen(true)} />
+            {statsOpen && <StatsPanel profile={profile} rank={rank} history={quests?.history ?? []} onClose={() => setStatsOpen(false)} />}
+          </div>
+
+          {/* Release notes */}
+          <WhatsNew />
+        </div>
         <UpdatePopup blocked={starting || statsOpen || quick !== null || roomFromUrl !== null} />
       </div>
 
