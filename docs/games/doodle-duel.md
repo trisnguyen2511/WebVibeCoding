@@ -299,6 +299,16 @@ thang âm, cùng nhịp điệu trong 1 vòng, đổi ở ô cuối). `intensity
 thêm kick/snare, hi-hat dày gấp đôi, bass chồng quãng tám. `music-player.ts` lên lịch nốt trước 0.35s bằng Web Audio
 (dùng chung AudioContext với `sfx.ts`), mờ dần khi hết trận. Cài đặt `music` (mặc định bật, cần Âm thanh bật).
 
+## Hiệu ứng âm thanh vũ khí
+Không dùng file âm thanh: mọi tiếng đều tổng hợp bằng Web Audio. `weapon-fx.ts` (dữ liệu thuần) cho mỗi món 3 tiếng
+`cast` / `launch` / `impact`, dựng để nghe là nhận ra ngay (súng nước "xịt" có áp lực, chảo gang "BOONG" ngân dài,
+dừa "cốc" rỗng, tơ nhện "thwip", găng phản lực rít lên rồi "FWOOM", búng tay + hợp âm vũ trụ dội ngược, gà gáy,
+ong vò vẽ vo ve, mèo "meo", "ho ho ho"…). Mỗi nốt có thể thêm: envelope (`attack`/`hold`/`curve`), trượt cao độ
+(`slide`/`glide`), `vibrato`, `fm` (kim loại, chuông), `unison`, quét lọc (`ff`→`fto`), màu nhiễu (`white`/`pink`/
+`brown`), `drive` (bão hoà) và `space` (gửi vào 1 reverb phòng tạo bằng thủ tục). `synth.ts` (thuần, có test): đường
+envelope, đường soft-clip, nhiễu màu, impulse reverb, ngân sách 64 nguồn âm. Bảng `MIX` cân âm lượng giữa các món
+(đo offline: cast ≈ −30, launch ≈ −26, impact ≈ −24 dB A, đòn nặng to hơn 3 dB). Bus: compressor knee hẹp + limiter.
+
 ## Leo hạng (v15)
 `rank.ts`: điểm hạng cho trận với máy (Dễ/Thường/Khó/Ác Mộng) và online; luyện tập, Leo Tháp, Thử Thách Hôm Nay
 không tính. Bậc: Đồng 0 · Bạc 100 · Vàng 250 · Bạch Kim 450 · Kim Cương 700 · Huyền Thoại 1000.
