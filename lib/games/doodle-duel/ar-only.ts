@@ -8,7 +8,7 @@
 // older build simply doesn't announce the 'ar-only' capability, and the host is
 // told to ask them to reload (or switch the rule off) instead of anything breaking.
 
-import type { NetCap } from './netcode'
+import { ALL_NET_CAPS, type NetCap } from './netcode'
 
 export const AR_ONLY_LABEL = '📷 Chỉ vẽ bằng cam AR'
 export const AR_ONLY_BADGE = '📷 Chỉ cam AR'
@@ -21,7 +21,7 @@ export function readArOnly(v: unknown): boolean {
 
 /** The capabilities a `hello` announced (an older build sends none). */
 export function readCaps(v: unknown): NetCap[] {
-  return Array.isArray(v) ? v.filter((c): c is NetCap => c === 'ar-only' || c === 'heroes') : []
+  return Array.isArray(v) ? v.filter((c): c is NetCap => (ALL_NET_CAPS as readonly unknown[]).includes(c)) : []
 }
 
 export type InputSource = 'camera' | 'touch'
