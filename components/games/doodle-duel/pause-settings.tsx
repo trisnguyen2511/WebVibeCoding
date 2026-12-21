@@ -17,7 +17,14 @@ interface Props {
   /** Short preview sound after moving the volume slider. */
   onPreview: () => void
   fullscreen: { supported: boolean; active: boolean; toggle: () => void }
+  /** Camera lens (shown while the hand comes from the camera): switch 1x ↔ 0.5x mid-match. */
+  lens?: { value: 'normal' | 'ultra'; busy: boolean; note?: string | null; change: (lens: 'normal' | 'ultra') => void } | null
 }
+
+const LENS_OPTIONS = [
+  { id: 'normal', label: 'Thường 1x', hint: 'Ống chính' },
+  { id: 'ultra', label: 'Góc rộng 0.5x', hint: 'Thấy tay rộng hơn' },
+] as const
 
 function Switch({ on, onChange, label, hint }: { on: boolean; onChange: (v: boolean) => void; label: string; hint?: string }) {
   return (
@@ -39,7 +46,7 @@ function Switch({ on, onChange, label, hint }: { on: boolean; onChange: (v: bool
   )
 }
 
-export function PauseSettings({ value, onChange, cameraMode, canVibrate, onPreview, fullscreen }: Props) {
+export function PauseSettings({ value, onChange, cameraMode, canVibrate, onPreview, fullscreen, lens = null }: Props) {
   const vol = value.sound ? percentLabel(value.sfxVolume) : 'tắt'
   return (
     <section aria-labelledby="dd-quick-title" className="mt-4 rounded-2xl border border-border bg-black/25 px-3 pb-2 pt-3 [@media(max-height:500px)]:mt-0">
@@ -90,6 +97,32 @@ export function PauseSettings({ value, onChange, cameraMode, canVibrate, onPrevi
           label="📳 Rung"
           hint={canVibrate ? 'Khi trúng đòn, đỡ đòn, thắng / thua / hòa' : 'Máy / trình duyệt này không hỗ trợ rung'}
         />
+        {cameraMode && lens && (
+          <div role="group" aria-labelledby="dd-quick-lens" aria-busy={lens.busy} className="py-2">
+            <div id="dd-quick-lens" className="mb-1.5 flex items-baseline justify-between gap-2 px-1">
+              <span className="text-sm font-semibold text-white/90">📷 Ống kính</span>
+              {lens.busy && <span className="text-[11px] text-accent-soft">Đang đổi camera…</span>}
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              {LENS_OPTIONS.map((o) => (
+                <button
+                  key={o.id}
+                  type="button"
+                  aria-pressed={lens.value === o.id}
+                  disabled={lens.busy}
+                  onClick={() => lens.change(o.id)}
+                  className={`min-h-[44px] rounded-lg border px-2 py-1 text-left transition disabled:opacity-60 ${FOCUS_RING} ${
+                    lens.value === o.id ? 'border-accent bg-accent/20 text-white' : 'border-white/10 text-white/70 hover:border-accent-soft/50'
+                  }`}
+                >
+                  <span className="block text-xs font-semibold">{o.label}</span>
+                  <span className="block text-[10px] text-white/60">{o.hint}</span>
+                </button>
+              ))}
+            </div>
+            {lens.note && <p className="mt-1 px-1 text-[11px] leading-snug text-accent-soft">{lens.note}</p>}
+          </div>
+        )}
         {cameraMode ? (
           <div role="group" aria-labelledby="dd-quick-sens" className="py-2">
             <div id="dd-quick-sens" className="mb-1.5 px-1 text-sm font-semibold text-white/90">

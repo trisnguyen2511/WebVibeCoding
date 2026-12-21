@@ -927,6 +927,28 @@ export default function DoodleDuelPage() {
     join(code)
   }, [join])
 
+  /**
+   * ⏸ menu: reopen the camera with the other lens mid-match (phones can't keep two cameras open,
+   * so the old one is stopped first). If the new lens won't open, the previous one is reopened.
+   */
+  const switchLens = async (lens: LensChoice): Promise<{ lens: LensChoice; note: string | null } | null> => {
+    const old = session?.stream ?? null
+    // Only two lenses: the one in use is the other one.
+    const prevLens: LensChoice = lens === 'ultra' ? 'normal' : 'ultra'
+    stopStream(old)
+    const open = (l: LensChoice) => openHandCamera({ lens: l, cameraId: l === 'ultra' && s.lens === 'ultra' ? s.cameraId : null })
+    let cam: Awaited<ReturnType<typeof openHandCamera>> | null = null
+    try {
+      cam = await open(lens)
+    } catch {
+      cam = await open(prevLens).catch(() => null)
+    }
+    setSession((cur) => (cur ? { ...cur, stream: cam ? cam.stream : null, mirrored: cam ? cam.mirrored : cur.mirrored } : cur))
+    if (!cam) return null
+    update({ lens: cam.lens, cameraId: cam.lens === 'ultra' && s.lens === 'ultra' ? s.cameraId : null })
+    return { lens: cam.lens, note: cam.lens !== lens ? cam.note ?? 'Máy không mở được ống góc rộng — đang dùng ống thường 1x.' : null }
+  }
+
   // Release the camera if the user navigates away mid-battle.
   const streamRef = useRef<MediaStream | null>(null)
   streamRef.current = session?.stream ?? null
@@ -952,6 +974,7 @@ export default function DoodleDuelPage() {
             liveQuickRef.current = { ...liveQuickRef.current, ...p }
             update(p)
           }}
+          onSwitchLens={switchLens}
         />
       </ToolShell>
     )

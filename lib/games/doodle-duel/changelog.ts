@@ -12,6 +12,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 120,
+    date: '2026-12-21',
+    title: '📷 Đổi ống kính 1x / 0.5x ngay trong trận',
+    emoji: '📷',
+    items: [
+      'Đang chơi bằng camera: bấm ⏸ Tạm dừng → Ống kính → chọn Thường 1x hoặc Góc rộng 0.5x. Camera mở lại ngay, không phải thoát trận, AI nhận tay vẫn chạy tiếp.',
+      'Máy không cho dùng ống góc rộng thì game tự quay về 1x và báo ngay trong menu. Lựa chọn được nhớ cho các trận sau.',
+    ],
+  },
+  {
     version: 119,
     date: '2026-12-21',
     title: '🔊 Âm thanh vũ khí làm lại — nghe là biết món gì',

@@ -277,6 +277,11 @@ interface BattleProps {
   drill?: DrillSession | null
   /** A quick setting changed in the ⏸ menu (the lobby saves it). */
   onSettingsChange?: (patch: Partial<QuickSettings>) => void
+  /**
+   * ⏸ menu: reopen the camera with the other lens (1x / 0.5x) mid-match. Resolves with the lens
+   * that actually opened (and a note when the wide lens wasn't available), or null if no camera opened.
+   */
+  onSwitchLens?: (lens: CameraLens) => Promise<{ lens: CameraLens; note: string | null } | null>
 }
 
 /** Tập Đỡ Đòn: the lobby's best, and where the score goes (returns true for a new best). */
@@ -558,7 +563,7 @@ function lookFor(mode: BattleMode): OpponentLook {
   return mode === 'practice' ? 'dummy' : DIFFICULTIES[mode].look
 }
 
-export function Battle({ settings, stream, mirrored, onExit, onRematch, net = null, tower = null, daily = null, boss = null, tutorial = false, drill = null, onSettingsChange }: BattleProps) {
+export function Battle({ settings, stream, mirrored, onExit, onRematch, net = null, tower = null, daily = null, boss = null, tutorial = false, drill = null, onSettingsChange, onSwitchLens }: BattleProps) {
   const rootRef = useRef<HTMLDivElement>(null)
   /** Cài đặt nhanh (⏸ menu): start from the lobby's, change live — never touches the match itself. */
   const [quick, setQuick] = useState<QuickSettings>(() => quickFrom(settings))
@@ -642,6 +647,12 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const [tipDay] = useState(() => dayNumber(new Date()))
   /** "Camera" was picked but didn't open: why (read once, from the lobby's attempt). */
   const [camFail, setCamFail] = useState(() => (stream ? null : peekCameraFailure()))
+  // The lens in use (the ⏸ menu can switch it mid-match); a ref for the hand-tracking loop.
+  const [lensNow, setLensNow] = useState<CameraLens>(settings.lens)
+  const lensRef = useRef<CameraLens>(settings.lens)
+  lensRef.current = lensNow
+  const [lensBusy, setLensBusy] = useState(false)
+  const [lensNote, setLensNote] = useState<string | null>(null)
   // Offline it's a card that holds the countdown; online (the rival can't be paused) just a toast.
   const camFailRef = useRef(camFail !== null && camFail !== 'declined' && !net)
   const [handTrack, setHandTrack] = useState<HandTrackState>('off')
@@ -1089,8 +1100,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     void v.play().catch(() => {})
   }, [stream])
 
+  const hasStream = !!stream
   useEffect(() => {
-    if (!settings.useHand || !stream) return
+    if (!settings.useHand || !hasStream) return
     let cancelled = false
     import('@/lib/games/doodle-duel/hand-tracker')
       .then(({ HandTracker }) => HandTracker.create())
@@ -1111,7 +1123,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       trackerRef.current?.close()
       trackerRef.current = null
     }
-  }, [settings.useHand, stream, pushToast])
+  }, [settings.useHand, hasStream, pushToast])
 
   // ── gyroscope look-around (optional) ───────────────────────
   useEffect(() => {
@@ -2087,8 +2099,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     }
     const aimAt = enemyOf(state, me) ?? opp
     const screen = { w: cam.width, h: cam.height }
-    const lensScale = settings.lens === 'ultra' ? 0.55 : 1
-    const reachGain = SENSITIVITY_GAIN[quick.sensitivity] * (settings.lens === 'ultra' ? 1.3 : 1)
+    const lensScale = lensRef.current === 'ultra' ? 0.55 : 1
+    const reachGain = SENSITIVITY_GAIN[quick.sensitivity] * (lensRef.current === 'ultra' ? 1.3 : 1)
     const currentWeapon = () => (hasStatus(state, me, 'stun') || me.hp <= 0 ? null : heldWeapon(me))
 
     // 1. Input → a list of samples for this frame. The camera gives one per
@@ -2690,6 +2702,23 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const meStats = getFighter(rtRef.current.state, ME)?.stats
   const isPractice = settings.mode === 'practice'
   const usingCamera = settings.useHand && !!stream && handStatus !== 'error'
+  /** ⏸ menu: reopen the camera with the other lens; the hand AI keeps running. */
+  const switchLens = async (want: CameraLens) => {
+    if (!onSwitchLens || lensBusy || want === lensNow) return
+    setLensBusy(true)
+    setLensNote(null)
+    const res = await onSwitchLens(want).catch(() => null)
+    setLensBusy(false)
+    if (!res) {
+      setLensNote('Không mở lại được camera — thử lại hoặc thoát trận.')
+      pushToast('📷 Không mở lại được camera — thử lại hoặc thoát trận', 'bad', 'lens')
+      return
+    }
+    setLensNow(res.lens)
+    setLensNote(res.note)
+    if (res.note) pushToast(res.note, 'info', 'lens')
+    else pushToast(res.lens === 'ultra' ? '📷 Đã chuyển sang góc rộng 0.5x' : '📷 Đã chuyển về ống thường 1x', 'good', 'lens')
+  }
   const arOnlyNotice = arOnlyBattleNotice({ arOnly, cameraUsable: usingCamera })
   const heldW = hud?.me.held ? getWeapon(hud.me.held.weaponId) : null
   const heldId = hud?.me.held?.weaponId
@@ -2921,7 +2950,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                   {handStatus === 'loading' && '✋ Đang tải AI nhận diện tay…'}
                   {handStatus === 'ready' &&
                     (hud.handPose ? `✋ ${POSE_LABEL[hud.handPose]}` : handSeen ? '✋ Mất dấu tay — đưa lại vào camera' : '✋ Đưa tay ra trước camera sau')}
-                  {settings.lens === 'ultra' && <span className="font-mono text-white/70">· 0.5x</span>}
+                  {lensNow === 'ultra' && <span className="font-mono text-white/70">· 0.5x</span>}
                   {handStatus === 'error' && (arOnly ? '✋ Không tải được AI tay' : '✋ Không tải được AI tay — chơi bằng cảm ứng')}
                 </span>
               )}
@@ -3501,6 +3530,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 playWeapon(WEAPONS[0].id, 'impact', { jitter: false })
               }}
               fullscreen={{ supported: fsSupported, active: fsActive, toggle: toggleFullscreen }}
+              lens={usingCamera && onSwitchLens ? { value: lensNow, busy: lensBusy, note: lensNote, change: switchLens } : null}
             />
             </div>
             <button
