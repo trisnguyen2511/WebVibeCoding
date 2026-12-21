@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 119,
+    date: '2026-12-21',
+    title: '🔊 Âm thanh vũ khí làm lại — nghe là biết món gì',
+    emoji: '🔊',
+    items: [
+      'Làm lại âm thanh của cả 56 món (lúc vẽ ra, lúc dùng, lúc trúng): nghe là nhận ra ngay. Bộ tạo âm mới có rung tiếng, tiếng kim loại ngân, tiếng dày nhiều lớp, độ "gắt" và tiếng vang của sân.',
+      'Siêu Anh Hùng: tơ nhện "thwip" gọn rồi "bẹp" dính; Găng Phản Lực rít cao dần khi nạp rồi nổ "phụt" trầm kèm tiếng xèo; Găng Lục Ngọc búng tay "tách" rồi hợp âm vũ trụ dâng lên; Nắm Đấm Cuồng Nộ gầm rồi đập đất ầm ầm; Khiên Bay "oang oang" rồi "keng".',
+      'Món quen: Chảo Gang kêu "boong" vang dài, Trái Dừa "cốp" gỗ rỗng, Súng Nước xịt có áp, Pháo Hoa huýt sáo rồi nổ lách tách, Búa Thần Sấm sét đánh + sấm rền, Kính Laser "pew", Gà gáy "ò ó o", Tổ Ong vo ve, Mèo kêu meo, Ông Già Noel "ho ho ho" + chuông. Đồ ăn có tiếng giòn, húp, nuốt.',
+      'Âm lượng các món đều nhau hơn và không bị rè khi nhiều tiếng cùng lúc.',
+    ],
+  },
+  {
     version: 118,
     date: '2026-12-21',
     title: '🧹 Màn hình chính gọn gàng',
