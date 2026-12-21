@@ -12,6 +12,21 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 121,
+    date: '2026-12-21',
+    title: '👥 Đấu nhóm tới 6 người — đứng vòng tròn, xoay máy để chọn đối thủ',
+    emoji: '👥',
+    items: [
+      'Phòng "Đấu với bạn bè" giờ nhận 2–6 người. Chủ phòng chọn luật: Mỗi người một phe (người trụ lại cuối cùng thắng) hoặc 2 đội (chạm tên để chuyển đội, không đánh được đồng đội).',
+      'Bắt buộc bật camera AR: bấm Sẵn sàng là mở camera. Ai chưa mở được camera thì chưa bắt đầu được.',
+      'Hơn 2 người thì đứng thành vòng tròn theo sơ đồ trong phòng (có ghi bên trái / bên phải bạn là ai). 2 người thì đứng đối diện nhau.',
+      'Trong trận: nhìn vào giữa vòng để căn hướng, rồi xoay điện thoại về phía ai thì nhắm người đó. Mũi tên ở mép màn hình chỉ người đang ở ngoài khung hình; chạm thẻ tên trên cùng cũng chọn được.',
+      'Bị hạ thì ở lại xem tiếp. Hết trận có bảng xếp hạng #1–#6, hoặc kết quả theo đội. Bấm Chơi lại để giữ nguyên phòng và chỗ đứng.',
+      'Mới: 👀 Xem đối thủ vẽ (realtime) — thấy nét vẽ của đối thủ ngay khi họ vẽ. Mỗi người tự bật/tắt trong phòng chờ hoặc trong ⏸ Tạm dừng. Tắt thì chỉ hiện "đang vẽ…" như cũ.',
+      'Bạn bè dùng bản cũ vẫn vào được phòng để đấu 1v1 như trước.',
+    ],
+  },
+  {
     version: 120,
     date: '2026-12-21',
     title: '📷 Đổi ống kính 1x / 0.5x ngay trong trận',
