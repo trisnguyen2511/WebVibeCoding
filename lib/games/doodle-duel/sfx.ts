@@ -1,6 +1,7 @@
 // Synthesised sound effects (Web Audio) — no audio files to host.
 
-import { DUCK, Sound, TUNED_CUES, UI_CUES, UiCue, shouldDuck, weaponFx } from './weapon-fx'
+import { NoiseColour, driveCurve, driveKey, envelopePoints, glideTime, impulseResponse, noiseSamples, soundVoices, voiceBudgetAllows } from './synth'
+import { DUCK, Note, Sound, TUNED_CUES, UI_CUES, UiCue, shouldDuck, weaponFx } from './weapon-fx'
 
 let ctx: AudioContext | null = null
 let muted = false
@@ -26,6 +27,7 @@ export function isMuted(): boolean {
 }
 
 let master: GainNode | null = null
+let reverbIn: AudioNode | null = null
 let sfxVolume = 1
 let voices = 0
 const lastPlayed = new Map<Sound, number>()
@@ -36,17 +38,56 @@ export function setSfxVolume(v: number) {
   if (master) master.gain.value = sfxVolume
 }
 
-/** Every effect goes through one compressor so a big moment can't clip. */
-function bus(c: AudioContext): AudioNode {
+/** How loud the shared room reverb comes back (per-note `space` sets how much is sent). */
+const REVERB_RETURN = 0.5
+
+export interface SfxBus {
+  /** Where dry notes go: volume → compressor → speakers. */
+  input: GainNode
+  /** Shared room reverb (ConvolverNode with a generated impulse); returns into `input`. */
+  reverb: AudioNode
+}
+
+/**
+ * Every effect goes through one compressor + limiter so a big moment can't clip, plus one
+ * short procedural room reverb that notes can send to (`space`). Works on any
+ * BaseAudioContext so the offline checks render through the very same graph.
+ */
+export function buildBus(c: BaseAudioContext, volume = 1): SfxBus {
+  // Glue compressor with a tight knee (the browser default 30 dB knee squashed every
+  // transient from −44 dB up — hits lost their snap), then a fast safety limiter.
+  const comp = c.createDynamicsCompressor()
+  comp.threshold.value = -10
+  comp.knee.value = 6
+  comp.ratio.value = 4
+  comp.attack.value = 0.003
+  comp.release.value = 0.15
+  const limiter = c.createDynamicsCompressor()
+  limiter.threshold.value = -2
+  limiter.knee.value = 0
+  limiter.ratio.value = 20
+  limiter.attack.value = 0.001
+  limiter.release.value = 0.08
+  const input = c.createGain()
+  input.gain.value = volume
+  input.connect(comp).connect(limiter).connect(c.destination)
+  const [l, r] = impulseResponse(c.sampleRate)
+  const ir = c.createBuffer(2, l.length, c.sampleRate)
+  ir.getChannelData(0).set(l)
+  ir.getChannelData(1).set(r)
+  const conv = c.createConvolver()
+  conv.buffer = ir
+  const ret = c.createGain()
+  ret.gain.value = REVERB_RETURN
+  conv.connect(ret).connect(input)
+  return { input, reverb: conv }
+}
+
+function bus(c: AudioContext): GainNode {
   if (!master) {
-    const comp = c.createDynamicsCompressor()
-    comp.threshold.value = -14
-    comp.ratio.value = 6
-    comp.attack.value = 0.003
-    comp.release.value = 0.15
-    master = c.createGain()
-    master.gain.value = sfxVolume
-    master.connect(comp).connect(c.destination)
+    const b = buildBus(c, sfxVolume)
+    master = b.input
+    reverbIn = b.reverb
   }
   return master
 }
@@ -101,74 +142,217 @@ export function playSound(sound: Sound, opts: PlayOpts = {}) {
   const now = c.currentTime
   // Same sound twice within 40 ms (a volley) → once.
   if ((lastPlayed.get(sound) ?? -1) > now - 0.04) return
+  const cost = soundVoices(sound)
+  if (!voiceBudgetAllows(voices, cost)) return
   lastPlayed.set(sound, now)
-  if (voices > 40) return
   const out = bus(c)
   const p = opts.jitter === false ? 1 : 0.95 + Math.random() * 0.1
   const gainMul = opts.vol ?? 1
   if (opts.duck ?? shouldDuck(sound, gainMul)) duckMusic()
   let dest: AudioNode = out
+  let pan: StereoPannerNode | null = null
   if (opts.pan && typeof c.createStereoPanner === 'function') {
-    const pan = c.createStereoPanner()
+    pan = c.createStereoPanner()
     pan.pan.value = Math.max(-1, Math.min(1, opts.pan))
     pan.connect(out)
     dest = pan
   }
-  for (const nt of sound) {
-    const t0 = now + (nt.at ?? 0)
-    const end = t0 + nt.dur
-    const g = c.createGain()
-    g.gain.setValueAtTime(0.0001, t0)
-    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, nt.vol * gainMul), t0 + Math.min(0.012, nt.dur / 3))
-    g.gain.exponentialRampToValueAtTime(0.0001, end)
-    let src: AudioScheduledSourceNode
-    let head: AudioNode
-    if (nt.wave === 'noise') {
-      const b = c.createBufferSource()
-      b.buffer = noiseBuffer(c)
-      b.loop = true
-      src = b
-      const filt = c.createBiquadFilter()
-      filt.type = nt.filter ?? 'bandpass'
-      filt.Q.value = nt.q ?? 1
-      filt.frequency.setValueAtTime(nt.f * p, t0)
-      if (nt.to) filt.frequency.exponentialRampToValueAtTime(nt.to * p, end)
-      b.connect(filt)
-      head = filt
-    } else {
-      const o = c.createOscillator()
-      o.type = nt.wave
-      o.frequency.setValueAtTime(nt.f * p, t0)
-      if (nt.to) o.frequency.exponentialRampToValueAtTime(nt.to * p, end)
-      src = o
-      head = o
-      if (nt.filter) {
-        const filt = c.createBiquadFilter()
-        filt.type = nt.filter
-        filt.Q.value = nt.q ?? 1
-        filt.frequency.value = Math.min(8000, nt.f * p * 4)
-        o.connect(filt)
-        head = filt
-      }
-    }
-    head.connect(g).connect(dest)
-    voices++
-    src.onended = () => {
-      voices--
-    }
-    src.start(t0)
-    src.stop(end + 0.03)
+  voices += cost
+  const ends = scheduleSound(c, sound, { dest, reverb: reverbIn, at: now, pitch: p, gain: gainMul, onNoteEnd: (n) => (voices -= n) })
+  if (pan) {
+    const pn = pan
+    setTimeout(() => pn.disconnect(), (ends - now + 0.2) * 1000)
   }
 }
 
-let noiseBuf: AudioBuffer | null = null
-function noiseBuffer(c: AudioContext): AudioBuffer {
-  if (!noiseBuf || noiseBuf.sampleRate !== c.sampleRate) {
-    noiseBuf = c.createBuffer(1, c.sampleRate, c.sampleRate)
-    const d = noiseBuf.getChannelData(0)
-    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+export interface ScheduleOpts {
+  dest: AudioNode
+  /** Reverb send target (null = dry only). */
+  reverb: AudioNode | null
+  /** Context time the sound starts. */
+  at: number
+  /** Pitch multiplier (jitter). */
+  pitch: number
+  /** Gain multiplier. */
+  gain: number
+  /** Called once per note when its sources have ended, with the voices it used. */
+  onNoteEnd?: (voices: number) => void
+}
+
+/** Schedules every note of a sound; returns the context time the last note ends. */
+export function scheduleSound(c: BaseAudioContext, sound: Sound, o: ScheduleOpts): number {
+  let last = o.at
+  for (const nt of sound) last = Math.max(last, scheduleNote(c, nt, o))
+  return last
+}
+
+const ramp = (prm: AudioParam, kind: 'exp' | 'lin', v: number, t: number) => {
+  if (kind === 'exp') prm.exponentialRampToValueAtTime(Math.max(0.0001, v), t)
+  else prm.linearRampToValueAtTime(v, t)
+}
+
+/**
+ * One note: source(s) → [filter] → [drive] → envelope gain → out (+ reverb send).
+ * Sources: an oscillator (or 2–3 detuned ones for `unison`) or a looped noise
+ * buffer; optional LFO on detune (`vibrato`) and FM modulator on frequency (`fm`).
+ * Everything is stopped at the note's end and disconnected when it has ended.
+ */
+function scheduleNote(c: BaseAudioContext, nt: Note, o: ScheduleOpts): number {
+  const p = o.pitch
+  const t0 = o.at + (nt.at ?? 0)
+  const end = t0 + nt.dur
+  const stopAt = end + 0.03
+  const nodes: AudioNode[] = []
+  const sources: AudioScheduledSourceNode[] = []
+  const slide = nt.slide ?? 'exp'
+  const tg = t0 + glideTime(nt)
+
+  // Envelope.
+  const g = c.createGain()
+  nodes.push(g)
+  const peak = Math.max(0.0002, nt.vol * o.gain)
+  for (const pt of envelopePoints(nt)) {
+    const v = pt.v * peak
+    if (pt.kind === 'set') g.gain.setValueAtTime(pt.v === 0 ? 0 : Math.max(0.0001, v), t0 + pt.t)
+    else ramp(g.gain, pt.kind, pt.kind === 'exp' ? Math.max(0.0001, v) : v, t0 + pt.t)
   }
-  return noiseBuf
+
+  // Source(s) + the param the vibrato LFO wiggles.
+  let head: AudioNode
+  const detunes: AudioParam[] = []
+  const freqs: AudioParam[] = []
+  let noiseSrc: AudioBufferSourceNode | null = null
+  if (nt.wave === 'noise') {
+    const b = c.createBufferSource()
+    noiseSrc = b
+    b.buffer = noiseBuffer(c, nt.noise ?? 'white')
+    b.loop = true
+    const filt = c.createBiquadFilter()
+    filt.type = nt.filter ?? 'bandpass'
+    filt.Q.value = nt.q ?? 1
+    filt.frequency.setValueAtTime(nt.f * p, t0)
+    if (nt.to) ramp(filt.frequency, slide, nt.to * p, tg)
+    b.connect(filt)
+    sources.push(b)
+    nodes.push(b, filt)
+    detunes.push(filt.detune)
+    head = filt
+  } else {
+    const count = nt.unison?.voices ?? 1
+    const mix = c.createGain()
+    mix.gain.value = 1 / count
+    nodes.push(mix)
+    for (let i = 0; i < count; i++) {
+      const osc = c.createOscillator()
+      osc.type = nt.wave
+      osc.frequency.setValueAtTime(nt.f * p, t0)
+      if (nt.to) ramp(osc.frequency, slide, nt.to * p, tg)
+      if (count > 1 && nt.unison) osc.detune.value = (i - (count - 1) / 2) * (2 / (count - 1)) * nt.unison.cents
+      osc.connect(mix)
+      sources.push(osc)
+      nodes.push(osc)
+      detunes.push(osc.detune)
+      freqs.push(osc.frequency)
+    }
+    head = mix
+    if (nt.fm) {
+      const modF = nt.f * nt.fm.ratio * p
+      const mod = c.createOscillator()
+      mod.frequency.setValueAtTime(modF, t0)
+      if (nt.to) ramp(mod.frequency, slide, nt.to * nt.fm.ratio * p, tg)
+      const depth = c.createGain()
+      depth.gain.setValueAtTime(nt.fm.index * modF, t0)
+      const endF = (nt.to ?? nt.f) * nt.fm.ratio * p
+      depth.gain.linearRampToValueAtTime((nt.fm.to ?? nt.fm.index) * endF, end)
+      mod.connect(depth)
+      for (const f of freqs) depth.connect(f)
+      sources.push(mod)
+      nodes.push(mod, depth)
+    }
+    if (nt.filter) {
+      const filt = c.createBiquadFilter()
+      filt.type = nt.filter
+      filt.Q.value = nt.q ?? 1
+      if (nt.ff !== undefined) {
+        filt.frequency.setValueAtTime(nt.ff * p, t0)
+        if (nt.fto !== undefined) filt.frequency.exponentialRampToValueAtTime(nt.fto * p, end)
+      } else {
+        filt.frequency.value = Math.min(8000, nt.f * p * 4)
+      }
+      head.connect(filt)
+      nodes.push(filt)
+      head = filt
+    }
+  }
+
+  if (nt.vibrato) {
+    const lfo = c.createOscillator()
+    lfo.frequency.value = nt.vibrato.rate
+    const amt = c.createGain()
+    amt.gain.value = nt.vibrato.depth
+    lfo.connect(amt)
+    for (const d of detunes) amt.connect(d)
+    sources.push(lfo)
+    nodes.push(lfo, amt)
+  }
+
+  if (nt.drive) {
+    const sh = c.createWaveShaper()
+    sh.curve = curveFor(nt.drive)
+    sh.oversample = '2x'
+    head.connect(sh)
+    nodes.push(sh)
+    head = sh
+  }
+
+  head.connect(g).connect(o.dest)
+  if (nt.space && o.reverb) {
+    const send = c.createGain()
+    send.gain.value = nt.space
+    g.connect(send).connect(o.reverb)
+    nodes.push(send)
+  }
+
+  const used = sources.length
+  sources[0].onended = () => {
+    for (const nd of nodes) nd.disconnect()
+    o.onNoteEnd?.(used)
+  }
+  sources.forEach((s, i) => {
+    // Noise starts somewhere random in its loop so two hits never share a waveform.
+    if (s === noiseSrc) noiseSrc.start(t0, Math.random() * 0.5)
+    else s.start(t0)
+    // The first source's onended cleans up, so it stops last.
+    s.stop(i === 0 ? stopAt + 0.005 : stopAt)
+  })
+  return end
+}
+
+const curves = new Map<number, Float32Array<ArrayBuffer>>()
+function curveFor(drive: number): Float32Array<ArrayBuffer> {
+  const k = driveKey(drive)
+  let cv = curves.get(k)
+  if (!cv) {
+    cv = driveCurve(k)
+    curves.set(k, cv)
+  }
+  return cv
+}
+
+let noiseCtx: BaseAudioContext | null = null
+const noiseBufs = new Map<NoiseColour, AudioBuffer>()
+function noiseBuffer(c: BaseAudioContext, colour: NoiseColour): AudioBuffer {
+  if (noiseCtx !== c) {
+    noiseBufs.clear()
+    noiseCtx = c
+  }
+  let b = noiseBufs.get(colour)
+  if (!b) {
+    b = c.createBuffer(1, c.sampleRate, c.sampleRate)
+    b.getChannelData(0).set(noiseSamples(colour, c.sampleRate))
+    noiseBufs.set(colour, b)
+  }
+  return b
 }
 
 /** A weapon's own sound for one moment of its life. */
