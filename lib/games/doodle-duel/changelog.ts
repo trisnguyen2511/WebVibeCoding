@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 117,
+    date: '2026-12-21',
+    title: '🕸️ Tơ Nhện: tay ngửa, thả lỏng, giật tay khi bắn',
+    emoji: '🕸️',
+    items: [
+      'Tơ Nhện Bắn Tay giờ cầm tay ngửa, lòng bàn tay hướng lên, các ngón vươn về phía trước — nhìn thấy rõ lòng bàn tay, dấu 🤟 và ống bắn tơ ở cổ tay (trước đây bị ngược, thấy mu bàn tay).',
+      'Dùng camera: bàn tay đi đúng theo tay thật của bạn, ngón tay cử động tự do, không còn bị khoá cứng vào một tư thế. Ống bắn tơ đi theo cổ tay.',
+      'Mỗi lần bắn: tay giật nhẹ (các ngón hất lên, tay bật lùi một chút rồi về chỗ), cổ tay phụt ra một làn tơ trắng, và có sợi tơ nối từ cổ tay tới cục tơ đang bay — dính vào đối thủ rồi mờ dần.',
+      'Bật "giảm chuyển động" trong máy thì cú giật tay nhỏ hơn.',
+    ],
+  },
+  {
     version: 116,
     date: '2026-12-20',
     title: '🦸 Bộ món Siêu Anh Hùng — ra dấu tay mới dùng được',

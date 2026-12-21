@@ -88,6 +88,7 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Camera signs: `lib/games/doodle-duel/hand-sign.ts` (classifySign spider/palm + SignTracker hysteresis, SnapDetector pinch → fast release, SignPenGate so 🤟 never starts a drawing, DoubleTap = touch snap). hand-pose.ts is unchanged. Gauntlets are worn (`grip: 'worn'`); the glove curls into the sign while it is made (`signHoldFor`).
 - Online: actions `blast`/`snap`; peers announce cap `heroes`; a rival without it never gets the pack dealt (`heroWeightsFor`).
 - Sim (100 seeds): damage per cast × attack median — repulsor 1.54, six-gem 1.39, rage-fist 0.99, web-shooter 0.98; webbed uptime 1 %; human proxy Dễ 96 / Thường 56 / Khó 17 / Ác Mộng 0 %.
+- Web shooter presentation (v117): palm-up rest / 🤟 aim pose (`WEB_PALM_REST`, `WEB_PALM_UP` in grip.ts); the hold is `free` — a camera hand is drawn exactly as tracked and the shooter rides on the tracked wrist (`handQuat · rest.frame⁻¹`); each own shot kicks the hand (`web-shooter-fx.ts` `recoilKick`, 200 ms, smaller with reduced motion) and a pooled strand runs from the nozzle to the blob (`strandPoints` / `strandOpacity`), lingering ~0.4 s after it sticks.
 
 ## Đỡ hoàn hảo — reading the wind-up pays (Dec 2026)
 - Engine: a block within `DUEL_CONFIG.shield.perfectWindowMs` (800 ms) of the shield appearing is perfect → no charge used, drawing cooldown ends, a flying attack goes back ×`perfectReflectDamage` (1.5). Event `perfect-block` (UI can show "Đỡ hoàn hảo!").

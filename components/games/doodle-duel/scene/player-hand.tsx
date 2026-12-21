@@ -42,6 +42,7 @@ import {
   stepSideLatch,
   VIEWMODEL,
   gloveJoints,
+  handQuat,
   liftedOrigin,
   palmOf,
   placeItem,
@@ -60,6 +61,7 @@ import {
 } from '@/lib/games/doodle-duel/viewmodel'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
 import { TOUCH_REST } from '@/lib/games/doodle-duel/interaction'
+import { Kick, recoilKick } from '@/lib/games/doodle-duel/web-shooter-fx'
 import { GloveHand } from './glove-hand'
 import { OPPONENT_ID, PLAYER_ID, PlayerHandView, Runtime } from './runtime'
 import { BOW_TIPS, BowFrame, SLING_TIPS, SlingshotFork, WeaponModel } from './weapon-models'
@@ -129,6 +131,11 @@ interface GripState {
   bowDelta: Vec3
   bowShift: Vec3
   shifted: Vec3[]
+  /** Tơ Nhện: the tracked hand's own rotation (free hand), the shot's kick, and the kicked joints. */
+  qHand: Quat
+  kick: Kick
+  kicked: Vec3[]
+  kickPivot: Vec3
 }
 
 const smooth = (t: number) => t * t * (3 - 2 * t)
@@ -142,6 +149,49 @@ function placeBetween(mesh: THREE.Mesh, a: THREE.Vector3, b: THREE.Vector3, radi
   mesh.scale.set(radius, Math.max(1e-4, length), radius)
 }
 
+
+const kickQ = quat()
+const kickV: Vec3 = { x: 0, y: 0, z: 0 }
+
+/** Turn the drawn hand (and the viewmodel pose the item rides on) by the shot's kick, about the wrist. */
+function kickHand(drawn: Vec3[], kick: Kick, s: GripState, L: number): Vec3[] {
+  const ax = s.cam.right
+  const half = kick.pitch / 2
+  const sn = Math.sin(half)
+  kickQ.x = ax.x * sn
+  kickQ.y = ax.y * sn
+  kickQ.z = ax.z * sn
+  kickQ.w = Math.cos(half)
+  const P = s.kickPivot
+  P.x = drawn[0].x
+  P.y = drawn[0].y
+  P.z = drawn[0].z
+  const tx = (s.cam.back.x * kick.back + s.cam.up.x * kick.lift) * L
+  const ty = (s.cam.back.y * kick.back + s.cam.up.y * kick.lift) * L
+  const tz = (s.cam.back.z * kick.back + s.cam.up.z * kick.lift) * L
+  const out = s.kicked
+  for (let i = 0; i < drawn.length; i++) {
+    const o = out[i] ?? (out[i] = { x: 0, y: 0, z: 0 })
+    kickV.x = drawn[i].x - P.x
+    kickV.y = drawn[i].y - P.y
+    kickV.z = drawn[i].z - P.z
+    rotateVec(kickQ, kickV, kickV)
+    o.x = P.x + kickV.x + tx
+    o.y = P.y + kickV.y + ty
+    o.z = P.z + kickV.z + tz
+  }
+  out.length = drawn.length
+  kickV.x = s.origin.x - P.x
+  kickV.y = s.origin.y - P.y
+  kickV.z = s.origin.z - P.z
+  rotateVec(kickQ, kickV, kickV)
+  s.origin.x = P.x + kickV.x + tx
+  s.origin.y = P.y + kickV.y + ty
+  s.origin.z = P.z + kickV.z + tz
+  quatMul(kickQ, s.qView, s.qTmp)
+  quatCopy(s.qTmp, s.qView)
+  return out
+}
 
 export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>; glove: GloveSpec }) {
   const { camera, clock } = useThree()
@@ -195,6 +245,10 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
     bowDelta: { x: 0, y: 0, z: 0 },
     bowShift: { x: 0, y: 0, z: 0 },
     shifted: [],
+    qHand: quat(),
+    kick: { pitch: 0, back: 0, lift: 0 },
+    kicked: [],
+    kickPivot: { x: 0, y: 0, z: 0 },
   })
 
   /**
@@ -330,7 +384,19 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
         s.origin.z = s.fromOrigin.z + (s.origin.z - s.fromOrigin.z) * b
         quatSlerp(s.fromQ, s.qView, b, s.qView)
       }
-      drawn = gloveJoints(joints, rest, s.qView, s.origin, s.vmOut.length, k, side, s.curled)
+      if (hold.free && !template && handQuat(joints, side, s.qHand)) {
+        // Free hand (a device on the wrist, nothing in the fist): the camera hand is drawn exactly as
+        // tracked and the device rides on the tracked wrist — no authored pose, no stiffness.
+        quatMul(s.qHand, quatConj(rest.frame, s.qTmp), s.qView)
+        s.origin.x = s.palm.x
+        s.origin.y = s.palm.y
+        s.origin.z = s.palm.z
+        s.vmOut.length = length
+        s.switchMs = VIEWMODEL.lostBlendMs
+      } else drawn = gloveJoints(joints, rest, s.qView, s.origin, s.vmOut.length, k, side, s.curled)
+      // Tơ Nhện: the shot kicks the hand — fingers flick up at the wrist, the hand jumps back a little.
+      const kick = recoilKick(performance.now() - r.recoilAt, r.reducedMotion, s.kick)
+      if (kick.pitch > 1e-4 && drawn.length >= 21) drawn = kickHand(drawn, kick, s, s.vmOut.length)
     } else {
       if (s.vmGap === 'none') s.vmGap = 'grip'
       s.wasTemplate = null
@@ -443,6 +509,7 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
     if (bar.current) bar.current.visible = false
     if (knob.current) knob.current.visible = false
     if (wg) wg.visible = !!w && !charging
+    r.wristOk = false
     if (wg && pg && pv && me && w && !charging) {
       const hold = s.hold && (s.holdId === w.id || s.holdId.startsWith(`${w.id}#`)) ? s.hold : holdFor(w)
       const framed = view.visible && s.frameOk && s.vmGap === 'none'
@@ -535,6 +602,16 @@ export function PlayerHand({ rt, glove }: { rt: React.MutableRefObject<Runtime>;
         else blendItemPose(tmp.inHand, f, smooth(tmp.lost), tmp.shown)
         setPose(wg, tmp.shown)
         pg.scale.setScalar(tmp.shown.scale)
+        if (w.id === 'web-shooter') {
+          // The web strand leaves from the shooter's nozzle (model space, scaled and turned with it).
+          tmp.a.set(-rest.pivot.x, -rest.pivot.y, -rest.pivot.z).add(tmp.c.set(0, 0.032, -0.036)).multiplyScalar(tmp.shown.scale)
+          tmp.q.set(tmp.shown.q.x, tmp.shown.q.y, tmp.shown.q.z, tmp.shown.q.w)
+          tmp.a.applyQuaternion(tmp.q)
+          r.wrist.x = tmp.shown.pos.x + tmp.a.x
+          r.wrist.y = tmp.shown.pos.y + tmp.a.y
+          r.wrist.z = tmp.shown.pos.z + tmp.a.z
+          r.wristOk = true
+        }
       }
     } else tmp.lastId = ''
 

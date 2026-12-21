@@ -82,6 +82,11 @@ export interface Runtime {
   eatProgress: number
   /** Siêu Anh Hùng: the hand sign the glove shows right now (null = the item's normal grip). */
   handSign: HandSign | null
+  /** Tơ Nhện Bắn Tay: when your shooter last fired (performance.now(), drives the hand's kick). */
+  recoilAt: number
+  /** Where your wrist device is drawn this frame (the web strand starts here), and whether it is. */
+  wrist: Vec3
+  wristOk: boolean
   bursts: Burst[]
   nextBurstId: number
   /** performance.now() times. */
@@ -105,6 +110,9 @@ export function createRuntime(state: GameState, look: OpponentLook): Runtime {
     bowCharge: 0,
     eatProgress: 0,
     handSign: null,
+    recoilAt: -1e9,
+    wrist: { x: 0, y: 0, z: 0 },
+    wristOk: false,
     bursts: [],
     nextBurstId: 1,
     shakeUntil: 0,

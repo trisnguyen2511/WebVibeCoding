@@ -1372,6 +1372,11 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
         case 'launch':
           playWeapon(e.weaponId, 'launch', e.ownerId === ME ? {} : { vol: 0.55 })
+          if (e.ownerId === ME && e.weaponId === 'web-shooter') {
+            // Tơ Nhện: the hand kicks a little and a puff of web leaves the wrist.
+            rt.recoilAt = now
+            if (rt.wristOk) spawnBurst(rt, { ...rt.wrist }, '#F8FAFC', now, { count: 8, speed: 0.7, shape: 'puff', colors: ['#FFFFFF', '#E5E7EB'], gravity: -0.3, life: 0.35, scale: 0.7 })
+          }
           break
         case 'hit':
           if (e.targetId === ME) {

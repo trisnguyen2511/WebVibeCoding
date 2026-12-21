@@ -360,6 +360,11 @@ export interface HoldSpec {
   upright: boolean
   /** Points at the target (guns, darts): the viewmodel turns a little towards the aim point. */
   aim: boolean
+  /**
+   * Nothing in the fist (a device on the wrist): a camera hand is drawn as tracked — fingers and
+   * wrist free — and the device rides on the tracked wrist instead of an authored pose.
+   */
+  free?: boolean
 }
 
 /** Palm length (m) of the touch template hand at Cỡ bàn tay 100% — item scales are relative to it. */
@@ -375,6 +380,11 @@ const deg = (roll: number, pitch: number, yaw: number): readonly [number, number
  * knuckles face out, and a handle through the fist stands up leaning ~15° towards the middle.
  */
 const FIST = deg(-70, -65, 25)
+
+/** Palm up, fingers forward and a little up and in (the web shooter's aim pose). */
+export const WEB_PALM_UP = deg(10, 50, -170)
+/** The same hand at rest: palm up, a touch lower and more relaxed. */
+const WEB_PALM_REST = deg(15, 38, -165)
 
 /**
  * Defaults per grip — each one an authored, camera-fixed rest pose (FPS viewmodel):
@@ -392,7 +402,9 @@ export const GRIP_BASE: Record<GripKind, HoldBase> = {
   // Worn gauntlets: the back of the hand to you, fingers up, turned a little in — the device sits on the wrist.
   worn: { grip: 'worn', axis: 'fingers', anchor: [0, -0.75, -0.05], present: deg(-15, -20, 15) },
   fist: { grip: 'fist', axis: 'fingers', anchor: [0, 0.35, 0.05], present: deg(-25, -35, 20) },
-  spider: { grip: 'spider', axis: 'fingers', anchor: [0, -0.75, -0.05], present: deg(-10, -10, 10) },
+  // Web shooter sign: the hand lies palm UP, fingers reaching forward into the screen, so you see the
+  // palm, the 🤟 fingers and the shooter on the inside of the wrist.
+  spider: { grip: 'spider', axis: 'fingers', anchor: [0, -0.75, -0.05], present: WEB_PALM_UP },
   palm: { grip: 'palm', axis: 'fingers', anchor: [0, -0.75, -0.05], present: deg(0, -5, 5) },
   snap: { grip: 'snap', axis: 'fingers', anchor: [0, -0.75, -0.05], present: deg(-30, -15, 25) },
 }
@@ -422,6 +434,7 @@ type Pose = {
   face?: HoldSpec['face']
   upright?: boolean
   aim?: boolean
+  free?: boolean
 }
 
 const HALF_PI = Math.PI / 2
@@ -505,7 +518,7 @@ export const HOLDS: Record<string, Pose> = {
   'palm-fan': { present: PAN_PRESENT },
   umbrella: { present: deg(-80, -65, 15) },
   // ── Siêu Anh Hùng: gauntlets are worn on the wrist (authored at real size: scale 1) ──
-  'web-shooter': { grip: 'worn', scale: 1 },
+  'web-shooter': { grip: 'worn', scale: 1, present: WEB_PALM_REST, free: true },
   'repulsor-glove': { grip: 'worn', scale: 1 },
   'six-gem-gauntlet': { grip: 'worn', scale: 1 },
   'rage-fist': { grip: 'fist', scale: 1 },
@@ -556,6 +569,7 @@ function buildHold(weapon: Pick<Weapon, 'id' | 'use'>): HoldSpec {
     face: own.face,
     upright: own.upright ?? false,
     aim: own.aim ?? weapon.use === 'gun',
+    ...(own.free ? { free: true } : {}),
   }
 }
 

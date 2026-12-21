@@ -4,7 +4,7 @@
 // cross your shield plane — that is your cue to put the shield there.
 
 import { useFrame } from '@react-three/fiber'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { flyingShadow, nearCameraScale, readabilityFor } from '@/lib/games/doodle-duel/arena-readability'
 import type { ArenaId } from '@/lib/games/doodle-duel/arenas'
@@ -13,6 +13,8 @@ import { worldToScreen } from '@/lib/games/doodle-duel/camera-model'
 import { DUEL_CONFIG } from '@/lib/games/doodle-duel/config'
 import { activeShield, enemyOf, getFighter } from '@/lib/games/doodle-duel/engine'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
+import { Vec3 } from '@/lib/games/doodle-duel/vec'
+import { WEB_STRAND, strandOpacity, strandPoints } from '@/lib/games/doodle-duel/web-shooter-fx'
 import { softDotTexture } from './readability'
 import { PLAYER_ID, Runtime } from './runtime'
 import { HornetSwarm, LuckyCat, MoonRabbit, PaperDragon, Santa, WEAPON_COLOR, WeaponModel } from './weapon-models'
@@ -166,6 +168,117 @@ function ProjectileView({ rt, id, look }: { rt: React.MutableRefObject<Runtime>;
         <sphereGeometry args={[1, 8, 6]} />
         <meshBasicMaterial color={color} toneMapped={false} transparent opacity={incoming ? 0.75 : 0.55} blending={THREE.AdditiveBlending} depthWrite={false} />
       </instancedMesh>
+    </>
+  )
+}
+
+const UP_AXIS = new THREE.Vector3(0, 1, 0)
+
+const STRAND_SLOTS = 4
+
+interface StrandSlot {
+  /** Projectile it follows (−1 = free). */
+  id: number
+  ownerId: string
+  born: number
+  /** Where the blob is (kept after it lands, so the strand fades out where it stuck). */
+  end: Vec3
+  seen: boolean
+}
+
+/**
+ * Tơ Nhện Bắn Tay: a strand of web from the shooter's wrist to the blob — rippling as it pays out,
+ * staying a moment after the blob sticks, then fading out. A small pool (no allocation per shot).
+ */
+function WebStrands({ rt }: { rt: React.MutableRefObject<Runtime> }) {
+  const meshes = useRef<(THREE.InstancedMesh | null)[]>([])
+  const seg = WEB_STRAND.points - 1
+  const st = useMemo(
+    () => ({
+      slots: Array.from({ length: STRAND_SLOTS }, (): StrandSlot => ({ id: -1, ownerId: '', born: 0, end: { x: 0, y: 0, z: 0 }, seen: false })),
+      pts: [] as Vec3[],
+      o: new THREE.Object3D(),
+      a: new THREE.Vector3(),
+      b: new THREE.Vector3(),
+      d: new THREE.Vector3(),
+    }),
+    []
+  )
+  const mats = useMemo(() => Array.from({ length: STRAND_SLOTS }, () => new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 1.6, 1.7), toneMapped: false, transparent: true, opacity: 0.9, depthWrite: false, side: THREE.DoubleSide })), [])
+  useEffect(() => () => mats.forEach((m) => m.dispose()), [mats])
+  useFrame(() => {
+    const r = rt.current
+    const now = performance.now()
+    const slots = st.slots
+    for (const sl of slots) sl.seen = false
+    for (const p of r.state.projectiles) {
+      if (p.weaponId !== 'web-shooter') continue
+      let sl = slots.find((x) => x.id === p.id)
+      if (!sl) {
+        // A free slot, or the oldest one.
+        sl = slots.find((x) => x.id < 0) ?? slots.reduce((o, x) => (x.born < o.born ? x : o))
+        sl.id = p.id
+        sl.ownerId = p.ownerId
+        sl.born = now
+      }
+      sl.seen = true
+      sl.end.x = p.pos.x
+      sl.end.y = p.pos.y
+      sl.end.z = p.pos.z
+    }
+    for (let k = 0; k < slots.length; k++) {
+      const sl = slots[k]
+      const m = meshes.current[k]
+      if (!m) continue
+      if (sl.id < 0) {
+        m.visible = false
+        continue
+      }
+      const age = now - sl.born
+      // In flight the strand stays solid; once the blob has stuck it fades out.
+      const alpha = sl.seen ? Math.max(0.6, strandOpacity(age)) : strandOpacity(age)
+      const owner = getFighter(r.state, sl.ownerId)
+      const from = sl.ownerId === PLAYER_ID && r.wristOk ? r.wrist : owner?.hand
+      if (!from || alpha <= 0) {
+        if (!sl.seen) sl.id = -1
+        m.visible = false
+        continue
+      }
+      m.visible = true
+      mats[k].opacity = 0.9 * alpha
+      const pts = strandPoints(from, sl.end, age, st.pts)
+      const o = st.o
+      for (let i = 0; i < seg; i++) {
+        st.a.set(pts[i].x, pts[i].y, pts[i].z)
+        st.b.set(pts[i + 1].x, pts[i + 1].y, pts[i + 1].z)
+        st.d.subVectors(st.b, st.a)
+        const len = st.d.length()
+        const rad = WEB_STRAND.radiusNear + (WEB_STRAND.radiusFar - WEB_STRAND.radiusNear) * (i / (seg - 1))
+        o.position.addVectors(st.a, st.b).multiplyScalar(0.5)
+        if (len > 1e-6) o.quaternion.setFromUnitVectors(UP_AXIS, st.d.multiplyScalar(1 / len))
+        o.scale.set(rad, Math.max(1e-4, len), rad)
+        o.updateMatrix()
+        m.setMatrixAt(i, o.matrix)
+      }
+      m.instanceMatrix.needsUpdate = true
+    }
+  })
+  return (
+    <>
+      {mats.map((mat, k) => (
+        <instancedMesh
+          key={k}
+          ref={(el) => {
+            meshes.current[k] = el
+          }}
+          args={[undefined, mat, seg]}
+          frustumCulled={false}
+          renderOrder={4}
+          visible={false}
+        >
+          <cylinderGeometry args={[1, 1, 1, 5, 1, true]} />
+        </instancedMesh>
+      ))}
     </>
   )
 }
@@ -366,6 +479,7 @@ export function Projectiles({ rt, arena = 'rooftop' }: { rt: React.MutableRefObj
       {creatureIds.map((id) => (
         <CreatureView key={id} rt={rt} id={id} />
       ))}
+      <WebStrands rt={rt} />
       <IncomingMarkers rt={rt} />
       <Beams rt={rt} />
       <GiftBox rt={rt} />
