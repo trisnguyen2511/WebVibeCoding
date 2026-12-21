@@ -1083,35 +1083,6 @@ export default function DoodleDuelPage() {
         {/* Opponent: the bots, the practice dummy and friends — the main choice. */}
         <section id={sectionAnchor('play')} tabIndex={-1} className={ANCHOR}>
           <h3 className="mb-2 font-display text-sm font-semibold text-fg">Chọn đối thủ</h3>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-            {modes.map((m) => {
-              const active = s.mode === m.id && !online && !towerMode && !rushMode && !drillMode && !dailyMode && !bossPick
-              return (
-                <button
-                  key={m.id}
-                  type="button"
-                  aria-pressed={active}
-                  onClick={() => pickMode(m.id)}
-                  className={`rounded-2xl border p-3 text-left transition-all ${active ? CARD_ON : CARD_OFF} ${FOCUS} ${
-                    m.id === 'practice' ? 'col-span-2 flex items-center gap-3 sm:col-span-1 sm:block' : ''
-                  }`}
-                >
-                  <div aria-hidden className="text-3xl">{m.avatar}</div>
-                  <div className={m.id === 'practice' ? 'sm:mt-1' : 'mt-1'}>
-                    <div className="text-xs font-semibold text-fg">{m.name}</div>
-                    <div className={`text-[11px] ${active ? 'text-accent-soft' : 'text-muted'}`}>
-                      {m.label}
-                      {active && ' · đã chọn ✓'}
-                    </div>
-                    {m.style && <div className="mt-0.5 text-[10px] italic text-muted">“{m.style}”</div>}
-                  </div>
-                </button>
-              )
-            })}
-          </div>
-          {s.mode === 'practice' && !online && !towerMode && !rushMode && !drillMode && !dailyMode && !bossPick && (
-            <PracticeDeck deck={s.practiceDeck} onChange={(practiceDeck) => update({ practiceDeck })} />
-          )}
           <button
             onClick={() => {
               setOnline(true)
@@ -1123,7 +1094,7 @@ export default function DoodleDuelPage() {
             }}
             type="button"
             aria-pressed={!!(online)}
-            className={`mt-2 flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${online ? CARD_ON : CARD_OFF} ${FOCUS}`}
+            className={`flex w-full items-center gap-3 rounded-2xl border p-3 text-left transition-all ${online ? CARD_ON : CARD_OFF} ${FOCUS}`}
           >
             <span className="text-3xl">👥</span>
             <span className="min-w-0 flex-1">
@@ -1152,6 +1123,37 @@ export default function DoodleDuelPage() {
               />
             </div>
           )}
+          <div className="mt-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+              {modes.map((m) => {
+                const active = s.mode === m.id && !online && !towerMode && !rushMode && !drillMode && !dailyMode && !bossPick
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => pickMode(m.id)}
+                    className={`rounded-2xl border p-3 text-left transition-all ${active ? CARD_ON : CARD_OFF} ${FOCUS} ${
+                      m.id === 'practice' ? 'col-span-2 flex items-center gap-3 sm:col-span-1 sm:block' : ''
+                    }`}
+                  >
+                    <div aria-hidden className="text-3xl">{m.avatar}</div>
+                    <div className={m.id === 'practice' ? 'sm:mt-1' : 'mt-1'}>
+                      <div className="text-xs font-semibold text-fg">{m.name}</div>
+                      <div className={`text-[11px] ${active ? 'text-accent-soft' : 'text-muted'}`}>
+                        {m.label}
+                        {active && ' · đã chọn ✓'}
+                      </div>
+                      {m.style && <div className="mt-0.5 text-[10px] italic text-muted">“{m.style}”</div>}
+                    </div>
+                  </button>
+                )
+              })}
+            </div>
+            {s.mode === 'practice' && !online && !towerMode && !rushMode && !drillMode && !dailyMode && !bossPick && (
+              <PracticeDeck deck={s.practiceDeck} onChange={(practiceDeck) => update({ practiceDeck })} />
+            )}
+          </div>
         </section>
 
         {/* Settings */}
