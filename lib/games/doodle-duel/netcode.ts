@@ -3,13 +3,19 @@
 // through `mirror*` — a 180° turn around the arena's middle that also swaps
 // the two fighters' ids and teams — so each phone can keep thinking "I am
 // 'me' at z = 0 looking down -z". Mirroring twice gives back the original.
+//
+// The 2–6 player party (circle layout) generalises the mirror to a seat frame —
+// see party.ts; its messages are part of `NetMessage` below.
 
 import { DUEL_CONFIG } from './config'
+import type { InkMessage } from './ink'
+import type { PartyRefusal, PartyRules, PartySeat, PartyStart, PartyMode } from './party'
 import {
   GameEvent,
   GameState,
   castSpell,
   dodge,
+  bodyAtLateral,
   dodgeEndsAt,
   dodgeX,
   dropHeld,
@@ -61,6 +67,9 @@ export function mirrorState(s: GameState): GameState {
       hand: mirrorPoint(f.hand),
       handVel: mirrorDir(f.handVel),
       held: f.held ? { ...f.held, beamOrigin: mirrorPoint(f.held.beamOrigin), beamDir: mirrorDir(f.held.beamDir) } : null,
+      // `lateral` (world +x for both duel fighters) stays: the side-step numbers flip instead (below).
+      ...(f.facing ? { facing: mirrorDir(f.facing) } : {}),
+      ...(f.anchor ? { anchor: mirrorPoint(f.anchor) } : {}),
       ...(f.targetId ? { targetId: swapId(f.targetId) } : {}),
       ...(f.dodge ? { dodge: { ...f.dodge, dir: mirrorDodgeDir(f.dodge.dir), fromX: -f.dodge.fromX || 0, toX: -f.dodge.toX || 0 } } : {}),
     }))
@@ -71,6 +80,7 @@ export function mirrorState(s: GameState): GameState {
     targetId: swapId(p.targetId),
     pos: mirrorPoint(p.pos),
     vel: mirrorDir(p.vel),
+    ...(p.axis ? { axis: mirrorDir(p.axis) } : {}),
   }))
   c.creatures = c.creatures.map((k) => ({ ...k, ownerId: swapId(k.ownerId), targetId: swapId(k.targetId), pos: mirrorPoint(k.pos), side: -k.side }))
   if (c.gift) c.gift = { ...c.gift, pos: mirrorPoint(c.gift.pos) }
@@ -129,9 +139,14 @@ export interface PlayerCard {
  * Optional features a build understands, announced in `hello`. Older builds send
  * none — the room can then tell "this rival can't apply that rule" instead of
  * bumping NET_VERSION and refusing them outright.
+ * 'party': understands the 2–6 player room (roster / world / wevents / ink messages, seat frames).
  */
-export type NetCap = 'ar-only' | 'heroes'
+export type NetCap = 'ar-only' | 'heroes' | 'party'
+export const ALL_NET_CAPS: readonly NetCap[] = ['ar-only', 'heroes', 'party']
+/** What this build announces. ('party' joins once the party room UI ships — see NET_CAPS_PARTY.) */
 export const NET_CAPS: NetCap[] = ['ar-only', 'heroes']
+/** Caps for a build whose UI can play the party room: announce these instead of NET_CAPS. */
+export const NET_CAPS_PARTY: NetCap[] = [...NET_CAPS, 'party']
 
 /**
  * A rival on a build without the Siêu Anh Hùng items ('heroes' not announced) couldn't even draw
@@ -144,8 +159,11 @@ export function heroWeightsFor(rivalCaps: readonly NetCap[] | null | undefined):
 
 export type NetMessage =
   | { t: 'hello'; v: number; player: PlayerCard; caps?: NetCap[] }
-  /** `arOnly` (host's room rule): both phones may only draw with the camera. Missing = off (older host). */
-  | { t: 'start'; seed: number; hazards: boolean; arOnly?: boolean }
+  /**
+   * `arOnly` (host's room rule): both phones may only draw with the camera. Missing = off (older host).
+   * `party` (party room only, never sent to an older build): seats, teams, mode, and which seat you are.
+   */
+  | { t: 'start'; seed: number; hazards: boolean; arOnly?: boolean; party?: PartyStart }
   /** Host → guest, in the lobby: the room's rules changed (sent on connect and on every change). */
   | { t: 'rules'; arOnly: boolean }
   /** Guest → host, in the lobby: whether my camera opened (AR-only rooms need it). */
@@ -157,7 +175,21 @@ export type NetMessage =
   | { t: 'ready' }
   | { t: 'rematch' }
   | { t: 'leave' }
-  | { t: 'emote'; id: EmoteId }
+  /** `from`: the sender's seat, set by a party host when it forwards one guest's emote to the others. */
+  | { t: 'emote'; id: EmoteId; from?: number }
+  // ── party room (2–6 players; only between builds announcing 'party') ──
+  /** Host → each guest, in the lobby, on join and on every change: who sits where, teams, mode; `you` = the receiver's seat. */
+  | { t: 'roster'; you: number; seats: PartySeat[]; mode: PartyMode; maxPlayers: number; rules: PartyRules }
+  /** Host → a phone it can't seat (then it closes that link). */
+  | { t: 'refuse'; reason: PartyRefusal }
+  /** Host → everyone: the match in the WORLD frame (same bytes for all; each phone calls `toSeatView`). */
+  | { t: 'world'; state: GameState }
+  /** Host → everyone: what just happened, WORLD frame (each phone calls `eventsForSeat`). */
+  | { t: 'wevents'; events: GameEvent[] }
+  /** Realtime ink: a few points of what someone is drawing (lossy; see ink.ts). */
+  | InkMessage
+  /** Guest → host: do I want to see the others' ink (each player chooses)? The host forwards ink only to those who do. */
+  | { t: 'inkpref'; on: boolean }
 
 /** Quick chat in online matches (no free text — nothing to moderate). */
 export const EMOTES = [
@@ -297,7 +329,7 @@ export function keepLocalDodge(next: GameState, prev: GameState, id: string) {
   const until = hostSeq === d.seq && a.dodge ? Math.max(dodgeEndsAt(d), dodgeEndsAt(a.dodge)) : dodgeEndsAt(d)
   if (next.time >= until) return
   // (The hand isn't moved: it is the local player's own hand, already placed from the moved camera.)
-  a.body = { ...a.body, x: dodgeX(d, next.time) }
+  a.body = bodyAtLateral(a, dodgeX(d, next.time))
   a.dodge = { ...d }
   a.dodgeReadyAt = Math.max(a.dodgeReadyAt ?? 0, b.dodgeReadyAt ?? 0)
 }

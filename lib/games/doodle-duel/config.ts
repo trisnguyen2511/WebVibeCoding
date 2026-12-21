@@ -292,4 +292,63 @@ export const DUEL_CONFIG = {
     /** After tapping a target chip, the aim leaves that choice alone for this long (ms). */
     manualHoldMs: 2500,
   },
+
+  /**
+   * Party (2–6 humans online, standing in a circle — see party.ts and
+   * docs/games/doodle-duel.md "Party"). Seats sit evenly on a circle, each facing
+   * its centre; seat 0 is at the origin looking down -z (where every phone's
+   * local player always is), so the centre is (0, 0, -radius).
+   */
+  party: {
+    minPlayers: 2,
+    maxPlayers: 6,
+    /**
+     * Circle radius (m) by number of seats (index = seats). 2 seats = half the duel
+     * length, so a 1v1 in the circle is exactly today's duel (9 m apart). More
+     * seats widen it a little so neighbours (chord 2·r·sin(π/N)) aren't too close
+     * to read a wind-up: 3 → 7.8 m, 4 → 6.8 m, 5 → 6.1 m, 6 → 5.6 m between
+     * neighbours; the farthest seat is ≤ 11.2 m away.
+     */
+    radiusBySeats: [4.5, 4.5, 4.5, 4.5, 4.8, 5.2, 5.6] as readonly number[],
+    /** 🎁 floats this far (m) from the circle centre (random direction), so it isn't on the line between two opposite seats. */
+    giftOffset: [0.35, 0.9] as [number, number],
+    /**
+     * Turn-to-aim (pickTargetByYaw): an opponent counts as "looked at" within this
+     * many degrees of the view's centre. Neighbours sit 180°/N apart as seen from a
+     * seat (30° with 6 players), so 35° always reaches the nearest one.
+     */
+    targetConeDeg: 35,
+    /**
+     * Snapshots per second the host broadcasts (one WORLD-frame `world` message,
+     * the same bytes for every guest; each phone turns it into its own view).
+     * Index = number of guests (1…5).
+     * direct (WebRTC data channel per guest): the host serialises once and sends it
+     * N times — bandwidth ≈ 2–4 KB × hz × guests, so it eases off with more guests.
+     * relay (Supabase Realtime broadcast, ~10 messages/s per client in total):
+     * one broadcast reaches everyone, but the host also relays events, its own hand
+     * and other players' ink, so snapshots get a shrinking share of those 10.
+     */
+    snapshotHz: {
+      direct: [20, 20, 16, 14, 12, 10] as readonly number[],
+      relay: [7, 7, 6, 5, 4, 4] as readonly number[],
+    },
+  },
+
+  /**
+   * Realtime ink (optional "see what the others are drawing"): lossy, small messages.
+   * Points are in the drawing card's 0..1 square, quantised to 0..quant.
+   */
+  ink: {
+    quant: 1000,
+    /** At most this many points per message (longer chunks are thinned evenly, ends kept). */
+    maxPoints: 24,
+    /** How often a drawer flushes new points (ms) on a direct link / through the relay. */
+    sendEveryMs: { direct: 66, relay: 250 },
+    /** A remote stroke is kept this long after its last update (ms), then fades out. */
+    fadeMs: 2500,
+    /** At most this many strokes kept per remote player. */
+    maxStrokes: 6,
+    /** Stroke ids wrap at this value. */
+    idWrap: 65536,
+  },
 } as const

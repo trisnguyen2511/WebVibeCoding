@@ -78,6 +78,39 @@ Thắng: máu đối thủ về 0. Thua: máu mình về 0. Trận ~1–2 phút.
 - Sân 3D tự dựng (three.js/R3F, bloom): bầu trời, phố đêm, dây đèn, lồng đèn, nhân vật đối thủ riêng cho từng độ khó.
 - 8 thời tiết/phân tâm hiển thị 3D (mưa, gió thổi lá + lệch nét + lệch đạn, sương mù, cúp điện, động đất, muỗi đập được, quảng cáo, mẹ gọi).
 
+## Party (2–6 players) — engine + netcode, phase 1
+> "Chế độ chơi với bạn bè tối đa 6 người, bắt buộc bật AR, xoay AR để tấn công người mình muốn; hơn 2 người thì đứng vòng tròn."
+> Thắng thua: chủ phòng chọn **Mỗi người một phe** (ai trụ cuối thắng) hoặc **2 đội** (không đánh được đồng đội; đội còn người cuối thắng).
+
+Pure layer only (`engine.ts`, `party.ts`, `ink.ts`, `netcode.ts`); room UI, transport and 3D come next.
+- **Layout** — `createGame({ circle: {} , pvp: true }, specs)` / `createPartyGame(setup)`: fighter *i* stands on seat *i* of a
+  circle round `(0, 0, -r)`, facing its centre, head height, pvp hit size. Seats go **clockwise seen from above**: seat 0 at
+  the origin looking down −z, seat 1 on its left. Radius `party.radiusBySeats` (2 seats = 4.5 m → exactly the 9 m duel).
+- **Frames instead of z** — every fighter has `facing`, `lateral` (side-step axis: world +x in the duel, own right in the
+  circle) and `anchor`; every projectile its `axis` (attacker seat → target seat). Shield planes, body planes, ground-wave
+  lanes (`slam` laneX = offset from that line, `slamLaneAt`), dodges, creature hover/guard spots, sparks, portal drop,
+  beams and the resting hand use them. In the duel all of these are exactly ±x/±z, so old matches compute bit-for-bit the same.
+  Gift: near the circle centre (`party.giftOffset`). Wind: world axis (`windAxis` in a seat view). Bots stay duel-only.
+- **Rules** — FFA = team per seat; teams = 0/1 per seat (`partyTeams`, default alternating). Shots only ever hit the fighter they
+  were aimed at, so splash/waves/beams/creatures/reflections can't touch teammates; `setTarget` refuses teammates. Circle only:
+  a KO adds `{ type: 'eliminated', fighterId, place }`, anyone attacking the fallen turns to the nearest opponent in front
+  (`target` event), creatures retarget too; `placements(state)` ranks everyone. The fallen stay in the state, can't act.
+- **Ids & seat view** — world ids `p0…p5` (seat = number, host = p0). `toSeatView(world, seat)` turns the world about the
+  centre so that seat is at z = 0 looking −z, renames it `me`, swaps its team with 0 and puts it first (others clockwise).
+  `pointToSeat/FromSeat`, `dirToSeat/FromSeat`, `eventsForSeat`, `actionFromSeat`, `applySeatAction`, `applySeatHand`.
+  Dodge dir / laneX / creature side are per-fighter lateral, so they cross frames unchanged. The pvp duel is the special case
+  (seat 1 = `mirrorState`/`mirrorAction`/`mirrorEvent`).
+- **Turn to aim** — `pickTargetByYaw(view, yaw, current)` (yaw 0 = my facing, + = left; cone `party.targetConeDeg` 35°,
+  hysteresis `targeting.switchMarginDeg`), `bearingOf(view, id)` for arrows (6 seats: neighbours at ±60°, ±30°, 0°).
+- **Messages** (cap `'party'`, `NET_CAPS_PARTY`; `NET_VERSION` unchanged): `hello` (card + caps) → host `partyJoinCheck`
+  (older build = only a 1v1 with the host alone, legacy mirror protocol; else `refuse`) → `roster` (seats, teams, mode, you) →
+  `start` with `party: { mode, you, players, teams, rules: { arOnly: true, gifts } }` → host broadcasts WORLD-frame `world` /
+  `wevents`, guests send `act` / `hand` in their own view. Snapshot rate `snapshotHz(link, guests)`: direct 20→10 Hz,
+  relay 7→4 Hz (one broadcast for everyone; Supabase allows ~10 msgs/s per client).
+- **Realtime ink** (each player toggles it: `inkpref`) — `{ t: 'ink', s, c, p, done?, clear?, from? }`: stroke id, chunk number,
+  ≤ 24 points quantised 0..1000 in card space; flushed every 66 ms direct / 250 ms relay; host forwards with `from`.
+  `inkChunk` / `inkClear` (sender), `decodeInk` / `mergeInk` / `inkPolylines` / `pruneInk` (receiver, lost chunk = gap, fades 2.5 s).
+
 ## Balance pass (Dec 2026)
 - `__tests__/lib/doodle-duel-balance.test.ts`: sim vs a "human proxy" (bot brain on the player's side, Thường-like pace, cannot strafe, no dodge) + vs idle + bot vs bot + bosses. `DUEL_SIM_SEEDS=100 DUEL_SIM_REPORT=1` prints the tables.
 - Before → after (100 seeds, human win %): Dễ 91 → 89, Thường 60 → 63, Khó 12 → 30, Ác Mộng 0 → 1. Changes: Khó think 1.7–2.6 → 2.1–3.0 s, misdraw 0.07 → 0.1, strafe 1.6 → 1.3, HP 115 → 105; Ác Mộng think 1.0–1.6 → 1.4–2.1 s, strafe 2.2 → 1.8, HP 135 → 125; Dễ HP 90 → 100 (longer matches); Bom Mắm Tôm 8 → 11 dmg (was 0.40× attack median).

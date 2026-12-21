@@ -1,7 +1,18 @@
 // Doodle Duel engine — a small, deterministic 3D physics duel.
 //
-// Two fighters face each other along the z axis: the player's head is at
-// z = 0 (looking towards -z), the opponent stands at z = -arenaLength.
+// Classic duel layout: two fighters face each other along the z axis: the
+// player's head is at z = 0 (looking towards -z), the opponent stands at
+// z = -arenaLength (several opponents: side by side across the far end).
+// Circle layout (`opts.circle`, online party of 2–6): every fighter stands on a
+// seat of a circle, facing its centre — see `circleSeats`.
+//
+// Nothing below assumes the fight runs along z: each fighter carries its own
+// horizontal frame (`facing`, `lateral`, `anchor`), and each attack its line
+// (`Projectile.axis` = from the attacker's seat towards the target's). Shield
+// planes, body planes, ground-wave lanes, side-steps, hover spots and the
+// resting hand are all measured in those frames. In the duel every one of
+// those vectors is exactly ±x / ±z, so the maths reduces bit-for-bit to the
+// old z-plane code.
 // You draw a glyph → `castSpell` puts that weapon in your hand → you use it
 // with your hand (throw, shield, bow, gun, slam, slash, beam, eat, summon).
 // Projectiles really fly (gravity, wind, homing) and collide with shields,
@@ -16,7 +27,6 @@ import { HAZARDS, HAZARD_IDS, HazardId } from './hazards'
 import {
   Vec3,
   add,
-  crossZPlane,
   dist,
   len,
   norm,
@@ -25,6 +35,10 @@ import {
   segmentPointDistance,
   sub,
   v3,
+  crossPlane,
+  dot,
+  flatUnit,
+  rightOf,
 } from './vec'
 import {
   CHICKEN_OUTCOMES,
@@ -125,8 +139,32 @@ export interface Fighter {
   maxHp: number
   /** Body centre (the player's is their head = the camera). */
   body: Vec3
-  /** Direction of the enemy along z: -1 for the player, +1 for the opponent. */
+  /**
+   * Direction of the enemy along z: -1 for the player, +1 for the opponent (duel).
+   * Always `facing.z` — kept for the code that only knows the duel (in a seat
+   * view the local fighter is always -1).
+   */
   forwardZ: number
+  /**
+   * Horizontal unit vector the fighter faces (duel: (0,0,∓1); circle: towards the
+   * centre). Always set by createGame; optional only so a snapshot from an older
+   * build still loads — read it with `facingOf`.
+   */
+  facing?: Vec3
+  /**
+   * Horizontal unit axis of sideways moves: side-steps (`Dodge.dir`, `fromX`, `toX`),
+   * bot strafing (`setBodyX`), slam lanes and a creature's `side` are measured
+   * along it. Duel: world +x for every fighter (as always). Circle: the fighter's
+   * own right-hand side. Read with `lateralOf`.
+   */
+  lateral?: Vec3
+  /**
+   * Where lateral positions are measured from (duel: the centre line x = 0 at the
+   * fighter's depth; circle: the seat). Read with `anchorOf` / `lateralPos`.
+   */
+  anchor?: Vec3
+  /** Game time this fighter was knocked out (null / missing = still in). Dead fighters stay in the state as spectators. */
+  outAt?: number | null
   /** Radius (m) around `body` that counts as a hit. */
   hitRadius: number
   hand: Vec3
@@ -159,7 +197,7 @@ export interface Fighter {
 
 /** One side-step: lean towards `dir`, then slide from `fromX` to `toX` (see DUEL_CONFIG.dodge). */
 export interface Dodge {
-  /** +1 = towards +x, -1 = towards -x (world axes). */
+  /** +1 = along the fighter's `lateral` axis, -1 = against it (duel: ±world x). `fromX`/`toX` are lateral positions. */
   dir: 1 | -1
   startedAt: number
   fromX: number
@@ -209,6 +247,12 @@ export interface Projectile {
   returnHeld?: { charges: number; throwsLeft: number; expiresAt: number | null; quality: number }
   /** Vòng Cổng: dropped through a portal — no shield can stop it. */
   portaled?: boolean
+  /**
+   * Horizontal unit line of attack (from the attacker's seat towards the target's):
+   * shield and body planes are perpendicular to it, ground lanes run along it.
+   * Duel: exactly (0,0,±1). Missing (older snapshot) = worked out from owner/target.
+   */
+  axis?: Vec3
 }
 
 export interface Creature {
@@ -222,6 +266,7 @@ export interface Creature {
   bornAt: number
   expiresAt: number
   nextFireAt: number
+  /** ±1: which side it hovers on, along the target's `lateral` axis (guards: the owner's). */
   side: number
 }
 
@@ -267,6 +312,16 @@ export interface GameState {
   giftsEnabled: boolean
   gift: Gift | null
   nextGiftAt: number
+  /** Circle layout (online party): where the circle is. Missing = classic duel layout. */
+  circle?: CircleLayout
+  /** Wind blows along this horizontal unit axis × `windDir` (missing = world +x; a seat view turns it). */
+  windAxis?: Vec3
+}
+
+/** The party circle: seats sit evenly on it, each facing `centre` (see `circleSeats`). */
+export interface CircleLayout {
+  centre: Vec3
+  radius: number
 }
 
 /** One stage of a boss fight. The boss still plays by the normal rules — only its numbers and deck change. */
@@ -359,6 +414,11 @@ export type GameEvent =
   | { type: 'portal-exit'; targetId: string; weaponId: string; pos: Vec3 }
   /** Găng Lục Ngọc: the snap (hit = not side-stepped; stripped = the item knocked out of the target's hand). */
   | { type: 'snap'; fighterId: string; targetId: string; hit: boolean; stripped: string | null; pos: Vec3 }
+  /**
+   * Circle layout only: `fighterId` is out, finishing in `place` (1 = winner; the
+   * first one out of 6 finishes 6th). Comes right after its 'ko'. See `placements`.
+   */
+  | { type: 'eliminated'; fighterId: string; place: number }
 
 export interface FighterSpec {
   id: string
@@ -387,6 +447,14 @@ export interface CreateGameOptions {
   timeLimitMs?: number
   /** 🎁 Hộp Quà Bí Ẩn appears now and then. */
   gifts?: boolean
+  /**
+   * Circle layout (online party, 2–6 humans): fighter i stands on seat i of a circle,
+   * every one at head height with the pvp hit size, facing the centre. Seats go
+   * CLOCKWISE seen from above (+y): seat 0 at the origin looking down -z, seat 1 on
+   * its left, … With 2 seats this is exactly the pvp duel's geometry. `radius`
+   * defaults to DUEL_CONFIG.party.radiusBySeats. Bots still play the duel only.
+   */
+  circle?: { radius?: number }
 }
 
 // ── RNG (mulberry32, state kept inside GameState) ─────────────
@@ -419,9 +487,132 @@ function emptyStats(): FighterStats {
   return { casts: 0, fizzles: 0, damageDealt: 0, damageTaken: 0, blocks: 0, reflects: 0, intercepts: 0, qualitySum: 0, bestQuality: 0 }
 }
 
-/** Resting hand position for a fighter (in front of the body, slightly to the side). */
+/** Resting hand position for a fighter (in front of the body, slightly to the side). Duel axes only — see `restingHandOf`. */
 export function restingHand(body: Vec3, forwardZ: number, isPlayer: boolean): Vec3 {
   return isPlayer ? v3(body.x - 0.18 * forwardZ, body.y - 0.3, body.z + 0.55 * forwardZ) : v3(body.x + 0.42, body.y - 0.05, body.z + forwardZ * 0.55)
+}
+
+/**
+ * Resting hand in the fighter's own frame: a person's is a little to their right,
+ * a bot's along its lateral axis — 0.55 m in front either way. Same numbers as
+ * `restingHand` in the duel.
+ */
+export function restingHandOf(f: Pick<Fighter, 'body' | 'forwardZ' | 'facing' | 'lateral'>, isPlayer: boolean): Vec3 {
+  const F = facingOf(f)
+  const b = f.body
+  if (isPlayer) {
+    const R = rightOf(F)
+    return v3(b.x + R.x * 0.18 + F.x * 0.55, b.y - 0.3, b.z + R.z * 0.18 + F.z * 0.55)
+  }
+  const L = lateralOf(f)
+  return v3(b.x + L.x * 0.42 + F.x * 0.55, b.y - 0.05, b.z + L.z * 0.42 + F.z * 0.55)
+}
+
+// ── Fighter frames ────────────────────────────────────────────
+
+/** The fighter's horizontal facing (older snapshots: from forwardZ). */
+export function facingOf(f: Pick<Fighter, 'forwardZ' | 'facing'>): Vec3 {
+  return f.facing ?? v3(0, 0, f.forwardZ)
+}
+
+/** The fighter's lateral (side-step) axis — duel: world +x. */
+export function lateralOf(f: Pick<Fighter, 'lateral'>): Vec3 {
+  return f.lateral ?? v3(1, 0, 0)
+}
+
+/** The point lateral positions are measured from — duel: x = 0 at the fighter's depth. */
+export function anchorOf(f: Pick<Fighter, 'anchor' | 'body'>): Vec3 {
+  return f.anchor ?? v3(0, f.body.y, f.body.z)
+}
+
+/** How far along its lateral axis a fighter stands (duel: body.x). */
+export function lateralPos(f: Pick<Fighter, 'anchor' | 'body' | 'lateral'>): number {
+  return dot(sub(f.body, anchorOf(f)), lateralOf(f))
+}
+
+/** Where f's body would be at lateral position x (same height and depth; duel: { ...body, x }). */
+export function bodyAtLateral(f: Pick<Fighter, 'anchor' | 'body' | 'lateral'>, x: number): Vec3 {
+  const A = anchorOf(f)
+  const L = lateralOf(f)
+  const cur = lateralPos(f)
+  // The part of the body's offset that isn't along the lateral axis stays put.
+  const px = f.body.x - A.x - L.x * cur
+  const pz = f.body.z - A.z - L.z * cur
+  return { x: A.x + L.x * x + px, y: f.body.y, z: A.z + L.z * x + pz }
+}
+
+/** Move f to lateral position x; its hand goes along. */
+function moveLateral(f: Fighter, x: number) {
+  const dx = x - lateralPos(f)
+  if (dx === 0) return
+  const L = lateralOf(f)
+  f.body = bodyAtLateral(f, x)
+  f.hand = { x: f.hand.x + L.x * dx, y: f.hand.y, z: f.hand.z + L.z * dx }
+}
+
+/**
+ * The horizontal line `attacker` attacks `target` along: from its seat (anchor)
+ * towards the target's. Duel: exactly (0, 0, ∓1). Side-steps don't bend it.
+ */
+export function attackAxis(attacker: Pick<Fighter, 'anchor' | 'body' | 'forwardZ' | 'facing'>, target: Pick<Fighter, 'anchor' | 'body'>): Vec3 {
+  return flatUnit(sub(anchorOf(target), anchorOf(attacker)), facingOf(attacker))
+}
+
+/**
+ * Horizontal unit perpendicular to `axis`, on the side of `lateral` (so a lane
+ * offset keeps the attacker's lateral sign). Duel: (1, 0, 0) for everyone.
+ */
+export function lanePerp(axis: Vec3, lateral: Vec3): Vec3 {
+  const r = rightOf(axis)
+  return dot(r, lateral) < 0 ? v3(-r.x, 0, -r.z) : r
+}
+
+/** The line of attack of projectile p (stored at launch; worked out for older snapshots). */
+function axisOf(state: GameState, p: Projectile, target: Fighter): Vec3 {
+  if (p.axis) return p.axis
+  const owner = getFighter(state, p.ownerId)
+  return owner && owner !== target ? attackAxis(owner, target) : v3(0, 0, -facingOf(target).z || 1)
+}
+
+/**
+ * Lane offset (m) for `slam` that sends the wave through `point` (any point on
+ * the line the wave should follow, e.g. where the hand slammed at the target's
+ * depth). Duel: point.x. Works in any frame the state is in (world or a seat view).
+ */
+export function slamLaneAt(state: GameState, fighterId: string, point: Vec3): number {
+  const f = getFighter(state, fighterId)
+  if (!f) return 0
+  const target = enemyOf(state, f)
+  const axis = target ? attackAxis(f, target) : facingOf(f)
+  return dot(sub(point, anchorOf(f)), lanePerp(axis, lateralOf(f)))
+}
+
+// ── Circle layout ─────────────────────────────────────────────
+
+/** Default circle radius for `seats` fighters (DUEL_CONFIG.party.radiusBySeats). */
+export function partyRadius(seats: number): number {
+  const r = C.party.radiusBySeats
+  return r[Math.max(0, Math.min(r.length - 1, Math.round(seats)))]
+}
+
+/** Snap float noise (sin π ≈ 1e-16) to an exact 0 so axis-aligned seats stay exact. */
+const snap0 = (v: number) => (Math.abs(v) < 1e-9 ? 0 : v)
+
+/**
+ * The seats of a circle of `n` around centre (0, 0, -radius): seat k at angle
+ * -2πk/n (clockwise seen from above), at head height, facing the centre. Seat 0
+ * is (0, head, 0) looking down -z; with n = 2, seat 1 is (0, head, -2·radius)
+ * looking down +z — the duel.
+ */
+export function circleSeats(n: number, radius: number = partyRadius(n)): { pos: Vec3; facing: Vec3 }[] {
+  const out: { pos: Vec3; facing: Vec3 }[] = []
+  for (let k = 0; k < n; k++) {
+    const phi = (-2 * Math.PI * k) / n
+    const dx = snap0(radius * Math.sin(phi))
+    const dz = snap0(radius * Math.cos(phi))
+    out.push({ pos: v3(dx, W.playerHead.y, -radius + dz), facing: flatUnit(v3(-dx, 0, -dz)) })
+  }
+  return out
 }
 
 export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameState {
@@ -448,15 +639,35 @@ export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameS
     gift: null,
     nextGiftAt: COUNTDOWN_MS + C.gifts.firstMs * Math.min(1, opts.rules?.giftGap ?? 1),
   }
+  const radius = opts.circle ? (opts.circle.radius ?? partyRadius(specs.length)) : 0
+  const seats = opts.circle ? circleSeats(specs.length, radius) : null
+  if (opts.circle) state.circle = { centre: v3(0, 0, -radius), radius }
   specs.forEach((spec, i) => {
     const maxHp = spec.maxHp ?? START_HP
     const isPlayerSide = i === 0
-    // Several opponents stand side by side across the far end (one opponent: dead centre, as always).
-    const lineupX = isPlayerSide ? 0 : (i - 1 - (specs.length - 2) / 2) * W.lineupSpacing
-    const body = isPlayerSide
-      ? v3(W.playerHead.x, W.playerHead.y, W.playerHead.z)
-      : v3(lineupX, opts.pvp ? W.playerHead.y : W.opponentBodyY, -W.arenaLength)
-    const forwardZ = isPlayerSide ? -1 : 1
+    let body: Vec3
+    let facing: Vec3
+    let lateral: Vec3
+    let anchor: Vec3
+    const seat = seats?.[i]
+    if (seat) {
+      // Circle: everyone stands like a player on their own seat, side-stepping along their own right.
+      body = { ...seat.pos }
+      facing = seat.facing
+      lateral = rightOf(facing)
+      anchor = { ...seat.pos }
+    } else {
+      // Several opponents stand side by side across the far end (one opponent: dead centre, as always).
+      const lineupX = isPlayerSide ? 0 : (i - 1 - (specs.length - 2) / 2) * W.lineupSpacing
+      body = isPlayerSide
+        ? v3(W.playerHead.x, W.playerHead.y, W.playerHead.z)
+        : v3(lineupX, opts.pvp ? W.playerHead.y : W.opponentBodyY, -W.arenaLength)
+      facing = v3(0, 0, isPlayerSide ? -1 : 1)
+      lateral = v3(1, 0, 0)
+      anchor = v3(0, body.y, body.z)
+    }
+    const forwardZ = facing.z
+    const human = !!seat || isPlayerSide || !!opts.pvp
     const { mods, hp, ...rest } = spec
     const fighter: Fighter = {
       ...rest,
@@ -465,8 +676,11 @@ export function createGame(opts: CreateGameOptions, specs: FighterSpec[]): GameS
       mods: { ...DEFAULT_MODS, ...mods },
       body,
       forwardZ,
-      hitRadius: opts.pvp ? W.pvpHitRadius : isPlayerSide ? W.playerHitRadius : W.opponentHitRadius,
-      hand: restingHand(body, forwardZ, isPlayerSide || !!opts.pvp),
+      facing,
+      lateral,
+      anchor,
+      hitRadius: opts.pvp || seat ? W.pvpHitRadius : isPlayerSide ? W.playerHitRadius : W.opponentHitRadius,
+      hand: restingHandOf({ body, forwardZ, facing, lateral }, human),
       handVel: v3(),
       cards: [],
       held: null,
@@ -717,7 +931,7 @@ function makeHeld(state: GameState, f: Fighter, weapon: Weapon, q: number): Held
     charges: weapon.shield ? weapon.shield.charges + f.mods.shieldCharges : 0,
     beamOn: false,
     beamOrigin: f.hand,
-    beamDir: v3(0, 0, f.forwardZ),
+    beamDir: { ...facingOf(f) },
     beamAccum: 0,
     beamLastTick: state.time,
   }
@@ -764,14 +978,11 @@ export function setHand(state: GameState, fighterId: string, pos: Vec3, vel: Vec
   f.handVel = vel
 }
 
-/** Move a fighter sideways (the opponent strafes to dodge). */
+/** Move a fighter sideways to lateral position x (the opponent strafes to dodge; duel: world x). */
 export function setBodyX(state: GameState, fighterId: string, x: number) {
   const f = getFighter(state, fighterId)
   if (!f) return
-  const nx = Math.max(-W.opponentStrafe, Math.min(W.opponentStrafe, x))
-  const dx = nx - f.body.x
-  f.body = { ...f.body, x: nx }
-  f.hand = { ...f.hand, x: f.hand.x + dx }
+  moveLateral(f, Math.max(-W.opponentStrafe, Math.min(W.opponentStrafe, x)))
 }
 
 // ── Nghiêng & né (side-step dodge) ────────────────────────────
@@ -830,16 +1041,20 @@ export function canDodge(state: GameState, f: Fighter | undefined, dir: 1 | -1):
   if (!f || !isAlive(f) || state.phase !== 'fight' || hasStatus(state, f, 'stun') || hasStatus(state, f, 'webbed')) return false
   if (state.time < (f.dodgeReadyAt ?? 0)) return false
   const b = dodgeBound(f)
-  const to = Math.max(-b, Math.min(b, f.body.x + dir * DG.distance))
-  return Math.abs(to - f.body.x) >= DG.minStep
+  const x = lateralPos(f)
+  const to = Math.max(-b, Math.min(b, x + dir * DG.distance))
+  return Math.abs(to - x) >= DG.minStep
 }
 
-/** Lean, then step `dir` (±1 along world x) a fixed distance — shots aimed where you stood fly past. */
+/**
+ * Lean, then step `dir` (±1 along the fighter's lateral axis: world x in the duel,
+ * the fighter's own right in the circle) a fixed distance — shots aimed where you stood fly past.
+ */
 export function dodge(state: GameState, fighterId: string, dir: 1 | -1): GameEvent[] {
   const f = getFighter(state, fighterId)
   if (!canDodge(state, f, dir)) return []
   const b = dodgeBound(f)
-  const fromX = f.body.x
+  const fromX = lateralPos(f)
   const toX = Math.max(-b, Math.min(b, fromX + dir * DG.distance))
   f.dodge = { dir, startedAt: state.time, fromX, toX, seq: (f.dodge?.seq ?? 0) + 1 }
   f.dodgeReadyAt = state.time + DG.cooldownMs
@@ -852,11 +1067,7 @@ function stepDodges(state: GameState, t: number, h: number) {
     const d = f.dodge
     // Ends exactly on toX, then leaves the body alone (bots strafe, people stay put).
     if (!d || t < d.startedAt || t - h >= dodgeEndsAt(d)) continue
-    const nx = dodgeX(d, t)
-    const dx = nx - f.body.x
-    if (dx === 0) continue
-    f.body = { ...f.body, x: nx }
-    f.hand = { ...f.hand, x: f.hand.x + dx }
+    moveLateral(f, dodgeX(d, t))
   }
 }
 
@@ -869,12 +1080,13 @@ function dodgeCredit(state: GameState, p: Projectile, target: Fighter, prev: Vec
   const d = target.dodge
   // Only shots already on their way (or thrown a beat after) were aimed at the old spot.
   if (!d || p.dodged || state.time < d.startedAt || p.bornAt > dodgeEndsAt(d) + DG.creditMs) return []
-  const cross = crossZPlane(prev, p.pos, target.body.z)
+  const axis = axisOf(state, p, target)
+  const cross = crossPlane(prev, p.pos, target.body, axis)
   if (!cross) return []
-  const stood = v3(d.fromX, target.body.y, target.body.z)
+  const stood = bodyAtLateral(target, d.fromX)
   const wouldHit =
     p.kind === 'ground'
-      ? Math.abs(cross.point.x - d.fromX) < p.laneWidth / 2 + 0.25
+      ? Math.abs(dot(sub(cross.point, stood), rightOf(axis))) < p.laneWidth / 2 + 0.25
       : segmentPointDistance(prev, p.pos, stood).d < target.hitRadius + p.radius
   if (!wouldHit) return []
   p.dodged = true
@@ -919,6 +1131,7 @@ function spawnMissile(
     reflected: false,
     bornAt: state.time,
     laneWidth: 0,
+    axis: attackAxis(owner, target),
   }
   if (spec.split) p.splitAt = state.time + spec.split.afterMs
   if (spec.returns && owner.held) p.returnQuality = owner.held.quality
@@ -1027,7 +1240,11 @@ export function snapFingers(state: GameState, fighterId: string): GameEvent[] {
   return events
 }
 
-/** Slam the held hammer: a shockwave runs along the ground in lane `laneX`. */
+/**
+ * Slam the held hammer: a shockwave runs along the ground from the attacker's seat
+ * towards the target's, in lane `laneX` — a sideways offset (m) from that line along
+ * the attacker's lateral side (duel: world x). `slamLaneAt` turns a point into one.
+ */
 export function slam(state: GameState, fighterId: string, laneX: number): GameEvent[] {
   const f = getFighter(state, fighterId)
   if (!canUse(state, f, 'slam') || !f.held) return []
@@ -1035,14 +1252,17 @@ export function slam(state: GameState, fighterId: string, laneX: number): GameEv
   const target = enemyOf(state, f)
   if (!weapon.ground || !target) return []
   const g = weapon.ground
+  const axis = attackAxis(f, target)
+  const perp = lanePerp(axis, lateralOf(f))
+  const A = anchorOf(f)
   const p: Projectile = {
     id: state.nextId++,
     weaponId: weapon.id,
     ownerId: f.id,
     targetId: target.id,
     kind: 'ground',
-    pos: v3(laneX, W.groundY, f.body.z + f.forwardZ * 0.8),
-    vel: v3(0, 0, f.forwardZ * g.speed),
+    pos: v3(A.x + axis.x * 0.8 + perp.x * laneX, W.groundY, A.z + axis.z * 0.8 + perp.z * laneX),
+    vel: v3(axis.x * g.speed, 0, axis.z * g.speed),
     radius: 0.3,
     damage: Math.round(g.damage * qualityMultiplier(f.held.quality)),
     gravity: 0,
@@ -1052,6 +1272,7 @@ export function slam(state: GameState, fighterId: string, laneX: number): GameEv
     reflected: false,
     bornAt: state.time,
     laneWidth: g.laneWidth,
+    axis,
   }
   f.held = null
   state.projectiles.push(p)
@@ -1204,7 +1425,9 @@ function damageFighter(
   if (target.hp <= 0) {
     target.intent = null
     target.held = null
+    target.outAt = state.time
     events.push({ type: 'ko', fighterId: target.id })
+    if (state.circle) events.push(...eliminate(state, target))
     const aliveTeams = new Set(state.fighters.filter(isAlive).map((f) => f.team))
     if (aliveTeams.size <= 1 && state.phase !== 'over') {
       state.phase = 'over'
@@ -1213,6 +1436,65 @@ function damageFighter(
     }
   }
   return events
+}
+
+/**
+ * Party: `out` just went down — it finishes behind everyone still standing, and
+ * whoever was attacking it turns to the nearest opponent in front of them.
+ */
+function eliminate(state: GameState, out: Fighter): GameEvent[] {
+  const events: GameEvent[] = [{ type: 'eliminated', fighterId: out.id, place: state.fighters.filter(isAlive).length + 1 }]
+  for (const f of state.fighters) {
+    if (!isAlive(f) || f.targetId !== out.id) continue
+    f.targetId = null
+    const next = autoTarget(state, f)
+    if (next) {
+      f.targetId = next.id
+      events.push({ type: 'target', fighterId: f.id, targetId: next.id })
+    }
+  }
+  return events
+}
+
+/** The nearest living opponent in front of f (anyone, if nobody is in front). */
+export function autoTarget(state: GameState, f: Fighter): Fighter | undefined {
+  const F = facingOf(f)
+  const foes = opponentsOf(state, f)
+  const ahead = foes.filter((o) => dot(sub(o.body, f.body), F) > 0)
+  let best: Fighter | undefined
+  let bestD = Infinity
+  for (const o of ahead.length ? ahead : foes) {
+    const d = dist(o.body, f.body)
+    if (d < bestD - 1e-9) {
+      best = o
+      bestD = d
+    }
+  }
+  return best
+}
+
+/**
+ * Finishing order (1 = best): fighters still standing first — the winning team
+ * ahead, then by HP share — then the knocked-out ones, last out first. For a
+ * results screen; in teams mode the team result is `winnerTeam`.
+ */
+export function placements(state: GameState): { fighterId: string; team: number; place: number; outAt: number | null }[] {
+  const share = (f: Fighter) => (f.maxHp > 0 ? f.hp / f.maxHp : 0)
+  const ranked = state.fighters
+    .map((f, i) => ({ f, i }))
+    .sort((a, b) => {
+      const aa = isAlive(a.f)
+      const ba = isAlive(b.f)
+      if (aa !== ba) return aa ? -1 : 1
+      if (aa) {
+        const aw = a.f.team === state.winnerTeam
+        const bw = b.f.team === state.winnerTeam
+        if (aw !== bw) return aw ? -1 : 1
+        return share(b.f) - share(a.f) || a.i - b.i
+      }
+      return (b.f.outAt ?? 0) - (a.f.outAt ?? 0) || a.i - b.i
+    })
+  return ranked.map(({ f }, k) => ({ fighterId: f.id, team: f.team, place: k + 1, outAt: f.outAt ?? null }))
 }
 
 function resolveChicken(state: GameState, p: Projectile, target: Fighter, owner: Fighter | undefined, pos: Vec3): GameEvent[] {
@@ -1231,24 +1513,29 @@ function resolveChicken(state: GameState, p: Projectile, target: Fighter, owner:
  * a big projectile touches the body sphere before reaching a shield that is
  * held in front of it.
  */
-function shieldContact(target: Fighter, prev: Vec3, p: Projectile, ahead = false): Vec3 | null {
+function shieldContact(target: Fighter, prev: Vec3, p: Projectile, axis: Vec3, ahead = false): Vec3 | null {
   const sh = activeShield(target)
   if (!sh || !sh.weapon.shield) return null
   const r = sh.weapon.shield.radius
   const hand = target.hand
-  let cross = crossZPlane(prev, p.pos, hand.z)
-  if (!cross && ahead && p.pos.z !== prev.z) {
-    const t = (hand.z - prev.z) / (p.pos.z - prev.z)
+  // The shield is a disc across the line of attack, wherever the hand holds it.
+  let cross = crossPlane(prev, p.pos, hand, axis)
+  const moved = dot(sub(p.pos, prev), axis)
+  if (!cross && ahead && moved !== 0) {
+    const toHand = dot(sub(hand, prev), axis)
+    const t = toHand / moved
     // Only if the shield plane lies between the projectile and the body centre.
-    const between = (hand.z - prev.z) * (target.body.z - hand.z) >= 0
+    const between = toHand * dot(sub(target.body, hand), axis) >= 0
     if (t >= 0 && between) cross = { point: add(prev, scale(sub(p.pos, prev), t)), t }
   }
   if (!cross) return null
+  const off = sub(cross.point, hand)
+  const side = dot(off, rightOf(axis))
   if (p.kind === 'ground') {
     const low = sh.weapon.shield.sweep || hand.y <= target.body.y - W.lowShieldDrop
-    return low && Math.abs(cross.point.x - hand.x) < r + p.laneWidth / 2 ? cross.point : null
+    return low && Math.abs(side) < r + p.laneWidth / 2 ? cross.point : null
   }
-  const dxy = Math.hypot(cross.point.x - hand.x, cross.point.y - hand.y)
+  const dxy = Math.hypot(side, off.y)
   return dxy < r + p.radius * 0.6 ? cross.point : null
 }
 
@@ -1295,6 +1582,7 @@ function resolveShield(state: GameState, p: Projectile, target: Fighter, at: Vec
       targetId: owner.id,
       pos: at,
       vel: aimVelocity(at, owner.body, speed, p.gravity),
+      axis: attackAxis(target, owner),
       damage: perfect ? Math.round(p.damage * C.shield.perfectReflectDamage) : p.damage,
       homing: 0,
       reflected: true,
@@ -1330,7 +1618,8 @@ function portalRedirect(state: GameState, p: Projectile, target: Fighter, sender
   const H = C.heroes
   held.charges--
   target.stats.blocks++
-  const drop = add(sender.body, v3(0, H.portalDropHeight, sender.forwardZ * 0.4))
+  const sf = facingOf(sender)
+  const drop = add(sender.body, v3(sf.x * 0.4, H.portalDropHeight, sf.z * 0.4))
   state.projectiles.push({
     ...p,
     id: state.nextId++,
@@ -1338,6 +1627,7 @@ function portalRedirect(state: GameState, p: Projectile, target: Fighter, sender
     targetId: sender.id,
     pos: drop,
     vel: aimVelocity(drop, sender.body, H.portalDropSpeed, p.gravity),
+    axis: attackAxis(target, sender),
     homing: 0,
     reflected: true,
     portaled: true,
@@ -1380,7 +1670,7 @@ function returnShield(state: GameState, p: Projectile): GameEvent[] {
     charges: back.charges,
     beamOn: false,
     beamOrigin: owner.hand,
-    beamDir: v3(0, 0, owner.forwardZ),
+    beamDir: { ...facingOf(owner) },
     beamAccum: 0,
     beamLastTick: state.time,
     throwsLeft: back.throwsLeft,
@@ -1430,6 +1720,9 @@ function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
   const h = dtMs / 1000
   const dead = new Set<number>()
   const windAx = state.hazard?.id === 'wind' ? state.windDir * C.wind.accel : 0
+  const wind = state.windAxis ?? v3(1, 0, 0)
+  const wx = wind.x * windAx
+  const wz = wind.z * windAx
 
   for (const p of state.projectiles) {
     if (dead.has(p.id)) continue
@@ -1441,7 +1734,7 @@ function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
       continue
     }
     if (p.kind === 'missile') {
-      let vel = { x: p.vel.x + windAx * h, y: p.vel.y - W.gravity * p.gravity * h, z: p.vel.z }
+      let vel = { x: p.vel.x + wx * h, y: p.vel.y - W.gravity * p.gravity * h, z: p.vel.z + wz * h }
       if (p.homing > 0 && target) {
         const speed = len(vel)
         const desired = scale(norm(sub(target.body, p.pos)), speed)
@@ -1486,7 +1779,8 @@ function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
 
     // 2. Shield.
     // A pebble that already punched through flies on: the shield can't catch it twice.
-    const shieldAt = p.pierced || p.portaled ? null : shieldContact(target, prev, p)
+    const axis = axisOf(state, p, target)
+    const shieldAt = p.pierced || p.portaled ? null : shieldContact(target, prev, p, axis)
     if (shieldAt && p.pierce && !p.pierced && !swallows(target)) {
       events.push(...pierceShield(state, p, target, shieldAt))
     } else if (shieldAt) {
@@ -1513,10 +1807,11 @@ function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
     // 4. Body.
     const hitRadius = target.hitRadius
     if (p.kind === 'ground') {
-      const cross = crossZPlane(prev, p.pos, target.body.z)
+      // The wave reaches the plane across its lane at the target's body: inside the lane = hit.
+      const cross = crossPlane(prev, p.pos, target.body, axis)
       if (cross) {
         dead.add(p.id)
-        if (Math.abs(cross.point.x - target.body.x) < p.laneWidth / 2 + 0.25) {
+        if (Math.abs(dot(sub(cross.point, target.body), rightOf(axis))) < p.laneWidth / 2 + 0.25) {
           events.push(...damageFighter(state, target, owner, p.weaponId, p.damage, p.onHit, v3(target.body.x, W.groundY + 0.4, target.body.z)))
         } else {
           events.push(...dodgeCredit(state, p, target, prev))
@@ -1528,7 +1823,7 @@ function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
       const seg = segmentPointDistance(prev, p.pos, target.body)
       if (seg.d < hitRadius + p.radius) {
         dead.add(p.id)
-        const guard = p.pierced || p.portaled ? null : shieldContact(target, prev, p, true)
+        const guard = p.pierced || p.portaled ? null : shieldContact(target, prev, p, axis, true)
         if (guard && p.pierce && !p.pierced && !swallows(target)) {
           events.push(...pierceShield(state, p, target, guard))
         } else if (guard) {
@@ -1549,8 +1844,10 @@ function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
     // 5. Out of play.
     // A lantern knocked off a shield may float away for a moment before it turns back.
     const floating = p.bouncedAt !== undefined && state.time - p.bouncedAt < C.lantern.returnMs
-    const pastTarget = !floating && (p.pos.z - target.body.z) * Math.sign(p.vel.z || 1) > 1.5
-    if (p.pos.y < 0 || pastTarget || Math.abs(p.pos.x) > W.outOfBounds || Math.abs(p.pos.z) > W.outOfBounds + W.arenaLength) {
+    // More than 1.5 m beyond the target along the line of attack, still going (duel: along z).
+    const along = Math.sign(dot(p.vel, axis)) || Math.sign(axis.z) || 1
+    const pastTarget = !floating && dot(sub(p.pos, target.body), axis) * along > 1.5
+    if (p.pos.y < 0 || pastTarget || outOfArena(state, p.pos)) {
       dead.add(p.id)
       events.push({ type: 'miss', ownerId: p.ownerId, weaponId: p.weaponId, pos: p.pos })
       if (p.returnQuality !== undefined && owner) events.push(...returnToHand(state, owner, p))
@@ -1562,6 +1859,39 @@ function stepProjectiles(state: GameState, dtMs: number): GameEvent[] {
     state.projectiles = state.projectiles.filter((p) => !dead.has(p.id))
   }
   return events
+}
+
+/**
+ * Where (and in how many seconds) projectile p will cross the plane through
+ * `point` with normal `normal` — ignores homing and wind, like bot.ts'
+ * predictCrossing (which is this with the plane z = const). Null if it never will.
+ */
+export function predictCrossingAt(p: Projectile, point: Vec3, normal: Vec3): { pos: Vec3; t: number } | null {
+  const vn = dot(p.vel, normal)
+  if (Math.abs(vn) < 1e-3) return null
+  const t = dot(sub(point, p.pos), normal) / vn
+  if (t < 0) return null
+  const y = p.kind === 'ground' ? p.pos.y : p.pos.y + p.vel.y * t - 0.5 * W.gravity * p.gravity * t * t
+  return { pos: v3(p.pos.x + p.vel.x * t, y, p.pos.z + p.vel.z * t), t }
+}
+
+/**
+ * The plane a shield must be held in to stop p: across p's line of attack,
+ * `C.shield.holdDistance` in front of its target (in whatever frame `state` is —
+ * world or a seat view). For the "hold your shield here" ring. Null without a living target.
+ */
+export function shieldPlaneFor(state: GameState, p: Projectile): { point: Vec3; normal: Vec3 } | null {
+  const target = getFighter(state, p.targetId)
+  if (!target || !isAlive(target)) return null
+  const axis = axisOf(state, p, target)
+  return { point: sub(target.body, scale(axis, C.shield.holdDistance)), normal: axis }
+}
+
+/** Far outside the arena (duel: the old box; circle: well beyond the ring). */
+function outOfArena(state: GameState, pos: Vec3): boolean {
+  const c = state.circle
+  if (c) return Math.hypot(pos.x - c.centre.x, pos.z - c.centre.z) > c.radius + W.outOfBounds
+  return Math.abs(pos.x) > W.outOfBounds || Math.abs(pos.z) > W.outOfBounds + W.arenaLength
 }
 
 /** The gift goes to `fighterId`: a random fusion weapon appears in its hand. */
@@ -1587,6 +1917,15 @@ function stepGifts(state: GameState): GameEvent[] {
     return [{ type: 'gift-expired', pos: g.pos }]
   }
   if (state.time < state.nextGiftAt) return []
+  if (state.circle) {
+    // Party: it floats near the middle of the circle, off any seat-to-seat line through the centre.
+    const c = state.circle
+    const a = random(state) * Math.PI * 2
+    const r = randomRange(state, C.party.giftOffset[0], C.party.giftOffset[1])
+    const pos = v3(c.centre.x + Math.sin(a) * r, randomRange(state, C.gifts.y[0], C.gifts.y[1]), c.centre.z + Math.cos(a) * r)
+    state.gift = { id: state.nextId++, pos, spawnedAt: state.time, expiresAt: state.time + C.gifts.lifeMs }
+    return [{ type: 'gift-spawn', pos }]
+  }
   const [p0, p1] = state.fighters
   const z0 = p0 ? p0.body.z : 0
   const z1 = p1 ? p1.body.z : -W.arenaLength
@@ -1603,10 +1942,14 @@ function burstFirework(state: GameState, p: Projectile, target: Fighter): GameEv
   const split = spec?.split
   if (!spec || !split) return []
   const scaleDmg = p.damage / spec.damage
+  // Sparks fan out across the line of attack (duel: in the x-y plane).
+  const owner = getFighter(state, p.ownerId)
+  const across = lanePerp(axisOf(state, p, target), lateralOf(owner ?? target))
   for (let i = 0; i < split.count; i++) {
     const a = (i / split.count) * Math.PI * 2 + random(state) * 0.5
     const r = i === 0 ? 0 : split.spread
-    const aim = add(target.body, v3(Math.cos(a) * r, Math.sin(a) * r * 0.7, 0))
+    const sx = Math.cos(a) * r
+    const aim = add(target.body, v3(across.x * sx, Math.sin(a) * r * 0.7, across.z * sx))
     state.projectiles.push({
       ...p,
       id: state.nextId++,
@@ -1636,21 +1979,28 @@ function returnToHand(state: GameState, owner: Fighter, p: Projectile): GameEven
     charges: 0,
     beamOn: false,
     beamOrigin: owner.hand,
-    beamDir: v3(0, 0, owner.forwardZ),
+    beamDir: { ...facingOf(owner) },
     beamAccum: 0,
     beamLastTick: state.time,
   }
   return [{ type: 'returned', fighterId: owner.id, weaponId: p.weaponId }]
 }
 
-/** Hover spot for a creature: off to one side, in front of its target. */
+/** Hover spot for a creature: off to one side (along the target's lateral axis), in front of its target. */
 export function creatureHoverPoint(c: Creature, target: Fighter): Vec3 {
-  return v3(target.body.x + c.side * 1.1, target.body.y + 0.75, target.body.z + target.forwardZ * 2.6)
+  const L = lateralOf(target)
+  const F = facingOf(target)
+  const b = target.body
+  return v3(b.x + L.x * (c.side * 1.1) + F.x * 2.6, b.y + 0.75, b.z + L.z * (c.side * 1.1) + F.z * 2.6)
 }
 
 /** Mèo Thần Tài sits up beside its owner, a little in front and off to one side. */
 export function guardPoint(c: Creature, owner: Fighter): Vec3 {
-  return v3(owner.body.x + c.side * C.creatures.guardSide, owner.body.y + C.creatures.guardUp, owner.body.z + owner.forwardZ * C.creatures.guardAhead)
+  const L = lateralOf(owner)
+  const F = facingOf(owner)
+  const b = owner.body
+  const s = c.side * C.creatures.guardSide
+  return v3(b.x + L.x * s + F.x * C.creatures.guardAhead, b.y + C.creatures.guardUp, b.z + L.z * s + F.z * C.creatures.guardAhead)
 }
 
 /** Where a creature is heading right now. */
@@ -1668,8 +2018,16 @@ function stepCreatures(state: GameState, dtMs: number): GameEvent[] {
   const h = dtMs / 1000
   const alive: Creature[] = []
   for (const c of state.creatures) {
-    const target = getFighter(state, c.targetId)
+    let target = getFighter(state, c.targetId)
     const owner = getFighter(state, c.ownerId)
+    // Party: its target is out — it goes after whoever its owner fights now.
+    if (state.circle && owner && isAlive(owner) && c.hp > 0 && (!target || !isAlive(target))) {
+      const next = enemyOf(state, owner)
+      if (next) {
+        c.targetId = next.id
+        target = next
+      }
+    }
     if (c.hp <= 0 || state.time >= c.expiresAt || !target || !isAlive(target) || !owner || !isAlive(owner)) {
       events.push({ type: 'creature-down', creatureId: c.id, ownerId: c.ownerId, pos: c.pos, weaponId: c.weaponId })
       continue
@@ -1689,7 +2047,8 @@ function stepCreatures(state: GameState, dtMs: number): GameEvent[] {
     } else if (weapon.creature && d < 0.4 && state.time >= c.nextFireAt) {
       c.nextFireAt = state.time + weapon.creature.fireEveryMs
       const spec = weapon.creature.fire
-      const aimAt = target.forwardZ === -1 ? target.body : add(target.body, v3(0, 0.1, 0))
+      const aimAt = target.forwardZ === -1 || state.circle ? target.body : add(target.body, v3(0, 0.1, 0))
+      const tf = facingOf(target)
       state.projectiles.push({
         id: state.nextId++,
         weaponId: c.weaponId,
@@ -1707,6 +2066,8 @@ function stepCreatures(state: GameState, dtMs: number): GameEvent[] {
         reflected: false,
         bornAt: state.time,
         laneWidth: 0,
+        // It hovers in front of the target, so it attacks along the target's facing.
+        axis: v3(-tf.x || 0, 0, -tf.z || 0),
       })
       events.push({ type: 'creature-fire', creatureId: c.id })
     }
@@ -1729,10 +2090,14 @@ function stepBeams(state: GameState, dtMs: number): GameEvent[] {
       let blocked = false
       const sh = activeShield(target)
       if (sh && sh.weapon.shield) {
-        const s = (target.hand.z - held.beamOrigin.z) / (held.beamDir.z || 1e-6)
+        // Where the beam meets the shield's plane (across the line of attack, through the hand).
+        const n = attackAxis(f, target)
+        const dn = dot(held.beamDir, n) || (n.z < 0 ? -1e-6 : 1e-6)
+        const s = dot(sub(target.hand, held.beamOrigin), n) / dn
         if (s > 0) {
           const pt = add(held.beamOrigin, scale(held.beamDir, s))
-          blocked = Math.hypot(pt.x - target.hand.x, pt.y - target.hand.y) < sh.weapon.shield.radius
+          const off = sub(pt, target.hand)
+          blocked = Math.hypot(dot(off, rightOf(n)), off.y) < sh.weapon.shield.radius
         }
       }
       const hitRadius = target.hitRadius
