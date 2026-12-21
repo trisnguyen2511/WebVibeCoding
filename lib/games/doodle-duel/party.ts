@@ -86,13 +86,19 @@ export interface PartyStart {
 }
 
 /** Why a host turns a phone away. */
-export type PartyRefusal = 'version' | 'full' | 'started' | 'needs-update'
+export type PartyRefusal = 'version' | 'full' | 'started' | 'needs-update' | 'kicked'
 
 export const PARTY_REFUSAL_TEXT: Record<PartyRefusal, string> = {
   version: 'Hai máy đang dùng hai bản game khác nhau — tải lại trang rồi vào lại nhé.',
   full: 'Phòng đã đủ người rồi.',
   started: 'Phòng đang trong trận — chờ ván sau nhé.',
   'needs-update': 'Máy bạn đang dùng bản cũ, chỉ chơi được 1 đấu 1 — tải lại trang để vào phòng nhiều người.',
+  kicked: 'Chủ phòng đã mời bạn ra khỏi phòng.',
+}
+
+/** A refusal reason off the wire (anything unknown → null). */
+export function readRefusal(v: unknown): PartyRefusal | null {
+  return typeof v === 'string' && v in PARTY_REFUSAL_TEXT ? (v as PartyRefusal) : null
 }
 
 // ── ids & teams ───────────────────────────────────────────────
@@ -455,4 +461,71 @@ export function pickTargetByYaw(view: GameState, yawRad: number, current: string
     if (a <= cone + margin && bestOff > a - margin) return cur.id
   }
   return best && bestOff <= cone ? best.id : null
+}
+
+// ── the host's own view ───────────────────────────────────────
+//
+// The host runs the engine on ITS seat view (seat 0: the world with 'p0'
+// renamed 'me' and its team swapped with 0 — no turn, since seat 0 already sits
+// at z = 0 looking -z), so the battle screen's "I am 'me'" code works as-is.
+// What goes on the wire is the WORLD: these helpers convert both ways.
+
+/** World id of a fighter in the host's view ('me' → 'p0'). */
+export const worldIdOfHost = (id: string): string => (id === NET_ME ? partyId(0) : id)
+/** Host-view id of a world id ('p0' → 'me'). */
+export const hostIdOfWorld = (id: string): string => (id === partyId(0) ? NET_ME : id)
+
+/**
+ * The host's view → the WORLD state to broadcast (deep copy). `hostTeam` is seat 0's
+ * world team (FFA: 0; teams: the host's team, 0 or 1).
+ */
+export function hostViewToWorld(view: GameState, hostTeam: number): GameState {
+  const c = JSON.parse(JSON.stringify(view)) as GameState
+  const id = worldIdOfHost
+  const team = (t: number) => (t === 0 ? hostTeam : t === hostTeam ? 0 : t)
+  c.fighters = c.fighters.map((f) => {
+    const out: Fighter = { ...f, id: id(f.id), team: team(f.team) }
+    if (f.targetId) out.targetId = id(f.targetId)
+    return out
+  })
+  c.projectiles = c.projectiles.map((p) => ({ ...p, ownerId: id(p.ownerId), targetId: id(p.targetId) }))
+  c.creatures = c.creatures.map((k) => ({ ...k, ownerId: id(k.ownerId), targetId: id(k.targetId) }))
+  c.winnerTeam = c.winnerTeam === null ? null : team(c.winnerTeam)
+  if (c.boss) c.boss = { ...c.boss, fighterId: id(c.boss.fighterId) }
+  return c
+}
+
+/** One event of the host's view, in the WORLD (ids renamed, team swapped back). */
+export function hostEventToWorld(e: GameEvent, hostTeam: number): GameEvent {
+  const out = { ...e } as GameEvent & Record<string, unknown>
+  for (const k of ['fighterId', 'ownerId', 'targetId'] as const) {
+    const v = out[k]
+    if (typeof v === 'string') out[k] = worldIdOfHost(v)
+  }
+  if (e.type === 'game-over' && e.winnerTeam !== null) out.winnerTeam = e.winnerTeam === 0 ? hostTeam : e.winnerTeam === hostTeam ? 0 : e.winnerTeam
+  return out
+}
+
+/** World events to broadcast for what just happened in the host's view (frame-by-frame FX the phones run themselves are skipped). */
+export function hostEventsToWorld(events: GameEvent[], hostTeam: number): GameEvent[] {
+  return events.filter((e) => e.type !== 'creature-fire').map((e) => hostEventToWorld(e, hostTeam))
+}
+
+/**
+ * Host: apply an action the guest on `seat` sent (in that guest's own view) to the
+ * host's view. Geometry turns like applySeatAction; ids go guest view → world →
+ * host view (the guest calls the host 'p0', the host calls itself 'me').
+ */
+export function applyGuestAction(view: GameState, seat: number, x: NetAction): GameEvent[] {
+  if (seat <= 0) return []
+  const fr = seatFrame(view, seat)
+  if (!fr) return []
+  let a = actionFromSeat(fr, x)
+  if (a.a === 'target') a = { ...a, id: hostIdOfWorld(a.id) }
+  return applyNetAction(view, fr.worldId, a)
+}
+
+/** Host: the guest on `seat` moved their hand (given in their own view). */
+export function applyGuestHand(view: GameState, seat: number, pos: Vec3, vel: Vec3) {
+  if (seat > 0) applySeatHand(view, seat, pos, vel)
 }

@@ -37,8 +37,10 @@ import { ARENAS, ArenaChoice, isArenaChoice } from '@/lib/games/doodle-duel/aren
 import { TUTORIAL_DONE_KEY } from '@/lib/games/doodle-duel/tutorial'
 import { DAILY_KEY, DailyRecords, MUTATOR_BY_ID, dailyChallenge, dailySetup, dailyStreak, dateKey, parseDaily, recordDaily } from '@/lib/games/doodle-duel/daily'
 import { PerkId, TOWER_BEST_KEY, TOWER_FLOORS, TowerRun, applyPerk, clearFloor, isTowerCleared, modsFor, newRun, perkChoices, readBest } from '@/lib/games/doodle-duel/tower'
-import { OnlinePanel, useOnlineRoom } from '@/components/games/doodle-duel/online-room'
-import { arOnlyStartCheck } from '@/lib/games/doodle-duel/ar-only'
+import { OnlinePanel, isLocalNet, useOnlineRoom } from '@/components/games/doodle-duel/online-room'
+import { GuestStart, HostMatch, PartyPanel, usePartyRoom } from '@/components/games/doodle-duel/party-room'
+import { roomIsLegacy, roomStartCheck } from '@/lib/games/doodle-duel/party-room'
+import { NET_CAPS_PARTY } from '@/lib/games/doodle-duel/netcode'
 import type { PlayerCard } from '@/lib/games/doodle-duel/netcode'
 import { CameraOption, LensChoice, openHandCamera, probeCameras, rememberUltra } from '@/components/games/doodle-duel/camera'
 import { cameraDisplayName } from '@/lib/games/doodle-duel/lens-pick'
@@ -131,6 +133,8 @@ interface LobbySettings {
   haptics: boolean
   /** ✋ Cỡ bàn tay (missing in older saves = default). */
   handScale?: number
+  /** 👀 Phòng bạn bè: see opponents' drawings live (missing = on). */
+  inkLive?: boolean
 }
 
 const DEFAULTS: LobbySettings = {
@@ -277,13 +281,16 @@ export default function DoodleDuelPage() {
 
   const stopStream = (stream: MediaStream | null) => stream?.getTracks().forEach((t) => t.stop())
 
-  /** `forceCamera`: an AR-only online room opens the camera even when the lobby is set to touch. */
-  const prepare = async (forceCamera = false): Promise<Prepared> => {
+  /**
+   * `forceCamera`: an AR-only online room opens the camera even when the lobby is set to touch.
+   * `forceGyro`: the friends' room aims by turning the phone — ask for the motion sensor too.
+   */
+  const prepare = async (forceCamera = false, forceGyro = false): Promise<Prepared> => {
     sfx.unlock()
     setError(null)
     setStarting(true)
     // iOS only grants motion sensors from inside a tap — ask before any other await.
-    let gyro = s.gyro
+    let gyro = s.gyro || forceGyro
     if (gyro) {
       const DOE = typeof DeviceOrientationEvent !== 'undefined' ? (DeviceOrientationEvent as unknown as DeviceOrientationEventiOS) : null
       if (DOE && typeof DOE.requestPermission === 'function') {
@@ -305,7 +312,7 @@ export default function DoodleDuelPage() {
       } catch {
         setError(
           forceCamera
-            ? 'Không mở được camera (chưa cấp quyền hoặc máy không có camera) — phòng này chỉ cho vẽ bằng cam AR nên chưa vào trận được. Cấp quyền camera rồi thử lại, hoặc tắt tuỳ chọn Chỉ cam AR.'
+            ? 'Không mở được camera (chưa cấp quyền hoặc máy không có camera) — phòng bạn bè bắt buộc vẽ bằng cam AR nên chưa vào trận được. Cấp quyền camera trong cài đặt trình duyệt rồi thử lại.'
             : 'Không mở được camera (chưa cấp quyền hoặc máy không có camera) — vào trận với chế độ cảm ứng.'
         )
         stream = null
@@ -340,6 +347,7 @@ export default function DoodleDuelPage() {
         haptics: s.haptics !== false,
         gifts: s.gifts !== false,
         practiceDeck: !net && s.mode === 'practice' ? s.practiceDeck : undefined,
+        inkLive: s.inkLive !== false,
       },
     })
   }
@@ -824,72 +832,140 @@ export default function DoodleDuelPage() {
   const [roomFromUrl, setRoomFromUrl] = useState<string | null>(null)
   const preparedRef = useRef<Prepared | null>(null)
   const me: PlayerCard = { name: s.name.trim() || 'Phù thuỷ', avatar: getGlove(s.glove).emoji, glove: gloveLocked(s.glove) ? DEFAULT_GLOVE : s.glove }
-  const roomRef = useRef<ReturnType<typeof useOnlineRoom>['room']>(null)
-  /** This phone's camera wouldn't open for an AR-only room (shown in the room's rules). */
+  /** This phone's camera wouldn't open (friends' rooms are AR-only). */
   const [arCamFailed, setArCamFailed] = useState(false)
-  const netFor = (seed: number, hazards: boolean, arOnly: boolean): NetSession | null => {
-    const room = roomRef.current
+  const sessionRef = useRef<Session | null>(null)
+  sessionRef.current = session
+  /**
+   * Test-only (?net=local&legacy=1): the previous build's classic 1v1 room, kept so a same-browser
+   * test can check that an older phone still plays a new host (and the other way round).
+   */
+  const [legacyUi, setLegacyUi] = useState(false)
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    setLegacyUi(isLocalNet() && q.get('legacy') === '1')
+  }, [])
+
+  /** Guest: the host's start (or rematch) → this phone's session. */
+  const guestNet = (g: GuestStart): NetSession => ({
+    role: 'guest',
+    link: g.link,
+    seed: g.seed,
+    hazards: g.hazards,
+    me,
+    rival: g.host,
+    arOnly: g.arOnly,
+    rivalCaps: g.hostCaps,
+    party: g.party ? { start: g.party, links: [], broadcast: (m, o) => g.link.send(m, o) } : null,
+  })
+  /** Host: what startMatch handed back → this phone's session. */
+  const hostNet = (m: HostMatch, seed: number): NetSession =>
+    m.kind === 'legacy'
+      ? { role: 'host', link: m.link, seed, hazards: s.hazards, me, rival: m.rival, arOnly: m.arOnly, rivalCaps: m.rivalCaps }
+      : {
+          role: 'host',
+          link: m.group,
+          seed,
+          hazards: s.hazards,
+          me,
+          rival: m.start.players[1] ?? me,
+          arOnly: true,
+          rivalCaps: NET_CAPS_PARTY,
+          party: { start: m.start, links: m.links, broadcast: m.broadcast },
+        }
+  const onPartyStart = (g: GuestStart) => {
+    const cur = sessionRef.current
+    if (cur?.net) {
+      // Rematch: same camera, fresh match.
+      setSession({ ...cur, key: Date.now(), net: guestNet(g), settings: { ...cur.settings, hazards: g.hazards, ...liveQuickRef.current } })
+      return
+    }
+    const p = preparedRef.current
+    if (p?.stream) {
+      launch(p, guestNet(g))
+      return
+    }
+    // Ready was pressed but the camera is gone (or never asked): open it now, the match waits for no one.
+    void prepare(true, true).then((q) => {
+      if (!q.stream) {
+        setArCamFailed(true)
+        return
+      }
+      preparedRef.current = q
+      launch(q, guestNet(g))
+    })
+  }
+  const party = usePartyRoom(me, onPartyStart)
+
+  const hostStart = async () => {
+    const room = party.room
+    const h = room?.host
+    if (!room || room.role !== 'host' || !h || !roomStartCheck(h).ok) return
+    const p = await prepare(true, !roomIsLegacy(h))
+    if (!p.stream) {
+      // AR is mandatory: don't start a match this phone couldn't draw in.
+      party.setHostCam(false)
+      setArCamFailed(true)
+      return
+    }
+    party.setHostCam(true)
+    setArCamFailed(false)
+    const seed = (Math.random() * 0x7fffffff) | 0
+    const m = party.startMatch(seed, s.hazards, s.gifts !== false)
+    if (!m) {
+      stopStream(p.stream)
+      return
+    }
+    launch(p, hostNet(m, seed))
+  }
+  const guestGetReady = async () => {
+    const room = party.room
+    const p = await prepare(true, !(room && room.hostCaps && !room.hostCaps.includes('party')))
+    party.sendCam(!!p.stream)
+    setArCamFailed(!p.stream)
+    // No camera, no match: stay not-ready (the host sees why).
+    if (!p.stream) return
+    stopStream(preparedRef.current?.stream ?? null)
+    preparedRef.current = p
+    setGuestReady(true)
+    party.sendReady()
+  }
+
+  // ── legacy (test-only) classic 1v1 room ──
+  const legacyRoomRef = useRef<ReturnType<typeof useOnlineRoom>['room']>(null)
+  const legacyNetFor = (seed: number, hazards: boolean, arOnly: boolean): NetSession | null => {
+    const room = legacyRoomRef.current
     return room && room.rival ? { role: room.role, link: room.link, seed, hazards, me, rival: room.rival, arOnly, rivalCaps: room.rivalCaps } : null
   }
-  const onHostStart = (seed: number, hazards: boolean, arOnly: boolean) => {
-    // Guest: the host started (or restarted) the match.
+  const onLegacyHostStart = (seed: number, hazards: boolean, arOnly: boolean) => {
     setSession((cur) => {
       if (cur?.net) return { ...cur, key: Date.now(), net: { ...cur.net, seed, hazards, arOnly }, settings: { ...cur.settings, hazards } }
       return cur
     })
     if (!sessionRef.current) {
-      const net = netFor(seed, hazards, arOnly)
+      const net = legacyNetFor(seed, hazards, arOnly)
       if (net) launch(preparedRef.current ?? { stream: null, mirrored: false, lens: 'normal', notice: null, gyro: false }, net)
     }
   }
-  const onlineRoomHook = useOnlineRoom(me, onHostStart)
-  roomRef.current = onlineRoomHook.room
-  const sessionRef = useRef<Session | null>(null)
-  sessionRef.current = session
-
-  const hostStart = async () => {
-    const room = onlineRoomHook.room
-    if (!room?.rival) return
-    const arOnly = room.arOnly
-    if (arOnly && !arOnlyStartCheck({ arOnly, rivalName: room.rival.name, rivalCaps: room.rivalCaps, rivalCam: room.rivalCam }).ok) return
-    const p = await prepare(arOnly)
-    if (arOnly && !p.stream) {
-      // AR-only and no camera here: don't start a match nobody could draw in.
-      setArCamFailed(true)
-      return
-    }
-    setArCamFailed(false)
+  const legacyRoom = useOnlineRoom(me, onLegacyHostStart)
+  legacyRoomRef.current = legacyRoom.room
+  const legacyHostStart = async () => {
+    const room = legacyRoom.room
+    if (!room?.rival || !room.rivalReady) return
+    const p = await prepare(room.arOnly)
     const seed = (Math.random() * 0x7fffffff) | 0
-    room.link.send({ t: 'start', seed, hazards: s.hazards, arOnly })
-    const net = netFor(seed, s.hazards, arOnly)
+    room.link.send({ t: 'start', seed, hazards: s.hazards, arOnly: room.arOnly })
+    const net = legacyNetFor(seed, s.hazards, room.arOnly)
     if (net) launch(p, net)
   }
-  const guestGetReady = async () => {
-    const arOnly = !!onlineRoomHook.room?.arOnly
+  const legacyGetReady = async () => {
+    const arOnly = !!legacyRoom.room?.arOnly
     const p = await prepare(arOnly)
-    if (arOnly) {
-      onlineRoomHook.sendCam(!!p.stream)
-      setArCamFailed(!p.stream)
-      // No camera, no AR-only match: stay not-ready (the host is told why).
-      if (!p.stream) return
-    }
+    if (arOnly) legacyRoom.sendCam(!!p.stream)
     preparedRef.current = p
     setGuestReady(true)
-    onlineRoomHook.sendReady()
+    legacyRoom.sendReady()
   }
-  // Guest: the host switched AR-only on — get ready again (the camera may need opening now).
-  const roomArOnly = !!onlineRoomHook.room?.arOnly
-  useEffect(() => {
-    setArCamFailed(false)
-    if (!roomArOnly) return
-    setGuestReady((was) => {
-      if (was) {
-        stopStream(preparedRef.current?.stream ?? null)
-        preparedRef.current = null
-      }
-      return false
-    })
-  }, [roomArOnly])
 
   const exit = useCallback(() => {
     setSession((cur) => {
@@ -901,31 +977,51 @@ export default function DoodleDuelPage() {
     towerPreparedRef.current = null
     setRun(null)
     setTowerScreen(null)
-    onlineRoomHook.resetReady()
-  }, [onlineRoomHook])
+    party.resetAfterMatch()
+    legacyRoom.resetReady()
+  }, [party, legacyRoom])
 
+  const partyRef = useRef(party)
+  partyRef.current = party
   const rematch = useCallback(() => {
-    setSession((cur) => {
-      if (!cur) return cur
-      if (cur.net) {
-        // Host: a fresh match for both phones.
-        const seed = (Math.random() * 0x7fffffff) | 0
-        cur.net.link.send({ t: 'start', seed, hazards: cur.net.hazards, arOnly: !!cur.net.arOnly })
-        return { ...cur, key: Date.now(), net: { ...cur.net, seed }, settings: { ...cur.settings, ...liveQuickRef.current } }
+    const cur = sessionRef.current
+    if (!cur) return
+    const quick = liveQuickRef.current
+    if (cur.net && cur.net.role === 'host') {
+      // Host: a fresh match for every phone (same room, same seats).
+      const seed = (Math.random() * 0x7fffffff) | 0
+      if (cur.net.party || partyRef.current.room?.host) {
+        const m = partyRef.current.startMatch(seed, cur.net.hazards, cur.settings.gifts !== false)
+        if (!m) return
+        setSession({ ...cur, key: Date.now(), net: { ...hostNet(m, seed), hazards: cur.net.hazards }, settings: { ...cur.settings, ...quick } })
+        return
       }
-      return { ...cur, key: Date.now(), settings: { ...cur.settings, ...liveQuickRef.current } }
-    })
+      cur.net.link.send({ t: 'start', seed, hazards: cur.net.hazards, arOnly: !!cur.net.arOnly })
+      setSession({ ...cur, key: Date.now(), net: { ...cur.net, seed }, settings: { ...cur.settings, ...quick } })
+      return
+    }
+    setSession({ ...cur, key: Date.now(), settings: { ...cur.settings, ...quick } })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   // ?room=CODE (from a friend's QR / link): open the online panel and join.
-  const { join } = onlineRoomHook
+  const { join } = party
+  const { join: legacyJoin } = legacyRoom
+  // (The test-only legacy room joins once per page load: its old hook can't take a dev StrictMode
+  // re-run, which would open a second link that its host turns away as "full".)
+  const legacyJoinedRef = useRef(false)
   useEffect(() => {
-    const code = new URLSearchParams(window.location.search).get('room')
+    const q = new URLSearchParams(window.location.search)
+    const code = q.get('room')
     if (!code) return
     setOnline(true)
     setRoomFromUrl(code)
-    join(code)
-  }, [join])
+    if (isLocalNet() && q.get('legacy') === '1') {
+      if (legacyJoinedRef.current) return
+      legacyJoinedRef.current = true
+      legacyJoin(code)
+    } else join(code)
+  }, [join, legacyJoin])
 
   /**
    * ⏸ menu: reopen the camera with the other lens mid-match (phones can't keep two cameras open,
@@ -1122,28 +1218,49 @@ export default function DoodleDuelPage() {
             <span className="text-3xl">👥</span>
             <span className="min-w-0 flex-1">
               <span className="block text-xs font-semibold text-fg">Đấu với bạn bè</span>
-              <span className={`block text-[11px] ${online ? 'text-accent-soft' : 'text-muted'}`}>Mỗi người một điện thoại · vào phòng bằng mã / QR</span>
+              <span className={`block text-[11px] ${online ? 'text-accent-soft' : 'text-muted'}`}>2–6 người · mỗi người một điện thoại · cam AR · vào bằng mã / QR</span>
             </span>
             {!(profile.winsBy.online ?? 0) && !online && <NewBadge />}
           </button>
           {online && (
             <div className="mt-2">
-              <OnlinePanel
-                room={onlineRoomHook.room}
-                me={{ ...me, name: s.name }}
-                onName={(name) => update({ name })}
-                onCreate={onlineRoomHook.create}
-                onJoin={onlineRoomHook.join}
-                onLeave={() => {
-                  onlineRoomHook.leave()
-                  setGuestReady(false)
-                }}
-                ready={guestReady}
-                initialCode={roomFromUrl}
-                onArOnly={onlineRoomHook.setArOnly}
-                input={s.input}
-                camFailed={arCamFailed}
-              />
+              {legacyUi ? (
+                <OnlinePanel
+                  room={legacyRoom.room}
+                  me={{ ...me, name: s.name }}
+                  onName={(name) => update({ name })}
+                  onCreate={legacyRoom.create}
+                  onJoin={legacyRoom.join}
+                  onLeave={() => {
+                    legacyRoom.leave()
+                    setGuestReady(false)
+                  }}
+                  ready={guestReady}
+                  initialCode={roomFromUrl}
+                  onArOnly={legacyRoom.setArOnly}
+                  input={s.input}
+                  camFailed={arCamFailed}
+                />
+              ) : (
+                <PartyPanel
+                  room={party.room}
+                  api={{
+                    ...party,
+                    leave: () => {
+                      party.leave()
+                      setGuestReady(false)
+                      setArCamFailed(false)
+                    },
+                  }}
+                  me={{ ...me, name: s.name }}
+                  onName={(name) => update({ name })}
+                  ready={guestReady}
+                  initialCode={roomFromUrl}
+                  camFailed={arCamFailed}
+                  inkLive={s.inkLive !== false}
+                  onInkLive={(on) => update({ inkLive: on })}
+                />
+              )}
             </div>
           )}
           <div className="mt-2">
@@ -1809,32 +1926,44 @@ export default function DoodleDuelPage() {
             >
               {starting ? 'Đang mở camera…' : '🗼 BẮT ĐẦU LEO THÁP'}
             </button>
+          ) : online && legacyUi ? (
+            (() => {
+              const room = legacyRoom.room
+              const connected = !!room?.rival && (room.status === 'open' || room.status === 'relay')
+              const host = room?.role === 'host'
+              const can = !starting && connected && (host ? !!room?.rivalReady : !guestReady)
+              return (
+                <button onClick={host ? legacyHostStart : legacyGetReady} disabled={!can} className={CTA}>
+                  {!room ? '👥 Tạo hoặc vào phòng ở trên' : !connected ? '⏳ Đang chờ đối thủ…' : host ? '⚔️ BẮT ĐẦU (1v1 cũ)' : guestReady ? '✅ Đã sẵn sàng' : '✋ SẴN SÀNG'}
+                </button>
+              )
+            })()
           ) : online ? (
             (() => {
-              const room = onlineRoomHook.room
-              const connected = !!room?.rival && (room.status === 'open' || room.status === 'relay')
+              const room = party.room
+              const host = room?.role === 'host'
+              const h = room?.host ?? null
+              const check = h ? roomStartCheck(h) : null
+              const connected = !!room && (host || ((room.status === 'open' || room.status === 'relay') && !!room.hostCard))
+              const n = h?.members.length ?? 0
               const label = starting
                 ? 'Đang mở camera…'
                 : !room
                   ? '👥 Tạo hoặc vào phòng ở trên'
-                  : !connected
-                    ? '⏳ Đang chờ đối thủ…'
-                    : room.role === 'host'
-                      ? room.rivalReady
-                        ? `⚔️ BẮT ĐẦU — đấu với ${room.rival?.name}`
-                        : `⏳ Chờ ${room.rival?.name} sẵn sàng…`
+                  : host
+                    ? check?.ok
+                      ? `⚔️ BẮT ĐẦU — ${n} người`
+                      : n < 2
+                        ? '⏳ Đang chờ bạn bè vào phòng…'
+                        : '⏳ Chưa bắt đầu được'
+                    : !connected
+                      ? '⏳ Đang kết nối chủ phòng…'
                       : guestReady
                         ? '✅ Đã sẵn sàng — chờ chủ phòng bắt đầu'
-                        : '✋ SẴN SÀNG'
-              const rulesOk =
-                !room?.rival || room.role !== 'host' || arOnlyStartCheck({ arOnly: room.arOnly, rivalName: room.rival.name, rivalCaps: room.rivalCaps, rivalCam: room.rivalCam }).ok
-              const can = !starting && connected && rulesOk && (room?.role === 'host' ? room.rivalReady : !guestReady)
+                        : '✋ SẴN SÀNG (mở camera)'
+              const can = !starting && !!room && (host ? !!check?.ok : connected && !guestReady && !room.refused && !room.hostLeft)
               return (
-                <button
-                  onClick={room?.role === 'host' ? hostStart : guestGetReady}
-                  disabled={!can}
-                  className={CTA}
-                >
+                <button onClick={host ? hostStart : guestGetReady} disabled={!can} className={CTA}>
                   {label}
                 </button>
               )

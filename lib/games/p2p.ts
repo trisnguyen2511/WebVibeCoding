@@ -4,6 +4,15 @@
 // (strict NAT, no TURN), it falls back to relaying game messages through the
 // same Realtime channel, batched to stay under its rate limit.
 //
+// Rooms of more than two (star topology): the host opens a hub (`openHub`) —
+// one link per guest, all negotiated at once over the same signalling room.
+// Every signalling message carries `from` (the sender's id) and `to` (the peer
+// it is for), so the hub routes each guest's answer / ICE / relay to that
+// guest's link. Guests use the plain `openLink('guest', …)` (an older build's
+// guest works unchanged). In relay mode the hub packs every guest's messages
+// into ONE broadcast per flush (see packRelay), so the host stays under the
+// Realtime budget however many guests fall back to it.
+//
 // Shared helper for the Games feature (lib/games/*.ts) — no game logic here.
 
 import type { RealtimeChannel } from '@supabase/supabase-js'
@@ -149,9 +158,69 @@ interface Envelope<T> {
   t?: number
 }
 
-export function openLink<T>(role: LinkRole, signal: SignalChannel): PeerLink<T> {
-  const myId = Math.random().toString(36).slice(2, 10)
-  let peerId: string | null = null
+/** Fine-tuning for links that belong to a hub (see openHub). */
+export interface LinkOptions {
+  /** Signalling id to use (a hub shares its id across all its links). */
+  myId?: string
+  /** Host side of a hub: this link is for the guest with this id (it already said hello) — make the offer at once. */
+  peerId?: string
+  /** The hub flushes this link's relay outbox itself (one broadcast for every guest). */
+  hubRelay?: boolean
+}
+
+/** A hub's link to one guest. */
+export interface HubLink<T> extends PeerLink<T> {
+  readonly peerId: string
+  /** Relay mode: take what is queued for this guest (the hub sends it). */
+  takeRelay(): Envelope<T>[]
+}
+
+/**
+ * Relay packet for the hub's guests, given what each relay guest is owed and
+ * what goes to all of them (`shared`). One guest → the classic `{ to, batch }`
+ * (an older build's guest understands only that); several → one packet
+ * `{ to: '*', multi: { id: batch }, all }` that every guest unpacks.
+ */
+export function packRelay<E>(hubId: string, perPeer: Record<string, E[]>, shared: E[]): Record<string, unknown> | null {
+  const ids = Object.keys(perPeer)
+  if (!ids.length) return null
+  if (ids.length === 1) {
+    const batch = perPeer[ids[0]].concat(shared)
+    return batch.length ? { from: hubId, to: ids[0], batch } : null
+  }
+  const multi: Record<string, E[]> = {}
+  let any = shared.length > 0
+  for (const id of ids)
+    if (perPeer[id].length) {
+      multi[id] = perPeer[id]
+      any = true
+    }
+  return any ? { from: hubId, to: '*', multi, all: shared } : null
+}
+
+/** Guest: the envelopes for me in a relay packet from my peer (classic or hub-packed), in order. */
+export function unpackRelay<E>(p: Record<string, unknown>, myId: string, peerId: string | null): E[] {
+  if (p.to === myId) return Array.isArray(p.batch) ? (p.batch as E[]) : []
+  if (p.to !== '*' || !peerId || p.from !== peerId) return []
+  const multi = p.multi && typeof p.multi === 'object' ? (p.multi as Record<string, unknown>) : {}
+  const own = Array.isArray(multi[myId]) ? (multi[myId] as E[]) : []
+  const all = Array.isArray(p.all) ? (p.all as E[]) : []
+  return own.concat(all)
+}
+
+/** Hub: which guest a signalling message comes from (null = not for this hub / not a guest's). */
+export function hubRoute(p: Record<string, unknown>, hubId: string): string | null {
+  if (p.to !== hubId || typeof p.from !== 'string' || !p.from) return null
+  return p.from
+}
+
+export function openLink<T>(role: LinkRole, signal: SignalChannel, opts: LinkOptions = {}): PeerLink<T> {
+  return makeLink<T>(role, signal, opts)
+}
+
+function makeLink<T>(role: LinkRole, signal: SignalChannel, opts: LinkOptions): HubLink<T> {
+  const myId = opts.myId ?? Math.random().toString(36).slice(2, 10)
+  let peerId: string | null = opts.peerId ?? null
   let status: LinkStatus = role === 'host' ? 'waiting' : 'connecting'
   let rttMs: number | null = null
   let pc: RTCPeerConnection | null = null
@@ -174,6 +243,7 @@ export function openLink<T>(role: LinkRole, signal: SignalChannel): PeerLink<T> 
   }
 
   const deliver = (env: Envelope<T>) => {
+    if (closed) return
     lastHeard = Date.now()
     if (status === 'lost') setStatus(reliable?.readyState === 'open' ? 'open' : 'relay')
     if (env.k === 'm' && env.d !== undefined) msgCbs.forEach((cb) => cb(env.d as T))
@@ -272,26 +342,37 @@ export function openLink<T>(role: LinkRole, signal: SignalChannel): PeerLink<T> 
 
   const forMe = (p: Record<string, unknown>) => p.to === myId
 
-  // ── signalling handlers ──
-  if (role === 'host') {
-    signal.on('hello', async (p) => {
-      const from = String(p.from)
-      if (closed || from === peerId) return
-      if (peerId && status !== 'closed' && status !== 'lost' && status !== 'waiting') {
-        signal.send('full', { to: from })
-        return
-      }
-      peerId = from
-      setStatus('connecting')
-      const conn = newPeerConnection()
-      reliable = conn.createDataChannel('rel', { ordered: true })
-      fast = conn.createDataChannel('fast', { ordered: false, maxRetransmits: 0 })
-      setupChannel(reliable)
-      setupChannel(fast)
+  /** Host: offer a connection to the guest `from`. */
+  const offerTo = async (from: string) => {
+    peerId = from
+    setStatus('connecting')
+    const conn = newPeerConnection()
+    reliable = conn.createDataChannel('rel', { ordered: true })
+    fast = conn.createDataChannel('fast', { ordered: false, maxRetransmits: 0 })
+    setupChannel(reliable)
+    setupChannel(fast)
+    try {
       const offer = await conn.createOffer()
       await conn.setLocalDescription(offer)
-      signal.send('offer', { from: myId, to: from, sdp: offer.sdp ?? '', type: offer.type })
-    })
+      if (!closed) signal.send('offer', { from: myId, to: from, sdp: offer.sdp ?? '', type: offer.type })
+    } catch {
+      goRelay()
+    }
+  }
+
+  // ── signalling handlers ──
+  if (role === 'host') {
+    if (!opts.peerId) {
+      signal.on('hello', (p) => {
+        const from = String(p.from)
+        if (closed || from === peerId) return
+        if (peerId && status !== 'closed' && status !== 'lost' && status !== 'waiting') {
+          signal.send('full', { to: from })
+          return
+        }
+        void offerTo(from)
+      })
+    }
     signal.on('answer', async (p) => {
       if (!forMe(p) || !pc || p.from !== peerId) return
       try {
@@ -327,6 +408,7 @@ export function openLink<T>(role: LinkRole, signal: SignalChannel): PeerLink<T> 
   })
   signal.on('relay-on', (p) => {
     if (!forMe(p) || closed) return
+    if (peerId && p.from !== peerId) return
     if (!peerId) peerId = String(p.from)
     if (status !== 'relay') {
       if (connectTimer) clearTimeout(connectTimer)
@@ -336,8 +418,8 @@ export function openLink<T>(role: LinkRole, signal: SignalChannel): PeerLink<T> 
     }
   })
   signal.on('relay', (p) => {
-    if (!forMe(p) || status !== 'relay') return
-    for (const env of (p.batch as Envelope<T>[]) ?? []) deliver(env)
+    if (status !== 'relay') return
+    for (const env of unpackRelay<Envelope<T>>(p, myId, peerId)) deliver(env)
   })
 
   // ── timers ──
@@ -350,11 +432,13 @@ export function openLink<T>(role: LinkRole, signal: SignalChannel): PeerLink<T> 
       if (Date.now() - lastHeard > LOST_AFTER_MS) setStatus('lost')
     }
   }, PING_EVERY_MS)
-  const flushTimer = setInterval(() => {
-    if (status !== 'relay' || !outbox.length || !peerId) return
-    signal.send('relay', { from: myId, to: peerId, batch: outbox.map((o) => o.env) })
-    outbox = []
-  }, RELAY_FLUSH_MS)
+  const flushTimer = opts.hubRelay
+    ? null
+    : setInterval(() => {
+        if (status !== 'relay' || !outbox.length || !peerId) return
+        signal.send('relay', { from: myId, to: peerId, batch: outbox.map((o) => o.env) })
+        outbox = []
+      }, RELAY_FLUSH_MS)
 
   // A failed signalling connect is reported by the transport (watchdog / status); don't leave it unhandled here.
   void signal
@@ -363,6 +447,7 @@ export function openLink<T>(role: LinkRole, signal: SignalChannel): PeerLink<T> 
       if (role === 'guest' && !closed) signal.send('hello', { from: myId })
     })
     .catch(() => undefined)
+  if (role === 'host' && opts.peerId) void offerTo(opts.peerId)
 
   return {
     role,
@@ -372,7 +457,10 @@ export function openLink<T>(role: LinkRole, signal: SignalChannel): PeerLink<T> 
     get rttMs() {
       return rttMs
     },
-    send: (msg, opts) => rawSend({ k: 'm', d: msg }, !!opts?.fast, opts?.key),
+    get peerId() {
+      return peerId ?? ''
+    },
+    send: (msg, o) => rawSend({ k: 'm', d: msg }, !!o?.fast, o?.key),
     onMessage: (cb) => {
       msgCbs.add(cb)
       return () => msgCbs.delete(cb)
@@ -381,14 +469,20 @@ export function openLink<T>(role: LinkRole, signal: SignalChannel): PeerLink<T> 
       statusCbs.add(cb)
       return () => statusCbs.delete(cb)
     },
+    takeRelay: () => {
+      const out = outbox.map((o) => o.env)
+      outbox = []
+      return out
+    },
     close: () => {
       if (closed) return
       rawSend({ k: 'b' }, false)
       if (status === 'relay' && peerId) signal.send('relay', { from: myId, to: peerId, batch: outbox.map((o) => o.env).concat([{ k: 'b' }]) })
+      outbox = []
       closed = true
       clearInterval(helloTimer)
       clearInterval(pingTimer)
-      clearInterval(flushTimer)
+      if (flushTimer) clearInterval(flushTimer)
       if (connectTimer) clearTimeout(connectTimer)
       setTimeout(() => {
         pc?.close()
@@ -396,5 +490,178 @@ export function openLink<T>(role: LinkRole, signal: SignalChannel): PeerLink<T> 
       }, 150)
       setStatus('closed')
     },
+  }
+}
+
+// ── The hub (host of a room of up to N guests) ───────────────
+
+export interface PeerHub<T> {
+  /** The hub's signalling id. */
+  readonly id: string
+  /** Every guest link not closed yet. */
+  links(): HubLink<T>[]
+  /** A guest said hello: here is its new link (fires once per guest). */
+  onPeer(cb: (link: HubLink<T>) => void): () => void
+  /**
+   * The same message to several guests (default: every open / relay one). Guests on the relay
+   * share one copy in the hub's packet instead of one per guest.
+   */
+  broadcast(msg: T, opts?: SendOptions, to?: readonly HubLink<T>[]): void
+  /** Hang up on one guest (it may say hello again later). */
+  drop(link: HubLink<T>): void
+  close(): void
+}
+
+const SHARED_KEY_PREFIX = '__all:'
+
+export function openHub<T>(signal: SignalChannel, opts: { maxPeers?: number } = {}): PeerHub<T> {
+  const id = Math.random().toString(36).slice(2, 10)
+  const maxPeers = opts.maxPeers ?? 5
+  const links = new Map<string, HubLink<T>>()
+  /** Per-guest signalling handlers (answer / ice / relay-on / relay), routed by `from`. */
+  const routes = new Map<string, Map<string, ((p: Record<string, unknown>) => void)[]>>()
+  const peerCbs = new Set<(l: HubLink<T>) => void>()
+  let shared: { env: Envelope<T>; key?: string }[] = []
+  let closed = false
+
+  const route = (event: string) =>
+    signal.on(event, (p) => {
+      const from = hubRoute(p, id)
+      if (!from) return
+      for (const cb of routes.get(from)?.get(event) ?? []) cb(p)
+    })
+  for (const ev of ['answer', 'ice', 'relay-on', 'relay']) route(ev)
+
+  const subSignal = (peer: string): SignalChannel => {
+    const own = new Map<string, ((p: Record<string, unknown>) => void)[]>()
+    routes.set(peer, own)
+    return {
+      send: (event, payload) => signal.send(event, payload),
+      on: (event, cb) => own.set(event, [...(own.get(event) ?? []), cb]),
+      ready: () => signal.ready(),
+      // The room's channel stays open for the other guests: only forget this guest's routes.
+      close: () => {
+        if (routes.get(peer) === own) routes.delete(peer)
+      },
+    }
+  }
+
+  const forget = (l: HubLink<T>) => {
+    if (links.get(l.peerId) === l) links.delete(l.peerId)
+  }
+
+  signal.on('hello', (p) => {
+    if (closed) return
+    const from = typeof p.from === 'string' ? p.from : ''
+    if (!from) return
+    const known = links.get(from)
+    if (known && known.status !== 'closed') return // they repeat hello until our offer lands
+    if (known) forget(known)
+    if (links.size >= maxPeers) {
+      signal.send('full', { to: from })
+      return
+    }
+    const link = makeLink<T>('host', subSignal(from), { myId: id, peerId: from, hubRelay: true })
+    links.set(from, link)
+    link.onStatus((s) => {
+      if (s === 'closed') forget(link)
+    })
+    peerCbs.forEach((cb) => cb(link))
+  })
+
+  const flush = setInterval(() => {
+    if (closed) return
+    const relay = Array.from(links.values()).filter((l) => l.status === 'relay')
+    if (!relay.length) {
+      shared = []
+      return
+    }
+    const perPeer: Record<string, Envelope<T>[]> = {}
+    for (const l of relay) perPeer[l.peerId] = l.takeRelay()
+    const packet = packRelay(id, perPeer, shared.map((o) => o.env))
+    shared = []
+    if (packet) signal.send('relay', packet)
+  }, RELAY_FLUSH_MS)
+
+  void signal.ready().catch(() => undefined)
+
+  return {
+    id,
+    links: () => Array.from(links.values()).filter((l) => l.status !== 'closed'),
+    onPeer: (cb) => {
+      peerCbs.add(cb)
+      return () => peerCbs.delete(cb)
+    },
+    broadcast: (msg, o, to) => {
+      const targets = (to ?? Array.from(links.values())).filter((l) => l.status === 'open' || l.status === 'relay' || l.status === 'lost')
+      let relayed = false
+      for (const l of targets) {
+        // A chosen few: each relay guest queues its own copy. Everyone: one shared copy (below).
+        if (l.status === 'relay' && !to) relayed = true
+        else l.send(msg, o)
+      }
+      if (!relayed) return
+      // Relay guests: one shared copy (all of them get it — a broadcast is the same for everyone).
+      const key = o?.key ? SHARED_KEY_PREFIX + o.key : undefined
+      if (key) shared = shared.filter((x) => x.key !== key)
+      shared.push({ env: { k: 'm', d: msg }, key })
+    },
+    drop: (l) => {
+      forget(l)
+      l.close()
+    },
+    close: () => {
+      if (closed) return
+      closed = true
+      clearInterval(flush)
+      for (const l of Array.from(links.values())) l.close()
+      links.clear()
+      setTimeout(() => signal.close(), 300)
+    },
+  }
+}
+
+/** The status a group of links shows as one: closed only when all are, else the worst of the rest. */
+export function groupStatus(list: readonly LinkStatus[]): LinkStatus {
+  const live = list.filter((s) => s !== 'closed')
+  if (!live.length) return list.length ? 'closed' : 'waiting'
+  for (const s of ['lost', 'connecting', 'waiting', 'relay'] as const) if (live.includes(s)) return s
+  return 'open'
+}
+
+/**
+ * Several links seen as one (a party host's "link to everyone"): sending goes to
+ * `send` (e.g. a hub broadcast), messages and status changes come from all of them.
+ */
+export function groupLink<T>(links: readonly PeerLink<T>[], send: (msg: T, opts?: SendOptions) => void): PeerLink<T> {
+  const status = () => groupStatus(links.map((l) => l.status))
+  return {
+    role: 'host',
+    get status() {
+      return status()
+    },
+    get rttMs() {
+      const r = links.filter((l) => l.status === 'open' || l.status === 'relay').map((l) => l.rttMs ?? 0)
+      return r.length ? Math.max(...r) : null
+    },
+    send,
+    onMessage: (cb) => {
+      const offs = links.map((l) => l.onMessage(cb))
+      return () => offs.forEach((o) => o())
+    },
+    onStatus: (cb) => {
+      let last = status()
+      const offs = links.map((l) =>
+        l.onStatus(() => {
+          const s = status()
+          if (s !== last) {
+            last = s
+            cb(s)
+          }
+        })
+      )
+      return () => offs.forEach((o) => o())
+    },
+    close: () => undefined,
   }
 }

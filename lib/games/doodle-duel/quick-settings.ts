@@ -25,6 +25,8 @@ export interface QuickSettings {
   haptics: boolean
   /** Cỡ bàn tay (on-screen glove size, see hand-size.ts). */
   handScale: number
+  /** 👀 Online: see what the opponents draw, live (each player chooses; default on). */
+  inkLive: boolean
 }
 
 export interface QuickSettingsSource {
@@ -35,6 +37,7 @@ export interface QuickSettingsSource {
   leftHanded?: boolean
   haptics?: boolean
   handScale?: number
+  inkLive?: boolean
 }
 
 const clampVolume = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1)
@@ -49,6 +52,7 @@ export function quickFrom(s: QuickSettingsSource): QuickSettings {
     leftHanded: !!s.leftHanded,
     haptics: s.haptics !== false,
     handScale: parseHandScale(s.handScale),
+    inkLive: s.inkLive !== false,
   }
 }
 

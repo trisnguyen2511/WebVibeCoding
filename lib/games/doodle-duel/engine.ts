@@ -1439,6 +1439,30 @@ function damageFighter(
 }
 
 /**
+ * Party: a player left the match for good (their phone dropped, they walked
+ * out): they go down where they stand — KO, eliminated, and the match ends if
+ * only one side is left. Nothing happens to a fighter already down or once the
+ * match is over.
+ */
+export function forfeit(state: GameState, fighterId: string): GameEvent[] {
+  const f = getFighter(state, fighterId)
+  if (!f || !isAlive(f) || state.phase === 'over') return []
+  f.hp = 0
+  f.intent = null
+  f.held = null
+  f.outAt = state.time
+  const events: GameEvent[] = [{ type: 'ko', fighterId: f.id }]
+  if (state.circle) events.push(...eliminate(state, f))
+  const aliveTeams = new Set(state.fighters.filter(isAlive).map((o) => o.team))
+  if (aliveTeams.size <= 1) {
+    state.phase = 'over'
+    state.winnerTeam = aliveTeams.size === 1 ? Array.from(aliveTeams)[0] : null
+    events.push({ type: 'game-over', winnerTeam: state.winnerTeam })
+  }
+  return events
+}
+
+/**
  * Party: `out` just went down — it finishes behind everyone still standing, and
  * whoever was attacking it turns to the nearest opponent in front of them.
  */

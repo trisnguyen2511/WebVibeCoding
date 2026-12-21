@@ -143,9 +143,9 @@ export interface PlayerCard {
  */
 export type NetCap = 'ar-only' | 'heroes' | 'party'
 export const ALL_NET_CAPS: readonly NetCap[] = ['ar-only', 'heroes', 'party']
-/** What this build announces. ('party' joins once the party room UI ships — see NET_CAPS_PARTY.) */
+/** The classic 1v1 room's caps (what the previous build announced; the test-only legacy room still does). */
 export const NET_CAPS: NetCap[] = ['ar-only', 'heroes']
-/** Caps for a build whose UI can play the party room: announce these instead of NET_CAPS. */
+/** What this build's friends' room announces (party-room.tsx): the party room on top of the 1v1 caps. */
 export const NET_CAPS_PARTY: NetCap[] = [...NET_CAPS, 'party']
 
 /**

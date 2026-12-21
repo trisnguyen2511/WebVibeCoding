@@ -7,9 +7,9 @@
 //   → engine step → bot → events → sound / FX / HUD.
 
 import dynamic from 'next/dynamic'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { cameraAngles } from '@/lib/games/doodle-duel/ar-view'
-import { GYRO_LOOK, GYRO_LOOK_REDUCED_MOTION, LookFilter } from '@/lib/games/doodle-duel/look-filter'
+import { GYRO_LOOK, GYRO_LOOK_PARTY, GYRO_LOOK_REDUCED_MOTION, LookFilter } from '@/lib/games/doodle-duel/look-filter'
 import { readScreenAngle, ROTATE_SETTLE_MS } from '@/lib/games/doodle-duel/orientation'
 import { BotBrain, DIFFICULTIES, Difficulty, QuipMoment } from '@/lib/games/doodle-duel/bot'
 import { DEFAULT_PITCH, screenToWorld, worldToScreen } from '@/lib/games/doodle-duel/camera-model'
@@ -27,6 +27,7 @@ import {
   eat,
   enemyOf,
   fireBlast,
+  forfeit,
   fireShot,
   getFighter,
   hasStatus,
@@ -52,6 +53,7 @@ import {
   step,
   summon,
   throwHeld,
+  slamLaneAt,
 } from '@/lib/games/doodle-duel/engine'
 import { GlyphId } from '@/lib/games/doodle-duel/glyphs'
 import { HAZARDS, HAZARD_IDS, HazardId, resolveHazardPool } from '@/lib/games/doodle-duel/hazards'
@@ -129,7 +131,7 @@ import { MatchReport, closeHp, emptyReport, reportEvents, sampleHp } from '@/lib
 import { MusicPlayer } from '@/lib/games/doodle-duel/music-player'
 import { intensityFor } from '@/lib/games/doodle-duel/music'
 import { AIR_DRAWING_GAP_MS, AIR_MAX_DRAWING_MS, DRAWING_GAP_MS, MAX_DRAWING_MS, StrokeCollector } from '@/lib/games/doodle-duel/stroke'
-import { Vec3, add, sub, v3 } from '@/lib/games/doodle-duel/vec'
+import { Vec3, add, flatUnit, sub, v3 } from '@/lib/games/doodle-duel/vec'
 import { CATEGORY_LABEL, HandSign, SIGN_HINT, WEAPONS, Weapon, WeaponCategory, fusionOf, getWeapon } from '@/lib/games/doodle-duel/weapons'
 import {
   EMOTES,
@@ -149,7 +151,27 @@ import {
   mirrorAction,
   mirrorState,
 } from '@/lib/games/doodle-duel/netcode'
-import type { LinkStatus, PeerLink } from '@/lib/games/p2p'
+import type { LinkStatus, PeerLink, SendOptions } from '@/lib/games/p2p'
+import {
+  PartyStart,
+  SeatFrame,
+  applyGuestAction,
+  applyGuestHand,
+  createPartyGame,
+  eventToSeat,
+  hostEventsToWorld,
+  hostViewToWorld,
+  partyId,
+  pickTargetByYaw,
+  bearingOf,
+  seatFrame,
+  seatOfId,
+  snapshotHz,
+  toSeatView,
+} from '@/lib/games/doodle-duel/party'
+import { InkBoard, InkMessage, InkPoint, InkSender, decodeInk, emptyInkBoard, forwardInk, inkChunk, inkClear, inkFlushMs, inkRecipients, mergeInk, newInkSender, pruneInk } from '@/lib/games/doodle-duel/ink'
+import { StripEntry, partyHeadline, partyResults, partyStrip, stripKey } from '@/lib/games/doodle-duel/party-view'
+import { CalibrateCard, PartyResultsTable, PartyStrip, PartyTags, SpectateBar } from './party-hud'
 import { FROST, FrostGrid, frostClearedFraction, frostGrid, wipeFrost } from '@/lib/games/doodle-duel/frost'
 import { GlyphPreview } from './glyph-preview'
 import { GhostGlyph } from './ghost-glyph'
@@ -219,7 +241,8 @@ export interface BattleSettings {
   /** Rung on hits / blocks / the result (default on). */
   haptics?: boolean
   /** Cỡ bàn tay: on-screen hand size (see lib/games/doodle-duel/hand-size.ts). */
-  handScale?: number
+  handScale?: number  /** 👀 Phòng bạn bè: see opponents' drawings live (default on; ⏸ menu toggles it). */
+  inkLive?: boolean
 }
 
 /** A multiplayer match: the host runs the game, the guest mirrors it. */
@@ -234,6 +257,20 @@ export interface NetSession {
   arOnly?: boolean
   /** What the rival's build understands (from its `hello`); an older build without 'heroes' never gets dealt the hero items. */
   rivalCaps?: NetCap[] | null
+  /**
+   * Party room (2–6 players in a circle; both builds announce 'party'). The host runs the
+   * engine on its own seat view and broadcasts the WORLD; guests turn it into theirs.
+   * `link` is then: guest → the link to the host; host → all guests as one (status, emotes, leave).
+   */
+  party?: PartyNet | null
+}
+
+export interface PartyNet {
+  start: PartyStart
+  /** Host: the link to the guest on each seat (index = seat; seat 0 = the host itself: null). */
+  links: (PeerLink<NetMessage> | null)[]
+  /** Host: one message to every guest (one shared copy through the relay). */
+  broadcast: (msg: NetMessage, opts?: SendOptions) => void
 }
 
 /** One floor of a Leo Tháp climb. */
@@ -323,6 +360,8 @@ export interface BossMatchSession {
 const ME = PLAYER_ID
 const WEAPON_IDS = new Set(WEAPONS.map((w) => w.id))
 const OPP = OPPONENT_ID
+/** Party host: a guest whose link stays 'lost' this long (ms) is out of the match. */
+const PARTY_DROP_GRACE_MS = 8000
 /** Wind pushes your drawing sideways at this many px per second. */
 const WIND_DRIFT_PX_PER_S = 110
 /** How much further the virtual hand moves than the real one. */
@@ -475,7 +514,12 @@ function extraPracticeFoes(param: string | null): FighterSpec[] {
 /** Who the player is attacking (the only opponent, or the chosen one among several). */
 function targetIdOf(state: GameState): string {
   const me = getFighter(state, ME)
-  return (me && enemyOf(state, me)?.id) ?? OPP
+  const t = me && enemyOf(state, me)?.id
+  if (t) return t
+  if (getFighter(state, OPP)) return OPP
+  // Party with every opponent out (or a teams win): show the last one standing against me, else anyone.
+  const other = state.fighters.find((f) => f.id !== ME && (!me || f.team !== me.team)) ?? state.fighters.find((f) => f.id !== ME)
+  return other?.id ?? OPP
 }
 
 function snapshot(rt: Runtime, match: Hud['match'], handPose: Hud['handPose'] = null): Hud {
@@ -663,7 +707,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const [castBefore, setCastBefore] = useState(true)
   const [castThisMatch, setCastThisMatch] = useState(false)
   // Multiplayer plumbing.
-  const netInboxRef = useRef<NetMessage[]>([])
+  /** Inbound messages (with the sender's seat: party host; else 1), applied at the start of the next tick. */
+  const netInboxRef = useRef<{ m: NetMessage; seat: number }[]>([])
   const netOutEventsRef = useRef<GameEvent[]>([])
   const lastSnapSentRef = useRef(0)
   const lastHandSentRef = useRef(0)
@@ -751,6 +796,34 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const targetsKeyRef = useRef('')
   /** A tapped target chip holds against the gyro aim until this performance.now() time. */
   const manualTargetUntilRef = useRef(0)
+  // ── Party room (2–6 players in a circle) ──
+  const party = net?.party ?? null
+  /** My seat, the host's world team (to convert its view), and the frame to read world events in. */
+  const partyRef = useRef<{ you: number; hostTeam: number; frame: SeatFrame | null; n: number } | null>(null)
+  /** Live ink of the other players, by fighter id in my view. */
+  const inkBoardsRef = useRef<Record<string, InkBoard>>({})
+  /** My own drawing going out: which collector stroke is streaming, and its points so far (card space). */
+  const inkOutRef = useRef<{ sender: InkSender; stroke: number | null; pts: InkPoint[]; had: boolean; lastAt: number }>({ sender: newInkSender(), stroke: null, pts: [], had: false, lastAt: 0 })
+  /** Host: which seats want to see the others' ink (their 👀 switch). */
+  const wantsInkRef = useRef<Record<number, boolean>>({})
+  /** Finishing place of everyone knocked out (fighter id in my view). */
+  const placesRef = useRef<Record<string, number>>({})
+  const [strip, setStrip] = useState<StripEntry[]>([])
+  const stripKeyRef = useRef('')
+  const tagsUpdaterRef = useRef<((now: number) => void) | null>(null)
+  /** "Face the middle of the circle" card (party, before the fight). */
+  const [calibrating, setCalibrating] = useState(!!party)
+  const [myPlace, setMyPlace] = useState<number | null>(null)
+  /** Host: when each seat's link went 'lost' (forfeit after a grace period). */
+  const lostAtRef = useRef<Record<number, number>>({})
+  /** Host: seats already out because their phone left. */
+  const goneSeatsRef = useRef<Set<number>>(new Set())
+  /** ?net=local test hook: a fixed look yaw (deg, + = left) instead of the gyro. */
+  const debugYawRef = useRef<number | null>(null)
+  /** Who asked for a rematch (party: names). */
+  const [rematchNames, setRematchNames] = useState<string[]>([])
+  /** The other players' ids in my view (their world ids). */
+  const partyOthers = useMemo(() => (party ? party.start.players.map((_, k) => partyId(k)).filter((_, k) => k !== party.start.you) : []), [party])
 
   const [hud, setHud] = useState<Hud | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
@@ -839,7 +912,21 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     const practice = settings.mode === 'practice' && !net
     const spec = practice || net ? null : DIFFICULTIES[settings.mode as Difficulty]
     let state: GameState
-    if (net) {
+    if (net?.party) {
+      // Party: everyone builds the host's WORLD from the same start, then looks at it from their seat.
+      const ps = net.party.start
+      const world = createPartyGame({
+        seed: net.seed,
+        hazards: net.hazards,
+        gifts: ps.rules.gifts,
+        mode: ps.mode,
+        players: ps.players,
+        teams: ps.teams,
+        rules: net.role === 'host' ? { hazardPool: resolveHazardPool(null, settings.hazardsOff ?? []) } : undefined,
+      })
+      partyRef.current = { you: ps.you, hostTeam: ps.teams[0] ?? 0, frame: seatFrame(world, ps.you), n: ps.players.length }
+      state = toSeatView(world, ps.you)
+    } else if (net) {
       // Both phones build the same match from the host's point of view; the guest then turns it around.
       const host = net.role === 'host' ? net.me : net.rival
       const guest = net.role === 'host' ? net.rival : net.me
@@ -920,6 +1007,16 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     netInboxRef.current = []
     netOutEventsRef.current = []
     sentIntentRef.current = null
+    inkBoardsRef.current = {}
+    inkOutRef.current = { sender: newInkSender(), stroke: null, pts: [], had: false, lastAt: 0 }
+    placesRef.current = {}
+    lostAtRef.current = {}
+    goneSeatsRef.current = new Set()
+    stripKeyRef.current = ''
+    setStrip([])
+    setMyPlace(null)
+    setRematchNames([])
+    setCalibrating(!!net?.party)
     setRivalWantsRematch(false)
     setAskedRematch(false)
     reportRef.current = emptyReport()
@@ -982,6 +1079,11 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       if (!Object.keys(diff).length) return
       quickRef.current = next
       setQuick(next)
+      // 👀 Party: the host only forwards live ink to those who want it.
+      if (diff.inkLive !== undefined && net?.party) {
+        if (net.role === 'guest') net.link.send({ t: 'inkpref', on: next.inkLive })
+        if (!next.inkLive) inkBoardsRef.current = {}
+      }
       // Cỡ bàn tay shows at once, even while paused (the scene reads it every frame).
       rtRef.current.handScale = next.handScale
       rtRef.current.leftHanded = !!next.leftHanded
@@ -994,7 +1096,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         }
       }
     },
-    [onSettingsChange],
+    [onSettingsChange, net],
   )
   const [canVibrate] = useState(() => hapticsSupported())
 
@@ -1020,28 +1122,81 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   }, [])
 
   // ── multiplayer link ───────────────────────────────────────
+  /** Party: a player's display name by seat. */
+  const seatName = useCallback((seat: number | undefined) => (seat !== undefined && party ? party.start.players[seat]?.name : undefined) ?? 'Đối thủ', [party])
+  /** Live ink from `seat` arrived (fighter id in my view = its world id; never my own seat). */
+  const takeInk = useCallback((seat: number, raw: unknown) => {
+    const msg = decodeInk(raw)
+    const p = partyRef.current
+    if (!msg || !p || seat === p.you) return
+    const id = partyId(seat)
+    inkBoardsRef.current[id] = mergeInk(inkBoardsRef.current[id] ?? emptyInkBoard(), msg, performance.now())
+  }, [])
   useEffect(() => {
     if (!net) return
+    const offs: (() => void)[] = []
+    if (net.party && net.role === 'host') {
+      // Party host: one link per guest seat — everything is tagged with the sender's seat.
+      const pn = net.party
+      pn.links.forEach((l, seat) => {
+        if (!l) return
+        offs.push(
+          l.onMessage((m) => {
+            if (m.t === 'rematch') setRematchNames((list) => (list.includes(seatName(seat)) ? list : [...list, seatName(seat)]))
+            else if (m.t === 'emote') {
+              const em = EMOTES.find((x) => x.id === m.id)
+              if (!em) return
+              showEmote('rival', `${seatName(seat)}: ${em.emoji} ${em.text}`)
+              // Pass it on to everyone else, saying who sent it.
+              pn.links.forEach((o, k) => k !== seat && o?.send({ t: 'emote', id: m.id, from: seat }))
+            } else if (m.t === 'inkpref') wantsInkRef.current[seat] = m.on === true
+            else if (m.t === 'ink') {
+              const msg = decodeInk(m)
+              if (!msg) return
+              if (quickRef.current.inkLive) takeInk(seat, msg)
+              const fwd = forwardInk(msg, seat)
+              for (const k of inkRecipients(wantsInkRef.current, seat)) pn.links[k]?.send(fwd, { fast: true })
+            } else netInboxRef.current.push({ m, seat })
+          })
+        )
+        offs.push(
+          l.onStatus((st) => {
+            if (st === 'lost') {
+              lostAtRef.current[seat] ??= performance.now()
+              pushToast(`📡 ${seatName(seat)} mạng chập chờn…`, 'bad', `lost${seat}`)
+            } else if (st === 'open' || st === 'relay') delete lostAtRef.current[seat]
+            else if (st === 'closed') netInboxRef.current.push({ m: { t: 'leave' }, seat })
+          })
+        )
+      })
+      const offStatus = net.link.onStatus((st) => setNetStatus(st))
+      offs.push(offStatus)
+      setNetStatus(net.link.status)
+      return () => offs.forEach((o) => o())
+    }
     const offMsg = net.link.onMessage((m) => {
       if (m.t === 'rematch') setRivalWantsRematch(true)
       else if (m.t === 'leave') setNetStatus('closed')
       else if (m.t === 'emote') {
         // Ignore anything that isn't one of ours (old / odd clients).
         const em = EMOTES.find((x) => x.id === m.id)
-        if (em) showEmote('rival', `${em.emoji} ${em.text}`)
-      }
-      else netInboxRef.current.push(m)
+        if (em) showEmote('rival', net.party ? `${seatName(m.from ?? 0)}: ${em.emoji} ${em.text}` : `${em.emoji} ${em.text}`)
+      } else if (m.t === 'ink') {
+        if (net.party && quickRef.current.inkLive) takeInk(typeof m.from === 'number' ? m.from : 0, m)
+      } else netInboxRef.current.push({ m, seat: 0 })
     })
     const offStatus = net.link.onStatus((st) => {
       setNetStatus(st)
       if (st === 'lost') pushToast('📡 Mạng chập chờn — đang chờ đối thủ…', 'bad', 'netlost')
     })
     setNetStatus(net.link.status)
+    // Party guest: tell the host whether I want the others' live ink.
+    if (net.party) net.link.send({ t: 'inkpref', on: quickRef.current.inkLive })
     return () => {
       offMsg()
       offStatus()
     }
-  }, [net, pushToast, showEmote])
+  }, [net, pushToast, showEmote, seatName, takeInk])
 
   /** Guest: send something you did to the host (the host's game is the real one). */
   const sendAct = useCallback((action: NetAction) => {
@@ -1132,7 +1287,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     // rendered frame (in the tick), smoothed and independent of sensor rate.
     const g = gyroRef.current
     g.reset()
-    g.setParams(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? GYRO_LOOK_REDUCED_MOTION : GYRO_LOOK)
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    // Party: you turn to face whoever you attack, so the look range is much wider.
+    g.setParams(partyRef.current ? { ...(reduced ? GYRO_LOOK_REDUCED_MOTION : GYRO_LOOK_PARTY), yawLimitDeg: GYRO_LOOK_PARTY.yawLimitDeg } : reduced ? GYRO_LOOK_REDUCED_MOTION : GYRO_LOOK)
     const onOrient = (e: DeviceOrientationEvent) => {
       if (e.alpha === null || e.beta === null || e.gamma === null) return
       const first = !g.ready
@@ -1168,7 +1325,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       airRef.current = { pen: null, tip: null }
       if (!touchRef.current.down) touchRef.current = { ...touchRef.current, seen: false }
       window.clearTimeout(settle)
-      settle = window.setTimeout(() => gyroRef.current.recentre(), ROTATE_SETTLE_MS)
+      // Party: the centre is the circle's middle (calibrated) — turning the phone sideways mustn't move it.
+      if (!partyRef.current) settle = window.setTimeout(() => gyroRef.current.recentre(), ROTATE_SETTLE_MS)
     }
     const so = window.screen?.orientation
     so?.addEventListener?.('change', onTurn)
@@ -1209,7 +1367,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
 
   // ── engine events → sound, FX, text ────────────────────────
   const handleEvents = useCallback((events: GameEvent[], now: number) => {
-    if (net?.role === 'host') netOutEventsRef.current.push(...eventsForGuest(events))
+    if (net?.role === 'host') netOutEventsRef.current.push(...(net.party ? hostEventsToWorld(events, partyRef.current?.hostTeam ?? 0) : eventsForGuest(events)))
     reportEvents(reportRef.current, events, ME)
     if (drill) {
       const d = drillRef.current
@@ -1247,6 +1405,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       if (cue) buzzCue(cue)
       switch (e.type) {
         case 'fight-start':
+          // Party: the "face the middle" card steps aside a few seconds into the fight (🧭 redoes it).
+          if (partyRef.current) window.setTimeout(() => setCalibrating(false), 5000)
           matchLogRef.current.startedAt = rt.state.time
           window.setTimeout(() => say('start', 1, true), 700)
           sfx.countdown(true)
@@ -1685,7 +1845,17 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         case 'ko': {
           slowUntilRef.current = now + 700
           const f = getFighter(rt.state, e.fighterId)
-          if (f && e.fighterId === OPP) spawnBurst(rt, f.body, '#A78BFA', now, { count: 60, speed: 4, ring: true })
+          if (f && e.fighterId !== ME) spawnBurst(rt, f.body, '#A78BFA', now, { count: 60, speed: 4, ring: true })
+          break
+        }
+        case 'eliminated': {
+          // Party: someone is out — they keep their place; the match goes on until one side is left.
+          placesRef.current[e.fighterId] = e.place
+          const f = getFighter(rt.state, e.fighterId)
+          if (e.fighterId === ME) {
+            setMyPlace(e.place)
+            if (rt.state.phase !== 'over') setBanner({ emoji: '💀', text: `Bạn bị hạ — hạng ${e.place}. Xem tiếp nhé!`, key: now })
+          } else if (f && rt.state.phase !== 'over') pushToast(`💀 ${f.name} bị hạ — hạng ${e.place}`, 'info')
           break
         }
         case 'time-up':
@@ -1988,6 +2158,21 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     if (!net) return
     const rt = rtRef.current
     const link = net.link
+    if (net.party && net.role === 'host') {
+      // Party host: what happened + the WORLD, one broadcast for everyone (each phone turns it to its seat).
+      const pn = net.party
+      const hostTeam = partyRef.current?.hostTeam ?? 0
+      const out = netOutEventsRef.current.splice(0)
+      if (out.length) pn.broadcast({ t: 'wevents', events: out })
+      const live = pn.links.filter((l) => l && l.status !== 'closed')
+      const relay = live.some((l) => l?.status === 'relay')
+      const hz = snapshotHz(relay ? 'relay' : 'direct', Math.max(1, live.length))
+      if (now - lastSnapSentRef.current >= 1000 / hz) {
+        lastSnapSentRef.current = now
+        pn.broadcast({ t: 'world', state: hostViewToWorld(rt.state, hostTeam) }, { fast: true, key: 'world' })
+      }
+      return
+    }
     if (net.role === 'host') {
       const out = netOutEventsRef.current.splice(0)
       if (out.length) link.send({ t: 'events', events: out })
@@ -2004,6 +2189,59 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         link.send({ t: 'hand', pos: me.hand, vel: me.handVel }, { fast: true, key: 'hand' })
       }
     }
+  }
+
+  // ── party: stream my drawing to the others (realtime ink) ──
+  const emitInk = (msg: InkMessage) => {
+    if (!net?.party) return
+    if (net.role === 'guest') net.link.send(msg, { fast: true })
+    else {
+      const out = forwardInk(msg, 0)
+      for (const k of inkRecipients(wantsInkRef.current, 0)) net.party.links[k]?.send(out, { fast: true })
+    }
+  }
+  const streamInk = (now: number) => {
+    const io = inkOutRef.current
+    const pts = collectorRef.current.points
+    const cam = rtRef.current.cam
+    if (!pts.length) {
+      if (io.stroke !== null) {
+        // The drawing is finished: close its last stroke — the others see it fade out.
+        const r = inkChunk(io.sender, io.pts, now, 0, true)
+        io.sender = r.sender
+        if (r.msg) emitInk(r.msg)
+        io.stroke = null
+        io.pts = []
+      }
+      return
+    }
+    const last = pts[pts.length - 1]
+    if (io.stroke === null && io.had) {
+      // A new drawing: wipe the old one off the others' cards first.
+      const r = inkClear(io.sender)
+      io.sender = r.sender
+      emitInk(r.msg)
+    }
+    io.had = true
+    if (io.stroke !== null && last.stroke !== io.stroke) {
+      const r = inkChunk(io.sender, io.pts, now, 0, true)
+      io.sender = r.sender
+      if (r.msg) emitInk(r.msg)
+      io.pts = []
+    }
+    const every = inkFlushMs(net?.link.status === 'relay' ? 'relay' : 'direct')
+    if (io.stroke === last.stroke && now - io.sender.lastAt < every) return
+    // Card space: the screen's longer side is 1 (same for every phone shape); the receiver fits the shape to its card.
+    const S = Math.max(1, cam.width, cam.height)
+    const ox = (S - cam.width) / 2
+    const oy = (S - cam.height) / 2
+    let i = pts.length - 1
+    while (i > 0 && pts[i - 1].stroke === last.stroke) i--
+    io.stroke = last.stroke
+    io.pts = pts.slice(i).map((q): InkPoint => [(q.x + ox) / S, (q.y + oy) / S])
+    const r = inkChunk(io.sender, io.pts, now, every)
+    io.sender = r.sender
+    if (r.msg) emitInk(r.msg)
   }
 
   // ── the per-frame tick (called from the 3D scene) ──────────
@@ -2053,9 +2291,53 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     }
     const rt = rtRef.current
     // 0. Multiplayer: take in what the other phone sent.
-    if (net) {
+    if (net?.party) {
       const inbox = netInboxRef.current.splice(0)
-      for (const m of inbox) {
+      const p = partyRef.current
+      for (const { m, seat } of inbox) {
+        if (net.role === 'host') {
+          if (m.t === 'act') {
+            const ev = applyGuestAction(rt.state, seat, m.action)
+            if (ev.length) handleEvents(ev, now)
+          } else if (m.t === 'hand') applyGuestHand(rt.state, seat, m.pos, m.vel)
+          else if (m.t === 'leave' && !goneSeatsRef.current.has(seat)) {
+            // That phone left (or dropped for good): they're out where they stand; the match goes on.
+            goneSeatsRef.current.add(seat)
+            delete lostAtRef.current[seat]
+            const f = getFighter(rt.state, partyId(seat))
+            const ev = forfeit(rt.state, partyId(seat))
+            if (f && rt.state.phase !== 'over') pushToast(`🚪 ${f.name} đã rời trận`, 'info')
+            if (ev.length) handleEvents(ev, now)
+          }
+        } else if (m.t === 'world' && p) {
+          const view = toSeatView(m.state, p.you)
+          keepLocalHand(view, rt.state, ME)
+          keepLocalDodge(view, rt.state, ME)
+          rt.state = view
+        } else if (m.t === 'wevents' && p?.frame) {
+          const fr = p.frame
+          // Our own side-step already played (predicted) when we pressed the button.
+          const evs = m.events.filter((e) => e.type !== 'creature-fire').map((e) => eventToSeat(fr, e)).filter((e) => !(e.type === 'dodge' && e.fighterId === ME))
+          if (evs.length) handleEvents(evs, now)
+        }
+      }
+      // Host: a guest whose link stayed lost too long is out.
+      // The clock only runs once the fight is on: phones busy loading the camera / hand model during
+      // the countdown can miss a few heartbeats without being thrown out.
+      if (net.role === 'host') {
+        const counting = rt.state.phase === 'fight'
+        for (const [k, at] of Object.entries(lostAtRef.current)) {
+          if (!counting) lostAtRef.current[Number(k)] = now
+          else if (now - at > PARTY_DROP_GRACE_MS) {
+            // Hang up on a phone that went quiet (the link chip then only reflects those still here).
+            net.party.links[Number(k)]?.close()
+            netInboxRef.current.push({ m: { t: 'leave' }, seat: Number(k) })
+          }
+        }
+      }
+    } else if (net) {
+      const inbox = netInboxRef.current.splice(0)
+      for (const { m } of inbox) {
         if (net.role === 'host') {
           if (m.t === 'act') {
             const ev = applyNetAction(rt.state, OPP, mirrorAction(m.action))
@@ -2074,7 +2356,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     }
     const state = rt.state
     const me = getFighter(state, ME)
-    const opp = getFighter(state, OPP)
+    // Party views have no 'opp': whoever I'm attacking (or anyone else) stands in for it.
+    const opp = getFighter(state, OPP) ?? enemyOf(state, me ?? state.fighters[0]) ?? state.fighters.find((f) => f.id !== ME)
     if (!me || !opp) return
 
     // Optional gyro look-around — stabilised, advanced once per frame. Input
@@ -2083,6 +2366,15 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     if (look) {
       lookYawRef.current = (-look.yaw * Math.PI) / 180
       rt.cam = { ...rt.cam, pitch: DEFAULT_PITCH + (look.pitch * Math.PI) / 180 }
+    }
+    // Party: turning is how you aim. (?net=local tests can set the yaw directly.)
+    const turnAim = !!party && (!!look || debugYawRef.current !== null)
+    if (party && debugYawRef.current !== null) lookYawRef.current = (debugYawRef.current * Math.PI) / 180
+    else if (party && !look) {
+      // No gyro on this phone: the view turns towards whoever you picked (tap a name in the strip).
+      const tgt = enemyOf(state, me)
+      const want = tgt ? bearingOf(state, tgt.id) ?? 0 : lookYawRef.current
+      lookYawRef.current += (want - lookYawRef.current) * Math.min(1, dt / (rt.reducedMotion ? 450 : 220))
     }
     // Nghiêng & né: your eyes go where your body steps (still facing the arena's middle line, so the
     // rival stays in view), tilted with the lean (reduced motion: barely tilted, just the slide).
@@ -2093,7 +2385,13 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     if (rt.cam.pos.x !== camX || rt.cam.yaw !== camYaw || (rt.cam.roll ?? 0) !== camRoll) rt.cam = { ...rt.cam, pos: { ...rt.cam.pos, x: camX }, yaw: camYaw, roll: camRoll }
     const cam = rt.cam
     // Several opponents: turning the phone aims at whoever is nearest the middle of the view.
-    if (look && state.phase !== 'over') {
+    if (party) {
+      if (turnAim && state.phase !== 'over' && me.hp > 0 && now >= manualTargetUntilRef.current) {
+        const cur = enemyOf(state, me)?.id ?? null
+        const want = pickTargetByYaw(state, lookYawRef.current, cur)
+        if (want && want !== cur) chooseTarget(want)
+      }
+    } else if (look && state.phase !== 'over') {
       const want = aimTargetFor(state, me, { pos: cam.pos, yaw: cam.yaw }, { now, manualUntil: manualTargetUntilRef.current })
       if (want) chooseTarget(want)
     }
@@ -2295,7 +2593,18 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
 
       // 3. Gesture controller → actions (not while a drawing is in progress).
       const ctlWeapon = pen.down || c.hasInk ? null : currentWeapon()
-      lastFrame = controllerRef.current.update(sample, { cam, weapon: ctlWeapon, target: aimAt.body, gravity: rtRef.current.state.rules.gravity, gift: rtRef.current.state.gift?.pos ?? null })
+      const stNow = rtRef.current.state
+      const meNow = stNow.circle ? getFighter(stNow, ME) : undefined
+      lastFrame = controllerRef.current.update(sample, {
+        cam,
+        weapon: ctlWeapon,
+        target: aimAt.body,
+        gravity: stNow.rules.gravity,
+        gift: stNow.gift?.pos ?? null,
+        // Party circle: aim square to the line to the chosen opponent, slam lanes in the engine's frame.
+        aimNormal: meNow ? flatUnit(sub(aimAt.body, meNow.body)) : null,
+        laneAt: meNow ? (p) => slamLaneAt(rtRef.current.state, ME, p) : undefined,
+      })
       for (const a of lastFrame.actions) applyAction(a, now)
       last = { ...input, pen }
     }
@@ -2437,8 +2746,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       }
     }
 
-    // 6. Ink overlay.
+    // 6. Ink overlay (+ party: my drawing goes out live, the others' tags follow them).
     drawInk(now)
+    if (party && state.phase === 'fight' && me.hp > 0) streamInk(now)
+    tagsUpdaterRef.current?.(now)
 
     // 7. HUD at 10 Hz.
     if (now - lastHudRef.current > 100) {
@@ -2455,13 +2766,22 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         inkActiveRef.current = ink
         setInkActive(ink)
       }
-      const chips = targetChips(state, me)
+      if (party) {
+        const list = partyStrip(state, placesRef.current)
+        const k = stripKey(list)
+        if (k !== stripKeyRef.current) {
+          stripKeyRef.current = k
+          setStrip(list)
+        }
+        for (const id of Object.keys(inkBoardsRef.current)) inkBoardsRef.current[id] = pruneInk(inkBoardsRef.current[id], now)
+      }
+      const chips = party ? [] : targetChips(state, me)
       const chipsKey = chips.map((x) => `${x.id}:${x.selected ? 1 : 0}:${Math.round(x.hpShare * 20)}`).join('|')
       if (chipsKey !== targetsKeyRef.current) {
         targetsKeyRef.current = chipsKey
         setTargets(chips)
       }
-      const foe = getFighter(state, OPP)
+      const foe = getFighter(state, OPP) ?? enemyOf(state, me)
       if (state.phase === 'fight' && foe) sampleHp(reportRef.current, state.time - matchLogRef.current.startedAt, me.hp, foe.hp)
       if (musicRef.current?.playing && foe) musicRef.current.setIntensity(intensityFor(me.hp / me.maxHp, foe.hp / foe.maxHp))
       // Low HP: a soft heartbeat that quickens as you get closer to 0.
@@ -2699,7 +3019,85 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   }
   const recenter = () => gyroRef.current.recentre()
 
+  // ?net=local (same-browser test rooms only): a small hook so a test can turn the view and fire
+  // without a gyro or a hand in front of a camera. Never present in real rooms.
+  const debugRef = useRef({ chooseTarget, applyAction, sendAct })
+  debugRef.current = { chooseTarget, applyAction, sendAct }
+  useEffect(() => {
+    if (!party || new URLSearchParams(window.location.search).get('net') !== 'local') return
+    const w = window as Window & { __ddParty?: Record<string, unknown> }
+    w.__ddParty = {
+      setYaw: (deg: number | null) => {
+        debugYawRef.current = deg
+      },
+      calibrate: () => setCalibrating(false),
+      info: () => {
+        const st = rtRef.current.state
+        const me = getFighter(st, ME)
+        return {
+          phase: st.phase,
+          you: party.start.you,
+          target: me ? enemyOf(st, me)?.id ?? null : null,
+          yawDeg: Math.round((lookYawRef.current * 180) / Math.PI),
+          fighters: st.fighters.map((f) => ({ id: f.id, name: f.name, hp: Math.round(f.hp), team: f.team, alive: f.hp > 0, held: f.held?.weaponId ?? null })),
+          projectiles: st.projectiles.map((pr) => ({ owner: pr.ownerId, target: pr.targetId, weapon: pr.weaponId })),
+          winnerTeam: st.winnerTeam,
+          inkBoards: Object.fromEntries(Object.entries(inkBoardsRef.current).map(([k, b]) => [k, b.strokes.length])),
+        }
+      },
+      /**
+       * Draw (cast) a thrown card, then throw it at the current target once it is in the hand.
+       * The host (it runs the engine) deals itself a Dép Tổ Ong when no thrown card is ready.
+       */
+      fire: () => {
+        const st = rtRef.current.state
+        const me = getFighter(st, ME)
+        if (!me || st.phase !== 'fight' || me.hp <= 0) return null
+        const throwable = (id: string) => getWeapon(id).use === 'throw' && !!getWeapon(id).projectile
+        let i = me.cards.findIndex((c) => c.readyAt <= st.time && throwable(c.weaponId))
+        if (i < 0 && !isGuest) {
+          me.cards[0] = { weaponId: 'flip-flop', readyAt: 0 }
+          me.drawReadyAt = 0
+          i = 0
+        }
+        if (i < 0) return null
+        const w = getWeapon(me.cards[i].weaponId)
+        const d = debugRef.current
+        if (isGuest) d.sendAct({ a: 'cast', slot: i, quality: 0.9 })
+        else castSpell(st, ME, i, 0.9)
+        const t0 = performance.now()
+        const tryThrow = () => {
+          const s2 = rtRef.current.state
+          const m2 = getFighter(s2, ME)
+          const tg = m2 ? enemyOf(s2, m2) : undefined
+          const spec = w.projectile
+          if (!m2 || !tg || !spec) return
+          if (m2.held?.weaponId !== w.id) {
+            if (performance.now() - t0 < 4000) window.setTimeout(tryThrow, 120)
+            return
+          }
+          d.applyAction({ type: 'throw', velocity: aimVelocity(m2.hand, tg.body, spec.speed, spec.gravity * s2.rules.gravity), power: 1 }, performance.now())
+        }
+        window.setTimeout(tryThrow, 120)
+        return w.id
+      },
+      /** Push a fake stroke into the live-ink stream (as if drawing on screen). */
+      scribble: () => {
+        const c = collectorRef.current
+        const t = performance.now()
+        const cam = rtRef.current.cam
+        c.penDown(cam.width * 0.3, cam.height * 0.4, t)
+        for (let k = 1; k <= 24; k++) c.penMove(cam.width * (0.3 + 0.4 * (k / 24)), cam.height * (0.4 + 0.15 * Math.sin((k / 24) * Math.PI * 2)), t + k * 10)
+        return c.points.length
+      },
+    }
+    return () => {
+      delete w.__ddParty
+    }
+  }, [party, isGuest])
+
   const meStats = getFighter(rtRef.current.state, ME)?.stats
+  const partyRows = party && result ? partyResults(rtRef.current.state) : []
   const isPractice = settings.mode === 'practice'
   const usingCamera = settings.useHand && !!stream && handStatus !== 'error'
   /** ⏸ menu: reopen the camera with the other lens; the hand AI keeps running. */
@@ -2846,6 +3244,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         ))}
       </div>
 
+      {party && <PartyTags rt={rtRef} ids={partyOthers} teams={party.start.mode === 'teams'} boards={inkBoardsRef} inkOn={quick.inkLive} updater={tagsUpdaterRef} />}
       {hud && (
         <>
           {/* ── Top HUD ── */}
@@ -2961,7 +3360,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               )}
               {settings.useGyro && gyroActive && (
                 <button onClick={recenter} onPointerDown={(e) => e.stopPropagation()} className={`pointer-events-auto ${HUD_CHIP} ${HUD_CHIP_NEUTRAL} ${TAP_PAD} ${FOCUS_RING}`}>
-                  🧭 Nhìn thẳng lại
+                  {party ? '🧭 Hiệu chỉnh' : '🧭 Nhìn thẳng lại'}
                 </button>
               )}
               {settings.useGyro && !gyroActive && (
@@ -2974,7 +3373,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             </div>
 
             {/* Several opponents: who you're attacking (tap to switch; with the gyro on, turning the phone switches too). */}
-            {targets.length > 1 && !result && (
+            {party && !result && <PartyStrip entries={strip} teams={party.start.mode === 'teams'} onPick={pickTargetChip} />}
+            {!party && targets.length > 1 && !result && (
               <div className="mt-1.5 flex flex-wrap items-center gap-1.5" data-target-chips>
                 <span className="text-[11px] font-semibold text-white/80 [text-shadow:0_1px_3px_rgba(0,0,0,0.9)]">{targetHint(settings.useGyro && gyroActive)}</span>
                 {targets.map((tg) => (
@@ -3001,6 +3401,18 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             {/* ── Below the bars: one column, so the tutorial card, banners and quips stack instead of overlapping
                  whatever the chip row above happens to hold (it can wrap to two lines on narrow phones). ── */}
             <div className="relative mt-2 flex flex-col items-center gap-2">
+              {party && calibrating && !result && myPlace === null && (
+                <CalibrateCard
+                  gyro={settings.useGyro && gyroActive}
+                  n={party.start.players.length}
+                  onDone={() => {
+                    recenter()
+                    lookYawRef.current = 0
+                    setCalibrating(false)
+                  }}
+                />
+              )}
+              {party && myPlace !== null && !result && <SpectateBar place={myPlace} onLeave={leave} />}
               {tutorial && !result && (() => {
                 const st = TUTORIAL_STEP_BY_ID[tutStep]
                 const n = stepIndex(tutStep)
@@ -3466,8 +3878,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 p-5 backdrop-blur-sm" onPointerDown={(e) => e.stopPropagation()}>
           <div className="w-full max-w-sm animate-pop-in rounded-3xl border border-border bg-[#0F0F1A]/95 p-6 text-center">
             <div className="text-5xl">🔌</div>
-            <h2 className="mt-2 font-display text-xl font-bold">Đối thủ đã rời phòng</h2>
-            <p className="mt-1 text-sm text-white/60">Kết nối giữa hai máy đã ngắt.</p>
+            <h2 className="mt-2 font-display text-xl font-bold">{party ? (isGuest ? 'Chủ phòng đã rời — trận kết thúc' : 'Mọi người đã rời phòng') : 'Đối thủ đã rời phòng'}</h2>
+            <p className="mt-1 text-sm text-white/60">{party && isGuest ? 'Chủ phòng thoát hoặc mất mạng nên trận dừng cho cả phòng.' : 'Kết nối giữa hai máy đã ngắt.'}</p>
             <button onClick={onExit} className={`mt-4 min-h-12 w-full rounded-xl bg-accent text-sm font-bold ${FOCUS_RING}`}>Về sảnh</button>
           </div>
         </div>
@@ -3531,6 +3943,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               }}
               fullscreen={{ supported: fsSupported, active: fsActive, toggle: toggleFullscreen }}
               lens={usingCamera && onSwitchLens ? { value: lensNow, busy: lensBusy, note: lensNote, change: switchLens } : null}
+              online={!!party}
             />
             </div>
             <button
@@ -3610,7 +4023,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             ) : (
               <>
             {(() => {
-              const head = resultHeadline(result, { oppName: hud?.opp.name ?? 'Đối thủ', online: !!net, practice: isPractice })
+              const base = resultHeadline(result, { oppName: hud?.opp.name ?? 'Đối thủ', online: !!net, practice: isPractice })
+              const ph = party ? partyHeadline(party.start.mode, rtRef.current.state.winnerTeam, getFighter(rtRef.current.state, ME)?.team ?? 0, partyRows.find((r) => r.you)?.place ?? null) : null
+              const head = ph ? { ...base, title: ph.title, line: ph.sub } : base
               return (
                 <>
                   <div
@@ -3633,11 +4048,12 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 </>
               )
             })()}
+            {party && <PartyResultsTable rows={partyRows} teams={party.start.mode === 'teams'} />}
             <div className="mt-2 flex flex-wrap justify-center gap-1.5 text-[11px]">
               <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-white/80">
                 ⏱️ <span className="font-mono">{formatMatchClock(matchMs)}</span>
               </span>
-              {hud && (
+              {hud && !party && (
                 <span className="rounded-full border border-white/10 bg-white/5 px-2.5 py-1 text-white/80">
                   ❤️ còn <span className="font-mono">{Math.ceil(result === 'lose' ? hud.opp.hp : hud.me.hp)}</span>
                   {result === 'lose' ? ` (${hud.opp.name})` : result === 'draw' ? (
@@ -3751,6 +4167,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             </div>
             )}
             {!tutorial && !drill && <ShareResultButton getData={shareData} className="mt-2 [@media(max-height:500px)]:mt-0 [@media(max-height:500px)]:h-full" />}
+            {isHost && party && rematchNames.length > 0 && <p className="mt-2 text-xs text-accent-soft [@media(max-height:500px)]:col-span-full [@media(max-height:500px)]:mt-0" role="status">🔁 {rematchNames.join(', ')} muốn đấu lại!</p>}
             {isHost && rivalWantsRematch && <p className="mt-2 text-xs text-accent-soft [@media(max-height:500px)]:col-span-full [@media(max-height:500px)]:mt-0" role="status">🔁 {hud?.opp.name} muốn đấu lại!</p>}
             {net && netStatus === 'closed' && <p className="mt-2 text-xs text-white/70 [@media(max-height:500px)]:col-span-full [@media(max-height:500px)]:mt-0">Đối thủ đã rời phòng.</p>}
           </div>

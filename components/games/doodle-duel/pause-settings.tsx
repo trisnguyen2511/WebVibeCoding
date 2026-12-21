@@ -6,6 +6,9 @@
 import { HAND_SCALE_MAX, HAND_SCALE_MIN, HAND_SCALE_STEP, handScaleLabel, parseHandScale } from '@/lib/games/doodle-duel/hand-size'
 import { QuickSettings, SENSITIVITY_OPTIONS, percentLabel } from '@/lib/games/doodle-duel/quick-settings'
 
+/** Shared with the lobby settings card. */
+export const INK_LIVE_LABEL = '👀 Xem đối thủ vẽ (realtime)'
+
 const FOCUS_RING = 'outline-none focus-visible:ring-2 focus-visible:ring-accent-soft focus-visible:ring-offset-2 focus-visible:ring-offset-[#0F0F1A]'
 
 interface Props {
@@ -19,6 +22,8 @@ interface Props {
   fullscreen: { supported: boolean; active: boolean; toggle: () => void }
   /** Camera lens (shown while the hand comes from the camera): switch 1x ↔ 0.5x mid-match. */
   lens?: { value: 'normal' | 'ultra'; busy: boolean; note?: string | null; change: (lens: 'normal' | 'ultra') => void } | null
+  /** Online match: show the "👀 Xem đối thủ vẽ (realtime)" switch. */
+  online?: boolean
 }
 
 const LENS_OPTIONS = [
@@ -46,7 +51,7 @@ function Switch({ on, onChange, label, hint }: { on: boolean; onChange: (v: bool
   )
 }
 
-export function PauseSettings({ value, onChange, cameraMode, canVibrate, onPreview, fullscreen, lens = null }: Props) {
+export function PauseSettings({ value, onChange, cameraMode, canVibrate, onPreview, fullscreen, lens = null, online = false }: Props) {
   const vol = value.sound ? percentLabel(value.sfxVolume) : 'tắt'
   return (
     <section aria-labelledby="dd-quick-title" className="mt-4 rounded-2xl border border-border bg-black/25 px-3 pb-2 pt-3 [@media(max-height:500px)]:mt-0">
@@ -90,6 +95,14 @@ export function PauseSettings({ value, onChange, cameraMode, canVibrate, onPrevi
       </div>
 
       <div className="mt-1 divide-y divide-white/5">
+        {online && (
+          <Switch
+            on={value.inkLive}
+            onChange={(v) => onChange({ inkLive: v })}
+            label={INK_LIVE_LABEL}
+            hint={value.inkLive ? 'Thấy từng nét đối thủ đang vẽ, ngay trên đầu họ' : 'Chỉ báo “đang vẽ…” như cũ'}
+          />
+        )}
         <Switch on={value.sound && value.music} onChange={(v) => onChange({ music: v })} label="🎵 Nhạc nền" />
         <Switch
           on={value.haptics && canVibrate}

@@ -11,7 +11,7 @@ import type { ArenaId } from '@/lib/games/doodle-duel/arenas'
 import { predictCrossing } from '@/lib/games/doodle-duel/bot'
 import { worldToScreen } from '@/lib/games/doodle-duel/camera-model'
 import { DUEL_CONFIG } from '@/lib/games/doodle-duel/config'
-import { activeShield, enemyOf, getFighter } from '@/lib/games/doodle-duel/engine'
+import { activeShield, enemyOf, getFighter, predictCrossingAt, shieldPlaneFor } from '@/lib/games/doodle-duel/engine'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
 import { Vec3 } from '@/lib/games/doodle-duel/vec'
 import { WEB_STRAND, strandOpacity, strandPoints } from '@/lib/games/doodle-duel/web-shooter-fx'
@@ -325,6 +325,20 @@ function IncomingMarkers({ rt }: { rt: React.MutableRefObject<Runtime> }) {
       const planeZ = me.body.z - DUEL_CONFIG.shield.holdDistance
       for (const p of state.projectiles) {
         if (p.targetId !== PLAYER_ID || n >= MAX) continue
+        if (state.circle) {
+          // Party circle: a shot can come from any seat — cross the plane square to its line.
+          const plane = shieldPlaneFor(state, p)
+          const hit = plane ? predictCrossingAt(p, plane.point, plane.normal) : null
+          if (!plane || !hit || hit.t > 1.8) continue
+          const ring = rings.current[n++]
+          if (!ring) continue
+          ring.visible = true
+          ring.position.set(hit.pos.x, p.kind === 'ground' ? me.body.y - 0.42 : hit.pos.y, hit.pos.z)
+          ring.rotation.set(0, Math.atan2(plane.normal.x, plane.normal.z), 0)
+          const s = 0.1 + hit.t * 0.25
+          ring.scale.setScalar(s * (rt.current.reducedMotion ? 1 : 1 + Math.sin(clock.elapsedTime * 20) * 0.08))
+          continue
+        }
         const cross = predictCrossing(p, planeZ)
         if (!cross || cross.t > 1.8) continue
         const ring = rings.current[n++]
@@ -332,6 +346,7 @@ function IncomingMarkers({ rt }: { rt: React.MutableRefObject<Runtime> }) {
         ring.visible = true
         const y = p.kind === 'ground' ? me.body.y - 0.42 : cross.y
         ring.position.set(cross.x, y, planeZ)
+        ring.rotation.set(0, 0, 0)
         const s = 0.1 + cross.t * 0.25
         ring.scale.setScalar(s * (rt.current.reducedMotion ? 1 : 1 + Math.sin(clock.elapsedTime * 20) * 0.08))
       }

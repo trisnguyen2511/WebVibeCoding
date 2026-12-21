@@ -9,7 +9,7 @@ describe('doodle-duel quick settings (⏸ menu)', () => {
 
   it('fills defaults for old saves (Rung on, volume full, right hand)', () => {
     const q = quickFrom({ sound: true, music: true, sensitivity: 'low' })
-    expect(q).toEqual({ sound: true, sfxVolume: 1, music: true, sensitivity: 'low', leftHanded: false, haptics: true, handScale: 0.8 })
+    expect(q).toEqual({ sound: true, sfxVolume: 1, music: true, sensitivity: 'low', leftHanded: false, haptics: true, handScale: 0.8, inkLive: true })
     expect(quickFrom({ sound: true, music: true, sensitivity: 'low', haptics: false }).haptics).toBe(false)
   })
 

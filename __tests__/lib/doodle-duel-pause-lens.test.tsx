@@ -5,7 +5,7 @@ import { fireEvent, render, screen } from '@testing-library/react'
 import { PauseSettings } from '@/components/games/doodle-duel/pause-settings'
 import { QuickSettings } from '@/lib/games/doodle-duel/quick-settings'
 
-const quick: QuickSettings = { sound: true, music: true, sfxVolume: 1, haptics: true, sensitivity: 'mid', leftHanded: false, handScale: 0.8 }
+const quick: QuickSettings = { sound: true, music: true, sfxVolume: 1, haptics: true, sensitivity: 'mid', leftHanded: false, handScale: 0.8, inkLive: true }
 
 function renderPause(lens: Parameters<typeof PauseSettings>[0]['lens'], cameraMode = true) {
   return render(

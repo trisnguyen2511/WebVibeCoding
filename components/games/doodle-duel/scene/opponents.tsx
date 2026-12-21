@@ -8,15 +8,27 @@ import * as THREE from 'three'
 import type { ArenaId } from '@/lib/games/doodle-duel/arenas'
 import { enemyOf, getFighter, opponentsOf } from '@/lib/games/doodle-duel/engine'
 import { Opponent } from './opponent'
-import { OPPONENT_ID, PLAYER_ID, Runtime } from './runtime'
+import { OPPONENT_ID, OpponentLook, PLAYER_ID, Runtime } from './runtime'
 
 type RtRef = React.MutableRefObject<Runtime>
 
-/** Ids of everyone not on the player's team (dead ones too: they topple over in place). */
+/**
+ * Ids of everyone drawn as a mascot: not on the player's team (dead ones too: they topple over
+ * in place) — and in the party circle every other seat, teammates included (they stand there).
+ */
 function foeIds(rt: Runtime): string[] {
   const me = getFighter(rt.state, PLAYER_ID)
-  const ids = rt.state.fighters.filter((f) => f.id !== PLAYER_ID && (!me || f.team !== me.team)).map((f) => f.id)
+  const circle = !!rt.state.circle
+  const ids = rt.state.fighters.filter((f) => f.id !== PLAYER_ID && (circle || !me || f.team !== me.team)).map((f) => f.id)
   return ids.length ? ids : [OPPONENT_ID]
+}
+
+/** Party: one mage look per seat so friends are told apart at a glance (names float above too). */
+const PARTY_LOOKS: OpponentLook[] = ['rival', 'skull', 'robot', 'alchemist', 'snowqueen', 'sloth']
+
+function partyLook(id: string): OpponentLook {
+  const n = Number(id.replace(/^p/, ''))
+  return PARTY_LOOKS[(Number.isFinite(n) ? n : 0) % PARTY_LOOKS.length]
 }
 
 export function Opponents({ rt, arena }: { rt: RtRef; arena?: ArenaId }) {
@@ -32,9 +44,14 @@ export function Opponents({ rt, arena }: { rt: RtRef; arena?: ArenaId }) {
   })
   return (
     <>
-      {ids.map((id) => (
-        <Opponent key={id} rt={rt} arena={arena} fighterId={id} />
-      ))}
+      {ids.map((id) => {
+        const st = rt.current.state
+        if (!st.circle) return <Opponent key={id} rt={rt} arena={arena} fighterId={id} />
+        const me = getFighter(st, PLAYER_ID)
+        const f = getFighter(st, id)
+        const ally = !!me && !!f && f.team === me.team
+        return <Opponent key={id} rt={rt} arena={arena} fighterId={id} look={partyLook(id)} ring={ally ? 'ally' : 'foe'} />
+      })}
       <TargetMarker rt={rt} />
     </>
   )

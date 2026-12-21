@@ -77,6 +77,13 @@ export const GYRO_LOOK_REDUCED_MOTION: LookFilterParams = {
   softKneeDeg: 18,
 }
 
+/**
+ * Party (players standing in a circle): you turn the phone to face whoever you attack —
+ * up to ±60° for a neighbour in a 6-player circle, and a bit beyond to look past them —
+ * so the look range is much wider. Steadiness is the same as GYRO_LOOK.
+ */
+export const GYRO_LOOK_PARTY: LookFilterParams = { ...GYRO_LOOK, yawLimitDeg: 110, softKneeDeg: 16 }
+
 interface Angles2 {
   /** Unwrapped heading (deg) — continuous across the ±180° seam. */
   yaw: number

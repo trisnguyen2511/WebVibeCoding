@@ -111,6 +111,30 @@ Pure layer only (`engine.ts`, `party.ts`, `ink.ts`, `netcode.ts`); room UI, tran
   ≤ 24 points quantised 0..1000 in card space; flushed every 66 ms direct / 250 ms relay; host forwards with `from`.
   `inkChunk` / `inkClear` (sender), `decodeInk` / `mergeInk` / `inkPolylines` / `pruneInk` (receiver, lost chunk = gap, fades 2.5 s).
 
+## Party (2–6 players) — room, transport, battle, phase 2
+- **Transport** (`lib/games/p2p.ts`) — star topology: the host opens `openHub(signal, { maxPeers: 5 })`, one signalling channel
+  per room, every message tagged `from`/`to`; each guest is an ordinary `openLink` (1:1 legacy path untouched). Relay mode
+  packs every guest's messages into **one** broadcast per flush (`packRelay`: one guest → the classic `{ to, batch }` older
+  builds read; several → `{ to: '*', multi, all }`, `unpackRelay`). `groupLink` = all guests as one link (status, emotes, leave).
+- **Room** (`party-room.ts` pure reducers + `components/.../party-room.tsx`) — host: code + QR, ≤ 6 seats with avatar / name /
+  glove / ready / camera, kick (tap twice), **Mỗi người một phe / 2 đội** (tap a name to switch team, counts shown), circle
+  diagram + "bên trái bạn là X, bên phải là Y" (2 players: đứng đối diện). Start when ≥ 2, everyone ready, every camera
+  opened, both teams filled (`roomStartCheck`, Vietnamese reasons). AR is mandatory: ready opens the camera and asks for the
+  motion sensor; a failed camera = not ready. Late joiners are refused while a match runs; rematch keeps room and seats.
+  Guests see the same room read-only with their own seat highlighted. An older build joining = classic 1v1 (legacy mirror).
+- **Battle** — the host runs the engine on its own seat-0 view (`hostViewToWorld`, `hostEventsToWorld`, `applyGuestAction`)
+  and broadcasts the WORLD at `snapshotHz`; each guest renders `toSeatView(world, mySeat)`. Every other seat stands on the
+  circle facing the middle (one mage look per seat, ring at the feet: blue teammate / red opponent), name + HP tag above,
+  edge arrows when off screen. Calibrate card first ("Nhìn vào giữa vòng tròn…"); the gyro (yaw ±110°) picks the target
+  (`pickTargetByYaw`), tap a chip in the top strip to pick by hand. Incoming rings use each shot's own shield plane; aim and
+  slam lanes are square to the chosen opponent (`pointOnAimPlane`, `slamLaneAt`). A phone gone > 8 s is out (`forfeit`).
+  Eliminated players spectate; results list places (teams: team result).
+- **Realtime ink** — "👀 Xem đối thủ vẽ (realtime)" in the room and the ⏸ menu (persisted, default on, each player alone);
+  off = only the "đang vẽ…" telegraph. Strokes stream at `inkFlushMs`, the host forwards to those who want them, the card
+  floats over the drawer's tag and fades.
+- **Test hook** — only with `?net=local`: `window.__ddParty` (`setYaw`, `fire`, `scribble`, `info`, `calibrate`);
+  `?net=local&legacy=1` shows the previous build's 1v1 room to test old ↔ new phones.
+
 ## Balance pass (Dec 2026)
 - `__tests__/lib/doodle-duel-balance.test.ts`: sim vs a "human proxy" (bot brain on the player's side, Thường-like pace, cannot strafe, no dodge) + vs idle + bot vs bot + bosses. `DUEL_SIM_SEEDS=100 DUEL_SIM_REPORT=1` prints the tables.
 - Before → after (100 seeds, human win %): Dễ 91 → 89, Thường 60 → 63, Khó 12 → 30, Ác Mộng 0 → 1. Changes: Khó think 1.7–2.6 → 2.1–3.0 s, misdraw 0.07 → 0.1, strafe 1.6 → 1.3, HP 115 → 105; Ác Mộng think 1.0–1.6 → 1.4–2.1 s, strafe 2.2 → 1.8, HP 135 → 125; Dễ HP 90 → 100 (longer matches); Bom Mắm Tôm 8 → 11 dmg (was 0.40× attack median).

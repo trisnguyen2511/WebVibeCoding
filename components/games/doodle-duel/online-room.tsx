@@ -59,13 +59,13 @@ export interface OnlineRoom {
   rivalCam: boolean | null
 }
 
-const isLocalNet = () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('net') === 'local'
+export const isLocalNet = () => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('net') === 'local'
 
 /** A signal channel that never connects (used when the real one can't even be created). */
 const DEAD_SIGNAL: SignalChannel = { send: () => undefined, on: () => undefined, ready: () => new Promise<void>(() => undefined), close: () => undefined }
 
 /** Wrap the room's signal channel so the screen can tell "server unreachable" from "nobody's there". */
-function makeSignal(code: string, watch: { ready: () => void; failed: () => void; heard: () => void }): SignalChannel {
+export function makeSignal(code: string, watch: { ready: () => void; failed: () => void; heard: () => void }): SignalChannel {
   let inner: SignalChannel
   try {
     inner = isLocalNet() ? localSignal(code) : supabaseSignal(code)
@@ -237,7 +237,7 @@ export function useOnlineRoom(me: PlayerCard, onStart: (seed: number, hazards: b
 
 // ── small helpers ─────────────────────────────────────────────
 
-async function copyText(text: string): Promise<boolean> {
+export async function copyText(text: string): Promise<boolean> {
   try {
     if (navigator.clipboard?.writeText) {
       await navigator.clipboard.writeText(text)

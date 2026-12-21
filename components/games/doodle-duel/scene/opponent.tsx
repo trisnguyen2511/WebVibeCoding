@@ -10,7 +10,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { readabilityFor } from '@/lib/games/doodle-duel/arena-readability'
 import type { ArenaId } from '@/lib/games/doodle-duel/arenas'
-import { dodgeLean, getFighter } from '@/lib/games/doodle-duel/engine'
+import { dodgeLean, facingOf, getFighter } from '@/lib/games/doodle-duel/engine'
 import { opponentLeanZ } from '@/lib/games/doodle-duel/dodge-ui'
 import { GLYPHS } from '@/lib/games/doodle-duel/glyphs'
 import { holdFor } from '@/lib/games/doodle-duel/grip'
@@ -677,8 +677,27 @@ function AirGlyph({ glyph, color, progressRef }: { glyph: keyof typeof GLYPHS; c
   )
 }
 
-/** One opponent. `fighterId` picks which (several opponents = one of these each). */
-export function Opponent({ rt, arena = 'rooftop', fighterId = OPPONENT_ID }: { rt: React.MutableRefObject<Runtime>; arena?: ArenaId; fighterId?: string }) {
+/** Party ring colours: a teammate (2-team rooms) and everyone else in the circle. */
+const ALLY_RING = new THREE.Color(0.35, 1.6, 3)
+const FOE_RING = new THREE.Color(3, 0.55, 0.3)
+
+/**
+ * One opponent. `fighterId` picks which (several opponents = one of these each).
+ * `ring` (party only): a coloured ring at its feet — 'ally' for a teammate, 'foe' otherwise.
+ */
+export function Opponent({
+  rt,
+  arena = 'rooftop',
+  fighterId = OPPONENT_ID,
+  look: lookProp,
+  ring: ringKind,
+}: {
+  rt: React.MutableRefObject<Runtime>
+  arena?: ArenaId
+  fighterId?: string
+  look?: OpponentLook
+  ring?: 'ally' | 'foe'
+}) {
   const body = useRef<THREE.Group>(null)
   const handR = useRef<THREE.Group>(null)
   const handL = useRef<THREE.Group>(null)
@@ -694,8 +713,9 @@ export function Opponent({ rt, arena = 'rooftop', fighterId = OPPONENT_ID }: { r
   const progressRef = useRef(0)
   const [held, setHeld] = useState<string | null>(null)
   const [intent, setIntent] = useState<string | null>(null)
-  const spec = LOOKS[rt.current.look]
-  const look = rt.current.look
+  const look = lookProp ?? rt.current.look
+  const spec = LOOKS[look]
+  const teamRing = useRef<THREE.Mesh>(null)
   const isBoss = BOSS_LOOKS.includes(look)
   const aura = useRef<THREE.Mesh>(null)
   const auraMat = useRef<THREE.MeshBasicMaterial>(null)
@@ -733,8 +753,20 @@ export function Opponent({ rt, arena = 'rooftop', fighterId = OPPONENT_ID }: { r
       shadow.current.scale.setScalar((isBoss ? 1.25 : 1.05) * (1 - bob * 0.6))
       ;(shadow.current.material as THREE.MeshBasicMaterial).opacity = alive ? read.shadowOpacity * (1 - bob * 1.5) : read.shadowOpacity * 0.5
     }
+    // Facing: the duel's (0,0,1) gives yaw 0; in the party circle each seat faces the centre.
+    const F = facingOf(f)
+    const yaw = Math.atan2(F.x, F.z)
+    const cy = Math.cos(yaw)
+    const sy = Math.sin(yaw)
+    if (teamRing.current) {
+      teamRing.current.position.set(f.body.x, 0.04, f.body.z)
+      teamRing.current.visible = alive
+    }
     if (body.current) {
       body.current.position.set(f.body.x, bob, f.body.z)
+      // Yaw first (world), then lean/topple in the body's own frame.
+      body.current.rotation.order = 'YXZ'
+      body.current.rotation.y = yaw
       // KO: topple over. Winding up an attack: lean back into it.
       const lean = wind && wind.tone === 'attack' ? -0.14 * pull : 0
       const targetRot = alive ? Math.sin(t * 1.3) * 0.04 + lean : -1.35
@@ -763,7 +795,8 @@ export function Opponent({ rt, arena = 'rooftop', fighterId = OPPONENT_ID }: { r
           const side = Math.sign(f.hand.x - f.body.x) || 1
           handGoal.x += side * pose.x * pull
           handGoal.y += pose.y * pull
-          handGoal.z -= f.forwardZ * pose.back * pull
+          handGoal.x -= F.x * pose.back * pull
+          handGoal.z -= F.z * pose.back * pull
         }
         handR.current.position.lerp(handGoal, 0.6)
       }
@@ -784,9 +817,14 @@ export function Opponent({ rt, arena = 'rooftop', fighterId = OPPONENT_ID }: { r
       }
     }
     if (handL.current) {
-      handL.current.position.set(f.body.x - 0.5, f.body.y - 0.1 + Math.sin(t * 2.6) * 0.07 + bob, f.body.z + 0.35)
+      // Offset (-0.5, 0.35) in the body's frame, turned by its yaw.
+      handL.current.position.set(f.body.x - 0.5 * cy + 0.35 * sy, f.body.y - 0.1 + Math.sin(t * 2.6) * 0.07 + bob, f.body.z + 0.5 * sy + 0.35 * cy)
     }
-    if (glyphGroup.current) glyphGroup.current.position.set(f.body.x, 2.75 + bob, f.body.z + 0.4)
+    if (glyphGroup.current) {
+      glyphGroup.current.position.set(f.body.x + 0.4 * sy, 2.75 + bob, f.body.z + 0.4 * cy)
+      // Circle: turn the glyph to face you so it reads from any seat (duel: it already does).
+      if (state.circle) glyphGroup.current.rotation.y = Math.atan2(-glyphGroup.current.position.x, -glyphGroup.current.position.z)
+    }
     if (aura.current && auraMat.current) {
       // Đấu Trùm: a fiery ring that grows with every phase.
       const phase = state.boss?.phase ?? 0
@@ -813,6 +851,12 @@ export function Opponent({ rt, arena = 'rooftop', fighterId = OPPONENT_ID }: { r
         <planeGeometry args={[2.5, 2.5]} />
         <meshBasicMaterial map={dotTex} color="#000000" transparent opacity={read.shadowOpacity} depthWrite={false} toneMapped={false} />
       </mesh>
+      {ringKind && (
+        <mesh ref={teamRing} rotation={[-Math.PI / 2, 0, 0]}>
+          <ringGeometry args={[0.62, 0.74, 40]} />
+          <meshBasicMaterial color={ringKind === 'ally' ? ALLY_RING : FOE_RING} transparent opacity={0.75} toneMapped={false} depthWrite={false} side={THREE.DoubleSide} />
+        </mesh>
+      )}
       <mesh ref={aura} rotation={[-Math.PI / 2, 0, 0]} visible={false}>
         <ringGeometry args={[0.75, 0.95, 40]} />
         <meshBasicMaterial ref={auraMat} transparent opacity={0.7} toneMapped={false} depthWrite={false} side={THREE.DoubleSide} />

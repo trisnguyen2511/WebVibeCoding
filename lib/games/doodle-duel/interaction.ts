@@ -10,7 +10,7 @@
 import { CameraModel, gestureSpan, metresPerPixel, screenRay, screenToWorld, worldToScreen } from './camera-model'
 import { DUEL_CONFIG } from './config'
 import { aimVelocity } from './engine'
-import { Vec3, add, scale, sub, v3 } from './vec'
+import { Vec3, add, dot, scale, sub, v3 } from './vec'
 import { Weapon } from './weapons'
 
 const C = DUEL_CONFIG
@@ -77,6 +77,30 @@ export interface ControllerContext {
   gravity?: number
   /** 🎁 A gift floating mid-field (world), if any: a throw flicked at it goes for it. */
   gift?: Vec3 | null
+  /**
+   * Party circle: horizontal unit vector from you towards the target (the aim plane through the
+   * target is square to it, misses spread along its right). Missing = the duel's (0, 0, -1).
+   */
+  aimNormal?: Vec3 | null
+  /** Party circle: a slam's sideways lane (m) for a world point (engine `slamLaneAt`). Default `point.x`. */
+  laneAt?: (point: Vec3) => number
+}
+
+/** Your right, for an aim normal (duel: +x). */
+export function aimRight(normal: Vec3 | null | undefined): Vec3 {
+  return normal ? v3(-normal.z, 0, normal.x) : v3(1, 0, 0)
+}
+
+/**
+ * Where the ray through screen (x, y) meets the plane through `target` square to `normal`
+ * (none: the duel's depth plane `z = target.z`, as `pointAtTargetDepth`).
+ */
+export function pointOnAimPlane(cam: CameraModel, x: number, y: number, target: Vec3, normal?: Vec3 | null): Vec3 {
+  if (!normal) return pointAtTargetDepth(cam, x, y, target.z)
+  const ray = screenRay(cam, x, y)
+  const along = dot(ray, normal)
+  const s = Math.max(1, dot(sub(target, cam.pos), normal) / (Math.abs(along) < 1e-6 ? 1e-6 : along))
+  return add(cam.pos, scale(ray, s))
 }
 
 interface Hist {
@@ -221,7 +245,7 @@ export class HandController {
       // Power from the real hand speed: an open-hand (camera) swing has to be faster to
       // count at all, but once it does it hits as hard as the same swing with a fist.
       const power = peak.raw / C.throw.idealFlickSpeed
-      let aimPoint = add(target, v3(missM, (Math.max(0.6, Math.min(1.5, power)) - 1) * C.throw.powerVerticalError, 0))
+      let aimPoint = add(add(target, scale(aimRight(ctx.aimNormal), missM)), v3(0, (Math.max(0.6, Math.min(1.5, power)) - 1) * C.throw.powerVerticalError, 0))
       // 🎁 Flicked closer to the gift than to the opponent: it goes for the gift.
       if (ctx.gift) {
         const g = worldToScreen(cam, ctx.gift)
@@ -290,7 +314,7 @@ export class HandController {
     // just as strong with the phone held sideways (see gestureSpan).
     const span = gestureSpan(cam)
     const tgt = worldToScreen(cam, target)
-    const targetZ = target.z
+    const aimAt = (x: number, y: number) => pointOnAimPlane(cam, x, y, target, ctx.aimNormal)
 
     switch (weapon.use) {
       case 'summon': {
@@ -309,7 +333,7 @@ export class HandController {
       case 'gun': {
         frame.aim = { x: s.x, y: s.y }
         if (rising && weapon.projectile) {
-          const aimPoint = pointAtTargetDepth(cam, s.x, s.y, targetZ)
+          const aimPoint = aimAt(s.x, s.y)
           frame.actions.push({ type: 'shot', velocity: aimVelocity(handWorld, aimPoint, weapon.projectile.speed, weapon.projectile.gravity * (ctx.gravity ?? 1)) })
         }
         break
@@ -325,7 +349,7 @@ export class HandController {
           if (falling && weapon.projectile) {
             this.bowGrab = null
             if (pull >= C.bow.minPull) {
-              const aimPoint = pointAtTargetDepth(cam, grab.x, grab.y, targetZ)
+              const aimPoint = aimAt(grab.x, grab.y)
               const from = screenToWorld(cam, grab.x, grab.y, handDistance(s.depth))
               const speed = weapon.projectile.speed * (0.55 + 0.45 * charge)
               frame.actions.push({ type: 'bow', velocity: aimVelocity(from, aimPoint, speed, weapon.projectile.gravity * (ctx.gravity ?? 1)), charge })
@@ -340,7 +364,8 @@ export class HandController {
         const peak = this.trackSwing(s, rv.vy / span.h, rv.vx, rv.vy)
         if (peak && peak.speed >= C.slam.minSpeed) {
           this.fired = true
-          frame.actions.push({ type: 'slam', laneX: pointAtTargetDepth(cam, peak.x, tgt.y, targetZ).x })
+          const at = aimAt(peak.x, tgt.y)
+          frame.actions.push({ type: 'slam', laneX: ctx.laneAt ? ctx.laneAt(at) : at.x })
         }
         break
       }
@@ -350,12 +375,12 @@ export class HandController {
         const peak = this.trackSwing(s, Math.abs(rv.vx) / span.w, rv.vx, rv.vy)
         if (peak && peak.speed >= C.slash.minSpeed) {
           this.fired = true
-          const base = pointAtTargetDepth(cam, s.x, tgt.y, targetZ)
+          const base = aimAt(s.x, tgt.y)
           const n = C.slash.waves
           const velocities: Vec3[] = []
           for (let i = 0; i < n; i++) {
             const off = (i - (n - 1) / 2) * C.slash.spreadM
-            velocities.push(aimVelocity(handWorld, add(base, v3(off, 0, 0)), weapon.projectile.speed, 0))
+            velocities.push(aimVelocity(handWorld, add(base, scale(aimRight(ctx.aimNormal), off)), weapon.projectile.speed, 0))
           }
           frame.actions.push({ type: 'slash', velocities })
         }
@@ -396,7 +421,7 @@ export class HandController {
         if (!spec) break
         const H = C.heroes
         const fire = (charge: number) => {
-          const aimPoint = pointAtTargetDepth(cam, s.x, s.y, targetZ)
+          const aimPoint = aimAt(s.x, s.y)
           frame.actions.push({ type: 'blast', velocity: aimVelocity(handWorld, aimPoint, spec.speed, spec.gravity * (ctx.gravity ?? 1)), charge })
         }
         if (s.engaged && !this.usedThisGrab && s.t >= this.armedAt) {
