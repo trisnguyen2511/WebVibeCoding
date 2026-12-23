@@ -1,0 +1,239 @@
+// ═══════════════════════════════════════════════════════════════════════════
+//  Doodle Duel — PlayCanvas renderer
+// ═══════════════════════════════════════════════════════════════════════════
+//
+//  The 3D layer of the duel on the PlayCanvas engine (lazy-loaded with the
+//  battle; the lobby never downloads it). Gameplay is untouched: the battle
+//  controller still owns the game loop through `onTick`, and every layer only
+//  READS the shared Runtime (rt) — the same contract as the old three.js scene
+//  (../scene/duel-scene.tsx, kept as the "Đồ hoạ: Cũ" fallback).
+//
+//  Frame order (pc-duel-scene.tsx → this file's `frame`):
+//    1. rt.cam = resizeCamera(rt.cam, canvas size)
+//    2. onTick(dtMs, now)               — input → engine → bot
+//    3. camera placed from rt.cam (+ shake, skipped under reduced motion)
+//    4. every layer's update(rt, dt, now), in LAYERS order
+//    5. the shared FX batches upload, PlayCanvas renders (CameraFrame: ACES,
+//       bloom, vignette, grading; DynamicSkyEffect sky)
+//
+//  ── Adding a layer ────────────────────────────────────────────────────────
+//    Write `(ctx: PcContext) => SceneLayer` (see ./types.ts). Put entities under
+//    ctx.world (world space) or ctx.camera (view space), share ctx.palette /
+//    ctx.items materials, draw particles / rings / ribbons into ctx.fx
+//    (additive) or ctx.solid (alpha) instead of making new draw calls, and free
+//    everything you created in destroy(). Then add it to LAYERS below.
+//    Budget on Cao: ≤ 80 draw calls, ≤ 150k triangles in total (?perf=1).
+//
+//  ── Adding an opponent look ───────────────────────────────────────────────
+//    Every OpponentLook is the Orin rig (./opponents/orin.ts, one skinned draw
+//    call) recoloured by ./opponents/looks.ts. For a different silhouette,
+//    build a skinned mesh with the same BONES names in ./opponents/<look>.ts and
+//    return it for that look in opponents-layer.ts (the animation code drives
+//    bones by name, so cast / hit / wind-up / KO keep working).
+//
+//  ── Adding a weapon model ─────────────────────────────────────────────────
+//    Weapons render as stand-ins by family (./weapons/stand-ins.ts, tinted by
+//    WEAPON_COLOR). Add a builder `(mb: MeshBuilder, tint) => void` to
+//    MODEL_BUILDERS under the weapon id: the hand, opponents, projectiles and
+//    the wind-up icon all pick it up through ctx.items.mesh(id). Same axes as
+//    the old weapon-models.tsx (metres, +y up, the front at −z).
+//
+//  ── Adding an arena ───────────────────────────────────────────────────────
+//    ./arenas/index.ts maps every ArenaId to a builder (today all use the
+//    courtyard, tinted per arena by lib/.../arena-look.ts: time of day, fog,
+//    sun, rune colour). Write `(ctx, {colX, endZ}) => Courtyard`-shaped builder
+//    in ./arenas/<id>.ts and register it there.
+// ═══════════════════════════════════════════════════════════════════════════
+
+import * as pc from 'playcanvas'
+import type { ArenaId } from '@/lib/games/doodle-duel/arenas'
+import { arenaLook } from '@/lib/games/doodle-duel/arena-look'
+import { resizeCamera } from '@/lib/games/doodle-duel/camera-model'
+import type { GloveSpec } from '@/lib/games/doodle-duel/gloves'
+import { TIERS, TierGovernor, TierName, governFrame, newTierGovernor, tierForQuality } from '@/lib/games/doodle-duel/render-tiers'
+import type { MutableRefObject } from 'react'
+import type { Runtime } from '../scene/runtime'
+import { createArena } from './arenas/arena-layer'
+import { destroyTextures, loadEnvAtlas, loadTextures } from './assets'
+import { createFrameCamera, placeCamera, shakeOffset } from './camera'
+import { Engine, applyLook, applyTier, createEngine } from './engine'
+import { createBurstsLayer } from './fx/bursts-layer'
+import { FxBatch } from './fx/fx-batch'
+import { createWeatherLayer } from './fx/weather-layer'
+import { createHandLayer } from './hand/hand-layer'
+import { buildPalette, destroyPalette } from './mats'
+import { createOpponentsLayer } from './opponents/opponents-layer'
+import { installPerf } from './perf'
+import { createTabletsLayer } from './tablets/tablets-layer'
+import type { LayerFactory, PcContext, SceneLayer } from './types'
+import { createItemMeshes } from './weapons/stand-ins'
+import { createProjectilesLayer } from './weapons/projectiles-layer'
+
+/** Layers in update order (the arena is built first, separately, because it needs the fighters' spread). */
+const LAYERS: LayerFactory[] = [createOpponentsLayer, createProjectilesLayer, createBurstsLayer, createWeatherLayer, createHandLayer, createTabletsLayer]
+
+export interface PcSceneOpts {
+  arena: ArenaId
+  glove: GloveSpec
+  quality: 'high' | 'low'
+  rt: MutableRefObject<Runtime>
+  onTick: MutableRefObject<(dtMs: number, now: number) => void>
+  signal: AbortSignal
+}
+
+export interface PcScene {
+  /** CSS size of the canvas changed (or the DPR): resize the drawing buffer. */
+  resize(width: number, height: number): void
+  destroy(): void
+}
+
+function deviceHints() {
+  const s = typeof screen !== 'undefined' ? Math.min(screen.width, screen.height) : 390
+  return { cores: navigator.hardwareConcurrency || 4, dpr: window.devicePixelRatio || 1, shortSide: s }
+}
+
+/** True when this browser can make a WebGL2 context at all (checked before trying the engine). */
+export function webglAvailable(): boolean {
+  try {
+    const c = document.createElement('canvas')
+    const gl = c.getContext('webgl2')
+    const ok = !!gl
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
+    return ok
+  } catch {
+    return false
+  }
+}
+
+/** Build the whole scene on this canvas. Rejects (and frees everything) if WebGL or the assets fail. */
+export async function createPcScene(canvas: HTMLCanvasElement, opts: PcSceneOpts): Promise<PcScene> {
+  const { rt, onTick, signal } = opts
+  const noFx = window.location.search.includes('nofx')
+  const tier: TierName = tierForQuality(opts.quality, deviceHints())
+  const deviceDpr = window.devicePixelRatio || 1
+  const gov: TierGovernor = newTierGovernor(tier, deviceDpr)
+  const engine: Engine = createEngine(canvas, { tier, noFx })
+  const { app, device } = engine
+  device.maxPixelRatio = gov.meter.dpr
+  const look = arenaLook(opts.arena)
+  const owned: { destroy(): void }[] = []
+  let layers: SceneLayer[] = []
+  let alive = true
+  let env: pc.Texture | null = null
+  let texLoaded: Awaited<ReturnType<typeof loadTextures>> | null = null
+  const destroyAll = () => {
+    if (!alive) return
+    alive = false
+    app.off('update')
+    for (const l of layers) {
+      try {
+        l.destroy()
+      } catch {
+        // A layer failing to clean up must not keep the rest alive.
+      }
+    }
+    layers = []
+    for (const o of owned) o.destroy()
+    if (texLoaded) destroyTextures(texLoaded)
+    env?.destroy()
+    app.destroy()
+  }
+  try {
+    const [envAtlas, tex] = await Promise.all([loadEnvAtlas(device, look.tod, signal), loadTextures(device, signal, TIERS[tier].shadows ? 8 : 4)])
+    env = envAtlas
+    texLoaded = tex
+    if (signal.aborted) throw new DOMException('aborted', 'AbortError')
+    applyLook(engine, look, env)
+    const world = new pc.Entity('world')
+    app.root.addChild(world)
+    const palette = buildPalette(device)
+    owned.push({ destroy: () => destroyPalette(palette) })
+    const items = createItemMeshes(device, palette)
+    owned.push(items)
+    const fx = new FxBatch(device, world, 1600)
+    const solid = new FxBatch(device, world, 2000, 'normal')
+    owned.push(fx, solid)
+    const fc = createFrameCamera()
+    const ctx: PcContext = {
+      app,
+      device,
+      world,
+      camera: engine.camera,
+      cam: fc,
+      palette,
+      tex,
+      items,
+      fx,
+      solid,
+      masks: { world: 1, character: 3 },
+      quality: tier,
+      tier: TIERS[tier],
+      arena: opts.arena,
+      look,
+      glove: opts.glove,
+      reducedMotion: () => rt.current.reducedMotion,
+      track: <T extends { destroy(): void }>(res: T) => {
+        owned.push(res)
+        return res
+      },
+      stats: { tris: 0 },
+    }
+    fx.density = ctx.tier.particles
+    solid.density = ctx.tier.particles
+    // The courtyard is sized to the fighters' spread (party seats reach x ±5.6).
+    const st = rt.current.state
+    const circle = !!st.circle
+    const maxAbsX = st.fighters.reduce((m, f) => Math.max(m, Math.abs(f.body.x)), 0) + (circle ? 0 : 1)
+    layers.push(createArena(ctx, maxAbsX, circle))
+    for (const make of LAYERS) layers.push(make(ctx))
+    const perf = installPerf(app, () => ({ dpr: gov.meter.dpr, tier: gov.tier }))
+    owned.push(perf)
+    const shake = { t: 0 }
+    let started = false
+    app.on('update', (dtS: number) => {
+      if (!alive) return
+      const r = rt.current
+      const dtMs = Math.min(100, dtS * 1000)
+      const now = performance.now()
+      const w = canvas.clientWidth || 390
+      const h = canvas.clientHeight || 844
+      r.cam = resizeCamera(r.cam, w, h)
+      // Only start the game clock once the first frame can be drawn (the loading screen covers asset loading).
+      onTick.current(started ? dtMs : 0, now)
+      started = true
+      const quake = r.state.hazard?.id === 'quake'
+      placeCamera(engine.camera, r.cam, shakeOffset(shake, dtS, now, r.shakeUntil, quake, r.reducedMotion), fc)
+      fx.begin(fc.pos, fc.right, fc.up)
+      solid.begin(fc.pos, fc.right, fc.up)
+      const dt = Math.min(0.1, dtS)
+      for (const l of layers) l.update(r, dt, now)
+      fx.end(dt)
+      solid.end(dt)
+      perf.frame(dtMs)
+      // Adaptive resolution; a tier step down when even the lowest resolution is too slow.
+      const step = governFrame(gov, dtMs, deviceDpr)
+      if (Math.abs(device.maxPixelRatio - step.dpr) > 1e-3) {
+        device.maxPixelRatio = step.dpr
+        app.resizeCanvas(w, h)
+      }
+      if (step.tierChanged) {
+        applyTier(engine, gov.tier)
+        ctx.tier = TIERS[gov.tier]
+        fx.density = ctx.tier.particles
+        solid.density = ctx.tier.particles
+      }
+    })
+    app.resizeCanvas(canvas.clientWidth || 390, canvas.clientHeight || 844)
+    app.start()
+    return {
+      resize(width: number, height: number) {
+        if (!alive) return
+        app.resizeCanvas(width, height)
+      },
+      destroy: destroyAll,
+    }
+  } catch (err) {
+    destroyAll()
+    throw err
+  }
+}

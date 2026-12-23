@@ -74,6 +74,7 @@ import { UI_SFX_AREA, useLobbySfx } from '@/components/games/doodle-duel/use-ui-
 import { setHapticsEnabled } from '@/lib/games/doodle-duel/haptics'
 import { WEAPONS } from '@/lib/games/doodle-duel/weapons'
 import type { QuickSettings } from '@/lib/games/doodle-duel/quick-settings'
+import type { GraphicsChoice } from '@/lib/games/doodle-duel/renderer-choice'
 
 // three.js + camera + MediaPipe only exist client-side.
 const Battle = dynamic(() => import('@/components/games/doodle-duel/battle').then((m) => m.Battle), {
@@ -135,6 +136,8 @@ interface LobbySettings {
   handScale?: number
   /** 👀 Phòng bạn bè: see opponents' drawings live (missing = on). */
   inkLive?: boolean
+  /** 🎨 Đồ hoạ: Mới / Cũ (missing = Mới), changed from the ⏸ menu. */
+  graphics?: GraphicsChoice
 }
 
 const DEFAULTS: LobbySettings = {
@@ -348,6 +351,7 @@ export default function DoodleDuelPage() {
         gifts: s.gifts !== false,
         practiceDeck: !net && s.mode === 'practice' ? s.practiceDeck : undefined,
         inkLive: s.inkLive !== false,
+        graphics: s.graphics,
       },
     })
   }

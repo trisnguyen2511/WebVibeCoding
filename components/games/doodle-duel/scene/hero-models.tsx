@@ -11,12 +11,10 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { HERO_LIVE } from '../hero-live'
 
-/**
- * Live values the battle loop writes every frame for the held gauntlet's glow
- * (presentation only — never read by the engine).
- */
-export const HERO_LIVE = { charge: 0, snapAt: -1e9 }
+/** Live values the battle loop writes every frame for the held gauntlet's glow (shared by both renderers). */
+export { HERO_LIVE }
 
 function Glow({ color, intensity = 2.2, opacity }: { color: string; intensity?: number; opacity?: number }) {
   return (
@@ -401,12 +399,5 @@ export function HeroModel({ weaponId, variant, shieldRadius, laneWidth, ghost }:
   }
 }
 
-/** Trail / spark colours of the hero items. */
-export const HERO_COLORS: Record<string, string> = {
-  'web-shooter': '#F8FAFC',
-  'repulsor-glove': '#22D3EE',
-  'rage-fist': '#F97316',
-  'six-gem-gauntlet': '#34D399',
-  'boomerang-shield': '#38BDF8',
-  'portal-ring': '#E879F9',
-}
+/** Trail / spark colours of the hero items (data lives in lib). */
+export { HERO_COLORS } from '@/lib/games/doodle-duel/weapon-colors'

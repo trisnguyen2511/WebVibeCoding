@@ -7,7 +7,8 @@
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import { HERO_COLORS, HeroModel } from './hero-models'
+import { WEAPON_COLOR } from '@/lib/games/doodle-duel/weapon-colors'
+import { HeroModel } from './hero-models'
 
 interface GlowProps {
   color: string
@@ -1756,51 +1757,5 @@ export function WeaponModel({ weaponId, variant = 'held', shieldRadius = 0.17, l
   }
 }
 
-/** Colour of a weapon's trail / impact sparks. */
-export const WEAPON_COLOR: Record<string, string> = {
-  fireball: '#FF7A1A',
-  dart: '#FDE047',
-  bow: '#A78BFA',
-  'water-gun': '#38BDF8',
-  'thunder-hammer': '#7DD3FC',
-  claws: '#BAE6FD',
-  'flip-flop': '#60A5FA',
-  durian: '#A3E635',
-  'laser-glasses': '#F43F5E',
-  chicken: '#FAFAFA',
-  'paper-dragon': '#FB923C',
-  fireworks: '#F472B6',
-  'non-la': '#FDE68A',
-  'mam-tom': '#A3E635',
-  'magic-mirror': '#7DD3FC',
-  hornets: '#FACC15',
-  'water-balloon': '#38BDF8',
-  slingshot: '#E5E7EB',
-  magnet: '#F87171',
-  'lau-thai': '#EF4444',
-  coconut: '#A16207',
-  kite: '#DC2626',
-  'palm-fan': '#FDE68A',
-  snowball: '#A5F3FC',
-  'ice-wall': '#7DD3FC',
-  cocoa: '#B45309',
-  'banh-chung': '#22C55E',
-  'li-xi': '#DC2626',
-  'lucky-cat': '#FDE047',
-  'cat-fortune': '#FACC15',
-  firecracker: '#EF4444',
-  'den-ong-sao': '#F97316',
-  'keo-gay': '#F87171',
-  'ong-gia-noel': '#DC2626',
-  'ong-gia-tuyet': '#7DD3FC',
-  'ruoc-den': '#FACC15',
-  'tho-ngoc': '#BBF7D0',
-  'fire-arrow': '#F97316',
-  'steam-bomb': '#FDBA74',
-  'storm-hammer': '#38BDF8',
-  'magnet-pan': '#F87171',
-  'hotpot-deluxe': '#EF4444',
-  'ice-arrow': '#A5F3FC',
-  'ice-gun': '#7DD3FC',
-  ...HERO_COLORS,
-}
+/** Colour of a weapon's trail / impact sparks (data lives in lib so the PlayCanvas renderer can share it). */
+export { WEAPON_COLOR }

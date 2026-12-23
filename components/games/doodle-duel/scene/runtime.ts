@@ -96,6 +96,13 @@ export interface Runtime {
   reducedMotion: boolean
   /** Mosquito positions (world), when that hazard is on. */
   mosquitoes: { pos: Vec3; vel: Vec3; phase: number }[]
+  /**
+   * PlayCanvas renderer only: where the HUD's card strip is (CSS px, relative to the scene canvas) so
+   * the stone tablets can sit right under it, and which card the live drawing matches. Written by
+   * battle.tsx; the three.js scene ignores them.
+   */
+  tabletRect?: { x: number; y: number; w: number; h: number } | null
+  matchSlot?: number | null
 }
 
 export function createRuntime(state: GameState, look: OpponentLook): Runtime {

@@ -5,6 +5,7 @@
 
 import { HAND_SCALE_MAX, HAND_SCALE_MIN, HAND_SCALE_STEP, handScaleLabel, parseHandScale } from '@/lib/games/doodle-duel/hand-size'
 import { QuickSettings, SENSITIVITY_OPTIONS, percentLabel } from '@/lib/games/doodle-duel/quick-settings'
+import { GRAPHICS_OPTIONS } from '@/lib/games/doodle-duel/renderer-choice'
 
 /** Shared with the lobby settings card. */
 export const INK_LIVE_LABEL = '👀 Xem đối thủ vẽ (realtime)'
@@ -24,6 +25,8 @@ interface Props {
   lens?: { value: 'normal' | 'ultra'; busy: boolean; note?: string | null; change: (lens: 'normal' | 'ultra') => void } | null
   /** Online match: show the "👀 Xem đối thủ vẽ (realtime)" switch. */
   online?: boolean
+  /** The new renderer could not start on this device: say so under 🎨 Đồ hoạ. */
+  graphicsNote?: string | null
 }
 
 const LENS_OPTIONS = [
@@ -51,7 +54,7 @@ function Switch({ on, onChange, label, hint }: { on: boolean; onChange: (v: bool
   )
 }
 
-export function PauseSettings({ value, onChange, cameraMode, canVibrate, onPreview, fullscreen, lens = null, online = false }: Props) {
+export function PauseSettings({ value, onChange, cameraMode, canVibrate, onPreview, fullscreen, lens = null, online = false, graphicsNote = null }: Props) {
   const vol = value.sound ? percentLabel(value.sfxVolume) : 'tắt'
   return (
     <section aria-labelledby="dd-quick-title" className="mt-4 rounded-2xl border border-border bg-black/25 px-3 pb-2 pt-3 [@media(max-height:500px)]:mt-0">
@@ -160,6 +163,28 @@ export function PauseSettings({ value, onChange, cameraMode, canVibrate, onPrevi
         ) : (
           <Switch on={value.leftHanded} onChange={(v) => onChange({ leftHanded: v })} label="🫲 Tay trái" hint="Bàn tay nghỉ ở góc trái màn hình" />
         )}
+        <div role="group" aria-labelledby="dd-quick-gfx" className="py-2">
+          <div id="dd-quick-gfx" className="mb-1.5 px-1 text-sm font-semibold text-white/90">
+            🎨 Đồ hoạ
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            {GRAPHICS_OPTIONS.map((o) => (
+              <button
+                key={o.id}
+                type="button"
+                aria-pressed={value.graphics === o.id}
+                onClick={() => onChange({ graphics: o.id })}
+                className={`min-h-[44px] rounded-lg border px-2 py-1 text-left transition ${FOCUS_RING} ${
+                  value.graphics === o.id ? 'border-accent bg-accent/20 text-white' : 'border-white/10 text-white/70 hover:border-accent-soft/50'
+                }`}
+              >
+                <span className="block text-xs font-semibold">{o.label}</span>
+                <span className="block text-[11px] text-white/60">{o.hint}</span>
+              </button>
+            ))}
+          </div>
+          {graphicsNote && <p className="mt-1 px-1 text-[11px] leading-snug text-accent-soft">{graphicsNote}</p>}
+        </div>
         <label className="block px-1 py-2">
           <span className="flex items-baseline justify-between gap-2">
             <span className="text-sm font-semibold text-white/90">✋ Cỡ bàn tay</span>

@@ -2,6 +2,7 @@
 // Pure helpers; the battle screen applies them and the lobby persists them.
 
 import { parseHandScale } from './hand-size'
+import { GraphicsChoice, parseGraphics } from './renderer-choice'
 
 /** The lobby's saved settings (shared with app/tools/games/doodle-duel/page.tsx). */
 export const SETTINGS_KEY = 'doodle-duel-settings-v2'
@@ -27,6 +28,8 @@ export interface QuickSettings {
   handScale: number
   /** 👀 Online: see what the opponents draw, live (each player chooses; default on). */
   inkLive: boolean
+  /** 🎨 Đồ hoạ: Mới (PlayCanvas) / Cũ (three.js). Switches the 3D view at once. */
+  graphics: GraphicsChoice
 }
 
 export interface QuickSettingsSource {
@@ -38,6 +41,7 @@ export interface QuickSettingsSource {
   haptics?: boolean
   handScale?: number
   inkLive?: boolean
+  graphics?: unknown
 }
 
 const clampVolume = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1)
@@ -53,6 +57,7 @@ export function quickFrom(s: QuickSettingsSource): QuickSettings {
     haptics: s.haptics !== false,
     handScale: parseHandScale(s.handScale),
     inkLive: s.inkLive !== false,
+    graphics: parseGraphics(s.graphics),
   }
 }
 
@@ -61,6 +66,7 @@ export function applyQuick(cur: QuickSettings, patch: Partial<QuickSettings>): Q
   const next = { ...cur, ...patch }
   if (patch.sfxVolume !== undefined) next.sfxVolume = clampVolume(patch.sfxVolume)
   if (patch.handScale !== undefined) next.handScale = parseHandScale(patch.handScale)
+  if (patch.graphics !== undefined) next.graphics = parseGraphics(patch.graphics)
   if (patch.music === true) next.sound = true
   return next
 }

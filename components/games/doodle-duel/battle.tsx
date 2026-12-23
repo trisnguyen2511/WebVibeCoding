@@ -7,7 +7,7 @@
 //   → engine step → bot → events → sound / FX / HUD.
 
 import dynamic from 'next/dynamic'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Component, type ErrorInfo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { cameraAngles } from '@/lib/games/doodle-duel/ar-view'
 import { GYRO_LOOK, GYRO_LOOK_PARTY, GYRO_LOOK_REDUCED_MOTION, LookFilter } from '@/lib/games/doodle-duel/look-filter'
 import { readScreenAngle, ROTATE_SETTLE_MS } from '@/lib/games/doodle-duel/orientation'
@@ -195,8 +195,9 @@ import {
   tutorialNudge,
 } from '@/lib/games/doodle-duel/onboarding'
 import { OPPONENT_ID, OpponentLook, PLAYER_ID, Runtime, createRuntime, spawnBurst, spawnImpact } from './scene/runtime'
-import { WEAPON_COLOR } from './scene/weapon-models'
-import { HERO_LIVE } from './scene/hero-models'
+import { WEAPON_COLOR } from '@/lib/games/doodle-duel/weapon-colors'
+import { GraphicsChoice, chooseRenderer } from '@/lib/games/doodle-duel/renderer-choice'
+import { HERO_LIVE } from './hero-live'
 import { holdFor } from '@/lib/games/doodle-duel/grip'
 import { DoubleTap, SignPenGate, SignTracker, SnapDetector, classifySign, signEngaged, signHintDue } from '@/lib/games/doodle-duel/hand-sign'
 
@@ -205,6 +206,29 @@ const DuelScene = dynamic(() => import('./scene/duel-scene').then((m) => m.DuelS
   // The battle screen draws its own loading screen (progress, checklist, tip) on top.
   loading: () => null,
 })
+// 🎨 Đồ hoạ: Mới — the PlayCanvas renderer (its own chunk; the three.js one above stays as Cũ / fallback).
+const PcDuelScene = dynamic(() => import('./pc/pc-duel-scene').then((m) => m.PcDuelScene), {
+  ssr: false,
+  loading: () => null,
+})
+
+/** The PlayCanvas scene threw while starting (no WebGL, lost context, assets): report it, show nothing. */
+class RendererBoundary extends Component<{ onError: (err: Error) => void; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError(): { failed: boolean } {
+    return { failed: true }
+  }
+  componentDidCatch(err: Error, info: ErrorInfo) {
+    console.warn('[pc] renderer fell back to three.js', err.message, info.componentStack?.slice(0, 200))
+    this.props.onError(err)
+  }
+  render() {
+    return this.state.failed ? null : this.props.children
+  }
+}
+
+/** sessionStorage: the PlayCanvas renderer failed to start in this tab (use the three.js one). */
+const PC_FAILED_KEY = 'doodle-duel-pc-failed'
 
 export type BattleMode = Difficulty | 'practice'
 export type HandSensitivity = 'low' | 'mid' | 'high'
@@ -243,6 +267,8 @@ export interface BattleSettings {
   /** Cỡ bàn tay: on-screen hand size (see lib/games/doodle-duel/hand-size.ts). */
   handScale?: number  /** 👀 Phòng bạn bè: see opponents' drawings live (default on; ⏸ menu toggles it). */
   inkLive?: boolean
+  /** 🎨 Đồ hoạ: Mới (PlayCanvas, default) / Cũ (three.js); ⏸ menu switches it. */
+  graphics?: GraphicsChoice
 }
 
 /** A multiplayer match: the host runs the game, the guest mirrors it. */
@@ -611,6 +637,27 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const rootRef = useRef<HTMLDivElement>(null)
   /** Cài đặt nhanh (⏸ menu): start from the lobby's, change live — never touches the match itself. */
   const [quick, setQuick] = useState<QuickSettings>(() => quickFrom(settings))
+  // 🎨 Đồ hoạ: which 3D renderer draws the duel. ?gfx= beats the setting; once the PlayCanvas
+  // scene fails to start in this tab, the three.js scene takes over (and stays for the session).
+  const [pcFailed, setPcFailed] = useState(() => {
+    try {
+      return typeof window !== 'undefined' && window.sessionStorage.getItem(PC_FAILED_KEY) === '1'
+    } catch {
+      return false
+    }
+  })
+  const usePc = chooseRenderer({ choice: quick.graphics, search: typeof window !== 'undefined' ? window.location.search : '', pcFailed }) === 'pc'
+  const onPcError = useCallback(() => {
+    setPcFailed(true)
+    try {
+      window.sessionStorage.setItem(PC_FAILED_KEY, '1')
+    } catch {
+      /* storage off: falls back for this match only */
+    }
+  }, [])
+  const cardRowRef = useRef<HTMLDivElement>(null)
+  const usePcRef = useRef(usePc)
+  usePcRef.current = usePc
   const quickRef = useRef(quick)
   quickRef.current = quick
   const inkRef = useRef<HTMLCanvasElement>(null)
@@ -1207,12 +1254,26 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   useEffect(() => {
     loadStartRef.current = performance.now()
     let alive = true
-    // Same chunk as DuelScene: resolves once the 3D code has arrived.
-    import('./scene/duel-scene').then(() => alive && setCodeReady(true)).catch(() => {})
+    // Same chunk as the 3D scene in use: resolves once its code has arrived.
+    const chunk = usePcRef.current ? import('./pc/pc-duel-scene') : import('./scene/duel-scene')
+    chunk.then(() => alive && setCodeReady(true)).catch(() => {})
     return () => {
       alive = false
     }
   }, [])
+  // Đồ hoạ Mới: the stone tablets are drawn in 3D right under the card strip — tell the scene where it is.
+  useEffect(() => {
+    const r = rtRef.current
+    const row = cardRowRef.current
+    const root = rootRef.current
+    if (!usePc || !row || !root) {
+      r.tabletRect = null
+      return
+    }
+    const a = row.getBoundingClientRect()
+    const b = root.getBoundingClientRect()
+    r.tabletRect = { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height }
+  })
   useEffect(() => {
     if (sceneLive) {
       const id = window.setTimeout(() => setLoaderGone(true), 350)
@@ -2755,6 +2816,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     if (now - lastHudRef.current > 100) {
       lastHudRef.current = now
       const match = liveMatch()
+      rt.matchSlot = match?.slot ?? null
       setHud(snapshot(rt, match, camHandRef.current.display ? airPenRef.current.pose : null))
       const track = handTrackState({ active: !!trackerRef.current, seenAt: handSeenRef.current ? camHandRef.current.seenAt : null, now })
       if (track !== handTrackRef.current) {
@@ -3190,7 +3252,13 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       {/* Camera feed is never shown: it only feeds the hand tracker. */}
       {stream && <video ref={videoRef} className="pointer-events-none absolute h-px w-px opacity-0" playsInline muted />}
 
-      <DuelScene rt={rtRef} onTick={tickRef} quality={quality} glove={glove} arena={arenaId} />
+      {usePc ? (
+        <RendererBoundary onError={onPcError}>
+          <PcDuelScene rt={rtRef} onTick={tickRef} quality={quality} glove={glove} arena={arenaId} />
+        </RendererBoundary>
+      ) : (
+        <DuelScene rt={rtRef} onTick={tickRef} quality={quality} glove={glove} arena={arenaId} />
+      )}
       <canvas ref={inkRef} className="pointer-events-none absolute inset-0" />
 
       {/* Lạnh cóng: frost creeping in from the edges */}
@@ -3667,6 +3735,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               )}
               <div
                 key={cardsShake}
+                ref={cardRowRef}
                 role="list"
                 aria-label="Bài trên tay"
                 className={`relative mt-2 grid grid-cols-4 gap-1.5 [@media(max-height:500px)]:mt-1 ${cardsShake && !rtRef.current.reducedMotion ? 'animate-[dd-shake_0.4s_ease-in-out]' : ''}`}
@@ -3680,6 +3749,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                     cooldownLeft={drawCdLeft}
                     matched={hud.match?.slot === i ? hud.match.quality : null}
                     fuses={hud.me.held && card.ready ? fusionOf(hud.me.held.weaponId, card.weaponId) : null}
+                    tablet={usePc}
                   />
                 ))}
                 {hud.phase === 'fight' && (hud.me.stun || (hud.me.drawCooldown && drawCdLeft !== null)) && (
@@ -3944,6 +4014,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               fullscreen={{ supported: fsSupported, active: fsActive, toggle: toggleFullscreen }}
               lens={usingCamera && onSwitchLens ? { value: lensNow, busy: lensBusy, note: lensNote, change: switchLens } : null}
               online={!!party}
+              graphicsNote={pcFailed && quick.graphics === 'new' ? 'Đồ hoạ mới không chạy được trên máy này — đang dùng Cũ.' : null}
             />
             </div>
             <button
@@ -4383,6 +4454,7 @@ function Card({
   cooldownLeft,
   matched,
   fuses,
+  tablet = false,
 }: {
   weaponId: string
   ready: boolean
@@ -4390,16 +4462,40 @@ function Card({
   cooldownLeft: number | null
   matched: number | null
   fuses: string | null
+  /** Đồ hoạ Mới: the glyph and item are carved on a 3D stone tablet behind this card — only a slim label here. */
+  tablet?: boolean
 }) {
   const w = getWeapon(weaponId)
   const fw = fuses ? getWeapon(fuses) : null
   // Stunned / on cooldown: still show the glyph (so you can plan the next draw), just dimmed.
   const dimmed = block === 'stun' || block === 'cooldown'
   const usable = ready && block === null
+  const label = `${w.name} (${CATEGORY_LABEL[w.category]}): ${cardBlockLabel(block, cooldownLeft)}${fw ? ` · hợp thể thành ${fw.name}` : ''}`
+  if (tablet) {
+    // The stone tablet (glyph above, item pictogram below) is drawn by the 3D scene in this box.
+    return (
+      <div role="listitem" aria-label={label} className="relative flex h-[clamp(118px,19vh,168px)] flex-col justify-end [@media(max-height:500px)]:h-[88px]">
+        {matched !== null && (
+          <span className="absolute -top-2 right-0.5 z-10 rounded-full bg-accent px-1.5 font-mono text-[13px] font-bold leading-5 tabular-nums">{Math.round(matched * 100)}%</span>
+        )}
+        {fw && matched === null && (
+          <span className="absolute -top-2 right-0.5 z-10 whitespace-nowrap rounded-full border border-accent-soft bg-accent px-1.5 text-[13px] font-bold leading-5" title={`Vẽ để hợp thể thành ${fw.name}`}>
+            ⚗️{fw.emoji}
+          </span>
+        )}
+        <span
+          className={`mx-auto max-w-full truncate rounded-md bg-black/55 px-1.5 text-center text-[13px] font-semibold leading-5 [text-shadow:0_1px_2px_rgba(0,0,0,0.9)] ${dimmed || !ready ? 'text-white/65' : 'text-white'}`}
+          aria-hidden
+        >
+          {block === 'dealing' ? 'Đang chia…' : w.name}
+        </span>
+      </div>
+    )
+  }
   return (
     <div
       role="listitem"
-      aria-label={`${w.name} (${CATEGORY_LABEL[w.category]}): ${cardBlockLabel(block, cooldownLeft)}${fw ? ` · hợp thể thành ${fw.name}` : ''}`}
+      aria-label={label}
       className={`relative flex flex-col items-center rounded-2xl border px-1 pb-1 pt-1 backdrop-blur-md transition-all duration-200 ${
         matched !== null
           ? '-translate-y-1.5 border-accent-soft bg-accent/35 shadow-[0_0_26px_rgba(167,139,250,0.75)]'
