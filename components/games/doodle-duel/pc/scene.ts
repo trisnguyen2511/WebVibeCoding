@@ -154,7 +154,12 @@ export async function createPcScene(canvas: HTMLCanvasElement, opts: PcSceneOpts
     if (texLoaded) destroyTextures(texLoaded)
     if (arenaTex) destroyArenaTextures(arenaTex)
     env?.destroy()
+    // PlayCanvas frees its GPU objects but keeps the WebGL context alive until the canvas is
+    // garbage-collected; let it go now, or a few matches in one tab pile up "active" contexts
+    // (Chrome then drops the oldest with a "Too many active WebGL contexts" warning).
+    const gl = device instanceof pc.WebglGraphicsDevice ? device.gl : null
     app.destroy()
+    gl?.getExtension('WEBGL_lose_context')?.loseContext()
   }
   try {
     const aniso = TIERS[tier].shadows ? 8 : 4
