@@ -11,6 +11,7 @@ import { MeshBuilder, V3, clamp, lerp, rng, smooth } from '../geo'
 import { PAL, bannerCanvas, cloudCanvas, glowMaterial, paletteMaterial, pbrMaterial, softSpotCanvas } from '../mats'
 import { makeTexture } from '../assets'
 import type { PcContext } from '../types'
+import { boundsOf, gridNormals } from './kit'
 import type { TimeOfDay } from '@/lib/games/doodle-duel/arena-look'
 
 export interface CourtyardOpts {
@@ -429,8 +430,10 @@ export function buildCourtyard(ctx: PcContext, opts: CourtyardOpts): Courtyard {
       banners.push({ ...g, side, phase: R() * 6 })
     }
   const banner = add('banners', bb, bannerMat, { dynamic: true, tangents: false })
+  banner.mesh.aabb = boundsOf(bb.p, 1)
   const basePos = new Float32Array(bb.p)
   const out = new Float32Array(basePos.length)
+  const nrm = new Float32Array(bb.n)
 
   // ── lantern light pools on the floor (one additive draw) ──
   const poolTex = own(makeTexture(dev, softSpotCanvas(128, [[0, 0.9], [0.35, 0.35], [1, 0]]), { repeat: false, name: 'pool' }))
@@ -619,8 +622,9 @@ export function buildCourtyard(ctx: PcContext, opts: CourtyardOpts): Courtyard {
             out[k + 2] = basePos[k + 2] + Math.sin(t * 1.1 + b.phase + v * 3) * 0.03 * v * wind
           }
       }
+      for (const b of banners) gridNormals(out, nrm, b)
       banner.mesh.setPositions(out)
-      banner.mesh.setNormals(pc.calculateNormals(out, bb.idx))
+      banner.mesh.setNormals(nrm)
       banner.mesh.update(pc.PRIMITIVE_TRIANGLES, false)
     },
     destroy() {

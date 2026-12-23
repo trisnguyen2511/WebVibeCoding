@@ -3,10 +3,14 @@
 // puffs and confetti, plus expanding shock rings. Glowing bits go in the
 // additive FX batch, solid bits (chunks, smoke, confetti) in the solid batch.
 // Finished bursts are removed from rt.bursts in place, like the old scene.
-//
-// TODO(phase 2, fx): real 3D chunk / shard / confetti meshes (lit, tumbling)
-// instead of camera-facing sprites.
+// Chunks, shards and confetti are real lit 3D meshes, hardware-instanced and
+// tumbling (one draw call per shape × colour in use: colours are binned into a
+// few slots per shape each frame, each slot one instanced mesh with its own
+// material colour). Sparks, drops and smoke stay glowing / soft sprites.
 
+import * as pc from 'playcanvas'
+import { MeshBuilder } from '../geo'
+import { Instanced } from '../instanced'
 import { BURST_GRAVITY, BURST_LIFE, Burst, Runtime, pickColor, puffScale } from '../../scene/runtime'
 import type { ParticleShape } from '@/lib/games/doodle-duel/weapon-fx'
 import type { PcContext, SceneLayer } from '../types'
@@ -39,8 +43,78 @@ export function pruneBursts(list: Burst[], now: number): Burst[] {
   return list
 }
 
+type Solid3D = 'chunk' | 'shard' | 'confetti'
+const SLOTS = 6
+
+interface Slot {
+  inst: Instanced
+  mat: pc.StandardMaterial
+  hex: string
+}
+
+function solidMesh(device: pc.GraphicsDevice, shape: Solid3D): pc.Mesh {
+  const b = new MeshBuilder()
+  if (shape === 'chunk') {
+    // chunky rock / crumb: a squashed low-poly blob
+    b.setTransform([0, 0, 0], [0, 0, 0], [1, 0.8, 0.9])
+    b.sphere(0.5, { seg: 6, rings: 4, wobble: (a, t) => 1 + 0.18 * Math.sin(a * 3 + t * 5) })
+  } else if (shape === 'shard') {
+    b.setTransform([0, 0, 0], [0, 0, 0], [0.55, 1.4, 0.35])
+    b.sphere(0.5, { seg: 4, rings: 2 })
+  } else {
+    b.box(1, 0.04, 0.62)
+  }
+  return b.build(device, { tangents: false }).mesh
+}
+
 export function createBurstsLayer(ctx: PcContext): SceneLayer {
   const colors = new Map<string, [number, number, number]>()
+  const solidShapes: Solid3D[] = ['chunk', 'shard', 'confetti']
+  const meshes = {} as Record<Solid3D, pc.Mesh>
+  const slots = {} as Record<Solid3D, Slot[]>
+  const slotOf = {} as Record<Solid3D, Map<string, number>>
+  for (const sh of solidShapes) {
+    const mesh = solidMesh(ctx.device, sh)
+    mesh.incRefCount()
+    meshes[sh] = mesh
+    slotOf[sh] = new Map()
+    slots[sh] = []
+    const max = Math.max(8, Math.ceil(CAP[sh] * ctx.tier.particles))
+    for (let i = 0; i < SLOTS; i++) {
+      const mat = new pc.StandardMaterial()
+      mat.name = `burst-${sh}-${i}`
+      mat.useMetalness = true
+      mat.metalness = sh === 'shard' ? 0.3 : 0
+      mat.gloss = sh === 'shard' ? 0.85 : 0.4
+      mat.emissive = new pc.Color(0, 0, 0)
+      mat.cull = sh === 'confetti' ? pc.CULLFACE_NONE : pc.CULLFACE_BACK
+      mat.update()
+      slots[sh].push({ inst: new Instanced(ctx.device, ctx.world, mesh, mat, max, { name: `burst-${sh}` }), mat, hex: '' })
+    }
+  }
+  const P = new pc.Vec3()
+  const Q = new pc.Quat()
+  const S = new pc.Vec3()
+  /** Slot for a colour this frame (null when all slots are taken by other colours). */
+  const slotFor = (sh: Solid3D, hex: string): Slot | null => {
+    const m = slotOf[sh]
+    let i = m.get(hex)
+    if (i === undefined) {
+      if (m.size >= SLOTS) return null
+      i = m.size
+      m.set(hex, i)
+      const sl = slots[sh][i]
+      if (sl.hex !== hex) {
+        sl.hex = hex
+        const c = rgbOf(hex)
+        sl.mat.diffuse.set(Math.pow(c[0], 1 / 2.2), Math.pow(c[1], 1 / 2.2), Math.pow(c[2], 1 / 2.2))
+        // a little self-glow so bits still read in the night arenas
+        sl.mat.emissive.set(c[0] * 0.35, c[1] * 0.35, c[2] * 0.35)
+        sl.mat.update()
+      }
+    }
+    return slots[sh][i]
+  }
   const rgbOf = (hex: string): [number, number, number] => {
     let c = colors.get(hex)
     if (!c) {
@@ -79,7 +153,8 @@ export function createBurstsLayer(ctx: PcContext): SceneLayer {
       const dz = Math.sin(ph) * Math.sin(th)
       const h1 = burstHash(s + 1.3)
       const h2 = burstHash(s + 1.7)
-      const c = rgbOf(pickColor(b.colors, burstHash(s + 2.9), b.color))
+      const hex = pickColor(b.colors, burstHash(s + 2.9), b.color)
+      const c = rgbOf(hex)
       const r = c[0] * boost
       const gg = c[1] * boost
       const bb = c[2] * boost
@@ -104,7 +179,18 @@ export function createBurstsLayer(ctx: PcContext): SceneLayer {
         y = Math.max(FLOOR_Y, yy)
         z = pz + dz * sp * age
         size = (shape === 'chunk' ? 0.045 : 0.04) * sc * (0.7 + h1 * 0.6) * fadeOut(k, 0.3)
-        if (shape === 'shard') stretchY = 1.6
+        if (size > 1e-4) {
+          const sl = slotFor(shape, hex)
+          if (sl) {
+            // tumble while flying, settle flat once landed
+            const landed = yy <= FLOOR_Y
+            const spin = landed ? Math.min(age, 0.4) : age
+            Q.setFromEulerAngles(h1 * 360 + spin * (300 + h2 * 500), h2 * 360 + spin * 420, (h1 + h2) * 180)
+            S.set(size * 2.2, size * 2.2, size * 2.2)
+            sl.inst.add(P.set(x, y + size * 0.8, z), Q, S)
+          }
+        }
+        continue
       } else if (shape === 'drop') {
         const vy0 = dy * 0.6 + 0.55
         const yy = py + vy0 * sp * age - g * age * age
@@ -128,8 +214,17 @@ export function createBurstsLayer(ctx: PcContext): SceneLayer {
         x = px + dx * pop + (landed ? 0 : sway)
         y = landed ? FLOOR_Y : yy
         z = pz + dz * pop + (landed ? 0 : sway * 0.5)
-        size = 0.055 * sc * (0.8 + h2 * 0.4) * fadeOut(k, 0.2) * (landed ? 1 : Math.abs(Math.sin(age * 10 + h1 * 6)) * 0.6 + 0.4)
-        stretchY = 0.6
+        size = 0.055 * sc * (0.8 + h2 * 0.4) * fadeOut(k, 0.2)
+        if (size > 1e-4) {
+          const sl = slotFor('confetti', hex)
+          if (sl) {
+            const flutter = landed ? 0 : age * (6 + h1 * 6)
+            Q.setFromEulerAngles(landed ? 0 : h1 * 360 + flutter * 57, h2 * 360 + age * 90, landed ? 0 : flutter * 40)
+            S.set(size * 1.8, size * 1.8, size * 1.8)
+            sl.inst.add(P.set(x, y + 0.004, z), Q, S)
+          }
+        }
+        continue
       }
       if (size > 1e-4) batch.quad(x, y, z, size, size * stretchY, cell, r, gg, bb)
     }
@@ -140,6 +235,10 @@ export function createBurstsLayer(ctx: PcContext): SceneLayer {
       const now = performance.now()
       const list = pruneBursts(rt.bursts, now)
       used.spark = used.chunk = used.drop = used.shard = used.puff = used.confetti = 0
+      for (const sh of solidShapes) {
+        slotOf[sh].clear()
+        for (const sl of slots[sh]) sl.inst.begin()
+      }
       let rings = 0
       for (let i = 0; i < list.length; i++) {
         const b = list[i]
@@ -153,9 +252,18 @@ export function createBurstsLayer(ctx: PcContext): SceneLayer {
         }
         draw(b, now)
       }
+      for (const sh of solidShapes) for (const sl of slots[sh]) sl.inst.end()
     },
     destroy() {
       colors.clear()
+      for (const sh of solidShapes) {
+        for (const sl of slots[sh]) {
+          sl.inst.destroy()
+          sl.mat.destroy()
+        }
+        meshes[sh].decRefCount()
+        meshes[sh].destroy()
+      }
     },
   }
 }

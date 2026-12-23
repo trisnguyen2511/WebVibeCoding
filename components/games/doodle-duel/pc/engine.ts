@@ -77,6 +77,8 @@ export interface Engine {
   sky: pc.DynamicSkyEffect | null
   tier: TierName
   tod: TimeOfDay
+  /** The arena's bloom multiplier (kept across tier changes). */
+  bloomScale: number
 }
 
 export interface EngineOpts {
@@ -172,7 +174,7 @@ export function createEngine(canvas: HTMLCanvasElement, { tier, noFx }: EngineOp
     frame.addEffect(sky)
     frame.update()
   }
-  const e: Engine = { app, device, camera, sun, fill, rim, frame, sky, tier, tod: 'dusk' }
+  const e: Engine = { app, device, camera, sun, fill, rim, frame, sky, tier, tod: 'dusk', bloomScale: 1 }
   applyTier(e, tier)
   return e
 }
@@ -187,27 +189,31 @@ export function applyTier(e: Engine, name: TierName) {
   }
   if (e.frame) {
     e.frame.rendering.samples = t.samples
-    e.frame.bloom.intensity = t.bloom ? TOD[e.tod].bloom : 0
+    e.frame.bloom.intensity = t.bloom ? TOD[e.tod].bloom * e.bloomScale : 0
     e.frame.update()
   }
   if (e.sky) e.sky.cloudType = t.clouds ? pc.CLOUDTYPE_FLAT : pc.CLOUDTYPE_NONE
 }
 
-/** Time of day + the arena's tints. `env` is the prefiltered HDRI atlas for that time of day. */
+/** Time of day + the arena's own environment (sun / moon placement, haze, stars, clouds) and tints. `env` is the prefiltered HDRI atlas. */
 export function applyLook(e: Engine, look: ArenaLook, env: pc.Texture | null) {
   e.tod = look.tod
   const L = TOD[look.tod]
+  const A = look.env
   const s = e.app.scene
   if (env) s.envAtlas = env
-  s.skyboxIntensity = L.envIntensity
-  s.exposure = L.exposure
+  s.skyboxIntensity = L.envIntensity * A.envIntensity
+  s.exposure = L.exposure * A.exposure
   const fl = e.fill.light
   if (fl) {
     fl.color = new pc.Color(L.fillTint[0], L.fillTint[1], L.fillTint[2])
     fl.intensity = L.fill
   }
   const rl = e.rim.light
-  if (rl) rl.intensity = L.rim
+  if (rl) {
+    rl.intensity = L.rim
+    rl.color = new pc.Color(look.sun[0] * 0.6 + 0.4, look.sun[1] * 0.5 + 0.3, look.sun[2] * 0.4 + 0.25)
+  }
   const sl = e.sun.light
   const sky = e.sky
   if (L.moon) {
@@ -225,30 +231,41 @@ export function applyLook(e: Engine, look: ArenaLook, env: pc.Texture | null) {
     }
     if (!sky) {
       // No sky effect (?nofx): point the sun ourselves.
-      e.sun.setEulerAngles(90 - L.sun.elevation, L.sun.azimuth, 0)
+      e.sun.setEulerAngles(90 - A.sun.elevation, A.sun.azimuth, 0)
     }
   }
   if (sky) {
-    sky.azimuth = L.sun.azimuth
-    sky.elevation = L.sun.elevation
+    sky.azimuth = A.sun.azimuth
+    sky.elevation = A.sun.elevation
     sky.sunIntensity = L.sun.intensity
-    sky.turbidity = L.sky.turbidity
-    sky.rayleigh = L.sky.rayleigh
-    sky.luminance = L.sky.luminance
-    sky.cloudCoverage = L.sky.cloudCoverage
+    sky.turbidity = A.sky?.turbidity ?? L.sky.turbidity
+    sky.rayleigh = A.sky?.rayleigh ?? L.sky.rayleigh
+    sky.luminance = A.sky?.luminance ?? L.sky.luminance
+    sky.cloudCoverage = A.clouds
     sky.cloudBrightness = L.sky.cloudBrightness
     sky.cloudSunDimming = 0
-    sky.hazeDensity = L.haze * look.haze
+    sky.hazeDensity = A.haze.density
+    sky.hazeHeight = A.haze.height
+    sky.hazeBaseHeight = A.haze.base
+    sky.starBrightness = A.stars
+    const m = A.moon
+    if (m) {
+      sky.moonDirection = new pc.Vec3(m.dir[0], m.dir[1], m.dir[2])
+      sky.moonSize = m.size
+      sky.moonGlow = m.glow
+      sky.moonColor = new pc.Color(m.color[0], m.color[1], m.color[2])
+    }
   }
   if (e.frame) {
     const g = e.frame.grading
     g.saturation = L.grade.saturation
     g.contrast = L.grade.contrast
     g.tint = new pc.Color(look.grade[0], look.grade[1], look.grade[2])
-    if (TIERS[e.tier].bloom) e.frame.bloom.intensity = L.bloom
+    if (TIERS[e.tier].bloom) e.frame.bloom.intensity = L.bloom * A.bloom
     e.frame.update()
   }
-  // Distance fog in the arena's own colour (the sky effect's haze covers the far backdrop).
+  e.bloomScale = A.bloom
+  // Distance fog in the arena's own colour (used with ?nofx; with the sky effect its haze replaces the fog).
   s.fog.type = pc.FOG_LINEAR
   s.fog.color = new pc.Color(look.fog.color[0], look.fog.color[1], look.fog.color[2])
   s.fog.start = look.fog.start

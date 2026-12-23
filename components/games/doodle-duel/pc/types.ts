@@ -72,6 +72,9 @@ export interface PcContext {
   track: <T extends { destroy(): void }>(res: T) => T
   /** Triangles of static geometry built so far (for ?perf=1). */
   stats: { tris: number }
+  /** Analytic sky + post chain (null with ?nofx). The arena layer drives the haze (fog hazard) and moon with them. */
+  sky: pc.DynamicSkyEffect | null
+  frame: pc.CameraFrame | null
 }
 
 /**

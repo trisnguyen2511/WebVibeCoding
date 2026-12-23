@@ -40,27 +40,34 @@
 //    the old weapon-models.tsx (metres, +y up, the front at −z).
 //
 //  ── Adding an arena ───────────────────────────────────────────────────────
-//    ./arenas/index.ts maps every ArenaId to a builder (today all use the
-//    courtyard, tinted per arena by lib/.../arena-look.ts: time of day, fog,
-//    sun, rune colour). Write `(ctx, {colX, endZ}) => Courtyard`-shaped builder
-//    in ./arenas/<id>.ts and register it there.
+//    ./arenas/index.ts maps every ArenaId to its own set builder
+//    (./arenas/<id>.ts, built from the shared kit in ./arenas/kit.ts); the
+//    academy courtyard (./arenas/courtyard.ts) is the fallback and `?set=courtyard`.
+//    Sky, HDRI, sun / moon, haze and ambient motes per arena come from
+//    lib/.../arena-look.ts (ARENA_ENV); extra PBR maps from ./arenas/arena-tex.ts.
+//    Test hooks: ?perf=1 (window.__ddPerf), ?tier=low|mid|high (locks the tier),
+//    ?fxdemo=stun,chill… (status visuals on both fighters, looks only),
+//    ?fxhazard=rain|wind|fog|night|quake|mosquito (that weather look, no gameplay effect).
 // ═══════════════════════════════════════════════════════════════════════════
 
 import * as pc from 'playcanvas'
 import type { ArenaId } from '@/lib/games/doodle-duel/arenas'
-import { arenaLook } from '@/lib/games/doodle-duel/arena-look'
+import { arenaLook, arenaSetFor } from '@/lib/games/doodle-duel/arena-look'
 import { resizeCamera } from '@/lib/games/doodle-duel/camera-model'
 import type { GloveSpec } from '@/lib/games/doodle-duel/gloves'
 import { TIERS, TierGovernor, TierName, governFrame, newTierGovernor, tierForQuality } from '@/lib/games/doodle-duel/render-tiers'
 import type { MutableRefObject } from 'react'
 import type { Runtime } from '../scene/runtime'
 import { createArena } from './arenas/arena-layer'
+import { ArenaTextures, destroyArenaTextures, loadArenaTextures } from './arenas/arena-tex'
 import { destroyTextures, loadEnvAtlas, loadTextures } from './assets'
 import { createFrameCamera, placeCamera, shakeOffset } from './camera'
 import { Engine, applyLook, applyTier, createEngine } from './engine'
 import { createBurstsLayer } from './fx/bursts-layer'
 import { FxBatch } from './fx/fx-batch'
 import { createWeatherLayer } from './fx/weather-layer'
+import { createStatusLayer } from './fx/status-layer'
+import { createWindUpLayer } from './fx/windup-layer'
 import { createHandLayer } from './hand/hand-layer'
 import { buildPalette, destroyPalette } from './mats'
 import { createOpponentsLayer } from './opponents/opponents-layer'
@@ -71,7 +78,7 @@ import { createItemMeshes } from './weapons/stand-ins'
 import { createProjectilesLayer } from './weapons/projectiles-layer'
 
 /** Layers in update order (the arena is built first, separately, because it needs the fighters' spread). */
-const LAYERS: LayerFactory[] = [createOpponentsLayer, createProjectilesLayer, createBurstsLayer, createWeatherLayer, createHandLayer, createTabletsLayer]
+const LAYERS: LayerFactory[] = [createOpponentsLayer, createStatusLayer, createWindUpLayer, createProjectilesLayer, createBurstsLayer, createWeatherLayer, createHandLayer, createTabletsLayer]
 
 export interface PcSceneOpts {
   arena: ArenaId
@@ -110,7 +117,8 @@ export function webglAvailable(): boolean {
 export async function createPcScene(canvas: HTMLCanvasElement, opts: PcSceneOpts): Promise<PcScene> {
   const { rt, onTick, signal } = opts
   const noFx = window.location.search.includes('nofx')
-  const tier: TierName = tierForQuality(opts.quality, deviceHints())
+  const forcedTier = /[?&]tier=(low|mid|high)\b/.exec(window.location.search)?.[1] as TierName | undefined
+  const tier: TierName = forcedTier ?? tierForQuality(opts.quality, deviceHints())
   const deviceDpr = window.devicePixelRatio || 1
   const gov: TierGovernor = newTierGovernor(tier, deviceDpr)
   const engine: Engine = createEngine(canvas, { tier, noFx })
@@ -122,6 +130,8 @@ export async function createPcScene(canvas: HTMLCanvasElement, opts: PcSceneOpts
   let alive = true
   let env: pc.Texture | null = null
   let texLoaded: Awaited<ReturnType<typeof loadTextures>> | null = null
+  let arenaTex: ArenaTextures | null = null
+  const set = arenaSetFor(opts.arena, window.location.search)
   const destroyAll = () => {
     if (!alive) return
     alive = false
@@ -136,13 +146,16 @@ export async function createPcScene(canvas: HTMLCanvasElement, opts: PcSceneOpts
     layers = []
     for (const o of owned) o.destroy()
     if (texLoaded) destroyTextures(texLoaded)
+    if (arenaTex) destroyArenaTextures(arenaTex)
     env?.destroy()
     app.destroy()
   }
   try {
-    const [envAtlas, tex] = await Promise.all([loadEnvAtlas(device, look.tod, signal), loadTextures(device, signal, TIERS[tier].shadows ? 8 : 4)])
+    const aniso = TIERS[tier].shadows ? 8 : 4
+    const [envAtlas, tex, atex] = await Promise.all([loadEnvAtlas(device, look.tod, signal, set === 'courtyard' ? undefined : look.env.hdri), loadTextures(device, signal, aniso), loadArenaTextures(device, set, aniso, signal)])
     env = envAtlas
     texLoaded = tex
+    arenaTex = atex
     if (signal.aborted) throw new DOMException('aborted', 'AbortError')
     applyLook(engine, look, env)
     const world = new pc.Entity('world')
@@ -151,8 +164,8 @@ export async function createPcScene(canvas: HTMLCanvasElement, opts: PcSceneOpts
     owned.push({ destroy: () => destroyPalette(palette) })
     const items = createItemMeshes(device, palette)
     owned.push(items)
-    const fx = new FxBatch(device, world, 1600)
-    const solid = new FxBatch(device, world, 2000, 'normal')
+    const fx = new FxBatch(device, world, 2400)
+    const solid = new FxBatch(device, world, 3000, 'normal')
     owned.push(fx, solid)
     const fc = createFrameCamera()
     const ctx: PcContext = {
@@ -178,6 +191,8 @@ export async function createPcScene(canvas: HTMLCanvasElement, opts: PcSceneOpts
         return res
       },
       stats: { tris: 0 },
+      sky: engine.sky,
+      frame: engine.frame,
     }
     fx.density = ctx.tier.particles
     solid.density = ctx.tier.particles
@@ -185,7 +200,7 @@ export async function createPcScene(canvas: HTMLCanvasElement, opts: PcSceneOpts
     const st = rt.current.state
     const circle = !!st.circle
     const maxAbsX = st.fighters.reduce((m, f) => Math.max(m, Math.abs(f.body.x)), 0) + (circle ? 0 : 1)
-    layers.push(createArena(ctx, maxAbsX, circle))
+    layers.push(createArena(ctx, maxAbsX, circle, atex, set))
     for (const make of LAYERS) layers.push(make(ctx))
     const perf = installPerf(app, () => ({ dpr: gov.meter.dpr, tier: gov.tier }))
     owned.push(perf)
@@ -212,7 +227,7 @@ export async function createPcScene(canvas: HTMLCanvasElement, opts: PcSceneOpts
       solid.end(dt)
       perf.frame(dtMs)
       // Adaptive resolution; a tier step down when even the lowest resolution is too slow.
-      const step = governFrame(gov, dtMs, deviceDpr)
+      const step = forcedTier ? { dpr: gov.meter.dpr, tierChanged: false } : governFrame(gov, dtMs, deviceDpr)
       if (Math.abs(device.maxPixelRatio - step.dpr) > 1e-3) {
         device.maxPixelRatio = step.dpr
         app.resizeCanvas(w, h)
