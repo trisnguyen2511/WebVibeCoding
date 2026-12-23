@@ -636,6 +636,9 @@ function lookFor(mode: BattleMode): OpponentLook {
 
 export function Battle({ settings, stream, mirrored, onExit, onRematch, net = null, tower = null, daily = null, boss = null, tutorial = false, drill = null, onSettingsChange, onSwitchLens }: BattleProps) {
   const rootRef = useRef<HTMLDivElement>(null)
+  /** Top HUD (bars, net chips, party strip, target chips) and its height, so prompts can sit under it. */
+  const topHudRef = useRef<HTMLDivElement>(null)
+  const [topHudH, setTopHudH] = useState(0)
   /** Cài đặt nhanh (⏸ menu): start from the lobby's, change live — never touches the match itself. */
   const [quick, setQuick] = useState<QuickSettings>(() => quickFrom(settings))
   // 🎨 Đồ hoạ: which 3D renderer draws the duel. ?gfx= beats the setting; once the PlayCanvas
@@ -3266,6 +3269,17 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const tutNeed = tutorial ? TUTORIAL_STEP_BY_ID[tutStep].weaponId : null
   const firstReady = hud?.me.cards.find((c) => c.ready)
   const showHandHint = (handTrack === 'searching' || handTrack === 'lost') && !!hud && hud.phase !== 'over' && !result && !menuOpen
+  // Track the top HUD's height while the hand hint shows (the party strip and chips can wrap).
+  useEffect(() => {
+    const el = topHudRef.current
+    if (!showHandHint || !el) return
+    const measure = () => setTopHudH(Math.round(el.offsetHeight))
+    measure()
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(measure)
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [showHandHint])
   const ghost =
     hud && !showHandHint && !result && !menuOpen && !net && !drill && !camFailRef.current
       ? drawHintGlyph({
@@ -3363,6 +3377,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         <>
           {/* ── Top HUD ── */}
           <div
+            ref={topHudRef}
             className="pointer-events-none absolute inset-x-0 top-0 z-20 pb-3"
             style={{ paddingTop: 'max(12px, env(safe-area-inset-top))', paddingLeft: 'max(12px, env(safe-area-inset-left))', paddingRight: 'max(12px, env(safe-area-inset-right))' }}
           >
@@ -3642,7 +3657,13 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           )}
 
           {showHandHint && (handTrack === 'searching' || handTrack === 'lost') && (
-            <HandTrackHint state={handTrack} top={tutorial ? 'calc(max(12px, env(safe-area-inset-top)) + 290px)' : 'calc(max(12px, env(safe-area-inset-top)) + 118px)'} />
+            <HandTrackHint
+              state={handTrack}
+              // Never over the top HUD: in a party its player strip and target chips run lower, so the
+              // hint drops under them and loses the big frame (it would otherwise sit on the countdown).
+              top={tutorial ? 'calc(max(12px, env(safe-area-inset-top)) + 290px)' : `max(calc(max(12px, env(safe-area-inset-top)) + 118px), ${topHudH}px)`}
+              compact={!!party && !tutorial}
+            />
           )}
 
           {tutFlash && !result && <TutorialFlash key={tutFlash.key} feedback={tutFlash} />}
@@ -3822,7 +3843,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                   </div>
                 )}
               </div>
-              <p className="mt-1 text-center text-[11px] text-white/75 [text-shadow:0_1px_2px_rgba(0,0,0,0.9)] [@media(max-height:500px)]:hidden">
+              {/* Dark pill: the hint stays readable over bright floors (sand, snow, school yard). */}
+              <p className="mx-auto mt-1 w-fit max-w-full truncate rounded-full bg-black/55 px-2.5 py-px text-center text-[13px] leading-[18px] text-white/90 [@media(max-height:500px)]:hidden">
                 {heldW
                   ? fusibleCard
                     ? `⚗️ Vẽ ${getWeapon(fusibleCard.weaponId).name} để hợp thể${usingCamera ? '' : ' (bấm “Hợp” trước)'}`
@@ -4420,7 +4442,7 @@ function FighterBar({
                 <span key={m} className="absolute top-0 h-2.5 w-0.5 bg-black/80" style={{ left: `${m * 100}%` }} />
               ))}
             </div>
-            <div className="mt-0.5 truncate font-mono text-[11px] text-white/75">
+            <div className="mt-0.5 truncate text-[13px] leading-4 text-white/80">
               Giai đoạn {phases.at + 1}/{phases.marks.length + 1} · {phases.title}
             </div>
           </>

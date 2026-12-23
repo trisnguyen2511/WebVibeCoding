@@ -187,7 +187,7 @@ export function CameraFailureCard({ info, onTouch, onExit }: { info: CameraFailu
 }
 
 /** Non-blocking "where's your hand?" viewfinder, high on the screen. */
-export function HandTrackHint({ state, top }: { state: Exclude<HandTrackState, 'off' | 'tracking'>; top: string }) {
+export function HandTrackHint({ state, top, compact = false }: { state: Exclude<HandTrackState, 'off' | 'tracking'>; top: string; compact?: boolean }) {
   const lost = state === 'lost'
   return (
     <>
@@ -198,6 +198,7 @@ export function HandTrackHint({ state, top }: { state: Exclude<HandTrackState, '
         />
       )}
       <div className="pointer-events-none absolute inset-x-0 z-20 flex flex-col items-center" style={{ top }} role="status" aria-live="polite">
+        {!compact && (
         <div className="relative flex h-24 w-32 items-center justify-center rounded-xl bg-black/25" aria-hidden>
           {['left-0 top-0 border-l-[3px] border-t-[3px] rounded-tl-xl', 'right-0 top-0 border-r-[3px] border-t-[3px] rounded-tr-xl', 'bottom-0 left-0 border-b-[3px] border-l-[3px] rounded-bl-xl', 'bottom-0 right-0 border-b-[3px] border-r-[3px] rounded-br-xl'].map((c) => (
             <span key={c} className={`absolute h-6 w-6 border-[#FAFAFA] drop-shadow-[0_0_6px_rgba(124,58,237,0.9)] ${c}`} />
@@ -205,7 +206,9 @@ export function HandTrackHint({ state, top }: { state: Exclude<HandTrackState, '
           <span className={`text-4xl drop-shadow-[0_2px_6px_rgba(0,0,0,0.6)] ${lost ? 'opacity-70' : ''} motion-safe:animate-pulse`}>✋</span>
           {lost && <span className="absolute right-2 top-1.5 font-display text-lg font-black text-accent-soft">?</span>}
         </div>
+        )}
         <span className="mx-3 mt-2 rounded-2xl border border-accent-soft/50 bg-black/70 px-3 py-1.5 text-center text-xs font-semibold backdrop-blur-md">
+          {compact && '✋ '}
           {lost ? 'Mất dấu tay — đưa tay vào giữa khung camera' : 'Giơ tay ra trước camera sau để bắt đầu'}
         </span>
       </div>
