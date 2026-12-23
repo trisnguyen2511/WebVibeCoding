@@ -23,6 +23,7 @@ import { GridInfo, MeshBuilder, Rgba, V3, lerp, rng, smooth } from '../geo'
 import { PAL, canvas, cloudCanvas, ctx2d, glowMaterial, paletteMaterial, pbrMaterial, softSpotCanvas } from '../mats'
 import type { PbrMaps } from '../assets'
 import type { PcContext } from '../types'
+import { MeshStreams, writeMoving } from '../mesh-streams'
 
 export interface ArenaBuildOpts extends CourtyardOpts {
   tex: ArenaTextures
@@ -89,7 +90,7 @@ export class Kit {
   /** Low render tier: arenas drop their far / repeated props. */
   readonly low: boolean
   private owned: { destroy(): void }[] = []
-  private cloths: { mesh: pc.Mesh; base: Float32Array; out: Float32Array; nrm: Float32Array; runs: ClothRun[] }[] = []
+  private cloths: { mesh: pc.Mesh; base: Float32Array; out: Float32Array; nrm: Float32Array; runs: ClothRun[]; streams?: MeshStreams | null }[] = []
   private glowMats: pc.StandardMaterial[] = []
   private lampMats: { m: pc.StandardMaterial; base: number }[] = []
   private poolMats: { m: pc.StandardMaterial; base: number }[] = []
@@ -318,9 +319,7 @@ export class Kit {
           }
         gridNormals(c.out, c.nrm, run.info)
       }
-      c.mesh.setPositions(c.out)
-      c.mesh.setNormals(c.nrm)
-      c.mesh.update(pc.PRIMITIVE_TRIANGLES, false)
+      writeMoving(c, c.mesh, c.out, c.nrm)
     }
   }
 

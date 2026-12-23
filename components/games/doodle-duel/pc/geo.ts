@@ -374,6 +374,8 @@ export class MeshBuilder {
 
   build(device: pc.GraphicsDevice, opts: { tangents?: boolean; dynamic?: boolean; colors?: boolean } = {}): BuiltMesh {
     const mesh = new pc.Mesh(device)
+    // Moving geometry (cloth, foam) gets a dynamic vertex buffer; MeshStreams rewrites it per frame.
+    if (opts.dynamic) mesh.clear(true, false)
     const pos = new Float32Array(this.p)
     const nrm = new Float32Array(this.n)
     const uv = new Float32Array(this.uv)

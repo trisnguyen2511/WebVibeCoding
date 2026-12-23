@@ -8,6 +8,7 @@ import * as pc from 'playcanvas'
 import { MeshBuilder, V3, lerp, smooth } from '../geo'
 import { PAL } from '../mats'
 import type { PcContext } from '../types'
+import { MeshStreams, writeMoving } from '../mesh-streams'
 import { ArenaBuildOpts, ArenaSet, Kit, ground, lin, palm } from './kit'
 
 const UMBRELLAS: [number, number, string, string][] = [
@@ -234,6 +235,7 @@ export function buildBeach(ctx: PcContext, opts: ArenaBuildOpts): ArenaSet {
   const foamBase = new Float32Array(foamB.p)
   const foamOut = new Float32Array(foamBase.length)
   const foamCol = new Float32Array(foamB.c)
+  const foamSlot: { streams?: MeshStreams | null } = {}
   const perLine = foamBase.length / 3 / foamLines
   let t = 0
   const gulls: V3[] = [
@@ -264,9 +266,7 @@ export function buildBeach(ctx: PcContext, opts: ArenaBuildOpts): ArenaSet {
             foamCol[vi * 4 + 2] = c
           }
         }
-        foam.mesh.setPositions(foamOut)
-        foam.mesh.setColors(foamCol)
-        foam.mesh.update(pc.PRIMITIVE_TRIANGLES, false)
+        writeMoving(foamSlot, foam.mesh, foamOut, null, foamCol)
       }
       if (water) {
         seaMat.normalMapOffset.set(t * 0.004, t * 0.006)

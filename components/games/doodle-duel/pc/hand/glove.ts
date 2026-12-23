@@ -19,6 +19,7 @@ import type { Vec3 } from '@/lib/games/doodle-duel/vec'
 import { makeTexture } from '../assets'
 import type { FxBatch } from '../fx/fx-batch'
 import { canvas, ctx2d } from '../mats'
+import { MeshStreams } from '../mesh-streams'
 
 const TIPS = [4, 8, 12, 16, 20]
 const KNUCKLES = [5, 9, 13, 17]
@@ -87,6 +88,8 @@ interface Blob {
 export class GloveRig {
   readonly root: pc.Entity
   private mesh: pc.Mesh
+  /** Per-frame writer into the mesh's vertex buffer (null until the first frame, or if unavailable). */
+  private streams: MeshStreams | null | undefined
   private mat: pc.StandardMaterial
   private tex: pc.Texture[] = []
   private pos: Float32Array
@@ -224,6 +227,8 @@ export class GloveRig {
     this.pos = new Float32Array(nV * 3)
     this.nrm = new Float32Array(nV * 3)
     const mesh = (this.mesh = new pc.Mesh(device))
+    // Rewritten every frame (MeshStreams): a dynamic vertex buffer.
+    mesh.clear(true, false)
     mesh.setPositions(this.pos)
     mesh.setNormals(this.nrm)
     mesh.setUvs(1, new Float32Array(uv1))
@@ -625,9 +630,17 @@ export class GloveRig {
       }
     }
     const m = this.mesh
-    m.setPositions(P, 3, this.nV)
-    m.setNormals(Q, 3, this.nV)
-    m.update(pc.PRIMITIVE_TRIANGLES, false)
+    this.streams ??= MeshStreams.for(m, [pc.SEMANTIC_POSITION, pc.SEMANTIC_NORMAL])
+    if (this.streams) {
+      // Straight into the vertex buffer: no per-frame allocations (cull is off, so no bounds to keep).
+      this.streams.write(pc.SEMANTIC_POSITION, P, this.nV)
+      this.streams.write(pc.SEMANTIC_NORMAL, Q, this.nV)
+      this.streams.upload()
+    } else {
+      m.setPositions(P, 3, this.nV)
+      m.setNormals(Q, 3, this.nV)
+      m.update(pc.PRIMITIVE_TRIANGLES, false)
+    }
     // Drawing spark on the index tip.
     if (drawing) {
       const p = 0.024 * (1 + Math.sin(this.t * 28) * 0.25) * k

@@ -11,6 +11,7 @@ import { MeshBuilder, V3, clamp, lerp, rng, smooth } from '../geo'
 import { PAL, bannerCanvas, cloudCanvas, glowMaterial, paletteMaterial, pbrMaterial, softSpotCanvas } from '../mats'
 import { makeTexture } from '../assets'
 import type { PcContext } from '../types'
+import { MeshStreams, writeMoving } from '../mesh-streams'
 import { boundsOf, gridNormals } from './kit'
 import type { TimeOfDay } from '@/lib/games/doodle-duel/arena-look'
 
@@ -434,6 +435,7 @@ export function buildCourtyard(ctx: PcContext, opts: CourtyardOpts): Courtyard {
   const basePos = new Float32Array(bb.p)
   const out = new Float32Array(basePos.length)
   const nrm = new Float32Array(bb.n)
+  const bannerSlot: { streams?: MeshStreams | null } = {}
 
   // ── lantern light pools on the floor (one additive draw) ──
   const poolTex = own(makeTexture(dev, softSpotCanvas(128, [[0, 0.9], [0.35, 0.35], [1, 0]]), { repeat: false, name: 'pool' }))
@@ -623,9 +625,7 @@ export function buildCourtyard(ctx: PcContext, opts: CourtyardOpts): Courtyard {
           }
       }
       for (const b of banners) gridNormals(out, nrm, b)
-      banner.mesh.setPositions(out)
-      banner.mesh.setNormals(nrm)
-      banner.mesh.update(pc.PRIMITIVE_TRIANGLES, false)
+      writeMoving(bannerSlot, banner.mesh, out, nrm)
     },
     destroy() {
       root.destroy()
