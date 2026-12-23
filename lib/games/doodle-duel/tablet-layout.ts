@@ -134,3 +134,10 @@ export function labelBottom(footY: number, labelH: number, band: LabelBand): num
   const want = footY + LABEL_GAP + labelH
   return Math.max(Math.min(band.top + labelH, band.bottom), Math.min(band.bottom, want))
 }
+
+/** Centre x (px) for a `labelW`-wide label under a slab centred at `slabX`, kept `margin` px inside a `viewW`-wide view. */
+export function labelCentreX(slabX: number, labelW: number, viewW: number, margin = 4): number {
+  const half = labelW / 2 + margin
+  if (viewW <= half * 2) return viewW / 2
+  return Math.min(viewW - half, Math.max(half, slabX))
+}

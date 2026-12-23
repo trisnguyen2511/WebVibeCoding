@@ -1,5 +1,5 @@
 // Integration fixes for the PlayCanvas renderer (QA pass): pure helpers and the card-label DOM helpers.
-import { LABEL_GAP, labelBand, labelBottom } from '@/lib/games/doodle-duel/tablet-layout'
+import { LABEL_GAP, labelBand, labelBottom, labelCentreX } from '@/lib/games/doodle-duel/tablet-layout'
 import { clearTabletLabels, placeTabletLabels } from '@/components/games/doodle-duel/tablet-labels'
 
 describe('doodle-duel tablet name labels stay in the card strip', () => {
@@ -28,6 +28,14 @@ describe('doodle-duel tablet name labels stay in the card strip', () => {
     expect(l.top).toBeGreaterThanOrEqual(375 * 0.55)
     expect(labelBottom(500, 20, l)).toBeLessThanOrEqual(373)
     expect(labelBottom(-50, 20, l) - 20).toBeGreaterThanOrEqual(l.top)
+  })
+
+  it('a slab half off the edge keeps its label fully on screen', () => {
+    // Party: your set glides round while you turn; the first slab's centre is at x = 20.
+    expect(labelCentreX(20, 80, 390)).toBe(44)
+    expect(labelCentreX(380, 80, 390)).toBe(346)
+    expect(labelCentreX(200, 80, 390)).toBe(200)
+    expect(labelCentreX(10, 500, 390)).toBe(195)
   })
 
   it('a strip too short for a label pins it to the strip bottom', () => {

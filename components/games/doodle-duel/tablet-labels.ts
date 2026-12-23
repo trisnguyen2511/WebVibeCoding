@@ -2,7 +2,7 @@
 // stone tablet (the scene reports the slabs' screen rects in rt.tabletScreen).
 // DOM-only helpers for battle.tsx's follow loop, kept apart so they can be tested.
 
-import { labelBand, labelBottom } from '@/lib/games/doodle-duel/tablet-layout'
+import { labelBand, labelBottom, labelCentreX } from '@/lib/games/doodle-duel/tablet-layout'
 
 export interface SlabRect {
   x: number
@@ -33,9 +33,12 @@ export function placeTabletLabels(row: HTMLElement, root: HTMLElement, screen: r
     }
     const left = a.left - b.left + li.offsetLeft
     const bottom = rowTop + li.offsetTop + li.offsetHeight
-    const labelH = (li.lastElementChild as HTMLElement | null)?.offsetHeight || 20
+    const label = li.lastElementChild as HTMLElement | null
+    const labelH = label?.offsetHeight || 20
     const want = labelBottom(t.y + t.h, labelH, band)
-    li.style.transform = `translate(${Math.round(cx - (left + li.offsetWidth / 2))}px, ${Math.round(want - bottom)}px)`
+    // A slab half out of view (your set gliding round while you turn): keep its label readable on screen.
+    const x = labelCentreX(cx, label?.offsetWidth ?? 0, b.width)
+    li.style.transform = `translate(${Math.round(x - (left + li.offsetWidth / 2))}px, ${Math.round(want - bottom)}px)`
     li.style.opacity = ''
   }
 }
