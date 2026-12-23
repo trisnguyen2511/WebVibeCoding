@@ -12,6 +12,21 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 122,
+    date: '2026-12-23',
+    title: '🎨 Đồ hoạ mới: đấu trường 3D, đối thủ mới, phiến đá cổ',
+    emoji: '🎨',
+    items: [
+      'Toàn bộ hình ảnh trận đấu làm lại bằng engine 3D mới: ánh sáng, bóng đổ, bầu trời và chất liệu đẹp hơn mà vẫn mượt. Máy yếu tự hạ chất lượng để giữ khung hình.',
+      'Đối thủ có mô hình mới: Pháp sư Orin (đấu bạn bè và đối thủ thường), các bot, bù nhìn tập đánh và từng boss đều có dáng riêng. Boss đổi hiệp thì hào quang mạnh lên.',
+      'Cả 8 đấu trường dựng lại 3D, mưa, gió, sương, đêm, động đất đều có hiệu ứng thật. Choáng, đóng băng, ướt, cay, tăng tốc, dính tơ hiện rõ trên người.',
+      '4 thẻ món đồ giờ là 4 phiến đá cổ khắc hình, đặt sau tay bạn. Phiến đá chỉ để nhìn, vẽ vẫn như cũ và món đồ hiện ra trước mắt.',
+      'Mỗi đối thủ cũng có 4 phiến đá riêng; bạn chỉ thấy mặt sau nên không đọc được họ đang có gì. Người bị hạ thì phiến đá vỡ.',
+      'Găng tay liền khối và cả 56 món đồ (kể cả đồ ghép) có mô hình 3D mới, lúc cầm lẫn lúc bay.',
+      'Máy nào chạy đồ hoạ mới không được thì game tự chuyển về đồ hoạ cũ. Muốn tự chọn: ⏸ Tạm dừng → 🎨 Đồ hoạ: Mới / Cũ.',
+    ],
+  },
+  {
     version: 121,
     date: '2026-12-21',
     title: '👥 Đấu nhóm tới 6 người — đứng vòng tròn, xoay máy để chọn đối thủ',
