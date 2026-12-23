@@ -3118,12 +3118,14 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   }
   const recenter = () => gyroRef.current.recentre()
 
-  // ?net=local (same-browser test rooms only): a small hook so a test can turn the view and fire
-  // without a gyro or a hand in front of a camera. Never present in real rooms.
-  const debugRef = useRef({ chooseTarget, applyAction, sendAct })
-  debugRef.current = { chooseTarget, applyAction, sendAct }
+  // ?net=local (same-browser test rooms) or ?ddqa=1 (any mode, smoke tests): a small hook so a test
+  // can turn the view, fire and end a match without a gyro or a hand in front of a camera.
+  // Never present in real rooms or without the query.
+  const debugRef = useRef({ chooseTarget, applyAction, sendAct, handleEvents })
+  debugRef.current = { chooseTarget, applyAction, sendAct, handleEvents }
   useEffect(() => {
-    if (!party || new URLSearchParams(window.location.search).get('net') !== 'local') return
+    const q = new URLSearchParams(window.location.search)
+    if (q.get('net') !== 'local' && q.get('ddqa') !== '1') return
     const w = window as Window & { __ddParty?: Record<string, unknown> }
     w.__ddParty = {
       setYaw: (deg: number | null) => {
@@ -3135,7 +3137,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         const me = getFighter(st, ME)
         return {
           phase: st.phase,
-          you: party.start.you,
+          you: party ? party.start.you : null,
+          boss: st.boss ? st.boss.phase : null,
           target: me ? enemyOf(st, me)?.id ?? null : null,
           yawDeg: Math.round((lookYawRef.current * 180) / Math.PI),
           fighters: st.fighters.map((f) => ({ id: f.id, name: f.name, hp: Math.round(f.hp), team: f.team, alive: f.hp > 0, held: f.held?.weaponId ?? null })),
@@ -3179,6 +3182,30 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         }
         window.setTimeout(tryThrow, 120)
         return w.id
+      },
+      /** Host only: knock a fighter out now (ends the match when one side is left). */
+      ko: (id: string) => {
+        const st = rtRef.current.state
+        if (isGuest) return false
+        debugRef.current.handleEvents(forfeit(st, id), performance.now())
+        return true
+      },
+      /** Host only: deal `weaponId` into a fighter's first card and draw it (e.g. make a bot raise a shield). */
+      cast: (id: string, weaponId: string) => {
+        const st = rtRef.current.state
+        const f = getFighter(st, id)
+        if (isGuest || !f || f.hp <= 0 || st.phase !== 'fight') return false
+        f.cards[0] = { weaponId, readyAt: 0 }
+        f.drawReadyAt = 0
+        debugRef.current.handleEvents(castSpell(st, id, 0, 0.95), performance.now())
+        return true
+      },
+      /** Host only: set a fighter's HP share (0–1), e.g. to push a boss into its next phase. */
+      setHp: (id: string, share: number) => {
+        const f = getFighter(rtRef.current.state, id)
+        if (isGuest || !f || f.hp <= 0) return false
+        f.hp = Math.max(1, Math.round(f.maxHp * share))
+        return true
       },
       /** Push a fake stroke into the live-ink stream (as if drawing on screen). */
       scribble: () => {
