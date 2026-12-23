@@ -3,6 +3,7 @@
 // Everything else (models, sprites, tablet faces) is generated in code.
 
 import * as pc from 'playcanvas'
+import { cachedBlob } from './blob-cache'
 import type { TimeOfDay } from '@/lib/games/doodle-duel/arena-look'
 
 const BASE = '/games/doodle-duel/pc'
@@ -52,9 +53,7 @@ export function makeTexture(device: pc.GraphicsDevice, src: TextureSource, { srg
 }
 
 async function bitmap(url: string, signal: AbortSignal): Promise<ImageBitmap> {
-  const res = await fetch(url, { signal })
-  if (!res.ok) throw new Error(`asset ${url}: ${res.status}`)
-  const blob = await res.blob()
+  const blob = await cachedBlob(url, signal)
   return createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
 }
 

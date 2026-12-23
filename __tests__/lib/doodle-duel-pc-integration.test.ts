@@ -1,6 +1,7 @@
 // Integration fixes for the PlayCanvas renderer (QA pass): pure helpers and the card-label DOM helpers.
 import { LABEL_GAP, labelBand, labelBottom, labelCentreX } from '@/lib/games/doodle-duel/tablet-layout'
 import { clearTabletLabels, placeTabletLabels } from '@/components/games/doodle-duel/tablet-labels'
+import { cachedBlob, clearBlobCache } from '@/components/games/doodle-duel/pc/blob-cache'
 
 describe('doodle-duel tablet name labels stay in the card strip', () => {
   // Measured on a 390×844 portrait battle: card strip 653–814, hint line from 818, your HP bar ends at 645.
@@ -91,5 +92,48 @@ describe('doodle-duel card labels when the renderer changes', () => {
       ['', ''],
     ])
     expect(() => clearTabletLabels(null)).not.toThrow()
+  })
+})
+
+describe('doodle-duel asset files are downloaded once per tab', () => {
+  const realFetch = global.fetch
+  let calls: string[] = []
+  let fail = false
+  beforeEach(() => {
+    clearBlobCache()
+    calls = []
+    fail = false
+    global.fetch = ((url: string) => {
+      calls.push(url)
+      const ok = !fail
+      return Promise.resolve({ ok, status: ok ? 200 : 503, blob: () => Promise.resolve(new Blob(['x'])) })
+    }) as unknown as typeof fetch
+  })
+  afterAll(() => {
+    global.fetch = realFetch
+  })
+
+  it('a second match reuses the file instead of asking the server again', async () => {
+    await cachedBlob('/a.webp', new AbortController().signal)
+    await Promise.all([cachedBlob('/a.webp'), cachedBlob('/a.webp')])
+    expect(calls).toEqual(['/a.webp'])
+  })
+
+  it('a failed download is retried next time', async () => {
+    fail = true
+    await expect(cachedBlob('/b.webp')).rejects.toThrow('503')
+    fail = false
+    await expect(cachedBlob('/b.webp')).resolves.toBeInstanceOf(Blob)
+    expect(calls).toEqual(['/b.webp', '/b.webp'])
+  })
+
+  it('leaving a match while it loads stops waiting, and the next match still gets the file', async () => {
+    const ac = new AbortController()
+    const p = cachedBlob('/c.webp', ac.signal)
+    ac.abort()
+    await expect(p).rejects.toMatchObject({ name: 'AbortError' })
+    await expect(cachedBlob('/c.webp')).resolves.toBeInstanceOf(Blob)
+    expect(calls).toEqual(['/c.webp'])
+    await expect(cachedBlob('/c.webp', ac.signal)).rejects.toMatchObject({ name: 'AbortError' })
   })
 })

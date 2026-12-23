@@ -5,6 +5,7 @@
 import * as pc from 'playcanvas'
 import type { ArenaSetId } from '@/lib/games/doodle-duel/arena-look'
 import { PbrMaps, makeTexture } from '../assets'
+import { cachedBlob } from '../blob-cache'
 
 const BASE = '/games/doodle-duel/pc/tex'
 
@@ -26,9 +27,7 @@ export const ARENA_TEX: Record<ArenaSetId, readonly ArenaTexName[]> = {
 export type ArenaTextures = Partial<Record<ArenaTexName, PbrMaps>>
 
 async function load(device: pc.GraphicsDevice, file: string, srgb: boolean, aniso: number, signal: AbortSignal): Promise<pc.Texture> {
-  const res = await fetch(`${BASE}/${file}.webp`, { signal })
-  if (!res.ok) throw new Error(`asset ${file}: ${res.status}`)
-  const bmp = await createImageBitmap(await res.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
+  const bmp = await createImageBitmap(await cachedBlob(`${BASE}/${file}.webp`, signal), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
   const t = makeTexture(device, bmp, { srgb, aniso, name: file })
   bmp.close()
   return t
