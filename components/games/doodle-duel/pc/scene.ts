@@ -25,11 +25,12 @@
 //    Budget on Cao: ≤ 80 draw calls, ≤ 150k triangles in total (?perf=1).
 //
 //  ── Adding an opponent look ───────────────────────────────────────────────
-//    Every OpponentLook is the Orin rig (./opponents/orin.ts, one skinned draw
-//    call) recoloured by ./opponents/looks.ts. For a different silhouette,
-//    build a skinned mesh with the same BONES names in ./opponents/<look>.ts and
-//    return it for that look in opponents-layer.ts (the animation code drives
-//    bones by name, so cast / hit / wind-up / KO keep working).
+//    Each OpponentLook maps to a model in ./opponents/cast.ts (LOOK_SPEC); the
+//    rival and party seats are Orin (./opponents/orin.ts, seat colours from
+//    SEAT_PALETTE). A model is one skinned mesh on the shared rig
+//    (./opponents/rig.ts bone names) built in ./opponents/<model>.ts with the
+//    ./opponents/kit.ts helpers and registered in ./opponents/models.ts;
+//    RigInstance animates every model by bone name (cast / hit / wind-up / KO…).
 //
 //  ── Adding a weapon model ─────────────────────────────────────────────────
 //    Weapons render as stand-ins by family (./weapons/stand-ins.ts, tinted by

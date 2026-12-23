@@ -5,51 +5,22 @@
 // skinned to an 18-bone rig, so a whole character is ONE draw call; idle /
 // cast / wind-up / hit / dodge are procedural animations on the bones.
 //
-// The mesh + skin are built once and shared; every opponent on screen is an
-// OrinInstance with its own bones, SkinInstance and (per look) material.
+// The mesh + skin are built once and shared; every opponent on screen is a
+// RigInstance (./rig.ts) with its own bones, SkinInstance and material. Orin
+// plays the online rival and every party seat (recoloured per seat).
 
-import * as pc from 'playcanvas'
-import { BoneWeights, MeshBuilder, V2, V3, clamp, lerp, smooth } from '../geo'
+import type * as pc from 'playcanvas'
+import { MeshBuilder, V2, V3, clamp, lerp, smooth } from '../geo'
 import { PAL, PalName } from '../mats'
+import { B, CharModel, DEFAULT_PROFILE, finishRig, makeBones, one, two } from './rig'
 
-const BONES: [string, number, V3][] = [
-  ['root', -1, [0, 0, 0]],
-  ['hips', 0, [0, 0.98, 0]],
-  ['spine', 1, [0, 1.16, 0]],
-  ['chest', 2, [0, 1.36, 0]],
-  ['head', 3, [0, 1.56, 0]],
-  ['shR', 3, [-0.23, 1.44, 0]],
-  ['elR', 5, [-0.31, 1.17, 0.03]],
-  ['haR', 6, [-0.33, 0.95, 0.1]],
-  ['shL', 3, [0.23, 1.44, 0]],
-  ['elL', 8, [0.31, 1.17, 0.03]],
-  ['haL', 9, [0.33, 0.94, 0.08]],
-  ['hemF', 1, [0, 0.5, 0.12]],
-  ['hemB', 1, [0, 0.5, -0.12]],
-  ['hemL', 1, [0.14, 0.5, 0]],
-  ['hemR', 1, [-0.14, 0.5, 0]],
-  ['sc1', 3, [0, 1.5, -0.13]],
-  ['sc2', 15, [0, 1.25, -0.2]],
-  ['sc3', 16, [0, 1.0, -0.24]],
-]
-type BoneName = 'root' | 'hips' | 'spine' | 'chest' | 'head' | 'shR' | 'elR' | 'haR' | 'shL' | 'elL' | 'haL' | 'hemF' | 'hemB' | 'hemL' | 'hemR' | 'sc1' | 'sc2' | 'sc3'
-const B = Object.fromEntries(BONES.map((b, i) => [b[0], i])) as Record<BoneName, number>
-const one = (i: number): BoneWeights => ({ i: [i, 0, 0, 0], w: [1, 0, 0, 0] })
-const two = (a: number, b: number, t: number): BoneWeights => ({ i: [a, b, 0, 0], w: [1 - t, t, 0, 0] })
+const BONES = makeBones()
 
 /** Model height to the hat tip (m) before scaling. */
 export const ORIN_HEIGHT = 2.2
 
-export interface OrinMesh {
-  mesh: pc.Mesh
-  skin: pc.Skin
-  tris: number
-  /** Staff orb in model space. */
-  orb: V3
-}
-
 /** Build the shared skinned mesh (once per scene). */
-export function buildOrinMesh(device: pc.GraphicsDevice): OrinMesh {
+export function buildOrinMesh(device: pc.GraphicsDevice): CharModel {
   const mb = new MeshBuilder()
   const S = (bone: number) => {
     mb.bone = one(bone)
@@ -460,208 +431,6 @@ export function buildOrinMesh(device: pc.GraphicsDevice): OrinMesh {
     return [1, 1, 1, ao]
   })
 
-  const { mesh, tris } = mb.build(device, { tangents: true })
-  const ibp = BONES.map(([, , p]) => new pc.Mat4().setTranslate(-p[0], -p[1], -p[2]))
-  const skin = new pc.Skin(device, ibp, BONES.map((b) => b[0]))
-  mesh.skin = skin
-  return { mesh, skin, tris, orb: ORB }
-}
-
-interface AnimState {
-  t: number
-  castT: number
-  hitT: number
-  hitDir: number
-  sway: number
-  scarf: [number, number, number]
-  scarfV: [number, number, number]
-  prevX: number
-  squashT: number
-  windUp: number
-  ko: number
-}
-
-/** One opponent on screen: its own bones + SkinInstance, sharing the mesh. */
-export class OrinInstance {
-  readonly holder: pc.Entity
-  readonly root: pc.Entity
-  readonly mi: pc.MeshInstance
-  private bones: pc.Entity[] = []
-  private restPos: pc.Vec3[] = []
-  private st: AnimState = { t: Math.random() * 10, castT: -1, hitT: -1, hitDir: 1, sway: 0, scarf: [0, 0, 0], scarfV: [0, 0, 0], prevX: 0, squashT: -1, windUp: 0, ko: 0 }
-  private orb: V3
-  private tmp = new pc.Vec3()
-
-  constructor(parent: pc.Entity, rig: OrinMesh, material: pc.Material, masks: number) {
-    this.orb = rig.orb
-    this.holder = new pc.Entity('orin-holder')
-    this.root = new pc.Entity('orin')
-    this.holder.addChild(this.root)
-    parent.addChild(this.holder)
-    BONES.forEach(([name, parentI, pos], i) => {
-      const e = new pc.Entity(name)
-      const pp = parentI >= 0 ? BONES[parentI][2] : [0, 0, 0]
-      e.setLocalPosition(pos[0] - pp[0], pos[1] - pp[1], pos[2] - pp[2])
-      ;(parentI >= 0 ? this.bones[parentI] : this.root).addChild(e)
-      this.bones.push(e)
-      this.restPos.push(e.getLocalPosition().clone())
-    })
-    const mi = new pc.MeshInstance(rig.mesh, material, this.root)
-    const si = new pc.SkinInstance(rig.skin)
-    si.resolve(this.root, this.root)
-    mi.skinInstance = si
-    mi.setCustomAabb(new pc.BoundingBox(new pc.Vec3(0, 1.1, 0), new pc.Vec3(1.2, 1.3, 1.2)))
-    this.root.addComponent('render', { meshInstances: [mi], castShadows: true, receiveShadows: true })
-    const placed = this.root.render?.meshInstances[0] ?? mi
-    // The render component resets the mask: re-apply so the character fill / rim reach it.
-    placed.mask = masks
-    this.mi = placed
-  }
-
-  setMaterial(m: pc.Material) {
-    if (this.mi.material !== m) this.mi.material = m
-  }
-
-  /** Start the cast animation (left arm traces a glyph in the air). */
-  cast() {
-    if (this.st.castT < 0 || this.st.castT > 1.6) this.st.castT = 0
-  }
-
-  hit(dir = 1) {
-    this.st.hitT = 0
-    this.st.hitDir = dir
-    this.st.squashT = 0
-  }
-
-  /** 0..1: the casting arm pulls back for an attack (wind-up). */
-  setWindUp(pull: number) {
-    this.st.windUp = pull
-  }
-
-  /** 0..1: knocked out (kneels; the layer also topples the holder). */
-  setKo(k: number) {
-    this.st.ko = k
-  }
-
-  /** World position of the casting (left) hand. */
-  handPos(out: pc.Vec3): pc.Vec3 {
-    return out.copy(this.bones[B.haL].getPosition())
-  }
-
-  /** World position of the staff orb. */
-  orbPos(out: pc.Vec3): pc.Vec3 {
-    const m = this.bones[B.haR].getWorldTransform()
-    const ha0 = BONES[B.haR][2]
-    return m.transformPoint(this.tmp.set(this.orb[0] - ha0[0], this.orb[1] - ha0[1], this.orb[2] - ha0[2]), out)
-  }
-
-  update(dt: number, reduced: boolean) {
-    const st = this.st
-    st.t += dt
-    const t = st.t
-    const breathe = Math.sin(t * 1.7)
-    let hipsY = breathe * 0.006
-    let hipsYaw = Math.sin(t * 0.55) * 4
-    let hipsRoll = Math.sin(t * 0.9) * 1.2
-    let chestX = breathe * 1.5
-    let headX = Math.sin(t * 0.8 + 1) * 2
-    let headY = Math.sin(t * 0.43) * 6
-    let shR: V3 = [8, 0, -14]
-    let elR: V3 = [-38, 0, 0]
-    let shL: V3 = [4, 0, 12]
-    let elL: V3 = [-22, 0, 4]
-    let rootZ = 0
-    let spineX = 0
-    if (st.castT >= 0) {
-      st.castT += dt
-      const c = st.castT
-      const up = smooth(0, 0.35, c) * (1 - smooth(1.45, 1.75, c))
-      const push = smooth(1.15, 1.3, c) * (1 - smooth(1.5, 1.9, c))
-      const trace = smooth(0.35, 1.15, c)
-      const wob = Math.sin(trace * Math.PI * 2) * 22 * up
-      shL = [lerp(4, -82 - push * 18, up), lerp(0, -14, up) + wob * 0.6, lerp(12, 22, up) + Math.cos(trace * Math.PI * 2) * 14 * up]
-      elL = [lerp(-22, -18 + push * 16, up), 0, lerp(4, -6, up)]
-      chestX += -4 * up + 8 * push
-      spineX = 4 * push
-      hipsYaw += -10 * up
-      shR = [lerp(8, -10, up), 0, lerp(-14, -18, up)]
-      if (c > 2.0) st.castT = -1
-    }
-    // Wind-up: the casting arm draws back over the shoulder, the staff lifts.
-    const w = st.windUp
-    if (w > 0.001) {
-      shL = [lerp(shL[0], -120, w), lerp(shL[1], -30, w), lerp(shL[2], 40, w)]
-      elL = [lerp(elL[0], -70, w), 0, elL[2]]
-      shR = [lerp(shR[0], -40, w), 0, shR[2]]
-      chestX -= 8 * w
-      hipsYaw += 12 * w
-    }
-    if (st.hitT >= 0) {
-      st.hitT += dt
-      const h = st.hitT
-      const k = Math.exp(-h * 6) * Math.sin(Math.min(h * 14, Math.PI / 2 + h * 9))
-      chestX -= 18 * k
-      spineX -= 10 * k
-      headX -= 16 * k
-      rootZ -= 0.09 * k
-      hipsRoll += 6 * k * st.hitDir
-      shL[2] += 22 * k
-      shR[2] -= 22 * k
-      elL[0] -= 20 * k
-      if (h > 1.2) st.hitT = -1
-    }
-    if (st.ko > 0.001) {
-      hipsY -= 0.32 * st.ko
-      chestX += 22 * st.ko
-      headX += 18 * st.ko
-      shL = [lerp(shL[0], -20, st.ko), 0, shL[2]]
-    }
-    if (reduced) {
-      hipsYaw *= 0.3
-      headY *= 0.3
-    }
-    let sq = 0
-    if (st.squashT >= 0) {
-      st.squashT += dt
-      const h = st.squashT
-      sq = Math.exp(-h * 9) * Math.cos(h * 26)
-      if (h > 0.7) st.squashT = -1
-    }
-    const root = this.root
-    root.setLocalScale(1 + 0.07 * sq, 1 - 0.09 * sq, 1 + 0.07 * sq)
-    root.setLocalPosition(0, 0, rootZ)
-    this.pos('hips', 0, hipsY, 0)
-    this.rot('hips', 0, hipsYaw, hipsRoll)
-    this.rot('spine', spineX + breathe * 0.6, -hipsYaw * 0.4, -hipsRoll * 0.6)
-    this.rot('chest', chestX, -hipsYaw * 0.3, 0)
-    this.bones[B.chest].setLocalScale(1 + breathe * 0.008, 1, 1 + breathe * 0.012)
-    this.rot('head', headX, headY, -hipsRoll * 0.3)
-    this.rot('shR', shR[0], shR[1], shR[2])
-    this.rot('elR', elR[0], elR[1], elR[2])
-    this.rot('shL', shL[0], shL[1], shL[2])
-    this.rot('elL', elL[0], elL[1], elL[2])
-    const x = this.holder.getPosition().x
-    const vx = (x - st.prevX) / Math.max(dt, 1e-3)
-    st.prevX = x
-    st.sway += (Math.max(-30, Math.min(30, -vx * 12)) - st.sway) * Math.min(1, dt * 4)
-    const br = Math.sin(t * 1.3) * 2.5
-    const br2 = Math.sin(t * 1.9 + 1) * 1.8
-    this.rot('hemF', -3 + br + -rootZ * 60, 0, 0)
-    this.rot('hemB', 3 + br2, 0, 0)
-    this.rot('hemL', 0, 0, 3 + br2 + st.sway)
-    this.rot('hemR', 0, 0, -3 - br + st.sway)
-  }
-
-  destroy() {
-    this.holder.destroy()
-  }
-
-  private rot(name: BoneName, x: number, y: number, z: number) {
-    this.bones[B[name]].setLocalEulerAngles(x, y, z)
-  }
-
-  private pos(name: BoneName, dx: number, dy: number, dz: number) {
-    const r = this.restPos[B[name]]
-    this.bones[B[name]].setLocalPosition(r.x + dx, r.y + dy, r.z + dz)
-  }
+  const { mesh, skin, tris } = finishRig(mb, device, BONES)
+  return { mesh, skin, tris, bones: BONES, orb: ORB, orbBone: B.haR, profile: { ...DEFAULT_PROFILE, bob: 0.5 }, extras: [], top: ORIN_HEIGHT, atlas: 'core' }
 }
