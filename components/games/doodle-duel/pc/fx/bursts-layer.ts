@@ -126,6 +126,9 @@ export function createBurstsLayer(ctx: PcContext): SceneLayer {
     return c
   }
   const used: Record<ParticleShape, number> = { spark: 0, chunk: 0, drop: 0, shard: 0, puff: 0, confetti: 0 }
+  /** Shader pre-warm: the first frames (behind the loading screen) draw one invisible chunk of each shape. */
+  let warm = 3
+  const TINY = new pc.Vec3(1e-4, 1e-4, 1e-4)
 
   const draw = (b: Burst, now: number) => {
     const shape = b.shape ?? 'spark'
@@ -251,6 +254,12 @@ export function createBurstsLayer(ctx: PcContext): SceneLayer {
           ctx.fx.quad(b.pos.x, b.pos.y, b.pos.z, s, s, 'ring', c[0] * a, c[1] * a, c[2] * a)
         }
         draw(b, now)
+      }
+      if (warm > 0) {
+        warm--
+        const c = ctx.cam
+        P.set(c.pos.x + c.forward.x * 0.5, c.pos.y + c.forward.y * 0.5, c.pos.z + c.forward.z * 0.5)
+        for (const sh of solidShapes) slots[sh][0].inst.add(P, Q, TINY)
       }
       for (const sh of solidShapes) for (const sl of slots[sh]) sl.inst.end()
     },

@@ -179,6 +179,8 @@ export function createOpponentsLayer(ctx: PcContext): SceneLayer {
   const marker = { pos: new pc.Vec3(), shown: false }
   let t = 0
   let nowMs = 0
+  /** Frames left of the hit-flash shader pre-warm. */
+  let warmFlash = 3
 
   const makeView = (rt: Runtime, id: string): View => {
     const state = rt.state
@@ -475,6 +477,7 @@ export function createOpponentsLayer(ctx: PcContext): SceneLayer {
   return {
     update(rt: Runtime, dt: number, now: number) {
       nowMs = now
+      if (warmFlash > 0) warmFlash--
       t += dt
       const state = rt.state
       const ids = foeIds(state)
@@ -556,7 +559,8 @@ export function createOpponentsLayer(ctx: PcContext): SceneLayer {
         h.setLocalRotation(cameraQuat(yaw, v.rotX, roll, q))
         h.setLocalScale(sc, sc, sc)
         const mats = matsFor(v.cast)
-        v.rig.setMaterial(now - v.hitAt < 140 ? mats.flash : mats.base)
+        // (The first frames, behind the loading screen, draw the hit-flash look once so its shader is ready.)
+        v.rig.setMaterial(warmFlash > 0 || now - v.hitAt < 140 ? mats.flash : mats.base)
         const top = v.model.top * sc
         if (alive) drawStatus(f, state.time, v.pose)
         else Object.assign(v.pose, ZERO_POSE)

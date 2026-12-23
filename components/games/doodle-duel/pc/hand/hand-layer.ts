@@ -485,6 +485,8 @@ export function createHandLayer(ctx: PcContext): SceneLayer {
     e.setRotation(p.q.x, p.q.y, p.q.z, p.q.w)
   }
 
+  /** Frames left of the shield-handle shader pre-warm. */
+  let warmHandle = 3
   return {
     update(r: Runtime, dt: number) {
       clock += dt
@@ -508,6 +510,13 @@ export function createHandLayer(ctx: PcContext): SceneLayer {
       post.enabled = false
       bar.enabled = false
       knob.enabled = false
+      if (warmHandle > 0) {
+        // Shader pre-warm (behind the loading screen): draw the shield handle once, too small to see.
+        warmHandle--
+        post.enabled = true
+        post.setPosition(fc.pos.x + fc.forward.x * 0.5, fc.pos.y + fc.forward.y * 0.5, fc.pos.z + fc.forward.z * 0.5)
+        post.setLocalScale(1e-4, 1e-4, 1e-4)
+      }
       wg.enabled = !!w && !charging
       r.wristOk = false
       const shieldW = !!w && w.use === 'shield' && !!w.shield

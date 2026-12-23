@@ -78,6 +78,7 @@ import { createHandLayer } from './hand/hand-layer'
 import { buildPalette, destroyPalette } from './mats'
 import { createOpponentsLayer } from './opponents/opponents-layer'
 import { installPerf } from './perf'
+import { Prewarm, createPrewarm } from './prewarm'
 import { createTabletsLayer } from './tablets/tablets-layer'
 import type { LayerFactory, PcContext, SceneLayer } from './types'
 import { createItemMeshes } from './weapons/stand-ins'
@@ -213,6 +214,9 @@ export async function createPcScene(canvas: HTMLCanvasElement, opts: PcSceneOpts
     const maxAbsX = st.fighters.reduce((m, f) => Math.max(m, Math.abs(f.body.x)), 0) + (circle ? 0 : 1)
     layers.push(createArena(ctx, maxAbsX, circle, atex, set))
     for (const make of LAYERS) layers.push(make(ctx))
+    // Compile the weapon shaders behind the loading screen / countdown, not on the first cast.
+    let warm: Prewarm | null = createPrewarm(ctx)
+    owned.push({ destroy: () => warm?.destroy() })
     const perf = installPerf(app, () => ({ dpr: gov.meter.dpr, tier: gov.tier }))
     owned.push(perf)
     const shake = { t: 0 }
@@ -236,6 +240,10 @@ export async function createPcScene(canvas: HTMLCanvasElement, opts: PcSceneOpts
       for (const l of layers) l.update(r, dt, now)
       fx.end(dt)
       solid.end(dt)
+      if (warm?.step()) {
+        warm.destroy()
+        warm = null
+      }
       perf.frame(dtMs)
       // Adaptive resolution; a tier step down when even the lowest resolution is too slow.
       const step = forcedTier ? { dpr: gov.meter.dpr, tierChanged: false } : governFrame(gov, dtMs, deviceDpr)

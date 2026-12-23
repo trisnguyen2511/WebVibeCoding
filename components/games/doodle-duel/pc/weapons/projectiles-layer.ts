@@ -149,6 +149,8 @@ export function createProjectilesLayer(ctx: PcContext): SceneLayer {
   let t = 0
   const tmpA = new pc.Vec3()
   const dotScale = new pc.Vec3()
+  /** Frames left of the ground-dot shader pre-warm. */
+  let warmDots = 3
   // Debug shot / creature (?ddw=fly:<id> / summon:<id>).
   const dbg: ProjLike = { id: -77, weaponId: debug?.id ?? 'dart', ownerId: PLAYER_ID, targetId: OPPONENT_ID, kind: 'missile', pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 }, laneWidth: 1.2 }
   const dbgCreature = { id: -78, weaponId: debug?.id ?? 'hornets', ownerId: PLAYER_ID, targetId: OPPONENT_ID, pos: { x: 0, y: 0, z: 0 }, hp: 3, maxHp: 4 }
@@ -361,6 +363,12 @@ export function createProjectilesLayer(ctx: PcContext): SceneLayer {
         }
         dbgPhase = ph
         drawProjectile(rt, dbg, dt, now)
+      }
+      if (warmDots > 0) {
+        // Shader pre-warm (behind the loading screen): one ground dot, too small to see.
+        warmDots--
+        const c = ctx.cam
+        dots.add(tmpA.set(c.pos.x + c.forward.x * 0.5, c.pos.y + c.forward.y * 0.5, c.pos.z + c.forward.z * 0.5), pc.Quat.IDENTITY, dotScale.set(1e-4, 1e-4, 1e-4))
       }
       projs.forEach((v, id) => {
         if (!v.seen) {
