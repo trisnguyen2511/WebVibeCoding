@@ -108,3 +108,29 @@ export function wrapAngle(a: number): number {
 export function yawOf(f: { x: number; z: number }): number {
   return Math.atan2(-f.x, -f.z)
 }
+
+/** Gap (CSS px) between a slab's foot and the top of its name label. */
+export const LABEL_GAP = 2
+
+export interface LabelBand {
+  /** Highest a label's top may go (px from the top of the view). */
+  top: number
+  /** Lowest a label's bottom may go. */
+  bottom: number
+}
+
+/**
+ * Where the card name labels may sit: inside the HUD's card strip (`rowTop`,
+ * `rowH`), so they never climb over your HP bar / prompts above it or run into
+ * the hint line below it, and never into the upper half of the view (the
+ * opponent) or off its bottom edge.
+ */
+export function labelBand(rowTop: number, rowH: number, viewH: number): LabelBand {
+  return { top: Math.max(viewH * 0.55, rowTop), bottom: Math.min(viewH - 2, rowTop + rowH) }
+}
+
+/** Bottom (px) of a `labelH`-tall label that hangs just under a slab whose foot is at `footY`, kept in `band`. */
+export function labelBottom(footY: number, labelH: number, band: LabelBand): number {
+  const want = footY + LABEL_GAP + labelH
+  return Math.max(Math.min(band.top + labelH, band.bottom), Math.min(band.bottom, want))
+}

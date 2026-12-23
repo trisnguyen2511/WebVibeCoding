@@ -197,6 +197,7 @@ import {
 import { OPPONENT_ID, OpponentLook, PLAYER_ID, Runtime, createRuntime, spawnBurst, spawnImpact } from './scene/runtime'
 import { WEAPON_COLOR } from '@/lib/games/doodle-duel/weapon-colors'
 import { GraphicsChoice, chooseRenderer } from '@/lib/games/doodle-duel/renderer-choice'
+import { labelBand, labelBottom } from '@/lib/games/doodle-duel/tablet-layout'
 import { HERO_LIVE } from './hero-live'
 import { holdFor } from '@/lib/games/doodle-duel/grip'
 import { DoubleTap, SignPenGate, SignTracker, SnapDetector, classifySign, signEngaged, signHintDue } from '@/lib/games/doodle-duel/hand-sign'
@@ -1287,19 +1288,23 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       const a = row.getBoundingClientRect()
       const b = root.getBoundingClientRect()
       const items = row.children
+      const rowTop = a.top - b.top
+      const band = labelBand(rowTop, row.offsetHeight, b.height)
       for (let i = 0; i < 4 && i < items.length; i++) {
         const li = items[i] as HTMLElement
         if (li.getAttribute('role') !== 'listitem') continue
         const t = scr?.[i]
-        if (!t) {
+        const cx = t ? t.x + t.w / 2 : -1
+        // A slab turned out of view (party aim) takes its label with it.
+        if (!t || cx < 0 || cx > b.width) {
           li.style.opacity = '0'
           continue
         }
-        // Label line right under the slab's foot; never up into the opponent's half of the view.
         const left = a.left - b.left + li.offsetLeft
-        const bottom = a.top - b.top + li.offsetTop + li.offsetHeight
-        const want = Math.max(b.height * 0.55, Math.min(b.height - 2, t.y + t.h + 22))
-        li.style.transform = `translate(${Math.round(t.x + t.w / 2 - (left + li.offsetWidth / 2))}px, ${Math.round(want - bottom)}px)`
+        const bottom = rowTop + li.offsetTop + li.offsetHeight
+        const labelH = (li.lastElementChild as HTMLElement | null)?.offsetHeight ?? 20
+        const want = labelBottom(t.y + t.h, labelH, band)
+        li.style.transform = `translate(${Math.round(cx - (left + li.offsetWidth / 2))}px, ${Math.round(want - bottom)}px)`
         li.style.opacity = ''
       }
     }

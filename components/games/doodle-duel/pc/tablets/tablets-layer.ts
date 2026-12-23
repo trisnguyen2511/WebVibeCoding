@@ -301,7 +301,8 @@ export function createTabletsLayer(ctx: PcContext): SceneLayer {
       const key = `${fc.width}x${fc.height}|${fc.fovV.toFixed(2)}|${rt.cam.pos.y}|${rect ? [rect.x, rect.y, rect.w, rect.h].map((v) => Math.round(v / 8)).join(',') : '-'}`
       if (key !== fitKey) {
         fitKey = key
-        const labelPx = rect ? Math.min(24, rect.h * 0.2) : 24
+        // Room under the slabs for the name labels (the outer slabs stand a little nearer, so lower on screen).
+        const labelPx = rect ? Math.min(32, rect.h * 0.24) : 24
         fit = rect && rect.w > 40 && rect.h > 30 ? fitTablets(rect, fc.width, fc.height, fc.fovV, DEFAULT_PITCH, rt.cam.pos.y, W / H, labelPx) : fallbackFit(fc.width, fc.height, fc.fovV, DEFAULT_PITCH, rt.cam.pos.y, W / H)
       }
       // An attack is coming at you: any shot aimed at you, or a foe winding one up.
