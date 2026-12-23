@@ -35,6 +35,7 @@ import { buildPalette, destroyPalette, Palette, paletteMaterial, softSpotCanvas 
 import type { Rgb } from '../fx/fx-batch'
 import type { PcContext, SceneLayer } from '../types'
 import { ALL_LOOKS, Cast, LOOK_SPEC, LookSpec, auraLevel, castFor, lookFromQuery, materialKey, seatRecolor } from './cast'
+import { ItemView } from '../weapons/item-view'
 import { ModelCache } from './models'
 import { buildOppPalette } from './opp-palette'
 import { CharModel, RigInstance, StatusPose } from './rig'
@@ -96,9 +97,10 @@ interface View {
   ring: 'ally' | 'foe' | null
   rig: RigInstance
   contact: pc.Entity
-  held: pc.Entity
+  /** The held weapon: the same model as in your hand (opaque + see-through parts, motion, FX). */
+  held: ItemView
   heldId: string | null
-  icon: pc.Entity
+  icon: ItemView
   iconId: string | null
   rotX: number
   ko: number
@@ -176,6 +178,7 @@ export function createOpponentsLayer(ctx: PcContext): SceneLayer {
   const vb = new pc.Vec3()
   const marker = { pos: new pc.Vec3(), shown: false }
   let t = 0
+  let nowMs = 0
 
   const makeView = (rt: Runtime, id: string): View => {
     const state = rt.state
@@ -189,12 +192,12 @@ export function createOpponentsLayer(ctx: PcContext): SceneLayer {
     const contact = new pc.Entity('contact')
     contact.addComponent('render', { type: 'plane', material: contactMat, castShadows: false, receiveShadows: false })
     root.addChild(contact)
-    const held = new pc.Entity('held')
-    held.addComponent('render', { meshInstances: [], castShadows: true, receiveShadows: false })
-    root.addChild(held)
-    const icon = new pc.Entity('windup-icon')
-    icon.addComponent('render', { meshInstances: [], castShadows: false, receiveShadows: false })
-    root.addChild(icon)
+    const held = new ItemView(ctx, root, ctx.masks.character, true)
+    held.set(null, 'held')
+    const icon = new ItemView(ctx, root, ctx.masks.character)
+    icon.set(null, 'held')
+    // The icon in the wind-up ring is a badge: no sparks / aura around it.
+    icon.fxOn = false
     return {
       id,
       cast,
@@ -224,20 +227,6 @@ export function createOpponentsLayer(ctx: PcContext): SceneLayer {
       slump: 0,
       pose: { ...ZERO_POSE },
     }
-  }
-
-  const setItem = (e: pc.Entity, weaponId: string | null) => {
-    const r = e.render
-    if (!r) return
-    if (!weaponId) {
-      r.meshInstances = []
-      return
-    }
-    const mi = new pc.MeshInstance(ctx.items.mesh(weaponId), ctx.items.material)
-    mi.mask = ctx.masks.character
-    r.meshInstances = [mi]
-    const placed = r.meshInstances[0]
-    if (placed) placed.mask = ctx.masks.character
   }
 
   const destroyView = (v: View) => {
@@ -309,7 +298,7 @@ export function createOpponentsLayer(ctx: PcContext): SceneLayer {
     const iconId = w && f.hp > 0 ? w.weaponId : null
     if (iconId !== v.iconId) {
       v.iconId = iconId
-      setItem(v.icon, iconId)
+      v.icon.set(iconId, 'held')
     }
     if (f.hp <= 0 || (!w && !popping)) return
     const cx = f.body.x
@@ -342,9 +331,11 @@ export function createOpponentsLayer(ctx: PcContext): SceneLayer {
     }
     // Tinted backing so dark weapons read inside the ring.
     fx.quad(cx, cyy, cz, r * 0.95, r * 0.95, 'dot', col[0] * 0.35, col[1] * 0.35, col[2] * 0.35)
-    v.icon.setPosition(cx, cyy, cz + 0.02)
-    v.icon.setRotation(ctx.cam.rot)
-    v.icon.setLocalScale(1.25 * pulse, 1.25 * pulse, 1.25 * pulse)
+    const ie = v.icon.entity
+    ie.setPosition(cx, cyy, cz + 0.02)
+    ie.setRotation(ctx.cam.rot)
+    ie.setLocalScale(1.25 * pulse, 1.25 * pulse, 1.25 * pulse)
+    v.icon.update(nowMs)
   }
 
   /** Party marker at the feet: a teammate gets a calm double blue ring, everyone else an orange ring with inward ticks. */
@@ -483,6 +474,7 @@ export function createOpponentsLayer(ctx: PcContext): SceneLayer {
 
   return {
     update(rt: Runtime, dt: number, now: number) {
+      nowMs = now
       t += dt
       const state = rt.state
       const ids = foeIds(state)
@@ -501,9 +493,13 @@ export function createOpponentsLayer(ctx: PcContext): SceneLayer {
         const show = !!f && !sheet
         v.rig.holder.enabled = show
         v.contact.enabled = show
-        v.held.enabled = show
-        v.icon.enabled = show
-        if (!f || !show) continue
+        if (!f || !show) {
+          v.held.entity.enabled = false
+          v.icon.entity.enabled = false
+          continue
+        }
+        v.held.set(v.heldId, 'held', now)
+        v.icon.set(v.iconId, 'held', now)
         const spec = v.spec
         const sc = spec.scale
         const alive = f.hp > 0
@@ -574,7 +570,7 @@ export function createOpponentsLayer(ctx: PcContext): SceneLayer {
         const heldId = alive && f.held ? f.held.weaponId : null
         if (heldId !== v.heldId) {
           v.heldId = heldId
-          setItem(v.held, heldId)
+          v.held.set(heldId, 'held', now)
         }
         if (f.intent) drawGlyph(f, v, bob, sy, cy, state)
         else {
@@ -593,9 +589,11 @@ export function createOpponentsLayer(ctx: PcContext): SceneLayer {
           const base = w.use === 'shield' && w.shield ? w.shield.radius : 1.6
           const tremble = wind && wp > 0.75 && !still ? Math.sin(t * 40) * 0.04 : 0
           const s = base * (1 + 0.35 * pull + tremble)
-          v.held.setLocalPosition(v.hand.x, v.hand.y + 0.02, v.hand.z + 0.06 * F.z)
-          v.held.setLocalRotation(cameraQuat(yaw, 0, 0, q))
-          v.held.setLocalScale(s, s, s)
+          const he = v.held.entity
+          he.setLocalPosition(v.hand.x, v.hand.y + 0.02, v.hand.z + 0.06 * F.z)
+          he.setLocalRotation(cameraQuat(yaw, 0, 0, q))
+          he.setLocalScale(s, s, s)
+          v.held.update(now)
         }
         if (wind) {
           // Charge glow around the glove + weapon.

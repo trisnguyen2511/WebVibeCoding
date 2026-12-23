@@ -51,14 +51,15 @@ export class ItemView implements ItemFxCtx {
   constructor(
     private ctx: PcContext,
     parent: pc.Entity,
-    private mask: number
+    private mask: number,
+    castShadows = false
   ) {
     this.entity = new pc.Entity('item')
     this.inner = new pc.Entity('item-motion')
     this.root = new pc.Entity('item-root')
     this.entity.addChild(this.inner)
     this.inner.addChild(this.root)
-    this.root.addComponent('render', { meshInstances: [], castShadows: false, receiveShadows: false })
+    this.root.addComponent('render', { meshInstances: [], castShadows, receiveShadows: false })
     parent.addChild(this.entity)
   }
 
