@@ -1274,6 +1274,38 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     const b = root.getBoundingClientRect()
     r.tabletRect = { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height }
   })
+  // The tablets stand in the world: keep each card's label (name, badges) under its slab as the view moves.
+  useEffect(() => {
+    if (!usePc) return
+    let raf = 0
+    const follow = () => {
+      raf = requestAnimationFrame(follow)
+      const row = cardRowRef.current
+      const root = rootRef.current
+      const scr = rtRef.current.tabletScreen
+      if (!row || !root) return
+      const a = row.getBoundingClientRect()
+      const b = root.getBoundingClientRect()
+      const items = row.children
+      for (let i = 0; i < 4 && i < items.length; i++) {
+        const li = items[i] as HTMLElement
+        if (li.getAttribute('role') !== 'listitem') continue
+        const t = scr?.[i]
+        if (!t) {
+          li.style.opacity = '0'
+          continue
+        }
+        // Label line right under the slab's foot; never up into the opponent's half of the view.
+        const left = a.left - b.left + li.offsetLeft
+        const bottom = a.top - b.top + li.offsetTop + li.offsetHeight
+        const want = Math.max(b.height * 0.55, Math.min(b.height - 2, t.y + t.h + 22))
+        li.style.transform = `translate(${Math.round(t.x + t.w / 2 - (left + li.offsetWidth / 2))}px, ${Math.round(want - bottom)}px)`
+        li.style.opacity = ''
+      }
+    }
+    raf = requestAnimationFrame(follow)
+    return () => cancelAnimationFrame(raf)
+  }, [usePc])
   useEffect(() => {
     if (sceneLive) {
       const id = window.setTimeout(() => setLoaderGone(true), 350)
