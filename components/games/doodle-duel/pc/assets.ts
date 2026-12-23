@@ -58,9 +58,9 @@ async function bitmap(url: string, signal: AbortSignal): Promise<ImageBitmap> {
   return createImageBitmap(blob, { premultiplyAlpha: 'none', colorSpaceConversion: 'none' })
 }
 
-/** Equirect RGBE HDRI → prefiltered env atlas (the source textures are freed). */
-export async function loadEnvAtlas(device: pc.GraphicsDevice, tod: TimeOfDay, signal: AbortSignal): Promise<pc.Texture> {
-  const name = HDRI_FOR[tod]
+/** Equirect RGBE HDRI → prefiltered env atlas (the source textures are freed). `hdri` overrides the time of day's file. */
+export async function loadEnvAtlas(device: pc.GraphicsDevice, tod: TimeOfDay, signal: AbortSignal, hdri?: string): Promise<pc.Texture> {
+  const name = hdri ?? HDRI_FOR[tod]
   const bmp = await bitmap(`${BASE}/env/${name}.rgbe.png`, signal)
   const tex = new pc.Texture(device, {
     name: `hdri-${name}`,

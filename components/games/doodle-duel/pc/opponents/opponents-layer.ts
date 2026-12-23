@@ -3,7 +3,8 @@
 // lean, attack lean-back, KO topple, the held weapon at the engine's hand
 // point (pulled back during the wind-up, swelling + trembling near release,
 // charge glow), the glyph being drawn in the air, the wind-up ring with the
-// weapon inside and its whoosh, status effects, hit reactions, boss aura,
+// weapon inside and its whoosh, hit reactions, boss aura (status effects:
+// ../fx/status-layer.ts; ground ring / edge arrow tell: ../fx/windup-layer.ts),
 // party ally / foe rings and the target marker when there are several.
 //
 // Every figure is the Orin rig (one draw call each) recoloured per look.
@@ -14,7 +15,6 @@ import { Fighter, GameState, dodgeLean, enemyOf, facingOf, getFighter, opponents
 import { opponentLeanZ } from '@/lib/games/doodle-duel/dodge-ui'
 import { TELEGRAPH_COLORS, WIND_UP_POSE, WIND_UP_SOUND, WindUp, getWindUp, threatTone, windUpProgress } from '@/lib/games/doodle-duel/telegraph'
 import { playSound } from '@/lib/games/doodle-duel/sfx'
-import { STATUS_FX, STATUS_FX_ORDER, statusFxStrength } from '@/lib/games/doodle-duel/status-visuals'
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
 import { OPPONENT_ID, OpponentLook, PLAYER_ID, Runtime } from '../../scene/runtime'
 import { cameraQuat } from '../camera'
@@ -204,51 +204,6 @@ export function createOpponentsLayer(ctx: PcContext): SceneLayer {
     v.icon.destroy()
   }
 
-  const drawStatus = (f: Fighter, now: number, scale: number) => {
-    const fx = ctx.fx
-    const hx = f.body.x
-    const hz = f.body.z
-    const top = 2.0 * scale
-    for (let i = 0; i < STATUS_FX_ORDER.length; i++) {
-      const id = STATUS_FX_ORDER[i]
-      const s = statusFxStrength(f.status[id], now)
-      if (s <= 0) continue
-      const kind = STATUS_FX[id]
-      for (let k = 0; k < 5; k++) {
-        const ph = k / 5
-        const a = t * 2.4 + ph * Math.PI * 2
-        const loop = (t * 0.7 + ph) % 1
-        switch (kind) {
-          case 'stars':
-            fx.quad(hx + Math.cos(a) * 0.34, top + 0.18 + Math.sin(t * 5 + k) * 0.03, hz + Math.sin(a) * 0.34, 0.07 * s, 0.07 * s, 'star', 3, 2.6, 0.6)
-            break
-          case 'frost':
-            fx.quad(hx + Math.cos(a * 0.6) * 0.45, 0.4 + ph * 1.6 * scale, hz + Math.sin(a * 0.6) * 0.45, 0.06 * s, 0.06 * s, 'star', 0.9, 1.8, 3)
-            break
-          case 'drips':
-            fx.quad(hx + Math.cos(ph * 6.28) * 0.3, top - loop * 1.4, hz + Math.sin(ph * 6.28) * 0.3, 0.03 * s, 0.05 * s, 'dot', 0.6, 1.4, 3)
-            break
-          case 'fumes':
-            fx.quad(hx + Math.cos(ph * 6.28 + t) * 0.35, 0.6 + loop * 1.8, hz + Math.sin(ph * 6.28 + t) * 0.35, (0.1 + loop * 0.12) * s, (0.1 + loop * 0.12) * s, 'dot', 0.5 * (1 - loop), 1.3 * (1 - loop), 0.2 * (1 - loop))
-            break
-          case 'flames':
-            fx.quad(hx + Math.cos(ph * 6.28) * 0.4, 0.3 + loop * 1.2, hz + Math.sin(ph * 6.28) * 0.4, 0.08 * s * (1 - loop), 0.12 * s * (1 - loop), 'dot', 3, 1.1, 0.2)
-            break
-          case 'speed-lines':
-            fx.segment(hx + (ph - 0.5) * 0.9, 0.4 + ph * 1.4, hz - 0.2 - loop * 0.8, hx + (ph - 0.5) * 0.9, 0.4 + ph * 1.4, hz - 0.5 - loop * 0.8, 0.012 * s, 2, 2, 2.4)
-            break
-          case 'plus':
-            fx.quad(hx + Math.cos(ph * 6.28) * 0.35, 0.8 + loop * 1.3, hz + Math.sin(ph * 6.28) * 0.35, 0.06 * s, 0.06 * s, 'star', 0.6, 2.8, 0.8)
-            break
-          case 'web':
-            fx.quad(hx, 1.2 * scale, hz + 0.3, 0.55 * s, 0.75 * s, 'ring', 1.2, 1.2, 1.3)
-            break
-        }
-        if (kind === 'web') break
-      }
-    }
-  }
-
   const drawGlyph = (f: Fighter, v: View, bob: number, sy: number, cy: number, state: GameState) => {
     const intent = f.intent
     if (!intent) return
@@ -434,7 +389,6 @@ export function createOpponentsLayer(ctx: PcContext): SceneLayer {
           ctx.fx.quad(v.hand.x, v.hand.y + 0.03, v.hand.z + 0.06, size, size, 'dot', c[0] * a, c[1] * a, c[2] * a)
         }
         drawWindUp(f, v, state, lookSpec.boss ? 3.05 : 2.65, still)
-        if (alive) drawStatus(f, state.time, sc)
         // Party ring at the feet: teammate blue, everyone else orange.
         if (v.ring && alive) {
           const c = v.ring === 'ally' ? ALLY_RING : FOE_RING
