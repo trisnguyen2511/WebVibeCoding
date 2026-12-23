@@ -2,6 +2,10 @@
 // Layers push quads every frame between begin() and end() (rings, trails,
 // glyph strokes, sparks…); short-lived particles spawned with burst() /
 // flash() / shock() are simulated here. Colours are linear HDR (> 1 blooms).
+//
+// The quads go straight into one interleaved, pre-sized dynamic vertex buffer
+// (position · uv · colour) and only the part written this frame is uploaded:
+// no per-frame allocation, no bounding-box pass (the batch is never culled).
 
 import * as pc from 'playcanvas'
 import { makeTexture } from '../assets'
@@ -15,7 +19,10 @@ export interface P3 {
   z: number
 }
 
-const CELL: Record<FxCell, [number, number]> = { dot: [0, 0], streak: [0.5, 0], ring: [0, 0.5], star: [0.5, 0.5] }
+const CELL_U: Record<FxCell, number> = { dot: 0, streak: 0.5, ring: 0, star: 0.5 }
+const CELL_V: Record<FxCell, number> = { dot: 0, streak: 0, ring: 0.5, star: 0.5 }
+/** Floats per vertex: position (3) · uv (2) · colour (4). */
+const STRIDE = 9
 
 interface Particle {
   p: [number, number, number]
@@ -49,13 +56,13 @@ export class FxBatch {
   density = 1
   private parts: Particle[] = []
   private mesh: pc.Mesh
+  private vb: pc.VertexBuffer
   private mi: pc.MeshInstance
   private entity: pc.Entity
   private material: pc.StandardMaterial
   private atlas: pc.Texture
-  private pos: Float32Array
-  private uv: Float32Array
-  private col: Float32Array
+  /** The vertex buffer's own storage (interleaved, STRIDE floats per vertex). */
+  private data: Float32Array
   private n = 0
   /** Camera axes for camera-facing quads (set by the scene each frame). */
   readonly right = new pc.Vec3(1, 0, 0)
@@ -66,16 +73,36 @@ export class FxBatch {
   constructor(device: pc.GraphicsDevice, parent: pc.Entity, maxQuads = 1400, blend: 'additive' | 'normal' = 'additive') {
     this.maxQuads = maxQuads
     const mesh = (this.mesh = new pc.Mesh(device))
-    this.pos = new Float32Array(maxQuads * 12)
-    this.uv = new Float32Array(maxQuads * 8)
-    this.col = new Float32Array(maxQuads * 16)
+    const format = new pc.VertexFormat(device, [
+      { semantic: pc.SEMANTIC_POSITION, components: 3, type: pc.TYPE_FLOAT32 },
+      { semantic: pc.SEMANTIC_TEXCOORD0, components: 2, type: pc.TYPE_FLOAT32 },
+      { semantic: pc.SEMANTIC_COLOR, components: 4, type: pc.TYPE_FLOAT32 },
+    ])
+    this.vb = new pc.VertexBuffer(device, format, maxQuads * 4, { usage: pc.BUFFER_DYNAMIC })
+    // Quads are written straight into the buffer's own storage.
+    const st = this.vb.lock()
+    this.data = st instanceof ArrayBuffer ? new Float32Array(st) : new Float32Array(st.buffer, st.byteOffset, st.byteLength >> 2)
     const idx = new Uint16Array(maxQuads * 6)
-    for (let i = 0; i < maxQuads; i++) idx.set([i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3], i * 6)
-    mesh.setPositions(this.pos)
-    mesh.setUvs(0, this.uv)
-    mesh.setColors(this.col)
-    mesh.setIndices(idx)
-    mesh.update(pc.PRIMITIVE_TRIANGLES, false)
+    for (let i = 0; i < maxQuads; i++) {
+      const o = i * 6
+      const v = i * 4
+      idx[o] = v
+      idx[o + 1] = v + 1
+      idx[o + 2] = v + 2
+      idx[o + 3] = v
+      idx[o + 4] = v + 2
+      idx[o + 5] = v + 3
+    }
+    const ib = new pc.IndexBuffer(device, pc.INDEXFORMAT_UINT16, maxQuads * 6, pc.BUFFER_STATIC, idx.buffer)
+    mesh.vertexBuffer = this.vb
+    mesh.indexBuffer[0] = ib
+    const prim = mesh.primitive[0]
+    prim.type = pc.PRIMITIVE_TRIANGLES
+    prim.base = 0
+    prim.count = 0
+    prim.indexed = true
+    // Never culled; a big box keeps anything that reads it sane.
+    mesh.aabb = new pc.BoundingBox(new pc.Vec3(0, 0, 0), new pc.Vec3(1e4, 1e4, 1e4))
     this.atlas = makeTexture(device, fxAtlasCanvas(), { repeat: false, name: 'fx-atlas' })
     const m = (this.material = new pc.StandardMaterial())
     m.name = 'fx'
@@ -156,40 +183,29 @@ export class FxBatch {
   quadAxes(x: number, y: number, z: number, ax: number, ay: number, az: number, bx: number, by: number, bz: number, cell: FxCell, r: number, g: number, b: number) {
     if (this.n >= this.maxQuads) return
     const i = this.n++
-    const p = this.pos
-    const o = i * 12
-    p[o] = x - ax - bx
-    p[o + 1] = y - ay - by
-    p[o + 2] = z - az - bz
-    p[o + 3] = x + ax - bx
-    p[o + 4] = y + ay - by
-    p[o + 5] = z + az - bz
-    p[o + 6] = x + ax + bx
-    p[o + 7] = y + ay + by
-    p[o + 8] = z + az + bz
-    p[o + 9] = x - ax + bx
-    p[o + 10] = y - ay + by
-    p[o + 11] = z - az + bz
-    const [u0, v0] = CELL[cell]
-    const uv = this.uv
-    const u = i * 8
+    const d = this.data
+    const u0 = CELL_U[cell]
+    const v0 = CELL_V[cell]
     const e = 0.004
-    uv[u] = u0 + e
-    uv[u + 1] = v0 + 0.5 - e
-    uv[u + 2] = u0 + 0.5 - e
-    uv[u + 3] = v0 + 0.5 - e
-    uv[u + 4] = u0 + 0.5 - e
-    uv[u + 5] = v0 + e
-    uv[u + 6] = u0 + e
-    uv[u + 7] = v0 + e
-    const col = this.col
-    const q = i * 16
-    for (let k = 0; k < 4; k++) {
-      col[q + k * 4] = r
-      col[q + k * 4 + 1] = g
-      col[q + k * 4 + 2] = b
-      col[q + k * 4 + 3] = 1
-    }
+    // Corners: (−A−B, +A−B, +A+B, −A+B) with uv (u0, v1), (u1, v1), (u1, v0), (u0, v0).
+    let o = i * 4 * STRIDE
+    o = this.vert(d, o, x - ax - bx, y - ay - by, z - az - bz, u0 + e, v0 + 0.5 - e, r, g, b)
+    o = this.vert(d, o, x + ax - bx, y + ay - by, z + az - bz, u0 + 0.5 - e, v0 + 0.5 - e, r, g, b)
+    o = this.vert(d, o, x + ax + bx, y + ay + by, z + az + bz, u0 + 0.5 - e, v0 + e, r, g, b)
+    this.vert(d, o, x - ax + bx, y - ay + by, z - az + bz, u0 + e, v0 + e, r, g, b)
+  }
+
+  private vert(d: Float32Array, o: number, x: number, y: number, z: number, u: number, v: number, r: number, g: number, b: number): number {
+    d[o] = x
+    d[o + 1] = y
+    d[o + 2] = z
+    d[o + 3] = u
+    d[o + 4] = v
+    d[o + 5] = r
+    d[o + 6] = g
+    d[o + 7] = b
+    d[o + 8] = 1
+    return o + STRIDE
   }
 
   /** Camera-facing ribbon segment from a to b (width = half-width), soft ends. */
@@ -289,13 +305,9 @@ export class FxBatch {
         this.quadAxes(q.p[0], q.p[1], q.p[2], ax * len, ay * len, az * len, sx * size * 0.35, sy * size * 0.35, sz * size * 0.35, 'streak', r, g, b)
       } else this.quadAxes(q.p[0], q.p[1], q.p[2], R.x * size, R.y * size, R.z * size, U.x * size, U.y * size, U.z * size, q.cell, r, g, b)
     }
-    const nv = this.n * 4
-    const mesh = this.mesh
-    mesh.setPositions(this.pos, 3, nv)
-    mesh.setUvs(0, this.uv, 2, nv)
-    mesh.setColors(this.col, 4, nv)
-    mesh.update(pc.PRIMITIVE_TRIANGLES, false)
-    mesh.primitive[0].count = this.n * 6
+    // Upload only what was written this frame.
+    if (this.n > 0) this.vb.unlock(0, this.n * 4 * STRIDE * 4)
+    this.mesh.primitive[0].count = this.n * 6
     this.mi.visible = this.n > 0
     this.tris = this.n * 2
   }
