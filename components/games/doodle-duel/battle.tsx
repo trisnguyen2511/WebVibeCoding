@@ -197,7 +197,7 @@ import {
 import { OPPONENT_ID, OpponentLook, PLAYER_ID, Runtime, createRuntime, spawnBurst, spawnImpact } from './scene/runtime'
 import { WEAPON_COLOR } from '@/lib/games/doodle-duel/weapon-colors'
 import { GraphicsChoice, chooseRenderer } from '@/lib/games/doodle-duel/renderer-choice'
-import { labelBand, labelBottom } from '@/lib/games/doodle-duel/tablet-layout'
+import { clearTabletLabels, placeTabletLabels } from './tablet-labels'
 import { HERO_LIVE } from './hero-live'
 import { holdFor } from '@/lib/games/doodle-duel/grip'
 import { DoubleTap, SignPenGate, SignTracker, SnapDetector, classifySign, signEngaged, signHintDue } from '@/lib/games/doodle-duel/hand-sign'
@@ -1283,33 +1283,15 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       raf = requestAnimationFrame(follow)
       const row = cardRowRef.current
       const root = rootRef.current
-      const scr = rtRef.current.tabletScreen
-      if (!row || !root) return
-      const a = row.getBoundingClientRect()
-      const b = root.getBoundingClientRect()
-      const items = row.children
-      const rowTop = a.top - b.top
-      const band = labelBand(rowTop, row.offsetHeight, b.height)
-      for (let i = 0; i < 4 && i < items.length; i++) {
-        const li = items[i] as HTMLElement
-        if (li.getAttribute('role') !== 'listitem') continue
-        const t = scr?.[i]
-        const cx = t ? t.x + t.w / 2 : -1
-        // A slab turned out of view (party aim) takes its label with it.
-        if (!t || cx < 0 || cx > b.width) {
-          li.style.opacity = '0'
-          continue
-        }
-        const left = a.left - b.left + li.offsetLeft
-        const bottom = rowTop + li.offsetTop + li.offsetHeight
-        const labelH = (li.lastElementChild as HTMLElement | null)?.offsetHeight ?? 20
-        const want = labelBottom(t.y + t.h, labelH, band)
-        li.style.transform = `translate(${Math.round(cx - (left + li.offsetWidth / 2))}px, ${Math.round(want - bottom)}px)`
-        li.style.opacity = ''
-      }
+      if (row && root) placeTabletLabels(row, root, rtRef.current.tabletScreen)
     }
     raf = requestAnimationFrame(follow)
-    return () => cancelAnimationFrame(raf)
+    return () => {
+      cancelAnimationFrame(raf)
+      // The strip on screen now, not the one at mount (a card shake remounts it).
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      clearTabletLabels(cardRowRef.current)
+    }
   }, [usePc])
   useEffect(() => {
     if (sceneLive) {

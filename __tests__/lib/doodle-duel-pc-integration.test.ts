@@ -1,5 +1,6 @@
-// Integration fixes for the PlayCanvas renderer (QA pass): pure helpers only.
+// Integration fixes for the PlayCanvas renderer (QA pass): pure helpers and the card-label DOM helpers.
 import { LABEL_GAP, labelBand, labelBottom } from '@/lib/games/doodle-duel/tablet-layout'
+import { clearTabletLabels, placeTabletLabels } from '@/components/games/doodle-duel/tablet-labels'
 
 describe('doodle-duel tablet name labels stay in the card strip', () => {
   // Measured on a 390×844 portrait battle: card strip 653–814, hint line from 818, your HP bar ends at 645.
@@ -32,5 +33,55 @@ describe('doodle-duel tablet name labels stay in the card strip', () => {
   it('a strip too short for a label pins it to the strip bottom', () => {
     const tiny = labelBand(700, 10, 844)
     expect(labelBottom(600, 20, tiny)).toBe(710)
+  })
+})
+
+describe('doodle-duel card labels when the renderer changes', () => {
+  const strip = () => {
+    const root = document.createElement('div')
+    const row = document.createElement('div')
+    root.appendChild(row)
+    for (let i = 0; i < 4; i++) {
+      const li = document.createElement('div')
+      li.setAttribute('role', 'listitem')
+      li.appendChild(document.createElement('span'))
+      row.appendChild(li)
+    }
+    // The cooldown overlay is not a card.
+    row.appendChild(document.createElement('div'))
+    document.body.appendChild(root)
+    const cards = () => Array.from(row.children).slice(0, 4) as HTMLElement[]
+    return { root, row, cards }
+  }
+
+  it('hides every card until the scene has placed its slabs', () => {
+    const { root, row, cards } = strip()
+    placeTabletLabels(row, root, undefined)
+    expect(cards().every((c) => c.style.opacity === '0')).toBe(true)
+    expect((row.lastElementChild as HTMLElement).style.opacity).toBe('')
+  })
+
+  it('a slab outside the view hides its own card only', () => {
+    const { root, row, cards } = strip()
+    jest.spyOn(root, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 390, height: 844, right: 390, bottom: 844, x: 0, y: 0, toJSON: () => ({}) })
+    placeTabletLabels(row, root, [{ x: -200, y: 700, w: 60, h: 90 }, { x: 110, y: 700, w: 60, h: 90 }, null, { x: 300, y: 700, w: 60, h: 90 }])
+    expect(cards().map((c) => c.style.opacity)).toEqual(['0', '', '0', ''])
+    expect(cards()[1].style.transform).toMatch(/^translate\(/)
+  })
+
+  it('switching to the old renderer (or falling back to it) shows the cards again, back in the strip', () => {
+    // Regression: the fallback after a failed start kept every card at opacity 0, and the
+    // mid-match toggle left the cards shifted by the follow offsets.
+    const { root, row, cards } = strip()
+    placeTabletLabels(row, root, undefined)
+    cards()[1].style.transform = 'translate(3px, -8px)'
+    clearTabletLabels(row)
+    expect(cards().map((c) => [c.style.opacity, c.style.transform])).toEqual([
+      ['', ''],
+      ['', ''],
+      ['', ''],
+      ['', ''],
+    ])
+    expect(() => clearTabletLabels(null)).not.toThrow()
   })
 })
