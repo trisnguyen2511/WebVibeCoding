@@ -33,11 +33,17 @@
 //    RigInstance animates every model by bone name (cast / hit / wind-up / KO…).
 //
 //  ── Adding a weapon model ─────────────────────────────────────────────────
-//    Weapons render as stand-ins by family (./weapons/stand-ins.ts, tinted by
-//    WEAPON_COLOR). Add a builder `(mb: MeshBuilder, tint) => void` to
-//    MODEL_BUILDERS under the weapon id: the hand, opponents, projectiles and
-//    the wind-up icon all pick it up through ctx.items.mesh(id). Same axes as
-//    the old weapon-models.tsx (metres, +y up, the front at −z).
+//    Every weapon has a real model: a ModelSpec under its id in
+//    ./weapons/models/<family>.ts (merged into MODEL_BUILDERS by
+//    ./weapons/models/index.ts). `build(k: Kit)` draws the held item with Kit
+//    primitives (./weapons/kit.ts: paint(hex, cell) for PBR cells of the item
+//    palette, glow(hex, k) for emissive accents, glassy() for see-through
+//    parts); optional fly / creature / rig / frame / spark / shield / motion /
+//    fx / aura cover the other looks. ctx.items.parts(id, variant) caches one
+//    merged mesh per id × variant; ./weapons/item-view.ts shows it (hand,
+//    projectiles, creatures). Same axes as the old weapon-models.tsx (metres,
+//    +y up, the front at −z). Add its carved line icon to ./tablets/pictos.ts.
+//    Debug: ?ddw=hold:<id> | fly:<id> | summon:<id>.
 //
 //  ── Adding an arena ───────────────────────────────────────────────────────
 //    ./arenas/index.ts maps every ArenaId to its own set builder

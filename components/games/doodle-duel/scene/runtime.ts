@@ -103,6 +103,12 @@ export interface Runtime {
    */
   tabletRect?: { x: number; y: number; w: number; h: number } | null
   matchSlot?: number | null
+  /**
+   * PlayCanvas renderer only: where your four stone tablets are on screen this frame (CSS px,
+   * like tabletRect; null = off-screen). Written by the scene so battle.tsx can keep the name
+   * labels under the slabs; the three.js scene leaves it unset.
+   */
+  tabletScreen?: ({ x: number; y: number; w: number; h: number } | null)[]
 }
 
 export function createRuntime(state: GameState, look: OpponentLook): Runtime {

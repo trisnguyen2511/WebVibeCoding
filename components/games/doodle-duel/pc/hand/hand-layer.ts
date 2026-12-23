@@ -56,11 +56,12 @@ import {
 import { getWeapon } from '@/lib/games/doodle-duel/weapons'
 import { TOUCH_REST } from '@/lib/games/doodle-duel/interaction'
 import { Kick, recoilKick } from '@/lib/games/doodle-duel/web-shooter-fx'
-import { WEAPON_COLOR } from '@/lib/games/doodle-duel/weapon-colors'
 import { OPPONENT_ID, PLAYER_ID, PlayerHandView, Runtime } from '../../scene/runtime'
+import { debugWeaponFromUrl } from '@/lib/games/doodle-duel/debug-weapon'
 import { MeshBuilder, pinMesh } from '../geo'
-import { PAL } from '../mats'
 import type { PcContext, SceneLayer } from '../types'
+import { ItemView } from '../weapons/item-view'
+import { BOW_TIPS, SLING_TIPS } from '../weapons/models/attack'
 import { linearTint } from '../weapons/stand-ins'
 import { GloveRig } from './glove'
 
@@ -77,15 +78,6 @@ const HANDLE_COLOR: Record<string, string> = {
   umbrella: '#27272A',
 }
 
-/** Bow / slingshot string ends in the frame's own space (matches the stand-in bow). */
-const BOW_TIPS: [number, number, number][] = [
-  [-0.04 + Math.sin(-1.1) * 0.04, Math.sin(-1.1) * 0.3, -Math.cos(1.1) * 0.08 + 0.04],
-  [-0.04 + Math.sin(1.1) * 0.04, Math.sin(1.1) * 0.3, -Math.cos(1.1) * 0.08 + 0.04],
-]
-const SLING_TIPS: [number, number, number][] = [
-  [-0.05, 0.058, 0],
-  [0.05, 0.058, 0],
-]
 
 interface GripState {
   view: PlayerHandView
@@ -229,7 +221,7 @@ function createGripState(): GripState {
  * The hand as drawn: sized (Cỡ bàn tay) and, while holding, snapped to the item's authored grip in
  * the viewmodel pose. Port of PlayerHand's source(); `t` is the frame clock (memo key).
  */
-export function handSource(r: Runtime, s: GripState, cam: { pos: pc.Vec3; rot: pc.Quat; fovV: number; aspect: number }, t: number): PlayerHandView {
+export function handSource(r: Runtime, s: GripState, cam: { pos: pc.Vec3; rot: pc.Quat; fovV: number; aspect: number }, t: number, forcedId: string | null = null): PlayerHandView {
   const h = r.hand
   if (!h.visible || h.joints.length < 21) {
     s.frameOk = false
@@ -250,7 +242,7 @@ export function handSource(r: Runtime, s: GripState, cam: { pos: pc.Vec3; rot: p
     joints = scaleJointsAbout(h.joints, s.pivot, sc, s.sized)
   }
   const me = getFighter(r.state, PLAYER_ID)
-  const w = me?.held && me.hp > 0 ? getWeapon(me.held.weaponId) : null
+  const w = forcedId ? getWeapon(forcedId) : me?.held && me.hp > 0 ? getWeapon(me.held.weaponId) : null
   const pulling = w?.use === 'bow' && !!r.bowAnchor
   const holding = !!w && !h.drawing
   if (w && holding) {
@@ -428,38 +420,8 @@ export function createHandLayer(ctx: PcContext): SceneLayer {
   root.addChild(wg)
   wg.addChild(pg)
   pg.addChild(pv)
-  const model = renderEntity('held-model', pv)
-  const disc = renderEntity('held-shield-disc', pv)
-  // Ghost shield: solid tinted rim + see-through face (cached per weapon colour).
-  const rims = new Map<string, pc.Mesh>()
-  const rimFor = (id: string): pc.Mesh => {
-    let m = rims.get(id)
-    if (m) return m
-    const mb = new MeshBuilder()
-    mb.pal = PAL.itemGlow
-    mb.color = linearTint(WEAPON_COLOR[id] ?? '#A78BFA')
-    mb.setTransform([0, 0, 0], [90, 0, 0])
-    const ring: [number, number][] = []
-    for (let i = 0; i <= 10; i++) {
-      const a = (i / 10) * Math.PI * 2
-      ring.push([1 + Math.cos(a) * 0.075, Math.sin(a) * 0.075])
-    }
-    mb.lathe(ring, { seg: 40 })
-    m = pinMesh(mb.build(device).mesh)
-    rims.set(id, m)
-    return m
-  }
-  const mbd = new MeshBuilder()
-  mbd.setTransform([0, 0, 0], [90, 0, 0])
-  mbd.cylinder(0.92, 0.92, 0.002, { seg: 40, capTop: true, capBottom: true })
-  const discMesh = pinMesh(mbd.build(device).mesh)
-  const discMat = new pc.StandardMaterial()
-  discMat.blendType = pc.BLEND_NORMAL
-  discMat.opacity = 0.26
-  discMat.depthWrite = false
-  discMat.cull = pc.CULLFACE_NONE
-  discMat.useLighting = false
-  discMat.update()
+  // The held model (shields: the see-through "ghost" variant at unit radius, scaled to the real one).
+  const heldView = new ItemView(ctx, pv, mask)
   // Shield handle parts + bow frame.
   const handleMat = new pc.StandardMaterial()
   handleMat.diffuse = new pc.Color().fromString('#27272A')
@@ -482,16 +444,18 @@ export function createHandLayer(ctx: PcContext): SceneLayer {
   setMesh(knob, sph, handleMat, mask)
   const bowG = new pc.Entity('bow')
   root.addChild(bowG)
-  const bowModel = renderEntity('bow-model', bowG)
+  const bowView = new ItemView(ctx, bowG, mask)
+  const forced = debugWeaponFromUrl()
+  const forcedHold = forced?.mode === 'hold' ? forced.id : null
   let held: string | null = null
-  let heldModelId: string | null = null
-  let bowModelId: string | null = null
   const bowTurn = new pc.Quat().setFromEulerAngles(0, (0.5 * 180) / Math.PI, 0)
   const tmp = {
     a: new pc.Vec3(),
     b: new pc.Vec3(),
     c: new pc.Vec3(),
     d: new pc.Vec3(),
+    e: new pc.Vec3(),
+    f: new pc.Vec3(),
     q: new pc.Quat(),
     q2: new pc.Quat(),
     up: new pc.Vec3(0, 1, 0),
@@ -526,14 +490,16 @@ export function createHandLayer(ctx: PcContext): SceneLayer {
       clock += dt
       const fc = ctx.cam
       const me = getFighter(r.state, PLAYER_ID)
-      const heldId = me?.held && me.hp > 0 ? me.held.weaponId : null
-      const view = handSource(r, s, fc, clock)
-      glove.update(view.visible ? view.joints : null, view.drawing, fc.pos, dt, ctx.fx, inkRgb)
+      const heldId = forcedHold ?? (me?.held && me.hp > 0 ? me.held.weaponId : null)
+      const view = handSource(r, s, fc, clock, forcedHold)
+      glove.update(view.visible ? view.joints : null, view.drawing, fc.pos, dt, ctx.fx, inkRgb, ctx.solid, r.reducedMotion)
       const w = heldId ? getWeapon(heldId) : null
       if (heldId !== held) {
         held = heldId
-        if (w) handleMat.diffuse = new pc.Color().fromString(HANDLE_COLOR[w.id] ?? '#27272A')
-        handleMat.update()
+        if (w) {
+          handleMat.diffuse.fromString(HANDLE_COLOR[w.id] ?? '#27272A')
+          handleMat.update()
+        }
       }
       const charging = w?.use === 'bow' && !!r.bowAnchor
       const now = performance.now()
@@ -544,25 +510,10 @@ export function createHandLayer(ctx: PcContext): SceneLayer {
       knob.enabled = false
       wg.enabled = !!w && !charging
       r.wristOk = false
-      const modelId = w && !charging ? w.id : null
-      if (modelId !== heldModelId) {
-        heldModelId = modelId
-        if (w && w.use === 'shield' && w.shield) {
-          setMesh(model, rimFor(w.id), ctx.items.material, mask)
-          setMesh(disc, discMesh, discMat, mask)
-          const c = linearTint(WEAPON_COLOR[w.id] ?? '#A78BFA')
-          const col = new pc.Color(Math.pow(c[0], 1 / 2.2), Math.pow(c[1], 1 / 2.2), Math.pow(c[2], 1 / 2.2))
-          discMat.emissive = col
-          discMat.diffuse = col
-          discMat.update()
-          model.setLocalScale(w.shield.radius, w.shield.radius, w.shield.radius)
-          disc.setLocalScale(w.shield.radius, w.shield.radius, w.shield.radius)
-        } else {
-          setMesh(model, modelId ? ctx.items.mesh(modelId) : null, ctx.items.material, mask)
-          setMesh(disc, null, discMat, mask)
-          model.setLocalScale(1, 1, 1)
-        }
-      }
+      const shieldW = !!w && w.use === 'shield' && !!w.shield
+      heldView.set(w && !charging ? w.id : null, shieldW ? 'ghost' : 'held', now)
+      if (w && shieldW && w.shield) heldView.entity.setLocalScale(w.shield.radius, w.shield.radius, w.shield.radius)
+      else heldView.entity.setLocalScale(1, 1, 1)
       if (me && w && !charging) {
         const hold = s.hold && (s.holdId === w.id || s.holdId.startsWith(`${w.id}#`)) ? s.hold : holdFor(w)
         const framed = view.visible && s.frameOk && s.vmGap === 'none'
@@ -593,7 +544,7 @@ export function createHandLayer(ctx: PcContext): SceneLayer {
           const rad = w.shield.radius
           const wq = wg.getRotation()
           wq.transformVector(tmp.c.set(hs.offset[0] * s.side * rad, hs.offset[1] * rad, hs.offset[2] * rad).mulScalar(sc), tmp.c)
-          wg.setPosition(wg.getPosition().clone().add(tmp.c))
+          wg.setPosition(tmp.e.copy(wg.getPosition()).add(tmp.c))
           pg.setLocalScale(sc, sc, sc)
           pv.setLocalPosition(0, 0, 0)
           if (framed) {
@@ -616,7 +567,7 @@ export function createHandLayer(ctx: PcContext): SceneLayer {
               const end = tmp.a.sub2(G, A)
               const len = end.length()
               end.mulScalar(len > 1e-6 ? (len + L * (hs.kind === 'shaft' ? 0.35 : 0.3)) / len : 0).add(A)
-              const endCopy = end.clone()
+              const endCopy = tmp.f.copy(end)
               placeBetween(post, A, endCopy, L * (hs.kind === 'shaft' ? 0.075 : 0.11))
               knob.enabled = true
               knob.setPosition(endCopy)
@@ -659,11 +610,7 @@ export function createHandLayer(ctx: PcContext): SceneLayer {
       const sling = heldId === 'slingshot'
       const showBow = !!anchor && !!w && w.use === 'bow'
       bowG.enabled = showBow
-      const bowId = showBow && w ? w.id : null
-      if (bowId !== bowModelId) {
-        bowModelId = bowId
-        setMesh(bowModel, bowId ? ctx.items.mesh(bowId) : null, ctx.items.material, mask)
-      }
+      bowView.set(showBow && w ? w.id : null, 'frame', now)
       if (anchor && me && showBow) {
         bowG.setPosition(anchor.x + s.bowShift.x, anchor.y + s.bowShift.y, anchor.z + s.bowShift.z)
         const bs = r.handScale * VIEWMODEL.bowSlot.scale
@@ -676,20 +623,21 @@ export function createHandLayer(ctx: PcContext): SceneLayer {
         if (view.visible && J.length === 21) tmp.a.set((J[4].x + J[8].x) / 2, (J[4].y + J[8].y) / 2, (J[4].z + J[8].z) / 2)
         else tmp.a.set(me.hand.x, me.hand.y, me.hand.z)
         const m = bowG.getWorldTransform()
-        const t0 = m.transformPoint(tmp.b.set(tips[0][0], tips[0][1], tips[0][2]), new pc.Vec3())
-        const t1 = m.transformPoint(tmp.c.set(tips[1][0], tips[1][1], tips[1][2]), new pc.Vec3())
+        const t0 = m.transformPoint(tmp.b.set(tips[0][0], tips[0][1], tips[0][2]), tmp.e)
+        const t1 = m.transformPoint(tmp.c.set(tips[1][0], tips[1][1], tips[1][2]), tmp.f)
         ctx.fx.segment(t0.x, t0.y, t0.z, tmp.a.x, tmp.a.y, tmp.a.z, 0.0025 * bs, 2.4, 2, 3)
         ctx.fx.segment(tmp.a.x, tmp.a.y, tmp.a.z, t1.x, t1.y, t1.z, 0.0025 * bs, 2.4, 2, 3)
       }
+      heldView.update(now)
+      bowView.update(now)
     },
     destroy() {
       glove.destroy()
+      heldView.destroy()
+      bowView.destroy()
       root.destroy()
-      rims.forEach((m) => m.destroy())
-      discMesh.destroy()
       cyl.destroy()
       sph.destroy()
-      discMat.destroy()
       handleMat.destroy()
     },
   }

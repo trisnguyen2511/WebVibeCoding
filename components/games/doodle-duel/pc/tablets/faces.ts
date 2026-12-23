@@ -1,4 +1,5 @@
-// Face textures of the stone tablets, baked per weapon to canvases:
+// Face textures of the stone tablets, baked per fighter into one atlas (four
+// card cells + the plain back):
 //   - detail (overlay on the stone): weathering, cracks, moss and the carved
 //     grooves of the glyph, a divider and the item's pictogram,
 //   - glow (emissive): the glyph in violet with a start dot and a direction
@@ -6,9 +7,9 @@
 // The tablets are display only: the a11y list and input stay in the DOM.
 
 import { GLYPHS, GlyphId } from '@/lib/games/doodle-duel/glyphs'
-import { StandInKind } from '@/lib/games/doodle-duel/stand-in'
 import { rng } from '../geo'
 import { canvas, ctx2d } from '../mats'
+import { pictoFor } from './pictos'
 
 /** Face canvas size; the slab's front is FACE_W : FACE_H. */
 export const CW = 256
@@ -124,146 +125,56 @@ function arrowPath(glyph: GlyphId) {
   }
 }
 
-/** Engraved pictogram of the item family, in a ±50 box. */
-const PICTO: Record<StandInKind, (c: Ctx) => void> = {
-  ball(c) {
-    c.arc(0, 0, 40, 0, Math.PI * 2)
-    c.moveTo(-26, -12)
-    c.quadraticCurveTo(-6, -24, 16, -14)
-    c.moveTo(-20, 18)
-    c.quadraticCurveTo(2, 28, 26, 12)
-  },
-  disc(c) {
-    c.ellipse(0, 0, 46, 18, 0, 0, Math.PI * 2)
-    c.moveTo(-30, -4)
-    c.quadraticCurveTo(0, -14, 30, -4)
-  },
-  dart(c) {
-    c.moveTo(-40, 40)
-    c.lineTo(34, -34)
-    c.moveTo(34, -34)
-    c.lineTo(18, -32)
-    c.moveTo(34, -34)
-    c.lineTo(32, -18)
-    c.moveTo(-40, 40)
-    c.lineTo(-44, 24)
-    c.moveTo(-40, 40)
-    c.lineTo(-24, 44)
-  },
-  bow(c) {
-    c.moveTo(-10, -48)
-    c.quadraticCurveTo(46, 0, -10, 48)
-    c.moveTo(-10, -48)
-    c.lineTo(-10, 48)
-    c.moveTo(-40, 0)
-    c.lineTo(30, 0)
-    c.moveTo(30, 0)
-    c.lineTo(20, -8)
-    c.moveTo(30, 0)
-    c.lineTo(20, 8)
-  },
-  gun(c) {
-    c.moveTo(-44, -16)
-    c.lineTo(40, -16)
-    c.lineTo(40, 4)
-    c.lineTo(-10, 4)
-    c.lineTo(-20, 40)
-    c.lineTo(-38, 40)
-    c.lineTo(-30, 4)
-    c.lineTo(-44, 4)
-    c.closePath()
-  },
-  hammer(c) {
-    c.rect(-34, -42, 68, 30)
-    c.moveTo(0, -12)
-    c.lineTo(0, 46)
-    c.moveTo(-14, -56)
-    c.lineTo(-24, -66)
-    c.moveTo(14, -56)
-    c.lineTo(24, -66)
-  },
-  claw(c) {
-    for (const x of [-24, 0, 24]) {
-      c.moveTo(x - 6, 40)
-      c.quadraticCurveTo(x - 10, -10, x + 10, -44)
-    }
-  },
-  glasses(c) {
-    c.arc(-24, 0, 18, 0, Math.PI * 2)
-    c.moveTo(42, 0)
-    c.arc(24, 0, 18, 0, Math.PI * 2)
-    c.moveTo(-6, -2)
-    c.lineTo(6, -2)
-    c.moveTo(-42, 0)
-    c.lineTo(-50, -8)
-    c.moveTo(42, 0)
-    c.lineTo(50, -8)
-  },
-  shield(c) {
-    c.moveTo(0, -46)
-    c.quadraticCurveTo(34, -40, 40, -34)
-    c.quadraticCurveTo(40, 20, 0, 48)
-    c.quadraticCurveTo(-40, 20, -40, -34)
-    c.quadraticCurveTo(-34, -40, 0, -46)
-    c.moveTo(0, -30)
-    c.lineTo(0, 30)
-  },
-  umbrella(c) {
-    c.moveTo(-48, -2)
-    c.quadraticCurveTo(-46, -50, 0, -52)
-    c.quadraticCurveTo(46, -50, 48, -2)
-    c.quadraticCurveTo(32, -14, 16, -2)
-    c.quadraticCurveTo(0, -14, -16, -2)
-    c.quadraticCurveTo(-32, -14, -48, -2)
-    c.moveTo(0, -8)
-    c.lineTo(0, 40)
-    c.quadraticCurveTo(0, 52, -12, 50)
-  },
-  food(c) {
-    c.arc(0, 6, 36, 0, Math.PI * 2)
-    c.moveTo(0, -30)
-    c.quadraticCurveTo(6, -44, 18, -48)
-    c.moveTo(4, -38)
-    c.quadraticCurveTo(-14, -52, -24, -38)
-  },
-  creature(c) {
-    c.ellipse(0, 8, 20, 26, 0, 0, Math.PI * 2)
-    c.moveTo(-18, 0)
-    c.quadraticCurveTo(-50, -30, -46, 10)
-    c.moveTo(18, 0)
-    c.quadraticCurveTo(50, -30, 46, 10)
-    c.moveTo(14, -22)
-    c.arc(0, -22, 14, 0, Math.PI * 2)
-  },
-  gauntlet(c) {
-    c.moveTo(-26, 46)
-    c.lineTo(-26, -6)
-    c.lineTo(-30, -30)
-    c.moveTo(-14, -6)
-    c.lineTo(-14, -40)
-    c.moveTo(0, -6)
-    c.lineTo(0, -44)
-    c.moveTo(14, -6)
-    c.lineTo(14, -40)
-    c.moveTo(26, 46)
-    c.lineTo(26, -4)
-    c.lineTo(36, -18)
-    c.moveTo(-26, 20)
-    c.lineTo(26, 20)
-  },
-}
+/** One fighter's faces: cells 0–3 = the four cards, cell 4 = the plain back (no content). */
+export const ATLAS_CELLS = 5
+export const BACK_CELL = 4
 
-export interface FaceCanvases {
+export interface FaceAtlas {
   detail: HTMLCanvasElement
   glow: HTMLCanvasElement
+  /** Canvas px per face px (opponents' sets are baked at half size: nobody reads them up close). */
+  scale: number
 }
 
-/** Bake the face of one card (weapon). Seeded, so a weapon always gets the same stone. */
-export function bakeFace(glyph: GlyphId, kind: StandInKind, seed: number): FaceCanvases {
-  const detail = canvas(CW, CH)
-  const glow = canvas(CW, CH)
-  const dc = ctx2d(detail)
-  const ec = ctx2d(glow)
+export function createFaceAtlas(scale = 1): FaceAtlas {
+  const w = Math.round(CW * scale) * ATLAS_CELLS
+  const h = Math.round(CH * scale)
+  return { detail: canvas(w, h), glow: canvas(w, h), scale }
+}
+
+/** Draw into one cell of the atlas in face px (0..CW × 0..CH), clipped to it. */
+function inCell(a: FaceAtlas, cell: number, fn: (dc: Ctx, ec: Ctx) => void) {
+  const cw = Math.round(CW * a.scale)
+  const dc = ctx2d(a.detail)
+  const ec = ctx2d(a.glow)
+  for (const c of [dc, ec]) {
+    c.save()
+    c.translate(cell * cw, 0)
+    c.beginPath()
+    c.rect(0, 0, cw, Math.round(CH * a.scale))
+    c.clip()
+    c.scale(a.scale, a.scale)
+  }
+  fn(dc, ec)
+  dc.restore()
+  ec.restore()
+}
+
+/** The back of every slab: weathered stone and a few chips — never any content. */
+export function bakeBack(a: FaceAtlas, seed: number) {
+  inCell(a, BACK_CELL, (dc, ec) => {
+    weathered(dc, seed)
+    ec.fillStyle = '#000'
+    ec.fillRect(0, 0, CW, CH)
+  })
+}
+
+/** Bake the face of one card (weapon) into cell `cell`. Seeded, so a slot keeps its stone. */
+export function bakeFace(a: FaceAtlas, cell: number, weaponId: string, glyph: GlyphId, seed: number) {
+  inCell(a, cell, (dc, ec) => drawFace(dc, ec, weaponId, glyph, seed))
+}
+
+function drawFace(dc: Ctx, ec: Ctx, weaponId: string, glyph: GlyphId, seed: number) {
   weathered(dc, seed)
   ec.fillStyle = '#000'
   ec.fillRect(0, 0, CW, CH)
@@ -315,7 +226,7 @@ export function bakeFace(glyph: GlyphId, kind: StandInKind, seed: number): FaceC
   const picto = (c: Ctx) => {
     c.translate(PICTO_C.x, PICTO_C.y)
     c.scale(PICTO_C.s, PICTO_C.s)
-    PICTO[kind](c)
+    pictoFor(weaponId)(c)
   }
   const carvePicto = (dx: number, dy: number, style: string, lw: number, c: Ctx) => {
     c.save()
@@ -340,5 +251,4 @@ export function bakeFace(glyph: GlyphId, kind: StandInKind, seed: number): FaceC
   carvePicto(0, 0, 'rgb(46,46,46)', 9, dc)
   carvePicto(0.5, 0.5, 'rgb(205,165,85)', 4, dc)
   carvePicto(0, 0, 'rgb(190,140,60)', 4.5, ec)
-  return { detail, glow }
 }
