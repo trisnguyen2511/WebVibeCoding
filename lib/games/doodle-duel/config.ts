@@ -350,5 +350,13 @@ export const DUEL_CONFIG = {
     maxStrokes: 6,
     /** Stroke ids wrap at this value. */
     idWrap: 65536,
+    /**
+     * Đồ hoạ Mới: the remote drawing glows as a sigil in front of its owner (metres).
+     * size = the drawer's whole screen square (its longer side), at least `size` and growing
+     * `perMetre` × your distance so a far player's drawing stays readable; centreY = its middle's
+     * height (raised so its foot stays on the floor); ahead = how far in front of them, towards
+     * you; halo / core = line widths as a share of size.
+     */
+    sigil: { size: 2.4, perMetre: 0.5, centreY: 1.45, ahead: 0.75, halo: 0.045, core: 0.014 },
   },
 } as const

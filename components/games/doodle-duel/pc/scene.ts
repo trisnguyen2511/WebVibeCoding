@@ -70,6 +70,7 @@ import { destroyTextures, loadEnvAtlas, loadTextures } from './assets'
 import { createFrameCamera, placeCamera, shakeOffset } from './camera'
 import { Engine, applyLook, applyTier, createEngine } from './engine'
 import { createBurstsLayer } from './fx/bursts-layer'
+import { createInkSigilLayer } from './fx/ink-sigil-layer'
 import { FxBatch } from './fx/fx-batch'
 import { createWeatherLayer } from './fx/weather-layer'
 import { createStatusLayer } from './fx/status-layer'
@@ -85,7 +86,7 @@ import { createItemMeshes } from './weapons/stand-ins'
 import { createProjectilesLayer } from './weapons/projectiles-layer'
 
 /** Layers in update order (the arena is built first, separately, because it needs the fighters' spread). */
-const LAYERS: LayerFactory[] = [createOpponentsLayer, createStatusLayer, createWindUpLayer, createProjectilesLayer, createBurstsLayer, createWeatherLayer, createHandLayer, createTabletsLayer]
+const LAYERS: LayerFactory[] = [createOpponentsLayer, createStatusLayer, createWindUpLayer, createInkSigilLayer, createProjectilesLayer, createBurstsLayer, createWeatherLayer, createHandLayer, createTabletsLayer]
 
 export interface PcSceneOpts {
   arena: ArenaId

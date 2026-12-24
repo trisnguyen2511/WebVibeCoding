@@ -2,6 +2,7 @@
 // bot) and the three.js scene. Lives in a ref: the scene reads it inside
 // useFrame, so the 60fps loop never goes through React state.
 
+import type { InkBoard } from '@/lib/games/doodle-duel/ink'
 import { CameraModel, makeCamera } from '@/lib/games/doodle-duel/camera-model'
 import { GameState } from '@/lib/games/doodle-duel/engine'
 import { HAND_SCALE_DEFAULT } from '@/lib/games/doodle-duel/hand-size'
@@ -109,6 +110,11 @@ export interface Runtime {
    * labels under the slabs; the three.js scene leaves it unset.
    */
   tabletScreen?: ({ x: number; y: number; w: number; h: number } | null)[]
+  /**
+   * PlayCanvas renderer only (party, 👀 Xem đối thủ vẽ on): the other players' live drawings by
+   * fighter id, drawn as a glowing sigil in front of each of them. Written by battle.tsx; null = off.
+   */
+  inkBoards?: Readonly<Record<string, InkBoard>> | null
 }
 
 export function createRuntime(state: GameState, look: OpponentLook): Runtime {

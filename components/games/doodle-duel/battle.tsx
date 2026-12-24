@@ -2832,6 +2832,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     // 6. Ink overlay (+ party: my drawing goes out live, the others' tags follow them).
     drawInk(now)
     if (party && state.phase === 'fight' && me.hp > 0) streamInk(now)
+    // Đồ hoạ Mới: the others' drawings glow in front of them in the scene (the old renderer keeps the card over the head).
+    rtRef.current.inkBoards = party && quickRef.current.inkLive ? inkBoardsRef.current : null
     tagsUpdaterRef.current?.(now)
 
     // 7. HUD at 10 Hz.
@@ -3372,7 +3374,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         ))}
       </div>
 
-      {party && <PartyTags rt={rtRef} ids={partyOthers} teams={party.start.mode === 'teams'} boards={inkBoardsRef} inkOn={quick.inkLive} updater={tagsUpdaterRef} />}
+      {party && <PartyTags rt={rtRef} ids={partyOthers} teams={party.start.mode === 'teams'} boards={inkBoardsRef} inkOn={quick.inkLive && !usePc} updater={tagsUpdaterRef} />}
       {hud && (
         <>
           {/* ── Top HUD ── */}
@@ -4530,7 +4532,7 @@ function Card({
   cooldownLeft: number | null
   matched: number | null
   fuses: string | null
-  /** Đồ hoạ Mới: the glyph and item are carved on a 3D stone tablet behind this card — only a slim label here. */
+  /** Đồ hoạ Mới: the glyph and item are carved on a 3D stone tablet behind this card — no text here, only the match / fusion badges. */
   tablet?: boolean
 }) {
   const w = getWeapon(weaponId)
@@ -4551,12 +4553,7 @@ function Card({
             ⚗️{fw.emoji}
           </span>
         )}
-        <span
-          className={`mx-auto max-w-full truncate rounded-md bg-black/55 px-1.5 text-center text-[13px] font-semibold leading-5 [text-shadow:0_1px_2px_rgba(0,0,0,0.9)] ${dimmed || !ready ? 'text-white/65' : 'text-white'}`}
-          aria-hidden
-        >
-          {block === 'dealing' ? 'Đang chia…' : w.name}
-        </span>
+        {/* No name text: the tablet shows the glyph and the item's picture (the name stays in aria-label). */}
       </div>
     )
   }

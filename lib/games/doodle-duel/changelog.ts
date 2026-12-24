@@ -12,6 +12,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 123,
+    date: '2026-12-24',
+    title: '✨ Thấy dấu ấn đối thủ vẽ ngay trước mặt họ',
+    emoji: '✨',
+    items: [
+      'Đấu với bạn bè (👀 Xem đối thủ vẽ đang bật): nét đối thủ vẽ giờ hiện thành dấu ấn phát sáng ngay trước mặt họ trong sân, đúng hình họ đang thấy, không còn ô nhỏ trên đầu. Đứng càng xa thì dấu ấn càng to để vẫn nhìn rõ. Đồng đội có dấu ấn màu xanh.',
+      '4 phiến đá trước mặt không còn chữ tên món, chỉ còn hình bùa và hình món đồ khắc trên đá.',
+    ],
+  },
+  {
     version: 122,
     date: '2026-12-23',
     title: '🎨 Đồ hoạ mới: đấu trường 3D, đối thủ mới, phiến đá cổ',
