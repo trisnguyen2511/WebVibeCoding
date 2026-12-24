@@ -17,6 +17,11 @@ export const HAND_FEED = {
   stallMs: 3000,
   /** Frames are scaled so their long side is at most this (px) before going to the worker. */
   longSide: 640,
+  /**
+   * This many frames in a row the worker couldn't read (or that couldn't even be made for it): the worker
+   * doesn't work in this browser — read the hand on the page instead (before, it just never saw a hand).
+   */
+  failLimit: 8,
 } as const
 
 export interface HandFeed {
@@ -26,10 +31,12 @@ export interface HandFeed {
   lastSent: number
   /** The camera time of the last frame sent (video.currentTime). */
   lastVideoTime: number
+  /** Frames in a row that failed. */
+  fails: number
 }
 
 export function createHandFeed(): HandFeed {
-  return { inFlightSince: -1, lastSent: -Infinity, lastVideoTime: -1 }
+  return { inFlightSince: -1, lastSent: -Infinity, lastVideoTime: -1, fails: 0 }
 }
 
 /** Should the frame at camera time `videoTime` go to the worker now? Marks it sent when it should. */
@@ -47,9 +54,32 @@ export function takeFrame(f: HandFeed, now: number, videoTime: number, maxHz: nu
   return true
 }
 
-/** The worker answered (or the frame couldn't be sent): ready for the next one. */
-export function frameDone(f: HandFeed): void {
+/** The worker answered (or the frame couldn't be sent): ready for the next one. `ok` false = that frame failed. */
+export function frameDone(f: HandFeed, ok = true): void {
   f.inFlightSince = -1
+  f.fails = ok ? 0 : f.fails + 1
+}
+
+/** Too many failed frames in a row: the worker can't read this camera here. */
+export function feedBroken(f: HandFeed): boolean {
+  return f.fails >= HAND_FEED.failLimit
+}
+
+export type HandMode = 'main' | 'worker' | 'worker-cpu'
+
+/**
+ * Where to run the hand AI. iPhone / iPad (every browser there is WebKit) and Safari: on the page, as
+ * before v127 — WebKit's workers can't reliably make scaled camera bitmaps or a WebGL context for the AI,
+ * and the hand was never seen. Everywhere else: its own worker (smooth 3D view).
+ * For testing: `?hand=main`, `?hand=worker`, `?hand=cpu` (worker, CPU only).
+ */
+export function handMode(ua: string, maxTouchPoints: number, query: string): HandMode {
+  if (/[?&]hand=main\b/.test(query)) return 'main'
+  if (/[?&]hand=cpu\b/.test(query)) return 'worker-cpu'
+  if (/[?&]hand=worker\b/.test(query)) return 'worker'
+  const ios = /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && maxTouchPoints > 1)
+  const webkitOnly = /AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg|OPR|Firefox/.test(ua)
+  return ios || webkitOnly ? 'main' : 'worker'
 }
 
 /** Size to scale a `w`×`h` camera frame to before sending (aspect kept, never enlarged). */

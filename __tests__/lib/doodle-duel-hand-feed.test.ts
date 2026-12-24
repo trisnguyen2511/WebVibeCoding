@@ -1,4 +1,4 @@
-import { HAND_FEED, createHandFeed, feedSize, frameDone, nextTimestamp, takeFrame } from '@/lib/games/doodle-duel/hand-feed'
+import { HAND_FEED, createHandFeed, feedBroken, feedSize, frameDone, handMode, nextTimestamp, takeFrame } from '@/lib/games/doodle-duel/hand-feed'
 
 describe('hand AI frame feed (worker)', () => {
   it('sends only new camera frames, one at a time', () => {
@@ -79,5 +79,48 @@ describe('hand AI frame feed (worker)', () => {
     expect(nextTimestamp(-1, 100)).toBe(100)
     expect(nextTimestamp(100, 100)).toBe(101)
     expect(nextTimestamp(100, 90)).toBe(101)
+  })
+})
+
+describe('where the hand AI runs (iPhone fix)', () => {
+  const IPHONE_SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1'
+  const IPHONE_CHROME = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/131.0 Mobile/15E148 Safari/604.1'
+  const IPAD_DESKTOP_UA = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Safari/605.1.15'
+  const ANDROID_CHROME = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'
+  const DESKTOP_CHROME = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36'
+
+  it('iPhone and iPad (any browser — all WebKit) and Safari read the hand on the page, as before the worker', () => {
+    expect(handMode(IPHONE_SAFARI, 5, '')).toBe('main')
+    expect(handMode(IPHONE_CHROME, 5, '')).toBe('main')
+    expect(handMode(IPAD_DESKTOP_UA, 5, '')).toBe('main')
+    expect(handMode(IPAD_DESKTOP_UA, 0, '')).toBe('main') // desktop Safari
+  })
+
+  it('Chrome on Android and desktop keeps the worker', () => {
+    expect(handMode(ANDROID_CHROME, 5, '')).toBe('worker')
+    expect(handMode(DESKTOP_CHROME, 0, '')).toBe('worker')
+  })
+
+  it('test flags override', () => {
+    expect(handMode(ANDROID_CHROME, 5, '?hand=main')).toBe('main')
+    expect(handMode(IPHONE_SAFARI, 5, '?hand=worker')).toBe('worker')
+    expect(handMode(DESKTOP_CHROME, 0, '?x=1&hand=cpu')).toBe('worker-cpu')
+  })
+
+  it('frames that keep failing mark the worker broken (so the game falls back instead of never seeing a hand)', () => {
+    const f = createHandFeed()
+    for (let i = 0; i < HAND_FEED.failLimit - 1; i++) frameDone(f, false)
+    expect(feedBroken(f)).toBe(false)
+    frameDone(f, true) // one good frame resets the streak
+    for (let i = 0; i < HAND_FEED.failLimit - 1; i++) frameDone(f, false)
+    expect(feedBroken(f)).toBe(false)
+    frameDone(f, false)
+    expect(feedBroken(f)).toBe(true)
+  })
+
+  it('no hand in the picture is not a failure', () => {
+    const f = createHandFeed()
+    for (let i = 0; i < 50; i++) frameDone(f)
+    expect(feedBroken(f)).toBe(false)
   })
 })

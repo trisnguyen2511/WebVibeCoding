@@ -98,7 +98,7 @@ scope.onmessage = (e) => {
     const frame = msg.frame
     if (!landmarker) {
       frame.close()
-      scope.postMessage({ t: 'result', landmarks: null, ts: msg.ts, delegate })
+      scope.postMessage({ t: 'result', landmarks: null, ts: msg.ts, delegate, failed: true })
       return
     }
     try {
@@ -109,7 +109,7 @@ scope.onmessage = (e) => {
       afterReading(performance.now() - t0)
       scope.postMessage({ t: 'result', landmarks: hand ? hand.map((l) => ({ x: l.x, y: l.y, z: l.z })) : null, ts: msg.ts, delegate: used })
     } catch {
-      scope.postMessage({ t: 'result', landmarks: null, ts: msg.ts, delegate })
+      scope.postMessage({ t: 'result', landmarks: null, ts: msg.ts, delegate, failed: true })
     } finally {
       frame.close()
     }

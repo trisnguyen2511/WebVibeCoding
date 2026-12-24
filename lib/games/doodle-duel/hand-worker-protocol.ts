@@ -27,4 +27,4 @@ export type HandWorkerIn = { t: 'init'; delegates?: HandDelegate[] } | { t: 'fra
 export type HandWorkerOut =
   | { t: 'ready'; delegate: HandDelegate }
   | { t: 'error'; message: string }
-  | { t: 'result'; landmarks: Landmark[] | null; ts: number; delegate: HandDelegate }
+  | { t: 'result'; landmarks: Landmark[] | null; ts: number; delegate: HandDelegate; /** The AI couldn't read this frame (not just: no hand in it). */ failed?: boolean }

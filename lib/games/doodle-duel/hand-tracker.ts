@@ -16,7 +16,7 @@
 // tell fresh frames apart).
 
 import type { HandLandmarker } from '@mediapipe/tasks-vision'
-import { HandFeed, createHandFeed, feedSize, frameDone, nextTimestamp, takeFrame } from './hand-feed'
+import { HandFeed, createHandFeed, feedBroken, feedSize, frameDone, handMode, nextTimestamp, takeFrame } from './hand-feed'
 import { classifyPose, HandPose, INDEX_TIP, Landmark, palmCenter, palmSize } from './hand-pose'
 import { HAND_MODEL_URL, HAND_OPTIONS, HAND_WASM_SOURCES, HandDelegate, HandWorkerIn, HandWorkerOut } from './hand-worker-protocol'
 import { portraitMetric } from './orientation'
@@ -84,7 +84,7 @@ class WorkerHandTracker implements HandTracker {
     worker.onmessage = (e: MessageEvent<HandWorkerOut>) => {
       const msg = e.data
       if (msg.t !== 'result') return
-      frameDone(this.feed)
+      frameDone(this.feed, !msg.failed)
       this.readings++
       this.delegate = msg.delegate
       const lat = performance.now() - msg.ts
@@ -163,8 +163,14 @@ class WorkerHandTracker implements HandTracker {
         const msg: HandWorkerIn = { t: 'frame', frame, ts }
         this.worker.postMessage(msg, [frame])
       },
-      () => frameDone(this.feed)
+      // This browser can't make the frame (e.g. no scaled video bitmaps): counts towards falling back.
+      () => frameDone(this.feed, false)
     )
+  }
+
+  /** Frames keep failing: the worker can't read this camera in this browser. */
+  get broken(): boolean {
+    return feedBroken(this.feed)
   }
 
   detect(video: HTMLVideoElement, nowMs: number): HandFrame {
@@ -240,15 +246,65 @@ class MainThreadHandTracker implements HandTracker {
   }
 }
 
+/** The worker, swapped for the page tracker the moment its frames keep failing (instead of never seeing a hand). */
+class FallbackHandTracker implements HandTracker {
+  private inner: HandTracker
+  private switching = false
+  private closed = false
+
+  constructor(private readonly worker: WorkerHandTracker) {
+    this.inner = worker
+  }
+
+  get mode() {
+    return this.inner.mode
+  }
+  get readings() {
+    return this.inner.readings
+  }
+  get latencyMs() {
+    return this.inner.latencyMs
+  }
+  get delegate() {
+    return this.inner.delegate
+  }
+
+  detect(video: HTMLVideoElement, nowMs: number): HandFrame {
+    if (this.inner === this.worker && !this.switching && this.worker.broken) {
+      this.switching = true
+      MainThreadHandTracker.create().then(
+        (page) => {
+          if (this.closed) {
+            page.close()
+            return
+          }
+          this.worker.close()
+          this.inner = page
+        },
+        // The page can't load it either: stay as we are (no retry loop).
+        () => {}
+      )
+    }
+    return this.inner.detect(video, nowMs)
+  }
+
+  close() {
+    this.closed = true
+    this.inner.close()
+    if (this.inner !== this.worker) this.worker.close()
+  }
+}
+
 /**
- * Worker first (smooth 3D view), the page as fallback. For comparing on a phone (with the 📊 FPS panel):
- * `?hand=main` in the address runs it on the page as before; `?hand=cpu` keeps the worker off the GPU.
+ * Worker first (smooth 3D view) where it works, the page on iPhone / iPad / Safari and as the fallback
+ * (lib/.../hand-feed.ts handMode). Test flags: `?hand=main`, `?hand=worker`, `?hand=cpu`.
  */
 async function createHandTracker(): Promise<HandTracker> {
-  const q = typeof location !== 'undefined' ? location.search : ''
-  if (/[?&]hand=main\b/.test(q)) return MainThreadHandTracker.create()
+  const nav = typeof navigator !== 'undefined' ? navigator : null
+  const mode = handMode(nav?.userAgent ?? '', nav?.maxTouchPoints ?? 0, typeof location !== 'undefined' ? location.search : '')
+  if (mode === 'main') return MainThreadHandTracker.create()
   try {
-    return await WorkerHandTracker.create(/[?&]hand=cpu\b/.test(q) ? ['CPU'] : undefined)
+    return new FallbackHandTracker(await WorkerHandTracker.create(mode === 'worker-cpu' ? ['CPU'] : undefined))
   } catch {
     return MainThreadHandTracker.create()
   }

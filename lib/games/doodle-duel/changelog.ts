@@ -12,6 +12,16 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 130,
+    date: '2026-12-24',
+    title: 'Sửa: iPhone không nhận ra tay',
+    emoji: '📱',
+    items: [
+      'iPhone / iPad (mọi trình duyệt) và Safari: camera lại nhận ra tay như trước — AI đọc tay chạy ngay trên trang, vì luồng chạy riêng (từ bản 127) không đọc được ảnh camera trên các máy này',
+      'Máy nào mà luồng chạy riêng của AI không đọc được camera, game tự chuyển sang chạy trên trang sau vài khung hình, thay vì không bao giờ thấy tay',
+    ],
+  },
+  {
     version: 129,
     date: '2026-12-24',
     title: 'Khói phép chỉ đường · máu dưới chân · "tao đang nhìn mày"',
