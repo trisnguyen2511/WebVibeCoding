@@ -28,7 +28,8 @@ function usePrefersReducedMotion(): boolean {
   return reduced
 }
 
-export function GhostGlyph({ shape, label, className }: { shape: GhostShape; label: string; className?: string }) {
+/** `hideLabel`: the caption is shown elsewhere (the 💬 smoke hint); it stays as the picture's accessible name. */
+export function GhostGlyph({ shape, label, className, hideLabel = false }: { shape: GhostShape; label: string; className?: string; hideLabel?: boolean }) {
   const reduced = usePrefersReducedMotion()
   const pts = shape === 'flick' ? FLICK : GLYPHS[shape].points
   const d = glyphPathD(pts)
@@ -79,7 +80,7 @@ export function GhostGlyph({ shape, label, className }: { shape: GhostShape; lab
         </circle>
         <circle cx={start.x} cy={start.y} r={0.035} fill="#FAFAFA" />
       </svg>
-      <span className="mt-1 max-w-[90vw] rounded-full border border-accent-soft/40 bg-black/65 px-3 py-1 text-center text-xs font-semibold text-white/90 backdrop-blur-md">{label}</span>
+      {!hideLabel && <span className="mt-1 max-w-[90vw] rounded-full border border-accent-soft/40 bg-black/65 px-3 py-1 text-center text-xs font-semibold text-white/90 backdrop-blur-md">{label}</span>}
     </div>
   )
 }

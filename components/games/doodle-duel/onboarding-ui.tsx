@@ -186,8 +186,12 @@ export function CameraFailureCard({ info, onTouch, onExit }: { info: CameraFailu
   )
 }
 
-/** Non-blocking "where's your hand?" viewfinder, high on the screen. */
-export function HandTrackHint({ state, top, compact = false }: { state: Exclude<HandTrackState, 'off' | 'tracking'>; top: string; compact?: boolean }) {
+export function handTrackText(state: Exclude<HandTrackState, 'off' | 'tracking'>): string {
+  return state === 'lost' ? 'Mất dấu tay — đưa tay vào giữa khung camera' : 'Giơ tay ra trước camera sau để bắt đầu'
+}
+
+/** Non-blocking "where's your hand?" viewfinder, high on the screen. `showText` false: the words go elsewhere (the 💬 smoke hint). */
+export function HandTrackHint({ state, top, compact = false, showText = true }: { state: Exclude<HandTrackState, 'off' | 'tracking'>; top: string; compact?: boolean; showText?: boolean }) {
   const lost = state === 'lost'
   return (
     <>
@@ -207,10 +211,12 @@ export function HandTrackHint({ state, top, compact = false }: { state: Exclude<
           {lost && <span className="absolute right-2 top-1.5 font-display text-lg font-black text-accent-soft">?</span>}
         </div>
         )}
-        <span className="mx-3 mt-2 rounded-2xl border border-accent-soft/50 bg-black/70 px-3 py-1.5 text-center text-xs font-semibold backdrop-blur-md">
-          {compact && '✋ '}
-          {lost ? 'Mất dấu tay — đưa tay vào giữa khung camera' : 'Giơ tay ra trước camera sau để bắt đầu'}
-        </span>
+        {showText && (
+          <span className="mx-3 mt-2 rounded-2xl border border-accent-soft/50 bg-black/70 px-3 py-1.5 text-center text-xs font-semibold backdrop-blur-md">
+            {compact && '✋ '}
+            {handTrackText(state)}
+          </span>
+        )}
       </div>
     </>
   )

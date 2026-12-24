@@ -12,6 +12,18 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 129,
+    date: '2026-12-24',
+    title: 'Khói phép chỉ đường · máu dưới chân · "tao đang nhìn mày"',
+    emoji: '👁️',
+    items: [
+      'Cử chỉ mới 👁️ "I\'m watching you": chĩa ✌️ hai ngón vào mình, đưa tay sát camera, rồi xoay hai ngón về phía đối thủ và đưa tay ra xa — camera AR nhìn thẳng lại đối thủ ngay (như nút 🧭). Trong lúc làm cử chỉ, tay không lỡ bỏ đồ, ném đồ hay xoá nét',
+      'Hướng dẫn giờ bốc lên trong một làn khói phép tím mờ ảo ở góc trên bên phải, chữ phát sáng bên trong rồi tan dần lên trên — không che giữa màn hình nữa. Mỗi lần một mẹo, không nhắc đi nhắc lại',
+      '⏸ Menu → 💬 Hướng dẫn: bật/tắt toàn bộ mẹo chơi (nét vẽ mờ gợi ý cũng ẩn theo, trừ khi đang học chơi)',
+      'Thanh máu của bạn nằm sát đất dưới chân, ngay trước 4 phiến đá: một phiến đá khắc rune, máu cháy tím trong rãnh (đỏ và nhấp nháy khi sắp hết), phần vừa mất còn mờ trắng rồi mới rút',
+    ],
+  },
+  {
     version: 128,
     date: '2026-12-24',
     title: '🎯 Tay theo sát hơn khi chơi bằng camera',

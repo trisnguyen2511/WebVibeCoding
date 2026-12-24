@@ -10,7 +10,7 @@ import dynamic from 'next/dynamic'
 import { Component, type ErrorInfo, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { cameraAngles } from '@/lib/games/doodle-duel/ar-view'
 import { GYRO_LOOK, GYRO_LOOK_PARTY, GYRO_LOOK_REDUCED_MOTION, LookFilter } from '@/lib/games/doodle-duel/look-filter'
-import { readScreenAngle, ROTATE_SETTLE_MS } from '@/lib/games/doodle-duel/orientation'
+import { portraitMetric, readScreenAngle, ROTATE_SETTLE_MS } from '@/lib/games/doodle-duel/orientation'
 import { BotBrain, DIFFICULTIES, Difficulty, QuipMoment } from '@/lib/games/doodle-duel/bot'
 import { DEFAULT_PITCH, screenToWorld, worldToScreen } from '@/lib/games/doodle-duel/camera-model'
 import {
@@ -176,9 +176,15 @@ import { CalibrateCard, PartyResultsTable, PartyStrip, PartyTags, SpectateBar } 
 import { FROST, FrostGrid, frostClearedFraction, frostGrid, wipeFrost } from '@/lib/games/doodle-duel/frost'
 import { GlyphPreview } from './glyph-preview'
 import { GhostGlyph } from './ghost-glyph'
+import { HintWisp } from './hint-wisp'
+import { FloorHpBar } from './floor-hp-bar'
+import { WatchFlash } from './watch-flash'
+import { createHintQueue, hintClear, hintPush, hintSticky, hintTick } from '@/lib/games/doodle-duel/hint-queue'
+import type { HintItem } from '@/lib/games/doodle-duel/hint-queue'
+import { createWatchGesture, watchUpdate } from '@/lib/games/doodle-duel/watch-gesture'
 import { DodgeButtons } from './dodge-buttons'
 import { HUD_CARD, HUD_CHIP, HUD_CHIP_ACCENT, HUD_CHIP_NEUTRAL, HUD_PANEL, HUD_TOAST, TAP_PAD } from './hud-styles'
-import { CameraFailureCard, HandTrackHint, LoadingScreen, TutorialChips, TutorialFlash } from './onboarding-ui'
+import { CameraFailureCard, HandTrackHint, LoadingScreen, TutorialChips, TutorialFlash, handTrackText } from './onboarding-ui'
 import { clearCameraFailure, peekCameraFailure } from './camera'
 import {
   FIRST_CAST_KEY,
@@ -273,6 +279,8 @@ export interface BattleSettings {
   graphics?: GraphicsChoice
   /** 📊 Bảng FPS (default off; ⏸ menu toggles it). */
   showFps?: boolean
+  /** 💬 Hướng dẫn: magic-smoke hints (default on; ⏸ menu toggles it). */
+  hints?: boolean
 }
 
 /** A multiplayer match: the host runs the game, the guest mirrors it. */
@@ -943,6 +951,36 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     window.setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 1900)
   }, [])
 
+  // 💬 Hướng dẫn: advice rises in a puff of magic smoke (top right) instead of the toast lane,
+  // one at a time and never nagging; the ⏸ menu turns it off. Feedback (hits, misses…) stays a toast.
+  const hintQRef = useRef(createHintQueue())
+  const [wisp, setWisp] = useState<HintItem | null>(null)
+  const syncWisp = useCallback(() => {
+    const item = hintTick(hintQRef.current, performance.now())
+    setWisp((w) => (w?.id === item?.id ? w : item))
+  }, [])
+  const pushHint = useCallback(
+    (text: string, key?: string, limit?: number) => {
+      if (!quickRef.current.hints) return
+      if (hintPush(hintQRef.current, text, performance.now(), key, limit)) syncWisp()
+    },
+    [syncWisp],
+  )
+  useEffect(() => {
+    const id = window.setInterval(syncWisp, 250)
+    return () => window.clearInterval(id)
+  }, [syncWisp])
+  useEffect(() => {
+    if (quick.hints) return
+    hintClear(hintQRef.current)
+    syncWisp()
+  }, [quick.hints, syncWisp])
+  // 👁️ "I'm watching you" sign → look straight at the opponent again.
+  const watchRef = useRef(createWatchGesture())
+  const watchBusyRef = useRef(false)
+  const watchArmedRef = useRef(false)
+  const [watchFx, setWatchFx] = useState(0)
+
   const floatAt = useCallback((text: string, world: Vec3, color: string, size = 28, crit = false) => {
     const cam = rtRef.current.cam
     const s = worldToScreen(cam, world)
@@ -1319,9 +1357,9 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   }, [])
   useEffect(() => {
     if (!camFail || !sceneLive) return
-    if (camFail === 'declined') pushToast('✍️ Đang chơi bằng cảm ứng · đổi sang camera ở sảnh', 'info', 'camdeclined')
+    if (camFail === 'declined') pushHint('✍️ Đang chơi bằng cảm ứng · đổi sang camera ở sảnh', 'camdeclined')
     else if (net && !arOnly) pushToast(`📷 ${cameraFailureInfo(camFail).title} — trận này chơi bằng cảm ứng`, 'bad', 'camfail')
-  }, [camFail, sceneLive, pushToast, net, arOnly])
+  }, [camFail, sceneLive, pushToast, pushHint, net, arOnly])
   const dismissCamFail = useCallback(() => {
     camFailRef.current = false
     touchQueueRef.current.length = 0
@@ -1513,7 +1551,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             if (getWeapon(e.weaponId).use === 'eat') log.eats++
             if (getWeapon(e.weaponId).use === 'shield') updateShieldHint((h) => {
               if (!shouldShowShieldHint(h)) return h
-              pushToast(SHIELD_HINT.text, 'info', 'shield-hint')
+              pushHint(SHIELD_HINT.text, 'shield-hint')
               return noteShieldHintShown(h)
             })
             playWeapon(e.weaponId, 'cast')
@@ -1556,7 +1594,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         case 'gift-spawn':
           sfx.gift()
           spawnBurst(rt, e.pos, '#FDE047', now, { count: 30, speed: 1.6, ring: true })
-          pushToast('🎁 Hộp quà! Ném/bắn trúng để lấy vũ khí Hợp Thể', 'info', 'gift')
+          pushHint('🎁 Hộp quà! Ném/bắn trúng để lấy vũ khí Hợp Thể', 'gift')
           break
         case 'gift-taken': {
           const gw = getWeapon(e.weaponId)
@@ -1567,7 +1605,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             matchLogRef.current.gifts++
             armDraw(false)
             setBanner({ emoji: '🎁', text: `QUÀ: ${gw.emoji} ${gw.name}!`, key: now })
-            pushToast(`🎁 ${gw.howTo}`, 'good', 'gifthow')
+            pushHint(`🎁 ${gw.howTo}`, 'gifthow')
             vibrate([30, 30, 60])
             controllerRef.current.reset()
           } else {
@@ -1589,7 +1627,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
             if (lw) {
               armDraw(false)
               setBanner({ emoji: '🧧', text: `LÌ XÌ: ${lw.emoji} ${lw.name}!`, key: now })
-              pushToast(`🧧 ${lw.howTo}`, 'good', 'lixihow')
+              pushHint(`🧧 ${lw.howTo}`, 'lixihow')
               controllerRef.current.reset()
             } else {
               pushToast(e.label, e.outcome === 'empty' ? 'bad' : 'good', 'lixi')
@@ -2082,7 +2120,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           break
       }
     }
-  }, [floatAt, pushToast, glove.ink, net, tower, daily, boss, settings.mode, say, tutorial, goTutorialStep, showEmote, arenaId, drill, updateShieldHint])
+  }, [floatAt, pushToast, pushHint, glove.ink, net, tower, daily, boss, settings.mode, say, tutorial, goTutorialStep, showEmote, arenaId, drill, updateShieldHint])
 
   // ── a finished drawing → recognise → weapon in hand ────────
   const finishDrawing = useCallback((points: StrokePoint[], now: number) => {
@@ -2095,7 +2133,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     // A tiny blip (a pose flickering through ☝️ for a moment) is not a drawing — ignore it quietly.
     if (size < MIN_DRAWING_SIZE * 0.45) return
     if (size < MIN_DRAWING_SIZE) {
-      pushToast('✏️ Vẽ to hơn chút!', 'info', 'small')
+      pushHint('✏️ Vẽ to hơn chút!', 'small')
       return
     }
     if (hasStatus(state, me, 'stun')) {
@@ -2142,7 +2180,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       const g = drawGrade(res.quality)
       pushToast(`${weapon.emoji} ${weapon.name} · nét ${pct}% ${g.icon} ${g.label}`, 'good')
     }
-  }, [handleEvents, pushToast, net, sendAct])
+  }, [handleEvents, pushToast, pushHint, net, sendAct])
 
   // ── Nghiêng & né: the side-step buttons / A–D keys ─────────
   const doDodge = useCallback((dir: 1 | -1) => {
@@ -2166,7 +2204,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     if (heldSign && heldSign !== 'fist' && (a.type === 'shot' || a.type === 'blast' || a.type === 'snap')) shownSignRef.current = { sign: heldSign, until: now + (a.type === 'snap' ? 650 : 500) }
     if (net?.role === 'guest') {
       // The guest's game is a mirror: actions go to the host, results come back as events.
-      if (a.type === 'weak-throw') pushToast('↗️ Vung nhanh, dứt khoát về phía đối thủ để ném', 'info', 'weak')
+      if (a.type === 'weak-throw') pushHint('↗️ Vung nhanh, dứt khoát về phía đối thủ để ném', 'weak')
       else if (a.type === 'throw') {
         sendAct({ a: 'throw', velocity: a.velocity, power: a.power })
         if (a.power > 1.15) pushToast('💪 Cú ném cực mạnh!', 'good', 'power')
@@ -2192,7 +2230,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         if (a.power > 1.15) pushToast('💪 Cú ném cực mạnh!', 'good', 'power')
         break
       case 'weak-throw':
-        pushToast('↗️ Vung nhanh, dứt khoát về phía đối thủ để ném', 'info', 'weak')
+        pushHint('↗️ Vung nhanh, dứt khoát về phía đối thủ để ném', 'weak')
         break
       case 'shot':
         ev = fireShot(state, ME, a.velocity)
@@ -2225,7 +2263,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         break
     }
     if (ev.length) handleEvents(ev, now)
-  }, [handleEvents, pushToast, net, sendAct])
+  }, [handleEvents, pushToast, pushHint, net, sendAct])
 
   // ── live guess of the drawing in progress (for the cards) ──
   const liveMatch = (): Hud['match'] => {
@@ -2524,6 +2562,25 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
         ch.palmNorm = frame.palmSize / lensScale
         ch.pose = frame.pose
       }
+      // 👁️ "I'm watching you": ✌️ aimed back at yourself, close — then turned to the opponent while pulling
+      // the hand away → the view looks straight at the opponent again (like 🧭). While the sign is on,
+      // the hand's other gestures are ignored, so it never drops, throws or erases anything.
+      if (fresh) {
+        const vw = video.videoWidth || screen.w
+        const vh = video.videoHeight || screen.h
+        const wf = watchUpdate(watchRef.current, frame.landmarks ? portraitMetric(frame.landmarks, vw, vh) : null, frame.palmSize, now)
+        watchBusyRef.current = wf.busy
+        if (wf.armed && !watchArmedRef.current) pushHint('👁️ Giờ quay 2 ngón về phía đối thủ · đưa tay ra xa', 'watch-armed', 3)
+        watchArmedRef.current = wf.armed
+        if (wf.fired) {
+          gyroRef.current.recentre()
+          sfx.whoosh()
+          vibrate([20, 40, 20])
+          setWatchFx((k) => k + 1)
+          pushToast('👁️ Nhìn thẳng lại đối thủ', 'good', 'watch')
+        }
+      }
+      const watching = watchBusyRef.current
       // Siêu Anh Hùng: read the hand sign on every new camera frame (and the snap movement).
       const sg = signRef.current
       const heldSign = currentWeapon()?.sign ?? null
@@ -2543,7 +2600,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       if (heldSign && ch.screen && signHintDue(heldSign, now, sg.heldSince, sg.lastSignAt) && now - sg.hintAt > 6000) {
         sg.hintAt = now
         const h = SIGN_HINT[heldSign]
-        pushToast(`${h.emoji} Ra dấu tay để dùng: ${h.text}`, 'info', 'sign-hint')
+        pushHint(`${h.emoji} Ra dấu tay để dùng: ${h.text}`, 'sign-hint')
       }
       if (ch.screen && (!lost || now - ch.seenAt < HAND_LOST_GRACE_MS)) {
         handFromCamera = true
@@ -2557,14 +2614,14 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           : target.map((p) => ({ ...p }))
         // While the hand is briefly lost, keep its last pose so a stroke isn't cut.
         // While a 🤟 item is held, the sign itself (read as ☝️ by the basic poses) never starts a drawing.
-        const pf = airPenRef.current.update(now, sg.gate.filter(now, lost ? ch.pose : frame.pose, sg.raw, heldSign), { hasInk: c.hasInk, holding: !!currentWeapon() })
+        const pf = airPenRef.current.update(now, sg.gate.filter(now, watching ? 'other' : lost ? ch.pose : frame.pose, sg.raw, heldSign), { hasInk: c.hasInk, holding: !!currentWeapon() })
         const palm = palmCenter(target)
         const tip = target[INDEX_TIP]
         airRef.current = { pen: pf, tip: ch.display[INDEX_TIP] }
         // Sign items only work while their sign is made (🤟 / ✋ debounced, ✊ for the rage fist, the snap from its movement).
-        const engaged = signEngaged(heldSign, signFrame.sign, pf.pose, (pf.pose === 'grab' || pf.pose === 'pinch') && !pf.penDown) && !pf.penDown
+        const engaged = !watching && signEngaged(heldSign, signFrame.sign, pf.pose, (pf.pose === 'grab' || pf.pose === 'pinch') && !pf.penDown) && !pf.penDown
         inputs.push({
-          sample: { t: now, x: palm.x, y: palm.y, depth: ch.depth, engaged, tracked: true, freeSwing: !pf.penDown && heldSign !== 'fist', snap: snapPulse },
+          sample: { t: now, x: palm.x, y: palm.y, depth: ch.depth, engaged, tracked: true, freeSwing: !watching && !pf.penDown && heldSign !== 'fist', snap: snapPulse && !watching },
           pen: { down: pf.penDown, x: tip.x, y: tip.y },
           air: pf,
         })
@@ -3003,7 +3060,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     const p = localPoint(e)
     const now = performance.now()
     // AR-only room: say why the finger does nothing (the touch is dropped in the tick).
-    if (arOnly && rtRef.current.state.phase !== 'over') pushToast(AR_ONLY_TOUCH_TOAST, 'info', 'aronly')
+    if (arOnly && rtRef.current.state.phase !== 'over') pushHint(AR_ONLY_TOUCH_TOAST, 'aronly')
     touchRef.current = { ...p, down: true, seen: true, lastAt: now }
     touchQueueRef.current.push({ t: now, ...p, down: true, start: true })
   }
@@ -3274,19 +3331,20 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
   const tutNeed = tutorial ? TUTORIAL_STEP_BY_ID[tutStep].weaponId : null
   const firstReady = hud?.me.cards.find((c) => c.ready)
   const showHandHint = (handTrack === 'searching' || handTrack === 'lost') && !!hud && hud.phase !== 'over' && !result && !menuOpen
-  // Track the top HUD's height while the hand hint shows (the party strip and chips can wrap).
+  // Track the top HUD's height (the party strip and chips can wrap): the hand hint and the smoke hint sit under it.
+  const hudUp = !!hud
   useEffect(() => {
     const el = topHudRef.current
-    if (!showHandHint || !el) return
+    if (!hudUp || !el) return
     const measure = () => setTopHudH(Math.round(el.offsetHeight))
     measure()
     if (typeof ResizeObserver === 'undefined') return
     const ro = new ResizeObserver(measure)
     ro.observe(el)
     return () => ro.disconnect()
-  }, [showHandHint])
+  }, [hudUp, showHandHint])
   const ghost =
-    hud && !showHandHint && !result && !menuOpen && !net && !drill && !camFailRef.current
+    hud && (quick.hints || tutorial) && !showHandHint && !result && !menuOpen && !net && !drill && !camFailRef.current
       ? drawHintGlyph({
           tutorialStep: tutorial ? tutStep : null,
           tutorialGlyph: tutNeed && holdingId !== tutNeed ? getWeapon(tutNeed).glyph : null,
@@ -3301,6 +3359,53 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
       : null
   const ghostWeapon = ghost ? (tutNeed ? getWeapon(tutNeed) : firstReady ? getWeapon(firstReady.weaponId) : null) : null
   const flickHint = tutorial && !showHandHint && !result && !menuOpen && tutStep === 'throw' && holdingId === 'fireball' && !usingCamera && !inkActive && hud?.phase === 'fight'
+  // 💬 What the smoke hint says on its own: the ghost's caption, the hand-tracking state, the match-start how-to,
+  // and the one-line how-to under the cards (each when it changes, a couple of times a match).
+  const ghostLabel = ghost
+    ? `${usingCamera ? '☝️' : '✍️'} Vẽ ${ghostWeapon ? `${ghostWeapon.emoji} ${ghostWeapon.name}` : ''} theo nét mờ · từ chấm trắng`
+    : flickHint
+      ? 'Chạm quả cầu · kéo vút lên · thả tay'
+      : null
+  const stickyHint = quick.hints && showHandHint && (handTrack === 'searching' || handTrack === 'lost') ? handTrackText(handTrack) : null
+  const startHint =
+    hud?.phase === 'countdown'
+      ? usingCamera
+        ? '☝️ Giơ 1 ngón để vẽ · ✊ nắm tay = xong · ✌️ hai ngón = xoá nét. Món đồ hiện trong tay — dùng như đồ thật!'
+        : arOnly
+          ? '📷 Phòng chỉ cam AR — không vẽ bằng màn hình được'
+          : '✍️ Vẽ hình trên lá bài để triệu hồi · rồi chạm-kéo để dùng món đồ'
+      : null
+  const watchTip = hud?.phase === 'fight' && usingCamera && gyroActive && !tutorial
+  const laneHint =
+    hud?.phase === 'fight' && !tutorial
+      ? hud.me.held
+        ? fusibleCard
+          ? `⚗️ Vẽ ${getWeapon(fusibleCard.weaponId).name} để hợp thể${usingCamera ? '' : ' (bấm “Hợp” trước)'}`
+          : usingCamera
+            ? '☝️ vẽ món mới · ✌️ bỏ món đang cầm'
+            : 'Bấm “Bỏ” để vẽ món khác'
+        : usingCamera
+          ? '☝️ vẽ · ✋ nhấc bút · ✊ xong · ✌️ xoá nét'
+          : arOnly
+            ? '📷 Chỉ vẽ bằng tay trước camera'
+            : '✍️ Vẽ lên màn hình'
+      : null
+  useEffect(() => {
+    hintSticky(hintQRef.current, stickyHint)
+    syncWisp()
+  }, [stickyHint, syncWisp])
+  useEffect(() => {
+    if (ghostLabel) pushHint(ghostLabel, `ghost:${ghostLabel}`)
+  }, [ghostLabel, pushHint])
+  useEffect(() => {
+    if (startHint) pushHint(startHint, 'start', 1)
+  }, [startHint, pushHint])
+  useEffect(() => {
+    if (laneHint) pushHint(laneHint, `lane:${laneHint}`, 2)
+  }, [laneHint, pushHint])
+  useEffect(() => {
+    if (watchTip) pushHint('👁️ Lệch hướng? Chỉ ✌️ vào mình, rồi quay về phía đối thủ và đưa tay ra xa — camera nhìn thẳng lại', 'watch-tip', 1)
+  }, [watchTip, pushHint])
   const showLoader = !loaderGone
   const camFailInfo = camFail && camFail !== 'declined' && !net && sceneLive ? cameraFailureInfo(camFail) : null
 
@@ -3655,9 +3760,10 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                   label={`${usingCamera ? '☝️' : '✍️'} Vẽ ${ghostWeapon ? `${ghostWeapon.emoji} ${ghostWeapon.name}` : ''} theo nét mờ · từ chấm trắng`}
                   // Short landscape tutorial: the step card already says this, and the caption would run under it.
                   className={`opacity-90 ${tutorial ? '[@media(max-height:500px)]:[&>span]:hidden' : ''}`}
+                  hideLabel={quick.hints}
                 />
               ) : (
-                <GhostGlyph shape="flick" label="Chạm quả cầu · kéo vút lên · thả tay" className="opacity-90 [@media(max-height:500px)]:[&>span]:hidden" />
+                <GhostGlyph shape="flick" label="Chạm quả cầu · kéo vút lên · thả tay" className="opacity-90 [@media(max-height:500px)]:[&>span]:hidden" hideLabel={quick.hints} />
               )}
             </div>
           )}
@@ -3669,8 +3775,13 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               // hint drops under them and loses the big frame (it would otherwise sit on the countdown).
               top={tutorial ? 'calc(max(12px, env(safe-area-inset-top)) + 290px)' : `max(calc(max(12px, env(safe-area-inset-top)) + 118px), ${topHudH}px)`}
               compact={!!party && !tutorial}
+              showText={!quick.hints}
             />
           )}
+
+          {/* 💬 The smoke hint, a little below the top-right corner, under the top HUD. */}
+          <HintWisp hint={quick.hints ? wisp : null} top={`max(calc(max(12px, env(safe-area-inset-top)) + 96px), ${topHudH + 4}px)`} />
+          {watchFx > 0 && <WatchFlash key={watchFx} />}
 
           {tutFlash && !result && <TutorialFlash key={tutFlash.key} feedback={tutFlash} />}
 
@@ -3684,13 +3795,6 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
               <div className="rounded-full bg-black/60 px-3 py-1 font-display text-xs font-bold uppercase tracking-[0.3em] text-white/90 backdrop-blur-md">Chuẩn bị</div>
               <div key={hud.countdown} className="motion-safe:animate-pop-in mt-1 font-mono text-8xl font-bold leading-none tabular-nums text-accent-soft drop-shadow-[0_0_30px_rgba(124,58,237,0.9)] [@media(max-height:500px)]:text-6xl">
                 {hud.countdown}
-              </div>
-              <div className="mt-4 max-w-xs rounded-2xl border border-white/10 bg-black/60 px-4 py-2.5 text-center text-sm leading-relaxed text-white/90 backdrop-blur-md [@media(max-height:500px)]:mt-2 [@media(max-height:500px)]:py-1.5 [@media(max-height:500px)]:text-xs">
-                {usingCamera
-                  ? '☝️ Giơ 1 ngón để vẽ · ✊ nắm tay = xong · ✌️ hai ngón = xoá nét. Món đồ hiện trong tay — dùng như đồ thật!'
-                  : arOnly
-                    ? '📷 Phòng chỉ cam AR — không vẽ bằng màn hình được'
-                    : '✍️ Vẽ hình trên lá bài để triệu hồi · rồi chạm-kéo để dùng món đồ'}
               </div>
             </div>
           )}
@@ -3793,9 +3897,6 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                   </button>
                 </div>
               )}
-              <div className={heldW ? '' : `[@media(max-height:500px)]:col-span-2`}>
-                <FighterBar f={hud.me} mine />
-              </div>
               </div>
               {hud.match && (
                 <div className="mt-1.5 flex justify-center">
@@ -3849,20 +3950,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                   </div>
                 )}
               </div>
-              {/* Dark pill: the hint stays readable over bright floors (sand, snow, school yard). */}
-              <p className="mx-auto mt-1 w-fit max-w-full truncate rounded-full bg-black/55 px-2.5 py-px text-center text-[13px] leading-[18px] text-white/90 [@media(max-height:500px)]:hidden">
-                {heldW
-                  ? fusibleCard
-                    ? `⚗️ Vẽ ${getWeapon(fusibleCard.weaponId).name} để hợp thể${usingCamera ? '' : ' (bấm “Hợp” trước)'}`
-                    : usingCamera
-                      ? '☝️ vẽ món mới · ✌️ bỏ món đang cầm'
-                      : 'Bấm “Bỏ” để vẽ món khác'
-                  : usingCamera
-                    ? '☝️ vẽ · ✋ nhấc bút · ✊ xong · ✌️ xoá nét'
-                    : arOnly
-                      ? '📷 Chỉ vẽ bằng tay trước camera'
-                      : '✍️ Vẽ lên màn hình'}
-              </p>
+              {/* Your HP, lying on the floor at your feet in front of the four stones. */}
+              <FloorHpBar f={hud.me} />
             </div>
           </div>
         </>

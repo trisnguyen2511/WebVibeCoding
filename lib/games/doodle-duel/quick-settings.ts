@@ -32,6 +32,8 @@ export interface QuickSettings {
   graphics: GraphicsChoice
   /** 📊 Bảng FPS: frame-rate panel under the top HUD (default off). */
   showFps: boolean
+  /** 💬 Hướng dẫn: how-to hints in a puff of magic smoke, top right (default on). */
+  hints: boolean
 }
 
 export interface QuickSettingsSource {
@@ -45,6 +47,7 @@ export interface QuickSettingsSource {
   inkLive?: boolean
   graphics?: unknown
   showFps?: boolean
+  hints?: boolean
 }
 
 const clampVolume = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1)
@@ -62,6 +65,7 @@ export function quickFrom(s: QuickSettingsSource): QuickSettings {
     inkLive: s.inkLive !== false,
     graphics: parseGraphics(s.graphics),
     showFps: s.showFps === true,
+    hints: s.hints !== false,
   }
 }
 

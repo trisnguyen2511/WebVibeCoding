@@ -140,6 +140,8 @@ interface LobbySettings {
   graphics?: GraphicsChoice
   /** 📊 Bảng FPS in matches (missing = off), changed from the ⏸ menu. */
   showFps?: boolean
+  /** 💬 Hướng dẫn: magic-smoke hints in matches (missing = on), changed from the ⏸ menu. */
+  hints?: boolean
 }
 
 const DEFAULTS: LobbySettings = {
@@ -355,6 +357,7 @@ export default function DoodleDuelPage() {
         inkLive: s.inkLive !== false,
         graphics: s.graphics,
         showFps: s.showFps === true,
+        hints: s.hints !== false,
       },
     })
   }
