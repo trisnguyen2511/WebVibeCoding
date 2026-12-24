@@ -3503,7 +3503,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 </button>
               )}
             </div>
-              {quick.showFps && <FpsPanel renderer={usePc ? 'Mới' : 'Cũ'} />}
+              {quick.showFps && <FpsPanel renderer={usePc ? 'Mới' : 'Cũ'} hand={settings.useHand && stream ? trackerRef : null} />}
               {settings.useHand && stream && <HandMonitor sample={handMonRef} />}
             </div>
 

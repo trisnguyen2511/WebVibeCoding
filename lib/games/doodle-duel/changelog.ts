@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 127,
+    date: '2026-12-24',
+    title: '⚡ Chơi bằng camera mượt hơn',
+    emoji: '⚡',
+    items: [
+      'AI nhận diện tay giờ chạy ở luồng riêng: hình 3D không phải đứng chờ AI đọc xong bàn tay nữa, nên bật camera FPS tụt ít hơn hẳn.',
+      'AI đọc tay tối đa 30 lần mỗi giây và chỉ đọc khung hình mới; máy bận thì bỏ bớt khung hình chứ không dồn hàng. Camera cũng chỉ quay 30 hình/giây cho đỡ nóng máy, tốn pin.',
+      '📊 Bảng FPS có thêm dòng “Tay”: AI đọc được bao nhiêu lần mỗi giây và đang chạy luồng riêng hay chung luồng.',
+    ],
+  },
+  {
     version: 126,
     date: '2026-12-24',
     title: '📊 Bảng FPS trong trận',

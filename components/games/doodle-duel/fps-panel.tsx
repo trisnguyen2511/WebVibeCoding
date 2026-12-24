@@ -1,12 +1,13 @@
 'use client'
 // 📊 Bảng FPS: a small panel under the top HUD while the ⏸ menu's switch is on.
 // Shows the frame rate (colour = smooth / playable / laggy), the frame time,
-// the low (slowest frame of the last half second) and a 30 s sparkline.
+// the low (slowest frame of the last half second), a 30 s sparkline and, when
+// playing with the camera, the hand AI's readings a second and its thread.
 // Its own requestAnimationFrame counts displayed frames, the same frames the
 // 3D view draws; text and sparkline are written straight to the DOM twice a
 // second (no React re-renders); the screen-reader label follows at that rate.
 
-import { useEffect, useRef, useState } from 'react'
+import { MutableRefObject, useEffect, useRef, useState } from 'react'
 import { FPS_METER, FpsTone, createFpsMeter, fpsLabel, fpsTick, fpsTone } from '@/lib/games/doodle-duel/fps-meter'
 
 const TONE_TEXT: Record<FpsTone, string> = { good: 'text-emerald-300', ok: 'text-amber-300', bad: 'text-red-300' }
@@ -14,25 +15,47 @@ const TONE_STROKE: Record<FpsTone, string> = { good: '#6ee7b7', ok: '#fcd34d', b
 const W = 64
 const H = 18
 
+/** The hand AI, for the "Tay" line: where it runs and how many readings it has finished. */
+export interface FpsHandSource {
+  readonly mode: 'worker' | 'main'
+  readonly readings: number
+}
+
 interface FpsPanelProps {
   /** Which 3D renderer is drawing ("Mới" / "Cũ"). */
   renderer: string
+  /** Camera play: the hand tracker (read twice a second), or null. */
+  hand?: MutableRefObject<FpsHandSource | null> | null
 }
 
-export function FpsPanel({ renderer }: FpsPanelProps) {
+export function FpsPanel({ renderer, hand = null }: FpsPanelProps) {
   const fpsRef = useRef<HTMLSpanElement>(null)
   const msRef = useRef<HTMLSpanElement>(null)
   const lowRef = useRef<HTMLSpanElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const handRef = useRef<HTMLDivElement>(null)
   const [label, setLabel] = useState('Đang đo FPS…')
 
   useEffect(() => {
     const m = createFpsMeter()
     let raf = 0
     let tone: FpsTone | null = null
+    let prevReadings = -1
+    let prevAt = 0
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw)
       if (!fpsTick(m, now)) return
+      // Tay: readings a second of the hand AI, and whether it has its own thread.
+      const h = hand?.current
+      const hl = handRef.current
+      if (hl) {
+        if (h) {
+          const hz = prevReadings >= 0 && now > prevAt ? ((h.readings - prevReadings) * 1000) / (now - prevAt) : 0
+          hl.textContent = `Tay ${Math.round(hz)}/s · ${h.mode === 'worker' ? 'luồng riêng' : 'chung luồng'}`
+          prevReadings = h.readings
+          prevAt = now
+        } else hl.textContent = ''
+      }
       const t = fpsTone(m.fps)
       const f = fpsRef.current
       if (f) {
@@ -79,7 +102,7 @@ export function FpsPanel({ renderer }: FpsPanelProps) {
     }
     raf = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(raf)
-  }, [])
+  }, [hand])
 
   return (
     <div
@@ -101,6 +124,7 @@ export function FpsPanel({ renderer }: FpsPanelProps) {
         <span ref={msRef}>--ms</span>
         <span ref={lowRef}>↓--</span>
       </div>
+      {hand && <div ref={handRef} className="font-mono text-[10px] leading-none text-white/60" />}
     </div>
   )
 }

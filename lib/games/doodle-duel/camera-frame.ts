@@ -26,7 +26,8 @@ export const CAMERA_CAPTURE = {
   /** Short side, in pixels. 960×720 = 4:3. */
   height: 720,
   frameRate: 30,
-  maxFrameRate: 60,
+  /** The hand AI reads at most 30 frames a second (hand-feed.ts): a 60 fps camera would only cost battery and heat. */
+  maxFrameRate: 30,
 } as const
 
 export const CAMERA_FRAME = {
