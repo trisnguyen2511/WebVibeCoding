@@ -27,9 +27,16 @@
 // their own (bakeStoneMaps, never the arena floor), a glowing rune ribbon on
 // both faces, a faint violet pool of light at each foot and, on your set, a
 // few motes drifting up (none with reduced motion).
+//
+// Ground: each set stands on its owner's rune mat (./mat.ts; size from
+// lib/.../tablet-mat.ts) — the strip of ground they can side-step across, so
+// the stones always stay on it — with a soft contact shadow at every foot.
+// Your stones swing round as you look about; your mat lies square to the arena
+// in a duel and swings with the stones in a party circle (where you turn to aim).
 
 import * as pc from 'playcanvas'
-import { Fighter, GameState, facingOf } from '@/lib/games/doodle-duel/engine'
+import { Fighter, GameState, anchorOf, dodgeBound, facingOf } from '@/lib/games/doodle-duel/engine'
+import { matSize, setHalfWidth } from '@/lib/games/doodle-duel/tablet-mat'
 import { getWindUp } from '@/lib/games/doodle-duel/telegraph'
 import { FOLLOW_DEAD, OTHER_DEPTH, OTHER_HEIGHT, TabletFit, YawFollow, fallbackFit, fitTablets, followYaw, seesFace, yawOf } from '@/lib/games/doodle-duel/tablet-layout'
 import { TabletView, tabletGlow, tabletViews, wasRedealt } from '@/lib/games/doodle-duel/tablet-state'
@@ -40,6 +47,7 @@ import { makeTexture } from '../assets'
 import { MeshBuilder, clamp, lerp, rng } from '../geo'
 import type { PcContext, SceneLayer } from '../types'
 import { ATLAS_CELLS, BACK_CELL, CH, CW, FaceAtlas, bakeBack, bakeFace, bakeStoneMaps, createFaceAtlas } from './faces'
+import { MatView, createMatKit } from './mat'
 import { archTop } from './runes'
 
 /** Slab size in mesh units (front face W × H, base at y = 0). */
@@ -55,6 +63,8 @@ const MAX_SETS = 8
 /** How deep the slabs are bedded in the ground (fraction of their height). */
 const BED = 0.04
 const DANGER_RGB: [number, number, number] = [1, 0.42, 0.16]
+/** Everyone else's slabs: lateral offsets in mesh units (an even row). */
+const OTHER_XS = [0, 1, 2, 3].map((i) => (i - 1.5) * PIVOT_GAP * 1.12)
 const INSET = 0.012
 
 interface SlabRange {
@@ -167,6 +177,8 @@ interface Rack {
   /** Knocked out: 0 → 1 as the slabs crumble away. */
   out: number
   seed: number
+  /** The owner's rune mat under the set. */
+  rug: MatView
 }
 
 export function createTabletsLayer(ctx: PcContext): SceneLayer {
@@ -177,6 +189,7 @@ export function createTabletsLayer(ctx: PcContext): SceneLayer {
   const stoneMaps = bakeStoneMaps()
   const stoneAlbedo = makeTexture(device, stoneMaps.albedo, { srgb: true, name: 'tab-stone' })
   const stoneNormal = makeTexture(device, stoneMaps.normal, { srgb: false, name: 'tab-stone-n' })
+  const matKit = createMatKit(ctx)
   const racks: Rack[] = []
   const byFighter = new Map<string, Rack>()
 
@@ -227,7 +240,9 @@ export function createTabletsLayer(ctx: PcContext): SceneLayer {
     body.addComponent('render', { meshInstances: [mi], castShadows: false, receiveShadows: false })
     const placed = body.render?.meshInstances ?? []
     for (const x of placed) x.mask = ctx.masks.character
-    return { fighterId: null, root: rackRoot, body, mesh, colors, ranges, mat: m, atlas, detail, glow, slots, out: 0, seed }
+    const rug = new MatView(ctx, root, matKit)
+    rug.entity.enabled = false
+    return { fighterId: null, root: rackRoot, body, mesh, colors, ranges, mat: m, atlas, detail, glow, slots, out: 0, seed, rug }
   }
 
   /** Vertex colours of one slot: rgb = glow fraction (+ danger tint), alpha (AO) untouched. */
@@ -267,7 +282,8 @@ export function createTabletsLayer(ctx: PcContext): SceneLayer {
   const placeRack = (r: Rack, f: Fighter, mine: boolean, rt: Runtime, dt: number) => {
     // Everyone else's set: along their facing (how their body is drawn). Yours:
     // along your facing too, swinging round you once you turn well away (aiming in a party).
-    let yawR = yawOf(facingOf(f))
+    const seatYaw = yawOf(facingOf(f))
+    let yawR = seatYaw
     if (mine) {
       if (!myYawSet) {
         myYaw.yaw = yawR
@@ -286,15 +302,21 @@ export function createTabletsLayer(ctx: PcContext): SceneLayer {
     yawQ.setFromAxisAngle(UP, (yawR * 180) / Math.PI)
     r.root.setRotation(yawQ)
     r.root.setLocalScale(s, s, s)
+    // The mat: the owner's side-step strip, centred on their step line. In a duel it lies square
+    // to the arena (your stones still swing a little as you look round); in a party circle you
+    // turn right round to aim, so there it swings with your stones.
+    const setHalf = mine && fit ? setHalfWidth(fit.xs, W * s) : setHalfWidth(OTHER_XS.map((k) => k * s), W * s)
+    const a = anchorOf(f)
+    const matYaw = rt.state.circle ? yawR : seatYaw
+    r.rug.place(matSize(dodgeBound(f), setHalf, depth), a.x, a.z, (matYaw * 180) / Math.PI)
     const reduced = rt.reducedMotion
     for (let i = 0; i < 4; i++) {
       const sl = r.slots[i]
       // Your slabs line up with the strip's columns; everyone else's in an even row.
-      const x = (mine && fit ? fit.xs[i] / s : (i - 1.5) * PIVOT_GAP * 1.12)
+      const x = mine && fit ? fit.xs[i] / s : OTHER_XS[i]
       const arc = (i - 1.5) ** 2 * 0.035
-      const bob = mine && !reduced ? Math.sin(time * 1.3 + i) * 0.004 : 0
       const sinkY = (sl.sink + Math.sin(Math.min(1, sl.swap / SWAP_S) * Math.PI) * (sl.swap > 0 ? 0.9 : 0) + r.out * 1.1) * H
-      sl.bone.setLocalPosition(x, sl.lift * 0.06 - sinkY + bob, arc)
+      sl.bone.setLocalPosition(x, sl.lift * 0.06 - sinkY, arc)
       sl.bone.setLocalEulerAngles(sl.tilt[0] - sl.lift * 5 + r.out * 18 * (i % 2 ? 1 : -1), sl.tilt[1], sl.tilt[2] + r.out * 10 * (i - 1.5))
     }
   }
@@ -325,6 +347,7 @@ export function createTabletsLayer(ctx: PcContext): SceneLayer {
         byFighter.delete(r.fighterId)
         r.fighterId = null
         r.root.enabled = false
+        r.rug.entity.enabled = false
       }
       for (const f of state.fighters) {
         if (!holdsTablets(f, rt) || byFighter.has(f.id)) continue
@@ -365,6 +388,7 @@ export function createTabletsLayer(ctx: PcContext): SceneLayer {
         const rp = r.root.getPosition()
         const hidden = r.out >= 1 || (!mine && seesFace(fc.pos, rp, { x: -face.x, z: -face.z }))
         r.root.enabled = !hidden
+        r.rug.entity.enabled = !hidden
         if (hidden) continue
         const views = tabletViews(state, f.id, mine ? (rt.matchSlot ?? null) : null)
         let dirty = false
@@ -408,10 +432,16 @@ export function createTabletsLayer(ctx: PcContext): SceneLayer {
         // A faint violet pool of light at each stone's foot; motes drifting up from yours.
         const sc = r.root.getLocalScale().x
         const wM = W * sc
-        const pool = (1 - r.out) * (mine ? 0.32 : 0.22)
+        const pool = (1 - r.out) * (mine ? 0.26 : 0.18)
+        // the set's own axes on the ground (right, ahead of the stones)
+        const yawNow = (r.root.getEulerAngles().y * Math.PI) / 180
+        const rx = Math.cos(yawNow)
+        const rz = -Math.sin(yawNow)
         for (let i = 0; i < 4; i++) {
           const fp = r.slots[i].bone.getPosition()
-          ctx.fx.quadAxes(fp.x, 0.015, fp.z, wM * 0.95, 0, 0, 0, 0, wM * 0.55, 'dot', 0.55 * pool, 0.4 * pool, 1.1 * pool)
+          // Soft contact shadow where the stone meets the mat, then a faint violet pool.
+          if (r.out < 1) ctx.solid.quadAxes(fp.x, 0.026, fp.z, rx * wM * 0.62, 0, rz * wM * 0.62, -rz * wM * 0.3, 0, rx * wM * 0.3, 'dot', 0.02, 0.015, 0.04)
+          ctx.fx.quadAxes(fp.x, 0.03, fp.z, wM * 0.95, 0, 0, 0, 0, wM * 0.55, 'dot', 0.55 * pool, 0.4 * pool, 1.1 * pool)
           if (!mine || reduced || r.out > 0) continue
           for (let k = 0; k < 2; k++) {
             const ph = (time * 0.22 + k * 0.5 + i * 0.37) % 1
@@ -446,6 +476,7 @@ export function createTabletsLayer(ctx: PcContext): SceneLayer {
       root.destroy()
       stoneAlbedo.destroy()
       stoneNormal.destroy()
+      matKit.destroy()
       for (const r of racks) {
         r.mat.destroy()
         r.mesh.destroy()

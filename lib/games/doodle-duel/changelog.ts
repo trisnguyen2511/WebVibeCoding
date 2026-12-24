@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 125,
+    date: '2026-12-24',
+    title: '🧶 Thảm phép dưới chân — phiến đá đứng trên đất',
+    emoji: '🧶',
+    items: [
+      'Mỗi người chơi có một tấm thảm phép dưới chân: nền tím chàm, viền vàng–mận, đường sáng tím chạy quanh mép.',
+      'Thảm rộng đúng bằng khoảng bạn né trái–phải xa nhất (bot né xa hơn nên thảm của bot rộng hơn) — né hết cỡ thì 4 phiến đá vẫn nằm trên thảm.',
+      '4 phiến đá giờ đứng hẳn trên thảm, có bóng ở chân và không còn nhấp nhô, nhìn như đặt thật trên mặt đất.',
+    ],
+  },
+  {
     version: 124,
     date: '2026-12-24',
     title: '🪨 4 phiến đá thành đá rune cổ',
