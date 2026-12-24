@@ -30,6 +30,8 @@ export interface QuickSettings {
   inkLive: boolean
   /** 🎨 Đồ hoạ: Mới (PlayCanvas) / Cũ (three.js). Switches the 3D view at once. */
   graphics: GraphicsChoice
+  /** 📊 Bảng FPS: frame-rate panel under the top HUD (default off). */
+  showFps: boolean
 }
 
 export interface QuickSettingsSource {
@@ -42,6 +44,7 @@ export interface QuickSettingsSource {
   handScale?: number
   inkLive?: boolean
   graphics?: unknown
+  showFps?: boolean
 }
 
 const clampVolume = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1)
@@ -58,6 +61,7 @@ export function quickFrom(s: QuickSettingsSource): QuickSettings {
     handScale: parseHandScale(s.handScale),
     inkLive: s.inkLive !== false,
     graphics: parseGraphics(s.graphics),
+    showFps: s.showFps === true,
   }
 }
 

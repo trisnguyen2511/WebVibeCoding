@@ -1,6 +1,6 @@
 'use client'
 
-// Cài đặt nhanh inside the ⏸ menu: sound, music, Rung, hand sensitivity / left hand,
+// Cài đặt nhanh inside the ⏸ menu: sound, music, 📊 FPS panel, Rung, hand sensitivity / left hand,
 // hand size, and fullscreen. Every change applies at once; the battle screen persists it.
 
 import { HAND_SCALE_MAX, HAND_SCALE_MIN, HAND_SCALE_STEP, handScaleLabel, parseHandScale } from '@/lib/games/doodle-duel/hand-size'
@@ -107,6 +107,12 @@ export function PauseSettings({ value, onChange, cameraMode, canVibrate, onPrevi
           />
         )}
         <Switch on={value.sound && value.music} onChange={(v) => onChange({ music: v })} label="🎵 Nhạc nền" />
+        <Switch
+          on={value.showFps}
+          onChange={(v) => onChange({ showFps: v })}
+          label="📊 Bảng FPS"
+          hint="Số khung hình mỗi giây, ở góc trên bên phải"
+        />
         <Switch
           on={value.haptics && canVibrate}
           onChange={(v) => canVibrate && onChange({ haptics: v })}

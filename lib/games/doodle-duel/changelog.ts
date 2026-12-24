@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 126,
+    date: '2026-12-24',
+    title: '📊 Bảng FPS trong trận',
+    emoji: '📊',
+    items: [
+      'Bấm ⏸ → Cài đặt nhanh → bật “📊 Bảng FPS” để xem máy chạy mượt tới đâu, ngay trong trận. Mặc định tắt, game nhớ lựa chọn của bạn.',
+      'Bảng nhỏ ở góc trên bên phải: số FPS (xanh = mượt từ 50, vàng = tạm được từ 30, đỏ = giật), thời gian mỗi khung hình, mức thấp nhất (↓, lúc khựng) và biểu đồ 30 giây gần nhất.',
+      'Thấy đỏ nhiều thì thử đổi 🎨 Đồ hoạ sang “Cũ” cho nhẹ máy.',
+    ],
+  },
+  {
     version: 125,
     date: '2026-12-24',
     title: '🧶 Thảm phép dưới chân — phiến đá đứng trên đất',

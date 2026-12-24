@@ -109,6 +109,7 @@ import { GloveId, getGlove } from '@/lib/games/doodle-duel/gloves'
 import { TEMPLATE_ROLL, depthFromPalm, landmarksToWorld, placeTemplateHand } from '@/lib/games/doodle-duel/hand-model'
 import { mapHandToScreen, palmOfLandmarks } from '@/lib/games/doodle-duel/camera-frame'
 import type { MonitorSample } from '@/lib/games/doodle-duel/hand-monitor'
+import { FpsPanel } from './fps-panel'
 import { HandMonitor } from './hand-monitor'
 import { HandPose, INDEX_TIP, Landmark, palmCenter } from '@/lib/games/doodle-duel/hand-pose'
 import { displayPivot, easePivotWeight } from '@/lib/games/doodle-duel/hand-size'
@@ -270,6 +271,8 @@ export interface BattleSettings {
   inkLive?: boolean
   /** 🎨 Đồ hoạ: Mới (PlayCanvas, default) / Cũ (three.js); ⏸ menu switches it. */
   graphics?: GraphicsChoice
+  /** 📊 Bảng FPS (default off; ⏸ menu toggles it). */
+  showFps?: boolean
 }
 
 /** A multiplayer match: the host runs the game, the guest mirrors it. */
@@ -3500,6 +3503,7 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 </button>
               )}
             </div>
+              {quick.showFps && <FpsPanel renderer={usePc ? 'Mới' : 'Cũ'} />}
               {settings.useHand && stream && <HandMonitor sample={handMonRef} />}
             </div>
 

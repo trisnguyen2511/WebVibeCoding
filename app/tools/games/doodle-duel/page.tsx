@@ -138,6 +138,8 @@ interface LobbySettings {
   inkLive?: boolean
   /** 🎨 Đồ hoạ: Mới / Cũ (missing = Mới), changed from the ⏸ menu. */
   graphics?: GraphicsChoice
+  /** 📊 Bảng FPS in matches (missing = off), changed from the ⏸ menu. */
+  showFps?: boolean
 }
 
 const DEFAULTS: LobbySettings = {
@@ -352,6 +354,7 @@ export default function DoodleDuelPage() {
         practiceDeck: !net && s.mode === 'practice' ? s.practiceDeck : undefined,
         inkLive: s.inkLive !== false,
         graphics: s.graphics,
+        showFps: s.showFps === true,
       },
     })
   }
