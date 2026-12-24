@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 128,
+    date: '2026-12-24',
+    title: '🎯 Tay theo sát hơn khi chơi bằng camera',
+    emoji: '🎯',
+    items: [
+      'Bớt độ trễ của bản trước: mỗi khung hình camera được đưa cho AI ngay khi vừa có (không chờ tới lượt vẽ), AI đọc xong là nhận ngay khung mới nhất.',
+      'Vài giây đầu mỗi trận, AI tự thử đọc tay bằng card đồ hoạ và bằng CPU rồi giữ cách nhanh hơn trên máy bạn. Hai cách ngang nhau thì chọn CPU để card đồ hoạ dành cho hình 3D.',
+      'Camera lại được quay tới 60 hình/giây như trước. 📊 Bảng FPS ghi thêm AI mất bao nhiêu ms mỗi lần đọc và đang chạy bằng GPU hay CPU.',
+    ],
+  },
+  {
     version: 127,
     date: '2026-12-24',
     title: '⚡ Chơi bằng camera mượt hơn',

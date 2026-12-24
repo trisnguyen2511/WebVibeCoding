@@ -19,6 +19,9 @@ const H = 18
 export interface FpsHandSource {
   readonly mode: 'worker' | 'main'
   readonly readings: number
+  /** ms from frame to answer. */
+  readonly latencyMs: number
+  readonly delegate: 'GPU' | 'CPU' | '?'
 }
 
 interface FpsPanelProps {
@@ -51,7 +54,7 @@ export function FpsPanel({ renderer, hand = null }: FpsPanelProps) {
       if (hl) {
         if (h) {
           const hz = prevReadings >= 0 && now > prevAt ? ((h.readings - prevReadings) * 1000) / (now - prevAt) : 0
-          hl.textContent = `Tay ${Math.round(hz)}/s · ${h.mode === 'worker' ? 'luồng riêng' : 'chung luồng'}`
+          hl.textContent = `Tay ${Math.round(hz)}/s · ${Math.round(h.latencyMs)}ms · ${h.mode === 'worker' ? 'riêng' : 'chung'} ${h.delegate}`
           prevReadings = h.readings
           prevAt = now
         } else hl.textContent = ''

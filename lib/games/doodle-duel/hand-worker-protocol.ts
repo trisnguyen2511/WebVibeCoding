@@ -22,9 +22,9 @@ export const HAND_OPTIONS = {
 export type HandDelegate = 'GPU' | 'CPU'
 
 /** `delegates`: tried in order (default GPU, then CPU). */
-export type HandWorkerIn = { t: 'init'; delegates?: HandDelegate[] } | { t: 'frame'; bitmap: ImageBitmap; ts: number }
+export type HandWorkerIn = { t: 'init'; delegates?: HandDelegate[] } | { t: 'frame'; frame: ImageBitmap; ts: number }
 
 export type HandWorkerOut =
   | { t: 'ready'; delegate: HandDelegate }
   | { t: 'error'; message: string }
-  | { t: 'result'; landmarks: Landmark[] | null; ts: number }
+  | { t: 'result'; landmarks: Landmark[] | null; ts: number; delegate: HandDelegate }

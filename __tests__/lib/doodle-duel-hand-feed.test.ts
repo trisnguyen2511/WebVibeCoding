@@ -14,19 +14,39 @@ describe('hand AI frame feed (worker)', () => {
     expect(takeFrame(f, 140, 0.1)).toBe(false)
   })
 
-  it('never sends more than 30 frames a second, even from a 60 fps camera', () => {
+  it('keeps up with a 60 fps camera when the AI is fast, but never beyond the cap', () => {
     const f = createHandFeed()
     let sent = 0
-    for (let i = 0; i < 120; i++) {
-      const now = i * (1000 / 60)
-      if (takeFrame(f, now, i / 60)) {
+    for (let i = 0; i < 240; i++) {
+      const now = i * (1000 / 120)
+      if (takeFrame(f, now, i / 120)) {
         sent++
         frameDone(f) // instant worker
       }
     }
-    // 2 s of 60 fps camera frames
+    // 2 s of a 120 fps source: capped at maxHz (60)
+    expect(HAND_FEED.maxHz).toBeGreaterThanOrEqual(60)
     expect(sent).toBeLessThanOrEqual(2 * HAND_FEED.maxHz + 1)
     expect(sent).toBeGreaterThanOrEqual(2 * HAND_FEED.maxHz - 2)
+  })
+
+  it('a slow AI sets the pace: frames that arrive while it is busy are skipped, not queued', () => {
+    const f = createHandFeed()
+    let sent = 0
+    let busyUntil = -1
+    for (let i = 0; i < 60; i++) {
+      const now = i * (1000 / 60)
+      if (busyUntil >= 0 && now >= busyUntil) {
+        frameDone(f)
+        busyUntil = -1
+      }
+      if (takeFrame(f, now, i / 60)) {
+        sent++
+        busyUntil = now + 45 // 45 ms per reading
+      }
+    }
+    expect(sent).toBeGreaterThanOrEqual(19)
+    expect(sent).toBeLessThanOrEqual(21)
   })
 
   it('keeps every frame of a 30 fps camera despite timer jitter', () => {

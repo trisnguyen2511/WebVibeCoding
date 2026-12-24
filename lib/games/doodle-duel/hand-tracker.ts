@@ -2,10 +2,13 @@
 // comes from MediaPipe's versioned CDN and the model from Google's model
 // storage, so nothing big is shipped in our own bundle.
 //
-// Preferred: the AI runs in a Web Worker (hand-worker.ts). The game loop only
-// hands it a scaled-down copy of each new camera frame and picks up the latest
-// answer, so the 3D view never stalls while the hand is being read (hand-feed.ts
-// decides which frames go). If the worker can't start (old browser), the same
+// Preferred: the AI runs in a Web Worker (hand-worker.ts), so the 3D view never
+// stalls while the hand is being read. To add as little delay as possible, each
+// camera frame goes to the worker the moment it is decoded
+// (requestVideoFrameCallback), scaled down, and the next one goes the moment an
+// answer comes back; hand-feed.ts keeps one frame in flight so a busy AI skips
+// frames instead of queueing them. The worker picks GPU or CPU, whichever reads
+// faster on this phone (delegate-trial.ts). If the worker can't start (old browser), the same
 // AI runs on the page as before ("main"), capped at the same rate.
 //
 // `detect()` is called every game frame and returns the latest reading; it
@@ -50,6 +53,10 @@ export interface HandTracker {
   readonly mode: 'worker' | 'main'
   /** Readings finished so far (the FPS panel turns it into readings a second). */
   readonly readings: number
+  /** Average time (ms) from handing a frame to the AI until its answer is back. */
+  readonly latencyMs: number
+  /** What the AI runs on ('?' until known). */
+  readonly delegate: 'GPU' | 'CPU' | '?'
   /** Latest reading for this video (sends the current frame along when it's due). */
   detect(video: HTMLVideoElement, nowMs: number): HandFrame
   close(): void
@@ -61,11 +68,17 @@ const WORKER_INIT_MS = 20_000
 class WorkerHandTracker implements HandTracker {
   readonly mode = 'worker' as const
   readings = 0
+  latencyMs = 0
+  delegate: 'GPU' | 'CPU' | '?' = '?'
   private readonly feed: HandFeed = createHandFeed()
   private lastFrame: HandFrame = NO_HAND
   private vw = 0
   private vh = 0
   private closed = false
+  /** The camera video being read, and its newest frame's time (from requestVideoFrameCallback). */
+  private video: HTMLVideoElement | null = null
+  private newest = -1
+  private rvfc = 0
 
   private constructor(private readonly worker: Worker) {
     worker.onmessage = (e: MessageEvent<HandWorkerOut>) => {
@@ -73,7 +86,12 @@ class WorkerHandTracker implements HandTracker {
       if (msg.t !== 'result') return
       frameDone(this.feed)
       this.readings++
+      this.delegate = msg.delegate
+      const lat = performance.now() - msg.ts
+      this.latencyMs = this.latencyMs ? this.latencyMs + (lat - this.latencyMs) * 0.2 : lat
       this.lastFrame = handFrameFrom(msg.landmarks, this.vw, this.vh)
+      // The AI is free again: hand it the newest camera frame right away instead of waiting for the next game frame.
+      this.send(performance.now())
     }
   }
 
@@ -107,28 +125,60 @@ class WorkerHandTracker implements HandTracker {
     return new WorkerHandTracker(worker)
   }
 
-  detect(video: HTMLVideoElement, nowMs: number): HandFrame {
-    if (this.closed || video.readyState < 2 || !video.videoWidth) return this.lastFrame
-    if (!takeFrame(this.feed, nowMs, video.currentTime)) return this.lastFrame
+  /** Follow a video: with requestVideoFrameCallback, each camera frame goes out the moment it's decoded. */
+  private attach(video: HTMLVideoElement) {
+    if (this.video === video) return
+    if (this.video && this.rvfc && 'cancelVideoFrameCallback' in this.video) this.video.cancelVideoFrameCallback(this.rvfc)
+    this.video = video
+    this.newest = -1
+    this.rvfc = 0
+    if (!('requestVideoFrameCallback' in video)) return
+    const onFrame = (now: number, meta: VideoFrameCallbackMetadata) => {
+      if (this.closed || this.video !== video) return
+      this.newest = meta.mediaTime
+      this.send(now)
+      this.rvfc = video.requestVideoFrameCallback(onFrame)
+    }
+    this.rvfc = video.requestVideoFrameCallback(onFrame)
+  }
+
+  /** Send the newest camera frame if the AI is free and hasn't seen it. */
+  private send(now: number) {
+    const video = this.video
+    if (this.closed || !video || video.readyState < 2 || !video.videoWidth) return
+    // Frame clock: the decoded frame's time when the browser reports it, the playback time otherwise.
+    const key = this.rvfc ? this.newest : video.currentTime
+    if (key < 0 || !takeFrame(this.feed, now, key)) return
     this.vw = video.videoWidth
     this.vh = video.videoHeight
+    const ts = performance.now()
+    // A scaled-down copy: much quicker for the AI than the full camera frame.
     const size = feedSize(this.vw, this.vh)
     createImageBitmap(video, { resizeWidth: size.w, resizeHeight: size.h, resizeQuality: 'low' }).then(
-      (bitmap) => {
+      (frame) => {
         if (this.closed) {
-          bitmap.close()
+          frame.close()
           return
         }
-        const msg: HandWorkerIn = { t: 'frame', bitmap, ts: nowMs }
-        this.worker.postMessage(msg, [bitmap])
+        const msg: HandWorkerIn = { t: 'frame', frame, ts }
+        this.worker.postMessage(msg, [frame])
       },
       () => frameDone(this.feed)
     )
+  }
+
+  detect(video: HTMLVideoElement, nowMs: number): HandFrame {
+    if (this.closed) return this.lastFrame
+    this.attach(video)
+    // Without requestVideoFrameCallback, poll from the game loop.
+    if (!this.rvfc) this.send(nowMs)
     return this.lastFrame
   }
 
   close() {
     this.closed = true
+    if (this.video && this.rvfc && 'cancelVideoFrameCallback' in this.video) this.video.cancelVideoFrameCallback(this.rvfc)
+    this.video = null
     this.worker.terminate()
   }
 }
@@ -136,11 +186,18 @@ class WorkerHandTracker implements HandTracker {
 class MainThreadHandTracker implements HandTracker {
   readonly mode = 'main' as const
   readings = 0
+  latencyMs = 0
+  delegate: 'GPU' | 'CPU' | '?' = '?'
   private readonly feed: HandFeed = createHandFeed()
   private lastFrame: HandFrame = NO_HAND
   private lastTs = -1
 
-  private constructor(private readonly landmarker: HandLandmarker) {}
+  private constructor(
+    private readonly landmarker: HandLandmarker,
+    d: HandDelegate
+  ) {
+    this.delegate = d
+  }
 
   static async create(): Promise<MainThreadHandTracker> {
     const { FilesetResolver, HandLandmarker } = await import('@mediapipe/tasks-vision')
@@ -150,7 +207,7 @@ class MainThreadHandTracker implements HandTracker {
         const fileset = await FilesetResolver.forVisionTasks(base)
         for (const delegate of ['GPU', 'CPU'] as const) {
           try {
-            return new MainThreadHandTracker(await HandLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: HAND_MODEL_URL, delegate }, ...HAND_OPTIONS }))
+            return new MainThreadHandTracker(await HandLandmarker.createFromOptions(fileset, { baseOptions: { modelAssetPath: HAND_MODEL_URL, delegate }, ...HAND_OPTIONS }), delegate)
           } catch (e) {
             lastError = e
           }
@@ -166,7 +223,10 @@ class MainThreadHandTracker implements HandTracker {
     if (video.readyState < 2 || !takeFrame(this.feed, nowMs, video.currentTime)) return this.lastFrame
     try {
       this.lastTs = nextTimestamp(this.lastTs, nowMs)
+      const t0 = performance.now()
       const hand = this.landmarker.detectForVideo(video, this.lastTs).landmarks[0]
+      const lat = performance.now() - t0
+      this.latencyMs = this.latencyMs ? this.latencyMs + (lat - this.latencyMs) * 0.2 : lat
       this.lastFrame = handFrameFrom(hand, video.videoWidth, video.videoHeight)
       this.readings++
     } finally {
