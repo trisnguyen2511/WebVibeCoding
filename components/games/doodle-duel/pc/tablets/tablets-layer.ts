@@ -22,6 +22,11 @@
 // stun / dealing, blaze when your drawing matches, sink-and-rise on re-deal,
 // red-orange pulse on a usable shield card while an attack is coming at you,
 // and a knocked-out fighter's slabs crumble into the ground.
+//
+// Look: rune stones (./runes.ts, ./faces.ts) — arched crown, dark granite of
+// their own (bakeStoneMaps, never the arena floor), a glowing rune ribbon on
+// both faces, a faint violet pool of light at each foot and, on your set, a
+// few motes drifting up (none with reduced motion).
 
 import * as pc from 'playcanvas'
 import { Fighter, GameState, facingOf } from '@/lib/games/doodle-duel/engine'
@@ -34,7 +39,8 @@ import { PLAYER_ID, Runtime } from '../../scene/runtime'
 import { makeTexture } from '../assets'
 import { MeshBuilder, clamp, lerp, rng } from '../geo'
 import type { PcContext, SceneLayer } from '../types'
-import { ATLAS_CELLS, BACK_CELL, CH, CW, FaceAtlas, bakeBack, bakeFace, createFaceAtlas } from './faces'
+import { ATLAS_CELLS, BACK_CELL, CH, CW, FaceAtlas, bakeBack, bakeFace, bakeStoneMaps, createFaceAtlas } from './faces'
+import { archTop } from './runes'
 
 /** Slab size in mesh units (front face W × H, base at y = 0). */
 const W = 0.3
@@ -66,8 +72,9 @@ function rackMesh(device: pc.GraphicsDevice, seed: number): { mesh: pc.Mesh; col
     const R = rng(seed * 31 + i * 7 + 13)
     const ph = R() * 6
     const chip = R() * 6
-    const widthAt = (v: number) => W * (1 - 0.06 * v)
-    const topY = (u: number) => H * (1 - 0.06 * (2 * u - 1) ** 2) - 0.02 * Math.max(0, Math.sin(u * 9 + chip)) ** 6 - 0.01 * Math.max(0, Math.sin(u * 17 + ph)) ** 8
+    // Rune stone: hewn sides tapering towards a blunt crown, a few chips off the top.
+    const widthAt = (v: number) => W * (1 - 0.14 * v + 0.025 * Math.sin(v * 5.5 + ph))
+    const topY = (u: number) => H * archTop(u) - 0.012 * Math.max(0, Math.sin(u * 9 + chip)) ** 6 - 0.006 * Math.max(0, Math.sin(u * 17 + ph)) ** 8
     const bump = (x: number, y: number) => 0.003 * Math.sin(x * 41 + ph) * Math.sin(y * 23 + chip) + 0.0018 * Math.sin(y * 71 + x * 13)
     const from = mb.vcount
     mb.bone = { i: [i, 0, 0, 0], w: [1, 0, 0, 0] }
@@ -95,7 +102,7 @@ function rackMesh(device: pc.GraphicsDevice, seed: number): { mesh: pc.Mesh; col
       const y = (1 - (s - 0.7) / 0.3) * topY(1)
       return [widthAt(y / H) / 2, y]
     }
-    // Rim (sides + broken top): stone, from the back cell.
+    // Rim (sides + broken top): stone, from a plain strip of the back cell (clear of its runes).
     mb.grid(
       30,
       2,
@@ -103,7 +110,7 @@ function rackMesh(device: pc.GraphicsDevice, seed: number): { mesh: pc.Mesh; col
         const [x, y] = sil(s)
         return [x, y, lerp(T / 2, -T / 2, w)]
       },
-      { us: 1.4, vs: T, palFn: (s, w) => back(0.04 + w * 0.08, 0.1 + s * 0.8) }
+      { us: 1.4, vs: T, palFn: (s, w) => back(0.12 + w * 0.05, 0.1 + s * 0.8) }
     )
     // Face (+z): the card's cell.
     mb.grid(
@@ -166,7 +173,10 @@ export function createTabletsLayer(ctx: PcContext): SceneLayer {
   const { device } = ctx
   const root = new pc.Entity('tablets')
   ctx.world.addChild(root)
-  const S = ctx.tex.floor
+  // The stones' own granite (one pair of maps for every set).
+  const stoneMaps = bakeStoneMaps()
+  const stoneAlbedo = makeTexture(device, stoneMaps.albedo, { srgb: true, name: 'tab-stone' })
+  const stoneNormal = makeTexture(device, stoneMaps.normal, { srgb: false, name: 'tab-stone-n' })
   const racks: Rack[] = []
   const byFighter = new Map<string, Rack>()
 
@@ -181,13 +191,11 @@ export function createTabletsLayer(ctx: PcContext): SceneLayer {
     m.name = `tablets${seed}`
     m.useMetalness = true
     m.metalness = 0
-    m.diffuseMap = S.albedo
-    m.diffuse = new pc.Color(0.78, 0.78, 0.8)
-    if (S.normal) {
-      m.normalMap = S.normal
-      m.bumpiness = 0.8
-    }
-    m.gloss = 0.25
+    m.diffuseMap = stoneAlbedo
+    m.diffuse = new pc.Color(0.82, 0.83, 0.86)
+    m.normalMap = stoneNormal
+    m.bumpiness = 1
+    m.gloss = 0.3
     m.diffuseDetailMap = detail
     m.diffuseDetailMapUv = 1
     m.diffuseDetailMode = pc.DETAILMODE_OVERLAY
@@ -301,8 +309,8 @@ export function createTabletsLayer(ctx: PcContext): SceneLayer {
       const key = `${fc.width}x${fc.height}|${fc.fovV.toFixed(2)}|${rt.cam.pos.y}|${rect ? [rect.x, rect.y, rect.w, rect.h].map((v) => Math.round(v / 8)).join(',') : '-'}`
       if (key !== fitKey) {
         fitKey = key
-        // Room under the slabs for the name labels (the outer slabs stand a little nearer, so lower on screen).
-        const labelPx = rect ? Math.min(32, rect.h * 0.24) : 24
+        // A little room under the slabs for the match / fusion badges (no name labels any more).
+        const labelPx = rect ? Math.min(12, rect.h * 0.1) : 10
         fit = rect && rect.w > 40 && rect.h > 30 ? fitTablets(rect, fc.width, fc.height, fc.fovV, DEFAULT_PITCH, rt.cam.pos.y, W / H, labelPx) : fallbackFit(fc.width, fc.height, fc.fovV, DEFAULT_PITCH, rt.cam.pos.y, W / H)
       }
       // An attack is coming at you: any shot aimed at you, or a foe winding one up.
@@ -397,6 +405,22 @@ export function createTabletsLayer(ctx: PcContext): SceneLayer {
           r.mesh.update(pc.PRIMITIVE_TRIANGLES, false)
         }
         placeRack(r, f, mine, rt, dt)
+        // A faint violet pool of light at each stone's foot; motes drifting up from yours.
+        const sc = r.root.getLocalScale().x
+        const wM = W * sc
+        const pool = (1 - r.out) * (mine ? 0.32 : 0.22)
+        for (let i = 0; i < 4; i++) {
+          const fp = r.slots[i].bone.getPosition()
+          ctx.fx.quadAxes(fp.x, 0.015, fp.z, wM * 0.95, 0, 0, 0, 0, wM * 0.55, 'dot', 0.55 * pool, 0.4 * pool, 1.1 * pool)
+          if (!mine || reduced || r.out > 0) continue
+          for (let k = 0; k < 2; k++) {
+            const ph = (time * 0.22 + k * 0.5 + i * 0.37) % 1
+            const a = Math.sin(ph * Math.PI) * 0.9
+            const mx = fp.x + Math.sin(time * 0.9 + i * 2 + k * 3) * wM * 0.45
+            const mz = fp.z + Math.cos(time * 0.7 + i + k) * wM * 0.15
+            ctx.fx.quad(mx, ph * H * sc * 1.15, mz, wM * 0.05, wM * 0.05, 'dot', 0.9 * a, 0.7 * a, 2 * a)
+          }
+        }
         if (!mine) continue
         // Danger pulse (FX, no material work) and the labels' screen rects.
         const s = r.root.getLocalScale().x
@@ -420,6 +444,8 @@ export function createTabletsLayer(ctx: PcContext): SceneLayer {
     },
     destroy() {
       root.destroy()
+      stoneAlbedo.destroy()
+      stoneNormal.destroy()
       for (const r of racks) {
         r.mat.destroy()
         r.mesh.destroy()

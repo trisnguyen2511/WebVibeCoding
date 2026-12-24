@@ -4,18 +4,23 @@
 //     grooves of the glyph, a divider and the item's pictogram,
 //   - glow (emissive): the glyph in violet with a start dot and a direction
 //     arrow (same reading as the old card's GlyphPreview), the pictogram in gold.
+// Rune-stone dressing: a carved ribbon of runes follows the arched edge on both
+// sides (faint violet glow), a carved circle rings the glyph, and the back
+// carries a big bind-rune — decoration only, it never shows the card.
+// The stone itself (albedo + normal) is generated here too: bakeStoneMaps.
 // The tablets are display only: the a11y list and input stay in the DOM.
 
 import { GLYPHS, GlyphId } from '@/lib/games/doodle-duel/glyphs'
 import { rng } from '../geo'
 import { canvas, ctx2d } from '../mats'
 import { pictoFor } from './pictos'
+import { RUNES, runeBand } from './runes'
 
 /** Face canvas size; the slab's front is FACE_W : FACE_H. */
 export const CW = 256
 export const CH = 360
 /** Glyph box on the face (px). */
-export const GLYPH_BOX = { x: 50, y: 26, s: 156 }
+export const GLYPH_BOX = { x: 60, y: 50, s: 136 }
 const DIVIDER_Y = 206
 const PICTO_C = { x: 128, y: 284, s: 0.95 }
 
@@ -68,8 +73,8 @@ function weathered(c: Ctx, seed: number) {
     const y = side < 0.7 ? CH * (0.4 + R() * 0.6) : CH - R() * 50
     const r = 5 + R() * 14
     const g = c.createRadialGradient(x, y, 0, x, y, r)
-    g.addColorStop(0, 'rgba(92,150,70,0.7)')
-    g.addColorStop(1, 'rgba(92,150,70,0)')
+    g.addColorStop(0, 'rgba(150,160,128,0.32)')
+    g.addColorStop(1, 'rgba(150,160,128,0)')
     c.fillStyle = g
     c.fillRect(x - r, y - r, r * 2, r * 2)
   }
@@ -125,6 +130,126 @@ function arrowPath(glyph: GlyphId) {
   }
 }
 
+
+/** Rune ribbon: two carved border lines along the arched edge with runes cut between them. */
+const BAND_INSET = 15
+const BAND_HALF = 11
+function runeRibbon(dc: Ctx, ec: Ctx, seed: number, glow: number) {
+  const band = runeBand(CW, CH, BAND_INSET, 20, seed)
+  const L = band.line
+  const offset = (d: number) => (c: Ctx) => {
+    for (let i = 0; i < L.length; i++) {
+      const a = L[Math.max(0, i - 1)]
+      const b = L[Math.min(L.length - 1, i + 1)]
+      const dx = b[0] - a[0]
+      const dy = b[1] - a[1]
+      const k = Math.hypot(dx, dy) || 1
+      // left of the direction of travel = out towards the edge
+      const x = L[i][0] + (dy / k) * d
+      const y = L[i][1] - (dx / k) * d
+      if (i === 0) c.moveTo(x, y)
+      else c.lineTo(x, y)
+    }
+  }
+  carve(dc, offset(BAND_HALF), 3)
+  carve(dc, offset(-BAND_HALF), 3)
+  const runes = (c: Ctx) => {
+    for (const p of band.places) {
+      const r = RUNES[p.rune]
+      const cs = Math.cos(p.angle)
+      const sn = Math.sin(p.angle)
+      const hgt = BAND_HALF * 1.5
+      const wid = hgt * 0.75
+      for (const [x0, y0, x1, y1] of r) {
+        // rune box: x across the ribbon's length, y towards the edge (top = out)
+        const lx0 = x0 * wid
+        const ly0 = y0 * hgt
+        const lx1 = x1 * wid
+        const ly1 = y1 * hgt
+        c.moveTo(p.x + lx0 * cs - ly0 * sn, p.y + lx0 * sn + ly0 * cs)
+        c.lineTo(p.x + lx1 * cs - ly1 * sn, p.y + lx1 * sn + ly1 * cs)
+      }
+    }
+  }
+  carve(dc, runes, 3.4, 'rgb(120,110,170)')
+  ec.save()
+  ec.lineCap = 'round'
+  ec.lineJoin = 'round'
+  ec.shadowColor = 'rgba(139,120,255,1)'
+  ec.shadowBlur = 8
+  ec.strokeStyle = `rgba(160,140,255,${glow})`
+  ec.lineWidth = 2.6
+  ec.beginPath()
+  runes(ec)
+  ec.stroke()
+  ec.restore()
+}
+
+/** The stone's own maps (shared by every set): dark slate granite, speckled, with a little pale lichen; normal from its height. */
+export function bakeStoneMaps(size = 256): { albedo: HTMLCanvasElement; normal: HTMLCanvasElement } {
+  const R = rng(4242)
+  // tileable value noise
+  const grid = (n: number) => {
+    const g = new Float32Array(n * n)
+    for (let i = 0; i < g.length; i++) g[i] = R()
+    return (x: number, y: number) => {
+      const fx = (x / size) * n
+      const fy = (y / size) * n
+      const x0 = Math.floor(fx)
+      const y0 = Math.floor(fy)
+      const tx = fx - x0
+      const ty = fy - y0
+      const sx = tx * tx * (3 - 2 * tx)
+      const sy = ty * ty * (3 - 2 * ty)
+      const at = (i: number, j: number) => g[((j + n) % n) * n + ((i + n) % n)]
+      const a = at(x0, y0) + (at(x0 + 1, y0) - at(x0, y0)) * sx
+      const b = at(x0, y0 + 1) + (at(x0 + 1, y0 + 1) - at(x0, y0 + 1)) * sx
+      return a + (b - a) * sy
+    }
+  }
+  const o1 = grid(4)
+  const o2 = grid(9)
+  const o3 = grid(23)
+  const o4 = grid(61)
+  const hgt = new Float32Array(size * size)
+  const albedo = canvas(size, size)
+  const ac = ctx2d(albedo)
+  const img = ac.createImageData(size, size)
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const h = o1(x, y) * 0.45 + o2(x, y) * 0.28 + o3(x, y) * 0.17 + o4(x, y) * 0.1
+      hgt[y * size + x] = h
+      const speck = o4(x * 1.7, y * 1.7) > 0.82 ? 0.16 : o4(x * 2.3 + 40, y * 2.3) < 0.12 ? -0.1 : 0
+      const lichen = Math.max(0, o2(x + 70, y + 30) - 0.7) * 1.4
+      const v = 0.3 + h * 0.26 + speck * 0.7
+      const i = (y * size + x) * 4
+      img.data[i] = Math.round(255 * Math.min(1, v * 0.95 + lichen * 0.36))
+      img.data[i + 1] = Math.round(255 * Math.min(1, v * 0.97 + lichen * 0.4))
+      img.data[i + 2] = Math.round(255 * Math.min(1, v * 1.04 + lichen * 0.26))
+      img.data[i + 3] = 255
+    }
+  }
+  ac.putImageData(img, 0, 0)
+  const normal = canvas(size, size)
+  const nc = ctx2d(normal)
+  const nimg = nc.createImageData(size, size)
+  const H = (x: number, y: number) => hgt[((y + size) % size) * size + ((x + size) % size)]
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const dx = (H(x + 1, y) - H(x - 1, y)) * 6
+      const dy = (H(x, y + 1) - H(x, y - 1)) * 6
+      const k = 1 / Math.hypot(dx, dy, 1)
+      const i = (y * size + x) * 4
+      nimg.data[i] = Math.round((-dx * k * 0.5 + 0.5) * 255)
+      nimg.data[i + 1] = Math.round((dy * k * 0.5 + 0.5) * 255)
+      nimg.data[i + 2] = Math.round((k * 0.5 + 0.5) * 255)
+      nimg.data[i + 3] = 255
+    }
+  }
+  nc.putImageData(nimg, 0, 0)
+  return { albedo, normal }
+}
+
 /** One fighter's faces: cells 0–3 = the four cards, cell 4 = the plain back (no content). */
 export const ATLAS_CELLS = 5
 export const BACK_CELL = 4
@@ -166,6 +291,47 @@ export function bakeBack(a: FaceAtlas, seed: number) {
     weathered(dc, seed)
     ec.fillStyle = '#000'
     ec.fillRect(0, 0, CW, CH)
+    runeRibbon(dc, ec, seed + 5, 0.6)
+    // A big bind-rune in the middle: a ring with eight staves, each ending in a mark.
+    const cx = CW / 2
+    const cy = CH * 0.5
+    const R0 = 74
+    const bind = (c: Ctx) => {
+      c.moveTo(cx + R0, cy)
+      c.arc(cx, cy, R0, 0, Math.PI * 2)
+      for (let k = 0; k < 8; k++) {
+        const ang = (k * Math.PI) / 4 - Math.PI / 2
+        const ex = cx + Math.cos(ang) * (R0 - 8)
+        const ey = cy + Math.sin(ang) * (R0 - 8)
+        c.moveTo(cx + Math.cos(ang) * 12, cy + Math.sin(ang) * 12)
+        c.lineTo(ex, ey)
+        // a cross-bar or a fork at the end, alternating
+        const px = -Math.sin(ang) * 9
+        const py = Math.cos(ang) * 9
+        if (k % 2) {
+          c.moveTo(ex + px, ey + py)
+          c.lineTo(ex - px, ey - py)
+        } else {
+          c.moveTo(ex - Math.cos(ang) * 12 + px, ey - Math.sin(ang) * 12 + py)
+          c.lineTo(ex, ey)
+          c.lineTo(ex - Math.cos(ang) * 12 - px, ey - Math.sin(ang) * 12 - py)
+        }
+      }
+      c.moveTo(cx + 9, cy)
+      c.arc(cx, cy, 9, 0, Math.PI * 2)
+    }
+    carve(dc, bind, 6, 'rgb(110,100,150)')
+    ec.save()
+    ec.lineCap = 'round'
+    ec.lineJoin = 'round'
+    ec.shadowColor = 'rgba(139,120,255,0.8)'
+    ec.shadowBlur = 10
+    ec.strokeStyle = 'rgba(140,120,255,0.3)'
+    ec.lineWidth = 3
+    ec.beginPath()
+    bind(ec)
+    ec.stroke()
+    ec.restore()
   })
 }
 
@@ -180,6 +346,22 @@ function drawFace(dc: Ctx, ec: Ctx, weaponId: string, glyph: GlyphId, seed: numb
   ec.fillRect(0, 0, CW, CH)
   const gp = glyphPath(glyph)
   const ap = arrowPath(glyph)
+  runeRibbon(dc, ec, seed, 0.85)
+  // A carved circle rings the glyph, four faint studs on it.
+  const gcx = GLYPH_BOX.x + GLYPH_BOX.s / 2
+  const gcy = GLYPH_BOX.y + GLYPH_BOX.s / 2
+  const gr = GLYPH_BOX.s * 0.53
+  carve(dc, (c) => {
+    c.moveTo(gcx + gr, gcy)
+    c.arc(gcx, gcy, gr, 0, Math.PI * 2)
+  }, 2.6)
+  ec.fillStyle = 'rgba(150,128,255,0.55)'
+  for (let k = 0; k < 4; k++) {
+    const ang = (k * Math.PI) / 2 + Math.PI / 4
+    ec.beginPath()
+    ec.arc(gcx + Math.cos(ang) * gr, gcy + Math.sin(ang) * gr, 3, 0, Math.PI * 2)
+    ec.fill()
+  }
   carve(dc, gp, 18, 'rgb(150,130,200)')
   carve(dc, ap, 12, 'rgb(150,130,200)')
   const stroke = (c: Ctx, path: (c: Ctx) => void, style: string, lw: number, blur = 0) => {

@@ -12,6 +12,17 @@ export interface ReleaseNote {
 
 export const RELEASE_NOTES: ReleaseNote[] = [
   {
+    version: 124,
+    date: '2026-12-24',
+    title: '🪨 4 phiến đá thành đá rune cổ',
+    emoji: '🪨',
+    items: [
+      '4 phiến đá trước mặt làm lại thành đá rune: dáng đá dựng cổ, granite xám tối, dải chữ rune phát sáng tím chạy quanh viền, vòng phép khắc quanh hình bùa.',
+      'Hình bùa và hình món đồ vẫn ở chỗ cũ, dễ đọc như trước. Dưới chân phiến đá có quầng sáng tím, đốm sáng bay lên quanh phiến của bạn (tắt nếu máy bật giảm chuyển động).',
+      'Mặt sau phiến đá của đối thủ khắc một ký hiệu rune lớn — vẫn không lộ bài của họ.',
+    ],
+  },
+  {
     version: 123,
     date: '2026-12-24',
     title: '✨ Thấy dấu ấn đối thủ vẽ ngay trước mặt họ',
