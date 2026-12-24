@@ -1313,11 +1313,21 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
     const root = rootRef.current
     if (!usePc || !row || !root) {
       r.tabletRect = null
+      r.hintWisp = null
+      r.hpPlate = null
+      r.hpRect = null
       return
     }
     const a = row.getBoundingClientRect()
     const b = root.getBoundingClientRect()
     r.tabletRect = { x: a.left - b.left, y: a.top - b.top, w: a.width, h: a.height }
+    // 💬 smoke hint and your floor HP bar: drawn in the scene too, behind your hand (pc/hud/hud-plates-layer.ts).
+    r.hintWisp = quick.hints ? wisp : null
+    r.hintTop = Math.max(108, topHudH + 4)
+    const hpEl = root.querySelector('[data-floor-hp]')
+    const c = hpEl?.getBoundingClientRect()
+    r.hpRect = c ? { x: c.left - b.left, y: c.top - b.top, w: c.width, h: c.height } : null
+    r.hpPlate = hud ? { hp: hud.me.hp, maxHp: hud.me.maxHp, statuses: statusIcons(hud.me).map((st) => st.icon).join('') } : null
   })
   // The tablets stand in the world: keep each card's label (name, badges) under its slab as the view moves.
   useEffect(() => {
@@ -3780,7 +3790,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
           )}
 
           {/* 💬 The smoke hint, a little below the top-right corner, under the top HUD. */}
-          <HintWisp hint={quick.hints ? wisp : null} top={`max(calc(max(12px, env(safe-area-inset-top)) + 96px), ${topHudH + 4}px)`} />
+          {/* Đồ hoạ Mới draws it in the scene, behind your hand (rt.hintWisp); the old renderer keeps this one. */}
+          {!usePc && <HintWisp hint={quick.hints ? wisp : null} top={`max(calc(max(12px, env(safe-area-inset-top)) + 96px), ${topHudH + 4}px)`} />}
           {watchFx > 0 && <WatchFlash key={watchFx} />}
 
           {tutFlash && !result && <TutorialFlash key={tutFlash.key} feedback={tutFlash} />}
@@ -3951,7 +3962,8 @@ export function Battle({ settings, stream, mirrored, onExit, onRematch, net = nu
                 )}
               </div>
               {/* Your HP, lying on the floor at your feet in front of the four stones. */}
-              <FloorHpBar f={hud.me} />
+              {/* Đồ hoạ Mới: an invisible (still readable) placeholder — the scene draws the bar behind your hand. */}
+              <FloorHpBar f={hud.me} ghost={usePc} />
             </div>
           </div>
         </>

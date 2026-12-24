@@ -21,6 +21,7 @@ export const RELEASE_NOTES: ReleaseNote[] = [
       'Hướng dẫn giờ bốc lên trong một làn khói phép tím mờ ảo ở góc trên bên phải, chữ phát sáng bên trong rồi tan dần lên trên — không che giữa màn hình nữa. Mỗi lần một mẹo, không nhắc đi nhắc lại',
       '⏸ Menu → 💬 Hướng dẫn: bật/tắt toàn bộ mẹo chơi (nét vẽ mờ gợi ý cũng ẩn theo, trừ khi đang học chơi)',
       'Thanh máu của bạn nằm sát đất dưới chân, ngay trước 4 phiến đá: một phiến đá khắc rune, máu cháy tím trong rãnh (đỏ và nhấp nháy khi sắp hết), phần vừa mất còn mờ trắng rồi mới rút',
+      'Đồ hoạ Mới: khói phép và thanh máu nằm trong cảnh 3D, sau bàn tay — găng tay và món đồ đang cầm luôn che lên chúng, giống 4 phiến đá',
     ],
   },
   {

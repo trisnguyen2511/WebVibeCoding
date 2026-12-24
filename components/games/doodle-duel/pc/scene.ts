@@ -76,6 +76,7 @@ import { createWeatherLayer } from './fx/weather-layer'
 import { createStatusLayer } from './fx/status-layer'
 import { createWindUpLayer } from './fx/windup-layer'
 import { createHandLayer } from './hand/hand-layer'
+import { createHudPlatesLayer } from './hud/hud-plates-layer'
 import { buildPalette, destroyPalette } from './mats'
 import { createOpponentsLayer } from './opponents/opponents-layer'
 import { installPerf } from './perf'
@@ -86,7 +87,7 @@ import { createItemMeshes } from './weapons/stand-ins'
 import { createProjectilesLayer } from './weapons/projectiles-layer'
 
 /** Layers in update order (the arena is built first, separately, because it needs the fighters' spread). */
-const LAYERS: LayerFactory[] = [createOpponentsLayer, createStatusLayer, createWindUpLayer, createInkSigilLayer, createProjectilesLayer, createBurstsLayer, createWeatherLayer, createHandLayer, createTabletsLayer]
+const LAYERS: LayerFactory[] = [createOpponentsLayer, createStatusLayer, createWindUpLayer, createInkSigilLayer, createProjectilesLayer, createBurstsLayer, createWeatherLayer, createHandLayer, createTabletsLayer, createHudPlatesLayer]
 
 export interface PcSceneOpts {
   arena: ArenaId

@@ -115,6 +115,15 @@ export interface Runtime {
    * fighter id, drawn as a glowing sigil in front of each of them. Written by battle.tsx; null = off.
    */
   inkBoards?: Readonly<Record<string, InkBoard>> | null
+  /**
+   * PlayCanvas renderer only: the 💬 smoke hint to show (null = none; a new id = a new puff) and how far
+   * down (CSS px) it sits; your HP for the floor bar and where the DOM keeps its placeholder (CSS px,
+   * like tabletRect). Drawn in the scene behind your hand. Written by battle.tsx.
+   */
+  hintWisp?: { id: number; text: string } | null
+  hintTop?: number
+  hpPlate?: { hp: number; maxHp: number; statuses: string } | null
+  hpRect?: { x: number; y: number; w: number; h: number } | null
 }
 
 export function createRuntime(state: GameState, look: OpponentLook): Runtime {

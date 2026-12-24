@@ -9,15 +9,17 @@ import { StatusFlags, hpTone, statusIcons } from '@/lib/games/doodle-duel/hud-fo
 
 interface FloorHpBarProps {
   f: StatusFlags & { hp: number; maxHp: number }
+  /** Đồ hoạ Mới: keep the space and the accessible label, but draw nothing — the 3D scene draws it behind your hand. */
+  ghost?: boolean
 }
 
-export function FloorHpBar({ f }: FloorHpBarProps) {
+export function FloorHpBar({ f, ghost = false }: FloorHpBarProps) {
   const pct = Math.max(0, Math.min(100, (f.hp / f.maxHp) * 100))
   const low = hpTone(f.hp, f.maxHp) === 'low'
   const statuses = statusIcons(f)
   const glow = low ? '248,113,113' : '167,139,250'
   return (
-    <div className="relative mx-auto mt-1 w-[96%] [@media(max-height:500px)]:mt-0.5" role="group" aria-label={`Máu của bạn: ${Math.ceil(f.hp)} trên ${f.maxHp}`} data-floor-hp>
+    <div className={`relative mx-auto mt-1 w-[96%] [@media(max-height:500px)]:mt-0.5 ${ghost ? 'pointer-events-none opacity-0' : ''}`} role="group" aria-label={`Máu của bạn: ${Math.ceil(f.hp)} trên ${f.maxHp}`} data-floor-hp>
       {/* Upright tag: HP number and status icons, above the slab's far edge. */}
       <div className="relative z-[1] mb-[-6px] flex items-center justify-center gap-1.5">
         <span className="flex items-baseline gap-0.5 rounded-full border border-white/10 bg-black/65 px-2 py-px font-mono text-[11px] font-semibold tabular-nums leading-4 backdrop-blur-sm">
