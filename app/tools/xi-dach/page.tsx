@@ -123,7 +123,7 @@ function Warnings({ a, rules }: { a: Analysis; rules: RuleSet }) {
   items.push('EV là trung bình sau nhiều ván giống hệt nhau; một ván đơn lẻ vẫn có thể thắng hoặc thua ngược khuyến nghị.')
   return (
     <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5" role="note">
-      <div className="mb-1.5 flex items-center gap-2 font-display text-sm font-semibold text-amber-300">
+      <div className="mb-1.5 flex items-center gap-2 font-display text-sm font-semibold text-amber-300 [[data-theme=light]_&]:text-amber-700">
         <AlertTriangle size={16} aria-hidden /> Lưu ý
       </div>
       <ul className="list-disc space-y-1 pl-5 text-xs leading-relaxed text-fg/80">
@@ -338,7 +338,7 @@ export default function XiDachPage() {
                       className={`rounded-lg border p-1.5 text-center ${n.denLang ? 'border-red-500/60 bg-red-500/20' : n.bust ? 'border-red-500/30 bg-red-500/10' : 'border-border'}`}>
                       <div className="font-mono text-sm font-bold text-fg">{rankLabel(n.rank)}</div>
                       <div className="font-mono text-[11px] text-fg/70">{pct(n.prob)}</div>
-                      <div className={`font-mono text-[11px] font-semibold ${n.ev > 0 ? 'text-emerald-400' : 'text-red-400'}`}>
+                      <div className={`font-mono text-[11px] font-semibold ${n.ev > 0 ? 'text-emerald-400 [[data-theme=light]_&]:text-emerald-700' : 'text-red-400 [[data-theme=light]_&]:text-red-700'}`}>
                         {n.denLang ? 'Đền làng' : n.bust ? 'Quắc' : signed(n.ev)}
                       </div>
                     </div>
@@ -370,7 +370,48 @@ export default function XiDachPage() {
   )
 }
 
-function NumberField({ label, value, min, max, step = 1, onChange }: {
+/** Keeps what is being typed; the value is clamped and saved on leaving the field, so "28" can be typed when the minimum is 22. */
+function NumberInput({ value, min, max, step = 1, onChange, disabled, label, className }: {
+  value: number
+  min: number
+  max: number
+  step?: number
+  onChange: (v: number) => void
+  disabled?: boolean
+  label?: string
+  className: string
+}) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const commit = () => {
+    if (draft === null) return
+    const v = Number(draft)
+    if (draft.trim() !== '' && Number.isFinite(v)) onChange(Math.min(max, Math.max(min, step === 1 ? Math.round(v) : v)))
+    setDraft(null)
+  }
+  return (
+    <input
+      type="number"
+      inputMode="decimal"
+      aria-label={label}
+      value={draft ?? value}
+      min={min}
+      max={max}
+      step={step}
+      disabled={disabled}
+      onChange={(e) => {
+        setDraft(e.target.value)
+        const v = Number(e.target.value)
+        // Valid values apply at once, so the arrows and the results stay live.
+        if (e.target.value !== '' && Number.isFinite(v) && v >= min && v <= max && (step !== 1 || Number.isInteger(v))) onChange(v)
+      }}
+      onBlur={commit}
+      onKeyDown={(e) => { if (e.key === 'Enter') commit() }}
+      className={className}
+    />
+  )
+}
+
+function NumberField({ label, ...field }: {
   label: string
   value: number
   min: number
@@ -381,19 +422,7 @@ function NumberField({ label, value, min, max, step = 1, onChange }: {
   return (
     <label className="flex items-center justify-between gap-3 text-sm text-fg">
       <span>{label}</span>
-      <input
-        type="number"
-        inputMode="decimal"
-        value={value}
-        min={min}
-        max={max}
-        step={step}
-        onChange={(e) => {
-          const v = Number(e.target.value)
-          if (Number.isFinite(v)) onChange(Math.min(max, Math.max(min, v)))
-        }}
-        className="h-11 w-20 rounded-lg border border-border bg-background px-2 text-center font-mono text-fg"
-      />
+      <NumberInput {...field} className="h-11 w-20 rounded-lg border border-border bg-background px-2 text-center font-mono text-fg" />
     </label>
   )
 }
@@ -421,19 +450,14 @@ function RulesEditor({ rules, onChange }: { rules: RuleSet; onChange: (r: RuleSe
           </label>
           <div className="flex items-center gap-1.5 font-mono text-sm text-fg">
             ×
-            <input
-              type="number"
-              inputMode="decimal"
-              aria-label={`Hệ số ${s.label}`}
+            <NumberInput
+              label={`Hệ số ${s.label}`}
               value={rules[s.key].multiplier}
               min={1}
               max={10}
               step={0.5}
               disabled={!rules[s.key].enabled}
-              onChange={(e) => {
-                const v = Number(e.target.value)
-                if (Number.isFinite(v)) onChange({ ...rules, [s.key]: { ...rules[s.key], multiplier: Math.min(10, Math.max(1, v)) } })
-              }}
+              onChange={(v) => onChange({ ...rules, [s.key]: { ...rules[s.key], multiplier: v } })}
               className="h-11 w-16 rounded-lg border border-border bg-background px-2 text-center disabled:opacity-40"
             />
           </div>

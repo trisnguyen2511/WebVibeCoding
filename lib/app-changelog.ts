@@ -30,6 +30,15 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.30.1',
+    date: '2026-12-28',
+    title: 'Sửa trang offline và Xì Dách',
+    changes: [
+      f('Trang offline: bấm vào tool không còn bị kéo ngược lại trang cũ'),
+      f('Xì Dách: gõ được số có hai chữ số trong phần Luật bàn'),
+    ],
+  },
+  {
     version: '1.30.0',
     date: '2026-12-28',
     title: 'Dùng được khi mất mạng',

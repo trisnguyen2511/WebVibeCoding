@@ -11,6 +11,11 @@ const withPWA = require('next-pwa')({
   buildExcludes: [/app-build-manifest\.json$/],
   runtimeCaching: [
     {
+      // Asks "is the server there, and which version?" — an answer from cache would be wrong by definition.
+      urlPattern: /\/api\/version$/i,
+      handler: 'NetworkOnly',
+    },
+    {
       // Meme Party state depends on a per-user token header, which cache keys ignore — never cache it.
       urlPattern: /\/api\/meme-party\//i,
       handler: 'NetworkOnly',
