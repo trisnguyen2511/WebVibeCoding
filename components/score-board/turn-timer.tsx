@@ -47,7 +47,6 @@ export function TurnTimer({ players, onTick }: { players: ScorePlayer[]; onTick:
       <button
         type="button"
         onClick={() => { if (endsAt !== null && !over) { setPaused(Math.max(0, endsAt - Date.now())); setEndsAt(null) } else run(paused ?? seconds * 1000) }}
-        aria-label={endsAt !== null && !over ? 'Tạm dừng' : 'Bắt đầu'}
         className={`relative flex w-full flex-1 flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl border bg-surface px-4 py-10 ${over ? 'border-red-500' : 'border-border'} ${FOCUS}`}
       >
         <span className="absolute inset-x-0 bottom-0 bg-accent/20 transition-[height] duration-200" style={{ height: `${Math.min(100, (left / (seconds * 1000)) * 100)}%` }} aria-hidden="true" />

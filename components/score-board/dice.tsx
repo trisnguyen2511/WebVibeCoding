@@ -10,7 +10,7 @@ const roll = (count: number) => Array.from({ length: count }, () => pick(6) + 1)
 
 function Die({ value }: { value: number }) {
   return (
-    <span className="grid h-20 w-20 grid-cols-3 grid-rows-3 place-items-center rounded-2xl bg-white p-3 shadow-lg ring-1 ring-black/10 sm:h-24 sm:w-24">
+    <span className="grid h-20 w-20 grid-cols-3 grid-rows-3 place-items-center rounded-2xl bg-white p-3 shadow-lg ring-1 ring-black/10 sm:h-24 sm:w-24" aria-hidden="true">
       {Array.from({ length: 9 }, (_, i) => <span key={i} className={`h-3.5 w-3.5 rounded-full ${PIPS[value - 1].includes(i) ? 'bg-accent' : ''}`} />)}
     </span>
   )
@@ -45,9 +45,9 @@ export function Dice({ players }: { players: ScorePlayer[] }) {
       <div role="group" aria-label="Số xúc xắc" className="flex flex-wrap justify-center gap-1.5">
         {[1, 2, 3, 4, 5, 6].map((n) => <Chip key={n} on={count === n} onClick={() => { if (!rolling) { setCount(n); setFaces(Array(n).fill(1)); setPast([]) } }}>{n}</Chip>)}
       </div>
-      <button type="button" onClick={throwDice} aria-label="Gieo xúc xắc" className={`flex w-full flex-1 flex-col items-center justify-center gap-6 rounded-2xl border border-border bg-surface px-4 py-8 ${FOCUS}`}>
+      <button type="button" onClick={throwDice} className={`flex w-full flex-1 flex-col items-center justify-center gap-6 rounded-2xl border border-border bg-surface px-4 py-8 ${FOCUS}`}>
         <span className={`flex max-w-xs flex-wrap justify-center gap-4 ${rolling ? 'motion-safe:animate-pulse' : ''}`}>{faces.map((f, i) => <Die key={i} value={f} />)}</span>
-        <span className="text-sm text-fg/70">{past.length ? 'Bấm để gieo lại' : 'Bấm để gieo'}</span>
+        <span className="text-sm text-fg/70">{past.length ? 'Gieo lại' : 'Bấm để gieo'}</span>
       </button>
       <p role="status" className="min-h-[2.25rem] text-center font-mono text-3xl font-semibold text-fg">{!rolling && past.length > 0 && (count > 1 ? `${faces.join(' + ')} = ${total}` : total)}</p>
       {past.length > 1 && <p className="text-center text-xs text-fg/60">Trước đó: <span className="font-mono">{past.slice(1).map((r) => r.reduce((a, b) => a + b, 0)).join(', ')}</span></p>}

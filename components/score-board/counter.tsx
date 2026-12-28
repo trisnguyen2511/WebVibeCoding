@@ -41,7 +41,7 @@ function Half({ label, side, onPress }: { label: string; side: 'left' | 'right';
   )
 }
 
-function Tile({ player, total, leading, burst, step, dense, wide, onPress, onAmount, onReset, onEdit }: {
+function Tile({ player, total, leading, burst, step, dense, wide, flipped, onPress, onAmount, onReset, onEdit }: {
   player: ScorePlayer
   total: number
   leading: boolean
@@ -50,6 +50,7 @@ function Tile({ player, total, leading, burst, step, dense, wide, onPress, onAmo
   step: number
   dense: boolean
   wide: boolean
+  flipped: boolean
   onPress: (delta: number) => void
   onAmount: () => void
   onReset: () => void
@@ -72,7 +73,7 @@ function Tile({ player, total, leading, burst, step, dense, wide, onPress, onAmo
     <section
       aria-label={player.name}
       style={{ backgroundColor: bg }}
-      className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl ${dark ? 'text-black' : 'text-white'} ${wide ? 'portrait:col-span-2' : ''}`}
+      className={`flex min-h-0 min-w-0 flex-col overflow-hidden rounded-2xl ${dark ? 'text-black' : 'text-white'} ${wide ? 'portrait:col-span-2' : ''} ${flipped ? 'portrait:rotate-180' : ''}`}
     >
       <div className="flex shrink-0 items-center">
         {!dense && <button type="button" onClick={onReset} disabled={total === 0} aria-label={`Đưa ${player.name} về 0`} className={`${corner} disabled:opacity-40`}><RotateCcw size={18} aria-hidden="true" /></button>}
@@ -127,6 +128,7 @@ export function Counter({ board, onPress, onAmount, onReset, onEdit }: {
           burst={last?.scores[p.id] !== undefined ? { sum: last.scores[p.id], at: last.at } : null}
           step={board.step}
           dense={n > 8}
+          flipped={board.flip && n === 2 && i === 0}
           wide={portrait === 2 && n % 2 === 1 && i === n - 1}
           onPress={(delta) => onPress(p.id, delta)}
           onAmount={() => onAmount(p.id)}

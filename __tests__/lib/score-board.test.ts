@@ -1,4 +1,4 @@
-import { BURST_MS, MAX_PLAYERS, MAX_ROUNDS, PLAYER_COLORS, addEntry, addPlayers, collect, boardText, emptyBoard, payments, readEntry, press, removePlayer, roundNumbers, sanitizeBoard, sanitizeStore, standings, sumOf, totalOf, winners, type ScoreBoard } from '@/lib/score-board'
+import { BURST_MS, MAX_PLAYERS, MAX_ROUNDS, PLAYER_COLORS, addEntry, addPlayers, collect, boardText, emptyBoard, movePlayer, nextStep, payments, readEntry, press, removePlayer, roundNumbers, sanitizeBoard, sanitizeStore, standings, sumOf, totalOf, winners, type ScoreBoard } from '@/lib/score-board'
 
 const make = (rounds: number[][], over: Partial<ScoreBoard> = {}): ScoreBoard => {
   const players = ['An', 'Bình', 'Chi'].map((name, color) => ({ id: name, name, color }))
@@ -62,7 +62,7 @@ it('opens what the first version saved, with a colour for everyone', () => {
   expect(boards[0]).toMatchObject({ name: 'Bàn 1', step: 1, zeroSum: true, pointValue: 5000 })
   expect(boards[0].players.map((p) => p.color)).toEqual([0, 1])
   expect(totalOf(boards[0], 'a')).toBe(3)
-  const store = { boards, current }
+  const store = { boards, current, full: true }
   expect(sanitizeStore(JSON.parse(JSON.stringify(store)))).toEqual(store)
   expect(sanitizeStore({ boards, current: 'gone' }).current).toBe(boards[0].id)
 })
@@ -110,4 +110,15 @@ it('gives everyone a different, readable colour', () => {
     return 0.2126 * r + 0.7152 * g + 0.0722 * bl
   }
   for (const { bg, dark } of PLAYER_COLORS) expect(dark ? (lum(bg) + 0.05) / 0.05 : 1.05 / (lum(bg) + 0.05)).toBeGreaterThan(4.5)
+})
+
+it('cycles the step and changes seats', () => {
+  expect([1, 5, 10].map((s) => nextStep(s, 1))).toEqual([5, 10, 1])
+  expect([1, 3, 5, 10].map((s) => nextStep(s, 3))).toEqual([3, 5, 10, 1])
+  expect(nextStep(10, 25)).toBe(25)
+  const b = make([])
+  const names = (x: ScoreBoard) => x.players.map((p) => p.name).join()
+  expect(names(movePlayer(b, 'Chi', -1))).toBe('An,Chi,Bình')
+  expect(movePlayer(b, 'An', -1)).toBe(b)
+  expect(movePlayer(b, 'Chi', 1)).toBe(b)
 })

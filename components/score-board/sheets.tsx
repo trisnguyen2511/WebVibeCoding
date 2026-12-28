@@ -101,13 +101,13 @@ export function BoardsSheet({ store, onChange, onClose }: { store: ScoreStore; o
     let n = store.boards.length + 1
     while (store.boards.some((b) => b.name === `Bàn ${n}`)) n++
     const fresh: ScoreBoard = withPlayers ? { ...current, id: newId(), name: `Bàn ${n}`, rounds: [] } : emptyBoard(`Bàn ${n}`)
-    onChange({ boards: [...store.boards, fresh], current: fresh.id })
+    onChange({ ...store, boards: [...store.boards, fresh], current: fresh.id })
     onClose()
   }
   const remove = (b: ScoreBoard) => {
     if (b.rounds.length > 0 && !window.confirm(`Xóa ${b.name} và toàn bộ điểm của bàn này?`)) return
     const boards = store.boards.filter((x) => x.id !== b.id)
-    onChange({ boards, current: b.id === store.current ? boards[0].id : store.current })
+    onChange({ ...store, boards, current: b.id === store.current ? boards[0].id : store.current })
     if (b.id === store.current) onClose()
   }
   return (

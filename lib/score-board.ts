@@ -24,8 +24,10 @@ export interface ScoreBoard {
   pointValue: number
   /** Points for one press of + or − on the counter. */
   step: number
+  /** With two players across a table, the far tile is turned around. */
+  flip: boolean
 }
-export interface ScoreStore { boards: ScoreBoard[]; current: string }
+export interface ScoreStore { boards: ScoreBoard[]; current: string; /** Counter without the page header. */ full: boolean }
 
 export const SCORES_KEY = 'wv-score-board'
 export const MIN_PLAYERS = 2
@@ -46,10 +48,10 @@ export const PLAYER_COLORS: { bg: string; dark: boolean }[] = [
 ]
 
 export const newId = () => Math.random().toString(36).slice(2, 10)
-export const emptyBoard = (name = 'Bàn 1'): ScoreBoard => ({ id: newId(), name, players: [], rounds: [], lowWins: false, zeroSum: false, target: 0, pointValue: 0, step: 1 })
+export const emptyBoard = (name = 'Bàn 1'): ScoreBoard => ({ id: newId(), name, players: [], rounds: [], lowWins: false, zeroSum: false, target: 0, pointValue: 0, step: 1, flip: false })
 export function emptyStore(): ScoreStore {
   const board = emptyBoard()
-  return { boards: [board], current: board.id }
+  return { boards: [board], current: board.id, full: false }
 }
 
 /** "An, Bình" or one name per line, numbered or not → new players, up to the limit. */
@@ -101,6 +103,21 @@ export function roundNumbers(board: ScoreBoard): Map<string, number> {
   const out = new Map<string, number>()
   for (const r of board.rounds) if (!r.tap) out.set(r.id, out.size + 1)
   return out
+}
+
+/** Next step for the counter's quick button: 1, 5, 10, with a custom step in its place among them. */
+export function nextStep(step: number, custom: number): number {
+  const steps = Array.from(new Set([1, 5, 10, custom])).sort((a, b) => a - b)
+  return steps[(steps.indexOf(step) + 1) % steps.length]
+}
+
+export function movePlayer(board: ScoreBoard, id: string, dir: -1 | 1): ScoreBoard {
+  const from = board.players.findIndex((p) => p.id === id)
+  const to = from + dir
+  if (from < 0 || !board.players[to]) return board
+  const players = board.players.slice()
+  ;[players[from], players[to]] = [players[to], players[from]]
+  return { ...board, players }
 }
 
 export interface Standing { player: ScorePlayer; total: number; last: number | null; rank: number }
@@ -190,6 +207,7 @@ export function sanitizeBoard(raw: unknown, fallbackName = 'Bàn 1'): ScoreBoard
     id: typeof raw.id === 'string' && raw.id ? raw.id : blank.id,
     name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, NAME_MAX) : fallbackName,
     step: whole(raw.step, MAX_STEP) || 1,
+    flip: raw.flip === true,
     players, rounds, lowWins: raw.lowWins === true, zeroSum: raw.zeroSum === true, target: whole(raw.target, MAX_SCORE), pointValue: whole(raw.pointValue, 100_000_000),
   }
 }
@@ -199,5 +217,5 @@ export function sanitizeStore(raw: unknown): ScoreStore {
   if (!isObj(raw)) return emptyStore()
   const boards = (Array.isArray(raw.boards) ? raw.boards : [raw]).slice(0, MAX_BOARDS).map((b: unknown, i: number) => sanitizeBoard(b, `Bàn ${i + 1}`))
   if (boards.length === 0) return emptyStore()
-  return { boards, current: boards.find((b) => b.id === raw.current)?.id ?? boards[0].id }
+  return { boards, current: boards.find((b) => b.id === raw.current)?.id ?? boards[0].id, full: raw.full === true }
 }

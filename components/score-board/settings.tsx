@@ -1,16 +1,18 @@
 'use client'
 import { useState } from 'react'
-import { Chip, FIELD, Field, Panel, SECONDARY } from '@/components/tool-ui'
-import { MAX_SCORE, MAX_STEP, type ScoreBoard } from '@/lib/score-board'
+import { ArrowDown, ArrowUp } from 'lucide-react'
+import { Chip, FIELD, FOCUS, Field, Panel, QUIET, SECONDARY } from '@/components/tool-ui'
+import { MAX_PLAYERS, MAX_SCORE, MAX_STEP, PLAYER_COLORS, movePlayer, type ScoreBoard } from '@/lib/score-board'
 import { parseMoney } from '@/lib/split-bill'
 
 const STEPS = [1, 5, 10]
 
 /** Rules of one table. Keyed by the board, so the fields start from its own values. */
-export function BoardSettings({ board, onChange }: { board: ScoreBoard; onChange: (b: ScoreBoard) => void }) {
+export function BoardSettings({ board, onChange, onAdd, onEdit }: { board: ScoreBoard; onChange: (b: ScoreBoard) => void; onAdd: () => void; onEdit: (id: string) => void }) {
   const [money, setMoney] = useState(board.pointValue ? String(board.pointValue) : '')
   const [target, setTarget] = useState(board.target ? String(board.target) : '')
   const [step, setStep] = useState(STEPS.includes(board.step) ? '' : String(board.step))
+  const MOVE = `flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-fg/70 hover:text-fg disabled:opacity-30 ${FOCUS}`
   const digits = (v: string, max: number) => v.replace(/\D/g, '').slice(0, max)
 
   return (
@@ -27,6 +29,25 @@ export function BoardSettings({ board, onChange }: { board: ScoreBoard; onChange
             className={`!w-28 font-mono ${FIELD}`}
           />
         </div>
+      </Panel>
+
+      <Panel title="Chỗ ngồi" aside={board.players.length < MAX_PLAYERS && <button type="button" onClick={onAdd} className={`-mr-2 ${QUIET}`}>Thêm người</button>}>
+        {board.players.length === 0 ? <p className="text-sm text-fg/70">Chưa có ai.</p> : (
+          <ul className="divide-y divide-border">
+            {board.players.map((p, i) => (
+              <li key={p.id} className="flex items-center gap-1 py-1">
+                <button type="button" onClick={() => onEdit(p.id)} aria-label={`${p.name}, sửa tên và màu`} className={`flex min-h-[44px] min-w-0 flex-1 items-center gap-3 rounded-xl text-left text-sm font-medium text-fg ${FOCUS}`}>
+                  <span className="h-5 w-5 shrink-0 rounded-full" style={{ backgroundColor: PLAYER_COLORS[p.color]?.bg }} aria-hidden="true" />
+                  <span className="truncate">{p.name}</span>
+                </button>
+                <button type="button" disabled={i === 0} onClick={() => onChange(movePlayer(board, p.id, -1))} aria-label={`Đưa ${p.name} lên`} className={MOVE}><ArrowUp size={18} aria-hidden="true" /></button>
+                <button type="button" disabled={i === board.players.length - 1} onClick={() => onChange(movePlayer(board, p.id, 1))} aria-label={`Đưa ${p.name} xuống`} className={MOVE}><ArrowDown size={18} aria-hidden="true" /></button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="mt-2 text-xs text-fg/60">Thứ tự này dùng cho Bộ đếm và lượt ở Hẹn giờ.</p>
+        {board.players.length === 2 && <div className="mt-3"><Chip on={board.flip} onClick={() => onChange({ ...board, flip: !board.flip })}>Ngồi đối diện: xoay ô phía trên</Chip></div>}
       </Panel>
 
       <Panel title="Luật tính điểm">

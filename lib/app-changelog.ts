@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.48.0',
+    date: '2026-12-28',
+    title: 'Ghi Điểm: toàn màn hình, đổi chỗ',
+    changes: [
+      n('Bộ đếm có nút toàn màn hình và nút ± để đổi nhanh 1, 5, 10 điểm mỗi lần bấm'),
+      n('Đổi thứ tự chỗ ngồi trong Cài đặt; hai người ngồi đối diện thì xoay được ô phía trên'),
+      i('Có người thắng thì bấm Chơi lại ngay trên thông báo'),
+    ],
+  },
+  {
     version: '1.47.0',
     date: '2026-12-28',
     title: 'Bộ đếm điểm toàn màn hình',

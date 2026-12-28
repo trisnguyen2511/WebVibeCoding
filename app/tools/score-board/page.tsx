@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { ChevronDown, Dices, History, LayoutGrid, SlidersHorizontal, Table2, Timer, Undo2, UserPlus } from 'lucide-react'
+import { ChevronDown, Dices, History, LayoutGrid, Maximize2, Minimize2, SlidersHorizontal, Table2, Timer, Undo2, UserPlus } from 'lucide-react'
 import { Counter } from '@/components/score-board/counter'
 import { Dice } from '@/components/score-board/dice'
 import { Rounds } from '@/components/score-board/rounds'
@@ -10,7 +10,7 @@ import { AddPlayersSheet, AmountSheet, BoardsSheet, HistorySheet, PlayerSheet } 
 import { TurnTimer } from '@/components/score-board/turn-timer'
 import { FIELD, FOCUS, PRIMARY, Panel, SECONDARY } from '@/components/tool-ui'
 import { ToolShell } from '@/components/tool-shell'
-import { MAX_PLAYERS, MIN_PLAYERS, SCORES_KEY, addEntry, addPlayers, emptyStore, press, removePlayer, roundNumbers, sanitizeStore, sumOf, totalOf, winners, type ScoreBoard, type ScoreStore } from '@/lib/score-board'
+import { MAX_PLAYERS, MIN_PLAYERS, SCORES_KEY, addEntry, addPlayers, emptyStore, nextStep, press, removePlayer, roundNumbers, sanitizeStore, sumOf, totalOf, winners, type ScoreBoard, type ScoreStore } from '@/lib/score-board'
 import { useWakeLock } from '@/lib/use-wake-lock'
 
 type Tab = 'counter' | 'rounds' | 'dice' | 'timer' | 'settings'
@@ -64,6 +64,8 @@ export default function ScoreBoardPage() {
   const [tab, setTab] = useState<Tab>('counter')
   const [open, setOpen] = useState<Open | null>(null)
   const [timerLabel, setTimerLabel] = useState<string | null>(null)
+  /** The last step that isn't 1, 5 or 10, so the quick button can come back to it. */
+  const [customStep, setCustomStep] = useState(1)
 
   useEffect(() => {
     try { setStore(sanitizeStore(JSON.parse(localStorage.getItem(SCORES_KEY) ?? 'null'))) } catch { setStore(emptyStore()) }
@@ -78,6 +80,7 @@ export default function ScoreBoardPage() {
 
   if (!store || !board) return <ToolShell name="Ghi Điểm" icon="🏆" fullBleed><div className="m-4 h-64 rounded-2xl border border-border bg-surface motion-safe:animate-pulse" aria-label="Đang tải" /></ToolShell>
 
+  const full = store.full && tab === 'counter' && playing
   const update = (change: (b: ScoreBoard) => ScoreBoard) => setStore((s) => s && { ...s, boards: s.boards.map((b) => (b.id === board.id ? change(b) : b)) })
   const close = () => setOpen(null)
   const player = open && 'id' in open ? board.players.find((p) => p.id === open.id) : undefined
@@ -88,25 +91,42 @@ export default function ScoreBoardPage() {
   const reset = (id: string) => { const total = totalOf(board, id); if (total) { const now = Date.now(); update((b) => addEntry(b, { [id]: -total }, now, true)) } }
 
   return (
-    <ToolShell name="Ghi Điểm" icon="🏆" description="Bộ đếm, bảng ván, xúc xắc, hẹn giờ" fullBleed>
+    <ToolShell name="Ghi Điểm" icon="🏆" description="Bộ đếm, bảng ván, xúc xắc, hẹn giờ" fullBleed hideHeader={full}>
       <div className="flex h-full flex-col">
-        <div className="flex shrink-0 items-center gap-0.5 px-2 py-1.5">
-          <button type="button" onClick={() => setOpen({ kind: 'boards' })} aria-label={`${board.name}, đổi bàn`} className={`flex min-h-[44px] min-w-0 flex-1 items-center gap-1 rounded-xl px-2 text-left text-base font-medium text-fg hover:bg-overlay/[0.06] ${FOCUS}`}>
+        <div className={`flex shrink-0 items-center px-1.5 py-1.5 sm:gap-1 ${full ? 'pt-[max(0.375rem,env(safe-area-inset-top))]' : ''}`}>
+          <button type="button" onClick={() => setOpen({ kind: 'boards' })} aria-label={`${board.name}, đổi bàn`} className={`flex min-h-[44px] min-w-0 flex-1 items-center gap-1 rounded-xl px-1.5 text-left text-base font-medium text-fg hover:bg-overlay/[0.06] ${FOCUS}`}>
             <span className="truncate">{board.name}</span><ChevronDown size={18} className="shrink-0 text-fg/60" aria-hidden="true" />
           </button>
           {playing && (
             <>
-              <p className={`shrink-0 rounded-lg px-2.5 text-center ${board.zeroSum && sum !== 0 ? 'bg-amber-500/20' : ''}`}>
+              <p className={`shrink-0 rounded-lg px-1.5 text-center ${board.zeroSum && sum !== 0 ? 'bg-amber-500/20' : ''}`}>
                 <span className="block font-mono text-base font-semibold leading-5 tabular-nums text-fg">{sum < 0 ? `−${-sum}` : sum}</span>
                 <span className="block text-xs leading-4 text-fg/70">Tổng</span>
               </p>
-              <button type="button" onClick={() => setOpen({ kind: 'add' })} disabled={board.players.length >= MAX_PLAYERS} aria-label="Thêm người" className={ICON}><UserPlus size={20} aria-hidden="true" /></button>
+              {tab === 'counter' && (
+                <button
+                  type="button"
+                  onClick={() => { const custom = [1, 5, 10].includes(board.step) ? customStep : board.step; setCustomStep(custom); update((b) => ({ ...b, step: nextStep(b.step, custom) })) }}
+                  aria-label={`±${board.step}, đổi số điểm mỗi lần bấm`}
+                  className={`${ICON} font-mono text-sm font-semibold`}
+                >
+                  ±{board.step}
+                </button>
+              )}
+              {/* On very narrow phones adding people is in Cài đặt */}
+              <button type="button" onClick={() => setOpen({ kind: 'add' })} disabled={board.players.length >= MAX_PLAYERS} aria-label="Thêm người" className={`${ICON} max-[359px]:hidden`}><UserPlus size={20} aria-hidden="true" /></button>
               <button type="button" onClick={() => update((b) => ({ ...b, rounds: b.rounds.slice(0, -1) }))} disabled={board.rounds.length === 0} aria-label="Hoàn tác" className={ICON}><Undo2 size={20} aria-hidden="true" /></button>
               <button type="button" onClick={() => setOpen({ kind: 'history' })} aria-label="Lịch sử" className={ICON}><History size={20} aria-hidden="true" /></button>
+              {tab === 'counter' && <button type="button" onClick={() => setStore({ ...store, full: !store.full })} aria-label={full ? 'Thu nhỏ' : 'Toàn màn hình'} className={ICON}>{full ? <Minimize2 size={19} aria-hidden="true" /> : <Maximize2 size={19} aria-hidden="true" />}</button>}
             </>
           )}
         </div>
-        {won.length > 0 && <p role="status" className="mx-1.5 mb-1.5 shrink-0 rounded-xl border border-accent/50 bg-accent/15 px-4 py-2 text-center text-base font-semibold text-fg">🏆 {won.map((p) => p.name).join(', ')} thắng!</p>}
+        {won.length > 0 && (
+          <div className="mx-1.5 mb-1.5 flex shrink-0 items-center gap-2 rounded-xl border border-accent/50 bg-accent/15 py-1 pl-4 pr-1 text-fg">
+            <p role="status" className="min-w-0 flex-1 truncate text-base font-semibold">🏆 {won.map((p) => p.name).join(', ')} thắng!</p>
+            <button type="button" onClick={() => { if (window.confirm('Xóa hết điểm và chơi lại từ đầu với những người này?')) update((b) => ({ ...b, rounds: [] })) }} className={`min-h-[40px] shrink-0 rounded-lg px-3 text-sm font-medium hover:bg-overlay/[0.08] ${FOCUS}`}>Chơi lại</button>
+          </div>
+        )}
 
         <div className={`min-h-0 flex-1 ${tab === 'counter' && playing ? '' : 'overflow-y-auto overscroll-contain'}`}>
           {tab === 'counter' && playing && (
@@ -124,7 +144,7 @@ export default function ScoreBoardPage() {
             {tab === 'dice' && <Dice players={board.players} />}
             {/* Stays mounted: the countdown goes on while another tab is open. */}
             <div className={tab === 'timer' ? 'h-full' : 'hidden'}><TurnTimer players={board.players} onTick={setTimerLabel} /></div>
-            {tab === 'settings' && <BoardSettings key={board.id} board={board} onChange={(b) => update(() => b)} />}
+            {tab === 'settings' && <BoardSettings key={board.id} board={board} onChange={(b) => update(() => b)} onAdd={() => setOpen({ kind: 'add' })} onEdit={(id) => setOpen({ kind: 'player', id })} />}
           </div>
         </div>
 
