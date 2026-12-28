@@ -30,6 +30,14 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.43.0',
+    date: '2026-12-28',
+    title: 'Tạo mật khẩu',
+    changes: [
+      n('Tool Mật Khẩu: mật khẩu mạnh, cụm từ tiếng Việt dễ nhớ, PIN và UUID, tạo ngay trên máy'),
+    ],
+  },
+  {
     version: '1.42.0',
     date: '2026-12-28',
     title: 'Quản trò Ma Sói',

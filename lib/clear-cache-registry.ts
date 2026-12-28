@@ -16,6 +16,7 @@ export const CLEARABLE_CACHES: CacheEntry[] = [
   { slug: 'calculator', label: 'Calculator — lịch sử', keys: ['wv-calc-history'] },
   { slug: 'color-picker', label: 'Color Picker — màu gần đây', keys: ['wv-recent-colors'] },
   { slug: 'markdown-editor', label: 'Markdown Editor — các ghi chú', keys: ['wv-markdown-notes', 'wv-markdown-current', 'wv-markdown-content'] },
+  { slug: 'password', label: 'Mật Khẩu — tùy chọn', keys: ['wv-password-options'] },
   { slug: 'split-bill', label: 'Chia Tiền — các buổi đã lưu', keys: ['wv-split-bill'] },
   { slug: 'qr-code', label: 'Mã QR — tài khoản nhận tiền', keys: ['wv-qr-account'] },
   { slug: 'lunar-calendar', label: 'Lịch Âm — các ngày cần nhớ', keys: ['wv-lunar-reminders'] },

@@ -211,4 +211,12 @@ export const tools: Tool[] = [
     category: 'utility',
     keywords: 'date time ngày làm việc nghỉ lễ khoảng cách đếm ngày cộng ngày unix timestamp epoch múi giờ timezone deadline',
   },
+  {
+    name: 'Mật Khẩu',
+    slug: 'password',
+    icon: '🔑',
+    description: 'Tạo mật khẩu mạnh, cụm từ dễ nhớ, PIN, UUID ngay trên máy',
+    category: 'utility',
+    keywords: 'password generator passphrase pin uuid guid random ngẫu nhiên bảo mật',
+  },
 ]
