@@ -1,10 +1,13 @@
 'use client'
 import { useMemo, useState } from 'react'
+import { AesTool } from '@/components/aes-tool'
 import { ToolShell } from '@/components/tool-shell'
+import { Switch } from '@/components/tool-ui'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { decodeBase64, encodeBase64 } from '@/lib/base64'
 
-type Tab = 'base64' | 'url' | 'jwt' | 'aes'
+const TABS = [['base64', 'Base64'], ['url', 'URL'], ['jwt', 'JWT'], ['aes', 'AES']] as const
+type Tab = (typeof TABS)[number][0]
 
 type Mode = 'encode' | 'decode'
 
@@ -38,7 +41,7 @@ function ConvertTab({ convert, placeholders, invalid }: {
             {m}
           </button>
         ))}
-        <button onClick={swap} disabled={!output} aria-label="Use result as input, other way round"
+        <button onClick={swap} disabled={!output} title="Use the result as input, the other way round"
           className="ml-auto min-h-[40px] rounded-lg border border-border bg-surface px-4 text-sm text-fg/70 transition-colors hover:text-fg disabled:opacity-40">
           ⇅ Swap
         </button>
@@ -76,42 +79,42 @@ function jwtTimes(claims: Record<string, unknown>): [string, string][] {
   })
 }
 
+interface Jwt { header: string; payload: string; expired: boolean | null; times: [string, string][] }
+
+/** Reads a token without checking its signature. Throws text for the user. */
+function readJwt(token: string): Jwt {
+  const parts = token.trim().replace(/^Bearer\s+/i, '').split('.')
+  if (parts.length !== 3) throw new Error('Not a JWT: it should be 3 parts separated by dots')
+  try {
+    const [header, claims] = parts.slice(0, 2).map((part) => JSON.parse(decodeBase64(part)) as Record<string, unknown>)
+    return {
+      header: JSON.stringify(header, null, 2),
+      payload: JSON.stringify(claims, null, 2),
+      expired: typeof claims.exp === 'number' ? Date.now() / 1000 > claims.exp : null,
+      times: jwtTimes(claims),
+    }
+  } catch {
+    throw new Error('This token is damaged: a part of it is not readable')
+  }
+}
+
 function JwtTab() {
   const [input, setInput] = useState('')
-  const [result, setResult] = useState<{ header: string; payload: string; expired: boolean | null; times: [string, string][] } | null>(null)
-  const [error, setError] = useState('')
-
-  const decode = () => {
-    setError('')
-    setResult(null)
-    const parts = input.trim().replace(/^Bearer\s+/i, '').split('.')
-    if (parts.length !== 3) { setError('Not a valid JWT (expected 3 parts separated by .)'); return }
-    try {
-      const decodeB64 = (s: string) => JSON.stringify(JSON.parse(decodeBase64(s)), null, 2)
-      const header = decodeB64(parts[0])
-      const payload = decodeB64(parts[1])
-      const parsed = JSON.parse(payload)
-      const expired = parsed.exp ? Date.now() / 1000 > parsed.exp : null
-      setResult({ header, payload, expired, times: jwtTimes(parsed) })
-    } catch {
-      setError('Failed to decode JWT parts')
-    }
-  }
+  const { result, error } = useMemo<{ result: Jwt | null; error: string }>(() => {
+    if (!input.trim()) return { result: null, error: '' }
+    try { return { result: readJwt(input), error: '' } } catch (e) { return { result: null, error: e instanceof Error ? e.message : '' } }
+  }, [input])
 
   return (
     <div className="space-y-4">
-      <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={3}
+      <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={5} spellCheck={false}
         placeholder="Paste JWT token here..." aria-label="JWT token"
-        className="w-full resize-none rounded-xl border border-border bg-surface p-4 font-mono text-xs text-fg outline-none placeholder-muted focus:border-accent" />
-      <button onClick={decode}
-        className="rounded-xl bg-accent px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent/80">
-        Decode JWT
-      </button>
-      {error && <p className="font-mono text-xs text-red-400">{error}</p>}
+        className="w-full resize-y rounded-xl border border-border bg-surface p-4 font-mono text-xs leading-6 text-fg outline-none placeholder:text-fg/50 focus:border-accent" />
+      {error && <p role="alert" className="text-xs text-red-400 [[data-theme=light]_&]:text-red-700">{error}</p>}
       {result && (
         <div className="space-y-3">
           {result.expired !== null && (
-            <div className={`rounded-lg border px-4 py-2 text-sm font-medium ${result.expired ? 'border-red-500/40 bg-red-500/10 text-red-400' : 'border-green-500/40 bg-green-500/10 text-green-400'}`}>
+            <div className={`rounded-lg border px-4 py-2 text-sm font-medium ${result.expired ? 'border-red-500/40 bg-red-500/10 text-red-400 [[data-theme=light]_&]:text-red-700' : 'border-green-500/40 bg-green-500/10 text-green-400 [[data-theme=light]_&]:text-green-700'}`}>
               {result.expired ? '⚠ Token is expired' : 'Not expired (signature is not checked here)'}
             </div>
           )}
@@ -134,92 +137,16 @@ function JwtTab() {
   )
 }
 
-function AesTab() {
-  const [text, setText] = useState('')
-  const [password, setPassword] = useState('')
-  const [result, setResult] = useState<string | null>(null)
-  const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
-  const { copied, copy } = useCopyToClipboard()
-
-  const run = async (action: 'encrypt' | 'decrypt') => {
-    if (!text.trim() || !password.trim()) return
-    setLoading(true)
-    setResult(null)
-    setError(null)
-    try {
-      const res = await fetch('/api/encrypt', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action, text, password }),
-      })
-      const data = await res.json()
-      if (data.error) setError(data.error)
-      else setResult(data.result)
-    } catch {
-      setError('Network error — please try again')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  return (
-    <div className="space-y-4">
-      <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4}
-        placeholder="Enter text to encrypt or decrypt..." aria-label="Text"
-        className="w-full resize-none rounded-xl border border-border bg-surface p-4 font-mono text-sm text-fg outline-none placeholder-muted focus:border-accent" />
-      <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
-        placeholder="Password"
-        className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-fg outline-none placeholder-muted focus:border-accent" />
-      <div className="flex gap-3">
-        <button onClick={() => run('encrypt')} disabled={loading || !text.trim() || !password.trim()}
-          className="flex-1 rounded-xl bg-accent py-3 font-display font-semibold text-white transition-colors hover:bg-accent/80 disabled:opacity-40">
-          Encrypt
-        </button>
-        <button onClick={() => run('decrypt')} disabled={loading || !text.trim() || !password.trim()}
-          className="flex-1 rounded-xl border border-accent/40 py-3 font-display font-semibold text-accent-soft transition-colors hover:bg-accent/10 disabled:opacity-40">
-          Decrypt
-        </button>
-      </div>
-      {error && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-400">{error}</div>
-      )}
-      {result && (
-        <div className="flex items-start justify-between gap-3 rounded-xl border border-border bg-surface p-4">
-          <p className="break-all font-mono text-sm text-fg">{result}</p>
-          <button onClick={() => copy(result)} className="shrink-0 text-xs text-fg/60 hover:text-accent-soft">
-            {copied ? '✓' : 'Copy'}
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
-
 export default function EncodeDecodePage() {
   const [tab, setTab] = useState<Tab>('base64')
-  const tabs: { id: Tab; label: string }[] = [
-    { id: 'base64', label: 'Base64' },
-    { id: 'url', label: 'URL' },
-    { id: 'jwt', label: 'JWT' },
-    { id: 'aes', label: 'AES' },
-  ]
-
   return (
     <ToolShell name="Encode / Decode" icon="⇄" description="Base64, URL encoding, JWT decoding, and AES-256 encryption">
       <div className="mx-auto max-w-2xl space-y-6">
-        <div className="flex gap-1 rounded-xl border border-border bg-surface p-1">
-          {tabs.map((t) => (
-            <button key={t.id} onClick={() => setTab(t.id)}
-              className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${tab === t.id ? 'bg-accent/20 text-accent-soft' : 'text-fg/60 hover:text-fg'}`}>
-              {t.label}
-            </button>
-          ))}
-        </div>
+        <Switch label="Format" value={tab} options={TABS} onChange={setTab} />
         {tab === 'base64' && <ConvertTab key="base64" convert={BASE64} placeholders={BASE64_HINT} invalid="Not valid Base64 text" />}
         {tab === 'url' && <ConvertTab key="url" convert={URL_CODEC} placeholders={URL_HINT} invalid="Not valid URL encoding" />}
         {tab === 'jwt' && <JwtTab />}
-        {tab === 'aes' && <AesTab />}
+        {tab === 'aes' && <AesTool />}
       </div>
     </ToolShell>
   )

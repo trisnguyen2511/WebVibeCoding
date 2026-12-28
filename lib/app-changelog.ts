@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.40.0',
+    date: '2026-12-28',
+    title: 'Mã hoá ngay trên máy',
+    changes: [
+      i('Encode / Decode, AES: chữ và mật khẩu không còn gửi lên server, chạy được cả khi mất mạng'),
+      i('Mã hoá mạnh hơn, báo đúng khi sai mật khẩu; đoạn mã hoá trước đây vẫn giải được'),
+      i('JWT đọc ngay khi dán, không cần bấm nút'),
+    ],
+  },
+  {
     version: '1.39.0',
     date: '2026-12-28',
     title: 'Ngày & Giờ',
