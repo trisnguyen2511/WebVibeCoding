@@ -30,6 +30,15 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.53.0',
+    date: '2026-12-28',
+    title: 'Ghi Điểm: kiểu tính sẵn',
+    changes: [
+      n('Điểm theo thứ hạng có sẵn ba kiểu: Đối xứng, Phỏm (6, −1, −2, −3), Nhất ăn hết'),
+      n('Ghi theo thứ hạng nhân được ×2, ×3, ×4 cho ván đặc biệt'),
+    ],
+  },
+  {
     version: '1.52.0',
     date: '2026-12-28',
     title: 'Ghi Điểm: hoàn tác mọi thứ',

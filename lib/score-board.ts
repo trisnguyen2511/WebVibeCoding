@@ -109,23 +109,32 @@ export function roundNumbers(board: ScoreBoard): Map<string, number> {
   return out
 }
 
-/** Points by place: the table's own when set for this many players, else 2 1 −1 −2 and the like, which add up to 0. */
-export function rankPoints(board: ScoreBoard): number[] {
-  const n = board.players.length
-  if (board.rankPoints.length === n) return board.rankPoints
+export type RankStyle = 'even' | 'ladder' | 'winner'
+export const RANK_STYLES: [RankStyle, string][] = [['even', 'Đối xứng'], ['ladder', 'Kiểu Phỏm'], ['winner', 'Nhất ăn hết']]
+
+/** Usual points by place, always adding up to 0. For four people: 2 1 −1 −2, 6 −1 −2 −3 or 3 −1 −1 −1. */
+export function stylePoints(style: RankStyle, n: number, lowWins: boolean): number[] {
   const half = Math.floor(n / 2)
-  const best = board.lowWins ? -1 : 1
-  return Array.from({ length: n }, (_, i) => best * (i < half ? half - i : i >= n - half ? n - half - i - 1 : 0) || 0)
+  const best = lowWins ? -1 : 1
+  return Array.from({ length: n }, (_, i) => {
+    if (style === 'even') return best * (i < half ? half - i : i >= n - half ? n - half - i - 1 : 0) || 0
+    if (style === 'ladder') return best * (i ? -i : (n * (n - 1)) / 2)
+    return best * (i ? -1 : n - 1)
+  })
 }
+
+/** Points by place: the table's own when set for this many players, else the even ones. */
+export const rankPoints = (board: ScoreBoard): number[] =>
+  board.rankPoints.length === board.players.length ? board.rankPoints : stylePoints('even', board.players.length, board.lowWins)
 
 export const placeName = (i: number, n: number) => (i === n - 1 && n > 2 ? 'Bét' : ['Nhất', 'Nhì', 'Ba', 'Tư'][i] ?? `Thứ ${i + 1}`)
 
 /** Scores for a finishing order; whoever is left when one name is missing came last. Null while more are missing. */
-export function scoresByRank(board: ScoreBoard, order: string[]): Record<string, number> | null {
+export function scoresByRank(board: ScoreBoard, order: string[], times = 1): Record<string, number> | null {
   const rest = board.players.filter((p) => !order.includes(p.id)).map((p) => p.id)
   if (rest.length > 1) return null
   const points = rankPoints(board)
-  return Object.fromEntries([...order, ...rest].map((id, i) => [id, points[i]]))
+  return Object.fromEntries([...order, ...rest].map((id, i) => [id, points[i] * times]))
 }
 
 /** Next step for the counter's quick button: 1, 5, 10, with a custom step in its place among them. */

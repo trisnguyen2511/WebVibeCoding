@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { Chip, FIELD, FOCUS, Field, Panel, QUIET, SECONDARY } from '@/components/tool-ui'
 import { ScoreInput } from '@/components/score-board/round-sheet'
-import { MAX_PLAYERS, MAX_SCORE, MAX_STEP, PLAYER_COLORS, movePlayer, placeName, rankPoints, type ScoreBoard } from '@/lib/score-board'
+import { MAX_PLAYERS, MAX_SCORE, MAX_STEP, PLAYER_COLORS, movePlayer, RANK_STYLES, placeName, rankPoints, stylePoints, type ScoreBoard } from '@/lib/score-board'
 import { parseMoney } from '@/lib/split-bill'
 
 const STEPS = [1, 5, 10]
@@ -17,9 +17,17 @@ function PlacePoints({ board, onChange }: { board: ScoreBoard; onChange: (b: Sco
     const values = next.map((t) => (/^[-+]?\d+$/.test(t) ? Math.max(-MAX_SCORE, Math.min(MAX_SCORE, Number(t))) || 0 : 0))
     onChange({ ...board, rankPoints: values })
   }
-  const sum = rankPoints(board).reduce((a, b) => a + b, 0)
+  const now = rankPoints(board)
+  const sum = now.reduce((a, b) => a + b, 0)
+  const styles = RANK_STYLES.map(([id, label]) => ({ id, label, points: stylePoints(id, typed.length, board.lowWins) }))
   return (
     <Panel title="Điểm theo thứ hạng" aside={<span className="text-xs text-fg/60">Tổng {sum < 0 ? `−${-sum}` : sum}</span>}>
+      {/* With two people the styles are all the same */}
+      {typed.length > 2 && (
+        <div role="group" aria-label="Kiểu tính sẵn" className="mb-4 flex flex-wrap gap-1.5">
+          {styles.map((s) => <Chip key={s.id} on={s.points.join() === now.join()} onClick={() => { setTyped(s.points.map(String)); onChange({ ...board, rankPoints: s.points }) }}>{s.label}</Chip>)}
+        </div>
+      )}
       <ul className="space-y-2">
         {typed.map((v, i) => <li key={i}><ScoreInput id={`place-${i}`} name={placeName(i, typed.length)} value={v} onChange={(x) => set(i, x)} last={i === typed.length - 1} /></li>)}
       </ul>
@@ -82,7 +90,7 @@ export function BoardSettings({ board, onChange, onAdd, onEdit }: { board: Score
             <input value={target} onChange={(e) => { const v = digits(e.target.value, 5); setTarget(v); onChange({ ...board, target: Math.min(MAX_SCORE, Number(v)) }) }} inputMode="numeric" placeholder="Không có" className={`font-mono ${FIELD}`} />
           </Field>
           <Field label="Một điểm là" hint={money && parseMoney(money) === null ? 'Ví dụ 5k hoặc 5000' : undefined}>
-            <input value={money} onChange={(e) => { setMoney(e.target.value); onChange({ ...board, pointValue: Math.min(100_000_000, parseMoney(e.target.value) ?? 0) }) }} placeholder="Chơi vui, 0đ" autoCapitalize="none" className={`font-mono ${FIELD}`} />
+            <input value={money} onChange={(e) => { setMoney(e.target.value); onChange({ ...board, pointValue: Math.min(100_000_000, parseMoney(e.target.value) ?? 0) }) }} placeholder="0đ" autoCapitalize="none" className={`font-mono ${FIELD}`} />
           </Field>
         </div>
       </Panel>

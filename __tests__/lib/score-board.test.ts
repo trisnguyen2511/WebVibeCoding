@@ -1,4 +1,4 @@
-import { BURST_MS, MAX_PLAYERS, MAX_ROUNDS, PLAYER_COLORS, addEntry, addPlayers, collect, boardText, emptyBoard, movePlayer, newGame, nextStep, niceTicks, payments, placeName, playerStats, progress, rankPoints, readEntry, press, removePlayer, roundNumbers, sanitizeBoard, sanitizeStore, scoresByRank, standings, sumOf, totalOf, winners, type ScoreBoard } from '@/lib/score-board'
+import { BURST_MS, MAX_PLAYERS, MAX_ROUNDS, PLAYER_COLORS, addEntry, addPlayers, collect, boardText, emptyBoard, movePlayer, newGame, nextStep, niceTicks, payments, placeName, playerStats, progress, rankPoints, readEntry, press, removePlayer, roundNumbers, sanitizeBoard, sanitizeStore, stylePoints, scoresByRank, standings, sumOf, totalOf, winners, type ScoreBoard } from '@/lib/score-board'
 
 const make = (rounds: number[][], over: Partial<ScoreBoard> = {}): ScoreBoard => {
   const players = ['An', 'Bình', 'Chi'].map((name, color) => ({ id: name, name, color }))
@@ -165,4 +165,12 @@ it('starts a new game and keeps who won, and counts rounds won', () => {
   expect(next.players.map((p) => p.wins ?? 0)).toEqual([0, 0, 1])
   expect(sanitizeBoard(JSON.parse(JSON.stringify(next))).players.map((p) => p.wins ?? 0)).toEqual([0, 0, 1])
   expect(newGame(newGame({ ...next, rounds: b.rounds })).players[2].wins).toBe(2)
+})
+
+it('has ready-made points by place', () => {
+  expect(stylePoints('ladder', 4, false)).toEqual([6, -1, -2, -3])
+  expect(stylePoints('winner', 4, false)).toEqual([3, -1, -1, -1])
+  expect(stylePoints('winner', 3, true)).toEqual([-2, 1, 1])
+  for (const style of ['even', 'ladder', 'winner'] as const) for (let n = 2; n <= 12; n++) expect(stylePoints(style, n, false).reduce((a, b) => a + b, 0)).toBe(0)
+  expect(scoresByRank(make([]), ['Chi', 'An'], 3)).toEqual({ Chi: 3, An: 0, Bình: -3 })
 })

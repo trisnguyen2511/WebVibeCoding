@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { FIELD, FOCUS, PRIMARY, SECONDARY, Sheet, Switch } from '@/components/tool-ui'
+import { Chip, FIELD, FOCUS, PRIMARY, SECONDARY, Sheet, Switch } from '@/components/tool-ui'
 import { PLAYER_COLORS, placeName, rankPoints, readEntry, scoresByRank, signed, type Round, type ScoreBoard } from '@/lib/score-board'
 
 /** Whole number with a sign button, because number pads on phones have no minus key. */
@@ -36,10 +36,11 @@ export function RoundSheet({ board, round, number, onSave, onMode, onDelete, onC
 }) {
   const [typed, setTyped] = useState<Record<string, string>>(() => Object.fromEntries(board.players.map((p) => [p.id, round?.scores[p.id] !== undefined ? String(round.scores[p.id]) : ''])))
   const [order, setOrder] = useState<string[]>([])
+  const [times, setTimes] = useState(1)
   const byRank = board.byRank && !round
   const entry = readEntry(board, typed)
-  const ranked = scoresByRank(board, order)
-  const points = rankPoints(board)
+  const ranked = scoresByRank(board, order, times)
+  const points = rankPoints(board).map((v) => v * times)
   const n = board.players.length
   const off = points.reduce((a, b) => a + b, 0)
 
@@ -72,6 +73,9 @@ export function RoundSheet({ board, round, number, onSave, onMode, onDelete, onC
                 )
               })}
             </ul>
+            <div role="group" aria-label="Nhân điểm ván này" className="mt-3 flex flex-wrap gap-1.5">
+              {[1, 2, 3, 4].map((t) => <Chip key={t} on={times === t} onClick={() => setTimes(t)}>{t === 1 ? 'Thường' : `×${t}`}</Chip>)}
+            </div>
             <p role="status" className="mt-3 text-xs text-fg/70">{board.zeroSum && off !== 0 ? `Các mức điểm đang cộng lại bằng ${signed(off)}, chưa bằng 0. ` : ''}Đổi mức điểm từng hạng trong Cài đặt.</p>
           </>
         ) : (
