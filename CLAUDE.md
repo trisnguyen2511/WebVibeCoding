@@ -75,6 +75,13 @@ fix: [tool-name] — description
 style: update [component]
 ```
 
+## App version (every merge to `staging` that users can notice)
+
+1. Add **one** entry at the top of `RELEASES` in `lib/app-changelog.ts` — short but complete: one line per change, in Vietnamese, for the person using the app
+2. Same number in `package.json`: `npm version X.Y.Z --no-git-tag-version` (feature → minor, fixes only → patch)
+
+The header badge, the "Có gì mới" block, Settings and the update toast all read from that file. Doodle Duel keeps its own in-game changelog as well.
+
 ## When fixing a bug
 - Only change the file where the bug is
 - Do not refactor surrounding code

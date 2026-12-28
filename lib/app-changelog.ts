@@ -1,0 +1,279 @@
+// Single source of truth for the app version and its release notes.
+//
+// Shipping a new version = add ONE entry at the top of RELEASES (and the same
+// number in package.json — a test keeps the two in step). Everything else
+// (header badge, "Có gì mới" block, Settings, update toast) reads from here.
+//
+// Keep notes short but complete: one line per change, written for the person
+// using the app, no implementation details.
+
+export type ChangeKind = 'new' | 'improve' | 'fix'
+
+export interface Change {
+  kind: ChangeKind
+  text: string
+}
+
+export interface Release {
+  /** Semver: feature → minor, fixes only → patch. */
+  version: string
+  /** YYYY-MM-DD */
+  date: string
+  title: string
+  changes: Change[]
+}
+
+const n = (text: string): Change => ({ kind: 'new', text })
+const i = (text: string): Change => ({ kind: 'improve', text })
+const f = (text: string): Change => ({ kind: 'fix', text })
+
+/** Newest first. */
+export const RELEASES: Release[] = [
+  {
+    version: '1.24.0',
+    date: '2026-12-28',
+    title: 'Thông tin phiên bản',
+    changes: [
+      n('Số phiên bản trên đầu trang chủ và trong Cài đặt'),
+      n('Block “Có gì mới” cuối trang chủ, xem lại mọi bản cũ theo trang'),
+    ],
+  },
+  {
+    version: '1.23.0',
+    date: '2026-12-24',
+    title: 'Doodle Duel: đồ hoạ mới & chơi nhóm',
+    changes: [
+      n('Chơi nhóm 2–6 người, tự do hoặc chia 2 đội'),
+      n('Đồ hoạ 3D mới: đấu trường, thời tiết, đối thủ và vũ khí'),
+      i('Nhận diện bàn tay chạy riêng, camera không còn kéo tụt FPS'),
+      f('iPhone nhận ra bàn tay trước camera'),
+    ],
+  },
+  {
+    version: '1.22.0',
+    date: '2026-12-19',
+    title: 'Doodle Duel 3D',
+    changes: [n('Game đấu phép: vẽ bùa bằng tay thật trước camera, đấu máy hoặc đấu online')],
+  },
+  {
+    version: '1.21.0',
+    date: '2026-12-14',
+    title: 'Task Queue: quản lý cụm',
+    changes: [
+      n('Trang quản lý cụm có mã PIN, tìm kiếm và phân trang'),
+      n('Đổi tên cụm'),
+      f('Tên cụm hiển thị sai khi vào bằng ID'),
+    ],
+  },
+  {
+    version: '1.20.1',
+    date: '2026-11-08',
+    title: 'Sửa lỗi điều hướng & Emulator',
+    changes: [
+      f('Nút Back không còn văng khỏi app khi mở từ link chia sẻ'),
+      f('Emulator: game arcade cần BIOS chạy lại được'),
+    ],
+  },
+  {
+    version: '1.20.0',
+    date: '2026-10-25',
+    title: 'Board Games & Meme Party',
+    changes: [
+      n('Meme Party: chọn meme, bình chọn ẩn danh, chơi từ 2 người'),
+      n('Trang Board Games gom Ma Sói, Xì Dách và Meme Party'),
+    ],
+  },
+  {
+    version: '1.19.0',
+    date: '2026-10-19',
+    title: 'Xì Dách',
+    changes: [
+      n('Tính xác suất quắc và gợi ý rút hay dằn, có luật đền làng'),
+      n('Timeline: nút kéo dự án từ cloud'),
+    ],
+  },
+  {
+    version: '1.18.0',
+    date: '2026-09-26',
+    title: 'Task Queue',
+    changes: [
+      n('Hàng đợi công việc: kéo thả, bấm giờ, phím tắt 1–9, tìm nhanh bằng F'),
+      n('Cụm task đồng bộ cloud'),
+      n('Timeline: đồng bộ cloud, mở link là tự kéo dự án'),
+    ],
+  },
+  {
+    version: '1.17.0',
+    date: '2026-09-23',
+    title: 'Timeline: đồng bộ Jira hai chiều',
+    changes: [
+      n('Đẩy estimate và ngày lên Jira, kéo worklog về'),
+      n('App Jira Proxy cho Windows, Mac và Linux, tự cập nhật'),
+    ],
+  },
+  {
+    version: '1.16.0',
+    date: '2026-08-31',
+    title: 'Timeline',
+    changes: [
+      n('Biểu đồ Gantt theo sprint, kéo thả, nhóm theo task cha'),
+      n('Nhập task từ Jira Cloud, Server và Data Center'),
+    ],
+  },
+  {
+    version: '1.15.0',
+    date: '2026-08-04',
+    title: 'Emulator arcade & Ma Sói online',
+    changes: [
+      n('Emulator: nút arcade 8 phím có combo, lưu và tải trạng thái game'),
+      n('Ma Sói: phát thẻ vai trò online qua QR hoặc mã phòng'),
+    ],
+  },
+  {
+    version: '1.14.0',
+    date: '2026-07-26',
+    title: 'AI Media Studio',
+    changes: [
+      n('Tạo ảnh và video bằng AI, nhiều model, dùng được ảnh tham chiếu'),
+      i('Emulator: tay cầm SNES bố trí lại để bấm không cần nhìn'),
+    ],
+  },
+  {
+    version: '1.13.0',
+    date: '2026-07-25',
+    title: 'Thư viện ROM',
+    changes: [
+      n('Emulator: thư viện ROM có tìm kiếm và trang quản lý'),
+      i('Trang chủ đưa tool vừa dùng lên đầu'),
+      n('Giao diện tự theo hệ thống'),
+    ],
+  },
+  {
+    version: '1.12.0',
+    date: '2026-07-19',
+    title: 'Games: Gỡ Rối Rương Xoay',
+    changes: [n('Game 3D đầu tiên: xoay điện thoại để gỡ dây xoắn treo rương')],
+  },
+  {
+    version: '1.11.0',
+    date: '2026-07-18',
+    title: 'Quản trò Ma Sói',
+    changes: [
+      n('Chia vai, điều hành đêm, undo, xem lại diễn biến, lưu nhóm chơi'),
+      n('Cài đặt: xoá cache từng tool'),
+    ],
+  },
+  {
+    version: '1.10.0',
+    date: '2026-07-16',
+    title: 'Private Chat: thỏ Tsuki',
+    changes: [n('Theme “Tổ ấm trong hốc cây” cùng thỏ Tsuki đi dạo trong khung chat')],
+  },
+  {
+    version: '1.9.0',
+    date: '2026-07-14',
+    title: 'Private Chat: theme & sticker',
+    changes: [
+      n('Hình nền, bộ màu, bộ icon và sticker riêng từng phòng'),
+      n('Tìm tin nhắn, thư viện ảnh, xem trước link'),
+    ],
+  },
+  {
+    version: '1.8.0',
+    date: '2026-07-12',
+    title: 'Giao diện sáng / tối',
+    changes: [
+      n('Giao diện sáng và tối cho toàn app, trang Cài đặt riêng'),
+      n('Mở app là vào lại tool dùng gần nhất'),
+      n('Private Chat: gửi video và file, vuốt để trả lời'),
+    ],
+  },
+  {
+    version: '1.7.0',
+    date: '2026-07-09',
+    title: 'Trang chủ mới',
+    changes: [i('Làm mới giao diện trang chủ, Calculator và Private Chat')],
+  },
+  {
+    version: '1.6.0',
+    date: '2026-07-05',
+    title: 'Private Chat: cảm xúc',
+    changes: [n('Thả cảm xúc, trả lời, ghim, đã xem, tâm trạng, ngày kỷ niệm')],
+  },
+  {
+    version: '1.5.0',
+    date: '2026-07-04',
+    title: 'Private Chat',
+    changes: [
+      n('Phòng chat riêng bằng mã PIN, gửi ảnh, có thông báo đẩy'),
+      n('Emulator: máy arcade, chơi 4 người'),
+    ],
+  },
+  {
+    version: '1.4.0',
+    date: '2026-07-03',
+    title: 'Emulator',
+    changes: [n('Chơi NES, SNES, GBA, N64 trên web, điện thoại làm tay cầm')],
+  },
+  {
+    version: '1.3.0',
+    date: '2026-07-02',
+    title: 'Lucky Wheel',
+    changes: [
+      n('Vòng quay may mắn: 5 tốc độ, nhập hàng loạt, lịch sử kết quả'),
+      i('Giao diện mới, khung làm việc kéo giãn được'),
+    ],
+  },
+  {
+    version: '1.2.0',
+    date: '2026-06-28',
+    title: '7 tool mới',
+    changes: [
+      n('Markdown, JSON, Color Palette, Regex, Encode / Decode, Pomodoro, Image Tools'),
+      n('Tìm kiếm và lọc tool ngay trên trang chủ'),
+    ],
+  },
+  {
+    version: '1.1.0',
+    date: '2026-06-28',
+    title: 'Game Controller',
+    changes: [
+      n('Biến điện thoại thành tay cầm không dây, tối đa 4 người'),
+      n('Cài được như app trên điện thoại'),
+    ],
+  },
+  {
+    version: '1.0.0',
+    date: '2026-06-28',
+    title: 'WebVibe ra mắt',
+    changes: [n('Calculator, Color Picker, Hash, mã hoá AES và bảng tìm nhanh phím /')],
+  },
+]
+
+export const APP_VERSION = RELEASES[0].version
+
+/** localStorage key: newest version whose notes this browser has shown. */
+export const SEEN_VERSION_KEY = 'wv-app-seen-version'
+
+/** Negative when a < b, 0 when equal, positive when a > b. */
+export function compareVersions(a: string, b: string): number {
+  const pa = a.split('.').map(Number)
+  const pb = b.split('.').map(Number)
+  for (let k = 0; k < 3; k++) {
+    const diff = (pa[k] || 0) - (pb[k] || 0)
+    if (diff !== 0) return diff
+  }
+  return 0
+}
+
+/** One page of releases; `page` is 0-based and clamped to what exists. */
+export function releasePage(page: number, perPage: number): { items: Release[]; page: number; pages: number } {
+  const pages = Math.max(1, Math.ceil(RELEASES.length / perPage))
+  const p = Math.min(Math.max(0, page), pages - 1)
+  return { items: RELEASES.slice(p * perPage, (p + 1) * perPage), page: p, pages }
+}
+
+/** "2026-12-28" → "28/12/2026" (no Date object, so no timezone surprises). */
+export function formatReleaseDate(iso: string): string {
+  return iso.split('-').reverse().join('/')
+}

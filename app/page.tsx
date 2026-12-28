@@ -3,6 +3,8 @@ import { tools } from '@/lib/tools-registry'
 import { SearchableToolGrid } from '@/components/searchable-tool-grid'
 import { LastToolRedirect } from '@/components/last-tool-redirect'
 import { SettingsMenu } from '@/components/settings-menu'
+import { AppChangelog, VersionBadge } from '@/components/app-changelog'
+import { APP_VERSION } from '@/lib/app-changelog'
 
 export default function HomePage() {
   return (
@@ -24,9 +26,7 @@ export default function HomePage() {
               <Zap size={13} className="text-white" fill="white" />
             </div>
             <span className="font-display text-lg font-bold tracking-tight text-fg">WebVibe</span>
-            <span className="hidden rounded-full border border-accent/20 bg-accent/[0.08] px-2 py-0.5 font-mono text-[10px] text-accent-soft sm:inline">
-              tools
-            </span>
+            <VersionBadge />
           </div>
           <div className="flex items-center gap-3">
             <span className="hidden items-center gap-1.5 text-xs text-muted sm:flex">
@@ -71,8 +71,11 @@ export default function HomePage() {
       </section>
 
       {/* ── Tool grid ────────────────────────────────────────── */}
-      <main className="mx-auto max-w-5xl px-6 pb-24 pt-6">
+      <main className="mx-auto max-w-5xl px-6 pb-14 pt-6">
         <SearchableToolGrid tools={tools} />
+        <div className="mt-14">
+          <AppChangelog />
+        </div>
       </main>
 
       {/* ── Footer ───────────────────────────────────────────── */}
@@ -83,7 +86,7 @@ export default function HomePage() {
               Built with Next.js · Runs entirely in your browser · No data leaves your device
             </p>
             <p className="font-mono text-[11px] text-muted">
-              Made by{' '}
+              v{APP_VERSION} · Made by{' '}
               <a
                 href="https://trisnguyen2511.github.io/CVHTML/Index/index.html"
                 target="_blank"

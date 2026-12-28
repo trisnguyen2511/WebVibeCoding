@@ -78,6 +78,10 @@ const withPWA = require('next-pwa')({
 })
 
 const nextConfig = {
+  env: {
+    // Short commit of the running build, shown in Settings → Phiên bản.
+    NEXT_PUBLIC_BUILD_ID: (process.env.VERCEL_GIT_COMMIT_SHA || 'local').slice(0, 7),
+  },
   api: {
     bodyParser: {
       sizeLimit: '500mb', // Allow large folder uploads

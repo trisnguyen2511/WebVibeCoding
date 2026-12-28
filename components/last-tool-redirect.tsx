@@ -40,6 +40,8 @@ export function LastToolRedirect() {
       return
     }
     if (!isEntryPage('/')) return
+    // "/#co-gi-moi" and friends point at something on this page — stay here.
+    if (window.location.hash) return
 
     const mostRecent = getMostRecentTool()
     if (!mostRecent || mostRecent.path === '/') return

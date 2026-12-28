@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { useTheme } from 'next-themes'
 import { Settings as SettingsIcon, Moon, Sun, Monitor, Trash2 } from 'lucide-react'
 import { CLEARABLE_CACHES, clearToolCache } from '@/lib/clear-cache-registry'
+import { APP_VERSION, RELEASES, formatReleaseDate } from '@/lib/app-changelog'
 import { useBackNavigation } from '@/hooks/use-back-navigation'
 
 // App-wide settings — deliberately its own page (not a tool, doesn't use
@@ -115,6 +116,24 @@ export default function SettingsPage() {
               </li>
             ))}
           </ul>
+        </section>
+
+        <section className="rounded-2xl border border-border bg-surface p-5">
+          <h2 className="font-display text-sm font-semibold text-fg">Phiên bản</h2>
+          <dl className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-xs">
+            <dt className="text-fg/60">Đang dùng</dt>
+            <dd className="font-mono font-semibold text-accent-soft">v{APP_VERSION}</dd>
+            <dt className="text-fg/60">Phát hành</dt>
+            <dd className="font-mono text-fg">{formatReleaseDate(RELEASES[0].date)}</dd>
+            <dt className="text-fg/60">Bản build</dt>
+            <dd className="font-mono text-fg">{process.env.NEXT_PUBLIC_BUILD_ID}</dd>
+          </dl>
+          <Link
+            href="/#co-gi-moi"
+            className="mt-4 inline-flex min-h-[36px] items-center rounded-lg border border-border bg-background px-3 text-xs font-medium text-fg/80 transition-colors hover:border-accent/50 hover:text-fg"
+          >
+            Xem có gì mới
+          </Link>
         </section>
       </main>
     </div>
