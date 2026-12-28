@@ -1,8 +1,8 @@
-import { MAX_PLAYERS, addPlayers, boardText, emptyBoard, payments, readEntry, removePlayer, sanitizeBoard, standings, winners, type ScoreBoard } from '@/lib/score-board'
+import { BURST_MS, MAX_PLAYERS, MAX_ROUNDS, PLAYER_COLORS, addEntry, addPlayers, collect, boardText, emptyBoard, payments, readEntry, press, removePlayer, roundNumbers, sanitizeBoard, sanitizeStore, standings, sumOf, totalOf, winners, type ScoreBoard } from '@/lib/score-board'
 
 const make = (rounds: number[][], over: Partial<ScoreBoard> = {}): ScoreBoard => {
-  const players = ['An', 'Bình', 'Chi'].map((name) => ({ id: name, name }))
-  return { ...emptyBoard(), players, rounds: rounds.map((r, i) => ({ id: String(i), scores: Object.fromEntries(players.map((p, k) => [p.id, r[k]])) })), ...over }
+  const players = ['An', 'Bình', 'Chi'].map((name, color) => ({ id: name, name, color }))
+  return { ...emptyBoard(), players, rounds: rounds.map((r, i) => ({ id: String(i), at: 0, scores: Object.fromEntries(players.map((p, k) => [p.id, r[k]])) })), ...over }
 }
 const table = (b: ScoreBoard) => standings(b).map((r) => `${r.rank} ${r.player.name} ${r.total}`)
 
@@ -41,12 +41,73 @@ it('turns points into money', () => {
   expect(payments(b)).toEqual(expect.arrayContaining([{ from: 'Bình', to: 'An', amount: 10_000 }, { from: 'Chi', to: 'An', amount: 15_000 }]))
   expect(payments({ ...b, lowWins: true })).toEqual(expect.arrayContaining([{ from: 'An', to: 'Bình', amount: 10_000 }]))
   expect(payments(make([[5, 0, 0]], { pointValue: 1 }))).toBeNull()
-  expect(boardText(b, (n) => `${n}đ`)).toBe('Điểm sau 1 ván\n1. An: 5\n2. Bình: −2\n3. Chi: −3\n\nChi → An: 15000đ\nBình → An: 10000đ')
+  expect(boardText(b, (n) => `${n}đ`)).toBe('Bàn 1, sau 1 ván\n1. An: 5\n2. Bình: −2\n3. Chi: −3\n\nChi → An: 15000đ\nBình → An: 10000đ')
 })
 
 it('removes people and survives damaged storage', () => {
   expect(table(removePlayer(make([[1, 2, 3]]), 'Chi'))).toEqual(['1 Bình 2', '2 An 1'])
   const b = make([[1, 2, 3]], { target: 50, zeroSum: true })
   expect(sanitizeBoard(JSON.parse(JSON.stringify(b)))).toEqual(b)
-  for (const bad of [null, 1, 'x', [], {}, { players: 'x', rounds: 5 }, { players: [{ id: 1 }], rounds: [{ id: 'a' }], target: -1 }]) expect(sanitizeBoard(bad)).toEqual(emptyBoard())
+  for (const bad of [null, 1, 'x', [], {}, { players: 'x', rounds: 5 }, { players: [{ id: 1 }], rounds: [{ id: 'a' }], target: -1 }]) {
+    expect(sanitizeBoard(bad)).toEqual({ ...emptyBoard(), id: expect.any(String) })
+    expect(sanitizeStore(bad).boards).toHaveLength(1)
+  }
+})
+
+it('opens what the first version saved, with a colour for everyone', () => {
+  const old = { players: [{ id: 'a', name: 'An' }, { id: 'b', name: 'Bình' }], rounds: [{ id: 'r', scores: { a: 3, b: -3 } }], lowWins: false, zeroSum: true, target: 0, pointValue: 5000 }
+  const { boards, current } = sanitizeStore(old)
+  expect(boards).toHaveLength(1)
+  expect(current).toBe(boards[0].id)
+  expect(boards[0]).toMatchObject({ name: 'Bàn 1', step: 1, zeroSum: true, pointValue: 5000 })
+  expect(boards[0].players.map((p) => p.color)).toEqual([0, 1])
+  expect(totalOf(boards[0], 'a')).toBe(3)
+  const store = { boards, current }
+  expect(sanitizeStore(JSON.parse(JSON.stringify(store)))).toEqual(store)
+  expect(sanitizeStore({ boards, current: 'gone' }).current).toBe(boards[0].id)
+})
+
+it('joins quick presses into one entry', () => {
+  let b = make([])
+  for (const at of [1000, 1300, 1600]) b = press(b, 'An', 5, at)
+  expect(b.rounds).toHaveLength(1)
+  expect(totalOf(b, 'An')).toBe(15)
+  b = press(b, 'Bình', -5, 1700)
+  b = press(b, 'Bình', -5, 1700 + BURST_MS + 1)
+  expect(b.rounds.map((r) => r.scores)).toEqual([{ An: 15 }, { Bình: -5 }, { Bình: -5 }])
+  // plus then minus leaves nothing behind
+  b = press(b, 'Bình', 5, 1700 + BURST_MS + 2)
+  expect(b.rounds).toHaveLength(2)
+  // never grows into a round of the game or into a collection
+  const r = press(addEntry(make([]), { An: 1 }, 1000), 'An', 1, 1001)
+  expect(r.rounds).toHaveLength(2)
+})
+
+it('takes from everybody else, and keeps the sum at 0', () => {
+  const b = make([])
+  expect(collect(b, 'An', 5)).toEqual({ An: 10, Bình: -5, Chi: -5 })
+  expect(collect(b, 'An', -5)).toEqual({ An: -10, Bình: 5, Chi: 5 })
+  expect(sumOf(addEntry(b, collect(b, 'Chi', 7), 1))).toBe(0)
+})
+
+it('numbers rounds only, and never loses points when the list is full', () => {
+  let b = make([[1, -1, 0]])
+  b = press(b, 'An', 1, 10)
+  b = addEntry(b, { An: 2 }, 20)
+  expect(Array.from(roundNumbers(b).values())).toEqual([1, 2])
+  for (let i = 0; i < MAX_ROUNDS + 5; i++) b = addEntry(b, { An: 1 }, i, true)
+  expect(b.rounds).toHaveLength(MAX_ROUNDS)
+  expect(totalOf(b, 'An')).toBe(4 + MAX_ROUNDS + 5)
+  expect(totalOf(b, 'Bình')).toBe(-1)
+})
+
+it('gives everyone a different, readable colour', () => {
+  const b = addPlayers(emptyBoard(), Array.from({ length: 12 }, (_, i) => `P${i}`).join(','))
+  expect(new Set(b.players.map((p) => p.color)).size).toBe(12)
+  expect(addPlayers(removePlayer(b, b.players[3].id), 'X').players[11].color).toBe(3)
+  const lum = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl
+  }
+  for (const { bg, dark } of PLAYER_COLORS) expect(dark ? (lum(bg) + 0.05) / 0.05 : 1.05 / (lum(bg) + 0.05)).toBeGreaterThan(4.5)
 })

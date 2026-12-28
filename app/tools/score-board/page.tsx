@@ -1,141 +1,171 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { RoundSheet, SettingsSheet } from '@/components/score-board-sheets'
-import { FIELD, FOCUS, PRIMARY, Panel, QUIET, SECONDARY } from '@/components/tool-ui'
+import { ChevronDown, Dices, History, LayoutGrid, SlidersHorizontal, Table2, Timer, Undo2, UserPlus } from 'lucide-react'
+import { Counter } from '@/components/score-board/counter'
+import { Dice } from '@/components/score-board/dice'
+import { Rounds } from '@/components/score-board/rounds'
+import { RoundSheet } from '@/components/score-board/round-sheet'
+import { BoardSettings } from '@/components/score-board/settings'
+import { AddPlayersSheet, AmountSheet, BoardsSheet, HistorySheet, PlayerSheet } from '@/components/score-board/sheets'
+import { TurnTimer } from '@/components/score-board/turn-timer'
+import { FIELD, FOCUS, PRIMARY, Panel, SECONDARY } from '@/components/tool-ui'
 import { ToolShell } from '@/components/tool-shell'
-import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
-import { MAX_ROUNDS, MIN_PLAYERS, SCORES_KEY, addPlayers, boardText, emptyBoard, newId, payments, sanitizeBoard, signed, standings, winners, type ScoreBoard } from '@/lib/score-board'
-import { formatMoney } from '@/lib/split-bill'
+import { MAX_PLAYERS, MIN_PLAYERS, SCORES_KEY, addEntry, addPlayers, emptyStore, press, removePlayer, roundNumbers, sanitizeStore, sumOf, totalOf, winners, type ScoreBoard, type ScoreStore } from '@/lib/score-board'
 import { useWakeLock } from '@/lib/use-wake-lock'
 
-const plain = (n: number) => (n < 0 ? `−${-n}` : String(n))
-const tone = (n: number) => (n > 0 ? 'text-emerald-400 [[data-theme=light]_&]:text-emerald-700' : n < 0 ? 'text-red-400 [[data-theme=light]_&]:text-red-700' : 'text-fg/60')
+type Tab = 'counter' | 'rounds' | 'dice' | 'timer' | 'settings'
+type Open = { kind: 'boards' | 'history' | 'add' } | { kind: 'round' | 'amount' | 'player'; id: string }
+
+const TABS: { id: Tab; label: string; Icon: typeof Timer }[] = [
+  { id: 'counter', label: 'Bộ đếm', Icon: LayoutGrid },
+  { id: 'rounds', label: 'Bảng ván', Icon: Table2 },
+  { id: 'dice', label: 'Xúc xắc', Icon: Dices },
+  { id: 'timer', label: 'Hẹn giờ', Icon: Timer },
+  { id: 'settings', label: 'Cài đặt', Icon: SlidersHorizontal },
+]
+const ICON = `flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-fg/80 transition-colors hover:bg-overlay/[0.06] hover:text-fg disabled:opacity-35 ${FOCUS}`
+
+function Start({ board, onChange }: { board: ScoreBoard; onChange: (b: ScoreBoard) => void }) {
+  const [names, setNames] = useState('')
+  return (
+    <Panel title="Ai đang chơi?">
+      <form onSubmit={(e) => { e.preventDefault(); if (names.trim()) { onChange(addPlayers(board, names)); setNames('') } }} className="flex gap-2">
+        <input
+          value={names}
+          onChange={(e) => setNames(e.target.value)}
+          onPaste={(e) => {
+            const text = e.clipboardData.getData('text')
+            if (!text.trim().includes('\n')) return
+            e.preventDefault()
+            onChange(addPlayers(board, text))
+          }}
+          placeholder="An, Bình, Chi, Dũng"
+          aria-label="Tên người chơi, cách nhau bằng dấu phẩy"
+          className={FIELD}
+        />
+        <button type="submit" disabled={!names.trim()} className={PRIMARY}>Thêm</button>
+      </form>
+      {board.players.length > 0
+        ? <p className="mt-3 text-sm text-fg/80">Đã có {board.players.map((p) => p.name).join(', ')}. Thêm ít nhất một người nữa.</p>
+        : (
+          <div className="mt-4">
+            <p className="mb-2 text-xs text-fg/70">Hoặc chơi ngay, đặt tên sau</p>
+            <div className="grid grid-cols-5 gap-2">
+              {[2, 3, 4, 5, 6].map((n) => <button key={n} type="button" aria-label={`${n} người`} onClick={() => onChange(addPlayers(board, Array.from({ length: n }, (_, i) => `Người ${i + 1}`).join(',')))} className={`!px-0 font-mono ${SECONDARY}`}>{n}</button>)}
+            </div>
+          </div>
+        )}
+    </Panel>
+  )
+}
 
 export default function ScoreBoardPage() {
-  const [board, setBoard] = useState<ScoreBoard | null>(null)
-  const [names, setNames] = useState('')
-  /** Round being written: its id, 'new', or null when the sheet is closed. */
-  const [editing, setEditing] = useState<string | null>(null)
-  const [settings, setSettings] = useState(false)
-  const { copied, copy } = useCopyToClipboard()
+  const [store, setStore] = useState<ScoreStore | null>(null)
+  const [tab, setTab] = useState<Tab>('counter')
+  const [open, setOpen] = useState<Open | null>(null)
+  const [timerLabel, setTimerLabel] = useState<string | null>(null)
 
   useEffect(() => {
-    try { setBoard(sanitizeBoard(JSON.parse(localStorage.getItem(SCORES_KEY) ?? 'null'))) } catch { setBoard(emptyBoard()) }
+    try { setStore(sanitizeStore(JSON.parse(localStorage.getItem(SCORES_KEY) ?? 'null'))) } catch { setStore(emptyStore()) }
   }, [])
   useEffect(() => {
-    if (board) try { localStorage.setItem(SCORES_KEY, JSON.stringify(board)) } catch { /* storage full or blocked */ }
-  }, [board])
+    if (store) try { localStorage.setItem(SCORES_KEY, JSON.stringify(store)) } catch { /* storage full or blocked */ }
+  }, [store])
 
+  const board = store?.boards.find((b) => b.id === store.current) ?? store?.boards[0]
   const playing = !!board && board.players.length >= MIN_PLAYERS
   useWakeLock(playing && board.rounds.length > 0)
 
-  if (!board) return <ToolShell name="Ghi Điểm" icon="🏆" description="Tính điểm các ván bài"><div className="h-64 rounded-2xl border border-border bg-surface motion-safe:animate-pulse" aria-label="Đang tải" /></ToolShell>
+  if (!store || !board) return <ToolShell name="Ghi Điểm" icon="🏆" fullBleed><div className="m-4 h-64 rounded-2xl border border-border bg-surface motion-safe:animate-pulse" aria-label="Đang tải" /></ToolShell>
 
-  const add = () => { if (names.trim()) { setBoard(addPlayers(board, names)); setNames('') } }
-  const rows = standings(board)
+  const update = (change: (b: ScoreBoard) => ScoreBoard) => setStore((s) => s && { ...s, boards: s.boards.map((b) => (b.id === board.id ? change(b) : b)) })
+  const close = () => setOpen(null)
+  const player = open && 'id' in open ? board.players.find((p) => p.id === open.id) : undefined
+  const round = open?.kind === 'round' ? board.rounds.find((r) => r.id === open.id) ?? null : null
+  const numbers = roundNumbers(board)
+  const sum = sumOf(board)
   const won = winners(board)
-  const pay = board.pointValue > 0 && board.rounds.length > 0 ? payments(board) : undefined
-  const nameOf = (id: string) => board.players.find((p) => p.id === id)?.name ?? '?'
-  const round = board.rounds.find((r) => r.id === editing) ?? null
-
-  function save(scores: Record<string, number>) {
-    setBoard((b) => b && { ...b, rounds: editing === 'new' ? [...b.rounds, { id: newId(), scores }] : b.rounds.map((r) => (r.id === editing ? { ...r, scores } : r)) })
-    setEditing(null)
-  }
+  const reset = (id: string) => { const total = totalOf(board, id); if (total) { const now = Date.now(); update((b) => addEntry(b, { [id]: -total }, now, true)) } }
 
   return (
-    <ToolShell name="Ghi Điểm" icon="🏆" description="Tính điểm các ván bài, quy ra tiền">
-      <div className="mx-auto max-w-2xl space-y-4">
-        {!playing ? (
-          <Panel title="Ai đang chơi?">
-            <form onSubmit={(e) => { e.preventDefault(); add() }} className="flex gap-2">
-              <input
-                value={names}
-                onChange={(e) => setNames(e.target.value)}
-                onPaste={(e) => {
-                  const text = e.clipboardData.getData('text')
-                  if (!text.trim().includes('\n')) return
-                  e.preventDefault()
-                  setBoard(addPlayers(board, text))
-                }}
-                placeholder="An, Bình, Chi, Dũng"
-                aria-label="Tên người chơi, cách nhau bằng dấu phẩy"
-                className={FIELD}
-              />
-              <button type="submit" disabled={!names.trim()} className={PRIMARY}>Thêm</button>
-            </form>
-            {board.players.length > 0 && <p className="mt-3 text-sm text-fg/80">Đã có {board.players.map((p) => p.name).join(', ')}. Thêm ít nhất một người nữa.</p>}
-          </Panel>
-        ) : (
-          <>
-            {won.length > 0 && (
-              <p role="status" className="rounded-2xl border border-accent/50 bg-accent/15 px-4 py-3 text-center font-display text-lg font-semibold text-fg">🏆 {won.map((p) => p.name).join(', ')} thắng!</p>
-            )}
-            <Panel title={board.rounds.length ? `Sau ${board.rounds.length} ván` : 'Sẵn sàng'} aside={<button type="button" onClick={() => setSettings(true)} className={`-mr-2 ${QUIET}`}>Tùy chỉnh</button>}>
-              <ol className="divide-y divide-border">
-                {rows.map((r) => (
-                  <li key={r.player.id} className="flex items-center gap-3 py-2.5">
-                    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-mono text-sm ${r.rank === 1 && board.rounds.length ? 'bg-accent font-semibold text-white' : 'border border-border text-fg/70'}`}>{board.rounds.length ? r.rank : '·'}</span>
-                    <span className="min-w-0 flex-1 truncate text-base font-medium text-fg">{r.player.name}</span>
-                    {r.last !== null && <span className={`font-mono text-xs ${tone(board.lowWins ? -r.last : r.last)}`}>{signed(r.last)}</span>}
-                    <span className="min-w-[3.5rem] text-right font-mono text-2xl font-semibold tabular-nums text-fg">{plain(r.total)}</span>
-                  </li>
-                ))}
-              </ol>
-              <button type="button" onClick={() => setEditing('new')} disabled={board.rounds.length >= MAX_ROUNDS} className={`mt-3 w-full ${PRIMARY}`}>Ghi ván {board.rounds.length + 1}</button>
-            </Panel>
+    <ToolShell name="Ghi Điểm" icon="🏆" description="Bộ đếm, bảng ván, xúc xắc, hẹn giờ" fullBleed>
+      <div className="flex h-full flex-col">
+        <div className="flex shrink-0 items-center gap-0.5 px-2 py-1.5">
+          <button type="button" onClick={() => setOpen({ kind: 'boards' })} aria-label={`${board.name}, đổi bàn`} className={`flex min-h-[44px] min-w-0 flex-1 items-center gap-1 rounded-xl px-2 text-left text-base font-medium text-fg hover:bg-overlay/[0.06] ${FOCUS}`}>
+            <span className="truncate">{board.name}</span><ChevronDown size={18} className="shrink-0 text-fg/60" aria-hidden="true" />
+          </button>
+          {playing && (
+            <>
+              <p className={`shrink-0 rounded-lg px-2.5 text-center ${board.zeroSum && sum !== 0 ? 'bg-amber-500/20' : ''}`}>
+                <span className="block font-mono text-base font-semibold leading-5 tabular-nums text-fg">{sum < 0 ? `−${-sum}` : sum}</span>
+                <span className="block text-xs leading-4 text-fg/70">Tổng</span>
+              </p>
+              <button type="button" onClick={() => setOpen({ kind: 'add' })} disabled={board.players.length >= MAX_PLAYERS} aria-label="Thêm người" className={ICON}><UserPlus size={20} aria-hidden="true" /></button>
+              <button type="button" onClick={() => update((b) => ({ ...b, rounds: b.rounds.slice(0, -1) }))} disabled={board.rounds.length === 0} aria-label="Hoàn tác" className={ICON}><Undo2 size={20} aria-hidden="true" /></button>
+              <button type="button" onClick={() => setOpen({ kind: 'history' })} aria-label="Lịch sử" className={ICON}><History size={20} aria-hidden="true" /></button>
+            </>
+          )}
+        </div>
+        {won.length > 0 && <p role="status" className="mx-1.5 mb-1.5 shrink-0 rounded-xl border border-accent/50 bg-accent/15 px-4 py-2 text-center text-base font-semibold text-fg">🏆 {won.map((p) => p.name).join(', ')} thắng!</p>}
 
-            {pay !== undefined && (
-              <Panel title="Thanh toán">
-                {pay === null ? <p className="text-sm text-fg/70">Tổng điểm chưa bằng 0 nên chưa quy ra tiền được. Bật “Tổng mỗi ván bằng 0” trong Tùy chỉnh.</p>
-                  : pay.length === 0 ? <p className="text-sm text-fg/70">Đang hòa, không ai nợ ai.</p>
-                    : (
-                      <ul className="divide-y divide-border">
-                        {pay.map((t) => (
-                          <li key={`${t.from}-${t.to}`} className="flex items-baseline justify-between gap-3 py-2 text-sm text-fg">
-                            <span className="min-w-0 break-words">{nameOf(t.from)} → {nameOf(t.to)}</span>
-                            <span className="shrink-0 font-mono font-semibold">{formatMoney(t.amount)}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-              </Panel>
-            )}
+        <div className={`min-h-0 flex-1 ${tab === 'counter' && playing ? '' : 'overflow-y-auto overscroll-contain'}`}>
+          {tab === 'counter' && playing && (
+            <Counter
+              board={board}
+              onPress={(id, delta) => { const now = Date.now(); navigator.vibrate?.(8); update((b) => press(b, id, delta, now)) }}
+              onAmount={(id) => setOpen({ kind: 'amount', id })}
+              onReset={reset}
+              onEdit={(id) => setOpen({ kind: 'player', id })}
+            />
+          )}
+          <div className={`mx-auto max-w-2xl px-4 py-3 ${tab === 'dice' || tab === 'timer' ? 'h-full' : ''} ${tab === 'counter' && playing ? 'hidden' : ''}`}>
+            {!playing && (tab === 'counter' || tab === 'rounds') && <Start board={board} onChange={(b) => update(() => b)} />}
+            {tab === 'rounds' && playing && <Rounds board={board} onWrite={(id) => setOpen({ kind: 'round', id })} onHistory={() => setOpen({ kind: 'history' })} />}
+            {tab === 'dice' && <Dice players={board.players} />}
+            {/* Stays mounted: the countdown goes on while another tab is open. */}
+            <div className={tab === 'timer' ? 'h-full' : 'hidden'}><TurnTimer players={board.players} onTick={setTimerLabel} /></div>
+            {tab === 'settings' && <BoardSettings key={board.id} board={board} onChange={(b) => update(() => b)} />}
+          </div>
+        </div>
 
-            {board.rounds.length > 0 && (
-              <Panel title="Từng ván" aside={<span className="text-xs text-fg/60">Bấm để sửa</span>}>
-                <div className="-mx-4 overflow-x-auto px-4 sm:-mx-5 sm:px-5" tabIndex={0} role="region" aria-label="Điểm từng ván">
-                  <table className="w-full border-collapse font-mono text-sm">
-                    <thead>
-                      <tr className="text-xs text-fg/70">
-                        <th scope="col" className="sticky left-0 bg-surface py-2 pr-3 text-left font-normal">Ván</th>
-                        {board.players.map((p) => <th key={p.id} scope="col" className="max-w-[6rem] truncate px-2 py-2 text-right font-sans font-medium">{p.name}</th>)}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {board.rounds.map((r, i) => (
-                        <tr key={r.id} onClick={() => setEditing(r.id)} className="cursor-pointer border-t border-border hover:bg-overlay/[0.04]">
-                          <th scope="row" className="sticky left-0 bg-surface pr-3 text-left font-normal">
-                            <button type="button" aria-label={`Sửa ván ${i + 1}`} className={`min-h-[44px] min-w-[32px] rounded text-left text-fg/70 underline decoration-fg/30 underline-offset-4 ${FOCUS}`}>{i + 1}</button>
-                          </th>
-                          {board.players.map((p) => <td key={p.id} className={`px-2 text-right tabular-nums ${r.scores[p.id] === undefined ? 'text-fg/60' : tone(board.lowWins ? -r.scores[p.id] : r.scores[p.id])}`}>{r.scores[p.id] === undefined ? '·' : signed(r.scores[p.id])}</td>)}
-                        </tr>
-                      )).reverse()}
-                    </tbody>
-                  </table>
-                </div>
-              </Panel>
-            )}
-
-            <div className="flex flex-wrap gap-2">
-              {board.rounds.length > 0 && <button type="button" onClick={() => void copy(boardText(board, formatMoney))} className={SECONDARY}>{copied ? 'Đã copy' : 'Copy kết quả'}</button>}
-              {board.rounds.length > 0 && <button type="button" onClick={() => { if (window.confirm('Xóa hết điểm và chơi lại từ đầu với những người này?')) setBoard({ ...board, rounds: [] }) }} className={SECONDARY}>Chơi lại từ 0</button>}
-            </div>
-          </>
-        )}
+        <nav aria-label="Ghi Điểm" className="shrink-0 px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1">
+          <ul className="mx-auto grid max-w-2xl grid-cols-5">
+            {TABS.map(({ id, label, Icon }) => (
+              <li key={id}>
+                <button type="button" onClick={() => setTab(id)} aria-current={tab === id ? 'page' : undefined} className={`flex w-full flex-col items-center gap-0.5 rounded-xl py-1 text-[11px] font-medium transition-colors ${FOCUS} ${tab === id ? 'text-accent-soft' : 'text-fg/65 hover:text-fg'}`}>
+                  <span className={`flex h-7 w-14 items-center justify-center rounded-full transition-colors ${tab === id ? 'bg-accent/20' : ''}`}><Icon size={20} aria-hidden="true" /></span>
+                  {id === 'timer' && timerLabel && tab !== 'timer' ? <span className="font-mono text-fg">{timerLabel}</span> : label}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </nav>
       </div>
-      {editing && <RoundSheet key={editing} board={board} round={round} number={round ? board.rounds.indexOf(round) + 1 : board.rounds.length + 1} onSave={save} onDelete={() => { setBoard({ ...board, rounds: board.rounds.filter((r) => r.id !== editing) }); setEditing(null) }} onClose={() => setEditing(null)} />}
-      {settings && <SettingsSheet board={board} onChange={setBoard} onClose={() => setSettings(false)} />}
+
+      {open?.kind === 'boards' && <BoardsSheet store={store} onChange={setStore} onClose={close} />}
+      {open?.kind === 'history' && <HistorySheet board={board} onRemove={(id) => update((b) => ({ ...b, rounds: b.rounds.filter((r) => r.id !== id) }))} onClose={close} />}
+      {open?.kind === 'add' && <AddPlayersSheet board={board} onAdd={(names) => { update((b) => addPlayers(b, names)); close() }} onClose={close} />}
+      {open?.kind === 'amount' && player && <AmountSheet board={board} player={player} onSave={(scores, tap) => { const now = Date.now(); update((b) => addEntry(b, scores, now, tap)); close() }} onClose={close} />}
+      {open?.kind === 'player' && player && (
+        <PlayerSheet
+          player={player}
+          onSave={(p) => { update((b) => ({ ...b, players: b.players.map((x) => (x.id === p.id ? p : x)) })); close() }}
+          onReset={() => { reset(player.id); close() }}
+          onRemove={() => { if (!totalOf(board, player.id) || window.confirm(`Bỏ ${player.name} và toàn bộ điểm của người này?`)) { update((b) => removePlayer(b, player.id)); close() } }}
+          onClose={close}
+        />
+      )}
+      {open?.kind === 'round' && (
+        <RoundSheet
+          key={open.id}
+          board={board}
+          round={round}
+          number={round ? numbers.get(round.id) ?? 0 : numbers.size + 1}
+          onSave={(scores) => { const now = Date.now(); update((b) => (round ? { ...b, rounds: b.rounds.map((r) => (r.id === round.id ? { ...r, scores } : r)) } : addEntry(b, scores, now))); close() }}
+          onDelete={() => { update((b) => ({ ...b, rounds: b.rounds.filter((r) => r.id !== open.id) })); close() }}
+          onClose={close}
+        />
+      )}
     </ToolShell>
   )
 }

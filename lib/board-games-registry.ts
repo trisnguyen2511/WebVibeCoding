@@ -33,7 +33,7 @@ export const boardGames: BoardGame[] = [
     name: 'Ghi Điểm',
     slug: 'score-board',
     icon: '🏆',
-    description: 'Bảng điểm cho Tiến Lên, Phỏm, UNO… xếp hạng từng ván và quy ra tiền ai trả ai',
+    description: 'Bộ đếm điểm toàn màn hình, bảng ván, quy ra tiền ai trả ai, xúc xắc và hẹn giờ lượt chơi',
     href: '/tools/score-board',
   },
 ]

@@ -30,6 +30,18 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.47.0',
+    date: '2026-12-28',
+    title: 'Bộ đếm điểm toàn màn hình',
+    changes: [
+      n('Ghi Điểm có Bộ đếm: mỗi người một ô màu số to, bấm trái trừ, bấm phải cộng, giữ để chạy nhanh'),
+      n('Bấm vào số để cộng, trừ, ăn mỗi người hoặc chung mỗi người một lần'),
+      n('Nhiều bàn chơi, hoàn tác, lịch sử có giờ, đổi tên và màu từng người'),
+      n('Xúc xắc 1 đến 6 viên, bốc thăm người đi trước, hẹn giờ theo lượt'),
+      i('Bảng điểm đang chơi từ bản trước được giữ nguyên'),
+    ],
+  },
+  {
     version: '1.46.1',
     date: '2026-12-28',
     title: 'Timeline sync an toàn hơn',

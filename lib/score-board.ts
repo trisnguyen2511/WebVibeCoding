@@ -1,9 +1,18 @@
 import { settle, type Transfer } from './split-bill'
 
-/** Points of a table game, round by round. Totals are always worked out from the rounds, never stored. */
-export interface ScorePlayer { id: string; name: string }
-export interface Round { id: string; scores: Record<string, number> }
+/** Points of a table game. Every change is an entry, so totals are worked out, never stored, and anything can be undone. */
+export interface ScorePlayer { id: string; name: string; /** Index in PLAYER_COLORS. */ color: number }
+export interface Round {
+  id: string
+  scores: Record<string, number>
+  /** When it was written; 0 for rounds saved before times were kept. */
+  at: number
+  /** Points added by hand on the counter, not a round of the game. */
+  tap?: boolean
+}
 export interface ScoreBoard {
+  id: string
+  name: string
   players: ScorePlayer[]
   rounds: Round[]
   lowWins: boolean
@@ -13,22 +22,45 @@ export interface ScoreBoard {
   target: number
   /** Money for one point; 0 when it is only for fun. */
   pointValue: number
+  /** Points for one press of + or − on the counter. */
+  step: number
 }
+export interface ScoreStore { boards: ScoreBoard[]; current: string }
 
 export const SCORES_KEY = 'wv-score-board'
 export const MIN_PLAYERS = 2
 export const MAX_PLAYERS = 12
-export const MAX_ROUNDS = 300
+export const MAX_ROUNDS = 1000
+export const MAX_BOARDS = 30
+export const MAX_STEP = 1000
+/** Presses this close together are one entry in the history. */
+export const BURST_MS = 2500
 export const MAX_SCORE = 99_999
 const NAME_MAX = 24
 
-export const emptyBoard = (): ScoreBoard => ({ players: [], rounds: [], lowWins: false, zeroSum: false, target: 0, pointValue: 0 })
+/** The Lucky Wheel's colours, with the text that reads best on each. */
+export const PLAYER_COLORS: { bg: string; dark: boolean }[] = [
+  { bg: '#DB2777', dark: false }, { bg: '#4F46E5', dark: false }, { bg: '#0891B2', dark: true }, { bg: '#D97706', dark: true },
+  { bg: '#059669', dark: true }, { bg: '#DC2626', dark: false }, { bg: '#2563EB', dark: false }, { bg: '#EA580C', dark: true },
+  { bg: '#9333EA', dark: false }, { bg: '#0D9488', dark: true }, { bg: '#16A34A', dark: true }, { bg: '#7C3AED', dark: false },
+]
+
 export const newId = () => Math.random().toString(36).slice(2, 10)
+export const emptyBoard = (name = 'Bàn 1'): ScoreBoard => ({ id: newId(), name, players: [], rounds: [], lowWins: false, zeroSum: false, target: 0, pointValue: 0, step: 1 })
+export function emptyStore(): ScoreStore {
+  const board = emptyBoard()
+  return { boards: [board], current: board.id }
+}
 
 /** "An, Bình" or one name per line, numbered or not → new players, up to the limit. */
 export function addPlayers(board: ScoreBoard, text: string): ScoreBoard {
   const names = text.split(/[,;\n]/).map((n) => n.replace(/^\s*(\d+[.)]|[-*•])\s*/, '').trim().slice(0, NAME_MAX)).filter(Boolean)
-  return { ...board, players: [...board.players, ...names.map((name) => ({ id: newId(), name }))].slice(0, MAX_PLAYERS) }
+  const players = board.players.slice()
+  for (const name of names.slice(0, MAX_PLAYERS - players.length)) {
+    const free = PLAYER_COLORS.findIndex((_, i) => !players.some((p) => p.color === i))
+    players.push({ id: newId(), name, color: Math.max(0, free) })
+  }
+  return { ...board, players }
 }
 
 export const removePlayer = (board: ScoreBoard, id: string): ScoreBoard => ({
@@ -36,6 +68,40 @@ export const removePlayer = (board: ScoreBoard, id: string): ScoreBoard => ({
   players: board.players.filter((p) => p.id !== id),
   rounds: board.rounds.map((r) => ({ ...r, scores: Object.fromEntries(Object.entries(r.scores).filter(([k]) => k !== id)) })),
 })
+
+/** Adds an entry. When the list is full the two oldest become one, so totals never change. */
+export function addEntry(board: ScoreBoard, scores: Record<string, number>, at: number, tap = false): ScoreBoard {
+  let rounds = [...board.rounds, { id: newId(), scores, at, ...(tap ? { tap: true } : {}) }]
+  if (rounds.length > MAX_ROUNDS) {
+    const [a, b, ...rest] = rounds
+    const merged = { ...a.scores }
+    for (const [id, v] of Object.entries(b.scores)) merged[id] = (merged[id] ?? 0) + v
+    rounds = [{ ...b, scores: merged }, ...rest]
+  }
+  return { ...board, rounds }
+}
+
+/** One press on the counter; quick presses for the same player grow into one entry, and vanish when they cancel out. */
+export function press(board: ScoreBoard, id: string, delta: number, at: number): ScoreBoard {
+  const last = board.rounds[board.rounds.length - 1]
+  if (!last?.tap || last.scores[id] === undefined || Object.keys(last.scores).length !== 1 || at - last.at > BURST_MS) return addEntry(board, { [id]: delta }, at, true)
+  const sum = last.scores[id] + delta
+  return { ...board, rounds: [...board.rounds.slice(0, -1), ...(sum ? [{ ...last, scores: { [id]: sum }, at }] : [])] }
+}
+
+/** The player takes `amount` from everybody else, or pays it to everybody else when negative. */
+export const collect = (board: ScoreBoard, id: string, amount: number): Record<string, number> =>
+  Object.fromEntries(board.players.map((p) => [p.id, p.id === id ? amount * (board.players.length - 1) : -amount || 0]))
+
+export const totalOf = (board: ScoreBoard, id: string) => board.rounds.reduce((sum, r) => sum + (r.scores[id] ?? 0), 0)
+export const sumOf = (board: ScoreBoard) => board.players.reduce((sum, p) => sum + totalOf(board, p.id), 0)
+
+/** Rounds of the game are numbered; points added by hand are not. */
+export function roundNumbers(board: ScoreBoard): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const r of board.rounds) if (!r.tap) out.set(r.id, out.size + 1)
+  return out
+}
 
 export interface Standing { player: ScorePlayer; total: number; last: number | null; rank: number }
 
@@ -92,7 +158,8 @@ export const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0'
 
 export function boardText(board: ScoreBoard, money: (n: number) => string): string {
   const name = (id: string) => board.players.find((p) => p.id === id)?.name ?? '?'
-  const lines = [`Điểm sau ${board.rounds.length} ván`, ...standings(board).map((r) => `${r.rank}. ${r.player.name}: ${r.total < 0 ? `−${-r.total}` : r.total}`)]
+  const rounds = roundNumbers(board).size
+  const lines = [`${board.name}${rounds ? `, sau ${rounds} ván` : ''}`, ...standings(board).map((r) => `${r.rank}. ${r.player.name}: ${r.total < 0 ? `−${-r.total}` : r.total}`)]
   const pay = board.pointValue > 0 ? payments(board) : null
   if (pay?.length) lines.push('', ...pay.map((t) => `${name(t.from)} → ${name(t.to)}: ${money(t.amount)}`))
   return lines.join('\n')
@@ -102,10 +169,13 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object
 const whole = (v: unknown, max: number) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : 0)
 
 /** Rebuilds a saved board; anything damaged is left out. */
-export function sanitizeBoard(raw: unknown): ScoreBoard {
-  if (!isObj(raw)) return emptyBoard()
+export function sanitizeBoard(raw: unknown, fallbackName = 'Bàn 1'): ScoreBoard {
+  const blank = emptyBoard(fallbackName)
+  if (!isObj(raw)) return blank
   const players = (Array.isArray(raw.players) ? raw.players : []).flatMap((p: unknown) =>
-    (isObj(p) && typeof p.id === 'string' && typeof p.name === 'string' && p.name.trim() ? [{ id: p.id, name: p.name.slice(0, NAME_MAX) }] : [])).slice(0, MAX_PLAYERS)
+    (isObj(p) && typeof p.id === 'string' && typeof p.name === 'string' && p.name.trim() ? [{ id: p.id, name: p.name.slice(0, NAME_MAX), color: whole(p.color, PLAYER_COLORS.length - 1) }] : [])).slice(0, MAX_PLAYERS)
+  // Boards saved before players had colours
+  if (new Set(players.map((p) => p.color)).size === 1) players.forEach((p, i) => { p.color = i })
   const rounds = (Array.isArray(raw.rounds) ? raw.rounds : []).flatMap((r: unknown) => {
     if (!isObj(r) || typeof r.id !== 'string' || !isObj(r.scores)) return []
     const from = r.scores
@@ -114,7 +184,20 @@ export function sanitizeBoard(raw: unknown): ScoreBoard {
       const v = from[id]
       if (typeof v === 'number' && Number.isInteger(v) && Math.abs(v) <= MAX_SCORE * MAX_PLAYERS) scores[id] = v
     }
-    return [{ id: r.id, scores }]
+    return [{ id: r.id, scores, at: whole(r.at, 8.64e15), ...(r.tap === true ? { tap: true } : {}) }]
   }).slice(0, MAX_ROUNDS)
-  return { players, rounds, lowWins: raw.lowWins === true, zeroSum: raw.zeroSum === true, target: whole(raw.target, MAX_SCORE), pointValue: whole(raw.pointValue, 100_000_000) }
+  return {
+    id: typeof raw.id === 'string' && raw.id ? raw.id : blank.id,
+    name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, NAME_MAX) : fallbackName,
+    step: whole(raw.step, MAX_STEP) || 1,
+    players, rounds, lowWins: raw.lowWins === true, zeroSum: raw.zeroSum === true, target: whole(raw.target, MAX_SCORE), pointValue: whole(raw.pointValue, 100_000_000),
+  }
+}
+
+/** Reads what was saved: a list of boards, or the single board of the first version. */
+export function sanitizeStore(raw: unknown): ScoreStore {
+  if (!isObj(raw)) return emptyStore()
+  const boards = (Array.isArray(raw.boards) ? raw.boards : [raw]).slice(0, MAX_BOARDS).map((b: unknown, i: number) => sanitizeBoard(b, `Bàn ${i + 1}`))
+  if (boards.length === 0) return emptyStore()
+  return { boards, current: boards.find((b) => b.id === raw.current)?.id ?? boards[0].id }
 }
