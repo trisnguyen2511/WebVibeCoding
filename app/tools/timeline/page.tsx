@@ -1,10 +1,11 @@
 'use client'
 
 import { useState, useEffect } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Plus, Pencil, Trash2, Upload, Calendar, Layers, Clock, ChevronRight } from 'lucide-react'
 import { ToolShell } from '@/components/tool-shell'
-import { getProjects, saveProject, deleteProject, importData } from '@/lib/timeline-storage'
+import { getProjects, saveProject, deleteProject, importData, localToday } from '@/lib/timeline-storage'
 import type { Project } from '@/lib/timeline-types'
 import { ProjectForm } from './components/ProjectForm'
 
@@ -117,7 +118,7 @@ export default function TimelinePage() {
         ) : (
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {projects.map(p => {
-              const today = new Date().toISOString().slice(0, 10)
+              const today = localToday()
               const activeSprint = p.sprints.find(s => s.startDate <= today && s.endDate >= today)
               return (
                 <div
@@ -127,9 +128,9 @@ export default function TimelinePage() {
                 >
                   {/* Project name */}
                   <div className="flex items-start justify-between mb-3">
-                    <div className="flex-1 min-w-0 pr-8">
+                    <div className="flex-1 min-w-0 pr-8 [@media(hover:none)]:pr-12">
                       <h3 className="font-display font-semibold text-fg group-hover:text-accent-soft transition-colors truncate">
-                        {p.name}
+                        <Link href={`/tools/timeline/${p.id}`} onClick={e => e.stopPropagation()} className="focus-visible:underline focus-visible:outline-none">{p.name}</Link>
                       </h3>
                       {p.description && (
                         <p className="text-muted text-sm mt-0.5 line-clamp-1">{p.description}</p>
@@ -167,18 +168,20 @@ export default function TimelinePage() {
                   )}
 
                   {/* Hover actions */}
-                  <div className="absolute top-3 right-3 flex gap-0.5 opacity-0 group-hover:opacity-100 transition-opacity duration-150">
+                  <div className="absolute top-3 right-3 flex gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 transition-opacity duration-150">
                     <button
                       onClick={e => handleEdit(p, e)}
-                      className="rounded-lg p-1.5 text-muted hover:text-fg hover:bg-border/60 transition-colors"
+                      className="rounded-lg bg-surface p-1.5 [@media(hover:none)]:p-2.5 text-muted hover:text-fg hover:bg-border/60 transition-colors"
                       title="Edit project"
+                      aria-label={`Edit ${p.name}`}
                     >
                       <Pencil size={13} />
                     </button>
                     <button
                       onClick={e => handleDelete(p.id, e)}
-                      className="rounded-lg p-1.5 text-muted hover:text-red-400 hover:bg-red-500/10 transition-colors"
+                      className="rounded-lg bg-surface p-1.5 [@media(hover:none)]:p-2.5 text-muted hover:text-red-400 hover:bg-red-500/10 transition-colors"
                       title="Delete project"
+                      aria-label={`Delete ${p.name}`}
                     >
                       <Trash2 size={13} />
                     </button>

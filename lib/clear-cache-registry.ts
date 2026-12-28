@@ -17,7 +17,7 @@ export const CLEARABLE_CACHES: CacheEntry[] = [
   { slug: 'split-bill', label: 'Chia Tiền — các buổi đã lưu', keys: ['wv-split-bill'] },
   { slug: 'lunar-calendar', label: 'Lịch Âm — các ngày cần nhớ', keys: ['wv-lunar-reminders'] },
   { slug: 'lucky-wheel', label: 'Lucky Wheel — danh sách & lịch sử quay', keys: ['wv-lucky-wheel'] },
-  { slug: 'pomodoro', label: 'Pomodoro — danh sách việc cần làm', keys: ['wv-pomodoro-tasks'] },
+  { slug: 'pomodoro', label: 'Pomodoro — việc cần làm, đồng hồ & cài đặt', keys: ['wv-pomodoro-tasks', 'wv-pomodoro-state'] },
   {
     slug: 'private-chat',
     label: 'Private Chat — phiên đăng nhập & tin nhắn đã cache',

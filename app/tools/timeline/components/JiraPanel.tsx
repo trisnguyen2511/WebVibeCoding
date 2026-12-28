@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { X, Plug, RefreshCw, Upload, CheckCircle, AlertCircle, Loader2, RotateCcw, Copy, Terminal, Download, MonitorDot, ChevronDown, Clock } from 'lucide-react'
 import type { Project, Task, JiraConfig, JiraSyncLog, JiraUploadLog } from '@/lib/timeline-types'
-import { generateId, PROXY_PORT_KEY, PROXY_TOKEN_KEY } from '@/lib/timeline-storage'
+import { generateId, localToday, PROXY_PORT_KEY, PROXY_TOKEN_KEY } from '@/lib/timeline-storage'
 
 const FIELD_MAP_KEY = 'timeline:jira-field-map'
 
@@ -673,7 +673,7 @@ export function JiraPanel({ project, tasks, onUpdateConfig, onSyncTasks, onSyncT
       if (removedManual > 0) logs.push({ action: 'skip', jiraKey: '—', title: `${removedManual} manual task(s) cleared`, reason: 'clear-all' })
     }
     // Auto-select sprint(s) that contain today
-    const today = new Date().toISOString().slice(0, 10)
+    const today = localToday()
     const todaySprints = project.sprints.filter(s => s.startDate <= today && s.endDate >= today).map(s => s.id)
     if (todaySprints.length > 0) setSelectedSprintIds(todaySprints)
     setPreviewExpanded(false)

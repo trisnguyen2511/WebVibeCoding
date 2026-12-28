@@ -78,7 +78,7 @@ export default function ProjectPage({ params }: PageProps) {
     if (p) {
       setProject(p)
       setTasks(getTasks(projectId))
-      const today = new Date().toISOString().slice(0, 10)
+      const today = localToday()
       const cur = p.sprints.find(s => s.startDate <= today && s.endDate >= today)
       if (cur) setSelectedSprintId(cur.id)
       return
@@ -94,7 +94,7 @@ export default function ProjectPage({ params }: PageProps) {
         if (!loaded) throw new Error('import failed')
         setProject(loaded)
         setTasks(getTasks(projectId))
-        const today = new Date().toISOString().slice(0, 10)
+        const today = localToday()
         const cur = loaded.sprints.find(s => s.startDate <= today && s.endDate >= today)
         if (cur) setSelectedSprintId(cur.id)
       })
@@ -190,7 +190,7 @@ export default function ProjectPage({ params }: PageProps) {
     const url  = URL.createObjectURL(blob)
     const a    = document.createElement('a')
     a.href     = url
-    a.download = `timeline-${project.name}-${new Date().toISOString().slice(0, 10)}.json`
+    a.download = `timeline-${project.name}-${localToday()}.json`
     a.click()
     URL.revokeObjectURL(url)
     setShowExportModal(false)
@@ -262,7 +262,7 @@ export default function ProjectPage({ params }: PageProps) {
   const { start: timelineStart, end: timelineEnd } = getTimelineRange(filteredTasks, project.sprints)
 
   // Status bar stats
-  const today         = new Date().toISOString().slice(0, 10)
+  const today         = localToday()
   const todayHours    = tasks.reduce((s, t) =>
     s + t.timeEntries.filter(e => e.date === today).reduce((h, e) => h + e.hours, 0), 0)
   const inProgress    = tasks.filter(t => t.status === 'in-progress').length

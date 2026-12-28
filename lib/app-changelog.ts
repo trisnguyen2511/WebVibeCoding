@@ -30,6 +30,18 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.31.0',
+    date: '2026-12-28',
+    title: 'Pomodoro chạy tiếp khi đóng trang',
+    changes: [
+      n('Pomodoro: rời trang hay tải lại, đồng hồ vẫn chạy; nhớ thời lượng và số phiên trong ngày'),
+      n('Pomodoro: tuỳ chọn tự chạy phiên kế tiếp'),
+      f('Pomodoro: có chuông báo hết giờ trên iPhone; gõ số phút không còn bị nhảy số'),
+      f('Timeline: trước 7 giờ sáng không còn bị tính là hôm qua'),
+      f('Timeline, Task Queue: nút sửa và xoá đã hiện trên điện thoại'),
+    ],
+  },
+  {
     version: '1.30.1',
     date: '2026-12-28',
     title: 'Sửa trang offline và Xì Dách',

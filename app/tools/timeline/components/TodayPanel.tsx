@@ -3,9 +3,8 @@
 import { useState } from 'react'
 import { X, Clock, Sun } from 'lucide-react'
 import type { Task, TimeEntry } from '@/lib/timeline-types'
+import { localToday } from '@/lib/timeline-storage'
 import { TimeEntryModal } from './TimeEntryModal'
-
-const TODAY = new Date().toISOString().slice(0, 10)
 
 function formatDate(d: string) {
   return new Date(d + 'T00:00:00').toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' })
@@ -34,16 +33,17 @@ interface Props {
 
 export function TodayPanel({ tasks, onUpdateEntry, onDeleteEntry, onClose }: Props) {
   const [logModal, setLogModal] = useState<{ task: Task; entry?: TimeEntry } | null>(null)
+  const today = localToday()
 
   // Tasks active today: have time entries today OR actual dates cover today
   const todayTasks = tasks.filter(t => {
-    const hasEntry = t.timeEntries.some(e => e.date === TODAY)
-    const coversToday = t.actualStartDate && t.actualStartDate <= TODAY && (!t.actualEndDate || t.actualEndDate >= TODAY)
+    const hasEntry = t.timeEntries.some(e => e.date === today)
+    const coversToday = t.actualStartDate && t.actualStartDate <= today && (!t.actualEndDate || t.actualEndDate >= today)
     return hasEntry || coversToday
   })
 
   const totalHours = todayTasks.reduce((sum, t) => {
-    return sum + t.timeEntries.filter(e => e.date === TODAY).reduce((s, e) => s + e.hours, 0)
+    return sum + t.timeEntries.filter(e => e.date === today).reduce((s, e) => s + e.hours, 0)
   }, 0)
 
   return (
@@ -58,7 +58,7 @@ export function TodayPanel({ tasks, onUpdateEntry, onDeleteEntry, onClose }: Pro
             </div>
             <div>
               <h2 className="font-display text-base font-semibold text-fg">Today</h2>
-              <p className="text-[11px] text-muted">{formatDate(TODAY)}</p>
+              <p className="text-[11px] text-muted">{formatDate(today)}</p>
             </div>
           </div>
           <div className="flex items-center gap-3">
@@ -84,8 +84,8 @@ export function TodayPanel({ tasks, onUpdateEntry, onDeleteEntry, onClose }: Pro
             </div>
           ) : (
             todayTasks.map(task => {
-              const todayEntry = task.timeEntries.find(e => e.date === TODAY)
-              const todayHours = task.timeEntries.filter(e => e.date === TODAY).reduce((s, e) => s + e.hours, 0)
+              const todayEntry = task.timeEntries.find(e => e.date === today)
+              const todayHours = task.timeEntries.filter(e => e.date === today).reduce((s, e) => s + e.hours, 0)
               const totalLogged = task.timeEntries.reduce((s, e) => s + e.hours, 0)
               return (
                 <div key={task.id} className="rounded-xl border border-border bg-background p-4 space-y-3 hover:border-border/80 transition-colors">
@@ -149,7 +149,7 @@ export function TodayPanel({ tasks, onUpdateEntry, onDeleteEntry, onClose }: Pro
       {logModal && (
         <TimeEntryModal
           task={logModal.task}
-          date={TODAY}
+          date={today}
           existingEntry={logModal.entry}
           onSave={onUpdateEntry}
           onDelete={onDeleteEntry}

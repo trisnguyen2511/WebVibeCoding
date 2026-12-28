@@ -4,6 +4,12 @@ export function generateId(): string {
   return Math.random().toString(36).slice(2) + Date.now().toString(36)
 }
 
+/** Today as YYYY-MM-DD on the user's clock (toISOString would give yesterday until 7am in Vietnam). */
+export function localToday(): string {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 const PROJECTS_KEY = 'timeline:projects'
 const TASKS_KEY = 'timeline:tasks'
 

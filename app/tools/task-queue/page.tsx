@@ -165,23 +165,24 @@ export default function TaskQueuePickerPage() {
               <div className="text-center py-4 text-muted text-sm">Không tìm thấy cụm phù hợp.</div>
             )}
             {filteredClusters.map(c => (
-              <button
-                key={c.id}
-                onClick={() => router.push(`/tools/task-queue/${c.id}`)}
-                className="w-full bg-surface border border-border rounded-xl p-3.5 flex items-center gap-3 hover:border-accent/40 transition-all active:scale-[0.99] text-left group"
-              >
-                <div className="w-9 h-9 rounded-lg bg-accent/15 flex items-center justify-center text-lg flex-shrink-0">🗂</div>
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm font-medium text-fg truncate">{c.name}</div>
-                  <div className="text-[11px] text-muted font-mono">{c.id} · {fmtRelative(c.lastAccessed)}</div>
-                </div>
-                <span
-                  className="text-muted hover:text-red-400 text-xs px-1.5 py-0.5 rounded opacity-0 group-hover:opacity-100 transition-all flex-shrink-0"
+              <div key={c.id} className="flex items-stretch overflow-hidden rounded-xl border border-border bg-surface transition-all hover:border-accent/40">
+                <button
+                  onClick={() => router.push(`/tools/task-queue/${c.id}`)}
+                  className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pl-3.5 text-left"
+                >
+                  <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-accent/15 text-lg" aria-hidden>🗂</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-fg">{c.name}</span>
+                    <span className="block font-mono text-[11px] text-muted">{c.id} · {fmtRelative(c.lastAccessed)}</span>
+                  </span>
+                </button>
+                <button
                   onClick={e => removeCluster(c.id, e)}
+                  aria-label={`Xóa ${c.name} khỏi danh sách trên máy này`}
                   title="Xóa khỏi danh sách"
-                >✕</span>
-                <span className="text-muted text-sm flex-shrink-0">→</span>
-              </button>
+                  className="w-12 flex-shrink-0 text-xs text-muted transition-colors hover:text-red-400"
+                >✕</button>
+              </div>
             ))}
           </div>
         )}

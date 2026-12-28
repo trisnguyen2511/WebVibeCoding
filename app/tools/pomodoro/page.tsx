@@ -1,25 +1,28 @@
 'use client'
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
+import {
+  MAX_MINUTES, POMODORO_MODES, finish, freshState, pause, restore, restoreTasks, secondsLeft as remaining, sessionsUntilLong, setMinutes, start,
+  switchTo, type PomodoroMode, type PomodoroState, type PomodoroTask,
+} from '@/lib/pomodoro'
 
 const LS_KEY = 'wv-pomodoro-tasks'
+const LS_STATE = 'wv-pomodoro-state'
 
-type Mode = 'focus' | 'short' | 'long'
-interface Task { id: string; text: string; done: boolean }
+const MODE_LABELS: Record<PomodoroMode, string> = { focus: 'Focus', short: 'Short Break', long: 'Long Break' }
 
-const MODE_LABELS: Record<Mode, string> = { focus: 'Focus', short: 'Short Break', long: 'Long Break' }
-const DEFAULT_DURATIONS: Record<Mode, number> = { focus: 25, short: 5, long: 15 }
-
-function beep() {
+function beep(ctx: AudioContext | null) {
+  if (!ctx) return
   try {
-    const ctx = new AudioContext()
-    const osc = ctx.createOscillator()
-    const gain = ctx.createGain()
-    osc.connect(gain); gain.connect(ctx.destination)
-    osc.frequency.value = 880
-    gain.gain.setValueAtTime(0.3, ctx.currentTime)
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.8)
-    osc.start(ctx.currentTime); osc.stop(ctx.currentTime + 0.8)
+    [0, 0.35, 0.7].forEach((at) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.connect(gain); gain.connect(ctx.destination)
+      osc.frequency.value = 880
+      gain.gain.setValueAtTime(0.3, ctx.currentTime + at)
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + at + 0.3)
+      osc.start(ctx.currentTime + at); osc.stop(ctx.currentTime + at + 0.3)
+    })
   } catch { /* AudioContext not available */ }
 }
 
@@ -29,67 +32,82 @@ function notify(body: string) {
   } catch { /* Android Chrome only allows notifications from a service worker — the beep still plays */ }
 }
 
+function read(key: string): unknown {
+  try { return JSON.parse(localStorage.getItem(key) ?? 'null') } catch { return null }
+}
+function write(key: string, value: unknown) {
+  try { localStorage.setItem(key, JSON.stringify(value)) } catch { /* storage full or blocked */ }
+}
+
 export default function PomodoroPage() {
-  const [mode, setMode] = useState<Mode>('focus')
-  const [durations, setDurations] = useState(DEFAULT_DURATIONS)
-  const [secondsLeft, setSecondsLeft] = useState(DEFAULT_DURATIONS.focus * 60)
-  const [running, setRunning] = useState(false)
-  const [sessions, setSessions] = useState(0)
-  const [tasks, setTasks] = useState<Task[]>([])
+  const [timer, setTimer] = useState<PomodoroState>(() => freshState(0))
+  const [secondsLeft, setSecondsLeft] = useState(timer.secondsLeft)
+  const [tasks, setTasks] = useState<PomodoroTask[]>([])
+  const [ready, setReady] = useState(false)
+  const [missed, setMissed] = useState<PomodoroMode | null>(null)
   const [newTask, setNewTask] = useState('')
   const [showSettings, setShowSettings] = useState(false)
-  const secondsRef = useRef(secondsLeft)
-  useEffect(() => { secondsRef.current = secondsLeft }, [secondsLeft])
+  const audio = useRef<AudioContext | null>(null)
 
-  // Load tasks
-  useEffect(() => {
-    try { setTasks(JSON.parse(localStorage.getItem(LS_KEY) ?? '[]')) } catch { /* ignore */ }
+  const { mode, durations, sessions } = timer
+  const running = timer.endsAt !== null
+
+  const apply = useCallback((next: PomodoroState) => {
+    setTimer(next)
+    setSecondsLeft(remaining(next, Date.now()))
   }, [])
 
+  // A running session keeps going when the page is closed: it is saved as the time it ends.
   useEffect(() => {
-    localStorage.setItem(LS_KEY, JSON.stringify(tasks))
-  }, [tasks])
+    const now = Date.now()
+    const saved = restore(read(LS_STATE), now)
+    if (saved.endsAt !== null && saved.endsAt <= now) {
+      setMissed(saved.mode)
+      apply(finish({ ...saved, autoStart: false }, now))
+      setTimer((t) => ({ ...t, autoStart: saved.autoStart }))
+    } else apply(saved)
+    setTasks(restoreTasks(read(LS_KEY)))
+    setReady(true)
+  }, [apply])
 
-  const resetTimer = useCallback((m: Mode, d = durations) => {
-    setRunning(false)
-    setSecondsLeft(d[m] * 60)
-  }, [durations])
-
-  const switchMode = (m: Mode) => { setMode(m); resetTimer(m) }
+  useEffect(() => { if (ready) write(LS_KEY, tasks) }, [ready, tasks])
+  useEffect(() => { if (ready) write(LS_STATE, timer) }, [ready, timer])
 
   // Counts against the clock, not in ticks: browsers slow timers down in
   // background tabs and stop them while a phone is locked.
   useEffect(() => {
-    if (!running) return
-    const endsAt = Date.now() + secondsRef.current * 1000
-    const tick = () => setSecondsLeft(Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)))
+    if (timer.endsAt === null) return
+    const tick = () => {
+      const now = Date.now()
+      const left = remaining(timer, now)
+      if (left > 0) { setSecondsLeft(left); return }
+      // Time's up: tell the user and line up the next session.
+      beep(audio.current)
+      notify(`${MODE_LABELS[timer.mode]} session ended.`)
+      apply(finish(timer, now))
+    }
     const id = setInterval(tick, 250)
     document.addEventListener('visibilitychange', tick)
     return () => {
       clearInterval(id)
       document.removeEventListener('visibilitychange', tick)
     }
-  }, [running])
+  }, [timer, apply])
 
-  // Time's up: tell the user and line up the next session (they press Start).
-  useEffect(() => {
-    if (!running || secondsLeft > 0) return
-    beep()
-    notify(`${MODE_LABELS[mode]} session ended.`)
-    let next: Mode = 'focus'
-    if (mode === 'focus') {
-      next = (sessions + 1) % 4 === 0 ? 'long' : 'short'
-      setSessions(sessions + 1)
-    }
-    setMode(next)
-    resetTimer(next)
-  }, [running, secondsLeft, mode, sessions, resetTimer])
-
-  const start = () => {
+  const toggle = () => {
+    setMissed(null)
+    if (running) { apply(pause(timer, Date.now())); return }
     // Safari on iPhone has no Notification outside installed apps — the timer must still start.
     if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission()
-    setRunning(true)
+    // Phones only allow sound from a context opened by a tap.
+    try {
+      audio.current ??= new AudioContext()
+      void audio.current.resume()
+    } catch { /* no Web Audio */ }
+    apply(start(timer, Date.now()))
   }
+
+  const switchMode = (m: PomodoroMode) => { setMissed(null); apply(switchTo(timer, m)) }
 
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0')
   const ss = String(secondsLeft % 60).padStart(2, '0')
@@ -111,16 +129,16 @@ export default function PomodoroPage() {
     setNewTask('')
   }
 
-  const longBreakNext = sessions > 0 && sessions % 4 === 3
+  const untilLong = sessionsUntilLong(sessions)
 
   return (
     <ToolShell name="Pomodoro" icon="🍅" description="Focus timer with task list and break reminders">
       <div className="mx-auto max-w-md space-y-6">
         {/* Mode tabs */}
         <div className="flex gap-1 rounded-xl border border-border bg-surface p-1">
-          {(Object.keys(MODE_LABELS) as Mode[]).map((m) => (
-            <button key={m} onClick={() => switchMode(m)}
-              className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${mode === m ? 'bg-accent/20 text-accent-soft' : 'text-fg/60 hover:text-fg'}`}>
+          {POMODORO_MODES.map((m) => (
+            <button key={m} onClick={() => switchMode(m)} aria-pressed={mode === m}
+              className={`min-h-[40px] flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${mode === m ? 'bg-accent/20 text-accent-soft' : 'text-fg/60 hover:text-fg'}`}>
               {MODE_LABELS[m]}
             </button>
           ))}
@@ -128,6 +146,7 @@ export default function PomodoroPage() {
 
         {/* Timer */}
         <div className="rounded-2xl border border-border bg-surface p-8 text-center space-y-4">
+          {missed && <p role="status" className="text-sm text-accent-soft">{MODE_LABELS[missed]} session ended while this page was closed.</p>}
           <p role="timer" className="font-mono text-6xl font-bold tabular-nums tracking-wider text-fg sm:text-7xl">{mm}:{ss}</p>
           {/* Progress bar */}
           <div className="h-1.5 rounded-full bg-border overflow-hidden">
@@ -135,17 +154,17 @@ export default function PomodoroPage() {
               style={{ width: `${progress}%` }} />
           </div>
           <div className="flex justify-center gap-3">
-            <button onClick={() => { if (running) setRunning(false); else start() }}
+            <button onClick={toggle}
               className="rounded-xl bg-accent px-8 py-3 font-bold text-white transition-colors hover:bg-accent/80">
               {running ? '⏸ Pause' : '▶ Start'}
             </button>
-            <button onClick={() => resetTimer(mode)} aria-label="Reset timer"
+            <button onClick={() => switchMode(mode)} aria-label="Reset timer"
               className="rounded-xl border border-border bg-background px-4 py-3 text-fg/60 hover:text-fg transition-colors">
               ↺
             </button>
           </div>
           <p className="text-xs text-fg/60">
-            Session #{sessions + 1} · {longBreakNext ? '🎉 Long break next!' : `${4 - (sessions % 4)} until long break`}
+            {sessions} focus session{sessions === 1 ? '' : 's'} today · {untilLong === 1 ? 'long break after the next one' : `${untilLong} until long break`}
           </p>
         </div>
 
@@ -156,20 +175,16 @@ export default function PomodoroPage() {
           {showSettings ? '▲ Hide' : '▼'} Settings
         </button>
         {showSettings && (
-          <div className="rounded-xl border border-border bg-surface p-4 grid grid-cols-3 gap-4">
-            {(Object.keys(DEFAULT_DURATIONS) as Mode[]).map((m) => (
-              <div key={m}>
-                <label htmlFor={`pomo-${m}`} className="text-xs text-fg/60">{MODE_LABELS[m]} (min)</label>
-                <input id={`pomo-${m}`} type="number" min={1} max={120} value={durations[m]}
-                  onChange={(e) => {
-                    const val = Math.max(1, Number(e.target.value))
-                    const next = { ...durations, [m]: val }
-                    setDurations(next)
-                    if (m === mode) resetTimer(m, next)
-                  }}
-                  className="mt-1 w-full rounded-lg border border-border bg-background px-3 py-1.5 font-mono text-sm text-fg outline-none focus:border-accent" />
-              </div>
-            ))}
+          <div className="rounded-xl border border-border bg-surface p-4">
+            <div className="grid grid-cols-3 gap-3">
+              {POMODORO_MODES.map((m) => (
+                <MinutesField key={m} label={`${MODE_LABELS[m]} (min)`} value={durations[m]} onChange={(v) => apply(setMinutes(timer, m, v))} />
+              ))}
+            </div>
+            <label className="mt-3 flex min-h-[44px] items-center gap-2.5 text-sm text-fg/80">
+              <input type="checkbox" checked={timer.autoStart} onChange={(e) => setTimer({ ...timer, autoStart: e.target.checked })} className="h-5 w-5 accent-accent" />
+              Start the next session automatically
+            </label>
           </div>
         )}
 
@@ -179,7 +194,7 @@ export default function PomodoroPage() {
           <form onSubmit={addTask} className="flex gap-2">
             <input value={newTask} onChange={(e) => setNewTask(e.target.value)}
               placeholder="Add a task..." aria-label="New task"
-              className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm text-fg outline-none placeholder-muted focus:border-accent" />
+              className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm text-fg outline-none placeholder:text-fg/45 focus:border-accent" />
             <button type="submit" aria-label="Add task"
               className="rounded-lg bg-accent px-4 py-2 text-sm font-bold text-white hover:bg-accent/80 transition-colors">+</button>
           </form>
@@ -192,7 +207,7 @@ export default function PomodoroPage() {
                   className={`relative h-5 w-5 rounded border flex items-center justify-center shrink-0 transition-colors after:absolute after:-inset-2 ${t.done ? 'border-accent bg-accent' : 'border-border bg-background hover:border-accent'}`}>
                   {t.done && <span className="text-[10px] text-white">✓</span>}
                 </button>
-                <span className={`flex-1 text-sm ${t.done ? 'line-through text-fg/60' : 'text-fg'}`}>{t.text}</span>
+                <span className={`min-w-0 flex-1 break-words text-sm ${t.done ? 'line-through text-fg/60' : 'text-fg'}`}>{t.text}</span>
                 <button onClick={() => setTasks((ts) => ts.filter((x) => x.id !== t.id))} aria-label={`Delete ${t.text}`}
                   className="h-8 w-8 shrink-0 text-xs text-fg/60 hover:text-red-400 transition-colors">✕</button>
               </div>
@@ -200,10 +215,36 @@ export default function PomodoroPage() {
           </div>
           {tasks.some((t) => t.done) && (
             <button onClick={() => setTasks((ts) => ts.filter((t) => !t.done))}
-              className="text-xs text-fg/60 hover:text-fg transition-colors">Clear completed</button>
+              className="min-h-[36px] text-xs text-fg/60 hover:text-fg transition-colors">Clear completed</button>
           )}
         </div>
       </div>
     </ToolShell>
+  )
+}
+
+/** Applies on leaving the field or Enter, so a number can be typed freely; the running session is only reset by a real change. */
+function MinutesField({ label, value, onChange }: { label: string; value: number; onChange: (v: number) => void }) {
+  const [draft, setDraft] = useState<string | null>(null)
+  const commit = () => {
+    const v = Number(draft)
+    if (draft !== null && draft !== '' && Number.isFinite(v) && v !== value) onChange(v)
+    setDraft(null)
+  }
+  return (
+    <label className="flex flex-col justify-between text-xs text-fg/70">
+      {label}
+      <input
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={MAX_MINUTES}
+        value={draft ?? value}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => { if (e.key === 'Enter') commit() }}
+        className="mt-1 min-h-[44px] w-full rounded-lg border border-border bg-background px-3 font-mono text-sm text-fg outline-none focus:border-accent"
+      />
+    </label>
   )
 }
