@@ -1,220 +1,179 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
+import { FOCUS, Panel, QUIET } from '@/components/tool-ui'
 import { ToolShell } from '@/components/tool-shell'
-import { calculate, formatResult } from '@/lib/calculator'
+import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import { evaluate, isCalculation, parsePaste, press, pretty, prettyExpr } from '@/lib/calculator'
 
-type Op = '+' | '-' | '*' | '/'
+const LS_KEY = 'wv-calc-history'
+const MAX_HISTORY = 30
 
-const OP_LABELS: Record<Op, string> = { '+': '+', '-': '−', '*': '×', '/': '÷' }
+interface Done { expr: string; text: string; carry: string }
+
+function isDone(x: unknown): x is Done {
+  return typeof x === 'object' && x !== null && ['expr', 'text', 'carry'].every((k) => typeof (x as Record<string, unknown>)[k] === 'string')
+}
+
+const KEYS: { key: string; label: string; name?: string; kind?: 'utility' | 'op' | 'eq' }[] = [
+  { key: 'C', label: 'C', name: 'Xoá hết', kind: 'utility' }, { key: '()', label: '( )', name: 'Ngoặc', kind: 'utility' }, { key: '%', label: '%', name: 'Phần trăm', kind: 'utility' }, { key: '/', label: '÷', name: 'Chia', kind: 'op' },
+  { key: '7', label: '7' }, { key: '8', label: '8' }, { key: '9', label: '9' }, { key: '*', label: '×', name: 'Nhân', kind: 'op' },
+  { key: '4', label: '4' }, { key: '5', label: '5' }, { key: '6', label: '6' }, { key: '-', label: '−', name: 'Trừ', kind: 'op' },
+  { key: '1', label: '1' }, { key: '2', label: '2' }, { key: '3', label: '3' }, { key: '+', label: '+', name: 'Cộng', kind: 'op' },
+  { key: '0', label: '0' }, { key: '000', label: '000' }, { key: '.', label: '.', name: 'Dấu thập phân' }, { key: '=', label: '=', name: 'Bằng', kind: 'eq' },
+]
+
+const KEY_STYLE = {
+  utility: 'border border-overlay/[0.06] bg-overlay/[0.08] text-fg/70 hover:bg-overlay/[0.14]',
+  op: 'border border-accent/[0.12] bg-accent/[0.10] text-accent-soft hover:bg-accent/[0.22]',
+  eq: 'bg-accent text-white hover:bg-accent/85',
+  digit: 'border border-overlay/[0.05] bg-overlay/[0.06] text-fg hover:bg-overlay/[0.13]',
+}
 
 export default function CalculatorPage() {
-  const [display, setDisplay] = useState('0')
-  const [prevValue, setPrevValue] = useState<number | null>(null)
-  const [op, setOp] = useState<Op | null>(null)
-  const [shouldReset, setShouldReset] = useState(false)
-
-  const appendDigit = (d: string) => {
-    if (shouldReset) {
-      setDisplay(d === '.' ? '0.' : d)
-      setShouldReset(false)
-    } else {
-      if (d === '.' && display.includes('.')) return
-      setDisplay(display === '0' && d !== '.' ? d : display + d)
-    }
-  }
-
-  const setOperator = (nextOp: Op) => {
-    if (display === 'Error') { clear(); return }
-    const current = parseFloat(display)
-    if (prevValue !== null && op && !shouldReset) {
-      const result = calculate(prevValue, current, op)
-      setDisplay(result === null ? 'Error' : formatResult(result))
-      setPrevValue(result)
-    } else {
-      setPrevValue(current)
-    }
-    setOp(nextOp)
-    setShouldReset(true)
-  }
-
-  const equals = () => {
-    if (prevValue === null || op === null || display === 'Error') return
-    const result = calculate(prevValue, parseFloat(display), op)
-    setDisplay(result === null ? 'Error' : formatResult(result))
-    setPrevValue(null)
-    setOp(null)
-    setShouldReset(true)
-  }
-
-  const clear = () => {
-    setDisplay('0')
-    setPrevValue(null)
-    setOp(null)
-    setShouldReset(false)
-  }
-
-  const toggleSign = () => {
-    if (display === '0' || display === 'Error') return
-    setDisplay(display.startsWith('-') ? display.slice(1) : '-' + display)
-  }
-
-  const percentage = () => {
-    const val = parseFloat(display)
-    if (isNaN(val)) return
-    setDisplay(formatResult(val / 100))
-  }
-
-  const backspace = () => {
-    if (shouldReset || display === 'Error') { setDisplay('0'); setShouldReset(false); return }
-    const next = display.slice(0, -1)
-    setDisplay(next === '' || next === '-' ? '0' : next)
-  }
-
-  // Physical keyboard. Returns true when the key belongs to the calculator.
-  const pressKey = (key: string): boolean => {
-    if (/^[0-9]$/.test(key)) appendDigit(key)
-    else if (key === '.' || key === ',') appendDigit('.')
-    else if (key === '+' || key === '-' || key === '*' || key === '/') setOperator(key)
-    else if (key === 'Enter' || key === '=') equals()
-    else if (key === 'Backspace') backspace()
-    else if (key === 'Escape' || key === 'Delete') clear()
-    else if (key === '%') percentage()
-    else return false
-    return true
-  }
-  const pressKeyRef = useRef(pressKey)
-  useEffect(() => { pressKeyRef.current = pressKey })
+  const [expr, setExpr] = useState('')
+  /** Set right after "=", until the next key. */
+  const [done, setDone] = useState<Done | null>(null)
+  const [history, setHistory] = useState<Done[]>([])
+  const [note, setNote] = useState('')
+  const { copied, copy } = useCopyToClipboard()
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return
-      const tag = (e.target as HTMLElement).tagName
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return // e.g. the search palette
-      if (e.key === 'Enter' && (tag === 'BUTTON' || tag === 'A')) return // let the focused control act
-      if (pressKeyRef.current(e.key)) {
-        e.preventDefault()
-        // "/" means divide here, not "open search".
-        e.stopPropagation()
-      }
-    }
-    window.addEventListener('keydown', onKey, true)
-    return () => window.removeEventListener('keydown', onKey, true)
+    try {
+      const saved: unknown = JSON.parse(localStorage.getItem(LS_KEY) ?? '[]')
+      if (Array.isArray(saved)) setHistory(saved.filter(isDone).slice(0, MAX_HISTORY))
+    } catch { /* nothing saved, or storage blocked */ }
   }, [])
 
-  const numSize =
-    display.length > 12 ? 'text-3xl' :
-    display.length > 8  ? 'text-4xl' :
-    'text-5xl'
-
-  const isError = display === 'Error'
-
-  return (
-    <ToolShell name="Calculator" icon="🔢">
-      <div className="mx-auto max-w-[22rem]">
-
-        {/* ── Display ─────────────────────────────────────────── */}
-        <div className="relative mb-4 overflow-hidden rounded-3xl border border-overlay/[0.07] bg-overlay/[0.03] px-6 py-5 backdrop-blur-2xl">
-          {/* ambient glow */}
-          <div className="pointer-events-none absolute -top-10 left-1/2 h-28 w-56 -translate-x-1/2 rounded-full bg-accent/25 blur-3xl" />
-
-          {/* expression */}
-          <p className="mb-2 min-h-[1rem] text-right font-mono text-sm text-fg/60">
-            {prevValue !== null && op ? `${formatResult(prevValue)} ${OP_LABELS[op]}` : ' '}
-          </p>
-
-          {/* main number */}
-          <p
-            role="status"
-            title={display}
-            className={`text-right font-mono font-light leading-none tracking-tighter transition-all duration-150 truncate ${numSize} ${
-              isError ? 'text-red-400' : 'text-fg'
-            }`}
-          >
-            {display}
-          </p>
-        </div>
-
-        {/* ── Buttons ─────────────────────────────────────────── */}
-        <div className="grid grid-cols-4 gap-3">
-
-          {/* row 1 — utility */}
-          <Btn label="C"   onClick={clear}                             kind="utility" />
-          <Btn label="+/-" onClick={toggleSign}                        kind="utility" />
-          <Btn label="%"   onClick={percentage}                        kind="utility" />
-          <Btn label="÷"   onClick={() => setOperator('/')}            kind="op" active={op === '/'} />
-
-          {/* row 2 */}
-          <Btn label="7" onClick={() => appendDigit('7')} />
-          <Btn label="8" onClick={() => appendDigit('8')} />
-          <Btn label="9" onClick={() => appendDigit('9')} />
-          <Btn label="×" onClick={() => setOperator('*')} kind="op" active={op === '*'} />
-
-          {/* row 3 */}
-          <Btn label="4" onClick={() => appendDigit('4')} />
-          <Btn label="5" onClick={() => appendDigit('5')} />
-          <Btn label="6" onClick={() => appendDigit('6')} />
-          <Btn label="−" onClick={() => setOperator('-')} kind="op" active={op === '-'} />
-
-          {/* row 4 */}
-          <Btn label="1" onClick={() => appendDigit('1')} />
-          <Btn label="2" onClick={() => appendDigit('2')} />
-          <Btn label="3" onClick={() => appendDigit('3')} />
-          <Btn label="+" onClick={() => setOperator('+')} kind="op" active={op === '+'} />
-
-          {/* row 5 */}
-          <Btn label="0" onClick={() => appendDigit('0')} wide />
-          <Btn label="." onClick={() => appendDigit('.')} />
-          <Btn label="=" onClick={equals} kind="eq" />
-
-        </div>
-        <p className="mt-4 hidden text-center text-xs text-fg/60 [@media(hover:hover)]:block">
-          Gõ được bằng bàn phím: <span className="font-mono">Enter</span> tính, <span className="font-mono">⌫</span> xoá số, <span className="font-mono">Esc</span> làm lại
-        </p>
-      </div>
-    </ToolShell>
-  )
-}
-
-// ── CalcBtn ─────────────────────────────────────────────────────────────────
-
-interface BtnProps {
-  label: string
-  onClick: () => void
-  kind?: 'utility' | 'op' | 'eq'
-  active?: boolean
-  wide?: boolean
-}
-
-function Btn({ label, onClick, kind, active, wide }: BtnProps) {
-  const base =
-    'flex h-16 cursor-pointer select-none items-center justify-center rounded-2xl ' +
-    'font-mono text-xl font-medium transition-all duration-150 active:scale-[0.93] ' +
-    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 '
-
-  const kindClass = {
-    utility:
-      'bg-overlay/[0.08] text-fg/70 hover:bg-overlay/[0.14] border border-overlay/[0.06]',
-    op: active
-      ? 'bg-accent/30 text-accent-soft border border-accent/50 shadow-[0_0_16px_rgba(124,58,237,0.35)]'
-      : 'bg-accent/[0.10] text-accent-soft hover:bg-accent/[0.22] border border-accent/[0.12]',
-    eq:
-      'bg-accent text-white hover:bg-accent/85 ' +
-      'shadow-[0_4px_24px_rgba(124,58,237,0.45)] hover:shadow-[0_6px_32px_rgba(124,58,237,0.60)]',
-    default:
-      'bg-overlay/[0.06] text-fg hover:bg-overlay/[0.13] border border-overlay/[0.05]',
+  function saveHistory(next: Done[]) {
+    setHistory(next)
+    try { localStorage.setItem(LS_KEY, JSON.stringify(next)) } catch { /* storage full or blocked */ }
   }
 
-  const wideClass = wide ? 'col-span-2 justify-start pl-7' : ''
+  const live = evaluate(expr)
+
+  function handle(key: string) {
+    setNote('')
+    if (key === 'C') { setExpr(''); setDone(null); return }
+    if (key === '=') {
+      if (done || !isCalculation(expr)) return
+      if (!live.ok) { setNote(live.error); return }
+      const entry = { expr, text: live.text, carry: live.carry }
+      setDone(entry)
+      if (history[0]?.expr !== expr) saveHistory([entry, ...history].slice(0, MAX_HISTORY))
+      return
+    }
+    if (done) {
+      setDone(null)
+      // ⌫ goes back to editing; an operator goes on from the result; anything else starts over.
+      if (key === '⌫') return
+      setExpr(press(/^[-+*/%]$/.test(key) ? done.carry : '', key))
+      return
+    }
+    setExpr(press(expr, key))
+  }
+
+  function insert(value: string, isExpression = false) {
+    setNote('')
+    setDone(null)
+    // After an operator the number joins the calculation, otherwise it starts a new one.
+    const base = !done && /[-+*/(]$/.test(expr) ? expr : ''
+    const wrap = base !== '' && (isExpression || (value.startsWith('-') && !base.endsWith('(')))
+    setExpr(wrap ? `${base}(${value})` : base + value)
+  }
+
+  function paste(text: string) {
+    const value = parsePaste(text)
+    if (value) insert(value, isCalculation(value))
+    else setNote('Nội dung vừa dán không phải số hay phép tính')
+  }
+
+  const actions = useRef({ handle, paste })
+  useEffect(() => { actions.current = { handle, paste } })
+
+  useEffect(() => {
+    const typing = (e: Event) => /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName) // e.g. the search palette
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey || typing(e)) return
+      const tag = (e.target as HTMLElement).tagName
+      if (e.key === 'Enter' && (tag === 'BUTTON' || tag === 'A')) return // let the focused control act
+      const key = /^[0-9.+\-*/%()=]$/.test(e.key) ? e.key : { ',': '.', x: '*', Enter: '=', Backspace: '⌫', Escape: 'C', Delete: 'C' }[e.key]
+      if (!key) return
+      actions.current.handle(key)
+      e.preventDefault()
+      e.stopPropagation() // "/" means divide here, not "open search"
+    }
+    const onPaste = (e: ClipboardEvent) => {
+      if (typing(e)) return
+      const text = e.clipboardData?.getData('text')
+      if (text) actions.current.paste(text)
+    }
+    window.addEventListener('keydown', onKey, true)
+    window.addEventListener('paste', onPaste)
+    return () => {
+      window.removeEventListener('keydown', onKey, true)
+      window.removeEventListener('paste', onPaste)
+    }
+  }, [])
+
+  const calculating = isCalculation(expr)
+  const main = done ? pretty(done.text) : prettyExpr(expr) || '0'
+  const small = done ? `${prettyExpr(done.expr)} =` : calculating && live.ok ? `= ${pretty(live.text)}` : ''
+  const result = done ? done.text : live.ok ? live.text : ''
+  const size = main.length > 34 ? 'text-lg leading-7' : main.length > 22 ? 'text-2xl leading-8' : main.length > 12 ? 'text-3xl leading-10' : 'text-5xl leading-[1.15]'
 
   return (
-    <button
-      onClick={onClick}
-      // Clicking must not take focus, or a following Enter would press this button again.
-      onMouseDown={(e) => e.preventDefault()}
-      aria-label={label}
-      className={`${base} ${kindClass[kind ?? 'default']} ${wideClass}`}
-    >
-      {label}
-    </button>
+    <ToolShell name="Calculator" icon="🔢" description="Có ngoặc, phần trăm và lịch sử">
+      <div className="mx-auto grid max-w-[22rem] items-start gap-5 md:max-w-3xl md:grid-cols-[22rem_minmax(0,1fr)]">
+        <div>
+          <div className="mb-4 rounded-2xl border border-border bg-surface px-5 pb-2 pt-4">
+            <p className="flex min-h-[4.5rem] items-end justify-end text-right font-mono font-light tracking-tight text-fg">
+              <span role={done ? 'status' : undefined} className={`min-w-0 break-words ${size}`}>{main}</span>
+            </p>
+            <p className="mt-1 min-h-[1.5rem] break-words text-right font-mono text-sm leading-6 text-fg/60">{small}</p>
+            <div className="mt-1 flex items-center justify-between gap-2">
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => copy(result)} disabled={!result} className={`-ml-3 disabled:opacity-40 ${QUIET}`}>{copied ? 'Đã copy' : 'Copy kết quả'}</button>
+              <p role="status" className="min-w-0 flex-1 text-right text-xs text-red-400 [[data-theme=light]_&]:text-red-700">{note}</p>
+              <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => handle('⌫')} disabled={!expr} aria-label="Xoá một ký tự" className={`-mr-3 min-w-[48px] text-lg disabled:opacity-40 ${QUIET}`}>⌫</button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-4 gap-2.5">
+            {KEYS.map((k) => (
+              <button
+                key={k.key}
+                type="button"
+                onClick={() => handle(k.key)}
+                // Clicking must not take focus, or a following Enter would press this button again.
+                onMouseDown={(e) => e.preventDefault()}
+                aria-label={k.name}
+                className={`flex h-[3.75rem] touch-manipulation select-none items-center justify-center rounded-2xl font-mono text-xl font-medium transition-[background-color,transform] duration-150 active:scale-95 motion-reduce:active:scale-100 ${FOCUS} ${KEY_STYLE[k.kind ?? 'digit']}`}
+              >
+                {k.label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-4 hidden text-center text-xs text-fg/60 [@media(hover:hover)]:block">
+            Gõ hoặc dán bằng bàn phím: <span className="font-mono">Enter</span> tính, <span className="font-mono">Esc</span> xoá hết
+          </p>
+        </div>
+
+        <Panel title="Lịch sử" aside={history.length > 0 && <button type="button" onClick={() => saveHistory([])} className={`-mr-3 ${QUIET}`}>Xoá lịch sử</button>}>
+          {history.length === 0 ? (
+            <p className="text-sm text-fg/60">Phép tính xong sẽ nằm ở đây, chạm để dùng lại kết quả.</p>
+          ) : (
+            <ul className="-mx-2 max-h-[26rem] overflow-y-auto">
+              {history.map((h, i) => (
+                <li key={`${history.length - i}-${h.expr}`}>
+                  <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => insert(h.carry)} className={`w-full rounded-lg px-2 py-2 text-right font-mono transition-colors hover:bg-overlay/[0.06] ${FOCUS}`}>
+                    <span className="block break-words text-xs text-fg/60">{prettyExpr(h.expr)} =</span>
+                    <span className="block break-words text-base text-fg">{pretty(h.text)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Panel>
+      </div>
+    </ToolShell>
   )
 }

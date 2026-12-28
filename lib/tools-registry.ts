@@ -15,9 +15,9 @@ export const tools: Tool[] = [
     name: 'Calculator',
     slug: 'calculator',
     icon: '🔢',
-    description: 'Quick calculations, full keyboard support',
+    description: 'Tính nhanh có ngoặc, phần trăm và lịch sử',
     category: 'utility',
-    keywords: 'máy tính cộng trừ nhân chia',
+    keywords: 'máy tính cộng trừ nhân chia phần trăm ngoặc lịch sử',
   },
   {
     name: 'Color Picker',

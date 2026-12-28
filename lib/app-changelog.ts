@@ -30,6 +30,18 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.38.0',
+    date: '2026-12-28',
+    title: 'Calculator làm lại',
+    changes: [
+      n('Thấy cả phép tính và kết quả ngay khi đang bấm, có ngoặc và phím 000'),
+      n('Lịch sử 30 phép tính gần nhất, chạm để dùng lại kết quả'),
+      n('Dán được số tiền hoặc cả phép tính, ví dụ (1.000.000 + 500.000) : 3'),
+      i('100 + 10% ra 110; số lớn có khoảng cách hàng nghìn và giữ đủ từng đồng'),
+      f('Nhân chia trước, cộng trừ sau: 2 + 3 × 4 giờ ra 14, trước đây ra 20'),
+    ],
+  },
+  {
     version: '1.37.0',
     date: '2026-12-28',
     title: 'Color Picker làm lại',
