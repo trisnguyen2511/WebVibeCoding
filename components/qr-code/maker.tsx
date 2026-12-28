@@ -1,7 +1,7 @@
 'use client'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react'
-import { Chip, FIELD, FOCUS, PRIMARY, QUIET, SECONDARY } from '@/components/tool-ui'
+import { Chip, FIELD, Field, FOCUS, PRIMARY, QUIET, SECONDARY } from '@/components/tool-ui'
 import { DENSE_BYTES, MAX_BYTES, byteLength, contactPayload, missingScheme, wifiPayload, type WifiSecurity } from '@/lib/qr-code'
 import { saveFile } from '@/lib/save-file'
 import { formatMoney, parseMoney } from '@/lib/split-bill'
@@ -12,16 +12,6 @@ const KINDS: [Kind, string][] = [['text', 'Link / chữ'], ['wifi', 'Wi-Fi'], ['
 
 /** Only the receiving account is remembered: it is the one thing people reuse, and it is not a secret. */
 const LS_KEY = 'wv-qr-account'
-
-function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
-  return (
-    <label className="block">
-      <span className="mb-1.5 block text-xs text-fg/70">{label}</span>
-      {children}
-      {hint && <span className="mt-1.5 block text-xs text-fg/60">{hint}</span>}
-    </label>
-  )
-}
 
 export function Maker() {
   const [kind, setKind] = useState<Kind>('text')

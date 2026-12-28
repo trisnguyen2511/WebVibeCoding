@@ -30,6 +30,15 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.35.0',
+    date: '2026-12-28',
+    title: 'Công cụ mới: Tính Lương',
+    changes: [
+      n('Đổi Gross ↔ Net theo biểu thuế 5 bậc, giảm trừ 15,5 triệu và lương tối thiểu vùng 2027'),
+      n('Xem thưởng Tết còn bao nhiêu sau thuế, và tổng chi phí công ty phải trả'),
+    ],
+  },
+  {
     version: '1.34.0',
     date: '2026-12-28',
     title: 'Công cụ mới: Mã QR',

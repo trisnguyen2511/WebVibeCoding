@@ -187,4 +187,12 @@ export const tools: Tool[] = [
     category: 'utility',
     keywords: 'qr code scan generator vietqr wifi vcard quét mã chuyển khoản ngân hàng',
   },
+  {
+    name: 'Tính Lương',
+    slug: 'salary',
+    icon: '💰',
+    description: 'Đổi lương Gross ↔ Net theo luật mới — bảo hiểm, thuế TNCN từng bậc, thưởng Tết còn bao nhiêu',
+    category: 'utility',
+    keywords: 'salary gross net thuế tncn thu nhập cá nhân bhxh bảo hiểm thưởng tết giảm trừ gia cảnh',
+  },
 ]

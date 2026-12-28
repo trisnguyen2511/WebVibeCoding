@@ -21,6 +21,17 @@ export function Panel({ title, aside, children }: { title: string; aside?: React
   )
 }
 
+/** Label, control and an optional line below it. */
+export function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+  return (
+    <label className="block">
+      <span className="mb-1.5 block text-xs text-fg/70">{label}</span>
+      {children}
+      {hint && <span className="mt-1.5 block text-xs text-fg/60">{hint}</span>}
+    </label>
+  )
+}
+
 /** Toggle pill for picking people. */
 export function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
   return (
@@ -34,6 +45,25 @@ export function Chip({ on, onClick, children }: { on: boolean; onClick: () => vo
     >
       {children}
     </button>
+  )
+}
+
+/** Two or more exclusive views, as one full-width switch. */
+export function Switch<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: readonly (readonly [T, string])[]; onChange: (v: T) => void }) {
+  return (
+    <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl border border-border bg-surface p-1" role="group" aria-label={label}>
+      {options.map(([id, text]) => (
+        <button
+          key={id}
+          type="button"
+          aria-pressed={value === id}
+          onClick={() => onChange(id)}
+          className={`min-h-[44px] rounded-lg px-2 text-sm font-medium transition-colors ${FOCUS} ${value === id ? 'bg-accent text-white' : 'text-fg/70 hover:text-fg'}`}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
   )
 }
 
