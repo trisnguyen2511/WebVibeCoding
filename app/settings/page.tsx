@@ -5,6 +5,7 @@ import { useTheme } from 'next-themes'
 import { Settings as SettingsIcon, Moon, Sun, Monitor, Trash2 } from 'lucide-react'
 import { CLEARABLE_CACHES, clearToolCache } from '@/lib/clear-cache-registry'
 import { APP_VERSION, RELEASES, formatReleaseDate } from '@/lib/app-changelog'
+import { BackupSection } from '@/components/backup-section'
 import { useBackNavigation } from '@/hooks/use-back-navigation'
 
 // App-wide settings — deliberately its own page (not a tool, doesn't use
@@ -88,6 +89,8 @@ export default function SettingsPage() {
             </button>
           </div>
         </section>
+
+        <BackupSection />
 
         <section className="rounded-2xl border border-border bg-surface p-5">
           <h2 className="font-display text-sm font-semibold text-fg">Xoá cache</h2>

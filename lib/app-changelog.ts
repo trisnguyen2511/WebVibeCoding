@@ -30,6 +30,15 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.33.0',
+    date: '2026-12-28',
+    title: 'Sao lưu & khôi phục',
+    changes: [
+      n('Cài đặt: lưu dữ liệu Lịch Âm, Chia Tiền, Timeline… thành một file để chuyển sang máy khác'),
+      n('Khôi phục từ file; mật khẩu và token không bao giờ nằm trong file'),
+    ],
+  },
+  {
     version: '1.32.0',
     date: '2026-12-28',
     title: 'Timeline dùng được trên điện thoại',

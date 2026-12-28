@@ -5,27 +5,11 @@ import { fromJd, toLunar, weekday } from '@/lib/lunar'
 import {
   ICS_YEARS, WEEKDAYS, MAX_REMINDERS, NAME_MAX, buildIcs, countdown, formatDayMonth, formatSolar, nextOccurrences, validDayMonth, type Reminder,
 } from '@/lib/lunar-events'
+import { saveFile } from '@/lib/save-file'
 
 const LEADS: [number, string][] = [[0, 'Đúng ngày'], [1, 'Trước 1 ngày'], [3, 'Trước 3 ngày'], [7, 'Trước 7 ngày']]
 
-/** Phones get the share sheet (which offers the calendar app); everything else downloads. */
-async function saveIcs(text: string) {
-  const file = new File([text], 'lich-am.ics', { type: 'text/calendar' })
-  if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-    try {
-      await navigator.share({ files: [file] })
-      return
-    } catch (e) {
-      if (e instanceof DOMException && e.name === 'AbortError') return
-    }
-  }
-  const url = URL.createObjectURL(file)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = file.name
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
-}
+const saveIcs = (text: string) => saveFile(new File([text], 'lich-am.ics', { type: 'text/calendar' }))
 
 interface Props {
   reminders: Reminder[]
