@@ -37,7 +37,7 @@ function Base64Tab() {
         ))}
       </div>
       <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={4}
-        placeholder={mode === 'encode' ? 'Enter text to encode...' : 'Enter Base64 to decode...'}
+        aria-label="Input" placeholder={mode === 'encode' ? 'Enter text to encode...' : 'Enter Base64 to decode...'}
         className="w-full resize-none rounded-xl border border-border bg-surface p-4 font-mono text-sm text-fg outline-none placeholder-muted focus:border-accent" />
       <button onClick={run}
         className="rounded-xl bg-accent px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent/80">
@@ -85,7 +85,7 @@ function UrlTab() {
         ))}
       </div>
       <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={4}
-        placeholder={mode === 'encode' ? 'Enter text to URL-encode...' : 'Enter encoded string to decode...'}
+        aria-label="Input" placeholder={mode === 'encode' ? 'Enter text to URL-encode...' : 'Enter encoded string to decode...'}
         className="w-full resize-none rounded-xl border border-border bg-surface p-4 font-mono text-sm text-fg outline-none placeholder-muted focus:border-accent" />
       <button onClick={run}
         className="rounded-xl bg-accent px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent/80">
@@ -133,7 +133,7 @@ function JwtTab() {
   return (
     <div className="space-y-4">
       <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={3}
-        placeholder="Paste JWT token here..."
+        placeholder="Paste JWT token here..." aria-label="JWT token"
         className="w-full resize-none rounded-xl border border-border bg-surface p-4 font-mono text-xs text-fg outline-none placeholder-muted focus:border-accent" />
       <button onClick={decode}
         className="rounded-xl bg-accent px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent/80">
@@ -191,7 +191,7 @@ function AesTab() {
   return (
     <div className="space-y-4">
       <textarea value={text} onChange={(e) => setText(e.target.value)} rows={4}
-        placeholder="Enter text to encrypt or decrypt..."
+        placeholder="Enter text to encrypt or decrypt..." aria-label="Text"
         className="w-full resize-none rounded-xl border border-border bg-surface p-4 font-mono text-sm text-fg outline-none placeholder-muted focus:border-accent" />
       <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
         placeholder="Password"

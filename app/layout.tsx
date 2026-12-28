@@ -5,11 +5,12 @@ import './globals.css'
 import { CommandPalette } from '@/components/command-palette'
 import { NavTracker } from '@/components/nav-tracker'
 import { RegisterServiceWorker } from '@/components/register-service-worker'
+import { UpdateToast } from '@/components/update-toast'
 import { ThemeProvider } from '@/components/theme-provider'
 import { Agentation } from 'agentation'
 
-const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
-const spaceGrotesk = Space_Grotesk({ subsets: ['latin'], variable: '--font-space-grotesk' })
+const inter = Inter({ subsets: ['latin', 'vietnamese'], variable: '--font-inter' })
+const spaceGrotesk = Space_Grotesk({ subsets: ['latin', 'vietnamese'], variable: '--font-space-grotesk' })
 const jetbrainsMono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-jetbrains-mono' })
 
 export const metadata: Metadata = {
@@ -49,6 +50,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <RegisterServiceWorker />
           <NavTracker />
           <CommandPalette />
+          <UpdateToast />
           {children}
           {process.env.NEXT_PUBLIC_ENABLE_AGENTATION === 'true' && <Agentation />}
         </ThemeProvider>

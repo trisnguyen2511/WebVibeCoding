@@ -1,5 +1,5 @@
 import { Zap } from 'lucide-react'
-import { tools } from '@/lib/tools-registry'
+import { PaletteButton } from '@/components/command-palette'
 import { SearchableToolGrid } from '@/components/searchable-tool-grid'
 import { LastToolRedirect } from '@/components/last-tool-redirect'
 import { SettingsMenu } from '@/components/settings-menu'
@@ -28,35 +28,25 @@ export default function HomePage() {
             <span className="font-display text-lg font-bold tracking-tight text-fg">WebVibe</span>
             <VersionBadge />
           </div>
-          <div className="flex items-center gap-3">
-            <span className="hidden items-center gap-1.5 text-xs text-muted sm:flex">
-              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-              All systems live
-            </span>
-            <span className="hidden items-center gap-1.5 text-xs text-muted sm:flex">
-              Press{' '}
-              <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[11px] text-fg/60">
-                /
-              </kbd>{' '}
-              to search
-            </span>
+          <div className="flex items-center gap-2">
+            <PaletteButton />
             <SettingsMenu />
           </div>
         </div>
       </header>
 
       {/* ── Hero ─────────────────────────────────────────────── */}
-      <section className="relative border-b border-overlay/[0.05] pb-8 pt-8 sm:pb-10 sm:pt-10">
+      <section className="relative border-b border-overlay/[0.05] pb-6 pt-6 sm:pb-10 sm:pt-10">
         <div className="mx-auto max-w-5xl px-6">
 
           {/* Badge */}
-          <div className="mb-7 inline-flex items-center gap-2 rounded-full border border-accent/25 bg-accent/[0.08] px-3.5 py-1.5">
+          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-accent/25 bg-accent/[0.08] px-3.5 py-1.5 sm:mb-7">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent-soft" style={{ animationDuration: '2.4s' }} />
             <span className="font-mono text-xs text-accent-soft">Personal toolkit · open source</span>
           </div>
 
           {/* Headline */}
-          <h1 className="mb-5 max-w-2xl font-display text-[2.6rem] font-bold leading-[1.06] tracking-tight text-fg sm:text-5xl lg:text-[3.75rem]">
+          <h1 className="mb-3 max-w-3xl text-balance font-display text-[2.3rem] font-bold leading-[1.06] tracking-tight text-fg sm:mb-5 sm:text-5xl lg:text-[3.75rem]">
             Every tool you{' '}
             <span className="bg-gradient-to-r from-accent-soft via-fg to-fg bg-clip-text text-transparent">
               actually need
@@ -64,15 +54,15 @@ export default function HomePage() {
           </h1>
 
           {/* Subline */}
-          <p className="max-w-[480px] text-base leading-relaxed text-muted sm:text-[1.05rem]">
-            Developer utilities, crypto tools, media & productivity — all running in your browser. No setup, no tracking.
+          <p className="max-w-[480px] text-base leading-relaxed text-fg/70 sm:text-[1.05rem]">
+            Developer utilities, crypto tools, media, games & productivity — right in your browser. No setup, no tracking.
           </p>
         </div>
       </section>
 
       {/* ── Tool grid ────────────────────────────────────────── */}
       <main className="mx-auto max-w-5xl px-6 pb-14 pt-6">
-        <SearchableToolGrid tools={tools} />
+        <SearchableToolGrid />
         <div className="mt-14">
           <AppChangelog />
         </div>
@@ -82,10 +72,10 @@ export default function HomePage() {
       <footer className="border-t border-overlay/[0.05]">
         <div className="mx-auto max-w-5xl px-6 py-5">
           <div className="flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
-            <p className="font-mono text-[11px] text-muted">
-              Built with Next.js · Runs entirely in your browser · No data leaves your device
+            <p className="font-mono text-[11px] text-fg/60">
+              Built with Next.js · Utilities run in your browser · Chat & sync use the cloud
             </p>
-            <p className="font-mono text-[11px] text-muted">
+            <p className="font-mono text-[11px] text-fg/60">
               v{APP_VERSION} · Made by{' '}
               <a
                 href="https://trisnguyen2511.github.io/CVHTML/Index/index.html"

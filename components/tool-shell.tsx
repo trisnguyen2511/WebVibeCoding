@@ -2,6 +2,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { useEffect } from 'react'
+import { PaletteButton } from '@/components/command-palette'
 import { SettingsMenu } from '@/components/settings-menu'
 import { recordToolVisit } from '@/lib/tool-history'
 import { useBackNavigation } from '@/hooks/use-back-navigation'
@@ -94,7 +95,7 @@ export function ToolShell({
               goBack()
             }}
             aria-label="Back"
-            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-muted transition-all hover:border-accent/50 hover:text-fg"
+            className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs text-fg/70 transition-all hover:border-accent/50 hover:text-fg"
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M19 12H5M12 5l-7 7 7 7"/>
@@ -109,18 +110,15 @@ export function ToolShell({
               {icon}
             </span>
             <div className="min-w-0">
-              <h1 className="font-display text-sm font-semibold leading-tight text-fg">{name}</h1>
+              <h1 className="truncate font-display text-sm font-semibold leading-tight text-fg">{name}</h1>
               {description && (
-                <p className="truncate text-xs leading-tight text-muted">{description}</p>
+                <p className="truncate text-xs leading-tight text-fg/60">{description}</p>
               )}
             </div>
           </div>
 
           <div className="ml-auto flex shrink-0 items-center gap-2">
-            <div className="hidden items-center gap-1.5 sm:flex">
-              <kbd className="rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-xs text-muted">/</kbd>
-              <span className="text-xs text-muted">search</span>
-            </div>
+            <PaletteButton />
             <SettingsMenu />
           </div>
         </div>

@@ -26,6 +26,14 @@
   color-scheme: light;
 }
 
+/* accent-soft is a dark-theme text colour — on light surfaces it drops to about
+   2:1. Light theme uses the main accent for text instead (same palette, ~5.7:1).
+   Screens that are dark in both themes set text-white on their root and are left
+   alone. :where() keeps the specificity below hover: utilities. */
+html:where([data-theme='light']) .text-accent-soft:where(:not(.text-white, .text-white *)) {
+  color: #7C3AED;
+}
+
 @layer base {
   * { @apply border-border; }
   body {

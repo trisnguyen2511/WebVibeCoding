@@ -1,29 +1,32 @@
 'use client'
 import { useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
+import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { hexToRgb, rgbToHsl, isValidHex } from '@/lib/color-utils'
 
 export default function ColorPickerPage() {
   const [hex, setHex] = useState('#7C3AED')
-  const [copied, setCopied] = useState<string | null>(null)
+  const [lastLabel, setLabel] = useState<string | null>(null)
+  const { copied: isCopied, copy: write } = useCopyToClipboard()
+  const copied = isCopied ? lastLabel : null
 
   const rgb = isValidHex(hex) ? hexToRgb(hex) : null
   const hsl = rgb ? rgbToHsl(rgb.r, rgb.g, rgb.b) : null
 
   const copy = (text: string, label: string) => {
-    navigator.clipboard.writeText(text)
-    setCopied(label)
-    setTimeout(() => setCopied(null), 1500)
+    void write(text)
+    setLabel(label)
   }
 
   const row = (label: string, value: string) => (
     <div key={label} className="flex items-center justify-between rounded-lg border border-border bg-surface p-3">
-      <span className="text-xs uppercase tracking-widest text-muted">{label}</span>
+      <span className="text-xs uppercase tracking-widest text-fg/60">{label}</span>
       <div className="flex items-center gap-2">
         <span className="font-mono text-sm text-fg">{value}</span>
         <button
           onClick={() => copy(value, label)}
-          className="text-xs text-muted transition-colors hover:text-accent-soft"
+          aria-label={`Copy ${label}`}
+          className="-my-2 min-h-[40px] w-14 text-xs text-fg/70 transition-colors hover:text-accent-soft"
         >
           {copied === label ? '✓' : 'Copy'}
         </button>
@@ -41,12 +44,14 @@ export default function ColorPickerPage() {
         <div className="flex items-center gap-3">
           <input
             type="color"
+            aria-label="Pick a color"
             value={isValidHex(hex) ? hex : '#000000'}
             onChange={e => setHex(e.target.value)}
             className="h-10 w-10 cursor-pointer rounded-lg border border-border bg-surface"
           />
           <input
             type="text"
+            aria-label="HEX color"
             value={hex}
             onChange={e => setHex(e.target.value)}
             placeholder="#000000"

@@ -79,12 +79,12 @@ export default function RegexTesterPage() {
           <div className="flex-1 relative">
             <span className="absolute left-3 top-1/2 -translate-y-1/2 font-mono text-muted text-sm select-none">/</span>
             <input value={pattern} onChange={(e) => setPattern(e.target.value)}
-              placeholder="pattern"
+              placeholder="pattern" aria-label="Regex pattern" autoCapitalize="off" autoCorrect="off" spellCheck={false}
               className={`w-full rounded-xl border bg-surface py-2.5 pl-7 pr-4 font-mono text-sm text-fg outline-none transition-colors ${error ? 'border-red-500' : 'border-border focus:border-accent'}`} />
           </div>
           <div className="flex gap-1">
             {FLAGS.map((f) => (
-              <button key={f} onClick={() => toggleFlag(f)}
+              <button key={f} onClick={() => toggleFlag(f)} aria-pressed={flags.has(f)} aria-label={`Flag ${f}`}
                 className={`h-10 w-10 rounded-xl border font-mono text-sm font-bold transition-colors ${flags.has(f) ? 'border-accent bg-accent/20 text-accent-soft' : 'border-border bg-surface text-muted hover:text-fg'}`}>
                 {f}
               </button>
@@ -95,7 +95,7 @@ export default function RegexTesterPage() {
 
         {/* Test string */}
         <textarea value={testStr} onChange={(e) => setTestStr(e.target.value)} rows={5}
-          placeholder="Enter test string..."
+          placeholder="Enter test string..." aria-label="Test string"
           className="w-full resize-none rounded-xl border border-border bg-surface p-4 font-mono text-sm text-fg outline-none placeholder-muted focus:border-accent" />
 
         {/* Highlighted output */}
@@ -130,7 +130,8 @@ export default function RegexTesterPage() {
 
         {/* Cheatsheet */}
         <button onClick={() => setShowCheat((v) => !v)}
-          className="text-xs text-muted hover:text-fg transition-colors">
+          aria-expanded={showCheat}
+          className="min-h-[36px] text-xs text-fg/70 hover:text-fg transition-colors">
           {showCheat ? '▲ Hide' : '▼ Show'} regex cheatsheet
         </button>
         {showCheat && (

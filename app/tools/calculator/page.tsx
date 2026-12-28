@@ -1,7 +1,7 @@
 'use client'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
-import { calculate } from '@/lib/calculator'
+import { calculate, formatResult } from '@/lib/calculator'
 
 type Op = '+' | '-' | '*' | '/'
 
@@ -28,7 +28,7 @@ export default function CalculatorPage() {
     const current = parseFloat(display)
     if (prevValue !== null && op && !shouldReset) {
       const result = calculate(prevValue, current, op)
-      setDisplay(result === null ? 'Error' : String(result))
+      setDisplay(result === null ? 'Error' : formatResult(result))
       setPrevValue(result)
     } else {
       setPrevValue(current)
@@ -40,7 +40,7 @@ export default function CalculatorPage() {
   const equals = () => {
     if (prevValue === null || op === null || display === 'Error') return
     const result = calculate(prevValue, parseFloat(display), op)
-    setDisplay(result === null ? 'Error' : String(result))
+    setDisplay(result === null ? 'Error' : formatResult(result))
     setPrevValue(null)
     setOp(null)
     setShouldReset(true)
@@ -61,8 +61,45 @@ export default function CalculatorPage() {
   const percentage = () => {
     const val = parseFloat(display)
     if (isNaN(val)) return
-    setDisplay(String(val / 100))
+    setDisplay(formatResult(val / 100))
   }
+
+  const backspace = () => {
+    if (shouldReset || display === 'Error') { setDisplay('0'); setShouldReset(false); return }
+    const next = display.slice(0, -1)
+    setDisplay(next === '' || next === '-' ? '0' : next)
+  }
+
+  // Physical keyboard. Returns true when the key belongs to the calculator.
+  const pressKey = (key: string): boolean => {
+    if (/^[0-9]$/.test(key)) appendDigit(key)
+    else if (key === '.' || key === ',') appendDigit('.')
+    else if (key === '+' || key === '-' || key === '*' || key === '/') setOperator(key)
+    else if (key === 'Enter' || key === '=') equals()
+    else if (key === 'Backspace') backspace()
+    else if (key === 'Escape' || key === 'Delete') clear()
+    else if (key === '%') percentage()
+    else return false
+    return true
+  }
+  const pressKeyRef = useRef(pressKey)
+  useEffect(() => { pressKeyRef.current = pressKey })
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      const tag = (e.target as HTMLElement).tagName
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return // e.g. the search palette
+      if (e.key === 'Enter' && (tag === 'BUTTON' || tag === 'A')) return // let the focused control act
+      if (pressKeyRef.current(e.key)) {
+        e.preventDefault()
+        // "/" means divide here, not "open search".
+        e.stopPropagation()
+      }
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [])
 
   const numSize =
     display.length > 12 ? 'text-3xl' :
@@ -81,12 +118,14 @@ export default function CalculatorPage() {
           <div className="pointer-events-none absolute -top-10 left-1/2 h-28 w-56 -translate-x-1/2 rounded-full bg-accent/25 blur-3xl" />
 
           {/* expression */}
-          <p className="mb-2 min-h-[1rem] text-right font-mono text-sm text-muted">
-            {prevValue !== null && op ? `${prevValue} ${OP_LABELS[op]}` : ' '}
+          <p className="mb-2 min-h-[1rem] text-right font-mono text-sm text-fg/60">
+            {prevValue !== null && op ? `${formatResult(prevValue)} ${OP_LABELS[op]}` : ' '}
           </p>
 
           {/* main number */}
           <p
+            role="status"
+            title={display}
             className={`text-right font-mono font-light leading-none tracking-tighter transition-all duration-150 truncate ${numSize} ${
               isError ? 'text-red-400' : 'text-fg'
             }`}
@@ -128,6 +167,9 @@ export default function CalculatorPage() {
           <Btn label="=" onClick={equals} kind="eq" />
 
         </div>
+        <p className="mt-4 hidden text-center text-xs text-fg/60 [@media(hover:hover)]:block">
+          Gõ được bằng bàn phím: <span className="font-mono">Enter</span> tính, <span className="font-mono">⌫</span> xoá số, <span className="font-mono">Esc</span> làm lại
+        </p>
       </div>
     </ToolShell>
   )
@@ -151,7 +193,7 @@ function Btn({ label, onClick, kind, active, wide }: BtnProps) {
 
   const kindClass = {
     utility:
-      'bg-overlay/[0.08] text-[#A1A1AA] hover:bg-overlay/[0.14] border border-overlay/[0.06]',
+      'bg-overlay/[0.08] text-fg/70 hover:bg-overlay/[0.14] border border-overlay/[0.06]',
     op: active
       ? 'bg-accent/30 text-accent-soft border border-accent/50 shadow-[0_0_16px_rgba(124,58,237,0.35)]'
       : 'bg-accent/[0.10] text-accent-soft hover:bg-accent/[0.22] border border-accent/[0.12]',
@@ -167,6 +209,8 @@ function Btn({ label, onClick, kind, active, wide }: BtnProps) {
   return (
     <button
       onClick={onClick}
+      // Clicking must not take focus, or a following Enter would press this button again.
+      onMouseDown={(e) => e.preventDefault()}
       aria-label={label}
       className={`${base} ${kindClass[kind ?? 'default']} ${wideClass}`}
     >

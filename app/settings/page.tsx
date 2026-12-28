@@ -32,7 +32,7 @@ export default function SettingsPage() {
             href="/"
             onClick={(e) => { e.preventDefault(); goBack('/') }}
             aria-label="Back"
-            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-muted transition-all hover:border-accent/50 hover:text-fg"
+            className="flex shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 py-1.5 text-xs text-fg/70 transition-all hover:border-accent/50 hover:text-fg"
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M19 12H5M12 5l-7 7 7 7" />
@@ -43,7 +43,7 @@ export default function SettingsPage() {
           <div className="h-4 w-px shrink-0 bg-border" />
 
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-muted">
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-surface text-fg/70">
               <SettingsIcon size={15} />
             </span>
             <h1 className="font-display text-sm font-semibold leading-tight text-fg">Cài đặt</h1>
@@ -54,14 +54,14 @@ export default function SettingsPage() {
       <main className="mx-auto max-w-2xl space-y-6 px-4 py-6">
         <section className="rounded-2xl border border-border bg-surface p-5">
           <h2 className="font-display text-sm font-semibold text-fg">Giao diện</h2>
-          <p className="mt-0.5 text-xs text-muted">Chọn giao diện sáng, tối, hoặc theo hệ thống cho toàn bộ app</p>
+          <p className="mt-0.5 text-xs text-fg/70">Chọn giao diện sáng, tối, hoặc theo hệ thống cho toàn bộ app</p>
           <div className="mt-4 grid grid-cols-3 gap-3">
             <button
               onClick={() => setTheme('system')}
               className={`flex flex-col items-center justify-center gap-2 rounded-xl border py-3 text-sm font-medium transition-all ${
                 mounted && theme === 'system'
                   ? 'border-accent bg-accent/[0.12] text-accent-soft'
-                  : 'border-border bg-background text-muted hover:text-fg'
+                  : 'border-border bg-background text-fg/70 hover:text-fg'
               }`}
             >
               <Monitor size={16} /> Hệ thống
@@ -71,7 +71,7 @@ export default function SettingsPage() {
               className={`flex flex-col items-center justify-center gap-2 rounded-xl border py-3 text-sm font-medium transition-all ${
                 mounted && theme === 'dark'
                   ? 'border-accent bg-accent/[0.12] text-accent-soft'
-                  : 'border-border bg-background text-muted hover:text-fg'
+                  : 'border-border bg-background text-fg/70 hover:text-fg'
               }`}
             >
               <Moon size={16} /> Tối
@@ -81,7 +81,7 @@ export default function SettingsPage() {
               className={`flex flex-col items-center justify-center gap-2 rounded-xl border py-3 text-sm font-medium transition-all ${
                 mounted && theme === 'light'
                   ? 'border-accent bg-accent/[0.12] text-accent-soft'
-                  : 'border-border bg-background text-muted hover:text-fg'
+                  : 'border-border bg-background text-fg/70 hover:text-fg'
               }`}
             >
               <Sun size={16} /> Sáng
@@ -91,7 +91,7 @@ export default function SettingsPage() {
 
         <section className="rounded-2xl border border-border bg-surface p-5">
           <h2 className="font-display text-sm font-semibold text-fg">Xoá cache</h2>
-          <p className="mt-0.5 text-xs text-muted">
+          <p className="mt-0.5 text-xs text-fg/70">
             Xoá dữ liệu lưu cục bộ (localStorage) của 1 tool — dùng khi tool gặp lỗi do dữ liệu cũ không tương thích.
           </p>
           <ul className="mt-4 space-y-2">
@@ -100,14 +100,14 @@ export default function SettingsPage() {
                 key={entry.slug}
                 className="flex items-center justify-between gap-3 rounded-xl border border-border bg-background px-3.5 py-2.5"
               >
-                <span className="text-xs text-muted">{entry.label}</span>
+                <span className="text-xs text-fg/70">{entry.label}</span>
                 <button
                   type="button"
                   onClick={() => handleClearCache(entry.slug, entry.label)}
                   className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                     clearedSlug === entry.slug
                       ? 'border-emerald-500/40 text-emerald-400'
-                      : 'border-border text-muted hover:border-red-500/40 hover:text-red-400'
+                      : 'border-border text-fg/70 hover:border-red-500/40 hover:text-red-400'
                   }`}
                 >
                   <Trash2 size={13} />

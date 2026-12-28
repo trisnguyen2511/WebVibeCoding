@@ -301,11 +301,18 @@ function ArcadeJoystick({ simulate }: { simulate: (btn: number, val: 0 | 1) => v
 
 // ── Host page ────────────────────────────────────────────────────
 function EmulatorHost() {
-  const [roomId]  = useState(generateRoomId)
+  // Random, so it can't be created during SSR — the server's code would never
+  // match the browser's and React would throw away the whole pre-rendered page.
+  const [roomId, setRoomId] = useState('')
   // Lets you jump straight to the controller for any room code by typing
   // it (defaults to this session's own code) — handy for testing controller
   // in a second tab on the same PC without needing a phone to scan the QR.
-  const [manualRoomCode, setManualRoomCode] = useState(roomId)
+  const [manualRoomCode, setManualRoomCode] = useState('')
+  useEffect(() => {
+    const id = generateRoomId()
+    setRoomId(id)
+    setManualRoomCode(id)
+  }, [])
 
   const [system,    setSystem]    = useState<System>('nes')
   const [romUrl,      setRomUrl]      = useState<string | null>(null)
@@ -587,7 +594,7 @@ function EmulatorHost() {
 
   const { players, playerInputs, kickPlayer } = useGameController(roomId, loadRomFromUrl)
 
-  const controllerUrl = typeof window !== 'undefined'
+  const controllerUrl = roomId
     ? `${window.location.origin}/tools/game-controller?room=${roomId}`
     : ''
 

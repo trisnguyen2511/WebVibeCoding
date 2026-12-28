@@ -30,6 +30,21 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.25.0',
+    date: '2026-12-28',
+    title: 'Tìm nhanh hơn, dễ đọc hơn',
+    changes: [
+      n('Ghim tool lên đầu trang chủ'),
+      n('Tìm không cần gõ dấu, tìm được cả từng game; mở bằng nút kính lúp, / hoặc Ctrl K'),
+      n('Hash: tính cả 4 loại ngay trên máy, hỗ trợ file và đối chiếu checksum'),
+      n('Calculator: gõ bằng bàn phím'),
+      n('Báo khi có bản mới, trang 404 và trang lỗi riêng'),
+      i('Trang chủ gọn hơn trên điện thoại, chữ rõ hơn ở giao diện sáng'),
+      f('Pomodoro: nút Start không chạy trên iPhone, đếm sai khi chuyển tab'),
+      f('Calculator: 0.1 + 0.2 ra đúng 0.3'),
+    ],
+  },
+  {
     version: '1.24.0',
     date: '2026-12-28',
     title: 'Thông tin phiên bản',

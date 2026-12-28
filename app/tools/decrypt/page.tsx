@@ -39,6 +39,7 @@ export default function DecryptPage() {
           value={text}
           onChange={e => setText(e.target.value)}
           placeholder="Enter text to encrypt or decrypt..."
+          aria-label="Text"
           rows={4}
           className="w-full resize-none rounded-xl border border-border bg-surface p-4 font-mono text-sm text-fg outline-none placeholder-muted focus:border-accent"
         />
@@ -47,6 +48,7 @@ export default function DecryptPage() {
           value={password}
           onChange={e => setPassword(e.target.value)}
           placeholder="Password"
+          aria-label="Password"
           className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm text-fg outline-none placeholder-muted focus:border-accent"
         />
         <div className="flex gap-3">

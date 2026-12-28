@@ -26,7 +26,7 @@ function Swatch({ hex }: { hex: string }) {
         className="w-full rounded-xl border border-overlay/10 transition-transform group-hover:scale-105"
         style={{ backgroundColor: hex, aspectRatio: '1' }}
       />
-      <span className="font-mono text-[10px] text-muted group-hover:text-fg transition-colors">
+      <span className="font-mono text-[11px] text-fg/70 group-hover:text-fg transition-colors">
         {copied ? '✓' : hex}
       </span>
     </button>
@@ -36,7 +36,7 @@ function Swatch({ hex }: { hex: string }) {
 export default function ColorPalettePage() {
   const [seed, setSeed] = useState('#7C3AED')
   const [active, setActive] = useState<PaletteType>('shades')
-  const { copy } = useCopyToClipboard()
+  const { copied: cssCopied, copy } = useCopyToClipboard()
 
   const palette = useMemo(() => {
     if (!isValidHex(seed)) return []
@@ -61,12 +61,14 @@ export default function ColorPalettePage() {
         <div className="flex gap-3 items-center">
           <input
             type="color"
+            aria-label="Pick a seed color"
             value={seed}
             onChange={(e) => setSeed(e.target.value)}
             className="h-12 w-12 cursor-pointer rounded-xl border border-border bg-surface p-1"
           />
           <input
             type="text"
+            aria-label="Seed color HEX"
             value={seed}
             onChange={(e) => setSeed(e.target.value)}
             maxLength={7}
@@ -103,7 +105,7 @@ export default function ColorPalettePage() {
             <div className="mt-4 flex justify-end">
               <button onClick={exportCss}
                 className="rounded-lg border border-border bg-surface px-4 py-2 text-xs text-muted hover:text-fg transition-colors">
-                Copy as CSS variables
+                {cssCopied ? '✓ Copied' : 'Copy as CSS variables'}
               </button>
             </div>
           </div>

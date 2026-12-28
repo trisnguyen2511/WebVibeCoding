@@ -94,6 +94,7 @@ export default function MarkdownEditorPage() {
   const editorEl = (
     <textarea
       ref={textareaRef}
+      aria-label="Markdown"
       value={content}
       onChange={(e) => setContent(e.target.value)}
       className="h-full w-full resize-none rounded-xl border border-border bg-surface p-4 font-mono text-sm text-fg outline-none placeholder-muted focus:border-accent"
@@ -150,6 +151,7 @@ export default function MarkdownEditorPage() {
                 left={
                   <textarea
                     ref={textareaRef}
+      aria-label="Markdown"
                     value={content}
                     onChange={(e) => setContent(e.target.value)}
                     className="h-full w-full resize-none rounded-xl border border-border bg-surface p-4 font-mono text-sm text-fg outline-none placeholder-muted focus:border-accent"

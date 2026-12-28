@@ -63,7 +63,7 @@ function FormatTab() {
   return (
     <div className="space-y-4">
       <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={8}
-        placeholder='Paste JSON here... {"key": "value"}'
+        placeholder='Paste JSON here... {"key": "value"}' aria-label="JSON"
         className={`w-full resize-none rounded-xl border bg-surface p-4 font-mono text-sm text-fg outline-none placeholder-muted transition-colors ${error ? 'border-red-500/60' : 'border-border focus:border-accent'}`} />
       {error && (
         <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2 font-mono text-xs text-red-400">
@@ -108,7 +108,7 @@ function DiffTab() {
     <div className="flex h-full flex-col pr-0">
       <p className="mb-1.5 text-xs text-muted">JSON A</p>
       <textarea value={a} onChange={(e) => setA(e.target.value)}
-        placeholder='{"a": 1}'
+        placeholder='{"a": 1}' aria-label="JSON A"
         className="flex-1 w-full resize-none rounded-xl border border-border bg-surface p-3 font-mono text-xs text-fg outline-none placeholder-muted focus:border-accent"
         style={{ minHeight: '180px' }} />
     </div>
@@ -118,7 +118,7 @@ function DiffTab() {
     <div className="flex h-full flex-col">
       <p className="mb-1.5 text-xs text-muted">JSON B</p>
       <textarea value={b} onChange={(e) => setB(e.target.value)}
-        placeholder='{"a": 2}'
+        placeholder='{"a": 2}' aria-label="JSON B"
         className="flex-1 w-full resize-none rounded-xl border border-border bg-surface p-3 font-mono text-xs text-fg outline-none placeholder-muted focus:border-accent"
         style={{ minHeight: '180px' }} />
     </div>
@@ -140,13 +140,13 @@ function DiffTab() {
         <div>
           <p className="mb-1.5 text-xs text-muted">JSON A</p>
           <textarea value={a} onChange={(e) => setA(e.target.value)} rows={7}
-            placeholder='{"a": 1}'
+            placeholder='{"a": 1}' aria-label="JSON A"
             className="w-full resize-none rounded-xl border border-border bg-surface p-3 font-mono text-xs text-fg outline-none placeholder-muted focus:border-accent" />
         </div>
         <div>
           <p className="mb-1.5 text-xs text-muted">JSON B</p>
           <textarea value={b} onChange={(e) => setB(e.target.value)} rows={7}
-            placeholder='{"a": 2}'
+            placeholder='{"a": 2}' aria-label="JSON B"
             className="w-full resize-none rounded-xl border border-border bg-surface p-3 font-mono text-xs text-fg outline-none placeholder-muted focus:border-accent" />
         </div>
       </div>

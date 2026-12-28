@@ -23,6 +23,12 @@ function beep() {
   } catch { /* AudioContext not available */ }
 }
 
+function notify(body: string) {
+  try {
+    if ('Notification' in window && Notification.permission === 'granted') new Notification('⏰ Time\'s up!', { body })
+  } catch { /* Android Chrome only allows notifications from a service worker — the beep still plays */ }
+}
+
 export default function PomodoroPage() {
   const [mode, setMode] = useState<Mode>('focus')
   const [durations, setDurations] = useState(DEFAULT_DURATIONS)
@@ -32,7 +38,8 @@ export default function PomodoroPage() {
   const [tasks, setTasks] = useState<Task[]>([])
   const [newTask, setNewTask] = useState('')
   const [showSettings, setShowSettings] = useState(false)
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const secondsRef = useRef(secondsLeft)
+  useEffect(() => { secondsRef.current = secondsLeft }, [secondsLeft])
 
   // Load tasks
   useEffect(() => {
@@ -44,42 +51,57 @@ export default function PomodoroPage() {
   }, [tasks])
 
   const resetTimer = useCallback((m: Mode, d = durations) => {
-    if (intervalRef.current) clearInterval(intervalRef.current)
     setRunning(false)
     setSecondsLeft(d[m] * 60)
   }, [durations])
 
   const switchMode = (m: Mode) => { setMode(m); resetTimer(m) }
 
-  // Countdown
+  // Counts against the clock, not in ticks: browsers slow timers down in
+  // background tabs and stop them while a phone is locked.
   useEffect(() => {
-    if (!running) { if (intervalRef.current) clearInterval(intervalRef.current); return }
-    intervalRef.current = setInterval(() => {
-      setSecondsLeft((s) => {
-        if (s <= 1) {
-          clearInterval(intervalRef.current!)
-          setRunning(false)
-          beep()
-          if (Notification.permission === 'granted') {
-            new Notification('⏰ Time\'s up!', { body: MODE_LABELS[mode] + ' session ended.' })
-          }
-          if (mode === 'focus') setSessions((n) => n + 1)
-          return 0
-        }
-        return s - 1
-      })
-    }, 1000)
-    return () => { if (intervalRef.current) clearInterval(intervalRef.current) }
-  }, [running, mode])
+    if (!running) return
+    const endsAt = Date.now() + secondsRef.current * 1000
+    const tick = () => setSecondsLeft(Math.max(0, Math.ceil((endsAt - Date.now()) / 1000)))
+    const id = setInterval(tick, 250)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      clearInterval(id)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [running])
 
-  const requestNotif = () => {
-    if (Notification.permission === 'default') Notification.requestPermission()
+  // Time's up: tell the user and line up the next session (they press Start).
+  useEffect(() => {
+    if (!running || secondsLeft > 0) return
+    beep()
+    notify(`${MODE_LABELS[mode]} session ended.`)
+    let next: Mode = 'focus'
+    if (mode === 'focus') {
+      next = (sessions + 1) % 4 === 0 ? 'long' : 'short'
+      setSessions(sessions + 1)
+    }
+    setMode(next)
+    resetTimer(next)
+  }, [running, secondsLeft, mode, sessions, resetTimer])
+
+  const start = () => {
+    // Safari on iPhone has no Notification outside installed apps — the timer must still start.
+    if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission()
     setRunning(true)
   }
 
   const mm = String(Math.floor(secondsLeft / 60)).padStart(2, '0')
   const ss = String(secondsLeft % 60).padStart(2, '0')
   const total = durations[mode] * 60
+
+  // Remaining time in the tab title, readable from any other tab.
+  useEffect(() => {
+    if (!running) return
+    const original = document.title
+    return () => { document.title = original }
+  }, [running])
+  useEffect(() => { if (running) document.title = `${mm}:${ss} · ${MODE_LABELS[mode]}` }, [running, mm, ss, mode])
   const progress = ((total - secondsLeft) / total) * 100
 
   const addTask = (e: React.FormEvent) => {
@@ -98,7 +120,7 @@ export default function PomodoroPage() {
         <div className="flex gap-1 rounded-xl border border-border bg-surface p-1">
           {(Object.keys(MODE_LABELS) as Mode[]).map((m) => (
             <button key={m} onClick={() => switchMode(m)}
-              className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${mode === m ? 'bg-accent/20 text-accent-soft' : 'text-muted hover:text-fg'}`}>
+              className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${mode === m ? 'bg-accent/20 text-accent-soft' : 'text-fg/60 hover:text-fg'}`}>
               {MODE_LABELS[m]}
             </button>
           ))}
@@ -106,38 +128,39 @@ export default function PomodoroPage() {
 
         {/* Timer */}
         <div className="rounded-2xl border border-border bg-surface p-8 text-center space-y-4">
-          <p className="font-mono text-7xl font-bold tracking-widest text-fg">{mm}:{ss}</p>
+          <p role="timer" className="font-mono text-6xl font-bold tabular-nums tracking-wider text-fg sm:text-7xl">{mm}:{ss}</p>
           {/* Progress bar */}
           <div className="h-1.5 rounded-full bg-border overflow-hidden">
             <div className="h-full rounded-full bg-accent transition-all duration-1000"
               style={{ width: `${progress}%` }} />
           </div>
           <div className="flex justify-center gap-3">
-            <button onClick={() => { if (!running) requestNotif(); else setRunning(false) }}
+            <button onClick={() => { if (running) setRunning(false); else start() }}
               className="rounded-xl bg-accent px-8 py-3 font-bold text-white transition-colors hover:bg-accent/80">
               {running ? '⏸ Pause' : '▶ Start'}
             </button>
-            <button onClick={() => resetTimer(mode)}
-              className="rounded-xl border border-border bg-background px-4 py-3 text-muted hover:text-fg transition-colors">
+            <button onClick={() => resetTimer(mode)} aria-label="Reset timer"
+              className="rounded-xl border border-border bg-background px-4 py-3 text-fg/60 hover:text-fg transition-colors">
               ↺
             </button>
           </div>
-          <p className="text-xs text-muted">
+          <p className="text-xs text-fg/60">
             Session #{sessions + 1} · {longBreakNext ? '🎉 Long break next!' : `${4 - (sessions % 4)} until long break`}
           </p>
         </div>
 
         {/* Settings toggle */}
         <button onClick={() => setShowSettings((v) => !v)}
-          className="text-xs text-muted hover:text-fg transition-colors">
+          aria-expanded={showSettings}
+          className="min-h-[36px] text-xs text-fg/70 hover:text-fg transition-colors">
           {showSettings ? '▲ Hide' : '▼'} Settings
         </button>
         {showSettings && (
           <div className="rounded-xl border border-border bg-surface p-4 grid grid-cols-3 gap-4">
             {(Object.keys(DEFAULT_DURATIONS) as Mode[]).map((m) => (
               <div key={m}>
-                <label className="text-xs text-muted">{MODE_LABELS[m]} (min)</label>
-                <input type="number" min={1} max={120} value={durations[m]}
+                <label htmlFor={`pomo-${m}`} className="text-xs text-fg/60">{MODE_LABELS[m]} (min)</label>
+                <input id={`pomo-${m}`} type="number" min={1} max={120} value={durations[m]}
                   onChange={(e) => {
                     const val = Math.max(1, Number(e.target.value))
                     const next = { ...durations, [m]: val }
@@ -152,31 +175,32 @@ export default function PomodoroPage() {
 
         {/* Task list */}
         <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
-          <p className="text-xs uppercase tracking-widest text-muted">Tasks</p>
+          <p className="text-xs uppercase tracking-widest text-fg/60">Tasks</p>
           <form onSubmit={addTask} className="flex gap-2">
             <input value={newTask} onChange={(e) => setNewTask(e.target.value)}
-              placeholder="Add a task..."
+              placeholder="Add a task..." aria-label="New task"
               className="flex-1 rounded-lg border border-border bg-background px-3 py-2 text-sm text-fg outline-none placeholder-muted focus:border-accent" />
-            <button type="submit"
+            <button type="submit" aria-label="Add task"
               className="rounded-lg bg-accent px-4 py-2 text-sm font-bold text-white hover:bg-accent/80 transition-colors">+</button>
           </form>
-          {tasks.length === 0 && <p className="text-sm text-muted">No tasks yet.</p>}
-          <div className="space-y-1.5 max-h-48 overflow-y-auto">
+          {tasks.length === 0 && <p className="text-sm text-fg/60">No tasks yet.</p>}
+          <div className="space-y-0.5 max-h-60 overflow-y-auto">
             {tasks.map((t) => (
               <div key={t.id} className="flex items-center gap-3">
                 <button onClick={() => setTasks((ts) => ts.map((x) => x.id === t.id ? { ...x, done: !x.done } : x))}
-                  className={`h-4 w-4 rounded border flex items-center justify-center shrink-0 transition-colors ${t.done ? 'border-accent bg-accent' : 'border-border bg-background hover:border-accent'}`}>
-                  {t.done && <span className="text-[9px] text-fg">✓</span>}
+                  role="checkbox" aria-checked={t.done} aria-label={t.text}
+                  className={`relative h-5 w-5 rounded border flex items-center justify-center shrink-0 transition-colors after:absolute after:-inset-2 ${t.done ? 'border-accent bg-accent' : 'border-border bg-background hover:border-accent'}`}>
+                  {t.done && <span className="text-[10px] text-white">✓</span>}
                 </button>
-                <span className={`flex-1 text-sm ${t.done ? 'line-through text-muted' : 'text-fg'}`}>{t.text}</span>
-                <button onClick={() => setTasks((ts) => ts.filter((x) => x.id !== t.id))}
-                  className="text-xs text-muted hover:text-red-400 transition-colors">✕</button>
+                <span className={`flex-1 text-sm ${t.done ? 'line-through text-fg/60' : 'text-fg'}`}>{t.text}</span>
+                <button onClick={() => setTasks((ts) => ts.filter((x) => x.id !== t.id))} aria-label={`Delete ${t.text}`}
+                  className="h-8 w-8 shrink-0 text-xs text-fg/60 hover:text-red-400 transition-colors">✕</button>
               </div>
             ))}
           </div>
           {tasks.some((t) => t.done) && (
             <button onClick={() => setTasks((ts) => ts.filter((t) => !t.done))}
-              className="text-xs text-muted hover:text-fg transition-colors">Clear completed</button>
+              className="text-xs text-fg/60 hover:text-fg transition-colors">Clear completed</button>
           )}
         </div>
       </div>
