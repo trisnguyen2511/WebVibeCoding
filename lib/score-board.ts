@@ -229,6 +229,14 @@ export function newGame(board: ScoreBoard): ScoreBoard {
   return { ...board, rounds: [], players: board.players.map((p) => (won.includes(p) ? { ...p, wins: (p.wins ?? 0) + 1 } : p)) }
 }
 
+/** Two people trade seats. */
+export function swapPlayers(board: ScoreBoard, a: string, b: string): ScoreBoard {
+  const from = board.players.find((p) => p.id === a)
+  const to = board.players.find((p) => p.id === b)
+  if (!from || !to || from === to) return board
+  return { ...board, players: board.players.map((p) => (p === from ? to : p === to ? from : p)) }
+}
+
 export interface PlayerStats { player: ScorePlayer; /** Rounds with the best score of everyone. */ firsts: number; best: number; worst: number }
 
 /** Over written rounds only; presses on the counter aren't rounds. */

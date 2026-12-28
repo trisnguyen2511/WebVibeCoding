@@ -1,4 +1,4 @@
-import { BURST_MS, MAX_PLAYERS, MAX_ROUNDS, PLAYER_COLORS, addEntry, addPlayers, collect, boardText, emptyBoard, knownGroups, movePlayer, newGame, nextStep, niceTicks, payments, placeName, playerStats, progress, rankPoints, readEntry, press, removePlayer, roundNumbers, sanitizeBoard, sanitizeStore, stylePoints, scoresByRank, standings, sumOf, totalOf, winners, type ScoreBoard } from '@/lib/score-board'
+import { BURST_MS, MAX_PLAYERS, MAX_ROUNDS, PLAYER_COLORS, addEntry, addPlayers, collect, boardText, emptyBoard, knownGroups, movePlayer, newGame, nextStep, niceTicks, payments, placeName, playerStats, progress, rankPoints, readEntry, press, removePlayer, roundNumbers, sanitizeBoard, sanitizeStore, stylePoints, scoresByRank, standings, sumOf, swapPlayers, totalOf, winners, type ScoreBoard } from '@/lib/score-board'
 
 const make = (rounds: number[][], over: Partial<ScoreBoard> = {}): ScoreBoard => {
   const players = ['An', 'Bình', 'Chi'].map((name, color) => ({ id: name, name, color }))
@@ -181,4 +181,13 @@ it('offers groups from other tables once each', () => {
   const names = knownGroups({ boards, current: '6', full: false }).map((g) => g.map((p) => p.name).join())
   expect(names).toEqual(['bình,an', 'Chi,Dũng,Hà'])
   expect(knownGroups({ boards, current: '2', full: false })).toHaveLength(1)
+})
+
+it('swaps two seats and keeps the scores with the people', () => {
+  const b = addEntry(make([]), { An: 5, Chi: -5 }, 1)
+  const s = swapPlayers(b, 'An', 'Chi')
+  expect(s.players.map((p) => p.name)).toEqual(['Chi', 'Bình', 'An'])
+  expect(totalOf(s, 'An')).toBe(5)
+  expect(swapPlayers(b, 'An', 'An')).toBe(b)
+  expect(swapPlayers(b, 'An', 'x')).toBe(b)
 })

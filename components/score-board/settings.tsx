@@ -74,7 +74,7 @@ export function BoardSettings({ board, onChange, onAdd, onEdit }: { board: Score
             ))}
           </ul>
         )}
-        <p className="mt-2 text-xs text-fg/60">Thứ tự này dùng cho Bộ đếm và lượt ở Hẹn giờ.</p>
+        <p className="mt-2 text-xs text-fg/60">Thứ tự này dùng cho Bộ đếm và lượt ở Hẹn giờ. Ở Bộ đếm, kéo ô này thả lên ô kia cũng đổi chỗ.</p>
         {board.players.length === 2 && <div className="mt-3"><Chip on={board.flip} onClick={() => onChange({ ...board, flip: !board.flip })}>Ngồi đối diện: xoay ô phía trên</Chip></div>}
       </Panel>
 

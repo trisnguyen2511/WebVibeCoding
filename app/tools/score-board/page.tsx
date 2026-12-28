@@ -10,7 +10,7 @@ import { AddPlayersSheet, AmountSheet, BoardsSheet, HistorySheet, PlayerSheet } 
 import { TurnTimer } from '@/components/score-board/turn-timer'
 import { FIELD, FOCUS, PRIMARY, Panel, SECONDARY } from '@/components/tool-ui'
 import { ToolShell } from '@/components/tool-shell'
-import { MAX_PLAYERS, MIN_PLAYERS, SCORES_KEY, addEntry, addPlayers, emptyStore, knownGroups, newGame, newId, nextStep, press, removePlayer, roundNumbers, sanitizeStore, sumOf, totalOf, winners, type ScoreBoard, type ScorePlayer, type ScoreStore } from '@/lib/score-board'
+import { MAX_PLAYERS, MIN_PLAYERS, SCORES_KEY, addEntry, addPlayers, emptyStore, knownGroups, newGame, newId, nextStep, press, removePlayer, roundNumbers, sanitizeStore, sumOf, swapPlayers, totalOf, winners, type ScoreBoard, type ScorePlayer, type ScoreStore } from '@/lib/score-board'
 import { boardOf, canUndo, changeBoard, changeStore, fresh, moved, redo, undo, type ScoreState } from '@/lib/score-undo'
 import { useWakeLock } from '@/lib/use-wake-lock'
 
@@ -167,6 +167,7 @@ export default function ScoreBoardPage() {
               onPress={(id, delta) => { const now = Date.now(); navigator.vibrate?.(8); update((b) => press(b, id, delta, now)) }}
               onAmount={(id) => setOpen({ kind: 'amount', id })}
               onReset={reset}
+              onSwap={(a, b) => update((x) => swapPlayers(x, a, b))}
               onEdit={(id) => setOpen({ kind: 'player', id })}
             />
           )}
