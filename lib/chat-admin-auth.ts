@@ -10,8 +10,9 @@ function sessionToken(): string {
 
 export function verifyAdminPassword(password: string): boolean {
   const expected = process.env.CHAT_ADMIN_PASSWORD ?? ''
-  if (!expected || password.length !== expected.length) return false
-  return timingSafeEqual(Buffer.from(password), Buffer.from(expected))
+  const [a, b] = [Buffer.from(password), Buffer.from(expected)]
+  if (!expected || a.length !== b.length) return false
+  return timingSafeEqual(a, b)
 }
 
 export function issueAdminCookieValue(): string {
@@ -19,6 +20,8 @@ export function issueAdminCookieValue(): string {
 }
 
 export function isAdminRequest(req: NextRequest): boolean {
+  // Without a password the cookie would be signed with an empty key, which anyone can do.
+  if (!process.env.CHAT_ADMIN_PASSWORD) return false
   const cookie = req.cookies.get(CHAT_ADMIN_COOKIE)?.value
   if (!cookie) return false
   const expected = sessionToken()

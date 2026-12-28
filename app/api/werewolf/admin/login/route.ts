@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { WEREWOLF_ADMIN_COOKIE, issueAdminCookieValue, verifyAdminPassword } from '@/lib/werewolf-admin-auth'
+import { TOO_MANY, recordFailure, tooManyFailures } from '@/lib/failed-attempts'
 
 export async function POST(req: NextRequest) {
+  if (tooManyFailures('werewolf-admin', req)) return NextResponse.json({ error: TOO_MANY }, { status: 429 })
   let body: unknown
   try {
     body = await req.json()
@@ -10,6 +12,7 @@ export async function POST(req: NextRequest) {
   }
   const { password } = body as { password?: string }
   if (!password || typeof password !== 'string' || !verifyAdminPassword(password)) {
+    recordFailure('werewolf-admin', req)
     return NextResponse.json({ error: 'invalid password' }, { status: 401 })
   }
 

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
+import { TOO_MANY, recordFailure, tooManyFailures } from '@/lib/failed-attempts'
 
 export async function GET(req: NextRequest) {
   const pin = req.nextUrl.searchParams.get('pin')
@@ -43,6 +44,7 @@ export async function GET(req: NextRequest) {
     })
   }
 
+  if (tooManyFailures('chat-pin', req)) return NextResponse.json({ error: TOO_MANY }, { status: 429 })
   const { data: room, error } = await supabase
     .from('chat_rooms')
     .select('name, type')
@@ -50,7 +52,10 @@ export async function GET(req: NextRequest) {
     .maybeSingle()
 
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
-  if (!room) return NextResponse.json({ error: 'PIN không tồn tại' }, { status: 404 })
+  if (!room) {
+    recordFailure('chat-pin', req)
+    return NextResponse.json({ error: 'PIN không tồn tại' }, { status: 404 })
+  }
 
   return NextResponse.json({ name: room.name, type: room.type })
 }

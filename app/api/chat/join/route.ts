@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getSupabaseAdmin } from '@/lib/supabase-admin'
+import { TOO_MANY, recordFailure, tooManyFailures } from '@/lib/failed-attempts'
 
 export async function POST(req: NextRequest) {
+  if (tooManyFailures('chat-pin', req)) return NextResponse.json({ error: TOO_MANY }, { status: 429 })
   let body: unknown
   try {
     body = await req.json()
@@ -20,7 +22,10 @@ export async function POST(req: NextRequest) {
     .maybeSingle()
 
   if (roomError) return NextResponse.json({ error: roomError.message }, { status: 500 })
-  if (!room) return NextResponse.json({ error: 'PIN không tồn tại' }, { status: 404 })
+  if (!room) {
+    recordFailure('chat-pin', req)
+    return NextResponse.json({ error: 'PIN không tồn tại' }, { status: 404 })
+  }
 
   const trimmedNickname = typeof nickname === 'string' ? nickname.trim() : ''
   if (room.type !== 'solo' && !trimmedNickname) {

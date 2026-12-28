@@ -45,12 +45,15 @@ export async function POST(req: NextRequest) {
   if (!roomId || !deviceId) return NextResponse.json({ error: 'roomId and deviceId are required' }, { status: 400 })
 
   const supabase = getSupabaseAdmin()
-  const { error } = await supabase
+  const { data: updated, error } = await supabase
     .from('chat_devices')
     .update({ mood: mood ?? null, mood_updated_at: new Date().toISOString() })
     .eq('room_id', roomId)
     .eq('device_id', deviceId)
+    .select('id')
   if (error) return NextResponse.json({ error: error.message }, { status: 500 })
+  // Otherwise anyone with the room id could send notifications to its members.
+  if (!updated?.length) return NextResponse.json({ error: 'not a member of this room' }, { status: 403 })
 
   // Only notify when a mood is actually set — clearing it back to neutral
   // isn't interesting enough to interrupt the other person for.

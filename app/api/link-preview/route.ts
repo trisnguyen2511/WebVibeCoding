@@ -1,16 +1,14 @@
 import { NextRequest } from 'next/server'
+import { fetchPage } from '@/lib/link-preview'
 
 export async function GET(req: NextRequest) {
   const url = req.nextUrl.searchParams.get('url')
   if (!url) return Response.json({ title: '' }, { status: 400 })
 
+  const page = await fetchPage(url)
+  if (!page) return Response.json({ title: '' })
+  const { html } = page
   try {
-    const res = await fetch(url, {
-      headers: { 'User-Agent': 'Mozilla/5.0 (compatible; WebVibeCoding/1.0; +https://webvibecoding.vercel.app)' },
-      signal: AbortSignal.timeout(5000),
-    })
-    if (!res.ok) return Response.json({ title: '' })
-    const html = await res.text()
     const ogTitle   = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"'<>]+)["']/i)?.[1]
                    ?? html.match(/<meta[^>]+content=["']([^"'<>]+)["'][^>]+property=["']og:title["']/i)?.[1]
     const titleTag  = html.match(/<title[^>]*>([^<]+)<\/title>/i)?.[1]

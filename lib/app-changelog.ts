@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.40.1',
+    date: '2026-12-28',
+    title: 'Vá bảo mật',
+    changes: [
+      f('Private Chat: đoán sai PIN 10 lần thì phải đợi 5 phút, trước đây đoán bao nhiêu cũng được'),
+      f('Private Chat: tin ghim chỉ thành viên xem được, tin hẹn giờ được ghim không lộ nội dung'),
+      f('Trang quản trị Chat, Emulator, Ma Sói: chặn giả mạo đăng nhập và đoán mật khẩu liên tục'),
+      f('Xem trước link: không còn mở địa chỉ nội bộ và trang quá nặng'),
+    ],
+  },
+  {
     version: '1.40.0',
     date: '2026-12-28',
     title: 'Mã hoá ngay trên máy',

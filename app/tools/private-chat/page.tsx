@@ -983,7 +983,7 @@ function ChatScreen({
         markSeen()
       })
       .finally(() => { if (!cancelled) setInitialLoading(false) })
-    fetch(`/api/chat/pin?roomId=${session.roomId}`)
+    fetch(`/api/chat/pin?roomId=${session.roomId}&deviceId=${deviceId.current}`)
       .then((r) => r.json())
       .then((data) => { if (!cancelled) setPinnedMessage(data.message ?? null) })
     fetch(`/api/chat/mood?roomId=${session.roomId}&deviceId=${deviceId.current}`)
@@ -1563,7 +1563,7 @@ function ChatScreen({
       })
       const data = await res.json()
       if (!data.ok) {
-        setOversizePasswordError('Sai mật khẩu')
+        setOversizePasswordError(data.error ?? 'Sai mật khẩu')
         return
       }
       const file = pendingFile
