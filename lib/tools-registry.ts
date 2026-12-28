@@ -171,4 +171,12 @@ export const tools: Tool[] = [
     category: 'utility',
     keywords: 'split bill nợ ăn uống du lịch chuyển khoản ngân hàng qr',
   },
+  {
+    name: 'Lịch Âm',
+    slug: 'lunar-calendar',
+    icon: '🌙',
+    description: 'Lịch âm dương Việt Nam — đổi ngày, đếm ngược Tết, nhắc giỗ và sinh nhật âm lịch',
+    category: 'utility',
+    keywords: 'am lich lunar calendar tết ngày giỗ hoàng đạo tiết khí rằm mùng can chi',
+  },
 ]

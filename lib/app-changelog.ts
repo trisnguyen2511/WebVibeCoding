@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.28.0',
+    date: '2026-12-28',
+    title: 'Lịch Âm',
+    changes: [
+      n('Tool mới Lịch Âm: xem âm dương, ngày lễ, can chi, tiết khí, giờ hoàng đạo; đếm ngược Tết'),
+      n('Đổi ngày âm ↔ dương từ 1900 đến 2050, có tháng nhuận'),
+      n('Lưu ngày giỗ, sinh nhật và xuất 10 năm sang app Lịch để điện thoại nhắc'),
+    ],
+  },
+  {
     version: '1.27.0',
     date: '2026-12-28',
     title: 'Làm lại Image Tools, sửa các tool văn bản',

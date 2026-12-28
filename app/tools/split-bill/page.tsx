@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { AccountForm, TransferSheet } from '@/components/split-bill/sheets'
-import { Chip, FIELD, FOCUS, PRIMARY, Panel, QUIET, SECONDARY, Sheet } from '@/components/split-bill/ui'
+import { Chip, FIELD, FOCUS, PRIMARY, Panel, QUIET, SECONDARY, Sheet } from '@/components/tool-ui'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import {
   MAX_EXPENSES, MAX_MEMBERS, billText, decodeBill, emptyBill, encodeBill, formatMoney, newId, parseMoney, sanitizeBill,

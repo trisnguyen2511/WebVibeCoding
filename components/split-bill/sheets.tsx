@@ -4,7 +4,7 @@ import { QRCodeCanvas } from 'qrcode.react'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { formatMoney, type Member, type Transfer } from '@/lib/split-bill'
 import { BANKS, bankName, isValidAccount, transferMessage, vietQrPayload } from '@/lib/vietqr'
-import { FIELD, PRIMARY, SECONDARY, Sheet } from './ui'
+import { FIELD, PRIMARY, SECONDARY, Sheet } from '@/components/tool-ui'
 
 /** Bank + account of one member. `onSave(undefined)` clears it. */
 export function AccountForm({ member, onSave }: { member: Member; onSave: (acc: { bin: string; account: string } | undefined) => void }) {
