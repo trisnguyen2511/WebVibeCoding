@@ -163,4 +163,12 @@ export const tools: Tool[] = [
     category: 'game',
     keywords: 'trò chơi bài',
   },
+  {
+    name: 'Chia Tiền',
+    slug: 'split-bill',
+    icon: '💸',
+    description: 'Chia tiền ăn chơi theo nhóm — gom nợ còn ít lượt chuyển nhất, có mã VietQR, gửi link cho cả nhóm',
+    category: 'utility',
+    keywords: 'split bill nợ ăn uống du lịch chuyển khoản ngân hàng qr',
+  },
 ]

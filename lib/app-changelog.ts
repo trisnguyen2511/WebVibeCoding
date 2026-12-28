@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.26.0',
+    date: '2026-12-28',
+    title: 'Chia Tiền',
+    changes: [
+      n('Tool mới: ghi khoản chi, tự gom nợ còn ít lượt chuyển nhất'),
+      n('Mã VietQR điền sẵn số tiền cho 36 ngân hàng, lưu được thành ảnh'),
+      n('Gửi link cho cả nhóm xem, không cần tài khoản'),
+    ],
+  },
+  {
     version: '1.25.0',
     date: '2026-12-28',
     title: 'Tìm nhanh hơn, dễ đọc hơn',

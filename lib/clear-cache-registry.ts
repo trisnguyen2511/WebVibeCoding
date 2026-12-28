@@ -14,6 +14,7 @@ export const CLEARABLE_CACHES: CacheEntry[] = [
   { slug: 'home', label: 'Trang chủ — tool đã ghim & thứ tự dùng gần đây', keys: ['wv-pinned-tools', 'wv-tool-history'] },
   { slug: 'werewolf-gm', label: 'Werewolf GM — ván đang chơi', keys: ['wv-werewolf-gm-state'] },
   { slug: 'markdown-editor', label: 'Markdown Editor — nội dung đã lưu', keys: ['wv-markdown-content'] },
+  { slug: 'split-bill', label: 'Chia Tiền — các buổi đã lưu', keys: ['wv-split-bill'] },
   { slug: 'pomodoro', label: 'Pomodoro — danh sách việc cần làm', keys: ['wv-pomodoro-tasks'] },
   {
     slug: 'private-chat',
