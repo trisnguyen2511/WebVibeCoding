@@ -99,7 +99,7 @@ function Stage({ view, start }: { view: RoomView; start: number }) {
     return (
       <div className="grid min-h-full items-center gap-[3vw] py-4 md:grid-cols-2">
         <Confetti n={60} />
-        <div className="space-y-[3vh]"><Podium view={view} big /><Scores rows={view.scores} duel={onlyDuels(view)} big /></div>
+        <div className="space-y-[2vh]"><Podium view={view} big /><Scores rows={view.scores} duel={onlyDuels(view)} big /></div>
         <div className="space-y-[2vh]">
           <Awards view={view} big />
           <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${Math.max(4, view.history.length)}, minmax(0, 1fr))` }}>{view.history.map((h) => h.entries[0]).filter((e) => e?.winner).map((e, i) => <div key={i} className="min-w-0"><MemeCard card={e.card} className="[&_figcaption]:text-xs" /><p className="mt-1 truncate text-center text-sm text-fg/80">{e.avatar} {e.name}</p></div>)}</div>

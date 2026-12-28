@@ -31,6 +31,8 @@ export function useRoom(code: string, token: string | null, ready: boolean) {
   const channel = useRef<RealtimeChannel | null>(null)
   const latest = useRef({ version: 0, tag: '', key: '' })
   const asking = useRef(false)
+  /** Something changed while an answer was on its way, so that answer may already be old. */
+  const askAgain = useRef(false)
   const sending = useRef(false)
   const nextId = useRef(1)
 
@@ -42,11 +44,18 @@ export function useRoom(code: string, token: string | null, ready: boolean) {
     setView(next)
   }, [])
 
+  const refreshRef = useRef<() => Promise<void>>(async () => {})
   const refresh = useCallback(async () => {
-    if (asking.current || !ready || !code) return
+    if (!ready || !code) return
+    if (asking.current) {
+      askAgain.current = true
+      return
+    }
     asking.current = true
+    askAgain.current = false
     const res = await fetchRoom(code, token, latest.current.tag)
     asking.current = false
+    if (askAgain.current) setTimeout(() => void refreshRef.current(), 0)
     if (!res.ok) {
       if (res.code === 'gone' || res.code === 'room_not_found' || res.code === 'no_table') setLost({ code: res.code, message: res.error })
       else setOffline(true)
@@ -56,10 +65,12 @@ export function useRoom(code: string, token: string | null, ready: boolean) {
     if (res.result.view) accept(res.result.view, res.result.tag)
   }, [accept, code, ready, token])
 
+  // The 3-2-1 can start any moment: a lost nudge here would leave one phone counting behind the others.
+  const tense = view?.phase === 'PICK'
   useEffect(() => {
     if (!ready || lost) return
     void refresh()
-    const timer = setInterval(refresh, live ? POLL_LIVE_MS : POLL_MS)
+    const timer = setInterval(refresh, live && !tense ? POLL_LIVE_MS : POLL_MS)
     const back = () => { if (document.visibilityState === 'visible') void refresh() }
     document.addEventListener('visibilitychange', back)
     window.addEventListener('online', back)
@@ -68,7 +79,7 @@ export function useRoom(code: string, token: string | null, ready: boolean) {
       document.removeEventListener('visibilitychange', back)
       window.removeEventListener('online', back)
     }
-  }, [live, lost, ready, refresh])
+  }, [live, lost, ready, refresh, tense])
 
   const fly = useCallback((emoji: string) => {
     const id = nextId.current++
@@ -76,7 +87,6 @@ export function useRoom(code: string, token: string | null, ready: boolean) {
     setTimeout(() => setReactions((list) => list.filter((x) => x.id !== id)), 2600)
   }, [])
 
-  const refreshRef = useRef(refresh)
   refreshRef.current = refresh
   useEffect(() => {
     if (!hasRealtime || !ready || !code) return

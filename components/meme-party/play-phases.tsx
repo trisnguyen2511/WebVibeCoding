@@ -347,7 +347,7 @@ export function Podium({ view, big }: { view: RoomView; big?: boolean }) {
   const champs = view.scores.filter((s) => s.rank === 1)
   return (
     <div className="text-center">
-      <p className={big ? 'text-[14vh] leading-none' : 'text-7xl'}>{champs.map((c) => c.avatar).join(' ')}</p>
+      <p className={big ? (view.scores.length > 5 ? 'text-[9vh] leading-none' : 'text-[14vh] leading-none') : 'text-7xl'}>{champs.map((c) => c.avatar).join(' ')}</p>
       <p className={cx('mt-2 font-medium text-fg/70', big ? 'text-[2.6vh]' : 'text-sm')}>{champs.length > 1 ? 'Đồng vô địch' : 'Vua Khó Đỡ'}</p>
       <h2 className={cx('font-display font-bold text-fg', big ? 'text-[7vh] leading-tight' : 'text-3xl')}>👑 {champs.map((c) => c.name).join(' & ')}</h2>
       {champs[0] && <p className={cx('text-fg/80', big ? 'text-[2.6vh]' : 'text-base')}>Thắng <b className="font-mono">{champs[0].wins}</b> ván, gom <b className="font-mono">{champs[0].votes}</b> {onlyDuels(view) ? 'điểm cười' : 'phiếu'}</p>}

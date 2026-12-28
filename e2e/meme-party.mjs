@@ -114,6 +114,11 @@ try {
       await shot(host, 'show-table')
       await tv.waitForTimeout(500)
       await shot(tv, 'tv-show')
+      if (process.env.REALTIME === '1') {
+        await phones[1].getByRole('button', { name: 'Thả 😂' }).click()
+        await tv.locator('.mk-fly').first().waitFor()
+        check(true, 'emoji bay lên TV')
+      }
       if (PLAYERS > 4) { await tv.waitForTimeout(6000); await shot(tv, 'tv-spotlight') }
     }
     await each((p) => p.getByRole('button', { name: 'Cười xong rồi' }).click())
