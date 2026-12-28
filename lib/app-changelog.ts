@@ -30,6 +30,19 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.57.0',
+    date: '2026-12-29',
+    title: 'Meme Khó Đỡ: làm lại từ đầu',
+    changes: [
+      n('Meme Party cũ đã bỏ, thay bằng Meme Khó Đỡ cho 2 tới 8 người, mỗi người một điện thoại'),
+      n('Mỗi ván phát 6 lá meme, cả bàn cùng một tình huống, khoá bài xong thì đếm 3-2-1 rồi cùng giơ máy lên'),
+      n('Cười xong thì vote, 4 tới 6 ván một trận, cuối trận có danh hiệu và album để lưu ảnh'),
+      n('Hơn 300 lá meme Việt Nam và quốc tế, 5 bộ tình huống và 5 kịch bản có cốt truyện'),
+      n('Tự viết tình huống của nhóm để bóc phốt nhau'),
+      n('Mở thêm TV hoặc laptop làm màn hình khán giả: tình huống, bài của từng người, điểm, tiếng trống'),
+    ],
+  },
+  {
     version: '1.56.0',
     date: '2026-12-28',
     title: 'Ghi Điểm: chia sẻ kết quả bằng link',

@@ -23,10 +23,10 @@ export const boardGames: BoardGame[] = [
     href: '/tools/xi-dach',
   },
   {
-    name: 'Meme Party',
+    name: 'Meme Khó Đỡ',
     slug: 'meme-party',
-    icon: '🎭',
-    description: 'Game meme cho hội bạn 5–12 người — chọn meme, bình chọn ẩn danh, 10 vòng hỗn hợp; điện thoại là tay cầm, TV là màn hình chung',
+    icon: '🤣',
+    description: 'Board game meme cho 2–8 người: mỗi người 6 lá, một tình huống khó đỡ, khoá bài, giơ điện thoại lên rồi vote. Có màn hình khán giả cho TV',
     href: '/tools/meme-party',
   },
   {

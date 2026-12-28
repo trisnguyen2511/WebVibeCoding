@@ -1,97 +1,124 @@
 'use client'
+import type { RealtimeChannel } from '@supabase/supabase-js'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, sendCommand } from '@/lib/meme-party/client'
+import { fetchRoom, sendCommand } from '@/lib/meme-party/client'
 import { getSupabaseBrowser } from '@/lib/supabase-browser'
 import type { Command, RoomView } from '@/lib/meme-party/types'
 
 const POLL_MS = 1500
+/** With a live channel, polling is only the safety net. */
+const POLL_LIVE_MS = 4000
+const hasRealtime = !!process.env.NEXT_PUBLIC_SUPABASE_URL && !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
+
+export interface Reaction {
+  id: number
+  emoji: string
+}
 
 /**
- * Keeps an authoritative RoomView in sync. Polling is the source of truth;
- * Supabase broadcast (when configured) only nudges clients to refetch
- * immediately and never carries game data. Older versions are ignored.
+ * Keeps this screen in step with the room. The server's answer is the only truth; the Supabase channel just says
+ * "something changed, ask again" and carries the flying emoji. Without it the game still runs on polling alone.
  */
-export function useRoom(code: string | null, token: string | null) {
+export function useRoom(code: string, token: string | null, ready: boolean) {
   const [view, setView] = useState<RoomView | null>(null)
-  const [online, setOnline] = useState(true)
-  const [fatal, setFatal] = useState<string | null>(null)
-  const [pending, setPending] = useState(false)
+  const [phaseStart, setPhaseStart] = useState(0)
+  const [offline, setOffline] = useState(false)
+  const [lost, setLost] = useState<{ code: string; message: string } | null>(null)
+  const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
-  const versionRef = useRef(0)
-  const fetching = useRef(false)
+  const [reactions, setReactions] = useState<Reaction[]>([])
+  const [live, setLive] = useState(false)
+  const channel = useRef<RealtimeChannel | null>(null)
+  const latest = useRef({ version: 0, tag: '', key: '' })
+  const asking = useRef(false)
+  const sending = useRef(false)
+  const nextId = useRef(1)
+
+  const accept = useCallback((next: RoomView, tag: string) => {
+    if (next.version < latest.current.version) return
+    const key = `${next.phase}:${next.round?.index ?? -1}`
+    if (key !== latest.current.key) setPhaseStart(Date.now() - next.phaseMs)
+    latest.current = { version: next.version, tag, key }
+    setView(next)
+  }, [])
 
   const refresh = useCallback(async () => {
-    if (!code || fetching.current) return
-    fetching.current = true
-    const res = await api<{ unchanged: boolean; view?: RoomView }>(
-      `/api/meme-party/rooms/${code}/state?since=${versionRef.current}&lite=1`,
-      { token },
-    )
-    fetching.current = false
+    if (asking.current || !ready || !code) return
+    asking.current = true
+    const res = await fetchRoom(code, token, latest.current.tag)
+    asking.current = false
     if (!res.ok) {
-      if (res.code === 'network') setOnline(false)
-      else if (res.status === 403 || res.status === 404) setFatal(res.error)
+      if (res.code === 'gone' || res.code === 'room_not_found' || res.code === 'no_table') setLost({ code: res.code, message: res.error })
+      else setOffline(true)
       return
     }
-    setOnline(true)
-    const next = res.result.view
-    if (next && next.stateVersion >= versionRef.current) {
-      versionRef.current = next.stateVersion
-      setView(next)
-    }
-  }, [code, token])
+    setOffline(false)
+    if (res.result.view) accept(res.result.view, res.result.tag)
+  }, [accept, code, ready, token])
 
   useEffect(() => {
-    if (!code || fatal) return
-    refresh()
-    const id = setInterval(refresh, POLL_MS)
-    const onVisible = () => document.visibilityState === 'visible' && refresh()
-    document.addEventListener('visibilitychange', onVisible)
-    window.addEventListener('online', refresh)
+    if (!ready || lost) return
+    void refresh()
+    const timer = setInterval(refresh, live ? POLL_LIVE_MS : POLL_MS)
+    const back = () => { if (document.visibilityState === 'visible') void refresh() }
+    document.addEventListener('visibilitychange', back)
+    window.addEventListener('online', back)
     return () => {
-      clearInterval(id)
-      document.removeEventListener('visibilitychange', onVisible)
-      window.removeEventListener('online', refresh)
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', back)
+      window.removeEventListener('online', back)
     }
-  }, [code, fatal, refresh])
+  }, [live, lost, ready, refresh])
 
+  const fly = useCallback((emoji: string) => {
+    const id = nextId.current++
+    setReactions((list) => [...list.slice(-24), { id, emoji }])
+    setTimeout(() => setReactions((list) => list.filter((x) => x.id !== id)), 2600)
+  }, [])
+
+  const refreshRef = useRef(refresh)
+  refreshRef.current = refresh
   useEffect(() => {
-    if (!code || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) return
-    try {
-      const channel = getSupabaseBrowser().channel(`meme-party-${code}`)
-      channel.on('broadcast', { event: 'changed' }, () => refresh()).subscribe()
-      return () => {
-        channel.unsubscribe()
-      }
-    } catch {
-      return undefined
+    if (!hasRealtime || !ready || !code) return
+    const ch = getSupabaseBrowser().channel(`meme-room-${code}`)
+    ch.on('broadcast', { event: 'changed' }, () => void refreshRef.current())
+      .on('broadcast', { event: 'react' }, ({ payload }: { payload?: { emoji?: unknown } }) => {
+        if (typeof payload?.emoji === 'string' && REACTIONS.includes(payload.emoji)) fly(payload.emoji)
+      })
+      .subscribe((status) => setLive(status === 'SUBSCRIBED'))
+    channel.current = ch
+    return () => {
+      channel.current = null
+      setLive(false)
+      void getSupabaseBrowser().removeChannel(ch)
     }
-  }, [code, refresh])
+  }, [code, fly, ready])
 
-  const run = useCallback(
-    async (command: Command) => {
-      if (!code || !token || pending) return false
-      setPending(true)
-      setNotice(null)
-      const res = await sendCommand(code, token, command)
-      setPending(false)
-      if (!res.ok) {
-        setNotice(res.error)
-        await refresh()
-        return false
-      }
-      await refresh()
-      try {
-        if (process.env.NEXT_PUBLIC_SUPABASE_URL) {
-          void getSupabaseBrowser().channel(`meme-party-${code}`).send({ type: 'broadcast', event: 'changed', payload: { v: res.result.stateVersion } })
-        }
-      } catch {
-        // nudge is best-effort
-      }
-      return true
-    },
-    [code, token, pending, refresh],
-  )
+  const send = useCallback(async (command: Command): Promise<boolean> => {
+    if (!token || sending.current) return false
+    sending.current = true
+    setBusy(true)
+    setNotice(null)
+    const res = await sendCommand(code, token, command)
+    sending.current = false
+    setBusy(false)
+    if (!res.ok) {
+      setNotice(res.error)
+      void refresh()
+      return false
+    }
+    if (res.result.view) accept(res.result.view, '')
+    void channel.current?.send({ type: 'broadcast', event: 'changed', payload: {} })
+    return true
+  }, [accept, code, refresh, token])
 
-  return { view, online, fatal, pending, notice, setNotice, run, refresh }
+  const react = useCallback((emoji: string) => {
+    fly(emoji)
+    void channel.current?.send({ type: 'broadcast', event: 'react', payload: { emoji } })
+  }, [fly])
+
+  return { view, phaseStart, offline, lost, busy, notice, setNotice, send, react, reactions }
 }
+
+export const REACTIONS = ['😂', '💀', '🔥', '🤡', '😭']
+export type Room = ReturnType<typeof useRoom>

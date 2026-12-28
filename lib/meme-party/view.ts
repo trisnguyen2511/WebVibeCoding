@@ -1,152 +1,132 @@
-import { eligiblePlayers, isOnline, requiredValid } from './engine'
-import { buildScoreboard } from './scoring'
-import {
-  MODE_LABEL,
-  type HostSubmission,
-  type Member,
-  type PublicSubmission,
-  type RoomState,
-  type RoomView,
-  type RoundState,
-  type RoundView,
-  type ViewerKind,
-} from './types'
+// What each screen may see. Everything else is left out here, on the server, not hidden in the page.
+import { activeMembers, finished, isOnline } from './engine'
+import type { Award, EntryView, PlayedRound, PlayedView, RoomState, RoomView, ScoreRow } from './types'
 
-/**
- * Builds the snapshot a given viewer is authorised to see. Protected data
- * (authors, per-submission vote counts, other players' hands, unpublished
- * results) is omitted here — it is never sent and merely hidden by CSS.
- */
-export function viewFor(state: RoomState, viewerId: string | null, now: number): RoomView {
-  const me: Member | null = viewerId ? (state.members[viewerId] ?? null) : null
-  const viewer: ViewerKind = me && !me.kicked ? me.role : 'screen'
-  const round = state.rounds[state.roundIndex] ?? null
-  const eligible = eligiblePlayers(state)
+export function scoreboard(s: RoomState): ScoreRow[] {
+  const rows = new Map<string, ScoreRow>()
+  const add = (id: string) => {
+    const m = s.members[id]
+    if (m && !rows.has(id)) rows.set(id, { id, name: m.name, avatar: m.avatar, wins: 0, votes: 0, rank: 0 })
+    return rows.get(id)
+  }
+  for (const m of activeMembers(s)) add(m.id)
+  for (const h of s.history) {
+    for (const e of h.entries) {
+      const row = add(e.playerId)
+      if (!row) continue
+      row.votes += e.votes
+      if (h.winners.includes(e.playerId)) row.wins++
+    }
+  }
+  const list = Array.from(rows.values()).sort((a, b) => b.wins - a.wins || b.votes - a.votes || s.members[a.id].joinOrder - s.members[b.id].joinOrder)
+  list.forEach((row, i) => {
+    const above = list[i - 1]
+    row.rank = above && above.wins === row.wins && above.votes === row.votes ? above.rank : i + 1
+  })
+  return list
+}
 
-  const members = Object.values(state.members)
-    .filter((m) => !m.kicked)
-    .sort((a, b) => a.joinOrder - b.joinOrder)
-    .map((m) => ({
-      id: m.id,
-      name: m.name,
-      role: m.role,
-      eligible: m.eligible,
-      connected: isOnline(state, m, now),
-      hasSubmitted: !!round && round.submissions.some((s) => s.playerId === m.id && s.status !== 'rejected'),
-      hasVoted: !!round && !!round.votes[m.id],
+function playedView(s: RoomState, h: PlayedRound): PlayedView {
+  return {
+    index: h.index,
+    situation: h.situation,
+    duel: h.duel,
+    entries: h.entries
+      .map((e): EntryView => ({
+        playerId: e.playerId,
+        name: s.members[e.playerId]?.name ?? '?',
+        avatar: s.members[e.playerId]?.avatar ?? '👻',
+        card: e.card,
+        votes: e.votes,
+        voters: Object.entries(h.votes).filter(([, v]) => v.target === e.playerId).map(([id]) => s.members[id]?.name ?? '?'),
+        winner: h.winners.includes(e.playerId),
+      }))
+      .sort((a, b) => b.votes - a.votes),
+  }
+}
+
+export function awardsFor(s: RoomState): Award[] {
+  const awards: Award[] = []
+  const name = (id: string) => s.members[id]?.name ?? '?'
+  const all = s.history.flatMap((h) => h.entries.map((e) => ({ ...e, share: e.votes / Math.max(1, Object.keys(h.votes).length), round: h.index })))
+  if (!all.length) return awards
+
+  const bestCard = [...all].sort((a, b) => b.share - a.share || b.votes - a.votes || a.round - b.round)[0]
+  if (bestCard.votes > 0) awards.push({ icon: '🖼️', title: 'Meme của trận', name: name(bestCard.playerId), text: `Ván ${bestCard.round + 1}, không ai cãi được`, card: bestCard.card })
+
+  const byPlayer = new Map<string, { ms: number; n: number; votes: number }>()
+  for (const e of all) {
+    const p = byPlayer.get(e.playerId) ?? { ms: 0, n: 0, votes: 0 }
+    byPlayer.set(e.playerId, { ms: p.ms + e.ms, n: p.n + 1, votes: p.votes + e.votes })
+  }
+  const speed = Array.from(byPlayer.entries()).map(([id, p]) => ({ id, avg: p.ms / p.n })).sort((a, b) => a.avg - b.avg)
+  if (speed.length >= 2 && speed[0].avg < speed[speed.length - 1].avg) {
+    const slow = speed[speed.length - 1]
+    awards.push({ icon: '⚡', title: 'Tay nhanh hơn não', name: name(speed[0].id), text: `Chốt bài trung bình ${Math.max(1, Math.round(speed[0].avg / 1000))} giây` })
+    awards.push({ icon: '🐢', title: 'Rùa chọn bài', name: name(slow.id), text: `Trung bình ${Math.max(1, Math.round(slow.avg / 1000))} giây, cả bàn đợi` })
+  }
+
+  if (byPlayer.size >= 3) {
+    // Two people who kept voting for each other.
+    const given = new Map<string, number>()
+    for (const h of s.history) for (const [from, v] of Object.entries(h.votes)) given.set(`${from}>${v.target}`, (given.get(`${from}>${v.target}`) ?? 0) + 1)
+    let pair: { a: string; b: string; n: number } | null = null
+    const ids = Array.from(byPlayer.keys())
+    ids.forEach((a, i) => ids.slice(i + 1).forEach((b) => {
+      const n = Math.min(given.get(`${a}>${b}`) ?? 0, given.get(`${b}>${a}`) ?? 0)
+      if (n > 0 && (!pair || n > pair.n)) pair = { a, b, n }
     }))
-
-  const hostMember = Object.values(state.members).find((m) => m.role === 'host')
-  const hostDeadline =
-    state.hostLostAt !== null && (state.phase === 'HOST_RECONNECTING' || state.phase === 'HOST_TRANSFER' || state.phase === 'PAUSED')
-      ? state.hostLostAt + state.settings.hostGraceMs
-      : null
-
-  const activePlayer = !!me && viewer === 'player' && me.eligible
-  const mine = round && me ? round.submissions.find((s) => s.playerId === me.id) : undefined
-
-  return {
-    roomId: state.id,
-    code: state.code,
-    stateVersion: state.stateVersion,
-    phase: state.phase,
-    suspendedFrom: state.suspendedFrom,
-    viewer,
-    me: me && !me.kicked ? { id: me.id, name: me.name, role: me.role, eligible: me.eligible } : null,
-    settings: {
-      minPlayers: state.settings.minPlayers,
-      maxPlayers: state.settings.maxPlayers,
-      rounds: state.settings.rounds,
-      hostGraceSeconds: Math.round(state.settings.hostGraceMs / 1000),
-    },
-    hostDeadline: hostMember ? hostDeadline : null,
-    members,
-    scoreboard: state.matchStarted ? buildScoreboard(withoutUnpublishedPoints(state, round)) : [],
-    round: round ? roundView(state, round, me, viewer, eligible.length) : null,
-    myHand: activePlayer && round ? (round.hands[me.id] ?? null) : null,
-    mySubmission: mine ? { optionId: mine.option.id, status: mine.status } : null,
-    myVoteSubmissionId: round && me ? (round.votes[me.id] ?? null) : null,
-    canStart: !state.matchStarted && eligible.length >= state.settings.minPlayers,
-    matchStarted: state.matchStarted,
+    const found = pair as { a: string; b: string; n: number } | null
+    if (found) awards.push({ icon: '🤝', title: 'Có ăn chia', name: `${name(found.a)} & ${name(found.b)}`, text: 'Vote qua vote lại, nghi lắm à nha' })
+    const zero = Array.from(byPlayer.entries()).filter(([, p]) => p.votes === 0)
+    if (zero.length === 1) awards.push({ icon: '🥀', title: 'Thiên tài bị lãng quên', name: name(zero[0][0]), text: 'Không một phiếu, đời không hiểu mình' })
   }
+  return awards
 }
 
-/**
- * Points from a locked-but-unpublished round must not leak through the
- * scoreboard — they would reveal the winner before the Host announces it.
- */
-function withoutUnpublishedPoints(state: RoomState, round: RoundState | null): RoomState {
-  const result = round?.result
-  if (!round || !result || round.resultPublished) return state
-  const scores = JSON.parse(JSON.stringify(state.scores)) as RoomState['scores']
-  for (const [playerId, pts] of Object.entries(result.pointsAwarded)) {
-    const entry = scores[playerId]
-    if (!entry) continue
-    entry.points -= pts
-    if (result.unique) entry.uniqueWins -= 1
-  }
-  return { ...state, scores }
-}
-
-function roundView(state: RoomState, round: RoundState, me: Member | null, viewer: ViewerKind, eligibleCount: number): RoundView {
-  const phase = state.phase === 'PAUSED' || state.phase === 'HOST_RECONNECTING' || state.phase === 'HOST_TRANSFER' ? state.suspendedFrom : state.phase
-  const approved = round.submissions.filter((s) => s.status === 'approved').sort((a, b) => a.order - b.order)
-  const showApproved = phase === 'MEME_SHOWCASE' || phase === 'VOTING_OPEN' || (phase === 'RESULTS' && round.resultPublished)
-
-  const submissions: PublicSubmission[] = showApproved
-    ? approved.map((s) => ({ id: s.id, option: s.option, ...(me && s.playerId === me.id ? { mine: true } : {}) }))
-    : []
-
-  // Host reviews submissions anonymously — authors stay hidden until the result is published.
-  const reviewList: HostSubmission[] | null =
-    viewer === 'host' && phase === 'REVIEW'
-      ? round.submissions
-          .slice()
-          .sort((a, b) => a.order - b.order)
-          .map((s) => ({ id: s.id, option: s.option, status: s.status }))
-      : null
-
-  const published = round.resultPublished && !!round.result
-  const result = published && round.result
-    ? {
-        tallies: round.result.tallies.map((t) => {
-          const sub = round.submissions.find((s) => s.id === t.submissionId)
-          return {
-            submissionId: t.submissionId,
-            votes: t.votes,
-            option: sub!.option,
-            authorId: t.playerId,
-            authorName: state.members[t.playerId]?.name ?? 'Người chơi',
-          }
-        }),
-        winnerSubmissionIds: round.result.winnerSubmissionIds,
-        unique: round.result.unique,
-        noWinner: round.result.noWinner,
-        multiplier: round.result.multiplier,
-        pointsAwarded: round.result.pointsAwarded,
-      }
-    : null
+export function viewFor(s: RoomState, meId: string | null, now: number): RoomView {
+  const r = s.round
+  const me = meId ? s.members[meId] : undefined
+  const members = activeMembers(s)
+  const onTable = r && (s.phase === 'SHOW' || s.phase === 'VOTE' || s.phase === 'RESULT')
+  const last = s.history[s.history.length - 1]
+  const result = s.phase === 'RESULT' && last ? playedView(s, last) : null
 
   return {
-    index: round.index,
-    total: state.plan.length,
-    mode: round.mode,
-    modeLabel: MODE_LABEL[round.mode],
-    special: round.special,
-    chaosStyle: round.chaosStyle,
-    prompt: round.prompt,
-    skipped: round.skipped,
-    reopenCount: round.reopenCount,
-    submittedCount: new Set(round.submissions.filter((s) => s.status !== 'rejected').map((s) => s.playerId)).size,
-    eligibleCount,
-    votedCount: Object.keys(round.votes).length,
-    validCount: new Set(approved.map((s) => s.playerId)).size,
-    requiredValid: requiredValid(state),
-    submissions,
-    showcaseIndex: round.showcaseIndex,
-    reviewList,
-    resultLocked: !!round.result,
-    result,
-    award: published ? round.award : null,
+    code: s.code,
+    version: s.version,
+    phase: s.phase,
+    phaseMs: Math.max(0, now - s.phaseAt),
+    settings: s.settings,
+    customCount: s.custom.filter((c) => !s.usedLines.includes(c.id)).length,
+    members: members.map((m) => ({
+      id: m.id, name: m.name, avatar: m.avatar, online: isOnline(m, now), owner: m.id === s.ownerId,
+      playing: !!r?.players.includes(m.id), done: finished(s, m.id),
+    })),
+    me: me && !me.left ? {
+      id: me.id,
+      owner: me.id === s.ownerId,
+      playing: !!r?.players.includes(me.id),
+      hand: r?.hands[me.id] ?? [],
+      locked: r?.locks[me.id]?.card ?? null,
+      done: finished(s, me.id),
+      canSwap: s.phase === 'DEAL' && !s.swapped[me.id],
+      vote: r?.votes[me.id] ?? null,
+      lines: s.custom.filter((c) => c.by === me.id && !s.usedLines.includes(c.id)),
+    } : null,
+    round: r ? {
+      index: r.index,
+      total: s.settings.rounds,
+      situation: s.phase === 'DEAL' ? null : r.situation,
+      duel: r.duel,
+      entries: result ? result.entries : onTable
+        ? r.players.filter((id) => r.locks[id]).map((id) => ({
+            playerId: id, name: s.members[id].name, avatar: s.members[id].avatar, card: r.locks[id].card, votes: 0, voters: [], winner: false,
+          }))
+        : [],
+    } : null,
+    scores: scoreboard(s),
+    history: s.phase === 'FINAL' ? s.history.map((h) => playedView(s, h)) : [],
+    awards: s.phase === 'FINAL' ? awardsFor(s) : [],
   }
 }

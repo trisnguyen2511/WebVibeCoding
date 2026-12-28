@@ -1,136 +1,221 @@
 'use client'
-import { useSearchParams } from 'next/navigation'
-import { QRCodeSVG } from 'qrcode.react'
-import { Suspense, useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useEffect, useRef, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
-import { Banner, MemeCard, ModeBadge, PlayerChips, PromptCard, ResultPanel, Scoreboard, StatusBanner } from '@/components/meme-party/parts'
+import { contentLabel, JoinQr } from '@/components/meme-party/lobby'
+import { Awards, DRUM_MS, headline, onlyDuels, Podium, voteText } from '@/components/meme-party/play-phases'
+import { Btn, CardBack, Confetti, Countdown, COUNTDOWN_MS, cx, FlyingReactions, MemeCard, People, Scores, SituationBox, useElapsed } from '@/components/meme-party/ui'
 import { useRoom } from '@/components/meme-party/use-room'
-import type { RoomView } from '@/lib/meme-party/types'
+import { mcLine } from '@/lib/meme-party/mc'
+import { hush, sounds, speak, unlockSound } from '@/lib/meme-party/sound'
+import { MAX_PLAYERS, type EntryView, type RoomView } from '@/lib/meme-party/types'
+import { useWakeLock } from '@/lib/use-wake-lock'
 
-function Stage({ view, joinUrl }: { view: RoomView; joinUrl: string }) {
-  const round = view.round
-  const phase = view.phase === 'PAUSED' || view.phase === 'HOST_RECONNECTING' || view.phase === 'HOST_TRANSFER' ? (view.suspendedFrom ?? view.phase) : view.phase
+/** Columns that keep every card as large as the screen allows. */
+const columns = (n: number) => (n <= 2 ? 'mx-auto w-full max-w-[72vw] md:grid-cols-2' : n === 3 || n === 5 || n === 6 ? 'md:grid-cols-3' : 'md:grid-cols-4')
+const rowsFor = (n: number) => (n > 4 ? 'md:grid-rows-2' : 'md:grid-rows-1')
 
-  if (view.phase === 'LOBBY') {
-    return (
-      <div className="grid h-full items-center gap-10 lg:grid-cols-[auto_1fr]">
-        <div className="mx-auto rounded-3xl bg-white p-6">{joinUrl && <QRCodeSVG value={joinUrl} size={320} title="Mã QR vào phòng" />}</div>
-        <div className="space-y-6">
-          <p className="font-display text-3xl font-semibold text-fg">Quét QR hoặc nhập mã để vào phòng</p>
-          <p className="font-mono text-8xl font-bold tracking-[0.2em] text-accent-soft">{view.code}</p>
-          <p className="text-xl text-fg/60">
-            {view.members.filter((m) => m.role === 'player').length}/{view.settings.maxPlayers} người chơi · cần tối thiểu {view.settings.minPlayers}
-          </p>
-          <PlayerChips view={view} />
+/** A card with real card proportions, as big as the space it is given. */
+function BigCard({ card, caption }: { card: string; caption: string }) {
+  return (
+    <div className="flex h-full w-full items-center justify-center [container-type:size]">
+      <div className="aspect-[5/6] w-[min(100cqw,83.3cqh)]"><MemeCard card={card} fill size="md" className={cx('[&_figcaption]:min-h-0 [&_figcaption]:py-[1vh]', caption)} /></div>
+    </div>
+  )
+}
+
+function CardGrid({ entries }: { entries: EntryView[] }) {
+  return (
+    <div className={cx('grid min-h-0 flex-1 grid-cols-2 gap-3 md:gap-[1.2vw]', columns(entries.length), rowsFor(entries.length))}>
+      {entries.map((e, i) => (
+        <div key={e.playerId} className="mk-drop flex min-h-[13rem] min-w-0 flex-col md:min-h-0" style={{ animationDelay: `${i * 140}ms` }}>
+          <div className="min-h-0 flex-1"><BigCard card={e.card} caption={entries.length > 4 ? '[&_figcaption]:text-[clamp(0.9rem,2.3vh,1.7rem)]' : '[&_figcaption]:text-[clamp(1rem,2.8vh,2.2rem)]'} /></div>
+          <p className="mt-2 truncate text-center font-display text-[clamp(1rem,2.6vh,1.9rem)] font-semibold text-fg">{e.avatar} {e.name}</p>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+const Title = ({ children, sub }: { children: React.ReactNode; sub?: React.ReactNode }) => (
+  <div className="text-center"><h2 className="font-display text-[clamp(1.5rem,5vh,4rem)] font-bold leading-tight text-fg">{children}</h2>{sub && <p className="mt-1 text-[clamp(1rem,2.4vh,1.7rem)] text-fg/70">{sub}</p>}</div>
+)
+
+function Lobby({ view }: { view: RoomView }) {
+  return (
+    <div className="flex min-h-full flex-col items-center justify-center gap-[4vh] py-6">
+      <h2 className="text-center font-display text-[clamp(2.2rem,9vh,7rem)] font-bold leading-none text-fg">Meme Khó Đỡ 🤣</h2>
+      <div className="flex flex-col items-center gap-[4vw] md:flex-row">
+        <JoinQr code={view.code} size={280} />
+        <div className="text-center md:text-left">
+          <p className="text-[clamp(1rem,2.8vh,2rem)] text-fg/70">Quét mã để vào, hoặc nhập mã phòng</p>
+          <p className="font-mono text-[clamp(5rem,20vh,14rem)] font-bold leading-none tracking-wider text-fg">{view.code}</p>
+          <p className="mt-3 text-[clamp(1rem,2.4vh,1.6rem)] text-fg/80"><span className="font-mono">{view.settings.rounds}</span> ván · {contentLabel(view.settings)}</p>
         </div>
       </div>
-    )
-  }
-  if (!round) return null
+      <People members={view.members.map((m) => ({ ...m, done: false }))} big />
+      <p className="text-[clamp(1rem,2.4vh,1.6rem)] text-fg/70">Đã vào <span className="font-mono">{view.members.length}/{MAX_PLAYERS}</span></p>
+    </div>
+  )
+}
 
-  if (view.phase === 'GAME_FINISHED') {
-    return (
-      <div className="mx-auto max-w-3xl space-y-6">
-        <h2 className="text-center font-display text-5xl font-bold text-fg">🎉 Kết quả chung cuộc</h2>
-        <Scoreboard rows={view.scoreboard} big />
-      </div>
-    )
-  }
-
-  if (phase === 'MEME_SHOWCASE') {
-    const slide = round.submissions[round.showcaseIndex]
-    return (
-      <div className="flex flex-col items-center gap-3" style={{ height: 'calc(100dvh - 9rem)' }}>
-        <p className="max-w-4xl text-center font-display text-2xl text-fg/60">{round.prompt.text}</p>
-        <div className="flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">{slide && <div className="max-h-full w-full max-w-3xl [&_img]:max-h-[52dvh]"><MemeCard option={slide.option} big /></div>}</div>
-        <p className="font-mono text-3xl font-bold text-accent-soft">{round.showcaseIndex + 1} / {round.submissions.length}</p>
-      </div>
-    )
-  }
-
-  if (phase === 'VOTING_OPEN') {
-    return (
-      <div className="space-y-5">
-        <PromptCard round={round} big />
-        <div className="grid gap-4" style={{ gridTemplateColumns: `repeat(${Math.min(Math.max(round.submissions.length, 2), 4)}, minmax(0, 1fr))` }}>
-          {round.submissions.map((s, i) => (
-            <div key={s.id} className="relative">
-              <span className="absolute -left-2 -top-2 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-accent font-mono text-lg font-bold text-white">{i + 1}</span>
-              <MemeCard option={s.option} />
+function Result({ view, start }: { view: RoomView; start: number }) {
+  const elapsed = useElapsed(start, DRUM_MS)
+  const r = view.round!
+  if (elapsed < DRUM_MS) return <div className="flex h-full flex-col items-center justify-center gap-6"><p className="mk-wiggle text-[24vh] leading-none">🥁</p><Title>Đang kiểm phiếu...</Title></div>
+  const winners = r.entries.filter((e) => e.winner)
+  return (
+    <div className="flex min-h-full flex-col gap-[2vh] md:h-full">
+      {winners.length > 0 && <Confetti n={44} />}
+      <Title sub={r.situation?.text}>{winners.length === 1 ? '👑 ' : ''}{headline(r.entries)}</Title>
+      <div className="grid min-h-0 flex-1 gap-[2vw] md:grid-cols-[1.15fr_1fr]">
+        <div className={cx('grid min-h-[20rem] gap-4 md:min-h-0', winners.length > 1 && 'grid-cols-2')}>
+          {(winners.length ? winners : r.entries.slice(0, 1)).map((w) => (
+            <div key={w.playerId} className="mk-drop flex min-h-0 min-w-0 flex-col">
+              <div className="min-h-0 flex-1"><BigCard card={w.card} caption="[&_figcaption]:text-[clamp(1.1rem,3.4vh,2.6rem)]" /></div>
+              <p className="mt-2 truncate text-center font-display text-[clamp(1.1rem,3vh,2.2rem)] font-bold text-fg">{w.avatar} {w.name} <span className="font-mono text-fg/80">· {voteText(w, r.duel)}</span></p>
+              {!r.duel && w.voters.length > 0 && <p className="text-center text-[clamp(0.9rem,2vh,1.4rem)] text-fg/70">từ {w.voters.join(', ')}</p>}
             </div>
           ))}
         </div>
-        <p className="text-center font-display text-2xl text-fg">
-          🗳️ Đã bình chọn <span className="font-mono text-accent-soft">{round.votedCount}/{round.eligibleCount}</span> — bình chọn trên điện thoại của bạn
-        </p>
+        <div className="flex min-h-0 flex-col justify-center"><Scores rows={view.scores} duel={onlyDuels(view)} big gained={winners.map((w) => w.playerId)} /></div>
       </div>
-    )
-  }
-
-  if (phase === 'RESULTS' || phase === 'ROUND_END') {
-    return (
-      <div className="mx-auto grid max-w-6xl gap-8 lg:grid-cols-2">
-        <div className="space-y-4">
-          <PromptCard round={round} />
-          {round.skipped ? <Banner icon="⏭️" title="Vòng này bị bỏ qua" text="Không đủ bài hợp lệ." /> : round.result ? <ResultPanel view={view} big /> : <Banner icon="🥁" title="Đã chốt phiếu" text="Chuẩn bị công bố kết quả…" />}
-        </div>
-        <div className="space-y-3">
-          <h3 className="font-display text-2xl font-semibold text-fg">Bảng điểm</h3>
-          <Scoreboard rows={view.scoreboard} highlight={phase === 'ROUND_END' ? round.result?.pointsAwarded : undefined} big />
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div className="mx-auto flex h-full max-w-5xl flex-col justify-center space-y-8">
-      <ModeBadge round={round} />
-      <PromptCard round={round} big />
-      {phase === 'SUBMISSION_OPEN' && (
-        <div className="space-y-4 text-center">
-          <p className="font-display text-3xl text-fg">✍️ Chọn bài trên điện thoại của bạn</p>
-          <p className="font-mono text-5xl font-bold text-accent-soft">{round.submittedCount}/{round.eligibleCount}</p>
-          <PlayerChips view={view} />
-        </div>
-      )}
-      {phase === 'REVIEW' && <p className="text-center font-display text-3xl text-fg/60">🕵️ Host đang duyệt bài…</p>}
-      {phase === 'ROUND_BRIEFING' && <p className="text-center font-display text-3xl text-fg/60">Chuẩn bị nhận bài…</p>}
     </div>
   )
 }
 
-function ScreenInner() {
-  const code = useSearchParams().get('code')
-  const valid = !!code && /^\d{6}$/.test(code)
-  const { view, online, fatal } = useRoom(valid ? code : null, null)
-  const [origin, setOrigin] = useState('')
-  useEffect(() => setOrigin(window.location.origin), [])
+/** With a full table the cards get small, so after a look at all of them each one gets its moment, once. */
+const SPOT_AFTER = COUNTDOWN_MS + 5000
+const SPOT_MS = 3500
+const spotsFor = (n: number) => (n > 4 ? n : 0)
 
-  if (!valid) return <div className="p-10"><Banner icon="❓" title="Thiếu mã phòng" text="Mở /tools/meme-party/screen?code=123456" /></div>
-  if (fatal) return <div className="p-10"><Banner icon="🚫" tone="warn" title="Không tìm thấy phòng" text={fatal} /></div>
-  if (!view) return <p className="p-10 text-center text-fg/60">Đang kết nối…</p>
-  return (
-    <div className="h-full overflow-auto p-6 lg:p-10">
-      <div className="mb-4 space-y-2">
-        {!online && <Banner icon="📶" tone="warn" title="Mất kết nối" text="Đang thử kết nối lại…" />}
-        <StatusBanner view={view} />
+function Stage({ view, start }: { view: RoomView; start: number }) {
+  const r = view.round
+  const spots = view.phase === 'SHOW' ? spotsFor(r?.entries.length ?? 0) : 0
+  const elapsed = useElapsed(start, view.phase === 'SHOW' ? (spots ? SPOT_AFTER + spots * SPOT_MS : COUNTDOWN_MS) : 0)
+  const spot = elapsed >= SPOT_AFTER ? r?.entries[Math.floor((elapsed - SPOT_AFTER) / SPOT_MS)] : undefined
+  if (view.phase === 'LOBBY') return <Lobby view={view} />
+  if (view.phase === 'FINAL') {
+    return (
+      <div className="grid min-h-full items-center gap-[3vw] py-4 md:grid-cols-2">
+        <Confetti n={60} />
+        <div className="space-y-[3vh]"><Podium view={view} big /><Scores rows={view.scores} duel={onlyDuels(view)} big /></div>
+        <div className="space-y-[2vh]">
+          <Awards view={view} big />
+          <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${Math.max(4, view.history.length)}, minmax(0, 1fr))` }}>{view.history.map((h) => h.entries[0]).filter((e) => e?.winner).map((e, i) => <div key={i} className="min-w-0"><MemeCard card={e.card} className="[&_figcaption]:text-xs" /><p className="mt-1 truncate text-center text-sm text-fg/80">{e.avatar} {e.name}</p></div>)}</div>
+        </div>
       </div>
-      {view.phase !== 'LOBBY' && (
-        <p className="mb-4 text-right font-mono text-sm text-fg/60">
-          Phòng {view.code} · quét QR ở sảnh để vào
-        </p>
-      )}
-      <Stage view={view} joinUrl={origin ? `${origin}/tools/meme-party/play?code=${view.code}` : ''} />
-    </div>
-  )
+    )
+  }
+  if (!r) return null
+  const box = r.situation && <SituationBox situation={r.situation} index={r.index} total={r.total} big={view.phase === 'PICK'} />
+  const playing = view.members.filter((m) => m.playing)
+  if (view.phase === 'DEAL') {
+    return (
+      <div className="flex min-h-full flex-col items-center justify-center gap-[5vh]">
+        <p className="font-mono text-[clamp(1rem,3vh,2rem)] text-fg/70">Ván {r.index + 1}/{r.total}</p>
+        <div className="flex -space-x-[3vw]">{[-15, -9, -3, 3, 9, 15].map((deg, i) => <div key={deg} className="mk-drop" style={{ animationDelay: `${i * 90}ms` }}><CardBack className="w-[clamp(4rem,11vw,13rem)]" /></div>)}</div>
+        <Title sub={mcLine('deal', r.index)}>Coi bài trên điện thoại của bạn</Title>
+        <People members={playing} big />
+      </div>
+    )
+  }
+  if (view.phase === 'PICK') {
+    return (
+      <div className="flex min-h-full flex-col justify-center gap-[5vh]">
+        {box}
+        <Title sub={`${playing.filter((m) => m.done).length}/${playing.length} người đã khoá bài`}>Chọn meme của bạn!</Title>
+        <People members={playing} big />
+      </div>
+    )
+  }
+  if (view.phase === 'SHOW' && elapsed < COUNTDOWN_MS) return <div className="fixed inset-0 z-30"><Countdown elapsed={elapsed} /></div>
+  if (view.phase === 'SHOW' || view.phase === 'VOTE') {
+    const show = view.phase === 'SHOW'
+    return (
+      <div className="flex min-h-full flex-col gap-[2vh] md:h-full">
+        <p className="text-center font-display text-[clamp(1.15rem,3.4vh,2.6rem)] font-bold leading-snug text-fg">{r.situation?.text}</p>
+        {spots > 0 && spot ? (
+          <div key={spot.playerId} className="mk-drop flex min-h-[24rem] flex-1 flex-col md:min-h-0">
+            <div className="min-h-0 flex-1"><BigCard card={spot.card} caption="[&_figcaption]:text-[clamp(1.1rem,3.6vh,2.8rem)]" /></div>
+            <p className="mt-2 truncate text-center font-display text-[clamp(1.1rem,3.2vh,2.4rem)] font-bold text-fg">{spot.avatar} {spot.name}</p>
+          </div>
+        ) : <CardGrid entries={r.entries} />}
+        <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2">
+          <p className="text-[clamp(1rem,2.6vh,1.8rem)] font-medium text-fg/80">{show ? `📱 Giơ bài lên! ${mcLine('show', r.index)}` : `🗳️ ${playing.filter((m) => m.done).length}/${playing.length} người đã vote`}</p>
+        </div>
+      </div>
+    )
+  }
+  return <Result view={view} start={start} />
 }
 
 export default function ScreenPage() {
+  const router = useRouter()
+  const [code, setCode] = useState('')
+  const [sound, setSound] = useState(false)
+  const [full, setFull] = useState(false)
+  useEffect(() => {
+    const c = new URLSearchParams(window.location.search).get('code') ?? ''
+    if (/^\d{4}$/.test(c)) setCode(c)
+    else router.replace('/tools/meme-party')
+  }, [router])
+  const room = useRoom(code, null, !!code)
+  const { view, lost, offline } = room
+  useWakeLock(!!view)
+
+  useEffect(() => {
+    const sync = () => setFull(!!document.fullscreenElement)
+    document.addEventListener('fullscreenchange', sync)
+    return () => document.removeEventListener('fullscreenchange', sync)
+  }, [])
+
+  // One sound per moment. A screen that opens or reloads in the middle stays quiet until the next one.
+  const moment = view ? `${view.phase}:${view.round?.index ?? 0}` : ''
+  const before = useRef('')
+  const winner = view?.round?.entries.some((e) => e.winner) ?? false
+  const situation = view?.round?.situation?.text ?? ''
+  const phase = view?.phase
+  useEffect(() => {
+    if (!moment || moment === before.current) return
+    const first = !before.current
+    before.current = moment
+    if (first || !sound) return
+    hush()
+    const timers: ReturnType<typeof setTimeout>[] = []
+    if (phase === 'DEAL') sounds.deal()
+    else if (phase === 'PICK') { sounds.question(); timers.push(setTimeout(() => speak(situation), 900)) }
+    else if (phase === 'SHOW') sounds.countdown()
+    else if (phase === 'RESULT') { sounds.drumroll(); timers.push(setTimeout(() => (winner ? sounds.win() : sounds.sad()), DRUM_MS)) }
+    else if (phase === 'FINAL') sounds.win()
+  }, [moment, phase, situation, sound, winner])
+  useEffect(() => () => hush(), [])
+
+  const locked = view?.phase === 'PICK' ? view.members.filter((m) => m.playing && m.done).length : 0
+  const lockedBefore = useRef(0)
+  useEffect(() => {
+    if (sound && locked > lockedBefore.current) sounds.locked()
+    lockedBefore.current = locked
+  }, [locked, sound])
+
   return (
-    <ToolShell name="Meme Party" icon="🎭" description="Màn hình chung" fullBleed hideHeader>
-      <Suspense fallback={null}>
-        <ScreenInner />
-      </Suspense>
+    <ToolShell name="Màn hình khán giả" icon="📺" fullBleed hideHeader>
+      <div className="flex h-full flex-col bg-[radial-gradient(ellipse_at_top,rgb(124_58_237/0.28),transparent_65%)]">
+        <div className="relative z-40 flex shrink-0 items-center justify-between gap-2 px-4 pt-2 md:px-[3vw]">
+          <p className="font-display text-sm font-semibold text-fg/80 md:text-lg">🤣 Phòng <span className="font-mono text-fg">{code}</span>{offline && <span className="ml-3 text-fg/70">📡 đang nối lại...</span>}</p>
+          <div className="flex">
+            <Btn tone="quiet" aria-pressed={sound} onClick={() => { if (sound) { hush(); setSound(false) } else if (unlockSound()) { setSound(true); setTimeout(() => sounds.locked(), 80) } }}>{sound ? '🔊 Có tiếng' : '🔇 Bật tiếng'}</Btn>
+            <Btn tone="quiet" onClick={() => { if (document.fullscreenElement) void document.exitFullscreen(); else void document.documentElement.requestFullscreen?.().catch(() => {}) }}>{full ? '🗗 Thu nhỏ' : '⛶ Toàn màn hình'}</Btn>
+            {!full && <Btn tone="quiet" onClick={() => router.push('/tools/meme-party')}>Thoát</Btn>}
+          </div>
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[2.5vh] pt-1 md:px-[3vw]">
+          {lost ? <div className="flex h-full flex-col items-center justify-center gap-5"><Title>{lost.message}</Title><Btn tone="primary" onClick={() => router.push('/tools/meme-party')}>Nhập mã khác</Btn></div>
+            : !view ? <p className="pt-24 text-center text-fg/70">Đang mở phòng {code}...</p>
+            : <Stage key={moment} view={view} start={room.phaseStart} />}
+        </div>
+      </div>
+      <FlyingReactions list={room.reactions} big />
     </ToolShell>
   )
 }

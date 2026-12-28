@@ -11,7 +11,7 @@ const withPWA = require('next-pwa')({
   buildExcludes: [/app-build-manifest\.json$/],
   // Everything else in public/ is downloaded by every visitor on their first visit. Keep out what few people need:
   // the Jira proxy bundles (14 MB) and artwork of single tools, which is cached when that tool is opened instead.
-  publicExcludes: ['!noprecache/**/*', '!*.zip', '!jira-*.js', '!games/**/*', '!wallpapers/**/*'],
+  publicExcludes: ['!noprecache/**/*', '!*.zip', '!jira-*.js', '!games/**/*', '!wallpapers/**/*', '!meme-party/**/*'],
   runtimeCaching: [
     {
       // Asks "is the server there, and which version?" — an answer from cache would be wrong by definition.
@@ -19,7 +19,7 @@ const withPWA = require('next-pwa')({
       handler: 'NetworkOnly',
     },
     {
-      // Meme Party state depends on a per-user token header, which cache keys ignore — never cache it.
+      // A Meme Khó Đỡ room depends on a per-user token header, which cache keys ignore — never cache it.
       urlPattern: /\/api\/meme-party\//i,
       handler: 'NetworkOnly',
     },
@@ -40,11 +40,11 @@ const withPWA = require('next-pwa')({
       },
     },
     {
-      urlPattern: ({ url }) => url.origin === self.origin && /^\/(?:games|wallpapers)\//.test(url.pathname),
+      urlPattern: ({ url }) => url.origin === self.origin && /^\/(?:games|wallpapers|meme-party)\//.test(url.pathname),
       handler: 'StaleWhileRevalidate',
       options: {
         cacheName: 'tool-artwork',
-        expiration: { maxEntries: 120, maxAgeSeconds: 30 * 24 * 60 * 60 },
+        expiration: { maxEntries: 450, maxAgeSeconds: 30 * 24 * 60 * 60 },
       },
     },
     {

@@ -1,101 +1,131 @@
 'use client'
-import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
-import { Btn } from '@/components/meme-party/parts'
-import { api, saveSession } from '@/lib/meme-party/client'
+import { Btn, cx, MemeCard } from '@/components/meme-party/ui'
+import { createRoom, joinRoom, lastRoom, loadProfile, loadSeat, saveProfile, saveSeat, type Answer, type Seat } from '@/lib/meme-party/client'
+import { AVATARS, FUNNY_NAMES } from '@/lib/meme-party/mc'
+import { MAX_NAME } from '@/lib/meme-party/types'
 
-interface Created {
-  roomId: string
-  code: string
-  hostToken: string
-  memberId: string
-}
-interface Joined {
-  memberId: string
-  token: string
-  role: string
-  roomId: string
-  code: string
-}
+const FAN = [
+  { card: 'meo-chuoi-khoc', style: '-rotate-12 translate-y-3' },
+  { card: 'con-cai-nit', style: 'z-10 -translate-y-1' },
+  { card: 'loopy-cuoi', style: 'rotate-12 translate-y-3' },
+]
+
+const STEPS = [
+  ['🃏', 'Mỗi người được phát 6 lá meme trên điện thoại'],
+  ['🎤', 'Cả bàn cùng đọc một tình huống khó đỡ'],
+  ['🔒', 'Chọn lá hợp nhất rồi khoá lại'],
+  ['📱', 'Ai cũng khoá xong thì đếm 3-2-1, cùng giơ máy lên'],
+  ['🗳️', 'Cười xong thì vote. Nhiều phiếu nhất thắng ván'],
+]
+
+const field = 'w-full rounded-2xl border border-border bg-background px-4 py-3 text-fg outline-none placeholder:text-fg/50 focus:border-accent'
 
 export default function MemePartyHome() {
   const router = useRouter()
-  const [hostName, setHostName] = useState('')
-  const [code, setCode] = useState('')
   const [name, setName] = useState('')
-  const [screenCode, setScreenCode] = useState('')
+  const [avatar, setAvatar] = useState(AVATARS[0])
+  const [code, setCode] = useState('')
+  const [invited, setInvited] = useState(false)
+  const [back, setBack] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  async function createRoom() {
-    setBusy(true)
-    setError(null)
-    const res = await api<Created>('/api/meme-party/rooms', { method: 'POST', body: JSON.stringify({ hostName: hostName || 'Host' }) })
-    setBusy(false)
-    if (!res.ok) return setError(res.error)
-    saveSession({ code: res.result.code, token: res.result.hostToken, memberId: res.result.memberId, name: hostName || 'Host', roomId: res.result.roomId }, 'host')
-    router.push(`/tools/meme-party/host?code=${res.result.code}`)
-  }
+  useEffect(() => {
+    const p = loadProfile()
+    setAvatar(p?.avatar && AVATARS.includes(p.avatar) ? p.avatar : AVATARS[Math.floor(Math.random() * AVATARS.length)])
+    if (p?.name) setName(p.name)
+    const fromLink = new URLSearchParams(window.location.search).get('code') ?? ''
+    if (/^\d{4}$/.test(fromLink)) {
+      setCode(fromLink)
+      setInvited(true)
+    }
+    const last = lastRoom()
+    if (last && loadSeat(last)) setBack(last)
+  }, [])
 
-  async function joinRoom() {
+  async function enter(ask: () => Promise<Answer<Seat>>) {
+    if (!name.trim()) return setError('Nhập tên của bạn đã nha')
     setBusy(true)
     setError(null)
-    const res = await api<Joined>('/api/meme-party/rooms/join', { method: 'POST', body: JSON.stringify({ code, name }) })
-    setBusy(false)
-    if (!res.ok) return setError(res.error)
-    saveSession({ code: res.result.code, token: res.result.token, memberId: res.result.memberId, name, roomId: res.result.roomId })
+    saveProfile({ name: name.trim(), avatar })
+    const res = await ask()
+    if (!res.ok) {
+      setBusy(false)
+      return setError(res.error)
+    }
+    saveSeat(res.result)
     router.push(`/tools/meme-party/play?code=${res.result.code}`)
   }
+  const me = { name: name.trim(), avatar }
+  const codeOk = /^\d{4}$/.test(code)
 
-  const input = 'w-full rounded-xl border border-border bg-background px-4 py-3 text-base text-fg outline-none placeholder:text-fg/50 focus:border-accent'
+  const joinBox = (
+    <form
+      key="join"
+      className="rounded-3xl border border-border bg-surface p-4"
+      onSubmit={(e) => { e.preventDefault(); if (codeOk) void enter(() => joinRoom(code, me)) }}
+    >
+      <label htmlFor="mk-code" className="text-sm font-semibold text-fg">{invited ? 'Bạn được mời vào phòng' : 'Vào phòng có sẵn'}</label>
+      <div className="mt-2 flex gap-2">
+        <input
+          id="mk-code" value={code} inputMode="numeric" autoComplete="off" placeholder="Mã 4 số"
+          onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 4))}
+          className={cx(field, 'min-w-0 flex-1 text-center font-mono text-xl tracking-[0.3em] placeholder:font-sans placeholder:text-base placeholder:tracking-normal')}
+        />
+        <Btn type="submit" tone={invited || codeOk ? 'primary' : 'plain'} disabled={busy || !codeOk}>Vào chơi</Btn>
+      </div>
+      {codeOk && <button type="button" onClick={() => router.push(`/tools/meme-party/screen?code=${code}`)} className="mt-1 min-h-11 text-sm font-medium text-accent-soft underline-offset-4 hover:underline">📺 Mở máy này làm màn hình khán giả</button>}
+    </form>
+  )
+  const createBox = (
+    <Btn key="create" tone={invited ? 'plain' : 'primary'} disabled={busy} className="w-full py-4 text-lg" onClick={() => void enter(() => createRoom(me))}>
+      Tạo phòng mới
+    </Btn>
+  )
 
   return (
-    <ToolShell name="Meme Party" icon="🎭" description="Game meme cho hội bạn — mỗi người một điện thoại, cả nhóm cùng cười">
-      <div className="space-y-5">
-        <section className="rounded-2xl border border-border bg-surface p-5">
-          <h2 className="font-display text-lg font-semibold text-fg">Bạn đang đi chơi cùng bạn bè?</h2>
-          <p className="mt-1 text-sm text-fg/60">
-            5–12 người, 10 vòng hỗn hợp Caption / Meme / Reaction. Điện thoại để chọn meme và bình chọn; mở thêm màn hình chung trên TV để cùng xem meme.
-          </p>
-        </section>
-
-        <div className="grid gap-5 md:grid-cols-2">
-          <section className="space-y-3 rounded-2xl border border-border bg-surface p-5">
-            <h3 className="font-display text-base font-semibold text-fg">🎤 Tạo phòng (làm Host)</h3>
-            <p className="text-xs text-fg/60">Host điều khiển nhịp ván, không tính điểm và không bình chọn.</p>
-            <input className={input} placeholder="Tên của bạn (tuỳ chọn)" value={hostName} maxLength={20} onChange={(e) => setHostName(e.target.value)} aria-label="Tên Host" />
-            <Btn tone="primary" block disabled={busy} onClick={createRoom}>
-              Tạo phòng mới
-            </Btn>
-          </section>
-
-          <section className="space-y-3 rounded-2xl border border-border bg-surface p-5">
-            <h3 className="font-display text-base font-semibold text-fg">📱 Vào phòng (người chơi)</h3>
-            <input className={`${input} font-mono tracking-[0.3em]`} inputMode="numeric" placeholder="Mã phòng 6 số" value={code} maxLength={6} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} aria-label="Mã phòng" />
-            <input className={input} placeholder="Tên hiển thị" value={name} maxLength={20} onChange={(e) => setName(e.target.value)} aria-label="Tên hiển thị" />
-            <Btn tone="primary" block disabled={busy || code.length !== 6 || !name.trim()} onClick={joinRoom}>
-              Vào chơi
-            </Btn>
-          </section>
+    <ToolShell name="Meme Khó Đỡ" icon="🤣" description="Board game meme cho 2–8 người">
+      <div className="mx-auto max-w-md space-y-5">
+        <div className="relative mx-auto flex h-48 max-w-xs items-center justify-center" aria-hidden>
+          {FAN.map((f) => (
+            <div key={f.card} className={cx('w-28 shrink-0 [&:not(:first-child)]:-ml-5', f.style)}><MemeCard card={f.card} /></div>
+          ))}
         </div>
 
-        {error && (
-          <p role="alert" className="rounded-xl border border-red-400/40 bg-surface px-4 py-3 text-sm text-red-400">
-            {error}
-          </p>
+        {back && !invited && (
+          <Btn className="w-full border-accent" onClick={() => router.push(`/tools/meme-party/play?code=${back}`)}>↩️ Quay lại phòng <span className="font-mono">{back}</span></Btn>
         )}
 
-        <section className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface p-5">
-          <span className="text-sm text-fg/60">📺 Có TV / máy tính lớn?</span>
-          <input className="w-36 rounded-xl border border-border bg-background px-3 py-2 font-mono text-sm tracking-widest text-fg outline-none focus:border-accent" inputMode="numeric" placeholder="Mã phòng" maxLength={6} value={screenCode} onChange={(e) => setScreenCode(e.target.value.replace(/\D/g, ''))} aria-label="Mã phòng cho màn hình chung" />
-          <Btn disabled={screenCode.length !== 6} onClick={() => router.push(`/tools/meme-party/screen?code=${screenCode}`)}>
-            Mở màn hình chung
-          </Btn>
-          <Link href="/tools/meme-party/library" className="ml-auto inline-flex min-h-[36px] items-center text-xs text-fg/60 underline underline-offset-2 hover:text-fg">
-            Quản lý thư viện meme →
-          </Link>
+        <div className="rounded-3xl border border-border bg-surface p-4">
+          <label htmlFor="mk-name" className="text-sm font-semibold text-fg">Tên của bạn</label>
+          <div className="mt-2 flex gap-2">
+            <input id="mk-name" value={name} maxLength={MAX_NAME} autoComplete="off" placeholder="VD: Tư Hết Tiền" onChange={(e) => setName(e.target.value)} className={cx(field, 'min-w-0 flex-1')} />
+            <Btn aria-label="Gợi ý tên vui" title="Gợi ý tên vui" className="shrink-0 px-4 text-xl" onClick={() => setName(FUNNY_NAMES[Math.floor(Math.random() * FUNNY_NAMES.length)])}>🎲</Btn>
+          </div>
+          <div className="mt-3 grid grid-cols-8 gap-1" role="radiogroup" aria-label="Hình đại diện">
+            {AVATARS.map((a) => (
+              <button
+                key={a} type="button" role="radio" aria-checked={a === avatar} aria-label={a} onClick={() => setAvatar(a)}
+                className={cx('flex aspect-square items-center justify-center rounded-xl text-2xl transition', a === avatar ? 'bg-accent' : 'hover:bg-overlay/[0.06]')}
+              >{a}</button>
+            ))}
+          </div>
+        </div>
+
+        {error && <p role="alert" className="rounded-2xl border border-accent bg-accent/10 px-4 py-3 text-sm font-medium text-fg">{error}</p>}
+        {invited ? [joinBox, createBox] : [createBox, joinBox]}
+
+        <section className="rounded-3xl border border-border p-4">
+          <h2 className="font-display text-base font-bold text-fg">Cách chơi</h2>
+          <ol className="mt-3 space-y-2.5">
+            {STEPS.map(([icon, text]) => (
+              <li key={text} className="flex gap-3 text-sm leading-snug text-fg/80"><span className="text-lg leading-none">{icon}</span>{text}</li>
+            ))}
+          </ol>
+          <p className="mt-3 text-sm leading-snug text-fg/70">Có TV hoặc laptop thì mở thêm màn hình khán giả để cả bàn cùng coi bài và điểm. Không có vẫn chơi bình thường.</p>
         </section>
       </div>
     </ToolShell>

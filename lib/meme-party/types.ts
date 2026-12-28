@@ -1,344 +1,202 @@
-// Meme Party — shared types for the server-authoritative game engine, the
-// public/private views sent to clients, and the content library.
+// Shared types: room document (server only), commands, and the view each screen receives.
 
-export type GameMode = 'caption' | 'meme' | 'reaction'
-export const GAME_MODES: GameMode[] = ['caption', 'meme', 'reaction']
+/**
+ * LOBBY → (DEAL → PICK → SHOW → VOTE → RESULT) × rounds → FINAL
+ * DEAL: everyone reads their 6 cards. PICK: situation is up, choose and lock. SHOW: phones up in the air.
+ */
+export type Phase = 'LOBBY' | 'DEAL' | 'PICK' | 'SHOW' | 'VOTE' | 'RESULT' | 'FINAL'
 
-export const MODE_LABEL: Record<GameMode, string> = {
-  caption: 'Caption Battle',
-  meme: 'Meme Battle',
-  reaction: 'Reaction Battle',
+export const MIN_PLAYERS = 2
+export const MAX_PLAYERS = 8
+export const HAND_SIZE = 6
+export const ROUND_CHOICES = [4, 5, 6] as const
+export const MAX_NAME = 18
+export const MAX_CUSTOM_LENGTH = 160
+export const MAX_CUSTOM_EACH = 3
+export const MAX_STARS = 5
+
+export interface Settings {
+  rounds: number
+  mode: 'packs' | 'story'
+  packs: string[]
+  storyId: string
 }
 
-export const MODE_HINT: Record<GameMode, string> = {
-  caption: 'Chọn caption hài nhất cho tình huống',
-  meme: 'Chọn meme trả lời tình huống hay nhất',
-  reaction: 'Chọn meme biểu cảm phản ứng đỉnh nhất',
+export interface Situation {
+  id: string
+  text: string
+  /** Pack or story it comes from, or who wrote it. */
+  label: string
 }
-
-export type Phase =
-  | 'LOBBY'
-  | 'ROUND_BRIEFING'
-  | 'SUBMISSION_OPEN'
-  | 'REVIEW'
-  | 'MEME_SHOWCASE'
-  | 'VOTING_OPEN'
-  | 'RESULTS'
-  | 'ROUND_END'
-  | 'GAME_FINISHED'
-  | 'PAUSED'
-  | 'HOST_RECONNECTING'
-  | 'HOST_TRANSFER'
-  | 'CANCELLED'
-
-export type SpecialEffect = 'double' | 'chaos' | 'award'
-export type ChaosStyle = 'tilt' | 'mirror' | 'rainbow' | 'shake' | 'zoom'
-export type MemberRole = 'host' | 'player' | 'spectator'
 
 export interface Member {
   id: string
   name: string
-  role: MemberRole
-  /** True when the member joined before the match started (may submit/vote). */
-  eligible: boolean
+  avatar: string
   joinOrder: number
-  kicked: boolean
-  /** sha256 of the member's secret session token — never sent to clients. */
+  /** sha256 of the secret session token — never leaves the server. Empty once the person has left. */
   tokenHash: string
   lastSeen: number
+  left: boolean
 }
 
-// ── Content snapshots ───────────────────────────────────────────────────────
-
-/** A card a player can pick: either a caption (text) or a meme image. */
-export interface Option {
-  id: string
-  kind: 'caption' | 'asset'
-  text?: string
-  title?: string
-  imageUrl?: string
+export interface Vote {
+  target: string
+  /** 1 in a normal vote; 1–5 laughs when only two people play. */
+  weight: number
 }
 
-export interface PromptSnapshot {
-  id: string
-  text: string
-  title?: string
-  /** Situation image (mainly for Caption Battle). */
-  imageUrl?: string
-}
-
-export interface PromptContent extends PromptSnapshot {
-  mode: GameMode
-}
-export interface CaptionContent {
-  id: string
-  text: string
-}
-export interface AssetContent {
-  id: string
-  title: string
-  imageUrl: string
-  modes: GameMode[]
-}
-export interface ContentPool {
-  prompts: PromptContent[]
-  captions: CaptionContent[]
-  assets: AssetContent[]
-}
-
-// ── Game state ──────────────────────────────────────────────────────────────
-
-export type SubmissionStatus = 'pending' | 'approved' | 'rejected'
-
-export interface Submission {
-  id: string
-  playerId: string
-  option: Option
-  status: SubmissionStatus
-  /** Stable shuffled position, used for anonymous ordering in Review/Showcase/Voting. */
-  order: number
-}
-
-export interface TallyEntry {
-  submissionId: string
-  playerId: string
-  votes: number
-}
-
-export interface RoundResult {
-  tallies: TallyEntry[]
-  winnerSubmissionIds: string[]
-  unique: boolean
-  noWinner: boolean
-  multiplier: 1 | 2
-  pointsAwarded: Record<string, number>
-  lockedAt: number
-}
-
-export interface RoundAward {
-  title: string
-  submissionId: string
-}
-
-export interface RoundState {
+export interface Round {
   index: number
-  mode: GameMode
-  special: SpecialEffect | null
-  chaosStyle: ChaosStyle | null
-  prompt: PromptSnapshot
-  hands: Record<string, Option[]>
-  submissions: Submission[]
-  reopenCount: number
-  showcaseIndex: number
-  /** voterId → submissionId */
-  votes: Record<string, string>
-  votingClosed: boolean
-  result: RoundResult | null
-  resultPublished: boolean
-  award: RoundAward | null
-  skipped: boolean
+  situation: Situation
+  players: string[]
+  hands: Record<string, string[]>
+  /** Who has finished the current phase (ready / done laughing). */
+  done: Record<string, boolean>
+  locks: Record<string, { card: string; ms: number }>
+  /** Two cards from two people: rate the other one instead of voting. */
+  duel: boolean
+  votes: Record<string, Vote>
 }
 
-export interface RoundPlan {
-  mode: GameMode
-  special: SpecialEffect | null
+export interface PlayedRound {
+  index: number
+  situation: Situation
+  entries: { playerId: string; card: string; votes: number; ms: number }[]
+  votes: Record<string, Vote>
+  winners: string[]
+  duel: boolean
 }
 
-export interface ScoreEntry {
-  points: number
-  uniqueWins: number
-}
-
-export interface GameEvent {
-  seq: number
-  at: number
-  type: string
-  data?: Record<string, string | number | boolean | null>
-}
-
-export interface RoomSettings {
-  minPlayers: number
-  maxPlayers: number
-  rounds: number
-  hostGraceMs: number
-  presenceMs: number
+export interface CustomLine {
+  id: string
+  by: string
+  text: string
 }
 
 export interface RoomState {
+  v: 2
   id: string
   code: string
-  createdAt: number
-  /** Monotonic semantic version — bumped on every change clients can observe. */
-  stateVersion: number
+  version: number
   phase: Phase
-  /** Phase to restore when a pause / host reconnection ends. */
-  suspendedFrom: Phase | null
-  hostLostAt: number | null
-  settings: RoomSettings
+  phaseAt: number
+  ownerId: string
   members: Record<string, Member>
-  nextJoinOrder: number
-  matchStarted: boolean
-  plan: RoundPlan[]
-  roundIndex: number
-  rounds: RoundState[]
-  scores: Record<string, ScoreEntry>
-  usedPromptIds: string[]
-  processed: Record<string, number>
-  processedOrder: string[]
-  events: GameEvent[]
+  settings: Settings
+  custom: CustomLine[]
+  round: Round | null
+  history: PlayedRound[]
+  /** Situations already played and cards already dealt in this room, kept across rematches. */
+  usedLines: string[]
+  dealt: string[]
+  swapped: Record<string, boolean>
 }
 
-// ── Commands ────────────────────────────────────────────────────────────────
+export type Command =
+  | { type: 'SETTINGS'; settings: Partial<Settings> }
+  | { type: 'ADD_LINE'; text: string }
+  | { type: 'REMOVE_LINE'; id: string }
+  | { type: 'START' }
+  | { type: 'SWAP'; round: number }
+  | { type: 'DONE'; round: number; phase: 'DEAL' | 'SHOW' }
+  | { type: 'LOCK'; round: number; card: string }
+  | { type: 'UNLOCK'; round: number }
+  | { type: 'VOTE'; round: number; target: string; weight?: number }
+  /** Owner: go on without waiting for the rest. */
+  | { type: 'NEXT'; round: number; phase: Phase }
+  | { type: 'END' }
+  | { type: 'AGAIN' }
+  | { type: 'KICK'; id: string }
+  | { type: 'LEAVE' }
 
-export type HostCommand =
-  | { type: 'START_MATCH' }
-  | { type: 'OPEN_SUBMISSION' }
-  | { type: 'CLOSE_SUBMISSION' }
-  | { type: 'REVIEW_SUBMISSION'; submissionId: string; decision: 'approve' | 'reject' }
-  | { type: 'APPROVE_ALL_PENDING' }
-  | { type: 'REOPEN_SUBMISSION' }
-  | { type: 'SKIP_ROUND' }
-  | { type: 'OPEN_SHOWCASE' }
-  | { type: 'SKIP_SHOWCASE' }
-  | { type: 'SHOWCASE_GOTO'; index: number }
-  | { type: 'END_SHOWCASE' }
-  | { type: 'CLOSE_VOTING' }
-  | { type: 'PUBLISH_RESULTS' }
-  | { type: 'SET_AWARD'; submissionId: string; title: string }
-  | { type: 'FINISH_ROUND' }
-  | { type: 'NEXT_ROUND' }
-  | { type: 'PAUSE' }
-  | { type: 'RESUME' }
-  | { type: 'KICK'; playerId: string }
-  | { type: 'CANCEL_MATCH' }
-
-export type PlayerCommand = { type: 'SUBMIT'; optionId: string } | { type: 'VOTE'; submissionId: string }
-
-export type Command = HostCommand | PlayerCommand
-
-export const HOST_COMMAND_TYPES: ReadonlySet<string> = new Set([
-  'START_MATCH',
-  'OPEN_SUBMISSION',
-  'CLOSE_SUBMISSION',
-  'REVIEW_SUBMISSION',
-  'APPROVE_ALL_PENDING',
-  'REOPEN_SUBMISSION',
-  'SKIP_ROUND',
-  'OPEN_SHOWCASE',
-  'SKIP_SHOWCASE',
-  'SHOWCASE_GOTO',
-  'END_SHOWCASE',
-  'CLOSE_VOTING',
-  'PUBLISH_RESULTS',
-  'SET_AWARD',
-  'FINISH_ROUND',
-  'NEXT_ROUND',
-  'PAUSE',
-  'RESUME',
-  'KICK',
-  'CANCEL_MATCH',
-])
-
-export interface EngineError {
+export interface GameError {
   code: string
   message: string
   status: number
 }
 
-export type EngineResult = { ok: true; state: RoomState; duplicate?: boolean } | { ok: false; error: EngineError }
-
-export interface EngineContext {
-  now: number
-  rng: () => number
-  genId: () => string
-  /** Content pool snapshot, supplied by the server for commands that deal a round. */
-  content?: ContentPool
-}
-
-// ── Views (what clients may see) ────────────────────────────────────────────
-
-export type ViewerKind = 'host' | 'player' | 'spectator' | 'screen'
-
-export interface PublicMember {
+export interface MemberView {
   id: string
   name: string
-  role: MemberRole
-  eligible: boolean
-  connected: boolean
-  hasSubmitted: boolean
-  hasVoted: boolean
+  avatar: string
+  online: boolean
+  owner: boolean
+  /** In the round being played (late joiners wait for the next deal). */
+  playing: boolean
+  /** Has finished what this phase asks for. */
+  done: boolean
 }
 
 export interface ScoreRow {
-  playerId: string
+  id: string
   name: string
-  points: number
-  uniqueWins: number
+  avatar: string
+  wins: number
+  votes: number
   rank: number
 }
 
-export interface PublicSubmission {
-  id: string
-  option: Option
-  /** Only set for the viewer's own submission. */
-  mine?: boolean
+export interface EntryView {
+  playerId: string
+  name: string
+  avatar: string
+  card: string
+  votes: number
+  /** Names of the people who voted for it. */
+  voters: string[]
+  winner: boolean
 }
 
-export interface HostSubmission extends PublicSubmission {
-  status: SubmissionStatus
+export interface PlayedView {
+  index: number
+  situation: Situation
+  entries: EntryView[]
+  duel: boolean
 }
 
-export interface PublicResult {
-  tallies: { submissionId: string; votes: number; option: Option; authorId: string; authorName: string }[]
-  winnerSubmissionIds: string[]
-  unique: boolean
-  noWinner: boolean
-  multiplier: 1 | 2
-  pointsAwarded: Record<string, number>
+export interface Award {
+  icon: string
+  title: string
+  name: string
+  text: string
+  card?: string
 }
 
 export interface RoundView {
   index: number
   total: number
-  mode: GameMode
-  modeLabel: string
-  special: SpecialEffect | null
-  chaosStyle: ChaosStyle | null
-  prompt: PromptSnapshot
-  skipped: boolean
-  reopenCount: number
-  submittedCount: number
-  eligibleCount: number
-  votedCount: number
-  validCount: number
-  /** Distinct valid submissions needed before voting (3, or fewer in small rooms). */
-  requiredValid: number
-  /** Approved submissions, anonymous — only populated from Showcase/Voting on. */
-  submissions: PublicSubmission[]
-  showcaseIndex: number
-  /** Host Review list (anonymous, includes status). */
-  reviewList: HostSubmission[] | null
-  resultLocked: boolean
-  result: PublicResult | null
-  award: { title: string; submissionId: string } | null
+  /** Null while people are still reading their cards. */
+  situation: Situation | null
+  duel: boolean
+  /** Cards on the table, from SHOW on. Votes stay at 0 until RESULT. */
+  entries: EntryView[]
+}
+
+export interface MyView {
+  id: string
+  owner: boolean
+  playing: boolean
+  hand: string[]
+  locked: string | null
+  done: boolean
+  canSwap: boolean
+  vote: Vote | null
+  lines: CustomLine[]
 }
 
 export interface RoomView {
-  roomId: string
   code: string
-  stateVersion: number
+  version: number
   phase: Phase
-  suspendedFrom: Phase | null
-  viewer: ViewerKind
-  me: { id: string; name: string; role: MemberRole; eligible: boolean } | null
-  settings: { minPlayers: number; maxPlayers: number; rounds: number; hostGraceSeconds: number }
-  hostDeadline: number | null
-  members: PublicMember[]
-  scoreboard: ScoreRow[]
+  /** How long this phase has been running, so clients need no shared clock. */
+  phaseMs: number
+  settings: Settings
+  customCount: number
+  members: MemberView[]
+  me: MyView | null
   round: RoundView | null
-  myHand: Option[] | null
-  mySubmission: { optionId: string; status: SubmissionStatus } | null
-  myVoteSubmissionId: string | null
-  canStart: boolean
-  matchStarted: boolean
+  scores: ScoreRow[]
+  history: PlayedView[]
+  awards: Award[]
 }

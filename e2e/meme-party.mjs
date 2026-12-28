@@ -1,216 +1,168 @@
-// Multi-browser smoke test for Meme Party: 1 Host + 5 players + 1 shared screen.
-// Usage: BASE=http://localhost:3100 SHOTS=/path/to/dir node e2e/meme-party.mjs
-// Server must run with MEME_PARTY_STORE=memory and MEME_ADMIN_PASSWORD=e2e-pass.
+// Plays a whole match of Meme Khó Đỡ in real browsers: N phones + one TV.
+//   MEME_PARTY_STORE=memory npx next start -p 3100 &
+//   BASE=http://localhost:3100 PLAYERS=4 SHOTS=./e2e-shots npm run e2e:meme-party
+import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
-import { mkdirSync, writeFileSync } from 'node:fs'
 
 const BASE = process.env.BASE ?? 'http://localhost:3100'
-const SHOTS = process.env.SHOTS ?? './e2e-shots'
-const PASSWORD = process.env.MEME_ADMIN_PASSWORD ?? 'e2e-pass'
-mkdirSync(SHOTS, { recursive: true })
+const PLAYERS = Number(process.env.PLAYERS ?? 4)
+const SHOTS = process.env.SHOTS
+const THEME = process.env.THEME ?? 'dark'
+const STORY = process.env.STORY === '1'
+if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 
+const NAMES = ['Tư Hết Tiền', 'Bé Ba Báo Đời', 'Mỏ Hỗn', 'Út Lì', 'Trùm Cuối', 'Cục Nợ', 'Sáu Bảnh Tỏn', 'Chúa Tể Ngủ Nướng']
+const problems = []
+const check = (ok, what) => { if (!ok) problems.push(what); console.log(ok ? '  ok ' : '  FAIL', what) }
 const browser = await chromium.launch()
-const mobile = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true }
-const log = (...a) => console.log('•', ...a)
-const shot = (page, name) => page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: false })
-const fail = (msg) => {
-  throw new Error(msg)
-}
+const phones = []
 
-async function newPage(opts) {
-  const ctx = await browser.newContext(opts)
+async function open(viewport, who, touch) {
+  const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, locale: 'vi-VN' })
+  await ctx.addInitScript((t) => localStorage.setItem('theme', t), THEME)
   const page = await ctx.newPage()
-  page.on('pageerror', (e) => console.error('PAGE ERROR', e.message))
+  page.setDefaultTimeout(15000)
+  page.on('pageerror', (e) => problems.push(`${who}: ${e.message}`))
+  page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404|503/.test(m.text())) problems.push(`${who} console: ${m.text().slice(0, 200)}`) })
   return page
 }
-const click = (page, text, exact = false) => page.getByRole('button', { name: text, exact }).first().click()
-const waitText = (page, text, timeout = 15000) => page.getByText(text, { exact: false }).first().waitFor({ timeout })
-
-// ── Room + players ───────────────────────────────────────────────────────────
-const host = await newPage({ viewport: { width: 1100, height: 900 } })
-await host.goto(`${BASE}/tools/meme-party`)
-await host.getByLabel('Tên Host').fill('Chị Host')
-await click(host, 'Tạo phòng mới')
-await host.waitForURL(/host\?code=\d{6}/)
-const code = new URL(host.url()).searchParams.get('code')
-log('room', code)
-
-// The Host's browser can also open the player link: it must get the join form, not the Host session.
-const sameBrowser = await host.context().newPage()
-await sameBrowser.goto(`${BASE}/tools/meme-party/play?code=${code}`)
-await waitText(sameBrowser, `Vào phòng ${code}`)
-await sameBrowser.close()
-await host.reload()
-await waitText(host, 'Mã phòng')
-
-const screen = await newPage({ viewport: { width: 1920, height: 1080 } })
-await screen.goto(`${BASE}/tools/meme-party/screen?code=${code}`)
-
-const names = ['Mai', 'Bình', 'Cường', 'Dung', 'Em']
-const players = []
-for (const name of names) {
-  const p = await newPage(mobile)
-  await p.goto(`${BASE}/tools/meme-party/play?code=${code}`)
-  await p.getByLabel('Tên hiển thị').fill(name)
-  await click(p, 'Vào chơi')
-  await waitText(p, 'Đang chờ Host bắt đầu')
-  players.push(p)
+let n = 0
+async function shot(page, name, fullPage = false) {
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${String(++n).padStart(2, '0')}-${name}.png`, fullPage })
 }
-await waitText(host, 'Người chơi (5/12)')
-await waitText(screen, '5/12 người chơi')
-await shot(host, '01-host-lobby')
-await shot(players[0], '02-player-lobby')
-await shot(screen, '03-screen-lobby')
+const each = (fn) => Promise.all(phones.map(fn))
+const noSideScroll = async (page, where) => check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${where}: không tràn ngang`)
 
-// ── Round 1 through the UI (screenshots) ─────────────────────────────────────
-await click(host, 'Bắt đầu ván')
-await waitText(players[0], 'Đọc đề nhé')
-await shot(players[0], '04-player-briefing')
-await shot(screen, '05-screen-briefing')
+try {
+  const host = await open({ width: 390, height: 844 }, 'host', true)
+  phones.push(host)
+  await host.goto(`${BASE}/tools/meme-party`)
+  // The name filled in by React means the page is live, not just the server's HTML.
+  await host.getByRole('button', { name: 'Gợi ý tên vui' }).click()
+  await host.waitForFunction(() => document.querySelector('#mk-name').value !== '')
+  await host.waitForTimeout(400)
+  await shot(host, 'home', true)
+  await noSideScroll(host, 'trang đầu')
+  await host.getByLabel('Tên của bạn').fill(NAMES[0])
+  await host.getByRole('button', { name: 'Tạo phòng mới' }).click()
+  await host.waitForURL(/play\?code=\d{4}/)
+  const code = new URL(host.url()).searchParams.get('code')
 
-await click(host, 'Mở nhận bài')
-for (const p of players) await waitText(p, 'Gửi bài')
-await shot(players[0], '06-player-hand')
-for (const p of players) {
-  await p.locator('button[aria-pressed]').first().click()
-  await click(p, 'Gửi bài')
-  await waitText(p, 'Đã gửi')
+  const tv = await open({ width: 1280, height: 720 }, 'tv', false)
+  await tv.goto(`${BASE}/tools/meme-party/screen?code=${code}`)
+  await tv.getByText('Quét mã để vào').waitFor()
+
+  for (let i = 1; i < PLAYERS; i++) {
+    const p = await open(i === 1 ? { width: 360, height: 640 } : { width: 390, height: 844 }, NAMES[i], true)
+    phones.push(p)
+    await p.goto(`${BASE}/tools/meme-party?code=${code}`)
+    await p.getByLabel('Tên của bạn').fill(NAMES[i])
+    await p.getByRole('button', { name: 'Vào chơi' }).click()
+    await p.getByText('phát bài...').waitFor()
+  }
+  await host.getByText(`${PLAYERS}/8`).waitFor()
+  await host.getByRole('button', { name: /ván .*Đổi|ván/ }).first().click()
+  await host.getByRole('button', { name: '4', exact: true }).click()
+  if (STORY) await host.getByRole('button', { name: /Kịch bản/ }).click()
+  await host.waitForTimeout(400)
+  await shot(host, 'settings')
+  await host.getByRole('button', { name: 'Xong' }).click()
+  if (!STORY) {
+    await phones[1].getByLabel('Tình huống của bạn').fill('Tèo hứa trả nợ lần thứ 9, lần này có thề')
+    await phones[1].getByRole('button', { name: 'Thêm' }).click()
+    await phones[1].getByLabel('Xoá câu này').waitFor()
+  }
+  await host.waitForTimeout(1600)
+  await shot(host, 'lobby', true)
+  await shot(tv, 'tv-lobby')
+  await noSideScroll(host, 'phòng chờ')
+  await host.getByRole('button', { name: 'Phát bài, vô ván!' }).click()
+
+  for (let r = 0; r < 4; r++) {
+    console.log(`ván ${r + 1}`)
+    await each((p) => p.getByRole('button', { name: 'Sẵn sàng!' }).waitFor())
+    if (r === 0) {
+      await host.waitForTimeout(900)
+      await shot(host, 'deal')
+      await phones[1].getByRole('button', { name: 'Đổi bài' }).click()
+      await phones[1].getByRole('button', { name: 'Đổi bài' }).waitFor({ state: 'detached' })
+      check(true, 'đổi bài một lần')
+    }
+    await host.getByRole('button', { name: 'Sẵn sàng!' }).click()
+    if (r === 0) { await host.waitForTimeout(1700); await shot(host, 'deal-waiting'); await shot(tv, 'tv-deal') }
+    await Promise.all(phones.slice(1).map((p) => p.getByRole('button', { name: 'Sẵn sàng!' }).click()))
+    await each((p) => p.getByText('Lá nào nói thay lòng bạn').waitFor())
+    if (r === 0) { await host.waitForTimeout(800); await shot(host, 'pick'); await shot(phones[1], 'pick-small') ; await noSideScroll(phones[1], 'chọn bài 360px') }
+    const lock = async (p, i) => {
+      await p.locator('figure').nth((i + r) % 6).click()
+      if (r === 0 && i === 0) { await p.waitForTimeout(600); await shot(p, 'viewer') }
+      await p.getByRole('button', { name: 'Khoá lá này' }).click()
+    }
+    await lock(host, 0)
+    if (r === 0) { await host.getByText('Đã khoá').waitFor(); await host.waitForTimeout(1700); await shot(host, 'locked'); await shot(tv, 'tv-pick') }
+    await Promise.all(phones.slice(1).map((p, i) => lock(p, i + 1)))
+    if (r === 0) { await tv.getByText('Chuẩn bị giơ bài').waitFor(); await shot(tv, 'tv-countdown'); await host.getByText('Chuẩn bị giơ bài').waitFor(); await shot(host, 'countdown') }
+    await each((p) => p.getByRole('button', { name: 'Cười xong rồi' }).waitFor())
+    if (r === 0) {
+      await host.waitForTimeout(700)
+      await shot(host, 'show')
+      await host.getByRole('button', { name: 'Xoay' }).click()
+      await host.waitForTimeout(500)
+      await shot(host, 'show-turned')
+      await host.getByRole('button', { name: 'Cả bàn' }).click()
+      await host.waitForTimeout(700)
+      await shot(host, 'show-table')
+      await tv.waitForTimeout(500)
+      await shot(tv, 'tv-show')
+      if (PLAYERS > 4) { await tv.waitForTimeout(6000); await shot(tv, 'tv-spotlight') }
+    }
+    await each((p) => p.getByRole('button', { name: 'Cười xong rồi' }).click())
+    if (PLAYERS === 2) {
+      await each((p) => p.getByText('Chấm thật lòng nha').waitFor())
+      if (r === 0) await shot(host, 'duel')
+      await host.getByRole('button', { name: 'Cười xỉu' }).click()
+      await phones[1].getByRole('button', { name: 'Cười mỉm' }).click()
+    } else {
+      await each((p) => p.getByText('Lá nào khó đỡ nhất?').waitFor())
+      if (r === 0) { await host.waitForTimeout(400); await shot(host, 'vote'); await tv.waitForTimeout(1200); await shot(tv, 'tv-vote') }
+      // Everyone votes for the first card they are offered: the host's, except the host.
+      await each(async (p) => { await p.locator('figure').first().click(); await p.getByRole('button', { name: /^Vote cho/ }).click() })
+    }
+    await each((p) => p.getByText('Bảng điểm').waitFor())
+    if (r === 0) { await host.waitForTimeout(900); await shot(host, 'result', true); await tv.waitForTimeout(700); await shot(tv, 'tv-result') }
+    if (r === 1) { // reload in the middle: same seat, same place
+      await phones[1].reload()
+      await phones[1].getByText('Bảng điểm').waitFor()
+      check(true, 'tải lại trang vẫn còn chỗ')
+    }
+    await host.getByRole('button', { name: r === 3 ? 'Xem tổng kết' : 'Phát bài ván tiếp' }).click()
+  }
+  await each((p) => p.getByText('Album của trận').waitFor())
+  await host.waitForTimeout(1200)
+  await shot(host, 'final', true)
+  await tv.getByText(/Vua Khó Đỡ|Đồng vô địch/).waitFor()
+  await tv.waitForTimeout(800)
+  await shot(tv, 'tv-final')
+  await noSideScroll(host, 'tổng kết')
+  const [file] = await Promise.all([host.waitForEvent('download').catch(() => null), host.evaluate(() => { navigator.canShare = undefined }).then(() => host.getByRole('button', { name: 'Lưu thành ảnh' }).first().click())])
+  check(!!file, 'lưu ván thành ảnh')
+  if (file && SHOTS) await file.saveAs(`${SHOTS}/${String(++n).padStart(2, '0')}-picture.jpg`)
+  await host.getByRole('button', { name: 'Chơi trận nữa' }).click()
+  await host.getByRole('button', { name: 'Phát bài, vô ván!' }).waitFor()
+  if (PLAYERS > 2) {
+    const leaver = phones[PLAYERS - 1]
+    await leaver.getByRole('button', { name: 'Người chơi và rời phòng' }).click()
+    await leaver.getByRole('button', { name: 'Rời phòng', exact: true }).click()
+    await leaver.getByRole('button', { name: 'Rời phòng thiệt hả?' }).click()
+    await leaver.getByRole('button', { name: 'Tạo phòng mới' }).waitFor()
+    await host.getByText(`${PLAYERS - 1}/8`).waitFor()
+    check(true, 'rời phòng')
+  }
+} catch (e) {
+  problems.push(String(e).slice(0, 600))
+  if (SHOTS) await Promise.all(phones.map((p, i) => p.screenshot({ path: `${SHOTS}/crash-${i}.png` }).catch(() => {})))
+} finally {
+  await browser.close()
 }
-await shot(players[0], '07-player-submitted')
-await waitText(host, '5/5')
-await shot(screen, '08-screen-submission')
-
-await click(host, 'Đóng nhận bài')
-await waitText(host, 'Duyệt ẩn danh')
-await click(host, 'Loại')
-await shot(host, '09-host-review')
-await click(host, 'Duyệt', true)
-await click(host, 'Duyệt nốt')
-await click(host, 'Mở Meme Showcase')
-await waitText(screen, '1 / 5')
-await shot(screen, '10-screen-showcase')
-await click(host, 'Sau')
-await waitText(screen, '2 / 5')
-await waitText(players[1], 'Trình chiếu 2 / 5')
-await shot(host, '11-host-showcase')
-await shot(players[1], '12-player-showcase')
-
-await click(host, 'Kết thúc → Bình chọn')
-for (const p of players) await waitText(p, 'Chọn bài hài nhất')
-for (const p of players) {
-  await p.locator('button[aria-pressed]:not([disabled])').first().click()
-  if (p === players[0]) await shot(p, '13-player-voting-confirm')
-  await click(p, 'Chốt bình chọn')
-  await waitText(p, 'Đã chốt bình chọn')
-}
-await shot(players[0], '14-player-voted')
-await shot(screen, '15-screen-voting')
-await waitText(host, '5/5')
-await shot(host, '16-host-voting')
-await click(host, 'Đóng bình chọn')
-await click(host, 'Công bố kết quả')
-await waitText(screen, 'điểm')
-await shot(screen, '17-screen-results')
-await shot(players[2], '18-player-results')
-await shot(host, '19-host-results')
-await click(host, 'Kết thúc vòng')
-await waitText(players[0], 'Bảng điểm')
-await shot(screen, '20-screen-round-end')
-await shot(players[0], '21-player-round-end')
-
-// ── Rounds 2-10 by sending commands directly from each page's stored session ──
-const cmd = (page, command) =>
-  page.evaluate(async ({ code, command }) => {
-    const s = JSON.parse(localStorage.getItem(`wv-meme-party-host-${code}`) ?? localStorage.getItem(`wv-meme-party-${code}`))
-    const r = await fetch(`/api/meme-party/rooms/${code}/command`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', 'x-mp-token': s.token },
-      body: JSON.stringify({ cmdId: crypto.randomUUID(), command }),
-    })
-    return r.json()
-  }, { code, command })
-const view = (page) =>
-  page.evaluate(async (code) => {
-    const s = JSON.parse(localStorage.getItem(`wv-meme-party-host-${code}`) ?? localStorage.getItem(`wv-meme-party-${code}`))
-    const r = await fetch(`/api/meme-party/rooms/${code}/state`, { headers: { 'x-mp-token': s.token } })
-    return (await r.json()).result.view
-  }, code)
-
-const modesSeen = new Set()
-let v = await view(host)
-await click(host, 'Sang vòng 2')
-for (let round = 2; round <= 10; round++) {
-  await cmd(host, { type: 'OPEN_SUBMISSION' })
-  v = await view(players[0])
-  modesSeen.add(v.round.mode)
-  for (const p of players) {
-    const mine = await view(p)
-    await cmd(p, { type: 'SUBMIT', optionId: mine.myHand[0].id })
-  }
-  if (round === 2 || (v.round.mode === 'caption' && !modesSeen.has('shot-caption'))) {
-    await players[0].waitForTimeout(1800)
-    await shot(players[0], `22-player-hand-${v.round.mode}`)
-    if (v.round.mode === 'caption') modesSeen.add('shot-caption')
-  }
-  await cmd(host, { type: 'CLOSE_SUBMISSION' })
-  await cmd(host, { type: 'APPROVE_ALL_PENDING' })
-  await cmd(host, { type: 'SKIP_SHOWCASE' })
-  for (const p of players) {
-    const mine = await view(p)
-    const target = mine.round.submissions.find((s) => !s.mine)
-    await cmd(p, { type: 'VOTE', submissionId: target.id })
-  }
-  if (v.round.special === 'chaos') {
-    await screen.waitForTimeout(1800)
-    await shot(screen, '23-screen-chaos-voting')
-  }
-  await cmd(host, { type: 'CLOSE_VOTING' })
-  await cmd(host, { type: 'PUBLISH_RESULTS' })
-  const pub = await view(host)
-  if (pub.round.special === 'award') {
-    const first = pub.round.result.tallies[0]
-    await cmd(host, { type: 'SET_AWARD', submissionId: first.submissionId, title: 'Meme đồng cảm nhất' })
-  }
-  await cmd(host, { type: 'FINISH_ROUND' })
-  await cmd(host, { type: 'NEXT_ROUND' })
-}
-await waitText(screen, 'Kết quả chung cuộc')
-await screen.waitForTimeout(1800)
-await shot(screen, '24-screen-final')
-await shot(players[0], '25-player-final')
-const finalView = await view(host)
-if (finalView.phase !== 'GAME_FINISHED') fail('expected GAME_FINISHED, got ' + finalView.phase)
-log('modes seen over match:', [...modesSeen].filter((m) => !m.startsWith('shot')).join(', '))
-log('final scoreboard:', finalView.scoreboard.map((r) => `${r.name}:${r.points}`).join(' '))
-
-// ── Library management ───────────────────────────────────────────────────────
-const admin = await newPage({ viewport: { width: 1280, height: 900 } })
-await admin.goto(`${BASE}/tools/meme-party/library`)
-await admin.getByLabel('Mật khẩu quản trị').fill(PASSWORD)
-await click(admin, 'Đăng nhập')
-await waitText(admin, '＋ Thêm mới')
-await shot(admin, '26-library-empty')
-await click(admin, '＋ Thêm mới')
-const form = admin.getByRole('form', { name: 'Biểu mẫu bản ghi' })
-await form.locator('select').first().selectOption('captionOption')
-await form.locator('textarea').first().fill('Tôi ổn. (Không ổn)')
-await form.getByRole('button', { name: 'Tạo', exact: true }).click()
-await waitText(admin, 'Tôi ổn. (Không ổn)')
-await shot(admin, '27-library-list')
-
-await click(admin, '📥 Import CSV / JSON')
-const csv = 'contentType,gameMode,prompt,caption,category,tags\r\ngamePrompt,meme,"Khi sếp bảo ""họp nhanh"", ừ 2 tiếng",,office,work|meeting\r\ncaptionOption,,,Tôi ổn. (Không ổn),general,mood\r\ncaptionOption,,,,general,\r\ngamePrompt,nope,Thiếu chế độ,,office,\r\n'
-writeFileSync(`${SHOTS}/sample.csv`, csv)
-await admin.locator('input[type=file][accept*=csv]').setInputFiles(`${SHOTS}/sample.csv`)
-await click(admin, 'Xem trước')
-await waitText(admin, 'Xem trước & xác nhận')
-await shot(admin, '28-import-preview')
-await click(admin, 'Xác nhận nhập')
-await waitText(admin, 'Hoàn tất')
-await shot(admin, '29-import-result')
-
-await click(admin, '🗂️ Lịch sử import')
-await waitText(admin, 'sample.csv')
-await shot(admin, '30-import-history')
-log('done')
-await browser.close()
+console.log(problems.length ? `\n${problems.length} lỗi:\n- ${problems.join('\n- ')}` : '\nMọi thứ ổn')
+process.exit(problems.length ? 1 : 0)

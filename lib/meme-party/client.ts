@@ -1,87 +1,79 @@
-// Browser-side helpers for the Meme Party API: session storage, commands with retry.
-import type { Command } from './types'
+// Browser side: seat saved on this phone, and calls to the API.
+import type { Command, RoomView } from './types'
 
-export interface StoredSession {
+export interface Seat {
   code: string
   token: string
   memberId: string
-  name: string
-  roomId?: string
 }
 
-export type SessionKind = 'host' | 'player'
+const SEAT = (code: string) => `wv-meme-seat-${code}`
+const PROFILE = 'wv-meme-profile'
+const LAST = 'wv-meme-last'
 
-// Host and player sessions live under separate keys: one browser can be the
-// Host of a room and also open the player link (e.g. to test), and the two
-// must never overwrite or be mistaken for each other.
-const key = (code: string, kind: SessionKind) => (kind === 'host' ? `wv-meme-party-host-${code}` : `wv-meme-party-${code}`)
-
-export function loadSession(code: string | null, kind: SessionKind = 'player'): StoredSession | null {
-  if (!code) return null
+function read<T>(key: string): T | null {
   try {
-    const raw = localStorage.getItem(key(code, kind))
-    return raw ? (JSON.parse(raw) as StoredSession) : null
+    const raw = localStorage.getItem(key)
+    return raw ? (JSON.parse(raw) as T) : null
   } catch {
     return null
   }
 }
-
-export function saveSession(session: StoredSession, kind: SessionKind = 'player') {
+function write(key: string, value: unknown) {
   try {
-    localStorage.setItem(key(session.code, kind), JSON.stringify(session))
+    if (value === null) localStorage.removeItem(key)
+    else localStorage.setItem(key, JSON.stringify(value))
   } catch {
-    // storage unavailable (private mode) — the session just won't survive a reload
+    // private mode: playing works, coming back after closing the tab does not
   }
 }
 
-export function clearSession(code: string, kind: SessionKind = 'player') {
+export const loadSeat = (code: string) => read<Seat>(SEAT(code))
+export function saveSeat(seat: Seat) {
+  write(SEAT(seat.code), seat)
+  write(LAST, seat.code)
+}
+export function dropSeat(code: string) {
+  write(SEAT(code), null)
+  if (read<string>(LAST) === code) write(LAST, null)
+}
+export const lastRoom = () => read<string>(LAST)
+
+export interface Profile {
+  name: string
+  avatar: string
+}
+export const loadProfile = () => read<Profile>(PROFILE)
+export const saveProfile = (p: Profile) => write(PROFILE, p)
+
+export type Answer<T> = { ok: true; result: T } | { ok: false; error: string; code: string }
+
+async function call<T>(path: string, token: string | null, body?: unknown): Promise<Answer<T>> {
   try {
-    localStorage.removeItem(key(code, kind))
-  } catch {
-    // ignore
-  }
-}
-
-export interface ApiOk<T> {
-  ok: true
-  result: T
-}
-export interface ApiFail {
-  ok: false
-  error: string
-  code: string
-  status: number
-}
-
-export async function api<T>(path: string, init?: RequestInit & { token?: string | null }): Promise<ApiOk<T> | ApiFail> {
-  try {
-    const headers = new Headers(init?.headers)
-    if (init?.token) headers.set('x-mp-token', init.token)
-    if (init?.body && !(init.body instanceof FormData) && !headers.has('content-type')) headers.set('content-type', 'application/json')
-    const res = await fetch(path, { ...init, headers, cache: 'no-store' })
-    const data = (await res.json().catch(() => null)) as { result: T | null; error: string | null; code?: string } | null
-    if (!res.ok || !data || data.error) {
-      return { ok: false, error: data?.error ?? `Lỗi ${res.status}`, code: data?.code ?? 'error', status: res.status }
-    }
-    return { ok: true, result: data.result as T }
-  } catch {
-    return { ok: false, error: 'Mất kết nối mạng', code: 'network', status: 0 }
-  }
-}
-
-/** Sends a command with a fixed id; retries only on network failure so a repeat can never double-apply. */
-export async function sendCommand(code: string, token: string, command: Command): Promise<ApiOk<{ stateVersion: number; duplicate: boolean }> | ApiFail> {
-  const cmdId = crypto.randomUUID()
-  let last: ApiFail = { ok: false, error: 'Mất kết nối mạng', code: 'network', status: 0 }
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const res = await api<{ stateVersion: number; duplicate: boolean }>(`/api/meme-party/rooms/${code}/command`, {
-      method: 'POST',
-      token,
-      body: JSON.stringify({ cmdId, command }),
+    const res = await fetch(`/api/meme-party/${path}`, {
+      method: body === undefined ? 'GET' : 'POST',
+      headers: { ...(body === undefined ? {} : { 'content-type': 'application/json' }), ...(token ? { 'x-meme-token': token } : {}) },
+      body: body === undefined ? undefined : JSON.stringify(body),
+      cache: 'no-store',
+      signal: AbortSignal.timeout?.(12_000),
     })
-    if (res.ok || res.code !== 'network') return res
-    last = res
-    await new Promise((r) => setTimeout(r, 400 * (attempt + 1)))
+    const data = (await res.json()) as { result: T | null; error: string | null; code?: string }
+    if (!res.ok || data.error || data.result === null) return { ok: false, error: data.error ?? 'Có lỗi, thử lại nha', code: data.code ?? 'error' }
+    return { ok: true, result: data.result }
+  } catch {
+    return { ok: false, error: 'Mất mạng rồi, đang thử lại...', code: 'network' }
   }
-  return last
+}
+
+export const createRoom = (p: Profile) => call<Seat>('rooms', null, p)
+export const joinRoom = (code: string, p: Profile) => call<Seat>(`rooms/${code}/join`, null, p)
+export const fetchRoom = (code: string, token: string | null, tag: string) => call<{ tag: string; view: RoomView | null }>(`rooms/${code}?tag=${tag}`, token)
+
+/** Sent again only when the network failed. Every command names its round and phase, so a repeat does nothing. */
+export async function sendCommand(code: string, token: string, command: Command): Promise<Answer<{ view: RoomView | null }>> {
+  for (let i = 0; ; i++) {
+    const res = await call<{ view: RoomView | null }>(`rooms/${code}/command`, token, command)
+    if (res.ok || res.code !== 'network' || i === 2) return res
+    await new Promise((r) => setTimeout(r, 500 * (i + 1)))
+  }
 }

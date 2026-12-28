@@ -1,27 +1,65 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { isMemeAdminRequest } from './admin-auth'
+import type { Command, GameError, Phase, Settings } from './types'
 
-/** All Meme Party routes answer `{ result, error }` (plus a machine-readable `code` on errors). */
-const NO_STORE = { 'cache-control': 'no-store, max-age=0' }
+const HEADERS = { 'cache-control': 'no-store, max-age=0' }
+export const TOKEN_HEADER = 'x-meme-token'
 
-export const ok = <T,>(result: T, status = 200) => NextResponse.json({ result, error: null }, { status, headers: NO_STORE })
-export const fail = (error: string, status: number, code = 'error') => NextResponse.json({ result: null, error, code }, { status, headers: NO_STORE })
+export const ok = <T,>(result: T) => NextResponse.json({ result, error: null }, { headers: HEADERS })
+export const fail = (e: GameError) => NextResponse.json({ result: null, error: e.message, code: e.code }, { status: e.status, headers: HEADERS })
+export const badRequest = (message: string) => fail({ code: 'bad_request', message, status: 400 })
+export const isCode = (code: unknown): code is string => typeof code === 'string' && /^\d{4}$/.test(code)
 
-export async function readJson<T>(req: NextRequest, maxBytes = 64 * 1024): Promise<T | null> {
-  const declared = Number(req.headers.get('content-length') ?? 0)
-  if (declared > maxBytes) return null
+/** Turns an unexpected error into a readable answer; the usual one is a database without migration 0020. */
+export async function guarded(run: () => Promise<NextResponse>): Promise<NextResponse> {
   try {
-    const text = await req.text()
-    if (text.length > maxBytes) return null
-    return JSON.parse(text) as T
-  } catch {
-    return null
+    return await run()
+  } catch (e) {
+    const message = e instanceof Error ? e.message : 'không rõ'
+    console.error('meme-party', message)
+    const noTable = /meme_party_rooms/.test(message)
+    return fail({ code: noTable ? 'no_table' : 'server', message: noTable ? 'Cơ sở dữ liệu chưa có bảng phòng chơi (chạy migration 0020_meme_party.sql)' : 'Máy chủ gặp lỗi, thử lại nha', status: 500 })
   }
 }
 
-export const clientKey = (req: NextRequest) => req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local'
+export async function readBody(req: NextRequest): Promise<Record<string, unknown>> {
+  const text = await req.text()
+  if (text.length > 4096) return {}
+  try {
+    const data: unknown = JSON.parse(text)
+    return data && typeof data === 'object' ? (data as Record<string, unknown>) : {}
+  } catch {
+    return {}
+  }
+}
 
-/** Returns an error response when the caller is not an authenticated library manager. */
-export function requireAdmin(req: NextRequest): NextResponse | null {
-  return isMemeAdminRequest(req) ? null : fail('Cần đăng nhập quản trị thư viện', 401, 'unauthorized')
+const PHASES: Phase[] = ['LOBBY', 'DEAL', 'PICK', 'SHOW', 'VOTE', 'RESULT', 'FINAL']
+const str = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 400
+
+/** Lets through only known commands and only their own fields. */
+export function parseCommand(raw: unknown): Command | null {
+  if (!raw || typeof raw !== 'object') return null
+  const c = raw as Record<string, unknown>
+  const round = typeof c.round === 'number' ? c.round : -1
+  switch (c.type) {
+    case 'START': case 'END': case 'AGAIN': case 'LEAVE':
+      return { type: c.type }
+    case 'SETTINGS':
+      return c.settings && typeof c.settings === 'object' ? { type: c.type, settings: c.settings as Partial<Settings> } : null
+    case 'ADD_LINE':
+      return str(c.text) ? { type: c.type, text: c.text } : null
+    case 'REMOVE_LINE': case 'KICK':
+      return str(c.id) ? { type: c.type, id: c.id } : null
+    case 'SWAP': case 'UNLOCK':
+      return { type: c.type, round }
+    case 'DONE':
+      return c.phase === 'DEAL' || c.phase === 'SHOW' ? { type: c.type, round, phase: c.phase } : null
+    case 'LOCK':
+      return str(c.card) ? { type: c.type, round, card: c.card } : null
+    case 'VOTE':
+      return str(c.target) ? { type: c.type, round, target: c.target, weight: typeof c.weight === 'number' && Number.isFinite(c.weight) ? c.weight : undefined } : null
+    case 'NEXT':
+      return PHASES.includes(c.phase as Phase) ? { type: c.type, round, phase: c.phase as Phase } : null
+    default:
+      return null
+  }
 }
