@@ -49,6 +49,12 @@ try {
   const code = new URL(host.url()).searchParams.get('code')
 
   const tv = await open({ width: 1280, height: 720 }, 'tv', false)
+  if (process.env.OLD_TV === '1') { // a TV browser around Chrome 94: no dvh, no container units
+    await tv.route('**/*.css', async (route) => {
+      const res = await route.fetch()
+      await route.fulfill({ response: res, body: (await res.text()).replace(/\d+dvh/g, '1nope').replace(/container-type/g, 'x-nope') })
+    })
+  }
   await tv.goto(`${BASE}/tools/meme-party/screen?code=${code}`)
   await tv.getByText('Quét mã để vào').waitFor()
 

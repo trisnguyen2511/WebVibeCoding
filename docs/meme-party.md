@@ -43,7 +43,7 @@ Không có Supabase thì bản dev lưu phòng trong bộ nhớ. Ép chế độ
 ```bash
 npx jest __tests__/meme-party
 MEME_PARTY_STORE=memory npx next start -p 3100 &
-PLAYERS=4 SHOTS=./e2e-shots npm run e2e:meme-party   # PLAYERS=2..8, STORY=1, THEME=light, REALTIME=1 nếu có Supabase
+PLAYERS=4 SHOTS=./e2e-shots npm run e2e:meme-party   # PLAYERS=2..8, STORY=1, THEME=light, REALTIME=1 nếu có Supabase, OLD_TV=1
 ```
 
 ## Nguồn ảnh

@@ -133,6 +133,21 @@ export function useElapsed(start: number, untilMs: number): number {
   return Math.max(0, now - start)
 }
 
+/** The size of an element, kept up to date. */
+export function useBox() {
+  const [box, ref] = useState<HTMLDivElement | null>(null)
+  const [size, setSize] = useState({ w: 0, h: 0 })
+  useEffect(() => {
+    if (!box) return
+    const measure = () => setSize({ w: box.clientWidth, h: box.clientHeight })
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(box)
+    return () => watch.disconnect()
+  }, [box])
+  return { ref, ...size }
+}
+
 /** Fetches the table's pictures while the countdown runs, so nothing pops in late. */
 export function usePreload(entries: { card: string }[]) {
   const cards = entries.map((e) => e.card).join()

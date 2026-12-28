@@ -30,6 +30,15 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.57.2',
+    date: '2026-12-29',
+    title: 'Meme Khó Đỡ: chạy được trên TV đời cũ',
+    changes: [
+      f('Màn hình khán giả hiện đúng trên trình duyệt có sẵn của smart TV đời cũ'),
+      i('Bàn 5 và 7 người: bài trên TV xếp cân giữa màn hình'),
+    ],
+  },
+  {
     version: '1.57.1',
     date: '2026-12-29',
     title: 'Meme Khó Đỡ: MC lắm lời hơn',

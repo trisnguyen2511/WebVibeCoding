@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { contentLabel, JoinQr } from '@/components/meme-party/lobby'
 import { Awards, DRUM_MS, headline, onlyDuels, Podium, voteText } from '@/components/meme-party/play-phases'
-import { Btn, CardBack, Confetti, Countdown, COUNTDOWN_MS, cx, FlyingReactions, MemeCard, People, Scores, SituationBox, useElapsed, usePreload } from '@/components/meme-party/ui'
+import { Btn, CardBack, Confetti, Countdown, COUNTDOWN_MS, cx, FlyingReactions, MemeCard, People, Scores, SituationBox, useBox, useElapsed, usePreload } from '@/components/meme-party/ui'
 import { useRoom } from '@/components/meme-party/use-room'
 import { mcLine, verdict } from '@/lib/meme-party/mc'
 import { hush, sounds, speak, unlockSound } from '@/lib/meme-party/sound'
@@ -12,14 +12,22 @@ import { MAX_PLAYERS, type EntryView, type RoomView } from '@/lib/meme-party/typ
 import { useWakeLock } from '@/lib/use-wake-lock'
 
 /** Columns that keep every card as large as the screen allows. */
-const columns = (n: number) => (n <= 2 ? 'mx-auto w-full max-w-[72vw] md:grid-cols-2' : n === 3 || n === 5 || n === 6 ? 'md:grid-cols-3' : 'md:grid-cols-4')
+const columns = (n: number) => {
+  if (n <= 2) return 'mx-auto w-full max-w-[72vw] md:grid-cols-2'
+  // 5 and 7 leave a gap in the second row: half-width columns let it sit in the middle.
+  if (n === 5) return 'md:grid-cols-6 md:[&>*]:col-span-2 md:[&>*:nth-child(4)]:col-start-2'
+  if (n === 7) return 'md:grid-cols-8 md:[&>*]:col-span-2 md:[&>*:nth-child(5)]:col-start-2'
+  return n === 3 || n === 6 ? 'md:grid-cols-3' : 'md:grid-cols-4'
+}
 const rowsFor = (n: number) => (n > 4 ? 'md:grid-rows-2' : 'md:grid-rows-1')
 
-/** A card with real card proportions, as big as the space it is given. */
+/** A card with real card proportions, as big as the space it is given. Measured in JS: browsers built into TVs are often too old for container units. */
 function BigCard({ card, caption }: { card: string; caption: string }) {
+  const { ref, w, h } = useBox()
+  const width = Math.min(w, (h * 5) / 6)
   return (
-    <div className="flex h-full w-full items-center justify-center [container-type:size]">
-      <div className="aspect-[5/6] w-[min(100cqw,83.3cqh)]"><MemeCard card={card} fill size="md" className={cx('[&_figcaption]:min-h-0 [&_figcaption]:py-[1vh]', caption)} /></div>
+    <div ref={ref} className="relative h-full w-full">
+      <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ width, height: (width * 6) / 5 }}><MemeCard card={card} fill size="md" className={cx('[&_figcaption]:min-h-0 [&_figcaption]:py-[1vh]', caption)} /></div>
     </div>
   )
 }
@@ -202,7 +210,7 @@ export default function ScreenPage() {
 
   return (
     <ToolShell name="Màn hình khán giả" icon="📺" fullBleed hideHeader>
-      <div className="flex h-full flex-col bg-[radial-gradient(ellipse_at_top,rgb(124_58_237/0.28),transparent_65%)]">
+      <div className="mk-screen flex flex-col bg-[radial-gradient(ellipse_at_top,rgb(124_58_237/0.28),transparent_65%)]">
         <div className="relative z-40 flex shrink-0 items-center justify-between gap-2 px-4 pt-2 md:px-[3vw]">
           <p className="font-display text-sm font-semibold text-fg/80 md:text-lg">🤣 Phòng <span className="font-mono text-fg">{code}</span>{offline && <span className="ml-3 text-fg/70">📡 đang nối lại...</span>}</p>
           <div className="flex">

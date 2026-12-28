@@ -6,7 +6,7 @@ import { mcLine, NAG_LINES, verdict } from '@/lib/meme-party/mc'
 import { roundPicture } from '@/lib/meme-party/picture'
 import { MAX_STARS, type Command, type EntryView, type PlayedView, type RoomView } from '@/lib/meme-party/types'
 import { saveFile } from '@/lib/save-file'
-import { ActionBar, Btn, CardBack, CardViewer, Confetti, Countdown, COUNTDOWN_MS, cx, MemeCard, People, Scores, SituationBox, useElapsed, usePreload } from './ui'
+import { ActionBar, Btn, CardBack, CardViewer, Confetti, Countdown, COUNTDOWN_MS, cx, MemeCard, People, Scores, SituationBox, useBox, useElapsed, usePreload } from './ui'
 import { REACTIONS } from './use-room'
 
 export interface PhaseProps {
@@ -190,18 +190,9 @@ export function Show(p: PhaseProps) {
 
 /** Phones usually have rotation locked, so the card turns itself. */
 function TurnedCard({ card, turned }: { card: string; turned: boolean }) {
-  const [box, setBox] = useState<HTMLDivElement | null>(null)
-  const [size, setSize] = useState({ w: 0, h: 0 })
-  useEffect(() => {
-    if (!box) return
-    const measure = () => setSize({ w: box.clientWidth, h: box.clientHeight })
-    measure()
-    const watch = new ResizeObserver(measure)
-    watch.observe(box)
-    return () => watch.disconnect()
-  }, [box])
+  const { ref, ...size } = useBox()
   return (
-    <div ref={setBox} className="absolute inset-0">
+    <div ref={ref} className="absolute inset-0">
       <div className="absolute left-1/2 top-1/2 transition-transform duration-300" style={{ width: turned ? size.h : size.w, height: turned ? size.w : size.h, transform: `translate(-50%, -50%) rotate(${turned ? 90 : 0}deg)` }}>
         <MemeCard card={card} fill size="lg" className="rounded-none shadow-none" />
       </div>
