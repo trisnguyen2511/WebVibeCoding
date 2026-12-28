@@ -30,6 +30,18 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.42.0',
+    date: '2026-12-28',
+    title: 'Quản trò Ma Sói',
+    changes: [
+      n('Bộ vai gợi ý theo số người, dán cả danh sách tên một lần, đếm giờ thảo luận ban ngày'),
+      n('Phù thủy được biết ai sắp chết, Bảo vệ được nhắc đêm trước đã bảo vệ ai'),
+      i('Chọn mục tiêu chỉ cần bấm, không phải kéo; màn hình không tự tắt giữa ván; chữ dễ đọc hơn'),
+      f('Thợ săn chết vẫn được bắn trước khi tính thắng thua'),
+      f('Người yêu chết theo ngay khi bị Thợ săn bắn; người được hồi sinh không tự chết lại đêm sau'),
+    ],
+  },
+  {
     version: '1.41.0',
     date: '2026-12-28',
     title: 'Markdown nhiều ghi chú',

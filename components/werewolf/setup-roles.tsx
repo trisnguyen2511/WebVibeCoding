@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import type { RoleDef } from '@/lib/werewolf/types'
 import { groupRoles, type RoleGroup } from '@/lib/werewolf/role-bundles'
+import { suggestRoles } from '@/lib/werewolf/suggest-roles'
 import { RoleEditorDialog } from './role-editor-dialog'
 
 const FACTION_LABEL: Record<RoleDef['faction'], string> = {
@@ -11,9 +12,9 @@ const FACTION_LABEL: Record<RoleDef['faction'], string> = {
 }
 
 const FACTION_COLOR: Record<RoleDef['faction'], string> = {
-  wolf: 'text-red-400 border-red-400/30 bg-red-400/10',
-  village: 'text-emerald-400 border-emerald-400/30 bg-emerald-400/10',
-  neutral: 'text-amber-400 border-amber-400/30 bg-amber-400/10',
+  wolf: 'text-red-400 [[data-theme=light]_&]:text-red-700 border-red-400/30 bg-red-400/10',
+  village: 'text-emerald-400 [[data-theme=light]_&]:text-emerald-700 border-emerald-400/30 bg-emerald-400/10',
+  neutral: 'text-amber-400 [[data-theme=light]_&]:text-amber-700 border-amber-400/30 bg-amber-400/10',
 }
 
 interface SetupRolesProps {
@@ -41,6 +42,8 @@ export function SetupRoles({
   const groups = groupRoles(allRoles)
   const totalAssigned = groups.reduce((sum, g) => sum + (counts[g.roleIds[0]] ?? 0), 0)
 
+  const suggestion = suggestRoles(allRoles, totalPlayers)
+
   function setGroupCount(roleIds: string[], count: number) {
     const clamped = Math.max(0, count)
     const next = { ...counts }
@@ -55,6 +58,14 @@ export function SetupRoles({
 
   return (
     <div className="space-y-3">
+      <button
+        type="button"
+        onClick={() => onCountsChange(suggestion.counts)}
+        className="w-full rounded-xl border border-accent/40 bg-accent/10 px-4 py-3 text-left transition-colors hover:border-accent"
+      >
+        <span className="block text-sm font-medium text-fg">✨ Dùng bộ gợi ý cho {totalPlayers} người</span>
+        <span className="mt-0.5 block text-xs text-fg/70">{suggestion.label}</span>
+      </button>
       <ul className="space-y-2">
         {groups.map((group) => {
           const count = counts[group.roleIds[0]] ?? 0
@@ -70,9 +81,9 @@ export function SetupRoles({
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-fg">
                   {group.name}{' '}
-                  <span className="font-mono text-xs text-muted">({FACTION_LABEL[group.roles[0].faction]})</span>
+                  <span className="font-mono text-xs text-fg/60">({FACTION_LABEL[group.roles[0].faction]})</span>
                 </p>
-                <p className="truncate text-xs text-muted">
+                <p className="truncate text-xs text-fg/60">
                   {group.roles.length > 1 ? group.roles.map((r) => r.description).join(' ') : group.roles[0].description}
                 </p>
               </div>
@@ -86,7 +97,7 @@ export function SetupRoles({
                       setEditingRole(group.roles[0])
                       setShowEditor(false)
                     }}
-                    className="h-7 w-7 rounded-md border border-border text-xs text-muted hover:border-accent/50 hover:text-fg"
+                    className="h-7 w-7 rounded-md border border-border text-xs text-fg/60 hover:border-accent/50 hover:text-fg"
                   >
                     ✏️
                   </button>
@@ -97,7 +108,7 @@ export function SetupRoles({
                       e.stopPropagation()
                       handleDelete(group.roles[0])
                     }}
-                    className="h-7 w-7 rounded-md border border-border text-xs text-muted hover:border-red-500/50 hover:text-red-400"
+                    className="h-7 w-7 rounded-md border border-border text-xs text-fg/60 hover:border-red-500/50 hover:text-red-400"
                   >
                     🗑️
                   </button>
@@ -106,23 +117,26 @@ export function SetupRoles({
               <div className="flex shrink-0 items-center gap-1.5">
                 <button
                   type="button"
+                  aria-label={`Bớt ${group.name}`}
+                  disabled={count === 0}
                   onClick={(e) => {
                     e.stopPropagation()
                     setGroupCount(group.roleIds, count - 1)
                   }}
-                  className="h-7 w-7 rounded-md border border-border text-muted hover:text-fg"
+                  className="h-9 w-9 rounded-lg border border-border text-fg/60 hover:text-fg disabled:opacity-30"
                 >
                   −
                 </button>
                 <span className="w-5 text-center font-mono text-sm text-fg">{count}</span>
                 <button
                   type="button"
+                  aria-label={`Thêm ${group.name}`}
                   onClick={(e) => {
                     e.stopPropagation()
                     setGroupCount(group.roleIds, count + 1)
                   }}
                   disabled={atMax}
-                  className="h-7 w-7 rounded-md border border-border text-muted hover:text-fg disabled:opacity-30"
+                  className="h-9 w-9 rounded-lg border border-border text-fg/60 hover:text-fg disabled:opacity-30"
                 >
                   +
                 </button>
@@ -153,13 +167,13 @@ export function SetupRoles({
         <button
           type="button"
           onClick={() => setShowEditor(true)}
-          className="w-full rounded-lg border border-dashed border-border py-2 text-sm text-muted hover:border-accent/50 hover:text-fg"
+          className="w-full rounded-lg border border-dashed border-border py-2 text-sm text-fg/60 hover:border-accent/50 hover:text-fg"
         >
           + Vai trò tùy chỉnh
         </button>
       )}
 
-      <p className={`font-mono text-xs ${totalAssigned === totalPlayers ? 'text-emerald-400' : 'text-amber-400'}`}>
+      <p className={`font-mono text-xs ${totalAssigned === totalPlayers ? 'text-emerald-400 [[data-theme=light]_&]:text-emerald-700' : 'text-amber-400 [[data-theme=light]_&]:text-amber-700'}`}>
         Đã chọn {totalAssigned}/{totalPlayers} vai trò
       </p>
 
@@ -201,7 +215,7 @@ export function SetupRoles({
             <button
               type="button"
               onClick={() => setSelectedGroup(null)}
-              className="mt-5 w-full rounded-lg border border-border py-2 text-sm text-muted hover:border-accent/50 hover:text-fg"
+              className="mt-5 w-full rounded-lg border border-border py-2 text-sm text-fg/60 hover:border-accent/50 hover:text-fg"
             >
               Đóng
             </button>

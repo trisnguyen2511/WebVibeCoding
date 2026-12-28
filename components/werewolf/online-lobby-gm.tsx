@@ -150,24 +150,24 @@ export function OnlineLobbyGM({ room, onRoomCreated, players, onPlayersChange, o
     onDissolved()
   }
 
-  if (loading) return <p className="py-8 text-center text-sm text-muted">Đang tải...</p>
+  if (loading) return <p className="py-8 text-center text-sm text-fg/60">Đang tải...</p>
 
   if (!room) {
     return (
       <div className="space-y-3 rounded-2xl border border-dashed border-border px-4 py-8 text-center">
         <p className="text-2xl">📡</p>
-        <p className="text-sm text-muted">Tạo phòng để người chơi vào bằng mã hoặc quét QR trên điện thoại.</p>
-        {error && <p className="text-xs text-red-400">{error}</p>}
+        <p className="text-sm text-fg/60">Tạo phòng để người chơi vào bằng mã hoặc quét QR trên điện thoại.</p>
+        {error && <p className="text-xs text-red-400 [[data-theme=light]_&]:text-red-700">{error}</p>}
         <button
           type="button"
           onClick={createRoom}
-          className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-fg transition-transform active:scale-[0.98]"
+          className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white transition-transform active:scale-[0.98]"
         >
           Tạo phòng online
         </button>
         <a
           href="/tools/werewolf-gm/play"
-          className="block w-full rounded-xl border border-border px-4 py-3 text-sm text-muted transition-colors hover:border-accent/40 hover:text-fg"
+          className="block w-full rounded-xl border border-border px-4 py-3 text-sm text-fg/60 transition-colors hover:border-accent/40 hover:text-fg"
         >
           🎴 Vào phòng với tư cách người chơi
         </a>
@@ -186,27 +186,27 @@ export function OnlineLobbyGM({ room, onRoomCreated, players, onPlayersChange, o
           </div>
         )}
         <div className="text-center">
-          <p className="text-xs text-muted">Mã phòng</p>
+          <p className="text-xs text-fg/60">Mã phòng</p>
           <p className="font-mono text-3xl font-semibold tracking-[0.3em] text-fg">{room.code}</p>
         </div>
-        <p className="text-center text-xs text-muted">
+        <p className="text-center text-xs text-fg/60">
           Người chơi quét QR hoặc vào werewolf-gm/play và nhập mã ở trên.
         </p>
       </div>
 
-      {error && <p className="text-xs text-red-400">{error}</p>}
+      {error && <p className="text-xs text-red-400 [[data-theme=light]_&]:text-red-700">{error}</p>}
 
       <div className="space-y-2">
         <p className="text-sm font-medium text-fg">Người chơi đã vào phòng ({players.length})</p>
         {players.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-xs text-muted">
+          <div className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-xs text-fg/60">
             Chưa có ai vào phòng — chia sẻ mã hoặc QR ở trên.
           </div>
         ) : (
           <ul className="space-y-1.5">
             {players.map((p, i) => (
               <li key={p.id} className="flex items-center gap-3 rounded-xl border border-border bg-surface px-3 py-2">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border font-mono text-xs text-muted">
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border font-mono text-xs text-fg/60">
                   {i + 1}
                 </span>
                 <p className="min-w-0 flex-1 truncate text-sm text-fg">{p.name}</p>
@@ -214,7 +214,7 @@ export function OnlineLobbyGM({ room, onRoomCreated, players, onPlayersChange, o
                 <button
                   type="button"
                   onClick={() => room && kickPlayer(room.roomId, p.id)}
-                  className="shrink-0 rounded-lg border border-red-500/30 px-2 py-1 text-xs text-red-400 transition-colors hover:border-red-500/60 hover:bg-red-500/10"
+                  className="shrink-0 rounded-lg border border-red-500/30 px-2 py-1 text-xs text-red-400 [[data-theme=light]_&]:text-red-700 transition-colors hover:border-red-500/60 hover:bg-red-500/10"
                   title="Kick khỏi phòng"
                 >
                   ✕
@@ -229,7 +229,7 @@ export function OnlineLobbyGM({ room, onRoomCreated, players, onPlayersChange, o
         <button
           type="button"
           onClick={dissolveRoom}
-          className="rounded-xl border border-red-500/30 px-4 py-3 text-sm text-red-400 transition-colors hover:border-red-500/60 hover:bg-red-500/10"
+          className="rounded-xl border border-red-500/30 px-4 py-3 text-sm text-red-400 [[data-theme=light]_&]:text-red-700 transition-colors hover:border-red-500/60 hover:bg-red-500/10"
         >
           Giải tán phòng
         </button>
@@ -237,13 +237,13 @@ export function OnlineLobbyGM({ room, onRoomCreated, players, onPlayersChange, o
           type="button"
           disabled={players.length < MIN_PLAYERS || locking}
           onClick={lockRoom}
-          className="flex-1 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-fg transition-transform active:scale-[0.98] disabled:opacity-40"
+          className="flex-1 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-40"
         >
           🔒 Khoá phòng & tiếp tục
         </button>
       </div>
       {players.length > 0 && players.length < MIN_PLAYERS && (
-        <p className="text-xs text-amber-400">Cần tối thiểu {MIN_PLAYERS} người chơi để khoá phòng.</p>
+        <p className="text-xs text-amber-400 [[data-theme=light]_&]:text-amber-700">Cần tối thiểu {MIN_PLAYERS} người chơi để khoá phòng.</p>
       )}
     </div>
   )

@@ -86,7 +86,7 @@ export function RoleEditorDialog({ onCreate, onCancel, editingRole }: RoleEditor
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <label className="text-xs text-muted">
+        <label className="text-xs text-fg/60">
           Phe
           <select
             value={faction}
@@ -101,7 +101,7 @@ export function RoleEditorDialog({ onCreate, onCancel, editingRole }: RoleEditor
           </select>
         </label>
 
-        <label className="text-xs text-muted">
+        <label className="text-xs text-fg/60">
           Hiệu ứng
           <select
             value={effect}
@@ -116,7 +116,7 @@ export function RoleEditorDialog({ onCreate, onCancel, editingRole }: RoleEditor
           </select>
         </label>
 
-        <label className="text-xs text-muted">
+        <label className="text-xs text-fg/60">
           Số mục tiêu / đêm
           <select
             value={targetCount}
@@ -129,7 +129,7 @@ export function RoleEditorDialog({ onCreate, onCancel, editingRole }: RoleEditor
           </select>
         </label>
 
-        <label className="text-xs text-muted">
+        <label className="text-xs text-fg/60">
           Thứ tự thức dậy
           <input
             type="number"
@@ -148,7 +148,7 @@ export function RoleEditorDialog({ onCreate, onCancel, editingRole }: RoleEditor
         className="w-full resize-none rounded-lg border border-border bg-background px-3 py-2 text-sm text-fg outline-none focus:border-accent"
       />
 
-      <div className="flex flex-wrap items-center gap-4 text-xs text-muted">
+      <div className="flex flex-wrap items-center gap-4 text-xs text-fg/60">
         <label className="flex items-center gap-1.5">
           <input type="checkbox" checked={skippable} onChange={(e) => setSkippable(e.target.checked)} />
           Có thể bỏ qua lượt
@@ -172,7 +172,7 @@ export function RoleEditorDialog({ onCreate, onCancel, editingRole }: RoleEditor
         <button
           type="button"
           onClick={onCancel}
-          className="rounded-lg border border-border px-3 py-1.5 text-sm text-muted hover:text-fg"
+          className="rounded-lg border border-border px-3 py-1.5 text-sm text-fg/60 hover:text-fg"
         >
           Hủy
         </button>
@@ -180,7 +180,7 @@ export function RoleEditorDialog({ onCreate, onCancel, editingRole }: RoleEditor
           type="button"
           onClick={submit}
           disabled={!name.trim()}
-          className="rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-fg disabled:opacity-40"
+          className="rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-white disabled:opacity-40"
         >
           {editingRole ? 'Lưu thay đổi' : 'Tạo vai trò'}
         </button>

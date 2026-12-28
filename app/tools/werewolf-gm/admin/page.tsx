@@ -65,7 +65,7 @@ function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
         type="button"
         onClick={login}
         disabled={!password || loading}
-        className="w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-fg transition-transform active:scale-[0.98] disabled:opacity-40"
+        className="w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-40"
       >
         {loading ? 'Đang kiểm tra...' : 'Đăng nhập'}
       </button>
@@ -158,7 +158,7 @@ function AdminPanel() {
           type="button"
           onClick={createGroup}
           disabled={!newName.trim() || parseNamesInput(newNames).length === 0}
-          className="w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-fg transition-transform active:scale-[0.98] disabled:opacity-40"
+          className="w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-40"
         >
           Tạo nhóm
         </button>
@@ -199,7 +199,7 @@ function AdminPanel() {
                       <button
                         type="button"
                         onClick={saveEdit}
-                        className="rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-fg"
+                        className="rounded-lg bg-accent px-3 py-1.5 text-sm font-medium text-white"
                       >
                         Lưu
                       </button>

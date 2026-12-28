@@ -22,12 +22,15 @@ export function SetupPlayers({ players, onChange }: SetupPlayersProps) {
   const [groups, setGroups] = useState<PlayerGroup[] | null>(null)
   const [loadingGroups, setLoadingGroups] = useState(false)
 
-  function addPlayer() {
-    const trimmed = name.trim()
-    if (!trimmed) return
-    onChange([...players, { id: crypto.randomUUID(), name: trimmed, roleIds: [] }])
+  /** Nhận cả danh sách dán từ tin nhắn: mỗi dòng 1 tên hoặc cách nhau bằng dấu phẩy, có thể đánh số. */
+  function addPlayers(text: string) {
+    const names = text.split(/[,;\n]/).map((n) => n.replace(/^\s*(\d+[.)]|[-*•])\s*/, '').trim()).filter(Boolean)
+    if (names.length === 0) return
+    onChange([...players, ...names.map((n) => ({ id: crypto.randomUUID(), name: n, roleIds: [] }))])
     setName('')
   }
+
+  const duplicates = Array.from(new Set(players.map((p) => p.name).filter((n, i, all) => all.indexOf(n) !== i)))
 
   function removePlayer(id: string) {
     onChange(players.filter((p) => p.id !== id))
@@ -80,17 +83,23 @@ export function SetupPlayers({ players, onChange }: SetupPlayersProps) {
           value={name}
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') addPlayer()
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing) addPlayers(name)
           }}
-          placeholder="Tên người chơi..."
+          onPaste={(e) => {
+            const text = e.clipboardData.getData('text')
+            if (!/[,;\n]/.test(text.trim())) return
+            e.preventDefault()
+            addPlayers(text)
+          }}
+          placeholder="Tên, hoặc dán cả danh sách"
           aria-label="Tên người chơi"
           className="min-w-0 flex-1 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-fg outline-none transition-colors focus:border-accent"
         />
         <button
           type="button"
-          onClick={addPlayer}
+          onClick={() => addPlayers(name)}
           disabled={!name.trim()}
-          className="shrink-0 rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-fg transition-transform active:scale-95 disabled:opacity-40"
+          className="shrink-0 rounded-xl bg-accent px-4 py-2.5 text-sm font-medium text-white transition-transform active:scale-95 disabled:opacity-40"
         >
           Thêm
         </button>
@@ -100,11 +109,11 @@ export function SetupPlayers({ players, onChange }: SetupPlayersProps) {
         <button
           type="button"
           onClick={toggleGroups}
-          className="min-h-[36px] text-muted underline underline-offset-2 hover:text-fg"
+          className="min-h-[36px] text-fg/60 underline underline-offset-2 hover:text-fg"
         >
           {showGroups ? '✕ Đóng danh sách nhóm' : '📋 Chọn nhóm có sẵn'}
         </button>
-        <Link href="/tools/werewolf-gm/admin" className="inline-flex min-h-[36px] items-center text-muted underline underline-offset-2 hover:text-fg">
+        <Link href="/tools/werewolf-gm/admin" className="inline-flex min-h-[36px] items-center text-fg/60 underline underline-offset-2 hover:text-fg">
           ⚙️ Quản lý nhóm
         </Link>
       </div>
@@ -112,28 +121,28 @@ export function SetupPlayers({ players, onChange }: SetupPlayersProps) {
       {showGroups && (
         <div className="space-y-1.5 rounded-xl border border-border bg-surface p-2.5">
           {loadingGroups ? (
-            <p className="px-1 py-2 text-xs text-muted">Đang tải...</p>
+            <p className="px-1 py-2 text-xs text-fg/60">Đang tải...</p>
           ) : !groups || groups.length === 0 ? (
-            <p className="px-1 py-2 text-xs text-muted">Chưa có nhóm nào được lưu — tạo ở trang Quản lý nhóm.</p>
+            <p className="px-1 py-2 text-xs text-fg/60">Chưa có nhóm nào được lưu — tạo ở trang Quản lý nhóm.</p>
           ) : (
             groups.map((group) => (
               <div key={group.id} className="rounded-lg border border-border bg-background px-3 py-2 text-xs">
                 <p className="font-medium text-fg">{group.name}</p>
-                <p className="truncate text-muted">
+                <p className="truncate text-fg/60">
                   {group.playerNames.length} người · {group.playerNames.join(', ')}
                 </p>
                 <div className="mt-1.5 flex gap-1.5">
                   <button
                     type="button"
                     onClick={() => applyGroup(group, 'append')}
-                    className="flex-1 rounded-md border border-border px-2 py-1.5 text-[11px] text-muted transition-colors hover:border-accent/50 hover:text-fg"
+                    className="flex-1 rounded-md border border-border px-2 py-1.5 text-[11px] text-fg/60 transition-colors hover:border-accent/50 hover:text-fg"
                   >
                     ➕ Thêm vào danh sách
                   </button>
                   <button
                     type="button"
                     onClick={() => applyGroup(group, 'replace')}
-                    className="flex-1 rounded-md border border-border px-2 py-1.5 text-[11px] text-muted transition-colors hover:border-accent/50 hover:text-fg"
+                    className="flex-1 rounded-md border border-border px-2 py-1.5 text-[11px] text-fg/60 transition-colors hover:border-accent/50 hover:text-fg"
                   >
                     🔄 Thay thế danh sách
                   </button>
@@ -147,7 +156,7 @@ export function SetupPlayers({ players, onChange }: SetupPlayersProps) {
       {players.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border px-4 py-8 text-center">
           <p className="text-2xl">🧑‍🤝‍🧑</p>
-          <p className="mt-2 text-sm text-muted">Chưa có người chơi nào — thêm ít nhất 4 người để bắt đầu.</p>
+          <p className="mt-2 text-sm text-fg/60">Chưa có người chơi nào — thêm ít nhất 4 người để bắt đầu.</p>
         </div>
       ) : (
         <ul className="space-y-1.5">
@@ -156,7 +165,7 @@ export function SetupPlayers({ players, onChange }: SetupPlayersProps) {
               key={player.id}
               className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2"
             >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border font-mono text-xs text-muted">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border font-mono text-xs text-fg/60">
                 {i + 1}
               </span>
               {editingId === player.id ? (
@@ -185,7 +194,7 @@ export function SetupPlayers({ players, onChange }: SetupPlayersProps) {
                 type="button"
                 onClick={() => removePlayer(player.id)}
                 aria-label={`Xóa ${player.name}`}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted transition-colors hover:bg-red-500/10 hover:text-red-400"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-fg/60 transition-colors hover:bg-red-500/10 hover:text-red-400"
               >
                 ✕
               </button>
@@ -194,8 +203,12 @@ export function SetupPlayers({ players, onChange }: SetupPlayersProps) {
         </ul>
       )}
 
+      {duplicates.length > 0 && (
+        <p className="text-xs text-amber-400 [[data-theme=light]_&]:text-amber-700">Trùng tên: {duplicates.join(', ')}. Nên sửa lại để khỏi nhầm khi gọi.</p>
+      )}
+
       {players.length > 0 && players.length < MIN_PLAYERS && (
-        <p className="text-xs text-amber-400">Cần tối thiểu {MIN_PLAYERS} người chơi để bắt đầu ván.</p>
+        <p className="text-xs text-amber-400 [[data-theme=light]_&]:text-amber-700">Cần tối thiểu {MIN_PLAYERS} người chơi để bắt đầu ván.</p>
       )}
     </div>
   )

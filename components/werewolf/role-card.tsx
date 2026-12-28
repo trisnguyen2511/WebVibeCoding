@@ -7,9 +7,9 @@ const FACTION_LABEL: Record<RoleDef['faction'], string> = {
 }
 
 const FACTION_COLOR: Record<RoleDef['faction'], string> = {
-  wolf: 'text-red-400 border-red-400/30 bg-red-400/10',
-  village: 'text-emerald-400 border-emerald-400/30 bg-emerald-400/10',
-  neutral: 'text-amber-400 border-amber-400/30 bg-amber-400/10',
+  wolf: 'text-red-400 [[data-theme=light]_&]:text-red-700 border-red-400/30 bg-red-400/10',
+  village: 'text-emerald-400 [[data-theme=light]_&]:text-emerald-700 border-emerald-400/30 bg-emerald-400/10',
+  neutral: 'text-amber-400 [[data-theme=light]_&]:text-amber-700 border-amber-400/30 bg-amber-400/10',
 }
 
 export function RoleCard({ role }: { role: RoleDef }) {
@@ -22,7 +22,7 @@ export function RoleCard({ role }: { role: RoleDef }) {
           {FACTION_LABEL[role.faction]}
         </span>
       </div>
-      <p className="text-left text-sm leading-relaxed text-muted">{role.description}</p>
+      <p className="text-left text-sm leading-relaxed text-fg/60">{role.description}</p>
     </div>
   )
 }

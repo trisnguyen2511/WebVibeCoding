@@ -36,20 +36,18 @@ function killPlayer(players: Map<string, Player>, playerId: string, cause: strin
   player.deathCause = cause
 }
 
-/** Nếu 1 người trong cặp linked chết, người kia chết theo — lặp tới khi ổn định. */
-function applyLinkChains(players: Map<string, Player>, night: number, cause: string) {
-  let changed = true
-  while (changed) {
-    changed = false
-    for (const player of Array.from(players.values())) {
-      if (!player.isAlive) continue
-      for (const linkedId of player.linkedWith) {
-        const linked = players.get(linkedId)
-        if (linked && !linked.isAlive) {
-          killPlayer(players, player.id, cause, night, null)
-          changed = true
-        }
-      }
+/**
+ * Người yêu của ai VỪA chết thì chết theo. Chỉ xét người vừa chết trong event
+ * này, để người được MC hồi sinh không tự chết lại ở đêm sau.
+ */
+function applyLinkChains(players: Map<string, Player>, aliveBefore: Set<string>, night: number | null, day: number | null) {
+  const fallen = Array.from(players.values()).filter((p) => !p.isAlive && aliveBefore.has(p.id))
+  for (let next = fallen.pop(); next; next = fallen.pop()) {
+    for (const partnerId of next.linkedWith) {
+      const partner = players.get(partnerId)
+      if (!partner?.isAlive) continue
+      killPlayer(players, partnerId, 'link', night, day)
+      fallen.push(partner)
     }
   }
 }
@@ -59,6 +57,7 @@ export function derivePlayers(setupPlayers: PlayerSetup[], roles: RoleDef[], eve
   const players = new Map(initialPlayers(setupPlayers, roles).map((p) => [p.id, p]))
 
   for (const event of events) {
+    const aliveBefore = new Set(Array.from(players.values()).filter((p) => p.isAlive).map((p) => p.id))
     if (event.type === 'night_resolved') {
       const { night, deaths, linked, conversions } = event.payload
       for (const [a, b] of linked) {
@@ -70,7 +69,7 @@ export function derivePlayers(setupPlayers: PlayerSetup[], roles: RoleDef[], eve
       for (const playerId of deaths) {
         killPlayer(players, playerId, 'night', night, null)
       }
-      applyLinkChains(players, night, 'link')
+      applyLinkChains(players, aliveBefore, night, null)
       for (const { playerId, addRoleId } of conversions) {
         const player = players.get(playerId)
         if (player && !player.roleIds.includes(addRoleId)) player.roleIds.push(addRoleId)
@@ -79,12 +78,13 @@ export function derivePlayers(setupPlayers: PlayerSetup[], roles: RoleDef[], eve
       const { day, eliminatedPlayerId, foolWinnerId } = event.payload
       if (eliminatedPlayerId && eliminatedPlayerId !== foolWinnerId) {
         killPlayer(players, eliminatedPlayerId, 'vote', null, day)
-        applyLinkChains(players, day, 'link')
+        applyLinkChains(players, aliveBefore, null, day)
       }
     } else if (event.type === 'death_trigger_resolved') {
       for (const targetId of event.payload.targetPlayerIds) {
         killPlayer(players, targetId, event.payload.roleId, null, null)
       }
+      applyLinkChains(players, aliveBefore, null, null)
     } else if (event.type === 'manual_override') {
       const player = players.get(event.payload.playerId)
       if (player) {
@@ -93,6 +93,7 @@ export function derivePlayers(setupPlayers: PlayerSetup[], roles: RoleDef[], eve
         player.deathNight = event.payload.isAlive ? null : player.deathNight
         player.deathDay = event.payload.isAlive ? null : player.deathDay
       }
+      applyLinkChains(players, aliveBefore, null, null)
     }
   }
 

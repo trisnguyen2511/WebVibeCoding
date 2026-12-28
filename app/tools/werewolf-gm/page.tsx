@@ -5,7 +5,9 @@ import { cloneBuiltInRoles, syncBuiltInRoles } from '@/lib/werewolf/built-in-rol
 import { derivePlayers } from '@/lib/werewolf/derive-game-state'
 import { checkWinCondition, checkLoversWin } from '@/lib/werewolf/check-win-condition'
 import { phaseAfterTruncate, phaseAfterUndo, popLastEvent } from '@/lib/werewolf/game-actions'
+import { isGameOver, resolvedTriggers } from '@/lib/werewolf/game-over'
 import { findDeathTrigger } from '@/lib/werewolf/night-queue'
+import { useWakeLock } from '@/lib/use-wake-lock'
 import { resolveDay } from '@/lib/werewolf/resolve-day'
 import { resolveNight } from '@/lib/werewolf/resolve-night'
 import { getActiveNightActions } from '@/lib/werewolf/selectors'
@@ -93,18 +95,15 @@ export default function WerewolfGmPage() {
   )
 
   const resolvedTriggerIds = useMemo(
-    () =>
-      new Set(
-        state.events
-          .filter((e): e is Extract<GameEvent, { type: 'death_trigger_resolved' }> => e.type === 'death_trigger_resolved')
-          .map((e) => e.payload.playerId)
-      ),
+    () => resolvedTriggers(state.events),
     [state.events]
   )
   const pendingTrigger = useMemo(
     () => findDeathTrigger(players, state.roles, resolvedTriggerIds),
     [players, state.roles, resolvedTriggerIds]
   )
+
+  useWakeLock(state.currentPhase !== 'setup' && state.currentPhase !== 'ended')
 
   function pushEvent(event: GameEvent) {
     setRedoStack([])
@@ -148,7 +147,7 @@ export default function WerewolfGmPage() {
   }
 
   function handleConfirmRecap() {
-    const ended = !!checkWinCondition(players, state.roles) || !!checkLoversWin(players)
+    const ended = isGameOver(players, state.roles, state.events)
     setState((s) => ({ ...s, currentPhase: ended ? 'ended' : 'day', currentDay: s.currentNight }))
   }
 
@@ -156,7 +155,7 @@ export default function WerewolfGmPage() {
     const resolution = resolveDay(playerId, players, state.roles, state.currentDay)
     const nextEvents: GameEvent[] = [...state.events, { id: crypto.randomUUID(), type: 'day_resolved', payload: resolution }]
     const nextPlayers = derivePlayers(state.setupPlayers, state.roles, nextEvents)
-    const ended = !!resolution.foolWinnerId || !!checkWinCondition(nextPlayers, state.roles) || !!checkLoversWin(nextPlayers)
+    const ended = isGameOver(nextPlayers, state.roles, nextEvents)
     setRedoStack([])
     setState((s) => ({
       ...s,
@@ -193,7 +192,7 @@ export default function WerewolfGmPage() {
     // Không tự chuyển phase — chỉ ghi nhận rồi ở nguyên đêm/ngày hiện tại để MC tiếp tục;
     // chỉ kết thúc ván sớm nếu phát bắn này vừa phân định thắng thua.
     const nextPlayers = derivePlayers(state.setupPlayers, state.roles, nextEvents)
-    const ended = !!checkWinCondition(nextPlayers, state.roles) || !!checkLoversWin(nextPlayers)
+    const ended = isGameOver(nextPlayers, state.roles, nextEvents)
     setRedoStack([])
     setState((s) => ({ ...s, events: nextEvents, currentPhase: ended ? 'ended' : s.currentPhase }))
   }
@@ -201,7 +200,8 @@ export default function WerewolfGmPage() {
   function handleUndo() {
     const { events: nextEvents, popped } = popLastEvent(state.events)
     if (!popped) return
-    const transition = phaseAfterUndo(popped)
+    // Lùi khỏi màn hình kết thúc luôn phải quay lại một bước điều hành được.
+    const transition = phaseAfterUndo(popped) ?? (state.currentPhase === 'ended' ? phaseAfterTruncate(nextEvents) : null)
     setRedoStack((r) => [...r, popped])
     setState((s) => ({
       ...s,
@@ -227,12 +227,12 @@ export default function WerewolfGmPage() {
     if (event.type === 'night_resolved') {
       nextPhase = 'recap'
     } else if (event.type === 'day_resolved') {
-      const ended = !!event.payload.foolWinnerId || !!checkWinCondition(nextPlayers, state.roles) || !!checkLoversWin(nextPlayers)
+      const ended = isGameOver(nextPlayers, state.roles, nextEvents)
       nextPhase = ended ? 'ended' : 'night'
       nextNight = ended ? state.currentNight : state.currentDay + 1
       nextDay = ended ? state.currentDay : state.currentDay + 1
     } else if (event.type === 'death_trigger_resolved') {
-      const ended = !!checkWinCondition(nextPlayers, state.roles) || !!checkLoversWin(nextPlayers)
+      const ended = isGameOver(nextPlayers, state.roles, nextEvents)
       if (ended) nextPhase = 'ended'
     }
     // 'manual_override' và 'night_action' không đổi phase/đêm/ngày.
@@ -246,7 +246,7 @@ export default function WerewolfGmPage() {
     const nextEvents = state.events.slice(0, index)
     const transition = phaseAfterTruncate(nextEvents)
     const nextPlayers = derivePlayers(state.setupPlayers, state.roles, nextEvents)
-    const ended = !!checkWinCondition(nextPlayers, state.roles) || !!checkLoversWin(nextPlayers)
+    const ended = isGameOver(nextPlayers, state.roles, nextEvents)
     setRedoStack([...removed].reverse())
     setState((s) => ({
       ...s,
@@ -424,7 +424,7 @@ export default function WerewolfGmPage() {
     <ToolShell name="Werewolf GM" icon="🐺" description="Quản trò Ma Sói — chia vai, điều hành đêm, undo, lịch sử ván">
       <div className="space-y-4">
         {mode === 'online' && onlineRoom && state.currentPhase !== 'setup' && (
-          <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-muted">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-border bg-surface px-3 py-2 text-xs text-fg/60">
             <span>
               📡 Online · Mã phòng <span className="font-mono text-fg">{onlineRoom.code}</span>
             </span>
@@ -445,7 +445,7 @@ export default function WerewolfGmPage() {
                   setShowTimeline((v) => !v)
                   setShowRoster(false)
                 }}
-                className="rounded-lg px-1 py-1.5 text-xs text-muted underline underline-offset-2 transition-colors hover:text-fg"
+                className="rounded-lg px-1 py-1.5 text-xs text-fg/60 underline underline-offset-2 transition-colors hover:text-fg"
               >
                 {showTimeline ? '✕ Đóng lịch sử' : '📜 Lịch sử'}
               </button>
@@ -455,7 +455,7 @@ export default function WerewolfGmPage() {
                   setShowRoster((v) => !v)
                   setShowTimeline(false)
                 }}
-                className="rounded-lg px-1 py-1.5 text-xs text-muted underline underline-offset-2 transition-colors hover:text-fg"
+                className="rounded-lg px-1 py-1.5 text-xs text-fg/60 underline underline-offset-2 transition-colors hover:text-fg"
               >
                 {showRoster ? '✕ Đóng vai trò' : '👥 Vai trò'}
               </button>
@@ -465,7 +465,7 @@ export default function WerewolfGmPage() {
                 <button
                   type="button"
                   onClick={handleRestartGame}
-                  className="rounded-lg border border-red-500/30 px-3 py-1.5 text-xs text-red-400 transition-colors hover:border-red-500/60 hover:bg-red-500/10"
+                  className="rounded-lg border border-red-500/30 px-3 py-1.5 text-xs text-red-400 [[data-theme=light]_&]:text-red-700 transition-colors hover:border-red-500/60 hover:bg-red-500/10"
                 >
                   🔄 Chơi lại
                 </button>
@@ -474,7 +474,7 @@ export default function WerewolfGmPage() {
                 <button
                   type="button"
                   onClick={handleRedo}
-                  className="rounded-lg border border-border px-3 py-1.5 text-xs text-muted transition-colors hover:border-accent/40 hover:text-fg"
+                  className="rounded-lg border border-border px-3 py-1.5 text-xs text-fg/60 transition-colors hover:border-accent/40 hover:text-fg"
                 >
                   ↪ Làm lại
                 </button>
@@ -483,7 +483,7 @@ export default function WerewolfGmPage() {
                 <button
                   type="button"
                   onClick={handleUndo}
-                  className="rounded-lg border border-border px-3 py-1.5 text-xs text-muted transition-colors hover:border-accent/40 hover:text-fg"
+                  className="rounded-lg border border-border px-3 py-1.5 text-xs text-fg/60 transition-colors hover:border-accent/40 hover:text-fg"
                 >
                   ↩ Hoàn tác
                 </button>
@@ -508,12 +508,12 @@ export default function WerewolfGmPage() {
                   <div className="flex flex-1 flex-col items-center gap-1">
                     <span
                       className={`flex h-6 w-6 items-center justify-center rounded-full font-mono text-[11px] transition-colors ${
-                        i <= stepIndex ? 'bg-accent text-fg' : 'border border-border text-muted'
+                        i <= stepIndex ? 'bg-accent text-white' : 'border border-border text-fg/60'
                       }`}
                     >
                       {i + 1}
                     </span>
-                    <span className={`text-[10px] ${i === stepIndex ? 'text-accent-soft' : 'text-muted'}`}>
+                    <span className={`whitespace-nowrap text-[11px] ${i === stepIndex ? 'text-accent-soft' : 'text-fg/60'}`}>
                       {step.label}
                     </span>
                   </div>
@@ -531,7 +531,7 @@ export default function WerewolfGmPage() {
                     type="button"
                     onClick={() => handleModeChange('offline')}
                     className={`rounded-xl border px-3 py-2.5 text-sm transition-colors ${
-                      mode === 'offline' ? 'border-accent bg-accent/10 text-fg' : 'border-border text-muted hover:border-accent/40'
+                      mode === 'offline' ? 'border-accent bg-accent/10 text-fg' : 'border-border text-fg/60 hover:border-accent/40'
                     }`}
                   >
                     💻 Offline
@@ -540,7 +540,7 @@ export default function WerewolfGmPage() {
                     type="button"
                     onClick={() => handleModeChange('online')}
                     className={`rounded-xl border px-3 py-2.5 text-sm transition-colors ${
-                      mode === 'online' ? 'border-accent bg-accent/10 text-fg' : 'border-border text-muted hover:border-accent/40'
+                      mode === 'online' ? 'border-accent bg-accent/10 text-fg' : 'border-border text-fg/60 hover:border-accent/40'
                     }`}
                   >
                     📡 Online — phát thẻ qua điện thoại
@@ -557,7 +557,7 @@ export default function WerewolfGmPage() {
                       type="button"
                       disabled={state.setupPlayers.length < MIN_PLAYERS}
                       onClick={() => setSetupStep('order')}
-                      className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-fg transition-transform active:scale-[0.98] disabled:opacity-40"
+                      className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-40"
                     >
                       Tiếp: sắp xếp vị trí
                     </button>
@@ -592,14 +592,14 @@ export default function WerewolfGmPage() {
                   <button
                     type="button"
                     onClick={() => setSetupStep('players')}
-                    className="rounded-xl border border-border px-4 py-3 text-sm text-muted transition-colors hover:text-fg"
+                    className="rounded-xl border border-border px-4 py-3 text-sm text-fg/60 transition-colors hover:text-fg"
                   >
                     Quay lại
                   </button>
                   <button
                     type="button"
                     onClick={() => setSetupStep('roles')}
-                    className="flex-1 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-fg transition-transform active:scale-[0.98]"
+                    className="flex-1 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white transition-transform active:scale-[0.98]"
                   >
                     Tiếp: chọn vai trò
                   </button>
@@ -622,7 +622,7 @@ export default function WerewolfGmPage() {
                   <button
                     type="button"
                     onClick={() => setSetupStep('order')}
-                    className="rounded-xl border border-border px-4 py-3 text-sm text-muted transition-colors hover:text-fg"
+                    className="rounded-xl border border-border px-4 py-3 text-sm text-fg/60 transition-colors hover:text-fg"
                   >
                     Quay lại
                   </button>
@@ -630,7 +630,7 @@ export default function WerewolfGmPage() {
                     type="button"
                     disabled={!rolesFullyChosen}
                     onClick={() => setSetupStep('assign')}
-                    className="flex-1 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-fg transition-transform active:scale-[0.98] disabled:opacity-40"
+                    className="flex-1 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-40"
                   >
                     Tiếp: gán vai
                   </button>
@@ -652,7 +652,7 @@ export default function WerewolfGmPage() {
                   <button
                     type="button"
                     onClick={() => setSetupStep('roles')}
-                    className="rounded-xl border border-border px-4 py-3 text-sm text-muted transition-colors hover:text-fg"
+                    className="rounded-xl border border-border px-4 py-3 text-sm text-fg/60 transition-colors hover:text-fg"
                   >
                     Quay lại
                   </button>
@@ -660,7 +660,7 @@ export default function WerewolfGmPage() {
                     type="button"
                     disabled={!canStart}
                     onClick={handleStartGame}
-                    className="flex-1 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-fg shadow-lg shadow-accent/20 transition-transform active:scale-[0.98] disabled:opacity-40 disabled:shadow-none"
+                    className="flex-1 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-accent/20 transition-transform active:scale-[0.98] disabled:opacity-40 disabled:shadow-none"
                   >
                     🌙 Bắt đầu ván
                   </button>
@@ -673,7 +673,7 @@ export default function WerewolfGmPage() {
         {!showTimeline && !showRoster && state.currentPhase === 'ended' && (
           <>
             <WinBanner
-              winner={checkWinCondition(players, state.roles) ?? 'village'}
+              winner={checkWinCondition(players, state.roles)}
               soloWinnerName={foolWinEvent ? players.find((p) => p.id === foolWinEvent.payload.foolWinnerId)?.name : undefined}
               loverNames={(() => {
                 const lovers = checkLoversWin(players)
@@ -745,7 +745,7 @@ export default function WerewolfGmPage() {
           ))}
 
         {!showTimeline && !showRoster && state.currentPhase === 'day' && !pendingTrigger && (
-          <DayPanel players={players} day={state.currentDay} onEliminate={handleEliminate} onSkip={handleSkipDay} />
+          <DayPanel key={state.currentDay} players={players} day={state.currentDay} onEliminate={handleEliminate} onSkip={handleSkipDay} />
         )}
       </div>
     </ToolShell>

@@ -21,13 +21,13 @@ export function DeathTriggerPanel({ role, roles, actorPlayerId, players, onCommi
   return (
     <div className="space-y-4">
       <div className="rounded-lg border border-red-500/40 bg-surface p-3 text-center">
-        <p className="text-sm text-muted">
+        <p className="text-sm text-fg/60">
           <span className="text-fg">{actor?.name ?? '?'}</span> vừa chết và giữ vai{' '}
           <span className="text-fg">
             {role.icon} {role.name}
           </span>
         </p>
-        <p className="mt-1 text-xs text-muted">{role.description}</p>
+        <p className="mt-1 text-xs text-fg/60">{role.description}</p>
       </div>
 
       {role.targetCount > 0 &&
@@ -53,7 +53,7 @@ export function DeathTriggerPanel({ role, roles, actorPlayerId, players, onCommi
           />
         ))}
 
-      <button type="button" onClick={() => setUseList((v) => !v)} className="text-xs text-muted underline">
+      <button type="button" onClick={() => setUseList((v) => !v)} className="text-xs text-fg/60 underline">
         {useList ? 'Dùng graph kéo thả' : 'Dùng danh sách'}
       </button>
 
@@ -62,7 +62,7 @@ export function DeathTriggerPanel({ role, roles, actorPlayerId, players, onCommi
           <button
             type="button"
             onClick={() => onCommit([])}
-            className="rounded-xl border border-border px-4 py-3 text-sm text-muted transition-colors hover:border-accent/40 hover:text-fg"
+            className="rounded-xl border border-border px-4 py-3 text-sm text-fg/60 transition-colors hover:border-accent/40 hover:text-fg"
           >
             Bỏ qua
           </button>
@@ -71,7 +71,7 @@ export function DeathTriggerPanel({ role, roles, actorPlayerId, players, onCommi
           type="button"
           onClick={() => onCommit(selected)}
           disabled={!canConfirm}
-          className="flex-1 rounded-xl bg-red-600 px-4 py-3 text-sm font-semibold text-fg transition-transform active:scale-[0.98] disabled:opacity-40"
+          className="flex-1 rounded-xl bg-red-600 px-4 py-3 text-sm font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-40"
         >
           Xác nhận
         </button>

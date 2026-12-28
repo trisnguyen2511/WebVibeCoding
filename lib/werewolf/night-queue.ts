@@ -90,7 +90,7 @@ export function findDeathTrigger(
   for (const player of players) {
     if (player.isAlive || resolvedPlayerIds.has(player.id)) continue
     const diedAtNight = player.deathNight !== null
-    const diedByVote = player.deathDay !== null
+    const diedByVote = player.deathCause === 'vote'
     for (const roleId of player.roleIds) {
       const role = roleById.get(roleId)
       if (role?.effect !== 'kill' || !role.canTargetDead) continue

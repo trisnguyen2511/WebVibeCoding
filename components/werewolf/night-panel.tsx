@@ -6,6 +6,7 @@ import { getPendingDeathIds } from '@/lib/werewolf/resolve-night'
 import { getActiveNightActions } from '@/lib/werewolf/selectors'
 import { factionOf } from '@/lib/werewolf/faction'
 import { EFFECT_COLOR } from '@/lib/werewolf/effect-color'
+import { DyingNotice } from './dying-notice'
 import { TargetGraph } from './target-graph'
 import { ListTargetPicker } from './list-target-picker'
 
@@ -68,14 +69,14 @@ export function NightPanel({ roles, players, night, events, onCommitAction, onEn
       <div className="space-y-4 text-center">
         <div className="rounded-2xl border border-accent/30 bg-surface px-5 py-8">
           <p className="text-3xl">🌘</p>
-          <p className="mt-3 text-sm text-muted">
+          <p className="mt-3 text-sm text-fg/60">
             Tất cả vai trò đêm <span className="font-mono text-fg">{night}</span> đã hành động xong.
           </p>
         </div>
         <button
           type="button"
           onClick={onEndNight}
-          className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-fg shadow-lg shadow-accent/20 transition-transform active:scale-[0.98]"
+          className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-accent/20 transition-transform active:scale-[0.98]"
         >
           🌙 Kết thúc đêm {night}
         </button>
@@ -94,6 +95,13 @@ export function NightPanel({ roles, players, night, events, onCommitAction, onEn
   // Bình cứu không chỉ định (Phù thủy) — nếu có từ 2 người trở lên đang sắp
   // chết cùng đêm, bắt MC tự chọn cứu ai thay vì tự động cứu hết. Mặc định
   // chọn sẵn người đầu tiên (theo thứ tự hành động gây chết).
+  const lastProtected = role.effect === 'protect' && !currentSlot.isFake
+    ? getActiveNightActions(events, night - 1)
+        .filter((a) => a.roleId === role.id && a.actorPlayerId === actorPlayerId && !a.skipped)
+        .flatMap((a) => a.targetPlayerIds.map((id) => players.find((p) => p.id === id)?.name ?? '?'))
+        .join(', ')
+    : ''
+
   const isUntargetedRevive = role.effect === 'revive' && role.targetCount === 0
   const reviveCandidates = isUntargetedRevive ? getPendingDeathIds(roles, players, doneActions) : []
   const needsReviveChoice = isUntargetedRevive && reviveCandidates.length > 1
@@ -104,12 +112,12 @@ export function NightPanel({ roles, players, night, events, onCommitAction, onEn
       <div className="space-y-4">
         <div className="rounded-2xl border border-blue-500/40 bg-blue-500/10 px-5 py-8 text-center">
           <p className="text-3xl">{reveal.isWolf ? '🐺' : '🕊️'}</p>
-          <p className="mt-3 text-sm text-muted">Kết quả soi thật (chỉ MC thấy)</p>
+          <p className="mt-3 text-sm text-fg/60">Kết quả soi thật (chỉ MC thấy)</p>
           <p className="mt-1 font-display text-lg font-semibold text-fg">
             {reveal.targetName} {reveal.isWolf ? 'LÀ phe Sói' : 'KHÔNG PHẢI phe Sói'}
           </p>
           {reveal.blocked && (
-            <p className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
+            <p className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-300 [[data-theme=light]_&]:text-amber-700">
               ⚠️ Tiên tri đã bị Nguyệt Nữ ngủ đêm nay — MC tự quyết định nói thật, nói ngược, hay không trả lời.
             </p>
           )}
@@ -117,7 +125,7 @@ export function NightPanel({ roles, players, night, events, onCommitAction, onEn
         <button
           type="button"
           onClick={confirm}
-          className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-fg shadow-lg shadow-accent/20 transition-transform active:scale-[0.98]"
+          className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-accent/20 transition-transform active:scale-[0.98]"
         >
           Đã xem — tiếp tục
         </button>
@@ -129,10 +137,10 @@ export function NightPanel({ roles, players, night, events, onCommitAction, onEn
     <div className="space-y-4">
       <div>
         <div className="flex items-center justify-between text-xs">
-          <span className="font-mono text-muted">
+          <span className="font-mono text-fg/60">
             Đêm {night} · {doneCount}/{queue.length} vai đã xong
           </span>
-          <button type="button" onClick={() => setUseList((v) => !v)} className="text-muted underline underline-offset-2">
+          <button type="button" onClick={() => setUseList((v) => !v)} className="text-fg/60 underline underline-offset-2">
             {useList ? 'Dùng graph kéo thả' : 'Dùng danh sách'}
           </button>
         </div>
@@ -144,16 +152,19 @@ export function NightPanel({ roles, players, night, events, onCommitAction, onEn
       <div className="rounded-2xl border border-accent/40 bg-surface px-4 py-4 text-center">
         <p className="text-2xl leading-none">{role.icon}</p>
         <p className="mt-2 font-display text-base font-semibold text-fg">{role.name}</p>
-        <p className="text-sm text-muted">
+        <p className="text-sm text-fg/60">
           Người thao tác: <span className="text-fg">{actor?.name ?? '?'}</span>
         </p>
         {actorRoles.length > 0 && (
-          <p className="mt-1 text-xs text-muted">
+          <p className="mt-1 text-xs text-fg/60">
             Vai trò của {actor?.name}: {actorRoles.map((r) => `${r.icon} ${r.name}`).join(', ')}
-            {actor && actor.linkedWith.length > 0 && <span className="text-pink-400"> · 💘 Cặp đôi</span>}
+            {actor && actor.linkedWith.length > 0 && <span className="text-pink-400 [[data-theme=light]_&]:text-pink-700"> · 💘 Cặp đôi</span>}
           </p>
         )}
-        <p className="mx-auto mt-2 max-w-xs text-xs leading-relaxed text-muted">{role.description}</p>
+        <p className="mx-auto mt-2 max-w-xs text-xs leading-relaxed text-fg/60">{role.description}</p>
+        {lastProtected && (
+          <p className="mt-2 text-xs font-medium text-amber-400 [[data-theme=light]_&]:text-amber-700">Đêm trước đã bảo vệ {lastProtected}</p>
+        )}
         {remaining !== null && (
           <p className="mt-2 inline-block rounded-full border border-border px-2.5 py-0.5 font-mono text-[11px] text-accent-soft">
             Còn {remaining} lần dùng
@@ -174,7 +185,7 @@ export function NightPanel({ roles, players, night, events, onCommitAction, onEn
           <button
             type="button"
             onClick={skip}
-            className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-fg shadow-lg shadow-accent/20 transition-transform active:scale-[0.98]"
+            className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-accent/20 transition-transform active:scale-[0.98]"
           >
             Đã gọi giả — tiếp tục
           </button>
@@ -188,16 +199,19 @@ export function NightPanel({ roles, players, night, events, onCommitAction, onEn
           <button
             type="button"
             onClick={skip}
-            className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-fg shadow-lg shadow-accent/20 transition-transform active:scale-[0.98]"
+            className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-accent/20 transition-transform active:scale-[0.98]"
           >
             Xác nhận (bị khóa, bỏ qua)
           </button>
         </div>
       ) : (
         <>
+          {isUntargetedRevive && !needsReviveChoice && (
+            <DyingNotice name={players.find((p) => p.id === reviveCandidates[0])?.name} />
+          )}
           {needsReviveChoice && (
             <div className="space-y-2">
-              <p className="text-center text-xs text-muted">
+              <p className="text-center text-xs text-fg/60">
                 Có {reviveCandidates.length} người đang sắp chết đêm nay — chọn 1 người để cứu:
               </p>
               <div className="grid grid-cols-2 gap-2">
@@ -250,7 +264,7 @@ export function NightPanel({ roles, players, night, events, onCommitAction, onEn
               <button
                 type="button"
                 onClick={skip}
-                className="rounded-xl border border-border px-4 py-3 text-sm text-muted transition-colors hover:border-accent/40 hover:text-fg"
+                className="rounded-xl border border-border px-4 py-3 text-sm text-fg/60 transition-colors hover:border-accent/40 hover:text-fg"
               >
                 {role.effect === 'revive' && role.targetCount === 0 ? 'Không cứu' : 'Bỏ qua lượt'}
               </button>
@@ -258,8 +272,8 @@ export function NightPanel({ roles, players, night, events, onCommitAction, onEn
             <button
               type="button"
               onClick={confirm}
-              disabled={!canConfirm}
-              className="flex-1 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-fg shadow-lg shadow-accent/20 transition-transform active:scale-[0.98] disabled:opacity-40 disabled:shadow-none"
+              disabled={!canConfirm || (isUntargetedRevive && reviveCandidates.length === 0)}
+              className="flex-1 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-accent/20 transition-transform active:scale-[0.98] disabled:opacity-40 disabled:shadow-none"
             >
               {role.effect === 'revive' && role.targetCount === 0 ? '🍵 Cứu' : 'Xác nhận vai này'}
             </button>

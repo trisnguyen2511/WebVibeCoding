@@ -90,7 +90,7 @@ export function NightRecap({ players, roles, night, actions, deaths, healed, onT
       <div className="rounded-2xl border border-accent/40 bg-surface px-4 py-4 text-center">
         <p className="text-2xl">🔎</p>
         <p className="mt-1 font-display text-base font-semibold text-fg">Kiểm tra lại đêm {night}</p>
-        <p className="mx-auto mt-1 max-w-xs text-xs text-muted">
+        <p className="mx-auto mt-1 max-w-xs text-xs text-fg/60">
           Màu viền = loại hiệu ứng của vai, số ở góc = thứ tự hoạt động trong đêm. Bấm tên bên dưới để sửa nếu hệ thống tính nhầm.
         </p>
       </div>
@@ -130,7 +130,7 @@ export function NightRecap({ players, roles, night, actions, deaths, healed, onT
                   x={pos.x}
                   y={pos.y - NODE_R - (deathSet.has(player.id) && !player.isAlive ? 20 : 8)}
                   textAnchor="middle"
-                  className="pointer-events-none select-none text-[10px] fill-muted"
+                  className="pointer-events-none select-none text-[10px] fill-fg/60"
                 >
                   {role.shortName ?? role.name}
                 </text>
@@ -169,7 +169,7 @@ export function NightRecap({ players, roles, night, actions, deaths, healed, onT
               >
                 {role?.icon ?? '❓'}
               </text>
-              <text x={pos.x} y={pos.y + NODE_R + 11} textAnchor="middle" className="pointer-events-none select-none text-[9px] fill-muted">
+              <text x={pos.x} y={pos.y + NODE_R + 11} textAnchor="middle" className="pointer-events-none select-none text-[9px] fill-fg/60">
                 {player.name.length > 8 ? `${player.name.slice(0, 7)}…` : player.name}
               </text>
               {!player.isAlive && (deathSet.has(player.id) || (player.deathCause === 'link' && player.deathNight === night)) && (
@@ -183,7 +183,7 @@ export function NightRecap({ players, roles, night, actions, deaths, healed, onT
       </svg>
 
       <div>
-        <p className="mb-1.5 text-sm text-muted">Trạng thái sau đêm {night} — bấm để sửa nếu sai</p>
+        <p className="mb-1.5 text-sm text-fg/60">Trạng thái sau đêm {night} — bấm để sửa nếu sai</p>
         <ul className="space-y-1.5">
           {players.map((player) => {
             const role = primaryRole(player, roleById)
@@ -203,17 +203,17 @@ export function NightRecap({ players, roles, night, actions, deaths, healed, onT
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate text-sm text-fg">{player.name}</span>
-                  <span className="block truncate text-xs text-muted">
+                  <span className="block truncate text-xs text-fg/60">
                     {player.roleIds.map((id) => roleById.get(id)?.name).filter(Boolean).join(', ') || '—'}
                     {player.linkedWith.length > 0 && (
-                      <span className={diedAsCouple ? 'text-pink-400 font-medium' : 'text-pink-400'}>
+                      <span className={diedAsCouple ? 'text-pink-400 [[data-theme=light]_&]:text-pink-700 font-medium' : 'text-pink-400 [[data-theme=light]_&]:text-pink-700'}>
                         {' '}· 💘 {diedAsCouple ? 'Chết theo cặp đôi' : 'Cặp đôi'}
                       </span>
                     )}
                   </span>
                 </span>
                 {readOnly ? (
-                  <span className={`shrink-0 text-xs ${player.isAlive ? 'text-muted' : 'text-red-400'}`}>
+                  <span className={`shrink-0 text-xs ${player.isAlive ? 'text-fg/60' : 'text-red-400 [[data-theme=light]_&]:text-red-700'}`}>
                     {player.isAlive ? 'Còn sống' : 'Đã chết'}
                   </span>
                 ) : (
@@ -222,8 +222,8 @@ export function NightRecap({ players, roles, night, actions, deaths, healed, onT
                     onClick={() => onToggleAlive(player.id, !player.isAlive)}
                     className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${
                       player.isAlive
-                        ? 'border-border text-muted hover:border-red-500/40 hover:text-red-400'
-                        : 'border-emerald-500/40 text-emerald-400 hover:bg-emerald-500/10'
+                        ? 'border-border text-fg/60 hover:border-red-500/40 hover:text-red-400'
+                        : 'border-emerald-500/40 text-emerald-400 [[data-theme=light]_&]:text-emerald-700 hover:bg-emerald-500/10'
                     }`}
                   >
                     {player.isAlive ? 'Đang sống · cho chết' : 'Đã chết · hồi sinh'}
@@ -239,7 +239,7 @@ export function NightRecap({ players, roles, night, actions, deaths, healed, onT
         <button
           type="button"
           onClick={onConfirm}
-          className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-fg shadow-lg shadow-accent/20 transition-transform active:scale-[0.98]"
+          className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-accent/20 transition-transform active:scale-[0.98]"
         >
           ✅ Xác nhận, sang ngày
         </button>

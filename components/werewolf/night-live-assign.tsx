@@ -6,6 +6,7 @@ import { getPendingDeathIds } from '@/lib/werewolf/resolve-night'
 import { getActiveNightActions } from '@/lib/werewolf/selectors'
 import { factionOf } from '@/lib/werewolf/faction'
 import { EFFECT_COLOR } from '@/lib/werewolf/effect-color'
+import { DyingNotice } from './dying-notice'
 import { TargetGraph } from './target-graph'
 import { ListTargetPicker } from './list-target-picker'
 
@@ -54,12 +55,12 @@ export function NightLiveAssign({
       <div className="space-y-4 text-center">
         <div className="rounded-2xl border border-accent/30 bg-surface px-5 py-8">
           <p className="text-3xl">🌘</p>
-          <p className="mt-3 text-sm text-muted">Đã gọi và gán vai xong cho tất cả mọi người.</p>
+          <p className="mt-3 text-sm text-fg/60">Đã gọi và gán vai xong cho tất cả mọi người.</p>
         </div>
         <button
           type="button"
           onClick={onEndNight}
-          className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-fg shadow-lg shadow-accent/20 transition-transform active:scale-[0.98]"
+          className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-accent/20 transition-transform active:scale-[0.98]"
         >
           🌙 Kết thúc đêm {night}
         </button>
@@ -80,12 +81,12 @@ export function NightLiveAssign({
         <div className="rounded-2xl border border-accent/40 bg-surface px-4 py-4 text-center">
           <p className="text-2xl leading-none">{group.icon}</p>
           <p className="mt-2 font-display text-base font-semibold text-fg">{group.name}</p>
-          <p className="mt-1 text-xs text-muted">
+          <p className="mt-1 text-xs text-fg/60">
             Gọi &ldquo;{group.name} dậy đi&rdquo; — chọn {needed - assignedPlayers.length} người còn lại đang giữ vai này
             {assignedPlayers.length > 0 && ` (đã chọn ${assignedPlayers.map((p) => p.name).join(', ')})`}.
           </p>
           {!group.roles.some((r) => r.actsAtNight && (!r.firstNightOnly || night === 1)) && (
-            <p className="mt-1 text-[11px] text-muted">Vai này không có hành động đêm — chỉ cần gọi và gán tên.</p>
+            <p className="mt-1 text-[11px] text-fg/60">Vai này không có hành động đêm — chỉ cần gọi và gán tên.</p>
           )}
         </div>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -101,7 +102,7 @@ export function NightLiveAssign({
           ))}
         </div>
         {unassigned.length === 0 && (
-          <p className="text-center text-xs text-amber-400">Không còn ai chưa được gán vai — kiểm tra lại số lượng vai đã chọn.</p>
+          <p className="text-center text-xs text-amber-400 [[data-theme=light]_&]:text-amber-700">Không còn ai chưa được gán vai — kiểm tra lại số lượng vai đã chọn.</p>
         )}
       </div>
     )
@@ -150,7 +151,7 @@ export function NightLiveAssign({
         <ProgressHeader done={doneSteps} total={totalSteps} />
         <div className="rounded-2xl border border-blue-500/40 bg-blue-500/10 px-5 py-8 text-center">
           <p className="text-3xl">{reveal.isWolf ? '🐺' : '🕊️'}</p>
-          <p className="mt-3 text-sm text-muted">Kết quả soi (chỉ MC thấy)</p>
+          <p className="mt-3 text-sm text-fg/60">Kết quả soi (chỉ MC thấy)</p>
           <p className="mt-1 font-display text-lg font-semibold text-fg">
             {reveal.targetName} {reveal.isWolf ? 'LÀ phe Sói' : 'KHÔNG PHẢI phe Sói'}
           </p>
@@ -158,7 +159,7 @@ export function NightLiveAssign({
         <button
           type="button"
           onClick={confirmAction}
-          className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-fg shadow-lg shadow-accent/20 transition-transform active:scale-[0.98]"
+          className="w-full rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-accent/20 transition-transform active:scale-[0.98]"
         >
           Đã xem — tiếp tục
         </button>
@@ -173,22 +174,25 @@ export function NightLiveAssign({
       <div className="rounded-2xl border border-accent/40 bg-surface px-4 py-4 text-center">
         <p className="text-2xl leading-none">{role.icon}</p>
         <p className="mt-2 font-display text-base font-semibold text-fg">{role.name}</p>
-        <p className="text-sm text-muted">
+        <p className="text-sm text-fg/60">
           Người thao tác: <span className="text-fg">{actor.name}</span>
         </p>
-        <p className="mx-auto mt-2 max-w-xs text-xs leading-relaxed text-muted">{role.description}</p>
+        <p className="mx-auto mt-2 max-w-xs text-xs leading-relaxed text-fg/60">{role.description}</p>
         <button
           type="button"
           onClick={() => setUseList((v) => !v)}
-          className="mt-2 text-xs text-muted underline underline-offset-2"
+          className="mt-2 text-xs text-fg/60 underline underline-offset-2"
         >
           {useList ? 'Dùng graph kéo thả' : 'Dùng danh sách'}
         </button>
       </div>
 
+      {isUntargetedRevive && !needsReviveChoice && (
+        <DyingNotice name={players.find((p) => p.id === reviveCandidates[0])?.name} />
+      )}
       {needsReviveChoice && (
         <div className="space-y-2">
-          <p className="text-center text-xs text-muted">
+          <p className="text-center text-xs text-fg/60">
             Có {reviveCandidates.length} người đang sắp chết đêm nay — chọn 1 người để cứu:
           </p>
           <div className="grid grid-cols-2 gap-2">
@@ -241,7 +245,7 @@ export function NightLiveAssign({
           <button
             type="button"
             onClick={skipAction}
-            className="rounded-xl border border-border px-4 py-3 text-sm text-muted transition-colors hover:border-accent/40 hover:text-fg"
+            className="rounded-xl border border-border px-4 py-3 text-sm text-fg/60 transition-colors hover:border-accent/40 hover:text-fg"
           >
             {role.effect === 'revive' && role.targetCount === 0 ? 'Không cứu' : 'Bỏ qua lượt'}
           </button>
@@ -249,8 +253,8 @@ export function NightLiveAssign({
         <button
           type="button"
           onClick={confirmAction}
-          disabled={!canConfirm}
-          className="flex-1 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-fg shadow-lg shadow-accent/20 transition-transform active:scale-[0.98] disabled:opacity-40 disabled:shadow-none"
+          disabled={!canConfirm || (isUntargetedRevive && reviveCandidates.length === 0)}
+          className="flex-1 rounded-xl bg-accent px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-accent/20 transition-transform active:scale-[0.98] disabled:opacity-40 disabled:shadow-none"
         >
           {role.effect === 'revive' && role.targetCount === 0 ? '🍵 Cứu' : 'Xác nhận vai này'}
         </button>
@@ -263,7 +267,7 @@ function ProgressHeader({ done, total }: { done: number; total: number }) {
   const pct = total === 0 ? 100 : Math.round((done / total) * 100)
   return (
     <div>
-      <p className="font-mono text-xs text-muted">
+      <p className="font-mono text-xs text-fg/60">
         Gán vai đêm 1 · {done}/{total} vai đã xong
       </p>
       <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-border">

@@ -523,7 +523,7 @@ function PhoneSetup({ onReady }: { onReady: (config: ControllerConfig) => void }
         <button
           disabled={!config}
           onClick={() => config && onReady(config)}
-          className="w-full rounded-xl bg-accent px-4 py-3 font-bold text-fg transition-colors hover:bg-accent/80 disabled:opacity-40"
+          className="w-full rounded-xl bg-accent px-4 py-3 font-bold text-white transition-colors hover:bg-accent/80 disabled:opacity-40"
         >
           Join as Controller
         </button>

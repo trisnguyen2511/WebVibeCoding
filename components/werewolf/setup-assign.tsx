@@ -36,7 +36,7 @@ export function SetupAssign({ players, allRoles, counts, assignMode, onAssignMod
           type="button"
           onClick={() => onAssignModeChange('preset')}
           className={`rounded-xl border px-3 py-2.5 text-left text-xs transition-colors ${
-            assignMode === 'preset' ? 'border-accent bg-accent/10 text-fg' : 'border-border text-muted hover:border-accent/40'
+            assignMode === 'preset' ? 'border-accent bg-accent/10 text-fg' : 'border-border text-fg/60 hover:border-accent/40'
           }`}
         >
           <p className="font-medium">Gán vai trước</p>
@@ -46,7 +46,7 @@ export function SetupAssign({ players, allRoles, counts, assignMode, onAssignMod
           type="button"
           onClick={() => onAssignModeChange('live')}
           className={`rounded-xl border px-3 py-2.5 text-left text-xs transition-colors ${
-            assignMode === 'live' ? 'border-accent bg-accent/10 text-fg' : 'border-border text-muted hover:border-accent/40'
+            assignMode === 'live' ? 'border-accent bg-accent/10 text-fg' : 'border-border text-fg/60 hover:border-accent/40'
           }`}
         >
           <p className="font-medium">Gán vai ngay trong đêm 1</p>
@@ -61,7 +61,7 @@ export function SetupAssign({ players, allRoles, counts, assignMode, onAssignMod
           <button
             type="button"
             onClick={() => onChange(randomizeAssignment(players, allRoles, counts))}
-            className="w-full rounded-lg bg-accent px-4 py-2 text-sm font-medium text-fg hover:bg-accent/90"
+            className="w-full rounded-lg bg-accent px-4 py-2 text-sm font-medium text-white hover:bg-accent/90"
           >
             🎲 Random chia vai
           </button>
@@ -81,7 +81,7 @@ export function SetupAssign({ players, allRoles, counts, assignMode, onAssignMod
                         className={`rounded-full border px-2.5 py-1 text-xs transition-colors ${
                           active
                             ? 'border-accent bg-accent/15 text-fg'
-                            : 'border-border text-muted hover:border-accent/40'
+                            : 'border-border text-fg/60 hover:border-accent/40'
                         }`}
                       >
                         {group.icon} {group.name}
@@ -93,14 +93,14 @@ export function SetupAssign({ players, allRoles, counts, assignMode, onAssignMod
                   <p className="mt-1 font-mono text-[10px] text-accent-soft">Nhiều vai trò</p>
                 )}
                 {player.roleIds.length === 0 && (
-                  <p className="mt-1 text-[10px] text-amber-400">Chưa có vai trò</p>
+                  <p className="mt-1 text-[10px] text-amber-400 [[data-theme=light]_&]:text-amber-700">Chưa có vai trò</p>
                 )}
               </li>
             ))}
           </ul>
         </>
       ) : (
-        <div className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-xs text-muted">
+        <div className="rounded-xl border border-dashed border-border px-4 py-6 text-center text-xs text-fg/60">
           <p className="text-xl">🌙</p>
           <p className="mt-2 leading-relaxed">
             Vai trò sẽ được random ngầm khi bấm &ldquo;Bắt đầu ván&rdquo;. Sang đêm 1, MC sẽ được dẫn đi lần lượt theo đúng thứ tự

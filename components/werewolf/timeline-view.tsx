@@ -12,18 +12,18 @@ interface TimelineViewProps {
 function getEventMeta(event: GameEvent): { icon: string; colorClass: string } {
   switch (event.type) {
     case 'night_action':
-      return { icon: '🌙', colorClass: 'text-muted' }
+      return { icon: '🌙', colorClass: 'text-fg/60' }
     case 'night_resolved':
-      if (event.payload.deaths.length > 0) return { icon: '💀', colorClass: 'text-red-400' }
+      if (event.payload.deaths.length > 0) return { icon: '💀', colorClass: 'text-red-400 [[data-theme=light]_&]:text-red-700' }
       if (event.payload.saved.length > 0 || event.payload.healed.length > 0)
-        return { icon: '🛡️', colorClass: 'text-emerald-400' }
-      return { icon: '🌙', colorClass: 'text-muted' }
+        return { icon: '🛡️', colorClass: 'text-emerald-400 [[data-theme=light]_&]:text-emerald-700' }
+      return { icon: '🌙', colorClass: 'text-fg/60' }
     case 'day_resolved':
       return event.payload.eliminatedPlayerId
         ? { icon: '⚖️', colorClass: 'text-orange-400' }
-        : { icon: '☀️', colorClass: 'text-muted' }
+        : { icon: '☀️', colorClass: 'text-fg/60' }
     case 'death_trigger_resolved':
-      return { icon: '💥', colorClass: 'text-red-300' }
+      return { icon: '💥', colorClass: 'text-red-300 [[data-theme=light]_&]:text-red-700' }
     case 'manual_override':
       return { icon: '✏️', colorClass: 'text-yellow-400' }
   }
@@ -31,7 +31,7 @@ function getEventMeta(event: GameEvent): { icon: string; colorClass: string } {
 
 export function TimelineView({ events, players, roles, onUndoTo }: TimelineViewProps) {
   if (events.length === 0) {
-    return <p className="text-sm text-muted">Chưa có lịch sử nào.</p>
+    return <p className="text-sm text-fg/60">Chưa có lịch sử nào.</p>
   }
 
   return (
@@ -52,7 +52,7 @@ export function TimelineView({ events, players, roles, onUndoTo }: TimelineViewP
             <button
               type="button"
               onClick={() => onUndoTo(i)}
-              className="shrink-0 text-muted underline hover:text-fg"
+              className="shrink-0 text-fg/60 underline hover:text-fg"
               title="Xoá mọi thao tác từ đây trở về sau"
             >
               Undo tới đây

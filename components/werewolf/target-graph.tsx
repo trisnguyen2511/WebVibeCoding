@@ -1,6 +1,7 @@
 'use client'
 import { useRef, useState } from 'react'
 import type { Player, RoleDef } from '@/lib/werewolf/types'
+import { pickTarget } from '@/lib/werewolf/pick-target'
 import { primaryRole } from '@/lib/werewolf/primary-role'
 
 interface TargetGraphProps {
@@ -61,6 +62,8 @@ export function TargetGraph({
 }: TargetGraphProps) {
   const svgRef = useRef<SVGSVGElement>(null)
   const draggingRef = useRef(false)
+  /** Thả tay sau khi kéo cũng sinh ra 1 cú bấm lên người đang thao tác — phải bỏ qua cú đó. */
+  const skipTapRef = useRef(false)
   const [dragPoint, setDragPoint] = useState<{ x: number; y: number } | null>(null)
   const roleById = new Map(roles.map((r) => [r.id, r]))
 
@@ -79,8 +82,9 @@ export function TargetGraph({
   }
 
   function handleActorPointerDown(e: React.PointerEvent<SVGCircleElement>) {
-    if (readOnly || !onChange || targetCount === 0 || selected.length >= targetCount) return
+    if (readOnly || !onChange || targetCount === 0) return
     draggingRef.current = true
+    skipTapRef.current = false
     e.currentTarget.setPointerCapture(e.pointerId)
     setDragPoint(toSvgPoint(e.clientX, e.clientY))
   }
@@ -96,15 +100,19 @@ export function TargetGraph({
     setDragPoint(null)
     const el = document.elementFromPoint(e.clientX, e.clientY)
     const targetId = el?.closest('[data-player-id]')?.getAttribute('data-player-id')
-    if (!targetId) return
-    if (targetId === actorId && !canTargetSelf) return
-    if (selected.includes(targetId) || selected.length >= targetCount) return
-    onChange([...selected, targetId])
+    if (targetId === actorId) return // chỉ là 1 cú bấm, handleNodeTap lo
+    skipTapRef.current = true
+    if (!targetId || selected.includes(targetId)) return
+    onChange(pickTarget(selected, targetId, targetCount))
   }
 
   function handleNodeTap(playerId: string) {
     if (readOnly || !onChange) return
-    if (selected.includes(playerId)) onChange(selected.filter((id) => id !== playerId))
+    if (playerId === actorId) {
+      if (skipTapRef.current) { skipTapRef.current = false; return }
+      if (!canTargetSelf) return
+    }
+    onChange(pickTarget(selected, playerId, targetCount))
   }
 
   return (
@@ -160,7 +168,20 @@ export function TargetGraph({
               key={player.id}
               data-player-id={player.id}
               opacity={player.isAlive ? 1 : 0.35}
+              className="outline-none [&:focus-visible>circle]:stroke-accent-soft [&:focus-visible>circle]:[stroke-width:4px]"
               onClick={() => handleNodeTap(player.id)}
+              {...(!readOnly && (player.id !== actorId || canTargetSelf) && {
+                role: 'button',
+                tabIndex: 0,
+                'aria-pressed': isSelected,
+                'aria-label': player.name,
+                onKeyDown: (e: React.KeyboardEvent) => {
+                  if (e.key !== 'Enter' && e.key !== ' ') return
+                  e.preventDefault()
+                  skipTapRef.current = false
+                  handleNodeTap(player.id)
+                },
+              })}
             >
               <circle
                 cx={pos.x}
@@ -180,7 +201,7 @@ export function TargetGraph({
                   x={pos.x}
                   y={pos.y - NODE_R - 8}
                   textAnchor="middle"
-                  className="pointer-events-none select-none text-[10px] fill-muted"
+                  className="pointer-events-none select-none text-[11px] fill-fg/60"
                 >
                   {role.shortName ?? role.name}
                 </text>
@@ -207,9 +228,9 @@ export function TargetGraph({
               )}
               <text
                 x={pos.x}
-                y={pos.y + NODE_R + 11}
+                y={pos.y + NODE_R + 14}
                 textAnchor="middle"
-                className="pointer-events-none select-none text-[11px] fill-muted"
+                className="pointer-events-none select-none text-[13px] font-medium fill-fg"
               >
                 {player.name.length > 8 ? `${player.name.slice(0, 7)}…` : player.name}
               </text>
@@ -218,9 +239,8 @@ export function TargetGraph({
         })}
       </svg>
       {!readOnly && (
-        <p className="text-center text-xs text-muted">
-          Kéo từ người viền tím (đang thao tác) tới {targetCount === 2 ? '2 mục tiêu' : 'mục tiêu'} — tap lại vào mục
-          tiêu đã chọn để bỏ chọn.
+        <p className="text-center text-xs text-fg/60">
+          Bấm vào {targetCount === 2 ? '2 người' : 'người'} muốn chọn, hoặc kéo từ người viền tím. Bấm lại để bỏ chọn.
         </p>
       )}
     </div>

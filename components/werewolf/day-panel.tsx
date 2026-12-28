@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import type { Player } from '@/lib/werewolf/types'
+import { DayTimer } from './day-timer'
 
 interface DayPanelProps {
   players: Player[]
@@ -12,6 +13,7 @@ interface DayPanelProps {
 export function DayPanel({ players, day, onEliminate, onSkip }: DayPanelProps) {
   const [selected, setSelected] = useState<string | null>(null)
   const alive = players.filter((p) => p.isAlive)
+  const diedLastNight = players.filter((p) => !p.isAlive && p.deathNight === day).map((p) => p.name)
   const selectedPlayer = alive.find((p) => p.id === selected)
 
   return (
@@ -19,8 +21,13 @@ export function DayPanel({ players, day, onEliminate, onSkip }: DayPanelProps) {
       <div className="rounded-2xl border border-accent/40 bg-surface px-4 py-4 text-center">
         <p className="text-2xl">☀️</p>
         <p className="mt-1 font-display text-base font-semibold text-fg">Ngày {day}</p>
-        <p className="mt-1 text-xs text-muted">Chọn người bị dân làng bỏ phiếu loại, hoặc bỏ qua để sang đêm tiếp theo.</p>
+        <p className="mt-1 text-sm text-fg">
+          {diedLastNight.length > 0 ? <>Đêm qua: <span className="font-semibold">{diedLastNight.join(', ')}</span> đã chết</> : 'Đêm qua không ai chết'}
+        </p>
+        <p className="mt-1 text-xs text-fg/60">Chọn người bị dân làng bỏ phiếu loại, hoặc bỏ qua để sang đêm tiếp theo.</p>
       </div>
+
+      <DayTimer />
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         {alive.map((player) => {
@@ -44,7 +51,7 @@ export function DayPanel({ players, day, onEliminate, onSkip }: DayPanelProps) {
         <button
           type="button"
           onClick={onSkip}
-          className="rounded-xl border border-border px-4 py-3 text-sm text-muted transition-colors hover:border-accent/40 hover:text-fg"
+          className="rounded-xl border border-border px-4 py-3 text-sm text-fg/60 transition-colors hover:border-accent/40 hover:text-fg"
         >
           Bỏ qua, sang đêm
         </button>
@@ -52,7 +59,7 @@ export function DayPanel({ players, day, onEliminate, onSkip }: DayPanelProps) {
           type="button"
           onClick={() => selectedPlayer && onEliminate(selectedPlayer.id)}
           disabled={!selectedPlayer}
-          className="flex-1 rounded-xl bg-red-600 px-4 py-3 text-sm font-semibold text-fg shadow-lg shadow-red-600/20 transition-transform active:scale-[0.98] disabled:opacity-40 disabled:shadow-none"
+          className="flex-1 rounded-xl bg-red-600 px-4 py-3 text-sm font-semibold text-white shadow-lg shadow-red-600/20 transition-transform active:scale-[0.98] disabled:opacity-40 disabled:shadow-none"
         >
           {selectedPlayer ? `⚖️ Loại ${selectedPlayer.name}` : 'Chọn 1 người để loại'}
         </button>

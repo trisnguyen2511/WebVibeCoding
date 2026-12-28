@@ -205,7 +205,7 @@ function WerewolfPlayInner() {
           type="button"
           onClick={() => void attemptJoin(codeInput, nameInput, false)}
           disabled={joining || codeInput.trim().length !== 6 || !nameInput.trim()}
-          className="w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-fg transition-transform active:scale-[0.98] disabled:opacity-40"
+          className="w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white transition-transform active:scale-[0.98] disabled:opacity-40"
         >
           {joining ? 'Đang vào phòng...' : 'Vào phòng'}
         </button>

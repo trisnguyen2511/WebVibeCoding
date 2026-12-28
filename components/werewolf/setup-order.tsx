@@ -96,7 +96,7 @@ export function SetupOrder({ players, onChange }: SetupOrderProps) {
 
   return (
     <div className="space-y-2">
-      <p className="text-xs text-muted">
+      <p className="text-xs text-fg/60">
         Sắp xếp theo đúng vị trí ngồi ngoài đời trước khi chia vai — giữ icon ☰ để kéo thả đổi chỗ.
       </p>
       <ul className="space-y-1.5">
@@ -118,7 +118,7 @@ export function SetupOrder({ players, onChange }: SetupOrderProps) {
                 isDragging ? 'border-accent shadow-lg shadow-accent/20' : 'border-border transition-transform'
               }`}
             >
-              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border font-mono text-xs text-muted">
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border font-mono text-xs text-fg/60">
                 {i + 1}
               </span>
               <p className="min-w-0 flex-1 truncate text-sm text-fg">{player.name}</p>
@@ -129,7 +129,7 @@ export function SetupOrder({ players, onChange }: SetupOrderProps) {
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
                 onPointerCancel={handlePointerUp}
-                className="flex h-11 w-11 shrink-0 touch-none items-center justify-center rounded-lg border border-border text-base text-muted transition-colors hover:text-fg active:cursor-grabbing"
+                className="flex h-11 w-11 shrink-0 touch-none items-center justify-center rounded-lg border border-border text-base text-fg/60 transition-colors hover:text-fg active:cursor-grabbing"
               >
                 ☰
               </span>
