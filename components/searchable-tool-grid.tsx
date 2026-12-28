@@ -6,7 +6,9 @@ import { Pin } from 'lucide-react'
 import { ToolCategory } from '@/lib/tools-registry'
 import { getSlugVisitOrder } from '@/lib/tool-history'
 import { getPinned, togglePinned } from '@/lib/pinned-tools'
-import { NESTED_ITEMS, TOOL_ITEMS, rankBy, searchItems, type SearchItem } from '@/lib/tool-search'
+import { quickAnswers } from '@/lib/quick-answer'
+import { NESTED_ITEMS, TOOL_ITEMS, rankBy, searchItems, toolsFor, type SearchItem } from '@/lib/tool-search'
+import { AnswerBody, useAnswerCopy } from './quick-answers'
 
 const CATEGORIES: { label: string; value: ToolCategory | 'all'; icon: string }[] = [
   { label: 'All', value: 'all', icon: '◈' },
@@ -49,13 +51,16 @@ export function SearchableToolGrid() {
   }, [])
 
   const searching = query.trim() !== ''
+  const answers = useMemo(() => quickAnswers(query), [query])
+  const { copiedText, copyAnswer } = useAnswerCopy()
   const filtered = useMemo(() => {
     const pool = (searching ? [...TOOL_ITEMS, ...NESTED_ITEMS] : TOOL_ITEMS)
       .filter((t) => category === 'all' || t.category === category)
     // Pinned first, then most recently used, then registry order.
     const ranked = rankBy(rankBy(pool, visitOrder), pinned)
-    return searchItems(ranked, query)
-  }, [query, searching, category, visitOrder, pinned])
+    const found = searchItems(ranked, query)
+    return found.length > 0 ? found : toolsFor(answers)
+  }, [query, searching, category, visitOrder, pinned, answers])
 
   return (
     <div className="space-y-4 sm:space-y-5">
@@ -71,10 +76,13 @@ export function SearchableToolGrid() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.nativeEvent.isComposing && searching && filtered[0]) router.push(filtered[0].href)
+            if (e.key === 'Enter' && !e.nativeEvent.isComposing && searching) {
+              if (answers[0]) copyAnswer(answers[0])
+              else if (filtered[0]) router.push(filtered[0].href)
+            }
             if (e.key === 'Escape') setQuery('')
           }}
-          placeholder="Search tools..."
+          placeholder="Tìm tool, hoặc gõ 15% * 2tr5"
           aria-label="Search tools"
           enterKeyHint="go"
           className="w-full rounded-xl border border-border bg-surface py-3 pl-10 pr-12 text-sm text-fg outline-none transition-all placeholder:text-fg/50 focus:border-accent focus:ring-1 focus:ring-accent/15"
@@ -90,6 +98,16 @@ export function SearchableToolGrid() {
           </button>
         )}
       </div>
+
+      {answers.length > 0 && (
+        <div className="space-y-2">
+          {answers.map((a) => (
+            <button key={a.kind} type="button" onClick={() => copyAnswer(a)} className={`flex w-full items-center gap-3 rounded-xl border border-accent/40 bg-accent/10 px-3.5 py-3 text-left transition-colors hover:border-accent ${FOCUS}`}>
+              <AnswerBody answer={a} copied={copiedText === a.copy} />
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Category filters — one swipeable row on phones, wrapped from sm up */}
       <div

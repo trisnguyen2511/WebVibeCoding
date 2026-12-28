@@ -5,7 +5,9 @@ import { Search } from 'lucide-react'
 import { ToolCategory } from '@/lib/tools-registry'
 import { getSlugVisitOrder } from '@/lib/tool-history'
 import { getPinned } from '@/lib/pinned-tools'
-import { NESTED_ITEMS, TOOL_ITEMS, rankBy, searchItems, type SearchItem } from '@/lib/tool-search'
+import { quickAnswers, type QuickAnswer } from '@/lib/quick-answer'
+import { NESTED_ITEMS, TOOL_ITEMS, rankBy, searchItems, toolsFor, type SearchItem } from '@/lib/tool-search'
+import { AnswerBody, useAnswerCopy } from './quick-answers'
 
 const CAT_COLORS: Record<ToolCategory, string> = {
   utility:      'text-blue-400 [[data-theme=light]_&]:text-blue-700',
@@ -47,10 +49,15 @@ export function CommandPalette() {
   const returnFocusRef = useRef<HTMLElement | null>(null)
   const router = useRouter()
 
+  const answers = useMemo(() => quickAnswers(query), [query])
+  const { copiedText, copyAnswer } = useAnswerCopy()
   const filtered = useMemo(() => {
     const pool = query.trim() ? [...TOOL_ITEMS, ...NESTED_ITEMS] : TOOL_ITEMS
-    return searchItems(rankBy(pool, order), query)
-  }, [query, order])
+    const found = searchItems(rankBy(pool, order), query)
+    return found.length > 0 ? found : toolsFor(answers)
+  }, [query, order, answers])
+  /** Answers come first, then tools; the arrow keys walk through both. */
+  const count = answers.length + filtered.length
 
   const show = useCallback(() => {
     returnFocusRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
@@ -110,10 +117,14 @@ export function CommandPalette() {
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
     if (e.nativeEvent.isComposing) return
-    const last = filtered.length - 1
+    const last = count - 1
     if (e.key === 'ArrowDown') { e.preventDefault(); setSelectedIdx((i) => (i >= last ? 0 : i + 1)) }
     if (e.key === 'ArrowUp') { e.preventDefault(); setSelectedIdx((i) => (i <= 0 ? Math.max(0, last) : i - 1)) }
-    if (e.key === 'Enter' && filtered[selectedIdx]) { e.preventDefault(); navigate(filtered[selectedIdx]) }
+    if (e.key === 'Enter' && selectedIdx < count) {
+      e.preventDefault()
+      if (selectedIdx < answers.length) copyAnswer(answers[selectedIdx])
+      else navigate(filtered[selectedIdx - answers.length])
+    }
     // Everything is reachable from the input, so Tab has nowhere useful to go — keep it out of the page behind.
     if (e.key === 'Tab') e.preventDefault()
   }
@@ -140,12 +151,12 @@ export function CommandPalette() {
             value={query}
             onChange={(e) => { setQuery(e.target.value); setSelectedIdx(0) }}
             onKeyDown={handleKeyDown}
-            placeholder="Search tools..."
+            placeholder="Tìm tool, hoặc gõ 15% * 2tr5"
             role="combobox"
             aria-label="Search tools"
             aria-expanded="true"
             aria-controls={LIST_ID}
-            aria-activedescendant={filtered.length ? optionId(selectedIdx) : undefined}
+            aria-activedescendant={count ? optionId(selectedIdx) : undefined}
             autoComplete="off"
             enterKeyHint="go"
             className="min-w-0 flex-1 bg-transparent py-1.5 font-sans text-sm text-fg outline-none placeholder:text-fg/50"
@@ -162,7 +173,22 @@ export function CommandPalette() {
 
         {/* Results */}
         <div id={LIST_ID} role="listbox" aria-label="Tools" className="min-h-0 overflow-y-auto overscroll-contain py-1 sm:max-h-80">
-          {filtered.map((item, idx) => (
+          {answers.map((a: QuickAnswer, idx) => (
+            <button
+              key={a.kind}
+              id={optionId(idx)}
+              type="button"
+              role="option"
+              aria-selected={idx === selectedIdx}
+              tabIndex={-1}
+              onClick={() => copyAnswer(a)}
+              onMouseMove={() => { if (idx !== selectedIdx) setSelectedIdx(idx) }}
+              className={`flex w-full items-center gap-3 px-4 py-3 text-left ${idx === selectedIdx ? 'bg-accent/15' : ''}`}
+            >
+              <AnswerBody answer={a} copied={copiedText === a.copy} />
+            </button>
+          ))}
+          {filtered.map((item, i) => [item, i + answers.length] as const).map(([item, idx]) => (
             <button
               key={item.key}
               id={optionId(idx)}
@@ -184,7 +210,7 @@ export function CommandPalette() {
               <span className={`shrink-0 font-mono text-xs ${CAT_COLORS[item.category]}`}>{item.category}</span>
             </button>
           ))}
-          {filtered.length === 0 && (
+          {count === 0 && (
             <div className="px-4 py-8 text-center">
               <p className="text-sm text-fg/70">No tools found for &ldquo;{query}&rdquo;</p>
             </div>
@@ -193,7 +219,7 @@ export function CommandPalette() {
 
         {/* Footer hints — keyboard only, so not on phones */}
         <div className="hidden shrink-0 gap-5 border-t border-border px-4 py-2 sm:flex">
-          {[['↑↓', 'navigate'], ['↵', 'open'], ['esc', 'close']].map(([key, label]) => (
+          {[['↑↓', 'navigate'], ['↵', selectedIdx < answers.length ? 'copy' : 'open'], ['esc', 'close']].map(([key, label]) => (
             <span key={key} className="flex items-center gap-1.5 text-xs text-fg/60">
               <kbd className="rounded border border-border bg-background px-1 py-0.5 font-mono text-xs">{key}</kbd>
               {label}

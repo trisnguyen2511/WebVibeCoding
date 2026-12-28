@@ -3,6 +3,7 @@
 // the query must match, and games inside the two hub pages are findable too.
 import { boardGames } from '@/lib/board-games-registry'
 import { games } from '@/lib/games-registry'
+import type { QuickAnswer } from '@/lib/quick-answer'
 import { tools, type Tool, type ToolCategory } from '@/lib/tools-registry'
 
 export interface SearchItem {
@@ -67,3 +68,7 @@ export function rankBy(items: SearchItem[], order: string[]): SearchItem[] {
     return ra === rb ? 0 : ra - rb
   })
 }
+
+/** Where to go on from the answers shown, each opened with the question filled in when the tool can take it. */
+export const toolsFor = (answers: QuickAnswer[]): SearchItem[] =>
+  answers.flatMap((a) => TOOL_ITEMS.filter((t) => t.key === a.slug).map((t) => ({ ...t, href: a.href })))
