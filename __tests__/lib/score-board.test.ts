@@ -1,4 +1,4 @@
-import { BURST_MS, MAX_PLAYERS, MAX_ROUNDS, PLAYER_COLORS, addEntry, addPlayers, collect, boardText, emptyBoard, movePlayer, newGame, nextStep, niceTicks, payments, placeName, playerStats, progress, rankPoints, readEntry, press, removePlayer, roundNumbers, sanitizeBoard, sanitizeStore, stylePoints, scoresByRank, standings, sumOf, totalOf, winners, type ScoreBoard } from '@/lib/score-board'
+import { BURST_MS, MAX_PLAYERS, MAX_ROUNDS, PLAYER_COLORS, addEntry, addPlayers, collect, boardText, emptyBoard, knownGroups, movePlayer, newGame, nextStep, niceTicks, payments, placeName, playerStats, progress, rankPoints, readEntry, press, removePlayer, roundNumbers, sanitizeBoard, sanitizeStore, stylePoints, scoresByRank, standings, sumOf, totalOf, winners, type ScoreBoard } from '@/lib/score-board'
 
 const make = (rounds: number[][], over: Partial<ScoreBoard> = {}): ScoreBoard => {
   const players = ['An', 'Bình', 'Chi'].map((name, color) => ({ id: name, name, color }))
@@ -173,4 +173,12 @@ it('has ready-made points by place', () => {
   expect(stylePoints('winner', 3, true)).toEqual([-2, 1, 1])
   for (const style of ['even', 'ladder', 'winner'] as const) for (let n = 2; n <= 12; n++) expect(stylePoints(style, n, false).reduce((a, b) => a + b, 0)).toBe(0)
   expect(scoresByRank(make([]), ['Chi', 'An'], 3)).toEqual({ Chi: 3, An: 0, Bình: -3 })
+})
+
+it('offers groups from other tables once each', () => {
+  const t = (id: string, names: string) => ({ ...addPlayers(emptyBoard(), names), id })
+  const boards = [t('1', 'An, Bình'), t('2', 'Chi, Dũng, Hà'), t('3', 'bình, an'), t('4', 'Người 1, Người 2'), t('5', 'Một'), t('6', '')]
+  const names = knownGroups({ boards, current: '6', full: false }).map((g) => g.map((p) => p.name).join())
+  expect(names).toEqual(['bình,an', 'Chi,Dũng,Hà'])
+  expect(knownGroups({ boards, current: '2', full: false })).toHaveLength(1)
 })

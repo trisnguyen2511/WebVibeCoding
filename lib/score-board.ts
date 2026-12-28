@@ -164,6 +164,19 @@ export function movePlayer(board: ScoreBoard, id: string, dir: -1 | 1): ScoreBoa
   return { ...board, players }
 }
 
+/** Groups of people who played at other tables, latest first, each group once. */
+export function knownGroups(store: ScoreStore, max = 4): ScorePlayer[][] {
+  const seen = new Set<string>()
+  const groups = store.boards.slice().reverse().filter((b) => {
+    const key = b.players.map((p) => p.name.toLowerCase()).sort().join('|')
+    const named = b.players.some((p) => !/^Người \d+$/.test(p.name))
+    if (b.id === store.current || b.players.length < MIN_PLAYERS || !named || seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+  return groups.slice(0, max).map((b) => b.players)
+}
+
 export interface ProgressPoint { label: string; totals: Record<string, number> }
 
 /** Everyone's total at the start and after each entry. */

@@ -10,7 +10,7 @@ import { AddPlayersSheet, AmountSheet, BoardsSheet, HistorySheet, PlayerSheet } 
 import { TurnTimer } from '@/components/score-board/turn-timer'
 import { FIELD, FOCUS, PRIMARY, Panel, SECONDARY } from '@/components/tool-ui'
 import { ToolShell } from '@/components/tool-shell'
-import { MAX_PLAYERS, MIN_PLAYERS, SCORES_KEY, addEntry, addPlayers, emptyStore, newGame, nextStep, press, removePlayer, roundNumbers, sanitizeStore, sumOf, totalOf, winners, type ScoreBoard, type ScoreStore } from '@/lib/score-board'
+import { MAX_PLAYERS, MIN_PLAYERS, SCORES_KEY, addEntry, addPlayers, emptyStore, knownGroups, newGame, newId, nextStep, press, removePlayer, roundNumbers, sanitizeStore, sumOf, totalOf, winners, type ScoreBoard, type ScorePlayer, type ScoreStore } from '@/lib/score-board'
 import { boardOf, canUndo, changeBoard, changeStore, fresh, moved, redo, undo, type ScoreState } from '@/lib/score-undo'
 import { useWakeLock } from '@/lib/use-wake-lock'
 
@@ -26,7 +26,7 @@ const TABS: { id: Tab; label: string; Icon: typeof Timer }[] = [
 ]
 const ICON = `flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-fg/80 transition-colors hover:bg-overlay/[0.06] hover:text-fg disabled:opacity-35 ${FOCUS}`
 
-function Start({ board, onChange }: { board: ScoreBoard; onChange: (b: ScoreBoard) => void }) {
+function Start({ board, groups, onChange }: { board: ScoreBoard; groups: ScorePlayer[][]; onChange: (b: ScoreBoard) => void }) {
   const [names, setNames] = useState('')
   return (
     <Panel title="Ai đang chơi?">
@@ -50,6 +50,17 @@ function Start({ board, onChange }: { board: ScoreBoard; onChange: (b: ScoreBoar
         ? <p className="mt-3 text-sm text-fg/80">Đã có {board.players.map((p) => p.name).join(', ')}. Thêm ít nhất một người nữa.</p>
         : (
           <div className="mt-4">
+            {groups.length > 0 && (
+              <div className="mb-4">
+                <p className="mb-2 text-xs text-fg/70">Nhóm đã chơi</p>
+                <ul className="space-y-2">
+                  {groups.map((g) => {
+                    const names = g.map((p) => p.name).join(', ')
+                    return <li key={names}><button type="button" onClick={() => onChange({ ...board, players: g.map((p) => ({ id: newId(), name: p.name, color: p.color })) })} className={`w-full !justify-start text-left ${SECONDARY}`}><span className="block truncate">{names}</span></button></li>
+                  })}
+                </ul>
+              </div>
+            )}
             <p className="mb-2 text-xs text-fg/70">Hoặc chơi ngay, đặt tên sau</p>
             <div className="grid grid-cols-5 gap-2">
               {[2, 3, 4, 5, 6].map((n) => <button key={n} type="button" aria-label={`${n} người`} onClick={() => onChange(addPlayers(board, Array.from({ length: n }, (_, i) => `Người ${i + 1}`).join(',')))} className={`!px-0 font-mono ${SECONDARY}`}>{n}</button>)}
@@ -160,7 +171,7 @@ export default function ScoreBoardPage() {
             />
           )}
           <div className={`mx-auto max-w-2xl px-4 py-3 ${tab === 'dice' || tab === 'timer' ? 'h-full' : ''} ${tab === 'counter' && playing ? 'hidden' : ''}`}>
-            {!playing && (tab === 'counter' || tab === 'rounds') && <Start board={board} onChange={(b) => update(() => b)} />}
+            {!playing && (tab === 'counter' || tab === 'rounds') && <Start key={board.id} board={board} groups={knownGroups(store)} onChange={(b) => update(() => b)} />}
             {tab === 'rounds' && playing && <Rounds board={board} onWrite={(id) => setOpen({ kind: 'round', id })} onHistory={() => setOpen({ kind: 'history' })} />}
             {tab === 'dice' && <Dice players={board.players} />}
             {/* Stays mounted: the countdown goes on while another tab is open. */}
