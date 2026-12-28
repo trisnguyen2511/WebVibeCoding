@@ -47,11 +47,11 @@ export function TurnTimer({ players, onTick }: { players: ScorePlayer[]; onTick:
       <button
         type="button"
         onClick={() => { if (endsAt !== null && !over) { setPaused(Math.max(0, endsAt - Date.now())); setEndsAt(null) } else run(paused ?? seconds * 1000) }}
-        className={`relative flex w-full flex-1 flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl border bg-surface px-4 py-10 ${over ? 'border-red-500' : 'border-border'} ${FOCUS}`}
+        className={`relative flex w-full flex-1 flex-col items-center justify-center gap-3 overflow-hidden rounded-2xl border bg-surface px-4 py-6 ${over ? 'border-red-500' : 'border-border'} ${FOCUS}`}
       >
         <span className="absolute inset-x-0 bottom-0 bg-accent/20 transition-[height] duration-200" style={{ height: `${Math.min(100, (left / (seconds * 1000)) * 100)}%` }} aria-hidden="true" />
         {who && <span className="relative text-lg font-medium text-fg/80">Lượt của {who.name}</span>}
-        <span role="timer" className={`relative font-mono text-7xl font-semibold tabular-nums ${over ? 'text-red-400 [[data-theme=light]_&]:text-red-700' : 'text-fg'}`}>{clock(left)}</span>
+        <span role="timer" className={`relative font-mono text-7xl [@media(max-height:500px)]:text-5xl font-semibold tabular-nums ${over ? 'text-red-400 [[data-theme=light]_&]:text-red-700' : 'text-fg'}`}>{clock(left)}</span>
         <span className="relative text-sm text-fg/70">{over ? 'Hết giờ! Bấm để chạy lại' : endsAt !== null ? 'Bấm để tạm dừng' : 'Bấm để chạy'}</span>
       </button>
       <div className="flex flex-wrap justify-center gap-2">

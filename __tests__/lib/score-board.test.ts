@@ -1,4 +1,4 @@
-import { BURST_MS, MAX_PLAYERS, MAX_ROUNDS, PLAYER_COLORS, addEntry, addPlayers, collect, boardText, emptyBoard, movePlayer, nextStep, payments, readEntry, press, removePlayer, roundNumbers, sanitizeBoard, sanitizeStore, standings, sumOf, totalOf, winners, type ScoreBoard } from '@/lib/score-board'
+import { BURST_MS, MAX_PLAYERS, MAX_ROUNDS, PLAYER_COLORS, addEntry, addPlayers, collect, boardText, emptyBoard, movePlayer, nextStep, payments, placeName, rankPoints, readEntry, press, removePlayer, roundNumbers, sanitizeBoard, sanitizeStore, scoresByRank, standings, sumOf, totalOf, winners, type ScoreBoard } from '@/lib/score-board'
 
 const make = (rounds: number[][], over: Partial<ScoreBoard> = {}): ScoreBoard => {
   const players = ['An', 'Bình', 'Chi'].map((name, color) => ({ id: name, name, color }))
@@ -121,4 +121,22 @@ it('cycles the step and changes seats', () => {
   expect(names(movePlayer(b, 'Chi', -1))).toBe('An,Chi,Bình')
   expect(movePlayer(b, 'An', -1)).toBe(b)
   expect(movePlayer(b, 'Chi', 1)).toBe(b)
+})
+
+it('scores a finishing order', () => {
+  const n = (count: number) => addPlayers(emptyBoard(), Array.from({ length: count }, (_, i) => `P${i}`).join(','))
+  expect(rankPoints(n(2))).toEqual([1, -1])
+  expect(rankPoints(n(3))).toEqual([1, 0, -1])
+  expect(rankPoints(n(4))).toEqual([2, 1, -1, -2])
+  expect(rankPoints(n(5))).toEqual([2, 1, 0, -1, -2])
+  for (let i = 2; i <= 12; i++) expect(rankPoints(n(i)).reduce((a, b) => a + b, 0)).toBe(0)
+  expect([0, 1, 2, 3].map((i) => placeName(i, 4))).toEqual(['Nhất', 'Nhì', 'Ba', 'Bét'])
+  expect(rankPoints({ ...n(3), lowWins: true })).toEqual([-1, 0, 1])
+  const b = make([])
+  expect(scoresByRank(b, ['Chi'])).toBeNull()
+  expect(scoresByRank(b, ['Chi', 'An'])).toEqual({ Chi: 1, An: 0, Bình: -1 })
+  expect(scoresByRank({ ...b, rankPoints: [10, -3, -7] }, ['An', 'Bình', 'Chi'])).toEqual({ An: 10, Bình: -3, Chi: -7 })
+  // Set for another number of players: back to the usual ones
+  expect(rankPoints({ ...b, rankPoints: [5, -5] })).toEqual([1, 0, -1])
+  expect(sanitizeBoard({ ...b, rankPoints: [1, 'x', 2] }).rankPoints).toEqual([])
 })

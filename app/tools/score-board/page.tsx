@@ -182,6 +182,7 @@ export default function ScoreBoardPage() {
           round={round}
           number={round ? numbers.get(round.id) ?? 0 : numbers.size + 1}
           onSave={(scores) => { const now = Date.now(); update((b) => (round ? { ...b, rounds: b.rounds.map((r) => (r.id === round.id ? { ...r, scores } : r)) } : addEntry(b, scores, now))); close() }}
+          onMode={(byRank) => update((b) => ({ ...b, byRank }))}
           onDelete={() => { update((b) => ({ ...b, rounds: b.rounds.filter((r) => r.id !== open.id) })); close() }}
           onClose={close}
         />

@@ -34,7 +34,7 @@ function Half({ label, side, onPress }: { label: string; side: 'left' | 'right';
       onPointerCancel={stop}
       onContextMenu={(e) => e.preventDefault()}
       onClick={() => { if (held.current) held.current = false; else onPress() }}
-      className={`flex min-w-0 flex-1 touch-manipulation select-none items-center rounded-2xl px-2.5 transition-colors [-webkit-touch-callout:none] active:bg-black/10 sm:px-5 ${side === 'left' ? 'justify-start' : 'justify-end'} ${RING}`}
+      className={`flex min-w-0 flex-1 touch-manipulation select-none items-center rounded-2xl px-2.5 transition-colors [-webkit-touch-callout:none] active:bg-black/10 lg:px-5 ${side === 'left' ? 'justify-start' : 'justify-end'} ${RING}`}
     >
       <Icon className="h-7 w-7 shrink-0" strokeWidth={1.75} aria-hidden="true" />
     </button>
@@ -77,24 +77,26 @@ function Tile({ player, total, leading, burst, step, dense, wide, flipped, onPre
     >
       <div className="flex shrink-0 items-center">
         {!dense && <button type="button" onClick={onReset} disabled={total === 0} aria-label={`Đưa ${player.name} về 0`} className={`${corner} disabled:opacity-40`}><RotateCcw size={18} aria-hidden="true" /></button>}
-        <h2 className="min-w-0 flex-1 truncate px-1 text-center text-base font-semibold">{leading && <span aria-label="Dẫn đầu">👑 </span>}{player.name}</h2>
+        <div className="flex min-w-0 flex-1 items-center justify-center gap-1.5 px-1">
+          <h2 className="min-w-0 truncate text-base font-semibold">{leading && <span aria-label="Dẫn đầu">👑 </span>}{player.name}</h2>
+          {fresh && !!burst?.sum && <span className="shrink-0 rounded-full bg-black/20 px-1.5 font-mono text-sm font-semibold motion-safe:animate-fade-in" aria-hidden="true">{signed(burst.sum)}</span>}
+        </div>
         <button type="button" onClick={onEdit} aria-label={`Sửa ${player.name}`} className={corner}><Pencil size={17} aria-hidden="true" /></button>
       </div>
       <div className="relative flex min-h-0 flex-1 [container-type:size]">
         <Half side="left" label={`Trừ ${step} điểm của ${player.name}`} onPress={() => onPress(-step)} />
         <Half side="right" label={`Cộng ${step} điểm cho ${player.name}`} onPress={() => onPress(step)} />
-        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+        <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <button
             type="button"
             onClick={onAmount}
             aria-label={`${player.name} ${text} điểm, bấm để nhập số`}
             // As wide as the room between − and +, so a negative number never runs into the button's own minus
-            style={{ fontSize: `min(calc((100cqw - 92px) / ${(Math.max(2, text.length) * 0.6).toFixed(1)}), 46cqh)` }}
+            style={{ fontSize: `min(calc((100cqw - 100px) / ${(Math.max(2, text.length) * 0.6).toFixed(1)}), 46cqh)` }}
             className={`pointer-events-auto rounded-xl px-1 font-mono text-5xl font-medium leading-none tracking-tight tabular-nums ${RING}`}
           >
             {text}
           </button>
-          <span className={`absolute bottom-[8%] rounded-full bg-black/20 px-2.5 py-0.5 font-mono text-sm font-semibold transition-opacity ${dark ? 'text-black' : 'text-white'} ${fresh && burst?.sum ? 'opacity-100' : 'opacity-0'}`} aria-hidden="true">{signed(burst?.sum ?? 0)}</span>
         </div>
       </div>
     </section>

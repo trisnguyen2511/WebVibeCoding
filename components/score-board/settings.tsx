@@ -2,10 +2,30 @@
 import { useState } from 'react'
 import { ArrowDown, ArrowUp } from 'lucide-react'
 import { Chip, FIELD, FOCUS, Field, Panel, QUIET, SECONDARY } from '@/components/tool-ui'
-import { MAX_PLAYERS, MAX_SCORE, MAX_STEP, PLAYER_COLORS, movePlayer, type ScoreBoard } from '@/lib/score-board'
+import { ScoreInput } from '@/components/score-board/round-sheet'
+import { MAX_PLAYERS, MAX_SCORE, MAX_STEP, PLAYER_COLORS, movePlayer, placeName, rankPoints, type ScoreBoard } from '@/lib/score-board'
 import { parseMoney } from '@/lib/split-bill'
 
 const STEPS = [1, 5, 10]
+
+/** Points for each finishing place. Keyed by the number of players, whose usual points it starts from. */
+function PlacePoints({ board, onChange }: { board: ScoreBoard; onChange: (b: ScoreBoard) => void }) {
+  const [typed, setTyped] = useState(() => rankPoints(board).map(String))
+  const set = (i: number, v: string) => {
+    const next = typed.map((t, j) => (j === i ? v : t))
+    setTyped(next)
+    const values = next.map((t) => (/^[-+]?\d+$/.test(t) ? Math.max(-MAX_SCORE, Math.min(MAX_SCORE, Number(t))) || 0 : 0))
+    onChange({ ...board, rankPoints: values })
+  }
+  const sum = rankPoints(board).reduce((a, b) => a + b, 0)
+  return (
+    <Panel title="Điểm theo thứ hạng" aside={<span className="text-xs text-fg/60">Tổng {sum < 0 ? `−${-sum}` : sum}</span>}>
+      <ul className="space-y-2">
+        {typed.map((v, i) => <li key={i}><ScoreInput id={`place-${i}`} name={placeName(i, typed.length)} value={v} onChange={(x) => set(i, x)} last={i === typed.length - 1} /></li>)}
+      </ul>
+    </Panel>
+  )
+}
 
 /** Rules of one table. Keyed by the board, so the fields start from its own values. */
 export function BoardSettings({ board, onChange, onAdd, onEdit }: { board: ScoreBoard; onChange: (b: ScoreBoard) => void; onAdd: () => void; onEdit: (id: string) => void }) {
@@ -66,6 +86,8 @@ export function BoardSettings({ board, onChange, onAdd, onEdit }: { board: Score
           </Field>
         </div>
       </Panel>
+
+      {board.players.length > 1 && <PlacePoints key={`${board.players.length}${board.lowWins}`} board={board} onChange={onChange} />}
 
       {board.rounds.length > 0 && (
         <button type="button" onClick={() => { if (window.confirm('Xóa hết điểm và chơi lại từ đầu với những người này?')) onChange({ ...board, rounds: [] }) }} className={SECONDARY}>Chơi lại từ 0</button>

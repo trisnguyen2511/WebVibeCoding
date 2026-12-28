@@ -26,6 +26,10 @@ export interface ScoreBoard {
   step: number
   /** With two players across a table, the far tile is turned around. */
   flip: boolean
+  /** Points for coming first, second… Empty for the usual ones. */
+  rankPoints: number[]
+  /** Rounds are written as finishing order instead of points. */
+  byRank: boolean
 }
 export interface ScoreStore { boards: ScoreBoard[]; current: string; /** Counter without the page header. */ full: boolean }
 
@@ -48,7 +52,7 @@ export const PLAYER_COLORS: { bg: string; dark: boolean }[] = [
 ]
 
 export const newId = () => Math.random().toString(36).slice(2, 10)
-export const emptyBoard = (name = 'Bàn 1'): ScoreBoard => ({ id: newId(), name, players: [], rounds: [], lowWins: false, zeroSum: false, target: 0, pointValue: 0, step: 1, flip: false })
+export const emptyBoard = (name = 'Bàn 1'): ScoreBoard => ({ id: newId(), name, players: [], rounds: [], lowWins: false, zeroSum: false, target: 0, pointValue: 0, step: 1, flip: false, rankPoints: [], byRank: false })
 export function emptyStore(): ScoreStore {
   const board = emptyBoard()
   return { boards: [board], current: board.id, full: false }
@@ -103,6 +107,25 @@ export function roundNumbers(board: ScoreBoard): Map<string, number> {
   const out = new Map<string, number>()
   for (const r of board.rounds) if (!r.tap) out.set(r.id, out.size + 1)
   return out
+}
+
+/** Points by place: the table's own when set for this many players, else 2 1 −1 −2 and the like, which add up to 0. */
+export function rankPoints(board: ScoreBoard): number[] {
+  const n = board.players.length
+  if (board.rankPoints.length === n) return board.rankPoints
+  const half = Math.floor(n / 2)
+  const best = board.lowWins ? -1 : 1
+  return Array.from({ length: n }, (_, i) => best * (i < half ? half - i : i >= n - half ? n - half - i - 1 : 0) || 0)
+}
+
+export const placeName = (i: number, n: number) => (i === n - 1 && n > 2 ? 'Bét' : ['Nhất', 'Nhì', 'Ba', 'Tư'][i] ?? `Thứ ${i + 1}`)
+
+/** Scores for a finishing order; whoever is left when one name is missing came last. Null while more are missing. */
+export function scoresByRank(board: ScoreBoard, order: string[]): Record<string, number> | null {
+  const rest = board.players.filter((p) => !order.includes(p.id)).map((p) => p.id)
+  if (rest.length > 1) return null
+  const points = rankPoints(board)
+  return Object.fromEntries([...order, ...rest].map((id, i) => [id, points[i]]))
 }
 
 /** Next step for the counter's quick button: 1, 5, 10, with a custom step in its place among them. */
@@ -208,6 +231,8 @@ export function sanitizeBoard(raw: unknown, fallbackName = 'Bàn 1'): ScoreBoard
     name: typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim().slice(0, NAME_MAX) : fallbackName,
     step: whole(raw.step, MAX_STEP) || 1,
     flip: raw.flip === true,
+    rankPoints: Array.isArray(raw.rankPoints) && raw.rankPoints.every((v) => Number.isInteger(v) && Math.abs(v as number) <= MAX_SCORE) ? (raw.rankPoints as number[]).slice(0, MAX_PLAYERS) : [],
+    byRank: raw.byRank === true,
     players, rounds, lowWins: raw.lowWins === true, zeroSum: raw.zeroSum === true, target: whole(raw.target, MAX_SCORE), pointValue: whole(raw.pointValue, 100_000_000),
   }
 }
