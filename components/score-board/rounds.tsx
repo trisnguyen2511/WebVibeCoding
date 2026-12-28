@@ -1,15 +1,27 @@
 'use client'
+import { useState } from 'react'
+import { ScoreChart } from '@/components/score-board/chart'
 import { FOCUS, PRIMARY, Panel, SECONDARY } from '@/components/tool-ui'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
-import { boardText, payments, roundNumbers, signed, standings, type ScoreBoard } from '@/lib/score-board'
+import { boardText, payments, plain, roundNumbers, signed, standings, type ScoreBoard } from '@/lib/score-board'
+import { saveFile } from '@/lib/save-file'
+import { scoreImage } from '@/lib/score-image'
 import { formatMoney } from '@/lib/split-bill'
 
-const plain = (n: number) => (n < 0 ? `−${-n}` : String(n))
 const tone = (n: number) => (n > 0 ? 'text-emerald-400 [[data-theme=light]_&]:text-emerald-700' : n < 0 ? 'text-red-400 [[data-theme=light]_&]:text-red-700' : 'text-fg/60')
 
 /** Ranking, who pays whom, and every round in a table. */
 export function Rounds({ board, onWrite, onHistory }: { board: ScoreBoard; onWrite: (id: string) => void; onHistory: () => void }) {
   const { copied, copy } = useCopyToClipboard()
+  const [image, setImage] = useState<'idle' | 'busy' | 'failed'>('idle')
+  const share = async () => {
+    setImage('busy')
+    try {
+      const file = await scoreImage(board, new Date())
+      if (file) await saveFile(file)
+      setImage(file ? 'idle' : 'failed')
+    } catch { setImage('failed') }
+  }
   const rows = standings(board)
   const numbers = roundNumbers(board)
   const rounds = board.rounds.filter((r) => !r.tap)
@@ -52,6 +64,8 @@ export function Rounds({ board, onWrite, onHistory }: { board: ScoreBoard; onWri
         </Panel>
       )}
 
+      <ScoreChart key={board.id} board={board} />
+
       {started && (
         <Panel title="Từng ván" aside={rounds.length > 0 && <span className="text-xs text-fg/60">Bấm để sửa</span>}>
           <div className="-mx-4 overflow-x-auto px-4 sm:-mx-5 sm:px-5" tabIndex={0} role="region" aria-label="Điểm từng ván">
@@ -84,7 +98,13 @@ export function Rounds({ board, onWrite, onHistory }: { board: ScoreBoard; onWri
           </div>
         </Panel>
       )}
-      {started && <button type="button" onClick={() => void copy(boardText(board, formatMoney))} className={SECONDARY}>{copied ? 'Đã copy' : 'Copy kết quả'}</button>}
+      {started && (
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" disabled={image === 'busy'} onClick={() => void share()} className={SECONDARY}>{image === 'busy' ? 'Đang tạo ảnh…' : 'Ảnh kết quả'}</button>
+          <button type="button" onClick={() => void copy(boardText(board, formatMoney))} className={SECONDARY}>{copied ? 'Đã copy' : 'Copy kết quả'}</button>
+          {image === 'failed' && <p role="alert" className="text-sm text-red-400 [[data-theme=light]_&]:text-red-700">Không tạo được ảnh, thử lại nhé.</p>}
+        </div>
+      )}
     </div>
   )
 }

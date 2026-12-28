@@ -143,6 +143,31 @@ export function movePlayer(board: ScoreBoard, id: string, dir: -1 | 1): ScoreBoa
   return { ...board, players }
 }
 
+export interface ProgressPoint { label: string; totals: Record<string, number> }
+
+/** Everyone's total at the start and after each entry. */
+export function progress(board: ScoreBoard): ProgressPoint[] {
+  const numbers = roundNumbers(board)
+  let totals: Record<string, number> = Object.fromEntries(board.players.map((p) => [p.id, 0]))
+  return [
+    { label: 'Bắt đầu', totals },
+    ...board.rounds.map((r, i) => {
+      totals = Object.fromEntries(board.players.map((p) => [p.id, totals[p.id] + (r.scores[p.id] ?? 0)]))
+      return { label: numbers.has(r.id) ? `Sau ván ${numbers.get(r.id)}` : `Lần ghi ${i + 1}`, totals }
+    }),
+  ]
+}
+
+/** Three to six round values covering low to high. */
+export function niceTicks(low: number, high: number): number[] {
+  const raw = Math.max(1, (high - low) / 4)
+  const unit = Math.pow(10, Math.floor(Math.log10(raw)))
+  const step = [1, 2, 5, 10].map((m) => m * unit).find((s) => s >= raw) ?? raw
+  const from = Math.floor(low / step)
+  const to = Math.max(from + 2, Math.ceil(high / step))
+  return Array.from({ length: to - from + 1 }, (_, i) => (from + i) * step)
+}
+
 export interface Standing { player: ScorePlayer; total: number; last: number | null; rank: number }
 
 export function standings(board: ScoreBoard): Standing[] {
@@ -194,6 +219,7 @@ export function payments(board: ScoreBoard): Transfer[] | null {
   return settle(rows.map((r) => ({ id: r.player.id, balance: (board.lowWins ? -r.total : r.total) * board.pointValue })))
 }
 
+export const plain = (n: number) => (n < 0 ? `−${-n}` : String(n))
 export const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0')
 
 export function boardText(board: ScoreBoard, money: (n: number) => string): string {

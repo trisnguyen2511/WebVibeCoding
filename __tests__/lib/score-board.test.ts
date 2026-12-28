@@ -1,4 +1,4 @@
-import { BURST_MS, MAX_PLAYERS, MAX_ROUNDS, PLAYER_COLORS, addEntry, addPlayers, collect, boardText, emptyBoard, movePlayer, nextStep, payments, placeName, rankPoints, readEntry, press, removePlayer, roundNumbers, sanitizeBoard, sanitizeStore, scoresByRank, standings, sumOf, totalOf, winners, type ScoreBoard } from '@/lib/score-board'
+import { BURST_MS, MAX_PLAYERS, MAX_ROUNDS, PLAYER_COLORS, addEntry, addPlayers, collect, boardText, emptyBoard, movePlayer, nextStep, niceTicks, payments, placeName, progress, rankPoints, readEntry, press, removePlayer, roundNumbers, sanitizeBoard, sanitizeStore, scoresByRank, standings, sumOf, totalOf, winners, type ScoreBoard } from '@/lib/score-board'
 
 const make = (rounds: number[][], over: Partial<ScoreBoard> = {}): ScoreBoard => {
   const players = ['An', 'Bình', 'Chi'].map((name, color) => ({ id: name, name, color }))
@@ -139,4 +139,19 @@ it('scores a finishing order', () => {
   // Set for another number of players: back to the usual ones
   expect(rankPoints({ ...b, rankPoints: [5, -5] })).toEqual([1, 0, -1])
   expect(sanitizeBoard({ ...b, rankPoints: [1, 'x', 2] }).rankPoints).toEqual([])
+})
+
+it('gives running totals and round axis values', () => {
+  const b = addEntry(addEntry(make([]), { An: 5, Chi: -5 }, 1), { An: -2 }, 2, true)
+  expect(progress(b)).toEqual([
+    { label: 'Bắt đầu', totals: { An: 0, Bình: 0, Chi: 0 } },
+    { label: 'Sau ván 1', totals: { An: 5, Bình: 0, Chi: -5 } },
+    { label: 'Lần ghi 2', totals: { An: 3, Bình: 0, Chi: -5 } },
+  ])
+  expect(niceTicks(-130, 125)).toEqual([-200, -100, 0, 100, 200])
+  expect(niceTicks(0, 0)).toEqual([0, 1, 2])
+  for (const [a, z] of [[0, 1], [-3, 0], [-99999, 99999], [-7, 13], [0, 47]]) {
+    const t = niceTicks(a, z)
+    expect(t[0] <= a && t[t.length - 1] >= z && t.includes(0) && t.length >= 3 && t.length <= 6).toBe(true)
+  }
 })
