@@ -6,11 +6,13 @@ import { Dice } from '@/components/score-board/dice'
 import { Rounds } from '@/components/score-board/rounds'
 import { RoundSheet } from '@/components/score-board/round-sheet'
 import { BoardSettings } from '@/components/score-board/settings'
+import { ShareResult, SharedView } from '@/components/score-board/share'
 import { AddPlayersSheet, AmountSheet, BoardsSheet, HistorySheet, PlayerSheet } from '@/components/score-board/sheets'
 import { TurnTimer } from '@/components/score-board/turn-timer'
 import { FIELD, FOCUS, PRIMARY, Panel, SECONDARY } from '@/components/tool-ui'
 import { ToolShell } from '@/components/tool-shell'
-import { MAX_PLAYERS, MIN_PLAYERS, SCORES_KEY, addEntry, addPlayers, emptyStore, knownGroups, newGame, newId, nextStep, press, removePlayer, roundNumbers, sanitizeStore, sumOf, swapPlayers, totalOf, winners, type ScoreBoard, type ScorePlayer, type ScoreStore } from '@/lib/score-board'
+import { MAX_BOARDS, MAX_PLAYERS, MIN_PLAYERS, SCORES_KEY, addEntry, addPlayers, emptyStore, knownGroups, newGame, newId, nextStep, press, removePlayer, roundNumbers, sanitizeStore, sumOf, swapPlayers, totalOf, winners, type ScoreBoard, type ScorePlayer, type ScoreStore } from '@/lib/score-board'
+import { SHARE_PARAM, decodeResult, keepResult, type SharedResult } from '@/lib/score-share'
 import { boardOf, canUndo, changeBoard, changeStore, fresh, moved, redo, undo, type ScoreState } from '@/lib/score-undo'
 import { useWakeLock } from '@/lib/use-wake-lock'
 
@@ -76,6 +78,8 @@ export default function ScoreBoardPage() {
   const store = state?.store ?? null
   /** What the last undo did, shown for a few seconds with a way back. */
   const [undone, setUndone] = useState<{ text: string } | null>(null)
+  /** Opened from a shared link: that result, or 'broken' when the link can't be read. */
+  const [shared, setShared] = useState<SharedResult | 'broken' | null>(null)
   const [tab, setTab] = useState<Tab>('counter')
   const [open, setOpen] = useState<Open | null>(null)
   const [timerLabel, setTimerLabel] = useState<string | null>(null)
@@ -85,6 +89,8 @@ export default function ScoreBoardPage() {
   useEffect(() => {
     const read = (json: string | null) => { try { setState(fresh(sanitizeStore(JSON.parse(json ?? 'null')))) } catch { setState(fresh(emptyStore())) } }
     read(localStorage.getItem(SCORES_KEY))
+    const code = new URLSearchParams(window.location.search).get(SHARE_PARAM)
+    if (code !== null) setShared(decodeResult(code) ?? 'broken')
     // The same table open in another tab: follow it instead of overwriting it
     const follow = (e: StorageEvent) => { if (e.key === SCORES_KEY) read(e.newValue) }
     window.addEventListener('storage', follow)
@@ -104,6 +110,36 @@ export default function ScoreBoardPage() {
   useWakeLock(playing && board.rounds.length > 0)
 
   if (!state || !store || !board) return <ToolShell name="Ghi Điểm" icon="🏆" fullBleed><div className="m-4 h-64 rounded-2xl border border-border bg-surface motion-safe:animate-pulse" aria-label="Đang tải" /></ToolShell>
+
+  const leaveShared = () => { window.history.replaceState(null, '', window.location.pathname); setShared(null) }
+  if (shared) return (
+    <ToolShell name="Ghi Điểm" icon="🏆" description="Kết quả được chia sẻ" fullBleed>
+      <div className="h-full overflow-y-auto overscroll-contain">
+        {shared === 'broken' ? (
+          <div className="mx-auto max-w-2xl px-4 py-5">
+            <Panel title="Không đọc được kết quả">
+              <p className="mb-4 text-sm leading-relaxed text-fg/70">Link bị cắt mất một phần khi gửi. Nhờ người gửi bấm Chia sẻ rồi gửi lại.</p>
+              <button type="button" onClick={leaveShared} className={PRIMARY}>Về bàn của tôi</button>
+            </Panel>
+          </div>
+        ) : (
+          <SharedView
+            result={shared}
+            link={window.location.href}
+            onKeep={() => {
+              const next = keepResult(store, shared.board)
+              if (next.boards.length > MAX_BOARDS) return false
+              setState(fresh(next))
+              setTab('counter')
+              leaveShared()
+              return true
+            }}
+            onClose={leaveShared}
+          />
+        )}
+      </div>
+    </ToolShell>
+  )
 
   const full = store.full && tab === 'counter' && playing
   const setStore = (next: ScoreStore) => { setUndone(null); setState((s) => s && changeStore(s, next)) }
@@ -156,6 +192,7 @@ export default function ScoreBoardPage() {
         {won.length > 0 && (
           <div className="mx-1.5 mb-1.5 flex shrink-0 items-center gap-2 rounded-xl border border-accent/50 bg-accent/15 py-1 pl-4 pr-1 text-fg">
             <p role="status" className="min-w-0 flex-1 truncate text-base font-semibold">🏆 {won.map((p) => p.name).join(', ')} thắng!</p>
+            <ShareResult board={board} className={`flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg px-3 text-sm font-medium hover:bg-overlay/[0.08] ${FOCUS}`} />
             <button type="button" onClick={() => { if (window.confirm(`Ghi cho ${won.map((p) => p.name).join(', ')} một trận thắng, rồi về 0 điểm để chơi trận mới?`)) update(newGame) }} className={`min-h-[40px] shrink-0 rounded-lg px-3 text-sm font-medium hover:bg-overlay/[0.08] ${FOCUS}`}>Trận mới</button>
           </div>
         )}

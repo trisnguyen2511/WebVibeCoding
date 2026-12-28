@@ -1,7 +1,8 @@
 'use client'
 import { useState } from 'react'
 import { ScoreChart } from '@/components/score-board/chart'
-import { FOCUS, PRIMARY, Panel, SECONDARY } from '@/components/tool-ui'
+import { ShareResult } from '@/components/score-board/share'
+import { FOCUS, PRIMARY, Panel, QUIET, SECONDARY } from '@/components/tool-ui'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { boardText, payments, plain, playerStats, roundNumbers, signed, standings, type ScoreBoard } from '@/lib/score-board'
 import { saveFile } from '@/lib/save-file'
@@ -10,20 +11,28 @@ import { formatMoney } from '@/lib/split-bill'
 
 const tone = (n: number) => (n > 0 ? 'text-emerald-400 [[data-theme=light]_&]:text-emerald-700' : n < 0 ? 'text-red-400 [[data-theme=light]_&]:text-red-700' : 'text-fg/60')
 
-/** Ranking, who pays whom, and every round in a table. */
-export function Rounds({ board, onWrite, onHistory }: { board: ScoreBoard; onWrite: (id: string) => void; onHistory: () => void }) {
+/** Ranking, who pays whom, and every round in a table. Without `onWrite` it is somebody else's result, only to look at. */
+export function Rounds({ board, skipped = 0, link, onWrite, onHistory }: {
+  board: ScoreBoard
+  /** Rounds that a shared link had to add up into one line. */
+  skipped?: number
+  link?: string
+  onWrite?: (id: string) => void
+  onHistory?: () => void
+}) {
   const { copied, copy } = useCopyToClipboard()
   const [image, setImage] = useState<'idle' | 'busy' | 'failed'>('idle')
   const share = async () => {
     setImage('busy')
     try {
-      const file = await scoreImage(board, new Date())
+      const file = await scoreImage(board, new Date(), skipped)
       if (file) await saveFile(file)
       setImage(file ? 'idle' : 'failed')
     } catch { setImage('failed') }
   }
   const rows = standings(board)
   const numbers = roundNumbers(board)
+  const count = numbers.size + skipped
   const rounds = board.rounds.filter((r) => !r.tap)
   const taps = board.rounds.filter((r) => r.tap)
   const started = board.rounds.length > 0
@@ -33,7 +42,7 @@ export function Rounds({ board, onWrite, onHistory }: { board: ScoreBoard; onWri
 
   return (
     <div className="space-y-4">
-      <Panel title={numbers.size ? `Sau ${numbers.size} ván` : 'Xếp hạng'}>
+      <Panel title={count ? `Sau ${count} ván` : 'Xếp hạng'} aside={started && <ShareResult board={board} skipped={skipped} link={link} className={`-mr-2 flex items-center gap-1.5 ${QUIET}`} />}>
         <ol className="divide-y divide-border">
           {rows.map((r) => (
             <li key={r.player.id} className="flex items-center gap-3 py-2.5">
@@ -44,7 +53,7 @@ export function Rounds({ board, onWrite, onHistory }: { board: ScoreBoard; onWri
             </li>
           ))}
         </ol>
-        <button type="button" onClick={() => onWrite('new')} className={`mt-3 w-full ${PRIMARY}`}>Ghi ván {numbers.size + 1}</button>
+        {onWrite && <button type="button" onClick={() => onWrite('new')} className={`mt-3 w-full ${PRIMARY}`}>Ghi ván {count + 1}</button>}
       </Panel>
 
       {pay !== undefined && (
@@ -64,7 +73,7 @@ export function Rounds({ board, onWrite, onHistory }: { board: ScoreBoard; onWri
         </Panel>
       )}
 
-      <ScoreChart key={board.id} board={board} />
+      <ScoreChart key={board.id} board={board} skipped={skipped} />
 
       {rounds.length > 2 && (
         <Panel title="Thống kê">
@@ -92,7 +101,7 @@ export function Rounds({ board, onWrite, onHistory }: { board: ScoreBoard; onWri
       )}
 
       {started && (
-        <Panel title="Từng ván" aside={rounds.length > 0 && <span className="text-xs text-fg/60">Bấm để sửa</span>}>
+        <Panel title="Từng ván" aside={onWrite && rounds.length > 0 && <span className="text-xs text-fg/60">Bấm để sửa</span>}>
           <div className="-mx-4 overflow-x-auto px-4 sm:-mx-5 sm:px-5" tabIndex={0} role="region" aria-label="Điểm từng ván">
             <table className="w-full border-collapse font-mono text-sm">
               <thead>
@@ -103,17 +112,17 @@ export function Rounds({ board, onWrite, onHistory }: { board: ScoreBoard; onWri
               </thead>
               <tbody>
                 {rounds.map((r) => (
-                  <tr key={r.id} onClick={() => onWrite(r.id)} className="cursor-pointer border-t border-border hover:bg-overlay/[0.04]">
+                  <tr key={r.id} onClick={() => onWrite?.(r.id)} className={`border-t border-border ${onWrite ? 'cursor-pointer hover:bg-overlay/[0.04]' : ''}`}>
                     <th scope="row" className="sticky left-0 bg-surface pr-3 text-left font-normal">
-                      <button type="button" aria-label={`Sửa ván ${numbers.get(r.id)}`} className={`min-h-[44px] min-w-[32px] rounded text-left text-fg/70 underline decoration-fg/30 underline-offset-4 ${FOCUS}`}>{numbers.get(r.id)}</button>
+                      {onWrite ? <button type="button" aria-label={`Sửa ván ${numbers.get(r.id)}`} className={`min-h-[44px] min-w-[32px] rounded text-left text-fg/70 underline decoration-fg/30 underline-offset-4 ${FOCUS}`}>{numbers.get(r.id)}</button> : <span className="flex min-h-[40px] items-center text-fg/70">{(numbers.get(r.id) ?? 0) + skipped}</span>}
                     </th>
                     {board.players.map((p) => <td key={p.id} className={`px-2 text-right tabular-nums ${r.scores[p.id] === undefined ? 'text-fg/60' : tone(board.lowWins ? -r.scores[p.id] : r.scores[p.id])}`}>{r.scores[p.id] === undefined ? '·' : signed(r.scores[p.id])}</td>)}
                   </tr>
                 )).reverse()}
                 {taps.length > 0 && (
-                  <tr onClick={onHistory} className="cursor-pointer border-t border-border hover:bg-overlay/[0.04]">
+                  <tr onClick={onHistory} className={`border-t border-border ${onHistory ? 'cursor-pointer hover:bg-overlay/[0.04]' : ''}`}>
                     <th scope="row" className="sticky left-0 bg-surface pr-3 text-left font-normal">
-                      <button type="button" aria-label="Điểm cộng trừ ở Bộ đếm, xem lịch sử" className={`min-h-[44px] rounded text-left font-sans text-xs text-fg/70 underline decoration-fg/30 underline-offset-4 ${FOCUS}`}>Đếm</button>
+                      {onHistory ? <button type="button" aria-label="Điểm cộng trừ ở Bộ đếm, xem lịch sử" className={`min-h-[44px] rounded text-left font-sans text-xs text-fg/70 underline decoration-fg/30 underline-offset-4 ${FOCUS}`}>Đếm</button> : <span className="flex min-h-[40px] items-center font-sans text-xs text-fg/70">{skipped ? 'Trước đó' : 'Đếm'}</span>}
                     </th>
                     {board.players.map((p) => <td key={p.id} className={`px-2 text-right tabular-nums ${tone(board.lowWins ? -byHand(p.id) : byHand(p.id))}`}>{signed(byHand(p.id))}</td>)}
                   </tr>
@@ -126,7 +135,7 @@ export function Rounds({ board, onWrite, onHistory }: { board: ScoreBoard; onWri
       {started && (
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" disabled={image === 'busy'} onClick={() => void share()} className={SECONDARY}>{image === 'busy' ? 'Đang tạo ảnh…' : 'Ảnh kết quả'}</button>
-          <button type="button" onClick={() => void copy(boardText(board, formatMoney))} className={SECONDARY}>{copied ? 'Đã copy' : 'Copy kết quả'}</button>
+          <button type="button" onClick={() => void copy(boardText(board, formatMoney, skipped))} className={SECONDARY}>{copied ? 'Đã copy' : 'Copy kết quả'}</button>
           {image === 'failed' && <p role="alert" className="text-sm text-red-400 [[data-theme=light]_&]:text-red-700">Không tạo được ảnh, thử lại nhé.</p>}
         </div>
       )}

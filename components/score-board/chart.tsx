@@ -7,8 +7,8 @@ import { PLAYER_COLORS, niceTicks, plain, progress, standings, type ScoreBoard }
 const MAX_LINES = 8
 
 /** Everyone's running total. The list under it is both the legend and the readout for the touched point. */
-export function ScoreChart({ board }: { board: ScoreBoard }) {
-  const points = useMemo(() => progress(board), [board])
+export function ScoreChart({ board, skipped = 0 }: { board: ScoreBoard; skipped?: number }) {
+  const points = useMemo(() => progress(board, skipped), [board, skipped])
   const [at, setAt] = useState<number | null>(null)
   const [only, setOnly] = useState<string | null>(null)
   if (points.length < 3) return null

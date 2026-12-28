@@ -5,7 +5,7 @@ const W = 1080
 const PAD = 72
 
 /** The result as a picture for a group chat: ranking, then who pays whom. */
-export async function scoreImage(board: ScoreBoard, now: Date): Promise<File | null> {
+export async function scoreImage(board: ScoreBoard, now: Date, skipped = 0): Promise<File | null> {
   const css = getComputedStyle(document.body)
   const font = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback
   const sans = font('--font-inter', 'sans-serif')
@@ -41,7 +41,7 @@ export async function scoreImage(board: ScoreBoard, now: Date): Promise<File | n
 
   g.fillStyle = '#08080E'
   g.fillRect(0, 0, W, H)
-  const rounds = roundNumbers(board).size
+  const rounds = roundNumbers(board).size + skipped
   text(board.name, PAD, 110, `700 72px ${display}`, '#FAFAFA', W - PAD * 2)
   text(`${rounds ? `Sau ${rounds} ván, ` : ''}${now.toLocaleDateString('vi-VN')}`, PAD, 180, `400 36px ${sans}`, 'rgba(250,250,250,0.7)', W - PAD * 2)
 

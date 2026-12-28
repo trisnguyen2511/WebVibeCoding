@@ -180,14 +180,14 @@ export function knownGroups(store: ScoreStore, max = 4): ScorePlayer[][] {
 export interface ProgressPoint { label: string; totals: Record<string, number> }
 
 /** Everyone's total at the start and after each entry. */
-export function progress(board: ScoreBoard): ProgressPoint[] {
+export function progress(board: ScoreBoard, skipped = 0): ProgressPoint[] {
   const numbers = roundNumbers(board)
   let totals: Record<string, number> = Object.fromEntries(board.players.map((p) => [p.id, 0]))
   return [
     { label: 'Bắt đầu', totals },
     ...board.rounds.map((r, i) => {
       totals = Object.fromEntries(board.players.map((p) => [p.id, totals[p.id] + (r.scores[p.id] ?? 0)]))
-      return { label: numbers.has(r.id) ? `Sau ván ${numbers.get(r.id)}` : `Lần ghi ${i + 1}`, totals }
+      return { label: numbers.has(r.id) ? `Sau ván ${numbers.get(r.id)! + skipped}` : `Lần ghi ${i + 1}`, totals }
     }),
   ]
 }
@@ -287,9 +287,9 @@ export function payments(board: ScoreBoard): Transfer[] | null {
 export const plain = (n: number) => (n < 0 ? `−${-n}` : String(n))
 export const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '0')
 
-export function boardText(board: ScoreBoard, money: (n: number) => string): string {
+export function boardText(board: ScoreBoard, money: (n: number) => string, skipped = 0): string {
   const name = (id: string) => board.players.find((p) => p.id === id)?.name ?? '?'
-  const rounds = roundNumbers(board).size
+  const rounds = roundNumbers(board).size + skipped
   const lines = [`${board.name}${rounds ? `, sau ${rounds} ván` : ''}`, ...standings(board).map((r) => `${r.rank}. ${r.player.name}: ${r.total < 0 ? `−${-r.total}` : r.total}`)]
   const pay = board.pointValue > 0 ? payments(board) : null
   if (pay?.length) lines.push('', ...pay.map((t) => `${name(t.from)} → ${name(t.to)}: ${money(t.amount)}`))
