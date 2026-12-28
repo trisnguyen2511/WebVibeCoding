@@ -30,6 +30,21 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.29.0',
+    date: '2026-12-28',
+    title: 'Lucky Wheel và Regex Tester',
+    changes: [
+      n('Lucky Wheel: nhớ danh sách và lịch sử khi mở lại, chạm vào bánh xe để quay'),
+      n('Regex Tester: thử thay thế (replace), mẫu có sẵn, cờ u cho chữ tiếng Việt'),
+      i('Lucky Wheel: tên dài hiện đủ hơn, chữ nét trên điện thoại, nút Quay nằm ngay dưới bánh xe'),
+      i('Các trang phòng chơi và trang quản lý: link nhỏ dễ bấm hơn, ô nhập có nhãn cho trình đọc màn hình'),
+      f('Lucky Wheel: kim không còn dừng đúng vạch giữa hai ô'),
+      f('Lucky Wheel: sửa danh sách lúc đang quay không còn làm sai kết quả'),
+      f('Lucky Wheel: dán danh sách không còn âm thầm bỏ tên dài hơn 30 ký tự'),
+      f('Regex Tester: pattern quá nặng không còn làm treo trang'),
+    ],
+  },
+  {
     version: '1.28.0',
     date: '2026-12-28',
     title: 'Lịch Âm',

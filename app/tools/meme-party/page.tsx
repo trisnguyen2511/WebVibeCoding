@@ -93,7 +93,7 @@ export default function MemePartyHome() {
           <Btn disabled={screenCode.length !== 6} onClick={() => router.push(`/tools/meme-party/screen?code=${screenCode}`)}>
             Mở màn hình chung
           </Btn>
-          <Link href="/tools/meme-party/library" className="ml-auto text-xs text-muted underline underline-offset-2 hover:text-fg">
+          <Link href="/tools/meme-party/library" className="ml-auto inline-flex min-h-[36px] items-center text-xs text-muted underline underline-offset-2 hover:text-fg">
             Quản lý thư viện meme →
           </Link>
         </section>

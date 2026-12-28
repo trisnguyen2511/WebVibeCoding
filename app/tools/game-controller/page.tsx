@@ -328,7 +328,7 @@ function HostView({ roomId }: { roomId: string }) {
       {/* QR Code — clickable link */}
       {showQR && (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-surface p-6">
-          <a href={url} target="_blank" rel="noopener noreferrer" className="block rounded-xl overflow-hidden">
+          <a href={url} target="_blank" rel="noopener noreferrer" aria-label="Open controller link" className="block rounded-xl overflow-hidden">
             <QRCodeSVG value={url} size={180} bgColor="#0F0F1A" fgColor="#FAFAFA" />
           </a>
           <p className="text-xs text-muted">Scan with phone to join as controller</p>
@@ -784,6 +784,7 @@ function PhoneControllerActive({ roomId, config }: { roomId: string; config: Con
                 onChange={(e) => setRomPanelUrl(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && sendRomUrl()}
                 placeholder="https://example.com/game.nes"
+                aria-label="Game file URL"
                 className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2.5 font-mono text-xs text-fg outline-none placeholder:text-muted focus:border-accent"
               />
               <button

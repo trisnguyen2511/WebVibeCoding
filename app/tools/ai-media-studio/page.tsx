@@ -178,6 +178,7 @@ export default function AiMediaStudioPage() {
           onChange={e => setPrompt(e.target.value)}
           placeholder={mode === 'image' ? 'Describe the image you want...' : 'Describe the video you want...'}
           rows={3}
+          aria-label="Prompt"
           className="w-full resize-none rounded-xl border border-border bg-surface p-4 text-sm text-fg outline-none placeholder-muted focus:border-accent"
         />
 
@@ -274,6 +275,8 @@ export default function AiMediaStudioPage() {
               value={apiKey}
               onChange={e => saveApiKey(e.target.value)}
               placeholder="sk-..."
+              aria-label="Agnes AI API key"
+              autoComplete="off"
               className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs text-fg outline-none placeholder-muted focus:border-accent"
             />
             <button

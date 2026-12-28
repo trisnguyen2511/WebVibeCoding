@@ -123,6 +123,7 @@ export default function TaskQueueManagePage() {
               autoComplete="one-time-code"
               type="password"
               placeholder="••••••"
+              aria-label="Mã PIN"
               autoFocus
               className="w-full bg-background border border-border rounded-xl px-3 py-3 text-center text-xl tracking-[0.5em] font-mono text-fg outline-none placeholder:text-muted focus:border-accent/50 transition-colors"
             />
@@ -134,7 +135,7 @@ export default function TaskQueueManagePage() {
             {error && <p className="text-xs text-red-400 text-center">{error}</p>}
             <button
               onClick={() => router.push('/tools/task-queue')}
-              className="w-full text-xs text-muted hover:text-fg transition-colors"
+              className="min-h-[36px] w-full text-xs text-muted hover:text-fg transition-colors"
             >← Quay lại chọn cụm</button>
           </div>
         </div>

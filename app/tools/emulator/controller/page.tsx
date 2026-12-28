@@ -457,6 +457,7 @@ function RoomJoin({ onJoin }: { onJoin: (id: string) => void }) {
           onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6))}
           onKeyDown={(e) => e.key === 'Enter' && code.length >= 4 && onJoin(code)}
           placeholder="ABC123"
+          aria-label="Room Code"
           autoFocus
           style={{
             width: '100%', boxSizing: 'border-box',

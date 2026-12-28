@@ -16,6 +16,7 @@ export const CLEARABLE_CACHES: CacheEntry[] = [
   { slug: 'markdown-editor', label: 'Markdown Editor — nội dung đã lưu', keys: ['wv-markdown-content'] },
   { slug: 'split-bill', label: 'Chia Tiền — các buổi đã lưu', keys: ['wv-split-bill'] },
   { slug: 'lunar-calendar', label: 'Lịch Âm — các ngày cần nhớ', keys: ['wv-lunar-reminders'] },
+  { slug: 'lucky-wheel', label: 'Lucky Wheel — danh sách & lịch sử quay', keys: ['wv-lucky-wheel'] },
   { slug: 'pomodoro', label: 'Pomodoro — danh sách việc cần làm', keys: ['wv-pomodoro-tasks'] },
   {
     slug: 'private-chat',

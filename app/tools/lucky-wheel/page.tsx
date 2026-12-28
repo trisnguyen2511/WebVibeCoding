@@ -1,6 +1,7 @@
 'use client'
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react'
 import { ToolShell } from '@/components/tool-shell'
+import { MAX_HISTORY, MAX_ITEMS, MAX_ITEM_LENGTH, fitText, itemAt, landOn, parseList, sanitizeWheel } from '@/lib/lucky-wheel'
 
 // ------- palette -------
 const SEG_COLORS = [
@@ -10,7 +11,7 @@ const SEG_COLORS = [
 ]
 
 const WHEEL_SIZE = 340
-const MAX_ITEMS  = 100
+const LS_KEY = 'wv-lucky-wheel'
 
 // ------- speed levels -------
 // slide: 0–1, controls how much sinusoidal easing blends in.
@@ -25,7 +26,7 @@ const SPEED_LEVELS = [
     minSpins: 2,   maxSpins: 3,
     minDur:   2000, maxDur:  3000,
     easePow:  3,   slide: 0,
-    activeClass: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400',
+    activeClass: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400 [[data-theme=light]_&]:text-emerald-700',
     barClass:    'bg-emerald-500',
   },
   {
@@ -36,7 +37,7 @@ const SPEED_LEVELS = [
     minSpins: 5,   maxSpins: 7,
     minDur:   3500, maxDur:  5000,
     easePow:  4,   slide: 0.15,
-    activeClass: 'border-blue-500/40 bg-blue-500/10 text-blue-400',
+    activeClass: 'border-blue-500/40 bg-blue-500/10 text-blue-400 [[data-theme=light]_&]:text-blue-700',
     barClass:    'bg-blue-500',
   },
   {
@@ -47,7 +48,7 @@ const SPEED_LEVELS = [
     minSpins: 8,   maxSpins: 12,
     minDur:   6000, maxDur:  8000,
     easePow:  5,   slide: 0.35,
-    activeClass: 'border-amber-500/40 bg-amber-500/10 text-amber-400',
+    activeClass: 'border-amber-500/40 bg-amber-500/10 text-amber-400 [[data-theme=light]_&]:text-amber-700',
     barClass:    'bg-amber-500',
   },
   {
@@ -58,7 +59,7 @@ const SPEED_LEVELS = [
     minSpins: 15,  maxSpins: 20,
     minDur:   10000, maxDur: 13000,
     easePow:  6,   slide: 0.55,
-    activeClass: 'border-red-500/40 bg-red-500/10 text-red-400',
+    activeClass: 'border-red-500/40 bg-red-500/10 text-red-400 [[data-theme=light]_&]:text-red-700',
     barClass:    'bg-red-500',
   },
   {
@@ -97,6 +98,9 @@ function paintWheel(canvas: HTMLCanvasElement, items: string[], rotDeg: number) 
   const seg = (Math.PI * 2) / n
   const rot = (rotDeg * Math.PI) / 180
 
+  // Sharp on retina screens: draw at device pixels, keep coordinates in CSS pixels.
+  const dpr = canvas.width / WHEEL_SIZE
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, WHEEL_SIZE, WHEEL_SIZE)
 
   // Glow ring
@@ -110,8 +114,9 @@ function paintWheel(canvas: HTMLCanvasElement, items: string[], rotDeg: number) 
   ctx.stroke()
   ctx.restore()
 
-  const fontSize = Math.max(7, Math.min(13, 120 / n))
-  const maxChars = Math.max(4, Math.floor(64 / n))
+  // Labels run along the radius, so length is limited by the radius and height by the slice at the rim end.
+  const fontSize = Math.max(7, Math.min(15, (seg * R * 0.6)))
+  const maxWidth = R - 20 - 22
 
   for (let i = 0; i < n; i++) {
     const a0  = rot - Math.PI / 2 + i * seg
@@ -130,18 +135,20 @@ function paintWheel(canvas: HTMLCanvasElement, items: string[], rotDeg: number) 
 
     // Only draw label if segment is large enough to be readable
     if (n <= 60) {
-      const raw   = items[i]
-      const label = raw.length > maxChars ? raw.slice(0, maxChars - 1) + '…' : raw
       ctx.save()
       ctx.translate(cx, cy)
       ctx.rotate(mid)
-      ctx.textAlign    = 'center'
+      ctx.textAlign    = 'right'
       ctx.textBaseline = 'middle'
-      ctx.font         = `bold ${fontSize}px Inter, system-ui, sans-serif`
+      // Shrink a long label a little before cutting it.
+      let size = fontSize
+      const font = () => { ctx.font = `bold ${size}px Inter, system-ui, sans-serif` }
+      font()
+      while (size > 10 && ctx.measureText(items[i]).width > maxWidth) { size -= 1; font() }
       ctx.fillStyle    = '#fff'
       ctx.shadowColor  = 'rgba(0,0,0,0.6)'
       ctx.shadowBlur   = 3
-      ctx.fillText(label, R * 0.62, 0)
+      ctx.fillText(fitText(items[i], maxWidth, (t) => ctx.measureText(t).width), R - 12, 0)
       ctx.restore()
     }
   }
@@ -182,15 +189,30 @@ export default function LuckyWheelPage() {
   const [activePreset,    setActivePreset]    = useState(0)
   const [speedIdx,        setSpeedIdx]        = useState(1)
   const [removeAfterSpin, setRemoveAfterSpin] = useState(false)
+  const [winnerRemoved,   setWinnerRemoved]   = useState(false)
 
-  // Parse pasted text → array of items
-  const parsedBulk = useMemo(() =>
-    bulkText
-      .split(/[\n,;]+/)
-      .map((s) => s.trim())
-      .filter((s) => s.length > 0 && s.length <= 30),
-    [bulkText]
-  )
+  const [ready,           setReady]           = useState(false)
+
+  const parsedBulk = useMemo(() => parseList(bulkText), [bulkText])
+
+  // The list, options and history survive a reload.
+  useEffect(() => {
+    try {
+      const saved = sanitizeWheel(JSON.parse(localStorage.getItem(LS_KEY) ?? 'null'), PRESETS.length, SPEED_LEVELS.length)
+      if (saved) {
+        setItems(saved.items); setActivePreset(saved.preset); setSpeedIdx(saved.speed)
+        setRemoveAfterSpin(saved.removeWinner); setHistory(saved.history)
+      }
+    } catch { /* unreadable — start with the first preset */ }
+    setReady(true)
+  }, [])
+
+  useEffect(() => {
+    if (!ready) return
+    try {
+      localStorage.setItem(LS_KEY, JSON.stringify({ items, preset: activePreset, speed: speedIdx, removeWinner: removeAfterSpin, history }))
+    } catch { /* storage full or blocked */ }
+  }, [ready, items, activePreset, speedIdx, removeAfterSpin, history])
 
   // audio
   const getAudio = useCallback((): AudioContext | null => {
@@ -232,31 +254,36 @@ export default function LuckyWheelPage() {
   }, [getAudio])
 
   // draw
-  const draw = useCallback((rot: number) => {
+  const draw = useCallback((rot: number, list: string[] = items) => {
     const canvas = canvasRef.current
     if (!canvas) return
-    paintWheel(canvas, items, rot)
-    const n  = items.length
-    const pa = ((-rot % 360) + 360) % 360
-    const cur = Math.floor(pa / (360 / n)) % n
-    if (cur !== lastSegRef.current) { lastSegRef.current = cur; playTick() }
-  }, [items, playTick])
+    const px = Math.round(WHEEL_SIZE * Math.min(window.devicePixelRatio || 1, 3))
+    if (canvas.width !== px) { canvas.width = px; canvas.height = px }
+    paintWheel(canvas, list, rot)
+  }, [items])
 
   useEffect(() => { draw(rotRef.current) }, [draw])
 
   // spin
   const spin = useCallback(() => {
-    if (spinning || items.length < 2) return
+    // An open editor may hold blanked-out items; the wheel spins on what is left and the editor closes.
+    const list = items.map((v) => v.trim()).filter(Boolean)
+    if (spinning || list.length < 2) return
+    setItems(list)
+    setEditMode(false)
+    setPasteMode(false)
     setResult(null)
     setSpinning(true)
-    lastSegRef.current = -1
+    lastSegRef.current = itemAt(rotRef.current, list.length)
+    void getAudio()?.resume()
 
     const { minSpins, maxSpins, minDur, maxDur, easePow, slide } = SPEED_LEVELS[speedIdx]
-    const spins    = minSpins + Math.random() * (maxSpins - minSpins)
-    const extra    = spins * 360 + Math.random() * 360
+    const turns    = minSpins + Math.floor(Math.random() * (maxSpins - minSpins + 1))
     const startRot = rotRef.current
-    const endRot   = startRot + extra
-    const dur      = minDur + Math.random() * (maxDur - minDur)
+    const idx      = Math.floor(Math.random() * list.length)
+    const endRot   = landOn(idx, list.length, startRot, turns, Math.random())
+    const calm     = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const dur      = calm ? 600 : minDur + Math.random() * (maxDur - minDur)
     const t0       = performance.now()
     // Blend polynomial ease-out with sine ease-out.
     // Sine maintains higher speed longer then glides smoothly to zero —
@@ -271,18 +298,18 @@ export default function LuckyWheelPage() {
       const t   = Math.min((now - t0) / dur, 1)
       const cur = startRot + (endRot - startRot) * ease(t)
       rotRef.current = cur
-      draw(cur)
+      draw(cur, list)
+      const under = itemAt(cur, list.length)
+      if (under !== lastSegRef.current) { lastSegRef.current = under; playTick() }
       if (t < 1) {
         animRef.current = requestAnimationFrame(frame)
       } else {
         setSpinning(false)
-        const n   = items.length
-        const pa  = ((-endRot % 360) + 360) % 360
-        const idx = Math.floor(pa / (360 / n)) % n
-        const winner = items[idx]
+        const winner = list[idx]
         setResult(winner)
-        setHistory((h) => [winner, ...h].slice(0, 50))
-        if (removeAfterSpin && items.length > 2) {
+        setHistory((h) => [winner, ...h].slice(0, MAX_HISTORY))
+        setWinnerRemoved(removeAfterSpin && list.length > 2)
+        if (removeAfterSpin && list.length > 2) {
           setItems((p) => p.filter((_, j) => j !== idx))
           rotRef.current = 0
         }
@@ -290,11 +317,11 @@ export default function LuckyWheelPage() {
       }
     }
     animRef.current = requestAnimationFrame(frame)
-  }, [spinning, items, speedIdx, draw, playWin, removeAfterSpin])
+  }, [spinning, items, speedIdx, draw, getAudio, playTick, playWin, removeAfterSpin])
 
   useEffect(() => () => { if (animRef.current) cancelAnimationFrame(animRef.current) }, [])
 
-  // item management — no hard limit, max 100
+  // item management
   const addItem = () => {
     const v = newItem.trim()
     if (!v || items.length >= MAX_ITEMS) return
@@ -310,6 +337,7 @@ export default function LuckyWheelPage() {
   const replaceBulk = () => {
     if (parsedBulk.length < 2) return
     setItems(parsedBulk.slice(0, MAX_ITEMS))
+    setActivePreset(-1)
     setBulkText(''); setResult(null); rotRef.current = 0
   }
 
@@ -320,6 +348,12 @@ export default function LuckyWheelPage() {
 
   const updateItem = (i: number, val: string) =>
     setItems((p) => p.map((o, j) => (j === i ? val : o)))
+
+  // Leaving edit mode drops items that were blanked out.
+  const finishEdit = () => {
+    const kept = items.map((v) => v.trim()).filter(Boolean)
+    setItems(kept.length >= 2 ? kept : [...kept, 'Lựa chọn 1', 'Lựa chọn 2'].slice(0, 2))
+  }
 
   const deleteHistory = (i: number) =>
     setHistory((h) => h.filter((_, j) => j !== i))
@@ -337,7 +371,7 @@ export default function LuckyWheelPage() {
     <ToolShell
       name="Lucky Wheel"
       icon="🎡"
-      description="Vòng quay may mắn — không giới hạn lựa chọn, 5 mức độ hồi hộp"
+      description="Vòng quay may mắn — tới 100 lựa chọn, 5 mức độ hồi hộp"
     >
       <div className="mx-auto max-w-4xl">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-[auto_1fr]">
@@ -358,19 +392,60 @@ export default function LuckyWheelPage() {
                   </defs>
                 </svg>
               </div>
-              <canvas
-                ref={canvasRef}
-                width={WHEEL_SIZE}
-                height={WHEEL_SIZE}
-                className="rounded-full drop-shadow-xl"
-                style={{ maxWidth: `min(${WHEEL_SIZE}px, calc(100vw - 3rem))` }}
-              />
+              <button
+                type="button"
+                aria-label="Quay bánh xe"
+                onClick={spin}
+                disabled={spinning}
+                className="block rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-soft"
+              >
+                <canvas
+                  ref={canvasRef}
+                  width={WHEEL_SIZE}
+                  height={WHEEL_SIZE}
+                  className="block aspect-square rounded-full drop-shadow-xl"
+                  style={{ width: `min(${WHEEL_SIZE}px, calc(100vw - 3rem))` }}
+                />
+              </button>
             </div>
+
+            {/* Spin button */}
+            <button
+              onClick={spin}
+              disabled={spinning || items.length < 2}
+              className="w-full rounded-2xl py-3.5 font-display text-base font-bold text-white transition-all duration-150 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
+              style={{
+                background: '#7C3AED',
+                boxShadow: spinning ? 'none' : '0 0 28px rgba(124,58,237,0.42)',
+              }}
+            >
+              {spinning ? `⏳ Đang quay... (${activeSpeed.label})` : '🎯 Quay ngay!'}
+            </button>
+
+            {/* Result */}
+            {result && !spinning && (
+              <div role="status" className="w-full animate-fade-up rounded-2xl border border-accent/40 bg-accent/10 p-5 text-center">
+                <p className="mb-1 font-mono text-xs uppercase tracking-widest text-fg/60">Kết quả</p>
+                <p className="break-words font-display text-2xl font-bold text-fg">{result}</p>
+                {winnerRemoved && (
+                  <p className="mt-1 font-mono text-xs text-fg/60">
+                    Đã xoá khỏi bánh xe · còn {items.length} mục
+                  </p>
+                )}
+                <button
+                  onClick={spin}
+                  disabled={items.length < 2}
+                  className="mt-2 min-h-[36px] px-3 text-xs text-accent-soft underline underline-offset-2 transition-colors hover:text-fg disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  {items.length < 2 ? 'Hết mục để quay' : 'Quay lại'}
+                </button>
+              </div>
+            )}
 
             {/* ── Speed selector ── */}
             <div className="w-full rounded-xl border border-border bg-surface p-3">
               <div className="mb-2.5 flex items-center justify-between">
-                <p className="font-mono text-xs uppercase tracking-widest text-muted">Mức độ hồi hộp</p>
+                <p className="font-mono text-xs uppercase tracking-widest text-fg/60">Mức độ hồi hộp</p>
                 <span className={`rounded-md border px-2 py-0.5 font-mono text-xs ${activeSpeed.activeClass}`}>
                   {activeSpeed.icon} {activeSpeed.timeHint}
                 </span>
@@ -385,12 +460,13 @@ export default function LuckyWheelPage() {
                       onClick={() => setSpeedIdx(i)}
                       disabled={spinning}
                       title={lvl.desc}
+                      aria-pressed={isActive}
                       className={`flex flex-col items-center gap-1 rounded-xl border py-2 text-xs transition-all disabled:opacity-40 ${
-                        isActive ? lvl.activeClass : 'border-border bg-background text-muted hover:text-fg'
+                        isActive ? lvl.activeClass : 'border-border bg-background text-fg/60 hover:text-fg'
                       }`}
                     >
                       <span className="text-base leading-none">{lvl.icon}</span>
-                      <span className="font-medium leading-tight" style={{ fontSize: '9px' }}>
+                      <span className="font-medium leading-tight" style={{ fontSize: '10px' }}>
                         {lvl.label}
                       </span>
                       {/* Signal-strength bars */}
@@ -412,7 +488,7 @@ export default function LuckyWheelPage() {
                 })}
               </div>
 
-              <p className="mt-2 text-center font-mono text-[10px] leading-snug text-muted">
+              <p className="mt-2 text-center font-mono text-xs leading-snug text-fg/60">
                 {activeSpeed.desc}
               </p>
             </div>
@@ -431,46 +507,13 @@ export default function LuckyWheelPage() {
               </div>
               <div className="min-w-0">
                 <p className="text-xs font-medium text-fg">Xoá mục trúng sau mỗi lượt</p>
-                <p className="truncate font-mono text-[10px] text-muted">
+                <p className="text-xs leading-snug text-fg/60">
                   {removeAfterSpin
-                    ? `Còn ${items.length} mục · mỗi lượt quay sẽ xoá winner`
+                    ? `Còn ${items.length} mục · mỗi lượt xoá mục vừa trúng`
                     : 'Hữu ích khi chọn ngẫu nhiên không trùng lặp'}
                 </p>
               </div>
             </label>
-
-            {/* Spin button */}
-            <button
-              onClick={spin}
-              disabled={spinning || items.length < 2}
-              className="w-full rounded-2xl py-3.5 font-display text-base font-bold text-fg transition-all duration-150 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
-              style={{
-                background: 'linear-gradient(135deg, #7C3AED 0%, #A78BFA 100%)',
-                boxShadow: spinning ? 'none' : '0 0 28px rgba(124,58,237,0.42)',
-              }}
-            >
-              {spinning ? `⏳ Đang quay... (${activeSpeed.label})` : '🎯 Quay ngay!'}
-            </button>
-
-            {/* Result */}
-            {result && !spinning && (
-              <div className="w-full animate-fade-up rounded-2xl border border-accent/40 bg-accent/10 p-5 text-center">
-                <p className="mb-1 font-mono text-xs uppercase tracking-widest text-muted">Kết quả</p>
-                <p className="font-display text-2xl font-bold text-fg">{result}</p>
-                {removeAfterSpin && (
-                  <p className="mt-1 font-mono text-xs text-muted">
-                    Đã xoá khỏi bánh xe · còn {items.length} mục
-                  </p>
-                )}
-                <button
-                  onClick={spin}
-                  disabled={items.length < 2}
-                  className="mt-3 text-xs text-accent-soft underline underline-offset-2 transition-colors hover:text-fg disabled:cursor-not-allowed disabled:opacity-40"
-                >
-                  {items.length < 2 ? 'Hết mục để quay' : 'Quay lại'}
-                </button>
-              </div>
-            )}
           </div>
 
           {/* ── Right panel ── */}
@@ -478,16 +521,18 @@ export default function LuckyWheelPage() {
 
             {/* Presets */}
             <div className="rounded-xl border border-border bg-surface p-4">
-              <p className="mb-3 font-mono text-xs uppercase tracking-widest text-muted">Chủ đề có sẵn</p>
+              <p className="mb-3 font-mono text-xs uppercase tracking-widest text-fg/60">Chủ đề có sẵn</p>
               <div className="flex flex-wrap gap-2">
                 {PRESETS.map((p, i) => (
                   <button
                     key={p.label}
                     onClick={() => loadPreset(i)}
-                    className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-all ${
+                    disabled={spinning}
+                    aria-pressed={activePreset === i}
+                    className={`min-h-[36px] rounded-lg border px-3 py-1.5 disabled:opacity-40 text-xs font-medium transition-all ${
                       activePreset === i
                         ? 'border-accent/40 bg-accent/15 text-accent-soft'
-                        : 'border-border bg-background text-muted hover:border-accent/30 hover:text-fg'
+                        : 'border-border bg-background text-fg/60 hover:border-accent/30 hover:text-fg'
                     }`}
                   >
                     {p.label}
@@ -500,20 +545,21 @@ export default function LuckyWheelPage() {
             <div className="rounded-xl border border-border bg-surface p-4">
               <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <p className="font-mono text-xs uppercase tracking-widest text-muted">
+                  <p className="font-mono text-xs uppercase tracking-widest text-fg/60">
                     Lựa chọn
                   </p>
-                  <span className="rounded-full border border-border bg-background px-1.5 py-0.5 font-mono text-xs text-muted">
+                  <span className="rounded-full border border-border bg-background px-1.5 py-0.5 font-mono text-xs text-fg/60">
                     {items.length}
                   </span>
                   {items.length > 30 && (
-                    <span className="text-xs text-amber-400">· Nhiều ô → chữ nhỏ</span>
+                    <span className="text-xs text-amber-400 [[data-theme=light]_&]:text-amber-700">· Nhiều ô → chữ nhỏ</span>
                   )}
                 </div>
                 <button
-                  onClick={() => { setEditMode((v) => !v); setPasteMode(false); setBulkText('') }}
-                  className={`rounded-lg border px-2.5 py-1 text-xs transition-colors ${
-                    editMode ? 'border-accent bg-accent/20 text-accent-soft' : 'border-border text-muted hover:text-fg'
+                  onClick={() => { if (editMode) finishEdit(); setEditMode((v) => !v); setPasteMode(false); setBulkText('') }}
+                  disabled={spinning}
+                  className={`min-h-[36px] rounded-lg border px-3 py-1 text-xs transition-colors disabled:opacity-40 ${
+                    editMode ? 'border-accent bg-accent/20 text-accent-soft' : 'border-border text-fg/60 hover:text-fg'
                   }`}
                 >
                   {editMode ? '✓ Xong' : '✏️ Sửa'}
@@ -535,17 +581,19 @@ export default function LuckyWheelPage() {
                       <input
                         value={item}
                         onChange={(e) => updateItem(i, e.target.value)}
-                        maxLength={30}
-                        className="flex-1 rounded-md border border-border bg-background px-2 py-0.5 text-sm text-fg outline-none focus:border-accent"
+                        maxLength={MAX_ITEM_LENGTH}
+                        aria-label={`Lựa chọn ${i + 1}`}
+                        className="min-h-[36px] min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-0.5 text-sm text-fg outline-none focus:border-accent"
                       />
                     ) : (
-                      <span className="flex-1 text-sm text-fg">{item}</span>
+                      <span className="min-w-0 flex-1 break-words text-sm text-fg">{item}</span>
                     )}
                     {editMode && (
                       <button
                         onClick={() => removeItem(i)}
                         disabled={items.length <= 2}
-                        className="shrink-0 text-xs text-muted transition-colors hover:text-red-400 disabled:opacity-25"
+                        aria-label={`Xoá ${item || `lựa chọn ${i + 1}`}`}
+                        className="h-9 w-9 shrink-0 text-xs text-fg/60 transition-colors hover:text-red-400 disabled:opacity-25"
                       >
                         ✕
                       </button>
@@ -561,16 +609,16 @@ export default function LuckyWheelPage() {
                   <div className="mb-2.5 flex gap-1 rounded-lg border border-border bg-background p-0.5">
                     <button
                       onClick={() => setPasteMode(false)}
-                      className={`flex-1 rounded-md py-1 text-xs font-medium transition-colors ${
-                        !pasteMode ? 'bg-surface text-fg' : 'text-muted hover:text-fg'
+                      className={`min-h-[36px] flex-1 rounded-md py-1 text-xs font-medium transition-colors ${
+                        !pasteMode ? 'bg-surface text-fg' : 'text-fg/60 hover:text-fg'
                       }`}
                     >
                       Thêm từng mục
                     </button>
                     <button
                       onClick={() => setPasteMode(true)}
-                      className={`flex-1 rounded-md py-1 text-xs font-medium transition-colors ${
-                        pasteMode ? 'bg-surface text-fg' : 'text-muted hover:text-fg'
+                      className={`min-h-[36px] flex-1 rounded-md py-1 text-xs font-medium transition-colors ${
+                        pasteMode ? 'bg-surface text-fg' : 'text-fg/60 hover:text-fg'
                       }`}
                     >
                       📋 Dán danh sách
@@ -585,12 +633,14 @@ export default function LuckyWheelPage() {
                         onChange={(e) => setNewItem(e.target.value)}
                         onKeyDown={(e) => e.key === 'Enter' && addItem()}
                         placeholder="Nhập lựa chọn rồi Enter..."
-                        maxLength={30}
-                        className="flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-fg placeholder-muted outline-none focus:border-accent"
+                        maxLength={MAX_ITEM_LENGTH}
+                        aria-label="Lựa chọn mới"
+                        className="min-h-[40px] min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-1.5 text-sm text-fg placeholder:text-fg/45 outline-none focus:border-accent"
                       />
                       <button
                         onClick={addItem}
                         disabled={!newItem.trim()}
+                        aria-label="Thêm lựa chọn"
                         className="rounded-lg bg-accent px-3.5 py-1.5 text-sm font-bold text-white transition-colors hover:bg-accent/80 disabled:opacity-40"
                       >
                         +
@@ -606,23 +656,24 @@ export default function LuckyWheelPage() {
                         onChange={(e) => setBulkText(e.target.value)}
                         placeholder={'Dán danh sách vào đây...\nMỗi dòng = 1 lựa chọn\nHoặc phân tách bằng dấu phẩy'}
                         rows={5}
-                        className="w-full resize-none rounded-lg border border-border bg-background p-2.5 font-mono text-sm text-fg placeholder-muted outline-none focus:border-accent"
+                        aria-label="Danh sách lựa chọn"
+                        className="w-full resize-none rounded-lg border border-border bg-background p-2.5 font-mono text-sm text-fg placeholder:text-fg/45 outline-none focus:border-accent"
                       />
                       {parsedBulk.length > 0 && (
                         <div className="flex items-center gap-2">
-                          <span className="flex-1 font-mono text-xs text-muted">
-                            {parsedBulk.length} mục được nhận diện
+                          <span className="flex-1 font-mono text-xs text-fg/60">
+                            {parsedBulk.length} mục{parsedBulk.length > MAX_ITEMS && `, lấy ${MAX_ITEMS} mục đầu`}
                           </span>
                           <button
                             onClick={addBulk}
-                            className="rounded-lg border border-accent/40 bg-accent/10 px-3 py-1 text-xs text-accent-soft transition-colors hover:bg-accent/20"
+                            className="rounded-lg border border-accent/40 bg-accent/10 min-h-[36px] px-3 py-1 text-xs text-accent-soft transition-colors hover:bg-accent/20"
                           >
                             + Thêm vào
                           </button>
                           <button
                             onClick={replaceBulk}
                             disabled={parsedBulk.length < 2}
-                            className="rounded-lg bg-accent px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-accent/80 disabled:opacity-40"
+                            className="rounded-lg bg-accent min-h-[36px] px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-accent/80 disabled:opacity-40"
                           >
                             Thay thế tất cả
                           </button>
@@ -632,7 +683,7 @@ export default function LuckyWheelPage() {
                   )}
 
                   {items.length >= MAX_ITEMS && (
-                    <p className="mt-1.5 text-xs text-amber-400">Đã đạt giới hạn {MAX_ITEMS} lựa chọn</p>
+                    <p className="mt-1.5 text-xs text-amber-400 [[data-theme=light]_&]:text-amber-700">Đã đạt giới hạn {MAX_ITEMS} lựa chọn</p>
                   )}
                 </div>
               )}
@@ -642,30 +693,30 @@ export default function LuckyWheelPage() {
             {history.length > 0 && (
               <div className="rounded-xl border border-border bg-surface p-4">
                 <div className="mb-3 flex items-center justify-between">
-                  <p className="font-mono text-xs uppercase tracking-widest text-muted">Lịch sử quay</p>
-                  <button onClick={() => setHistory([])} className="text-xs text-muted transition-colors hover:text-fg">
-                    Xoá
+                  <p className="font-mono text-xs uppercase tracking-widest text-fg/60">Lịch sử quay</p>
+                  <button onClick={() => setHistory([])} className="-my-2 min-h-[36px] px-2 text-xs text-fg/60 transition-colors hover:text-fg">
+                    Xoá hết
                   </button>
                 </div>
                 <div className="max-h-60 space-y-1 overflow-y-auto">
                   {history.map((h, i) => (
                     <div
                       key={i}
-                      className={`group flex items-center gap-2 rounded-lg px-2 py-1 text-sm transition-colors hover:bg-background/40 ${
-                        i === 0 ? 'bg-accent/10 text-white' : 'text-muted'
+                      className={`flex items-center gap-2 rounded-lg px-2 py-1 text-sm transition-colors hover:bg-background/40 ${
+                        i === 0 ? 'bg-accent/10 text-fg' : 'text-fg/70'
                       }`}
                     >
-                      <span className={`w-6 shrink-0 font-mono text-xs ${i === 0 ? 'text-accent-soft' : 'text-muted'}`}>
+                      <span className={`w-6 shrink-0 font-mono text-xs ${i === 0 ? 'text-accent-soft' : 'text-fg/60'}`}>
                         #{i + 1}
                       </span>
                       <span className="flex-1 truncate">{h}</span>
                       {i === 0 && (
-                        <span className="shrink-0 text-xs text-accent-soft">latest</span>
+                        <span className="shrink-0 text-xs text-accent-soft">mới nhất</span>
                       )}
                       <button
                         onClick={() => deleteHistory(i)}
-                        className="shrink-0 text-xs text-muted opacity-0 transition-all group-hover:opacity-100 hover:text-red-400"
-                        title="Xoá record này"
+                        className="h-8 w-8 shrink-0 text-xs text-fg/60 transition-colors hover:text-red-400"
+                        aria-label={`Xoá lượt ${i + 1}`}
                       >
                         ✕
                       </button>
@@ -677,12 +728,12 @@ export default function LuckyWheelPage() {
 
             {/* Tips */}
             <div className="rounded-xl border border-border/50 bg-surface/60 p-4">
-              <p className="mb-2 font-mono text-xs uppercase tracking-widest text-muted">Mẹo sử dụng</p>
-              <ul className="space-y-1.5 text-xs text-muted">
-                <li className="flex gap-2"><span className="text-accent-soft">→</span> Không giới hạn số lựa chọn — dán cả danh sách lớp, team, tên thoải mái</li>
-                <li className="flex gap-2"><span className="text-accent-soft">→</span> Chế độ <span className="text-fg font-medium">Dán danh sách</span>: mỗi dòng 1 mục hoặc phân tách bằng dấu phẩy</li>
-                <li className="flex gap-2"><span className="text-accent-soft">→</span> Mức <span className="text-accent-soft font-medium">Cực căng 🌀</span> quay ~30 vòng, giảm tốc siêu chậm — đảm bảo hồi hộp tột độ</li>
-                <li className="flex gap-2"><span className="text-accent-soft">→</span> Bật loa để nghe tick-tick và nhạc fanfare khi kết quả hiện ra</li>
+              <p className="mb-2 font-mono text-xs uppercase tracking-widest text-fg/60">Mẹo sử dụng</p>
+              <ul className="space-y-1.5 text-xs text-fg/60">
+                <li className="flex gap-2"><span className="text-accent-soft">→</span><span>Tối đa {MAX_ITEMS} lựa chọn — dán cả danh sách lớp, team; lần sau mở lại vẫn còn</span></li>
+                <li className="flex gap-2"><span className="text-accent-soft">→</span><span>Chế độ <span className="text-fg font-medium">Dán danh sách</span>: mỗi dòng 1 mục hoặc phân tách bằng dấu phẩy</span></li>
+                <li className="flex gap-2"><span className="text-accent-soft">→</span><span>Mức <span className="text-accent-soft font-medium">Cực căng 🌀</span> quay ~30 vòng, giảm tốc siêu chậm — đảm bảo hồi hộp tột độ</span></li>
+                <li className="flex gap-2"><span className="text-accent-soft">→</span><span>Bật loa để nghe tick-tick và nhạc fanfare khi kết quả hiện ra</span></li>
               </ul>
             </div>
           </div>

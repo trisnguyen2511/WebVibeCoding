@@ -673,6 +673,7 @@ function JoinScreen({ onJoined }: { onJoined: (session: Session) => void }) {
             onKeyDown={(e) => { if (e.key === 'Enter') checkPin() }}
             inputMode="numeric"
             placeholder="• • • • • •"
+            aria-label="Mã PIN"
             className="w-full rounded-2xl border border-overlay/[0.08] bg-overlay/[0.04] px-4 py-4 text-center font-mono text-2xl tracking-[0.5em] text-fg outline-none transition-all placeholder-fg/20 focus:border-accent/60 focus:bg-overlay/[0.06] focus:ring-2 focus:ring-accent/20"
           />
 
@@ -691,7 +692,7 @@ function JoinScreen({ onJoined }: { onJoined: (session: Session) => void }) {
           </button>
 
           <p className="mt-5 text-center text-xs text-muted">
-            <Link href="/tools/private-chat/admin" className="transition-colors hover:text-accent-soft">
+            <Link href="/tools/private-chat/admin" className="inline-flex min-h-[36px] items-center transition-colors hover:text-accent-soft">
               Quản lý phòng (admin)
             </Link>
           </p>
@@ -2287,6 +2288,7 @@ function ChatScreen({
               onChange={(e) => setOversizePassword(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') confirmOversizePassword() }}
               placeholder="Mật khẩu admin"
+              aria-label="Mật khẩu admin"
               autoFocus
               className="mt-3 w-full rounded-xl border border-overlay/[0.08] bg-overlay/[0.03] px-4 py-2.5 text-base text-fg outline-none placeholder-fg/40 focus:border-accent/60 sm:text-sm"
             />

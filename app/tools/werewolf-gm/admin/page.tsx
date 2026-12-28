@@ -57,6 +57,7 @@ function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
           if (e.key === 'Enter') login()
         }}
         placeholder="Mật khẩu admin..."
+        aria-label="Mật khẩu admin"
         className="w-full rounded-xl border border-border bg-background px-3.5 py-2.5 text-sm text-fg outline-none focus:border-accent"
       />
       {error && <p className="text-xs text-red-400">{error}</p>}
@@ -254,7 +255,7 @@ export default function WerewolfAdminPage() {
   return (
     <ToolShell name="Werewolf GM — Admin" icon="🛠️" description="Quản lý nhóm người chơi mặc định">
       <div className="mb-4">
-        <Link href="/tools/werewolf-gm" onClick={(e) => { e.preventDefault(); goUp('/tools/werewolf-gm') }} className="text-xs text-muted underline underline-offset-2 hover:text-fg">
+        <Link href="/tools/werewolf-gm" onClick={(e) => { e.preventDefault(); goUp('/tools/werewolf-gm') }} className="-my-2 inline-flex min-h-[36px] items-center text-xs text-muted underline underline-offset-2 hover:text-fg">
           ← Quay lại Werewolf GM
         </Link>
       </div>

@@ -183,7 +183,7 @@ function UntangleChestHost() {
                     href={controllerUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="break-all text-center font-mono text-xs text-accent-soft underline underline-offset-2 hover:text-fg"
+                    className="-my-2 inline-flex min-h-[40px] items-center break-all text-center font-mono text-xs text-accent-soft underline underline-offset-2 hover:text-fg"
                   >
                     Mở link controller →
                   </a>
@@ -195,6 +195,7 @@ function UntangleChestHost() {
               <p className="font-mono text-xs uppercase tracking-widest text-muted">Độ khó — số vòng xoắn</p>
               <input
                 type="number"
+                aria-label="Số vòng xoắn"
                 min={MIN_WIND_COUNT}
                 max={MAX_WIND_COUNT}
                 value={windCountInput}

@@ -90,6 +90,7 @@ function LoginScreen({ onLoggedIn }: { onLoggedIn: () => void }) {
         onChange={(e) => setPassword(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') login() }}
         placeholder="Admin password"
+        aria-label="Admin password"
         className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-base text-fg outline-none placeholder-muted focus:border-accent sm:text-sm"
       />
       {error && <p className="text-center text-xs text-red-400">{error}</p>}

@@ -83,6 +83,7 @@ export function SetupPlayers({ players, onChange }: SetupPlayersProps) {
             if (e.key === 'Enter') addPlayer()
           }}
           placeholder="Tên người chơi..."
+          aria-label="Tên người chơi"
           className="min-w-0 flex-1 rounded-xl border border-border bg-surface px-3.5 py-2.5 text-sm text-fg outline-none transition-colors focus:border-accent"
         />
         <button
@@ -99,11 +100,11 @@ export function SetupPlayers({ players, onChange }: SetupPlayersProps) {
         <button
           type="button"
           onClick={toggleGroups}
-          className="text-muted underline underline-offset-2 hover:text-fg"
+          className="min-h-[36px] text-muted underline underline-offset-2 hover:text-fg"
         >
           {showGroups ? '✕ Đóng danh sách nhóm' : '📋 Chọn nhóm có sẵn'}
         </button>
-        <Link href="/tools/werewolf-gm/admin" className="text-muted underline underline-offset-2 hover:text-fg">
+        <Link href="/tools/werewolf-gm/admin" className="inline-flex min-h-[36px] items-center text-muted underline underline-offset-2 hover:text-fg">
           ⚙️ Quản lý nhóm
         </Link>
       </div>

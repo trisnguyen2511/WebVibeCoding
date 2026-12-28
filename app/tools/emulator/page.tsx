@@ -956,6 +956,7 @@ function EmulatorHost() {
                       onChange={(e) => setRomUrlInput(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && !urlLoading && void handleRomUrlImport()}
                       placeholder="https://example.com/game.zip"
+                      aria-label="Link file game"
                       className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs text-fg outline-none placeholder:text-muted focus:border-accent/40"
                     />
                     <button
@@ -1211,6 +1212,7 @@ function EmulatorHost() {
                             void handleRomUrlImport(() => setShowRomSwap(false))
                         }}
                         placeholder="https://example.com/game.nes"
+                        aria-label="Link file game"
                         className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs text-fg outline-none placeholder:text-muted focus:border-accent/40"
                       />
                       <button
@@ -1375,7 +1377,7 @@ function EmulatorHost() {
                     href={controllerUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="break-all text-center font-mono text-xs text-accent-soft underline underline-offset-2 transition-colors hover:text-fg"
+                    className="-my-2 inline-flex min-h-[40px] items-center break-all text-center font-mono text-xs text-accent-soft underline underline-offset-2 transition-colors hover:text-fg"
                   >
                     Mở controller →
                   </a>
@@ -1397,6 +1399,7 @@ function EmulatorHost() {
                       window.open(`${window.location.origin}/tools/game-controller?room=${manualRoomCode}`, '_blank')
                   }}
                   placeholder="Mã phòng"
+                  aria-label="Mã phòng"
                   className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-center font-mono text-sm tracking-widest text-fg outline-none placeholder:text-muted focus:border-accent"
                 />
                 <button
