@@ -16,6 +16,7 @@ interface BackupGroup {
 export const BACKUP_GROUPS: BackupGroup[] = [
   { label: 'Tool đã ghim', keys: { 'wv-pinned-tools': 'list', 'wv-tool-history': 'list' } },
   { label: 'Lịch Âm', keys: { 'wv-lunar-reminders': 'list' } },
+  { label: 'Ghi Điểm', keys: { 'wv-score-board': 'object' } },
   { label: 'Chia Tiền', keys: { 'wv-split-bill': 'object' } },
   { label: 'Mã QR', keys: { 'wv-qr-account': 'object' } },
   { label: 'Timeline', keys: { 'timeline:projects': 'projects', 'timeline:tasks': 'tasks' } },

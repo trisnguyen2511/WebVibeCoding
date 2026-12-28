@@ -29,4 +29,11 @@ export const boardGames: BoardGame[] = [
     description: 'Game meme cho hội bạn 5–12 người — chọn meme, bình chọn ẩn danh, 10 vòng hỗn hợp; điện thoại là tay cầm, TV là màn hình chung',
     href: '/tools/meme-party',
   },
+  {
+    name: 'Ghi Điểm',
+    slug: 'score-board',
+    icon: '🏆',
+    description: 'Bảng điểm cho Tiến Lên, Phỏm, UNO… xếp hạng từng ván và quy ra tiền ai trả ai',
+    href: '/tools/score-board',
+  },
 ]

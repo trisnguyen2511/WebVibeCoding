@@ -30,6 +30,15 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.45.0',
+    date: '2026-12-28',
+    title: 'Ghi điểm chơi bài',
+    changes: [
+      n('Board Games có Ghi Điểm: nhập điểm từng ván, xếp hạng, quy ra tiền ai trả ai'),
+      n('Chế độ tổng mỗi ván bằng 0: nhập điểm mọi người trừ một, người còn lại tự tính'),
+    ],
+  },
+  {
     version: '1.44.1',
     date: '2026-12-28',
     title: 'Chữ dễ đọc hơn',
