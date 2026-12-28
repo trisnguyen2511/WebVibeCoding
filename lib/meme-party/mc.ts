@@ -60,3 +60,23 @@ export const FUNNY_NAMES = [
 ]
 
 export const AVATARS = ['🐸', '🐹', '🐱', '🐶', '🐵', '🦆', '🐷', '🐔', '🦖', '👻', '🤡', '👽', '🥸', '🍌', '🥑', '💩']
+
+/** What the MC says about how a round went: `votes` is every card's score, `duel` when two players rated each other. */
+export function verdict(votes: number[], duel: boolean, seed: number): string {
+  const [first = 0, second = 0] = [...votes].sort((a, b) => b - a)
+  const total = votes.reduce((sum, v) => sum + v, 0)
+  const pick = (lines: string[]) => lines[Math.abs(Math.trunc(seed)) % lines.length]
+  if (total === 0) return 'Cả bàn thống nhất: không lá nào cứu nổi.'
+  if (first === second) {
+    return pick(votes.filter((v) => v === first).length > 2
+      ? ['Hoà cả đám. Dân chủ tới vậy là cùng.', 'Đông vui ghê, ai cũng thắng thì ai thua?']
+      : ['Hoà! Hai bên bắt tay, không ai phục ai.', 'Bằng phiếu. Tình bạn vẫn còn, tạm thời.'])
+  }
+  if (duel) {
+    return first - second === 1 ? 'Hơn nhau đúng một nụ cười.' : mcLine('result', seed)
+  }
+  // Nobody can vote for themselves, so one stray vote (the winner's own) is still a clean sweep.
+  if (total >= 3 && total - first <= 1) return pick(['Thắng áp đảo! Mấy lá còn lại coi như chưa từng giơ.', 'Cả bàn đồng lòng. Hiếm lắm nha.', 'Quét sạch phiếu! Người khác về nhà tập meme lại.'])
+  if (first - second === 1) return pick(['Hơn đúng một phiếu. Ai vừa vote nhầm thì nín luôn đi.', 'Suýt nữa là lật kèo. Một phiếu thôi đó.', 'Sát nút! Có người đang tiếc đứt ruột.'])
+  return mcLine('result', seed)
+}

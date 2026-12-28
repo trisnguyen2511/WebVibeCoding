@@ -30,6 +30,15 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.57.1',
+    date: '2026-12-29',
+    title: 'Meme Khó Đỡ: MC lắm lời hơn',
+    changes: [
+      i('MC bình luận đúng diễn biến: thắng áp đảo, hơn đúng một phiếu, hay hoà cả đám'),
+      i('Ảnh trên TV và điện thoại hiện ngay khi đếm xong 3-2-1'),
+    ],
+  },
+  {
     version: '1.57.0',
     date: '2026-12-29',
     title: 'Meme Khó Đỡ: làm lại từ đầu',

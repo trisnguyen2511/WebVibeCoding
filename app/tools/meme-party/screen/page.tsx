@@ -4,9 +4,9 @@ import { useEffect, useRef, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { contentLabel, JoinQr } from '@/components/meme-party/lobby'
 import { Awards, DRUM_MS, headline, onlyDuels, Podium, voteText } from '@/components/meme-party/play-phases'
-import { Btn, CardBack, Confetti, Countdown, COUNTDOWN_MS, cx, FlyingReactions, MemeCard, People, Scores, SituationBox, useElapsed } from '@/components/meme-party/ui'
+import { Btn, CardBack, Confetti, Countdown, COUNTDOWN_MS, cx, FlyingReactions, MemeCard, People, Scores, SituationBox, useElapsed, usePreload } from '@/components/meme-party/ui'
 import { useRoom } from '@/components/meme-party/use-room'
-import { mcLine } from '@/lib/meme-party/mc'
+import { mcLine, verdict } from '@/lib/meme-party/mc'
 import { hush, sounds, speak, unlockSound } from '@/lib/meme-party/sound'
 import { MAX_PLAYERS, type EntryView, type RoomView } from '@/lib/meme-party/types'
 import { useWakeLock } from '@/lib/use-wake-lock'
@@ -68,6 +68,7 @@ function Result({ view, start }: { view: RoomView; start: number }) {
     <div className="flex min-h-full flex-col gap-[2vh] md:h-full">
       {winners.length > 0 && <Confetti n={44} />}
       <Title sub={r.situation?.text}>{winners.length === 1 ? '👑 ' : ''}{headline(r.entries)}</Title>
+      <p className="-mt-[1vh] text-center text-[clamp(1rem,2.6vh,1.8rem)] italic text-fg/80">{verdict(r.entries.map((e) => e.votes), r.duel, r.index)}</p>
       <div className="grid min-h-0 flex-1 gap-[2vw] md:grid-cols-[1.15fr_1fr]">
         <div className={cx('grid min-h-[20rem] gap-4 md:min-h-0', winners.length > 1 && 'grid-cols-2')}>
           {(winners.length ? winners : r.entries.slice(0, 1)).map((w) => (
@@ -91,6 +92,7 @@ const spotsFor = (n: number) => (n > 4 ? n : 0)
 
 function Stage({ view, start }: { view: RoomView; start: number }) {
   const r = view.round
+  usePreload(r?.entries ?? [])
   const spots = view.phase === 'SHOW' ? spotsFor(r?.entries.length ?? 0) : 0
   const elapsed = useElapsed(start, view.phase === 'SHOW' ? (spots ? SPOT_AFTER + spots * SPOT_MS : COUNTDOWN_MS) : 0)
   const spot = elapsed >= SPOT_AFTER ? r?.entries[Math.floor((elapsed - SPOT_AFTER) / SPOT_MS)] : undefined

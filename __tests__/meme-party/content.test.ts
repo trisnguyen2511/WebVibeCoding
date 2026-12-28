@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, statSync } from 'fs'
 import { join } from 'path'
 import { CARDS } from '@/lib/meme-party/cards'
-import { mcLine } from '@/lib/meme-party/mc'
+import { mcLine, verdict } from '@/lib/meme-party/mc'
 import { PACKS, STORIES, storyChapters } from '@/lib/meme-party/situations'
 
 const DIR = join(process.cwd(), 'public/meme-party/cards')
@@ -45,5 +45,18 @@ describe('situations', () => {
   })
   it('always has something for the MC to say', () => {
     for (const seed of [0, 5, 99, -3]) expect(mcLine('show', seed)).toBeTruthy()
+  })
+})
+
+describe('MC verdict', () => {
+  const say = (votes: number[], duel = false) => verdict(votes, duel, 0)
+  test('fits what happened', () => {
+    expect(say([0, 0, 0])).toMatch(/không lá nào/)
+    expect(say([2, 2, 0])).toMatch(/^Hoà! Hai bên/)
+    expect(say([1, 1, 1])).toMatch(/Hoà cả đám/)
+    expect(say([3, 1, 0, 0])).toMatch(/áp đảo/)
+    expect(say([2, 1, 1])).toMatch(/một phiếu/)
+    expect(say([5, 4], true)).toMatch(/một nụ cười/)
+    expect(say([4, 2, 0, 0])).toBe(mcLine('result', 0))
   })
 })

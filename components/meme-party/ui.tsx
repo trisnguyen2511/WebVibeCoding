@@ -133,6 +133,14 @@ export function useElapsed(start: number, untilMs: number): number {
   return Math.max(0, now - start)
 }
 
+/** Fetches the table's pictures while the countdown runs, so nothing pops in late. */
+export function usePreload(entries: { card: string }[]) {
+  const cards = entries.map((e) => e.card).join()
+  useEffect(() => {
+    for (const id of cards ? cards.split(',') : []) new Image().src = cardImage(id)
+  }, [cards])
+}
+
 export const COUNTDOWN_MS = 3000
 export function Countdown({ elapsed }: { elapsed: number }) {
   const n = Math.max(1, 3 - Math.floor(elapsed / 1000))

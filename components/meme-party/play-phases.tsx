@@ -2,11 +2,11 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Portal } from '@/components/portal'
 import { cardById } from '@/lib/meme-party/cards'
-import { mcLine, NAG_LINES } from '@/lib/meme-party/mc'
+import { mcLine, NAG_LINES, verdict } from '@/lib/meme-party/mc'
 import { roundPicture } from '@/lib/meme-party/picture'
 import { MAX_STARS, type Command, type EntryView, type PlayedView, type RoomView } from '@/lib/meme-party/types'
 import { saveFile } from '@/lib/save-file'
-import { ActionBar, Btn, CardBack, CardViewer, Confetti, Countdown, COUNTDOWN_MS, cx, MemeCard, People, Scores, SituationBox, useElapsed } from './ui'
+import { ActionBar, Btn, CardBack, CardViewer, Confetti, Countdown, COUNTDOWN_MS, cx, MemeCard, People, Scores, SituationBox, useElapsed, usePreload } from './ui'
 import { REACTIONS } from './use-room'
 
 export interface PhaseProps {
@@ -111,7 +111,7 @@ export function Pick(p: PhaseProps) {
       {me.locked ? (
         <div className="space-y-4 text-center">
           <h2 className="font-display text-xl font-bold text-fg">🔒 Đã khoá! Úp máy lại nha</h2>
-          <div className="mx-auto w-48 -rotate-2"><MemeCard card={me.locked} /></div>
+          <div className="mx-auto w-44 -rotate-2"><MemeCard card={me.locked} /></div>
           <Btn tone="quiet" disabled={busy} onClick={() => void send({ type: 'UNLOCK', round: r.index })}>Khoan, cho đổi lá khác</Btn>
         </div>
       ) : (
@@ -144,6 +144,7 @@ export function Show(p: PhaseProps) {
   const r = view.round!
   const counting = elapsed < COUNTDOWN_MS && !!me.locked
   const wide = me.locked ? (cardById(me.locked)?.ar ?? 1) > 1.25 : false
+  usePreload(r.entries)
   useEffect(() => { if (!counting) navigator.vibrate?.([80, 60, 160]) }, [counting])
 
   if (!me.locked || table) {
@@ -271,7 +272,7 @@ export const DRUM_MS = 2400
 export const headline = (entries: EntryView[]) => {
   const winners = entries.filter((e) => e.winner)
   if (!winners.length) return 'Không ai được phiếu nào. Tệ thiệt.'
-  if (winners.length > 1) return `${winners.map((w) => w.name).join(' và ')} đồng thắng!`
+  if (winners.length > 1) return `${winners.slice(0, -1).map((w) => w.name).join(', ')} và ${winners[winners.length - 1].name} đồng thắng!`
   return `${winners[0].name} thắng ván này!`
 }
 
@@ -315,7 +316,7 @@ export function ResultPhase({ view, phaseStart, busy, send }: PhaseProps) {
       {iWon && <Confetti />}
       <div className="text-center">
         <h2 className="font-display text-2xl font-bold text-fg">{iWon && winners.length === 1 ? '👑 Bạn thắng ván này!' : headline(r.entries)}</h2>
-        <Mc>{mcLine('result', r.index)}</Mc>
+        <Mc>{verdict(r.entries.map((e) => e.votes), r.duel, r.index)}</Mc>
       </div>
       <div className={cx('mx-auto grid gap-4', winners.length > 1 ? 'grid-cols-2' : 'max-w-[17rem]')}>
         {winners.map((w) => <div key={w.playerId} className="mk-drop"><MemeCard card={w.card} size={winners.length > 1 ? 'sm' : 'md'} /><Voters e={w} duel={r.duel} /></div>)}
