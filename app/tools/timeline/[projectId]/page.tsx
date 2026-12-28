@@ -142,6 +142,7 @@ export default function ProjectPage({ params }: PageProps) {
   function handleDeleteTask(id: string) {
     if (!confirm('Delete this task?')) return
     deleteTask(id); reload()
+    setShowTaskForm(false); setEditTask(null)
   }
 
   function handleUpdateTask(task: Task)                         { saveTask(task); reload() }
@@ -451,6 +452,7 @@ export default function ProjectPage({ params }: PageProps) {
           taskCount={tasks.length}
           defaultSprintId={selectedSprintId}
           onSave={handleSaveTask}
+          onDelete={handleDeleteTask}
           onClose={() => { setShowTaskForm(false); setEditTask(null) }}
         />
       )}

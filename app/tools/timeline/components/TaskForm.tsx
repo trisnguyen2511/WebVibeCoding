@@ -19,10 +19,12 @@ interface Props {
   /** Sprint a new task starts in: the one on screen, or the task would vanish from view once saved. */
   defaultSprintId?: string
   onSave: (t: Task) => void
+  /** The list's own delete needs a mouse (hover or right-click), so phones delete from here. */
+  onDelete: (id: string) => void
   onClose: () => void
 }
 
-export function TaskForm({ task, projectId, sprints, taskCount, defaultSprintId = '', onSave, onClose }: Props) {
+export function TaskForm({ task, projectId, sprints, taskCount, defaultSprintId = '', onSave, onDelete, onClose }: Props) {
   useEffect(() => {
     function onKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
@@ -187,6 +189,9 @@ export function TaskForm({ task, projectId, sprints, taskCount, defaultSprintId 
           </div>
 
           <div className="flex gap-3 pt-2">
+            {task && (
+              <button type="button" onClick={() => onDelete(task.id)} className="rounded-lg border border-border px-4 py-2.5 text-sm text-red-400 [[data-theme=light]_&]:text-red-700 hover:border-red-500/40 transition-colors">Delete</button>
+            )}
             <button type="button" onClick={onClose} className="flex-1 rounded-lg border border-border py-2.5 text-sm text-muted hover:text-fg transition-colors">Cancel</button>
             <button type="submit" className="flex-1 rounded-lg bg-accent py-2.5 text-sm font-medium text-white hover:bg-accent/90 transition-colors">
               {task ? 'Save Changes' : 'Add Task'}

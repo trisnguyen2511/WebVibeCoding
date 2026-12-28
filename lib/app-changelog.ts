@@ -30,6 +30,12 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.33.1',
+    date: '2026-12-28',
+    title: 'Timeline: xoá task trên điện thoại',
+    changes: [f('Timeline: thêm nút xoá trong form sửa task, trước đây chỉ xoá được bằng chuột')],
+  },
+  {
     version: '1.33.0',
     date: '2026-12-28',
     title: 'Sao lưu & khôi phục',
