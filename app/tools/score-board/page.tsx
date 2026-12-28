@@ -10,7 +10,7 @@ import { AddPlayersSheet, AmountSheet, BoardsSheet, HistorySheet, PlayerSheet } 
 import { TurnTimer } from '@/components/score-board/turn-timer'
 import { FIELD, FOCUS, PRIMARY, Panel, SECONDARY } from '@/components/tool-ui'
 import { ToolShell } from '@/components/tool-shell'
-import { MAX_PLAYERS, MIN_PLAYERS, SCORES_KEY, addEntry, addPlayers, emptyStore, nextStep, press, removePlayer, roundNumbers, sanitizeStore, sumOf, totalOf, winners, type ScoreBoard, type ScoreStore } from '@/lib/score-board'
+import { MAX_PLAYERS, MIN_PLAYERS, SCORES_KEY, addEntry, addPlayers, emptyStore, newGame, nextStep, press, removePlayer, roundNumbers, sanitizeStore, sumOf, totalOf, winners, type ScoreBoard, type ScoreStore } from '@/lib/score-board'
 import { useWakeLock } from '@/lib/use-wake-lock'
 
 type Tab = 'counter' | 'rounds' | 'dice' | 'timer' | 'settings'
@@ -124,7 +124,7 @@ export default function ScoreBoardPage() {
         {won.length > 0 && (
           <div className="mx-1.5 mb-1.5 flex shrink-0 items-center gap-2 rounded-xl border border-accent/50 bg-accent/15 py-1 pl-4 pr-1 text-fg">
             <p role="status" className="min-w-0 flex-1 truncate text-base font-semibold">🏆 {won.map((p) => p.name).join(', ')} thắng!</p>
-            <button type="button" onClick={() => { if (window.confirm('Xóa hết điểm và chơi lại từ đầu với những người này?')) update((b) => ({ ...b, rounds: [] })) }} className={`min-h-[40px] shrink-0 rounded-lg px-3 text-sm font-medium hover:bg-overlay/[0.08] ${FOCUS}`}>Chơi lại</button>
+            <button type="button" onClick={() => { if (window.confirm(`Ghi cho ${won.map((p) => p.name).join(', ')} một trận thắng, rồi về 0 điểm để chơi trận mới?`)) update(newGame) }} className={`min-h-[40px] shrink-0 rounded-lg px-3 text-sm font-medium hover:bg-overlay/[0.08] ${FOCUS}`}>Trận mới</button>
           </div>
         )}
 

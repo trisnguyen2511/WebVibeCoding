@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.51.0',
+    date: '2026-12-28',
+    title: 'Ghi Điểm: thống kê và trận thắng',
+    changes: [
+      n('Thống kê từng người: số ván về nhất, điểm cao nhất và thấp nhất'),
+      n('Đạt mốc điểm thì bấm Trận mới, app nhớ mỗi người đã thắng mấy trận'),
+      n('Hẹn giờ: nhập số giây tùy ý, tự chuyển lượt, kêu ở 3 giây cuối'),
+      n('Tung đồng xu ở mục Xúc xắc'),
+    ],
+  },
+  {
     version: '1.50.0',
     date: '2026-12-28',
     title: 'Ghi Điểm: biểu đồ và ảnh kết quả',

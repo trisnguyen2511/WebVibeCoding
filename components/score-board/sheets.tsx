@@ -100,7 +100,7 @@ export function BoardsSheet({ store, onChange, onClose }: { store: ScoreStore; o
   const add = (withPlayers: boolean) => {
     let n = store.boards.length + 1
     while (store.boards.some((b) => b.name === `Bàn ${n}`)) n++
-    const fresh: ScoreBoard = withPlayers ? { ...current, id: newId(), name: `Bàn ${n}`, rounds: [] } : emptyBoard(`Bàn ${n}`)
+    const fresh: ScoreBoard = withPlayers ? { ...current, id: newId(), name: `Bàn ${n}`, rounds: [], players: current.players.map((p) => ({ ...p, wins: undefined })) } : emptyBoard(`Bàn ${n}`)
     onChange({ ...store, boards: [...store.boards, fresh], current: fresh.id })
     onClose()
   }

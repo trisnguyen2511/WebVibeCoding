@@ -16,8 +16,24 @@ function Die({ value }: { value: number }) {
   )
 }
 
+/** Heads or tails: one fair flip, drawn as a coin with its side written on it. */
+function Coin() {
+  const [side, setSide] = useState<'Sấp' | 'Ngửa' | null>(null)
+  const [flips, setFlips] = useState(0)
+  return (
+    <>
+    <button type="button" onClick={() => { setSide(pick(2) ? 'Sấp' : 'Ngửa'); setFlips((n) => n + 1); navigator.vibrate?.(30) }} className={`flex w-full flex-1 flex-col items-center justify-center gap-6 rounded-2xl border border-border bg-surface px-4 py-8 ${FOCUS}`}>
+      <span key={flips} className={`flex h-36 w-36 items-center justify-center rounded-full border-4 text-2xl font-semibold motion-safe:animate-fade-in ${side === 'Sấp' ? 'border-accent bg-accent text-white' : 'border-accent bg-white text-black'}`}>{side ?? '?'}</span>
+      <span className="text-sm text-fg/70">{side ? `Tung lại, đã tung ${flips} lần` : 'Bấm để tung'}</span>
+    </button>
+    <p role="status" className="sr-only">{side && `Lần ${flips}: ${side}`}</p>
+    </>
+  )
+}
+
 export function Dice({ players }: { players: ScorePlayer[] }) {
   const [count, setCount] = useState(2)
+  const [coin, setCoin] = useState(false)
   const [faces, setFaces] = useState([1, 1])
   const [rolling, setRolling] = useState(false)
   const [past, setPast] = useState<number[][]>([])
@@ -42,15 +58,18 @@ export function Dice({ players }: { players: ScorePlayer[] }) {
   const total = faces.reduce((a, b) => a + b, 0)
   return (
     <div className="flex min-h-full flex-col items-center gap-5">
-      <div role="group" aria-label="Số xúc xắc" className="flex flex-wrap justify-center gap-1.5">
-        {[1, 2, 3, 4, 5, 6].map((n) => <Chip key={n} on={count === n} onClick={() => { if (!rolling) { setCount(n); setFaces(Array(n).fill(1)); setPast([]) } }}>{n}</Chip>)}
+      <div role="group" aria-label="Số xúc xắc hoặc đồng xu" className="flex flex-wrap justify-center gap-1.5">
+        {[1, 2, 3, 4, 5, 6].map((n) => <Chip key={n} on={!coin && count === n} onClick={() => { if (!rolling) { setCoin(false); setCount(n); setFaces(Array(n).fill(1)); setPast([]) } }}>{n}</Chip>)}
+        <Chip on={coin} onClick={() => { if (!rolling) setCoin(true) }}>Đồng xu</Chip>
       </div>
+      {coin ? <Coin /> : (<>
       <button type="button" onClick={throwDice} className={`flex w-full flex-1 flex-col items-center justify-center gap-6 rounded-2xl border border-border bg-surface px-4 py-8 ${FOCUS}`}>
         <span className={`flex max-w-xs flex-wrap justify-center gap-4 ${rolling ? 'motion-safe:animate-pulse' : ''}`}>{faces.map((f, i) => <Die key={i} value={f} />)}</span>
         <span className="text-sm text-fg/70">{past.length ? 'Gieo lại' : 'Bấm để gieo'}</span>
       </button>
       <p role="status" className="min-h-[2.25rem] text-center font-mono text-3xl font-semibold text-fg">{!rolling && past.length > 0 && (count > 1 ? `${faces.join(' + ')} = ${total}` : total)}</p>
       {past.length > 1 && <p className="text-center text-xs text-fg/60">Trước đó: <span className="font-mono">{past.slice(1).map((r) => r.reduce((a, b) => a + b, 0)).join(', ')}</span></p>}
+      </>)}
       {players.length > 1 && (
         <div className="flex flex-wrap items-center justify-center gap-3">
           <button type="button" onClick={() => setFirst(players[pick(players.length)].name)} className={SECONDARY}>Bốc thăm người đi trước</button>

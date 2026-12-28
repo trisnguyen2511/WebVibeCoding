@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { ScoreChart } from '@/components/score-board/chart'
 import { FOCUS, PRIMARY, Panel, SECONDARY } from '@/components/tool-ui'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
-import { boardText, payments, plain, roundNumbers, signed, standings, type ScoreBoard } from '@/lib/score-board'
+import { boardText, payments, plain, playerStats, roundNumbers, signed, standings, type ScoreBoard } from '@/lib/score-board'
 import { saveFile } from '@/lib/save-file'
 import { scoreImage } from '@/lib/score-image'
 import { formatMoney } from '@/lib/split-bill'
@@ -38,7 +38,7 @@ export function Rounds({ board, onWrite, onHistory }: { board: ScoreBoard; onWri
           {rows.map((r) => (
             <li key={r.player.id} className="flex items-center gap-3 py-2.5">
               <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-mono text-sm ${r.rank === 1 && started ? 'bg-accent font-semibold text-white' : 'border border-border text-fg/70'}`}>{started ? r.rank : '·'}</span>
-              <span className="min-w-0 flex-1 truncate text-base font-medium text-fg">{r.player.name}</span>
+              <span className="min-w-0 flex-1 truncate text-base font-medium text-fg">{r.player.name}{!!r.player.wins && <span className="ml-2 whitespace-nowrap font-mono text-xs font-normal text-fg/70">🏆 {r.player.wins} trận</span>}</span>
               {r.last !== null && <span className={`font-mono text-xs ${tone(board.lowWins ? -r.last : r.last)}`}>{signed(r.last)}</span>}
               <span className="min-w-[3.5rem] text-right font-mono text-2xl font-semibold tabular-nums text-fg">{plain(r.total)}</span>
             </li>
@@ -65,6 +65,31 @@ export function Rounds({ board, onWrite, onHistory }: { board: ScoreBoard; onWri
       )}
 
       <ScoreChart key={board.id} board={board} />
+
+      {rounds.length > 2 && (
+        <Panel title="Thống kê">
+          <table className="w-full border-collapse text-sm">
+            <thead>
+              <tr className="text-xs text-fg/70">
+                <th scope="col" className="py-1.5 pr-2 text-left font-normal">Người chơi</th>
+                <th scope="col" className="px-2 py-1.5 text-right font-normal">Nhất ván</th>
+                <th scope="col" className="px-2 py-1.5 text-right font-normal">Cao nhất</th>
+                <th scope="col" className="py-1.5 pl-2 text-right font-normal">Thấp nhất</th>
+              </tr>
+            </thead>
+            <tbody>
+              {playerStats(board).map((s) => (
+                <tr key={s.player.id} className="border-t border-border">
+                  <th scope="row" className="max-w-0 truncate py-2.5 pr-2 text-left font-medium text-fg" style={{ width: '34%' }}>{s.player.name}</th>
+                  <td className="px-2 text-right font-mono tabular-nums text-fg">{s.firsts}</td>
+                  <td className="px-2 text-right font-mono tabular-nums text-fg">{signed(s.best)}</td>
+                  <td className="pl-2 text-right font-mono tabular-nums text-fg">{signed(s.worst)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Panel>
+      )}
 
       {started && (
         <Panel title="Từng ván" aside={rounds.length > 0 && <span className="text-xs text-fg/60">Bấm để sửa</span>}>

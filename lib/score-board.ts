@@ -1,7 +1,7 @@
 import { settle, type Transfer } from './split-bill'
 
 /** Points of a table game. Every change is an entry, so totals are worked out, never stored, and anything can be undone. */
-export interface ScorePlayer { id: string; name: string; /** Index in PLAYER_COLORS. */ color: number }
+export interface ScorePlayer { id: string; name: string; /** Index in PLAYER_COLORS. */ color: number; /** Whole games won at this table. */ wins?: number }
 export interface Round {
   id: string
   scores: Record<string, number>
@@ -189,6 +189,29 @@ export function winners(board: ScoreBoard): ScorePlayer[] {
   return rows.filter((r) => r.rank === 1).map((r) => r.player)
 }
 
+/** A new game at the same table: the points go, whoever won gets one more game to their name. */
+export function newGame(board: ScoreBoard): ScoreBoard {
+  const won = winners(board)
+  return { ...board, rounds: [], players: board.players.map((p) => (won.includes(p) ? { ...p, wins: (p.wins ?? 0) + 1 } : p)) }
+}
+
+export interface PlayerStats { player: ScorePlayer; /** Rounds with the best score of everyone. */ firsts: number; best: number; worst: number }
+
+/** Over written rounds only; presses on the counter aren't rounds. */
+export function playerStats(board: ScoreBoard): PlayerStats[] {
+  const rounds = board.rounds.filter((r) => !r.tap)
+  const sign = board.lowWins ? -1 : 1
+  return board.players.map((player) => {
+    const own = rounds.map((r) => r.scores[player.id] ?? 0)
+    const firsts = rounds.filter((r, i) => {
+      const all = board.players.map((p) => (r.scores[p.id] ?? 0) * sign)
+      const top = Math.max(...all)
+      return own[i] * sign === top && all.some((v) => v < top)
+    }).length
+    return { player, firsts, best: own.length ? Math.max(...own) : 0, worst: own.length ? Math.min(...own) : 0 }
+  })
+}
+
 export type Entry = { ok: true; scores: Record<string, number>; filled: string | null } | { ok: false; error: string }
 
 /** What was typed for a round → its scores. An empty field is 0, or the missing part when rounds add up to 0. */
@@ -239,7 +262,7 @@ export function sanitizeBoard(raw: unknown, fallbackName = 'Bàn 1'): ScoreBoard
   const blank = emptyBoard(fallbackName)
   if (!isObj(raw)) return blank
   const players = (Array.isArray(raw.players) ? raw.players : []).flatMap((p: unknown) =>
-    (isObj(p) && typeof p.id === 'string' && typeof p.name === 'string' && p.name.trim() ? [{ id: p.id, name: p.name.slice(0, NAME_MAX), color: whole(p.color, PLAYER_COLORS.length - 1) }] : [])).slice(0, MAX_PLAYERS)
+    (isObj(p) && typeof p.id === 'string' && typeof p.name === 'string' && p.name.trim() ? [{ id: p.id, name: p.name.slice(0, NAME_MAX), color: whole(p.color, PLAYER_COLORS.length - 1), ...(whole(p.wins, 9999) && { wins: whole(p.wins, 9999) }) }] : [])).slice(0, MAX_PLAYERS)
   // Boards saved before players had colours
   if (new Set(players.map((p) => p.color)).size === 1) players.forEach((p, i) => { p.color = i })
   const rounds = (Array.isArray(raw.rounds) ? raw.rounds : []).flatMap((r: unknown) => {

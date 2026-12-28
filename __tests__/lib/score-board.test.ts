@@ -1,4 +1,4 @@
-import { BURST_MS, MAX_PLAYERS, MAX_ROUNDS, PLAYER_COLORS, addEntry, addPlayers, collect, boardText, emptyBoard, movePlayer, nextStep, niceTicks, payments, placeName, progress, rankPoints, readEntry, press, removePlayer, roundNumbers, sanitizeBoard, sanitizeStore, scoresByRank, standings, sumOf, totalOf, winners, type ScoreBoard } from '@/lib/score-board'
+import { BURST_MS, MAX_PLAYERS, MAX_ROUNDS, PLAYER_COLORS, addEntry, addPlayers, collect, boardText, emptyBoard, movePlayer, newGame, nextStep, niceTicks, payments, placeName, playerStats, progress, rankPoints, readEntry, press, removePlayer, roundNumbers, sanitizeBoard, sanitizeStore, scoresByRank, standings, sumOf, totalOf, winners, type ScoreBoard } from '@/lib/score-board'
 
 const make = (rounds: number[][], over: Partial<ScoreBoard> = {}): ScoreBoard => {
   const players = ['An', 'Bình', 'Chi'].map((name, color) => ({ id: name, name, color }))
@@ -154,4 +154,15 @@ it('gives running totals and round axis values', () => {
     const t = niceTicks(a, z)
     expect(t[0] <= a && t[t.length - 1] >= z && t.includes(0) && t.length >= 3 && t.length <= 6).toBe(true)
   }
+})
+
+it('starts a new game and keeps who won, and counts rounds won', () => {
+  const b = { ...addEntry(addEntry(addEntry(make([]), { An: 10, Bình: 3 }, 1), { An: 4, Bình: 4 }, 2), { Chi: 50 }, 3, true), target: 50 }
+  expect(playerStats(b).map((s) => [s.player.name, s.firsts, s.best, s.worst])).toEqual([['An', 2, 10, 4], ['Bình', 1, 4, 3], ['Chi', 0, 0, 0]])
+  expect(playerStats({ ...b, lowWins: true }).map((s) => s.firsts)).toEqual([0, 0, 2])
+  const next = newGame(b)
+  expect(next.rounds).toEqual([])
+  expect(next.players.map((p) => p.wins ?? 0)).toEqual([0, 0, 1])
+  expect(sanitizeBoard(JSON.parse(JSON.stringify(next))).players.map((p) => p.wins ?? 0)).toEqual([0, 0, 1])
+  expect(newGame(newGame({ ...next, rounds: b.rounds })).players[2].wins).toBe(2)
 })

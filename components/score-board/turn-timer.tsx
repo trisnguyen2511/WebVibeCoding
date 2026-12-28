@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useState } from 'react'
-import { Chip, FOCUS, PRIMARY, SECONDARY } from '@/components/tool-ui'
+import { Chip, FIELD, FOCUS, PRIMARY, SECONDARY } from '@/components/tool-ui'
 import { playCheckpointChime, playWinFanfare } from '@/lib/games/sound'
 import type { ScorePlayer } from '@/lib/score-board'
 
@@ -14,6 +14,8 @@ export function TurnTimer({ players, onTick }: { players: ScorePlayer[]; onTick:
   const [paused, setPaused] = useState<number | null>(null)
   const [now, setNow] = useState(0)
   const [turn, setTurn] = useState(0)
+  const [auto, setAuto] = useState(false)
+  const [custom, setCustom] = useState('')
 
   useEffect(() => {
     if (endsAt === null) return
@@ -30,7 +32,13 @@ export function TurnTimer({ players, onTick }: { players: ScorePlayer[]; onTick:
     if (!over) return
     navigator.vibrate?.([300, 150, 300])
     playWinFanfare()
-  }, [over])
+    if (!auto || players.length < 2) return
+    const id = setTimeout(() => { setTurn((t) => (t + 1) % players.length); const start = Date.now(); setNow(start); setEndsAt(start + seconds * 1000) }, 2000)
+    return () => clearTimeout(id)
+  }, [over, auto, players.length, seconds])
+  // A tick for each of the last three seconds
+  const closing = endsAt !== null && !over && seconds > 5 && left <= 3000 ? Math.ceil(left / 1000) : 0
+  useEffect(() => { if (closing) { navigator.vibrate?.(40); playCheckpointChime(0) } }, [closing])
 
   function run(ms: number) {
     const start = Date.now()
@@ -42,7 +50,19 @@ export function TurnTimer({ players, onTick }: { players: ScorePlayer[]; onTick:
   return (
     <div className="flex min-h-full flex-col items-center gap-5">
       <div role="group" aria-label="Thời gian" className="flex flex-wrap justify-center gap-1.5">
-        {PRESETS.map(([s, text]) => <Chip key={s} on={seconds === s} onClick={() => { setSeconds(s); setEndsAt(null); setPaused(null) }}>{text}</Chip>)}
+        {PRESETS.map(([s, text]) => <Chip key={s} on={seconds === s} onClick={() => { setSeconds(s); setCustom(''); setEndsAt(null); setPaused(null) }}>{text}</Chip>)}
+        <input
+          value={custom}
+          onChange={(e) => {
+            const v = e.target.value.replace(/\D/g, '').slice(0, 4)
+            setCustom(v)
+            if (Number(v) > 0) { setSeconds(Math.min(3600, Number(v))); setEndsAt(null); setPaused(null) }
+          }}
+          inputMode="numeric"
+          aria-label="Số giây khác"
+          placeholder="Giây"
+          className={`!min-h-[40px] !w-20 !py-1 text-center font-mono ${FIELD}`}
+        />
       </div>
       <button
         type="button"
@@ -57,6 +77,7 @@ export function TurnTimer({ players, onTick }: { players: ScorePlayer[]; onTick:
       <div className="flex flex-wrap justify-center gap-2">
         {who && <button type="button" onClick={() => { setTurn((t) => (t + 1) % players.length); run(seconds * 1000) }} className={PRIMARY}>Tới lượt {players[(turn + 1) % players.length].name}</button>}
         <button type="button" disabled={idle} onClick={() => { setEndsAt(null); setPaused(null) }} className={SECONDARY}>Đặt lại</button>
+        {who && <Chip on={auto} onClick={() => setAuto(!auto)}>Tự chuyển lượt</Chip>}
       </div>
     </div>
   )
