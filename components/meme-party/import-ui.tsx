@@ -104,7 +104,7 @@ export function ImportWizard({ mode }: { mode: 'files' | 'images' }) {
           <Label text="File metadata (.csv hoặc .json, UTF-8)">
             <input type="file" accept=".csv,.json,text/csv,application/json" className={field} onChange={(e) => pickFile(e.target.files?.[0])} />
           </Label>
-          {filename && <p className="font-mono text-xs text-muted">{filename} · {format.toUpperCase()} · {text.length.toLocaleString()} ký tự</p>}
+          {filename && <p className="font-mono text-xs text-fg/60">{filename} · {format.toUpperCase()} · {text.length.toLocaleString()} ký tự</p>}
           <details className="rounded-xl border border-border bg-surface p-3">
             <summary className="cursor-pointer text-sm text-fg">Kèm ảnh tải lên (khớp theo cột <code>filename</code> hoặc <code>id</code> trùng tên file)</summary>
             <div className="mt-3"><ImageUploader onChange={onStaged} /></div>
@@ -215,12 +215,12 @@ export function ImportHistory() {
         <li key={j.id} className="rounded-xl border border-border bg-surface">
           <button className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-left" onClick={() => show(j.id)}>
             <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">{j.filename}</span>
-            <span className="rounded-full border border-border px-2 py-0.5 text-[10px] uppercase text-muted">{j.kind}</span>
-            <span className={cx('text-xs', j.status === 'completed' ? 'text-accent-soft' : j.status === 'failed' ? 'text-red-400' : 'text-muted')}>{STATUS_LABEL[j.status] ?? j.status}</span>
-            <span className="font-mono text-[11px] text-muted">{new Date(j.startedAt).toLocaleString('vi-VN')}</span>
+            <span className="rounded-full border border-border px-2 py-0.5 text-[10px] uppercase text-fg/60">{j.kind}</span>
+            <span className={cx('text-xs', j.status === 'completed' ? 'text-accent-soft' : j.status === 'failed' ? 'text-red-400' : 'text-fg/60')}>{STATUS_LABEL[j.status] ?? j.status}</span>
+            <span className="font-mono text-[11px] text-fg/60">{new Date(j.startedAt).toLocaleString('vi-VN')}</span>
           </button>
           {open === j.id && (
-            <div className="space-y-2 border-t border-border px-4 py-3 text-xs text-muted">
+            <div className="space-y-2 border-t border-border px-4 py-3 text-xs text-fg/60">
               <p>Tổng {j.total} · Tạo {j.created} · Cập nhật {j.updated} · Bỏ qua {j.skipped} · Lỗi {j.failed} · Chờ {j.pending} · Chính sách: {j.policy}</p>
               {detail?.id === j.id && detail.items.filter((i) => i.status === 'failed').slice(0, 20).map((i) => <p key={`${i.index}-${i.where}`} className="text-red-400">• {i.where}: {i.error}</p>)}
               {j.failed > 0 && (

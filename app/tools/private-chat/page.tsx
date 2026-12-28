@@ -663,7 +663,7 @@ function JoinScreen({ onJoined }: { onJoined: (session: Session) => void }) {
             </div>
             <div className="text-center">
               <h2 className="font-display text-xl font-bold text-fg">Private Chat</h2>
-              <p className="mt-1 text-sm text-muted">Nhập mã PIN để tham gia đoạn chat</p>
+              <p className="mt-1 text-sm text-fg/60">Nhập mã PIN để tham gia đoạn chat</p>
             </div>
           </div>
 
@@ -691,7 +691,7 @@ function JoinScreen({ onJoined }: { onJoined: (session: Session) => void }) {
             {loading ? 'Đang kiểm tra...' : 'Tiếp tục →'}
           </button>
 
-          <p className="mt-5 text-center text-xs text-muted">
+          <p className="mt-5 text-center text-xs text-fg/60">
             <Link href="/tools/private-chat/admin" className="inline-flex min-h-[36px] items-center transition-colors hover:text-accent-soft">
               Quản lý phòng (admin)
             </Link>

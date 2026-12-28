@@ -21,7 +21,7 @@ export default function GamesPage() {
                 <h2 className="font-display text-sm font-semibold text-fg group-hover:text-accent-soft">
                   {game.name}
                 </h2>
-                <p className="mt-1 text-xs text-muted">{game.description}</p>
+                <p className="mt-1 text-xs text-fg/60">{game.description}</p>
               </div>
             </div>
           </Link>

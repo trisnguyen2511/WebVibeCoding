@@ -34,6 +34,11 @@ html:where([data-theme='light']) .text-accent-soft:where(:not(.text-white, .text
   color: #7C3AED;
 }
 
+/* The same text on its own 20% tint is just under 4.5:1 in light theme, so the tint is halved there. */
+html:where([data-theme='light']) .bg-accent\/20:where(.text-accent-soft) {
+  background-color: rgb(124 58 237 / 0.1);
+}
+
 @layer base {
   * { @apply border-border; }
   body {

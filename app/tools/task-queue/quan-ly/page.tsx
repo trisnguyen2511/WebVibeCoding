@@ -114,7 +114,7 @@ export default function TaskQueueManagePage() {
       <ToolShell name="Quản lý cụm" icon="🔐" description="Xem & tìm tất cả cụm Task Queue trên DB">
         <div className="mx-auto max-w-sm py-6">
           <div className="bg-surface border border-border rounded-2xl p-5 space-y-3">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted">Nhập mã PIN quản lý</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-fg/60">Nhập mã PIN quản lý</p>
             <input
               value={pin}
               onChange={e => { setPin(e.target.value.replace(/\D/g, '').slice(0, 6)); setError('') }}
@@ -125,7 +125,7 @@ export default function TaskQueueManagePage() {
               placeholder="••••••"
               aria-label="Mã PIN"
               autoFocus
-              className="w-full bg-background border border-border rounded-xl px-3 py-3 text-center text-xl tracking-[0.5em] font-mono text-fg outline-none placeholder:text-muted focus:border-accent/50 transition-colors"
+              className="w-full bg-background border border-border rounded-xl px-3 py-3 text-center text-xl tracking-[0.5em] font-mono text-fg outline-none placeholder:text-fg/50 focus:border-accent/50 transition-colors"
             />
             <button
               onClick={submitPin}
@@ -135,7 +135,7 @@ export default function TaskQueueManagePage() {
             {error && <p className="text-xs text-red-400 text-center">{error}</p>}
             <button
               onClick={() => router.push('/tools/task-queue')}
-              className="min-h-[36px] w-full text-xs text-muted hover:text-fg transition-colors"
+              className="min-h-[36px] w-full text-xs text-fg/60 hover:text-fg transition-colors"
             >← Quay lại chọn cụm</button>
           </div>
         </div>
@@ -154,7 +154,7 @@ export default function TaskQueueManagePage() {
         <div className="flex items-center gap-2">
           <button
             onClick={() => router.push('/tools/task-queue')}
-            className="text-xs text-muted border border-border bg-surface rounded-lg px-2.5 py-1.5 hover:text-fg transition-colors flex-shrink-0"
+            className="text-xs text-fg/60 border border-border bg-surface rounded-lg px-2.5 py-1.5 hover:text-fg transition-colors flex-shrink-0"
           >← Chọn cụm</button>
           <div className="flex-1" />
           <button
@@ -164,7 +164,7 @@ export default function TaskQueueManagePage() {
           >{loading ? '…' : '↻ Tải lại'}</button>
           <button
             onClick={logout}
-            className="text-xs text-muted border border-border bg-surface rounded-lg px-2.5 py-1.5 hover:text-red-400 transition-colors flex-shrink-0"
+            className="text-xs text-fg/60 border border-border bg-surface rounded-lg px-2.5 py-1.5 hover:text-red-400 transition-colors flex-shrink-0"
           >Thoát</button>
         </div>
 
@@ -172,10 +172,10 @@ export default function TaskQueueManagePage() {
           value={query}
           onChange={e => setQuery(e.target.value)}
           placeholder="🔍 Tìm theo tên hoặc mã cụm…"
-          className="w-full bg-surface border border-border rounded-xl px-3 py-2.5 text-sm text-fg outline-none placeholder:text-muted focus:border-accent/50 transition-colors"
+          className="w-full bg-surface border border-border rounded-xl px-3 py-2.5 text-sm text-fg outline-none placeholder:text-fg/50 focus:border-accent/50 transition-colors"
         />
 
-        <div className="flex items-center justify-between text-[11px] text-muted">
+        <div className="flex items-center justify-between text-[11px] text-fg/60">
           <span>
             {debQuery ? `${total} cụm khớp “${debQuery}”` : `${total} cụm trên DB`} · mới nhất trước
           </span>
@@ -193,19 +193,19 @@ export default function TaskQueueManagePage() {
               <div className="w-9 h-9 rounded-lg bg-accent/15 flex items-center justify-center text-lg flex-shrink-0">🗂</div>
               <div className="flex-1 min-w-0">
                 <div className="text-sm font-medium text-fg truncate">{c.name}</div>
-                <div className="text-[11px] text-muted font-mono truncate">
+                <div className="text-[11px] text-fg/60 font-mono truncate">
                   {c.id} · {fmtRelative(c.syncedAt)}
                 </div>
               </div>
               <div className="flex-shrink-0 text-right font-mono text-[11px] leading-tight">
                 <div className="text-fg">{c.total} task</div>
-                <div className="text-muted">{c.pending}·{c.partial}·{c.done}</div>
+                <div className="text-fg/60">{c.pending}·{c.partial}·{c.done}</div>
               </div>
-              <span className="text-muted text-sm flex-shrink-0">→</span>
+              <span className="text-fg/60 text-sm flex-shrink-0">→</span>
             </button>
           ))}
           {!loading && clusters.length === 0 && (
-            <div className="text-center py-8 text-muted text-sm">
+            <div className="text-center py-8 text-fg/60 text-sm">
               {debQuery ? 'Không tìm thấy cụm phù hợp.' : 'Chưa có cụm nào trên DB.'}
             </div>
           )}
@@ -216,27 +216,27 @@ export default function TaskQueueManagePage() {
             <button
               onClick={() => setPage(1)}
               disabled={loading || curPage <= 1}
-              className="text-xs text-muted border border-border bg-surface rounded-lg px-2.5 py-1.5 hover:text-fg transition-colors disabled:opacity-40"
+              className="text-xs text-fg/60 border border-border bg-surface rounded-lg px-2.5 py-1.5 hover:text-fg transition-colors disabled:opacity-40"
             >«</button>
             <button
               onClick={() => setPage(Math.max(1, curPage - 1))}
               disabled={loading || curPage <= 1}
-              className="text-xs text-muted border border-border bg-surface rounded-lg px-2.5 py-1.5 hover:text-fg transition-colors disabled:opacity-40"
+              className="text-xs text-fg/60 border border-border bg-surface rounded-lg px-2.5 py-1.5 hover:text-fg transition-colors disabled:opacity-40"
             >‹ Trước</button>
             <span className="font-mono text-xs text-fg px-2 tabular-nums">{curPage} / {totalPages}</span>
             <button
               onClick={() => setPage(Math.min(totalPages, curPage + 1))}
               disabled={loading || curPage >= totalPages}
-              className="text-xs text-muted border border-border bg-surface rounded-lg px-2.5 py-1.5 hover:text-fg transition-colors disabled:opacity-40"
+              className="text-xs text-fg/60 border border-border bg-surface rounded-lg px-2.5 py-1.5 hover:text-fg transition-colors disabled:opacity-40"
             >Sau ›</button>
             <button
               onClick={() => setPage(totalPages)}
               disabled={loading || curPage >= totalPages}
-              className="text-xs text-muted border border-border bg-surface rounded-lg px-2.5 py-1.5 hover:text-fg transition-colors disabled:opacity-40"
+              className="text-xs text-fg/60 border border-border bg-surface rounded-lg px-2.5 py-1.5 hover:text-fg transition-colors disabled:opacity-40"
             >»</button>
           </div>
         )}
-        <p className="text-[10px] text-muted text-center">Số task: chờ · một phần · xong</p>
+        <p className="text-[10px] text-fg/60 text-center">Số task: chờ · một phần · xong</p>
       </div>
     </ToolShell>
   )

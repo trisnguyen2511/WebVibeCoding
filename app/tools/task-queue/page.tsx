@@ -115,14 +115,14 @@ export default function TaskQueuePickerPage() {
 
         {/* Create */}
         <div className="bg-surface border border-border rounded-2xl p-5 space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Tạo cụm mới</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-fg/60">Tạo cụm mới</p>
           <input
             value={newName}
             onChange={e => setNewName(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && createCluster()}
             placeholder="Tên cụm (bỏ trống = tự đặt)"
             aria-label="Tên cụm"
-            className="w-full bg-background border border-border rounded-xl px-3 py-2.5 text-sm text-fg outline-none placeholder:text-muted focus:border-accent/50 transition-colors"
+            className="w-full bg-background border border-border rounded-xl px-3 py-2.5 text-sm text-fg outline-none placeholder:text-fg/50 focus:border-accent/50 transition-colors"
           />
           <button
             onClick={createCluster}
@@ -132,7 +132,7 @@ export default function TaskQueuePickerPage() {
 
         {/* Join */}
         <div className="bg-surface border border-border rounded-2xl p-5 space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-wider text-muted">Tham gia bằng ID</p>
+          <p className="text-xs font-semibold uppercase tracking-wider text-fg/60">Tham gia bằng ID</p>
           <div className="flex gap-2">
             <input
               value={joinId}
@@ -140,7 +140,7 @@ export default function TaskQueuePickerPage() {
               onKeyDown={e => e.key === 'Enter' && joinCluster()}
               placeholder="Nhập ID cụm…"
               aria-label="ID cụm"
-              className="min-w-0 flex-1 bg-background border border-border rounded-xl px-3 py-2.5 text-sm font-mono text-fg outline-none placeholder:text-muted focus:border-accent/50 transition-colors"
+              className="min-w-0 flex-1 bg-background border border-border rounded-xl px-3 py-2.5 text-sm font-mono text-fg outline-none placeholder:text-fg/50 focus:border-accent/50 transition-colors"
             />
             <button
               onClick={joinCluster}
@@ -154,15 +154,15 @@ export default function TaskQueuePickerPage() {
         {/* Recent */}
         {clusters.length > 0 && (
           <div className="space-y-2">
-            <p className="text-xs font-semibold uppercase tracking-wider text-muted">Gần đây</p>
+            <p className="text-xs font-semibold uppercase tracking-wider text-fg/60">Gần đây</p>
             <input
               value={search}
               onChange={e => setSearch(e.target.value)}
               placeholder="🔍 Tìm theo tên hoặc mã cụm…"
-              className="w-full bg-surface border border-border rounded-xl px-3 py-2.5 text-sm text-fg outline-none placeholder:text-muted focus:border-accent/50 transition-colors"
+              className="w-full bg-surface border border-border rounded-xl px-3 py-2.5 text-sm text-fg outline-none placeholder:text-fg/50 focus:border-accent/50 transition-colors"
             />
             {filteredClusters.length === 0 && (
-              <div className="text-center py-4 text-muted text-sm">Không tìm thấy cụm phù hợp.</div>
+              <div className="text-center py-4 text-fg/60 text-sm">Không tìm thấy cụm phù hợp.</div>
             )}
             {filteredClusters.map(c => (
               <div key={c.id} className="flex items-stretch overflow-hidden rounded-xl border border-border bg-surface transition-all hover:border-accent/40">
@@ -173,14 +173,14 @@ export default function TaskQueuePickerPage() {
                   <span className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-lg bg-accent/15 text-lg" aria-hidden>🗂</span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-medium text-fg">{c.name}</span>
-                    <span className="block font-mono text-[11px] text-muted">{c.id} · {fmtRelative(c.lastAccessed)}</span>
+                    <span className="block font-mono text-[11px] text-fg/60">{c.id} · {fmtRelative(c.lastAccessed)}</span>
                   </span>
                 </button>
                 <button
                   onClick={e => removeCluster(c.id, e)}
                   aria-label={`Xóa ${c.name} khỏi danh sách trên máy này`}
                   title="Xóa khỏi danh sách"
-                  className="w-12 flex-shrink-0 text-xs text-muted transition-colors hover:text-red-400"
+                  className="w-12 flex-shrink-0 text-xs text-fg/60 transition-colors hover:text-red-400"
                 >✕</button>
               </div>
             ))}
@@ -189,11 +189,11 @@ export default function TaskQueuePickerPage() {
 
         <button
           onClick={() => router.push('/tools/task-queue/quan-ly')}
-          className="w-full text-xs text-muted hover:text-accent-soft transition-colors py-1"
+          className="w-full text-xs text-fg/60 hover:text-accent-soft transition-colors py-1"
         >🔐 Quản lý cụm (tất cả cụm trên DB)</button>
 
         {clusters.length === 0 && (
-          <div className="text-center py-8 text-muted text-sm">
+          <div className="text-center py-8 text-fg/60 text-sm">
             Chưa có cụm nào — tạo cụm đầu tiên ở trên!
           </div>
         )}

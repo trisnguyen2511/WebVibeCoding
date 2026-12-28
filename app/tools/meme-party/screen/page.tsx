@@ -18,7 +18,7 @@ function Stage({ view, joinUrl }: { view: RoomView; joinUrl: string }) {
         <div className="space-y-6">
           <p className="font-display text-3xl font-semibold text-fg">Quét QR hoặc nhập mã để vào phòng</p>
           <p className="font-mono text-8xl font-bold tracking-[0.2em] text-accent-soft">{view.code}</p>
-          <p className="text-xl text-muted">
+          <p className="text-xl text-fg/60">
             {view.members.filter((m) => m.role === 'player').length}/{view.settings.maxPlayers} người chơi · cần tối thiểu {view.settings.minPlayers}
           </p>
           <PlayerChips view={view} />
@@ -41,7 +41,7 @@ function Stage({ view, joinUrl }: { view: RoomView; joinUrl: string }) {
     const slide = round.submissions[round.showcaseIndex]
     return (
       <div className="flex flex-col items-center gap-3" style={{ height: 'calc(100dvh - 9rem)' }}>
-        <p className="max-w-4xl text-center font-display text-2xl text-muted">{round.prompt.text}</p>
+        <p className="max-w-4xl text-center font-display text-2xl text-fg/60">{round.prompt.text}</p>
         <div className="flex min-h-0 w-full flex-1 items-center justify-center overflow-hidden">{slide && <div className="max-h-full w-full max-w-3xl [&_img]:max-h-[52dvh]"><MemeCard option={slide.option} big /></div>}</div>
         <p className="font-mono text-3xl font-bold text-accent-soft">{round.showcaseIndex + 1} / {round.submissions.length}</p>
       </div>
@@ -93,8 +93,8 @@ function Stage({ view, joinUrl }: { view: RoomView; joinUrl: string }) {
           <PlayerChips view={view} />
         </div>
       )}
-      {phase === 'REVIEW' && <p className="text-center font-display text-3xl text-muted">🕵️ Host đang duyệt bài…</p>}
-      {phase === 'ROUND_BRIEFING' && <p className="text-center font-display text-3xl text-muted">Chuẩn bị nhận bài…</p>}
+      {phase === 'REVIEW' && <p className="text-center font-display text-3xl text-fg/60">🕵️ Host đang duyệt bài…</p>}
+      {phase === 'ROUND_BRIEFING' && <p className="text-center font-display text-3xl text-fg/60">Chuẩn bị nhận bài…</p>}
     </div>
   )
 }
@@ -108,7 +108,7 @@ function ScreenInner() {
 
   if (!valid) return <div className="p-10"><Banner icon="❓" title="Thiếu mã phòng" text="Mở /tools/meme-party/screen?code=123456" /></div>
   if (fatal) return <div className="p-10"><Banner icon="🚫" tone="warn" title="Không tìm thấy phòng" text={fatal} /></div>
-  if (!view) return <p className="p-10 text-center text-muted">Đang kết nối…</p>
+  if (!view) return <p className="p-10 text-center text-fg/60">Đang kết nối…</p>
   return (
     <div className="h-full overflow-auto p-6 lg:p-10">
       <div className="mb-4 space-y-2">
@@ -116,7 +116,7 @@ function ScreenInner() {
         <StatusBanner view={view} />
       </div>
       {view.phase !== 'LOBBY' && (
-        <p className="mb-4 text-right font-mono text-sm text-muted">
+        <p className="mb-4 text-right font-mono text-sm text-fg/60">
           Phòng {view.code} · quét QR ở sảnh để vào
         </p>
       )}

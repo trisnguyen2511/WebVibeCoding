@@ -28,7 +28,7 @@ export function ModeBadge({ round }: { round: RoundView }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
       <span className="rounded-full border border-accent/40 bg-accent/10 px-3 py-1 font-display text-xs font-semibold text-accent-soft">{round.modeLabel}</span>
-      <span className="font-mono text-xs text-muted">
+      <span className="font-mono text-xs text-fg/60">
         Vòng {round.index + 1}/{round.total}
       </span>
       {round.special === 'double' && <span className="rounded-full bg-accent px-2.5 py-1 text-xs font-bold text-white">x2 ĐIỂM</span>}
@@ -131,7 +131,7 @@ export function Scoreboard({ rows, meId, highlight, big }: { rows: ScoreRow[]; m
           </span>
           {highlight?.[row.playerId] ? <span className="font-mono text-xs font-bold text-accent-soft">+{highlight[row.playerId]}</span> : null}
           <span className={cx('font-mono font-bold text-fg', big ? 'text-2xl' : 'text-base')}>{row.points}</span>
-          <span className="hidden font-mono text-[10px] text-muted sm:inline" title="Số lần thắng một mình">
+          <span className="hidden font-mono text-[10px] text-fg/60 sm:inline" title="Số lần thắng một mình">
             ★{row.uniqueWins}
           </span>
         </li>
@@ -177,7 +177,7 @@ export function Banner({ icon, title, text, tone = 'info' }: { icon: string; tit
       <span className="text-xl leading-none">{icon}</span>
       <div className="min-w-0">
         <p className="text-sm font-semibold text-fg">{title}</p>
-        {text && <p className="mt-0.5 text-xs text-muted">{text}</p>}
+        {text && <p className="mt-0.5 text-xs text-fg/60">{text}</p>}
       </div>
     </div>
   )
@@ -201,7 +201,7 @@ export function ProgressBar({ value, max, label }: { value: number; max: number;
   const pct = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0
   return (
     <div>
-      <div className="mb-1 flex justify-between text-xs text-muted">
+      <div className="mb-1 flex justify-between text-xs text-fg/60">
         <span>{label}</span>
         <span className="font-mono">
           {value}/{max}
@@ -241,7 +241,7 @@ export function ResultPanel({ view, big }: { view: RoomView; big?: boolean }) {
         {result.tallies.map((t) => (
           <div key={t.submissionId} className="flex items-center gap-3 rounded-lg border border-border bg-surface px-3 py-2 text-sm">
             <span className="min-w-0 flex-1 truncate text-fg">{t.authorName}</span>
-            <span className="min-w-0 max-w-[40%] truncate text-xs text-muted">{t.option.text ?? t.option.title}</span>
+            <span className="min-w-0 max-w-[40%] truncate text-xs text-fg/60">{t.option.text ?? t.option.title}</span>
             <span className="font-mono font-bold text-accent-soft">{t.votes}</span>
           </div>
         ))}

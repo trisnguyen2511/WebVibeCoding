@@ -15,12 +15,12 @@ import {
 } from '@/lib/meme-party/library-types'
 import { GAME_MODES, MODE_LABEL, type GameMode } from '@/lib/meme-party/types'
 
-const field = 'w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-fg outline-none placeholder:text-muted focus:border-accent'
+const field = 'w-full rounded-lg border border-border bg-background px-3 py-2 text-sm text-fg outline-none placeholder:text-fg/50 focus:border-accent'
 
 export function Label({ text, error, children }: { text: string; error?: string; children: React.ReactNode }) {
   return (
     <label className="block space-y-1">
-      <span className="text-xs font-medium text-muted">{text}</span>
+      <span className="text-xs font-medium text-fg/60">{text}</span>
       {children}
       {error && <span role="alert" className="block text-xs text-red-400">{error}</span>}
     </label>
@@ -242,7 +242,7 @@ export function LibraryBrowser() {
       <div className="flex flex-wrap items-center gap-2">
         <Btn tone="primary" onClick={() => setEditing('new')}>＋ Thêm mới</Btn>
         <Btn onClick={() => setLayout(layout === 'list' ? 'grid' : 'list')}>{layout === 'list' ? '▦ Lưới' : '☰ Danh sách'}</Btn>
-        <span className="ml-auto font-mono text-xs text-muted">{total} bản ghi</span>
+        <span className="ml-auto font-mono text-xs text-fg/60">{total} bản ghi</span>
       </div>
 
       {selected.size > 0 && (
@@ -253,7 +253,7 @@ export function LibraryBrowser() {
           <Btn tone="danger" className="!min-h-9" onClick={() => bulk('delete')}>Xoá</Btn>
         </div>
       )}
-      {msg && <p role="status" className="text-xs text-muted">{msg}</p>}
+      {msg && <p role="status" className="text-xs text-fg/60">{msg}</p>}
 
       {editing && <ItemForm item={editing === 'new' ? null : editing} onCancel={() => setEditing(null)} onDone={() => { setEditing(null); load() }} />}
 
@@ -279,13 +279,13 @@ export function LibraryBrowser() {
               {i.kind === 'memeAsset' ? <ImageProbe url={i.imageUrl} /> : <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-xl">{i.kind === 'gamePrompt' ? '❓' : '💬'}</span>}
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium text-fg">{i.kind === 'memeAsset' ? i.title : i.text}</p>
-                <p className="truncate text-xs text-muted">
+                <p className="truncate text-xs text-fg/60">
                   {KIND_LABEL[i.kind]} · {i.gameMode ? MODE_LABEL[i.gameMode] : i.modes.map((m) => MODE_LABEL[m]).join(', ') || '—'} · {i.category}
                   {i.tags.length ? ` · #${i.tags.join(' #')}` : ''} · {i.language}
                   {i.externalId ? ` · ${i.externalId}` : ''}
                 </p>
               </div>
-              <span className={cx('rounded-full border px-2 py-0.5 text-[10px]', i.status === 'active' ? 'border-accent/50 text-accent-soft' : 'border-border text-muted')}>{i.status === 'active' ? 'Đang dùng' : 'Tắt'}</span>
+              <span className={cx('rounded-full border px-2 py-0.5 text-[10px]', i.status === 'active' ? 'border-accent/50 text-accent-soft' : 'border-border text-fg/60')}>{i.status === 'active' ? 'Đang dùng' : 'Tắt'}</span>
               <button className="text-xs text-accent-soft hover:underline" onClick={() => setEditing(i)}>Sửa</button>
             </li>
           ))}
@@ -348,7 +348,7 @@ export function ImageUploader({ onChange, hint }: { onChange: (files: StagedFile
       >
         <p className="text-sm text-fg">Kéo thả nhiều ảnh vào đây hoặc</p>
         <Btn onClick={() => inputRef.current?.click()}>Chọn ảnh</Btn>
-        <p className="text-xs text-muted">{hint ?? 'JPG, PNG, WebP — tối đa 4MB/ảnh. Loại file được kiểm tra theo nội dung thật.'}</p>
+        <p className="text-xs text-fg/60">{hint ?? 'JPG, PNG, WebP — tối đa 4MB/ảnh. Loại file được kiểm tra theo nội dung thật.'}</p>
         <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden onChange={(e) => { if (e.target.files) add(e.target.files); e.target.value = '' }} />
       </div>
 
@@ -361,24 +361,24 @@ export function ImageUploader({ onChange, hint }: { onChange: (files: StagedFile
                 <img src={r.preview} alt="" className="h-12 w-12 rounded-lg border border-border object-cover" />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm text-fg">{r.file.name}</p>
-                  <p className="text-xs text-muted">{(r.file.size / 1024).toFixed(0)} KB</p>
+                  <p className="text-xs text-fg/60">{(r.file.size / 1024).toFixed(0)} KB</p>
                   {r.error && <p role="alert" className="text-xs text-red-400">{r.error}</p>}
                 </div>
-                <span className={cx('text-xs', r.status === 'done' ? 'text-accent-soft' : r.status === 'error' ? 'text-red-400' : 'text-muted')}>
+                <span className={cx('text-xs', r.status === 'done' ? 'text-accent-soft' : r.status === 'error' ? 'text-red-400' : 'text-fg/60')}>
                   {r.status === 'queued' && 'Chờ tải'}
                   {r.status === 'uploading' && 'Đang tải…'}
                   {r.status === 'done' && (r.reused ? '✓ Đã có sẵn (dùng lại)' : '✓ Đã lưu')}
                   {r.status === 'error' && 'Lỗi'}
                 </span>
                 {r.status !== 'uploading' && (
-                  <button className="text-xs text-muted hover:text-fg" aria-label={`Bỏ ${r.file.name}`} onClick={() => setRows((cur) => cur.filter((x) => x.key !== r.key))}>✕</button>
+                  <button className="text-xs text-fg/60 hover:text-fg" aria-label={`Bỏ ${r.file.name}`} onClick={() => setRows((cur) => cur.filter((x) => x.key !== r.key))}>✕</button>
                 )}
               </li>
             ))}
           </ul>
           <div className="flex flex-wrap items-center gap-2">
             <Btn tone="primary" disabled={waiting === 0} onClick={uploadAll}>{failed > 0 && waiting === failed ? `Thử lại ${failed} ảnh lỗi` : `Tải lên ${waiting} ảnh`}</Btn>
-            <span className="font-mono text-xs text-muted">{done} thành công · {failed} lỗi</span>
+            <span className="font-mono text-xs text-fg/60">{done} thành công · {failed} lỗi</span>
           </div>
         </>
       )}
@@ -395,7 +395,7 @@ export function PlanPreview({ plan, policy }: { plan: ImportPlan; policy: Duplic
   const stat = (label: string, v: number, bad?: boolean) => (
     <div className="rounded-xl border border-border bg-surface px-3 py-2 text-center">
       <p className={cx('font-mono text-xl font-bold', bad && v > 0 ? 'text-red-400' : 'text-fg')}>{v}</p>
-      <p className="text-[11px] text-muted">{label}</p>
+      <p className="text-[11px] text-fg/60">{label}</p>
     </div>
   )
   return (
@@ -408,7 +408,7 @@ export function PlanPreview({ plan, policy }: { plan: ImportPlan; policy: Duplic
         {stat('Cập nhật', s.update)}
         {stat('Trùng', s.duplicates)}
       </div>
-      <p className="text-xs text-muted">
+      <p className="text-xs text-fg/60">
         Chính sách trùng: <strong className="text-fg">{policy === 'skip' ? 'Bỏ qua (giữ bản cũ)' : policy === 'update' ? 'Cập nhật bản cũ' : 'Tạo bản ghi mới'}</strong>
         {s.invalid > 0 && <> · <span className="text-red-400">{s.invalid} dòng lỗi sẽ KHÔNG được nhập</span></>}
         {s.unusedFiles.length > 0 && <> · Ảnh chưa dùng: {s.unusedFiles.join(', ')}</>}
@@ -419,15 +419,15 @@ export function PlanPreview({ plan, policy }: { plan: ImportPlan; policy: Duplic
             <div className="flex items-center gap-2">
               {(it.stagedFile?.imageUrl || it.record?.imageUrl) && <ImageProbe url={it.stagedFile?.imageUrl ?? it.record?.imageUrl ?? ''} className="h-10 w-10" />}
               <span className="min-w-0 flex-1 truncate text-fg">{it.record ? (it.record.kind === 'memeAsset' ? it.record.title : it.record.text) : '—'}</span>
-              <span className="font-mono text-[11px] text-muted">{it.where}</span>
-              <span className={cx('rounded-full border px-2 py-0.5 text-[10px]', it.action === 'invalid' ? 'border-red-400/50 text-red-400' : it.action === 'skip' ? 'border-border text-muted' : 'border-accent/50 text-accent-soft')}>
+              <span className="font-mono text-[11px] text-fg/60">{it.where}</span>
+              <span className={cx('rounded-full border px-2 py-0.5 text-[10px]', it.action === 'invalid' ? 'border-red-400/50 text-red-400' : it.action === 'skip' ? 'border-border text-fg/60' : 'border-accent/50 text-accent-soft')}>
                 {ACTION_LABEL[it.action]}{it.match ? ` · trùng ${it.match === 'id' ? 'ID' : 'nội dung'}` : ''}
               </span>
             </div>
             {it.errors.map((e, i) => <p key={i} className="mt-1 text-xs text-red-400">• {e.field ? <code>{it.where}.{e.field}</code> : null} {e.message}</p>)}
-            {it.warnings.map((e, i) => <p key={i} className="mt-1 text-xs text-muted">⚠ {e.message}</p>)}
+            {it.warnings.map((e, i) => <p key={i} className="mt-1 text-xs text-fg/60">⚠ {e.message}</p>)}
             {it.changes.length > 0 && (
-              <ul className="mt-1 space-y-0.5 text-xs text-muted">
+              <ul className="mt-1 space-y-0.5 text-xs text-fg/60">
                 {it.changes.map((c) => <li key={c.field}><code>{c.field}</code>: <s>{c.from || '∅'}</s> → <span className="text-fg">{c.to || '∅'}</span></li>)}
               </ul>
             )}

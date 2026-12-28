@@ -94,7 +94,7 @@ export default function ColorPalettePage() {
             <button key={t.id} onClick={() => setActive(t.id)}
               className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${active === t.id ? 'border-accent bg-accent/20 text-accent-soft' : 'border-border bg-surface text-fg/70 hover:text-fg'}`}>
               {t.label}
-              <span className="ml-1 opacity-80">{t.desc}</span>
+              <span className="ml-1">{t.desc}</span>
             </button>
           ))}
         </div>

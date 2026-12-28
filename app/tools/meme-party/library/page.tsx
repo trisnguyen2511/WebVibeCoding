@@ -31,7 +31,7 @@ function Login({ configured, onDone }: { configured: boolean; onDone: () => void
   return (
     <form onSubmit={submit} className="mx-auto max-w-sm space-y-3 rounded-2xl border border-border bg-surface p-5">
       <h2 className="font-display text-lg font-semibold text-fg">Quản lý thư viện meme</h2>
-      <p className="text-xs text-muted">Chỉ người quản trị nội dung mới vào được. Host phòng chơi không có quyền này.</p>
+      <p className="text-xs text-fg/60">Chỉ người quản trị nội dung mới vào được. Host phòng chơi không có quyền này.</p>
       <input type="password" autoFocus className="w-full rounded-xl border border-border bg-background px-4 py-3 text-base text-fg outline-none focus:border-accent" placeholder="Mật khẩu quản trị" value={password} onChange={(e) => setPassword(e.target.value)} aria-label="Mật khẩu quản trị" />
       <Btn tone="primary" block type="submit" disabled={!password}>Đăng nhập</Btn>
       {error && <p role="alert" className="text-sm text-red-400">{error}</p>}
@@ -63,12 +63,12 @@ export default function LibraryPage() {
         <div className="space-y-5">
           <div className="flex flex-wrap items-center gap-2">
             {TABS.map(([id, label]) => (
-              <button key={id} onClick={() => setTab(id)} className={cx('rounded-xl border px-4 py-2 text-sm font-medium transition-colors', tab === id ? 'border-accent bg-accent/10 text-accent-soft' : 'border-border bg-surface text-muted hover:text-fg')}>
+              <button key={id} onClick={() => setTab(id)} className={cx('rounded-xl border px-4 py-2 text-sm font-medium transition-colors', tab === id ? 'border-accent bg-accent/10 text-accent-soft' : 'border-border bg-surface text-fg/60 hover:text-fg')}>
                 {label}
               </button>
             ))}
-            <Link href="/tools/meme-party" onClick={(e) => { e.preventDefault(); goUp('/tools/meme-party') }} className="ml-auto text-xs text-muted underline underline-offset-2 hover:text-fg">← Về game</Link>
-            <button onClick={logout} className="text-xs text-muted underline underline-offset-2 hover:text-fg">Đăng xuất</button>
+            <Link href="/tools/meme-party" onClick={(e) => { e.preventDefault(); goUp('/tools/meme-party') }} className="ml-auto text-xs text-fg/60 underline underline-offset-2 hover:text-fg">← Về game</Link>
+            <button onClick={logout} className="text-xs text-fg/60 underline underline-offset-2 hover:text-fg">Đăng xuất</button>
           </div>
           {tab === 'library' && <LibraryBrowser />}
           {tab === 'images' && <ImportWizard mode="images" />}

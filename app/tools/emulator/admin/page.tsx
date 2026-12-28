@@ -216,14 +216,14 @@ function UploadForm({ onUploaded }: { onUploaded: () => void }) {
 
   return (
     <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
-      <p className="text-xs uppercase tracking-widest text-muted">Upload ROM mới</p>
+      <p className="text-xs uppercase tracking-widest text-fg/60">Upload ROM mới</p>
       <div className="flex flex-wrap gap-2">
         {SYSTEMS.map((s) => (
           <button
             key={s.value}
             onClick={() => setSystem(s.value)}
             className={`rounded-lg border px-3 py-1.5 text-xs transition-colors ${
-              system === s.value ? 'border-accent/40 bg-accent/10 text-accent-soft' : 'border-border bg-background text-muted hover:text-fg'
+              system === s.value ? 'border-accent/40 bg-accent/10 text-accent-soft' : 'border-border bg-background text-fg/60 hover:text-fg'
             }`}
           >
             {s.label}
@@ -244,7 +244,7 @@ function UploadForm({ onUploaded }: { onUploaded: () => void }) {
           onDragLeave={handleRomDrag}
           onDrop={handleRomDrop}
           className={`flex flex-1 cursor-pointer items-center gap-2 rounded-lg border-2 border-dashed px-4 py-3 text-xs transition-colors ${
-            dragOverRom ? 'border-accent bg-accent/5 text-accent' : 'border-border bg-background text-muted hover:border-accent/40 hover:text-fg'
+            dragOverRom ? 'border-accent bg-accent/5 text-accent' : 'border-border bg-background text-fg/60 hover:border-accent/40 hover:text-fg'
           }`}
         >
           <label className="flex flex-1 cursor-pointer items-center gap-2">
@@ -267,7 +267,7 @@ function UploadForm({ onUploaded }: { onUploaded: () => void }) {
           onPaste={handleCoverPaste}
           tabIndex={0}
           className={`flex flex-1 cursor-pointer items-center gap-2 rounded-lg border-2 border-dashed px-4 py-3 text-xs transition-colors outline-none focus:border-accent ${
-            dragOverCover ? 'border-accent bg-accent/5 text-accent' : 'border-border bg-background text-muted hover:border-accent/40 hover:text-fg'
+            dragOverCover ? 'border-accent bg-accent/5 text-accent' : 'border-border bg-background text-fg/60 hover:border-accent/40 hover:text-fg'
           }`}
         >
           <label className="flex flex-1 cursor-pointer items-center gap-2">
@@ -417,7 +417,7 @@ function RomRow({ rom, onChanged }: { rom: Rom; onChanged: () => void }) {
           title="Kéo/dán/nhấp để đổi ảnh cover"
           className={`flex h-14 w-14 items-center justify-center overflow-hidden rounded-lg border transition-colors outline-none focus:border-accent ${
             dragOverCover ? 'border-accent bg-accent/10' : 'border-border bg-background hover:border-accent/50'
-          } text-muted hover:text-fg`}
+          } text-fg/60 hover:text-fg`}
           tabIndex={0}
         >
           {rom.cover_url ? (
@@ -428,7 +428,7 @@ function RomRow({ rom, onChanged }: { rom: Rom; onChanged: () => void }) {
           )}
         </button>
         {rom.cover_url && (
-          <button onClick={removeCover} className="mt-1 block w-full text-center text-[10px] text-muted hover:text-red-400">
+          <button onClick={removeCover} className="mt-1 block w-full text-center text-[10px] text-fg/60 hover:text-red-400">
             Xóa ảnh
           </button>
         )}
@@ -449,11 +449,11 @@ function RomRow({ rom, onChanged }: { rom: Rom; onChanged: () => void }) {
           >
             {SYSTEMS.map((s) => <option key={s.value} value={s.value}>{s.label}</option>)}
           </select>
-          <span className="font-mono text-xs text-muted">{formatBytes(rom.bytes)}</span>
+          <span className="font-mono text-xs text-fg/60">{formatBytes(rom.bytes)}</span>
           <button
             onClick={() => setShowUrl((v) => !v)}
             title="Chỉnh sửa URL"
-            className={`rounded px-1.5 py-0.5 text-[10px] transition-colors ${showUrl ? 'bg-accent/10 text-accent-soft' : 'text-muted hover:text-fg'}`}
+            className={`rounded px-1.5 py-0.5 text-[10px] transition-colors ${showUrl ? 'bg-accent/10 text-accent-soft' : 'text-fg/60 hover:text-fg'}`}
           >
             🔗 URL
           </button>
@@ -643,7 +643,7 @@ function FolderImportForm({ onImported }: { onImported: () => void }) {
 
   return (
     <div className="space-y-3 rounded-xl border border-border bg-surface p-4">
-      <p className="text-xs uppercase tracking-widest text-muted">Import từ Folder</p>
+      <p className="text-xs uppercase tracking-widest text-fg/60">Import từ Folder</p>
 
       {games.length === 0 ? (
         <div
@@ -652,7 +652,7 @@ function FolderImportForm({ onImported }: { onImported: () => void }) {
           onDragLeave={handleDrag}
           onDrop={handleDrop}
           className={`rounded-lg border-2 border-dashed px-4 py-8 text-center transition-colors ${
-            dragOver ? 'border-accent bg-accent/5 text-accent' : 'border-border bg-background text-muted'
+            dragOver ? 'border-accent bg-accent/5 text-accent' : 'border-border bg-background text-fg/60'
           }`}
         >
           <label className="flex cursor-pointer flex-col items-center gap-1.5">
@@ -671,12 +671,12 @@ function FolderImportForm({ onImported }: { onImported: () => void }) {
       ) : (
         <>
           <div className="flex items-center justify-between">
-            <p className="text-xs text-muted">
+            <p className="text-xs text-fg/60">
               Tìm thấy <span className="font-semibold text-fg">{games.length}</span> games
               {importing && <span> — đã xong {doneCount}/{games.length}</span>}
             </p>
             {!importing && (
-              <button onClick={reset} className="text-xs text-muted hover:text-fg">Chọn lại</button>
+              <button onClick={reset} className="text-xs text-fg/60 hover:text-fg">Chọn lại</button>
             )}
           </div>
 
@@ -687,17 +687,17 @@ function FolderImportForm({ onImported }: { onImported: () => void }) {
                   game.status === 'done' ? 'bg-green-500/10 text-green-400' :
                   game.status === 'error' ? 'bg-red-500/10 text-red-400' :
                   game.status === 'uploading' ? 'bg-accent/10 text-accent-soft' :
-                  'bg-border text-muted'
+                  'bg-border text-fg/60'
                 }`}>
                   {systemLabel(game.system)}
                 </span>
                 <span className="min-w-0 flex-1 truncate text-xs text-fg">{game.name}</span>
-                {game.coverFile && <span className="shrink-0 text-[10px] text-muted">🖼️</span>}
+                {game.coverFile && <span className="shrink-0 text-[10px] text-fg/60">🖼️</span>}
                 <span className="shrink-0 text-[11px]">
                   {game.status === 'done' && '✅'}
                   {game.status === 'error' && <span title={game.errorMsg}>❌</span>}
                   {game.status === 'uploading' && <span className="animate-pulse text-accent-soft">⏫</span>}
-                  {game.status === 'pending' && <span className="text-muted">⏳</span>}
+                  {game.status === 'pending' && <span className="text-fg/60">⏳</span>}
                 </span>
               </div>
             ))}
@@ -758,7 +758,7 @@ function AdminPanel() {
     <div className="mx-auto max-w-2xl space-y-6">
       <div className="flex items-center justify-between">
         <p className="font-display font-semibold text-fg">Quản lý ROM</p>
-        <button onClick={logout} className="text-xs text-muted hover:text-fg">Đăng xuất</button>
+        <button onClick={logout} className="text-xs text-fg/60 hover:text-fg">Đăng xuất</button>
       </div>
 
       <UploadForm onUploaded={load} />
@@ -768,7 +768,7 @@ function AdminPanel() {
       <div className="flex flex-wrap gap-2">
         <button
           onClick={() => setFilter('all')}
-          className={`rounded-lg border px-3 py-1.5 text-xs transition-colors ${filter === 'all' ? 'border-accent/40 bg-accent/10 text-accent-soft' : 'border-border bg-background text-muted hover:text-fg'}`}
+          className={`rounded-lg border px-3 py-1.5 text-xs transition-colors ${filter === 'all' ? 'border-accent/40 bg-accent/10 text-accent-soft' : 'border-border bg-background text-fg/60 hover:text-fg'}`}
         >
           Tất cả ({roms.length})
         </button>
@@ -776,7 +776,7 @@ function AdminPanel() {
           <button
             key={s.value}
             onClick={() => setFilter(s.value)}
-            className={`rounded-lg border px-3 py-1.5 text-xs transition-colors ${filter === s.value ? 'border-accent/40 bg-accent/10 text-accent-soft' : 'border-border bg-background text-muted hover:text-fg'}`}
+            className={`rounded-lg border px-3 py-1.5 text-xs transition-colors ${filter === s.value ? 'border-accent/40 bg-accent/10 text-accent-soft' : 'border-border bg-background text-fg/60 hover:text-fg'}`}
           >
             {s.label} ({roms.filter((r) => r.system === s.value).length})
           </button>
@@ -784,7 +784,7 @@ function AdminPanel() {
       </div>
 
       <div className="space-y-2">
-        {visible.length === 0 && <p className="text-center text-sm text-muted">Chưa có ROM nào</p>}
+        {visible.length === 0 && <p className="text-center text-sm text-fg/60">Chưa có ROM nào</p>}
         {visible.map((rom) => <RomRow key={rom.id} rom={rom} onChanged={load} />)}
       </div>
     </div>

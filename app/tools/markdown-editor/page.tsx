@@ -27,7 +27,7 @@ console.log('Hello, world!')
 const TOOLBAR = [
   { label: 'B', title: 'Bold', wrap: ['**', '**'] },
   { label: 'I', title: 'Italic', wrap: ['_', '_'] },
-  { label: 'H2', title: 'Heading', prefix: '## ' },
+  { label: 'H2', title: 'Heading (H2)', prefix: '## ' },
   { label: '`', title: 'Inline code', wrap: ['`', '`'] },
   { label: '```', title: 'Code block', wrap: ['```\n', '\n```'] },
   { label: '—', title: 'Horizontal rule', prefix: '\n---\n' },

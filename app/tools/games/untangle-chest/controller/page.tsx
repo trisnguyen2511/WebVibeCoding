@@ -118,14 +118,14 @@ function UntangleControllerInner() {
     return (
       <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-4 bg-background p-6 text-center">
         {status === 'disconnected' ? (
-          <p className="text-sm text-muted">Mất kết nối với PC — quay lại quét QR để vào lại.</p>
+          <p className="text-sm text-fg/60">Mất kết nối với PC — quay lại quét QR để vào lại.</p>
         ) : (
           <>
-            <p className="font-mono text-xs uppercase tracking-widest text-muted">Người chơi {playerNum}</p>
+            <p className="font-mono text-xs uppercase tracking-widest text-fg/60">Người chơi {playerNum}</p>
             <p className={`font-mono text-6xl font-bold ${won ? 'text-amber-400' : 'text-accent-soft'}`}>
               {Math.round(progress * 100)}%
             </p>
-            <p className="text-sm text-muted">{won ? '🎉 Đã gỡ xong!' : 'Xoay điện thoại để gỡ dây'}</p>
+            <p className="text-sm text-fg/60">{won ? '🎉 Đã gỡ xong!' : 'Xoay điện thoại để gỡ dây'}</p>
             <button
               onClick={() => connRef.current?.sendInput({ type: 'restart' })}
               className="mt-2 rounded-xl border border-border bg-surface px-5 py-2.5 text-sm font-medium text-fg transition-colors hover:border-accent/40 hover:text-accent-soft"
@@ -143,7 +143,7 @@ function UntangleControllerInner() {
       <div className="space-y-2">
         <p className="text-4xl">📱</p>
         <h1 className="font-display text-lg font-semibold text-fg">Lật ngửa điện thoại lên</h1>
-        <p className="max-w-xs text-sm text-muted">
+        <p className="max-w-xs text-sm text-fg/60">
           Đặt điện thoại nằm ngửa trên bàn/tay, rồi bấm bắt đầu — sau đó vừa xoay trái/phải vừa nghiêng lên/xuống điện thoại để gỡ dây quấn rương trên màn hình PC. Cần đúng cả 2 chiều cùng lúc mới gỡ được.
         </p>
       </div>

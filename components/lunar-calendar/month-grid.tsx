@@ -100,13 +100,13 @@ export function MonthGrid({ view, today, selected, marks, onSelect, onShift }: P
               className={`relative flex h-14 flex-col items-center justify-center rounded-xl border font-mono transition-colors sm:h-16 ${FOCUS} ${
                 isToday ? 'border-accent bg-accent text-white'
                   : isSelected ? 'border-accent bg-accent/15 text-fg'
-                    : `border-transparent hover:bg-overlay/[0.06] ${festive ? 'text-accent-soft' : weekday(jd) === 6 ? 'text-fg/70' : 'text-fg'}`
-              } ${outside && !isSelected && !isToday ? 'opacity-60' : ''} ${isToday && isSelected ? 'ring-2 ring-accent/50 ring-offset-2 ring-offset-surface' : ''}`}
+                    : `border-transparent hover:bg-overlay/[0.06] ${outside ? 'text-fg/60' : festive ? 'text-accent-soft' : weekday(jd) === 6 ? 'text-fg/70' : 'text-fg'}`
+              } ${isToday && isSelected ? 'ring-2 ring-accent/50 ring-offset-2 ring-offset-surface' : ''}`}
             >
-              <span className={`text-base leading-5 ${festive ? 'font-bold' : 'font-medium'}`}>{s.d}</span>
-              <span className={`text-[11px] leading-4 ${isToday ? 'text-white/90' : l.d === 1 || l.d === 15 || festive ? 'text-accent-soft' : outside ? 'text-fg/80' : 'text-fg/60'}`}>{lunarText}</span>
+              <span className={`text-base leading-5 ${outside ? '' : festive ? 'font-bold' : 'font-medium'}`}>{s.d}</span>
+              <span className={`text-[11px] leading-4 ${isToday ? 'text-white/90' : !outside && (l.d === 1 || l.d === 15 || festive) ? 'text-accent-soft' : 'text-fg/60'}`}>{lunarText}</span>
               {(own.length > 0 || holidays.length > 0) && (
-                <span className="absolute right-1.5 top-1.5 flex gap-0.5" aria-hidden="true">
+                <span className={`absolute right-1.5 top-1.5 flex gap-0.5 ${outside ? 'opacity-50' : ''}`} aria-hidden="true">
                   {own.length > 0 && <span className={`h-1.5 w-1.5 rounded-full ${isToday ? 'bg-white' : 'bg-accent'}`} />}
                   {holidays.length > 0 && <span className={`h-1.5 w-1.5 rounded-full border ${isToday ? 'border-white' : 'border-accent-soft'}`} />}
                 </span>

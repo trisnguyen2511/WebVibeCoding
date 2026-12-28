@@ -11,14 +11,14 @@ const MAX_PLAYERS = 8
 const AGENT_WS_URL = 'ws://localhost:9999'
 
 const PLAYER_COLORS = [
-  { badge: 'border-violet-500 bg-violet-500/20 text-violet-300', dot: 'bg-violet-400' },
-  { badge: 'border-blue-500 bg-blue-500/20 text-blue-300', dot: 'bg-blue-400' },
-  { badge: 'border-green-500 bg-green-500/20 text-green-300', dot: 'bg-green-400' },
-  { badge: 'border-yellow-500 bg-yellow-500/20 text-yellow-300', dot: 'bg-yellow-400' },
-  { badge: 'border-orange-500 bg-orange-500/20 text-orange-300', dot: 'bg-orange-400' },
-  { badge: 'border-red-500 bg-red-500/20 text-red-300', dot: 'bg-red-400' },
-  { badge: 'border-pink-500 bg-pink-500/20 text-pink-300', dot: 'bg-pink-400' },
-  { badge: 'border-cyan-500 bg-cyan-500/20 text-cyan-300', dot: 'bg-cyan-400' },
+  { badge: 'border-violet-500 bg-violet-500/20 text-violet-300 [[data-theme=light]_&]:text-violet-700', dot: 'bg-violet-400' },
+  { badge: 'border-blue-500 bg-blue-500/20 text-blue-300 [[data-theme=light]_&]:text-blue-700', dot: 'bg-blue-400' },
+  { badge: 'border-green-500 bg-green-500/20 text-green-300 [[data-theme=light]_&]:text-green-700', dot: 'bg-green-400' },
+  { badge: 'border-yellow-500 bg-yellow-500/20 text-yellow-300 [[data-theme=light]_&]:text-yellow-700', dot: 'bg-yellow-400' },
+  { badge: 'border-orange-500 bg-orange-500/20 text-orange-300 [[data-theme=light]_&]:text-orange-700', dot: 'bg-orange-400' },
+  { badge: 'border-red-500 bg-red-500/20 text-red-300 [[data-theme=light]_&]:text-red-700', dot: 'bg-red-400' },
+  { badge: 'border-pink-500 bg-pink-500/20 text-pink-300 [[data-theme=light]_&]:text-pink-700', dot: 'bg-pink-400' },
+  { badge: 'border-cyan-500 bg-cyan-500/20 text-cyan-300 [[data-theme=light]_&]:text-cyan-700', dot: 'bg-cyan-400' },
 ]
 
 type HostMode = 'browser' | 'agent'
@@ -199,10 +199,10 @@ function DpadControl({
       </div>
 
       {/* Arrow labels */}
-      <span className={`absolute left-1/2 top-[8%] -translate-x-1/2 text-[11px] font-bold pointer-events-none transition-colors ${isActive(config.up) ? 'text-fg' : 'text-muted'}`}>↑</span>
-      <span className={`absolute bottom-[8%] left-1/2 -translate-x-1/2 text-[11px] font-bold pointer-events-none transition-colors ${isActive(config.down) ? 'text-fg' : 'text-muted'}`}>↓</span>
-      <span className={`absolute left-[8%] top-1/2 -translate-y-1/2 text-[11px] font-bold pointer-events-none transition-colors ${isActive(config.left) ? 'text-fg' : 'text-muted'}`}>←</span>
-      <span className={`absolute right-[8%] top-1/2 -translate-y-1/2 text-[11px] font-bold pointer-events-none transition-colors ${isActive(config.right) ? 'text-fg' : 'text-muted'}`}>→</span>
+      <span className={`absolute left-1/2 top-[8%] -translate-x-1/2 text-[11px] font-bold pointer-events-none transition-colors ${isActive(config.up) ? 'text-fg' : 'text-fg/60'}`}>↑</span>
+      <span className={`absolute bottom-[8%] left-1/2 -translate-x-1/2 text-[11px] font-bold pointer-events-none transition-colors ${isActive(config.down) ? 'text-fg' : 'text-fg/60'}`}>↓</span>
+      <span className={`absolute left-[8%] top-1/2 -translate-y-1/2 text-[11px] font-bold pointer-events-none transition-colors ${isActive(config.left) ? 'text-fg' : 'text-fg/60'}`}>←</span>
+      <span className={`absolute right-[8%] top-1/2 -translate-y-1/2 text-[11px] font-bold pointer-events-none transition-colors ${isActive(config.right) ? 'text-fg' : 'text-fg/60'}`}>→</span>
 
       {/* Diagonal labels (only when diagonal=true) */}
       {config.diagonal && (
@@ -312,14 +312,14 @@ function HostView({ roomId }: { roomId: string }) {
       {/* Room header */}
       <div className="flex items-center gap-3 rounded-xl border border-border bg-surface p-4">
         <div>
-          <p className="text-xs text-muted">Room ID</p>
+          <p className="text-xs text-fg/60">Room ID</p>
           <p className="font-mono text-2xl font-bold tracking-widest text-accent-soft">{roomId}</p>
         </div>
         <div className="ml-auto flex gap-2">
-          <button onClick={copy} className="rounded-lg border border-border px-3 py-1.5 text-xs text-muted transition-colors hover:text-fg">
+          <button onClick={copy} className="rounded-lg border border-border px-3 py-1.5 text-xs text-fg/60 transition-colors hover:text-fg">
             Copy Link
           </button>
-          <button onClick={() => setShowQR((v) => !v)} className="rounded-lg border border-border px-3 py-1.5 text-xs text-muted transition-colors hover:text-fg">
+          <button onClick={() => setShowQR((v) => !v)} className="rounded-lg border border-border px-3 py-1.5 text-xs text-fg/60 transition-colors hover:text-fg">
             {showQR ? 'Hide QR' : 'QR Code'}
           </button>
         </div>
@@ -331,7 +331,7 @@ function HostView({ roomId }: { roomId: string }) {
           <a href={url} target="_blank" rel="noopener noreferrer" aria-label="Open controller link" className="block rounded-xl overflow-hidden">
             <QRCodeSVG value={url} size={180} marginSize={3} bgColor="#FFFFFF" fgColor="#08080E" title="QR code that opens the controller on your phone" />
           </a>
-          <p className="text-xs text-muted">Scan with phone to join as controller</p>
+          <p className="text-xs text-fg/60">Scan with phone to join as controller</p>
           <a href={url} target="_blank" rel="noopener noreferrer" className="font-mono text-xs text-accent-soft underline underline-offset-2 hover:text-fg transition-colors break-all text-center">
             {url}
           </a>
@@ -340,35 +340,35 @@ function HostView({ roomId }: { roomId: string }) {
 
       {/* Mode selector */}
       <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
-        <p className="text-xs uppercase tracking-widest text-muted">Input Mode</p>
+        <p className="text-xs uppercase tracking-widest text-fg/60">Input Mode</p>
         <div className="flex gap-3">
           <button
             onClick={() => setMode('browser')}
-            className={`flex-1 rounded-xl border px-4 py-3 text-sm font-bold transition-colors ${mode === 'browser' ? 'border-accent bg-accent/20 text-accent-soft' : 'border-border bg-background text-muted hover:text-fg'}`}
+            className={`flex-1 rounded-xl border px-4 py-3 text-sm font-bold transition-colors ${mode === 'browser' ? 'border-accent bg-accent/20 text-accent-soft' : 'border-border bg-background text-fg/60 hover:text-fg'}`}
           >
             <span className="block text-base">🌐</span>
             Browser Mode
-            <span className="mt-0.5 block text-xs font-normal opacity-70">Events in-page only</span>
+            <span className="mt-0.5 block text-xs font-normal">Events in-page only</span>
           </button>
           <button
             onClick={() => setMode('agent')}
-            className={`flex-1 rounded-xl border px-4 py-3 text-sm font-bold transition-colors ${mode === 'agent' ? 'border-accent bg-accent/20 text-accent-soft' : 'border-border bg-background text-muted hover:text-fg'}`}
+            className={`flex-1 rounded-xl border px-4 py-3 text-sm font-bold transition-colors ${mode === 'agent' ? 'border-accent bg-accent/20 text-accent-soft' : 'border-border bg-background text-fg/60 hover:text-fg'}`}
           >
             <span className="block text-base">🖥️</span>
             Local Agent
-            <span className="mt-0.5 block text-xs font-normal opacity-70">Injects OS keypresses</span>
+            <span className="mt-0.5 block text-xs font-normal">Injects OS keypresses</span>
           </button>
         </div>
         {mode === 'agent' && (
           <div className="space-y-2">
             <div className="flex items-center gap-2">
               <span className={`h-2 w-2 rounded-full ${agentStatus === 'connected' ? 'bg-green-400' : agentStatus === 'connecting' ? 'bg-yellow-400 animate-pulse' : 'bg-red-400'}`} />
-              <span className="text-sm text-muted">
+              <span className="text-sm text-fg/60">
                 {agentStatus === 'connected' ? 'Agent connected — keypresses active' : agentStatus === 'connecting' ? `Connecting to ${AGENT_WS_URL}...` : `Agent not running on ${AGENT_WS_URL}`}
               </span>
             </div>
             {agentStatus !== 'connected' && (
-              <div className="rounded-lg border border-border bg-background p-3 font-mono text-xs text-muted space-y-1">
+              <div className="rounded-lg border border-border bg-background p-3 font-mono text-xs text-fg/60 space-y-1">
                 <p className="text-fg">Start the local agent:</p>
                 <p className="text-accent-soft">cd local-agent</p>
                 <p className="text-accent-soft">npm install</p>
@@ -381,16 +381,16 @@ function HostView({ roomId }: { roomId: string }) {
 
       {/* Player slots */}
       <div>
-        <p className="mb-3 text-xs uppercase tracking-widest text-muted">Players — {players.length}/{MAX_PLAYERS} connected</p>
+        <p className="mb-3 text-xs uppercase tracking-widest text-fg/60">Players — {players.length}/{MAX_PLAYERS} connected</p>
         <div className="grid grid-cols-4 gap-2">
           {Array.from({ length: MAX_PLAYERS }, (_, i) => {
             const player = players.find((p) => p.playerIndex === i)
             const color = PLAYER_COLORS[i]
             const pressed = player ? Object.entries(playerInputs[player.peerId] ?? {}).filter(([, v]) => v).map(([k]) => k) : []
             return (
-              <div key={i} className={`group relative rounded-xl border p-3 text-center transition-all duration-200 ${player ? color.badge : 'border-border bg-surface opacity-40'}`}>
+              <div key={i} className={`group relative rounded-xl border p-3 text-center transition-all duration-200 ${player ? color.badge : 'border-dashed border-border bg-surface text-fg/60'}`}>
                 {player && (
-                  <button onClick={() => kickPlayer(player.peerId)} title="Remove player" className="absolute -right-1.5 -top-1.5 hidden h-5 w-5 items-center justify-center rounded-full border border-border bg-background text-xs text-muted hover:border-red-500 hover:text-red-400 group-hover:flex">
+                  <button onClick={() => kickPlayer(player.peerId)} title="Remove player" aria-label={`Remove player ${i + 1}`} className="absolute -right-2 -top-2 hidden h-7 w-7 items-center focus-visible:flex [@media(hover:none)]:flex justify-center rounded-full border border-border bg-background text-xs text-fg/60 hover:border-red-500 hover:text-red-400 group-hover:flex">
                     ✕
                   </button>
                 )}
@@ -407,9 +407,9 @@ function HostView({ roomId }: { roomId: string }) {
 
       {/* Input log */}
       <div className="rounded-xl border border-border bg-surface p-4">
-        <p className="mb-2 text-xs uppercase tracking-widest text-muted">Input Log</p>
+        <p className="mb-2 text-xs uppercase tracking-widest text-fg/60">Input Log</p>
         {log.length === 0 ? (
-          <p className="text-sm text-muted">Waiting for input...</p>
+          <p className="text-sm text-fg/60">Waiting for input...</p>
         ) : (
           log.map((entry, i) => (
             <p key={i} className="font-mono text-sm text-fg">
@@ -465,12 +465,12 @@ function PhoneSetup({ onReady }: { onReady: (config: ControllerConfig) => void }
       <div className="w-full max-w-xs space-y-4">
         <div className="text-center">
           <p className="font-display text-2xl font-bold text-fg">Choose Layout</p>
-          <p className="mt-1 text-sm text-muted">Pick a preset or import your own .inf</p>
+          <p className="mt-1 text-sm text-fg/60">Pick a preset or import your own .inf</p>
         </div>
 
         {!customName && (
           <div className="space-y-1">
-            <p className="text-xs text-muted">Preset</p>
+            <p className="text-xs text-fg/60">Preset</p>
             <select
               value={preset}
               onChange={(e) => setPreset(e.target.value as Preset)}
@@ -504,14 +504,14 @@ function PhoneSetup({ onReady }: { onReady: (config: ControllerConfig) => void }
         {customName && (
           <div className="flex items-center justify-between rounded-xl border border-border bg-surface px-4 py-3">
             <div>
-              <p className="text-xs text-muted">Custom layout</p>
+              <p className="text-xs text-fg/60">Custom layout</p>
               <p className="font-mono text-sm text-fg">{config?.name ?? customName}</p>
             </div>
-            <button onClick={() => { setCustomName(null); setConfig(null) }} className="text-xs text-muted hover:text-fg">✕</button>
+            <button onClick={() => { setCustomName(null); setConfig(null) }} className="text-xs text-fg/60 hover:text-fg">✕</button>
           </div>
         )}
 
-        <label className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-surface px-4 py-3 text-sm text-muted transition-colors hover:text-fg">
+        <label className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-surface px-4 py-3 text-sm text-fg/60 transition-colors hover:text-fg">
           Import custom .inf
           <input type="file" accept=".inf" onChange={handleImport} className="hidden" />
         </label>
@@ -734,14 +734,14 @@ function PhoneControllerActive({ roomId, config }: { roomId: string; config: Con
           <div className="relative w-full space-y-3 rounded-t-2xl border-t border-border bg-background p-4">
             <div className="flex items-center justify-between">
               <p className="text-sm font-bold text-fg">Đổi game từ điện thoại</p>
-              <button onClick={() => setShowRomPanel(false)} className="text-muted hover:text-fg">✕</button>
+              <button onClick={() => setShowRomPanel(false)} className="text-fg/60 hover:text-fg">✕</button>
             </div>
             <div className="flex flex-wrap gap-1.5">
               {CONTROLLER_SYSTEMS.map((s) => (
                 <button
                   key={s.value}
                   onClick={() => setRomPanelSystem(s.value)}
-                  className={`rounded-full border px-3 py-1 font-mono text-xs transition-colors ${romPanelSystem === s.value ? 'border-accent bg-accent/20 text-accent-soft' : 'border-border text-muted hover:text-fg'}`}
+                  className={`rounded-full border px-3 py-1 font-mono text-xs transition-colors ${romPanelSystem === s.value ? 'border-accent bg-accent/20 text-accent-soft' : 'border-border text-fg/60 hover:text-fg'}`}
                 >
                   {s.label}
                 </button>
@@ -749,11 +749,11 @@ function PhoneControllerActive({ roomId, config }: { roomId: string; config: Con
             </div>
             {/* Same public ROM library the PC host's picker shows */}
             <div>
-              <p className="mb-1.5 text-xs text-muted">Chọn game có sẵn</p>
+              <p className="mb-1.5 text-xs text-fg/60">Chọn game có sẵn</p>
               {libraryLoading ? (
-                <p className="py-2 text-center text-xs text-muted">Đang tải...</p>
+                <p className="py-2 text-center text-xs text-fg/60">Đang tải...</p>
               ) : libraryRoms.length === 0 ? (
-                <p className="py-2 text-center text-xs text-muted">Chưa có ROM nào cho hệ máy này.</p>
+                <p className="py-2 text-center text-xs text-fg/60">Chưa có ROM nào cho hệ máy này.</p>
               ) : (
                 <div className="max-h-32 space-y-1.5 overflow-y-auto pr-1">
                   {libraryRoms.map((rom) => (
@@ -763,7 +763,7 @@ function PhoneControllerActive({ roomId, config }: { roomId: string; config: Con
                       className="flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-surface px-3 py-2 text-left transition-colors hover:border-accent/40"
                     >
                       <span className="truncate text-xs text-fg">{rom.name}</span>
-                      <span className="shrink-0 font-mono text-[10px] text-muted">
+                      <span className="shrink-0 font-mono text-[10px] text-fg/60">
                         {rom.bytes >= 1024 ** 3 ? `${(rom.bytes / 1024 ** 3).toFixed(1)}GB` : `${(rom.bytes / 1024 ** 2).toFixed(0)}MB`}
                       </span>
                     </button>
@@ -774,7 +774,7 @@ function PhoneControllerActive({ roomId, config }: { roomId: string; config: Con
 
             <div className="flex items-center gap-2">
               <div className="h-px flex-1 bg-border" />
-              <span className="font-mono text-[10px] text-muted">hoặc dán link</span>
+              <span className="font-mono text-[10px] text-fg/60">hoặc dán link</span>
               <div className="h-px flex-1 bg-border" />
             </div>
             <div className="flex gap-2">
@@ -785,7 +785,7 @@ function PhoneControllerActive({ roomId, config }: { roomId: string; config: Con
                 onKeyDown={(e) => e.key === 'Enter' && sendRomUrl()}
                 placeholder="https://example.com/game.nes"
                 aria-label="Game file URL"
-                className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2.5 font-mono text-xs text-fg outline-none placeholder:text-muted focus:border-accent"
+                className="min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 py-2.5 font-mono text-xs text-fg outline-none placeholder:text-fg/50 focus:border-accent"
               />
               <button
                 onClick={sendRomUrl}
@@ -795,7 +795,7 @@ function PhoneControllerActive({ roomId, config }: { roomId: string; config: Con
                 Tải
               </button>
             </div>
-            <p className="text-xs text-muted">PC sẽ tải ROM này về và bắt đầu ngay (cần server cho phép CORS).</p>
+            <p className="text-xs text-fg/60">PC sẽ tải ROM này về và bắt đầu ngay (cần server cho phép CORS).</p>
           </div>
         </div>
       )}
@@ -834,7 +834,7 @@ function PhoneControllerActive({ roomId, config }: { roomId: string; config: Con
           className="relative flex flex-col items-center justify-center rounded-xl border border-border bg-surface font-display text-sm font-bold text-fg select-none touch-none active:bg-accent/30 active:border-accent"
         >
           {btn.label}
-          {btn.hold && <span className="absolute bottom-0.5 right-1 text-[8px] text-muted">↻</span>}
+          {btn.hold && <span className="absolute bottom-0.5 right-1 text-[8px] text-fg/60">↻</span>}
         </button>
       ))}
 

@@ -92,7 +92,7 @@ function DiffTab() {
 
   const panelA = (
     <div className="flex h-full flex-col pr-0">
-      <p className="mb-1.5 text-xs text-muted">JSON A</p>
+      <p className="mb-1.5 text-xs text-fg/60">JSON A</p>
       <textarea value={a} onChange={(e) => setA(e.target.value)}
         placeholder='{"a": 1}' aria-label="JSON A"
         className="flex-1 w-full resize-none rounded-xl border border-border bg-surface p-3 font-mono text-xs text-fg outline-none placeholder-muted focus:border-accent"
@@ -102,7 +102,7 @@ function DiffTab() {
 
   const panelB = (
     <div className="flex h-full flex-col">
-      <p className="mb-1.5 text-xs text-muted">JSON B</p>
+      <p className="mb-1.5 text-xs text-fg/60">JSON B</p>
       <textarea value={b} onChange={(e) => setB(e.target.value)}
         placeholder='{"a": 2}' aria-label="JSON B"
         className="flex-1 w-full resize-none rounded-xl border border-border bg-surface p-3 font-mono text-xs text-fg outline-none placeholder-muted focus:border-accent"
@@ -124,13 +124,13 @@ function DiffTab() {
       {/* Mobile: stacked */}
       <div className="grid grid-cols-1 gap-3 sm:hidden">
         <div>
-          <p className="mb-1.5 text-xs text-muted">JSON A</p>
+          <p className="mb-1.5 text-xs text-fg/60">JSON A</p>
           <textarea value={a} onChange={(e) => setA(e.target.value)} rows={7}
             placeholder='{"a": 1}' aria-label="JSON A"
             className="w-full resize-none rounded-xl border border-border bg-surface p-3 font-mono text-xs text-fg outline-none placeholder-muted focus:border-accent" />
         </div>
         <div>
-          <p className="mb-1.5 text-xs text-muted">JSON B</p>
+          <p className="mb-1.5 text-xs text-fg/60">JSON B</p>
           <textarea value={b} onChange={(e) => setB(e.target.value)} rows={7}
             placeholder='{"a": 2}' aria-label="JSON B"
             className="w-full resize-none rounded-xl border border-border bg-surface p-3 font-mono text-xs text-fg outline-none placeholder-muted focus:border-accent" />
@@ -143,7 +143,7 @@ function DiffTab() {
       {diff && !diff.error && (
         <div className="overflow-hidden rounded-xl border border-border bg-surface">
           <div className="flex items-center justify-between border-b border-border px-4 py-2">
-            <p className="text-xs uppercase tracking-widest text-muted">Diff</p>
+            <p className="text-xs uppercase tracking-widest text-fg/60">Diff</p>
             {changes === 0
               ? <span className="text-xs text-green-400">✓ Identical</span>
               : <span className="text-xs text-yellow-400">{changes} change{changes !== 1 ? 's' : ''}</span>}
@@ -164,7 +164,7 @@ export default function JsonToolsPage() {
         <div className="flex gap-1 rounded-xl border border-border bg-surface p-1">
           {(['format', 'diff'] as Tab[]).map((t) => (
             <button key={t} onClick={() => setTab(t)}
-              className={`flex-1 rounded-lg py-2 text-sm font-medium capitalize transition-colors ${tab === t ? 'bg-accent/20 text-accent-soft' : 'text-muted hover:text-fg'}`}>
+              className={`flex-1 rounded-lg py-2 text-sm font-medium capitalize transition-colors ${tab === t ? 'bg-accent/20 text-accent-soft' : 'text-fg/60 hover:text-fg'}`}>
               {t}
             </button>
           ))}

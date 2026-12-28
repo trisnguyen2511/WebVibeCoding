@@ -73,12 +73,14 @@ export function CopyLine({ label, value, copyText }: { label: string; value: str
   return (
     <div className="flex items-center gap-3 py-1">
       <dt className="w-24 shrink-0 text-xs text-fg/60">{label}</dt>
-      <dd className="min-w-0 flex-1 break-words font-mono text-sm text-fg">{value}</dd>
-      {copyText && (
-        <button type="button" onClick={() => copy(copyText)} aria-label={`Copy ${label.toLowerCase()}`} className="min-h-[40px] w-14 shrink-0 text-xs text-fg/70 hover:text-accent-soft">
-          {copied ? '✓' : 'Copy'}
-        </button>
-      )}
+      <dd className="flex min-w-0 flex-1 items-center gap-3">
+        <span className="min-w-0 flex-1 break-words font-mono text-sm text-fg">{value}</span>
+        {copyText && (
+          <button type="button" onClick={() => copy(copyText)} aria-label={`Copy ${label.toLowerCase()}`} className="min-h-[40px] w-14 shrink-0 text-xs text-fg/70 hover:text-accent-soft">
+            {copied ? '✓' : 'Copy'}
+          </button>
+        )}
+      </dd>
     </div>
   )
 }

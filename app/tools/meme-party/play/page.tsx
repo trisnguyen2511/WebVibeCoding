@@ -53,7 +53,7 @@ function PlayerGame({ session, onLeave, onRejoin }: { session: StoredSession; on
       </div>
     )
   }
-  if (!view) return <p className="py-10 text-center text-sm text-muted">Đang kết nối phòng {session.code}…</p>
+  if (!view) return <p className="py-10 text-center text-sm text-fg/60">Đang kết nối phòng {session.code}…</p>
   return <PlayerScreen view={view} online={online} pending={pending} notice={notice} picked={picked} setPicked={setPicked} confirmVote={confirmVote} setConfirmVote={setConfirmVote} run={run} />
 }
 
@@ -100,7 +100,7 @@ function PlayerScreen({
       {notice && <p role="alert" className="rounded-xl border border-red-400/40 bg-surface px-3 py-2 text-sm text-red-400">{notice}</p>}
 
       <div className="flex items-center justify-between rounded-xl border border-border bg-surface px-3 py-2 text-xs">
-        <span className="text-muted">
+        <span className="text-fg/60">
           {me?.name} · phòng <span className="font-mono text-fg">{view.code}</span>
         </span>
         {myRow && <span className="font-mono font-bold text-accent-soft">{myRow.points} điểm</span>}
@@ -127,7 +127,7 @@ function PlayerScreen({
           <PromptCard round={round} />
           {!spectator && view.myHand && (
             <>
-              <p className="text-sm text-muted">{round.mode === 'caption' ? 'Chọn caption hợp nhất:' : 'Chọn meme của bạn:'}</p>
+              <p className="text-sm text-fg/60">{round.mode === 'caption' ? 'Chọn caption hợp nhất:' : 'Chọn meme của bạn:'}</p>
               <div className="grid grid-cols-2 gap-3">
                 {view.myHand.map((o) => (
                   <MemeCard key={o.id} option={o} selected={selected === o.id} badge={submittedId === o.id ? 'Đã gửi' : undefined} onClick={() => setPicked(o.id)} disabled={frozen} />
@@ -156,11 +156,11 @@ function PlayerScreen({
       {round && phase === 'MEME_SHOWCASE' && (
         <div className="space-y-3">
           <PromptCard round={round} />
-          <p className="text-center font-mono text-xs text-muted">
+          <p className="text-center font-mono text-xs text-fg/60">
             Trình chiếu {round.showcaseIndex + 1} / {round.submissions.length}
           </p>
           {round.submissions[round.showcaseIndex] && <MemeCard option={round.submissions[round.showcaseIndex].option} big />}
-          <p className="text-center text-xs text-muted">Host điều khiển slide — giơ điện thoại cho bạn bên cạnh xem nhé 😄</p>
+          <p className="text-center text-xs text-fg/60">Host điều khiển slide — giơ điện thoại cho bạn bên cạnh xem nhé 😄</p>
         </div>
       )}
 
@@ -170,7 +170,7 @@ function PlayerScreen({
           {view.myVoteSubmissionId ? (
             <Banner icon="🗳️" title="Đã chốt bình chọn" text="Phiếu không thể đổi. Chờ mọi người bình chọn xong." />
           ) : (
-            !spectator && <p className="text-sm text-muted">Chọn bài hài nhất (không thể tự chọn bài mình):</p>
+            !spectator && <p className="text-sm text-fg/60">Chọn bài hài nhất (không thể tự chọn bài mình):</p>
           )}
           <div className="grid grid-cols-2 gap-3">
             {round.submissions.map((s) => (
@@ -210,7 +210,7 @@ function PlayerScreen({
           {round.skipped ? <Banner icon="⏭️" title="Vòng này bị bỏ qua" text="Không đủ bài hợp lệ — không ai được điểm." /> : <ResultPanel view={view} />}
           <h3 className="font-display text-sm font-semibold text-fg">Bảng điểm</h3>
           <Scoreboard rows={view.scoreboard} meId={me?.id} highlight={round.result?.pointsAwarded} />
-          <p className="text-center text-xs text-muted">Chờ Host sang vòng tiếp theo…</p>
+          <p className="text-center text-xs text-fg/60">Chờ Host sang vòng tiếp theo…</p>
         </div>
       )}
 

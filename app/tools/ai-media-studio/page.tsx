@@ -177,7 +177,7 @@ export default function AiMediaStudioPage() {
               className={`rounded-lg border px-4 py-2 text-sm font-medium capitalize transition-colors ${
                 mode === m
                   ? 'border-accent bg-accent/20 text-accent-soft'
-                  : 'border-border bg-surface text-muted hover:border-accent/40 hover:text-fg'
+                  : 'border-border bg-surface text-fg/60 hover:border-accent/40 hover:text-fg'
               }`}
             >
               {m}
@@ -195,13 +195,13 @@ export default function AiMediaStudioPage() {
         />
 
         <div className="space-y-2">
-          <p className="text-xs text-muted">Prompt helper — fill in a template for a common purpose, then edit the [blanks]</p>
+          <p className="text-xs text-fg/60">Prompt helper — fill in a template for a common purpose, then edit the [blanks]</p>
           <div className="flex flex-wrap gap-2">
             {Object.entries(PROMPT_TEMPLATES).map(([label, template]) => (
               <button
                 key={label}
                 onClick={() => setPrompt(prev => (prev.trim() ? `${prev.trim()}\n\n${template}` : template))}
-                className="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-muted hover:border-accent/40 hover:text-fg"
+                className="rounded-lg border border-border bg-surface px-3 py-1.5 text-xs text-fg/60 hover:border-accent/40 hover:text-fg"
               >
                 {label}
               </button>
@@ -218,7 +218,7 @@ export default function AiMediaStudioPage() {
                 className={`rounded-lg border px-3 py-1.5 font-mono text-xs transition-colors ${
                   imageModel === m
                     ? 'border-accent bg-accent/20 text-accent-soft'
-                    : 'border-border bg-surface text-muted hover:border-accent/40 hover:text-fg'
+                    : 'border-border bg-surface text-fg/60 hover:border-accent/40 hover:text-fg'
                 }`}
               >
                 {m}
@@ -235,7 +235,7 @@ export default function AiMediaStudioPage() {
               className={`rounded-lg border px-3 py-1.5 font-mono text-xs transition-colors ${
                 (mode === 'image' ? imageSize : videoSize) === s
                   ? 'border-accent bg-accent/20 text-accent-soft'
-                  : 'border-border bg-surface text-muted hover:border-accent/40 hover:text-fg'
+                  : 'border-border bg-surface text-fg/60 hover:border-accent/40 hover:text-fg'
               }`}
             >
               {s === 'auto' ? 'Auto (from prompt)' : s}
@@ -244,7 +244,7 @@ export default function AiMediaStudioPage() {
         </div>
 
         <div className="space-y-2 rounded-xl border border-border bg-surface p-4">
-          <p className="text-xs text-muted">Reference images (optional, multiple allowed) — helps generate a more accurate result</p>
+          <p className="text-xs text-fg/60">Reference images (optional, multiple allowed) — helps generate a more accurate result</p>
           <div className="flex flex-wrap items-center gap-3">
             <input
               ref={fileInputRef}
@@ -259,7 +259,7 @@ export default function AiMediaStudioPage() {
             />
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="rounded-lg border border-border px-3 py-1.5 text-xs text-muted hover:border-accent/40 hover:text-fg"
+              className="rounded-lg border border-border px-3 py-1.5 text-xs text-fg/60 hover:border-accent/40 hover:text-fg"
             >
               Upload images
             </button>
@@ -280,7 +280,7 @@ export default function AiMediaStudioPage() {
         </div>
 
         <div className="space-y-2 rounded-xl border border-border bg-surface p-4">
-          <p className="text-xs text-muted">Agnes AI API key override (optional) — leave blank to use the server default</p>
+          <p className="text-xs text-fg/60">Agnes AI API key override (optional) — leave blank to use the server default</p>
           <div className="flex gap-2">
             <input
               type={showApiKey ? 'text' : 'password'}
@@ -293,7 +293,7 @@ export default function AiMediaStudioPage() {
             />
             <button
               onClick={() => setShowApiKey(v => !v)}
-              className="shrink-0 rounded-lg border border-border px-3 py-2 text-xs text-muted hover:text-fg"
+              className="shrink-0 rounded-lg border border-border px-3 py-2 text-xs text-fg/60 hover:text-fg"
             >
               {showApiKey ? 'Hide' : 'Show'}
             </button>
@@ -318,7 +318,7 @@ export default function AiMediaStudioPage() {
           <div className="space-y-2 rounded-xl border border-border bg-surface p-4">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={resultImage} alt={prompt} className="w-full rounded-lg" />
-            <a href={resultImage} download className="block text-center text-xs text-muted hover:text-accent-soft">
+            <a href={resultImage} download className="block text-center text-xs text-fg/60 hover:text-accent-soft">
               Download
             </a>
           </div>
@@ -327,7 +327,7 @@ export default function AiMediaStudioPage() {
         {resultVideo && (
           <div className="space-y-2 rounded-xl border border-border bg-surface p-4">
             <video src={resultVideo} controls className="w-full rounded-lg" />
-            <a href={resultVideo} download className="block text-center text-xs text-muted hover:text-accent-soft">
+            <a href={resultVideo} download className="block text-center text-xs text-fg/60 hover:text-accent-soft">
               Download
             </a>
           </div>

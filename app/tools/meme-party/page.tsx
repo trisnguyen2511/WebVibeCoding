@@ -49,14 +49,14 @@ export default function MemePartyHome() {
     router.push(`/tools/meme-party/play?code=${res.result.code}`)
   }
 
-  const input = 'w-full rounded-xl border border-border bg-background px-4 py-3 text-base text-fg outline-none placeholder:text-muted focus:border-accent'
+  const input = 'w-full rounded-xl border border-border bg-background px-4 py-3 text-base text-fg outline-none placeholder:text-fg/50 focus:border-accent'
 
   return (
     <ToolShell name="Meme Party" icon="🎭" description="Game meme cho hội bạn — mỗi người một điện thoại, cả nhóm cùng cười">
       <div className="space-y-5">
         <section className="rounded-2xl border border-border bg-surface p-5">
           <h2 className="font-display text-lg font-semibold text-fg">Bạn đang đi chơi cùng bạn bè?</h2>
-          <p className="mt-1 text-sm text-muted">
+          <p className="mt-1 text-sm text-fg/60">
             5–12 người, 10 vòng hỗn hợp Caption / Meme / Reaction. Điện thoại để chọn meme và bình chọn; mở thêm màn hình chung trên TV để cùng xem meme.
           </p>
         </section>
@@ -64,7 +64,7 @@ export default function MemePartyHome() {
         <div className="grid gap-5 md:grid-cols-2">
           <section className="space-y-3 rounded-2xl border border-border bg-surface p-5">
             <h3 className="font-display text-base font-semibold text-fg">🎤 Tạo phòng (làm Host)</h3>
-            <p className="text-xs text-muted">Host điều khiển nhịp ván, không tính điểm và không bình chọn.</p>
+            <p className="text-xs text-fg/60">Host điều khiển nhịp ván, không tính điểm và không bình chọn.</p>
             <input className={input} placeholder="Tên của bạn (tuỳ chọn)" value={hostName} maxLength={20} onChange={(e) => setHostName(e.target.value)} aria-label="Tên Host" />
             <Btn tone="primary" block disabled={busy} onClick={createRoom}>
               Tạo phòng mới
@@ -88,12 +88,12 @@ export default function MemePartyHome() {
         )}
 
         <section className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface p-5">
-          <span className="text-sm text-muted">📺 Có TV / máy tính lớn?</span>
+          <span className="text-sm text-fg/60">📺 Có TV / máy tính lớn?</span>
           <input className="w-36 rounded-xl border border-border bg-background px-3 py-2 font-mono text-sm tracking-widest text-fg outline-none focus:border-accent" inputMode="numeric" placeholder="Mã phòng" maxLength={6} value={screenCode} onChange={(e) => setScreenCode(e.target.value.replace(/\D/g, ''))} aria-label="Mã phòng cho màn hình chung" />
           <Btn disabled={screenCode.length !== 6} onClick={() => router.push(`/tools/meme-party/screen?code=${screenCode}`)}>
             Mở màn hình chung
           </Btn>
-          <Link href="/tools/meme-party/library" className="ml-auto inline-flex min-h-[36px] items-center text-xs text-muted underline underline-offset-2 hover:text-fg">
+          <Link href="/tools/meme-party/library" className="ml-auto inline-flex min-h-[36px] items-center text-xs text-fg/60 underline underline-offset-2 hover:text-fg">
             Quản lý thư viện meme →
           </Link>
         </section>

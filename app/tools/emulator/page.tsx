@@ -130,10 +130,10 @@ const FREE_ROMS = [
 
 // ── Player badge colors ──────────────────────────────────────────
 const BADGE_CLS = [
-  'border-violet-500/40 bg-violet-500/10 text-violet-400',
-  'border-blue-500/40   bg-blue-500/10   text-blue-400',
-  'border-green-500/40  bg-green-500/10  text-green-400',
-  'border-amber-500/40  bg-amber-500/10  text-amber-400',
+  'border-violet-500/40 bg-violet-500/10 text-violet-400 [[data-theme=light]_&]:text-violet-700',
+  'border-blue-500/40   bg-blue-500/10   text-blue-400 [[data-theme=light]_&]:text-blue-700',
+  'border-green-500/40  bg-green-500/10  text-green-400 [[data-theme=light]_&]:text-green-700',
+  'border-amber-500/40  bg-amber-500/10  text-amber-400 [[data-theme=light]_&]:text-amber-700',
 ]
 const DOT_CLS = ['bg-violet-400', 'bg-blue-400', 'bg-green-400', 'bg-amber-400']
 
@@ -881,13 +881,13 @@ function EmulatorHost() {
               <div className="rounded-xl border border-border bg-surface p-5 space-y-5">
                 {/* System picker */}
                 <div>
-                  <p className="mb-2 font-mono text-xs uppercase tracking-widest text-muted">Hệ máy</p>
+                  <p className="mb-2 font-mono text-xs uppercase tracking-widest text-fg/60">Hệ máy</p>
                   <div className="flex flex-wrap gap-2">
                     {SYSTEMS.map((s) => (
                       <button
                         key={s.value}
                         onClick={() => setSystem(s.value)}
-                        className={`rounded-lg border px-3 py-1.5 text-sm transition-colors ${system === s.value ? 'border-accent/40 bg-accent/10 text-accent-soft' : 'border-border bg-background text-muted hover:text-fg'}`}
+                        className={`rounded-lg border px-3 py-1.5 text-sm transition-colors ${system === s.value ? 'border-accent/40 bg-accent/10 text-accent-soft' : 'border-border bg-background text-fg/60 hover:text-fg'}`}
                       >
                         {s.label}
                       </button>
@@ -915,10 +915,10 @@ function EmulatorHost() {
 
                 {/* ROM library — admin-uploaded ROMs for the selected system */}
                 <div>
-                  <p className="mb-2 font-mono text-xs uppercase tracking-widest text-muted">Thư viện ROM</p>
+                  <p className="mb-2 font-mono text-xs uppercase tracking-widest text-fg/60">Thư viện ROM</p>
                   <button
                     onClick={() => { setLibrarySearch(''); setShowLibrary(true) }}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-background px-4 py-3 text-sm text-muted transition-colors hover:border-accent/40 hover:text-fg"
+                    className="flex w-full items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-background px-4 py-3 text-sm text-fg/60 transition-colors hover:border-accent/40 hover:text-fg"
                   >
                     🎮 Chọn game có sẵn — {SYSTEMS.find((s) => s.value === system)?.label}
                   </button>
@@ -926,12 +926,12 @@ function EmulatorHost() {
 
                 {/* ROM upload */}
                 <div>
-                  <p className="mb-2 font-mono text-xs uppercase tracking-widest text-muted">Upload ROM</p>
+                  <p className="mb-2 font-mono text-xs uppercase tracking-widest text-fg/60">Upload ROM</p>
                   <label className="flex cursor-pointer flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-background p-10 transition-colors hover:border-accent/40 hover:bg-accent/5">
                     <span className="text-4xl">📁</span>
                     <div className="text-center">
                       <p className="text-sm font-medium text-fg">Chọn file ROM</p>
-                      <p className="mt-0.5 font-mono text-xs text-muted">
+                      <p className="mt-0.5 font-mono text-xs text-fg/60">
                         {SYSTEMS.find((s) => s.value === system)?.exts}
                       </p>
                     </div>
@@ -946,7 +946,7 @@ function EmulatorHost() {
                   {/* Import ROM from URL — skips downloading to disk first */}
                   <div className="mt-3 flex items-center gap-2">
                     <div className="h-px flex-1 bg-border" />
-                    <span className="font-mono text-xs text-muted">hoặc dán link ROM</span>
+                    <span className="font-mono text-xs text-fg/60">hoặc dán link ROM</span>
                     <div className="h-px flex-1 bg-border" />
                   </div>
                   <div className="mt-3 flex gap-2">
@@ -957,7 +957,7 @@ function EmulatorHost() {
                       onKeyDown={(e) => e.key === 'Enter' && !urlLoading && void handleRomUrlImport()}
                       placeholder="https://example.com/game.zip"
                       aria-label="Link file game"
-                      className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs text-fg outline-none placeholder:text-muted focus:border-accent/40"
+                      className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs text-fg outline-none placeholder:text-fg/50 focus:border-accent/40"
                     />
                     <button
                       onClick={() => void handleRomUrlImport()}
@@ -970,7 +970,7 @@ function EmulatorHost() {
                   {urlError && (
                     <p className="mt-2 text-xs text-red-400">{urlError}</p>
                   )}
-                  <p className="mt-2 text-xs text-muted">
+                  <p className="mt-2 text-xs text-fg/60">
                     Chỉ chạy được nếu server host file cho phép CORS — nhiều trang ROM không hỗ trợ,
                     lúc đó vẫn cần tải về máy rồi upload thủ công như trên.
                   </p>
@@ -982,23 +982,23 @@ function EmulatorHost() {
                     <p className="text-xs font-medium text-amber-300">
                       Xử lý lỗi Arcade (FBNeo)
                     </p>
-                    <p className="text-xs text-muted">
+                    <p className="text-xs text-fg/60">
                       <span className="text-fg">Romset is unknown</span> — Đặt tên file .zip đúng mã
                       ngắn FBNeo/MAME (vd &quot;dino.zip&quot;, &quot;kovplus.zip&quot;). Tra mã
                       chính xác trên trang romset FBNeo rồi đổi tên trước khi chọn file.
                     </p>
-                    <p className="text-xs text-muted">
+                    <p className="text-xs text-fg/60">
                       <span className="text-fg">Missing romset files / thiếu file</span> — Game cần
                       thêm ROM cha (parent/BIOS). Tải file đó về rồi upload vào ô &quot;ROM cha&quot;
                       bên dưới. Ví dụ thường gặp:
                     </p>
-                    <ul className="ml-3 space-y-0.5 text-xs text-muted list-none">
+                    <ul className="ml-3 space-y-0.5 text-xs text-fg/60 list-none">
                       <li><span className="font-mono text-fg">pgm.zip</span> — PGM platform (Knights of Valour, DoDonPachi, ...)</li>
                       <li><span className="font-mono text-fg">neogeo.zip</span> — Neo Geo (KOF, Metal Slug, ...)</li>
                       <li><span className="font-mono text-fg">skns.zip</span> — Super Kaneko Nova System</li>
                       <li><span className="font-mono text-fg">coh1002m.zip</span> — ZN1/ZN2 (Tekken, SF EX, ...)</li>
                     </ul>
-                    <p className="text-xs text-muted">
+                    <p className="text-xs text-fg/60">
                       <span className="text-fg">Đã upload ROM cha nhưng vẫn còn thiếu vài file?</span>{' '}
                       File .zip của bạn đúng nhưng là phiên bản cũ — FBNeo trên CDN này yêu cầu
                       romset FBNeo mới nhất, không tương thích với bộ MAME cũ. Tìm lại{' '}
@@ -1008,7 +1008,7 @@ function EmulatorHost() {
                       chỉ có 4 file, thiếu <span className="font-mono text-fg">ddp3_bios.u37</span> và{' '}
                       <span className="font-mono text-fg">bios.u42</span>.
                     </p>
-                    <p className="text-xs text-muted">
+                    <p className="text-xs text-fg/60">
                       <span className="text-fg">Vẫn lỗi sau khi đúng tên?</span> — Thử bật/tắt tùy
                       chọn bọc zip bên dưới, cần thử cả 2 chiều.
                     </p>
@@ -1027,10 +1027,10 @@ function EmulatorHost() {
                 {/* Parent/BIOS ROM upload (arcade only) */}
                 {system === 'arcade' && (
                   <div>
-                    <p className="mb-1 font-mono text-xs uppercase tracking-widest text-muted">
+                    <p className="mb-1 font-mono text-xs uppercase tracking-widest text-fg/60">
                       ROM cha / BIOS (arcade)
                     </p>
-                    <p className="mb-2 text-xs text-muted">
+                    <p className="mb-2 text-xs text-fg/60">
                       Một số game cần file ROM cha riêng: PGM → <span className="font-mono text-fg">pgm.zip</span>,
                       Neo Geo → <span className="font-mono text-fg">neogeo.zip</span>. Upload file đó vào đây <strong>trước</strong> khi chọn ROM game — BIOS sẽ được tự gộp vào file game khi chạy. Tên file kiểu <span className="font-mono text-fg">orlegend_2.zip</span> / <span className="font-mono text-fg">orlegend (1).zip</span> cũng được tự sửa về <span className="font-mono text-fg">orlegend.zip</span>.
                     </p>
@@ -1042,13 +1042,13 @@ function EmulatorHost() {
                             setBiosFile(null)
                             setBiosName(null)
                           }}
-                          className="text-xs text-muted transition-colors hover:text-fg"
+                          className="text-xs text-fg/60 transition-colors hover:text-fg"
                         >
                           ✕
                         </button>
                       </div>
                     ) : (
-                      <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-background px-4 py-3 text-sm text-muted transition-colors hover:border-accent/40 hover:text-fg">
+                      <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border bg-background px-4 py-3 text-sm text-fg/60 transition-colors hover:border-accent/40 hover:text-fg">
                         📁 Chọn file BIOS (.zip)
                         <input
                           type="file"
@@ -1066,7 +1066,7 @@ function EmulatorHost() {
               /* TV gesture screen — shown instead of the emulator until user
                  provides the click that unlocks AudioContext */
               <div className="flex flex-col items-center justify-center gap-6 rounded-xl border border-border bg-surface p-16 text-center">
-                <p className="font-mono text-xs uppercase tracking-widest text-muted">
+                <p className="font-mono text-xs uppercase tracking-widest text-fg/60">
                   {SYSTEMS.find((s) => s.value === system)?.label}
                 </p>
                 <p className="text-lg font-medium text-fg">{romName}</p>
@@ -1076,7 +1076,7 @@ function EmulatorHost() {
                 >
                   ▶ BẮT ĐẦU
                 </button>
-                <p className="text-xs text-muted">
+                <p className="text-xs text-fg/60">
                   Bấm <strong>OK</strong> trên remote để bắt đầu tải game
                 </p>
               </div>
@@ -1094,7 +1094,7 @@ function EmulatorHost() {
                 }`}
               >
                 <div className="flex items-center justify-between border-b border-border bg-surface px-4 py-2">
-                  <span className="font-mono text-xs text-muted truncate max-w-xs">{romName}</span>
+                  <span className="font-mono text-xs text-fg/60 truncate max-w-xs">{romName}</span>
                   <div className="flex shrink-0 items-center gap-3">
                     {runtimeError ? (
                       <span className="flex items-center gap-1.5 font-mono text-xs text-red-400">
@@ -1130,7 +1130,7 @@ function EmulatorHost() {
                         <button
                           onClick={handleSaveState}
                           title="Save state — lưu tiến độ vào bộ nhớ trình duyệt"
-                          className="text-xs text-muted transition-colors hover:text-fg"
+                          className="text-xs text-fg/60 transition-colors hover:text-fg"
                         >
                           💾 Save
                         </button>
@@ -1138,7 +1138,7 @@ function EmulatorHost() {
                           onClick={handleLoadState}
                           disabled={!hasSave}
                           title={hasSave ? 'Load state — tải lại tiến độ đã lưu' : 'Chưa có save'}
-                          className="text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40 text-muted hover:text-fg"
+                          className="text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-40 text-fg/60 hover:text-fg"
                         >
                           📂 Load
                         </button>
@@ -1148,7 +1148,7 @@ function EmulatorHost() {
                       <button
                         onClick={exitFakeFullscreen}
                         title="Thoát toàn màn hình"
-                        className="text-xs text-muted transition-colors hover:text-fg"
+                        className="text-xs text-fg/60 transition-colors hover:text-fg"
                       >
                         ✕ Thoát toàn màn hình
                       </button>
@@ -1156,7 +1156,7 @@ function EmulatorHost() {
                       <button
                         onClick={requestFullscreen}
                         title="Toàn màn hình"
-                        className="text-xs text-muted transition-colors hover:text-fg"
+                        className="text-xs text-fg/60 transition-colors hover:text-fg"
                       >
                         ⛶ Fullscreen
                       </button>
@@ -1165,20 +1165,20 @@ function EmulatorHost() {
                       <button
                         onClick={() => setShowArcadeOverlay(v => !v)}
                         title={showArcadeOverlay ? 'Tắt nút arcade' : 'Hiện nút arcade'}
-                        className={`text-xs transition-colors ${showArcadeOverlay ? 'text-accent-soft' : 'text-muted hover:text-fg'}`}
+                        className={`text-xs transition-colors ${showArcadeOverlay ? 'text-accent-soft' : 'text-fg/60 hover:text-fg'}`}
                       >
                         🕹️ Nút
                       </button>
                     )}
                     <button
                       onClick={() => { setShowRomSwap((v) => !v); setUrlError(null) }}
-                      className={`text-xs transition-colors ${showRomSwap ? 'text-accent-soft' : 'text-muted hover:text-fg'}`}
+                      className={`text-xs transition-colors ${showRomSwap ? 'text-accent-soft' : 'text-fg/60 hover:text-fg'}`}
                     >
                       🔗 Đổi ROM
                     </button>
                     <button
                       onClick={resetRom}
-                      className="text-xs text-muted transition-colors hover:text-fg"
+                      className="text-xs text-fg/60 transition-colors hover:text-fg"
                     >
                       ✕ Reset
                     </button>
@@ -1201,7 +1201,7 @@ function EmulatorHost() {
                 {/* ── Inline ROM swap panel (Player 1) ─────────────── */}
                 {showRomSwap && (
                   <div className="border-b border-border bg-surface/80 px-4 py-3 space-y-2">
-                    <p className="font-mono text-xs text-muted">Dán URL ROM mới để đổi game ngay</p>
+                    <p className="font-mono text-xs text-fg/60">Dán URL ROM mới để đổi game ngay</p>
                     <div className="flex gap-2">
                       <input
                         type="url"
@@ -1213,7 +1213,7 @@ function EmulatorHost() {
                         }}
                         placeholder="https://example.com/game.nes"
                         aria-label="Link file game"
-                        className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs text-fg outline-none placeholder:text-muted focus:border-accent/40"
+                        className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs text-fg outline-none placeholder:text-fg/50 focus:border-accent/40"
                       />
                       <button
                         onClick={() => void handleRomUrlImport(() => setShowRomSwap(false))}
@@ -1224,7 +1224,7 @@ function EmulatorHost() {
                       </button>
                     </div>
                     {urlError && <p className="text-xs text-red-400">{urlError}</p>}
-                    <p className="text-xs text-muted">
+                    <p className="text-xs text-fg/60">
                       Chỉ hoạt động nếu server ROM cho phép CORS. Nếu lỗi thì tải file về máy → dùng nút &quot;✕ Reset&quot; → upload thủ công.
                     </p>
                   </div>
@@ -1234,13 +1234,13 @@ function EmulatorHost() {
                   <div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
                     <span className="text-3xl">⚠️</span>
                     <p className="text-sm text-fg">Không tải được EmulatorJS runtime.</p>
-                    <p className="max-w-sm text-xs text-muted">
+                    <p className="max-w-sm text-xs text-fg/60">
                       Thường do CDN emulatorjs.org chập chờn, trình chặn quảng cáo (ad blocker)
                       chặn script, hoặc mạng chặn. Thử tắt ad blocker rồi bấm &quot;↻ Thử lại&quot;,
                       hoặc đổi mạng/wifi khác.
                     </p>
                     {runtimeErrorMsg && (
-                      <p className="max-w-sm break-words rounded-lg border border-border bg-background px-3 py-2 font-mono text-[11px] text-muted">
+                      <p className="max-w-sm break-words rounded-lg border border-border bg-background px-3 py-2 font-mono text-[11px] text-fg/60">
                         {runtimeErrorMsg}
                       </p>
                     )}
@@ -1342,7 +1342,7 @@ function EmulatorHost() {
                             <button
                               key={btn.label}
                               {...arcadeBtnProps(btn.btns)}
-                              className="flex h-7 w-[49px] items-center justify-center rounded-full border border-border/60 bg-zinc-800/80 font-mono text-[9px] text-muted active:bg-accent/30"
+                              className="flex h-7 w-[49px] items-center justify-center rounded-full border border-border/60 bg-zinc-800/80 font-mono text-[9px] text-fg/60 active:bg-accent/30"
                             >
                               {btn.label}
                             </button>
@@ -1362,7 +1362,7 @@ function EmulatorHost() {
             {/* QR + room code */}
             <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
               <div>
-                <p className="font-mono text-xs text-muted">Room code</p>
+                <p className="font-mono text-xs text-fg/60">Room code</p>
                 <p className="font-mono text-2xl font-bold tracking-widest text-accent-soft">{roomId}</p>
               </div>
               {controllerUrl && (
@@ -1370,7 +1370,7 @@ function EmulatorHost() {
                   <div className="overflow-hidden rounded-xl bg-white p-2.5">
                     <QRCodeSVG value={controllerUrl} size={150} title="Mã QR mở tay cầm trên điện thoại" bgColor="#FFFFFF" fgColor="#08080E" />
                   </div>
-                  <p className="text-center font-mono text-xs text-muted">
+                  <p className="text-center font-mono text-xs text-fg/60">
                     Điện thoại scan QR để join làm controller
                   </p>
                   <a
@@ -1387,7 +1387,7 @@ function EmulatorHost() {
               {/* Manual code entry — jump into the controller without scanning */}
               <div className="flex items-center gap-2 pt-1">
                 <div className="h-px flex-1 bg-border" />
-                <span className="font-mono text-xs text-muted">hoặc nhập mã</span>
+                <span className="font-mono text-xs text-fg/60">hoặc nhập mã</span>
                 <div className="h-px flex-1 bg-border" />
               </div>
               <div className="flex gap-2">
@@ -1400,7 +1400,7 @@ function EmulatorHost() {
                   }}
                   placeholder="Mã phòng"
                   aria-label="Mã phòng"
-                  className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-center font-mono text-sm tracking-widest text-fg outline-none placeholder:text-muted focus:border-accent"
+                  className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-center font-mono text-sm tracking-widest text-fg outline-none placeholder:text-fg/50 focus:border-accent"
                 />
                 <button
                   onClick={() => manualRoomCode.length >= 4 && window.open(`${window.location.origin}/tools/game-controller?room=${manualRoomCode}`, '_blank')}
@@ -1414,7 +1414,7 @@ function EmulatorHost() {
 
             {/* Player slots */}
             <div className="rounded-xl border border-border bg-surface p-4">
-              <p className="mb-3 font-mono text-xs uppercase tracking-widest text-muted">
+              <p className="mb-3 font-mono text-xs uppercase tracking-widest text-fg/60">
                 Controllers — {players.filter((p) => p.connected).length}/4
               </p>
               <div className="grid grid-cols-2 gap-2">
@@ -1428,13 +1428,14 @@ function EmulatorHost() {
                   return (
                     <div
                       key={i}
-                      className={`group relative rounded-xl border p-2.5 text-center transition-all ${player ? BADGE_CLS[i] : 'border-border bg-background opacity-40'}`}
+                      className={`group relative rounded-xl border p-2.5 text-center transition-all ${player ? BADGE_CLS[i] : 'border-dashed border-border bg-background text-fg/60'}`}
                     >
                       {player && (
                         <button
                           onClick={() => kickPlayer(player.peerId)}
                           title="Kick — ngắt kết nối player này"
-                          className="absolute -right-1.5 -top-1.5 flex h-5 w-5 items-center justify-center rounded-full border border-border bg-background text-xs text-muted hover:border-red-500 hover:text-red-400"
+                          aria-label={`Kick P${i + 1}`}
+                          className="absolute -right-2 -top-2 flex h-7 w-7 items-center justify-center rounded-full border border-border bg-background text-xs text-fg/60 hover:border-red-500 hover:text-red-400"
                         >
                           ✕
                         </button>
@@ -1454,7 +1455,7 @@ function EmulatorHost() {
 
 
             {/* Multiplayer tips */}
-            <div className="rounded-xl border border-border/50 bg-surface/60 p-3 space-y-1.5 text-xs text-muted">
+            <div className="rounded-xl border border-border/50 bg-surface/60 p-3 space-y-1.5 text-xs text-fg/60">
               <p className="font-medium text-fg">Multiplayer</p>
               <p>→ Tối đa 4 người chơi. Mỗi người scan QR từ điện thoại riêng.</p>
               <p>→ P1 = người join đầu tiên. P2, P3, P4 = lần lượt tiếp theo.</p>
@@ -1468,7 +1469,7 @@ function EmulatorHost() {
               <div className="flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs font-medium text-fg">Dọn cache game</p>
-                  <p className="text-xs text-muted">Xóa file core/WASM, save state, localStorage — dùng sau khi chơi xong để giải phóng bộ nhớ</p>
+                  <p className="text-xs text-fg/60">Xóa file core/WASM, save state, localStorage — dùng sau khi chơi xong để giải phóng bộ nhớ</p>
                 </div>
                 <button
                   onClick={() => void cleanCache()}
@@ -1476,8 +1477,8 @@ function EmulatorHost() {
                   className={`shrink-0 rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors disabled:cursor-not-allowed ${
                     cacheStatus === 'done'     ? 'border-green-500/40 bg-green-500/10 text-green-400' :
                     cacheStatus === 'error'    ? 'border-red-500/40   bg-red-500/10   text-red-400'   :
-                    cacheStatus === 'cleaning' ? 'border-border bg-background text-muted'              :
-                    'border-border bg-background text-muted hover:border-accent/40 hover:text-fg'
+                    cacheStatus === 'cleaning' ? 'border-border bg-background text-fg/60'              :
+                    'border-border bg-background text-fg/60 hover:border-accent/40 hover:text-fg'
                   }`}
                 >
                   {cacheStatus === 'cleaning' ? 'Đang xóa...' :
@@ -1491,7 +1492,7 @@ function EmulatorHost() {
             {/* Admin */}
             <Link
               href="/tools/emulator/admin"
-              className="flex items-center justify-center gap-2 rounded-xl border border-border/50 bg-surface/60 px-3 py-2 text-xs text-muted transition-colors hover:border-accent/40 hover:text-fg"
+              className="flex items-center justify-center gap-2 rounded-xl border border-border/50 bg-surface/60 px-3 py-2 text-xs text-fg/60 transition-colors hover:border-accent/40 hover:text-fg"
             >
               🛠️ Quản lý ROM (Admin)
             </Link>
@@ -1510,7 +1511,7 @@ function EmulatorHost() {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center gap-3 border-b border-border px-4 py-3.5">
-              <svg className="shrink-0 text-muted" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <svg className="shrink-0 text-fg/60" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                 <circle cx="11" cy="11" r="8" /><path d="m21 21-4.35-4.35" />
               </svg>
               <input
@@ -1519,23 +1520,23 @@ function EmulatorHost() {
                 placeholder={`Tìm game — ${SYSTEMS.find((s) => s.value === system)?.label}`}
                 className="flex-1 bg-transparent font-sans text-sm text-fg placeholder-muted outline-none"
               />
-              <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-xs text-muted">esc</kbd>
+              <kbd className="rounded border border-border bg-background px-1.5 py-0.5 font-mono text-xs text-fg/60">esc</kbd>
             </div>
 
             <div className="flex-1 overflow-y-auto p-2">
               {libraryLoading ? (
-                <p className="px-2 py-8 text-center text-xs text-muted">Đang tải danh sách...</p>
+                <p className="px-2 py-8 text-center text-xs text-fg/60">Đang tải danh sách...</p>
               ) : libraryError ? (
                 <p className="px-2 py-8 text-center text-xs text-red-400">{libraryError}</p>
               ) : filteredLibraryRoms.length === 0 ? (
-                <p className="px-2 py-8 text-center text-xs text-muted">
+                <p className="px-2 py-8 text-center text-xs text-fg/60">
                   {libraryRoms.length === 0 ? 'Chưa có ROM nào cho hệ máy này.' : 'Không tìm thấy game phù hợp.'}
                 </p>
               ) : (
                 <div className="space-y-2">
                   {filteredLibraryRoms.map((rom) => (
                     <div key={rom.id} className="flex items-center gap-3 rounded-lg border border-border bg-background p-2.5">
-                      <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-surface text-muted">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-surface text-fg/60">
                         {rom.cover_url ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={rom.cover_url} alt="" className="h-full w-full object-cover" />
@@ -1545,7 +1546,7 @@ function EmulatorHost() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm text-fg">{rom.name}</p>
-                        <p className="font-mono text-xs text-muted">{formatBytes(rom.bytes)}</p>
+                        <p className="font-mono text-xs text-fg/60">{formatBytes(rom.bytes)}</p>
                       </div>
                       <button
                         onClick={() => void loadRomFromLibrary(rom)}
@@ -1556,7 +1557,7 @@ function EmulatorHost() {
                       <button
                         onClick={() => copyRomUrl(rom)}
                         title="Copy link ROM để dán vào điện thoại controller"
-                        className="shrink-0 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-muted transition-colors hover:text-fg"
+                        className="shrink-0 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-fg/60 transition-colors hover:text-fg"
                       >
                         {copiedRomId === rom.id ? '✓ Đã copy' : '🔗 Copy'}
                       </button>

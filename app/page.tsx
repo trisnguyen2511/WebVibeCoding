@@ -36,6 +36,7 @@ export default function HomePage() {
         </div>
       </header>
 
+      <main>
       {/* ── Hero ─────────────────────────────────────────────── */}
       <section className="relative border-b border-overlay/[0.05] pb-6 pt-6 sm:pb-10 sm:pt-10">
         <div className="mx-auto max-w-5xl px-6">
@@ -63,11 +64,12 @@ export default function HomePage() {
       </section>
 
       {/* ── Tool grid ────────────────────────────────────────── */}
-      <main className="mx-auto max-w-5xl px-6 pb-14 pt-6">
+      <div className="mx-auto max-w-5xl px-6 pb-14 pt-6">
         <SearchableToolGrid />
         <div className="mt-14">
           <AppChangelog />
         </div>
+      </div>
       </main>
 
       {/* ── Footer ───────────────────────────────────────────── */}

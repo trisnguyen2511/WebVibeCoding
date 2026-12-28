@@ -248,7 +248,7 @@ export default function XiDachPage() {
               Thêm vào: <b className="text-fg">{GROUPS.find((g) => g.id === active)!.label}</b>
             </p>
             <div className="flex gap-2">
-              <button type="button" onClick={undo} aria-label="Xóa lá vừa nhập"
+              <button type="button" onClick={undo} aria-label="Hoàn tác, xóa lá vừa nhập"
                 className="flex h-11 items-center gap-1.5 rounded-lg border border-border bg-surface px-3 text-xs text-fg touch-manipulation transition-colors hover:border-accent/60 active:scale-95">
                 <Undo2 size={16} aria-hidden /> Hoàn tác
               </button>

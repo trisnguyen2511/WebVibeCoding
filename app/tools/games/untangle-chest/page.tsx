@@ -88,7 +88,7 @@ const GameGrid = forwardRef<{ restartAll: () => void }, { roomId: string; windCo
 
     if (players.length === 0) {
       return (
-        <div className="flex h-[60vh] items-center justify-center rounded-xl border border-dashed border-border text-sm text-muted">
+        <div className="flex h-[60vh] items-center justify-center rounded-xl border border-dashed border-border text-sm text-fg/60">
           Đang chờ người chơi quét QR để vào phòng...
         </div>
       )
@@ -163,7 +163,7 @@ function UntangleChestHost() {
             {started && roomId ? (
               <GameGrid ref={gameGridRef} roomId={roomId} windCount={windCount} />
             ) : (
-              <div className="flex h-[60vh] items-center justify-center rounded-xl border border-dashed border-border text-sm text-muted">
+              <div className="flex h-[60vh] items-center justify-center rounded-xl border border-dashed border-border text-sm text-fg/60">
                 Chọn độ khó rồi bấm &quot;Mở phòng&quot; để bắt đầu
               </div>
             )}
@@ -171,14 +171,14 @@ function UntangleChestHost() {
 
           <div className="flex flex-col gap-4">
             <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
-              <p className="font-mono text-xs text-muted">Room code</p>
+              <p className="font-mono text-xs text-fg/60">Room code</p>
               <p className="font-mono text-2xl font-bold tracking-widest text-accent-soft">{roomId}</p>
               {controllerUrl && (
                 <div className="flex flex-col items-center gap-2">
                   <div className="overflow-hidden rounded-xl bg-white p-2.5">
                     <QRCodeSVG value={controllerUrl} size={150} title="Mã QR mở tay cầm trên điện thoại" bgColor="#FFFFFF" fgColor="#08080E" />
                   </div>
-                  <p className="text-center font-mono text-xs text-muted">Điện thoại quét QR để vào chơi</p>
+                  <p className="text-center font-mono text-xs text-fg/60">Điện thoại quét QR để vào chơi</p>
                   <a
                     href={controllerUrl}
                     target="_blank"
@@ -192,7 +192,7 @@ function UntangleChestHost() {
             </div>
 
             <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
-              <p className="font-mono text-xs uppercase tracking-widest text-muted">Độ khó — số vòng xoắn</p>
+              <p className="font-mono text-xs uppercase tracking-widest text-fg/60">Độ khó — số vòng xoắn</p>
               <input
                 type="number"
                 aria-label="Số vòng xoắn"
@@ -205,7 +205,7 @@ function UntangleChestHost() {
                 onKeyDown={(e) => { if (e.key === 'Enter') { commitWindCount(); e.currentTarget.blur() } }}
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 font-mono text-lg text-fg outline-none focus:border-accent/40 disabled:opacity-50"
               />
-              <p className="text-xs text-muted">Càng nhiều vòng, dây càng cứng và càng dễ lắc quá tay.</p>
+              <p className="text-xs text-fg/60">Càng nhiều vòng, dây càng cứng và càng dễ lắc quá tay.</p>
               {!started ? (
                 <button
                   onClick={() => setStarted(true)}
@@ -224,7 +224,7 @@ function UntangleChestHost() {
               )}
             </div>
 
-            <div className="rounded-xl border border-border/50 bg-surface/60 p-3 space-y-1.5 text-xs text-muted">
+            <div className="rounded-xl border border-border/50 bg-surface/60 p-3 space-y-1.5 text-xs text-fg/60">
               <p className="font-medium text-fg">Cách chơi</p>
               <p>→ Tối đa 4 người, mỗi người có ô riêng trên màn hình.</p>
               <p>→ Điện thoại lật ngửa, kết hợp xoay trái/phải VÀ nghiêng lên/xuống để gỡ dây — không cần render gì trên điện thoại.</p>

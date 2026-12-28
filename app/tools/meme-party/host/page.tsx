@@ -19,7 +19,7 @@ function HostConsole({ session }: { session: StoredSession }) {
   useEffect(() => setOrigin(window.location.origin), [])
 
   if (fatal) return <Banner icon="🚫" tone="warn" title="Không thể mở phòng" text={fatal} />
-  if (!view) return <p className="py-10 text-center text-sm text-muted">Đang kết nối phòng…</p>
+  if (!view) return <p className="py-10 text-center text-sm text-fg/60">Đang kết nối phòng…</p>
 
   if (view.me && view.me.role !== 'host') {
     return (
@@ -58,7 +58,7 @@ function HostConsole({ session }: { session: StoredSession }) {
 
       <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
         <div>
-          <p className="text-[10px] uppercase tracking-widest text-muted">Mã phòng</p>
+          <p className="text-[10px] uppercase tracking-widest text-fg/60">Mã phòng</p>
           <p className="font-mono text-2xl font-bold tracking-[0.25em] text-fg">{view.code}</p>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -84,15 +84,15 @@ function HostConsole({ session }: { session: StoredSession }) {
             <div className="rounded-xl bg-white p-3">{joinUrl && <QRCodeSVG value={joinUrl} size={168} title="Mã QR vào phòng" />}</div>
             <div className="min-w-0 space-y-2 text-sm">
               <p className="font-display text-base font-semibold text-fg">Mời mọi người vào phòng</p>
-              <p className="text-muted">Quét QR hoặc vào trang Meme Party và nhập mã. Cần {view.settings.minPlayers}–{view.settings.maxPlayers} người chơi.</p>
-              <p className="break-all font-mono text-xs text-muted">{joinUrl}</p>
+              <p className="text-fg/60">Quét QR hoặc vào trang Meme Party và nhập mã. Cần {view.settings.minPlayers}–{view.settings.maxPlayers} người chơi.</p>
+              <p className="break-all font-mono text-xs text-fg/60">{joinUrl}</p>
             </div>
           </div>
           <div>
-            <p className="mb-2 text-xs text-muted">
+            <p className="mb-2 text-xs text-fg/60">
               Người chơi ({players.length}/{view.settings.maxPlayers})
             </p>
-            {players.length === 0 && <p className="text-sm text-muted">Chưa có ai vào…</p>}
+            {players.length === 0 && <p className="text-sm text-fg/60">Chưa có ai vào…</p>}
             <ul className="space-y-1.5">
               {players.map((m) => (
                 <li key={m.id} className="flex items-center gap-2 rounded-lg border border-border bg-background px-3 py-2 text-sm">
@@ -122,7 +122,7 @@ function HostConsole({ session }: { session: StoredSession }) {
               <ProgressBar value={round.submittedCount} max={round.eligibleCount} label="Đã nộp bài" />
               <div className="flex flex-wrap gap-2 text-xs">
                 {players.map((m) => (
-                  <span key={m.id} className={`rounded-full border px-2.5 py-1 ${m.hasSubmitted ? 'border-accent/60 text-accent-soft' : 'border-border text-muted'}`}>
+                  <span key={m.id} className={`rounded-full border px-2.5 py-1 ${m.hasSubmitted ? 'border-accent/60 text-accent-soft' : 'border-border text-fg/60'}`}>
                     {m.hasSubmitted ? '✓ ' : ''}{m.name}
                   </span>
                 ))}
@@ -133,7 +133,7 @@ function HostConsole({ session }: { session: StoredSession }) {
 
           {phase === 'REVIEW' && (
             <>
-              <p className="text-sm text-muted">Duyệt ẩn danh — tác giả chỉ lộ sau khi công bố kết quả. Cần tối thiểu {needValid} bài hợp lệ.</p>
+              <p className="text-sm text-fg/60">Duyệt ẩn danh — tác giả chỉ lộ sau khi công bố kết quả. Cần tối thiểu {needValid} bài hợp lệ.</p>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
                 {review.map((s) => (
                   <div key={s.id} className="space-y-2">
@@ -172,7 +172,7 @@ function HostConsole({ session }: { session: StoredSession }) {
 
           {phase === 'MEME_SHOWCASE' && (
             <>
-              <p className="text-center font-mono text-sm text-muted">{round.showcaseIndex + 1} / {round.submissions.length}</p>
+              <p className="text-center font-mono text-sm text-fg/60">{round.showcaseIndex + 1} / {round.submissions.length}</p>
               {round.submissions[round.showcaseIndex] && <div className="mx-auto max-w-xs"><MemeCard option={round.submissions[round.showcaseIndex].option} /></div>}
               <div className="grid grid-cols-3 gap-2">
                 <Btn disabled={pending || !canPlayPhase || round.showcaseIndex <= 0} onClick={act({ type: 'SHOWCASE_GOTO', index: round.showcaseIndex - 1 })}>◀ Trước</Btn>
@@ -185,7 +185,7 @@ function HostConsole({ session }: { session: StoredSession }) {
           {phase === 'VOTING_OPEN' && (
             <>
               <ProgressBar value={round.votedCount} max={round.eligibleCount} label="Đã bình chọn" />
-              <p className="text-xs text-muted">Kết quả từng bài được giấu cho tới khi bạn đóng bình chọn.</p>
+              <p className="text-xs text-fg/60">Kết quả từng bài được giấu cho tới khi bạn đóng bình chọn.</p>
               <Btn tone="primary" block disabled={pending || !canPlayPhase} onClick={act({ type: 'CLOSE_VOTING' }, round.votedCount < round.eligibleCount ? 'Vẫn còn người chưa bình chọn. Đóng bình chọn?' : undefined)}>Đóng bình chọn & khoá kết quả</Btn>
             </>
           )}
@@ -240,7 +240,7 @@ function HostConsole({ session }: { session: StoredSession }) {
             <PlayerChips view={view} />
             <ul className="space-y-1">
               {view.members.filter((m) => m.role !== 'host').map((m) => (
-                <li key={m.id} className="flex items-center gap-2 text-xs text-muted">
+                <li key={m.id} className="flex items-center gap-2 text-xs text-fg/60">
                   <span className="flex-1 truncate text-fg">{m.name}{m.role === 'spectator' ? ' (khán giả)' : ''}</span>
                   <button className="text-red-400 hover:underline" disabled={locked} onClick={act({ type: 'KICK', playerId: m.id }, `Kick ${m.name}?`)}>Kick</button>
                 </li>

@@ -30,6 +30,15 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.44.1',
+    date: '2026-12-28',
+    title: 'Chữ dễ đọc hơn',
+    changes: [
+      i('Chữ phụ rõ hơn ở Emulator, Game Controller, AI Media Studio, Task Queue, Meme Party và mục Games'),
+      f('Nút loại người chơi ở Game Controller và Emulator bấm được trên điện thoại'),
+    ],
+  },
+  {
     version: '1.44.0',
     date: '2026-12-28',
     title: 'Trả lời nhanh',

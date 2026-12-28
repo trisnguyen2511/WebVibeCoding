@@ -118,7 +118,7 @@ function renderTaskName(
         rel="noopener noreferrer"
         className={`inline-flex items-center gap-1 text-[11px] px-1.5 py-0.5 rounded-md no-underline ${
           isDone
-            ? 'bg-border/20 text-muted border border-border/30'
+            ? 'bg-border/20 text-fg/60 border border-border/30'
             : 'bg-accent/10 border border-accent/25 text-accent-soft hover:bg-accent/20 hover:border-accent/50'
         } transition-all`}
         onClick={e => e.stopPropagation()}
@@ -215,7 +215,7 @@ function TaskRow({
         onClick={onSelect}
       >
         {/* Drag handle */}
-        <span className="text-muted opacity-40 hover:opacity-100 cursor-grab text-base leading-none flex-shrink-0 transition-opacity">
+        <span className="text-fg/60 opacity-40 hover:opacity-100 cursor-grab text-base leading-none flex-shrink-0 transition-opacity">
           ⠿
         </span>
 
@@ -241,7 +241,7 @@ function TaskRow({
           />
         ) : (
           <div className="relative flex-1 min-w-0 group/taskname">
-            <span className={`block line-clamp-3 text-sm leading-snug whitespace-pre-wrap transition-colors duration-200 ${isDone ? 'line-through text-muted' : 'text-fg'}`}>
+            <span className={`block line-clamp-3 text-sm leading-snug whitespace-pre-wrap transition-colors duration-200 ${isDone ? 'line-through text-fg/60' : 'text-fg'}`}>
               {renderTaskName(task.name, task.linkTitles, isDone)}
             </span>
             {/* Hover tooltip — shows full text */}
@@ -261,14 +261,14 @@ function TaskRow({
         {/* Timer (queue only) */}
         {!isEditing && !isDone && (
           <div className="flex items-center gap-1 flex-shrink-0" onClick={e => e.stopPropagation()}>
-            <span className={`font-mono text-[11px] min-w-[52px] text-right tabular-nums ${task.timerRunning ? 'text-emerald-400 animate-timer-glow' : 'text-muted'}`}>
+            <span className={`font-mono text-[11px] min-w-[52px] text-right tabular-nums ${task.timerRunning ? 'text-emerald-400 animate-timer-glow' : 'text-fg/60'}`}>
               {fmtTime(task.timerMs)}
             </span>
             <button
               className={`w-[22px] h-[22px] rounded-full border flex items-center justify-center text-[9px] transition-all duration-200 ${
                 task.timerRunning
                   ? 'border-emerald-500 text-emerald-400 bg-emerald-500/15 shadow-[0_0_8px_#10B98144]'
-                  : 'border-border text-muted hover:border-emerald-500 hover:text-emerald-400 hover:bg-emerald-500/10'
+                  : 'border-border text-fg/60 hover:border-emerald-500 hover:text-emerald-400 hover:bg-emerald-500/10'
               }`}
               title={task.timerRunning ? 'Dừng (T)' : 'Bấm giờ (T)'}
               onClick={onToggleTimer}
@@ -280,7 +280,7 @@ function TaskRow({
 
         {/* Done — show recorded time */}
         {isDone && task.timerMs > 0 && (
-          <span className="font-mono text-[11px] text-muted flex-shrink-0">{fmtTime(task.timerMs)}</span>
+          <span className="font-mono text-[11px] text-fg/60 flex-shrink-0">{fmtTime(task.timerMs)}</span>
         )}
 
         {/* Separator */}
@@ -294,7 +294,7 @@ function TaskRow({
               onClick={onSaveEdit}
             >↵ Lưu</button>
             <button
-              className="text-xs bg-surface border border-border text-muted px-2.5 py-1 rounded-md font-medium hover:text-fg transition-colors"
+              className="text-xs bg-surface border border-border text-fg/60 px-2.5 py-1 rounded-md font-medium hover:text-fg transition-colors"
               onClick={onCancelEdit}
             >Esc</button>
           </div>
@@ -307,14 +307,14 @@ function TaskRow({
             >
               ↑ Khôi phục
             </button>
-            <button className="p-1.5 rounded-md text-muted hover:text-red-400 hover:bg-red-500/10 transition-all text-sm" title="Xóa" onClick={onRemove}>🗑</button>
+            <button className="p-1.5 rounded-md text-fg/60 hover:text-red-400 hover:bg-red-500/10 transition-all text-sm" title="Xóa" onClick={onRemove}>🗑</button>
           </div>
         ) : (
           <div className="flex gap-0.5 flex-shrink-0" onClick={e => e.stopPropagation()}>
-            <button className="p-1.5 rounded-md text-muted hover:text-accent-soft hover:bg-accent/10 transition-all text-sm" title="Đổi tên (R)" onClick={e => { e.stopPropagation(); onCancelEdit(); setTimeout(() => editInputRef.current?.select(), 10) }}>✏️</button>
-            <button className={`p-1.5 rounded-md transition-all text-sm ${isPartial ? 'text-orange-400 bg-orange-500/10' : 'text-muted hover:text-orange-400 hover:bg-orange-500/10'}`} title="Một phần (P)" onClick={e => { e.stopPropagation(); onOpenPartial() }}>◑</button>
-            <button className="p-1.5 rounded-md text-muted hover:text-emerald-400 hover:bg-emerald-500/10 transition-all text-sm" title="Xong (D)" onClick={e => { e.stopPropagation(); onSetState('done') }}>✅</button>
-            <button className="p-1.5 rounded-md text-muted hover:text-red-400 hover:bg-red-500/10 transition-all text-sm" title="Xóa (Del)" onClick={e => { e.stopPropagation(); onRemove() }}>🗑</button>
+            <button className="p-1.5 rounded-md text-fg/60 hover:text-accent-soft hover:bg-accent/10 transition-all text-sm" title="Đổi tên (R)" onClick={e => { e.stopPropagation(); onCancelEdit(); setTimeout(() => editInputRef.current?.select(), 10) }}>✏️</button>
+            <button className={`p-1.5 rounded-md transition-all text-sm ${isPartial ? 'text-orange-400 bg-orange-500/10' : 'text-fg/60 hover:text-orange-400 hover:bg-orange-500/10'}`} title="Một phần (P)" onClick={e => { e.stopPropagation(); onOpenPartial() }}>◑</button>
+            <button className="p-1.5 rounded-md text-fg/60 hover:text-emerald-400 hover:bg-emerald-500/10 transition-all text-sm" title="Xong (D)" onClick={e => { e.stopPropagation(); onSetState('done') }}>✅</button>
+            <button className="p-1.5 rounded-md text-fg/60 hover:text-red-400 hover:bg-red-500/10 transition-all text-sm" title="Xóa (Del)" onClick={e => { e.stopPropagation(); onRemove() }}>🗑</button>
           </div>
         )}
 
@@ -335,7 +335,7 @@ function TaskRow({
           className="mt-1 bg-surface border border-orange-500/30 rounded-xl p-3 animate-panel-in"
           onClick={e => e.stopPropagation()}
         >
-          <div className="text-[11px] text-muted mb-2 font-semibold uppercase tracking-wider">Hoàn thành bao nhiêu %?</div>
+          <div className="text-[11px] text-fg/60 mb-2 font-semibold uppercase tracking-wider">Hoàn thành bao nhiêu %?</div>
           <div className="flex gap-1.5 mb-2.5">
             {[25, 50, 75].map(p => (
               <button
@@ -359,7 +359,7 @@ function TaskRow({
                 onClick={() => onSetState('partial', task.partialPercent)}
               >Xác nhận</button>
               <button
-                className="text-xs border border-border text-muted px-3 py-1.5 rounded-lg hover:text-fg transition-colors"
+                className="text-xs border border-border text-fg/60 px-3 py-1.5 rounded-lg hover:text-fg transition-colors"
                 onClick={onClosePartial}
               >Hủy</button>
             </div>
@@ -918,7 +918,7 @@ export default function TaskQueuePage() {
                   if (e.key === 'Enter') { e.preventDefault(); void saveRename() }
                   if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelRename() }
                 }}
-                className="w-[180px] max-w-[50vw] bg-background border border-accent/60 rounded-md px-2 py-1 text-sm font-semibold text-fg outline-none placeholder:text-muted disabled:opacity-60"
+                className="w-[180px] max-w-[50vw] bg-background border border-accent/60 rounded-md px-2 py-1 text-sm font-semibold text-fg outline-none placeholder:text-fg/50 disabled:opacity-60"
               />
               <button
                 onClick={() => void saveRename()}
@@ -928,7 +928,7 @@ export default function TaskQueuePage() {
               <button
                 onClick={cancelRename}
                 disabled={savingName}
-                className="text-xs bg-surface border border-border text-muted px-2.5 py-1 rounded-md font-medium hover:text-fg transition-colors flex-shrink-0"
+                className="text-xs bg-surface border border-border text-fg/60 px-2.5 py-1 rounded-md font-medium hover:text-fg transition-colors flex-shrink-0"
               >Huỷ</button>
             </div>
           ) : (
@@ -942,17 +942,17 @@ export default function TaskQueuePage() {
             </button>
           )}
           <button
-            className="font-mono text-[11px] text-muted bg-background border border-border rounded-md px-2 py-0.5 hover:text-fg hover:border-accent/40 transition-all active:scale-95 flex-shrink-0"
+            className="font-mono text-[11px] text-fg/60 bg-background border border-border rounded-md px-2 py-0.5 hover:text-fg hover:border-accent/40 transition-all active:scale-95 flex-shrink-0"
             title="Click để copy ID"
             onClick={() => navigator.clipboard.writeText(clusterId).then(() => setSyncMsg('Copied!'))}
           >{clusterId}</button>
           <div className="flex-1" />
           {syncMsg && <span className={`text-[11px] font-medium ${syncMsg.startsWith('✓') || syncMsg === 'Copied!' ? 'text-emerald-400' : 'text-red-400'}`}>{syncMsg}</span>}
-          {lastSynced && !syncMsg && <span className="text-[11px] text-muted hidden sm:block">synced {fmtRelative(lastSynced)}</span>}
+          {lastSynced && !syncMsg && <span className="text-[11px] text-fg/60 hidden sm:block">synced {fmtRelative(lastSynced)}</span>}
           <button
             onClick={pullFromCloud}
             disabled={syncing}
-            className="text-[12px] text-muted border border-border bg-surface rounded-lg px-2.5 py-1.5 hover:text-accent-soft hover:border-accent/40 transition-all active:scale-95 disabled:opacity-40 flex-shrink-0"
+            className="text-[12px] text-fg/60 border border-border bg-surface rounded-lg px-2.5 py-1.5 hover:text-accent-soft hover:border-accent/40 transition-all active:scale-95 disabled:opacity-40 flex-shrink-0"
             title="Kéo từ DB"
           >{syncing ? '…' : '⬇ Pull'}</button>
           <button
@@ -977,17 +977,17 @@ export default function TaskQueuePage() {
               <div className={`absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r ${grad}`} />
               <div className={`absolute right-3 top-3 text-xl opacity-20`}>{icon}</div>
               <div className={`font-mono text-2xl font-semibold ${color} leading-none mb-0.5`}>{count}</div>
-              <div className="text-[11px] text-muted uppercase tracking-wider font-medium">{label}</div>
+              <div className="text-[11px] text-fg/60 uppercase tracking-wider font-medium">{label}</div>
             </div>
           ))}
         </div>
 
         {/* ── Action row ── */}
         <div className="flex gap-2">
-          <button onClick={exportJSON} className="text-[12px] text-muted border border-border bg-surface rounded-lg px-3 py-1.5 hover:text-fg hover:border-overlay/30 transition-all active:scale-95">
+          <button onClick={exportJSON} className="text-[12px] text-fg/60 border border-border bg-surface rounded-lg px-3 py-1.5 hover:text-fg hover:border-overlay/30 transition-all active:scale-95">
             📤 Export
           </button>
-          <button onClick={importJSON} className="text-[12px] text-muted border border-border bg-surface rounded-lg px-3 py-1.5 hover:text-fg hover:border-overlay/30 transition-all active:scale-95">
+          <button onClick={importJSON} className="text-[12px] text-fg/60 border border-border bg-surface rounded-lg px-3 py-1.5 hover:text-fg hover:border-overlay/30 transition-all active:scale-95">
             📥 Import
           </button>
           <div className="flex-1" />
@@ -1000,7 +1000,7 @@ export default function TaskQueuePage() {
         <div className="flex gap-2 bg-surface border border-border rounded-xl px-3 py-2 items-start focus-within:border-accent/50 transition-colors duration-200">
           <textarea
             ref={addInputRef}
-            className="flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-muted resize-none leading-snug pt-0.5"
+            className="flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg/50 resize-none leading-snug pt-0.5"
             placeholder="Nhập tên task mới… (Enter thêm · Shift+Enter xuống dòng)"
             value={newName}
             rows={Math.max(1, newName.split('\n').length)}
@@ -1024,17 +1024,17 @@ export default function TaskQueuePage() {
               value={filterQuery}
               onChange={e => setFilterQuery(e.target.value)}
               placeholder="Tìm task… (Esc để đóng)"
-              className="flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-muted"
+              className="flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg/50"
               onKeyDown={e => {
                 if (e.key === 'Escape') { e.preventDefault(); setFilterOpen(false); setFilterQuery(''); (e.target as HTMLElement).blur() }
               }}
             />
             {filterQuery
-              ? <span className="text-[11px] text-muted font-mono flex-shrink-0">{filteredQueue.length + filteredDoneList.length} kết quả</span>
-              : <span className="text-[11px] text-muted flex-shrink-0">nhấn Esc để đóng</span>
+              ? <span className="text-[11px] text-fg/60 font-mono flex-shrink-0">{filteredQueue.length + filteredDoneList.length} kết quả</span>
+              : <span className="text-[11px] text-fg/60 flex-shrink-0">nhấn Esc để đóng</span>
             }
             <button
-              className="text-muted hover:text-fg transition-colors text-sm flex-shrink-0"
+              className="text-fg/60 hover:text-fg transition-colors text-sm flex-shrink-0"
               onClick={() => { setFilterOpen(false); setFilterQuery('') }}
             >✕</button>
           </div>
@@ -1042,13 +1042,13 @@ export default function TaskQueuePage() {
 
         {/* ── Queue label ── */}
         <div className="flex items-center gap-2">
-          <span className="text-[11px] font-semibold text-muted uppercase tracking-wider whitespace-nowrap">
+          <span className="text-[11px] font-semibold text-fg/60 uppercase tracking-wider whitespace-nowrap">
             {fq ? `Kết quả (${filteredQueue.length})` : `Hàng đợi (${queue.length})`}
           </span>
           <div className="flex-1 h-px bg-border" />
           {!filterOpen && (
             <button
-              className="text-[11px] text-muted hover:text-accent-soft transition-colors flex-shrink-0"
+              className="text-[11px] text-fg/60 hover:text-accent-soft transition-colors flex-shrink-0"
               title="Tìm kiếm (F)"
               onClick={() => { setFilterOpen(true); setTimeout(() => filterInputRef.current?.focus(), 30) }}
             >🔍</button>
@@ -1057,7 +1057,7 @@ export default function TaskQueuePage() {
 
         {/* ── Queue list ── */}
         {filteredQueue.length === 0 ? (
-          <div className="text-center py-10 text-muted border border-dashed border-border rounded-xl animate-panel-in">
+          <div className="text-center py-10 text-fg/60 border border-dashed border-border rounded-xl animate-panel-in">
             <div className="text-3xl mb-2">{fq ? '🔍' : '📭'}</div>
             <div className="text-sm">{fq ? `Không tìm thấy task nào khớp với "${filterQuery}"` : 'Chưa có task nào — thêm ở trên!'}</div>
           </div>
@@ -1107,7 +1107,7 @@ export default function TaskQueuePage() {
                         <textarea
                           ref={insertInputRef}
                           autoFocus
-                          className="flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-muted resize-none leading-snug pt-0.5"
+                          className="flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg/50 resize-none leading-snug pt-0.5"
                           placeholder="Tên task… (Enter thêm · Shift+Enter xuống dòng)"
                           value={insertName}
                           rows={Math.max(1, insertName.split('\n').length)}
@@ -1118,14 +1118,14 @@ export default function TaskQueuePage() {
                           }}
                         />
                         <button className="text-xs bg-accent text-white px-2.5 py-1.5 rounded-lg hover:opacity-85 active:scale-95 transition-all flex-shrink-0 mt-0.5" onClick={() => addTask(insertName, idx)}>Thêm</button>
-                        <button className="text-xs border border-border text-muted px-2 py-1.5 rounded-lg hover:text-fg transition-colors flex-shrink-0 mt-0.5" onClick={() => { setInsertAfter(null); setInsertName('') }}>Hủy</button>
+                        <button className="text-xs border border-border text-fg/60 px-2 py-1.5 rounded-lg hover:text-fg transition-colors flex-shrink-0 mt-0.5" onClick={() => { setInsertAfter(null); setInsertName('') }}>Hủy</button>
                       </div>
                     </div>
                   ) : (
                     <div className="group flex items-center gap-2 py-0.5 opacity-0 hover:opacity-100 transition-opacity duration-200">
                       <div className="flex-1 h-px bg-border" />
                       <button
-                        className="text-[11px] text-muted border border-dashed border-border/60 rounded-md px-2.5 py-0.5 hover:border-accent-soft hover:text-accent-soft hover:bg-accent/10 transition-all whitespace-nowrap"
+                        className="text-[11px] text-fg/60 border border-dashed border-border/60 rounded-md px-2.5 py-0.5 hover:border-accent-soft hover:text-accent-soft hover:bg-accent/10 transition-all whitespace-nowrap"
                         onClick={() => { setInsertAfter(idx); setInsertName('') }}
                       >+ Thêm vào đây</button>
                       <div className="flex-1 h-px bg-border" />
@@ -1141,7 +1141,7 @@ export default function TaskQueuePage() {
         {filteredDoneList.length > 0 && (
           <div className="mt-1">
             <button
-              className="w-full flex items-center gap-2 text-[11px] font-semibold text-muted uppercase tracking-wider mb-2 hover:text-fg transition-colors group"
+              className="w-full flex items-center gap-2 text-[11px] font-semibold text-fg/60 uppercase tracking-wider mb-2 hover:text-fg transition-colors group"
               onClick={() => setShowDone(p => !p)}
             >
               <span className={`transition-transform duration-200 ${showDone ? '' : '-rotate-90'}`}>▾</span>
@@ -1188,7 +1188,7 @@ export default function TaskQueuePage() {
 
       {/* ── Shortcuts FAB ── */}
       <button
-        className="fixed bottom-5 right-5 w-9 h-9 bg-surface border border-border rounded-full flex items-center justify-center font-mono text-sm text-muted hover:border-accent-soft hover:text-accent-soft hover:shadow-[0_0_16px_#7C3AED44] shadow-lg transition-all active:scale-90 z-40"
+        className="fixed bottom-5 right-5 w-9 h-9 bg-surface border border-border rounded-full flex items-center justify-center font-mono text-sm text-fg/60 hover:border-accent-soft hover:text-accent-soft hover:shadow-[0_0_16px_#7C3AED44] shadow-lg transition-all active:scale-90 z-40"
         onClick={() => setShowKeys(p => !p)}
         title="Shortcuts (?)"
       >?</button>
@@ -1205,14 +1205,14 @@ export default function TaskQueuePage() {
           >
             <div className="flex items-center gap-2 mb-4">
               <span className="font-display text-base font-bold text-fg">⌨️ Keyboard Shortcuts</span>
-              <span className="ml-auto font-mono text-[11px] text-muted">
+              <span className="ml-auto font-mono text-[11px] text-fg/60">
                 nhấn <kbd className="bg-background border border-border rounded px-1 py-0.5 text-accent-soft text-[10px]">?</kbd>
               </span>
             </div>
 
             {SHORTCUT_GROUPS.map(group => (
               <div key={group.label} className="mb-3 last:mb-0">
-                <div className="text-[10px] font-semibold text-muted uppercase tracking-wider mb-1.5">{group.label}</div>
+                <div className="text-[10px] font-semibold text-fg/60 uppercase tracking-wider mb-1.5">{group.label}</div>
                 {group.items.map(item => (
                   <div key={item.key} className="flex items-center py-1.5 border-b border-border last:border-none gap-3">
                     <span className="flex-1 text-sm text-fg">{item.desc}</span>
@@ -1226,7 +1226,7 @@ export default function TaskQueuePage() {
 
             <div className="mt-4 flex justify-end">
               <button
-                className="text-xs text-muted border border-border bg-background px-3 py-1.5 rounded-lg hover:text-fg transition-colors active:scale-95"
+                className="text-xs text-fg/60 border border-border bg-background px-3 py-1.5 rounded-lg hover:text-fg transition-colors active:scale-95"
                 onClick={() => setShowKeys(false)}
               >Đóng <span className="opacity-50 text-[10px] ml-1">Esc</span></button>
             </div>

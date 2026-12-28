@@ -35,7 +35,7 @@ export function VersionBadge() {
   return (
     <Link
       href={`#${CHANGELOG_ID}`}
-      aria-label={`Phiên bản ${APP_VERSION}${unseen ? ', có cập nhật mới' : ''} — xem có gì mới`}
+      aria-label={`v${APP_VERSION}${unseen ? ', có cập nhật mới' : ''} — xem có gì mới`}
       className="relative rounded-full border border-accent/20 bg-accent/[0.08] px-2.5 py-1 font-mono text-[11px] leading-none text-accent-soft transition-colors hover:border-accent/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
     >
       v{APP_VERSION}
