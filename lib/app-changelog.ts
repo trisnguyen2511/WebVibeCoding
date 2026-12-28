@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.36.1',
+    date: '2026-12-28',
+    title: 'Lần đầu mở app nhẹ hơn',
+    changes: [
+      i('Lần đầu mở app chỉ tải ngầm khoảng 3 MB, trước đây là 20 MB'),
+      f('Game Controller: mã QR nền trắng, điện thoại nào cũng quét được'),
+      f('Lịch Âm: ngày của tháng trước và tháng sau dễ đọc hơn'),
+    ],
+  },
+  {
     version: '1.36.0',
     date: '2026-12-28',
     title: 'Công cụ mới: So Sánh Văn Bản',

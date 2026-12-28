@@ -40,7 +40,7 @@ export function DayDetail({ jd, today, own }: { jd: number; today: number; own: 
         ))}
       </dl>
       <div className="mt-3 border-t border-border pt-3">
-        <h3 className="text-xs text-fg/60">Giờ hoàng đạo</h3>
+        <h2 className="text-xs text-fg/60">Giờ hoàng đạo</h2>
         <ul className="mt-1.5 grid grid-cols-3 gap-x-3 gap-y-1.5">
           {goodHours(jd).map((h) => (
             <li key={h.name} className="text-sm text-fg">

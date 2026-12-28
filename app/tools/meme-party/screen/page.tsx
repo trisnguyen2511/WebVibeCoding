@@ -14,7 +14,7 @@ function Stage({ view, joinUrl }: { view: RoomView; joinUrl: string }) {
   if (view.phase === 'LOBBY') {
     return (
       <div className="grid h-full items-center gap-10 lg:grid-cols-[auto_1fr]">
-        <div className="mx-auto rounded-3xl bg-white p-6">{joinUrl && <QRCodeSVG value={joinUrl} size={320} />}</div>
+        <div className="mx-auto rounded-3xl bg-white p-6">{joinUrl && <QRCodeSVG value={joinUrl} size={320} title="Mã QR vào phòng" />}</div>
         <div className="space-y-6">
           <p className="font-display text-3xl font-semibold text-fg">Quét QR hoặc nhập mã để vào phòng</p>
           <p className="font-mono text-8xl font-bold tracking-[0.2em] text-accent-soft">{view.code}</p>

@@ -329,7 +329,7 @@ function HostView({ roomId }: { roomId: string }) {
       {showQR && (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-surface p-6">
           <a href={url} target="_blank" rel="noopener noreferrer" aria-label="Open controller link" className="block rounded-xl overflow-hidden">
-            <QRCodeSVG value={url} size={180} bgColor="#0F0F1A" fgColor="#FAFAFA" />
+            <QRCodeSVG value={url} size={180} marginSize={3} bgColor="#FFFFFF" fgColor="#08080E" title="QR code that opens the controller on your phone" />
           </a>
           <p className="text-xs text-muted">Scan with phone to join as controller</p>
           <a href={url} target="_blank" rel="noopener noreferrer" className="font-mono text-xs text-accent-soft underline underline-offset-2 hover:text-fg transition-colors break-all text-center">

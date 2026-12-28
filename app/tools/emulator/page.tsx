@@ -1368,7 +1368,7 @@ function EmulatorHost() {
               {controllerUrl && (
                 <div className="flex flex-col items-center gap-2">
                   <div className="overflow-hidden rounded-xl bg-white p-2.5">
-                    <QRCodeSVG value={controllerUrl} size={150} bgColor="#FFFFFF" fgColor="#08080E" />
+                    <QRCodeSVG value={controllerUrl} size={150} title="Mã QR mở tay cầm trên điện thoại" bgColor="#FFFFFF" fgColor="#08080E" />
                   </div>
                   <p className="text-center font-mono text-xs text-muted">
                     Điện thoại scan QR để join làm controller

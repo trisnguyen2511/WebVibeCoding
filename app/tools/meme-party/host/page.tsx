@@ -81,7 +81,7 @@ function HostConsole({ session }: { session: StoredSession }) {
       {view.phase === 'LOBBY' && (
         <section className="space-y-4 rounded-2xl border border-border bg-surface p-5">
           <div className="flex flex-col items-center gap-4 sm:flex-row">
-            <div className="rounded-xl bg-white p-3">{joinUrl && <QRCodeSVG value={joinUrl} size={168} />}</div>
+            <div className="rounded-xl bg-white p-3">{joinUrl && <QRCodeSVG value={joinUrl} size={168} title="Mã QR vào phòng" />}</div>
             <div className="min-w-0 space-y-2 text-sm">
               <p className="font-display text-base font-semibold text-fg">Mời mọi người vào phòng</p>
               <p className="text-muted">Quét QR hoặc vào trang Meme Party và nhập mã. Cần {view.settings.minPlayers}–{view.settings.maxPlayers} người chơi.</p>

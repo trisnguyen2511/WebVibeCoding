@@ -182,7 +182,7 @@ export function OnlineLobbyGM({ room, onRoomCreated, players, onPlayersChange, o
       <div className="flex flex-col items-center gap-3 rounded-2xl border border-accent/40 bg-surface p-5">
         {joinUrl && (
           <div className="rounded-xl bg-white p-3">
-            <QRCodeSVG value={joinUrl} size={168} />
+            <QRCodeSVG value={joinUrl} size={168} title="Mã QR vào phòng" />
           </div>
         )}
         <div className="text-center">

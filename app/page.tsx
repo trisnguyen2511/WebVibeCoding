@@ -83,7 +83,7 @@ export default function HomePage() {
                 href="https://trisnguyen2511.github.io/CVHTML/Index/index.html"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-accent-soft transition-colors hover:text-fg"
+                className="text-accent-soft underline decoration-accent/40 underline-offset-2 transition-colors hover:text-fg"
               >
                 Tris
               </a>
