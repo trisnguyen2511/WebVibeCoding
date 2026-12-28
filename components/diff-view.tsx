@@ -1,0 +1,71 @@
+'use client'
+import { useMemo, useState } from 'react'
+import { FOCUS } from '@/components/tool-ui'
+import { foldRows, type DiffRow } from '@/lib/diff'
+
+const TONE = {
+  same: 'text-fg/70',
+  del: 'bg-red-500/10 text-red-200 [[data-theme=light]_&]:text-red-900',
+  add: 'bg-green-500/10 text-green-200 [[data-theme=light]_&]:text-green-900',
+}
+const MARK = {
+  same: '',
+  del: 'rounded-sm bg-red-500/40 [[data-theme=light]_&]:bg-red-500/30',
+  add: 'rounded-sm bg-green-500/35 [[data-theme=light]_&]:bg-green-500/35',
+}
+const SIGN = { same: ' ', del: '−', add: '+' }
+const NAME = { same: '', del: 'Bớt: ', add: 'Thêm: ' }
+
+/** Rows drawn at once; a page with tens of thousands of them stops responding. */
+const PAGE = 1500
+
+function Row({ row }: { row: DiffRow }) {
+  return (
+    <div className={`flex font-mono text-xs leading-5 ${TONE[row.type]}`}>
+      <span aria-hidden className="w-9 shrink-0 select-none pr-1.5 text-right text-fg/45 sm:w-11">{row.a}</span>
+      <span aria-hidden className="w-9 shrink-0 select-none border-r border-border pr-1.5 text-right text-fg/45 sm:w-11">{row.b}</span>
+      <span aria-hidden className="w-5 shrink-0 select-none text-center">{SIGN[row.type]}</span>
+      <span className="min-w-0 flex-1 whitespace-pre-wrap pr-3 [overflow-wrap:anywhere]">
+        {NAME[row.type] && <span className="sr-only">{NAME[row.type]}</span>}
+        {row.parts.map((p, i) => (p.changed ? <mark key={i} className={`text-inherit ${MARK[row.type]}`}>{p.text}</mark> : <span key={i}>{p.text}</span>))}
+      </span>
+    </div>
+  )
+}
+
+/** Unified diff with line numbers; long unchanged parts are folded and open on tap. */
+export function DiffView({ rows }: { rows: DiffRow[] }) {
+  const blocks = useMemo(() => foldRows(rows), [rows])
+  const [view, setView] = useState({ rows, open: [] as number[], limit: PAGE })
+  // A new comparison starts folded again.
+  const { open, limit } = view.rows === rows ? view : { open: [] as number[], limit: PAGE }
+
+  let left = limit
+  return (
+    <div className="py-1">
+      {blocks.map((block, i) => {
+        if (left <= 0) return null
+        if (block.hidden && !open.includes(i)) {
+          return (
+            <button
+              key={i}
+              type="button"
+              onClick={() => setView({ rows, open: [...open, i], limit })}
+              className={`my-1 min-h-[40px] w-full border-y border-border bg-background px-3 text-xs text-fg/60 transition-colors hover:text-fg ${FOCUS}`}
+            >
+              Hiện {block.rows.length.toLocaleString('vi-VN')} dòng giống nhau
+            </button>
+          )
+        }
+        const shown = block.rows.slice(0, left)
+        left -= shown.length
+        return shown.map((row) => <Row key={`${row.a}-${row.b}`} row={row} />)
+      })}
+      {left <= 0 && (
+        <button type="button" onClick={() => setView({ rows, open, limit: limit + PAGE })} className={`mt-1 min-h-[44px] w-full border-t border-border text-sm text-accent-soft hover:text-fg ${FOCUS}`}>
+          Hiện thêm
+        </button>
+      )}
+    </div>
+  )
+}

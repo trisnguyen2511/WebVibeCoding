@@ -195,4 +195,12 @@ export const tools: Tool[] = [
     category: 'utility',
     keywords: 'salary gross net thuế tncn thu nhập cá nhân bhxh bảo hiểm thưởng tết giảm trừ gia cảnh',
   },
+  {
+    name: 'So Sánh Văn Bản',
+    slug: 'text-diff',
+    icon: '⇄',
+    description: 'Tìm chỗ khác nhau giữa hai đoạn văn, code hoặc file — tô rõ từng từ, copy dạng patch',
+    category: 'dev',
+    keywords: 'diff compare text file khác nhau patch git',
+  },
 ]

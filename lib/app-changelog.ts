@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.36.0',
+    date: '2026-12-28',
+    title: 'Công cụ mới: So Sánh Văn Bản',
+    changes: [
+      n('So hai đoạn văn, code hoặc file; tô rõ từng từ khác nhau, copy được dạng patch'),
+      i('JSON Tools: phần Diff có số dòng, tô từng từ và thu gọn đoạn giống nhau'),
+      f('JSON Tools: so hai file dài không còn làm treo trang'),
+    ],
+  },
+  {
     version: '1.35.0',
     date: '2026-12-28',
     title: 'Công cụ mới: Tính Lương',

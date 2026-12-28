@@ -3,6 +3,8 @@ import { useState, useMemo } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { ResizablePanel } from '@/components/resizable-panel'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import { DiffView } from '@/components/diff-view'
+import { diffText } from '@/lib/diff'
 import { formatJson } from '@/lib/json-format'
 
 type Tab = 'format' | 'diff'
@@ -22,30 +24,6 @@ function syntaxHighlight(json: string): string {
       }
       return `<span class="${cls}">${match}</span>`
     })
-}
-
-// LCS-based line diff
-function diffLines(a: string[], b: string[]): { type: 'same' | 'add' | 'remove'; line: string }[] {
-  const dp: number[][] = Array.from({ length: a.length + 1 }, () => new Array(b.length + 1).fill(0))
-  for (let i = 1; i <= a.length; i++)
-    for (let j = 1; j <= b.length; j++)
-      dp[i][j] = a[i - 1] === b[j - 1] ? dp[i - 1][j - 1] + 1 : Math.max(dp[i - 1][j], dp[i][j - 1])
-
-  const result: { type: 'same' | 'add' | 'remove'; line: string }[] = []
-  let i = a.length, j = b.length
-  while (i > 0 || j > 0) {
-    if (i > 0 && j > 0 && a[i - 1] === b[j - 1]) {
-      result.unshift({ type: 'same', line: a[i - 1] })
-      i--; j--
-    } else if (j > 0 && (i === 0 || dp[i][j - 1] >= dp[i - 1][j])) {
-      result.unshift({ type: 'add', line: b[j - 1] })
-      j--
-    } else {
-      result.unshift({ type: 'remove', line: a[i - 1] })
-      i--
-    }
-  }
-  return result
 }
 
 function FormatTab() {
@@ -104,7 +82,7 @@ function DiffTab() {
     try {
       const fmtA = a.trim() ? formatJson(a).split('\n') : []
       const fmtB = b.trim() ? formatJson(b).split('\n') : []
-      return { lines: diffLines(fmtA, fmtB), error: null }
+      return { lines: diffText(fmtA, fmtB), error: null }
     } catch (e) {
       return { lines: [], error: (e as Error).message }
     }
@@ -170,14 +148,7 @@ function DiffTab() {
               ? <span className="text-xs text-green-400">✓ Identical</span>
               : <span className="text-xs text-yellow-400">{changes} change{changes !== 1 ? 's' : ''}</span>}
           </div>
-          <div className="max-h-80 overflow-y-auto">
-            {diff.lines.map((line, i) => (
-              <div key={i} className={`flex gap-2 px-4 py-0.5 font-mono text-xs ${line.type === 'add' ? 'bg-green-500/10 text-green-300' : line.type === 'remove' ? 'bg-red-500/10 text-red-300' : 'text-muted'}`}>
-                <span className="w-3 shrink-0 select-none">{line.type === 'add' ? '+' : line.type === 'remove' ? '-' : ' '}</span>
-                <span>{line.line}</span>
-              </div>
-            ))}
-          </div>
+          {changes > 0 && <DiffView rows={diff.lines} />}
         </div>
       )}
     </div>
