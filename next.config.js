@@ -65,6 +65,17 @@ const withPWA = require('next-pwa')({
       },
     },
     {
+      // Pages: always the latest when online; offline, the last copy seen or the one saved by worker/index.js.
+      urlPattern: ({ request, url }) => request.mode === 'navigate' && url.origin === self.origin && !url.pathname.startsWith('/api/'),
+      handler: 'NetworkFirst',
+      options: {
+        cacheName: 'pages',
+        expiration: { maxEntries: 32, maxAgeSeconds: 7 * 24 * 60 * 60 },
+        networkTimeoutSeconds: 10,
+        plugins: [{ handlerDidError: async ({ request }) => self.offlinePage(request) }],
+      },
+    },
+    {
       // Exclude local proxy (http://127.0.0.1:*) — let browser's native fetch handle PNA preflight
       urlPattern: /^(?!http:\/\/127\.0\.0\.1).*/i,
       handler: 'NetworkFirst',

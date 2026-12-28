@@ -2,8 +2,8 @@
 import { useState } from 'react'
 import { FIELD, Panel, SECONDARY, Chip } from '@/components/tool-ui'
 import { MAX_YEAR, MIN_YEAR, fromJd, isRealDate, leapMonthOf, lunarMonthLabel, toJd, toLunar, toSolar, weekday, yearName } from '@/lib/lunar'
-import { formatSolar } from '@/lib/lunar-events'
-import { WEEKDAYS, inRange } from './month-grid'
+import { WEEKDAYS, formatSolar } from '@/lib/lunar-events'
+import { inRange } from './month-grid'
 
 /** Typed date in either calendar → the other one, live. */
 export function Converter({ today, onShow }: { today: number; onShow: (jd: number) => void }) {

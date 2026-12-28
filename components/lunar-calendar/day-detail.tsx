@@ -1,6 +1,5 @@
 import { dayName, fromJd, goodHours, lunarMonthLabel, monthName, solarTerm, toLunar, weekday, yearName, yearZodiac } from '@/lib/lunar'
-import { countdown, holidaysOn } from '@/lib/lunar-events'
-import { WEEKDAYS } from './month-grid'
+import { WEEKDAYS, countdown, holidaysOn } from '@/lib/lunar-events'
 
 const distance = (days: number) => (days < -1 ? `${-days} ngày trước` : days === -1 ? 'Hôm qua' : countdown(days))
 

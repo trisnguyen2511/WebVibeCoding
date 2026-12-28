@@ -6,21 +6,11 @@ import { MonthGrid, shiftMonth, type MonthView } from '@/components/lunar-calend
 import { Reminders } from '@/components/lunar-calendar/reminders'
 import { FOCUS, SECONDARY } from '@/components/tool-ui'
 import { ToolShell } from '@/components/tool-shell'
-import { MAX_YEAR, MIN_YEAR, fromJd, toJd, yearName, yearZodiac } from '@/lib/lunar'
-import { formatSolar, nextTet, occurrence, sanitizeReminders, type Reminder } from '@/lib/lunar-events'
+import { MAX_YEAR, MIN_YEAR, fromJd, yearName, yearZodiac } from '@/lib/lunar'
+import { REMINDERS_KEY, formatSolar, loadReminders, nextTet, occurrence, todayJd, type Reminder } from '@/lib/lunar-events'
 
-const LS_KEY = 'wv-lunar-reminders'
 const ARROW = `flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-background text-fg/80 transition-colors hover:border-accent/50 hover:text-fg disabled:opacity-40 ${FOCUS}`
 const PICK = `min-h-[44px] rounded-xl border border-transparent bg-transparent px-1 font-display text-base font-semibold text-fg hover:border-border sm:text-lg ${FOCUS}`
-
-function todayJd(): number {
-  const now = new Date()
-  return toJd({ d: now.getDate(), m: now.getMonth() + 1, y: now.getFullYear() })
-}
-
-function loadReminders(): Reminder[] {
-  try { return sanitizeReminders(JSON.parse(localStorage.getItem(LS_KEY) ?? '[]')) } catch { return [] }
-}
 
 export default function LunarCalendarPage() {
   // null until mounted: the prerendered page cannot know the visitor's date.
@@ -50,7 +40,7 @@ export default function LunarCalendarPage() {
 
   const save = (next: Reminder[]) => {
     setReminders(next)
-    try { localStorage.setItem(LS_KEY, JSON.stringify(next)) } catch { /* storage full or blocked */ }
+    try { localStorage.setItem(REMINDERS_KEY, JSON.stringify(next)) } catch { /* storage full or blocked */ }
   }
 
   const marks = useMemo(() => {

@@ -2,6 +2,7 @@ import { Zap } from 'lucide-react'
 import { PaletteButton } from '@/components/command-palette'
 import { SearchableToolGrid } from '@/components/searchable-tool-grid'
 import { LastToolRedirect } from '@/components/last-tool-redirect'
+import { TodayStrip } from '@/components/today-strip'
 import { SettingsMenu } from '@/components/settings-menu'
 import { AppChangelog, VersionBadge } from '@/components/app-changelog'
 import { APP_VERSION } from '@/lib/app-changelog'
@@ -57,6 +58,7 @@ export default function HomePage() {
           <p className="max-w-[480px] text-base leading-relaxed text-fg/70 sm:text-[1.05rem]">
             Developer utilities, crypto tools, media, games & productivity — right in your browser. No setup, no tracking.
           </p>
+          <TodayStrip />
         </div>
       </section>
 

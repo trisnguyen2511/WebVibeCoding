@@ -1,3 +1,30 @@
+import offlinePages from './offline-pages.json'
+
+// Tools that need no server, saved when the app installs so they open without a network even if never visited.
+// Scripts and styles are already precached; online visits still get the latest page (NetworkFirst in next.config.js).
+const OFFLINE_CACHE = 'offline-pages'
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(OFFLINE_CACHE).then((cache) =>
+      Promise.all(
+        offlinePages.map((path) =>
+          fetch(path, { cache: 'reload' })
+            .then((res) => (res.ok && !res.redirected ? cache.put(path, res) : undefined))
+            .catch(() => undefined) // one missing page must not block the install
+        )
+      )
+    )
+  )
+})
+
+/** Called by the page route in next.config.js when neither the network nor the cache can answer. */
+self.offlinePage = async (request) => {
+  const cache = await caches.open(OFFLINE_CACHE)
+  const path = new URL(request.url).pathname.replace(/(.)\/$/, '$1')
+  return (await cache.match(path)) || (await cache.match('/offline')) || Response.error()
+}
+
 self.addEventListener('push', (event) => {
   if (!event.data) return
   let data = {}

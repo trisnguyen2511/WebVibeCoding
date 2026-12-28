@@ -3,9 +3,8 @@ import { useState, type FormEvent } from 'react'
 import { Chip, FIELD, FOCUS, PRIMARY, Panel, QUIET, SECONDARY } from '@/components/tool-ui'
 import { fromJd, toLunar, weekday } from '@/lib/lunar'
 import {
-  ICS_YEARS, MAX_REMINDERS, NAME_MAX, buildIcs, countdown, formatDayMonth, formatSolar, nextOccurrences, validDayMonth, type Reminder,
+  ICS_YEARS, WEEKDAYS, MAX_REMINDERS, NAME_MAX, buildIcs, countdown, formatDayMonth, formatSolar, nextOccurrences, validDayMonth, type Reminder,
 } from '@/lib/lunar-events'
-import { WEEKDAYS } from './month-grid'
 
 const LEADS: [number, string][] = [[0, 'Đúng ngày'], [1, 'Trước 1 ngày'], [3, 'Trước 3 ngày'], [7, 'Trước 7 ngày']]
 

@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.30.0',
+    date: '2026-12-28',
+    title: 'Dùng được khi mất mạng',
+    changes: [
+      n('14 tool chạy trên máy mở được cả khi mất mạng, kể cả tool chưa từng mở'),
+      n('Trang chủ: hôm nay âm / dương lịch, ngày cần nhớ sắp tới hoặc đếm ngược Tết'),
+      i('Trang cần mạng báo rõ đang offline, gợi ý tool còn dùng được và tự tải lại khi có mạng'),
+    ],
+  },
+  {
     version: '1.29.0',
     date: '2026-12-28',
     title: 'Lucky Wheel và Regex Tester',

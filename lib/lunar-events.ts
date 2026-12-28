@@ -110,6 +110,8 @@ export function nextOccurrences(r: Reminder, from: number, count: number): numbe
   return out
 }
 
+export const WEEKDAYS = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật']
+
 export const pad2 = (n: number) => String(n).padStart(2, '0')
 export const formatSolar = (s: SolarDate) => `${pad2(s.d)}/${pad2(s.m)}/${s.y}`
 export const formatDayMonth = (r: Reminder) =>
@@ -168,4 +170,16 @@ export function buildIcs(reminders: Reminder[], from: number, daysBefore: number
   }
   lines.push('END:VCALENDAR')
   return lines.map(fold).join('\r\n') + '\r\n'
+}
+
+export const REMINDERS_KEY = 'wv-lunar-reminders'
+
+export function loadReminders(): Reminder[] {
+  try { return sanitizeReminders(JSON.parse(localStorage.getItem(REMINDERS_KEY) ?? '[]')) } catch { return [] }
+}
+
+/** Today by the device clock. */
+export function todayJd(): number {
+  const now = new Date()
+  return toJd({ d: now.getDate(), m: now.getMonth() + 1, y: now.getFullYear() })
 }

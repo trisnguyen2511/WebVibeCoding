@@ -2,9 +2,8 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { FOCUS } from '@/components/tool-ui'
 import { MAX_YEAR, MIN_YEAR, fromJd, toJd, toLunar, weekday } from '@/lib/lunar'
-import { formatSolar, holidaysOn } from '@/lib/lunar-events'
+import { WEEKDAYS, formatSolar, holidaysOn } from '@/lib/lunar-events'
 
-export const WEEKDAYS = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ Nhật']
 const SHORT = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
 const FIRST = toJd({ d: 1, m: 1, y: MIN_YEAR })
 const LAST = toJd({ d: 31, m: 12, y: MAX_YEAR })
