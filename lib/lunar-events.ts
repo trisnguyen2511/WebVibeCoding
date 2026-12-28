@@ -13,10 +13,11 @@ const SOLAR: Record<string, Holiday> = {
   '30/4': { name: 'Ngày Thống nhất', big: true },
   '1/5': { name: 'Quốc tế Lao động', big: true },
   '1/6': { name: 'Quốc tế Thiếu nhi' },
-  '27/7': { name: 'Ngày Thương binh Liệt sĩ' },
+  '27/7': { name: 'Ngày Thương binh Liệt sĩ', big: true },
   '2/9': { name: 'Quốc khánh', big: true },
   '20/10': { name: 'Phụ nữ Việt Nam' },
   '20/11': { name: 'Nhà giáo Việt Nam' },
+  '24/11': { name: 'Ngày Văn hóa Việt Nam', big: true },
   '24/12': { name: 'Đêm Giáng sinh' },
   '25/12': { name: 'Giáng sinh' },
 }

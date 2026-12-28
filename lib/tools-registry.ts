@@ -203,4 +203,12 @@ export const tools: Tool[] = [
     category: 'dev',
     keywords: 'diff compare text file khác nhau patch git',
   },
+  {
+    name: 'Ngày & Giờ',
+    slug: 'date-time',
+    icon: '📆',
+    description: 'Đếm ngày làm việc trừ lễ, cộng trừ ngày, đổi timestamp',
+    category: 'utility',
+    keywords: 'date time ngày làm việc nghỉ lễ khoảng cách đếm ngày cộng ngày unix timestamp epoch múi giờ timezone deadline',
+  },
 ]

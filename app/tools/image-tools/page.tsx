@@ -176,7 +176,7 @@ export default function ImageToolsPage() {
 
             <div className="flex flex-wrap items-center justify-between gap-3">
               <p role="status" className="text-sm text-fg/70">
-                {busy || ready.length === 0 ? 'Đang xử lý…' : (
+                {busy || items.some((i) => !i.result && !i.error) ? 'Đang xử lý…' : ready.length === 0 ? 'Không có ảnh nào xử lý được' : (
                   <><span className="font-mono text-fg">{formatBytes(before)}</span> còn <span className="font-mono text-fg">{formatBytes(after)}</span>{after < before && <span className="font-mono text-accent-soft"> (−{Math.round((1 - after / before) * 100)}%)</span>}</>
                 )}
               </p>

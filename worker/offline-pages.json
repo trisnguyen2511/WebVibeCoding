@@ -1,9 +1,10 @@
 [
-  "/settings",
   "/offline",
+  "/settings",
   "/tools/calculator",
   "/tools/color-palette",
   "/tools/color-picker",
+  "/tools/date-time",
   "/tools/encode-decode",
   "/tools/hash",
   "/tools/image-tools",

@@ -30,6 +30,18 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.39.0',
+    date: '2026-12-28',
+    title: 'Ngày & Giờ',
+    changes: [
+      n('Đếm ngày giữa hai mốc, kèm số ngày làm việc đã trừ cuối tuần, lễ Tết và nghỉ bù'),
+      n('Cộng trừ ngày, tuần, tháng hoặc ngày làm việc từ một ngày'),
+      n('Đổi Unix timestamp sang ngày giờ và ngược lại, xem giờ ở 7 nơi'),
+      i('Lịch Âm: thêm Ngày Văn hóa Việt Nam 24/11, đánh dấu 27/7 là ngày nghỉ lễ từ 2027'),
+      f('Image Tools: ảnh hỏng không còn làm dòng trạng thái kẹt ở "Đang xử lý…"'),
+    ],
+  },
+  {
     version: '1.38.0',
     date: '2026-12-28',
     title: 'Calculator làm lại',
