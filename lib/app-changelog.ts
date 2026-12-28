@@ -30,6 +30,15 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.53.1',
+    date: '2026-12-28',
+    title: 'Ghi Điểm: nhiều người bấm cùng lúc',
+    changes: [
+      f('Bộ đếm: hai người bấm cùng lúc thì cả hai đều được tính điểm'),
+      i('Lịch sử và hoàn tác gộp riêng từng người khi nhiều người cùng bấm'),
+    ],
+  },
+  {
     version: '1.53.0',
     date: '2026-12-28',
     title: 'Ghi Điểm: kiểu tính sẵn',

@@ -89,10 +89,22 @@ export function addEntry(board: ScoreBoard, scores: Record<string, number>, at: 
 
 /** One press on the counter; quick presses for the same player grow into one entry, and vanish when they cancel out. */
 export function press(board: ScoreBoard, id: string, delta: number, at: number): ScoreBoard {
-  const last = board.rounds[board.rounds.length - 1]
-  if (!last?.tap || last.scores[id] === undefined || Object.keys(last.scores).length !== 1 || at - last.at > BURST_MS) return addEntry(board, { [id]: delta }, at, true)
-  const sum = last.scores[id] + delta
-  return { ...board, rounds: [...board.rounds.slice(0, -1), ...(sum ? [{ ...last, scores: { [id]: sum }, at }] : [])] }
+  const own = burstOf(board, id, at)
+  if (!own) return addEntry(board, { [id]: delta }, at, true)
+  const sum = own.scores[id] + delta
+  return { ...board, rounds: board.rounds.flatMap((r) => (r !== own ? [r] : sum ? [{ ...r, scores: { [id]: sum }, at }] : [])) }
+}
+
+/** The entry this player's quick presses are being added to, also while others press theirs. */
+export function burstOf(board: ScoreBoard, id: string, at: number): Round | null {
+  for (let i = board.rounds.length - 1; i >= 0; i--) {
+    const r = board.rounds[i]
+    const ids = Object.keys(r.scores)
+    if (!r.tap || ids.length !== 1) return null
+    if (ids[0] === id) return at - r.at <= BURST_MS ? r : null
+    if (at - r.at > BURST_MS * 4) return null
+  }
+  return null
 }
 
 /** The player takes `amount` from everybody else, or pays it to everybody else when negative. */

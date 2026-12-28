@@ -8,12 +8,16 @@ const REPEAT_MS = 110
 /** The ring takes the tile's own text colour, the usual accent ring would vanish on some tiles. */
 const RING = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-current'
 
-/** Half of a tile. A press counts once; holding keeps counting. */
+/**
+ * Half of a tile. A press counts once; holding keeps counting.
+ * Counted when the finger lifts: browsers send no click when two people press at the same time.
+ */
 function Half({ label, side, onPress }: { label: string; side: 'left' | 'right'; onPress: () => void }) {
   const latest = useRef(onPress)
   useEffect(() => { latest.current = onPress })
   const timer = useRef<ReturnType<typeof setTimeout>>()
   const held = useRef(false)
+  const lifted = useRef(0)
   const stop = () => clearTimeout(timer.current)
   useEffect(() => stop, [])
 
@@ -29,11 +33,19 @@ function Half({ label, side, onPress }: { label: string; side: 'left' | 'right';
       type="button"
       aria-label={label}
       onPointerDown={(e) => { if (e.button !== 0) return; held.current = false; stop(); timer.current = setTimeout(repeat, HOLD_MS) }}
-      onPointerUp={stop}
+      onPointerUp={(e) => {
+        if (e.button !== 0) return
+        stop()
+        lifted.current = e.timeStamp
+        const box = e.currentTarget.getBoundingClientRect()
+        const inside = e.clientX >= box.left && e.clientX <= box.right && e.clientY >= box.top && e.clientY <= box.bottom
+        if (!held.current && inside) onPress()
+      }}
       onPointerLeave={stop}
       onPointerCancel={stop}
       onContextMenu={(e) => e.preventDefault()}
-      onClick={() => { if (held.current) held.current = false; else onPress() }}
+      // Keyboards and screen readers; after a finger it has been counted already
+      onClick={(e) => { if (!lifted.current || e.timeStamp - lifted.current > 700) onPress() }}
       className={`flex min-w-0 flex-1 touch-manipulation select-none items-center rounded-2xl px-2.5 transition-colors [-webkit-touch-callout:none] active:bg-black/10 lg:px-5 ${side === 'left' ? 'justify-start' : 'justify-end'} ${RING}`}
     >
       <Icon className="h-7 w-7 shrink-0" strokeWidth={1.75} aria-hidden="true" />
@@ -114,7 +126,8 @@ export function Counter({ board, onPress, onAmount, onReset, onEdit }: {
   const n = board.players.length
   const rows = standings(board)
   const leaders = board.rounds.length > 0 ? rows.filter((r) => r.rank === 1) : []
-  const last = board.rounds[board.rounds.length - 1]
+  const latest = board.rounds.slice(-24).reverse()
+  const burstFor = (id: string) => { const r = latest.find((x) => x.scores[id] !== undefined); return r ? { sum: r.scores[id], at: r.at } : null }
   const portrait = n <= 2 ? 1 : n <= 8 ? 2 : 3
   const landscape = n <= 3 ? n : n === 4 ? 2 : n <= 10 ? Math.ceil(n / 2) : 4
   const columns = { '--p': portrait, '--l': landscape } as CSSProperties
@@ -127,7 +140,7 @@ export function Counter({ board, onPress, onAmount, onReset, onEdit }: {
           player={p}
           total={rows.find((r) => r.player.id === p.id)?.total ?? 0}
           leading={leaders.length === 1 && leaders[0].player.id === p.id}
-          burst={last?.scores[p.id] !== undefined ? { sum: last.scores[p.id], at: last.at } : null}
+          burst={burstFor(p.id)}
           step={board.step}
           dense={n > 8}
           flipped={board.flip && n === 2 && i === 0}

@@ -66,3 +66,16 @@ it('says what moved', () => {
   expect(moved(b, addEntry(b, { [p[0]]: 5, [p[1]]: -5, [p[2]]: 1, [p[3]]: -1 }, 1))).toBe('An +5, Bình −5 và 2 người khác')
   expect(moved(b, b)).toBe('')
 })
+
+it('keeps two people pressing at the same time apart, each as one step', () => {
+  let s = start()
+  for (let i = 0; i < 5; i++) s = tap(tap(s, 0, 1, 1000 + i * 200), 2, 5, 1100 + i * 200)
+  expect(totals(s)).toEqual([5, 0, 25, 0])
+  expect(boardOf(s.store).rounds).toHaveLength(2)
+  s = undo(s)
+  expect(totals(s)).toEqual([5, 0, 0, 0])
+  expect(totals(redo(s))).toEqual([5, 0, 25, 0])
+  expect(totals(undo(s))).toEqual([0, 0, 0, 0])
+  // After a pause it is a new step
+  expect(boardOf(tap(s, 0, 1, 9000).store).rounds).toHaveLength(2)
+})

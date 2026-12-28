@@ -10,11 +10,12 @@ export const fresh = (store: ScoreStore): ScoreState => ({ store, board: store.c
 export const boardOf = (store: ScoreStore): ScoreBoard => store.boards.find((b) => b.id === store.current) ?? store.boards[0]
 const put = (store: ScoreStore, board: ScoreBoard): ScoreStore => ({ ...store, boards: store.boards.map((b) => (b.id === board.id ? board : b)) })
 
-/** Presses that join the entry before them are one step together. */
-const joins = (a: ScoreBoard, b: ScoreBoard) => {
-  const x = a.rounds[a.rounds.length - 1]
-  const y = b.rounds[b.rounds.length - 1]
-  return a.players === b.players && a.rounds.length === b.rounds.length && !!x?.tap && x.id === y?.id && x.at !== y.at
+/** The entry that quick presses were added to, when that is all that happened: they are one step together. */
+function joined(a: ScoreBoard, b: ScoreBoard): ScoreBoard['rounds'][number] | null {
+  if (a.players !== b.players || a.rounds.length !== b.rounds.length) return null
+  const changed = b.rounds.filter((r, i) => r !== a.rounds[i])
+  const was = changed.length === 1 && a.rounds[b.rounds.indexOf(changed[0])]
+  return was && was.tap && was.id === changed[0].id && was.at !== changed[0].at ? changed[0] : null
 }
 
 export function changeBoard(state: ScoreState, change: (b: ScoreBoard) => ScoreBoard): ScoreState {
@@ -23,7 +24,12 @@ export function changeBoard(state: ScoreState, change: (b: ScoreBoard) => ScoreB
   if (after === before) return state
   const store = put(state.store, after)
   if (after.rounds === before.rounds && after.players === before.players) return { ...state, store }
-  return { ...state, store, past: joins(before, after) && state.past.length ? state.past : [...state.past, snap(before)].slice(-KEEP), future: [] }
+  const entry = joined(before, after)
+  // Steps after this entry began know it too, so taking those back leaves this one whole
+  const past = entry && state.past.length
+    ? state.past.map((p) => (p.rounds.some((r) => r.id === entry.id) ? { ...p, rounds: p.rounds.map((r) => (r.id === entry.id ? entry : r)) } : p))
+    : [...state.past, snap(before)].slice(-KEEP)
+  return { ...state, store, past, future: [] }
 }
 
 /** Another table, or the list of tables changed: steps belong to one table. */
