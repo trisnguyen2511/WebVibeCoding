@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.37.0',
+    date: '2026-12-28',
+    title: 'Color Picker làm lại',
+    changes: [
+      n('Lấy màu từ ảnh hoặc ảnh chụp màn hình, kèm 6 màu chính; trên máy tính hút được màu bất kỳ'),
+      n('Kiểm tra chữ có dễ đọc trên nền không, và gợi ý màu gần nhất đạt chuẩn'),
+      i('Nhận HEX, RGB, HSL; thêm OKLCH; nhớ màu gần đây; chuyển thẳng sang Color Palette'),
+      f('Gõ mã 3 chữ số như #ABC không còn bị nhảy về màu đen'),
+    ],
+  },
+  {
     version: '1.36.1',
     date: '2026-12-28',
     title: 'Lần đầu mở app nhẹ hơn',

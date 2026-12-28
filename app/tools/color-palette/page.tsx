@@ -1,8 +1,8 @@
 'use client'
-import { useState, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
-import { isValidHex, generateShades, generateComplementary, generateTriadic, generateAnalogous, generateMonochromatic } from '@/lib/color-utils'
+import { parseColor, generateShades, generateComplementary, generateTriadic, generateAnalogous, generateMonochromatic } from '@/lib/color-utils'
 
 type PaletteType = 'shades' | 'complementary' | 'triadic' | 'analogous' | 'monochromatic'
 
@@ -34,12 +34,13 @@ function Swatch({ hex }: { hex: string }) {
 }
 
 export default function ColorPalettePage() {
-  const [seed, setSeed] = useState('#7C3AED')
+  const [text, setText] = useState('#7C3AED')
+  const seed = parseColor(text)
   const [active, setActive] = useState<PaletteType>('shades')
   const { copied: cssCopied, copy } = useCopyToClipboard()
 
   const palette = useMemo(() => {
-    if (!isValidHex(seed)) return []
+    if (!seed) return []
     switch (active) {
       case 'shades': return generateShades(seed)
       case 'complementary': return generateComplementary(seed)
@@ -48,6 +49,12 @@ export default function ColorPalettePage() {
       case 'monochromatic': return generateMonochromatic(seed)
     }
   }, [seed, active])
+
+  // Opened from Color Picker with a color in the address.
+  useEffect(() => {
+    const hex = parseColor(new URLSearchParams(window.location.search).get('color') ?? '')
+    if (hex) setText(hex.toUpperCase())
+  }, [])
 
   const exportCss = () => {
     const vars = palette.map((hex, i) => `  --color-${active}-${(i + 1) * 100}: ${hex};`).join('\n')
@@ -62,21 +69,22 @@ export default function ColorPalettePage() {
           <input
             type="color"
             aria-label="Pick a seed color"
-            value={isValidHex(seed) ? seed : '#7C3AED'}
-            onChange={(e) => setSeed(e.target.value)}
+            value={seed ?? '#7c3aed'}
+            onChange={(e) => setText(e.target.value.toUpperCase())}
             className="h-12 w-12 shrink-0 cursor-pointer rounded-xl border border-border bg-surface p-1"
           />
           <input
             type="text"
-            aria-label="Seed color HEX"
-            value={seed}
-            onChange={(e) => setSeed(e.target.value)}
-            maxLength={7}
-            className={`min-w-0 flex-1 rounded-xl border bg-surface px-4 py-2.5 font-mono text-sm text-fg outline-none transition-colors ${isValidHex(seed) ? 'border-border focus:border-accent' : 'border-red-500/60'}`}
+            aria-label="Seed color as HEX, RGB or HSL"
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            spellCheck={false}
+            autoCapitalize="none"
+            className={`min-w-0 flex-1 rounded-xl border bg-surface px-4 py-2.5 font-mono text-sm text-fg outline-none transition-colors ${seed ? 'border-border focus:border-accent' : 'border-red-500/60'}`}
           />
           <div
             className="h-12 w-12 rounded-xl border border-overlay/10 shrink-0"
-            style={{ backgroundColor: isValidHex(seed) ? seed : '#7C3AED' }}
+            style={{ backgroundColor: seed ?? '#7C3AED' }}
           />
         </div>
 
@@ -109,8 +117,8 @@ export default function ColorPalettePage() {
           </div>
         )}
 
-        {!isValidHex(seed) && (
-          <p className="text-xs text-red-400 font-mono">Enter a valid hex color (#rrggbb)</p>
+        {!seed && (
+          <p className="text-xs text-red-400 [[data-theme=light]_&]:text-red-700">Try #7C3AED, rgb(124, 58, 237) or hsl(262, 83%, 58%).</p>
         )}
       </div>
     </ToolShell>

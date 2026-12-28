@@ -23,9 +23,9 @@ export const tools: Tool[] = [
     name: 'Color Picker',
     slug: 'color-picker',
     icon: '🎨',
-    description: 'Pick colors and convert between HEX, RGB, HSL',
+    description: 'Pick colors, also from images; convert HEX, RGB, HSL, OKLCH; check contrast',
     category: 'utility',
-    keywords: 'chọn màu mã màu',
+    keywords: 'chọn màu mã màu lấy màu từ ảnh độ tương phản contrast wcag eyedropper',
   },
   {
     name: 'Hash Generator',

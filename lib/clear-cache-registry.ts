@@ -13,6 +13,7 @@ export interface CacheEntry {
 export const CLEARABLE_CACHES: CacheEntry[] = [
   { slug: 'home', label: 'Trang chủ — tool đã ghim & thứ tự dùng gần đây', keys: ['wv-pinned-tools', 'wv-tool-history'] },
   { slug: 'werewolf-gm', label: 'Werewolf GM — ván đang chơi', keys: ['wv-werewolf-gm-state'] },
+  { slug: 'color-picker', label: 'Color Picker — màu gần đây', keys: ['wv-recent-colors'] },
   { slug: 'markdown-editor', label: 'Markdown Editor — nội dung đã lưu', keys: ['wv-markdown-content'] },
   { slug: 'split-bill', label: 'Chia Tiền — các buổi đã lưu', keys: ['wv-split-bill'] },
   { slug: 'qr-code', label: 'Mã QR — tài khoản nhận tiền', keys: ['wv-qr-account'] },
