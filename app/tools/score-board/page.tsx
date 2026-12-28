@@ -11,6 +11,7 @@ import { TurnTimer } from '@/components/score-board/turn-timer'
 import { FIELD, FOCUS, PRIMARY, Panel, SECONDARY } from '@/components/tool-ui'
 import { ToolShell } from '@/components/tool-shell'
 import { MAX_PLAYERS, MIN_PLAYERS, SCORES_KEY, addEntry, addPlayers, emptyStore, newGame, nextStep, press, removePlayer, roundNumbers, sanitizeStore, sumOf, totalOf, winners, type ScoreBoard, type ScoreStore } from '@/lib/score-board'
+import { boardOf, canUndo, changeBoard, changeStore, fresh, moved, redo, undo, type ScoreState } from '@/lib/score-undo'
 import { useWakeLock } from '@/lib/use-wake-lock'
 
 type Tab = 'counter' | 'rounds' | 'dice' | 'timer' | 'settings'
@@ -60,7 +61,10 @@ function Start({ board, onChange }: { board: ScoreBoard; onChange: (b: ScoreBoar
 }
 
 export default function ScoreBoardPage() {
-  const [store, setStore] = useState<ScoreStore | null>(null)
+  const [state, setState] = useState<ScoreState | null>(null)
+  const store = state?.store ?? null
+  /** What the last undo did, shown for a few seconds with a way back. */
+  const [undone, setUndone] = useState<{ text: string } | null>(null)
   const [tab, setTab] = useState<Tab>('counter')
   const [open, setOpen] = useState<Open | null>(null)
   const [timerLabel, setTimerLabel] = useState<string | null>(null)
@@ -68,20 +72,37 @@ export default function ScoreBoardPage() {
   const [customStep, setCustomStep] = useState(1)
 
   useEffect(() => {
-    try { setStore(sanitizeStore(JSON.parse(localStorage.getItem(SCORES_KEY) ?? 'null'))) } catch { setStore(emptyStore()) }
+    const read = (json: string | null) => { try { setState(fresh(sanitizeStore(JSON.parse(json ?? 'null')))) } catch { setState(fresh(emptyStore())) } }
+    read(localStorage.getItem(SCORES_KEY))
+    // The same table open in another tab: follow it instead of overwriting it
+    const follow = (e: StorageEvent) => { if (e.key === SCORES_KEY) read(e.newValue) }
+    window.addEventListener('storage', follow)
+    return () => window.removeEventListener('storage', follow)
   }, [])
+  useEffect(() => {
+    if (!undone) return
+    const id = setTimeout(() => setUndone(null), 5000)
+    return () => clearTimeout(id)
+  }, [undone])
   useEffect(() => {
     if (store) try { localStorage.setItem(SCORES_KEY, JSON.stringify(store)) } catch { /* storage full or blocked */ }
   }, [store])
 
-  const board = store?.boards.find((b) => b.id === store.current) ?? store?.boards[0]
+  const board = store ? boardOf(store) : undefined
   const playing = !!board && board.players.length >= MIN_PLAYERS
   useWakeLock(playing && board.rounds.length > 0)
 
-  if (!store || !board) return <ToolShell name="Ghi Điểm" icon="🏆" fullBleed><div className="m-4 h-64 rounded-2xl border border-border bg-surface motion-safe:animate-pulse" aria-label="Đang tải" /></ToolShell>
+  if (!state || !store || !board) return <ToolShell name="Ghi Điểm" icon="🏆" fullBleed><div className="m-4 h-64 rounded-2xl border border-border bg-surface motion-safe:animate-pulse" aria-label="Đang tải" /></ToolShell>
 
   const full = store.full && tab === 'counter' && playing
-  const update = (change: (b: ScoreBoard) => ScoreBoard) => setStore((s) => s && { ...s, boards: s.boards.map((b) => (b.id === board.id ? change(b) : b)) })
+  const setStore = (next: ScoreStore) => { setUndone(null); setState((s) => s && changeStore(s, next)) }
+  const update = (change: (b: ScoreBoard) => ScoreBoard) => { setUndone(null); setState((s) => s && changeBoard(s, change)) }
+  const takeBack = () => {
+    const back = undo(state)
+    if (back === state) return
+    setState(back)
+    setUndone({ text: moved(board, boardOf(back.store)) })
+  }
   const close = () => setOpen(null)
   const player = open && 'id' in open ? board.players.find((p) => p.id === open.id) : undefined
   const round = open?.kind === 'round' ? board.rounds.find((r) => r.id === open.id) ?? null : null
@@ -115,7 +136,7 @@ export default function ScoreBoardPage() {
               )}
               {/* On very narrow phones adding people is in Cài đặt */}
               <button type="button" onClick={() => setOpen({ kind: 'add' })} disabled={board.players.length >= MAX_PLAYERS} aria-label="Thêm người" className={`${ICON} max-[359px]:hidden`}><UserPlus size={20} aria-hidden="true" /></button>
-              <button type="button" onClick={() => update((b) => ({ ...b, rounds: b.rounds.slice(0, -1) }))} disabled={board.rounds.length === 0} aria-label="Hoàn tác" className={ICON}><Undo2 size={20} aria-hidden="true" /></button>
+              <button type="button" onClick={takeBack} disabled={!canUndo(state)} aria-label="Hoàn tác" className={ICON}><Undo2 size={20} aria-hidden="true" /></button>
               <button type="button" onClick={() => setOpen({ kind: 'history' })} aria-label="Lịch sử" className={ICON}><History size={20} aria-hidden="true" /></button>
               {tab === 'counter' && <button type="button" onClick={() => setStore({ ...store, full: !store.full })} aria-label={full ? 'Thu nhỏ' : 'Toàn màn hình'} className={ICON}>{full ? <Minimize2 size={19} aria-hidden="true" /> : <Maximize2 size={19} aria-hidden="true" />}</button>}
             </>
@@ -148,7 +169,13 @@ export default function ScoreBoardPage() {
           </div>
         </div>
 
-        <nav aria-label="Ghi Điểm" className="shrink-0 px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1">
+        <nav aria-label="Ghi Điểm" className="relative shrink-0 px-1 pb-[max(0.25rem,env(safe-area-inset-bottom))] pt-1">
+          {undone && (
+            <div className="absolute inset-x-0 bottom-full z-10 mx-auto mb-1 flex w-[calc(100%-1rem)] max-w-md items-center gap-2 rounded-xl border border-border bg-surface py-0.5 pl-4 pr-1 text-fg shadow-lg">
+              <p role="status" className="min-w-0 flex-1 truncate text-sm">Đã hoàn tác{undone.text && `: ${undone.text}`}</p>
+              <button type="button" onClick={() => { setUndone(null); setState((s) => s && redo(s)) }} className={`min-h-[40px] shrink-0 rounded-lg px-3 text-sm font-medium hover:bg-overlay/[0.08] ${FOCUS}`}>Làm lại</button>
+            </div>
+          )}
           <ul className="mx-auto grid max-w-2xl grid-cols-5">
             {TABS.map(({ id, label, Icon }) => (
               <li key={id}>
