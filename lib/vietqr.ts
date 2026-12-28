@@ -83,25 +83,60 @@ export function transferMessage(text: string): string {
 export interface TransferQr {
   bin: string
   account: string
-  /** Whole đồng. */
-  amount: number
+  /** Whole đồng; leave out for a code where the payer types the amount. */
+  amount?: number
   message?: string
 }
 
 /** QR text for a transfer, or null when the bank, account or amount can't make a valid one. */
 export function vietQrPayload({ bin, account, amount, message = '' }: TransferQr): string | null {
   if (!bankName(bin) || !isValidAccount(account)) return null
-  if (!Number.isInteger(amount) || amount <= 0 || amount > 9_999_999_999) return null
+  if (amount !== undefined && (!Number.isInteger(amount) || amount <= 0 || amount > 9_999_999_999)) return null
   const beneficiary = tlv('00', bin) + tlv('01', account)
   const info = transferMessage(message)
   const body =
     tlv('00', '01') +
-    tlv('01', '12') + // one-time QR: the amount is fixed
+    tlv('01', amount === undefined ? '11' : '12') + // 11 = reusable, 12 = one-time with a fixed amount
     tlv('38', tlv('00', 'A000000727') + tlv('01', beneficiary) + tlv('02', 'QRIBFTTA')) +
     tlv('53', '704') + // VND
-    tlv('54', String(amount)) +
+    (amount === undefined ? '' : tlv('54', String(amount))) +
     tlv('58', 'VN') +
     (info ? tlv('62', tlv('08', info)) : '') +
     '6304'
   return body + crc16(body)
+}
+
+function readTlv(text: string): Map<string, string> | null {
+  const fields = new Map<string, string>()
+  for (let i = 0; i < text.length;) {
+    const head = text.slice(i, i + 4)
+    if (!/^\d{4}$/.test(head)) return null
+    const end = i + 4 + Number(head.slice(2))
+    if (end > text.length) return null
+    fields.set(head.slice(0, 2), text.slice(i + 4, end))
+    i = end
+  }
+  return fields
+}
+
+export interface ScannedTransfer {
+  bin: string
+  account: string
+  amount: number | null
+  message: string
+}
+
+/** Reads a transfer QR made by any Vietnamese bank. Null when it isn't one or its checksum is wrong. */
+export function parseVietQr(text: string): ScannedTransfer | null {
+  const body = text.trim()
+  if (!/^000201/.test(body) || crc16(body.slice(0, -4)) !== body.slice(-4).toUpperCase()) return null
+  const fields = readTlv(body)
+  const merchant = readTlv(fields?.get('38') ?? '')
+  if (!fields || merchant?.get('00') !== 'A000000727') return null
+  const to = readTlv(merchant.get('01') ?? '')
+  const bin = to?.get('00')
+  const account = to?.get('01')
+  if (!bin || !account) return null
+  const amount = Number(fields.get('54'))
+  return { bin, account, amount: amount > 0 ? amount : null, message: readTlv(fields.get('62') ?? '')?.get('08') ?? '' }
 }

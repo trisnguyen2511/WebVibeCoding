@@ -30,6 +30,15 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.34.0',
+    date: '2026-12-28',
+    title: 'Công cụ mới: Mã QR',
+    changes: [
+      n('Tạo mã QR cho link, Wi-Fi, chuyển khoản VietQR, danh bạ; lưu PNG hoặc SVG để in'),
+      n('Quét mã bằng camera, từ ảnh, hoặc dán ảnh chụp màn hình; xem được link và tài khoản trước khi mở'),
+    ],
+  },
+  {
     version: '1.33.1',
     date: '2026-12-28',
     title: 'Timeline: xoá task trên điện thoại',

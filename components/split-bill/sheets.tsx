@@ -1,10 +1,9 @@
 'use client'
 import { useRef, useState } from 'react'
 import { QRCodeCanvas } from 'qrcode.react'
-import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { formatMoney, type Member, type Transfer } from '@/lib/split-bill'
 import { BANKS, bankName, isValidAccount, transferMessage, vietQrPayload } from '@/lib/vietqr'
-import { FIELD, PRIMARY, SECONDARY, Sheet } from '@/components/tool-ui'
+import { CopyLine, FIELD, PRIMARY, SECONDARY, Sheet } from '@/components/tool-ui'
 
 /** Bank + account of one member. `onSave(undefined)` clears it. */
 export function AccountForm({ member, onSave }: { member: Member; onSave: (acc: { bin: string; account: string } | undefined) => void }) {
@@ -32,21 +31,6 @@ export function AccountForm({ member, onSave }: { member: Member; onSave: (acc: 
         <button type="submit" disabled={!valid} className={`flex-1 ${PRIMARY}`}>Lưu tài khoản</button>
       </div>
     </form>
-  )
-}
-
-function CopyLine({ label, value, copyText }: { label: string; value: string; copyText?: string }) {
-  const { copied, copy } = useCopyToClipboard()
-  return (
-    <div className="flex items-center gap-3 py-1">
-      <dt className="w-24 shrink-0 text-xs text-fg/60">{label}</dt>
-      <dd className="min-w-0 flex-1 break-words font-mono text-sm text-fg">{value}</dd>
-      {copyText && (
-        <button type="button" onClick={() => copy(copyText)} aria-label={`Copy ${label.toLowerCase()}`} className="min-h-[40px] w-14 shrink-0 text-xs text-fg/70 hover:text-accent-soft">
-          {copied ? '✓' : 'Copy'}
-        </button>
-      )}
-    </div>
   )
 }
 

@@ -179,4 +179,12 @@ export const tools: Tool[] = [
     category: 'utility',
     keywords: 'am lich lunar calendar tết ngày giỗ hoàng đạo tiết khí rằm mùng can chi',
   },
+  {
+    name: 'Mã QR',
+    slug: 'qr-code',
+    icon: '🔳',
+    description: 'Tạo mã QR cho link, Wi-Fi, chuyển khoản, danh bạ — và quét mã bằng camera hoặc từ ảnh',
+    category: 'utility',
+    keywords: 'qr code scan generator vietqr wifi vcard quét mã chuyển khoản ngân hàng',
+  },
 ]

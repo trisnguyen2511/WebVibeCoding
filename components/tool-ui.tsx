@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 
 export const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70'
 export const FIELD = `min-h-[44px] w-full rounded-xl border border-border bg-background px-3.5 text-sm text-fg outline-none transition-colors placeholder:text-fg/45 focus:border-accent`
@@ -33,6 +34,22 @@ export function Chip({ on, onClick, children }: { on: boolean; onClick: () => vo
     >
       {children}
     </button>
+  )
+}
+
+/** One row of a <dl>, with an optional copy button. */
+export function CopyLine({ label, value, copyText }: { label: string; value: string; copyText?: string }) {
+  const { copied, copy } = useCopyToClipboard()
+  return (
+    <div className="flex items-center gap-3 py-1">
+      <dt className="w-24 shrink-0 text-xs text-fg/60">{label}</dt>
+      <dd className="min-w-0 flex-1 break-words font-mono text-sm text-fg">{value}</dd>
+      {copyText && (
+        <button type="button" onClick={() => copy(copyText)} aria-label={`Copy ${label.toLowerCase()}`} className="min-h-[40px] w-14 shrink-0 text-xs text-fg/70 hover:text-accent-soft">
+          {copied ? '✓' : 'Copy'}
+        </button>
+      )}
+    </div>
   )
 }
 
