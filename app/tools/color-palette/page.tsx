@@ -62,9 +62,9 @@ export default function ColorPalettePage() {
           <input
             type="color"
             aria-label="Pick a seed color"
-            value={seed}
+            value={isValidHex(seed) ? seed : '#7C3AED'}
             onChange={(e) => setSeed(e.target.value)}
-            className="h-12 w-12 cursor-pointer rounded-xl border border-border bg-surface p-1"
+            className="h-12 w-12 shrink-0 cursor-pointer rounded-xl border border-border bg-surface p-1"
           />
           <input
             type="text"
@@ -72,7 +72,7 @@ export default function ColorPalettePage() {
             value={seed}
             onChange={(e) => setSeed(e.target.value)}
             maxLength={7}
-            className={`flex-1 rounded-xl border bg-surface px-4 py-2.5 font-mono text-sm text-fg outline-none transition-colors ${isValidHex(seed) ? 'border-border focus:border-accent' : 'border-red-500/60'}`}
+            className={`min-w-0 flex-1 rounded-xl border bg-surface px-4 py-2.5 font-mono text-sm text-fg outline-none transition-colors ${isValidHex(seed) ? 'border-border focus:border-accent' : 'border-red-500/60'}`}
           />
           <div
             className="h-12 w-12 rounded-xl border border-overlay/10 shrink-0"
@@ -84,7 +84,7 @@ export default function ColorPalettePage() {
         <div className="flex gap-2 flex-wrap">
           {PALETTE_TYPES.map((t) => (
             <button key={t.id} onClick={() => setActive(t.id)}
-              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${active === t.id ? 'border-accent bg-accent/20 text-accent-soft' : 'border-border bg-surface text-muted hover:text-fg'}`}>
+              className={`rounded-lg border px-3 py-1.5 text-xs font-medium transition-colors ${active === t.id ? 'border-accent bg-accent/20 text-accent-soft' : 'border-border bg-surface text-fg/70 hover:text-fg'}`}>
               {t.label}
               <span className="ml-1 opacity-60">{t.desc}</span>
             </button>
@@ -94,17 +94,15 @@ export default function ColorPalettePage() {
         {/* Swatches */}
         {palette.length > 0 && (
           <div>
-            <div
-              className="grid gap-3"
-              style={{ gridTemplateColumns: `repeat(${palette.length}, minmax(0, 1fr))` }}
-            >
-              {palette.map((hex) => (
-                <Swatch key={hex} hex={hex} />
+            {/* Rows of 5 on phones so every swatch stays tappable and its code readable */}
+            <div className={`grid gap-x-2 gap-y-3 sm:gap-3 ${palette.length > 5 ? 'grid-cols-5 sm:grid-cols-10' : ''}`} style={palette.length > 5 ? undefined : { gridTemplateColumns: `repeat(${palette.length}, minmax(0, 1fr))` }}>
+              {palette.map((hex, i) => (
+                <Swatch key={`${i}-${hex}`} hex={hex} />
               ))}
             </div>
             <div className="mt-4 flex justify-end">
               <button onClick={exportCss}
-                className="rounded-lg border border-border bg-surface px-4 py-2 text-xs text-muted hover:text-fg transition-colors">
+                className="rounded-lg border border-border bg-surface px-4 py-2 text-xs text-fg/70 hover:text-fg transition-colors">
                 {cssCopied ? '✓ Copied' : 'Copy as CSS variables'}
               </button>
             </div>

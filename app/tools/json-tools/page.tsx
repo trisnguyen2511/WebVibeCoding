@@ -3,6 +3,7 @@ import { useState, useMemo } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { ResizablePanel } from '@/components/resizable-panel'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import { formatJson } from '@/lib/json-format'
 
 type Tab = 'format' | 'diff'
 
@@ -11,13 +12,13 @@ function syntaxHighlight(json: string): string {
   return json
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
     .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, (match) => {
-      let cls = 'text-blue-300' // number
+      let cls = 'text-blue-300 [[data-theme=light]_&]:text-blue-700' // number
       if (/^"/.test(match)) {
-        cls = /:$/.test(match) ? 'text-violet-300' : 'text-green-300' // key vs string
+        cls = /:$/.test(match) ? 'text-violet-300 [[data-theme=light]_&]:text-violet-700' : 'text-green-300 [[data-theme=light]_&]:text-emerald-700' // key vs string
       } else if (/true|false/.test(match)) {
-        cls = 'text-yellow-300'
+        cls = 'text-yellow-300 [[data-theme=light]_&]:text-amber-700'
       } else if (/null/.test(match)) {
-        cls = 'text-red-300'
+        cls = 'text-red-300 [[data-theme=light]_&]:text-red-700'
       }
       return `<span class="${cls}">${match}</span>`
     })
@@ -49,16 +50,17 @@ function diffLines(a: string[], b: string[]): { type: 'same' | 'add' | 'remove';
 
 function FormatTab() {
   const [input, setInput] = useState('')
+  const [minify, setMinify] = useState(false)
   const { copied, copy } = useCopyToClipboard()
 
   const { formatted, error } = useMemo(() => {
     if (!input.trim()) return { formatted: null, error: null }
     try {
-      return { formatted: JSON.stringify(JSON.parse(input), null, 2), error: null }
+      return { formatted: formatJson(input, minify ? 0 : 2), error: null }
     } catch (e) {
       return { formatted: null, error: (e as Error).message }
     }
-  }, [input])
+  }, [input, minify])
 
   return (
     <div className="space-y-4">
@@ -74,12 +76,18 @@ function FormatTab() {
         <div className="relative rounded-xl border border-border bg-surface p-4">
           <div className="mb-3 flex items-center justify-between">
             <span className="text-xs font-medium text-green-400">✓ Valid JSON</span>
-            <button onClick={() => copy(formatted)}
-              className="rounded-lg border border-border bg-background px-2.5 py-1 text-xs text-muted hover:text-fg transition-colors">
-              {copied ? '✓ Copied' : 'Copy'}
-            </button>
+            <span className="flex gap-2">
+              <button onClick={() => setMinify((m) => !m)} aria-pressed={minify}
+                className={`min-h-[36px] rounded-lg border px-3 text-xs transition-colors ${minify ? 'border-accent bg-accent/20 text-accent-soft' : 'border-border bg-background text-fg/70 hover:text-fg'}`}>
+                Minify
+              </button>
+              <button onClick={() => copy(formatted)}
+                className="min-h-[36px] rounded-lg border border-border bg-background px-3 text-xs text-fg/70 hover:text-fg transition-colors">
+                {copied ? '✓ Copied' : 'Copy'}
+              </button>
+            </span>
           </div>
-          <pre className="max-h-96 overflow-x-auto font-mono text-sm"
+          <pre className={`max-h-[60vh] overflow-auto font-mono text-sm ${minify ? 'whitespace-pre-wrap break-all' : ''}`}
             dangerouslySetInnerHTML={{ __html: syntaxHighlight(formatted) }} />
         </div>
       )}
@@ -94,8 +102,8 @@ function DiffTab() {
   const diff = useMemo(() => {
     if (!a.trim() && !b.trim()) return null
     try {
-      const fmtA = a.trim() ? JSON.stringify(JSON.parse(a), null, 2).split('\n') : []
-      const fmtB = b.trim() ? JSON.stringify(JSON.parse(b), null, 2).split('\n') : []
+      const fmtA = a.trim() ? formatJson(a).split('\n') : []
+      const fmtB = b.trim() ? formatJson(b).split('\n') : []
       return { lines: diffLines(fmtA, fmtB), error: null }
     } catch (e) {
       return { lines: [], error: (e as Error).message }

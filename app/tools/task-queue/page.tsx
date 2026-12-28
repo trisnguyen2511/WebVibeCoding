@@ -121,6 +121,7 @@ export default function TaskQueuePickerPage() {
             onChange={e => setNewName(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && createCluster()}
             placeholder="Tên cụm (bỏ trống = tự đặt)"
+            aria-label="Tên cụm"
             className="w-full bg-background border border-border rounded-xl px-3 py-2.5 text-sm text-fg outline-none placeholder:text-muted focus:border-accent/50 transition-colors"
           />
           <button
@@ -138,7 +139,8 @@ export default function TaskQueuePickerPage() {
               onChange={e => { setJoinId(e.target.value); setJoinError('') }}
               onKeyDown={e => e.key === 'Enter' && joinCluster()}
               placeholder="Nhập ID cụm…"
-              className="flex-1 bg-background border border-border rounded-xl px-3 py-2.5 text-sm font-mono text-fg outline-none placeholder:text-muted focus:border-accent/50 transition-colors"
+              aria-label="ID cụm"
+              className="min-w-0 flex-1 bg-background border border-border rounded-xl px-3 py-2.5 text-sm font-mono text-fg outline-none placeholder:text-muted focus:border-accent/50 transition-colors"
             />
             <button
               onClick={joinCluster}

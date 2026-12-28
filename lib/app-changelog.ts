@@ -30,6 +30,21 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.27.0',
+    date: '2026-12-28',
+    title: 'Làm lại Image Tools, sửa các tool văn bản',
+    changes: [
+      n('Image Tools: xử lý nhiều ảnh cùng lúc, dán ảnh từ clipboard, tải về ZIP'),
+      n('JSON: nút Minify. Base64 / URL: kết quả hiện ngay khi gõ, đảo chiều một chạm'),
+      n('JWT: hiện giờ phát hành và hết hạn'),
+      f('JSON: số dài như ID 19 chữ số không còn bị làm tròn'),
+      f('JWT: tiếng Việt không còn bị vỡ dấu'),
+      f('Markdown: xem trước có tiêu đề, danh sách, bảng; toolbar chèn đúng chỗ con trỏ'),
+      f('Image Tools: resize giữ định dạng gốc, PNG trong suốt không còn bị nền đen'),
+      f('Color Palette và Task Queue: hết chồng chữ, tràn khung trên điện thoại'),
+    ],
+  },
+  {
     version: '1.26.0',
     date: '2026-12-28',
     title: 'Chia Tiền',

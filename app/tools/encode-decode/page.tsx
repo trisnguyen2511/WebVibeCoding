@@ -1,130 +1,98 @@
 'use client'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import { decodeBase64, encodeBase64 } from '@/lib/base64'
 
 type Tab = 'base64' | 'url' | 'jwt' | 'aes'
 
-function Base64Tab() {
+type Mode = 'encode' | 'decode'
+
+/** Two-way text converter: the result follows the input as you type. */
+function ConvertTab({ convert, placeholders, invalid }: {
+  convert: Record<Mode, (s: string) => string>
+  placeholders: Record<Mode, string>
+  invalid: string
+}) {
   const [input, setInput] = useState('')
-  const [output, setOutput] = useState('')
-  const [mode, setMode] = useState<'encode' | 'decode'>('encode')
-  const [error, setError] = useState('')
+  const [mode, setMode] = useState<Mode>('encode')
   const { copied, copy } = useCopyToClipboard()
 
-  const run = () => {
-    setError('')
-    try {
-      if (mode === 'encode') {
-        setOutput(btoa(unescape(encodeURIComponent(input))))
-      } else {
-        setOutput(decodeURIComponent(escape(atob(input.trim()))))
-      }
-    } catch {
-      setError('Invalid input for ' + mode)
-      setOutput('')
-    }
+  const { output, error } = useMemo(() => {
+    if (!input) return { output: '', error: '' }
+    try { return { output: convert[mode](input), error: '' } } catch { return { output: '', error: invalid } }
+  }, [input, mode, convert, invalid])
+
+  // Feed the result back in, the other way round.
+  const swap = () => {
+    if (output) setInput(output)
+    setMode(mode === 'encode' ? 'decode' : 'encode')
   }
 
   return (
     <div className="space-y-4">
       <div className="flex gap-2">
         {(['encode', 'decode'] as const).map((m) => (
-          <button key={m} onClick={() => setMode(m)}
-            className={`rounded-lg border px-4 py-1.5 text-sm font-medium transition-colors capitalize ${mode === m ? 'border-accent bg-accent/20 text-accent-soft' : 'border-border bg-surface text-muted hover:text-fg'}`}>
+          <button key={m} onClick={() => setMode(m)} aria-pressed={mode === m}
+            className={`min-h-[40px] rounded-lg border px-4 text-sm font-medium transition-colors capitalize ${mode === m ? 'border-accent bg-accent/20 text-accent-soft' : 'border-border bg-surface text-fg/70 hover:text-fg'}`}>
             {m}
           </button>
         ))}
+        <button onClick={swap} disabled={!output} aria-label="Use result as input, other way round"
+          className="ml-auto min-h-[40px] rounded-lg border border-border bg-surface px-4 text-sm text-fg/70 transition-colors hover:text-fg disabled:opacity-40">
+          ⇅ Swap
+        </button>
       </div>
-      <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={4}
-        aria-label="Input" placeholder={mode === 'encode' ? 'Enter text to encode...' : 'Enter Base64 to decode...'}
-        className="w-full resize-none rounded-xl border border-border bg-surface p-4 font-mono text-sm text-fg outline-none placeholder-muted focus:border-accent" />
-      <button onClick={run}
-        className="rounded-xl bg-accent px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent/80">
-        {mode === 'encode' ? 'Encode →' : '← Decode'}
-      </button>
-      {error && <p className="font-mono text-xs text-red-400">{error}</p>}
+      <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={5} spellCheck={false}
+        aria-label="Input" placeholder={placeholders[mode]}
+        className="w-full resize-y rounded-xl border border-border bg-surface p-4 font-mono text-sm text-fg outline-none placeholder:text-fg/50 focus:border-accent" />
+      {error && <p role="alert" className="font-mono text-xs text-red-500">{error}</p>}
       {output && (
-        <div className="relative rounded-xl border border-border bg-surface p-4">
-          <pre className="font-mono text-sm text-fg break-all whitespace-pre-wrap">{output}</pre>
-          <button onClick={() => copy(output)}
-            className="absolute right-3 top-3 rounded-lg border border-border bg-background px-2.5 py-1 text-xs text-muted hover:text-fg">
-            {copied ? '✓ Copied' : 'Copy'}
-          </button>
+        <div className="rounded-xl border border-border bg-surface p-4">
+          <div className="mb-2 flex items-center justify-between gap-3">
+            <span className="font-mono text-xs text-fg/60">{output.length} characters</span>
+            <button onClick={() => copy(output)}
+              className="min-h-[36px] rounded-lg border border-border bg-background px-3 text-xs text-fg/70 hover:text-fg">
+              {copied ? '✓ Copied' : 'Copy'}
+            </button>
+          </div>
+          <pre className="max-h-[50vh] overflow-y-auto whitespace-pre-wrap break-all font-mono text-sm text-fg">{output}</pre>
         </div>
       )}
     </div>
   )
 }
 
-function UrlTab() {
-  const [input, setInput] = useState('')
-  const [output, setOutput] = useState('')
-  const [mode, setMode] = useState<'encode' | 'decode'>('encode')
-  const [error, setError] = useState('')
-  const { copied, copy } = useCopyToClipboard()
+const BASE64 = { encode: encodeBase64, decode: decodeBase64 }
+const BASE64_HINT = { encode: 'Enter text to encode...', decode: 'Enter Base64 or Base64URL to decode...' }
+const URL_CODEC = { encode: encodeURIComponent, decode: (s: string) => decodeURIComponent(s.trim()) }
+const URL_HINT = { encode: 'Enter text to URL-encode...', decode: 'Enter encoded string to decode...' }
 
-  const run = () => {
-    setError('')
-    try {
-      setOutput(mode === 'encode' ? encodeURIComponent(input) : decodeURIComponent(input))
-    } catch {
-      setError('Invalid URL encoding')
-      setOutput('')
-    }
-  }
-
-  return (
-    <div className="space-y-4">
-      <div className="flex gap-2">
-        {(['encode', 'decode'] as const).map((m) => (
-          <button key={m} onClick={() => setMode(m)}
-            className={`rounded-lg border px-4 py-1.5 text-sm font-medium transition-colors capitalize ${mode === m ? 'border-accent bg-accent/20 text-accent-soft' : 'border-border bg-surface text-muted hover:text-fg'}`}>
-            {m}
-          </button>
-        ))}
-      </div>
-      <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={4}
-        aria-label="Input" placeholder={mode === 'encode' ? 'Enter text to URL-encode...' : 'Enter encoded string to decode...'}
-        className="w-full resize-none rounded-xl border border-border bg-surface p-4 font-mono text-sm text-fg outline-none placeholder-muted focus:border-accent" />
-      <button onClick={run}
-        className="rounded-xl bg-accent px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent/80">
-        {mode === 'encode' ? 'Encode →' : '← Decode'}
-      </button>
-      {error && <p className="font-mono text-xs text-red-400">{error}</p>}
-      {output && (
-        <div className="relative rounded-xl border border-border bg-surface p-4">
-          <pre className="font-mono text-sm text-fg break-all whitespace-pre-wrap">{output}</pre>
-          <button onClick={() => copy(output)}
-            className="absolute right-3 top-3 rounded-lg border border-border bg-background px-2.5 py-1 text-xs text-muted hover:text-fg">
-            {copied ? '✓ Copied' : 'Copy'}
-          </button>
-        </div>
-      )}
-    </div>
-  )
+/** Standard JWT time claims as readable local times. */
+function jwtTimes(claims: Record<string, unknown>): [string, string][] {
+  return ([['iat', 'Issued'], ['nbf', 'Valid from'], ['exp', 'Expires']] as const).flatMap(([key, label]) => {
+    const v = claims[key]
+    return typeof v === 'number' ? [[label, new Date(v * 1000).toLocaleString('vi-VN')] as [string, string]] : []
+  })
 }
 
 function JwtTab() {
   const [input, setInput] = useState('')
-  const [result, setResult] = useState<{ header: string; payload: string; expired: boolean | null } | null>(null)
+  const [result, setResult] = useState<{ header: string; payload: string; expired: boolean | null; times: [string, string][] } | null>(null)
   const [error, setError] = useState('')
 
   const decode = () => {
     setError('')
     setResult(null)
-    const parts = input.trim().split('.')
+    const parts = input.trim().replace(/^Bearer\s+/i, '').split('.')
     if (parts.length !== 3) { setError('Not a valid JWT (expected 3 parts separated by .)'); return }
     try {
-      const decodeB64 = (s: string) => {
-        const padded = s.replace(/-/g, '+').replace(/_/g, '/').padEnd(s.length + (4 - s.length % 4) % 4, '=')
-        return JSON.stringify(JSON.parse(atob(padded)), null, 2)
-      }
+      const decodeB64 = (s: string) => JSON.stringify(JSON.parse(decodeBase64(s)), null, 2)
       const header = decodeB64(parts[0])
       const payload = decodeB64(parts[1])
       const parsed = JSON.parse(payload)
       const expired = parsed.exp ? Date.now() / 1000 > parsed.exp : null
-      setResult({ header, payload, expired })
+      setResult({ header, payload, expired, times: jwtTimes(parsed) })
     } catch {
       setError('Failed to decode JWT parts')
     }
@@ -144,12 +112,19 @@ function JwtTab() {
         <div className="space-y-3">
           {result.expired !== null && (
             <div className={`rounded-lg border px-4 py-2 text-sm font-medium ${result.expired ? 'border-red-500/40 bg-red-500/10 text-red-400' : 'border-green-500/40 bg-green-500/10 text-green-400'}`}>
-              {result.expired ? '⚠ Token is expired' : '✓ Token is valid (not expired)'}
+              {result.expired ? '⚠ Token is expired' : 'Not expired (signature is not checked here)'}
             </div>
+          )}
+          {result.times.length > 0 && (
+            <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-5 gap-y-1.5 rounded-xl border border-border bg-surface p-4 text-sm">
+              {result.times.map(([label, time]) => (
+                <div key={label} className="contents"><dt className="text-fg/60">{label}</dt><dd className="font-mono text-fg">{time}</dd></div>
+              ))}
+            </dl>
           )}
           {[['Header', result.header], ['Payload', result.payload]].map(([label, val]) => (
             <div key={label} className="rounded-xl border border-border bg-surface p-4">
-              <p className="mb-2 text-xs font-medium uppercase tracking-widest text-muted">{label}</p>
+              <p className="mb-2 text-xs font-medium uppercase tracking-widest text-fg/60">{label}</p>
               <pre className="font-mono text-sm text-fg overflow-x-auto">{val}</pre>
             </div>
           ))}
@@ -212,7 +187,7 @@ function AesTab() {
       {result && (
         <div className="flex items-start justify-between gap-3 rounded-xl border border-border bg-surface p-4">
           <p className="break-all font-mono text-sm text-fg">{result}</p>
-          <button onClick={() => copy(result)} className="shrink-0 text-xs text-muted hover:text-accent-soft">
+          <button onClick={() => copy(result)} className="shrink-0 text-xs text-fg/60 hover:text-accent-soft">
             {copied ? '✓' : 'Copy'}
           </button>
         </div>
@@ -227,7 +202,7 @@ export default function EncodeDecodePage() {
     { id: 'base64', label: 'Base64' },
     { id: 'url', label: 'URL' },
     { id: 'jwt', label: 'JWT' },
-    { id: 'aes', label: 'AES Encrypt' },
+    { id: 'aes', label: 'AES' },
   ]
 
   return (
@@ -236,13 +211,13 @@ export default function EncodeDecodePage() {
         <div className="flex gap-1 rounded-xl border border-border bg-surface p-1">
           {tabs.map((t) => (
             <button key={t.id} onClick={() => setTab(t.id)}
-              className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${tab === t.id ? 'bg-accent/20 text-accent-soft' : 'text-muted hover:text-fg'}`}>
+              className={`flex-1 rounded-lg py-2 text-sm font-medium transition-colors ${tab === t.id ? 'bg-accent/20 text-accent-soft' : 'text-fg/60 hover:text-fg'}`}>
               {t.label}
             </button>
           ))}
         </div>
-        {tab === 'base64' && <Base64Tab />}
-        {tab === 'url' && <UrlTab />}
+        {tab === 'base64' && <ConvertTab key="base64" convert={BASE64} placeholders={BASE64_HINT} invalid="Not valid Base64 text" />}
+        {tab === 'url' && <ConvertTab key="url" convert={URL_CODEC} placeholders={URL_HINT} invalid="Not valid URL encoding" />}
         {tab === 'jwt' && <JwtTab />}
         {tab === 'aes' && <AesTab />}
       </div>

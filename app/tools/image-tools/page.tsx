@@ -1,295 +1,215 @@
 'use client'
-import { useState, useRef, useCallback } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
+import { formatBytes, processImage, uniqueNames, type FormatChoice, type ProcessedImage } from '@/lib/image-process'
 
-type Tab = 'compress' | 'resize' | 'convert'
-type Format = 'image/jpeg' | 'image/png' | 'image/webp'
-const FORMAT_LABELS: Record<Format, string> = { 'image/jpeg': 'JPEG', 'image/png': 'PNG', 'image/webp': 'WebP' }
+const FORMATS: { value: FormatChoice; label: string }[] = [
+  { value: 'keep', label: 'Giữ nguyên' },
+  { value: 'image/jpeg', label: 'JPEG' },
+  { value: 'image/webp', label: 'WebP' },
+  { value: 'image/png', label: 'PNG' },
+]
+const SIZES = [0, 2560, 1920, 1280, 800]
+const MAX_FILES = 50
 
-interface ImgInfo { url: string; size: number; w: number; h: number; name: string }
-
-function useImageLoader() {
-  const [img, setImg] = useState<ImgInfo | null>(null)
-
-  const loadFile = useCallback((file: File) => {
-    const url = URL.createObjectURL(file)
-    const el = new Image()
-    el.onload = () => setImg({ url, size: file.size, w: el.naturalWidth, h: el.naturalHeight, name: file.name })
-    el.src = url
-  }, [])
-
-  return { img, loadFile, clear: () => setImg(null) }
+interface Item {
+  id: number
+  file: File
+  result?: ProcessedImage & { url: string }
+  error?: string
 }
 
-function DropZone({ onFile }: { onFile: (f: File) => void }) {
-  const [over, setOver] = useState(false)
-  return (
-    <label
-      onDragOver={(e) => { e.preventDefault(); setOver(true) }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) onFile(f) }}
-      className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed p-12 text-center transition-colors ${over ? 'border-accent bg-accent/10' : 'border-border bg-surface hover:border-accent/50'}`}
-    >
-      <span className="text-4xl">🖼️</span>
-      <p className="text-sm text-muted">Drop image here or <span className="text-accent-soft underline">browse</span></p>
-      <p className="text-xs text-muted">PNG, JPEG, WebP, GIF</p>
-      <input type="file" accept="image/*" className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) onFile(f) }} />
-    </label>
-  )
-}
+const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70'
+const pill = (on: boolean) =>
+  `min-h-[40px] rounded-lg border px-3.5 text-xs font-medium transition-colors ${FOCUS} ${on ? 'border-accent bg-accent/15 text-accent-soft' : 'border-border bg-background text-fg/70 hover:text-fg'}`
 
-function processImage(src: string, opts: { w?: number; h?: number; format: Format; quality: number }): Promise<{ url: string; size: number }> {
-  return new Promise((resolve) => {
-    const el = new Image()
-    el.onload = () => {
-      const w = opts.w ?? el.naturalWidth
-      const h = opts.h ?? el.naturalHeight
-      const canvas = document.createElement('canvas')
-      canvas.width = w; canvas.height = h
-      const ctx = canvas.getContext('2d')!
-      ctx.drawImage(el, 0, 0, w, h)
-      canvas.toBlob((blob) => {
-        const url = URL.createObjectURL(blob!)
-        resolve({ url, size: blob!.size })
-      }, opts.format, opts.quality)
-    }
-    el.src = src
-  })
-}
-
-function fmt(bytes: number) {
-  return bytes < 1024 ? `${bytes} B` : bytes < 1024 * 1024 ? `${(bytes / 1024).toFixed(1)} KB` : `${(bytes / 1024 / 1024).toFixed(2)} MB`
-}
-
-function CompressTab() {
-  const { img, loadFile } = useImageLoader()
-  const [quality, setQuality] = useState(80)
-  const [output, setOutput] = useState<{ url: string; size: number } | null>(null)
-  const [loading, setLoading] = useState(false)
-
-  const run = async () => {
-    if (!img) return
-    setLoading(true)
-    const result = await processImage(img.url, { format: 'image/jpeg', quality: quality / 100 })
-    setOutput(result)
-    setLoading(false)
-  }
-
-  const download = () => {
-    if (!output) return
-    const a = document.createElement('a'); a.href = output.url
-    a.download = img!.name.replace(/\.[^.]+$/, '') + `-compressed.jpg`; a.click()
-  }
-
-  return (
-    <div className="space-y-4">
-      {!img ? <DropZone onFile={loadFile} /> : (
-        <>
-          <div className="flex items-center gap-4 rounded-xl border border-border bg-surface p-4">
-            <img src={img.url} alt="" className="h-16 w-16 rounded-lg object-cover" />
-            <div className="flex-1">
-              <p className="text-sm font-medium text-fg">{img.name}</p>
-              <p className="text-xs text-muted">{img.w} × {img.h} · {fmt(img.size)}</p>
-            </div>
-            <button onClick={() => setOutput(null)} className="text-xs text-muted hover:text-fg">Change</button>
-          </div>
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <label className="text-sm text-muted">Quality</label>
-              <span className="font-mono text-sm text-accent-soft">{quality}%</span>
-            </div>
-            <input type="range" min={10} max={100} value={quality} onChange={(e) => setQuality(Number(e.target.value))}
-              className="w-full accent-accent" />
-          </div>
-          <button onClick={run} disabled={loading}
-            className="rounded-xl bg-accent px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent/80 disabled:opacity-50">
-            {loading ? 'Processing...' : 'Compress'}
-          </button>
-          {output && (
-            <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
-              <div className="flex gap-6 text-sm">
-                <span className="text-muted">Before: <span className="text-fg font-mono">{fmt(img.size)}</span></span>
-                <span className="text-muted">After: <span className="text-green-400 font-mono">{fmt(output.size)}</span></span>
-                <span className="text-muted">Saved: <span className="text-accent-soft font-mono">{Math.round((1 - output.size / img.size) * 100)}%</span></span>
-              </div>
-              <img src={output.url} alt="compressed" className="max-h-48 rounded-lg object-contain mx-auto" />
-              <button onClick={download}
-                className="w-full rounded-xl border border-accent/50 py-2 text-sm text-accent-soft hover:bg-accent/10 transition-colors">
-                ↓ Download
-              </button>
-            </div>
-          )}
-        </>
-      )}
-    </div>
-  )
-}
-
-function ResizeTab() {
-  const { img, loadFile } = useImageLoader()
-  const [w, setW] = useState(0)
-  const [h, setH] = useState(0)
-  const [lock, setLock] = useState(true)
-  const [output, setOutput] = useState<{ url: string; size: number } | null>(null)
-  const [loading, setLoading] = useState(false)
-
-  const onImgLoad = (f: File) => { loadFile(f) }
-  const updateW = (val: number) => {
-    setW(val)
-    if (lock && img) setH(Math.round(val * img.h / img.w))
-  }
-  const updateH = (val: number) => {
-    setH(val)
-    if (lock && img) setW(Math.round(val * img.w / img.h))
-  }
-
-  const run = async () => {
-    if (!img) return
-    setLoading(true)
-    const result = await processImage(img.url, { w: w || img.w, h: h || img.h, format: 'image/png', quality: 1 })
-    setOutput(result)
-    setLoading(false)
-  }
-
-  const download = () => {
-    if (!output) return
-    const a = document.createElement('a'); a.href = output.url
-    a.download = img!.name.replace(/\.[^.]+$/, '') + `-${w}x${h}.png`; a.click()
-  }
-
-  return (
-    <div className="space-y-4">
-      {!img ? (
-        <DropZone onFile={(f) => { onImgLoad(f); loadFile(f) }} />
-      ) : (
-        <>
-          <div className="flex items-center gap-4 rounded-xl border border-border bg-surface p-4">
-            <img src={img.url} alt="" className="h-16 w-16 rounded-lg object-cover" />
-            <div>
-              <p className="text-sm font-medium text-fg">{img.name}</p>
-              <p className="text-xs text-muted">{img.w} × {img.h}</p>
-            </div>
-          </div>
-          <div className="flex gap-3 items-center">
-            <div className="flex-1">
-              <label className="text-xs text-muted">Width (px)</label>
-              <input type="number" value={w || img.w} min={1} onChange={(e) => updateW(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 font-mono text-sm text-fg outline-none focus:border-accent" />
-            </div>
-            <button onClick={() => setLock((v) => !v)}
-              className={`mt-5 rounded-lg border p-2 text-sm transition-colors ${lock ? 'border-accent text-accent-soft' : 'border-border text-muted'}`}>
-              {lock ? '🔒' : '🔓'}
-            </button>
-            <div className="flex-1">
-              <label className="text-xs text-muted">Height (px)</label>
-              <input type="number" value={h || img.h} min={1} onChange={(e) => updateH(Number(e.target.value))}
-                className="mt-1 w-full rounded-lg border border-border bg-surface px-3 py-2 font-mono text-sm text-fg outline-none focus:border-accent" />
-            </div>
-          </div>
-          <button onClick={run} disabled={loading}
-            className="rounded-xl bg-accent px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent/80 disabled:opacity-50">
-            {loading ? 'Processing...' : 'Resize'}
-          </button>
-          {output && (
-            <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
-              <img src={output.url} alt="resized" className="max-h-48 rounded-lg object-contain mx-auto" />
-              <p className="text-xs text-muted text-center">{w} × {h} · {fmt(output.size)}</p>
-              <button onClick={download}
-                className="w-full rounded-xl border border-accent/50 py-2 text-sm text-accent-soft hover:bg-accent/10 transition-colors">
-                ↓ Download
-              </button>
-            </div>
-          )}
-        </>
-      )}
-    </div>
-  )
-}
-
-function ConvertTab() {
-  const { img, loadFile } = useImageLoader()
-  const [format, setFormat] = useState<Format>('image/webp')
-  const [output, setOutput] = useState<{ url: string; size: number } | null>(null)
-  const [loading, setLoading] = useState(false)
-
-  const run = async () => {
-    if (!img) return
-    setLoading(true)
-    const result = await processImage(img.url, { format, quality: 0.92 })
-    setOutput(result)
-    setLoading(false)
-  }
-
-  const ext = format === 'image/jpeg' ? 'jpg' : format === 'image/png' ? 'png' : 'webp'
-
-  const download = () => {
-    if (!output) return
-    const a = document.createElement('a'); a.href = output.url
-    a.download = img!.name.replace(/\.[^.]+$/, '') + `.${ext}`; a.click()
-  }
-
-  return (
-    <div className="space-y-4">
-      {!img ? <DropZone onFile={loadFile} /> : (
-        <>
-          <div className="flex items-center gap-4 rounded-xl border border-border bg-surface p-4">
-            <img src={img.url} alt="" className="h-16 w-16 rounded-lg object-cover" />
-            <div>
-              <p className="text-sm font-medium text-fg">{img.name}</p>
-              <p className="text-xs text-muted">{img.w} × {img.h} · {fmt(img.size)}</p>
-            </div>
-          </div>
-          <div>
-            <p className="mb-2 text-sm text-muted">Convert to</p>
-            <div className="flex gap-2">
-              {(Object.keys(FORMAT_LABELS) as Format[]).map((f) => (
-                <button key={f} onClick={() => setFormat(f)}
-                  className={`flex-1 rounded-xl border py-2.5 text-sm font-medium transition-colors ${format === f ? 'border-accent bg-accent/20 text-accent-soft' : 'border-border bg-surface text-muted hover:text-fg'}`}>
-                  {FORMAT_LABELS[f]}
-                </button>
-              ))}
-            </div>
-          </div>
-          <button onClick={run} disabled={loading}
-            className="rounded-xl bg-accent px-6 py-2.5 text-sm font-bold text-white transition-colors hover:bg-accent/80 disabled:opacity-50">
-            {loading ? 'Converting...' : `Convert to ${FORMAT_LABELS[format]}`}
-          </button>
-          {output && (
-            <div className="rounded-xl border border-border bg-surface p-4 space-y-3">
-              <div className="flex gap-6 text-sm">
-                <span className="text-muted">Before: <span className="text-fg font-mono">{fmt(img.size)}</span></span>
-                <span className="text-muted">After: <span className="text-accent-soft font-mono">{fmt(output.size)}</span></span>
-              </div>
-              <img src={output.url} alt="converted" className="max-h-48 rounded-lg object-contain mx-auto" />
-              <button onClick={download}
-                className="w-full rounded-xl border border-accent/50 py-2 text-sm text-accent-soft hover:bg-accent/10 transition-colors">
-                ↓ Download .{ext}
-              </button>
-            </div>
-          )}
-        </>
-      )}
-    </div>
-  )
+function download(url: string, name: string) {
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
 }
 
 export default function ImageToolsPage() {
-  const [tab, setTab] = useState<Tab>('compress')
+  const [items, setItems] = useState<Item[]>([])
+  const [format, setFormat] = useState<FormatChoice>('keep')
+  const [quality, setQuality] = useState(80)
+  const [maxSide, setMaxSide] = useState(0)
+  const [busy, setBusy] = useState(false)
+  const [zipping, setZipping] = useState(false)
+  const [note, setNote] = useState('')
+  const [dragging, setDragging] = useState(false)
+  const nextId = useRef(1)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const itemsRef = useRef(items)
+  useEffect(() => { itemsRef.current = items }, [items])
+
+  const addFiles = useCallback((files: File[]) => {
+    const images = files.filter((f) => f.type.startsWith('image/'))
+    const room = MAX_FILES - itemsRef.current.length
+    setNote(images.length < files.length ? 'Bỏ qua file không phải ảnh' : images.length > room ? `Tối đa ${MAX_FILES} ảnh mỗi lần` : '')
+    if (images.length) setItems((prev) => [...prev, ...images.slice(0, room).map((file) => ({ id: nextId.current++, file }))])
+  }, [])
+
+  // Screenshots go straight from the clipboard.
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const files = Array.from(e.clipboardData?.files ?? [])
+      if (files.length) { e.preventDefault(); addFiles(files) }
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [addFiles])
+
+  // (Re)process whenever the files or options change. One at a time: phones
+  // run out of memory decoding several large photos at once.
+  const ids = items.map((i) => i.id).join(',')
+  const doneWith = useRef(new Map<number, string>())
+  useEffect(() => {
+    const options = `${format}|${quality}|${maxSide}`
+    let cancelled = false
+    const timer = setTimeout(async () => {
+      const todo = itemsRef.current.filter((i) => doneWith.current.get(i.id) !== options)
+      if (todo.length === 0) return
+      setBusy(true)
+      for (const { id, file } of todo) {
+        let patch: Partial<Item>
+        try {
+          const r = await processImage(file, { format, quality: quality / 100, maxSide })
+          if (cancelled) return
+          patch = { result: { ...r, url: URL.createObjectURL(r.blob) }, error: undefined }
+        } catch (e) {
+          if (cancelled) return
+          patch = { result: undefined, error: e instanceof Error ? e.message : 'Không xử lý được ảnh' }
+        }
+        const old = itemsRef.current.find((i) => i.id === id)?.result
+        if (old) URL.revokeObjectURL(old.url)
+        doneWith.current.set(id, options)
+        setItems((prev) => prev.map((i) => (i.id === id ? { ...i, ...patch } : i)))
+      }
+      setBusy(false)
+    }, 250)
+    return () => { cancelled = true; clearTimeout(timer); setBusy(false) }
+  }, [ids, format, quality, maxSide])
+
+  useEffect(() => () => itemsRef.current.forEach((i) => i.result && URL.revokeObjectURL(i.result.url)), [])
+
+  const remove = (target: Item) => {
+    if (target.result) URL.revokeObjectURL(target.result.url)
+    setItems((prev) => prev.filter((i) => i.id !== target.id))
+  }
+
+  const ready = items.filter((i): i is Item & { result: NonNullable<Item['result']> } => !!i.result)
+  const before = ready.reduce((s, i) => s + i.file.size, 0)
+  const after = ready.reduce((s, i) => s + i.result.blob.size, 0)
+  const lossless = format === 'image/png' || (format === 'keep' && items.length > 0 && items.every((i) => !/jpeg|webp/.test(i.file.type)))
+
+  const downloadAll = async () => {
+    if (ready.length === 1) { download(ready[0].result.url, ready[0].result.name); return }
+    setZipping(true)
+    try {
+      const { default: JSZip } = await import('jszip')
+      const zip = new JSZip()
+      const names = uniqueNames(ready.map((i) => i.result.name))
+      ready.forEach((i, k) => zip.file(names[k], i.result.blob))
+      const url = URL.createObjectURL(await zip.generateAsync({ type: 'blob' }))
+      download(url, 'images.zip')
+      setTimeout(() => URL.revokeObjectURL(url), 10_000)
+    } catch {
+      setNote('Không tạo được file ZIP, hãy tải từng ảnh')
+    } finally {
+      setZipping(false)
+    }
+  }
 
   return (
     <ToolShell name="Image Tools" icon="🖼️" description="Compress, resize and convert images in the browser">
-      <div className="mx-auto max-w-xl space-y-6">
-        <div className="flex gap-1 rounded-xl border border-border bg-surface p-1">
-          {(['compress', 'resize', 'convert'] as Tab[]).map((t) => (
-            <button key={t} onClick={() => setTab(t)}
-              className={`flex-1 rounded-lg py-2 text-sm font-medium capitalize transition-colors ${tab === t ? 'bg-accent/20 text-accent-soft' : 'text-muted hover:text-fg'}`}>
-              {t}
-            </button>
-          ))}
-        </div>
-        {tab === 'compress' && <CompressTab />}
-        {tab === 'resize' && <ResizeTab />}
-        {tab === 'convert' && <ConvertTab />}
+      <div className="mx-auto max-w-2xl space-y-4">
+        <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" aria-hidden tabIndex={-1} onChange={(e) => { addFiles(Array.from(e.target.files ?? [])); e.target.value = '' }} />
+        <button
+          type="button"
+          onClick={() => fileRef.current?.click()}
+          onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => { e.preventDefault(); setDragging(false); addFiles(Array.from(e.dataTransfer.files)) }}
+          className={`flex w-full flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed px-6 text-center transition-colors ${FOCUS} ${items.length ? 'py-5' : 'py-14'} ${dragging ? 'border-accent bg-accent/10' : 'border-border bg-surface hover:border-accent/50'}`}
+        >
+          <span className="text-sm font-medium text-fg">{items.length ? 'Thêm ảnh' : 'Chọn ảnh, kéo thả hoặc dán (Ctrl V)'}</span>
+          <span className="text-xs text-fg/60">Nhiều ảnh cùng lúc. Xử lý ngay trên máy bạn, không tải lên đâu cả.</span>
+        </button>
+        {note && <p role="status" className="text-xs text-fg/70">{note}</p>}
+
+        {items.length > 0 && (
+          <>
+            <section aria-label="Tuỳ chọn" className="space-y-4 rounded-2xl border border-border bg-surface p-4 sm:p-5">
+              <fieldset>
+                <legend className="mb-2 text-xs text-fg/70">Định dạng</legend>
+                <div className="flex flex-wrap gap-2">
+                  {FORMATS.map((f) => <button key={f.value} type="button" aria-pressed={format === f.value} onClick={() => setFormat(f.value)} className={pill(format === f.value)}>{f.label}</button>)}
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend className="mb-2 text-xs text-fg/70">Cạnh dài tối đa</legend>
+                <div className="flex flex-wrap items-center gap-2">
+                  {SIZES.map((s) => <button key={s} type="button" aria-pressed={maxSide === s} onClick={() => setMaxSide(s)} className={`${pill(maxSide === s)} ${s ? 'font-mono' : ''}`}>{s || 'Gốc'}</button>)}
+                  <label className="flex items-center gap-2 text-xs text-fg/70">
+                    <input
+                      type="number" min={1} max={16000} inputMode="numeric" placeholder="Tự nhập"
+                      value={SIZES.includes(maxSide) ? '' : maxSide}
+                      onChange={(e) => setMaxSide(Math.min(16000, Math.max(0, Math.floor(Number(e.target.value) || 0))))}
+                      aria-label="Cạnh dài tối đa, tính bằng px"
+                      className="h-10 w-28 rounded-lg border border-border bg-background px-3 font-mono text-xs text-fg outline-none placeholder:text-fg/45 focus:border-accent"
+                    />
+                    px
+                  </label>
+                </div>
+              </fieldset>
+              <div>
+                <div className="mb-1 flex items-center justify-between text-xs">
+                  <label htmlFor="img-quality" className="text-fg/70">Chất lượng</label>
+                  <span className="font-mono text-accent-soft">{lossless ? 'không nén mất dữ liệu' : `${quality}%`}</span>
+                </div>
+                <input id="img-quality" type="range" min={10} max={100} value={quality} disabled={lossless} onChange={(e) => setQuality(Number(e.target.value))} className="h-8 w-full accent-accent disabled:opacity-40" />
+                {lossless && <p className="text-xs text-fg/60">PNG không có mức chất lượng. Chọn JPEG hoặc WebP để file nhẹ hơn nhiều.</p>}
+              </div>
+            </section>
+
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <p role="status" className="text-sm text-fg/70">
+                {busy || ready.length === 0 ? 'Đang xử lý…' : (
+                  <><span className="font-mono text-fg">{formatBytes(before)}</span> còn <span className="font-mono text-fg">{formatBytes(after)}</span>{after < before && <span className="font-mono text-accent-soft"> (−{Math.round((1 - after / before) * 100)}%)</span>}</>
+                )}
+              </p>
+              <button type="button" onClick={downloadAll} disabled={busy || zipping || ready.length === 0} className={`min-h-[44px] rounded-xl bg-accent px-5 text-sm font-semibold text-white transition-colors hover:bg-accent/85 disabled:opacity-40 ${FOCUS}`}>
+                {zipping ? 'Đang gói…' : ready.length > 1 ? `Tải ${ready.length} ảnh (ZIP)` : 'Tải ảnh'}
+              </button>
+            </div>
+
+            <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface">
+              {items.map((i) => (
+                <li key={i.id} className="flex items-center gap-3 p-3">
+                  {i.result ? (
+                    <a href={i.result.url} target="_blank" rel="noopener noreferrer" aria-label={`Xem ${i.result.name}`} className={`shrink-0 rounded-lg ${FOCUS}`}>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- local blob, nothing to optimize */}
+                      <img src={i.result.url} alt="" className="h-14 w-14 rounded-lg bg-background object-cover" />
+                    </a>
+                  ) : <span className={`h-14 w-14 shrink-0 rounded-lg bg-background ${i.error ? '' : 'motion-safe:animate-pulse'}`} />}
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-medium text-fg">{i.result?.name ?? i.file.name}</p>
+                    {i.error ? <p className="mt-0.5 text-xs text-red-500">{i.error}</p> : i.result && (
+                      <p className="mt-0.5 font-mono text-xs leading-relaxed text-fg/60">
+                        {i.result.w}×{i.result.h} · {formatBytes(i.result.blob.size)}
+                        {i.result.keptOriginal ? <span className="font-sans"> · đã tối ưu sẵn, giữ bản gốc</span> : i.result.blob.size < i.file.size && <span className="text-accent-soft"> −{Math.round((1 - i.result.blob.size / i.file.size) * 100)}%</span>}
+                      </p>
+                    )}
+                  </div>
+                  {i.result && items.length > 1 && <button type="button" onClick={() => download(i.result!.url, i.result!.name)} aria-label={`Tải ${i.result.name}`} className={`min-h-[40px] shrink-0 rounded-lg px-2.5 text-xs text-fg/70 hover:text-fg ${FOCUS}`}>Tải</button>}
+                  <button type="button" onClick={() => remove(i)} aria-label={`Bỏ ${i.file.name}`} className={`h-10 w-10 shrink-0 rounded-lg text-xs text-fg/60 hover:text-fg ${FOCUS}`}>✕</button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
       </div>
     </ToolShell>
   )

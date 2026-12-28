@@ -1,7 +1,7 @@
 'use client'
 import { useState, useEffect, useRef, useCallback } from 'react'
-import { marked } from 'marked'
 import { ToolShell } from '@/components/tool-shell'
+import { renderMarkdown } from '@/lib/markdown'
 import { ResizablePanel } from '@/components/resizable-panel'
 
 const LS_KEY = 'wv-markdown-content'
@@ -36,7 +36,10 @@ export default function MarkdownEditorPage() {
   const [content, setContent] = useState('')
   const [preview, setPreview] = useState('')
   const [view, setView] = useState<'split' | 'write' | 'preview'>('split')
-  const textareaRef = useRef<HTMLTextAreaElement>(null)
+  // Split view renders a desktop and a phone editor (one hidden by CSS), so each needs its own ref.
+  const wideRef = useRef<HTMLTextAreaElement>(null)
+  const narrowRef = useRef<HTMLTextAreaElement>(null)
+  const contentRef = useRef('')
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   // Load from localStorage
@@ -51,12 +54,20 @@ export default function MarkdownEditorPage() {
     saveTimer.current = setTimeout(() => {
       localStorage.setItem(LS_KEY, content)
     }, 500)
-    setPreview(marked(content) as string)
+    setPreview(renderMarkdown(content))
     return () => { if (saveTimer.current) clearTimeout(saveTimer.current) }
   }, [content])
 
+  // Closing the tab right after typing must not lose the last half second.
+  useEffect(() => { contentRef.current = content }, [content])
+  useEffect(() => {
+    const flush = () => { if (saveTimer.current) localStorage.setItem(LS_KEY, contentRef.current) }
+    window.addEventListener('pagehide', flush)
+    return () => window.removeEventListener('pagehide', flush)
+  }, [])
+
   const insertAt = useCallback((wrap?: [string, string], prefix?: string) => {
-    const ta = textareaRef.current
+    const ta = [wideRef.current, narrowRef.current].find((el) => el && el.offsetParent !== null)
     if (!ta) return
     const start = ta.selectionStart
     const end = ta.selectionEnd
@@ -70,7 +81,10 @@ export default function MarkdownEditorPage() {
       newContent = content.slice(0, start) + before + selected + after + content.slice(end)
       newCursor = start + before.length + selected.length
     } else if (prefix) {
-      newContent = content.slice(0, start) + prefix + content.slice(start)
+      // Headings, quotes and tasks only work at the start of a line.
+      const line = content.lastIndexOf('\n', start - 1) + 1
+      const at = prefix.startsWith('\n') ? start : line
+      newContent = content.slice(0, at) + prefix + content.slice(at)
       newCursor = start + prefix.length
     }
 
@@ -93,7 +107,7 @@ export default function MarkdownEditorPage() {
 
   const editorEl = (
     <textarea
-      ref={textareaRef}
+      ref={narrowRef}
       aria-label="Markdown"
       value={content}
       onChange={(e) => setContent(e.target.value)}
@@ -104,7 +118,7 @@ export default function MarkdownEditorPage() {
 
   const previewEl = (
     <div
-      className="h-full overflow-y-auto rounded-xl border border-border bg-surface p-6 prose prose-invert prose-sm max-w-none"
+      className="h-full overflow-y-auto rounded-xl border border-border bg-surface p-6 md-preview"
       style={{ minHeight: '60vh' }}
       dangerouslySetInnerHTML={{ __html: preview }}
     />
@@ -116,26 +130,26 @@ export default function MarkdownEditorPage() {
         {/* Toolbar */}
         <div className="flex flex-wrap items-center gap-2">
           {TOOLBAR.map((item) => (
-            <button key={item.label} title={item.title}
+            <button key={item.label} title={item.title} aria-label={item.title}
               onClick={() => insertAt(
                 item.wrap as [string, string] | undefined,
                 item.prefix
               )}
-              className="rounded-lg border border-border bg-surface px-2.5 py-1 font-mono text-xs text-muted hover:border-accent/40 hover:text-fg transition-colors">
+              className="rounded-lg border border-border bg-surface h-9 min-w-9 px-2.5 font-mono text-xs text-fg/70 hover:border-accent/40 hover:text-fg transition-colors">
               {item.label}
             </button>
           ))}
-          <div className="ml-auto flex gap-2">
-            <span className="self-center text-xs text-muted">{wordCount} words · auto-saved</span>
+          <div className="flex w-full flex-wrap gap-2 sm:ml-auto sm:w-auto">
+            <span className="mr-auto self-center text-xs text-fg/70">{wordCount} words · auto-saved</span>
             {(['split', 'write', 'preview'] as const).map((v) => (
               <button key={v} onClick={() => setView(v)}
-                className={`rounded-lg border px-2.5 py-1 text-xs font-medium capitalize transition-colors ${view === v ? 'border-accent bg-accent/20 text-accent-soft' : 'border-border bg-surface text-muted hover:text-fg'}`}>
+                className={`rounded-lg border h-9 px-2.5 text-xs font-medium capitalize transition-colors ${view === v ? 'border-accent bg-accent/20 text-accent-soft' : 'border-border bg-surface text-fg/70 hover:text-fg'}`}>
                 {v}
               </button>
             ))}
             <button onClick={exportMd}
-              className="rounded-lg border border-border bg-surface px-2.5 py-1 text-xs text-muted hover:text-fg transition-colors">
-              Export .md
+              className="rounded-lg border border-border bg-surface h-9 px-2.5 text-xs text-fg/70 hover:text-fg transition-colors">
+              Export
             </button>
           </div>
         </div>
@@ -150,8 +164,8 @@ export default function MarkdownEditorPage() {
                 defaultSplit={50}
                 left={
                   <textarea
-                    ref={textareaRef}
-      aria-label="Markdown"
+                    ref={wideRef}
+                    aria-label="Markdown"
                     value={content}
                     onChange={(e) => setContent(e.target.value)}
                     className="h-full w-full resize-none rounded-xl border border-border bg-surface p-4 font-mono text-sm text-fg outline-none placeholder-muted focus:border-accent"
@@ -159,7 +173,7 @@ export default function MarkdownEditorPage() {
                 }
                 right={
                   <div
-                    className="h-full overflow-y-auto rounded-xl border border-border bg-surface p-6 prose prose-invert prose-sm max-w-none"
+                    className="h-full overflow-y-auto rounded-xl border border-border bg-surface p-6 md-preview"
                     dangerouslySetInnerHTML={{ __html: preview }}
                   />
                 }
