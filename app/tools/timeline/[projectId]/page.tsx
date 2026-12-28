@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
   ArrowLeft, Plus, Calendar, RefreshCw, Download, ChevronRight,
   ListTodo, Clock, Flag, Keyboard, CloudUpload, CloudDownload, CloudOff, Check,
@@ -12,6 +12,7 @@ import {
   getProject, getTasks, saveProject, saveTask, deleteTask,
   upsertTimeEntry, deleteTimeEntry, exportData, importData, PROXY_TOKEN_KEY,
 } from '@/lib/timeline-storage'
+import { lastSyncOf, lostByPull, lostBySync, markSynced, namesOf } from '@/lib/timeline-sync'
 import type { Project, Task, Sprint, TimeEntry, JiraConfig, ExportData } from '@/lib/timeline-types'
 import { GanttChart } from '../components/GanttChart'
 import { TaskForm } from '../components/TaskForm'
@@ -91,6 +92,7 @@ export default function ProjectPage({ params }: PageProps) {
       .then(res => { if (!res.ok) throw new Error('not found'); return res.json() })
       .then((row: { data: ExportData }) => {
         importData(row.data)
+        markSynced(projectId)
         const loaded = getProject(projectId)
         if (!loaded) throw new Error('import failed')
         setProject(loaded)
@@ -110,28 +112,35 @@ export default function ProjectPage({ params }: PageProps) {
   }
 
   // ── Keyboard shortcuts ──────────────────────────────────────
-  const handleKeyDown = useCallback((e: KeyboardEvent) => {
+  // The listener always calls the current render's handler: a memoized one kept the empty project it started with.
+  const onKeyRef = useRef<(e: KeyboardEvent) => void>(() => {})
+  onKeyRef.current = (e) => {
+    if (e.key === 'Escape') {
+      setShowTaskForm(false); setEditTask(null)
+      setShowToday(false); setShowJira(false); setShowShortcuts(false); setShowExportModal(false)
+      return
+    }
+    // Ctrl+P, Ctrl+S… belong to the browser
+    if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return
     const tag = (e.target as HTMLElement).tagName
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
+    if (e.key === '?') { e.preventDefault(); setShowShortcuts(v => !v); return }
+    if (showTaskForm || showToday || showJira || showShortcuts || showExportModal) return
     switch (e.key.toLowerCase()) {
       case 'n': e.preventDefault(); setEditTask(null); setShowTaskForm(true);  break
-      case 's': e.preventDefault(); handleCloudSync();    break
-      case 'p': e.preventDefault(); handleCloudPull();    break
+      case 's': e.preventDefault(); void handleCloudSync(); break
+      case 'p': e.preventDefault(); void handleCloudPull(); break
       case 't': e.preventDefault(); setShowToday(true);  break
       case 'j': e.preventDefault(); setShowJira(true);   break
       case 'x': e.preventDefault(); handleExport();       break
-      case '?': e.preventDefault(); setShowShortcuts(v => !v); break
-      case 'escape':
-        setShowTaskForm(false); setEditTask(null)
-        setShowToday(false); setShowJira(false); setShowShortcuts(false)
-        break
     }
-  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  }
 
   useEffect(() => {
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [handleKeyDown])
+    const onKey = (e: KeyboardEvent) => onKeyRef.current(e)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   // ── Handlers ────────────────────────────────────────────────
   function handleSaveTask(task: Task) {
@@ -203,12 +212,22 @@ export default function ProjectPage({ params }: PageProps) {
     setSyncState('syncing')
     try {
       const data = exportData(projectId, { includeSensitive: false, includeProxyToken: false })
+      // A sync replaces the whole cloud copy, teammates' edits included
+      const current = await fetch(`/api/timeline-cloud?id=${encodeURIComponent(projectId)}`)
+      if (!current.ok && current.status !== 404) throw new Error('sync failed')
+      const cloud: { data?: Partial<ExportData> } | null = current.ok ? await current.json() : null
+      const lost = lostBySync(data.tasks, cloud?.data?.tasks ?? [], lastSyncOf(projectId))
+      if (lost.length > 0 && !window.confirm(`The cloud copy has ${lost.length} newer task${lost.length > 1 ? 's' : ''}:\n${namesOf(lost)}\n\nReplace them with this device's version? Cancel, then Pull to get them.`)) {
+        setSyncState('idle')
+        return
+      }
       const res = await fetch('/api/timeline-cloud', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: projectId, data }),
       })
       if (!res.ok) throw new Error('sync failed')
+      markSynced(projectId)
       setSyncState('success')
       setLastSynced(new Date().toISOString())
       setTimeout(() => setSyncState('idle'), 2500)
@@ -225,11 +244,17 @@ export default function ProjectPage({ params }: PageProps) {
       const res = await fetch(`/api/timeline-cloud?id=${encodeURIComponent(projectId)}`)
       if (!res.ok) throw new Error('not found')
       const row: { data: ExportData } = await res.json()
+      const lost = lostByPull(getTasks(projectId), row.data.tasks ?? [])
+      if (lost.length > 0 && !window.confirm(`${lost.length} task${lost.length > 1 ? 's are' : ' is'} newer on this device:\n${namesOf(lost)}\n\nReplace with the older cloud version?`)) {
+        setPullState('idle')
+        return
+      }
       // Keep local-only Jira config (token is stripped from cloud snapshots)
       const localJira = getProject(projectId)?.jiraConfig
       importData(row.data)
       const pulled = getProject(projectId)
       if (pulled && localJira) saveProject({ ...pulled, jiraConfig: { ...pulled.jiraConfig, ...localJira } })
+      markSynced(projectId)
       reload()
       setPullState('success')
       setTimeout(() => setPullState('idle'), 2500)

@@ -1063,7 +1063,7 @@ export default function TaskQueuePage() {
         <div className="flex gap-2 bg-surface border border-border rounded-xl px-3 py-2 items-start focus-within:border-accent/50 transition-colors duration-200">
           <textarea
             ref={addInputRef}
-            className="flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg/50 resize-none leading-snug pt-0.5"
+            className="flex-1 self-center bg-transparent text-sm text-fg outline-none placeholder:text-fg/50 resize-none leading-snug pt-0.5"
             aria-label="Tên task mới"
             placeholder="Tên task mới…"
             value={newName}

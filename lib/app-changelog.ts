@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.46.1',
+    date: '2026-12-28',
+    title: 'Timeline sync an toàn hơn',
+    changes: [
+      f('Phím S (Sync) và X (Export) trong Timeline chạy lại được'),
+      f('Ctrl+P, Ctrl+S, Ctrl+D… không còn vô tình kéo dữ liệu về hay đổi hạn của task'),
+      i('Hỏi trước khi Sync hoặc Pull đè lên task mới hơn, kèm tên những task đó'),
+    ],
+  },
+  {
     version: '1.46.0',
     date: '2026-12-28',
     title: 'Task Queue dùng tốt trên điện thoại',

@@ -50,6 +50,7 @@ export async function GET(req: NextRequest) {
         apikey: SUPABASE_KEY,
         Authorization: `Bearer ${SUPABASE_KEY}`,
       },
+      cache: 'no-store',
     },
   )
 

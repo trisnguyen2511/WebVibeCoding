@@ -46,6 +46,7 @@ export function saveProject(project: Project): void {
 export function deleteProject(id: string): void {
   write(PROJECTS_KEY, getProjects().filter(p => p.id !== id))
   write(TASKS_KEY, getAllTasks().filter(t => t.projectId !== id))
+  localStorage.removeItem(`timeline:synced:${id}`)
 }
 
 function getAllTasks(): Task[] {
@@ -152,6 +153,8 @@ export function exportData(projectId?: string, opts?: { includeSensitive?: boole
 }
 
 export function importData(data: ExportData): void {
+  // Check both before writing either, so a wrong file changes nothing
+  if (!Array.isArray(data?.projects) || !Array.isArray(data.tasks)) throw new Error('not a timeline export')
   const existing = getProjects()
   for (const p of data.projects) {
     const idx = existing.findIndex(e => e.id === p.id)

@@ -538,7 +538,7 @@ export function GanttChart({
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       const cell = hoveredCellRef.current
-      if (!cell) return
+      if (!cell || e.ctrlKey || e.metaKey || e.altKey) return
       const tag = (e.target as HTMLElement).tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
       const { task, date } = cell
@@ -564,7 +564,7 @@ export function GanttChart({
   // ── F key → focus search ─────────────────────────────────────
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
-      if (e.key.toLowerCase() !== 'f') return
+      if (e.key.toLowerCase() !== 'f' || e.ctrlKey || e.metaKey || e.altKey) return
       const tag = (e.target as HTMLElement).tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return
       e.preventDefault()

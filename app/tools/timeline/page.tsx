@@ -61,7 +61,7 @@ export default function TimelinePage() {
         setProjects(getProjects())
         setImportError('')
       } catch {
-        setImportError('Invalid JSON file')
+        setImportError('This file is not a Timeline export')
       }
     }
     reader.readAsText(file)
