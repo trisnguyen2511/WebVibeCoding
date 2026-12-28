@@ -43,6 +43,7 @@ export async function POST(req: NextRequest) {
     name = (await readStoredName(id)) ?? `Cụm ${id}`
   }
 
+  const syncedAt = new Date().toISOString()
   const res = await fetch(`${SUPABASE_URL}/rest/v1/task_queue_snapshots`, {
     method: 'POST',
     headers: {
@@ -51,11 +52,11 @@ export async function POST(req: NextRequest) {
       'Content-Type': 'application/json',
       Prefer: 'resolution=merge-duplicates,return=minimal',
     },
-    body: JSON.stringify({ id, data: { ...data, name, nameSearch: toSearchKey(name) }, synced_at: new Date().toISOString() }),
+    body: JSON.stringify({ id, data: { ...data, name, nameSearch: toSearchKey(name) }, synced_at: syncedAt }),
   })
 
   if (!res.ok) return NextResponse.json({ error: await res.text() }, { status: res.status })
-  return NextResponse.json({ ok: true, name })
+  return NextResponse.json({ ok: true, name, synced_at: syncedAt })
 }
 
 export async function GET(req: NextRequest) {

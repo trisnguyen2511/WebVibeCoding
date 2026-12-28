@@ -30,6 +30,19 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.46.0',
+    date: '2026-12-28',
+    title: 'Task Queue dùng tốt trên điện thoại',
+    changes: [
+      i('Tên task hiện đủ trên điện thoại, có nút đưa lên, đưa xuống và chèn task ngay dưới'),
+      n('Hoàn tác khi xóa task, xóa task xong, Pull hoặc Import'),
+      n('Báo khi trên DB có bản mới hơn, hỏi trước khi Sync ghi đè bản của người khác'),
+      n('Dán danh sách nhiều dòng rồi thêm mỗi dòng thành một task'),
+      f('Nút đổi tên mở được ô sửa, nút hủy không còn lưu, gõ được dấu ? trong tên task'),
+      f('Dời task bằng Ctrl+↑↓ đúng chỗ, Ctrl+R và Ctrl+F trả lại cho trình duyệt'),
+    ],
+  },
+  {
     version: '1.45.0',
     date: '2026-12-28',
     title: 'Ghi điểm chơi bài',

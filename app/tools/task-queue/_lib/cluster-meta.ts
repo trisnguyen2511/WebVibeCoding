@@ -7,6 +7,8 @@ export interface ClusterMeta {
   name: string
   createdAt: number
   lastAccessed: number
+  /** Time of the DB version this device's tasks come from; a different one there means someone else synced. */
+  baseStamp?: number
 }
 
 export const LS_CLUSTERS = 'wv-task-queue-clusters'
@@ -79,6 +81,10 @@ export function upsertClusterMeta(id: string, name?: string | null): ClusterMeta
 
   saveClusters([meta, ...list.filter(c => c.id !== id)])
   return meta
+}
+
+export function setBaseStamp(id: string, baseStamp: number): void {
+  saveClusters(loadClusters().map(c => (c.id === id ? { ...c, baseStamp } : c)))
 }
 
 export interface CloudRow<T> {

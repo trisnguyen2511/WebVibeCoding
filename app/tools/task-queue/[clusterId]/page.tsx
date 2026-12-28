@@ -4,23 +4,11 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { useParams } from 'next/navigation'
 import { ToolShell } from '@/components/tool-shell'
 import {
-  upsertClusterMeta, loadClusters, isPlaceholderName, placeholderName, tasksKey, fetchCloudRow,
+  upsertClusterMeta, loadClusters, isPlaceholderName, placeholderName, tasksKey, fetchCloudRow, setBaseStamp,
 } from '../_lib/cluster-meta'
+import { foldText, moveInQueue, putBack, readTasks, sameTasks, type Task, type TaskState } from '../_lib/queue'
 
 /* ─── Types ─────────────────────────────────────────── */
-
-type TaskState = 'pending' | 'partial' | 'done'
-
-interface Task {
-  id: string
-  name: string
-  state: TaskState
-  partialPercent: number
-  timerMs: number
-  timerRunning: boolean
-  createdAt: number
-  linkTitles?: Record<string, string>
-}
 
 interface ExportPayload {
   version: number
@@ -53,6 +41,7 @@ const SHORTCUT_GROUPS = [
     label: 'Khi đang nhập',
     items: [
       { key: 'Enter',  desc: 'Lưu' },
+      { key: 'Shift+Enter', desc: 'Xuống dòng' },
       { key: 'Esc',    desc: 'Hủy' },
     ],
   },
@@ -136,6 +125,10 @@ function renderTaskName(
 
 /* ─── TaskRow sub-component ──────────────────────────── */
 
+const ICON = 'flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-md text-sm text-fg/60 transition-all sm:h-8 sm:w-8'
+/** Dragging doesn't work with a finger, so touch screens get buttons. */
+const TOUCH_ONLY = 'sm:hidden [@media(hover:none)]:!flex'
+
 interface TaskRowProps {
   task: Task
   queueIdx: number
@@ -148,6 +141,9 @@ interface TaskRowProps {
   isPartialOpen: boolean
   editInputRef: React.RefObject<HTMLTextAreaElement | null>
   onSelect: () => void
+  onStartEdit: () => void
+  onMove: (dir: -1 | 1) => void
+  onInsertAfter?: () => void
   onSetEditName: (v: string) => void
   onSaveEdit: () => void
   onCancelEdit: () => void
@@ -168,7 +164,7 @@ function TaskRow({
   task, queueIdx, isSelected, isDragOver, isNew, isRemoving,
   isEditing, editName, isPartialOpen,
   editInputRef,
-  onSelect, onSetEditName, onSaveEdit, onCancelEdit,
+  onSelect, onStartEdit, onMove, onInsertAfter, onSetEditName, onSaveEdit, onCancelEdit,
   onToggleTimer, onSetState, onRemove, onRestore,
   onOpenPartial, onClosePartial, onSetPartialPct,
   onDragStart, onDragOver, onDrop, onDragEnd,
@@ -183,13 +179,13 @@ function TaskRow({
   ].filter(Boolean).join(' ')
 
   const cardCls = [
-    'relative bg-surface border rounded-xl p-2.5 flex items-center gap-2',
+    'relative bg-surface border rounded-xl p-2.5 flex flex-wrap sm:flex-nowrap items-center gap-2',
     'cursor-pointer select-none transition-all duration-200',
     isDragOver ? 'border-accent shadow-[0_0_0_2px_#7C3AED33] scale-[1.01]' :
     isSelected  ? 'border-accent/60 shadow-[0_0_0_1px_#7C3AED22]' :
     isFirst     ? 'border-accent/40 animate-active-pulse' :
     isPartial   ? 'border-orange-500/30' :
-    isDone      ? 'border-border opacity-55' :
+    isDone      ? 'border-border !bg-transparent' :
     'border-border hover:border-overlay/40',
   ].join(' ')
 
@@ -215,7 +211,7 @@ function TaskRow({
         onClick={onSelect}
       >
         {/* Drag handle */}
-        <span className="text-fg/60 opacity-40 hover:opacity-100 cursor-grab text-base leading-none flex-shrink-0 transition-opacity">
+        <span aria-hidden="true" className="hidden cursor-grab text-base leading-none text-fg/40 transition-colors hover:text-fg [@media(hover:hover)]:block flex-shrink-0">
           ⠿
         </span>
 
@@ -228,12 +224,13 @@ function TaskRow({
         {isEditing ? (
           <textarea
             ref={editInputRef as React.Ref<HTMLTextAreaElement>}
-            className="flex-1 min-w-0 bg-background border border-accent/60 rounded-md px-2 py-1 text-sm text-fg outline-none resize-none leading-snug"
+            aria-label="Tên task"
+            className="flex-1 min-w-[60%] sm:min-w-0 bg-background border border-accent/60 rounded-md px-2 py-1 text-sm text-fg outline-none resize-none leading-snug"
             value={editName}
             rows={Math.max(1, editName.split('\n').length)}
             onChange={e => onSetEditName(e.target.value)}
             onKeyDown={e => {
-              if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); onSaveEdit() }
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); onSaveEdit() }
               if (e.key === 'Escape') { e.preventDefault(); onCancelEdit() }
             }}
             onBlur={onSaveEdit}
@@ -241,11 +238,11 @@ function TaskRow({
           />
         ) : (
           <div className="relative flex-1 min-w-0 group/taskname">
-            <span className={`block line-clamp-3 text-sm leading-snug whitespace-pre-wrap transition-colors duration-200 ${isDone ? 'line-through text-fg/60' : 'text-fg'}`}>
+            <span className={`block ${isSelected ? '' : 'line-clamp-3'} break-words text-sm leading-snug whitespace-pre-wrap transition-colors duration-200 ${isDone ? 'line-through text-fg/60' : 'text-fg'}`}>
               {renderTaskName(task.name, task.linkTitles, isDone)}
             </span>
             {/* Hover tooltip — shows full text */}
-            <div className="pointer-events-none absolute left-0 top-[calc(100%+6px)] z-50 opacity-0 scale-95 group-hover/taskname:opacity-100 group-hover/taskname:scale-100 transition-all duration-150 ease-out bg-surface border border-border rounded-xl px-3 py-2.5 text-sm text-fg whitespace-pre-wrap shadow-2xl shadow-black/60 w-max max-w-[min(300px,calc(100vw-48px))] leading-relaxed">
+            <div className="pointer-events-none absolute left-0 top-[calc(100%+6px)] z-50 opacity-0 scale-95 group-hover/taskname:opacity-100 group-hover/taskname:scale-100 transition-all duration-150 ease-out bg-surface border border-border rounded-xl px-3 py-2.5 text-sm text-fg whitespace-pre-wrap [@media(hover:none)]:hidden shadow-2xl shadow-black/60 w-max max-w-[min(300px,calc(100vw-48px))] leading-relaxed">
               {task.name}
             </div>
           </div>
@@ -258,24 +255,9 @@ function TaskRow({
           </span>
         )}
 
-        {/* Timer (queue only) */}
-        {!isEditing && !isDone && (
-          <div className="flex items-center gap-1 flex-shrink-0" onClick={e => e.stopPropagation()}>
-            <span className={`font-mono text-[11px] min-w-[52px] text-right tabular-nums ${task.timerRunning ? 'text-emerald-400 animate-timer-glow' : 'text-fg/60'}`}>
-              {fmtTime(task.timerMs)}
-            </span>
-            <button
-              className={`w-[22px] h-[22px] rounded-full border flex items-center justify-center text-[9px] transition-all duration-200 ${
-                task.timerRunning
-                  ? 'border-emerald-500 text-emerald-400 bg-emerald-500/15 shadow-[0_0_8px_#10B98144]'
-                  : 'border-border text-fg/60 hover:border-emerald-500 hover:text-emerald-400 hover:bg-emerald-500/10'
-              }`}
-              title={task.timerRunning ? 'Dừng (T)' : 'Bấm giờ (T)'}
-              onClick={onToggleTimer}
-            >
-              {task.timerRunning ? '⏸' : '▶'}
-            </button>
-          </div>
+        {/* A running timer stays visible on phones while the row is closed */}
+        {!isEditing && !isDone && !isSelected && task.timerRunning && (
+          <span className="flex-shrink-0 font-mono text-[11px] tabular-nums text-emerald-400 sm:hidden">{fmtTime(task.timerMs)}</span>
         )}
 
         {/* Done — show recorded time */}
@@ -284,7 +266,7 @@ function TaskRow({
         )}
 
         {/* Separator */}
-        {!isEditing && <div className="w-px h-4 bg-border flex-shrink-0" />}
+        {!isEditing && isDone && <div className="w-px h-4 bg-border flex-shrink-0" />}
 
         {/* Actions */}
         {isEditing ? (
@@ -295,8 +277,9 @@ function TaskRow({
             >↵ Lưu</button>
             <button
               className="text-xs bg-surface border border-border text-fg/60 px-2.5 py-1 rounded-md font-medium hover:text-fg transition-colors"
+              onMouseDown={e => e.preventDefault()}
               onClick={onCancelEdit}
-            >Esc</button>
+            >Hủy</button>
           </div>
         ) : isDone ? (
           <div className="flex items-center gap-1.5 flex-shrink-0" onClick={e => e.stopPropagation()}>
@@ -307,15 +290,29 @@ function TaskRow({
             >
               ↑ Khôi phục
             </button>
-            <button className="p-1.5 rounded-md text-fg/60 hover:text-red-400 hover:bg-red-500/10 transition-all text-sm" title="Xóa" onClick={onRemove}>🗑</button>
+            <button className={`${ICON} hover:bg-red-500/10`} title="Xóa" aria-label="Xóa task" onClick={onRemove}>🗑</button>
           </div>
         ) : (
-          <div className="flex gap-0.5 flex-shrink-0" onClick={e => e.stopPropagation()}>
-            <button className="p-1.5 rounded-md text-fg/60 hover:text-accent-soft hover:bg-accent/10 transition-all text-sm" title="Đổi tên (R)" onClick={e => { e.stopPropagation(); onCancelEdit(); setTimeout(() => editInputRef.current?.select(), 10) }}>✏️</button>
-            <button className={`p-1.5 rounded-md transition-all text-sm ${isPartial ? 'text-orange-400 bg-orange-500/10' : 'text-fg/60 hover:text-orange-400 hover:bg-orange-500/10'}`} title="Một phần (P)" onClick={e => { e.stopPropagation(); onOpenPartial() }}>◑</button>
-            <button className="p-1.5 rounded-md text-fg/60 hover:text-emerald-400 hover:bg-emerald-500/10 transition-all text-sm" title="Xong (D)" onClick={e => { e.stopPropagation(); onSetState('done') }}>✅</button>
-            <button className="p-1.5 rounded-md text-fg/60 hover:text-red-400 hover:bg-red-500/10 transition-all text-sm" title="Xóa (Del)" onClick={e => { e.stopPropagation(); onRemove() }}>🗑</button>
-          </div>
+          <>
+            <div className="flex flex-shrink-0 gap-0.5 sm:order-last" onClick={e => e.stopPropagation()}>
+              <button className={`${ICON} hover:bg-emerald-500/10`} title="Xong (D)" aria-label="Xong" onClick={() => onSetState('done')}>✅</button>
+              <button className={`${ICON} sm:!hidden`} aria-label={isSelected ? 'Thu gọn' : 'Thêm thao tác'} aria-expanded={isSelected} onClick={onSelect}>{isSelected ? '▴' : '⋯'}</button>
+            </div>
+            <div className={`${isSelected ? 'flex' : 'hidden sm:flex'} basis-full flex-shrink-0 flex-wrap items-center justify-end gap-0.5 sm:basis-auto sm:flex-nowrap`} onClick={e => e.stopPropagation()}>
+              <span className={`mr-1 min-w-[52px] text-right font-mono text-[11px] tabular-nums ${task.timerRunning ? 'text-emerald-400 animate-timer-glow' : 'text-fg/60'}`}>
+                {fmtTime(task.timerMs)}
+              </span>
+              <button className={`${ICON} mr-auto sm:mr-0 ${task.timerRunning ? 'bg-emerald-500/15 text-emerald-400' : 'hover:bg-emerald-500/10'}`} title={task.timerRunning ? 'Dừng (T)' : 'Bấm giờ (T)'} aria-label={task.timerRunning ? 'Dừng bấm giờ' : 'Bấm giờ'} onClick={onToggleTimer}>
+                {task.timerRunning ? '⏸' : '▶'}
+              </button>
+              {isSelected && <button className={`${ICON} ${TOUCH_ONLY}`} aria-label="Đưa lên" onClick={() => onMove(-1)}>↑</button>}
+              {isSelected && <button className={`${ICON} ${TOUCH_ONLY}`} aria-label="Đưa xuống" onClick={() => onMove(1)}>↓</button>}
+              {isSelected && onInsertAfter && <button className={`${ICON} ${TOUCH_ONLY} text-lg`} aria-label="Thêm task ngay dưới" onClick={onInsertAfter}>+</button>}
+              <button className={`${ICON} hover:bg-accent/10`} title="Đổi tên (R)" aria-label="Đổi tên" onClick={onStartEdit}>✏️</button>
+              <button className={`${ICON} ${isPartial ? 'bg-orange-500/10 text-orange-400' : 'hover:bg-orange-500/10 hover:text-orange-400'}`} title="Một phần (P)" aria-label="Xong một phần" onClick={onOpenPartial}>◑</button>
+              <button className={`${ICON} hover:bg-red-500/10`} title="Xóa (Del)" aria-label="Xóa task" onClick={onRemove}>🗑</button>
+            </div>
+          </>
         )}
 
         {/* Progress bar for partial */}
@@ -346,6 +343,7 @@ function TaskRow({
             ))}
           </div>
           <input
+            aria-label="Phần trăm hoàn thành"
             type="range" min={5} max={95} step={5}
             value={task.partialPercent}
             className="w-full accent-orange-500 cursor-pointer"
@@ -401,6 +399,8 @@ export default function TaskQueuePage() {
   const [statKey,     setStatKey]     = useState(0)
   const [filterOpen,  setFilterOpen]  = useState(false)
   const [filterQuery, setFilterQuery] = useState('')
+  const [cloudNewer,  setCloudNewer]  = useState(false)
+  const [undo,        setUndo]        = useState<{ text: string; back: (now: Task[]) => Task[] } | null>(null)
 
   const dragIdRef      = useRef<string | null>(null)
   const lastTickRef    = useRef<number>(Date.now())
@@ -411,6 +411,16 @@ export default function TaskQueuePage() {
   const renameInputRef = useRef<HTMLInputElement>(null)
   const prevStats      = useRef({ pending: 0, partial: 0, done: 0 })
   const taskRowRefs    = useRef(new Map<string, HTMLDivElement>())
+  const tasksRef       = useRef<Task[]>(tasks)
+  const undoTimer      = useRef<ReturnType<typeof setTimeout>>()
+  tasksRef.current = tasks
+
+  const offerUndo = useCallback((text: string, back: (now: Task[]) => Task[]) => {
+    clearTimeout(undoTimer.current)
+    setUndo({ text, back })
+    undoTimer.current = setTimeout(() => setUndo(null), 8000)
+  }, [])
+  useEffect(() => () => clearTimeout(undoTimer.current), [])
 
 
   /* ── Load / Save ───────────────────────────────────── */
@@ -433,10 +443,10 @@ export default function TaskQueuePage() {
     const raw = localStorage.getItem(LS_KEY)
     if (raw) {
       try {
-        const parsed: unknown = JSON.parse(raw)
-        if (Array.isArray(parsed)) {
-          setTasks((parsed as Task[]).map(t => ({ ...t, timerRunning: false })))
-          hasLocal = parsed.length > 0
+        const saved = readTasks(JSON.parse(raw))
+        if (saved) {
+          setTasks(saved)
+          hasLocal = saved.length > 0
         }
       } catch { /* ignore */ }
     } else {
@@ -451,10 +461,12 @@ export default function TaskQueuePage() {
         if (row?.data) {
           const meta = upsertClusterMeta(clusterId, row.data.name)
           setClusterName(meta.name)
-          if (!hasLocal && Array.isArray(row.data.tasks)) {
-            setTasks(row.data.tasks.map((t: Task) => ({ ...t, timerRunning: false })))
-          }
-          if (row.synced_at) setLastSynced(new Date(row.synced_at).getTime())
+          const cloud = readTasks(row.data.tasks)
+          const stamp = row.synced_at ? new Date(row.synced_at).getTime() : 0
+          if (!hasLocal && cloud) setTasks(cloud)
+          if (!hasLocal || (cloud && sameTasks(cloud, tasksRef.current))) setBaseStamp(clusterId, stamp)
+          else if (meta.baseStamp && stamp > meta.baseStamp) setCloudNewer(true)
+          if (stamp) setLastSynced(stamp)
         } else if (hasLocal || localMeta) {
           upsertClusterMeta(clusterId, localMeta?.name)
         }
@@ -473,7 +485,7 @@ export default function TaskQueuePage() {
   useEffect(() => {
     // Don't write until this cluster's data is loaded (avoids clobbering with stale/empty state)
     if (!clusterId || hydratedId !== clusterId) return
-    localStorage.setItem(LS_KEY, JSON.stringify(tasks))
+    try { localStorage.setItem(LS_KEY, JSON.stringify(tasks)) } catch { setSyncMsg('Bộ nhớ máy đầy, thay đổi chưa được lưu') }
     if (loadClusters().some(m => m.id === clusterId)) {
       upsertClusterMeta(clusterId) // bump lastAccessed, keeps stored name
     } else if (tasks.length > 0) {
@@ -540,9 +552,9 @@ export default function TaskQueuePage() {
 
   const doneList = useMemo(() => tasks.filter(t => t.state === 'done'),  [tasks])
 
-  const fq = filterQuery.trim().toLowerCase()
-  const filteredQueue    = useMemo(() => fq ? queue.filter(t => t.name.toLowerCase().includes(fq)) : queue, [queue, fq])
-  const filteredDoneList = useMemo(() => fq ? doneList.filter(t => t.name.toLowerCase().includes(fq)) : doneList, [doneList, fq])
+  const fq = foldText(filterQuery.trim())
+  const filteredQueue    = useMemo(() => fq ? queue.filter(t => foldText(t.name).includes(fq)) : queue, [queue, fq])
+  const filteredDoneList = useMemo(() => fq ? doneList.filter(t => foldText(t.name).includes(fq)) : doneList, [doneList, fq])
   const stats    = useMemo(() => ({
     pending: tasks.filter(t => t.state === 'pending').length,
     partial: tasks.filter(t => t.state === 'partial').length,
@@ -602,14 +614,41 @@ export default function TaskQueuePage() {
     fetchLinkTitles(id, trimmed)
   }, [fetchLinkTitles])
 
+  /** One task per line, for a pasted list. */
+  const addLines = (text: string) => {
+    const now = Date.now()
+    const fresh = text.split('\n').map(l => l.replace(/^\s*([-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean)
+      .map((name): Task => ({ id: genId(), name, state: 'pending', partialPercent: 50, timerMs: 0, timerRunning: false, createdAt: now }))
+    setTasks(prev => [...prev.filter(t => t.state !== 'done'), ...fresh, ...prev.filter(t => t.state === 'done')])
+    setNewName('')
+    fresh.forEach(t => { flashNew(t.id); void fetchLinkTitles(t.id, t.name) })
+  }
+
   const removeTask = useCallback((id: string) => {
     setRemovingIds(prev => new Set(prev).add(id))
     setTimeout(() => {
+      const index = tasksRef.current.findIndex(t => t.id === id)
+      const task = tasksRef.current[index]
       setTasks(prev => prev.filter(t => t.id !== id))
+      if (task) offerUndo('Đã xóa task', now => putBack(now, [{ task, index }]))
       setRemovingIds(prev => { const s = new Set(prev); s.delete(id); return s })
       setSelectedId(sel => sel === id ? null : sel)
     }, 280)
-  }, [])
+  }, [offerUndo])
+
+  const clearDone = () => {
+    const removed = tasks.map((task, index) => ({ task, index })).filter(({ task }) => task.state === 'done')
+    if (removed.length === 0) return
+    setTasks(p => p.filter(t => t.state !== 'done'))
+    offerUndo(`Đã xóa ${removed.length} task xong`, now => putBack(now, removed))
+  }
+
+  /** Swaps in a whole list (Pull, Import); the one it replaces can be brought back. */
+  const replaceTasks = useCallback((next: Task[], text: string) => {
+    const before = tasksRef.current
+    setTasks(next)
+    if (before.length > 0 && !sameTasks(before, next)) offerUndo(text, () => before.map(t => ({ ...t, timerRunning: false })))
+  }, [offerUndo])
 
   const setTaskState = useCallback((id: string, state: TaskState, pct?: number) => {
     setTasks(prev => prev.map(t =>
@@ -653,17 +692,7 @@ export default function TaskQueuePage() {
     setEditId(null)
   }, [editId, editName, fetchLinkTitles])
 
-  const moveTask = useCallback((id: string, dir: -1 | 1) => {
-    setTasks(prev => {
-      const arr = [...prev]
-      const i = arr.findIndex(t => t.id === id)
-      if (i < 0) return prev
-      const j = i + dir
-      if (j < 0 || j >= arr.length) return prev
-      ;[arr[i], arr[j]] = [arr[j], arr[i]]
-      return arr
-    })
-  }, [])
+  const moveTask = useCallback((id: string, dir: -1 | 1) => setTasks(prev => moveInQueue(prev, id, dir)), [])
 
   /* ── Drag ──────────────────────────────────────────── */
 
@@ -706,16 +735,19 @@ export default function TaskQueuePage() {
       const reader = new FileReader()
       reader.onload = (ev: ProgressEvent<FileReader>) => {
         try {
-          const parsed = JSON.parse(ev.target?.result as string) as ExportPayload
-          if (Array.isArray(parsed.tasks)) {
-            setTasks(parsed.tasks.map(t => ({ ...t, timerRunning: false })))
-          }
-        } catch { /* ignore malformed */ }
+          const parsed = JSON.parse(ev.target?.result as string) as Partial<ExportPayload> | null
+          const imported = readTasks(parsed?.tasks)
+          if (!imported) throw new Error('not a task file')
+          replaceTasks(imported, `Đã thay bằng ${imported.length} task từ file`)
+        } catch {
+          setSyncMsg('File này không phải file task')
+          setTimeout(() => setSyncMsg(''), 4000)
+        }
       }
       reader.readAsText(file)
     }
     input.click()
-  }, [])
+  }, [replaceTasks])
 
   /* ── Cloud sync ───────────────────────────────────── */
 
@@ -723,6 +755,16 @@ export default function TaskQueuePage() {
     if (!clusterId || syncing) return
     setSyncing(true); setSyncMsg('')
     try {
+      // Someone may have synced since this device last did — their tasks would be replaced
+      const row = await fetchCloudRow<unknown>(clusterId)
+      const stamp = row?.synced_at ? new Date(row.synced_at).getTime() : 0
+      const cloud = readTasks(row?.data?.tasks)
+      const base = loadClusters().find(m => m.id === clusterId)?.baseStamp
+      if (cloud?.length && stamp !== base && !sameTasks(cloud, tasks)
+        && !window.confirm(`Trên DB có bản khác (${cloud.length} task, lưu ${fmtRelative(stamp)}). Ghi đè bằng ${tasks.length} task trên máy này?`)) {
+        setCloudNewer(true); setSyncing(false)
+        return
+      }
       // Never push a placeholder over a real name — the API keeps the stored one
       const name = isPlaceholderName(clusterName, clusterId) ? '' : clusterName.trim()
       const res = await fetch('/api/task-queue', {
@@ -731,8 +773,10 @@ export default function TaskQueuePage() {
         body: JSON.stringify({ id: clusterId, data: { tasks, name } }),
       })
       if (res.ok) {
-        const out = await res.json() as { ok?: boolean; name?: string }
+        const out = await res.json() as { ok?: boolean; name?: string; synced_at?: string }
         if (out.name) setClusterName(upsertClusterMeta(clusterId, out.name).name)
+        if (out.synced_at) setBaseStamp(clusterId, new Date(out.synced_at).getTime())
+        setCloudNewer(false)
         setLastSynced(Date.now()); setSyncMsg('✓')
       }
       else { setSyncMsg('Lỗi sync') }
@@ -747,13 +791,17 @@ export default function TaskQueuePage() {
     try {
       const res = await fetch(`/api/task-queue?id=${encodeURIComponent(clusterId)}`)
       if (res.ok) {
-        const row = await res.json() as { data?: { tasks?: Task[]; name?: string }; synced_at?: string }
-        if (Array.isArray(row.data?.tasks)) {
-          setTasks(row.data!.tasks.map((t: Task) => ({ ...t, timerRunning: false })))
-        }
+        const row = await res.json() as { data?: { tasks?: unknown; name?: string }; synced_at?: string }
+        const cloud = readTasks(row.data?.tasks)
+        if (cloud) replaceTasks(cloud, 'Đã thay bằng bản trên DB')
         const meta = upsertClusterMeta(clusterId, row.data?.name)
         setClusterName(meta.name)
-        if (row.synced_at) setLastSynced(new Date(row.synced_at).getTime())
+        if (row.synced_at) {
+          const stamp = new Date(row.synced_at).getTime()
+          setLastSynced(stamp)
+          setBaseStamp(clusterId, stamp)
+        }
+        setCloudNewer(false)
         setSyncMsg('✓ Đã kéo')
       } else {
         setSyncMsg('Không tìm thấy trên DB')
@@ -761,7 +809,7 @@ export default function TaskQueuePage() {
     } catch { setSyncMsg('Lỗi kết nối') }
     setSyncing(false)
     setTimeout(() => setSyncMsg(''), 3000)
-  }, [clusterId, syncing])
+  }, [clusterId, syncing, replaceTasks])
 
   /* ── Rename cluster ───────────────────────────────── */
 
@@ -807,7 +855,6 @@ export default function TaskQueuePage() {
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       const isInput = (e.target as HTMLElement).matches('input, textarea')
-      if (e.key === '?') { e.preventDefault(); setShowKeys(p => !p); return }
       if (e.key === 'Escape') {
         setShowKeys(false); setEditId(null); setInsertAfter(null); setPartialId(null)
         setFilterOpen(false); setFilterQuery('')
@@ -815,6 +862,14 @@ export default function TaskQueuePage() {
         return
       }
       if (isInput) return
+      if (selectedId && (e.ctrlKey || e.metaKey) && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+        e.preventDefault()
+        moveTask(selectedId, e.key === 'ArrowDown' ? 1 : -1)
+        return
+      }
+      // Everything else with a modifier (Ctrl+R, Ctrl+F, …) belongs to the browser
+      if (e.ctrlKey || e.metaKey || e.altKey) return
+      if (e.key === '?') { e.preventDefault(); setShowKeys(p => !p); return }
       if (e.key === 'n' || e.key === 'N') { e.preventDefault(); addInputRef.current?.focus(); return }
       if (e.key === 'f' || e.key === 'F') {
         e.preventDefault()
@@ -830,7 +885,10 @@ export default function TaskQueuePage() {
         if (target) { e.preventDefault(); setSelectedId(target.id) }
         return
       }
-      if (!selectedId) return
+      if (!selectedId) {
+        if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && queue[0]) { e.preventDefault(); setSelectedId(queue[0].id) }
+        return
+      }
       const task = tasks.find(t => t.id === selectedId)
       if (!task) return
       switch (e.key.toLowerCase()) {
@@ -852,8 +910,6 @@ export default function TaskQueuePage() {
         const i   = ids.indexOf(selectedId)
         setSelectedId(ids[Math.max(i - 1, 0)] ?? null)
       }
-      if (e.ctrlKey && e.key === 'ArrowDown') { e.preventDefault(); moveTask(selectedId, 1) }
-      if (e.ctrlKey && e.key === 'ArrowUp')   { e.preventDefault(); moveTask(selectedId, -1) }
     }
     window.addEventListener('keydown', handler)
     return () => window.removeEventListener('keydown', handler)
@@ -952,16 +1008,23 @@ export default function TaskQueuePage() {
           <button
             onClick={pullFromCloud}
             disabled={syncing}
-            className="text-[12px] text-fg/60 border border-border bg-surface rounded-lg px-2.5 py-1.5 hover:text-accent-soft hover:border-accent/40 transition-all active:scale-95 disabled:opacity-40 flex-shrink-0"
+            className="min-h-[40px] text-[12px] text-fg/70 border border-border bg-surface rounded-lg px-2.5 py-1.5 hover:text-accent-soft hover:border-accent/40 transition-all active:scale-95 disabled:opacity-40 flex-shrink-0"
             title="Kéo từ DB"
           >{syncing ? '…' : '⬇ Pull'}</button>
           <button
             onClick={syncToCloud}
             disabled={syncing}
-            className="text-[12px] text-accent-soft border border-accent/30 bg-accent/10 rounded-lg px-2.5 py-1.5 hover:bg-accent/20 hover:border-accent/60 transition-all active:scale-95 disabled:opacity-40 flex-shrink-0"
+            className="min-h-[40px] text-[12px] text-accent-soft border border-accent/30 bg-accent/10 rounded-lg px-2.5 py-1.5 hover:bg-accent/20 hover:border-accent/60 transition-all active:scale-95 disabled:opacity-40 flex-shrink-0"
             title="Đẩy lên DB (S)"
           >{syncing ? '…' : '☁ Sync'}</button>
         </div>
+
+        {cloudNewer && (
+          <p role="status" className="flex items-center gap-3 rounded-xl border border-accent/40 bg-accent/10 px-3 py-1.5 text-xs text-fg">
+            <span className="min-w-0 flex-1">Trên DB có bản mới hơn máy này.</span>
+            <button onClick={pullFromCloud} disabled={syncing} className="min-h-[40px] flex-shrink-0 px-2 font-medium text-accent-soft hover:text-fg">Kéo về</button>
+          </p>
+        )}
 
         {/* ── Stats cards ── */}
         <div className="grid grid-cols-3 gap-2">
@@ -984,14 +1047,14 @@ export default function TaskQueuePage() {
 
         {/* ── Action row ── */}
         <div className="flex gap-2">
-          <button onClick={exportJSON} className="text-[12px] text-fg/60 border border-border bg-surface rounded-lg px-3 py-1.5 hover:text-fg hover:border-overlay/30 transition-all active:scale-95">
+          <button onClick={exportJSON} className="text-[12px] text-fg/60 border border-border bg-surface rounded-lg min-h-[40px] px-3 py-1.5 hover:text-fg hover:border-overlay/30 transition-all active:scale-95">
             📤 Export
           </button>
-          <button onClick={importJSON} className="text-[12px] text-fg/60 border border-border bg-surface rounded-lg px-3 py-1.5 hover:text-fg hover:border-overlay/30 transition-all active:scale-95">
+          <button onClick={importJSON} className="text-[12px] text-fg/60 border border-border bg-surface rounded-lg min-h-[40px] px-3 py-1.5 hover:text-fg hover:border-overlay/30 transition-all active:scale-95">
             📥 Import
           </button>
           <div className="flex-1" />
-          <button onClick={() => setTasks(p => p.filter(t => t.state !== 'done'))} className="text-[12px] text-red-400/60 border border-red-500/20 bg-surface rounded-lg px-3 py-1.5 hover:text-red-400 hover:border-red-500/40 transition-all active:scale-95">
+          <button onClick={clearDone} disabled={doneList.length === 0} className="min-h-[40px] text-[12px] text-red-400 [[data-theme=light]_&]:text-red-700 border border-red-500/20 bg-surface rounded-lg px-3 py-1.5 disabled:opacity-40 hover:border-red-500/40 transition-all active:scale-95">
             🗑 Xóa done
           </button>
         </div>
@@ -1001,19 +1064,25 @@ export default function TaskQueuePage() {
           <textarea
             ref={addInputRef}
             className="flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg/50 resize-none leading-snug pt-0.5"
-            placeholder="Nhập tên task mới… (Enter thêm · Shift+Enter xuống dòng)"
+            aria-label="Tên task mới"
+            placeholder="Tên task mới…"
             value={newName}
             rows={Math.max(1, newName.split('\n').length)}
             onChange={e => setNewName(e.target.value)}
             onKeyDown={e => {
-              if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addTask(newName) }
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); addTask(newName) }
             }}
           />
           <button
-            className="bg-accent text-white text-xs font-medium px-3 py-1.5 rounded-lg hover:opacity-90 hover:shadow-[0_0_14px_#7C3AED66] transition-all active:scale-95 flex-shrink-0 mt-0.5"
+            className="bg-accent text-white text-xs font-medium min-h-[36px] px-3 py-1.5 rounded-lg hover:opacity-90 hover:shadow-[0_0_14px_#7C3AED66] transition-all active:scale-95 flex-shrink-0 mt-0.5"
             onClick={() => addTask(newName)}
           >+ Thêm</button>
         </div>
+        {newName.split('\n').filter(l => l.trim()).length > 1 && (
+          <button onClick={() => addLines(newName)} className="min-h-[40px] w-full rounded-xl border border-border bg-surface text-xs font-medium text-accent-soft hover:border-accent/50">
+            Thêm mỗi dòng thành một task ({newName.split('\n').filter(l => l.trim()).length})
+          </button>
+        )}
 
         {/* ── Filter bar ── */}
         {filterOpen && (
@@ -1023,18 +1092,17 @@ export default function TaskQueuePage() {
               ref={filterInputRef}
               value={filterQuery}
               onChange={e => setFilterQuery(e.target.value)}
-              placeholder="Tìm task… (Esc để đóng)"
+              placeholder="Tìm task…"
+              aria-label="Tìm task"
               className="flex-1 bg-transparent text-sm text-fg outline-none placeholder:text-fg/50"
               onKeyDown={e => {
                 if (e.key === 'Escape') { e.preventDefault(); setFilterOpen(false); setFilterQuery(''); (e.target as HTMLElement).blur() }
               }}
             />
-            {filterQuery
-              ? <span className="text-[11px] text-fg/60 font-mono flex-shrink-0">{filteredQueue.length + filteredDoneList.length} kết quả</span>
-              : <span className="text-[11px] text-fg/60 flex-shrink-0">nhấn Esc để đóng</span>
-            }
+            {filterQuery && <span className="text-[11px] text-fg/60 font-mono flex-shrink-0">{filteredQueue.length + filteredDoneList.length} kết quả</span>}
             <button
-              className="text-fg/60 hover:text-fg transition-colors text-sm flex-shrink-0"
+              aria-label="Đóng tìm kiếm"
+              className="-my-2 -mr-2 h-10 w-10 text-fg/60 hover:text-fg transition-colors text-sm flex-shrink-0"
               onClick={() => { setFilterOpen(false); setFilterQuery('') }}
             >✕</button>
           </div>
@@ -1048,7 +1116,8 @@ export default function TaskQueuePage() {
           <div className="flex-1 h-px bg-border" />
           {!filterOpen && (
             <button
-              className="text-[11px] text-fg/60 hover:text-accent-soft transition-colors flex-shrink-0"
+              className="-my-2 h-10 w-10 text-sm text-fg/60 hover:text-accent-soft transition-colors flex-shrink-0"
+              aria-label="Tìm task"
               title="Tìm kiếm (F)"
               onClick={() => { setFilterOpen(true); setTimeout(() => filterInputRef.current?.focus(), 30) }}
             >🔍</button>
@@ -1083,6 +1152,9 @@ export default function TaskQueuePage() {
                   isPartialOpen={partialId === task.id}
                   editInputRef={editInputRef}
                   onSelect={() => setSelectedId(selectedId === task.id ? null : task.id)}
+                  onStartEdit={() => startEdit(task)}
+                  onMove={dir => moveTask(task.id, dir)}
+                  onInsertAfter={!fq && idx < filteredQueue.length - 1 ? () => { setInsertAfter(idx); setInsertName('') } : undefined}
                   onSetEditName={setEditName}
                   onSaveEdit={saveEdit}
                   onCancelEdit={() => setEditId(null)}
@@ -1113,7 +1185,7 @@ export default function TaskQueuePage() {
                           rows={Math.max(1, insertName.split('\n').length)}
                           onChange={e => setInsertName(e.target.value)}
                           onKeyDown={e => {
-                            if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); addTask(insertName, idx) }
+                            if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); addTask(insertName, idx) }
                             if (e.key === 'Escape') { setInsertAfter(null); setInsertName('') }
                           }}
                         />
@@ -1122,7 +1194,7 @@ export default function TaskQueuePage() {
                       </div>
                     </div>
                   ) : (
-                    <div className="group flex items-center gap-2 py-0.5 opacity-0 hover:opacity-100 transition-opacity duration-200">
+                    <div className="group flex items-center gap-2 py-0.5 opacity-0 hover:opacity-100 focus-within:opacity-100 transition-opacity duration-200 [@media(hover:none)]:pointer-events-none [@media(hover:none)]:invisible [@media(hover:none)]:h-2">
                       <div className="flex-1 h-px bg-border" />
                       <button
                         className="text-[11px] text-fg/60 border border-dashed border-border/60 rounded-md px-2.5 py-0.5 hover:border-accent-soft hover:text-accent-soft hover:bg-accent/10 transition-all whitespace-nowrap"
@@ -1164,6 +1236,8 @@ export default function TaskQueuePage() {
                     isPartialOpen={false}
                     editInputRef={editInputRef}
                     onSelect={() => {}}
+                    onStartEdit={() => {}}
+                    onMove={() => {}}
                     onSetEditName={() => {}}
                     onSaveEdit={() => {}}
                     onCancelEdit={() => {}}
@@ -1186,9 +1260,16 @@ export default function TaskQueuePage() {
         )}
       </div>
 
-      {/* ── Shortcuts FAB ── */}
+      {undo && (
+        <div role="status" className="fixed inset-x-4 bottom-[max(1.25rem,env(safe-area-inset-bottom))] z-40 mx-auto flex max-w-sm items-center gap-3 rounded-xl border border-border bg-surface py-1.5 pl-4 pr-1.5 text-sm text-fg shadow-2xl">
+          <span className="min-w-0 flex-1">{undo.text}</span>
+          <button onClick={() => { setTasks(undo.back); setUndo(null) }} className="min-h-[40px] flex-shrink-0 rounded-lg px-3 font-medium text-accent-soft hover:text-fg">Hoàn tác</button>
+        </div>
+      )}
+
+      {/* ── Shortcuts FAB (a phone has no keyboard) ── */}
       <button
-        className="fixed bottom-5 right-5 w-9 h-9 bg-surface border border-border rounded-full flex items-center justify-center font-mono text-sm text-fg/60 hover:border-accent-soft hover:text-accent-soft hover:shadow-[0_0_16px_#7C3AED44] shadow-lg transition-all active:scale-90 z-40"
+        className="[@media(hover:none)]:hidden fixed bottom-5 right-5 w-9 h-9 bg-surface border border-border rounded-full flex items-center justify-center font-mono text-sm text-fg/60 hover:border-accent-soft hover:text-accent-soft hover:shadow-[0_0_16px_#7C3AED44] shadow-lg transition-all active:scale-90 z-40"
         onClick={() => setShowKeys(p => !p)}
         title="Shortcuts (?)"
       >?</button>
