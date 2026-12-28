@@ -47,9 +47,9 @@ export const tools: Tool[] = [
     name: 'Markdown Editor',
     slug: 'markdown-editor',
     icon: '📝',
-    description: 'Write Markdown with live preview and auto-save',
+    description: 'Markdown notes with live preview, saved in this browser',
     category: 'utility',
-    keywords: 'soạn thảo ghi chú md',
+    keywords: 'soạn thảo ghi chú nhiều ghi chú note md',
   },
   {
     name: 'JSON Tools',

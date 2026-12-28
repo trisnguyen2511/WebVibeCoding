@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.41.0',
+    date: '2026-12-28',
+    title: 'Markdown nhiều ghi chú',
+    changes: [
+      n('Markdown Editor lưu được nhiều ghi chú, có tìm kiếm không cần gõ dấu; bài cũ được giữ nguyên'),
+      n('Mở file .md hoặc .txt có sẵn, xuất file đặt tên theo tiêu đề'),
+      f('Ctrl + Z hoàn tác được cả nút đậm, nghiêng, tiêu đề'),
+      f('Báo ngay khi bộ nhớ trình duyệt đầy, trước đây mất chữ mà không hay'),
+    ],
+  },
+  {
     version: '1.40.1',
     date: '2026-12-28',
     title: 'Vá bảo mật',

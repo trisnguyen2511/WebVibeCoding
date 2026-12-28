@@ -22,7 +22,7 @@ export const BACKUP_GROUPS: BackupGroup[] = [
   { label: 'Pomodoro', keys: { 'wv-pomodoro-tasks': 'list', 'wv-pomodoro-state': 'object' } },
   { label: 'Lucky Wheel', keys: { 'wv-lucky-wheel': 'object' } },
   { label: 'Màu gần đây', keys: { 'wv-recent-colors': 'list' } },
-  { label: 'Markdown', keys: { 'wv-markdown-content': 'text' } },
+  { label: 'Markdown', keys: { 'wv-markdown-notes': 'list', 'wv-markdown-content': 'text' } },
 ]
 
 const APP = 'webvibecoding'
