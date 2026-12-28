@@ -1,5 +1,5 @@
 import { applyCommand, createRoom, joinRoom, OFFLINE_MS, OWNER_GONE_MS, touch, voters } from '@/lib/meme-party/engine'
-import { CARDS } from '@/lib/meme-party/cards'
+import { cardById, CARDS, deckOf, MEME_IDS } from '@/lib/meme-party/cards'
 import { viewFor } from '@/lib/meme-party/view'
 import type { Command, RoomState } from '@/lib/meme-party/types'
 
@@ -400,4 +400,100 @@ describe('random play', () => {
 
 it('has a deck big enough for the largest match', () => {
   expect(CARDS.length).toBeGreaterThanOrEqual(8 * 6 * 6)
+})
+
+describe('match settings', () => {
+  const settings = (t: Table, s: Record<string, unknown>) => t.do(0, { type: 'SETTINGS', settings: s } as Command)
+  const next = (t: Table) => {
+    t.toVote()
+    t.do(0, { type: 'NEXT', round: t.round, phase: 'VOTE' })
+    t.do(0, { type: 'NEXT', round: t.round, phase: 'RESULT' })
+  }
+
+  it('deals as many cards and plays as many rounds as the host typed', () => {
+    const t = new Table(3)
+    settings(t, { handSize: 9, rounds: 2 })
+    t.do(0, { type: 'START' })
+    for (let i = 0; i < 3; i++) expect(new Set(t.view(i).me!.hand).size).toBe(9)
+    expect(t.view(null).round).toMatchObject({ total: 2, handSize: 9 })
+    t.do(1, { type: 'SWAP', round: 0 })
+    expect(t.view(1).me!.hand).toHaveLength(9)
+    next(t)
+    next(t)
+    expect(t.s.phase).toBe('FINAL')
+  })
+
+  it('keeps numbers inside the limits and ignores nonsense', () => {
+    const t = new Table(2)
+    settings(t, { handSize: 99, rounds: 0 })
+    expect(t.s.settings).toMatchObject({ handSize: 12, rounds: 1 })
+    settings(t, { handSize: 'x', rounds: NaN, memes: ['nope'] })
+    expect(t.s.settings).toMatchObject({ handSize: 12, rounds: 1, memes: MEME_IDS })
+    settings(t, { handSize: 3.4, memes: [] })
+    expect(t.s.settings).toMatchObject({ handSize: 3, memes: MEME_IDS })
+  })
+
+  it('deals only from the chosen packs, swaps and rematches included, even when they run dry', () => {
+    const t = new Table(4, 5)
+    settings(t, { memes: ['bua', 'meo'], handSize: 8, rounds: 8 })
+    t.do(0, { type: 'START' })
+    for (let r = 0; r < 8; r++) {
+      if (r === 3) t.do(2, { type: 'SWAP', round: r })
+      const cards = Object.values(t.s.round!.hands).flat()
+      expect(new Set(cards).size).toBe(32)
+      expect(new Set(cards.map((id) => cardById(id)!.g))).toEqual(new Set(['bua', 'meo']))
+      next(t)
+    }
+    expect(t.s.phase).toBe('FINAL')
+  })
+
+  it('mixes every chosen pack into a hand', () => {
+    const t = new Table(2)
+    t.do(0, { type: 'START' })
+    for (const hand of Object.values(t.s.round!.hands)) expect(new Set(hand.map((id) => cardById(id)!.g)).size).toBe(6)
+  })
+
+  it('gives a full table smaller but equal hands when the pack is too small, and everybody can still swap', () => {
+    for (const id of MEME_IDS) {
+      const t = new Table(8, 3)
+      settings(t, { memes: [id], handSize: 12 })
+      t.do(0, { type: 'START' })
+      for (let i = 0; i < 8; i++) t.do(i, { type: 'SWAP', round: 0 })
+      const hands = Object.values(t.s.round!.hands)
+      const size = Math.min(12, Math.floor(deckOf([id]).length / 9))
+      expect(size).toBeGreaterThanOrEqual(6)
+      expect(hands.map((h) => h.length)).toEqual(Array(8).fill(size))
+      expect(new Set(hands.flat()).size).toBe(8 * size)
+    }
+  })
+
+  it('ends a story with its last chapter however many rounds were asked for', () => {
+    const t = new Table(2)
+    settings(t, { mode: 'story', storyId: 'zombie', rounds: 20 })
+    t.do(0, { type: 'START' })
+    expect(t.view(0).round!.total).toBe(6)
+    for (let r = 0; r < 5; r++) next(t)
+    expect(t.s.round!.situation.text).toMatch(/^Chương cuối/)
+    next(t)
+    expect(t.s.phase).toBe('FINAL')
+  })
+
+  it('plays 20 rounds without running out of situations', () => {
+    const t = new Table(2)
+    settings(t, { rounds: 20, packs: ['ban-be'] })
+    t.do(0, { type: 'START' })
+    const seen = new Set<string>()
+    for (let r = 0; r < 20; r++) { seen.add(t.s.round!.situation.id); next(t) }
+    expect(seen.size).toBe(20)
+    expect(t.s.phase).toBe('FINAL')
+  })
+
+  it('opens rooms saved before these settings existed', () => {
+    const t = new Table(2)
+    const { rounds, mode, packs, storyId } = t.s.settings
+    t.s = { ...t.s, settings: { rounds, mode, packs, storyId } as RoomState['settings'] }
+    expect(t.view(0).settings).toMatchObject({ handSize: 6, memes: MEME_IDS })
+    t.do(0, { type: 'START' })
+    expect(t.view(0).me!.hand).toHaveLength(6)
+  })
 })

@@ -26,7 +26,7 @@ export const boardGames: BoardGame[] = [
     name: 'Meme Khó Đỡ',
     slug: 'meme-party',
     icon: '🤣',
-    description: 'Board game meme cho 2–8 người: mỗi người 6 lá, một tình huống khó đỡ, khoá bài, giơ điện thoại lên rồi vote. Có màn hình khán giả cho TV',
+    description: 'Board game meme cho 2–8 người: mỗi người một tay bài, một tình huống khó đỡ, khoá bài, giơ điện thoại lên rồi vote. Có màn hình khán giả cho TV',
     href: '/tools/meme-party',
   },
   {

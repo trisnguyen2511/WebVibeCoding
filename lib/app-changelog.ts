@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.58.0',
+    date: '2026-12-29',
+    title: 'Meme Khó Đỡ: tự chỉnh trận, thêm 223 lá bựa',
+    changes: [
+      n('Tạo phòng xong là chỉnh trận ngay: gõ số lá mỗi người (2–12) và số ván (1–20)'),
+      n('Chủ phòng chọn gói meme: Meme Việt, Bựa, Hội mèo, Chuột và đồng bọn, Hoạt hình, Kinh điển quốc tế'),
+      n('Thêm 223 lá meme, phần lớn là meme Việt và meme bựa. Cả bộ giờ có 530 lá'),
+      i('Mỗi tay bài trộn đều các gói đã chọn'),
+    ],
+  },
+  {
     version: '1.57.2',
     date: '2026-12-29',
     title: 'Meme Khó Đỡ: chạy được trên TV đời cũ',

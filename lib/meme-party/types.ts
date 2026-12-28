@@ -2,14 +2,16 @@
 
 /**
  * LOBBY → (DEAL → PICK → SHOW → VOTE → RESULT) × rounds → FINAL
- * DEAL: everyone reads their 6 cards. PICK: situation is up, choose and lock. SHOW: phones up in the air.
+ * DEAL: everyone reads their cards. PICK: situation is up, choose and lock. SHOW: phones up in the air.
  */
 export type Phase = 'LOBBY' | 'DEAL' | 'PICK' | 'SHOW' | 'VOTE' | 'RESULT' | 'FINAL'
 
 export const MIN_PLAYERS = 2
 export const MAX_PLAYERS = 8
-export const HAND_SIZE = 6
-export const ROUND_CHOICES = [4, 5, 6] as const
+export const MIN_HAND = 2
+export const MAX_HAND = 12
+export const MIN_ROUNDS = 1
+export const MAX_ROUNDS = 20
 export const MAX_NAME = 18
 export const MAX_CUSTOM_LENGTH = 160
 export const MAX_CUSTOM_EACH = 3
@@ -17,6 +19,10 @@ export const MAX_STARS = 5
 
 export interface Settings {
   rounds: number
+  /** Cards per person. Small meme packs with a full table can give fewer, see largestHand(). */
+  handSize: number
+  /** Meme packs the cards are dealt from. */
+  memes: string[]
   mode: 'packs' | 'story'
   packs: string[]
   storyId: string
@@ -166,6 +172,8 @@ export interface Award {
 export interface RoundView {
   index: number
   total: number
+  /** Cards each person holds. */
+  handSize: number
   /** Null while people are still reading their cards. */
   situation: Situation | null
   duel: boolean

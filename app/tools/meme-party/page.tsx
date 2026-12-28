@@ -14,7 +14,7 @@ const FAN = [
 ]
 
 const STEPS = [
-  ['🃏', 'Mỗi người được phát 6 lá meme trên điện thoại'],
+  ['🃏', 'Mỗi người được phát một tay bài meme trên điện thoại'],
   ['🎤', 'Cả bàn cùng đọc một tình huống khó đỡ'],
   ['🔒', 'Chọn lá hợp nhất rồi khoá lại'],
   ['📱', 'Ai cũng khoá xong thì đếm 3-2-1, cùng giơ máy lên'],
@@ -46,7 +46,7 @@ export default function MemePartyHome() {
     if (last && loadSeat(last)) setBack(last)
   }, [])
 
-  async function enter(ask: () => Promise<Answer<Seat>>) {
+  async function enter(ask: () => Promise<Answer<Seat>>, isNew = false) {
     if (!name.trim()) return setError('Nhập tên của bạn đã nha')
     setBusy(true)
     setError(null)
@@ -57,7 +57,7 @@ export default function MemePartyHome() {
       return setError(res.error)
     }
     saveSeat(res.result)
-    router.push(`/tools/meme-party/play?code=${res.result.code}`)
+    router.push(`/tools/meme-party/play?code=${res.result.code}${isNew ? '&new=1' : ''}`)
   }
   const me = { name: name.trim(), avatar }
   const codeOk = /^\d{4}$/.test(code)
@@ -81,7 +81,7 @@ export default function MemePartyHome() {
     </form>
   )
   const createBox = (
-    <Btn key="create" tone={invited ? 'plain' : 'primary'} disabled={busy} className="w-full py-4 text-lg" onClick={() => void enter(() => createRoom(me))}>
+    <Btn key="create" tone={invited ? 'plain' : 'primary'} disabled={busy} className="w-full py-4 text-lg" onClick={() => void enter(() => createRoom(me), true)}>
       Tạo phòng mới
     </Btn>
   )

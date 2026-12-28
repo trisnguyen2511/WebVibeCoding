@@ -252,6 +252,10 @@ export const PACK_IDS = PACKS.map((p) => p.id)
 export const storyById = (id: string) => STORIES.find((s) => s.id === id)
 
 /** Chapters used by a match of `rounds` rounds: the opening ones, then always the ending. */
+/** A story cannot go on after its last chapter. */
+export const totalRounds = (s: { mode: 'packs' | 'story'; storyId: string; rounds: number }) =>
+  s.mode === 'story' ? Math.min(s.rounds, (storyById(s.storyId) ?? STORIES[0]).chapters.length) : s.rounds
+
 export function storyChapters(story: Story, rounds: number): string[] {
   const n = Math.max(1, Math.min(rounds, story.chapters.length))
   return [...story.chapters.slice(0, n - 1), story.chapters[story.chapters.length - 1]]

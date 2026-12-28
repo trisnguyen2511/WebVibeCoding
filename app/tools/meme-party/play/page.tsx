@@ -16,10 +16,19 @@ const PHASES = { DEAL: Deal, PICK: Pick, SHOW: Show, VOTE: Voting, RESULT: Resul
 export default function PlayPage() {
   const router = useRouter()
   const [seat, setSeat] = useState<Seat | null>(null)
+  const [fresh, setFresh] = useState(false)
   useEffect(() => {
-    const code = new URLSearchParams(window.location.search).get('code') ?? ''
+    const query = new URLSearchParams(window.location.search)
+    const code = query.get('code') ?? ''
     const saved = loadSeat(code)
-    if (saved) setSeat(saved)
+    if (saved) {
+      setSeat(saved)
+      // A room that was just created opens with its settings. Only once: a reload goes to the lobby.
+      if (query.has('new')) {
+        setFresh(true)
+        window.history.replaceState(window.history.state, '', `/tools/meme-party/play?code=${code}`)
+      }
+    }
     else router.replace(`/tools/meme-party${/^\d{4}$/.test(code) ? `?code=${code}` : ''}`)
   }, [router])
 
@@ -75,7 +84,7 @@ export default function PlayPage() {
         <p role="status" className={offline ? 'mb-3 text-center text-sm font-medium text-fg/80' : 'sr-only'}>{offline ? '📡 Mất mạng, đang nối lại...' : ''}</p>
         {!view || !props ? <p className="pt-24 text-center text-fg/70">Đang vào phòng...</p>
           : !view.me ? null
-          : view.phase === 'LOBBY' ? <Lobby view={view} send={send} busy={busy} />
+          : view.phase === 'LOBBY' ? <Lobby view={view} send={send} busy={busy} fresh={fresh} onSettled={() => setFresh(false)} />
           : inRound && !view.me.playing && view.phase !== 'RESULT' ? <Spectating view={view} />
           : Current ? <Current key={moment} {...props} /> : null}
       </div>

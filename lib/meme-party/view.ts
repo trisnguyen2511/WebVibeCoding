@@ -1,5 +1,6 @@
 // What each screen may see. Everything else is left out here, on the server, not hidden in the page.
-import { activeMembers, finished, isOnline } from './engine'
+import { activeMembers, finished, fullSettings, isOnline } from './engine'
+import { totalRounds } from './situations'
 import type { Award, EntryView, PlayedRound, PlayedView, RoomState, RoomView, ScoreRow } from './types'
 
 export function scoreboard(s: RoomState): ScoreRow[] {
@@ -97,7 +98,7 @@ export function viewFor(s: RoomState, meId: string | null, now: number): RoomVie
     version: s.version,
     phase: s.phase,
     phaseMs: Math.max(0, now - s.phaseAt),
-    settings: s.settings,
+    settings: fullSettings(s.settings),
     customCount: s.custom.filter((c) => !s.usedLines.includes(c.id)).length,
     members: members.map((m) => ({
       id: m.id, name: m.name, avatar: m.avatar, online: isOnline(m, now), owner: m.id === s.ownerId,
@@ -116,7 +117,8 @@ export function viewFor(s: RoomState, meId: string | null, now: number): RoomVie
     } : null,
     round: r ? {
       index: r.index,
-      total: s.settings.rounds,
+      total: totalRounds(s.settings),
+      handSize: Math.max(0, ...Object.values(r.hands).map((h) => h.length)),
       situation: s.phase === 'DEAL' ? null : r.situation,
       duel: r.duel,
       entries: result ? result.entries : onTable

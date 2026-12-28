@@ -1,6 +1,6 @@
 import { existsSync, readdirSync, statSync } from 'fs'
 import { join } from 'path'
-import { CARDS } from '@/lib/meme-party/cards'
+import { CARDS, MEME_PACKS, packSize } from '@/lib/meme-party/cards'
 import { mcLine, verdict } from '@/lib/meme-party/mc'
 import { PACKS, STORIES, storyChapters } from '@/lib/meme-party/situations'
 
@@ -20,6 +20,16 @@ describe('deck', () => {
     for (const c of CARDS) {
       expect(c.text.length).toBeGreaterThan(0)
       expect(c.text.length).toBeLessThanOrEqual(50)
+    }
+  })
+})
+
+describe('meme packs', () => {
+  it('cover the whole deck, each big enough for a full table on its own', () => {
+    expect(MEME_PACKS.reduce((sum, p) => sum + packSize(p.id), 0)).toBe(CARDS.length)
+    for (const p of MEME_PACKS) {
+      expect(packSize(p.id)).toBeGreaterThanOrEqual(54)
+      for (const id of p.samples) expect(CARDS.find((c) => c.id === id)?.g).toBe(p.id)
     }
   })
 })

@@ -79,7 +79,7 @@ export function Deal(p: PhaseProps) {
     <div className="mx-auto max-w-xl space-y-4">
       <div className="text-center">
         <p className="font-mono text-sm text-fg/70">Ván {r.index + 1}/{r.total}</p>
-        <h2 className="font-display text-2xl font-bold text-fg">{me.done ? 'Xong rồi, đợi cả bàn nha' : '6 lá bài của bạn'}</h2>
+        <h2 className="font-display text-2xl font-bold text-fg">{me.done ? 'Xong rồi, đợi cả bàn nha' : `${me.hand.length} lá bài của bạn`}</h2>
         <Mc>{mcLine('deal', r.index)}</Mc>
       </div>
       <Hand cards={me.hand} onOpen={setOpen} />
@@ -90,7 +90,7 @@ export function Deal(p: PhaseProps) {
             <Btn tone="primary" disabled={busy} className="flex-1 text-lg" onClick={() => void send({ type: 'DONE', round: r.index, phase: 'DEAL' })}>Sẵn sàng!</Btn>
           </div>
         )}
-        {!me.done && me.canSwap && <p className="text-center text-xs text-fg/70">Bài dở quá thì đổi cả 6 lá, mỗi trận một lần</p>}
+        {!me.done && me.canSwap && <p className="text-center text-xs text-fg/70">Bài dở quá thì đổi cả {me.hand.length} lá, mỗi trận một lần</p>}
         <GoOn {...p} label="Không đợi nữa, vô ván luôn" />
       </ActionBar>
       {open !== null && <CardViewer title="Bài của bạn" cards={me.hand} index={open} onIndex={setOpen} onClose={() => setOpen(null)} action={<Btn className="w-full" onClick={() => setOpen(null)}>Coi lá khác</Btn>} />}

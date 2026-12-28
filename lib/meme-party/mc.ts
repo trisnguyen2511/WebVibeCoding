@@ -4,7 +4,7 @@ const LINES = {
   deal: [
     'Bài về rồi. Xấu đẹp gì cũng là duyên.',
     'Ngắm bài đi, tình huống chưa biết đâu.',
-    'Mỗi người 6 lá. Không được đổ thừa số phận.',
+    'Ai cũng ngần ấy lá. Không được đổ thừa số phận.',
     'Bài mới, hy vọng mới, thất vọng mới.',
     'Coi kỹ nha, lát hối hận không kịp.',
     'Cười mỉm thôi, đừng để lộ bài.',

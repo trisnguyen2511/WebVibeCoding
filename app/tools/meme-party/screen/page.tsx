@@ -2,7 +2,7 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
-import { contentLabel, JoinQr } from '@/components/meme-party/lobby'
+import { contentLabel, JoinQr, MatchSize, memeLabel } from '@/components/meme-party/lobby'
 import { Awards, DRUM_MS, headline, onlyDuels, Podium, voteText } from '@/components/meme-party/play-phases'
 import { Btn, CardBack, Confetti, Countdown, COUNTDOWN_MS, cx, FlyingReactions, MemeCard, People, Scores, SituationBox, useBox, useElapsed, usePreload } from '@/components/meme-party/ui'
 import { useRoom } from '@/components/meme-party/use-room'
@@ -58,7 +58,8 @@ function Lobby({ view }: { view: RoomView }) {
         <div className="text-center md:text-left">
           <p className="text-[clamp(1rem,2.8vh,2rem)] text-fg/70">Quét mã để vào, hoặc nhập mã phòng</p>
           <p className="font-mono text-[clamp(5rem,20vh,14rem)] font-bold leading-none tracking-wider text-fg">{view.code}</p>
-          <p className="mt-3 text-[clamp(1rem,2.4vh,1.6rem)] text-fg/80"><span className="font-mono">{view.settings.rounds}</span> ván · {contentLabel(view.settings)}</p>
+          <p className="mt-3 text-[clamp(1rem,2.4vh,1.6rem)] text-fg/80"><MatchSize settings={view.settings} /></p>
+          <p className="mt-1 max-w-[52vw] text-[clamp(0.95rem,2.1vh,1.4rem)] text-fg/70">{contentLabel(view.settings)} · {memeLabel(view.settings)}</p>
         </div>
       </div>
       <People members={view.members.map((m) => ({ ...m, done: false }))} big />
@@ -112,7 +113,7 @@ function Stage({ view, start }: { view: RoomView; start: number }) {
         <div className="space-y-[2vh]"><Podium view={view} big /><Scores rows={view.scores} duel={onlyDuels(view)} big /></div>
         <div className="space-y-[2vh]">
           <Awards view={view} big />
-          <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${Math.max(4, view.history.length)}, minmax(0, 1fr))` }}>{view.history.map((h) => h.entries[0]).filter((e) => e?.winner).map((e, i) => <div key={i} className="min-w-0"><MemeCard card={e.card} className="[&_figcaption]:text-xs" /><p className="mt-1 truncate text-center text-sm text-fg/80">{e.avatar} {e.name}</p></div>)}</div>
+          <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${view.history.length > 6 ? Math.ceil(view.history.length / 2) : Math.max(4, view.history.length)}, minmax(0, 1fr))` }}>{view.history.map((h) => h.entries[0]).filter((e) => e?.winner).map((e, i) => <div key={i} className="min-w-0"><MemeCard card={e.card} className="[&_figcaption]:text-xs" /><p className="mt-1 truncate text-center text-sm text-fg/80">{e.avatar} {e.name}</p></div>)}</div>
         </div>
       </div>
     )
@@ -124,7 +125,7 @@ function Stage({ view, start }: { view: RoomView; start: number }) {
     return (
       <div className="flex min-h-full flex-col items-center justify-center gap-[5vh]">
         <p className="font-mono text-[clamp(1rem,3vh,2rem)] text-fg/70">Ván {r.index + 1}/{r.total}</p>
-        <div className="flex -space-x-[3vw]">{[-15, -9, -3, 3, 9, 15].map((deg, i) => <div key={deg} className="mk-drop" style={{ animationDelay: `${i * 90}ms` }}><CardBack className="w-[clamp(4rem,11vw,13rem)]" /></div>)}</div>
+        <div className="flex -space-x-[3vw]">{Array.from({ length: r.handSize }, (_, i) => <div key={i} className="mk-drop" style={{ animationDelay: `${i * 90}ms` }}><CardBack className={r.handSize > 8 ? 'w-[clamp(3.5rem,8.5vw,10rem)]' : 'w-[clamp(4rem,11vw,13rem)]'} /></div>)}</div>
         <Title sub={mcLine('deal', r.index)}>Coi bài trên điện thoại của bạn</Title>
         <People members={playing} big />
       </div>

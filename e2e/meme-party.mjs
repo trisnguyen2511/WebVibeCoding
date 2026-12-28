@@ -9,6 +9,8 @@ const PLAYERS = Number(process.env.PLAYERS ?? 4)
 const SHOTS = process.env.SHOTS
 const THEME = process.env.THEME ?? 'dark'
 const STORY = process.env.STORY === '1'
+const HAND = Number(process.env.HAND ?? 6)
+const ROUNDS = Number(process.env.ROUNDS ?? 4)
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 
 const NAMES = ['Tư Hết Tiền', 'Bé Ba Báo Đời', 'Mỏ Hỗn', 'Út Lì', 'Trùm Cuối', 'Cục Nợ', 'Sáu Bảnh Tỏn', 'Chúa Tể Ngủ Nướng']
@@ -47,6 +49,25 @@ try {
   await host.getByRole('button', { name: 'Tạo phòng mới' }).click()
   await host.waitForURL(/play\?code=\d{4}/)
   const code = new URL(host.url()).searchParams.get('code')
+  // A new room starts with its settings: type both numbers, nudge one with the button, drop a meme pack.
+  await host.getByRole('dialog', { name: 'Cài đặt trận' }).waitFor()
+  await host.waitForTimeout(500)
+  await shot(host, 'settings-new')
+  await host.locator('#mk-hand').fill(String(HAND))
+  await host.locator('#mk-rounds').fill(String(ROUNDS - 1))
+  await host.getByRole('button', { name: 'Thêm số ván' }).click()
+  await host.getByRole('button', { name: 'Bỏ chọn hết' }).click()
+  check(await host.getByRole('button', { name: 'Chọn ít nhất 1 gói meme' }).isDisabled(), 'phải chọn ít nhất 1 gói meme')
+  await host.getByRole('checkbox', { name: /Bựa/ }).click()
+  await host.getByRole('checkbox', { name: /Meme Việt/ }).click()
+  await host.waitForTimeout(300)
+  await shot(host, 'settings-packs')
+  await noSideScroll(host, 'cài đặt')
+  await host.getByRole('button', { name: 'Xong' }).click()
+  await host.getByText(`${ROUNDS} ván · mỗi người ${HAND} lá`).waitFor()
+  await host.reload()
+  await host.getByText('Meme Việt, 🤪 Bựa').waitFor()
+  check(await host.getByRole('dialog').count() === 0, 'tải lại thì không mở cài đặt nữa')
 
   const tv = await open({ width: 1280, height: 720 }, 'tv', false)
   if (process.env.OLD_TV === '1') { // a TV browser around Chrome 94: no dvh, no container units
@@ -68,7 +89,7 @@ try {
   }
   await host.getByText(`${PLAYERS}/8`).waitFor()
   await host.getByRole('button', { name: /ván .*Đổi|ván/ }).first().click()
-  await host.getByRole('button', { name: '4', exact: true }).click()
+  await host.locator('#mk-rounds').waitFor()
   if (STORY) await host.getByRole('button', { name: /Kịch bản/ }).click()
   await host.waitForTimeout(400)
   await shot(host, 'settings')
@@ -84,10 +105,11 @@ try {
   await noSideScroll(host, 'phòng chờ')
   await host.getByRole('button', { name: 'Phát bài, vô ván!' }).click()
 
-  for (let r = 0; r < 4; r++) {
+  for (let r = 0; r < ROUNDS; r++) {
     console.log(`ván ${r + 1}`)
     await each((p) => p.getByRole('button', { name: 'Sẵn sàng!' }).waitFor())
     if (r === 0) {
+      check(await host.locator('figure').count() === HAND, `mỗi người ${HAND} lá`)
       await host.waitForTimeout(900)
       await shot(host, 'deal')
       await phones[1].getByRole('button', { name: 'Đổi bài' }).click()
@@ -100,7 +122,7 @@ try {
     await each((p) => p.getByText('Lá nào nói thay lòng bạn').waitFor())
     if (r === 0) { await host.waitForTimeout(800); await shot(host, 'pick'); await shot(phones[1], 'pick-small') ; await noSideScroll(phones[1], 'chọn bài 360px') }
     const lock = async (p, i) => {
-      await p.locator('figure').nth((i + r) % 6).click()
+      await p.locator('figure').nth((i + r) % HAND).click()
       if (r === 0 && i === 0) { await p.waitForTimeout(600); await shot(p, 'viewer') }
       await p.getByRole('button', { name: 'Khoá lá này' }).click()
     }
@@ -146,7 +168,7 @@ try {
       await phones[1].getByText('Bảng điểm').waitFor()
       check(true, 'tải lại trang vẫn còn chỗ')
     }
-    await host.getByRole('button', { name: r === 3 ? 'Xem tổng kết' : 'Phát bài ván tiếp' }).click()
+    await host.getByRole('button', { name: r === ROUNDS - 1 ? 'Xem tổng kết' : 'Phát bài ván tiếp' }).click()
   }
   await each((p) => p.getByText('Album của trận').waitFor())
   await host.waitForTimeout(1200)

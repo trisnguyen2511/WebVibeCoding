@@ -1,9 +1,9 @@
 // The rules, with no I/O: (state, command) → next state. Clock and randomness come in through `ctx`.
-import { CARDS, type CardGroup } from './cards'
+import { deckOf, largestHand, MEME_IDS } from './cards'
 import { AVATARS } from './mc'
-import { PACKS, PACK_IDS, STORIES, storyById, storyChapters } from './situations'
+import { PACKS, PACK_IDS, STORIES, storyById, storyChapters, totalRounds } from './situations'
 import {
-  HAND_SIZE, MAX_CUSTOM_EACH, MAX_CUSTOM_LENGTH, MAX_NAME, MAX_PLAYERS, MAX_STARS, MIN_PLAYERS, ROUND_CHOICES,
+  MAX_CUSTOM_EACH, MAX_CUSTOM_LENGTH, MAX_HAND, MAX_NAME, MAX_PLAYERS, MAX_ROUNDS, MAX_STARS, MIN_HAND, MIN_PLAYERS, MIN_ROUNDS,
   type Command, type GameError, type Member, type Phase, type PlayedRound, type RoomState, type Round, type Settings, type Situation,
 } from './types'
 
@@ -18,11 +18,11 @@ export type Outcome = { ok: true; state: RoomState } | { ok: false; error: GameE
 export const OFFLINE_MS = 25_000
 /** A silent owner hands the room over, so a dead phone never blocks the table. */
 export const OWNER_GONE_MS = 60_000
-/** A hand mixes local jokes with world classics. */
-const HAND_MIX: CardGroup[] = ['vn', 'hot', 'hot', 'hot', 'qt', 'qt']
 
 const fail = (code: string, message: string, status = 409): Outcome => ({ ok: false, error: { code, message, status } })
-const clone = (s: RoomState): RoomState => JSON.parse(JSON.stringify(s)) as RoomState
+/** Rooms opened before a setting existed get its default. */
+export const fullSettings = (s: Partial<Settings>): Settings => ({ ...defaultSettings(), ...s })
+const clone = (s: RoomState): RoomState => ({ ...(JSON.parse(JSON.stringify(s)) as RoomState), settings: fullSettings(s.settings) })
 
 export const cleanText = (raw: string, max: number) => raw.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim()
 const sameName = (a: string, b: string) => a.normalize('NFC').toLocaleLowerCase('vi') === b.normalize('NFC').toLocaleLowerCase('vi')
@@ -31,7 +31,7 @@ export const activeMembers = (s: RoomState): Member[] =>
   Object.values(s.members).filter((m) => !m.left).sort((a, b) => a.joinOrder - b.joinOrder)
 export const isOnline = (m: Member, now: number) => !m.left && now - m.lastSeen < OFFLINE_MS
 
-export const defaultSettings = (): Settings => ({ rounds: 5, mode: 'packs', packs: [...PACK_IDS], storyId: STORIES[0].id })
+export const defaultSettings = (): Settings => ({ rounds: 5, handSize: 6, memes: [...MEME_IDS], mode: 'packs', packs: [...PACK_IDS], storyId: STORIES[0].id })
 
 export function createRoom(p: { id: string; code: string; memberId: string; name: string; avatar: string; tokenHash: string; now: number }): Outcome {
   const name = cleanText(p.name, MAX_NAME)
@@ -105,15 +105,18 @@ function shuffle<T>(list: T[], rng: () => number): T[] {
 }
 
 /** Deals cards nobody in this room has seen yet; once the deck runs dry it is reshuffled, minus the cards still in hands. */
-function dealHand(s: RoomState, inHands: Set<string>, rng: () => number): string[] {
+function dealHand(s: RoomState, inHands: Set<string>, size: number, rng: () => number): string[] {
+  const deck = deckOf(s.settings.memes)
+  // Go round the chosen packs, so a hand is a mix of them whatever its size.
+  const packs = shuffle(s.settings.memes, rng)
   const hand: string[] = []
-  for (const group of HAND_MIX) {
-    let fresh = CARDS.filter((c) => !inHands.has(c.id) && !s.dealt.includes(c.id))
+  for (let i = 0; i < size; i++) {
+    let fresh = deck.filter((c) => !inHands.has(c.id) && !s.dealt.includes(c.id))
     if (fresh.length === 0) {
       s.dealt = []
-      fresh = CARDS.filter((c) => !inHands.has(c.id))
+      fresh = deck.filter((c) => !inHands.has(c.id))
     }
-    const sameGroup = fresh.filter((c) => c.g === group)
+    const sameGroup = fresh.filter((c) => c.g === packs[i % packs.length])
     const card = pickOne(sameGroup.length ? sameGroup : fresh, rng)
     hand.push(card.id)
     inHands.add(card.id)
@@ -155,7 +158,8 @@ function startRound(s: RoomState, index: number, ctx: Ctx) {
   const players = activeMembers(s).map((m) => m.id)
   const inHands = new Set<string>()
   const hands: Record<string, string[]> = {}
-  for (const id of players) hands[id] = dealHand(s, inHands, ctx.rng)
+  const size = Math.min(s.settings.handSize, largestHand(s.settings.memes, players.length))
+  for (const id of players) hands[id] = dealHand(s, inHands, size, ctx.rng)
   s.round = { index, situation: nextSituation(s, index, ctx.rng), players, hands, done: {}, locks: {}, duel: false, votes: {} }
   go(s, 'DEAL', ctx)
 }
@@ -206,7 +210,7 @@ function advance(s: RoomState, ctx: Ctx, force: boolean): GameError | null {
   if (!r) return null
   if (s.phase === 'RESULT') {
     if (!force) return null
-    if (r.index + 1 >= s.settings.rounds) go(s, 'FINAL', ctx)
+    if (r.index + 1 >= totalRounds(s.settings)) go(s, 'FINAL', ctx)
     else startRound(s, r.index + 1, ctx)
     return null
   }
@@ -246,9 +250,16 @@ function finish(s: RoomState, ctx: Ctx) {
   go(s, s.history.length ? 'FINAL' : 'LOBBY', ctx)
 }
 
+const clampInt = (n: unknown, min: number, max: number, old: number) => (typeof n === 'number' && Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : old)
+
 function mergeSettings(old: Settings, raw: Partial<Settings>): Settings {
   const next = { ...old }
-  if ((ROUND_CHOICES as readonly number[]).includes(raw.rounds as number)) next.rounds = raw.rounds as number
+  next.rounds = clampInt(raw.rounds, MIN_ROUNDS, MAX_ROUNDS, old.rounds)
+  next.handSize = clampInt(raw.handSize, MIN_HAND, MAX_HAND, old.handSize)
+  if (Array.isArray(raw.memes)) {
+    const memes = MEME_IDS.filter((id) => raw.memes?.includes(id))
+    if (memes.length) next.memes = memes
+  }
   if (raw.mode === 'packs' || raw.mode === 'story') next.mode = raw.mode
   if (Array.isArray(raw.packs)) {
     const packs = PACK_IDS.filter((id) => raw.packs?.includes(id))
@@ -306,7 +317,7 @@ export function applyCommand(prev: RoomState, memberId: string, cmd: Command, ct
       if (!r || r.index !== cmd.round || s.phase !== 'DEAL' || !r.hands[memberId] || r.done[memberId]) return late()
       if (s.swapped[memberId]) return fail('swapped', 'Mỗi trận chỉ đổi bài được một lần')
       s.swapped[memberId] = true
-      r.hands[memberId] = dealHand(s, new Set(Object.values(r.hands).flat()), ctx.rng)
+      r.hands[memberId] = dealHand(s, new Set(Object.values(r.hands).flat()), r.hands[memberId].length, ctx.rng)
       return saved()
     }
 
