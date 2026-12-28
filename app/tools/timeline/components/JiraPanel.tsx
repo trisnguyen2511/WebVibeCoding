@@ -735,7 +735,7 @@ export function JiraPanel({ project, tasks, onUpdateConfig, onSyncTasks, onSyncT
             </div>
             <h2 className="font-display text-base font-semibold text-fg">Jira Integration</h2>
           </div>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-muted hover:text-fg hover:bg-border/60 transition-colors"><X size={16} /></button>
+          <button onClick={onClose} aria-label="Close" className="rounded-lg p-2.5 text-muted hover:text-fg hover:bg-border/60 transition-colors"><X size={16} /></button>
         </div>
 
         <div className="flex-1 overflow-y-auto p-5 space-y-5">

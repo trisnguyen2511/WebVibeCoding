@@ -65,9 +65,8 @@ export async function POST(req: NextRequest) {
 
 export async function GET(req: NextRequest) {
   const taskId = req.nextUrl.searchParams.get('taskId')
-  const apiKeyParam = req.nextUrl.searchParams.get('apiKey')
-
-  const key = resolveKey({ apiKey: apiKeyParam })
+  // In a header, not the URL: URLs end up in server logs and browser history.
+  const key = resolveKey({ apiKey: req.headers.get('x-agnes-key') })
   if (!key) {
     return NextResponse.json({ result: null, error: 'No Agnes AI API key configured' }, { status: 500 })
   }

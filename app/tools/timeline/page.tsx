@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Plus, Pencil, Trash2, Upload, Calendar, Layers, Clock, ChevronRight } from 'lucide-react'
+import { Portal } from '@/components/portal'
 import { ToolShell } from '@/components/tool-shell'
 import { getProjects, saveProject, deleteProject, importData, localToday } from '@/lib/timeline-storage'
 import type { Project } from '@/lib/timeline-types'
@@ -194,11 +195,11 @@ export default function TimelinePage() {
       </div>
 
       {showForm && (
-        <ProjectForm
+        <Portal><ProjectForm
           project={editProject}
           onSave={handleSave}
           onClose={() => { setShowForm(false); setEditProject(null) }}
-        />
+        /></Portal>
       )}
     </ToolShell>
   )

@@ -21,6 +21,7 @@ const PROMPT_TEMPLATES: Record<string, string> = {
 const API_KEY_STORAGE_KEY = 'ai-media-studio:agnes-api-key'
 const POLL_INTERVAL_MS = 3000
 const MAX_POLL_ATTEMPTS = 60
+const MAX_POLL_MISSES = 5
 
 type Mode = 'image' | 'video'
 
@@ -64,7 +65,18 @@ export default function AiMediaStudioPage() {
     })
   }
 
-  const pollVideo = async (taskId: string, attempt: number) => {
+  const pollVideo = async (taskId: string, attempt: number, misses = 0) => {
+    // The video keeps rendering whatever happens here, so a short network drop must not lose it.
+    const retry = (message: string) => {
+      if (misses + 1 >= MAX_POLL_MISSES) {
+        setError(message)
+        setLoading(false)
+        setStatusText(null)
+        return
+      }
+      setStatusText('Connection problem — checking again...')
+      pollTimer.current = setTimeout(() => pollVideo(taskId, attempt + 1, misses + 1), POLL_INTERVAL_MS)
+    }
     if (attempt > MAX_POLL_ATTEMPTS) {
       setError('Video generation timed out')
       setLoading(false)
@@ -72,9 +84,11 @@ export default function AiMediaStudioPage() {
       return
     }
     try {
-      const params = new URLSearchParams({ taskId, ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}) })
-      const res = await fetch(`/api/ai-media-studio/video?${params.toString()}`)
+      const res = await fetch(`/api/ai-media-studio/video?${new URLSearchParams({ taskId })}`, {
+        headers: apiKey.trim() ? { 'x-agnes-key': apiKey.trim() } : {},
+      })
       const data = await res.json()
+      if (data.error && res.status >= 502) return retry(data.error)
       if (data.error) {
         setError(data.error)
         setLoading(false)
@@ -97,9 +111,7 @@ export default function AiMediaStudioPage() {
       setStatusText(`Rendering... (${status})`)
       pollTimer.current = setTimeout(() => pollVideo(taskId, attempt + 1), POLL_INTERVAL_MS)
     } catch {
-      setError('Network error while checking video status')
-      setLoading(false)
-      setStatusText(null)
+      retry('Network error while checking video status')
     }
   }
 

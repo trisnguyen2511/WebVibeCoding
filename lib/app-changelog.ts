@@ -30,6 +30,19 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.32.0',
+    date: '2026-12-28',
+    title: 'Timeline dùng được trên điện thoại',
+    changes: [
+      i('Biểu đồ Gantt hiện ngay cạnh danh sách việc; kéo vạch giữa bằng ngón tay để chỉnh độ rộng'),
+      i('Các sprint có hàng riêng, nút trên thanh công cụ to hơn'),
+      f('Task mới vào đúng sprint đang xem, không còn biến mất sau khi lưu'),
+      f('Phím tắt E, A, D chạy cả khi chuột nằm trên thanh công việc'),
+      f('AI Media Studio: rớt mạng giây lát không còn mất video; khoá API không còn nằm trong địa chỉ'),
+      f('Ô ngày trong form không còn bị cắt chữ; nút đóng không còn bị thanh tiêu đề che'),
+    ],
+  },
+  {
     version: '1.31.0',
     date: '2026-12-28',
     title: 'Pomodoro chạy tiếp khi đóng trang',

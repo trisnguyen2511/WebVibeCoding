@@ -5,6 +5,7 @@ import {
   ArrowLeft, Plus, Calendar, RefreshCw, Download, ChevronRight,
   ListTodo, Clock, Flag, Keyboard, CloudUpload, CloudDownload, CloudOff, Check,
 } from 'lucide-react'
+import { Portal } from '@/components/portal'
 import { ToolShell } from '@/components/tool-shell'
 import { useBackNavigation } from '@/hooks/use-back-navigation'
 import {
@@ -276,21 +277,22 @@ export default function ProjectPage({ params }: PageProps) {
       <div className="flex flex-col h-full">
 
         {/* ── TOOLBAR ──────────────────────────────────────── */}
-        <div className="flex items-center gap-2 px-4 py-2.5 border-b border-border bg-surface shrink-0">
+        <div className="flex flex-wrap items-center gap-2 px-4 py-2.5 border-b border-border bg-surface shrink-0 sm:flex-nowrap">
 
           {/* Back */}
           <button
             onClick={() => goUp('/tools/timeline')}
-            className="flex items-center gap-1.5 text-sm text-muted hover:text-fg transition-colors mr-1"
+            aria-label="All projects"
+            className="hidden items-center gap-1.5 text-sm text-muted hover:text-fg transition-colors mr-1 sm:flex"
           >
             <ArrowLeft size={14} />
             <span className="hidden sm:inline">Projects</span>
           </button>
 
-          <div className="w-px h-5 bg-border" />
+          <div className="hidden w-px h-5 bg-border sm:block" />
 
-          {/* Sprint tabs */}
-          <div className="flex items-center gap-1 overflow-x-auto flex-1 py-0.5">
+          {/* Sprint tabs — their own row on phones, where the actions would squeeze them out */}
+          <div className="order-last flex w-full items-center gap-1 overflow-x-auto py-0.5 sm:order-none sm:w-auto sm:min-w-0 sm:flex-1">
             <SprintTab active={selectedSprintId === ''} onClick={() => setSelectedSprintId('')}>
               All
             </SprintTab>
@@ -302,12 +304,13 @@ export default function ProjectPage({ params }: PageProps) {
           </div>
 
           {/* Actions */}
-          <div className="flex items-center gap-1.5 shrink-0 ml-2">
+          <div className="flex w-full items-center gap-1.5 shrink-0 sm:ml-2 sm:w-auto">
             <button
               onClick={handleCloudPull}
               disabled={pullState === 'syncing'}
               title="Pull from cloud (P)"
-              className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-all duration-150 disabled:opacity-60 ${
+              aria-label="Pull from cloud"
+              className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 [@media(hover:none)]:py-2.5 text-xs transition-all duration-150 disabled:opacity-60 ${
                 pullState === 'success' ? 'border-green-500/50 text-green-400 bg-green-500/10' :
                 pullState === 'error'   ? 'border-red-500/50 text-red-400 bg-red-500/10' :
                 'border-border text-muted hover:text-fg hover:border-accent/50 hover:bg-surface'
@@ -330,7 +333,8 @@ export default function ProjectPage({ params }: PageProps) {
               onClick={handleCloudSync}
               disabled={syncState === 'syncing'}
               title={lastSynced ? `Synced ${new Date(lastSynced).toLocaleTimeString()}` : 'Sync to cloud (S)'}
-              className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs transition-all duration-150 disabled:opacity-60 ${
+              aria-label="Sync to cloud"
+              className={`flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 [@media(hover:none)]:py-2.5 text-xs transition-all duration-150 disabled:opacity-60 ${
                 syncState === 'success' ? 'border-green-500/50 text-green-400 bg-green-500/10' :
                 syncState === 'error'   ? 'border-red-500/50 text-red-400 bg-red-500/10' :
                 'border-border text-muted hover:text-fg hover:border-accent/50 hover:bg-surface'
@@ -354,16 +358,17 @@ export default function ProjectPage({ params }: PageProps) {
             <Kbd label="Export" shortcut="X" icon={<Download size={13} />} onClick={handleExport} />
             <button
               onClick={() => { setEditTask(null); setShowTaskForm(true) }}
-              className="flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 text-xs font-medium text-white hover:bg-accent/90 transition-colors"
+              className="ml-auto flex items-center gap-1.5 rounded-lg bg-accent px-3 py-1.5 [@media(hover:none)]:py-2.5 text-xs font-medium text-white hover:bg-accent/90 transition-colors sm:ml-0"
             >
               <Plus size={13} />
               <span>New Task</span>
-              <kbd className="rounded bg-white/20 px-1 text-[10px] font-mono">N</kbd>
+              <kbd className="hidden rounded bg-white/20 px-1 text-[10px] font-mono sm:block">N</kbd>
             </button>
             <button
               onClick={() => setShowShortcuts(v => !v)}
-              className="rounded-lg p-1.5 text-muted hover:text-fg hover:bg-surface transition-colors"
+              className="hidden rounded-lg p-1.5 text-muted hover:text-fg hover:bg-surface transition-colors sm:block"
               title="Keyboard shortcuts (?)"
+              aria-label="Keyboard shortcuts"
             >
               <Keyboard size={14} />
             </button>
@@ -373,7 +378,7 @@ export default function ProjectPage({ params }: PageProps) {
         {/* ── GANTT ─────────────────────────────────────────── */}
         <div className="flex-1 min-h-0 p-3 flex">
           {filteredTasks.length === 0 ? (
-            <div className="flex items-center justify-center h-full">
+            <div className="flex h-full w-full items-center justify-center">
               <div className="text-center space-y-3">
                 <div className="mx-auto w-12 h-12 rounded-xl bg-surface border border-border flex items-center justify-center">
                   <ListTodo size={22} className="text-muted" />
@@ -388,7 +393,7 @@ export default function ProjectPage({ params }: PageProps) {
                 >
                   <Plus size={14} />
                   Add Task
-                  <kbd className="rounded bg-white/20 px-1.5 text-[10px] font-mono">N</kbd>
+                  <kbd className="hidden rounded bg-white/20 px-1.5 text-[10px] font-mono sm:block">N</kbd>
                 </button>
               </div>
             </div>
@@ -437,12 +442,14 @@ export default function ProjectPage({ params }: PageProps) {
       </div>
 
       {/* ── MODALS / PANELS ──────────────────────────────────── */}
+      <Portal>
       {showTaskForm && (
         <TaskForm
           task={editTask}
           projectId={projectId}
           sprints={project.sprints}
           taskCount={tasks.length}
+          defaultSprintId={selectedSprintId}
           onSave={handleSaveTask}
           onClose={() => { setShowTaskForm(false); setEditTask(null) }}
         />
@@ -517,6 +524,7 @@ export default function ProjectPage({ params }: PageProps) {
           </div>
         </div>
       )}
+      </Portal>
     </ToolShell>
   )
 }
@@ -630,7 +638,9 @@ function Kbd({ label, shortcut, icon, onClick }: {
   return (
     <button
       onClick={onClick}
-      className="flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted hover:text-fg hover:border-accent/50 hover:bg-surface transition-all duration-150"
+      aria-label={label}
+      title={`${label} (${shortcut})`}
+      className="flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 [@media(hover:none)]:py-2.5 text-xs text-muted hover:text-fg hover:border-accent/50 hover:bg-surface transition-all duration-150"
     >
       {icon}
       <span className="hidden sm:inline">{label}</span>

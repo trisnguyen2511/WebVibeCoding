@@ -1,5 +1,6 @@
 'use client'
 
+import { Portal } from '@/components/portal'
 import { useRef, useState, useCallback, useEffect, useMemo } from 'react'
 import { GripVertical, ExternalLink, Trash2, ChevronDown, Search, X, ChevronsDown, ChevronsUp } from 'lucide-react'
 import type { Task, Sprint, TimeEntry } from '@/lib/timeline-types'
@@ -11,6 +12,9 @@ const GROUP_H     = 32    // group header row height
 const HEADER_H    = 78
 const LEFT_MIN    = 260
 const LEFT_DEFAULT = 360
+/** Below this the task list drops its Hrs and Due columns, so phones still see the chart. */
+const LEFT_NARROW  = 240
+const PHONE_W      = 640
 
 function localToday(): string {
   const d = new Date()
@@ -224,7 +228,7 @@ export function GanttChart({
 
   const searchInputRef = useRef<HTMLInputElement>(null)
 
-  const [leftW,        setLeftW]        = useState(LEFT_DEFAULT)
+  const [leftW,        setLeftW]        = useState(() => (window.innerWidth < PHONE_W ? Math.round(window.innerWidth * 0.4) : LEFT_DEFAULT))
   const [searchQuery,  setSearchQuery]  = useState('')
   const [tooltip,      setTooltip]      = useState<Tooltip | null>(null)
   const [ctxMenu,      setCtxMenu]      = useState<ContextMenu | null>(null)
@@ -486,17 +490,17 @@ export function GanttChart({
     return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp) }
   }, []) // stable: reads tasks/onUpdateTask through refs
 
-  // ── Panel resize ─────────────────────────────────────────────
-  useEffect(() => {
-    function onMove(e: MouseEvent) {
-      if (!panelDragRef.current) return
-      setLeftW(Math.max(LEFT_MIN, panelDragRef.current.startW + (e.clientX - panelDragRef.current.startX)))
-    }
-    function onUp() { panelDragRef.current = null }
-    window.addEventListener('mousemove', onMove)
-    window.addEventListener('mouseup', onUp)
-    return () => { window.removeEventListener('mousemove', onMove); window.removeEventListener('mouseup', onUp) }
-  }, [])
+  // ── Panel resize (mouse, pen and touch) ──────────────────────
+  const narrow = leftW < LEFT_NARROW
+  const cols = (first: string) => (narrow ? `${first} 1fr` : `${first} 1fr 48px 52px`)
+
+  function resizePanel(clientX: number) {
+    if (!panelDragRef.current) return
+    const total = containerRef.current?.clientWidth ?? window.innerWidth
+    const min = total < PHONE_W ? 110 : LEFT_MIN
+    const width = panelDragRef.current.startW + (clientX - panelDragRef.current.startX)
+    setLeftW(Math.max(min, Math.min(total - 80, width)))
+  }
 
   // ── Scroll to today on mount ─────────────────────────────────
   useEffect(() => {
@@ -728,10 +732,10 @@ export function GanttChart({
           {/* Column labels */}
           <div className="flex items-end px-3 pb-2 flex-1 gap-2">
             <div className="grid flex-1 gap-1 text-[10px] font-semibold uppercase tracking-wider text-fg/60"
-              style={{ gridTemplateColumns: '16px 1fr 48px 52px' }}>
+              style={{ gridTemplateColumns: cols('16px') }}>
               <span /><span>Task</span>
-              <span className="text-right">Hrs</span>
-              <span className="text-right">Due</span>
+              <span className={narrow ? 'hidden' : 'text-right'}>Hrs</span>
+              <span className={narrow ? 'hidden' : 'text-right'}>Due</span>
             </div>
             <div className="flex items-center gap-1 shrink-0">
               <button
@@ -771,7 +775,7 @@ export function GanttChart({
                 <div key={`gh-${row.parentKey}`}
                   draggable={!!onReorderTasks && !searchQuery}
                   className={`grid items-center border-b border-border/60 transition-shadow duration-100 hover:brightness-110 ${onReorderTasks && !searchQuery ? 'cursor-grab' : 'cursor-pointer'} ${listDragIdx === ri ? 'opacity-40' : ''}`}
-                  style={{ gridTemplateColumns: '20px 1fr 48px 52px', height: GROUP_H, borderLeftWidth: 3, borderLeftColor: pal.border, background: pal.bg, paddingLeft: 8, paddingRight: 12, ...dropLineStyle }}
+                  style={{ gridTemplateColumns: cols('20px'), height: GROUP_H, borderLeftWidth: 3, borderLeftColor: pal.border, background: pal.bg, paddingLeft: 8, paddingRight: 12, ...dropLineStyle }}
                   onDragStart={e => { e.dataTransfer.effectAllowed = 'move'; setListDragIdx(ri); setListDropIdx(null) }}
                   onDragEnd={() => { setListDragIdx(null); setListDropIdx(null) }}
                   onClick={e => {
@@ -799,10 +803,10 @@ export function GanttChart({
                     </div>
                     <p className="text-xs font-semibold text-fg truncate leading-snug">{row.parentTitle}</p>
                   </div>
-                  <div className="text-right">
+                  <div className={narrow ? 'hidden' : 'text-right'}>
                     <span className="font-mono text-[10px] text-muted">{row.count}t</span>
                   </div>
-                  <div />
+                  <div className={narrow ? 'hidden' : ''} />
                 </div>
               )
             }
@@ -820,7 +824,7 @@ export function GanttChart({
                 draggable={canDrag && !isHidden}
                 className={`group relative grid items-center border-b border-border/40 cursor-pointer ${isHidden ? '' : `transition-all duration-150 ${isHovered && !isBeingDragged ? 'bg-surface' : 'hover:bg-surface/60'}`} ${isBeingDragged ? 'opacity-40 scale-[0.98]' : ''}`}
                 style={{
-                  gridTemplateColumns: '16px 1fr 48px 52px',
+                  gridTemplateColumns: cols('16px'),
                   height: isHidden ? 0 : ROW_H,
                   opacity: isHidden ? 0 : 1,
                   overflow: 'hidden',
@@ -871,18 +875,18 @@ export function GanttChart({
                       )}
                     </div>
                   )}
-                  <p className="text-xs text-fg truncate leading-snug">{task.title}</p>
+                  <p className={`text-xs text-fg leading-snug ${narrow && !task.jiraKey ? 'line-clamp-2' : 'truncate'}`}>{task.title}</p>
                 </div>
 
                 {/* Hours */}
-                <div className="text-right">
+                <div className={narrow ? 'hidden' : 'text-right'}>
                   <span className="font-mono text-[11px] text-fg">
                     {logged > 0 ? `${logged}h` : task.estimateHours ? `~${task.estimateHours}h` : '—'}
                   </span>
                 </div>
 
                 {/* Due date */}
-                <div className="text-right">
+                <div className={narrow ? 'hidden' : 'text-right'}>
                   <span className={`font-mono text-[11px] ${task.dueDate && task.dueDate < localToday() && task.status !== 'done' ? 'text-red-400' : 'text-muted'}`}>
                     {task.dueDate ? task.dueDate.slice(5) : '—'}
                   </span>
@@ -907,8 +911,11 @@ export function GanttChart({
 
       {/* ─── RESIZE HANDLE ─── */}
       <div
-        className="w-1 hover:w-1.5 bg-border hover:bg-accent/60 cursor-col-resize transition-all duration-150 shrink-0 flex items-center justify-center"
-        onMouseDown={e => { panelDragRef.current = { startX: e.clientX, startW: leftW } }}>
+        className="relative z-[5] w-1 hover:w-1.5 bg-border hover:bg-accent/60 cursor-col-resize touch-none transition-all duration-150 shrink-0 flex items-center justify-center after:absolute after:inset-y-0 after:-inset-x-2 [@media(hover:none)]:after:-inset-x-3"
+        onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); panelDragRef.current = { startX: e.clientX, startW: leftW } }}
+        onPointerMove={e => resizePanel(e.clientX)}
+        onPointerUp={() => { panelDragRef.current = null }}
+        onPointerCancel={() => { panelDragRef.current = null }}>
         <GripVertical size={10} className="text-muted/50" />
       </div>
 
@@ -1108,7 +1115,12 @@ export function GanttChart({
                     paddingLeft: isSubtask ? 4 : 0,
                   }}
                   onMouseEnter={() => { if (isHidden) return; setHoveredRow(task.id) }}
-                  onMouseLeave={() => { setHoveredRow(null); setTooltip(null) }}
+                  onMouseMove={e => {
+                    // The bars sit on top of the cells, so the shortcuts need the day from the pointer, not the cell.
+                    const day = days[Math.floor((e.clientX - e.currentTarget.getBoundingClientRect().left - e.currentTarget.clientLeft) / DAY_W)]
+                    hoveredCellRef.current = day && !isHidden ? { task, date: day } : null
+                  }}
+                  onMouseLeave={() => { hoveredCellRef.current = null; setHoveredRow(null); setTooltip(null) }}
                   onContextMenu={e => { if (isHidden) return; e.preventDefault(); setCtxMenu({ x: e.clientX, y: e.clientY, task }) }}>
 
                   {/* Click cells + shortcut hint */}
@@ -1120,14 +1132,10 @@ export function GanttChart({
                         style={{ left: i * DAY_W, width: DAY_W }}
                         onClick={() => setEntryModal({ task, date: day, entry: dateEntry?.entry })}
                         onMouseEnter={e => {
-                          hoveredCellRef.current = { task, date: day }
                           if (!dateEntry) return
                           setTooltip({ x: e.clientX, y: e.clientY, task, date: day, entry: dateEntry.entry, entryTotalHours: dateEntry.totalHours })
                         }}
-                        onMouseLeave={() => {
-                          hoveredCellRef.current = null
-                          setTooltip(null)
-                        }} />
+                        onMouseLeave={() => setTooltip(null)} />
                     )
                   })}
 
@@ -1425,19 +1433,19 @@ export function GanttChart({
 
       {/* Time entry modal */}
       {entryModal && (
-        <TimeEntryModal
+        <Portal><TimeEntryModal
           task={entryModal.task}
           date={entryModal.date}
           existingEntry={entryModal.entry}
           onSave={onUpdateEntry}
           onDelete={onDeleteEntry}
           onClose={() => setEntryModal(null)}
-        />
+        /></Portal>
       )}
 
       {/* Quick estimate modal */}
       {estModal && (
-        <QuickEstimateModal
+        <Portal><QuickEstimateModal
           task={estModal.task}
           date={estModal.date}
           onSave={(startDate, endDate, hours) => {
@@ -1445,7 +1453,7 @@ export function GanttChart({
             setEstModal(null)
           }}
           onClose={() => setEstModal(null)}
-        />
+        /></Portal>
       )}
     </div>
   )

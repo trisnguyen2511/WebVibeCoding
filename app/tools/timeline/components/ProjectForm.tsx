@@ -88,7 +88,7 @@ export function ProjectForm({ project, onSave, onClose }: Props) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-      <div className="w-full max-w-2xl rounded-2xl border border-border bg-surface overflow-hidden max-h-[90vh] flex flex-col">
+      <div className="w-full max-w-2xl rounded-2xl border border-border bg-surface overflow-hidden max-h-[90dvh] flex flex-col">
         <div className="flex items-center justify-between p-5 border-b border-border">
           <h2 className="font-display text-lg font-semibold text-fg">
             {project ? 'Edit Project' : 'New Project'}
@@ -173,10 +173,12 @@ export function ProjectForm({ project, onSave, onClose }: Props) {
                 {sprints.map((s, i) => (
                   <div key={s.id} className="flex items-center gap-2 rounded-lg bg-background px-3 py-2">
                     <span className="text-xs text-muted font-mono w-5">{i + 1}</span>
-                    <span className="flex-1 text-sm text-fg truncate">{s.name}</span>
-                    <span className="text-xs text-muted font-mono">{s.startDate} → {s.endDate}</span>
+                    <span className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-2">
+                      <span className="block flex-1 truncate text-sm text-fg">{s.name}</span>
+                      <span className="block font-mono text-xs text-muted">{s.startDate} → {s.endDate}</span>
+                    </span>
                     {s.isManual && <span className="text-xs text-accent-soft">manual</span>}
-                    <button type="button" onClick={() => handleRemoveSprint(s.id)} className="text-muted hover:text-red-400 transition-colors ml-1">×</button>
+                    <button type="button" onClick={() => handleRemoveSprint(s.id)} aria-label={`Remove ${s.name}`} className="-my-2 -mr-2 h-10 w-10 text-muted hover:text-red-400 transition-colors">×</button>
                   </div>
                 ))}
               </div>

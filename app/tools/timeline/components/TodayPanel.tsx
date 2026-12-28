@@ -66,7 +66,7 @@ export function TodayPanel({ tasks, onUpdateEntry, onDeleteEntry, onClose }: Pro
               <p className="font-mono text-xl font-bold text-accent-soft">{totalHours.toFixed(1)}h</p>
               <p className="text-[11px] text-muted">logged</p>
             </div>
-            <button onClick={onClose} className="rounded-lg p-1.5 text-muted hover:text-fg hover:bg-border/60 transition-colors">
+            <button onClick={onClose} aria-label="Close" className="rounded-lg p-2.5 text-muted hover:text-fg hover:bg-border/60 transition-colors">
               <X size={16} />
             </button>
           </div>

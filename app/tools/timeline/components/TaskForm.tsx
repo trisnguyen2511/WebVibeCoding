@@ -16,11 +16,13 @@ interface Props {
   projectId: string
   sprints: Sprint[]
   taskCount: number
+  /** Sprint a new task starts in: the one on screen, or the task would vanish from view once saved. */
+  defaultSprintId?: string
   onSave: (t: Task) => void
   onClose: () => void
 }
 
-export function TaskForm({ task, projectId, sprints, taskCount, onSave, onClose }: Props) {
+export function TaskForm({ task, projectId, sprints, taskCount, defaultSprintId = '', onSave, onClose }: Props) {
   useEffect(() => {
     function onKey(e: KeyboardEvent) { if (e.key === 'Escape') onClose() }
     window.addEventListener('keydown', onKey)
@@ -32,7 +34,7 @@ export function TaskForm({ task, projectId, sprints, taskCount, onSave, onClose 
   const [description, setDescription] = useState(task?.description ?? '')
   const [link, setLink] = useState(task?.link ?? '')
   const [dueDate, setDueDate] = useState(task?.dueDate ?? '')
-  const [sprintId, setSprintId] = useState(task?.sprintId ?? '')
+  const [sprintId, setSprintId] = useState(task ? task.sprintId ?? '' : defaultSprintId)
   const [status, setStatus] = useState<TaskStatus>(task?.status ?? 'todo')
   const [estimateStart, setEstimateStart] = useState(task?.estimateStartDate ?? '')
   const [estimateEnd, setEstimateEnd] = useState(task?.estimateEndDate ?? '')
@@ -72,13 +74,13 @@ export function TaskForm({ task, projectId, sprints, taskCount, onSave, onClose 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm"
       onClick={onClose}>
-      <div className="w-full max-w-2xl rounded-2xl border border-border bg-surface overflow-hidden max-h-[90vh] flex flex-col"
+      <div className="w-full max-w-2xl rounded-2xl border border-border bg-surface overflow-hidden max-h-[90dvh] flex flex-col"
         onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between p-5 border-b border-border">
           <h2 className="font-display text-lg font-semibold text-fg">
             {task ? 'Edit Task' : 'New Task'}
           </h2>
-          <button onClick={onClose} className="text-muted hover:text-fg transition-colors text-xl">×</button>
+          <button onClick={onClose} aria-label="Close" className="-m-2 h-10 w-10 text-muted hover:text-fg transition-colors text-xl">×</button>
         </div>
 
         <form onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-5 space-y-4">
@@ -150,14 +152,14 @@ export function TaskForm({ task, projectId, sprints, taskCount, onSave, onClose 
 
           <div className="rounded-xl border border-border p-4 space-y-3">
             <h4 className="text-xs font-medium text-fg">Estimate</h4>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid gap-3 min-[380px]:grid-cols-2 sm:grid-cols-3">
               <div className="space-y-1.5">
                 <label className="text-xs text-muted">Start Date</label>
-                <input type="date" value={estimateStart} onChange={e => setEstimateStart(e.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-fg focus:border-accent focus:outline-none" />
+                <input type="date" value={estimateStart} onChange={e => setEstimateStart(e.target.value)} className="w-full rounded-lg border border-border bg-background px-2 py-2 text-xs text-fg focus:border-accent focus:outline-none" />
               </div>
               <div className="space-y-1.5">
                 <label className="text-xs text-muted">End Date</label>
-                <input type="date" value={estimateEnd} onChange={e => setEstimateEnd(e.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-fg focus:border-accent focus:outline-none" />
+                <input type="date" value={estimateEnd} onChange={e => setEstimateEnd(e.target.value)} className="w-full rounded-lg border border-border bg-background px-2 py-2 text-xs text-fg focus:border-accent focus:outline-none" />
               </div>
               <div className="space-y-1.5">
                 <label className="text-xs text-muted">Est. Hours</label>
@@ -168,18 +170,18 @@ export function TaskForm({ task, projectId, sprints, taskCount, onSave, onClose 
 
           <div className="rounded-xl border border-border p-4 space-y-3">
             <h4 className="text-xs font-medium text-fg">Actual</h4>
-            <div className="grid grid-cols-3 gap-3">
+            <div className="grid gap-3 min-[380px]:grid-cols-2 sm:grid-cols-3">
               <div className="space-y-1.5">
                 <label className="text-xs text-muted">Start Date</label>
-                <input type="date" value={actualStart} onChange={e => setActualStart(e.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-fg focus:border-accent focus:outline-none" />
+                <input type="date" value={actualStart} onChange={e => setActualStart(e.target.value)} className="w-full rounded-lg border border-border bg-background px-2 py-2 text-xs text-fg focus:border-accent focus:outline-none" />
               </div>
               <div className="space-y-1.5">
                 <label className="text-xs text-muted">End Date</label>
-                <input type="date" value={actualEnd} onChange={e => setActualEnd(e.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-fg focus:border-accent focus:outline-none" />
+                <input type="date" value={actualEnd} onChange={e => setActualEnd(e.target.value)} className="w-full rounded-lg border border-border bg-background px-2 py-2 text-xs text-fg focus:border-accent focus:outline-none" />
               </div>
               <div className="space-y-1.5">
                 <label className="text-xs text-muted">Due Date</label>
-                <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs text-fg focus:border-accent focus:outline-none" />
+                <input type="date" value={dueDate} onChange={e => setDueDate(e.target.value)} className="w-full rounded-lg border border-border bg-background px-2 py-2 text-xs text-fg focus:border-accent focus:outline-none" />
               </div>
             </div>
           </div>
