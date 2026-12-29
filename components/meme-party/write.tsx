@@ -27,7 +27,7 @@ export function WriteSheet({ card, text: before, left, names, onSave, onClose }:
           {STARTS.map((s) => <button key={s} type="button" onClick={() => add(s)} className={chip}>{s}...</button>)}
         </div>
         <div className="mx-auto w-52 pt-1"><MemeCard card={card} text={text.trim()} /></div>
-        <p className="text-center text-xs text-fg/70">Còn <span className="font-mono">{left}</span> lần trong trận này. Khoá lá rồi mới tính.</p>
+        {Number.isFinite(left) && <p className="text-center text-xs text-fg/70">Còn <span className="font-mono">{left}</span> lần trong trận này. Khoá lá rồi mới tính.</p>}
         {before && <Btn className="w-full" onClick={() => onSave('')}>Trả lại chữ cũ</Btn>}
       </form>
     </Sheet>

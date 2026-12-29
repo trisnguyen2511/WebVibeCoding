@@ -1,3 +1,4 @@
+import { findCards } from '@/lib/meme-party/search'
 import { existsSync, readdirSync, statSync } from 'fs'
 import { join } from 'path'
 import { CARDS, MEME_PACKS, packSize } from '@/lib/meme-party/cards'
@@ -68,5 +69,24 @@ describe('MC verdict', () => {
     expect(say([2, 1, 1])).toMatch(/một phiếu/)
     expect(say([5, 4], true)).toMatch(/một nụ cười/)
     expect(say([4, 2, 0, 0])).toBe(mcLine('result', 0))
+  })
+})
+
+describe('finding a card', () => {
+  const texts = (q: string) => findCards(q).map((c) => c.text.toLowerCase())
+
+  it('works without accents, whole words first', () => {
+    const found = texts('tien')
+    expect(found[0]).toContain('tiền')
+    expect(found.some((t) => t.includes('tiếng'))).toBe(true)
+    expect(found.findIndex((t) => !t.includes('tiền'))).toBeGreaterThan(0)
+  })
+  it('takes accents seriously when they are typed', () => {
+    expect(texts('tiền').length).toBeGreaterThan(0)
+    expect(texts('Tiền').every((t) => t.includes('tiền'))).toBe(true)
+  })
+  it('finds nothing for nothing', () => {
+    expect(findCards('   ')).toEqual([])
+    expect(findCards('zzzz')).toEqual([])
   })
 })

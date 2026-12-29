@@ -123,7 +123,10 @@ export default function MemePartyHome() {
         {error && <p role="alert" className="rounded-2xl border border-accent bg-accent/10 px-4 py-3 text-sm font-medium text-fg">{error}</p>}
         {invited ? [joinBox, createBox] : [createBox, joinBox]}
 
-        <Btn className="w-full" onClick={() => setLibrary(true)}>👀 Xem kho meme <span className="font-mono text-fg/70">{CARDS.length} lá</span></Btn>
+        <div className="grid grid-cols-2 gap-2">
+          <Btn className="px-2" onClick={() => setLibrary(true)}><span>👀 Xem kho meme<span className="block text-xs font-normal text-fg/70"><span className="font-mono">{CARDS.length}</span> lá</span></span></Btn>
+          <Btn className="px-2" onClick={() => router.push('/tools/meme-party/solo')}><span>🙃 Chế meme<span className="block text-xs font-normal text-fg/70">một mình cũng vui</span></span></Btn>
+        </div>
         {library && <LibrarySheet onClose={() => setLibrary(false)} />}
 
         <section className="rounded-3xl border border-border p-4">

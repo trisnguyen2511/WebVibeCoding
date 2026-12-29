@@ -28,6 +28,8 @@ Vào trễ thì ngồi coi tới ván sau, được phát số lá bằng với 
 | `lib/meme-party/service.ts`, `store.ts` | Đọc và ghi phòng, compare-and-swap theo `rev` |
 | `lib/meme-party/cards.ts` | Bộ bài. Ảnh ở `public/meme-party/cards/<id>.webp` |
 | `lib/meme-party/situations.ts` | 7 bộ × 24 câu, 7 kịch bản × 6 chương |
+| `app/tools/meme-party/solo/page.tsx` | Chế meme một mình: chạy hết trên máy, không cần phòng |
+| `lib/meme-party/search.ts` | Tìm lá theo chữ, có dấu hay không dấu đều được |
 | `lib/meme-party/picture.ts`, `poster.ts` | Ảnh một ván và ảnh tổng kết cả trận, vẽ bằng canvas |
 | `lib/meme-party/mc.ts` | Lời MC, câu hối người chọn chậm, tên gợi ý |
 | `components/meme-party/` | Giao diện từng giai đoạn. `fan.tsx` là tay bài xoè để vuốt, `write.tsx` là chỗ chế chữ, `library.tsx` là kho meme mở từ trang đầu và từ cài đặt trận |

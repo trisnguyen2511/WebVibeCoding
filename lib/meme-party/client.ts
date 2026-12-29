@@ -44,6 +44,17 @@ const PLAIN = 'wv-meme-plain'
 export const loadPlain = () => read<boolean>(PLAIN) === true
 export const savePlain = (on: boolean) => write(PLAIN, on || null)
 
+const WINS = 'wv-meme-wins'
+interface Wins { cards: Record<string, number>; last: string }
+/** Cards this phone has won rounds with, and how often. */
+export const loadWins = (): Record<string, number> => read<Wins>(WINS)?.cards ?? {}
+/** `key` names the round, so coming back to the same result does not count twice. */
+export function noteWin(card: string, key: string) {
+  const w = read<Wins>(WINS)
+  if (w?.last === key) return
+  write(WINS, { cards: { ...w?.cards, [card]: (w?.cards[card] ?? 0) + 1 }, last: key })
+}
+
 export interface Profile {
   name: string
   avatar: string

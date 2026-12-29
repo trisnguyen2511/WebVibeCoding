@@ -30,6 +30,18 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.66.0',
+    date: '2026-12-29',
+    title: 'Meme Khó Đỡ: lá ruột và chế meme một mình',
+    changes: [
+      n('Rảnh một mình cũng chơi được: bốc bài, chế chữ, lưu ảnh gửi bạn bè'),
+      n('Kho meme có ô tìm theo chữ, gõ không dấu vẫn ra'),
+      n('Mục "Lá ruột" giữ những lá từng giúp bạn thắng'),
+      i('Các gói trong kho meme nằm gọn một hàng, lướt ngang để xem'),
+      f('Chơi 2 người: chấm xong ghi đúng mức cười bạn đã chấm'),
+    ],
+  },
+  {
     version: '1.65.0',
     date: '2026-12-29',
     title: 'Meme Khó Đỡ: kiểm phiếu và hình phạt',

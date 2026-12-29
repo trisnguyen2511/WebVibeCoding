@@ -3,16 +3,15 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Portal } from '@/components/portal'
 import { cardById } from '@/lib/meme-party/cards'
 import { mcLine, NAG_LINES, verdict } from '@/lib/meme-party/mc'
-import { loadPlain, savePlain } from '@/lib/meme-party/client'
+import { noteWin } from '@/lib/meme-party/client'
 import { matchPoster } from '@/lib/meme-party/poster'
 import { roundPicture } from '@/lib/meme-party/picture'
 import { cupsFor, RUSH_MS, TWISTS } from '@/lib/meme-party/twists'
 import { MAX_STARS, type Command, type EntryView, type MemberView, type PlayedView, type RoomView } from '@/lib/meme-party/types'
-import { saveFile } from '@/lib/save-file'
 import { ballots, tallyMs } from '@/lib/meme-party/score'
-import { Fan } from './fan'
+import { useHand } from './hand'
+import { SaveButton } from './save-button'
 import { DareBox, Tally } from './final-extras'
-import { WriteSheet } from './write'
 import { ActionBar, Btn, CardBack, CardViewer, Confetti, Countdown, COUNTDOWN_MS, cx, MemeCard, People, RushBar, Scores, SituationBox, TwistCard, useBox, useElapsed, usePreload } from './ui'
 import { REACTIONS } from './use-room'
 
@@ -62,32 +61,6 @@ function Waiting({ view, send, nag }: { view: RoomView; send: PhaseProps['send']
   )
 }
 
-/** Swiping through the hand, with or without the lines under the pictures. The phone remembers which. `edits`: own lines that may still be written, 0 = no writing now. */
-function useHand(cards: string[], members: MemberView[], edits = 0) {
-  const [at, setAt] = useState(Math.floor((cards.length - 1) / 2))
-  const [plain, setPlain] = useState(loadPlain)
-  const [open, setOpen] = useState(false)
-  const [writing, setWriting] = useState(false)
-  const [texts, setTexts] = useState<Record<string, string>>({})
-  const now = Math.min(at, cards.length - 1)
-  const turn = (d: number) => setAt((now + d + cards.length) % cards.length)
-  const hand = (
-    <div>
-      <Fan cards={cards} at={now} onAt={setAt} onOpen={() => setOpen(true)} plain={plain} texts={texts} />
-      <div className="relative flex items-center justify-center">
-        {edits > 0 && <button type="button" onClick={() => setWriting(true)} className="absolute left-0 min-h-11 px-1 text-sm font-medium text-fg/70">✍️ {texts[cards[now]] ? 'Sửa chữ' : 'Chế chữ'}</button>}
-        <Btn tone="quiet" aria-label="Lá trước" onClick={() => turn(-1)}><span className="text-xl">←</span></Btn>
-        <span className="min-w-12 text-center font-mono text-sm text-fg/80">{now + 1}/{cards.length}</span>
-        <Btn tone="quiet" aria-label="Lá sau" onClick={() => turn(1)}><span className="text-xl">→</span></Btn>
-        {/* Quiet on purpose: there for whoever looks for it, out of the way for everybody else. */}
-        <button type="button" role="switch" aria-checked={!plain} aria-label="Chữ dưới hình" onClick={() => { setPlain(!plain); savePlain(!plain) }} className="absolute right-0 min-h-11 px-1 text-xs text-fg/45">{plain ? 'Hiện chữ' : 'Ẩn chữ'}</button>
-      </div>
-      {writing && <WriteSheet card={cards[now]} text={texts[cards[now]] ?? ''} left={edits} names={members.map((m) => m.name)} onSave={(text) => { setTexts({ ...texts, [cards[now]]: text }); setWriting(false) }} onClose={() => setWriting(false)} />}
-    </div>
-  )
-  return { hand, card: cards[now], text: texts[cards[now]] || undefined, plain, open, setOpen, viewer: { cards, index: now, onIndex: setAt, onClose: () => setOpen(false), look: (i: number) => ({ plain, text: texts[cards[i]] }) } }
-}
-
 export function Spectating({ view, send, react }: PhaseProps) {
   const r = view.round
   return (
@@ -107,7 +80,7 @@ export function Deal(p: PhaseProps) {
   const { view, busy, send } = p
   const me = view.me!
   const r = view.round!
-  const h = useHand(me.hand, view.members)
+  const h = useHand(me.hand, [])
   return (
     <div className="mx-auto max-w-xl space-y-4">
       <div className="text-center">
@@ -136,7 +109,7 @@ export function Pick(p: PhaseProps) {
   const { view, busy, send, phaseStart } = p
   const me = view.me!
   const r = view.round!
-  const h = useHand(me.hand, view.members, me.edits)
+  const h = useHand(me.hand, view.members.map((m) => m.name), me.edits)
   const lockIt = async () => { if (await send({ type: 'LOCK', round: r.index, card: h.card, plain: h.plain, text: h.text })) h.setOpen(false) }
   const lock = <Btn tone="primary" disabled={busy} className="w-full py-4 text-lg" onClick={() => void lockIt()}>🔒 Khoá lá này</Btn>
   // Time is up: this phone plays the card that is in front, and tries again until the server has it.
@@ -261,6 +234,9 @@ export function Voting(p: PhaseProps) {
   const others = r.entries.filter((e) => e.playerId !== me.id)
   const [open, setOpen] = useState<number | null>(null)
   const mine = me.vote ? others.find((e) => e.playerId === me.vote?.target) : null
+  const laugh = LAUGHS[(me.vote?.weight ?? 0) - 1]
+  // The question was taller than the thanks: start at the top again.
+  useEffect(() => { if (me.done) window.scrollTo({ top: 0 }) }, [me.done])
   const vote = async (e: EntryView, weight?: number) => { if (await send({ type: 'VOTE', round: r.index, target: e.playerId, weight })) setOpen(null) }
 
   return (
@@ -268,7 +244,7 @@ export function Voting(p: PhaseProps) {
       {r.situation && <SituationBox situation={r.situation} index={r.index} total={r.total} twist={r.twist} compact />}
       {me.done ? (
         <div className="space-y-4 text-center">
-          <h2 className="font-display text-xl font-bold text-fg">{mine ? `Đã vote cho ${mine.name}` : 'Ván này bạn chỉ ngồi coi'}</h2>
+          <h2 className="font-display text-xl font-bold text-fg">{!mine ? 'Ván này bạn chỉ ngồi coi' : r.duel && laugh ? `${laugh[0]} Bạn chấm ${mine.name}: ${laugh[1]}` : `Đã vote cho ${mine.name}`}</h2>
           {mine ? <div className="mx-auto w-48 rotate-2"><MemeCard card={mine.card} plain={mine.plain} text={mine.text} /></div> : <CardBack className="mx-auto w-40" />}
         </div>
       ) : r.duel && others[0] ? (
@@ -316,21 +292,6 @@ export const onlyDuels = (view: RoomView) => (view.history.length ? view.history
 export const streakText = (s: { name: string; n: number }) => `🔥 ${s.name} thắng ${s.n} ván liên tiếp. Ai cản lại đi!`
 export const voteText = (e: EntryView, duel: boolean) => (duel ? `${e.votes}/${MAX_STARS} điểm cười` : `${e.votes} phiếu`)
 
-function SaveButton({ make, label, className, tone = 'quiet' }: { make: () => Promise<File>; label: string; className?: string; tone?: 'quiet' | 'plain' }) {
-  const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
-  return (
-    <Btn tone={tone} className={className} disabled={state === 'busy'} onClick={async () => {
-      setState('busy')
-      try {
-        await saveFile(await make())
-        setState('idle')
-      } catch {
-        setState('failed')
-      }
-    }}>{state === 'failed' ? 'Không tạo được ảnh, bấm thử lại' : label}</Btn>
-  )
-}
-
 function SavePicture({ round }: { round: PlayedView }) {
   const top = round.entries.find((e) => e.winner) ?? round.entries[0]
   if (!top) return null
@@ -347,6 +308,10 @@ export function ResultPhase({ view, phaseStart, busy, send, react }: PhaseProps)
   const winners = r.entries.filter((e) => e.winner)
   const rest = r.entries.filter((e) => !e.winner)
   const iWon = winners.some((w) => w.playerId === me.id)
+  // Cards that won something get their own shelf in the library of this phone.
+  const won = iWon && settled ? winners.find((w) => w.playerId === me.id)?.card : undefined
+  const wonKey = `${view.code}:${r.index}:${r.situation?.id}`
+  useEffect(() => { if (won) noteWin(won, wonKey) }, [won, wonKey])
   if (!settled) {
     return <button type="button" aria-label="Xem kết quả luôn" onClick={() => setSettled(true)} className="mx-auto block w-full max-w-xl"><Tally view={view} elapsed={elapsed} /><span className="mt-6 block text-center text-sm text-fg/60">Bấm để xem kết quả luôn</span></button>
   }
