@@ -29,13 +29,13 @@ export function Btn({ tone = 'plain', className, type = 'button', ...props }: Bt
  * One meme card: white like a real card in both themes, picture on top, its line below.
  * `fill` stretches it to the parent (full-screen show, TV grid) instead of taking its natural height.
  */
-export function MemeCard({ card, className, fill, size = 'sm', footer, low }: { card: string; className?: string; fill?: boolean; size?: 'sm' | 'md' | 'lg'; footer?: React.ReactNode; low?: boolean }) {
+export function MemeCard({ card, className, fill, size = 'sm', footer, low, lazy }: { card: string; className?: string; fill?: boolean; size?: 'sm' | 'md' | 'lg'; footer?: React.ReactNode; low?: boolean; lazy?: boolean }) {
   const info = cardById(card)
   return (
     <figure className={cx('flex flex-col overflow-hidden rounded-2xl bg-white text-[#08080E] shadow-xl shadow-black/30', fill && 'h-full w-full', className)}>
       <div className={cx('relative w-full bg-white', fill ? 'min-h-0 flex-1' : low ? 'aspect-[5/4]' : 'aspect-square')}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={cardImage(card)} alt={info?.text ?? 'meme'} draggable={false} className="absolute inset-0 h-full w-full object-contain p-1.5" />
+        <img loading={lazy ? 'lazy' : undefined} src={cardImage(card)} alt={info?.text ?? 'meme'} draggable={false} className="absolute inset-0 h-full w-full object-contain p-1.5" />
       </div>
       <figcaption
         className={cx(
@@ -199,7 +199,10 @@ export function Sheet({ title, onClose, children, tall }: { title: string; onClo
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null
     box.current?.focus()
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') close.current() }
+    const key = (e: KeyboardEvent) => {
+      // Sheets can sit on top of each other: Escape closes only the top one.
+      if (e.key === 'Escape' && Array.from(document.querySelectorAll('[role="dialog"]')).pop() === box.current) close.current()
+    }
     document.addEventListener('keydown', key)
     const overflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'

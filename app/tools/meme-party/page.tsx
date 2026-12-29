@@ -2,8 +2,10 @@
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
+import { LibrarySheet } from '@/components/meme-party/library'
 import { Btn, cx, MemeCard } from '@/components/meme-party/ui'
 import { createRoom, joinRoom, lastRoom, loadProfile, loadSeat, saveProfile, saveSeat, type Answer, type Seat } from '@/lib/meme-party/client'
+import { CARDS } from '@/lib/meme-party/cards'
 import { AVATARS, FUNNY_NAMES } from '@/lib/meme-party/mc'
 import { MAX_NAME } from '@/lib/meme-party/types'
 
@@ -32,6 +34,7 @@ export default function MemePartyHome() {
   const [back, setBack] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [library, setLibrary] = useState(false)
 
   useEffect(() => {
     const p = loadProfile()
@@ -117,6 +120,9 @@ export default function MemePartyHome() {
 
         {error && <p role="alert" className="rounded-2xl border border-accent bg-accent/10 px-4 py-3 text-sm font-medium text-fg">{error}</p>}
         {invited ? [joinBox, createBox] : [createBox, joinBox]}
+
+        <Btn className="w-full" onClick={() => setLibrary(true)}>👀 Xem kho meme <span className="font-mono text-fg/70">{CARDS.length} lá</span></Btn>
+        {library && <LibrarySheet onClose={() => setLibrary(false)} />}
 
         <section className="rounded-3xl border border-border p-4">
           <h2 className="font-display text-base font-bold text-fg">Cách chơi</h2>

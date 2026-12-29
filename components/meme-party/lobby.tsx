@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import { cardImage, CARDS, deckOf, MEME_IDS, MEME_PACKS, packSize } from '@/lib/meme-party/cards'
 import { MAX_CUSTOM_EACH, MAX_CUSTOM_LENGTH, MAX_HAND, MAX_PLAYERS, MAX_ROUNDS, MIN_HAND, MIN_PLAYERS, MIN_ROUNDS, type Command, type RoomView, type Settings } from '@/lib/meme-party/types'
 import { PACKS, STORIES, storyById, totalRounds } from '@/lib/meme-party/situations'
+import { LibrarySheet } from './library'
 import { ActionBar, Btn, cx, People, Sheet } from './ui'
 
 export const joinUrl = (code: string) => `${window.location.origin}/tools/meme-party?code=${code}`
@@ -70,6 +71,7 @@ function NumberField({ id, label, unit, value, min, max, onChange }: { id: strin
 const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((x) => x !== id) : [...list, id])
 
 function MemePacks({ memes, handSize, set }: { memes: string[]; handSize: number; set: (next: Partial<Settings>) => void }) {
+  const [look, setLook] = useState(false)
   const all = memes.length === MEME_PACKS.length
   const cards = deckOf(memes).length
   // One hand is kept aside for swapping, so the pack feeds one person less than it could.
@@ -100,6 +102,8 @@ function MemePacks({ memes, handSize, set }: { memes: string[]; handSize: number
           )
         })}
       </div>
+      <Btn className="mt-2 w-full" onClick={() => setLook(true)}>👀 Xem kho meme</Btn>
+      {look && <LibrarySheet first={MEME_IDS.find((id) => memes.includes(id))} onClose={() => setLook(false)} />}
       {memes.length > 0 && feeds < MAX_PLAYERS && (
         <p role="status" className="mt-2 rounded-2xl border border-accent bg-accent/10 px-4 py-3 text-sm text-fg">
           Chừng này meme đủ cho <span className="font-mono">{Math.max(1, feeds)}</span> người, mỗi người <span className="font-mono">{handSize}</span> lá. Đông hơn thì mỗi người được ít lá lại, hoặc bạn chọn thêm gói.

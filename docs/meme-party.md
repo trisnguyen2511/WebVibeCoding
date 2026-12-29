@@ -25,7 +25,7 @@ Vào trễ thì ngồi coi tới lần phát bài sau. Tắt máy rồi vào l�
 | `lib/meme-party/cards.ts` | Bộ bài. Ảnh ở `public/meme-party/cards/<id>.webp` |
 | `lib/meme-party/situations.ts` | 5 bộ × 24 câu, 5 kịch bản × 6 chương |
 | `lib/meme-party/mc.ts` | Lời MC, câu hối người chọn chậm, tên gợi ý |
-| `components/meme-party/` | Giao diện từng giai đoạn |
+| `components/meme-party/` | Giao diện từng giai đoạn. `library.tsx` là kho meme mở từ trang đầu và từ cài đặt trận |
 | `app/api/meme-party/` | `rooms`, `rooms/[code]`, `.../join`, `.../command` |
 
 Client hỏi server mỗi 1,5 giây. Khi Supabase Realtime chạy thì có báo đổi tức thì và chỉ hỏi mỗi 4 giây. Emoji bay chỉ đi qua Realtime.
