@@ -24,7 +24,7 @@ export const contentLabel = (s: Settings) => {
     const story = storyById(s.storyId)
     return story ? `${story.icon} ${story.name}` : ''
   }
-  return s.packs.length === PACKS.length ? 'Trộn cả 5 bộ tình huống' : PACKS.filter((p) => s.packs.includes(p.id)).map((p) => `${p.icon} ${p.name}`).join(', ')
+  return s.packs.length === PACKS.length ? `Trộn cả ${PACKS.length} bộ tình huống` : PACKS.filter((p) => s.packs.includes(p.id)).map((p) => `${p.icon} ${p.name}`).join(', ')
 }
 
 export const memeLabel = (s: Settings) =>

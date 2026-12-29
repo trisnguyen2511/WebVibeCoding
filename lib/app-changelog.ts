@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.64.0',
+    date: '2026-12-29',
+    title: 'Meme Khó Đỡ: ảnh tổng kết và chuyện Tết',
+    changes: [
+      n('Cuối trận lưu được một ảnh tổng kết: nhà vô địch, bảng điểm và các lá thắng'),
+      n('Bộ tình huống "Tết tới nóc rồi" và "Nghiện điện thoại", thêm 48 câu mới'),
+      n('Kịch bản "Chuyến xe về quê ăn Tết" và "Ai ăn mất hộp cơm"'),
+      n('Gặp câu nhạt thì chủ phòng đổi được câu khác, trước khi có người khoá bài'),
+    ],
+  },
+  {
     version: '1.63.0',
     date: '2026-12-29',
     title: 'Meme Khó Đỡ: hối nhau và tiếng động',

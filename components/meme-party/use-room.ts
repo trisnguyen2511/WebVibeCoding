@@ -38,7 +38,8 @@ export function useRoom(code: string, token: string | null, ready: boolean) {
 
   const accept = useCallback((next: RoomView, tag: string) => {
     if (next.version < latest.current.version) return
-    const key = `${next.phase}:${next.round?.index ?? -1}`
+    // Another situation starts the clock again.
+    const key = `${next.phase}:${next.round?.index ?? -1}:${next.round?.situation?.id ?? ''}`
     if (key !== latest.current.key) setPhaseStart(Date.now() - next.phaseMs)
     latest.current = { version: next.version, tag, key }
     setView(next)

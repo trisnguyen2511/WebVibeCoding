@@ -158,6 +158,11 @@ function nextSituation(s: RoomState, index: number, rng: () => number): Situatio
   return line
 }
 
+export const MAX_REROLLS = 2
+/** Before anyone has locked a card. A story has to be told as written, and what a friend wrote stays. */
+export const canReroll = (s: RoomState) =>
+  !!s.round && s.phase === 'PICK' && s.settings.mode === 'packs' && (s.round.rerolls ?? 0) < MAX_REROLLS && !Object.keys(s.round.locks).length && !s.round.situation.id.startsWith('own:')
+
 function startRound(s: RoomState, index: number, ctx: Ctx) {
   const players = activeMembers(s).map((m) => m.id)
   const before = s.round
@@ -359,6 +364,15 @@ export function applyCommand(prev: RoomState, memberId: string, cmd: Command, ct
       r.hands[memberId] = dealHand(s, new Set(enough ? held : held.filter((c) => !mine.includes(c))), mine.length, ctx.rng)
       return saved()
     }
+
+    case 'REROLL':
+      if (!owner) return onlyOwner()
+      if (!r || r.index !== cmd.round || !canReroll(s)) return late()
+      r.rerolls = (r.rerolls ?? 0) + 1
+      r.situation = nextSituation(s, r.index, ctx.rng)
+      // Everyone gets the full time again, which matters when it is short.
+      s.phaseAt = ctx.now
+      return saved()
 
     case 'DONE':
       if (!r || r.index !== cmd.round || s.phase !== cmd.phase || !r.players.includes(memberId) || r.done[memberId]) return late()

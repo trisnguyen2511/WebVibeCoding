@@ -70,6 +70,8 @@ export interface Round {
   /** Everybody got a new hand for this round. */
   fresh?: boolean
   twist?: Twist
+  /** Times the owner asked for another situation. */
+  rerolls?: number
   /** Who has finished the current phase (ready / done laughing). */
   done: Record<string, boolean>
   /** plain: played without the line under the picture. text: the player's own line instead of the printed one. */
@@ -130,6 +132,8 @@ export type Command =
   | { type: 'NEXT'; round: number; phase: Phase }
   | { type: 'END' }
   | { type: 'AGAIN' }
+  /** Owner: this situation falls flat, give us another. */
+  | { type: 'REROLL'; round: number }
   | { type: 'KICK'; id: string }
   /** Tell someone who is still busy to hurry up. */
   | { type: 'NUDGE'; id: string }
@@ -228,6 +232,7 @@ export interface MyView {
   nudge: { name: string; at: number } | null
   done: boolean
   canSwap: boolean
+  canReroll: boolean
   vote: Vote | null
   lines: CustomLine[]
 }

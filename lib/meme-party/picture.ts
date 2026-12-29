@@ -1,7 +1,7 @@
 // A round as one picture: situation on top, meme below. Made to be thrown into the group chat.
 import { cardById, cardImage } from './cards'
 
-function wrap(g: CanvasRenderingContext2D, text: string, width: number): string[] {
+export function wrap(g: CanvasRenderingContext2D, text: string, width: number): string[] {
   const lines: string[] = []
   let line = ''
   // A single word wider than the picture is cut into pieces that fit.
@@ -16,18 +16,34 @@ function wrap(g: CanvasRenderingContext2D, text: string, width: number): string[
   return line ? [...lines, line] : lines
 }
 
-export async function roundPicture(p: { situation: string; card: string; plain: boolean; text: string | null; name: string; note: string }): Promise<File> {
+export async function loadImage(src: string): Promise<HTMLImageElement> {
   const img = new Image()
-  img.src = cardImage(p.card)
+  img.src = src
   await img.decode()
+  return img
+}
+
+/** The app's heading font, once it is ready to be drawn. */
+export async function canvasFont(): Promise<(size: number) => string> {
   await document.fonts?.ready
-  const family = getComputedStyle(document.documentElement).getPropertyValue('--font-space-grotesk') || getComputedStyle(document.body).fontFamily
+  const family = getComputedStyle(document.body).getPropertyValue('--font-space-grotesk') || getComputedStyle(document.body).fontFamily
+  return (size) => `700 ${size}px ${family}, sans-serif`
+}
+
+export async function toJpeg(canvas: HTMLCanvasElement, name: string): Promise<File> {
+  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.9))
+  if (!blob) throw new Error('canvas')
+  return new File([blob], name, { type: 'image/jpeg' })
+}
+
+export async function roundPicture(p: { situation: string; card: string; plain: boolean; text: string | null; name: string; note: string }): Promise<File> {
+  const img = await loadImage(cardImage(p.card))
+  const font = await canvasFont()
   const W = 1080
   const pad = 64
   const canvas = document.createElement('canvas')
   const g = canvas.getContext('2d')
   if (!g) throw new Error('canvas')
-  const font = (size: number) => `700 ${size}px ${family}, sans-serif`
   g.font = font(48)
   const top = wrap(g, p.situation, W - pad * 2)
   g.font = font(56)
@@ -62,7 +78,5 @@ export async function roundPicture(p: { situation: string; card: string; plain: 
   g.textAlign = 'right'
   g.fillText(p.note, W - pad, canvas.height - 88)
 
-  const blob = await new Promise<Blob | null>((done) => canvas.toBlob(done, 'image/jpeg', 0.9))
-  if (!blob) throw new Error('canvas')
-  return new File([blob], 'meme-kho-do.jpg', { type: 'image/jpeg' })
+  return toJpeg(canvas, 'meme-kho-do.jpg')
 }

@@ -787,3 +787,43 @@ describe('the end of a match', () => {
     expect(streaks).toEqual([null, 2, 3, null])
   })
 })
+
+describe('another situation', () => {
+  const ready = (settings = {}) => {
+    const t = new Table(3)
+    t.do(0, { type: 'SETTINGS', settings })
+    t.do(0, { type: 'START' })
+    t.ready()
+    return t
+  }
+
+  it('is the owner\'s to ask for, twice per round, until the first card is locked', () => {
+    const t = ready()
+    const seen = [t.s.round!.situation.id]
+    expect(t.try(1, { type: 'REROLL', round: 0 })).toMatchObject({ ok: false, error: { code: 'not_owner' } })
+    expect([t.view(0).me!.canReroll, t.view(1).me!.canReroll]).toEqual([true, false])
+    for (let i = 0; i < 2; i++) {
+      t.now += 1000
+      t.do(0, { type: 'REROLL', round: 0 })
+      seen.push(t.s.round!.situation.id)
+      expect(t.s.phaseAt).toBe(t.now)
+    }
+    expect(new Set(seen).size).toBe(3)
+    const before = t.s
+    t.do(0, { type: 'REROLL', round: 0 })
+    expect(t.s).toBe(before)
+
+    const u = ready()
+    u.do(1, { type: 'LOCK', round: 0, card: u.s.round!.hands.p1[0] })
+    expect(u.view(0).me!.canReroll).toBe(false)
+  })
+
+  it('never replaces a story chapter or what a friend wrote', () => {
+    expect(ready({ mode: 'story' }).view(0).me!.canReroll).toBe(false)
+    const t = new Table(2)
+    t.do(1, { type: 'ADD_LINE', text: 'Tèo hứa trả nợ' })
+    t.do(0, { type: 'START' })
+    t.ready()
+    expect(t.view(0).me!.canReroll).toBe(false)
+  })
+})

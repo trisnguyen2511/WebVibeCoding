@@ -49,7 +49,7 @@ export function parseCommand(raw: unknown): Command | null {
       return str(c.text) ? { type: c.type, text: c.text } : null
     case 'REMOVE_LINE': case 'KICK': case 'NUDGE':
       return str(c.id) ? { type: c.type, id: c.id } : null
-    case 'SWAP': case 'UNLOCK':
+    case 'SWAP': case 'UNLOCK': case 'REROLL':
       return { type: c.type, round }
     case 'DONE':
       return c.phase === 'DEAL' || c.phase === 'SHOW' ? { type: c.type, round, phase: c.phase } : null

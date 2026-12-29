@@ -4,6 +4,7 @@ import { Portal } from '@/components/portal'
 import { cardById } from '@/lib/meme-party/cards'
 import { mcLine, NAG_LINES, verdict } from '@/lib/meme-party/mc'
 import { loadPlain, savePlain } from '@/lib/meme-party/client'
+import { matchPoster } from '@/lib/meme-party/poster'
 import { roundPicture } from '@/lib/meme-party/picture'
 import { cupsFor, RUSH_MS, TWISTS } from '@/lib/meme-party/twists'
 import { MAX_STARS, type Command, type EntryView, type MemberView, type PlayedView, type RoomView } from '@/lib/meme-party/types'
@@ -161,7 +162,10 @@ export function Pick(p: PhaseProps) {
         </div>
       ) : (
         <>
-          <p className="text-center text-sm font-medium text-fg/80">{r.twist === 'reverse' ? 'Lá nào trật lất nhất với chuyện này?' : 'Lá nào nói thay lòng bạn lúc này?'}</p>
+          <div className="flex flex-wrap items-center justify-center gap-x-3 text-sm">
+            <p className="font-medium text-fg/80">{r.twist === 'reverse' ? 'Lá nào trật lất nhất với chuyện này?' : 'Lá nào nói thay lòng bạn lúc này?'}</p>
+            {me.canReroll && <button type="button" disabled={busy} onClick={() => void send({ type: 'REROLL', round: r.index })} className="-my-3 min-h-11 font-medium text-accent-soft">🎲 Đổi câu</button>}
+          </div>
           {h.hand}
         </>
       )}
@@ -312,21 +316,25 @@ export const onlyDuels = (view: RoomView) => (view.history.length ? view.history
 export const streakText = (s: { name: string; n: number }) => `🔥 ${s.name} thắng ${s.n} ván liên tiếp. Ai cản lại đi!`
 export const voteText = (e: EntryView, duel: boolean) => (duel ? `${e.votes}/${MAX_STARS} điểm cười` : `${e.votes} phiếu`)
 
-function SavePicture({ round }: { round: PlayedView }) {
+function SaveButton({ make, label, className, tone = 'quiet' }: { make: () => Promise<File>; label: string; className?: string; tone?: 'quiet' | 'plain' }) {
   const [state, setState] = useState<'idle' | 'busy' | 'failed'>('idle')
-  const top = round.entries.find((e) => e.winner) ?? round.entries[0]
-  if (!top) return null
   return (
-    <Btn tone="quiet" disabled={state === 'busy'} onClick={async () => {
+    <Btn tone={tone} className={className} disabled={state === 'busy'} onClick={async () => {
       setState('busy')
       try {
-        await saveFile(await roundPicture({ situation: round.situation.text, card: top.card, plain: top.plain, text: top.text, name: `${top.name} · ${voteText(top, round.duel)}`, note: 'Meme Khó Đỡ' }))
+        await saveFile(await make())
         setState('idle')
       } catch {
         setState('failed')
       }
-    }}>{state === 'failed' ? 'Không tạo được ảnh, bấm thử lại' : '🖼️ Lưu thành ảnh'}</Btn>
+    }}>{state === 'failed' ? 'Không tạo được ảnh, bấm thử lại' : label}</Btn>
   )
+}
+
+function SavePicture({ round }: { round: PlayedView }) {
+  const top = round.entries.find((e) => e.winner) ?? round.entries[0]
+  if (!top) return null
+  return <SaveButton label="🖼️ Lưu thành ảnh" make={() => roundPicture({ situation: round.situation.text, card: top.card, plain: top.plain, text: top.text, name: `${top.name} · ${voteText(top, round.duel)}`, note: 'Meme Khó Đỡ' })} />
 }
 
 export function ResultPhase({ view, phaseStart, busy, send, react }: PhaseProps) {
@@ -418,6 +426,7 @@ export function Final({ view, busy, send }: PhaseProps) {
     <div className="mx-auto max-w-xl space-y-6">
       {champion && <Confetti n={40} />}
       <Podium view={view} />
+      {view.history.length > 0 && <SaveButton tone="plain" className="w-full" label="📸 Lưu ảnh tổng kết, gửi vô nhóm" make={() => matchPoster(view)} />}
       <Scores rows={view.scores} duel={onlyDuels(view)} meId={me.id} />
       <Awards view={view} meId={me.id} />
       <section className="space-y-4">

@@ -4,7 +4,7 @@ Board game meme cho 2–8 người, mỗi người một điện thoại. Có th
 
 ## Luật chơi
 
-1. **Phòng chờ**: tạo phòng (mã 4 số, QR), chủ phòng chọn số lá mỗi người (2–12), số ván (1–20), gói meme, và bộ tình huống hoặc một kịch bản. Tạo phòng xong bảng cài đặt tự mở. Kịch bản có 6 chương nên tối đa 6 ván. Ai cũng viết thêm được tối đa 3 tình huống của nhóm, những câu này được chơi trước.
+1. **Phòng chờ**: tạo phòng (mã 4 số, QR), chủ phòng chọn số lá mỗi người (2–12), số ván (1–20), gói meme, và bộ tình huống hoặc một kịch bản. Câu nào nhạt thì lúc chưa ai khoá bài, chủ phòng đổi được câu khác (`REROLL`, 2 lần mỗi ván). Tạo phòng xong bảng cài đặt tự mở. Kịch bản có 6 chương nên tối đa 6 ván. Ai cũng viết thêm được tối đa 3 tình huống của nhóm, những câu này được chơi trước.
 2. **Phát bài**: đầu trận mỗi người một tay bài, trộn đều các gói đã chọn, không trùng lá với người khác. Gói nhỏ mà đông người thì mỗi người được ít lá lại, bằng nhau (`largestHand`). Mỗi trận được đổi cả bộ một lần. Tất cả bấm "Sẵn sàng!" thì vào ván. Lá đã đánh thì mất, ván sau đánh tiếp bài còn lại. Có người hết bài thì cả bàn được phát tay mới. Ai không ra bài ván đó thì vẫn giữ lá.
 3. **Chọn bài**: cả bàn thấy cùng một tình huống, mỗi người vuốt qua lại tay bài rồi khoá một lá. Có nút tắt chữ dưới hình, tắt thì lúc giơ lên và trên TV cũng chỉ có hình. Mỗi trận được tự chế chữ cho 2 lá (`MAX_EDITS`). Còn người chưa khoá thì vẫn đổi được.
 4. **Giơ bài**: người cuối khoá xong thì đếm 3-2-1, điện thoại hiện lá bài kín màn hình để giơ lên.
@@ -26,7 +26,8 @@ Vào trễ thì ngồi coi tới ván sau, được phát số lá bằng với 
 | `lib/meme-party/view.ts` | Mỗi người được thấy gì (bài của người khác chỉ lộ từ lúc giơ bài), bảng điểm, danh hiệu |
 | `lib/meme-party/service.ts`, `store.ts` | Đọc và ghi phòng, compare-and-swap theo `rev` |
 | `lib/meme-party/cards.ts` | Bộ bài. Ảnh ở `public/meme-party/cards/<id>.webp` |
-| `lib/meme-party/situations.ts` | 5 bộ × 24 câu, 5 kịch bản × 6 chương |
+| `lib/meme-party/situations.ts` | 7 bộ × 24 câu, 7 kịch bản × 6 chương |
+| `lib/meme-party/picture.ts`, `poster.ts` | Ảnh một ván và ảnh tổng kết cả trận, vẽ bằng canvas |
 | `lib/meme-party/mc.ts` | Lời MC, câu hối người chọn chậm, tên gợi ý |
 | `components/meme-party/` | Giao diện từng giai đoạn. `fan.tsx` là tay bài xoè để vuốt, `write.tsx` là chỗ chế chữ, `library.tsx` là kho meme mở từ trang đầu và từ cài đặt trận |
 | `app/api/meme-party/` | `rooms`, `rooms/[code]`, `.../join`, `.../command` |

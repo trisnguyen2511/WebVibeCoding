@@ -173,6 +173,68 @@ export const PACKS: Pack[] = [
       'Bạn mở camera trước vô tình lúc đang nằm. Có ba cái cằm nhìn lại bạn.',
     ],
   },
+  {
+    id: 'tet',
+    name: 'Tết tới nóc rồi',
+    icon: '🧧',
+    lines: [
+      'Bạn vừa bước vô cửa, dì Ba hỏi liền: "Năm nay vẫn về một mình hả con?".',
+      'Nồi bánh chưng canh cả đêm. Sáng ra mở nắp, lửa tắt từ lúc 11 giờ tối.',
+      'Bạn chuẩn bị 10 bao lì xì. Nhà chú Tư dẫn qua 14 đứa nhỏ.',
+      'Em họ mở bao lì xì ngay trước mặt bạn, đếm to từng tờ, rồi nhìn bạn.',
+      'Vé xe về quê hết sạch. Chỗ duy nhất còn lại là cái ghế nhựa giữa lối đi.',
+      'Mùng 1 kiêng quét nhà. Hộp hạt dưa vừa đổ tung toé khắp phòng khách.',
+      'Bạn được chọn xông đất vì hợp tuổi. Cả năm đó chủ nhà bể nợ.',
+      'Áo mới mua để dành diện Tết, giặt lần đầu ra màu của cả mâm ngũ quả.',
+      'Mẹ bắt lau 32 cánh cửa trước giao thừa. Bây giờ là 23h20, còn 19 cánh.',
+      'Chơi lô tô từ sáng tới chiều, bạn chờ đúng một con. Con đó không bao giờ ra.',
+      'Nhà có 6 loại mứt. Khách nào cũng chỉ ăn mứt dừa, còn mứt gừng sống được ba cái Tết.',
+      'Bạn khoe thưởng Tết 5 triệu. Anh họ kế bên: "À, bên anh cũng được mấy tháng lương".',
+      'Cả nhà chúc nhau ăn nên làm ra. Tới lượt bạn, bà nội chúc: "Ráng kiếm cái việc làm nha con".',
+      'Pháo hoa vừa bắn quả đầu tiên thì điện thoại bạn báo hết bộ nhớ.',
+      'Đi chúc Tết 9 nhà, nhà nào cũng ép ăn bánh tét. Đây là nhà thứ 7.',
+      'Cành mai bố canh nở đúng mùng 1. Hôm nay 25 tháng Chạp, nó nở hết sạch.',
+      'Chú Út rủ "làm vài ván cho vui". Bạn vừa thua luôn tiền đổ xăng về thành phố.',
+      'Bạn mặc áo dài đi chụp ảnh Tết. Vừa lên xe máy thì nghe một tiếng "rẹt".',
+      'Mẹ gửi lên thành phố cho bạn 3 thùng đồ. Riêng dưa hành là 11 hũ.',
+      'Bà con hỏi làm nghề gì. Bạn giải thích 15 phút, bà gật gù: "À, sửa máy tính".',
+      'Mùng 4, tủ lạnh còn đúng ba món: thịt kho, thịt kho, và thịt kho hâm lại.',
+      'Đứa cháu mách cả nhà: "Con thấy chú giấu bao lì xì mỏng xuống dưới".',
+      'Xem bói đầu năm, thầy nhìn tay bạn, im lặng rất lâu, rồi trả lại tiền.',
+      'Hết Tết, cân điện tử báo một con số. Bạn bước xuống, thổi bụi, bước lên lại. Vẫn con số đó.',
+    ],
+  },
+  {
+    id: 'mang',
+    name: 'Nghiện điện thoại',
+    icon: '📱',
+    lines: [
+      'Bạn quay màn hình cuộc trò chuyện để kể xấu, rồi gửi lại cho đúng người trong cuộc.',
+      'Nhóm chat 12 người. Bạn gõ "Alo mọi người ơi". Cả 11 người đã xem.',
+      'Bạn đăng ảnh "một mình vẫn ổn". Trong kính mát phản chiếu nguyên người chụp.',
+      'Wifi mất 10 phút. Cả nhà lần đầu nhìn mặt nhau và nói chuyện.',
+      'Tin nhắn thoại dài 4 phút 38 giây. Nội dung: "À mà thôi".',
+      'Bạn gọi video nhầm cho thầy hiệu trưởng lúc đang đắp mặt nạ.',
+      'Bình luận dạo một câu cho vui. Sáng dậy có 2.000 người vô chửi.',
+      'Bạn bật chế độ ẩn danh rất kỹ. Quảng cáo hôm sau vẫn biết hết.',
+      'Pin còn 1%. Mã QR vé máy bay nằm trong điện thoại, trước bạn còn 6 người.',
+      'Bạn đang xem lén story thì bấm nhầm trái tim. Mạng đứng. Trái tim vẫn ở đó.',
+      'Điện thoại tự sửa "Em nhớ anh" thành "Em nhờ anh". Người ta chuyển luôn 200 nghìn.',
+      'Trợ lý ảo bật dậy giữa đám tang: "Xin lỗi, tôi chưa nghe rõ câu hỏi".',
+      'Bạn livestream bán hàng 3 tiếng. Người xem duy nhất là mẹ, và mẹ trả giá.',
+      'Tài khoản cũ hồi lớp 7 của bạn vừa bị bạn bè đào lại. Đủ 214 trạng thái.',
+      'Bạn gửi nhãn dán con mèo múa vô nhóm. Tin ngay phía trên là tin báo tang.',
+      'Đặt đồ ăn 3 lần đều bị huỷ. Shipper thứ tư nhắn: "Chị ơi em ăn luôn rồi, em xin lỗi".',
+      'Bạn nhờ AI viết thư xin lỗi người yêu, quên xoá dòng "Dưới đây là một bức thư chân thành".',
+      'Mật khẩu mới không được trùng mật khẩu cũ. Mà bạn có nhớ mật khẩu cũ đâu.',
+      'Bạn tắt tiếng nhóm gia đình 8 tiếng. Mở lại: 437 tin, cả nhà đã chọn xong ngày cưới cho bạn.',
+      'Tổng đài bảo "vui lòng giữ máy". Bạn đã thuộc lòng bài nhạc chờ, giờ hát bè được.',
+      'Bạn đăng bán cái tủ. Người ta hỏi 40 câu, xin 12 tấm ảnh, rồi nhắn: "Để mình hỏi chồng".',
+      'Điện thoại báo: tuần này bạn dùng máy trung bình 11 giờ mỗi ngày. Thứ Bảy là 19 giờ.',
+      'Đang chiếu màn hình cho cả lớp thì nhóm bạn thân nhắn tới liên tục 9 tin. Ai cũng đọc được.',
+      'Bạn chụp lén bạn cùng bàn ngủ gật và quên tắt đèn flash.',
+    ],
+  },
 ]
 
 export const STORIES: Story[] = [
@@ -246,16 +308,44 @@ export const STORIES: Story[] = [
       'Chương cuối: Quân đội tới giải cứu, cả thành phố an toàn. Sếp nhắn: "Vậy mai em đi làm bình thường nha".',
     ],
   },
+  {
+    id: 've-que',
+    name: 'Chuyến xe về quê ăn Tết',
+    icon: '🚌',
+    intro: '450 cây số, 1 chiếc xe giường nằm, và một thùng gà không được khai báo.',
+    chapters: [
+      'Chương 1: Vé ghi giường số 7, tầng dưới, sát cửa sổ. Trên giường số 7 đã có một bác, một cháu và một con gà.',
+      'Chương 2: Bác tài mở nhạc trữ tình. Bài thứ nhất. Âm lượng tối đa. Bây giờ là 1 giờ sáng.',
+      'Chương 3: Xe dừng 10 phút cho đi vệ sinh. Bạn bước ra thì thấy đèn hậu của xe nhỏ dần.',
+      'Chương 4: Bạn đuổi kịp xe nhờ một chú chở heo. Giờ cả xe quay lại ngửi xem mùi từ đâu ra.',
+      'Chương 5: Gà sổng chuồng. 40 hành khách, 1 con gà, và cái xe đang đổ đèo.',
+      'Chương cuối: Tới nhà lúc 5 giờ sáng, mẹ mở cửa, ôm bạn thật chặt và hỏi: "Mấy đứa kia mang vali về, sao con mang gà?".',
+    ],
+  },
+  {
+    id: 'hop-com',
+    name: 'Ai ăn mất hộp cơm',
+    icon: '🕵️',
+    intro: 'Một văn phòng, một cái tủ lạnh, một tội ác lúc 11 giờ 58 phút.',
+    chapters: [
+      'Chương 1: 12 giờ trưa. Bạn mở tủ lạnh công ty. Hộp cơm sườn còn nguyên cái hộp.',
+      'Chương 2: Bạn dán giấy: "Ai ăn cơm của tôi thì tự giác". Chiều có người viết thêm: "Hơi mặn".',
+      'Chương 3: Bạn xin trích xuất camera. Chú bảo vệ nhìn đi chỗ khác, khoé miệng còn dính hột cơm.',
+      'Chương 4: Hôm sau bạn gài bẫy bằng cơm trộn 12 trái ớt. Tới 12 giờ, sếp tổng chạy ngang, mặt đỏ như trái cà.',
+      'Chương 5: Họp khẩn toàn công ty. Trên màn hình là hộp cơm của bạn, phóng to, có mũi tên màu đỏ.',
+      'Chương cuối: Hung thủ lộ diện. Bạn lục cặp lấy bằng chứng, và thấy hộp cơm sườn vẫn nằm trong cặp từ sáng hôm qua.',
+    ],
+  },
 ]
 
 export const PACK_IDS = PACKS.map((p) => p.id)
 export const storyById = (id: string) => STORIES.find((s) => s.id === id)
 
-/** Chapters used by a match of `rounds` rounds: the opening ones, then always the ending. */
 /** A story cannot go on after its last chapter. */
 export const totalRounds = (s: { mode: 'packs' | 'story'; storyId: string; rounds: number }) =>
   s.mode === 'story' ? Math.min(s.rounds, (storyById(s.storyId) ?? STORIES[0]).chapters.length) : s.rounds
 
+/** Chapters used by a match of `rounds` rounds: the opening ones, then always the ending. */
 export function storyChapters(story: Story, rounds: number): string[] {
   const n = Math.max(1, Math.min(rounds, story.chapters.length))
   return [...story.chapters.slice(0, n - 1), story.chapters[story.chapters.length - 1]]

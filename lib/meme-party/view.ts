@@ -1,5 +1,5 @@
 // What each screen may see. Everything else is left out here, on the server, not hidden in the page.
-import { activeMembers, editsLeft, finished, fullSettings, isOnline } from './engine'
+import { activeMembers, canReroll, editsLeft, finished, fullSettings, isOnline } from './engine'
 import { totalRounds } from './situations'
 import { cupsFor } from './twists'
 import type { Award, EntryView, PlayedRound, PlayedView, RoomState, RoomView, ScoreRow } from './types'
@@ -170,6 +170,7 @@ export function viewFor(s: RoomState, meId: string | null, now: number): RoomVie
       nudge: s.nudges?.[me.id] ? { name: s.members[s.nudges[me.id].by]?.name ?? 'Ai đó', at: s.nudges[me.id].at } : null,
       done: finished(s, me.id),
       canSwap: s.phase === 'DEAL' && !s.swapped[me.id],
+      canReroll: me.id === s.ownerId && canReroll(s),
       vote: r?.votes[me.id] ?? null,
       lines: s.custom.filter((c) => c.by === me.id && !s.usedLines.includes(c.id)),
     } : null,
