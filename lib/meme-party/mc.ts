@@ -66,6 +66,34 @@ export const FUNNY_NAMES = [
   'Bà Hoàng Trà Sữa', 'Nam Thần Xóm Trọ', 'Hai Lúa Tinh Tế', 'Chị Đẹp Hết Pin', 'Anh Bảy Hay Quên', 'Mỏ Hỗn', 'Hội Trưởng Trễ Giờ', 'Cô Giáo Mập',
 ]
 
+/** For whoever ends up last. Silly, quick, and doable in any living room. */
+export const DARES = [
+  'Rót nước cho cả bàn, rót ly nào cũng phải nói "Dạ mời sếp"',
+  'Để người vô địch đặt lại biệt danh cho mình trong nhóm chat, giữ 24 giờ',
+  'Hát một câu nhạc thiếu nhi bằng giọng opera',
+  'Nói chuyện như robot trong 5 phút tới',
+  'Bắt chước một lá meme vừa chơi cho cả bàn chụp hình',
+  'Khen từng người trong bàn một câu, không được cười',
+  'Làm mặt xấu nhất có thể, giữ đủ 10 giây',
+  'Kể một chuyện quê nhất đời mình',
+  'Đứng một chân cho tới khi có người kể xong một chuyện cười',
+  'Tự chọn một tin nhắn rồi đọc bằng giọng phát thanh viên',
+  'Đi một vòng quanh phòng như đang trình diễn thời trang',
+  'Mở đầu câu nào cũng phải nói "Dạ thưa sếp", trong 10 phút',
+  'Làm trợ lý cho người vô địch tới hết trận sau',
+  'Diễn cảnh shipper gọi hoài mà khách không bắt máy',
+  'Kể chuyện cười. Không ai cười thì kể thêm chuyện nữa',
+  'Đi lấy đồ ăn vặt cho cả bàn',
+  'Cầm món đồ gần nhất và bán nó như đang livestream, 30 giây',
+  'Nhảy 15 giây. Không có nhạc',
+  'Thú nhận món đồ mua online hối hận nhất',
+  'Xin lỗi thật chân thành cái ghế mình đang ngồi',
+  'Dọn bàn sau khi chơi xong',
+  'Giả giọng một người trong bàn cho mọi người đoán',
+  'Nhìn thẳng vào mắt người vô địch 15 giây, ai cười trước thì rửa ly',
+  'Được tha! Nhưng phải cúi đầu cảm ơn cả bàn',
+]
+
 export const AVATARS = ['🐸', '🐹', '🐱', '🐶', '🐵', '🦆', '🐷', '🐔', '🦖', '👻', '🤡', '👽', '🥸', '🍌', '🥑', '💩']
 
 /** What the MC says about how a round went: `votes` is every card's score, `duel` when two players rated each other. */

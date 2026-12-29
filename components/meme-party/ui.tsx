@@ -120,6 +120,7 @@ export function People({ members, big, only, onNudge, rung }: { members: MemberV
         >
           <span className={m.online ? undefined : 'grayscale'}>{m.avatar}</span>
           <span className="max-w-[9rem] truncate font-medium">{m.name}</span>
+          {m.crowns > 0 && <span aria-label={`vô địch ${m.crowns} trận`} className="font-mono text-[0.85em]">👑{m.crowns > 1 && m.crowns}</span>}
           {!m.online ? <span className="text-xs text-fg/60">mất mạng</span> : m.done ? <span aria-label="xong">✓</span>
             : onNudge && <button type="button" aria-label={`Hối ${m.name}`} disabled={!!rung} onClick={() => onNudge(m.id)} className={cx('-my-2.5 -mr-2.5 flex h-11 w-9 items-center justify-center text-base disabled:opacity-60', rung === m.id && 'mk-wiggle')}>🔔</button>}
         </li>

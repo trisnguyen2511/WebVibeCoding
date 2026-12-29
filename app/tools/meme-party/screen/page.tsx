@@ -3,12 +3,14 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { contentLabel, JoinQr, MatchSize, memeLabel } from '@/components/meme-party/lobby'
-import { Awards, DRUM_MS, fromText, headline, onlyDuels, Podium, streakText, voteText } from '@/components/meme-party/play-phases'
+import { Awards, fromText, headline, onlyDuels, Podium, streakText, voteText } from '@/components/meme-party/play-phases'
 import { Btn, CardBack, Confetti, Countdown, COUNTDOWN_MS, cx, FlyingReactions, MemeCard, People, RushBar, Scores, SituationBox, TwistCard, useBox, useElapsed, usePreload } from '@/components/meme-party/ui'
+import { DareReel, Tally } from '@/components/meme-party/final-extras'
 import { useRoom } from '@/components/meme-party/use-room'
 import { useSounds } from '@/components/meme-party/use-sounds'
 import { mcLine, verdict } from '@/lib/meme-party/mc'
 import { hush, sounds, unlockSound } from '@/lib/meme-party/sound'
+import { ballots, tallyMs } from '@/lib/meme-party/score'
 import { cupsFor, TWISTS } from '@/lib/meme-party/twists'
 import { MAX_PLAYERS, type EntryView, type RoomView } from '@/lib/meme-party/types'
 import { useWakeLock } from '@/lib/use-wake-lock'
@@ -71,9 +73,10 @@ function Lobby({ view }: { view: RoomView }) {
 }
 
 function Result({ view, start }: { view: RoomView; start: number }) {
-  const elapsed = useElapsed(start, DRUM_MS)
   const r = view.round!
-  if (elapsed < DRUM_MS) return <div className="flex h-full flex-col items-center justify-center gap-6"><p className="mk-wiggle text-[24vh] leading-none">🥁</p><Title>Đang kiểm phiếu...</Title></div>
+  const total = tallyMs(ballots(r.entries).length)
+  const elapsed = useElapsed(start, total)
+  if (elapsed < total) return <Tally view={view} elapsed={elapsed} big />
   const winners = r.entries.filter((e) => e.winner)
   return (
     <div className="flex min-h-full flex-col gap-[2vh] md:h-full">
@@ -100,10 +103,20 @@ const PAGE_MS = 9000
 /** Titles and album take turns, so both stay readable from the couch. */
 function FinalPages({ view }: { view: RoomView }) {
   const [page, setPage] = useState(0)
+  const spins = view.dare?.n ?? 0
+  const [dare, setDare] = useState(false)
   useEffect(() => {
     const t = setInterval(() => setPage((n) => n + 1), PAGE_MS)
     return () => clearInterval(t)
   }, [])
+  // A new dare takes the stage for a while.
+  useEffect(() => {
+    if (!spins) return
+    setDare(true)
+    const t = setTimeout(() => setDare(false), 20_000)
+    return () => clearTimeout(t)
+  }, [spins])
+  if (dare && view.dare) return <DareReel key={spins} dare={view.dare} big />
   const best = view.history.flatMap((h) => h.entries.slice(0, 1)).filter((e) => e.winner)
   if (!best.length || page % 2 === 0) return <div key="titles" className="mk-drop"><p className="mb-[1.5vh] font-display text-[clamp(1.1rem,3vh,2rem)] font-bold text-fg">Danh hiệu</p><Awards view={view} big /></div>
   const cols = Math.min(best.length, best.length > 10 ? 5 : best.length > 4 ? Math.ceil(best.length / 2) : 3)

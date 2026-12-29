@@ -1,32 +1,8 @@
 // What each screen may see. Everything else is left out here, on the server, not hidden in the page.
-import { activeMembers, canReroll, editsLeft, finished, fullSettings, isOnline } from './engine'
+import { activeMembers, canDare, canReroll, editsLeft, finished, fullSettings, isOnline } from './engine'
 import { totalRounds } from './situations'
-import { cupsFor } from './twists'
-import type { Award, EntryView, PlayedRound, PlayedView, RoomState, RoomView, ScoreRow } from './types'
-
-export function scoreboard(s: RoomState): ScoreRow[] {
-  const rows = new Map<string, ScoreRow>()
-  const add = (id: string) => {
-    const m = s.members[id]
-    if (m && !rows.has(id)) rows.set(id, { id, name: m.name, avatar: m.avatar, wins: 0, votes: 0, rank: 0 })
-    return rows.get(id)
-  }
-  for (const m of activeMembers(s)) add(m.id)
-  for (const h of s.history) {
-    for (const e of h.entries) {
-      const row = add(e.playerId)
-      if (!row) continue
-      row.votes += e.votes
-      if (h.winners.includes(e.playerId)) row.wins += cupsFor(h.twist)
-    }
-  }
-  const list = Array.from(rows.values()).sort((a, b) => b.wins - a.wins || b.votes - a.votes || s.members[a.id].joinOrder - s.members[b.id].joinOrder)
-  list.forEach((row, i) => {
-    const above = list[i - 1]
-    row.rank = above && above.wins === row.wins && above.votes === row.votes ? above.rank : i + 1
-  })
-  return list
-}
+import { scoreboard } from './score'
+import type { Award, EntryView, PlayedRound, PlayedView, RoomState, RoomView } from './types'
 
 function playedView(s: RoomState, h: PlayedRound): PlayedView {
   return {
@@ -154,7 +130,7 @@ export function viewFor(s: RoomState, meId: string | null, now: number): RoomVie
     settings: fullSettings(s.settings),
     customCount: s.custom.filter((c) => !s.usedLines.includes(c.id)).length,
     members: members.map((m) => ({
-      id: m.id, name: m.name, avatar: m.avatar, online: isOnline(m, now), owner: m.id === s.ownerId,
+      id: m.id, name: m.name, avatar: m.avatar, online: isOnline(m, now), owner: m.id === s.ownerId, crowns: s.crowns?.[m.id] ?? 0,
       playing: !!r?.players.includes(m.id), done: finished(s, m.id),
     })),
     me: me && !me.left ? {
@@ -189,6 +165,8 @@ export function viewFor(s: RoomState, meId: string | null, now: number): RoomVie
         : [],
     } : null,
     scores: scoreboard(s),
+    canDare: canDare(s),
+    dare: s.phase === 'FINAL' && s.dare ? { name: s.members[s.dare.id]?.name ?? '?', avatar: s.members[s.dare.id]?.avatar ?? '👻', text: s.dare.text, n: s.dare.n } : null,
     streak: s.phase === 'RESULT' ? streakOf(s) : null,
     history: s.phase === 'FINAL' ? s.history.map((h) => playedView(s, h)) : [],
     awards: s.phase === 'FINAL' ? awardsFor(s) : [],

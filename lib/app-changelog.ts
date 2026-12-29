@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.65.0',
+    date: '2026-12-29',
+    title: 'Meme Khó Đỡ: kiểm phiếu và hình phạt',
+    changes: [
+      n('Kiểm phiếu từng lá một, ai vote cho ai lộ hết. Bấm vào màn hình để xem kết quả luôn'),
+      n('Cuối trận chủ phòng quay hình phạt vui cho người đội sổ'),
+      n('Phòng nhớ ai vô địch mấy trận, có vương miện cạnh tên'),
+    ],
+  },
+  {
     version: '1.64.0',
     date: '2026-12-29',
     title: 'Meme Khó Đỡ: ảnh tổng kết và chuyện Tết',

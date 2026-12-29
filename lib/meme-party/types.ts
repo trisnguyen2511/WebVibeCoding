@@ -116,6 +116,10 @@ export interface RoomState {
   swapped: Record<string, boolean>
   /** Who was last told to hurry up in this phase, and by whom. */
   nudges?: Record<string, { by: string; at: number }>
+  /** Matches won in this room, kept across rematches. */
+  crowns?: Record<string, number>
+  /** What the last one on the table has to do. `n` counts the spins. */
+  dare?: { id: string; text: string; n: number } | null
 }
 
 export type Command =
@@ -131,6 +135,8 @@ export type Command =
   /** Owner: go on without waiting for the rest. */
   | { type: 'NEXT'; round: number; phase: Phase }
   | { type: 'END' }
+  /** Owner, at the end: spin for a dare. */
+  | { type: 'DARE' }
   | { type: 'AGAIN' }
   /** Owner: this situation falls flat, give us another. */
   | { type: 'REROLL'; round: number }
@@ -151,6 +157,8 @@ export interface MemberView {
   avatar: string
   online: boolean
   owner: boolean
+  /** Matches won in this room. */
+  crowns: number
   /** In the round being played (late joiners wait for the next deal). */
   playing: boolean
   /** Has finished what this phase asks for. */
@@ -249,6 +257,9 @@ export interface RoomView {
   me: MyView | null
   round: RoundView | null
   scores: ScoreRow[]
+  /** Whether there is a last place to spin a dare for, and the dare. */
+  canDare: boolean
+  dare: { name: string; avatar: string; text: string; n: number } | null
   /** The latest winner has won this many rounds in a row. */
   streak: { name: string; n: number } | null
   history: PlayedView[]

@@ -1,12 +1,15 @@
 // The rules, with no I/O: (state, command) → next state. Clock and randomness come in through `ctx`.
 import { cardById, deckOf, largestHand, MEME_IDS } from './cards'
-import { AVATARS } from './mc'
+import { AVATARS, DARES } from './mc'
+import { activeMembers, scoreboard } from './score'
 import { PACKS, PACK_IDS, STORIES, storyById, storyChapters, totalRounds } from './situations'
 import { twistFor } from './twists'
 import {
   MAX_CAPTION, MAX_CUSTOM_EACH, MAX_CUSTOM_LENGTH, MAX_EDITS, MAX_HAND, MAX_NAME, MAX_PLAYERS, MAX_ROUNDS, MAX_STARS, MIN_HAND, MIN_PLAYERS, MIN_ROUNDS,
   type Command, type GameError, type Member, type Phase, type PlayedRound, type RoomState, type Round, type Settings, type Situation,
 } from './types'
+
+export { activeMembers }
 
 export interface Ctx {
   now: number
@@ -30,8 +33,6 @@ const clone = (s: RoomState): RoomState => ({ ...(JSON.parse(JSON.stringify(s)) 
 export const cleanText = (raw: string, max: number) => raw.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim()
 const sameName = (a: string, b: string) => a.normalize('NFC').toLocaleLowerCase('vi') === b.normalize('NFC').toLocaleLowerCase('vi')
 
-export const activeMembers = (s: RoomState): Member[] =>
-  Object.values(s.members).filter((m) => !m.left).sort((a, b) => a.joinOrder - b.joinOrder)
 export const isOnline = (m: Member, now: number) => !m.left && now - m.lastSeen < OFFLINE_MS
 
 export const defaultSettings = (): Settings => ({ rounds: 5, handSize: 6, memes: [...MEME_IDS], mode: 'packs', packs: [...PACK_IDS], storyId: STORIES[0].id, twists: true })
@@ -248,7 +249,7 @@ function advance(s: RoomState, ctx: Ctx, force: boolean): GameError | null {
   if (!r) return null
   if (s.phase === 'RESULT') {
     if (!force) return null
-    if (r.index + 1 >= totalRounds(s.settings)) go(s, 'FINAL', ctx)
+    if (r.index + 1 >= totalRounds(s.settings)) crown(s, ctx)
     else startRound(s, r.index + 1, ctx)
     return null
   }
@@ -283,10 +284,27 @@ function dropMember(s: RoomState, id: string, ctx: Ctx) {
   if (s.phase !== 'RESULT') advance(s, ctx, false)
 }
 
+/** The match is over: whoever is on top gets a crown that stays with the room. */
+function crown(s: RoomState, ctx: Ctx) {
+  s.crowns = { ...s.crowns }
+  for (const row of scoreboard(s)) if (row.rank === 1 && row.wins > 0) s.crowns[row.id] = (s.crowns[row.id] ?? 0) + 1
+  s.dare = null
+  go(s, 'FINAL', ctx)
+}
+
 function finish(s: RoomState, ctx: Ctx) {
   s.round = null
-  go(s, s.history.length ? 'FINAL' : 'LOBBY', ctx)
+  if (s.history.length) crown(s, ctx)
+  else go(s, 'LOBBY', ctx)
 }
+
+/** People at the bottom of the table. Nobody, when everyone is level. */
+const lastOnes = (s: RoomState) => {
+  const rows = scoreboard(s).filter((r) => !s.members[r.id].left)
+  const worst = Math.max(0, ...rows.map((r) => r.rank))
+  return worst > 1 ? rows.filter((r) => r.rank === worst).map((r) => r.id) : []
+}
+export const canDare = (s: RoomState) => s.phase === 'FINAL' && lastOnes(s).length > 0
 
 const clampInt = (n: unknown, min: number, max: number, old: number) => (typeof n === 'number' && Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : old)
 
@@ -417,6 +435,15 @@ export function applyCommand(prev: RoomState, memberId: string, cmd: Command, ct
       if (s.phase === 'LOBBY' || s.phase === 'FINAL') return late()
       finish(s, ctx)
       return saved()
+
+    case 'DARE': {
+      if (!owner) return onlyOwner()
+      if (!canDare(s)) return late()
+      // Spinning again keeps the person and changes only the dare.
+      const id = s.dare && !s.members[s.dare.id]?.left ? s.dare.id : pickOne(lastOnes(s), ctx.rng)
+      s.dare = { id, text: pickOne(DARES.filter((d) => d !== s.dare?.text), ctx.rng), n: (s.dare?.n ?? 0) + 1 }
+      return saved()
+    }
 
     case 'AGAIN':
       if (!owner) return onlyOwner()

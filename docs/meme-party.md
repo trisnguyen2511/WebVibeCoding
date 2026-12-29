@@ -10,7 +10,8 @@ Board game meme cho 2–8 người, mỗi người một điện thoại. Có th
 4. **Giơ bài**: người cuối khoá xong thì đếm 3-2-1, điện thoại hiện lá bài kín màn hình để giơ lên.
    Có vài ván đổi luật (tắt được trong cài đặt, `lib/meme-party/twists.ts`): từ ván 3, cứ cách một ván thì gặp một trong ba kiểu là chuyền bài cho người kế bên, chớp nhoáng (20 giây, hết giờ máy tự khoá lá ở giữa) hoặc trật lất (lá càng không liên quan càng tốt). Ván cuối là chung kết. Trận dưới 3 ván thì không có.
 5. **Vote**: tất cả bấm "Cười xong rồi" thì mở vote, không vote cho mình được. Nhiều phiếu nhất được một cúp (chung kết hai cúp), bằng phiếu thì cùng thắng.
-6. **Tổng kết**: xếp theo số cúp rồi tới số phiếu, kèm danh hiệu vui và album cả trận.
+   Kết quả không hiện liền mà kiểm từng phiếu (`score.ts`: `ballots`, `tallyMs`), phiếu quyết định nằm cuối. Bấm vào màn hình để bỏ qua.
+6. **Tổng kết**: xếp theo số cúp rồi tới số phiếu, kèm danh hiệu vui và album cả trận. Chủ phòng quay được hình phạt vui cho người đội sổ (`DARE`, danh sách ở `mc.ts`). Số trận vô địch trong phòng được giữ qua các trận sau.
 
 Ai xong trước thì hối được người chưa xong (lệnh `NUDGE`, mỗi người tối đa một lần trong 4 giây). Tiếng động nằm ở `use-sounds.ts`, TV và điện thoại dùng chung. Danh hiệu cuối trận ở `awardsFor`, người chơi nào cũng có ít nhất một cái.
 

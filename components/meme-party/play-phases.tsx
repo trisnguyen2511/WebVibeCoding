@@ -9,7 +9,9 @@ import { roundPicture } from '@/lib/meme-party/picture'
 import { cupsFor, RUSH_MS, TWISTS } from '@/lib/meme-party/twists'
 import { MAX_STARS, type Command, type EntryView, type MemberView, type PlayedView, type RoomView } from '@/lib/meme-party/types'
 import { saveFile } from '@/lib/save-file'
+import { ballots, tallyMs } from '@/lib/meme-party/score'
 import { Fan } from './fan'
+import { DareBox, Tally } from './final-extras'
 import { WriteSheet } from './write'
 import { ActionBar, Btn, CardBack, CardViewer, Confetti, Countdown, COUNTDOWN_MS, cx, MemeCard, People, RushBar, Scores, SituationBox, TwistCard, useBox, useElapsed, usePreload } from './ui'
 import { REACTIONS } from './use-room'
@@ -302,8 +304,6 @@ export function Voting(p: PhaseProps) {
   )
 }
 
-export const DRUM_MS = 2400
-
 export const headline = (entries: EntryView[]) => {
   const winners = entries.filter((e) => e.winner)
   if (!winners.length) return 'Không ai được phiếu nào. Tệ thiệt.'
@@ -338,16 +338,17 @@ function SavePicture({ round }: { round: PlayedView }) {
 }
 
 export function ResultPhase({ view, phaseStart, busy, send, react }: PhaseProps) {
-  const elapsed = useElapsed(phaseStart, DRUM_MS)
+  const total = tallyMs(ballots(view.round!.entries).length)
+  const elapsed = useElapsed(phaseStart, total)
   const r = view.round!
   const me = view.me!
   const [settled, setSettled] = useState(false)
-  useEffect(() => { if (elapsed >= DRUM_MS) setSettled(true) }, [elapsed])
+  useEffect(() => { if (elapsed >= total) setSettled(true) }, [elapsed, total])
   const winners = r.entries.filter((e) => e.winner)
   const rest = r.entries.filter((e) => !e.winner)
   const iWon = winners.some((w) => w.playerId === me.id)
   if (!settled) {
-    return <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 text-center"><p className="mk-wiggle text-7xl">🥁</p><p className="font-display text-2xl font-bold text-fg">Đang kiểm phiếu...</p></div>
+    return <button type="button" aria-label="Xem kết quả luôn" onClick={() => setSettled(true)} className="mx-auto block w-full max-w-xl"><Tally view={view} elapsed={elapsed} /><span className="mt-6 block text-center text-sm text-fg/60">Bấm để xem kết quả luôn</span></button>
   }
   const last = r.index + 1 >= r.total
   const owner = view.members.find((m) => m.owner)
@@ -390,12 +391,13 @@ function Voters({ e, duel, small }: { e: EntryView; duel: boolean; small?: boole
 
 export function Podium({ view, big }: { view: RoomView; big?: boolean }) {
   const champs = view.scores.filter((s) => s.rank === 1)
+  const crowns = champs.length === 1 ? view.members.find((m) => m.id === champs[0].id)?.crowns ?? 0 : 0
   // A long table of scores needs the room on the TV, and it shows the faces anyway.
   const tight = big && view.scores.length > 5
   return (
     <div className="text-center">
       <p className={tight ? 'hidden' : big ? 'text-[14vh] leading-none' : 'text-7xl'}>{champs.map((c) => c.avatar).join(' ')}</p>
-      <p className={cx('mt-2 font-medium text-fg/70', big ? 'text-[2.6vh]' : 'text-sm')}>{champs.length > 1 ? 'Đồng vô địch' : 'Vua Khó Đỡ'}</p>
+      <p className={cx('mt-2 font-medium text-fg/70', big ? 'text-[2.6vh]' : 'text-sm')}>{champs.length > 1 ? 'Đồng vô địch' : 'Vua Khó Đỡ'}{crowns > 1 && `, lần thứ ${crowns} trong phòng này`}</p>
       <h2 className={cx('font-display font-bold text-fg', tight ? 'text-[5.5vh] leading-tight' : big ? 'text-[7vh] leading-tight' : 'text-3xl')}>👑 {champs.map((c) => c.name).join(' & ')}</h2>
       {champs[0] && <p className={cx('text-fg/80', big ? 'text-[2.6vh]' : 'text-base')}>Ẵm <b className="font-mono">{champs[0].wins}</b> cúp và <b className="font-mono">{champs[0].votes}</b> {onlyDuels(view) ? 'điểm cười' : 'phiếu'}</p>}
     </div>
@@ -426,6 +428,7 @@ export function Final({ view, busy, send }: PhaseProps) {
     <div className="mx-auto max-w-xl space-y-6">
       {champion && <Confetti n={40} />}
       <Podium view={view} />
+      {(view.canDare || view.dare) && <DareBox view={view} busy={busy} spin={me.owner ? () => void send({ type: 'DARE' }) : undefined} />}
       {view.history.length > 0 && <SaveButton tone="plain" className="w-full" label="📸 Lưu ảnh tổng kết, gửi vô nhóm" make={() => matchPoster(view)} />}
       <Scores rows={view.scores} duel={onlyDuels(view)} meId={me.id} />
       <Awards view={view} meId={me.id} />

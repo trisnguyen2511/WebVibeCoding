@@ -1,5 +1,6 @@
 import { applyCommand, createRoom, joinRoom, NUDGE_MS, OFFLINE_MS, OWNER_GONE_MS, touch, voters } from '@/lib/meme-party/engine'
 import { cardById, CARDS, deckOf, MEME_IDS } from '@/lib/meme-party/cards'
+import { ballots, countedAt, tallyMs } from '@/lib/meme-party/score'
 import { viewFor } from '@/lib/meme-party/view'
 import type { Command, RoomState } from '@/lib/meme-party/types'
 
@@ -825,5 +826,73 @@ describe('another situation', () => {
     t.do(0, { type: 'START' })
     t.ready()
     expect(t.view(0).me!.canReroll).toBe(false)
+  })
+})
+
+describe('after the last round', () => {
+  /** One round, everyone votes for p1 except p1, who votes for p0. */
+  const match = (t: Table) => {
+    t.do(0, { type: 'START' })
+    t.toVote()
+    t.all((i) => ({ type: 'VOTE', round: 0, target: i === 1 ? 'p0' : 'p1' }))
+    t.do(0, { type: 'NEXT', round: 0, phase: 'RESULT' })
+  }
+
+  it('counts matches won in this room, across rematches', () => {
+    const t = new Table(4)
+    t.do(0, { type: 'SETTINGS', settings: { rounds: 1 } })
+    for (let n = 1; n <= 3; n++) {
+      match(t)
+      expect(t.view(0).members.map((m) => m.crowns)).toEqual([0, n, 0, 0])
+      t.do(0, { type: 'AGAIN' })
+    }
+  })
+
+  it('lets the owner spin a dare for someone at the bottom, and spin again for the same person', () => {
+    const t = new Table(4)
+    t.do(0, { type: 'SETTINGS', settings: { rounds: 1 } })
+    match(t)
+    expect(t.view(2).canDare).toBe(true)
+    expect(t.view(2).dare).toBeNull()
+    expect(t.try(2, { type: 'DARE' })).toMatchObject({ ok: false, error: { code: 'not_owner' } })
+    t.do(0, { type: 'DARE' })
+    const first = t.view(null).dare!
+    expect(['Người 2', 'Người 3']).toContain(first.name)
+    t.do(0, { type: 'DARE' })
+    expect(t.view(null).dare).toMatchObject({ name: first.name, n: 2 })
+    expect(t.view(null).dare!.text).not.toBe(first.text)
+    t.do(0, { type: 'AGAIN' })
+    match(t)
+    expect(t.view(0).dare).toBeNull()
+  })
+
+  it('has no last place when everyone is level', () => {
+    const t = new Table(2)
+    t.do(0, { type: 'SETTINGS', settings: { rounds: 1 } })
+    t.do(0, { type: 'START' })
+    t.toVote()
+    t.all((i) => ({ type: 'VOTE', round: 0, target: `p${1 - i}`, weight: 3 }))
+    t.do(0, { type: 'NEXT', round: 0, phase: 'RESULT' })
+    expect(t.view(0).canDare).toBe(false)
+    const before = t.s
+    t.do(0, { type: 'DARE' })
+    expect(t.s).toBe(before)
+  })
+})
+
+describe('counting the votes out loud', () => {
+  it('drops every ballot once, with the winner last', () => {
+    const t = new Table(6)
+    t.do(0, { type: 'START' })
+    t.toVote()
+    const targets = [1, 0, 1, 0, 1, 0]
+    t.all((i) => ({ type: 'VOTE', round: 0, target: i === 3 ? 'p1' : `p${targets[i]}` }))
+    const list = ballots(t.view(null).round!.entries)
+    expect(list).toHaveLength(6)
+    expect(list[5].to).toBe('p1')
+    expect(new Set(list.map((b) => b.from)).size).toBe(6)
+    expect(countedAt(0, 6)).toBe(0)
+    expect(countedAt(tallyMs(6), 6)).toBe(6)
+    for (const n of [1, 2, 8, 10]) expect(tallyMs(n)).toBeLessThan(7000)
   })
 })

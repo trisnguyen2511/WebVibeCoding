@@ -37,7 +37,9 @@ export const sounds = {
   locked: () => note(660, 0, 0.09, 'triangle', 0.16, 880),
   deal() { for (let i = 0; i < 6; i++) note(900 - i * 40, i * 0.08, 0.05, 'triangle', 0.1) },
   question() { note(392, 0, 0.18, 'triangle', 0.18); note(330, 0.2, 0.18, 'triangle', 0.18); note(262, 0.4, 0.5, 'triangle', 0.2) },
-  drumroll() { for (let i = 0; i < 44; i++) note(85 + (i % 2) * 14, i * 0.052, 0.05, 'square', 0.03 + i * 0.0016) },
+  drumroll(ms: number) { const n = Math.round(ms / 52); for (let i = 0; i < n; i++) note(85 + (i % 2) * 14, i * 0.052, 0.05, 'square', 0.02 + (i / n) * 0.06) },
+  /** A ballot lands. Higher each time. */
+  ballot: (i: number) => note(420 + i * 45, 0, 0.1, 'triangle', 0.2, 520 + i * 45),
   /** Something is different this round. */
   twist() { [440, 554, 440, 659, 880].forEach((f, i) => note(f, i * 0.09, 0.12, 'square', 0.07)) },
   tick: () => note(1100, 0, 0.05, 'square', 0.07),

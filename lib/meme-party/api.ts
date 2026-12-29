@@ -41,7 +41,7 @@ export function parseCommand(raw: unknown): Command | null {
   const c = raw as Record<string, unknown>
   const round = typeof c.round === 'number' ? c.round : -1
   switch (c.type) {
-    case 'START': case 'END': case 'AGAIN': case 'LEAVE':
+    case 'START': case 'END': case 'AGAIN': case 'DARE': case 'LEAVE':
       return { type: c.type }
     case 'SETTINGS':
       return c.settings && typeof c.settings === 'object' ? { type: c.type, settings: c.settings as Partial<Settings> } : null
