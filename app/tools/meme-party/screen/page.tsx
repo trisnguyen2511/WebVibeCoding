@@ -41,6 +41,9 @@ function BigCard({ card, plain, text, caption }: { card: string; plain: boolean;
 /** In one row the width decides how tall cards get. More height would only push the names away from them. */
 const rowHeight = (n: number) => (n === 5 ? 'md:my-auto md:max-h-[27vw]' : n === 4 ? 'md:my-auto md:max-h-[33vw]' : '')
 
+/** Whose line it is, when it is not the owner's. */
+const Words = ({ e }: { e: EntryView }) => (e.words ? <p className="truncate text-center text-[clamp(0.85rem,2vh,1.4rem)] text-fg/70">chữ của {e.words}</p> : null)
+
 function CardGrid({ entries }: { entries: EntryView[] }) {
   return (
     <div className={cx(rowHeight(entries.length), 'grid min-h-0 flex-1 grid-cols-2 gap-3 md:gap-[1.2vw]', columns(entries.length), rowsFor(entries.length))}>
@@ -48,6 +51,7 @@ function CardGrid({ entries }: { entries: EntryView[] }) {
         <div key={e.playerId} className="mk-drop flex min-h-[13rem] min-w-0 flex-col md:min-h-0" style={{ animationDelay: `${i * 140}ms` }}>
           <div className="min-h-0 flex-1"><BigCard card={e.card} plain={e.plain} text={e.text} caption={entries.length > 4 ? '[&_figcaption]:text-[clamp(0.9rem,2.3vh,1.7rem)]' : '[&_figcaption]:text-[clamp(1rem,2.8vh,2.2rem)]'} /></div>
           <p className="mt-2 truncate text-center font-display text-[clamp(1rem,2.6vh,1.9rem)] font-semibold text-fg">{e.avatar} {e.name}</p>
+          <Words e={e} />
         </div>
       ))}
     </div>
@@ -115,6 +119,7 @@ function Result({ view, start }: { view: RoomView; start: number }) {
             <div key={w.playerId} className="mk-drop flex min-h-0 min-w-0 flex-col">
               <div className="min-h-0 flex-1"><BigCard card={w.card} plain={w.plain} text={w.text} caption="[&_figcaption]:text-[clamp(1.1rem,3.4vh,2.6rem)]" /></div>
               <p className="mt-2 truncate text-center font-display text-[clamp(1.1rem,3vh,2.2rem)] font-bold text-fg">{w.avatar} {w.name} <span className="font-mono text-fg/80">· {voteText(w, r.duel)}</span></p>
+              <Words e={w} />
               {!r.duel && w.voters.length > 0 && <p className="text-center text-[clamp(0.9rem,2vh,1.4rem)] text-fg/70">{fromText(w.voters)}</p>}
             </div>
           ))}
@@ -228,6 +233,7 @@ function Stage({ view, start }: { view: RoomView; start: number }) {
           <div key={spot.playerId} className="mk-drop flex min-h-[24rem] flex-1 flex-col md:min-h-0">
             <div className="min-h-0 flex-1"><BigCard card={spot.card} plain={spot.plain} text={spot.text} caption="[&_figcaption]:text-[clamp(1.1rem,3.6vh,2.8rem)]" /></div>
             <p className="mt-2 truncate text-center font-display text-[clamp(1.1rem,3.2vh,2.4rem)] font-bold text-fg">{spot.avatar} {spot.name}</p>
+            <Words e={spot} />
           </div>
         ) : <CardGrid entries={r.entries} />}
         <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2">

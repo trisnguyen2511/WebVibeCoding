@@ -24,7 +24,7 @@ export function Paper({ view, wide }: { view: RoomView; wide?: boolean }) {
   if (!made) return null
   // eslint-disable-next-line @next/next/no-img-element
   const page = <img src={made.url} alt={readOut(frontPage(view))} className={cx('mx-auto shadow-2xl', wide ? 'mk-paper max-h-[94vh] max-w-[94vw]' : 'w-full rounded-lg')} />
-  if (wide) return <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-background/95">{page}</div>
+  if (wide) return <button type="button" aria-label="Đóng báo" onClick={() => setMade(null)} className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden bg-background/95">{page}</button>
   return (
     <section className="space-y-3">
       <h3 className="font-display text-lg font-bold text-fg">Báo sáng mai</h3>

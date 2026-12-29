@@ -1,5 +1,5 @@
 // What each screen may see. Everything else is left out here, on the server, not hidden in the page.
-import { activeMembers, askerOf, canBet, canDare, canReroll, editsLeft, finished, fullSettings, isMasked, isOnline, maskId } from './engine'
+import { activeMembers, askerOf, canBet, canDare, canReroll, editsLeft, finished, fullSettings, isMasked, isOnline, maskId, wroteOwn } from './engine'
 import { totalRounds } from './situations'
 import { ledger, scoreboard } from './score'
 import type { Award, EntryView, PlayedRound, PlayedView, Round, RoomState, RoomView } from './types'
@@ -7,7 +7,7 @@ import type { Award, EntryView, PlayedRound, PlayedView, Round, RoomState, RoomV
 /** Cards on the table while people laugh and vote. Bets stay secret, and in a masked round so do the owners. */
 function tableView(s: RoomState, r: Round): EntryView[] {
   const list = r.players.filter((id) => r.locks[id]).map((id): EntryView => ({
-    playerId: id, name: s.members[id].name, avatar: s.members[id].avatar, card: r.locks[id].card, plain: !!r.locks[id].plain, text: r.locks[id].text ?? null, votes: 0, voters: [], winner: false, bet: false, cups: 0,
+    playerId: id, name: s.members[id].name, avatar: s.members[id].avatar, card: r.locks[id].card, plain: !!r.locks[id].plain, text: r.locks[id].text ?? null, words: r.locks[id].words ? s.members[r.locks[id].words ?? '']?.name ?? null : null, votes: 0, voters: [], winner: false, bet: false, cups: 0,
   }))
   if (!isMasked(s)) return list
   // Sorted by card, because the order of the seats would tell.
@@ -29,6 +29,7 @@ function playedView(s: RoomState, h: PlayedRound): PlayedView {
         card: e.card,
         plain: !!e.plain,
         text: e.text ?? null,
+        words: e.words ? s.members[e.words]?.name ?? null : null,
         votes: e.votes,
         voters: Object.entries(h.votes).filter(([, v]) => v.target === e.playerId).map(([id]) => s.members[id]?.name ?? '?'),
         winner: h.winners.includes(e.playerId),
@@ -104,7 +105,7 @@ export function awardsFor(s: RoomState): Award[] {
   for (const { id } of scoreboard(s)) {
     if (has(id) || !byPlayer.has(id)) continue
     const mine = all.filter((e) => e.playerId === id)
-    const wrote = mine.filter((e) => e.text).length
+    const wrote = mine.filter(wroteOwn).length
     const eye = s.history.filter((h) => !h.duel && h.votes[id] && h.winners.includes(h.votes[id].target)).length
     const [idol, times] = Array.from(byPlayer.keys()).map((to): [string, number] => [to, given.get(`${id}>${to}`) ?? 0]).sort((a, b) => b[1] - a[1])[0] ?? ['', 0]
     const bet = s.history.find((h) => h.entries.some((e) => e.playerId === id && e.bet))

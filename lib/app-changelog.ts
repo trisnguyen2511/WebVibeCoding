@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.73.0',
+    date: '2026-12-29',
+    title: 'Meme Khó Đỡ: ván Râu ông nọ',
+    changes: [
+      n('Ván bất ngờ mới 🧔 Râu ông nọ: hình của bạn mà chữ của người khác, giơ bài lên mới biết ra cái gì'),
+      f('Người ra đề rời phòng rồi vô lại thì đề không bị ghi nhầm tên hay mất nữa'),
+      f('Bấm ra đề trễ thì được báo rõ, không im lặng nuốt mất câu'),
+      f('Báo không còn viết “cả bàn cùng vote” khi có người vote khác'),
+    ],
+  },
+  {
     version: '1.72.0',
     date: '2026-12-29',
     title: 'Meme Khó Đỡ: đứng chót thì ra đề',

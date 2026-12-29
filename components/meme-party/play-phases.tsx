@@ -153,7 +153,7 @@ export function Pick(p: PhaseProps) {
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-center gap-x-3 text-sm">
-            <p className="font-medium text-fg/80">{bet && me.canBet ? <>🎲 Thắng <b className="font-mono text-fg">+{cupsWithBet(r.twist, true, true)}</b> cúp, không thắng <b className="font-mono text-fg">−1</b> cúp</> : r.twist === 'reverse' ? 'Lá nào trật lất nhất với chuyện này?' : 'Lá nào nói thay lòng bạn lúc này?'}</p>
+            <p className="font-medium text-fg/80">{bet && me.canBet ? <>🎲 Thắng <b className="font-mono text-fg">+{cupsWithBet(r.twist, true, true)}</b> cúp, không thắng <b className="font-mono text-fg">−1</b> cúp</> : r.twist === 'reverse' ? 'Lá nào trật lất nhất với chuyện này?' : r.twist === 'mix' ? 'Nhìn hình mà chọn, chữ sẽ bị tráo!' : 'Lá nào nói thay lòng bạn lúc này?'}</p>
             {me.canReroll && !bet && <button type="button" disabled={busy} onClick={() => void send({ type: 'REROLL', round: r.index, n: r.rerolls })} className="-my-3 min-h-11 font-medium text-accent-soft">🎲 Đổi câu</button>}
           </div>
           {h.hand}
@@ -188,13 +188,14 @@ export function Show(p: PhaseProps) {
   useEffect(() => { if (!counting) navigator.vibrate?.([80, 60, 160]) }, [counting])
 
   const masked = r.twist === 'mask'
+  const words = r.entries.find((e) => e.playerId === me.id)?.words
   if (masked && counting) return <Portal><div className="fixed inset-0 z-50"><Countdown elapsed={elapsed} masked /></div></Portal>
   if (!me.locked || table || masked) {
     return (
       <div className="mx-auto max-w-xl space-y-4">
         {r.situation && <SituationBox situation={r.situation} index={r.index} total={r.total} twist={r.twist} compact />}
         {masked && <p className="text-center text-sm font-medium text-fg/80">🎭 Lá nào của ai đây? Không ai được khai nha</p>}
-        <div className="grid grid-cols-2 gap-3">{r.entries.map((e) => <div key={e.playerId} className="mk-drop"><MemeCard card={e.card} plain={e.plain} text={e.text} /><p className="mt-1.5 truncate text-center text-sm font-medium text-fg">{e.avatar} {e.name}</p></div>)}</div>
+        <div className="grid grid-cols-2 gap-3">{r.entries.map((e) => <div key={e.playerId} className="mk-drop"><MemeCard card={e.card} plain={e.plain} text={e.text} /><p className="mt-1.5 truncate text-center text-sm font-medium text-fg">{e.avatar} {e.name}</p><Words e={e} /></div>)}</div>
         <ActionBar>
           <ReactBar react={react} />
           {me.done ? <Waiting view={view} send={send} /> : <Btn tone="primary" disabled={busy} className="w-full text-lg" onClick={() => void send({ type: 'DONE', round: r.index, phase: 'SHOW' })}>Cười xong rồi, vote thôi!</Btn>}
@@ -214,6 +215,7 @@ export function Show(p: PhaseProps) {
               <TurnedCard card={me.locked} plain={me.plain} text={me.text} turned={turned} />
             </div>
             <div className="shrink-0 space-y-2 bg-[#08080E] px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2.5 text-white">
+              {words && <p className="truncate text-center text-sm font-medium">🧔 Câu này là chữ của {words}</p>}
               <div className="flex items-center justify-between gap-1">
                 <button type="button" onClick={() => setTurned((t) => !t)} className={cx('min-h-11 whitespace-nowrap rounded-xl px-2 text-sm font-medium', wide && !turned ? 'bg-accent' : 'text-white/80')}>⟳ Xoay</button>
                 <div className="flex">{REACTIONS.map((e) => <button key={e} type="button" aria-label={`Thả ${e}`} onClick={() => react(e)} className="h-11 w-9 text-2xl transition active:scale-125 min-[380px]:w-10">{e}</button>)}</div>
@@ -384,10 +386,16 @@ export function ResultPhase({ view, phaseStart, busy, send, react }: PhaseProps)
 /** With a full table the list of names would be longer than the card. */
 export const fromText = (voters: string[]) => `từ ${voters.length > 4 ? `${voters.slice(0, 2).join(', ')} và ${voters.length - 2} người nữa` : voters.join(', ')}`
 
+/** Whose line it is, when it is not the owner's. */
+function Words({ e }: { e: EntryView }) {
+  return e.words ? <p className="truncate text-center text-xs text-fg/70">chữ của {e.words}</p> : null
+}
+
 function Voters({ e, duel, small }: { e: EntryView; duel: boolean; small?: boolean }) {
   return (
     <div className="mt-2 text-center">
       <p className={cx('truncate font-semibold text-fg', small ? 'text-xs' : 'text-base')}>{e.avatar} {e.name}</p>
+      <Words e={e} />
       <p className={cx('text-fg/80', small ? 'text-xs' : 'text-sm')}><b className="font-mono">{voteText(e, duel)}</b></p>
       {!duel && e.voters.length > 0 && <p className="text-xs leading-snug text-fg/70">{fromText(e.voters)}</p>}
     </div>

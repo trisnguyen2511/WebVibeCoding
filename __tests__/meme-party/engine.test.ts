@@ -1148,18 +1148,47 @@ describe('the last one asks', () => {
     t.do(0, { type: 'START' })
     playRound(t)
     expect(t.view(null).asker).toMatchObject({ id: 'p2', name: 'Người 2', ready: false })
-    t.do(1, { type: 'ADD_LINE', text: 'Tui cũng muốn ra đề' })
+    expect(t.try(1, { type: 'ADD_LINE', text: 'Tui cũng muốn ra đề' })).toMatchObject({ ok: false })
     expect(t.view(null).asker).toMatchObject({ ready: false })
     expect(t.view(null).customCount).toBe(1)
     t.do(2, { type: 'ADD_LINE', text: 'Người 0 thắng nhờ hối lộ' })
     expect(t.view(null).asker).toMatchObject({ ready: true })
     expect(JSON.stringify(t.view(0))).not.toContain('hối lộ')
-    t.do(2, { type: 'ADD_LINE', text: 'Thêm câu nữa cho đã' })
+    // The same line sent again by a phone that missed the answer is fine, another one is not.
+    t.do(2, { type: 'ADD_LINE', text: 'Người 0 thắng nhờ hối lộ' })
+    expect(t.try(2, { type: 'ADD_LINE', text: 'Thêm câu nữa cho đã' })).toMatchObject({ ok: false })
     expect(t.view(null).customCount).toBe(2)
     t.do(0, { type: 'NEXT', round: 0, phase: 'RESULT' })
     t.ready()
     expect(t.view(0).round!.situation).toMatchObject({ text: 'Người 0 thắng nhờ hối lộ', label: '🥄 Người 2 ra đề' })
     expect(t.view(0).asker).toBeNull()
+  })
+  it('keeps the credit and the line when people come and go', () => {
+    const t = new Table(3)
+    t.do(0, { type: 'START' })
+    playRound(t)
+    t.do(2, { type: 'LEAVE' })
+    expect(t.view(null).asker!.id).toBe('p1')
+    t.do(1, { type: 'ADD_LINE', text: 'Người 2 bỏ của chạy lấy người' })
+    t.join(9, 'Người 2')
+    expect(t.view(null).asker).toMatchObject({ id: 'p1', ready: true })
+    t.do(0, { type: 'NEXT', round: 0, phase: 'RESULT' })
+    // Down to one player at the table: dealt again, with the same situation.
+    const text = t.s.round!.situation.text
+    expect(text).toBe('Người 2 bỏ của chạy lấy người')
+    t.join(5)
+    t.do(0, { type: 'LEAVE' })
+    expect(t.s.round!.situation.text).toBe(text)
+  })
+  it('does not push a line that was never played into the next match', () => {
+    const t = new Table(3)
+    t.do(0, { type: 'START' })
+    playRound(t)
+    t.do(2, { type: 'ADD_LINE', text: 'Câu này chưa kịp chơi' })
+    t.do(0, { type: 'END' })
+    t.do(0, { type: 'AGAIN' })
+    expect(t.s.custom).toHaveLength(1)
+    expect(t.s.custom[0].next).toBeUndefined()
   })
   it('asks nobody after the last round, in a story, or while everyone is level', () => {
     const t = new Table(3)
@@ -1177,5 +1206,40 @@ describe('the last one asks', () => {
     level.toVote()
     level.all((i) => ({ type: 'VOTE', round: 0, target: `p${(i + 1) % 3}` }))
     expect(level.view(0).asker).toBeNull()
+  })
+})
+
+describe('somebody else\'s line', () => {
+  const start = (n: number, seed: number) => {
+    const t = new Table(n, seed)
+    t.do(0, { type: 'START' })
+    t.s.round!.twist = 'mix'
+    t.ready()
+    return t
+  }
+  it('puts every line under another picture, none lost and none on its own', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const n = 2 + (seed % 7)
+      const t = start(n, seed)
+      const cards = Array.from({ length: n }, (_, i) => t.s.round!.hands[`p${i}`][0])
+      const lines = cards.map((c, i) => (i === 1 ? 'câu tự viết' : cardById(c)!.text))
+      t.all((i) => ({ type: 'LOCK', round: 0, card: cards[i], ...(i === 1 && { text: 'câu tự viết' }), ...(i === 0 && { plain: true }) }))
+      const shown = t.view(null).round!.entries
+      expect(shown.map((e) => e.card)).toEqual(cards)
+      expect(shown.map((e) => e.text).sort()).toEqual([...lines].sort())
+      shown.forEach((e) => {
+        expect(e.words).not.toBe(e.name)
+        expect(e.text).toBe(lines[Number(e.words!.slice(-1))])
+        expect(e.plain).toBe(false)
+      })
+    }
+  })
+  it('counts the written line for whoever wrote it, not for whoever got it', () => {
+    const t = start(3, 4)
+    t.all((i) => ({ type: 'LOCK', round: 0, card: t.s.round!.hands[`p${i}`][0], ...(i === 1 && { text: 'câu tự viết' }) }))
+    t.laugh()
+    t.all((i) => ({ type: 'VOTE', round: 0, target: `p${(i + 1) % 3}` }))
+    t.do(0, { type: 'NEXT', round: 0, phase: 'RESULT' })
+    expect([0, 1, 2].map((i) => t.view(i).me!.edits)).toEqual([2, 1, 2])
   })
 })

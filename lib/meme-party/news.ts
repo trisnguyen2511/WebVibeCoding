@@ -41,7 +41,7 @@ const quoteOf = (e?: EntryView) => (e ? e.text ?? (e.plain ? '' : cardById(e.car
 
 export function frontPage(view: RoomView): FrontPage {
   const { history } = view
-  const entries = history.flatMap((h) => h.entries.map((e) => ({ ...e, round: h.index + 1, duel: h.duel, table: h.entries.length })))
+  const entries = history.flatMap((h) => h.entries.map((e) => ({ ...e, round: h.index + 1, duel: h.duel, table: h.entries.length, whole: h.entries.every((o) => o.playerId === e.playerId || o.voters.every((v) => v === e.name)) })))
   const seed = entries.reduce((n, e) => n + e.votes * e.round, Number(view.code) + view.match)
   const pick = <T,>(list: readonly T[]) => list[seed % list.length]
   const scores = view.scores.filter((s) => hasPlayed(history, s.id))
@@ -74,13 +74,15 @@ export function frontPage(view: RoomView): FrontPage {
     if (e.winner) tell(e.playerId, `Cú tất tay để đời của ${e.name}`, `Ván ${e.round}, một lá bài, cúp nhân đôi. Cả bàn im lặng đúng ba giây.`)
     else tell(e.playerId, `${e.name} tất tay ván ${e.round}, rồi thôi`, `Nhân chứng kể lúc bấm nút ${e.name} rất tự tin. Giờ thì đang ngồi nhìn xa xăm.`)
   }
-  const last = rest.filter((s) => s.rank === rest[rest.length - 1].rank)
+  const here = rest.filter((s) => view.members.some((m) => m.id === s.id))
+  const last = here.filter((s) => s.rank === here[here.length - 1].rank)
   if (last.length === 1) {
     const words = quoteOf(entries.filter((e) => e.playerId === last[0].id).reverse().find(quoteOf))
     tell(last[0].id, `${last[0].name} đứng chót, nói vui là chính`, words ? `Phóng viên hỏi thật lòng thì sao, ${last[0].name} đáp gọn: “${words}”` : 'Phóng viên hỏi thật lòng thì sao, đương sự xin phép không trả lời.')
   }
-  for (const e of entries) if (!e.duel && e.table > 3 && e.votes === e.table - 1) tell(e.playerId, `Ván ${e.round}: cả bàn cùng vote ${e.name}`, 'Lần đầu tiên nhóm này đồng ý với nhau về một chuyện. Chuyên gia gọi đây là kỳ tích.')
-  for (const e of entries) if (e.winner && e.text) tell(e.playerId, `${e.name} tự chế chữ, ẵm luôn cúp`, `Câu “${e.text}” đang được đề nghị đưa vào sách giáo khoa.`)
+  for (const e of entries) if (!e.duel && e.votes > 2 && e.whole) tell(e.playerId, `Ván ${e.round}: cả bàn cùng vote ${e.name}`, 'Lần đầu tiên nhóm này đồng ý với nhau về một chuyện. Chuyên gia gọi đây là kỳ tích.')
+  for (const e of entries) if (e.winner && e.words) tell(e.playerId, `${e.name} thắng nhờ miệng của ${e.words}`, `Ván ${e.round} hình một nơi, chữ một nẻo. Hai bên đang cãi nhau tiền bản quyền.`)
+  for (const e of entries) if (e.winner && e.text && !e.words) tell(e.playerId, `${e.name} tự chế chữ, ẵm luôn cúp`, `Câu “${e.text}” đang được đề nghị đưa vào sách giáo khoa.`)
   for (const h of history) {
     const tied = h.entries.filter((e) => e.winner)
     if (tied.length > 1) tell('tie', `Ván ${h.index + 1} bất phân thắng bại`, `${tied.length} người bằng ${h.duel ? 'điểm' : 'phiếu'} nhau. Trọng tài xin nghỉ phép vô thời hạn.`)
@@ -90,7 +92,7 @@ export function frontPage(view: RoomView): FrontPage {
   for (const h of history) tell(`q${h.index}`, `Chuyện ván ${h.index + 1} vẫn gây tranh cãi`, `“${h.situation.text}” Cả nhóm đã trả lời bằng meme, chưa ai trả lời bằng lời.`)
 
   return {
-    issue: view.match, headline, lead, photo: best,
+    issue: Math.max(1, view.match), headline, lead, photo: best,
     credit: best ? `${best.name}, ván ${best.round}, ${best.votes} ${best.duel ? 'điểm cười' : 'phiếu'}` : '',
     stories: stories.slice(0, 4), weather: pick(WEATHER), ad: ADS[(seed + 3) % ADS.length],
   }
@@ -102,7 +104,7 @@ const PAPER = '#FAFAFA'
 /** Tall for a phone and the group chat, wide for the TV. */
 export async function frontPicture(view: RoomView, wide: boolean): Promise<File> {
   const page = frontPage(view)
-  const [img, font] = await Promise.all([page.photo ? loadImage(cardImage(page.photo.card)) : null, canvasFont()])
+  const [img, font] = await Promise.all([page.photo ? loadImage(cardImage(page.photo.card)).catch(() => null) : null, canvasFont()])
   const W = wide ? 1720 : 1080
   const pad = wide ? 56 : 52
   const inner = W - pad * 2

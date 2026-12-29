@@ -187,6 +187,8 @@ function startRound(s: RoomState, index: number, ctx: Ctx) {
   for (const id of waiting) hands[id] = dealHand(s, inHands, size, ctx.rng)
   // Dealt again halfway: the round stays what it was, but hands are not passed on a second time.
   const again = before?.index === index
+  // So does its situation, unless whoever wrote it is the one who left.
+  const keep = again && (!before.situation.id.startsWith('own:') || s.custom.some((c) => c.id === before.situation.id))
   const twist = !s.settings.twists ? undefined
     : again ? (before.twist === 'pass' || (before.twist === 'mask' && players.length < 3) ? undefined : before.twist)
     : twistFor({ index, total: totalRounds(s.settings), used: s.history.map((h) => h.twist), fresh, players: players.length, rng: ctx.rng })
@@ -194,7 +196,7 @@ function startRound(s: RoomState, index: number, ctx: Ctx) {
     const old = players.map((id) => hands[id])
     players.forEach((id, i) => { hands[id] = old[(i + players.length - 1) % players.length] })
   }
-  s.round = { index, situation: nextSituation(s, index, ctx.rng), players, hands, fresh, ...(twist && { twist }), done: {}, locks: {}, duel: false, votes: {} }
+  s.round = { index, situation: keep ? before.situation : nextSituation(s, index, ctx.rng), players, hands, fresh, ...(twist && { twist }), done: {}, locks: {}, duel: false, votes: {} }
   go(s, 'DEAL', ctx)
 }
 
@@ -222,8 +224,11 @@ export function finished(s: RoomState, id: string): boolean {
   return !!r.done[id]
 }
 
+/** Whether the line under a played card was thought up by its owner. */
+export const wroteOwn = (e: PlayedRound['entries'][number]) => (e.words ? !!e.wrote : !!e.text)
+
 /** How many cards with a line of their own this player may still play. Only cards that were shown count. */
-export const editsLeft = (s: RoomState, id: string) => Math.max(0, MAX_EDITS - s.history.filter((h) => h.entries.some((e) => e.playerId === id && e.text)).length)
+export const editsLeft = (s: RoomState, id: string) => Math.max(0, MAX_EDITS - s.history.filter((h) => h.entries.some((e) => e.playerId === id && wroteOwn(e))).length)
 
 /** All in: once per match, and only where rules may bend. */
 export const canBet = (s: RoomState, id: string) => s.settings.twists !== false && totalRounds(s.settings) > 1 && !s.history.some((h) => h.entries.some((e) => e.playerId === id && e.bet))
@@ -240,6 +245,7 @@ function toResult(s: RoomState, ctx: Ctx) {
     ...(r.locks[id].plain && { plain: true }),
     ...(r.locks[id].text && { text: r.locks[id].text }),
     ...(r.locks[id].bet && { bet: true }),
+    ...(r.locks[id].words && { words: r.locks[id].words, wrote: !!r.locks[id].wrote }),
     ms: r.locks[id].ms,
     votes: Object.values(r.votes).reduce((sum, v) => sum + (v.target === id ? v.weight : 0), 0),
   }))
@@ -250,6 +256,18 @@ function toResult(s: RoomState, ctx: Ctx) {
   }
   s.history.push(played)
   go(s, 'RESULT', ctx)
+}
+
+/** Every picture gets the line of another card on the table. */
+function mixLines(r: Round, rng: () => number) {
+  const table = onTable(r)
+  const lines = table.map((id) => r.locks[id].text ?? cardById(r.locks[id].card)?.text ?? '')
+  const shift = 1 + Math.min(table.length - 2, Math.floor(rng() * (table.length - 1)))
+  table.forEach((id, i) => {
+    const from = (i + shift) % table.length
+    const { card, ms, bet, text } = r.locks[id]
+    r.locks[id] = { card, ms, ...(bet && { bet }), ...(text && { wrote: true }), text: lines[from], words: table[from] }
+  })
 }
 
 /** Moves on from the current phase. `force` = the owner does not want to wait for the rest. */
@@ -267,6 +285,7 @@ function advance(s: RoomState, ctx: Ctx, force: boolean): GameError | null {
   if (s.phase === 'DEAL') go(s, 'PICK', ctx)
   else if (s.phase === 'PICK') {
     if (onTable(r).length < 2) return force ? { code: 'need_cards', message: 'Cần ít nhất 2 người chốt bài', status: 409 } : null
+    if (r.twist === 'mix') mixLines(r, ctx.rng)
     go(s, 'SHOW', ctx)
   } else if (s.phase === 'SHOW') {
     const table = onTable(r)
@@ -316,9 +335,11 @@ const lastOnes = (s: RoomState) => {
 /** Between two rounds the player at the bottom may write the next situation. One of them, if several are level: they take turns. */
 export function askerOf(s: RoomState): RoomView['asker'] {
   if (s.phase !== 'RESULT' || !s.round || s.round.index + 1 >= totalRounds(s.settings) || s.settings.mode !== 'packs') return null
+  // Once it is written it stays theirs, whoever is last after people come and go.
+  const written = s.custom.find((c) => c.next && !s.usedLines.includes(c.id))
   const last = lastOnes(s)
-  const m = s.members[last[s.round.index % Math.max(1, last.length)]]
-  return m ? { id: m.id, name: m.name, avatar: m.avatar, ready: s.custom.some((c) => c.next && !s.usedLines.includes(c.id)) } : null
+  const m = s.members[written?.by ?? last[s.round.index % Math.max(1, last.length)]]
+  return m ? { id: m.id, name: m.name, avatar: m.avatar, ready: !!written } : null
 }
 export const canDare = (s: RoomState) => s.phase === 'FINAL' && lastOnes(s).length > 0
 
@@ -371,7 +392,7 @@ export function applyCommand(prev: RoomState, memberId: string, cmd: Command, ct
         s.custom.push({ id: `own:${s.version}`, by: memberId, text, next: true })
         return saved()
       }
-      if (s.phase !== 'LOBBY') return late()
+      if (s.phase !== 'LOBBY') return s.custom.some((c) => c.by === memberId && c.text === text) ? late() : fail('too_late', 'Trễ rồi, ván mới bắt đầu mất tiêu', 409)
       if (s.custom.filter((c) => c.by === memberId && !s.usedLines.includes(c.id)).length >= MAX_CUSTOM_EACH) return fail('too_many', `Mỗi người viết tối đa ${MAX_CUSTOM_EACH} câu`)
       s.custom.push({ id: `own:${s.version}`, by: memberId, text })
       return saved()
@@ -476,7 +497,7 @@ export function applyCommand(prev: RoomState, memberId: string, cmd: Command, ct
       if (s.phase !== 'FINAL') return late()
       s.history = []
       s.round = null
-      s.custom = s.custom.filter((c) => !s.usedLines.includes(c.id))
+      s.custom = s.custom.filter((c) => !s.usedLines.includes(c.id)).map(({ id, by, text }) => ({ id, by, text }))
       go(s, 'LOBBY', ctx)
       return saved()
 

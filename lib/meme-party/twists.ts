@@ -6,6 +6,7 @@ export const TWISTS: Record<Twist, { icon: string; name: string; text: string }>
   rush: { icon: '⏱️', name: 'Chớp nhoáng', text: 'Chỉ có 20 giây để chọn. Hết giờ thì lá đang ở giữa tự ra bàn.' },
   reverse: { icon: '🙃', name: 'Trật lất', text: 'Ngược đời: lá càng không liên quan càng tốt.' },
   mask: { icon: '🎭', name: 'Giấu mặt', text: 'Đừng giơ máy, đừng khai. Vote xong mới biết lá nào của ai.' },
+  mix: { icon: '🧔', name: 'Râu ông nọ', text: 'Hình của bạn, chữ của người khác. Giơ bài lên mới biết ra cái gì.' },
   final: { icon: '🏆', name: 'Chung kết', text: 'Thắng ván này được 2 cúp. Lật kèo vẫn còn kịp.' },
 }
 
@@ -17,7 +18,7 @@ export const cupsFor = (twist?: Twist | null) => (twist === 'final' ? 2 : 1)
 /** All in: a win counts double, anything else costs a cup. */
 export const cupsWithBet = (twist: Twist | null | undefined, bet: boolean, won: boolean) => (won ? cupsFor(twist) * (bet ? 2 : 1) : bet ? -1 : 0)
 
-const SURPRISES: Twist[] = ['pass', 'rush', 'reverse', 'mask']
+const SURPRISES: Twist[] = ['pass', 'rush', 'reverse', 'mask', 'mix']
 
 /** Which rule bends in this round, if any. `used`: twists of the rounds before; `fresh`: hands were just dealt, so passing them on would change nothing. Hiding who played what takes three people. */
 export function twistFor(p: { index: number; total: number; used: (Twist | undefined)[]; fresh: boolean; players: number; rng: () => number }): Twist | undefined {

@@ -18,7 +18,7 @@ export const MAX_CUSTOM_EACH = 3
 export const MAX_STARS = 5
 
 /** A rule that changes for one round, see twists.ts. */
-export type Twist = 'pass' | 'rush' | 'reverse' | 'mask' | 'final'
+export type Twist = 'pass' | 'rush' | 'reverse' | 'mask' | 'mix' | 'final'
 
 /** Cards per match a player may write a new line for, and how long it can be. */
 export const MAX_EDITS = 2
@@ -74,8 +74,9 @@ export interface Round {
   rerolls?: number
   /** Who has finished the current phase (ready / done laughing). */
   done: Record<string, boolean>
-  /** plain: played without the line under the picture. text: the player's own line instead of the printed one. bet: all in. */
-  locks: Record<string, { card: string; ms: number; plain?: boolean; text?: string; bet?: boolean }>
+  /** plain: played without the line under the picture. text: the player's own line instead of the printed one. bet: all in.
+   *  words: in a "mix" round, whose line ended up under this picture. wrote: they had written one of their own before it was taken away. */
+  locks: Record<string, { card: string; ms: number; plain?: boolean; text?: string; bet?: boolean; words?: string; wrote?: boolean }>
   /** Two cards from two people: rate the other one instead of voting. */
   duel: boolean
   votes: Record<string, Vote>
@@ -84,7 +85,7 @@ export interface Round {
 export interface PlayedRound {
   index: number
   situation: Situation
-  entries: { playerId: string; card: string; votes: number; ms: number; plain?: boolean; text?: string; bet?: boolean }[]
+  entries: { playerId: string; card: string; votes: number; ms: number; plain?: boolean; text?: string; bet?: boolean; words?: string; wrote?: boolean }[]
   votes: Record<string, Vote>
   winners: string[]
   duel: boolean
@@ -189,6 +190,8 @@ export interface EntryView {
   plain: boolean
   /** The player's own line, null = the printed one. */
   text: string | null
+  /** The line came from this other player ("mix" rounds). */
+  words: string | null
   votes: number
   /** Names of the people who voted for it. */
   voters: string[]
