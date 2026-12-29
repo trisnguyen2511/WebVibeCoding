@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.68.0',
+    date: '2026-12-29',
+    title: 'Meme Khó Đỡ: phòng chờ sống động',
+    changes: [
+      n('TV lúc chờ có meme trôi hai bên và câu chào riêng cho từng người vừa vô'),
+      n('Ngồi chờ phát bài vẫn thả được biểu cảm lên TV'),
+      n('Bộ tình huống "Đi học khó đỡ" 24 câu và kịch bản "Họp lớp sau 10 năm"'),
+      i('Bấm vào ba lá bài ở trang đầu để coi lá khác'),
+    ],
+  },
+  {
     version: '1.67.0',
     date: '2026-12-29',
     title: 'Meme Khó Đỡ: giấu mặt và tất tay',

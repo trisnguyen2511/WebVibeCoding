@@ -34,6 +34,7 @@ export const sounds = {
     for (let i = 0; i < 3; i++) note(520, i, 0.16, 'square', 0.08)
     note(300, 3, 0.45, 'sawtooth', 0.1, 1200)
   },
+  join() { note(587, 0, 0.12, 'triangle', 0.16); note(880, 0.12, 0.22, 'triangle', 0.16) },
   locked: () => note(660, 0, 0.09, 'triangle', 0.16, 880),
   deal() { for (let i = 0; i < 6; i++) note(900 - i * 40, i * 0.08, 0.05, 'triangle', 0.1) },
   question() { note(392, 0, 0.18, 'triangle', 0.18); note(330, 0.2, 0.18, 'triangle', 0.18); note(262, 0.4, 0.5, 'triangle', 0.2) },

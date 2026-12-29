@@ -49,6 +49,19 @@ export function mcLine(moment: McMoment, seed: number): string {
   return lines[Math.abs(Math.trunc(seed)) % lines.length]
 }
 
+/** Said on the big screen when someone walks in. */
+const WELCOMES = [
+  'vừa vô. Bàn này hết yên bình.',
+  'tới rồi! Giấu đồ ăn đi.',
+  'đã có mặt, cái duyên thì đang tới sau.',
+  'vô phòng mà quên gõ cửa.',
+  'xuất hiện. Nhạc nền tự tưởng tượng nha.',
+  'tới để thắng. Đó là lời người ta nói.',
+  'vô rồi, ai nợ tiền thì trốn lẹ.',
+  'đã nhập tiệc, mang theo mỗi cái miệng.',
+]
+export const welcome = (name: string, seat: number) => `${name} ${WELCOMES[seat % WELCOMES.length]}`
+
 /** Said to whoever is still choosing. */
 export const NAG_LINES = [
   'đang suy nghĩ như thi đại học',

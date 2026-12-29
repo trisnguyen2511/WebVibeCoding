@@ -99,7 +99,7 @@ export default function PlayPage() {
         <p role="status" className={offline ? 'mb-3 text-center text-sm font-medium text-fg/80' : 'sr-only'}>{offline ? '📡 Mất mạng, đang nối lại...' : ''}</p>
         {!view || !props ? <p className="pt-24 text-center text-fg/70">Đang vào phòng...</p>
           : !view.me ? null
-          : view.phase === 'LOBBY' ? <Lobby view={view} send={send} busy={busy} fresh={fresh} onSettled={() => setFresh(false)} />
+          : view.phase === 'LOBBY' ? <Lobby view={view} send={send} react={room.react} busy={busy} fresh={fresh} onSettled={() => setFresh(false)} />
           : inRound && !view.me.playing && view.phase !== 'RESULT' ? <Spectating {...props} />
           : Current ? <Current key={moment} {...props} /> : null}
       </div>

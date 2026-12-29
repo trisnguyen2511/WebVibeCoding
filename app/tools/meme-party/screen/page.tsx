@@ -8,7 +8,8 @@ import { Btn, CardBack, Confetti, Countdown, COUNTDOWN_MS, cx, FlyingReactions, 
 import { DareReel, Tally } from '@/components/meme-party/final-extras'
 import { useRoom } from '@/components/meme-party/use-room'
 import { useSounds } from '@/components/meme-party/use-sounds'
-import { mcLine, verdict } from '@/lib/meme-party/mc'
+import { deckOf } from '@/lib/meme-party/cards'
+import { mcLine, verdict, welcome } from '@/lib/meme-party/mc'
 import { hush, sounds, unlockSound } from '@/lib/meme-party/sound'
 import { ballots, tallyMs } from '@/lib/meme-party/score'
 import { TWISTS } from '@/lib/meme-party/twists'
@@ -53,9 +54,30 @@ const Title = ({ children, sub }: { children: React.ReactNode; sub?: React.React
   <div className="text-center"><h2 className="font-display text-[clamp(1.5rem,5vh,4rem)] font-bold leading-tight text-fg">{children}</h2>{sub && <p className="mt-1 text-[clamp(1rem,2.4vh,1.7rem)] text-fg/70">{sub}</p>}</div>
 )
 
-function Lobby({ view }: { view: RoomView }) {
+/** Cards drifting by on both sides while people are still coming in: a taste of the packs that were chosen. */
+function Drift({ memes }: { memes: string[] }) {
+  const packs = memes.join()
+  const [cards, setCards] = useState<string[]>([])
+  useEffect(() => setCards(deckOf(packs.split(',')).map((c) => ({ id: c.id, at: Math.random() })).sort((a, b) => a.at - b.at).slice(0, 12).map((c) => c.id)), [packs])
   return (
-    <div className="flex min-h-full flex-col items-center justify-center gap-[4vh] py-6">
+    <>
+      {[cards.slice(0, 6), cards.slice(6)].map((side, i) => (
+        <div key={i} aria-hidden className={cx('pointer-events-none fixed bottom-0 top-[3.6rem] hidden w-[13vw] overflow-hidden opacity-80 md:block', i ? 'right-[1.2vw]' : 'left-[1.2vw]')}>
+          {/* Twice the same cards: when the first half is gone, the second stands where the first began. */}
+          <div className={cx('mk-drift', i > 0 && '[animation-direction:reverse]')}>
+            {[...side, ...side].map((id, n) => <div key={n} className={cx('pb-[2.4vh]', n % 2 ? 'rotate-2' : '-rotate-2')}><MemeCard card={id} low className="shadow-lg" /></div>)}
+          </div>
+        </div>
+      ))}
+    </>
+  )
+}
+
+function Lobby({ view }: { view: RoomView }) {
+  const newest = view.members[view.members.length - 1]
+  return (
+    <div className="flex min-h-full flex-col items-center justify-center gap-[3.5vh] py-4">
+      <Drift memes={view.settings.memes} />
       <h2 className="text-center font-display text-[clamp(2.2rem,9vh,7rem)] font-bold leading-none text-fg">Meme Khó Đỡ 🤣</h2>
       <div className="flex flex-col items-center gap-[4vw] md:flex-row">
         <JoinQr code={view.code} size={280} />
@@ -63,11 +85,11 @@ function Lobby({ view }: { view: RoomView }) {
           <p className="text-[clamp(1rem,2.8vh,2rem)] text-fg/70">Quét mã để vào, hoặc nhập mã phòng</p>
           <p className="font-mono text-[clamp(5rem,20vh,14rem)] font-bold leading-none tracking-wider text-fg">{view.code}</p>
           <p className="mt-3 text-[clamp(1rem,2.4vh,1.6rem)] text-fg/80"><MatchSize settings={view.settings} /></p>
-          <p className="mt-1 max-w-[52vw] text-[clamp(0.95rem,2.1vh,1.4rem)] text-fg/70">{contentLabel(view.settings)} · {memeLabel(view.settings)}</p>
+          <p className="mt-1 max-w-[34vw] text-[clamp(0.95rem,2.1vh,1.4rem)] text-fg/70">{contentLabel(view.settings)} · {memeLabel(view.settings)}</p>
         </div>
       </div>
-      <People members={view.members.map((m) => ({ ...m, done: false }))} big />
-      <p className="text-[clamp(1rem,2.4vh,1.6rem)] text-fg/70">Đã vào <span className="font-mono">{view.members.length}/{MAX_PLAYERS}</span></p>
+      <div className="md:max-w-[66vw]"><People members={view.members.map((m) => ({ ...m, done: false }))} big /></div>
+      <p className="max-w-[66vw] text-center text-[clamp(1rem,2.6vh,1.8rem)] text-fg/80"><span className="font-mono text-fg/70">{view.members.length}/{MAX_PLAYERS}</span>{newest && <span key={newest.id} className="mk-twist ml-3 inline-block">{newest.avatar} {welcome(newest.name, view.members.length - 1)}</span>}</p>
     </div>
   )
 }

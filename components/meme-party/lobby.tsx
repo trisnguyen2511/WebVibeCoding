@@ -5,6 +5,7 @@ import { cardImage, CARDS, deckOf, MEME_IDS, MEME_PACKS, packSize } from '@/lib/
 import { MAX_CUSTOM_EACH, MAX_CUSTOM_LENGTH, MAX_HAND, MAX_PLAYERS, MAX_ROUNDS, MIN_HAND, MIN_PLAYERS, MIN_ROUNDS, type Command, type RoomView, type Settings } from '@/lib/meme-party/types'
 import { PACKS, STORIES, storyById, totalRounds } from '@/lib/meme-party/situations'
 import { LibrarySheet } from './library'
+import { ReactBar } from './play-phases'
 import { ActionBar, Btn, cx, People, Sheet } from './ui'
 
 export const joinUrl = (code: string) => `${window.location.origin}/tools/meme-party?code=${code}`
@@ -206,7 +207,7 @@ function OwnLines({ view, send, busy }: { view: RoomView; send: (c: Command) => 
   )
 }
 
-export function Lobby({ view, send, busy, fresh, onSettled }: { view: RoomView; send: (c: Command) => Promise<boolean>; busy: boolean; fresh?: boolean; onSettled?: () => void }) {
+export function Lobby({ view, send, busy, react, fresh, onSettled }: { view: RoomView; react: (emoji: string) => void; send: (c: Command) => Promise<boolean>; busy: boolean; fresh?: boolean; onSettled?: () => void }) {
   const [open, setOpen] = useState(!!fresh)
   const [copied, setCopied] = useState(false)
   const owner = !!view.me?.owner
@@ -264,7 +265,7 @@ export function Lobby({ view, send, busy, fresh, onSettled }: { view: RoomView; 
         {owner ? (
           <Btn tone="primary" disabled={!enough || busy} className="w-full py-4 text-lg" onClick={() => void send({ type: 'START' })}>{enough ? 'Phát bài, vô ván!' : 'Đợi thêm ít nhất 1 người nữa'}</Btn>
         ) : (
-          <p className="py-3 text-center text-sm font-medium text-fg/80">Đợi {host?.avatar} {host?.name} phát bài...</p>
+          <><ReactBar react={react} /><p className="py-1 text-center text-sm font-medium text-fg/80">Đợi {host?.avatar} {host?.name} phát bài...</p></>
         )}
       </ActionBar>
 

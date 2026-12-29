@@ -9,11 +9,13 @@ import { CARDS } from '@/lib/meme-party/cards'
 import { AVATARS, FUNNY_NAMES } from '@/lib/meme-party/mc'
 import { MAX_NAME } from '@/lib/meme-party/types'
 
-const FAN = [
-  { card: 'meo-chuoi-khoc', style: '-rotate-12 translate-y-3' },
-  { card: 'con-cai-nit', style: 'z-10 -translate-y-1' },
-  { card: 'loopy-cuoi', style: 'rotate-12 translate-y-3' },
-]
+const FAN = ['-rotate-12 translate-y-3', 'z-10 -translate-y-1', 'rotate-12 translate-y-3']
+const FIRST = ['meo-chuoi-khoc', 'con-cai-nit', 'loopy-cuoi']
+
+const threeOthers = (now: string[]) => {
+  const left = CARDS.map((c) => c.id).filter((id) => !now.includes(id))
+  return FAN.map(() => left.splice(Math.floor(Math.random() * left.length), 1)[0])
+}
 
 const STEPS = [
   ['🃏', 'Mỗi người được phát một tay bài meme trên điện thoại'],
@@ -38,6 +40,7 @@ export default function MemePartyHome() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [library, setLibrary] = useState(false)
+  const [hero, setHero] = useState(FIRST)
 
   useEffect(() => {
     const p = loadProfile()
@@ -95,11 +98,11 @@ export default function MemePartyHome() {
   return (
     <ToolShell name="Meme Khó Đỡ" icon="🤣" description="Board game meme cho 2–8 người">
       <div className="mx-auto max-w-md space-y-5">
-        <div className="relative mx-auto flex h-48 max-w-xs items-center justify-center" aria-hidden>
-          {FAN.map((f) => (
-            <div key={f.card} className={cx('w-28 shrink-0 [&:not(:first-child)]:-ml-5', f.style)}><MemeCard card={f.card} /></div>
+        <button type="button" aria-label="Coi thử ba lá khác" onClick={() => setHero(threeOthers)} className="relative mx-auto flex h-48 w-full max-w-xs items-center justify-center rounded-3xl transition active:scale-[0.97]">
+          {FAN.map((style, i) => (
+            <span key={i} className={cx('block w-28 shrink-0 [&:not(:first-child)]:-ml-5', style)}><span key={hero[i]} className={cx('block', hero !== FIRST && 'mk-drop')} style={{ animationDelay: `${i * 80}ms` }}><MemeCard card={hero[i]} /></span></span>
           ))}
-        </div>
+        </button>
 
         {back && !invited && (
           <Btn className="w-full border-accent" onClick={() => router.push(`/tools/meme-party/play?code=${back}`)}>↩️ Quay lại phòng <span className="font-mono">{back}</span></Btn>

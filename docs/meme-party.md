@@ -27,7 +27,7 @@ Vào trễ thì ngồi coi tới ván sau, được phát số lá bằng với 
 | `lib/meme-party/view.ts` | Mỗi người được thấy gì (bài của người khác chỉ lộ từ lúc giơ bài), bảng điểm, danh hiệu |
 | `lib/meme-party/service.ts`, `store.ts` | Đọc và ghi phòng, compare-and-swap theo `rev` |
 | `lib/meme-party/cards.ts` | Bộ bài. Ảnh ở `public/meme-party/cards/<id>.webp` |
-| `lib/meme-party/situations.ts` | 7 bộ × 24 câu, 7 kịch bản × 6 chương |
+| `lib/meme-party/situations.ts` | 8 bộ × 24 câu, 8 kịch bản × 6 chương |
 | `app/tools/meme-party/solo/page.tsx` | Chế meme một mình: chạy hết trên máy, không cần phòng |
 | `lib/meme-party/search.ts` | Tìm lá theo chữ, có dấu hay không dấu đều được |
 | `lib/meme-party/picture.ts`, `poster.ts` | Ảnh một ván và ảnh tổng kết cả trận, vẽ bằng canvas |

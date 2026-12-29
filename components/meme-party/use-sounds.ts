@@ -37,6 +37,14 @@ export function useSounds({ view, phaseStart, reactions }: Room, on: boolean) {
     lockedBefore.current = locked
   }, [locked, on])
 
+  // Somebody walked into the waiting room.
+  const here = phase === 'LOBBY' ? view?.members.length ?? 0 : 0
+  const hereBefore = useRef(0)
+  useEffect(() => {
+    if (on && hereBefore.current && here > hereBefore.current) sounds.join()
+    hereBefore.current = here
+  }, [here, on])
+
   // The last seconds of a rush round.
   const rushing = on && phase === 'PICK' && twist === 'rush'
   useEffect(() => {
