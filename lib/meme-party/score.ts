@@ -1,9 +1,19 @@
 // Who is ahead, and how a round's votes are counted out loud.
-import { cupsFor } from './twists'
-import type { EntryView, Member, RoomState, ScoreRow } from './types'
+import { cupsWithBet } from './twists'
+import type { EntryView, Member, PlayedRound, RoomState, ScoreRow } from './types'
 
 export const activeMembers = (s: RoomState): Member[] =>
   Object.values(s.members).filter((m) => !m.left).sort((a, b) => a.joinOrder - b.joinOrder)
+
+/** What each round did to everyone's cups. Nobody goes below zero, so a lost bet costs nothing when there is nothing to lose. */
+export function ledger(history: PlayedRound[]): Record<string, number>[] {
+  const cups: Record<string, number> = {}
+  return history.map((h) => Object.fromEntries(h.entries.map((e) => {
+    const had = cups[e.playerId] ?? 0
+    cups[e.playerId] = Math.max(0, had + cupsWithBet(h.twist, !!e.bet, h.winners.includes(e.playerId)))
+    return [e.playerId, cups[e.playerId] - had]
+  })))
+}
 
 export function scoreboard(s: RoomState): ScoreRow[] {
   const rows = new Map<string, ScoreRow>()
@@ -13,14 +23,15 @@ export function scoreboard(s: RoomState): ScoreRow[] {
     return rows.get(id)
   }
   for (const m of activeMembers(s)) add(m.id)
-  for (const h of s.history) {
+  const cups = ledger(s.history)
+  s.history.forEach((h, i) => {
     for (const e of h.entries) {
       const row = add(e.playerId)
       if (!row) continue
       row.votes += e.votes
-      if (h.winners.includes(e.playerId)) row.wins += cupsFor(h.twist)
+      row.wins += cups[i][e.playerId] ?? 0
     }
-  }
+  })
   const list = Array.from(rows.values()).sort((a, b) => b.wins - a.wins || b.votes - a.votes || s.members[a.id].joinOrder - s.members[b.id].joinOrder)
   list.forEach((row, i) => {
     const above = list[i - 1]

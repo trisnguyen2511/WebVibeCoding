@@ -18,7 +18,7 @@ export const MAX_CUSTOM_EACH = 3
 export const MAX_STARS = 5
 
 /** A rule that changes for one round, see twists.ts. */
-export type Twist = 'pass' | 'rush' | 'reverse' | 'final'
+export type Twist = 'pass' | 'rush' | 'reverse' | 'mask' | 'final'
 
 /** Cards per match a player may write a new line for, and how long it can be. */
 export const MAX_EDITS = 2
@@ -74,8 +74,8 @@ export interface Round {
   rerolls?: number
   /** Who has finished the current phase (ready / done laughing). */
   done: Record<string, boolean>
-  /** plain: played without the line under the picture. text: the player's own line instead of the printed one. */
-  locks: Record<string, { card: string; ms: number; plain?: boolean; text?: string }>
+  /** plain: played without the line under the picture. text: the player's own line instead of the printed one. bet: all in. */
+  locks: Record<string, { card: string; ms: number; plain?: boolean; text?: string; bet?: boolean }>
   /** Two cards from two people: rate the other one instead of voting. */
   duel: boolean
   votes: Record<string, Vote>
@@ -84,7 +84,7 @@ export interface Round {
 export interface PlayedRound {
   index: number
   situation: Situation
-  entries: { playerId: string; card: string; votes: number; ms: number; plain?: boolean; text?: string }[]
+  entries: { playerId: string; card: string; votes: number; ms: number; plain?: boolean; text?: string; bet?: boolean }[]
   votes: Record<string, Vote>
   winners: string[]
   duel: boolean
@@ -129,7 +129,7 @@ export type Command =
   | { type: 'START' }
   | { type: 'SWAP'; round: number }
   | { type: 'DONE'; round: number; phase: 'DEAL' | 'SHOW' }
-  | { type: 'LOCK'; round: number; card: string; plain?: boolean; text?: string }
+  | { type: 'LOCK'; round: number; card: string; plain?: boolean; text?: string; bet?: boolean }
   | { type: 'UNLOCK'; round: number }
   | { type: 'VOTE'; round: number; target: string; weight?: number }
   /** Owner: go on without waiting for the rest. */
@@ -176,6 +176,7 @@ export interface ScoreRow {
 }
 
 export interface EntryView {
+  /** In a masked round a stand-in made from the card, until the result. */
   playerId: string
   name: string
   avatar: string
@@ -188,6 +189,10 @@ export interface EntryView {
   /** Names of the people who voted for it. */
   voters: string[]
   winner: boolean
+  /** Went all in. Told only with the result. */
+  bet: boolean
+  /** Cups this round brought, or cost. */
+  cups: number
 }
 
 export interface PlayedView {
@@ -241,6 +246,9 @@ export interface MyView {
   done: boolean
   canSwap: boolean
   canReroll: boolean
+  /** All in: once per match. */
+  canBet: boolean
+  bet: boolean
   vote: Vote | null
   lines: CustomLine[]
 }

@@ -32,6 +32,7 @@ export function Tally({ view, elapsed, big }: { view: RoomView; elapsed: number;
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={cardImage(e.card)} alt={e.text ?? cardById(e.card)?.text ?? ''} className={cx('shrink-0 rounded-lg bg-white object-contain', big ? 'h-[6vh] w-[8vh]' : 'h-10 w-12')} />
               <span className="min-w-0 flex-1 truncate text-left font-medium text-fg">{e.avatar} {e.name}</span>
+              {e.bet && <span className={cx('mk-twist shrink-0 whitespace-nowrap font-semibold text-accent-soft', big ? 'text-[2.2vh]' : 'text-xs')}>🎲 Tất tay</span>}
               <span aria-hidden className="flex shrink-0 gap-1">{Array.from({ length: got }, (_, i) => <span key={i} className={cx('mk-twist rounded-full bg-accent', big ? 'h-[2.2vh] w-[2.2vh]' : 'h-3 w-3')} />)}</span>
               <span className={cx('shrink-0 text-right font-mono font-bold text-fg', big ? 'w-[1.6em] text-[1.3em]' : 'w-6 text-xl')}>{got}</span>
             </li>

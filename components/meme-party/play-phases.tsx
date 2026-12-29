@@ -6,7 +6,7 @@ import { mcLine, NAG_LINES, verdict } from '@/lib/meme-party/mc'
 import { noteWin } from '@/lib/meme-party/client'
 import { matchPoster } from '@/lib/meme-party/poster'
 import { roundPicture } from '@/lib/meme-party/picture'
-import { cupsFor, RUSH_MS, TWISTS } from '@/lib/meme-party/twists'
+import { cupsWithBet, RUSH_MS, TWISTS } from '@/lib/meme-party/twists'
 import { MAX_STARS, type Command, type EntryView, type MemberView, type PlayedView, type RoomView } from '@/lib/meme-party/types'
 import { ballots, tallyMs } from '@/lib/meme-party/score'
 import { useHand } from './hand'
@@ -110,8 +110,9 @@ export function Pick(p: PhaseProps) {
   const me = view.me!
   const r = view.round!
   const h = useHand(me.hand, view.members.map((m) => m.name), me.edits)
-  const lockIt = async () => { if (await send({ type: 'LOCK', round: r.index, card: h.card, plain: h.plain, text: h.text })) h.setOpen(false) }
-  const lock = <Btn tone="primary" disabled={busy} className="w-full py-4 text-lg" onClick={() => void lockIt()}>🔒 Khoá lá này</Btn>
+  const [bet, setBet] = useState(false)
+  const lockIt = async () => { if (await send({ type: 'LOCK', round: r.index, card: h.card, plain: h.plain, text: h.text, bet: bet && me.canBet })) h.setOpen(false) }
+  const lock = <Btn tone="primary" disabled={busy} className="w-full py-4 text-lg" onClick={() => void lockIt()}>{bet && me.canBet ? '🎲 Khoá, tất tay luôn!' : '🔒 Khoá lá này'}</Btn>
   // Time is up: this phone plays the card that is in front, and tries again until the server has it.
   const rush = r.twist === 'rush'
   const timeUp = useElapsed(phaseStart, rush ? RUSH_MS : 0) >= RUSH_MS && rush && !me.locked
@@ -131,21 +132,26 @@ export function Pick(p: PhaseProps) {
       </div>
       {me.locked ? (
         <div className="space-y-4 text-center">
-          <h2 className="font-display text-xl font-bold text-fg">🔒 Đã khoá! Úp máy lại nha</h2>
+          <h2 className="font-display text-xl font-bold text-fg">{me.bet ? '🎲 Tất tay rồi! Đừng để lộ mặt' : '🔒 Đã khoá! Úp máy lại nha'}</h2>
           <div className="mx-auto w-44 -rotate-2"><MemeCard card={me.locked} plain={me.plain} text={me.text} /></div>
           {!rush && <Btn tone="quiet" disabled={busy} onClick={() => void send({ type: 'UNLOCK', round: r.index })}>Khoan, cho đổi lá khác</Btn>}
         </div>
       ) : (
         <>
           <div className="flex flex-wrap items-center justify-center gap-x-3 text-sm">
-            <p className="font-medium text-fg/80">{r.twist === 'reverse' ? 'Lá nào trật lất nhất với chuyện này?' : 'Lá nào nói thay lòng bạn lúc này?'}</p>
-            {me.canReroll && <button type="button" disabled={busy} onClick={() => void send({ type: 'REROLL', round: r.index })} className="-my-3 min-h-11 font-medium text-accent-soft">🎲 Đổi câu</button>}
+            <p className="font-medium text-fg/80">{bet && me.canBet ? <>🎲 Thắng <b className="font-mono text-fg">+{cupsWithBet(r.twist, true, true)}</b> cúp, không thắng <b className="font-mono text-fg">−1</b> cúp</> : r.twist === 'reverse' ? 'Lá nào trật lất nhất với chuyện này?' : 'Lá nào nói thay lòng bạn lúc này?'}</p>
+            {me.canReroll && !bet && <button type="button" disabled={busy} onClick={() => void send({ type: 'REROLL', round: r.index })} className="-my-3 min-h-11 font-medium text-accent-soft">🎲 Đổi câu</button>}
           </div>
           {h.hand}
         </>
       )}
       <ActionBar>
-        {me.locked ? <Waiting view={view} send={send} nag /> : lock}
+        {me.locked ? <Waiting view={view} send={send} nag /> : (
+          <div className="flex gap-2">
+            {me.canBet && <Btn aria-pressed={bet} aria-label="Tất tay" className={cx('shrink-0 flex-col !gap-0 px-3 py-1 text-xs leading-tight', bet && '!border-accent !bg-accent/25')} onClick={() => setBet(!bet)}><span className="text-xl leading-none">🎲</span>Tất tay</Btn>}
+            <div className="min-w-0 flex-1">{lock}</div>
+          </div>
+        )}
         <GoOn {...p} label="Bỏ qua người chưa chọn" />
       </ActionBar>
       {h.open && !me.locked && <CardViewer title="Chọn lá này?" {...h.viewer} action={lock} />}
@@ -166,15 +172,18 @@ export function Show(p: PhaseProps) {
   usePreload(r.entries)
   useEffect(() => { if (!counting) navigator.vibrate?.([80, 60, 160]) }, [counting])
 
-  if (!me.locked || table) {
+  const masked = r.twist === 'mask'
+  if (masked && counting) return <Portal><div className="fixed inset-0 z-50"><Countdown elapsed={elapsed} masked /></div></Portal>
+  if (!me.locked || table || masked) {
     return (
       <div className="mx-auto max-w-xl space-y-4">
         {r.situation && <SituationBox situation={r.situation} index={r.index} total={r.total} twist={r.twist} compact />}
+        {masked && <p className="text-center text-sm font-medium text-fg/80">🎭 Lá nào của ai đây? Không ai được khai nha</p>}
         <div className="grid grid-cols-2 gap-3">{r.entries.map((e) => <div key={e.playerId} className="mk-drop"><MemeCard card={e.card} plain={e.plain} text={e.text} /><p className="mt-1.5 truncate text-center text-sm font-medium text-fg">{e.avatar} {e.name}</p></div>)}</div>
         <ActionBar>
           <ReactBar react={react} />
           {me.done ? <Waiting view={view} send={send} /> : <Btn tone="primary" disabled={busy} className="w-full text-lg" onClick={() => void send({ type: 'DONE', round: r.index, phase: 'SHOW' })}>Cười xong rồi, vote thôi!</Btn>}
-          {me.locked && <Btn tone="quiet" onClick={() => setTable(false)}>Giơ lại bài của mình</Btn>}
+          {me.locked && !masked && <Btn tone="quiet" onClick={() => setTable(false)}>Giơ lại bài của mình</Btn>}
           <GoOn {...p} label="Không đợi nữa, vote luôn" />
         </ActionBar>
       </div>
@@ -231,7 +240,7 @@ export function Voting(p: PhaseProps) {
   const { view, busy, send } = p
   const me = view.me!
   const r = view.round!
-  const others = r.entries.filter((e) => e.playerId !== me.id)
+  const others = r.entries.filter((e) => e.playerId !== me.id && (r.twist !== 'mask' || e.card !== me.locked))
   const [open, setOpen] = useState<number | null>(null)
   const mine = me.vote ? others.find((e) => e.playerId === me.vote?.target) : null
   const laugh = LAUGHS[(me.vote?.weight ?? 0) - 1]
@@ -290,6 +299,13 @@ export const headline = (entries: EntryView[]) => {
 /** With two players the score is laughter points, not votes. */
 export const onlyDuels = (view: RoomView) => (view.history.length ? view.history.every((h) => h.duel) : !!view.round?.duel)
 export const streakText = (s: { name: string; n: number }) => `🔥 ${s.name} thắng ${s.n} ván liên tiếp. Ai cản lại đi!`
+/** News about whoever went all in this round, null when nobody did. */
+export const betText = (entries: EntryView[]) => {
+  const won = entries.filter((e) => e.bet && e.winner)
+  const lost = entries.filter((e) => e.bet && !e.winner)
+  if (won.length) return `🎲 ${won.map((e) => e.name).join(' và ')} tất tay và ăn đậm!`
+  return lost.length ? `🎲 ${lost.map((e) => e.name).join(' và ')} tất tay. Tay trắng thiệt.` : null
+}
 export const voteText = (e: EntryView, duel: boolean) => (duel ? `${e.votes}/${MAX_STARS} điểm cười` : `${e.votes} phiếu`)
 
 function SavePicture({ round }: { round: PlayedView }) {
@@ -322,14 +338,14 @@ export function ResultPhase({ view, phaseStart, busy, send, react }: PhaseProps)
       {iWon && <Confetti />}
       <div className="text-center">
         <h2 className="font-display text-2xl font-bold text-fg">{iWon && winners.length === 1 ? '👑 Bạn thắng ván này!' : headline(r.entries)}</h2>
-        <Mc>{view.streak ? streakText(view.streak) : verdict(r.entries.map((e) => e.votes), r.duel, r.index)}</Mc>
+        <Mc>{betText(r.entries) ?? (view.streak ? streakText(view.streak) : verdict(r.entries.map((e) => e.votes), r.duel, r.index))}</Mc>
       </div>
       <div className={cx('mx-auto grid gap-4', winners.length > 1 ? 'grid-cols-2' : 'max-w-[17rem]')}>
         {winners.map((w) => <div key={w.playerId} className="mk-drop"><MemeCard card={w.card} plain={w.plain} text={w.text} size={winners.length > 1 ? 'sm' : 'md'} /><Voters e={w} duel={r.duel} /></div>)}
       </div>
       {r.situation && <p className="rounded-2xl bg-surface px-4 py-3 text-sm leading-snug text-fg/80">{r.situation.text}</p>}
       {rest.length > 0 && <div className="grid grid-cols-3 gap-2.5">{rest.map((e) => <div key={e.playerId} className="min-w-0"><MemeCard card={e.card} plain={e.plain} text={e.text} className="[&_figcaption]:text-xs" /><Voters e={e} duel={r.duel} small /></div>)}</div>}
-      <section><h3 className="mb-2 font-display text-lg font-bold text-fg">Bảng điểm</h3><Scores rows={view.scores} duel={onlyDuels(view)} meId={me.id} gained={winners.map((w) => w.playerId)} cups={cupsFor(r.twist)} /></section>
+      <section><h3 className="mb-2 font-display text-lg font-bold text-fg">Bảng điểm</h3><Scores rows={view.scores} duel={onlyDuels(view)} meId={me.id} gained={r.entries} /></section>
       {r.situation && <div className="text-center"><SavePicture round={{ index: r.index, situation: r.situation, entries: r.entries, duel: r.duel, twist: r.twist }} /></div>}
       <ActionBar>
         <ReactBar react={react} />

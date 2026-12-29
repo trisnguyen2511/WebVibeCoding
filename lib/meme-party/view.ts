@@ -1,10 +1,21 @@
 // What each screen may see. Everything else is left out here, on the server, not hidden in the page.
-import { activeMembers, canDare, canReroll, editsLeft, finished, fullSettings, isOnline } from './engine'
+import { activeMembers, canBet, canDare, canReroll, editsLeft, finished, fullSettings, isMasked, isOnline, maskId } from './engine'
 import { totalRounds } from './situations'
-import { scoreboard } from './score'
-import type { Award, EntryView, PlayedRound, PlayedView, RoomState, RoomView } from './types'
+import { ledger, scoreboard } from './score'
+import type { Award, EntryView, PlayedRound, PlayedView, Round, RoomState, RoomView } from './types'
+
+/** Cards on the table while people laugh and vote. Bets stay secret, and in a masked round so do the owners. */
+function tableView(s: RoomState, r: Round): EntryView[] {
+  const list = r.players.filter((id) => r.locks[id]).map((id): EntryView => ({
+    playerId: id, name: s.members[id].name, avatar: s.members[id].avatar, card: r.locks[id].card, plain: !!r.locks[id].plain, text: r.locks[id].text ?? null, votes: 0, voters: [], winner: false, bet: false, cups: 0,
+  }))
+  if (!isMasked(s)) return list
+  // Sorted by card, because the order of the seats would tell.
+  return list.sort((a, b) => (a.card < b.card ? -1 : 1)).map((e, i) => ({ ...e, playerId: maskId(e.card), name: `Lá số ${i + 1}`, avatar: '🎭' }))
+}
 
 function playedView(s: RoomState, h: PlayedRound): PlayedView {
+  const cups = ledger(s.history)[s.history.indexOf(h)] ?? {}
   return {
     index: h.index,
     situation: h.situation,
@@ -21,6 +32,8 @@ function playedView(s: RoomState, h: PlayedRound): PlayedView {
         votes: e.votes,
         voters: Object.entries(h.votes).filter(([, v]) => v.target === e.playerId).map(([id]) => s.members[id]?.name ?? '?'),
         winner: h.winners.includes(e.playerId),
+        bet: !!e.bet,
+        cups: cups[e.playerId] ?? 0,
       }))
       .sort((a, b) => b.votes - a.votes),
   }
@@ -94,11 +107,14 @@ export function awardsFor(s: RoomState): Award[] {
     const wrote = mine.filter((e) => e.text).length
     const eye = s.history.filter((h) => !h.duel && h.votes[id] && h.winners.includes(h.votes[id].target)).length
     const [idol, times] = Array.from(byPlayer.keys()).map((to): [string, number] => [to, given.get(`${id}>${to}`) ?? 0]).sort((a, b) => b[1] - a[1])[0] ?? ['', 0]
+    const bet = s.history.find((h) => h.entries.some((e) => e.playerId === id && e.bet))
     const second = s.history.filter((h) => {
       const votes = h.entries.find((e) => e.playerId === id)?.votes ?? 0
       return votes > 0 && !h.winners.includes(id) && h.entries.every((e) => h.winners.includes(e.playerId) || e.votes <= votes)
     }).length
     const options: [string, string, string, boolean][] = [
+      ['🎲', 'Liều ăn nhiều', 'Tất tay một phát ăn luôn', !!bet?.winners.includes(id)],
+      ['💸', 'Con nghiện đỏ đen', 'Tất tay xong trắng tay', !!bet && !bet.winners.includes(id)],
       ['✍️', 'Nhà biên kịch', `Tự chế chữ ${wrote} lần, giải văn học đang gọi tên`, wrote > 0],
       ['🥈', 'Vua về nhì', `${second} lần suýt thắng. Suýt thôi`, second >= 2],
       ['🎯', 'Mắt thần', `${eye} lần vote trúng lá thắng`, eye >= 2],
@@ -118,6 +134,7 @@ export function viewFor(s: RoomState, meId: string | null, now: number): RoomVie
   const r = s.round
   const me = meId ? s.members[meId] : undefined
   const members = activeMembers(s)
+  const vote = me && r?.votes[me.id]
   const onTable = r && (s.phase === 'SHOW' || s.phase === 'VOTE' || s.phase === 'RESULT')
   const last = s.history[s.history.length - 1]
   const result = s.phase === 'RESULT' && last ? playedView(s, last) : null
@@ -147,7 +164,9 @@ export function viewFor(s: RoomState, meId: string | null, now: number): RoomVie
       done: finished(s, me.id),
       canSwap: s.phase === 'DEAL' && !s.swapped[me.id],
       canReroll: me.id === s.ownerId && canReroll(s),
-      vote: r?.votes[me.id] ?? null,
+      canBet: canBet(s, me.id),
+      bet: !!r?.locks[me.id]?.bet,
+      vote: vote ? { ...vote, target: r && isMasked(s) ? maskId(r.locks[vote.target]?.card ?? '') : vote.target } : null,
       lines: s.custom.filter((c) => c.by === me.id && !s.usedLines.includes(c.id)),
     } : null,
     round: r ? {
@@ -158,11 +177,7 @@ export function viewFor(s: RoomState, meId: string | null, now: number): RoomVie
       twist: r.twist ?? null,
       situation: s.phase === 'DEAL' ? null : r.situation,
       duel: r.duel,
-      entries: result ? result.entries : onTable
-        ? r.players.filter((id) => r.locks[id]).map((id) => ({
-            playerId: id, name: s.members[id].name, avatar: s.members[id].avatar, card: r.locks[id].card, plain: !!r.locks[id].plain, text: r.locks[id].text ?? null, votes: 0, voters: [], winner: false,
-          }))
-        : [],
+      entries: result ? result.entries : onTable ? tableView(s, r) : [],
     } : null,
     scores: scoreboard(s),
     canDare: canDare(s),

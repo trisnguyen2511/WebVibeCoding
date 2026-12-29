@@ -188,7 +188,7 @@ function startRound(s: RoomState, index: number, ctx: Ctx) {
   const again = before?.index === index
   const twist = !s.settings.twists ? undefined
     : again ? (before.twist === 'pass' ? undefined : before.twist)
-    : twistFor({ index, total: totalRounds(s.settings), used: s.history.map((h) => h.twist), fresh, rng: ctx.rng })
+    : twistFor({ index, total: totalRounds(s.settings), used: s.history.map((h) => h.twist), fresh, players: players.length, rng: ctx.rng })
   if (twist === 'pass') {
     const old = players.map((id) => hands[id])
     players.forEach((id, i) => { hands[id] = old[(i + players.length - 1) % players.length] })
@@ -224,6 +224,13 @@ export function finished(s: RoomState, id: string): boolean {
 /** How many cards with a line of their own this player may still play. Only cards that were shown count. */
 export const editsLeft = (s: RoomState, id: string) => Math.max(0, MAX_EDITS - s.history.filter((h) => h.entries.some((e) => e.playerId === id && e.text)).length)
 
+/** All in: once per match, and only where rules may bend. */
+export const canBet = (s: RoomState, id: string) => s.settings.twists !== false && totalRounds(s.settings) > 1 && !s.history.some((h) => h.entries.some((e) => e.playerId === id && e.bet))
+
+/** In a masked round cards go by their own name until the votes are in. */
+export const isMasked = (s: RoomState) => s.round?.twist === 'mask' && (s.phase === 'SHOW' || s.phase === 'VOTE')
+export const maskId = (card: string) => `mask:${card}`
+
 function toResult(s: RoomState, ctx: Ctx) {
   const r = s.round as Round
   const entries = onTable(r).map((id) => ({
@@ -231,6 +238,7 @@ function toResult(s: RoomState, ctx: Ctx) {
     card: r.locks[id].card,
     ...(r.locks[id].plain && { plain: true }),
     ...(r.locks[id].text && { text: r.locks[id].text }),
+    ...(r.locks[id].bet && { bet: true }),
     ms: r.locks[id].ms,
     votes: Object.values(r.votes).reduce((sum, v) => sum + (v.target === id ? v.weight : 0), 0),
   }))
@@ -404,7 +412,8 @@ export function applyCommand(prev: RoomState, memberId: string, cmd: Command, ct
       const text = cleanText(cmd.text ?? '', MAX_CAPTION)
       const own = !!text && text !== cardById(cmd.card)?.text
       if (own && !editsLeft(s, memberId)) return fail('no_edits', `Mỗi trận chỉ chế chữ được ${MAX_EDITS} lần`)
-      r.locks[memberId] = { card: cmd.card, ms: Math.max(0, ctx.now - s.phaseAt), ...(own ? { text } : cmd.plain && { plain: true }) }
+      if (cmd.bet && !canBet(s, memberId)) return fail('no_bet', 'Mỗi trận chỉ tất tay được một lần')
+      r.locks[memberId] = { card: cmd.card, ms: Math.max(0, ctx.now - s.phaseAt), ...(own ? { text } : cmd.plain && { plain: true }), ...(cmd.bet && { bet: true }) }
       advance(s, ctx, false)
       return saved()
     }
@@ -416,9 +425,10 @@ export function applyCommand(prev: RoomState, memberId: string, cmd: Command, ct
 
     case 'VOTE': {
       if (!r || r.index !== cmd.round || s.phase !== 'VOTE' || r.votes[memberId] || !r.players.includes(memberId)) return late()
-      if (cmd.target === memberId) return fail('own_card', 'Không được tự vote cho mình', 400)
-      if (!r.locks[cmd.target]) return fail('no_card', 'Người này không có bài trên bàn', 400)
-      r.votes[memberId] = { target: cmd.target, weight: r.duel ? Math.min(MAX_STARS, Math.max(1, Math.round(cmd.weight ?? 1))) : 1 }
+      const target = isMasked(s) ? r.players.find((id) => r.locks[id] && maskId(r.locks[id].card) === cmd.target) ?? '' : cmd.target
+      if (target === memberId) return fail('own_card', 'Không được tự vote cho mình', 400)
+      if (!r.locks[target]) return fail('no_card', 'Người này không có bài trên bàn', 400)
+      r.votes[memberId] = { target, weight: r.duel ? Math.min(MAX_STARS, Math.max(1, Math.round(cmd.weight ?? 1))) : 1 }
       advance(s, ctx, false)
       return saved()
     }

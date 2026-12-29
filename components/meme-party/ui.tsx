@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Portal } from '@/components/portal'
 import { cardById, cardImage } from '@/lib/meme-party/cards'
 import { RUSH_MS, TWISTS } from '@/lib/meme-party/twists'
-import type { MemberView, ScoreRow, Situation, Twist } from '@/lib/meme-party/types'
+import type { EntryView, MemberView, ScoreRow, Situation, Twist } from '@/lib/meme-party/types'
 import type { Reaction } from './use-room'
 
 export const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ')
@@ -129,7 +129,8 @@ export function People({ members, big, only, onNudge, rung }: { members: MemberV
   )
 }
 
-export function Scores({ rows, meId, big, gained, cups = 1, duel }: { rows: ScoreRow[]; meId?: string; big?: boolean; gained?: string[]; cups?: number; duel?: boolean }) {
+export function Scores({ rows, meId, big, gained, duel }: { rows: ScoreRow[]; meId?: string; big?: boolean; gained?: EntryView[]; duel?: boolean }) {
+  const change = (id: string) => gained?.find((e) => e.playerId === id)?.cups ?? 0
   return (
     <ol className={cx('w-full', big ? 'space-y-[1vh]' : 'space-y-2')}>
       {rows.map((r) => (
@@ -144,7 +145,7 @@ export function Scores({ rows, meId, big, gained, cups = 1, duel }: { rows: Scor
           <span className="w-7 shrink-0 text-center font-mono text-fg/70">{r.rank === 1 && r.wins > 0 ? '👑' : r.rank}</span>
           <span className="shrink-0">{r.avatar}</span>
           <span className="min-w-0 flex-1 truncate font-medium text-fg">{r.name}</span>
-          {gained?.includes(r.id) && <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 font-mono text-xs font-bold text-white">+{cups}</span>}
+          {change(r.id) !== 0 && <span className={cx('shrink-0 rounded-full px-2 py-0.5 font-mono text-xs font-bold', change(r.id) > 0 ? 'bg-accent text-white' : 'bg-fg/15 text-fg')}>{change(r.id) > 0 ? '+' : '−'}{Math.abs(change(r.id))}</span>}
           <span className="shrink-0 font-mono text-sm text-fg/70">{r.votes} {duel ? 'điểm' : 'phiếu'}</span>
           <span className="shrink-0 font-mono text-lg font-bold text-fg">{r.wins}<span className="ml-1 text-xs font-medium text-fg/70">cúp</span></span>
         </li>
@@ -190,11 +191,11 @@ export function usePreload(entries: { card: string }[]) {
 }
 
 export const COUNTDOWN_MS = 3000
-export function Countdown({ elapsed }: { elapsed: number }) {
+export function Countdown({ elapsed, masked }: { elapsed: number; masked?: boolean }) {
   const n = Math.max(1, 3 - Math.floor(elapsed / 1000))
   return (
     <div className="flex h-full w-full flex-col items-center justify-center gap-[6vh] bg-accent text-center text-white">
-      <p className="font-display text-[clamp(1.25rem,5vmin,3rem)] font-semibold">Chuẩn bị giơ bài...</p>
+      <p className="font-display text-[clamp(1.25rem,5vmin,3rem)] font-semibold">{masked ? '🎭 Đừng giơ máy, đừng khai nha...' : 'Chuẩn bị giơ bài...'}</p>
       <p key={n} className="mk-count font-mono text-[clamp(9rem,45vmin,30rem)] font-bold leading-[1.1]">{n}</p>
     </div>
   )

@@ -1,6 +1,6 @@
-import { applyCommand, createRoom, joinRoom, NUDGE_MS, OFFLINE_MS, OWNER_GONE_MS, touch, voters } from '@/lib/meme-party/engine'
+import { applyCommand, createRoom, isMasked, joinRoom, maskId, NUDGE_MS, OFFLINE_MS, OWNER_GONE_MS, touch, voters } from '@/lib/meme-party/engine'
 import { cardById, CARDS, deckOf, MEME_IDS } from '@/lib/meme-party/cards'
-import { ballots, countedAt, tallyMs } from '@/lib/meme-party/score'
+import { ballots, countedAt, ledger, scoreboard, tallyMs } from '@/lib/meme-party/score'
 import { viewFor } from '@/lib/meme-party/view'
 import type { Command, RoomState } from '@/lib/meme-party/types'
 
@@ -31,7 +31,12 @@ class Table {
     if (res.ok) this.s = res.state
     return res
   }
+  /** Tests vote for people; in a masked round a phone only knows cards, so the vote names the card instead. */
   try(who: number, cmd: Command) {
+    if (cmd.type === 'VOTE' && isMasked(this.s) && this.s.round!.locks[cmd.target]) cmd = { ...cmd, target: maskId(this.s.round!.locks[cmd.target].card) }
+    return this.raw(who, cmd)
+  }
+  raw(who: number, cmd: Command) {
     return applyCommand(this.s, `p${who}`, cmd, { now: this.now, rng: this.rng })
   }
   do(who: number, cmd: Command) {
@@ -392,11 +397,11 @@ describe('random play', () => {
         else if (roll < 0.08) cmd = { type: 'UNLOCK', round }
         else if (t.s.phase === 'LOBBY') cmd = { type: 'START' }
         else if (t.s.phase === 'DEAL' || t.s.phase === 'SHOW') cmd = { type: 'DONE', round, phase: t.s.phase }
-        else if (t.s.phase === 'PICK') cmd = { type: 'LOCK', round, card: hand[Math.floor(rnd() * hand.length)] ?? 'x' }
+        else if (t.s.phase === 'PICK') cmd = { type: 'LOCK', round, card: hand[Math.floor(rnd() * hand.length)] ?? 'x', bet: roll > 0.9 }
         else if (t.s.phase === 'VOTE') cmd = { type: 'VOTE', round, target, weight: 1 + Math.floor(rnd() * 5) }
         else if (t.s.phase === 'RESULT') cmd = { type: 'NEXT', round, phase: 'RESULT' }
         else { finals++; cmd = { type: 'AGAIN' } }
-        const res = applyCommand(t.s, `p${who}`, cmd, { now: t.now, rng: t.rng })
+        const res = t.try(who, cmd)
         if (res.ok) t.s = res.state
         viewFor(t.s, `p${who}`, t.now)
       }
@@ -894,5 +899,114 @@ describe('counting the votes out loud', () => {
     expect(countedAt(0, 6)).toBe(0)
     expect(countedAt(tallyMs(6), 6)).toBe(6)
     for (const n of [1, 2, 8, 10]) expect(tallyMs(n)).toBeLessThan(7000)
+  })
+})
+
+describe('a masked round', () => {
+  /** Three players at the start of a masked round, cards locked and up on the table. */
+  const masked = () => {
+    const t = new Table(3)
+    t.do(0, { type: 'START' })
+    t.s.round!.twist = 'mask'
+    t.toVote()
+    return t
+  }
+
+  it('tells nobody who played what, until the votes are in', () => {
+    const t = masked()
+    for (const seat of [null, 0, 1, 2]) {
+      const seen = t.view(seat)
+      const ids = Object.keys(t.s.members)
+      for (const e of seen.round!.entries) {
+        expect(ids).not.toContain(e.playerId)
+        expect(e).toMatchObject({ avatar: '🎭', name: expect.stringMatching(/^Lá số [123]$/) })
+      }
+      expect(seen.round!.entries.map((e) => e.card)).toEqual(Object.values(t.s.round!.locks).map((l) => l.card).sort())
+    }
+    t.all((i) => ({ type: 'VOTE', round: 0, target: i === 2 ? 'p0' : 'p2' }))
+    expect(t.s.phase).toBe('RESULT')
+    expect(t.view(null).round!.entries.map((e) => e.name).sort()).toEqual(['Người 0', 'Người 1', 'Người 2'])
+    expect(t.view(null).round!.entries[0]).toMatchObject({ playerId: 'p2', votes: 2, voters: ['Người 0', 'Người 1'] })
+  })
+
+  it('takes votes for cards, never for your own, and does not confirm guesses about people', () => {
+    const t = masked()
+    const card = (i: number) => maskId(t.s.round!.locks[`p${i}`].card)
+    expect(t.raw(0, { type: 'VOTE', round: 0, target: 'p1' })).toMatchObject({ ok: false, error: { code: 'no_card' } })
+    expect(t.raw(0, { type: 'VOTE', round: 0, target: card(0) })).toMatchObject({ ok: false, error: { code: 'own_card' } })
+    t.do(0, { type: 'VOTE', round: 0, target: card(1) })
+    expect(t.view(0).me!.vote).toEqual({ target: card(1), weight: 1 })
+  })
+
+  it('needs three players', () => {
+    for (let seed = 1; seed <= 25; seed++) for (const players of [2, 3]) {
+      const t = new Table(players, seed)
+      t.do(0, { type: 'SETTINGS', settings: { rounds: 8 } })
+      t.do(0, { type: 'START' })
+      while (t.s.phase !== 'FINAL') {
+        if (players === 2) expect(t.s.round!.twist).not.toBe('mask')
+        const round = t.round
+        t.toVote()
+        t.do(0, { type: 'NEXT', round, phase: 'VOTE' })
+        t.do(0, { type: 'NEXT', round, phase: 'RESULT' })
+      }
+    }
+  })
+})
+
+describe('all in', () => {
+  /** Plays one round where `winner` gets every vote it can get and `bets` are all in. */
+  const round = (t: Table, winner: number, bets: number[] = []) => {
+    const n = t.round
+    t.ready()
+    t.all((i) => ({ type: 'LOCK', round: n, card: t.s.round!.hands[`p${i}`][0], bet: bets.includes(i) }))
+    t.all(() => ({ type: 'DONE', round: n, phase: 'SHOW' }))
+    expect(t.view(null).round!.entries.some((e) => e.bet)).toBe(false)
+    t.all((i) => ({ type: 'VOTE', round: n, target: `p${i === winner ? (winner + 1) % t.n : winner}` }))
+    const seen = t.view(null).round!.entries
+    t.do(0, { type: 'NEXT', round: n, phase: 'RESULT' })
+    return Object.fromEntries(seen.map((e) => [e.playerId, e.cups]))
+  }
+  const cups = (t: Table) => Object.fromEntries(scoreboard(t.s).map((r) => [r.id, r.wins]))
+
+  it('doubles a win and costs a cup otherwise, but never one you do not have', () => {
+    const t = new Table(4)
+    t.do(0, { type: 'SETTINGS', settings: { rounds: 4 } })
+    t.do(0, { type: 'START' })
+    expect(round(t, 0, [1])).toEqual({ p0: 1, p1: 0, p2: 0, p3: 0 })
+    expect(round(t, 2, [2])).toMatchObject({ p2: 2 })
+    expect(round(t, 2, [0])).toMatchObject({ p0: -1, p2: 1 })
+    expect(round(t, 3, [3])).toMatchObject({ p3: 4 })
+    expect(cups(t)).toEqual({ p0: 0, p1: 0, p2: 3, p3: 4 })
+    expect(ledger(t.s.history)).toHaveLength(4)
+  })
+
+  it('works once per match, and is given back when the card is taken back', () => {
+    const t = new Table(3)
+    t.do(0, { type: 'START' })
+    t.ready()
+    const card = t.s.round!.hands.p1[0]
+    t.do(1, { type: 'LOCK', round: 0, card, bet: true })
+    expect(t.view(1).me!.bet).toBe(true)
+    expect(JSON.stringify(t.view(2))).not.toContain('"bet":true')
+    t.do(1, { type: 'UNLOCK', round: 0 })
+    expect(t.view(1).me).toMatchObject({ bet: false, canBet: true })
+    t.do(1, { type: 'LOCK', round: 0, card, bet: true })
+    for (const i of [0, 2]) t.do(i, { type: 'LOCK', round: 0, card: t.s.round!.hands[`p${i}`][0] })
+    t.all(() => ({ type: 'DONE', round: 0, phase: 'SHOW' }))
+    t.all((i) => ({ type: 'VOTE', round: 0, target: i ? 'p0' : 'p1' }))
+    t.do(0, { type: 'NEXT', round: 0, phase: 'RESULT' })
+    t.ready()
+    expect([t.view(0).me!.canBet, t.view(1).me!.canBet]).toEqual([true, false])
+    expect(t.try(1, { type: 'LOCK', round: 1, card: t.s.round!.hands.p1[0], bet: true })).toMatchObject({ ok: false, error: { code: 'no_bet' } })
+  })
+
+  it('is off together with the surprise rounds, and in a match of one round', () => {
+    for (const settings of [{ twists: false }, { rounds: 1 }]) {
+      const t = new Table(3)
+      t.do(0, { type: 'SETTINGS', settings })
+      t.do(0, { type: 'START' })
+      expect(t.view(0).me!.canBet).toBe(false)
+    }
   })
 })

@@ -127,7 +127,7 @@ function SettingsPanel({ settings, set }: { settings: Settings; set: (next: Part
       </div>
       <button type="button" role="switch" aria-checked={settings.twists} onClick={() => set({ twists: !settings.twists })} className={cx(choice(settings.twists), 'flex w-full items-center gap-3')}>
         <span className="text-2xl">🎁</span>
-        <span className="min-w-0 flex-1"><span className="block font-semibold">Ván bất ngờ</span><span className="block text-xs text-fg/70">Lâu lâu có ván đổi luật, ván cuối ăn 2 cúp. Cần từ 3 ván</span></span>
+        <span className="min-w-0 flex-1"><span className="block font-semibold">Ván bất ngờ</span><span className="block text-xs text-fg/70">Ván đổi luật, ván cuối 2 cúp (từ 3 ván), mỗi người được tất tay một lần</span></span>
         <span aria-hidden className={cx('flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition', settings.twists ? 'bg-accent' : 'bg-fg/25')}><span className={cx('h-5 w-5 rounded-full bg-white transition', settings.twists && 'translate-x-5')} /></span>
       </button>
       <MemePacks memes={settings.memes} handSize={settings.handSize} set={set} />

@@ -3,7 +3,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { contentLabel, JoinQr, MatchSize, memeLabel } from '@/components/meme-party/lobby'
-import { Awards, fromText, headline, onlyDuels, Podium, streakText, voteText } from '@/components/meme-party/play-phases'
+import { Awards, betText, fromText, headline, onlyDuels, Podium, streakText, voteText } from '@/components/meme-party/play-phases'
 import { Btn, CardBack, Confetti, Countdown, COUNTDOWN_MS, cx, FlyingReactions, MemeCard, People, RushBar, Scores, SituationBox, TwistCard, useBox, useElapsed, usePreload } from '@/components/meme-party/ui'
 import { DareReel, Tally } from '@/components/meme-party/final-extras'
 import { useRoom } from '@/components/meme-party/use-room'
@@ -11,7 +11,7 @@ import { useSounds } from '@/components/meme-party/use-sounds'
 import { mcLine, verdict } from '@/lib/meme-party/mc'
 import { hush, sounds, unlockSound } from '@/lib/meme-party/sound'
 import { ballots, tallyMs } from '@/lib/meme-party/score'
-import { cupsFor, TWISTS } from '@/lib/meme-party/twists'
+import { TWISTS } from '@/lib/meme-party/twists'
 import { MAX_PLAYERS, type EntryView, type RoomView } from '@/lib/meme-party/types'
 import { useWakeLock } from '@/lib/use-wake-lock'
 
@@ -82,7 +82,7 @@ function Result({ view, start }: { view: RoomView; start: number }) {
     <div className="flex min-h-full flex-col gap-[2vh] md:h-full">
       {winners.length > 0 && <Confetti n={44} />}
       <Title sub={r.situation?.text}>{winners.length === 1 ? '👑 ' : ''}{headline(r.entries)}</Title>
-      <p className="-mt-[1vh] text-center text-[clamp(1rem,2.6vh,1.8rem)] italic text-fg/80">{view.streak ? streakText(view.streak) : verdict(r.entries.map((e) => e.votes), r.duel, r.index)}</p>
+      <p className="-mt-[1vh] text-center text-[clamp(1rem,2.6vh,1.8rem)] italic text-fg/80">{betText(r.entries) ?? (view.streak ? streakText(view.streak) : verdict(r.entries.map((e) => e.votes), r.duel, r.index))}</p>
       <div className="grid min-h-0 flex-1 gap-[2vw] md:grid-cols-[1.15fr_1fr]">
         <div className={cx('grid min-h-[20rem] gap-4 md:min-h-0', winners.length > 1 && 'grid-cols-2')}>
           {(winners.length ? winners : r.entries.slice(0, 1)).map((w) => (
@@ -93,7 +93,7 @@ function Result({ view, start }: { view: RoomView; start: number }) {
             </div>
           ))}
         </div>
-        <div className="flex min-h-0 flex-col justify-center"><Scores rows={view.scores} duel={onlyDuels(view)} big gained={winners.map((w) => w.playerId)} cups={cupsFor(r.twist)} /></div>
+        <div className="flex min-h-0 flex-col justify-center"><Scores rows={view.scores} duel={onlyDuels(view)} big gained={r.entries} /></div>
       </div>
     </div>
   )
@@ -172,7 +172,7 @@ function Stage({ view, start }: { view: RoomView; start: number }) {
       </div>
     )
   }
-  if (view.phase === 'SHOW' && elapsed < COUNTDOWN_MS) return <div className="fixed inset-0 z-30"><Countdown elapsed={elapsed} /></div>
+  if (view.phase === 'SHOW' && elapsed < COUNTDOWN_MS) return <div className="fixed inset-0 z-30"><Countdown elapsed={elapsed} masked={r.twist === 'mask'} /></div>
   if (view.phase === 'SHOW' || view.phase === 'VOTE') {
     const show = view.phase === 'SHOW'
     return (
@@ -185,7 +185,7 @@ function Stage({ view, start }: { view: RoomView; start: number }) {
           </div>
         ) : <CardGrid entries={r.entries} />}
         <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2">
-          <p className="text-[clamp(1rem,2.6vh,1.8rem)] font-medium text-fg/80">{show ? `📱 Giơ bài lên! ${mcLine('show', r.index)}` : `🗳️ ${playing.filter((m) => m.done).length}/${playing.length} người đã vote`}</p>
+          <p className="text-[clamp(1rem,2.6vh,1.8rem)] font-medium text-fg/80">{show ? (r.twist === 'mask' ? '🎭 Lá nào của ai đây? Không ai được khai nha' : `📱 Giơ bài lên! ${mcLine('show', r.index)}`) : `🗳️ ${playing.filter((m) => m.done).length}/${playing.length} người đã vote`}</p>
         </div>
       </div>
     )

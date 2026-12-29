@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.67.0',
+    date: '2026-12-29',
+    title: 'Meme Khó Đỡ: giấu mặt và tất tay',
+    changes: [
+      n('Ván giấu mặt: không ai biết lá nào của ai cho tới lúc kiểm phiếu (từ 3 người)'),
+      n('Tất tay mỗi trận một lần: thắng ăn đôi cúp, không thắng mất 1 cúp. Cả bàn chỉ biết khi kiểm phiếu'),
+      i('Thêm danh hiệu cho người tất tay thành công, và cho người trắng tay'),
+    ],
+  },
+  {
     version: '1.66.0',
     date: '2026-12-29',
     title: 'Meme Khó Đỡ: lá ruột và chế meme một mình',
