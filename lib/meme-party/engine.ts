@@ -7,7 +7,7 @@ import { PACKS, PACK_IDS, STORIES, storyById, storyChapters, totalRounds } from 
 import { twistFor } from './twists'
 import {
   MAX_CAPTION, MAX_CUSTOM_EACH, MAX_CUSTOM_LENGTH, MAX_EDITS, MAX_HAND, MAX_NAME, MAX_PLAYERS, MAX_ROUNDS, MAX_STARS, MIN_HAND, MIN_PLAYERS, MIN_ROUNDS,
-  type Command, type GameError, type Member, type Phase, type PlayedRound, type RoomState, type Round, type Settings, type Situation,
+  type Command, type GameError, type Member, type Phase, type PlayedRound, type RoomState, type RoomView, type Round, type Settings, type Situation,
 } from './types'
 
 export { activeMembers }
@@ -139,9 +139,9 @@ function nextSituation(s: RoomState, index: number, rng: () => number): Situatio
   // What the group wrote about itself always comes first: it is the funniest.
   const own = s.custom.filter((c) => !s.usedLines.includes(c.id))
   if (own.length) {
-    const line = pickOne(own, rng)
+    const line = own.find((c) => c.next) ?? pickOne(own, rng)
     s.usedLines.push(line.id)
-    return { id: line.id, text: line.text, label: `✍️ ${s.members[line.by]?.name ?? 'Ai đó'} viết` }
+    return { id: line.id, text: line.text, label: line.next ? `🥄 ${s.members[line.by]?.name ?? 'Ai đó'} ra đề` : `✍️ ${s.members[line.by]?.name ?? 'Ai đó'} viết` }
   }
   const packs = PACKS.filter((p) => s.settings.packs.includes(p.id))
   const all = (packs.length ? packs : PACKS).flatMap((p) => p.lines.map((text, i) => ({ id: `${p.id}:${i}`, text, label: `${p.icon} ${p.name}` })))
@@ -313,6 +313,13 @@ const lastOnes = (s: RoomState) => {
   const worst = Math.max(0, ...rows.map((r) => r.rank))
   return worst > 1 ? rows.filter((r) => r.rank === worst).map((r) => r.id) : []
 }
+/** Between two rounds the player at the bottom may write the next situation. One of them, if several are level: they take turns. */
+export function askerOf(s: RoomState): RoomView['asker'] {
+  if (s.phase !== 'RESULT' || !s.round || s.round.index + 1 >= totalRounds(s.settings) || s.settings.mode !== 'packs') return null
+  const last = lastOnes(s)
+  const m = s.members[last[s.round.index % Math.max(1, last.length)]]
+  return m ? { id: m.id, name: m.name, avatar: m.avatar, ready: s.custom.some((c) => c.next && !s.usedLines.includes(c.id)) } : null
+}
 export const canDare = (s: RoomState) => s.phase === 'FINAL' && lastOnes(s).length > 0
 
 const clampInt = (n: unknown, min: number, max: number, old: number) => (typeof n === 'number' && Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : old)
@@ -359,6 +366,11 @@ export function applyCommand(prev: RoomState, memberId: string, cmd: Command, ct
     case 'ADD_LINE': {
       const text = cleanText(cmd.text, MAX_CUSTOM_LENGTH)
       if (text.length < 5) return fail('too_short', 'Viết dài hơn chút nữa nha', 400)
+      const asker = askerOf(s)
+      if (asker?.id === memberId && !asker.ready) {
+        s.custom.push({ id: `own:${s.version}`, by: memberId, text, next: true })
+        return saved()
+      }
       if (s.phase !== 'LOBBY') return late()
       if (s.custom.filter((c) => c.by === memberId && !s.usedLines.includes(c.id)).length >= MAX_CUSTOM_EACH) return fail('too_many', `Mỗi người viết tối đa ${MAX_CUSTOM_EACH} câu`)
       s.custom.push({ id: `own:${s.version}`, by: memberId, text })

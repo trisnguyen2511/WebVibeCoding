@@ -95,6 +95,8 @@ export interface CustomLine {
   id: string
   by: string
   text: string
+  /** Written between two rounds by whoever was last: goes straight into the next one. */
+  next?: boolean
 }
 
 export interface RoomState {
@@ -270,6 +272,8 @@ export interface RoomView {
   scores: ScoreRow[]
   /** Whether there is a last place to spin a dare for, and the dare. */
   canDare: boolean
+  /** Between rounds: the player at the bottom gets to write the next situation. */
+  asker: { id: string; name: string; avatar: string; ready: boolean } | null
   dare: { name: string; avatar: string; text: string; n: number } | null
   /** The latest winner has won this many rounds in a row. */
   streak: { name: string; n: number } | null

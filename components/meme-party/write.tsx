@@ -2,10 +2,21 @@
 import { useState } from 'react'
 import { cardById } from '@/lib/meme-party/cards'
 import { cut } from '@/lib/meme-party/text'
-import { MAX_CAPTION } from '@/lib/meme-party/types'
+import { MAX_CAPTION, MAX_CUSTOM_LENGTH, type Command } from '@/lib/meme-party/types'
 import { Btn, MemeCard, Sheet } from './ui'
 
 const STARTS = ['Tao lúc', 'Mặt sếp khi', 'Không phải tao, là', 'Khi người ta nói', 'Ngoài miệng thì', '5 phút sau']
+
+/** One line to type a situation in. */
+export function LineForm({ send, busy, label = 'Thêm' }: { send: (c: Command) => Promise<boolean>; busy: boolean; label?: string }) {
+  const [text, setText] = useState('')
+  return (
+    <form className="mt-3 flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (await send({ type: 'ADD_LINE', text })) setText('') }}>
+      <input value={text} maxLength={MAX_CUSTOM_LENGTH} onChange={(e) => setText(e.target.value)} aria-label="Tình huống của bạn" placeholder="VD: Tèo hứa trả nợ lần thứ 9" className="min-w-0 flex-1 rounded-2xl border border-border bg-background px-4 py-3 text-fg outline-none placeholder:text-fg/50 focus:border-accent" />
+      <Btn type="submit" disabled={busy || text.trim().length < 5}>{label}</Btn>
+    </form>
+  )
+}
 
 /** Puts the player's own line on a card. The names of everyone at the table are one tap away, because that is what the jokes are about. */
 export function WriteSheet({ card, text: before, left, names, onSave, onClose }: { card: string; text: string; left: number; names: string[]; onSave: (text: string) => void; onClose: () => void }) {

@@ -2,11 +2,12 @@
 import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useState } from 'react'
 import { cardImage, CARDS, deckOf, MEME_IDS, MEME_PACKS, packSize } from '@/lib/meme-party/cards'
-import { MAX_CUSTOM_EACH, MAX_CUSTOM_LENGTH, MAX_HAND, MAX_PLAYERS, MAX_ROUNDS, MIN_HAND, MIN_PLAYERS, MIN_ROUNDS, type Command, type RoomView, type Settings } from '@/lib/meme-party/types'
+import { MAX_CUSTOM_EACH, MAX_HAND, MAX_PLAYERS, MAX_ROUNDS, MIN_HAND, MIN_PLAYERS, MIN_ROUNDS, type Command, type RoomView, type Settings } from '@/lib/meme-party/types'
 import { PACKS, STORIES, storyById, totalRounds } from '@/lib/meme-party/situations'
 import { LibrarySheet } from './library'
 import { ReactBar } from './play-phases'
 import { ActionBar, Btn, cx, People, Sheet } from './ui'
+import { LineForm } from './write'
 
 export const joinUrl = (code: string) => `${window.location.origin}/tools/meme-party?code=${code}`
 
@@ -185,7 +186,6 @@ function SettingsSheet({ settings, save, busy, onClose }: { settings: Settings; 
 }
 
 function OwnLines({ view, send, busy }: { view: RoomView; send: (c: Command) => Promise<boolean>; busy: boolean }) {
-  const [text, setText] = useState('')
   const mine = view.me?.lines ?? []
   return (
     <section className="rounded-3xl border border-border bg-surface p-4">
@@ -198,10 +198,7 @@ function OwnLines({ view, send, busy }: { view: RoomView; send: (c: Command) => 
         </div>
       ))}
       {mine.length < MAX_CUSTOM_EACH && (
-        <form className="mt-3 flex gap-2" onSubmit={async (e) => { e.preventDefault(); if (await send({ type: 'ADD_LINE', text })) setText('') }}>
-          <input value={text} maxLength={MAX_CUSTOM_LENGTH} onChange={(e) => setText(e.target.value)} aria-label="Tình huống của bạn" placeholder="VD: Tèo hứa trả nợ lần thứ 9" className="min-w-0 flex-1 rounded-2xl border border-border bg-background px-4 py-3 text-fg outline-none placeholder:text-fg/50 focus:border-accent" />
-          <Btn type="submit" disabled={busy || text.trim().length < 5}>Thêm</Btn>
-        </form>
+        <LineForm send={send} busy={busy} />
       )}
     </section>
   )

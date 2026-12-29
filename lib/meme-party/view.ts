@@ -1,5 +1,5 @@
 // What each screen may see. Everything else is left out here, on the server, not hidden in the page.
-import { activeMembers, canBet, canDare, canReroll, editsLeft, finished, fullSettings, isMasked, isOnline, maskId } from './engine'
+import { activeMembers, askerOf, canBet, canDare, canReroll, editsLeft, finished, fullSettings, isMasked, isOnline, maskId } from './engine'
 import { totalRounds } from './situations'
 import { ledger, scoreboard } from './score'
 import type { Award, EntryView, PlayedRound, PlayedView, Round, RoomState, RoomView } from './types'
@@ -182,6 +182,7 @@ export function viewFor(s: RoomState, meId: string | null, now: number): RoomVie
     } : null,
     scores: scoreboard(s),
     canDare: canDare(s),
+    asker: askerOf(s),
     dare: s.phase === 'FINAL' && s.dare ? { name: s.members[s.dare.id]?.name ?? '?', avatar: s.members[s.dare.id]?.avatar ?? '👻', text: s.dare.text, n: s.dare.n } : null,
     streak: s.phase === 'RESULT' ? streakOf(s) : null,
     match: s.match ?? 0,

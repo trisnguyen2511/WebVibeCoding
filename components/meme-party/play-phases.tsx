@@ -15,6 +15,7 @@ import { useHand } from './hand'
 import { Paper } from './paper'
 import { RankCard } from './rank-card'
 import { SaveButton } from './save-button'
+import { LineForm } from './write'
 import { DareBox, Tally } from './final-extras'
 import { ActionBar, Btn, CardBack, CardViewer, Confetti, Countdown, COUNTDOWN_MS, cx, MemeCard, People, RushBar, Scores, SituationBox, TwistCard, topRoom, useBox, useElapsed, usePreload } from './ui'
 import { REACTIONS } from './use-room'
@@ -328,6 +329,8 @@ function SavePicture({ round }: { round: PlayedView }) {
   return <SaveButton label="🖼️ Lưu thành ảnh" make={() => roundPicture({ situation: round.situation.text, card: top.card, plain: top.plain, text: top.text, name: `${top.name} · ${voteText(top, round.duel)}`, note: 'Meme Khó Đỡ' })} />
 }
 
+export const askerText = (a: NonNullable<RoomView['asker']>) => `🥄 ${a.name} ${a.ready ? 'đã ra đề ván sau, coi chừng' : 'đứng chót nên được ra đề ván sau'}`
+
 export function ResultPhase({ view, phaseStart, busy, send, react }: PhaseProps) {
   const total = tallyMs(ballots(view.round!.entries).length)
   const elapsed = useElapsed(phaseStart, total)
@@ -354,6 +357,12 @@ export function ResultPhase({ view, phaseStart, busy, send, react }: PhaseProps)
         <h2 className="font-display text-2xl font-bold text-fg">{iWon && winners.length === 1 ? '👑 Bạn thắng ván này!' : headline(r.entries)}</h2>
         <Mc>{betText(r.entries) ?? (view.streak ? streakText(view.streak) : verdict(r.entries.map((e) => e.votes), r.duel, r.index))}</Mc>
       </div>
+      {view.asker?.id === me.id && (
+        <section className="mk-drop rounded-3xl border border-accent bg-accent/10 p-4">
+          <h3 className="font-display text-base font-bold text-fg">🥄 {view.asker.ready ? 'Ra đề xong rồi, ngồi đợi coi mặt tụi nó' : 'Bạn đang đứng chót, bù lại được ra đề ván sau'}</h3>
+          {!view.asker.ready && <LineForm send={send} busy={busy} label="Ra đề" />}
+        </section>
+      )}
       <div className={cx('mx-auto grid gap-4', winners.length > 1 ? 'grid-cols-2' : 'max-w-[17rem]')}>
         {winners.map((w) => <div key={w.playerId} className="mk-drop"><MemeCard card={w.card} plain={w.plain} text={w.text} size={winners.length > 1 ? 'sm' : 'md'} /><Voters e={w} duel={r.duel} /></div>)}
       </div>
@@ -363,6 +372,7 @@ export function ResultPhase({ view, phaseStart, busy, send, react }: PhaseProps)
       {r.situation && <div className="text-center"><SavePicture round={{ index: r.index, situation: r.situation, entries: r.entries, duel: r.duel, twist: r.twist }} /></div>}
       <ActionBar>
         <ReactBar react={react} />
+        {view.asker && view.asker.id !== me.id && <p className="mb-2 text-center text-sm text-fg/80">{askerText(view.asker)}</p>}
         {me.owner
           ? <Btn tone="primary" disabled={busy} className="w-full py-4 text-lg" onClick={() => void send({ type: 'NEXT', round: r.index, phase: 'RESULT' })}>{last ? '🏆 Xem tổng kết' : 'Qua ván tiếp →'}</Btn>
           : <p className="py-3 text-center text-sm font-medium text-fg/80">Đợi {owner?.avatar} {owner?.name} {last ? 'mở tổng kết' : 'mở ván tiếp'}...</p>}

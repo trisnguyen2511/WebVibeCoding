@@ -1133,3 +1133,46 @@ describe('the front page', () => {
     }
   })
 })
+
+describe('the last one asks', () => {
+  /** Everyone laughs at p0, p0 at p1: p2 and whoever comes after are level at the bottom. */
+  const playRound = (t: Table) => {
+    const round = t.round
+    t.toVote()
+    t.all((i) => ({ type: 'VOTE', round, target: i ? 'p0' : 'p1' }))
+  }
+  it('lets the player at the bottom write the next situation, once', () => {
+    const t = new Table(3)
+    t.do(1, { type: 'ADD_LINE', text: 'Câu viết ở phòng chờ' })
+    t.do(1, { type: 'ADD_LINE', text: 'Thêm một câu nữa nè' })
+    t.do(0, { type: 'START' })
+    playRound(t)
+    expect(t.view(null).asker).toMatchObject({ id: 'p2', name: 'Người 2', ready: false })
+    expect(t.try(1, { type: 'ADD_LINE', text: 'Tui cũng muốn ra đề' })).toMatchObject({ ok: false })
+    t.do(2, { type: 'ADD_LINE', text: 'Người 0 thắng nhờ hối lộ' })
+    expect(t.view(null).asker).toMatchObject({ ready: true })
+    expect(JSON.stringify(t.view(0))).not.toContain('hối lộ')
+    expect(t.try(2, { type: 'ADD_LINE', text: 'Thêm câu nữa cho đã' })).toMatchObject({ ok: false })
+    t.do(0, { type: 'NEXT', round: 0, phase: 'RESULT' })
+    t.ready()
+    expect(t.view(0).round!.situation).toMatchObject({ text: 'Người 0 thắng nhờ hối lộ', label: '🥄 Người 2 ra đề' })
+    expect(t.view(0).asker).toBeNull()
+  })
+  it('asks nobody after the last round, in a story, or while everyone is level', () => {
+    const t = new Table(3)
+    t.do(0, { type: 'SETTINGS', settings: { rounds: 1 } })
+    t.do(0, { type: 'START' })
+    playRound(t)
+    expect(t.view(0).asker).toBeNull()
+    const story = new Table(3)
+    story.do(0, { type: 'SETTINGS', settings: { mode: 'story' } })
+    story.do(0, { type: 'START' })
+    playRound(story)
+    expect(story.view(0).asker).toBeNull()
+    const level = new Table(3)
+    level.do(0, { type: 'START' })
+    level.toVote()
+    level.all((i) => ({ type: 'VOTE', round: 0, target: `p${(i + 1) % 3}` }))
+    expect(level.view(0).asker).toBeNull()
+  })
+})

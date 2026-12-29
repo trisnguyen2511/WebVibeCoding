@@ -3,7 +3,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { contentLabel, JoinQr, MatchSize, memeLabel } from '@/components/meme-party/lobby'
-import { Awards, betText, fromText, headline, onlyDuels, Podium, streakText, voteText } from '@/components/meme-party/play-phases'
+import { askerText, Awards, betText, fromText, headline, onlyDuels, Podium, streakText, voteText } from '@/components/meme-party/play-phases'
 import { Btn, CardBack, Confetti, Countdown, COUNTDOWN_MS, cx, FlyingReactions, MemeCard, People, RushBar, Scores, SituationBox, TwistCard, useBox, useElapsed, usePreload } from '@/components/meme-party/ui'
 import { DareReel, Tally } from '@/components/meme-party/final-extras'
 import { Paper } from '@/components/meme-party/paper'
@@ -14,7 +14,7 @@ import { mcLine, verdict, welcome } from '@/lib/meme-party/mc'
 import { hush, sounds, unlockSound } from '@/lib/meme-party/sound'
 import { ballots, tallyMs } from '@/lib/meme-party/score'
 import { TWISTS } from '@/lib/meme-party/twists'
-import { MAX_PLAYERS, type EntryView, type RoomView } from '@/lib/meme-party/types'
+import { MAX_PLAYERS, type EntryView, type MemberView, type RoomView } from '@/lib/meme-party/types'
 import { useWakeLock } from '@/lib/use-wake-lock'
 
 /** Columns that keep every card as large as the screen allows. */
@@ -119,7 +119,7 @@ function Result({ view, start }: { view: RoomView; start: number }) {
             </div>
           ))}
         </div>
-        <div className="flex min-h-0 flex-col justify-center"><Scores rows={view.scores} duel={onlyDuels(view)} big gained={r.entries} /></div>
+        <div className="flex min-h-0 flex-col justify-center"><Scores rows={view.scores} duel={onlyDuels(view)} big gained={r.entries} />{view.asker && <p className="mt-[2vh] text-center text-[clamp(1rem,2.4vh,1.7rem)] text-fg/80">{askerText(view.asker)}</p>}</div>
       </div>
     </div>
   )
@@ -159,6 +159,23 @@ const SPOT_AFTER = COUNTDOWN_MS + 5000
 const SPOT_MS = 3500
 const spotsFor = (n: number) => (n > 4 ? n : 0)
 
+/** The table while people choose: a card lands face down for everyone who has made up their mind. */
+function Placed({ members }: { members: MemberView[] }) {
+  return (
+    <ul className="flex flex-wrap justify-center gap-[1.6vw]">
+      {members.map((m) => (
+        <li key={m.id} className="w-[9.6vw] min-w-[4.5rem] max-w-[24vh] text-center">
+          {m.done
+            ? <CardBack className="mk-drop w-full" />
+            : <div className={cx('flex aspect-[4/5] items-center justify-center rounded-2xl border-2 border-dashed border-fg/25 text-[clamp(2rem,7vh,5rem)]', !m.online && 'grayscale')}>{m.avatar}</div>}
+          <p className={cx('mt-[1vh] truncate text-[clamp(0.9rem,2.3vh,1.6rem)] font-medium', m.done ? 'text-fg' : 'text-fg/70')}>{m.name}{m.done && <span aria-label="xong"> ✓</span>}</p>
+          {!m.online && <p className="text-xs text-fg/60">mất mạng</p>}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
 /** The match ends with tomorrow's front page, long enough to read it out loud. */
 const PAPER_MS = 16_000
 
@@ -197,7 +214,7 @@ function Stage({ view, start }: { view: RoomView; start: number }) {
         {box}
         {r.twist === 'rush' && <RushBar start={start} big />}
         <Title sub={`${playing.filter((m) => m.done).length}/${playing.length} người đã khoá bài`}>Chọn meme của bạn!</Title>
-        <People members={playing} big />
+        <Placed members={playing} />
       </div>
     )
   }
