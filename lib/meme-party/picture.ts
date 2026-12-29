@@ -4,7 +4,9 @@ import { cardById, cardImage } from './cards'
 function wrap(g: CanvasRenderingContext2D, text: string, width: number): string[] {
   const lines: string[] = []
   let line = ''
-  for (const word of text.split(' ')) {
+  // A single word wider than the picture is cut into pieces that fit.
+  const words = text.split(' ').flatMap((w) => (g.measureText(w).width > width ? w.match(/.{1,16}/g) ?? [] : [w]))
+  for (const word of words) {
     const next = line ? `${line} ${word}` : word
     if (line && g.measureText(next).width > width) {
       lines.push(line)
@@ -14,7 +16,7 @@ function wrap(g: CanvasRenderingContext2D, text: string, width: number): string[
   return line ? [...lines, line] : lines
 }
 
-export async function roundPicture(p: { situation: string; card: string; plain: boolean; name: string; note: string }): Promise<File> {
+export async function roundPicture(p: { situation: string; card: string; plain: boolean; text: string | null; name: string; note: string }): Promise<File> {
   const img = new Image()
   img.src = cardImage(p.card)
   await img.decode()
@@ -29,7 +31,7 @@ export async function roundPicture(p: { situation: string; card: string; plain: 
   g.font = font(48)
   const top = wrap(g, p.situation, W - pad * 2)
   g.font = font(56)
-  const quote = p.plain ? [] : wrap(g, cardById(p.card)?.text ?? '', W - pad * 4)
+  const quote = p.plain ? [] : wrap(g, p.text ?? cardById(p.card)?.text ?? '', W - pad * 4)
   const scale = Math.min((W - pad * 3) / img.width, 760 / img.height)
   const iw = img.width * scale
   const ih = img.height * scale

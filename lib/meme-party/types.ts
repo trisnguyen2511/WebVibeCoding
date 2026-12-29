@@ -20,6 +20,10 @@ export const MAX_STARS = 5
 /** A rule that changes for one round, see twists.ts. */
 export type Twist = 'pass' | 'rush' | 'reverse' | 'final'
 
+/** Cards per match a player may write a new line for, and how long it can be. */
+export const MAX_EDITS = 2
+export const MAX_CAPTION = 60
+
 export interface Settings {
   rounds: number
   /** Cards per person. Small meme packs with a full table can give fewer, see largestHand(). */
@@ -68,8 +72,8 @@ export interface Round {
   twist?: Twist
   /** Who has finished the current phase (ready / done laughing). */
   done: Record<string, boolean>
-  /** plain: played without the line under the picture. */
-  locks: Record<string, { card: string; ms: number; plain?: boolean }>
+  /** plain: played without the line under the picture. text: the player's own line instead of the printed one. */
+  locks: Record<string, { card: string; ms: number; plain?: boolean; text?: string }>
   /** Two cards from two people: rate the other one instead of voting. */
   duel: boolean
   votes: Record<string, Vote>
@@ -78,7 +82,7 @@ export interface Round {
 export interface PlayedRound {
   index: number
   situation: Situation
-  entries: { playerId: string; card: string; votes: number; ms: number; plain?: boolean }[]
+  entries: { playerId: string; card: string; votes: number; ms: number; plain?: boolean; text?: string }[]
   votes: Record<string, Vote>
   winners: string[]
   duel: boolean
@@ -117,7 +121,7 @@ export type Command =
   | { type: 'START' }
   | { type: 'SWAP'; round: number }
   | { type: 'DONE'; round: number; phase: 'DEAL' | 'SHOW' }
-  | { type: 'LOCK'; round: number; card: string; plain?: boolean }
+  | { type: 'LOCK'; round: number; card: string; plain?: boolean; text?: string }
   | { type: 'UNLOCK'; round: number }
   | { type: 'VOTE'; round: number; target: string; weight?: number }
   /** Owner: go on without waiting for the rest. */
@@ -162,6 +166,8 @@ export interface EntryView {
   card: string
   /** Shown as a picture only. */
   plain: boolean
+  /** The player's own line, null = the printed one. */
+  text: string | null
   votes: number
   /** Names of the people who voted for it. */
   voters: string[]
@@ -209,6 +215,9 @@ export interface MyView {
   locked: string | null
   /** The locked card is played without its line. */
   plain: boolean
+  text: string | null
+  /** Own lines this player may still write in this match. */
+  edits: number
   done: boolean
   canSwap: boolean
   vote: Vote | null

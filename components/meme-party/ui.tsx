@@ -30,8 +30,9 @@ export function Btn({ tone = 'plain', className, type = 'button', ...props }: Bt
  * One meme card: white like a real card in both themes, picture on top, its line below.
  * `fill` stretches it to the parent (full-screen show, TV grid) instead of taking its natural height.
  */
-export function MemeCard({ card, className, fill, size = 'sm', footer, low, lazy, plain }: { card: string; className?: string; fill?: boolean; size?: 'sm' | 'md' | 'lg'; footer?: React.ReactNode; low?: boolean; lazy?: boolean; plain?: boolean }) {
+export function MemeCard({ card, className, fill, size = 'sm', footer, low, lazy, plain: noLine, text }: { card: string; className?: string; fill?: boolean; size?: 'sm' | 'md' | 'lg'; footer?: React.ReactNode; low?: boolean; lazy?: boolean; plain?: boolean; text?: string | null }) {
   const info = cardById(card)
+  const plain = noLine && !text
   return (
     <figure className={cx('flex flex-col overflow-hidden rounded-2xl bg-white text-[#08080E] shadow-xl shadow-black/30', fill && 'h-full w-full', plain && 'relative', className)}>
       {/* Without its line the picture takes that room too; the card keeps its size. */}
@@ -49,7 +50,7 @@ export function MemeCard({ card, className, fill, size = 'sm', footer, low, lazy
           size === 'lg' && 'px-4 pb-4 pt-2 text-[clamp(1.6rem,6.5vmin,4rem)]',
         )}
       >
-        {info?.text ?? '…'}
+        <span className="min-w-0 [overflow-wrap:anywhere]">{text || (info?.text ?? '…')}</span>
       </figcaption>
       {footer}
     </figure>
@@ -262,9 +263,9 @@ export function Sheet({ title, onClose, children, tall }: { title: string; onClo
 }
 
 /** Looks at one card up close, with the neighbours one swipe away. */
-export function CardViewer({ cards, index, onIndex, onClose, title, action, plain }: {
+export function CardViewer({ cards, index, onIndex, onClose, title, action, look }: {
   cards: string[]
-  plain?: (i: number) => boolean
+  look?: (i: number) => { plain?: boolean; text?: string | null }
   index: number
   onIndex: (i: number) => void
   onClose: () => void
@@ -285,7 +286,7 @@ export function CardViewer({ cards, index, onIndex, onClose, title, action, plai
             if (cards.length > 1 && Math.abs(dx) > 45) step(dx < 0 ? 1 : -1)
           }}
         >
-          <MemeCard key={cards[index]} card={cards[index]} fill size="md" className="mk-drop" plain={plain?.(index)} />
+          <MemeCard key={cards[index]} card={cards[index]} fill size="md" className="mk-drop" {...look?.(index)} />
         </div>
         {cards.length > 1 && (
           <div className="flex shrink-0 items-center justify-between">

@@ -1,10 +1,10 @@
 // The rules, with no I/O: (state, command) → next state. Clock and randomness come in through `ctx`.
-import { deckOf, largestHand, MEME_IDS } from './cards'
+import { cardById, deckOf, largestHand, MEME_IDS } from './cards'
 import { AVATARS } from './mc'
 import { PACKS, PACK_IDS, STORIES, storyById, storyChapters, totalRounds } from './situations'
 import { twistFor } from './twists'
 import {
-  MAX_CUSTOM_EACH, MAX_CUSTOM_LENGTH, MAX_HAND, MAX_NAME, MAX_PLAYERS, MAX_ROUNDS, MAX_STARS, MIN_HAND, MIN_PLAYERS, MIN_ROUNDS,
+  MAX_CAPTION, MAX_CUSTOM_EACH, MAX_CUSTOM_LENGTH, MAX_EDITS, MAX_HAND, MAX_NAME, MAX_PLAYERS, MAX_ROUNDS, MAX_STARS, MIN_HAND, MIN_PLAYERS, MIN_ROUNDS,
   type Command, type GameError, type Member, type Phase, type PlayedRound, type RoomState, type Round, type Settings, type Situation,
 } from './types'
 
@@ -212,12 +212,16 @@ export function finished(s: RoomState, id: string): boolean {
   return !!r.done[id]
 }
 
+/** How many cards with a line of their own this player may still play. Only cards that were shown count. */
+export const editsLeft = (s: RoomState, id: string) => Math.max(0, MAX_EDITS - s.history.filter((h) => h.entries.some((e) => e.playerId === id && e.text)).length)
+
 function toResult(s: RoomState, ctx: Ctx) {
   const r = s.round as Round
   const entries = onTable(r).map((id) => ({
     playerId: id,
     card: r.locks[id].card,
     ...(r.locks[id].plain && { plain: true }),
+    ...(r.locks[id].text && { text: r.locks[id].text }),
     ms: r.locks[id].ms,
     votes: Object.values(r.votes).reduce((sum, v) => sum + (v.target === id ? v.weight : 0), 0),
   }))
@@ -359,12 +363,16 @@ export function applyCommand(prev: RoomState, memberId: string, cmd: Command, ct
       advance(s, ctx, false)
       return saved()
 
-    case 'LOCK':
+    case 'LOCK': {
       if (!r || r.index !== cmd.round || s.phase !== 'PICK' || r.locks[memberId]) return late()
       if (!r.hands[memberId]?.includes(cmd.card)) return fail('not_your_card', 'Lá này không có trên tay bạn', 400)
-      r.locks[memberId] = { card: cmd.card, ms: Math.max(0, ctx.now - s.phaseAt), ...(cmd.plain && { plain: true }) }
+      const text = cleanText(cmd.text ?? '', MAX_CAPTION)
+      const own = !!text && text !== cardById(cmd.card)?.text
+      if (own && !editsLeft(s, memberId)) return fail('no_edits', `Mỗi trận chỉ chế chữ được ${MAX_EDITS} lần`)
+      r.locks[memberId] = { card: cmd.card, ms: Math.max(0, ctx.now - s.phaseAt), ...(own ? { text } : cmd.plain && { plain: true }) }
       advance(s, ctx, false)
       return saved()
+    }
 
     case 'UNLOCK':
       if (!r || r.index !== cmd.round || s.phase !== 'PICK' || !r.locks[memberId]) return late()

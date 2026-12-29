@@ -686,3 +686,47 @@ describe('surprise rounds', () => {
     throw new Error('no pass round in 30 matches')
   })
 })
+
+describe('writing your own line on a card', () => {
+  const lock = (t: Table, who: number, text?: string, plain = false) => t.do(who, { type: 'LOCK', round: t.round, card: t.s.round!.hands[`p${who}`][0], text, plain })
+
+  it('shows it to everyone, wins over "no text", and stays in the album', () => {
+    const t = new Table(3)
+    t.do(0, { type: 'START' })
+    t.ready()
+    lock(t, 0, '  Tao lúc   Người 1 đòi nợ ', true)
+    expect(t.view(0).me).toMatchObject({ text: 'Tao lúc Người 1 đòi nợ', plain: false })
+    expect(JSON.stringify([t.view(null), t.view(1)])).not.toContain('đòi nợ')
+    lock(t, 1, cardById(t.s.round!.hands.p1[0])!.text)
+    lock(t, 2)
+    expect(t.view(null).round!.entries.map((e) => e.text)).toEqual(['Tao lúc Người 1 đòi nợ', null, null])
+    t.laugh()
+    t.do(0, { type: 'NEXT', round: 0, phase: 'VOTE' })
+    t.do(0, { type: 'END' })
+    expect(t.view(1).history[0].entries.find((e) => e.playerId === 'p0')!.text).toBe('Tao lúc Người 1 đòi nợ')
+  })
+
+  it('works twice per match, counting only cards that were shown', () => {
+    const t = new Table(2)
+    t.do(0, { type: 'START' })
+    for (let r = 0; r < 3; r++) {
+      expect(t.view(0).me!.edits).toBe(2 - r)
+      t.ready()
+      if (r === 2) {
+        const card = t.s.round!.hands.p0[0]
+        expect(t.try(0, { type: 'LOCK', round: 2, card, text: 'lần thứ ba' })).toMatchObject({ ok: false, error: { code: 'no_edits' } })
+        lock(t, 0)
+      } else {
+        lock(t, 0, 'nháp thôi')
+        t.do(0, { type: 'UNLOCK', round: r })
+        lock(t, 0, 'x'.repeat(200))
+        expect(t.view(0).me!.text).toHaveLength(60)
+      }
+      lock(t, 1)
+      t.laugh()
+      t.do(0, { type: 'NEXT', round: r, phase: 'VOTE' })
+      t.do(0, { type: 'NEXT', round: r, phase: 'RESULT' })
+    }
+    expect(t.view(1).me!.edits).toBe(2)
+  })
+})

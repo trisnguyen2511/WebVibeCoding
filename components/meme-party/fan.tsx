@@ -11,7 +11,7 @@ const inside = (n: number, last: number) => Math.min(last, Math.max(0, n))
  * The hand as you would hold it: the card in the middle stands up, the rest fan out behind it.
  * Swipe left or right to go through it, tap a side card to bring it forward, tap the middle one to see it large.
  */
-export function Fan({ cards, at, onAt, onOpen, plain }: { cards: string[]; at: number; onAt: (i: number) => void; onOpen: () => void; plain: boolean }) {
+export function Fan({ cards, at, onAt, onOpen, plain, texts }: { cards: string[]; at: number; onAt: (i: number) => void; onOpen: () => void; plain: boolean; texts: Record<string, string> }) {
   const last = cards.length - 1
   // Where the hand is while a finger moves it; null = resting on `at`.
   const [drag, setDrag] = useState<number | null>(null)
@@ -69,7 +69,7 @@ export function Fan({ cards, at, onAt, onOpen, plain }: { cards: string[]; at: n
         const far = Math.abs(d)
         return (
           <button
-            key={id} type="button" tabIndex={i === at ? 0 : -1} aria-current={i === at} aria-label={`Lá ${i + 1}: ${cardById(id)?.text ?? ''}`}
+            key={id} type="button" tabIndex={i === at ? 0 : -1} aria-current={i === at} aria-label={`Lá ${i + 1}: ${texts[id] || (cardById(id)?.text ?? '')}`}
             draggable={false}
             onClick={() => { if (swiped.current) return; if (i === at) onOpen(); else onAt(i) }}
             className={cx('mk-fan-card absolute left-1/2 top-3 origin-bottom rounded-2xl outline-offset-4', drag === null && 'transition-transform duration-300 ease-out')}
@@ -80,7 +80,7 @@ export function Fan({ cards, at, onAt, onOpen, plain }: { cards: string[]; at: n
             }}
           >
             <span className="mk-drop block h-full" style={{ animationDelay: `${Math.min(i, 6) * 60}ms` }}>
-              <MemeCard card={id} fill plain={plain} className="!shadow-md ring-1 ring-black/15" />
+              <MemeCard card={id} fill plain={plain} text={texts[id]} className="!shadow-md ring-1 ring-black/15" />
               <span aria-hidden className="absolute inset-0 rounded-2xl bg-black transition-opacity" style={{ opacity: Math.min(far, 1) * 0.35 }} />
             </span>
           </button>

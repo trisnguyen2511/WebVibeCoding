@@ -1,5 +1,5 @@
 // What each screen may see. Everything else is left out here, on the server, not hidden in the page.
-import { activeMembers, finished, fullSettings, isOnline } from './engine'
+import { activeMembers, editsLeft, finished, fullSettings, isOnline } from './engine'
 import { totalRounds } from './situations'
 import { cupsFor } from './twists'
 import type { Award, EntryView, PlayedRound, PlayedView, RoomState, RoomView, ScoreRow } from './types'
@@ -41,6 +41,7 @@ function playedView(s: RoomState, h: PlayedRound): PlayedView {
         avatar: s.members[e.playerId]?.avatar ?? '👻',
         card: e.card,
         plain: !!e.plain,
+        text: e.text ?? null,
         votes: e.votes,
         voters: Object.entries(h.votes).filter(([, v]) => v.target === e.playerId).map(([id]) => s.members[id]?.name ?? '?'),
         winner: h.winners.includes(e.playerId),
@@ -115,6 +116,8 @@ export function viewFor(s: RoomState, meId: string | null, now: number): RoomVie
       from: r?.twist === 'pass' ? s.members[r.players[(r.players.indexOf(me.id) + r.players.length - 1) % r.players.length]]?.name ?? null : null,
       locked: r?.locks[me.id]?.card ?? null,
       plain: !!r?.locks[me.id]?.plain,
+      text: r?.locks[me.id]?.text ?? null,
+      edits: editsLeft(s, me.id),
       done: finished(s, me.id),
       canSwap: s.phase === 'DEAL' && !s.swapped[me.id],
       vote: r?.votes[me.id] ?? null,
@@ -130,7 +133,7 @@ export function viewFor(s: RoomState, meId: string | null, now: number): RoomVie
       duel: r.duel,
       entries: result ? result.entries : onTable
         ? r.players.filter((id) => r.locks[id]).map((id) => ({
-            playerId: id, name: s.members[id].name, avatar: s.members[id].avatar, card: r.locks[id].card, plain: !!r.locks[id].plain, votes: 0, voters: [], winner: false,
+            playerId: id, name: s.members[id].name, avatar: s.members[id].avatar, card: r.locks[id].card, plain: !!r.locks[id].plain, text: r.locks[id].text ?? null, votes: 0, voters: [], winner: false,
           }))
         : [],
     } : null,

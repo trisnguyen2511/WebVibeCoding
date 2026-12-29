@@ -54,7 +54,7 @@ export function parseCommand(raw: unknown): Command | null {
     case 'DONE':
       return c.phase === 'DEAL' || c.phase === 'SHOW' ? { type: c.type, round, phase: c.phase } : null
     case 'LOCK':
-      return str(c.card) ? { type: c.type, round, card: c.card, plain: c.plain === true } : null
+      return str(c.card) ? { type: c.type, round, card: c.card, plain: c.plain === true, text: str(c.text) ? c.text : undefined } : null
     case 'VOTE':
       return str(c.target) ? { type: c.type, round, target: c.target, weight: typeof c.weight === 'number' && Number.isFinite(c.weight) ? c.weight : undefined } : null
     case 'NEXT':

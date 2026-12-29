@@ -18,7 +18,7 @@ const FAN = [
 const STEPS = [
   ['🃏', 'Mỗi người được phát một tay bài meme trên điện thoại'],
   ['🎤', 'Cả bàn cùng đọc một tình huống khó đỡ'],
-  ['🔒', 'Chọn lá hợp nhất rồi khoá lại'],
+  ['🔒', 'Chọn lá hợp nhất rồi khoá lại. Bí quá thì tự chế chữ, 2 lần mỗi trận'],
   ['📱', 'Ai cũng khoá xong thì đếm 3-2-1, cùng giơ máy lên'],
   ['🗳️', 'Cười xong thì vote. Nhiều phiếu nhất được cúp'],
   ['🫳', 'Lá đã đánh thì mất, ván sau đánh tiếp bài còn lại trên tay'],
