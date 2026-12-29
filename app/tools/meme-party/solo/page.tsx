@@ -7,10 +7,10 @@ import { SaveButton } from '@/components/meme-party/save-button'
 import { CARDS } from '@/lib/meme-party/cards'
 import { loadProfile } from '@/lib/meme-party/client'
 import { roundPicture } from '@/lib/meme-party/picture'
-import { PACKS } from '@/lib/meme-party/situations'
+import { ALL_LINES, lineOfDay } from '@/lib/meme-party/situations'
 
 const HAND = 7
-const LINES = PACKS.flatMap((p) => p.lines.map((text) => ({ text, label: `${p.icon} ${p.name}` })))
+type Line = (typeof ALL_LINES)[number]
 
 /** `n` different ones, none of which was on the table a moment ago. */
 function draw<T>(from: T[], n: number, not: T[]): T[] {
@@ -18,11 +18,11 @@ function draw<T>(from: T[], n: number, not: T[]): T[] {
   return Array.from({ length: n }, () => left.splice(Math.floor(Math.random() * left.length), 1)[0])
 }
 
-function Table({ cards, line, name, onLine, onCards }: { cards: string[]; line: (typeof LINES)[number]; name: string; onLine: () => void; onCards: () => void }) {
+function Table({ cards, line, name, onLine, onCards }: { cards: string[]; line: Line; name: string; onLine: () => void; onCards: () => void }) {
   const h = useHand(cards, name ? [name] : [], Infinity)
   const top = useBox()
   const save = (size: string) => (
-    <SaveButton tone="primary" className={size} label="🖼️ Lưu ảnh gửi bạn" make={() => roundPicture({ situation: line.text, card: h.card, plain: h.plain && !h.text, text: h.text ?? null, name, note: 'Meme Khó Đỡ' })} />
+    <SaveButton tone="primary" className={size} label="🖼️ Lưu ảnh gửi bạn" make={() => roundPicture({ situation: line.text, card: h.card, plain: h.plain && !h.text, text: h.text ?? null, name, note: line.label.startsWith('📅') ? `Meme Khó Đỡ · ${line.label.slice(3)}` : 'Meme Khó Đỡ' })} />
   )
   return (
     <div className="mx-auto max-w-xl space-y-3" style={topRoom(top.h)}>
@@ -47,14 +47,14 @@ function Table({ cards, line, name, onLine, onCards }: { cards: string[]; line: 
 
 export default function SoloPage() {
   // Drawn after the page is up: the server cannot know what luck this phone has.
-  const [table, setTable] = useState<{ cards: string[]; line: (typeof LINES)[number]; name: string } | null>(null)
-  useEffect(() => { setTable({ cards: draw(CARDS, HAND, []).map((c) => c.id), line: draw(LINES, 1, [])[0], name: loadProfile()?.name ?? '' }) }, [])
+  const [table, setTable] = useState<{ cards: string[]; line: Line; name: string } | null>(null)
+  useEffect(() => { setTable({ cards: draw(CARDS, HAND, []).map((c) => c.id), line: new URLSearchParams(window.location.search).has('today') ? lineOfDay(new Date()) : draw(ALL_LINES, 1, [])[0], name: loadProfile()?.name ?? '' }) }, [])
   return (
     <ToolShell name="Chế meme" icon="🙃">
       {table && (
         <Table
           key={table.cards.join()} {...table}
-          onLine={() => setTable({ ...table, line: draw(LINES, 1, [table.line])[0] })}
+          onLine={() => setTable({ ...table, line: draw(ALL_LINES, 1, [table.line])[0] })}
           onCards={() => setTable({ ...table, cards: draw(CARDS.map((c) => c.id), HAND, table.cards) })}
         />
       )}

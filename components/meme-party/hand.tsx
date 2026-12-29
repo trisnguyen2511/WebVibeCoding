@@ -18,7 +18,7 @@ export function useHand(cards: string[], names: string[], edits = 0) {
   const turn = (d: number) => go((now + d + cards.length) % cards.length)
   const hand = (
     <div className="relative">
-      {hint && <p className="pointer-events-none absolute inset-x-0 -top-3 z-30 mx-auto w-fit animate-bounce rounded-full bg-accent px-3 py-1 text-xs font-semibold text-white shadow-lg">👈 Lướt để coi bài 👉</p>}
+      {hint && <p className="pointer-events-none absolute inset-x-0 bottom-11 z-30 mx-auto w-fit animate-bounce rounded-full bg-accent px-3 py-1 text-xs font-semibold text-white shadow-lg">👈 Lướt để coi bài 👉</p>}
       <Fan cards={cards} at={now} onAt={go} onOpen={() => setOpen(true)} plain={plain} texts={texts} />
       <div className="relative flex items-center justify-center">
         {edits > 0 && <button type="button" onClick={() => setWriting(true)} className="absolute left-0 min-h-11 px-1 text-sm font-medium text-fg/70">✍️ {texts[cards[now]] ? 'Sửa chữ' : 'Chế chữ'}</button>}

@@ -184,6 +184,7 @@ export function viewFor(s: RoomState, meId: string | null, now: number): RoomVie
     canDare: canDare(s),
     dare: s.phase === 'FINAL' && s.dare ? { name: s.members[s.dare.id]?.name ?? '?', avatar: s.members[s.dare.id]?.avatar ?? '👻', text: s.dare.text, n: s.dare.n } : null,
     streak: s.phase === 'RESULT' ? streakOf(s) : null,
+    match: s.match ?? 0,
     history: s.phase === 'FINAL' ? s.history.map((h) => playedView(s, h)) : [],
     awards: s.phase === 'FINAL' ? awardsFor(s) : [],
   }

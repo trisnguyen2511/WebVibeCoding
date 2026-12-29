@@ -3,7 +3,7 @@ import { existsSync, readdirSync, statSync } from 'fs'
 import { join } from 'path'
 import { CARDS, MEME_PACKS, packSize } from '@/lib/meme-party/cards'
 import { mcLine, verdict } from '@/lib/meme-party/mc'
-import { PACKS, STORIES, storyChapters } from '@/lib/meme-party/situations'
+import { ALL_LINES, lineOfDay, PACKS, STORIES, storyChapters } from '@/lib/meme-party/situations'
 
 const DIR = join(process.cwd(), 'public/meme-party/cards')
 
@@ -88,5 +88,14 @@ describe('finding a card', () => {
   it('finds nothing for nothing', () => {
     expect(findCards('   ')).toEqual([])
     expect(findCards('zzzz')).toEqual([])
+  })
+})
+
+describe('line of the day', () => {
+  it('is the same all day, and none comes back before all had their turn', () => {
+    expect(lineOfDay(new Date(2026, 11, 29, 0, 1))).toEqual(lineOfDay(new Date(2026, 11, 29, 23, 59)))
+    expect(lineOfDay(new Date(2026, 11, 29)).label).toBe('📅 Đề hôm nay, 29/12')
+    const days = ALL_LINES.map((_, i) => lineOfDay(new Date(2026, 11, 29 + i)).text)
+    expect(new Set(days).size).toBe(ALL_LINES.length)
   })
 })

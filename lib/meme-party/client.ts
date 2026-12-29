@@ -60,6 +60,18 @@ export function noteWin(card: string, key: string) {
   write(WINS, { cards: { ...w?.cards, [card]: (w?.cards[card] ?? 0) + 1 }, last: key })
 }
 
+const CHARM = 'wv-meme-charm'
+export interface Charm { points: number; matches: number; last: { key: string; gain: number } }
+export const loadCharm = () => read<Charm>(CHARM)
+/** Adds a finished match, once: `key` names it, so opening the final again shows the same gain. */
+export function noteMatch(key: string, gain: number): Charm {
+  const c = loadCharm()
+  if (c?.last.key === key) return c
+  const next = { points: (c?.points ?? 0) + gain, matches: (c?.matches ?? 0) + 1, last: { key, gain } }
+  write(CHARM, next)
+  return next
+}
+
 export interface Profile {
   name: string
   avatar: string

@@ -114,6 +114,8 @@ export interface RoomState {
   usedLines: string[]
   dealt: string[]
   swapped: Record<string, boolean>
+  /** Matches started in this room. */
+  match?: number
   /** Who was last told to hurry up in this phase, and by whom. */
   nudges?: Record<string, { by: string; at: number }>
   /** Matches won in this room, kept across rematches. */
@@ -271,6 +273,8 @@ export interface RoomView {
   dare: { name: string; avatar: string; text: string; n: number } | null
   /** The latest winner has won this many rounds in a row. */
   streak: { name: string; n: number } | null
+  /** Tells one match in this room from the next. */
+  match: number
   history: PlayedView[]
   awards: Award[]
 }

@@ -380,6 +380,7 @@ export function applyCommand(prev: RoomState, memberId: string, cmd: Command, ct
       s.history = []
       s.round = null
       s.swapped = {}
+      s.match = (s.match ?? 0) + 1
       startRound(s, 0, ctx)
       return saved()
 

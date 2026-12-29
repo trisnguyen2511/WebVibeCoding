@@ -3,9 +3,11 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { LibrarySheet } from '@/components/meme-party/library'
+import { RankCard } from '@/components/meme-party/rank-card'
 import { Btn, cx, MemeCard } from '@/components/meme-party/ui'
-import { createRoom, joinRoom, lastRoom, loadProfile, loadSeat, saveProfile, saveSeat, type Answer, type Seat } from '@/lib/meme-party/client'
+import { createRoom, joinRoom, lastRoom, loadCharm, loadProfile, loadSeat, saveProfile, saveSeat, type Answer, type Charm, type Seat } from '@/lib/meme-party/client'
 import { CARDS } from '@/lib/meme-party/cards'
+import { lineOfDay } from '@/lib/meme-party/situations'
 import { AVATARS, FUNNY_NAMES } from '@/lib/meme-party/mc'
 import { MAX_NAME } from '@/lib/meme-party/types'
 
@@ -39,10 +41,14 @@ export default function MemePartyHome() {
   const [back, setBack] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [today, setToday] = useState('')
+  const [charm, setCharm] = useState<Charm | null>(null)
   const [library, setLibrary] = useState(false)
   const [hero, setHero] = useState(FIRST)
 
   useEffect(() => {
+    setToday(lineOfDay(new Date()).text)
+    setCharm(loadCharm())
     const p = loadProfile()
     setAvatar(p?.avatar && AVATARS.includes(p.avatar) ? p.avatar : AVATARS[Math.floor(Math.random() * AVATARS.length)])
     if (p?.name) setName(p.name)
@@ -132,6 +138,15 @@ export default function MemePartyHome() {
           <Btn className="px-2" onClick={() => router.push('/tools/meme-party/solo')}><span>🙃 Chế meme<span className="block text-xs font-normal text-fg/70">một mình cũng vui</span></span></Btn>
         </div>
         {library && <LibrarySheet onClose={() => setLibrary(false)} />}
+
+        {today && (
+          <button type="button" onClick={() => router.push('/tools/meme-party/solo?today=1')} className="block w-full rounded-3xl border border-accent/40 bg-accent/10 p-4 text-left transition hover:border-accent active:scale-[0.99]">
+            <span className="flex items-center justify-between gap-3 text-sm"><span className="font-semibold text-fg">📅 Đề hôm nay</span><span className="font-semibold text-accent-soft">Chế liền →</span></span>
+            <span className="mt-1.5 block font-display font-bold leading-snug text-fg">{today}</span>
+            <span className="mt-1.5 block text-xs text-fg/70">Ai cũng gặp cùng đề này. Chế xong gửi vô nhóm coi ai khó đỡ hơn.</span>
+          </button>
+        )}
+        {charm && charm.points > 0 && <RankCard points={charm.points} />}
 
         <section className="rounded-3xl border border-border p-4">
           <h2 className="font-display text-base font-bold text-fg">Cách chơi</h2>

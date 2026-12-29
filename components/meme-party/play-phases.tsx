@@ -3,7 +3,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Portal } from '@/components/portal'
 import { cardById } from '@/lib/meme-party/cards'
 import { mcLine, NAG_LINES, QUIPS, verdict } from '@/lib/meme-party/mc'
-import { noteWin } from '@/lib/meme-party/client'
+import { noteMatch, noteWin, type Charm } from '@/lib/meme-party/client'
+import { matchPoints } from '@/lib/meme-party/rank'
 import { matchPoster } from '@/lib/meme-party/poster'
 import { roundPicture } from '@/lib/meme-party/picture'
 import { cupsWithBet, RUSH_MS, TWISTS } from '@/lib/meme-party/twists'
@@ -11,6 +12,7 @@ import { MAX_STARS, type Command, type EntryView, type MemberView, type PlayedVi
 import { skipToFinale } from '@/lib/meme-party/sound'
 import { ballots, tallyMs } from '@/lib/meme-party/score'
 import { useHand } from './hand'
+import { RankCard } from './rank-card'
 import { SaveButton } from './save-button'
 import { DareBox, Tally } from './final-extras'
 import { ActionBar, Btn, CardBack, CardViewer, Confetti, Countdown, COUNTDOWN_MS, cx, MemeCard, People, RushBar, Scores, SituationBox, TwistCard, topRoom, useBox, useElapsed, usePreload } from './ui'
@@ -337,7 +339,7 @@ export function ResultPhase({ view, phaseStart, busy, send, react }: PhaseProps)
   const iWon = winners.some((w) => w.playerId === me.id)
   // Cards that won something get their own shelf in the library of this phone.
   const won = iWon && settled ? winners.find((w) => w.playerId === me.id)?.card : undefined
-  const wonKey = `${view.code}:${r.index}:${r.situation?.id}`
+  const wonKey = `${view.code}:${view.match}:${r.index}:${r.situation?.id}`
   useEffect(() => { if (won) noteWin(won, wonKey) }, [won, wonKey])
   if (!settled) {
     return <button type="button" aria-label="Xem kết quả luôn" onClick={() => { setSettled(true); skipToFinale() }} className="mx-auto block w-full max-w-xl"><Tally view={view} elapsed={elapsed} /><span className="mt-6 block text-center text-sm text-fg/60">Bấm để xem kết quả luôn</span></button>
@@ -416,11 +418,16 @@ export function Final({ view, busy, send }: PhaseProps) {
   const me = view.me!
   const champion = useMemo(() => view.scores.some((s) => s.rank === 1 && s.id === me.id), [view.scores, me.id])
   const owner = view.members.find((m) => m.owner)
+  const [charm, setCharm] = useState<Charm | null>(null)
+  const gain = matchPoints(view)
+  const matchKey = `${view.code}:${view.match}`
+  useEffect(() => { if (gain) setCharm(noteMatch(matchKey, gain)) }, [gain, matchKey])
   return (
     <div className="mx-auto max-w-xl space-y-6">
       {champion && <Confetti n={40} />}
       <Podium view={view} />
       {(view.canDare || view.dare) && <DareBox view={view} busy={busy} spin={me.owner ? () => void send({ type: 'DARE', n: view.dare?.n ?? 0 }) : undefined} />}
+      {charm && <RankCard points={charm.points} gain={charm.last.gain} />}
       {view.history.length > 0 && <SaveButton tone="plain" className="w-full" label="📸 Lưu ảnh tổng kết, gửi vô nhóm" make={() => matchPoster(view)} />}
       <Scores rows={view.scores} duel={onlyDuels(view)} meId={me.id} />
       <Awards view={view} meId={me.id} />

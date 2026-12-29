@@ -383,6 +383,15 @@ export const STORIES: Story[] = [
   },
 ]
 
+/** Every line of every pack, with the pack it comes from. */
+export const ALL_LINES = PACKS.flatMap((p) => p.lines.map((text) => ({ text, label: `${p.icon} ${p.name}` })))
+
+/** The same line for everybody on the same day, and none again before all have had their day. */
+export function lineOfDay(date: Date): { text: string; label: string } {
+  const day = Math.floor(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()) / 86_400_000)
+  return { text: ALL_LINES[(day * 37) % ALL_LINES.length].text, label: `📅 Đề hôm nay, ${date.getDate()}/${date.getMonth() + 1}` }
+}
+
 export const PACK_IDS = PACKS.map((p) => p.id)
 export const storyById = (id: string) => STORIES.find((s) => s.id === id)
 

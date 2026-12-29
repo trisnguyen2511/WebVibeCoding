@@ -1,6 +1,7 @@
 import { applyCommand, createRoom, isMasked, joinRoom, maskId, NUDGE_MS, OFFLINE_MS, OWNER_GONE_MS, touch, voters } from '@/lib/meme-party/engine'
 import { cardById, CARDS, deckOf, MEME_IDS } from '@/lib/meme-party/cards'
 import { ballots, countedAt, ledger, scoreboard, tallyMs } from '@/lib/meme-party/score'
+import { matchPoints, rankOf, RANKS } from '@/lib/meme-party/rank'
 import { cut } from '@/lib/meme-party/text'
 import { viewFor } from '@/lib/meme-party/view'
 import type { Command, RoomState } from '@/lib/meme-party/types'
@@ -1075,5 +1076,33 @@ describe('cutting text', () => {
     expect(cut('abc😂', 5)).toBe('abc😂')
     expect(cut('😂'.slice(1) + 'x', 9)).toBe('x')
     expect(cut('😂😂 tiền', 60)).toBe('😂😂 tiền')
+  })
+})
+
+describe('charm', () => {
+  it('climbs through every rank and stops at the top', () => {
+    expect(rankOf(0)).toMatchObject({ rank: RANKS[0], next: RANKS[1], part: 0 })
+    RANKS.forEach((r, i) => {
+      expect(rankOf(r.from).rank).toBe(r)
+      if (i) expect(rankOf(r.from - 1).rank).toBe(RANKS[i - 1])
+    })
+    expect(rankOf(9999)).toMatchObject({ next: null, part: 1 })
+  })
+
+  it('counts rounds, wins and the title, and nothing for whoever only watched', () => {
+    const t = new Table(3)
+    t.do(0, { type: 'SETTINGS', settings: { rounds: 2 } })
+    t.do(0, { type: 'START' })
+    for (let round = 0; round < 2; round++) {
+      t.toVote()
+      t.all((i) => ({ type: 'VOTE', round, target: i ? 'p0' : 'p1' }))
+      t.do(0, { type: 'NEXT', round, phase: 'RESULT' })
+    }
+    t.join(3)
+    expect([0, 1, 3].map((i) => matchPoints(t.view(i)))).toEqual([11, 2, 0])
+    expect(t.view(0).match).toBe(1)
+    t.do(0, { type: 'AGAIN' })
+    t.do(0, { type: 'START' })
+    expect(t.view(0).match).toBe(2)
   })
 })
