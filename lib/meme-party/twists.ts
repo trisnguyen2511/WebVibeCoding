@@ -1,0 +1,29 @@
+// Rounds that break the routine: every other round one of the surprises, and a final worth twice as much.
+import type { Twist } from './types'
+
+export const TWISTS: Record<Twist, { icon: string; name: string; text: string }> = {
+  pass: { icon: '🔄', name: 'Chuyền bài', text: 'Cả bàn vừa đưa hết bài cho người kế bên.' },
+  rush: { icon: '⏱️', name: 'Chớp nhoáng', text: 'Chỉ có 20 giây để chọn. Hết giờ thì lá đang ở giữa tự ra bàn.' },
+  reverse: { icon: '🙃', name: 'Trật lất', text: 'Ngược đời: lá càng không liên quan càng tốt.' },
+  final: { icon: '🏆', name: 'Chung kết', text: 'Thắng ván này được 2 cúp. Lật kèo vẫn còn kịp.' },
+}
+
+/** Time to choose in a "rush" round. */
+export const RUSH_MS = 20_000
+/** Cups for winning a round. */
+export const cupsFor = (twist?: Twist | null) => (twist === 'final' ? 2 : 1)
+
+const SURPRISES: Twist[] = ['pass', 'rush', 'reverse']
+
+/** Which rule bends in this round, if any. `used`: twists of the rounds before; `fresh`: hands were just dealt, so passing them on would change nothing. */
+export function twistFor(p: { index: number; total: number; used: (Twist | undefined)[]; fresh: boolean; rng: () => number }): Twist | undefined {
+  if (p.total < 3) return undefined
+  if (p.index === p.total - 1) return 'final'
+  if (p.index === 0 || p.index % 2) return undefined
+  const times = (t: Twist) => p.used.filter((u) => u === t).length
+  const last = p.used.filter(Boolean).pop()
+  const options = SURPRISES.filter((t) => t !== last && (t !== 'pass' || !p.fresh))
+  const least = Math.min(...options.map(times))
+  const rare = options.filter((t) => times(t) === least)
+  return rare[Math.min(rare.length - 1, Math.floor(p.rng() * rare.length))]
+}

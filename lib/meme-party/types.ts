@@ -17,6 +17,9 @@ export const MAX_CUSTOM_LENGTH = 160
 export const MAX_CUSTOM_EACH = 3
 export const MAX_STARS = 5
 
+/** A rule that changes for one round, see twists.ts. */
+export type Twist = 'pass' | 'rush' | 'reverse' | 'final'
+
 export interface Settings {
   rounds: number
   /** Cards per person. Small meme packs with a full table can give fewer, see largestHand(). */
@@ -26,6 +29,8 @@ export interface Settings {
   mode: 'packs' | 'story'
   packs: string[]
   storyId: string
+  /** Surprise rounds and a final worth two cups. */
+  twists: boolean
 }
 
 export interface Situation {
@@ -60,6 +65,7 @@ export interface Round {
   hands: Record<string, string[]>
   /** Everybody got a new hand for this round. */
   fresh?: boolean
+  twist?: Twist
   /** Who has finished the current phase (ready / done laughing). */
   done: Record<string, boolean>
   /** plain: played without the line under the picture. */
@@ -76,6 +82,7 @@ export interface PlayedRound {
   votes: Record<string, Vote>
   winners: string[]
   duel: boolean
+  twist?: Twist
 }
 
 export interface CustomLine {
@@ -142,6 +149,7 @@ export interface ScoreRow {
   id: string
   name: string
   avatar: string
+  /** Cups: one per round won, two for the final. */
   wins: number
   votes: number
   rank: number
@@ -165,6 +173,7 @@ export interface PlayedView {
   situation: Situation
   entries: EntryView[]
   duel: boolean
+  twist: Twist | null
 }
 
 export interface Award {
@@ -182,6 +191,7 @@ export interface RoundView {
   handSize: number
   /** New hands this round, instead of what was left in them. */
   fresh: boolean
+  twist: Twist | null
   /** Null while people are still reading their cards. */
   situation: Situation | null
   duel: boolean
@@ -194,6 +204,8 @@ export interface MyView {
   owner: boolean
   playing: boolean
   hand: string[]
+  /** Whose cards these were, in a round where hands are passed on. */
+  from: string | null
   locked: string | null
   /** The locked card is played without its line. */
   plain: boolean

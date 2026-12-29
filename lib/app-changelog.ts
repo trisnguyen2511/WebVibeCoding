@@ -30,6 +30,18 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.61.0',
+    date: '2026-12-29',
+    title: 'Meme Khó Đỡ: ván bất ngờ',
+    changes: [
+      n('Ván chuyền bài: cả bàn đưa hết bài cho người kế bên'),
+      n('Ván chớp nhoáng: 20 giây, hết giờ thì lá ở giữa tự ra bàn'),
+      n('Ván trật lất: lá càng không liên quan càng tốt'),
+      n('Ván cuối là chung kết, thắng được 2 cúp. Tắt được các ván này trong cài đặt trận'),
+      f('Chơi 2 người thì bảng điểm giữa trận ghi đúng là điểm cười'),
+    ],
+  },
+  {
     version: '1.60.1',
     date: '2026-12-29',
     title: 'Meme Khó Đỡ: nút ẩn chữ gọn hơn',

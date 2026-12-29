@@ -82,7 +82,8 @@ describe('a normal match', () => {
     }
     expect(t.s.phase).toBe('FINAL')
     const v = t.view(null)
-    expect(v.scores[0]).toMatchObject({ id: 'p1', wins: 4, votes: 12, rank: 1 })
+    // The last round is the final: two cups.
+    expect(v.scores[0]).toMatchObject({ id: 'p1', wins: 5, votes: 12, rank: 1 })
     expect(v.scores[1]).toMatchObject({ id: 'p2', wins: 0, votes: 4, rank: 2 })
     expect(v.scores[2].rank).toBe(3)
     expect(v.scores[3].rank).toBe(3)
@@ -92,7 +93,7 @@ describe('a normal match', () => {
 
   it('keeps the hand from round to round, minus the card played, and never deals a card twice', () => {
     const t = new Table(8, 7)
-    t.do(0, { type: 'SETTINGS', settings: { rounds: 6 } })
+    t.do(0, { type: 'SETTINGS', settings: { rounds: 6, twists: false } })
     t.do(0, { type: 'START' })
     const first = t.s.round!.hands
     const seen = Object.values(first).flat()
@@ -603,5 +604,85 @@ describe('playing on with the same hand', () => {
     t.do(0, { type: 'END' })
     const shown = Object.fromEntries(t.view(1).history[0].entries.map((e) => [e.playerId, e.plain]))
     expect(shown).toEqual({ p0: true, p1: false, p2: false })
+  })
+})
+
+describe('surprise rounds', () => {
+  const play = (t: Table, seen: (r: number) => void) => {
+    while (t.s.phase !== 'FINAL') {
+      const round = t.round
+      seen(round)
+      t.toVote()
+      t.do(0, { type: 'NEXT', round, phase: 'VOTE' })
+      t.do(0, { type: 'NEXT', round, phase: 'RESULT' })
+    }
+  }
+
+  it('come every other round after the first, never the same one twice in a row, and the last round is the final', () => {
+    for (let seed = 1; seed <= 20; seed++) {
+      const t = new Table(3, seed)
+      t.do(0, { type: 'SETTINGS', settings: { rounds: 10, handSize: 4 } })
+      t.do(0, { type: 'START' })
+      const got: (string | undefined)[] = []
+      play(t, () => {
+        got.push(t.s.round!.twist)
+        // Passing on hands that were dealt this very round would change nothing.
+        if (t.s.round!.twist === 'pass') expect(t.s.round!.fresh).toBe(false)
+      })
+      expect(got.map((x, i) => (x ? i : -1)).filter((i) => i >= 0)).toEqual([2, 4, 6, 8, 9])
+      expect(got[9]).toBe('final')
+      const surprises = [2, 4, 6, 8].map((i) => got[i])
+      surprises.forEach((x, i) => { if (i) expect(x).not.toBe(surprises[i - 1]) })
+      expect(t.view(0).history[9].twist).toBe('final')
+    }
+  })
+
+  it('stay away when switched off or when the match is too short', () => {
+    for (const settings of [{ rounds: 6, twists: false }, { rounds: 2 }]) {
+      const t = new Table(3)
+      t.do(0, { type: 'SETTINGS', settings })
+      t.do(0, { type: 'START' })
+      play(t, () => expect(t.view(0).round!.twist).toBeNull())
+    }
+  })
+
+  it('hand every hand to the next person when cards are passed on, and say whose they were', () => {
+    let passed = 0
+    for (let seed = 1; seed <= 12; seed++) {
+      const t = new Table(3, seed)
+      t.do(0, { type: 'START' })
+      let hands = t.s.round!.hands
+      play(t, () => {
+        const now = t.s.round!.hands
+        if (t.s.round!.twist === 'pass') {
+          passed++
+          for (let i = 0; i < 3; i++) expect(now[`p${(i + 1) % 3}`]).toEqual(hands[`p${i}`].slice(1))
+          expect(t.view(1).me!.from).toBe('Người 0')
+          expect(t.view(0).me!.from).toBe('Người 2')
+        } else expect(t.view(1).me!.from).toBeNull()
+        hands = now
+      })
+    }
+    expect(passed).toBeGreaterThan(0)
+  })
+
+  it('do not pass the hands on again when the round is dealt again', () => {
+    for (let seed = 1; seed <= 30; seed++) {
+      const t = new Table(2, seed)
+      t.do(0, { type: 'START' })
+      for (let r = 0; r < 2; r++) {
+        t.toVote()
+        t.do(0, { type: 'NEXT', round: r, phase: 'VOTE' })
+        t.do(0, { type: 'NEXT', round: r, phase: 'RESULT' })
+      }
+      if (t.s.round!.twist !== 'pass') continue
+      const mine = t.s.round!.hands.p0
+      t.join(2)
+      t.do(1, { type: 'LEAVE' })
+      expect(t.s.round!.hands.p0).toEqual(mine)
+      expect(t.view(0).round!.twist).toBeNull()
+      return
+    }
+    throw new Error('no pass round in 30 matches')
   })
 })

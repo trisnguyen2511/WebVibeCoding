@@ -20,8 +20,9 @@ const STEPS = [
   ['🎤', 'Cả bàn cùng đọc một tình huống khó đỡ'],
   ['🔒', 'Chọn lá hợp nhất rồi khoá lại'],
   ['📱', 'Ai cũng khoá xong thì đếm 3-2-1, cùng giơ máy lên'],
-  ['🗳️', 'Cười xong thì vote. Nhiều phiếu nhất thắng ván'],
+  ['🗳️', 'Cười xong thì vote. Nhiều phiếu nhất được cúp'],
   ['🫳', 'Lá đã đánh thì mất, ván sau đánh tiếp bài còn lại trên tay'],
+  ['🎁', 'Lâu lâu có ván đổi luật. Ván cuối ăn 2 cúp'],
 ]
 
 const field = 'w-full rounded-2xl border border-border bg-background px-4 py-3 text-fg outline-none placeholder:text-fg/50 focus:border-accent'

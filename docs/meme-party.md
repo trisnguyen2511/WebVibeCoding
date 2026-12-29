@@ -8,8 +8,9 @@ Board game meme cho 2–8 người, mỗi người một điện thoại. Có th
 2. **Phát bài**: đầu trận mỗi người một tay bài, trộn đều các gói đã chọn, không trùng lá với người khác. Gói nhỏ mà đông người thì mỗi người được ít lá lại, bằng nhau (`largestHand`). Mỗi trận được đổi cả bộ một lần. Tất cả bấm "Sẵn sàng!" thì vào ván. Lá đã đánh thì mất, ván sau đánh tiếp bài còn lại. Có người hết bài thì cả bàn được phát tay mới. Ai không ra bài ván đó thì vẫn giữ lá.
 3. **Chọn bài**: cả bàn thấy cùng một tình huống, mỗi người vuốt qua lại tay bài rồi khoá một lá. Có nút tắt chữ dưới hình, tắt thì lúc giơ lên và trên TV cũng chỉ có hình. Còn người chưa khoá thì vẫn đổi được.
 4. **Giơ bài**: người cuối khoá xong thì đếm 3-2-1, điện thoại hiện lá bài kín màn hình để giơ lên.
-5. **Vote**: tất cả bấm "Cười xong rồi" thì mở vote, không vote cho mình được. Nhiều phiếu nhất thắng ván, bằng phiếu thì cùng thắng.
-6. **Tổng kết**: xếp theo số ván thắng rồi tới số phiếu, kèm danh hiệu vui và album cả trận.
+   Có vài ván đổi luật (tắt được trong cài đặt, `lib/meme-party/twists.ts`): từ ván 3, cứ cách một ván thì gặp một trong ba kiểu là chuyền bài cho người kế bên, chớp nhoáng (20 giây, hết giờ máy tự khoá lá ở giữa) hoặc trật lất (lá càng không liên quan càng tốt). Ván cuối là chung kết. Trận dưới 3 ván thì không có.
+5. **Vote**: tất cả bấm "Cười xong rồi" thì mở vote, không vote cho mình được. Nhiều phiếu nhất được một cúp (chung kết hai cúp), bằng phiếu thì cùng thắng.
+6. **Tổng kết**: xếp theo số cúp rồi tới số phiếu, kèm danh hiệu vui và album cả trận.
 
 Hai người thì không vote được, nên mỗi người chấm meme của người kia từ 1 tới 5.
 

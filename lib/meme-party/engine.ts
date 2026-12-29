@@ -2,6 +2,7 @@
 import { deckOf, largestHand, MEME_IDS } from './cards'
 import { AVATARS } from './mc'
 import { PACKS, PACK_IDS, STORIES, storyById, storyChapters, totalRounds } from './situations'
+import { twistFor } from './twists'
 import {
   MAX_CUSTOM_EACH, MAX_CUSTOM_LENGTH, MAX_HAND, MAX_NAME, MAX_PLAYERS, MAX_ROUNDS, MAX_STARS, MIN_HAND, MIN_PLAYERS, MIN_ROUNDS,
   type Command, type GameError, type Member, type Phase, type PlayedRound, type RoomState, type Round, type Settings, type Situation,
@@ -31,7 +32,7 @@ export const activeMembers = (s: RoomState): Member[] =>
   Object.values(s.members).filter((m) => !m.left).sort((a, b) => a.joinOrder - b.joinOrder)
 export const isOnline = (m: Member, now: number) => !m.left && now - m.lastSeen < OFFLINE_MS
 
-export const defaultSettings = (): Settings => ({ rounds: 5, handSize: 6, memes: [...MEME_IDS], mode: 'packs', packs: [...PACK_IDS], storyId: STORIES[0].id })
+export const defaultSettings = (): Settings => ({ rounds: 5, handSize: 6, memes: [...MEME_IDS], mode: 'packs', packs: [...PACK_IDS], storyId: STORIES[0].id, twists: true })
 
 export function createRoom(p: { id: string; code: string; memberId: string; name: string; avatar: string; tokenHash: string; now: number }): Outcome {
   const name = cleanText(p.name, MAX_NAME)
@@ -175,7 +176,16 @@ function startRound(s: RoomState, index: number, ctx: Ctx) {
     ? Math.min(s.settings.handSize, largestHand(s.settings.memes, players.length))
     : Math.min(Math.max(...kept.map((h) => h.length)), Math.max(1, Math.floor((deckOf(s.settings.memes).length - inHands.size) / Math.max(1, waiting.length))))
   for (const id of waiting) hands[id] = dealHand(s, inHands, size, ctx.rng)
-  s.round = { index, situation: nextSituation(s, index, ctx.rng), players, hands, fresh, done: {}, locks: {}, duel: false, votes: {} }
+  // Dealt again halfway: the round stays what it was, but hands are not passed on a second time.
+  const again = before?.index === index
+  const twist = !s.settings.twists ? undefined
+    : again ? (before.twist === 'pass' ? undefined : before.twist)
+    : twistFor({ index, total: totalRounds(s.settings), used: s.history.map((h) => h.twist), fresh, rng: ctx.rng })
+  if (twist === 'pass') {
+    const old = players.map((id) => hands[id])
+    players.forEach((id, i) => { hands[id] = old[(i + players.length - 1) % players.length] })
+  }
+  s.round = { index, situation: nextSituation(s, index, ctx.rng), players, hands, fresh, ...(twist && { twist }), done: {}, locks: {}, duel: false, votes: {} }
   go(s, 'DEAL', ctx)
 }
 
@@ -213,7 +223,7 @@ function toResult(s: RoomState, ctx: Ctx) {
   }))
   const best = Math.max(0, ...entries.map((e) => e.votes))
   const played: PlayedRound = {
-    index: r.index, situation: r.situation, entries, votes: r.votes, duel: r.duel,
+    index: r.index, situation: r.situation, entries, votes: r.votes, duel: r.duel, ...(r.twist && { twist: r.twist }),
     winners: best > 0 ? entries.filter((e) => e.votes === best).map((e) => e.playerId) : [],
   }
   s.history.push(played)
@@ -276,6 +286,7 @@ function mergeSettings(old: Settings, raw: Partial<Settings>): Settings {
     const memes = MEME_IDS.filter((id) => raw.memes?.includes(id))
     if (memes.length) next.memes = memes
   }
+  if (typeof raw.twists === 'boolean') next.twists = raw.twists
   if (raw.mode === 'packs' || raw.mode === 'story') next.mode = raw.mode
   if (Array.isArray(raw.packs)) {
     const packs = PACK_IDS.filter((id) => raw.packs?.includes(id))

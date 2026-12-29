@@ -1,6 +1,7 @@
 // What each screen may see. Everything else is left out here, on the server, not hidden in the page.
 import { activeMembers, finished, fullSettings, isOnline } from './engine'
 import { totalRounds } from './situations'
+import { cupsFor } from './twists'
 import type { Award, EntryView, PlayedRound, PlayedView, RoomState, RoomView, ScoreRow } from './types'
 
 export function scoreboard(s: RoomState): ScoreRow[] {
@@ -16,7 +17,7 @@ export function scoreboard(s: RoomState): ScoreRow[] {
       const row = add(e.playerId)
       if (!row) continue
       row.votes += e.votes
-      if (h.winners.includes(e.playerId)) row.wins++
+      if (h.winners.includes(e.playerId)) row.wins += cupsFor(h.twist)
     }
   }
   const list = Array.from(rows.values()).sort((a, b) => b.wins - a.wins || b.votes - a.votes || s.members[a.id].joinOrder - s.members[b.id].joinOrder)
@@ -32,6 +33,7 @@ function playedView(s: RoomState, h: PlayedRound): PlayedView {
     index: h.index,
     situation: h.situation,
     duel: h.duel,
+    twist: h.twist ?? null,
     entries: h.entries
       .map((e): EntryView => ({
         playerId: e.playerId,
@@ -110,6 +112,7 @@ export function viewFor(s: RoomState, meId: string | null, now: number): RoomVie
       owner: me.id === s.ownerId,
       playing: !!r?.players.includes(me.id),
       hand: r?.hands[me.id] ?? [],
+      from: r?.twist === 'pass' ? s.members[r.players[(r.players.indexOf(me.id) + r.players.length - 1) % r.players.length]]?.name ?? null : null,
       locked: r?.locks[me.id]?.card ?? null,
       plain: !!r?.locks[me.id]?.plain,
       done: finished(s, me.id),
@@ -122,6 +125,7 @@ export function viewFor(s: RoomState, meId: string | null, now: number): RoomVie
       total: totalRounds(s.settings),
       handSize: Math.max(0, ...Object.values(r.hands).map((h) => h.length)),
       fresh: !!r.fresh,
+      twist: r.twist ?? null,
       situation: s.phase === 'DEAL' ? null : r.situation,
       duel: r.duel,
       entries: result ? result.entries : onTable

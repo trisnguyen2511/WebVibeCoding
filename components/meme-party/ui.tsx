@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Portal } from '@/components/portal'
 import { cardById, cardImage } from '@/lib/meme-party/cards'
-import type { MemberView, ScoreRow, Situation } from '@/lib/meme-party/types'
+import { RUSH_MS, TWISTS } from '@/lib/meme-party/twists'
+import type { MemberView, ScoreRow, Situation, Twist } from '@/lib/meme-party/types'
 import type { Reaction } from './use-room'
 
 export const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ')
@@ -63,14 +64,40 @@ export function CardBack({ className, children }: { className?: string; children
   )
 }
 
-export function SituationBox({ situation, index, total, big, compact }: { situation: Situation; index: number; total: number; big?: boolean; compact?: boolean }) {
+export function SituationBox({ situation, index, total, twist, big, compact }: { situation: Situation; index: number; total: number; twist?: Twist | null; big?: boolean; compact?: boolean }) {
   return (
     <div className={cx('rounded-3xl border border-accent/40 bg-accent/10', big ? 'px-[3vw] py-[3vh]' : compact ? 'px-4 py-3' : 'px-5 py-5')}>
       <p className={cx('flex flex-wrap items-center justify-between gap-x-3 font-medium text-fg/70', big ? 'text-[clamp(1rem,2.2vh,1.75rem)]' : 'text-xs')}>
         <span>{situation.label}</span>
         <span className="font-mono">Ván {index + 1}/{total}</span>
       </p>
+      {twist && <p className={cx('mt-1 font-semibold text-accent-soft', big ? 'text-[clamp(1rem,2.6vh,2rem)]' : 'text-xs')}>{TWISTS[twist].icon} {TWISTS[twist].name}{twist === 'reverse' && ': chọn lá không liên quan nhất'}{twist === 'final' && ': 2 cúp cho người thắng'}</p>}
       <p className={cx('mt-2 font-display font-bold text-fg [text-wrap:pretty]', big ? 'text-[clamp(1.5rem,5.4vh,4.5rem)] leading-[1.18]' : compact ? 'text-base leading-snug' : 'text-xl leading-snug')}>{situation.text}</p>
+    </div>
+  )
+}
+
+/** Announces a round with a bent rule, while people look at their cards. */
+export function TwistCard({ twist, note, big }: { twist: Twist; note?: string; big?: boolean }) {
+  const t = TWISTS[twist]
+  return (
+    <div className={cx('mk-twist flex items-center rounded-3xl border border-accent bg-accent/15 text-left', big ? 'gap-[2.5vw] px-[3vw] py-[3vh]' : 'gap-3 px-4 py-3')}>
+      <span className={cx('shrink-0 leading-none', big ? 'text-[13vh]' : 'text-4xl')}>{t.icon}</span>
+      <span className="min-w-0">
+        <span className={cx('block font-display font-bold text-fg', big ? 'text-[clamp(1.8rem,7vh,5rem)] leading-tight' : 'text-lg leading-tight')}>Ván {t.name.toLowerCase()}!</span>
+        <span className={cx('block text-fg/80', big ? 'text-[clamp(1.1rem,3.2vh,2.2rem)]' : 'mt-0.5 text-sm leading-snug')}>{t.text}{note && ` ${note}`}</span>
+      </span>
+    </div>
+  )
+}
+
+/** The time that is left to choose, as a bar that runs out. */
+export function RushBar({ start, big }: { start: number; big?: boolean }) {
+  const left = Math.max(0, RUSH_MS - useElapsed(start, RUSH_MS))
+  return (
+    <div className="flex items-center gap-3" role="timer" aria-label={`Còn ${Math.ceil(left / 1000)} giây`}>
+      <div className={cx('min-w-0 flex-1 overflow-hidden rounded-full bg-fg/15', big ? 'h-[2.4vh]' : 'h-2.5')}><div className="h-full rounded-full bg-accent transition-[width] duration-100 ease-linear" style={{ width: `${(left / RUSH_MS) * 100}%` }} /></div>
+      <span className={cx('shrink-0 text-right font-mono font-bold text-fg', big ? 'w-[2.2em] text-[clamp(2rem,8vh,6rem)] leading-none' : 'w-7 text-lg', left < 6000 && 'mk-wiggle')}>{Math.ceil(left / 1000)}</span>
     </div>
   )
 }
@@ -99,7 +126,7 @@ export function People({ members, big, only }: { members: MemberView[]; big?: bo
   )
 }
 
-export function Scores({ rows, meId, big, gained, duel }: { rows: ScoreRow[]; meId?: string; big?: boolean; gained?: string[]; duel?: boolean }) {
+export function Scores({ rows, meId, big, gained, cups = 1, duel }: { rows: ScoreRow[]; meId?: string; big?: boolean; gained?: string[]; cups?: number; duel?: boolean }) {
   return (
     <ol className={cx('w-full', big ? 'space-y-[1vh]' : 'space-y-2')}>
       {rows.map((r) => (
@@ -114,9 +141,9 @@ export function Scores({ rows, meId, big, gained, duel }: { rows: ScoreRow[]; me
           <span className="w-7 shrink-0 text-center font-mono text-fg/70">{r.rank === 1 && r.wins > 0 ? '👑' : r.rank}</span>
           <span className="shrink-0">{r.avatar}</span>
           <span className="min-w-0 flex-1 truncate font-medium text-fg">{r.name}</span>
-          {gained?.includes(r.id) && <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 font-mono text-xs font-bold text-white">+1</span>}
+          {gained?.includes(r.id) && <span className="shrink-0 rounded-full bg-accent px-2 py-0.5 font-mono text-xs font-bold text-white">+{cups}</span>}
           <span className="shrink-0 font-mono text-sm text-fg/70">{r.votes} {duel ? 'điểm' : 'phiếu'}</span>
-          <span className="shrink-0 font-mono text-lg font-bold text-fg">{r.wins}<span className="ml-1 text-xs font-medium text-fg/70">ván</span></span>
+          <span className="shrink-0 font-mono text-lg font-bold text-fg">{r.wins}<span className="ml-1 text-xs font-medium text-fg/70">cúp</span></span>
         </li>
       ))}
     </ol>

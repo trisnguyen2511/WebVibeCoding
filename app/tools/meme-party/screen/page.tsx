@@ -4,10 +4,11 @@ import { useEffect, useRef, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { contentLabel, JoinQr, MatchSize, memeLabel } from '@/components/meme-party/lobby'
 import { Awards, DRUM_MS, headline, onlyDuels, Podium, voteText } from '@/components/meme-party/play-phases'
-import { Btn, CardBack, Confetti, Countdown, COUNTDOWN_MS, cx, FlyingReactions, MemeCard, People, Scores, SituationBox, useBox, useElapsed, usePreload } from '@/components/meme-party/ui'
+import { Btn, CardBack, Confetti, Countdown, COUNTDOWN_MS, cx, FlyingReactions, MemeCard, People, RushBar, Scores, SituationBox, TwistCard, useBox, useElapsed, usePreload } from '@/components/meme-party/ui'
 import { useRoom } from '@/components/meme-party/use-room'
 import { mcLine, verdict } from '@/lib/meme-party/mc'
 import { hush, sounds, speak, unlockSound } from '@/lib/meme-party/sound'
+import { cupsFor, TWISTS } from '@/lib/meme-party/twists'
 import { MAX_PLAYERS, type EntryView, type RoomView } from '@/lib/meme-party/types'
 import { useWakeLock } from '@/lib/use-wake-lock'
 
@@ -88,7 +89,7 @@ function Result({ view, start }: { view: RoomView; start: number }) {
             </div>
           ))}
         </div>
-        <div className="flex min-h-0 flex-col justify-center"><Scores rows={view.scores} duel={onlyDuels(view)} big gained={winners.map((w) => w.playerId)} /></div>
+        <div className="flex min-h-0 flex-col justify-center"><Scores rows={view.scores} duel={onlyDuels(view)} big gained={winners.map((w) => w.playerId)} cups={cupsFor(r.twist)} /></div>
       </div>
     </div>
   )
@@ -119,14 +120,14 @@ function Stage({ view, start }: { view: RoomView; start: number }) {
     )
   }
   if (!r) return null
-  const box = r.situation && <SituationBox situation={r.situation} index={r.index} total={r.total} big={view.phase === 'PICK'} />
+  const box = r.situation && <SituationBox situation={r.situation} index={r.index} total={r.total} twist={r.twist} big={view.phase === 'PICK'} />
   const playing = view.members.filter((m) => m.playing)
   if (view.phase === 'DEAL') {
     return (
       <div className="flex min-h-full flex-col items-center justify-center gap-[5vh]">
         <p className="font-mono text-[clamp(1rem,3vh,2rem)] text-fg/70">Ván {r.index + 1}/{r.total}</p>
         <div className="flex -space-x-[3vw]">{Array.from({ length: r.handSize }, (_, i) => <div key={i} className="mk-drop" style={{ animationDelay: `${i * 90}ms` }}><CardBack className={r.handSize > 8 ? 'w-[clamp(3.5rem,8.5vw,10rem)]' : 'w-[clamp(4rem,11vw,13rem)]'} /></div>)}</div>
-        <Title sub={mcLine(r.fresh ? 'deal' : 'keep', r.index)}>{r.fresh ? 'Coi bài trên điện thoại của bạn' : 'Đánh tiếp bài trên tay'}</Title>
+        {r.twist ? <TwistCard twist={r.twist} big /> : <Title sub={mcLine(r.fresh ? 'deal' : 'keep', r.index)}>{r.fresh ? 'Coi bài trên điện thoại của bạn' : 'Đánh tiếp bài trên tay'}</Title>}
         <People members={playing} big />
       </div>
     )
@@ -135,6 +136,7 @@ function Stage({ view, start }: { view: RoomView; start: number }) {
     return (
       <div className="flex min-h-full flex-col justify-center gap-[5vh]">
         {box}
+        {r.twist === 'rush' && <RushBar start={start} big />}
         <Title sub={`${playing.filter((m) => m.done).length}/${playing.length} người đã khoá bài`}>Chọn meme của bạn!</Title>
         <People members={playing} big />
       </div>
@@ -145,7 +147,7 @@ function Stage({ view, start }: { view: RoomView; start: number }) {
     const show = view.phase === 'SHOW'
     return (
       <div className="flex min-h-full flex-col gap-[2vh] md:h-full">
-        <p className="text-center font-display text-[clamp(1.15rem,3.4vh,2.6rem)] font-bold leading-snug text-fg">{r.situation?.text}</p>
+        <p className="text-center font-display text-[clamp(1.15rem,3.4vh,2.6rem)] font-bold leading-snug text-fg">{r.twist && <span className="text-accent-soft">{TWISTS[r.twist].icon} {TWISTS[r.twist].name} · </span>}{r.situation?.text}</p>
         {spots > 0 && spot ? (
           <div key={spot.playerId} className="mk-drop flex min-h-[24rem] flex-1 flex-col md:min-h-0">
             <div className="min-h-0 flex-1"><BigCard card={spot.card} plain={spot.plain} caption="[&_figcaption]:text-[clamp(1.1rem,3.6vh,2.8rem)]" /></div>

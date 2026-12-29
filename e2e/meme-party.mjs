@@ -148,7 +148,7 @@ try {
     await host.getByRole('button', { name: 'Sẵn sàng!' }).click()
     if (r === 0) { await host.waitForTimeout(1700); await shot(host, 'deal-waiting'); await shot(tv, 'tv-deal') }
     await Promise.all(phones.slice(1).map((p) => p.getByRole('button', { name: 'Sẵn sàng!' }).click()))
-    await each((p) => p.getByText('Lá nào nói thay lòng bạn').waitFor())
+    await each((p) => p.getByText(/^Lá nào (nói thay lòng|trật lất)/).waitFor())
     if (r === 0) { await host.waitForTimeout(800); await shot(host, 'pick'); await shot(phones[1], 'pick-small') ; await noSideScroll(phones[1], 'chọn bài 360px') }
     const lock = async (p, i) => {
       const hand = p.getByRole('group', { name: 'Bài trên tay' })
@@ -210,7 +210,7 @@ try {
       await host.getByRole('button', { name: 'Cười xỉu' }).click()
       await phones[1].getByRole('button', { name: 'Cười mỉm' }).click()
     } else {
-      await each((p) => p.getByText('Lá nào khó đỡ nhất?').waitFor())
+      await each((p) => p.getByText(/^Lá nào (khó đỡ|trật lất) nhất\?/).waitFor())
       if (r === 0) { await host.waitForTimeout(400); await shot(host, 'vote'); await tv.waitForTimeout(1200); await shot(tv, 'tv-vote') }
       // Everyone votes for the first card they are offered: the host's, except the host.
       await each(async (p) => { await p.locator('figure').first().click(); await p.getByRole('button', { name: /^Vote cho/ }).click() })

@@ -156,11 +156,18 @@ html:where([data-theme='light']) .bg-accent\/20:where(.text-accent-soft) {
   0% { transform: translateY(-12vh) rotate(0); }
   100% { transform: translateY(112vh) rotate(720deg); }
 }
+@keyframes mk-twist {
+  0% { opacity: 0; transform: scale(0.6) rotate(-6deg); }
+  55% { opacity: 1; transform: scale(1.06) rotate(2deg); }
+  75% { transform: scale(0.98) rotate(-1deg); }
+  100% { opacity: 1; transform: none; }
+}
 @keyframes mk-wiggle {
   0%, 100% { transform: rotate(-2.5deg); }
   50% { transform: rotate(2.5deg); }
 }
 .mk-drop { animation: mk-drop 0.5s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.mk-twist { animation: mk-twist 0.7s cubic-bezier(0.16, 1, 0.3, 1) both; }
 .mk-count { animation: mk-count 0.95s ease-out both; }
 .mk-fly { animation: mk-fly 2.5s ease-out both; }
 .mk-fall { animation: mk-fall linear both; }
@@ -169,7 +176,7 @@ html:where([data-theme='light']) .bg-accent\/20:where(.text-accent-soft) {
 .mk-fan-card { aspect-ratio: 5 / 6.6; width: min(60vw, 17rem); width: min(60vw, 17rem, max(9.5rem, calc((100dvh - 26.5rem) * 0.76))); }
 .mk-screen { height: 100vh; height: 100dvh; } /* old TV browsers know only the first */
 @media (prefers-reduced-motion: reduce) {
-  .mk-drop, .mk-count, .mk-wiggle { animation: none; }
+  .mk-drop, .mk-twist, .mk-count, .mk-wiggle { animation: none; }
   .mk-fall, .mk-fly { display: none; }
 }
 
