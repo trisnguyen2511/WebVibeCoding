@@ -5,6 +5,9 @@ import type { EntryView, Member, PlayedRound, RoomState, ScoreRow } from './type
 export const activeMembers = (s: RoomState): Member[] =>
   Object.values(s.members).filter((m) => !m.left).sort((a, b) => a.joinOrder - b.joinOrder)
 
+/** Somebody who came in after the last cards were down has nothing to win or to pay for. */
+export const hasPlayed = (history: { entries: { playerId: string }[] }[], id: string) => history.some((h) => h.entries.some((e) => e.playerId === id))
+
 /** What each round did to everyone's cups. Nobody goes below zero, so a lost bet costs nothing when there is nothing to lose. */
 export function ledger(history: PlayedRound[]): Record<string, number>[] {
   const cups: Record<string, number> = {}

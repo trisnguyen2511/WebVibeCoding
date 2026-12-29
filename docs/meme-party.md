@@ -32,6 +32,7 @@ Vào trễ thì ngồi coi tới ván sau, được phát số lá bằng với 
 | `lib/meme-party/mc.ts` (`QUIPS`) | Câu cà khịa nhanh, đi chung đường với emoji; màn hình nào có tiếng thì đọc to |
 | `lib/meme-party/rank.ts` | Cấp độ duyên: 1 điểm mỗi ván đã chơi, 2 mỗi ván thắng, 5 khi vô địch. Chỉ lưu trên máy (`client.ts`: `noteMatch`) |
 | `lib/meme-party/situations.ts` (`lineOfDay`) | Đề hôm nay: tính từ ngày, ai cũng gặp cùng một câu |
+| `lib/meme-party/news.ts` | Nhật báo Khó Đỡ: tin viết từ chuyện có thật trong trận, vẽ thành ảnh dọc (máy, gửi nhóm) và ngang (TV, 16 giây đầu tổng kết) |
 | `lib/meme-party/search.ts` | Tìm lá theo chữ, có dấu hay không dấu đều được |
 | `lib/meme-party/picture.ts`, `poster.ts` | Ảnh một ván và ảnh tổng kết cả trận, vẽ bằng canvas |
 | `lib/meme-party/mc.ts` | Lời MC, câu hối người chọn chậm, tên gợi ý |

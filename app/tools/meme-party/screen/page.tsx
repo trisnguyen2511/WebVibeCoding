@@ -6,6 +6,7 @@ import { contentLabel, JoinQr, MatchSize, memeLabel } from '@/components/meme-pa
 import { Awards, betText, fromText, headline, onlyDuels, Podium, streakText, voteText } from '@/components/meme-party/play-phases'
 import { Btn, CardBack, Confetti, Countdown, COUNTDOWN_MS, cx, FlyingReactions, MemeCard, People, RushBar, Scores, SituationBox, TwistCard, useBox, useElapsed, usePreload } from '@/components/meme-party/ui'
 import { DareReel, Tally } from '@/components/meme-party/final-extras'
+import { Paper } from '@/components/meme-party/paper'
 import { useRoom } from '@/components/meme-party/use-room'
 import { useSounds } from '@/components/meme-party/use-sounds'
 import { deckOf } from '@/lib/meme-party/cards'
@@ -158,17 +159,20 @@ const SPOT_AFTER = COUNTDOWN_MS + 5000
 const SPOT_MS = 3500
 const spotsFor = (n: number) => (n > 4 ? n : 0)
 
+/** The match ends with tomorrow's front page, long enough to read it out loud. */
+const PAPER_MS = 16_000
+
 function Stage({ view, start }: { view: RoomView; start: number }) {
   const r = view.round
   usePreload(r?.entries ?? [])
   const spots = view.phase === 'SHOW' ? spotsFor(r?.entries.length ?? 0) : 0
-  const elapsed = useElapsed(start, view.phase === 'SHOW' ? (spots ? SPOT_AFTER + spots * SPOT_MS : COUNTDOWN_MS) : 0)
+  const elapsed = useElapsed(start, view.phase === 'SHOW' ? (spots ? SPOT_AFTER + spots * SPOT_MS : COUNTDOWN_MS) : view.phase === 'FINAL' ? PAPER_MS : 0)
   const spot = elapsed >= SPOT_AFTER ? r?.entries[Math.floor((elapsed - SPOT_AFTER) / SPOT_MS)] : undefined
   if (view.phase === 'LOBBY') return <Lobby view={view} />
   if (view.phase === 'FINAL') {
     return (
       <div className="grid min-h-full items-center gap-[3vw] py-4 md:grid-cols-2">
-        <Confetti n={60} />
+        {elapsed < PAPER_MS && !view.dare && view.history.length > 0 ? <Paper view={view} wide /> : <Confetti n={60} />}
         <div className="space-y-[2vh]"><Podium view={view} big /><Scores rows={view.scores} duel={onlyDuels(view)} big /></div>
         <FinalPages view={view} />
       </div>

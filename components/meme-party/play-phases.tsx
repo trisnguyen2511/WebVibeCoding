@@ -12,6 +12,7 @@ import { MAX_STARS, type Command, type EntryView, type MemberView, type PlayedVi
 import { skipToFinale } from '@/lib/meme-party/sound'
 import { ballots, tallyMs } from '@/lib/meme-party/score'
 import { useHand } from './hand'
+import { Paper } from './paper'
 import { RankCard } from './rank-card'
 import { SaveButton } from './save-button'
 import { DareBox, Tally } from './final-extras'
@@ -430,6 +431,7 @@ export function Final({ view, busy, send }: PhaseProps) {
       {charm && <RankCard points={charm.points} gain={charm.last.gain} />}
       {view.history.length > 0 && <SaveButton tone="plain" className="w-full" label="📸 Lưu ảnh tổng kết, gửi vô nhóm" make={() => matchPoster(view)} />}
       <Scores rows={view.scores} duel={onlyDuels(view)} meId={me.id} />
+      <Paper view={view} />
       <Awards view={view} meId={me.id} />
       <section className="space-y-4">
         <h3 className="font-display text-lg font-bold text-fg">Album của trận</h3>

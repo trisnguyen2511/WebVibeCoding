@@ -24,10 +24,10 @@ export async function loadImage(src: string): Promise<HTMLImageElement> {
 }
 
 /** The app's heading font, once it is ready to be drawn. */
-export async function canvasFont(): Promise<(size: number) => string> {
+export async function canvasFont(): Promise<(size: number, weight?: number) => string> {
   await document.fonts?.ready
   const family = getComputedStyle(document.body).getPropertyValue('--font-space-grotesk') || getComputedStyle(document.body).fontFamily
-  return (size) => `700 ${size}px ${family}, sans-serif`
+  return (size, weight = 700) => `${weight} ${size}px ${family}, sans-serif`
 }
 
 export async function toJpeg(canvas: HTMLCanvasElement, name: string): Promise<File> {

@@ -1,7 +1,7 @@
 // The rules, with no I/O: (state, command) → next state. Clock and randomness come in through `ctx`.
 import { cardById, deckOf, largestHand, MEME_IDS } from './cards'
 import { AVATARS, DARES } from './mc'
-import { activeMembers, scoreboard } from './score'
+import { activeMembers, hasPlayed, scoreboard } from './score'
 import { cut } from './text'
 import { PACKS, PACK_IDS, STORIES, storyById, storyChapters, totalRounds } from './situations'
 import { twistFor } from './twists'
@@ -307,12 +307,9 @@ function finish(s: RoomState, ctx: Ctx) {
   else go(s, 'LOBBY', ctx)
 }
 
-/** Somebody who came in after the last cards were down has nothing to win or to pay for. */
-export const hasPlayed = (s: RoomState, id: string) => s.history.some((h) => h.entries.some((e) => e.playerId === id))
-
 /** People at the bottom of the table. Nobody, when everyone is level. */
 const lastOnes = (s: RoomState) => {
-  const rows = scoreboard(s).filter((r) => !s.members[r.id].left && hasPlayed(s, r.id))
+  const rows = scoreboard(s).filter((r) => !s.members[r.id].left && hasPlayed(s.history, r.id))
   const worst = Math.max(0, ...rows.map((r) => r.rank))
   return worst > 1 ? rows.filter((r) => r.rank === worst).map((r) => r.id) : []
 }

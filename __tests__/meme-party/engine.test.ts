@@ -1,6 +1,7 @@
 import { applyCommand, createRoom, isMasked, joinRoom, maskId, NUDGE_MS, OFFLINE_MS, OWNER_GONE_MS, touch, voters } from '@/lib/meme-party/engine'
 import { cardById, CARDS, deckOf, MEME_IDS } from '@/lib/meme-party/cards'
 import { ballots, countedAt, ledger, scoreboard, tallyMs } from '@/lib/meme-party/score'
+import { frontPage, readOut } from '@/lib/meme-party/news'
 import { matchPoints, rankOf, RANKS } from '@/lib/meme-party/rank'
 import { cut } from '@/lib/meme-party/text'
 import { viewFor } from '@/lib/meme-party/view'
@@ -1104,5 +1105,31 @@ describe('charm', () => {
     t.do(0, { type: 'AGAIN' })
     t.do(0, { type: 'START' })
     expect(t.view(0).match).toBe(2)
+  })
+})
+
+describe('the front page', () => {
+  it('has something to say about any match, and says the same on every screen', () => {
+    for (let seed = 1; seed <= 60; seed++) {
+      const n = 3 + (seed % 6)
+      const t = new Table(n, seed)
+      const rounds = 1 + (seed % 5)
+      t.do(0, { type: 'SETTINGS', settings: { rounds } })
+      t.do(0, { type: 'START' })
+      for (let round = 0; round < rounds; round++) {
+        t.ready()
+        t.all((i) => ({ type: 'LOCK', round, card: t.s.round!.hands[`p${i}`][0], bet: t.rng() < 0.3 && t.view(i).me!.canBet, ...(t.rng() < 0.2 && round < 2 ? { text: `câu của ${i}` } : {}) }))
+        t.laugh()
+        t.all((i) => ({ type: 'VOTE', round, target: `p${(i + 1 + Math.floor(t.rng() * (n - 1))) % n}` }))
+        t.do(0, { type: 'NEXT', round, phase: 'RESULT' })
+      }
+      expect(t.s.phase).toBe('FINAL')
+      const page = frontPage(t.view(null))
+      expect(frontPage(t.view(1))).toEqual(page)
+      expect(page.stories.length).toBeGreaterThan(0)
+      expect(page.stories.length).toBeLessThanOrEqual(4)
+      expect(new Set(page.stories.map((s) => s.title)).size).toBe(page.stories.length)
+      expect(readOut(page)).not.toMatch(/undefined|null|NaN|""/)
+    }
   })
 })
