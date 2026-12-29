@@ -245,6 +245,7 @@ export function Lobby({ view, send, busy, react, fresh, onSettled }: { view: Roo
       <section>
         <h3 className="mb-2 text-center text-sm font-semibold text-fg/80">Đã vào phòng <span className="font-mono">{view.members.length}/{MAX_PLAYERS}</span></h3>
         <People members={view.members} />
+        {owner && view.members.length === MIN_PLAYERS && !view.settings.bot && <button type="button" disabled={busy} onClick={() => void send({ type: 'SETTINGS', settings: { bot: true } })} className="mx-auto mt-1 block min-h-11 text-sm font-medium text-accent-soft">🤖 Có 2 người thôi hả? Rủ thêm Máy Đánh Đại</button>}
       </section>
 
       <button type="button" disabled={!owner} onClick={() => setOpen(true)} className="flex w-full items-center gap-3 rounded-3xl border border-border bg-surface p-4 text-left enabled:hover:border-accent/50">

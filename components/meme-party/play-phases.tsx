@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Portal } from '@/components/portal'
 import { cardById } from '@/lib/meme-party/cards'
-import { mcLine, NAG_LINES, QUIPS, verdict } from '@/lib/meme-party/mc'
+import { MACHINE_WINS, mcLine, NAG_LINES, QUIPS, verdict } from '@/lib/meme-party/mc'
 import { noteMatch, noteWin, type Charm } from '@/lib/meme-party/client'
 import { matchPoints } from '@/lib/meme-party/rank'
 import { matchPoster } from '@/lib/meme-party/poster'
@@ -216,7 +216,7 @@ export function Show(p: PhaseProps) {
             </div>
             <div className="shrink-0 space-y-2 bg-[#08080E] px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2.5 text-white">
               {words && <p className="truncate text-center text-sm font-medium">🧔 Câu này là chữ của {words}</p>}
-              {!words && r.entries.some((e) => e.playerId === BOT_ID) && <p className="text-center text-sm text-white/80">🤖 Máy cũng ra bài rồi, bấm Cả bàn để coi</p>}
+              {r.entries.some((e) => e.playerId === BOT_ID) && <p className="text-center text-sm text-white/80">🤖 Máy cũng ra bài rồi, bấm Cả bàn để coi</p>}
               <div className="flex items-center justify-between gap-1">
                 <button type="button" onClick={() => setTurned((t) => !t)} className={cx('min-h-11 whitespace-nowrap rounded-xl px-2 text-sm font-medium', wide && !turned ? 'bg-accent' : 'text-white/80')}>⟳ Xoay</button>
                 <div className="flex">{REACTIONS.map((e) => <button key={e} type="button" aria-label={`Thả ${e}`} onClick={() => react(e)} className="h-11 w-9 text-2xl transition active:scale-125 min-[380px]:w-10">{e}</button>)}</div>
@@ -260,10 +260,13 @@ export function Voting(p: PhaseProps) {
   const r = view.round!
   const others = r.entries.filter((e) => e.playerId !== me.id && (r.twist !== 'mask' || e.card !== me.locked))
   const [open, setOpen] = useState<number | null>(null)
+  // One card at a time, the other person's first.
+  const rate = r.duel ? others.filter((e) => !me.rated.includes(e.playerId)).sort((a, b) => Number(a.playerId === BOT_ID) - Number(b.playerId === BOT_ID))[0] : undefined
   const mine = me.vote ? others.find((e) => e.playerId === me.vote?.target) : null
   const laugh = LAUGHS[(me.vote?.weight ?? 0) - 1]
   // The question was taller than the thanks: start at the top again.
-  useEffect(() => { if (me.done) window.scrollTo({ top: 0 }) }, [me.done])
+  const rating = rate?.playerId
+  useEffect(() => { if (me.done || rating) window.scrollTo({ top: 0 }) }, [me.done, rating])
   const vote = async (e: EntryView, weight?: number) => { if (await send({ type: 'VOTE', round: r.index, target: e.playerId, weight })) setOpen(null) }
 
   return (
@@ -274,16 +277,11 @@ export function Voting(p: PhaseProps) {
           <h2 className="font-display text-xl font-bold text-fg">{!mine ? 'Ván này bạn chỉ ngồi coi' : r.duel && laugh ? `${laugh[0]} Bạn chấm ${mine.name}: ${laugh[1]}` : `Đã vote cho ${mine.name}`}</h2>
           {mine ? <div className="mx-auto w-48 rotate-2"><MemeCard card={mine.card} plain={mine.plain} text={mine.text} /></div> : <CardBack className="mx-auto w-40" />}
         </div>
-      ) : r.duel && others[0] ? (
-        <div className="space-y-4">
-          <h2 className="text-center font-display text-xl font-bold text-fg">Meme của {others[0].name} làm bạn...</h2>
-          <div className="mx-auto w-64"><MemeCard card={others[0].card} plain={others[0].plain} text={others[0].text} size="md" /></div>
-          <div className="grid grid-cols-5 gap-1.5">
-            {LAUGHS.slice(0, MAX_STARS).map(([icon, label], i) => (
-              <button key={label} type="button" disabled={busy} onClick={() => void vote(others[0], i + 1)} className="flex flex-col items-center gap-1 rounded-2xl border border-border bg-surface px-1 py-3 text-xs font-medium leading-tight text-fg transition active:scale-95 disabled:opacity-40"><span className="text-3xl">{icon}</span>{label}</button>
-            ))}
-          </div>
-          <p className="text-center text-sm text-fg/70">Hai người chơi thì chấm điểm cười cho nhau, từ 1 tới 5.</p>
+      ) : r.duel && rate ? (
+        <div key={rate.playerId} className="mk-drop space-y-4">
+          <h2 className="truncate text-center font-display text-lg font-bold text-fg">Lá của {rate.name} làm bạn...</h2>
+          <div className="mx-auto w-[clamp(11rem,calc((100dvh_-_24rem)*0.8),17rem)]"><MemeCard card={rate.card} plain={rate.plain} text={rate.text} size="md" /></div>
+          <p className="text-center text-sm text-fg/70">{others.length > 1 ? `Lá ${others.length - others.filter((e) => !me.rated.includes(e.playerId)).length + 1}/${others.length}. Chấm điểm cười từ 1 tới 5.` : 'Hai người chơi thì chấm điểm cười cho nhau, từ 1 tới 5.'}</p>
         </div>
       ) : (
         <>
@@ -296,7 +294,13 @@ export function Voting(p: PhaseProps) {
         </>
       )}
       <ActionBar>
-        {me.done ? <Waiting view={view} send={send} /> : <p className="py-2 text-center text-sm font-medium text-fg/80">{r.duel ? 'Chấm thật lòng nha' : 'Bấm vào một lá để vote'}</p>}
+        {me.done ? <Waiting view={view} send={send} /> : rate ? (
+          <div className="grid grid-cols-5 gap-1.5">
+            {LAUGHS.slice(0, MAX_STARS).map(([icon, label], i) => (
+              <button key={label} type="button" disabled={busy} onClick={() => void vote(rate, i + 1)} className="flex flex-col items-center gap-1 rounded-2xl border border-border bg-surface px-1 py-3 text-xs font-medium leading-tight text-fg transition active:scale-95 disabled:opacity-40"><span className="text-3xl">{icon}</span>{label}</button>
+            ))}
+          </div>
+        ) : <p className="py-2 text-center text-sm font-medium text-fg/80">Bấm vào một lá để vote</p>}
         <GoOn {...p} label="Chốt phiếu luôn, không đợi nữa" />
       </ActionBar>
       {open !== null && !me.done && others[open] && (
@@ -316,13 +320,19 @@ export const headline = (entries: EntryView[]) => {
 
 /** With two players the score is laughter points, not votes. */
 export const onlyDuels = (view: RoomView) => (view.history.length ? view.history.every((h) => h.duel) : !!view.round?.duel)
-export const streakText = (s: { name: string; n: number }) => `🔥 ${s.name} thắng ${s.n} ván liên tiếp. Ai cản lại đi!`
+const streakText = (s: { name: string; n: number }) => `🔥 ${s.name} thắng ${s.n} ván liên tiếp. Ai cản lại đi!`
 /** News about whoever went all in this round, null when nobody did. */
-export const betText = (entries: EntryView[]) => {
+const betText = (entries: EntryView[]) => {
   const won = entries.filter((e) => e.bet && e.winner)
   const lost = entries.filter((e) => e.bet && !e.winner)
   if (won.length) return `🎲 ${won.map((e) => e.name).join(' và ')} tất tay và ăn đậm!`
   return lost.length ? `🎲 ${lost.map((e) => e.name).join(' và ')} tất tay. Tay trắng thiệt.` : null
+}
+/** What the MC has to say about the round that just ended. */
+export function roundText(view: RoomView, r: { index: number; duel: boolean; entries: EntryView[] }): string {
+  const winners = r.entries.filter((e) => e.winner)
+  if (winners.length === 1 && winners[0].playerId === BOT_ID) return MACHINE_WINS[r.index % MACHINE_WINS.length]
+  return betText(r.entries) ?? (view.streak ? streakText(view.streak) : verdict(r.entries.map((e) => e.votes), r.duel, r.index))
 }
 export const voteText = (e: EntryView, duel: boolean) => (duel ? `${e.votes}/${MAX_STARS} điểm cười` : `${e.votes} phiếu`)
 
@@ -358,7 +368,7 @@ export function ResultPhase({ view, phaseStart, busy, send, react }: PhaseProps)
       {iWon && <Confetti />}
       <div className="text-center">
         <h2 className="font-display text-2xl font-bold text-fg">{iWon && winners.length === 1 ? '👑 Bạn thắng ván này!' : headline(r.entries)}</h2>
-        <Mc>{betText(r.entries) ?? (view.streak ? streakText(view.streak) : verdict(r.entries.map((e) => e.votes), r.duel, r.index))}</Mc>
+        <Mc>{roundText(view, r)}</Mc>
       </div>
       {view.asker?.id === me.id && (
         <section className="mk-drop rounded-3xl border border-accent bg-accent/10 p-4">

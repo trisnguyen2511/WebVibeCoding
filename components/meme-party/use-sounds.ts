@@ -4,6 +4,7 @@ import { finaleIn, heckle, hush, later, reactionSound, sounds, speak } from '@/l
 import { RUSH_MS } from '@/lib/meme-party/twists'
 import { ballots, ballotTimes, tallyMs } from '@/lib/meme-party/score'
 import { REEL_MS } from './final-extras'
+import { BOT_ID } from '@/lib/meme-party/types'
 import type { Room } from './use-room'
 
 /** The noise of the table, on whichever screen has its sound on: the TV, or a phone when there is no TV. */
@@ -36,7 +37,7 @@ export function useSounds({ view, phaseStart, reactions }: Room, on: boolean) {
   }, [count, moment, on, phase, phaseStart, situation, twist, winner])
   useEffect(() => () => hush(), [])
 
-  const locked = phase === 'PICK' ? view?.members.filter((m) => m.playing && m.done).length ?? 0 : 0
+  const locked = phase === 'PICK' ? view?.members.filter((m) => m.playing && m.done && m.id !== BOT_ID).length ?? 0 : 0
   const lockedBefore = useRef(0)
   useEffect(() => {
     if (on && locked > lockedBefore.current) sounds.locked()

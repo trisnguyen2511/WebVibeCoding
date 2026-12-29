@@ -1022,7 +1022,7 @@ describe('taps that arrive late or twice', () => {
     const old = t.s.round!.situation.id
     const card = t.s.round!.hands.p1[0]
     t.do(0, { type: 'REROLL', round: 0, n: 0 })
-    t.do(1, { type: 'LOCK', round: 0, card, situation: old })
+    expect(t.try(1, { type: 'LOCK', round: 0, card, situation: old })).toMatchObject({ ok: false, error: { code: 'new_line' } })
     expect(t.s.round!.locks.p1).toBeUndefined()
     t.do(1, { type: 'LOCK', round: 0, card, situation: t.s.round!.situation.id })
     expect(t.s.round!.locks.p1.card).toBe(card)
@@ -1265,8 +1265,9 @@ describe('the machine', () => {
         expect(t.s.phase).toBe('SHOW')
         expect(hand).toContain(t.s.round!.locks.bot.card)
         t.laugh()
-        expect(t.s.round!.duel).toBe(false)
-        t.all((i) => ({ type: 'VOTE', round, target: t.rng() < 0.4 ? 'bot' : `p${(i + 1) % n}` }))
+        expect(t.s.round!.duel).toBe(n === 2)
+        if (n === 2) t.all(() => ({ type: 'VOTE', round, target: 'bot', weight: 1 + Math.floor(t.rng() * 5) }))
+        t.all((i) => ({ type: 'VOTE', round, target: n > 2 && t.rng() < 0.4 ? 'bot' : `p${(i + 1) % n}`, weight: 1 + Math.floor(t.rng() * 5) }))
         expect(t.s.phase).toBe('RESULT')
         expect(t.view(0).asker?.id).not.toBe('bot')
         expect(t.s.history[round].entries).toHaveLength(n + 1)
@@ -1279,6 +1280,54 @@ describe('the machine', () => {
       }
       expect(readOut(frontPage(t.view(null)))).not.toMatch(/undefined|null|NaN/)
     }
+  })
+
+  it('is rated like everybody else when two people play, so one of them can win alone', () => {
+    const play = (stars: { p0: number; p1: number; bot: [number, number] }) => {
+      const t = seat(2)
+      t.do(0, { type: 'START' })
+      t.toVote()
+      t.do(0, { type: 'VOTE', round: 0, target: 'bot', weight: stars.bot[0] })
+      expect(t.view(0).me!.rated).toEqual(['bot'])
+      expect(t.view(0).members.find((m) => m.id === 'p0')!.done).toBe(false)
+      // Tapped twice: the first answer stays.
+      t.do(0, { type: 'VOTE', round: 0, target: 'bot', weight: 5 })
+      t.do(0, { type: 'VOTE', round: 0, target: 'p1', weight: stars.p1 })
+      t.do(1, { type: 'VOTE', round: 0, target: 'p0', weight: stars.p0 })
+      expect(t.s.phase).toBe('VOTE')
+      t.do(1, { type: 'VOTE', round: 0, target: 'bot', weight: stars.bot[1] })
+      expect(t.s.phase).toBe('RESULT')
+      return t.s.history[0].winners
+    }
+    expect(play({ p0: 5, p1: 3, bot: [1, 5] })).toEqual(['p0'])
+    expect(play({ p0: 2, p1: 4, bot: [4, 3] })).toEqual(['p1'])
+    expect(play({ p0: 2, p1: 1, bot: [3, 4] })).toEqual(['bot'])
+  })
+
+  it('keeps its name to itself', () => {
+    const t = seat(3)
+    t.do(0, { type: 'START' })
+    t.do(0, { type: 'KICK', id: 'bot' })
+    expect(t.join(5, 'máy đánh đại').ok).toBe(false)
+    const lobby = new Table(2)
+    expect(lobby.join(5, 'Máy Đánh Đại').ok).toBe(true)
+    lobby.do(0, { type: 'SETTINGS', settings: { bot: true } })
+    expect(new Set(lobby.view(0).members.map((m) => m.name)).size).toBe(4)
+  })
+
+  it('makes room after the match, and stays when somebody only comes back', () => {
+    const t = seat(7)
+    t.now += OFFLINE_MS + 1
+    expect(t.join(6, 'Người 6').ok).toBe(true)
+    expect(t.view(0).members).toHaveLength(8)
+    t.do(0, { type: 'START' })
+    expect(t.join(7)).toMatchObject({ ok: false, error: { message: expect.stringContaining('Máy Đánh Đại') } })
+    t.toVote()
+    t.all((i) => ({ type: 'VOTE', round: 0, target: `p${(i + 1) % 7}` }))
+    t.do(0, { type: 'END' })
+    expect(t.s.phase).toBe('FINAL')
+    expect(t.join(7).ok).toBe(true)
+    expect(t.view(0).history[0].entries.map((e) => e.name)).toContain('Máy Đánh Đại')
   })
 
   it('does not count as a person', () => {

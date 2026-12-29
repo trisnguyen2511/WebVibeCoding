@@ -30,6 +30,20 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.75.0',
+    date: '2026-12-29',
+    title: 'Meme Khó Đỡ: hai người chơi với máy',
+    changes: [
+      n('Phòng 2 người có nút rủ Máy Đánh Đại, bấm một cái là máy vô bàn'),
+      n('Hai người chơi với máy thì chấm điểm cười từng lá, máy hay hơn cả hai mới thắng'),
+      n('MC có câu chọc riêng mỗi khi máy thắng'),
+      i('Hai người chơi: hàng nút chấm điểm cười nằm luôn ở thanh dưới, khỏi kéo xuống tìm'),
+      f('Khoá bài đúng lúc chủ phòng đổi câu thì được báo để coi lại'),
+      f('TV chỉ đếm người thật, không tính máy là đã khoá bài hay đã vote'),
+      f('Trận xong mà phòng đủ chỗ thì máy tự nhường ghế cho người mới'),
+    ],
+  },
+  {
     version: '1.74.0',
     date: '2026-12-29',
     title: 'Meme Khó Đỡ: Máy Đánh Đại',

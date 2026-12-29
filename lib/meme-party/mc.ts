@@ -123,6 +123,15 @@ export const DARES = [
   'Được tha! Nhưng phải cúi đầu cảm ơn cả bàn',
 ]
 
+/** When the machine that plays any card beats everybody. */
+export const MACHINE_WINS = [
+  'Máy bốc đại mà thắng. Cả bàn kiểm điểm lại nhân phẩm đi.',
+  'Nó còn không biết đề là gì luôn đó.',
+  'Suy nghĩ nát óc mà thua một con máy bốc bừa.',
+  'Máy không cười, máy chỉ thắng.',
+  'Thôi, ván sau tụi mình cũng nhắm mắt bốc đi.',
+]
+
 export const AVATARS = ['🐸', '🐹', '🐱', '🐶', '🐵', '🦆', '🐷', '🐔', '🦖', '👻', '🤡', '👽', '🥸', '🍌', '🥑', '💩']
 
 /** What the MC says about how a round went: `votes` is every card's score, `duel` when two players rated each other. */

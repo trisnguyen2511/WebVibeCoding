@@ -50,7 +50,7 @@ export function frontPage(view: RoomView): FrontPage {
   const [top] = champs
   const unit = history.every((h) => h.duel) ? 'điểm cười' : 'phiếu'
   const best = entries.filter((e) => e.winner).sort((a, b) => b.votes - a.votes || a.round - b.round)[0] ?? null
-  const said = quoteOf(entries.filter((e) => e.playerId === top?.id).sort((a, b) => b.votes - a.votes).find(quoteOf))
+  const said = quoteOf(entries.filter((e) => e.playerId === top?.id && !e.words).sort((a, b) => b.votes - a.votes).find(quoteOf))
 
   const gap = top ? top.wins - (rest[0]?.wins ?? 0) : 0
   const headline = !top || top.wins === 0 ? 'Cả trận không ai có cúp, ban tổ chức lặng lẽ ra về'
@@ -77,10 +77,10 @@ export function frontPage(view: RoomView): FrontPage {
     if (e.winner) tell(e.playerId, `Cú tất tay để đời của ${e.name}`, `Ván ${e.round}, một lá bài, cúp nhân đôi. Cả bàn im lặng đúng ba giây.`)
     else tell(e.playerId, `${e.name} tất tay ván ${e.round}, rồi thôi`, `Nhân chứng kể lúc bấm nút ${e.name} rất tự tin. Giờ thì đang ngồi nhìn xa xăm.`)
   }
-  const here = rest.filter((s) => view.members.some((m) => m.id === s.id))
+  const here = rest.filter((s) => s.id !== BOT_ID && view.members.some((m) => m.id === s.id))
   const last = here.filter((s) => s.rank === here[here.length - 1].rank)
   if (last.length === 1) {
-    const words = quoteOf(entries.filter((e) => e.playerId === last[0].id).reverse().find(quoteOf))
+    const words = quoteOf(entries.filter((e) => e.playerId === last[0].id && !e.words).reverse().find(quoteOf))
     tell(last[0].id, `${last[0].name} đứng chót, nói vui là chính`, words ? `Phóng viên hỏi thật lòng thì sao, ${last[0].name} đáp gọn: “${words}”` : 'Phóng viên hỏi thật lòng thì sao, đương sự xin phép không trả lời.')
   }
   for (const e of entries) if (!e.duel && e.votes > 2 && e.whole) tell(e.playerId, `Ván ${e.round}: cả bàn cùng vote ${e.name}`, 'Lần đầu tiên nhóm này đồng ý với nhau về một chuyện. Chuyên gia gọi đây là kỳ tích.')

@@ -3,18 +3,18 @@ import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { contentLabel, JoinQr, MatchSize, memeLabel } from '@/components/meme-party/lobby'
-import { askerText, Awards, betText, fromText, headline, onlyDuels, Podium, streakText, voteText } from '@/components/meme-party/play-phases'
+import { askerText, Awards, fromText, headline, onlyDuels, Podium, roundText, voteText } from '@/components/meme-party/play-phases'
 import { Btn, CardBack, Confetti, Countdown, COUNTDOWN_MS, cx, FlyingReactions, MemeCard, People, RushBar, Scores, SituationBox, TwistCard, useBox, useElapsed, usePreload } from '@/components/meme-party/ui'
 import { DareReel, Tally } from '@/components/meme-party/final-extras'
 import { Paper } from '@/components/meme-party/paper'
 import { useRoom } from '@/components/meme-party/use-room'
 import { useSounds } from '@/components/meme-party/use-sounds'
 import { deckOf } from '@/lib/meme-party/cards'
-import { mcLine, verdict, welcome } from '@/lib/meme-party/mc'
+import { mcLine, welcome } from '@/lib/meme-party/mc'
 import { hush, sounds, unlockSound } from '@/lib/meme-party/sound'
 import { ballots, tallyMs } from '@/lib/meme-party/score'
 import { TWISTS } from '@/lib/meme-party/twists'
-import { MAX_PLAYERS, type EntryView, type MemberView, type RoomView } from '@/lib/meme-party/types'
+import { BOT_ID, MAX_PLAYERS, type EntryView, type MemberView, type RoomView } from '@/lib/meme-party/types'
 import { useWakeLock } from '@/lib/use-wake-lock'
 
 /** Columns that keep every card as large as the screen allows. */
@@ -113,7 +113,7 @@ function Result({ view, start }: { view: RoomView; start: number }) {
     <div className="flex min-h-full flex-col gap-[2vh] md:h-full">
       {winners.length > 0 && <Confetti n={44} />}
       <Title sub={r.situation?.text}>{winners.length === 1 ? '👑 ' : ''}{headline(r.entries)}</Title>
-      <p className="-mt-[1vh] text-center text-[clamp(1rem,2.6vh,1.8rem)] italic text-fg/80">{betText(r.entries) ?? (view.streak ? streakText(view.streak) : verdict(r.entries.map((e) => e.votes), r.duel, r.index))}</p>
+      <p className="-mt-[1vh] text-center text-[clamp(1rem,2.6vh,1.8rem)] italic text-fg/80">{roundText(view, r)}</p>
       <div className="grid min-h-0 flex-1 gap-[2vw] md:grid-cols-[1.15fr_1fr]">
         <div className={cx('grid min-h-[20rem] gap-4 md:min-h-0', winners.length > 1 && 'grid-cols-2')}>
           {(winners.length ? winners : r.entries.slice(0, 1)).map((w) => (
@@ -204,6 +204,8 @@ function Stage({ view, start }: { view: RoomView; start: number }) {
   if (!r) return null
   const box = r.situation && <SituationBox situation={r.situation} index={r.index} total={r.total} twist={r.twist} big={view.phase === 'PICK'} />
   const playing = view.members.filter((m) => m.playing)
+  // The machine never thinks and never votes, so it is not counted.
+  const people = playing.filter((m) => m.id !== BOT_ID)
   if (view.phase === 'DEAL') {
     return (
       <div className="flex min-h-full flex-col items-center justify-center gap-[5vh]">
@@ -219,7 +221,7 @@ function Stage({ view, start }: { view: RoomView; start: number }) {
       <div className="flex min-h-full flex-col justify-center gap-[5vh]">
         {box}
         {r.twist === 'rush' && <RushBar start={start} big />}
-        <Title sub={`${playing.filter((m) => m.done).length}/${playing.length} người đã khoá bài`}>Chọn meme của bạn!</Title>
+        <Title sub={`${people.filter((m) => m.done).length}/${people.length} người đã khoá bài`}>Chọn meme của bạn!</Title>
         <Placed members={playing} />
       </div>
     )
@@ -238,7 +240,7 @@ function Stage({ view, start }: { view: RoomView; start: number }) {
           </div>
         ) : <CardGrid entries={r.entries} />}
         <div className="flex flex-wrap items-center justify-center gap-x-8 gap-y-2">
-          <p className="text-[clamp(1rem,2.6vh,1.8rem)] font-medium text-fg/80">{show ? (r.twist === 'mask' ? '🎭 Lá nào của ai đây? Không ai được khai nha' : `📱 Giơ bài lên! ${mcLine('show', r.index)}`) : `🗳️ ${playing.filter((m) => m.done).length}/${playing.length} người đã vote`}</p>
+          <p className="text-[clamp(1rem,2.6vh,1.8rem)] font-medium text-fg/80">{show ? (r.twist === 'mask' ? '🎭 Lá nào của ai đây? Không ai được khai nha' : `📱 Giơ bài lên! ${mcLine('show', r.index)}`) : `🗳️ ${people.filter((m) => m.done).length}/${people.length} người đã ${r.duel ? 'chấm' : 'vote'}`}</p>
         </div>
       </div>
     )

@@ -90,7 +90,7 @@ export function awardsFor(s: RoomState): Award[] {
   const given = new Map<string, number>()
   if (byPlayer.size >= 3) {
     // Two people who kept voting for each other.
-    for (const h of s.history) for (const [from, v] of Object.entries(h.votes)) given.set(`${from}>${v.target}`, (given.get(`${from}>${v.target}`) ?? 0) + 1)
+    for (const h of s.history) if (!h.duel) for (const [from, v] of Object.entries(h.votes)) given.set(`${from}>${v.target}`, (given.get(`${from}>${v.target}`) ?? 0) + 1)
     let pair: { a: string; b: string; n: number } | null = null
     const ids = Array.from(byPlayer.keys())
     ids.forEach((a, i) => ids.slice(i + 1).forEach((b) => {
@@ -170,6 +170,7 @@ export function viewFor(s: RoomState, meId: string | null, now: number): RoomVie
       canBet: canBet(s, me.id),
       bet: !!r?.locks[me.id]?.bet,
       vote: vote ? { ...vote, target: r && isMasked(s) ? maskId(r.locks[vote.target]?.card ?? '') : vote.target } : null,
+      rated: r?.duel ? [...(vote ? [vote.target] : []), ...(r.machine?.[me.id] ? [BOT_ID] : [])].map((id) => (isMasked(s) ? maskId(r.locks[id]?.card ?? '') : id)) : [],
       lines: s.custom.filter((c) => c.by === me.id && !s.usedLines.includes(c.id)),
     } : null,
     round: r ? {

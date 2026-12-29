@@ -81,9 +81,11 @@ export interface Round {
   /** plain: played without the line under the picture. text: the player's own line instead of the printed one. bet: all in.
    *  words: in a "mix" round, whose line ended up under this picture. wrote: they had written one of their own before it was taken away. */
   locks: Record<string, { card: string; ms: number; plain?: boolean; text?: string; bet?: boolean; words?: string; wrote?: boolean }>
-  /** Two cards from two people: rate the other one instead of voting. */
+  /** Two people at the table: rate the other one instead of voting. */
   duel: boolean
   votes: Record<string, Vote>
+  /** In a duel with the machine sitting in: what each of the two thinks of its card. */
+  machine?: Record<string, number>
 }
 
 export interface PlayedRound {
@@ -262,6 +264,8 @@ export interface MyView {
   canBet: boolean
   bet: boolean
   vote: Vote | null
+  /** Cards already rated in a duel. */
+  rated: string[]
   lines: CustomLine[]
 }
 

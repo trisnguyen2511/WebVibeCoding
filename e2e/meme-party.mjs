@@ -205,7 +205,7 @@ try {
     }
     await each((p) => p.getByRole('button', { name: 'Cười xong rồi' }).click())
     if (PLAYERS === 2) {
-      await each((p) => p.getByText('Chấm thật lòng nha').waitFor())
+      await each((p) => p.getByRole('button', { name: 'Cười xỉu' }).waitFor())
       if (r === 0) await shot(host, 'duel')
       await host.getByRole('button', { name: 'Cười xỉu' }).click()
       await phones[1].getByRole('button', { name: 'Cười mỉm' }).click()
