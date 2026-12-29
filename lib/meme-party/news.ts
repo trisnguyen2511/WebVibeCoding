@@ -3,7 +3,7 @@
 import { cardById, cardImage } from './cards'
 import { canvasFont, loadImage, toJpeg, wrap } from './picture'
 import { hasPlayed } from './score'
-import type { EntryView, RoomView } from './types'
+import { BOT_ID, type EntryView, type RoomView } from './types'
 
 export interface Story {
   title: string
@@ -56,6 +56,7 @@ export function frontPage(view: RoomView): FrontPage {
   const headline = !top || top.wins === 0 ? 'Cả trận không ai có cúp, ban tổ chức lặng lẽ ra về'
     : champs.length > 2 ? `Cả ${champs.length} người cùng lên ngôi, vương miện không đủ chia`
     : champs.length === 2 ? `${champs[0].name} và ${champs[1].name} chia đôi vương miện, chưa ai chịu nhường`
+    : top.id === BOT_ID ? 'Máy bốc đại vô địch, loài người họp khẩn'
     : gap > 2 ? pick([`${top.name} càn quét bàn meme, cả nhóm xin tha`, `${top.name} thắng đậm, đối thủ đòi khám điện thoại`, `Hết thuốc chữa: không ai cản nổi ${top.name}`])
     : gap < 2 ? pick([`${top.name} thắng sát nút, cả bàn đòi đếm lại phiếu`, `Nghẹt thở phút cuối, ${top.name} giật vương miện`, `${top.name} vô địch giữa tiếng xì xào`])
     : pick([`${top.name} chính thức là người khó đỡ nhất`, `${top.name} lên ngôi, hàng xóm xin nhỏ tiếng`, `Cười xỉu: ${top.name} ẵm trọn vinh quang`])
@@ -70,6 +71,8 @@ export function frontPage(view: RoomView): FrontPage {
     used.add(id)
     stories.push({ title, text })
   }
+  const luck = entries.filter((e) => e.playerId === BOT_ID && e.winner)
+  if (luck.length) tell(BOT_ID, `Máy bốc bừa vẫn thắng ván ${luck[0].round}`, 'Máy không hiểu đề, không hiểu hình, cũng không biết mình vừa thắng. Con người xin phép về suy nghĩ lại.')
   for (const e of entries.filter((x) => x.bet)) {
     if (e.winner) tell(e.playerId, `Cú tất tay để đời của ${e.name}`, `Ván ${e.round}, một lá bài, cúp nhân đôi. Cả bàn im lặng đúng ba giây.`)
     else tell(e.playerId, `${e.name} tất tay ván ${e.round}, rồi thôi`, `Nhân chứng kể lúc bấm nút ${e.name} rất tự tin. Giờ thì đang ngồi nhìn xa xăm.`)

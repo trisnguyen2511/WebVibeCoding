@@ -22,10 +22,11 @@ const columns = (n: number) => {
   if (n <= 2) return 'mx-auto w-full max-w-[72vw] md:grid-cols-2'
   // 7 leaves a gap in the second row: half-width columns let it sit in the middle.
   if (n === 5) return 'md:grid-cols-5'
+  if (n === 6) return 'md:grid-cols-6'
   if (n === 7) return 'md:grid-cols-8 md:[&>*]:col-span-2 md:[&>*:nth-child(5)]:col-start-2'
-  return n === 3 || n === 6 ? 'md:grid-cols-3' : 'md:grid-cols-4'
+  return n === 3 ? 'md:grid-cols-3' : 'md:grid-cols-4'
 }
-const rowsFor = (n: number) => (n > 5 ? 'md:grid-rows-2' : 'md:grid-rows-1')
+const rowsFor = (n: number) => (n > 6 ? 'md:grid-rows-2' : 'md:grid-rows-1')
 
 /** A card with real card proportions, as big as the space it is given. Measured in JS: browsers built into TVs are often too old for container units. */
 function BigCard({ card, plain, text, caption }: { card: string; plain: boolean; text: string | null; caption: string }) {
@@ -39,7 +40,7 @@ function BigCard({ card, plain, text, caption }: { card: string; plain: boolean;
 }
 
 /** In one row the width decides how tall cards get. More height would only push the names away from them. */
-const rowHeight = (n: number) => (n === 5 ? 'md:my-auto md:max-h-[27vw]' : n === 4 ? 'md:my-auto md:max-h-[33vw]' : '')
+const rowHeight = (n: number) => (n === 6 ? 'md:my-auto md:max-h-[24vw]' : n === 5 ? 'md:my-auto md:max-h-[27vw]' : n === 4 ? 'md:my-auto md:max-h-[33vw]' : '')
 
 /** Whose line it is, when it is not the owner's. */
 const Words = ({ e }: { e: EntryView }) => (e.words ? <p className="truncate text-center text-[clamp(0.85rem,2vh,1.4rem)] text-fg/70">chữ của {e.words}</p> : null)

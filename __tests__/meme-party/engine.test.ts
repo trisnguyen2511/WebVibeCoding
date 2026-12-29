@@ -1243,3 +1243,69 @@ describe('somebody else\'s line', () => {
     expect([0, 1, 2].map((i) => t.view(i).me!.edits)).toEqual([2, 1, 2])
   })
 })
+
+describe('the machine', () => {
+  const seat = (n: number, seed = 1) => {
+    const t = new Table(n, seed)
+    t.do(0, { type: 'SETTINGS', settings: { bot: true, rounds: 6 } })
+    return t
+  }
+
+  it('sits in, plays any card, and never keeps people waiting or votes', () => {
+    for (let seed = 1; seed <= 25; seed++) {
+      const n = 2 + (seed % 5)
+      const t = seat(n, seed)
+      expect(t.view(0).members.map((m) => m.id)).toContain('bot')
+      t.do(0, { type: 'START' })
+      for (let round = 0; round < 6; round++) {
+        t.ready()
+        expect(t.s.phase).toBe('PICK')
+        const hand = t.s.round!.hands.bot
+        t.lock()
+        expect(t.s.phase).toBe('SHOW')
+        expect(hand).toContain(t.s.round!.locks.bot.card)
+        t.laugh()
+        expect(t.s.round!.duel).toBe(false)
+        t.all((i) => ({ type: 'VOTE', round, target: t.rng() < 0.4 ? 'bot' : `p${(i + 1) % n}` }))
+        expect(t.s.phase).toBe('RESULT')
+        expect(t.view(0).asker?.id).not.toBe('bot')
+        expect(t.s.history[round].entries).toHaveLength(n + 1)
+        t.do(0, { type: 'NEXT', round, phase: 'RESULT' })
+      }
+      expect(t.s.phase).toBe('FINAL')
+      if (t.view(0).canDare) {
+        t.do(0, { type: 'DARE' })
+        expect(t.s.dare!.id).not.toBe('bot')
+      }
+      expect(readOut(frontPage(t.view(null)))).not.toMatch(/undefined|null|NaN/)
+    }
+  })
+
+  it('does not count as a person', () => {
+    const alone = seat(1)
+    expect(alone.try(0, { type: 'START' })).toMatchObject({ ok: false, error: { code: 'need_players' } })
+    const t = seat(2)
+    t.do(0, { type: 'START' })
+    t.do(0, { type: 'LEAVE' })
+    expect(t.s.phase).toBe('LOBBY')
+    expect(t.s.ownerId).toBe('p1')
+    t.do(1, { type: 'LEAVE' })
+    expect(t.s.ownerId).not.toBe('bot')
+  })
+
+  it('gives up its seat to a person, and leaves when told to', () => {
+    const t = seat(7)
+    expect(t.view(0).members).toHaveLength(8)
+    expect(t.join(7).ok).toBe(true)
+    expect(t.view(0).members.map((m) => m.id)).not.toContain('bot')
+    expect(t.view(0).settings.bot).toBe(false)
+    t.do(0, { type: 'SETTINGS', settings: { bot: true } })
+    expect(t.view(0).members).toHaveLength(8)
+    const small = seat(3)
+    small.do(0, { type: 'KICK', id: 'bot' })
+    expect(small.view(0)).toMatchObject({ settings: { bot: false } })
+    small.do(0, { type: 'SETTINGS', settings: { bot: true } })
+    small.do(0, { type: 'SETTINGS', settings: { bot: false } })
+    expect(small.view(0).members).toHaveLength(3)
+  })
+})

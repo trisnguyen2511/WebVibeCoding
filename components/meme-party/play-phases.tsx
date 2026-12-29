@@ -8,7 +8,7 @@ import { matchPoints } from '@/lib/meme-party/rank'
 import { matchPoster } from '@/lib/meme-party/poster'
 import { roundPicture } from '@/lib/meme-party/picture'
 import { cupsWithBet, RUSH_MS, TWISTS } from '@/lib/meme-party/twists'
-import { MAX_STARS, type Command, type EntryView, type MemberView, type PlayedView, type RoomView } from '@/lib/meme-party/types'
+import { BOT_ID, MAX_STARS, type Command, type EntryView, type MemberView, type PlayedView, type RoomView } from '@/lib/meme-party/types'
 import { skipToFinale } from '@/lib/meme-party/sound'
 import { ballots, tallyMs } from '@/lib/meme-party/score'
 import { useHand } from './hand'
@@ -216,6 +216,7 @@ export function Show(p: PhaseProps) {
             </div>
             <div className="shrink-0 space-y-2 bg-[#08080E] px-3 pb-[max(0.6rem,env(safe-area-inset-bottom))] pt-2.5 text-white">
               {words && <p className="truncate text-center text-sm font-medium">🧔 Câu này là chữ của {words}</p>}
+              {!words && r.entries.some((e) => e.playerId === BOT_ID) && <p className="text-center text-sm text-white/80">🤖 Máy cũng ra bài rồi, bấm Cả bàn để coi</p>}
               <div className="flex items-center justify-between gap-1">
                 <button type="button" onClick={() => setTurned((t) => !t)} className={cx('min-h-11 whitespace-nowrap rounded-xl px-2 text-sm font-medium', wide && !turned ? 'bg-accent' : 'text-white/80')}>⟳ Xoay</button>
                 <div className="flex">{REACTIONS.map((e) => <button key={e} type="button" aria-label={`Thả ${e}`} onClick={() => react(e)} className="h-11 w-9 text-2xl transition active:scale-125 min-[380px]:w-10">{e}</button>)}</div>

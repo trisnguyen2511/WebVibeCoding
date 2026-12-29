@@ -148,7 +148,7 @@ try {
     await host.getByRole('button', { name: 'Sẵn sàng!' }).click()
     if (r === 0) { await host.waitForTimeout(1700); await shot(host, 'deal-waiting'); await shot(tv, 'tv-deal') }
     await Promise.all(phones.slice(1).map((p) => p.getByRole('button', { name: 'Sẵn sàng!' }).click()))
-    await each((p) => p.getByText(/^Lá nào (nói thay lòng|trật lất)/).waitFor())
+    await each((p) => p.getByText(/^Lá nào (nói thay lòng|trật lất)|chữ sẽ bị tráo/).waitFor())
     if (r === 0) { await host.waitForTimeout(800); await shot(host, 'pick'); await shot(phones[1], 'pick-small') ; await noSideScroll(phones[1], 'chọn bài 360px') }
     const lock = async (p, i) => {
       const hand = p.getByRole('group', { name: 'Bài trên tay' })

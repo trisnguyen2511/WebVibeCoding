@@ -6,7 +6,7 @@ import { cut } from './text'
 import { PACKS, PACK_IDS, STORIES, storyById, storyChapters, totalRounds } from './situations'
 import { twistFor } from './twists'
 import {
-  MAX_CAPTION, MAX_CUSTOM_EACH, MAX_CUSTOM_LENGTH, MAX_EDITS, MAX_HAND, MAX_NAME, MAX_PLAYERS, MAX_ROUNDS, MAX_STARS, MIN_HAND, MIN_PLAYERS, MIN_ROUNDS,
+  BOT_ID, MAX_CAPTION, MAX_CUSTOM_EACH, MAX_CUSTOM_LENGTH, MAX_EDITS, MAX_HAND, MAX_NAME, MAX_PLAYERS, MAX_ROUNDS, MAX_STARS, MIN_HAND, MIN_PLAYERS, MIN_ROUNDS,
   type Command, type GameError, type Member, type Phase, type PlayedRound, type RoomState, type RoomView, type Round, type Settings, type Situation,
 } from './types'
 
@@ -34,9 +34,10 @@ const clone = (s: RoomState): RoomState => ({ ...(JSON.parse(JSON.stringify(s)) 
 export const cleanText = (raw: string, max: number) => cut(raw.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim(), max).trim()
 const sameName = (a: string, b: string) => a.normalize('NFC').toLocaleLowerCase('vi') === b.normalize('NFC').toLocaleLowerCase('vi')
 
-export const isOnline = (m: Member, now: number) => !m.left && now - m.lastSeen < OFFLINE_MS
+export const isOnline = (m: Member, now: number) => !m.left && (m.id === BOT_ID || now - m.lastSeen < OFFLINE_MS)
+const humans = (s: RoomState) => activeMembers(s).filter((m) => m.id !== BOT_ID)
 
-export const defaultSettings = (): Settings => ({ rounds: 5, handSize: 6, memes: [...MEME_IDS], mode: 'packs', packs: [...PACK_IDS], storyId: STORIES[0].id, twists: true })
+export const defaultSettings = (): Settings => ({ rounds: 5, handSize: 6, memes: [...MEME_IDS], mode: 'packs', packs: [...PACK_IDS], storyId: STORIES[0].id, twists: true, bot: false })
 
 export function createRoom(p: { id: string; code: string; memberId: string; name: string; avatar: string; tokenHash: string; now: number }): Outcome {
   const name = cleanText(p.name, MAX_NAME)
@@ -61,6 +62,8 @@ export function joinRoom(prev: RoomState, p: { memberId: string; name: string; a
   const s = clone(prev)
   const same = Object.values(s.members).find((m) => sameName(m.name, name))
   if (same && isOnline(same, p.now)) return fail('name_taken', `Trong phòng đã có "${same.name}", chọn tên khác nha`)
+  // People come before the machine.
+  if (s.phase === 'LOBBY' && !!s.members[BOT_ID] && activeMembers(s).length >= MAX_PLAYERS) seatBot(s, false)
   const full = activeMembers(s).length >= MAX_PLAYERS
   if (same) {
     if (same.left && full) return fail('room_full', `Phòng đủ ${MAX_PLAYERS} người rồi. Bạn vẫn mở được màn hình khán giả.`)
@@ -85,7 +88,7 @@ export function touch(prev: RoomState, memberId: string | null, now: number, eve
   const seen = !!me && !me.left && now - me.lastSeen >= everyMs
   const owner = prev.members[prev.ownerId]
   const ownerGone = !owner || owner.left || (now - owner.lastSeen >= OWNER_GONE_MS && owner.id !== memberId)
-  const heir = ownerGone ? activeMembers(prev).find((m) => m.id !== prev.ownerId && (m.id === memberId || isOnline(m, now))) : undefined
+  const heir = ownerGone ? humans(prev).find((m) => m.id !== prev.ownerId && (m.id === memberId || isOnline(m, now))) : undefined
   if (!seen && !heir) return prev
   const s = clone(prev)
   if (seen && memberId) s.members[memberId].lastSeen = now
@@ -214,11 +217,12 @@ const present = (s: RoomState, r: Round) => r.players.filter((id) => !s.members[
 const onTable = (r: Round) => r.players.filter((id) => r.locks[id])
 
 /** Who can vote: everyone in the round who has at least one card other than their own to vote for. */
-export const voters = (s: RoomState, r: Round) => present(s, r).filter((id) => onTable(r).some((other) => other !== id))
+export const voters = (s: RoomState, r: Round) => present(s, r).filter((id) => id !== BOT_ID && onTable(r).some((other) => other !== id))
 
 export function finished(s: RoomState, id: string): boolean {
   const r = s.round
   if (!r) return false
+  if (id === BOT_ID) return r.players.includes(id)
   if (s.phase === 'PICK') return !!r.locks[id]
   if (s.phase === 'VOTE') return !!r.votes[id] || !voters(s, r).includes(id)
   return !!r.done[id]
@@ -284,6 +288,9 @@ function advance(s: RoomState, ctx: Ctx, force: boolean): GameError | null {
   if (!force && !everyone.every((id) => finished(s, id))) return null
   if (s.phase === 'DEAL') go(s, 'PICK', ctx)
   else if (s.phase === 'PICK') {
+    // The machine does not think: any card will do.
+    const cards = present(s, r).includes(BOT_ID) ? r.hands[BOT_ID] : []
+    if (cards.length) r.locks[BOT_ID] = { card: pickOne(cards, ctx.rng), ms: 0 }
     if (onTable(r).length < 2) return force ? { code: 'need_cards', message: 'Cần ít nhất 2 người chốt bài', status: 409 } : null
     if (r.twist === 'mix') mixLines(r, ctx.rng)
     go(s, 'SHOW', ctx)
@@ -302,13 +309,13 @@ function dropMember(s: RoomState, id: string, ctx: Ctx) {
   m.left = true
   m.tokenHash = ''
   s.custom = s.custom.filter((c) => c.by !== id)
-  const rest = activeMembers(s)
+  const rest = humans(s)
   if (s.ownerId === id && rest.length) s.ownerId = (rest.find((x) => isOnline(x, ctx.now)) ?? rest[0]).id
   if (s.phase === 'LOBBY' || s.phase === 'FINAL') return
   if (rest.length < MIN_PLAYERS) return finish(s, ctx)
   const r = s.round
   // Too few hands left in this round, but others are waiting to play: deal it again for everybody here.
-  if (r && (s.phase === 'DEAL' || s.phase === 'PICK') && new Set([...present(s, r), ...onTable(r)]).size < MIN_PLAYERS) return startRound(s, r.index, ctx)
+  if (r && (s.phase === 'DEAL' || s.phase === 'PICK') && new Set([...present(s, r), ...onTable(r)].filter((x) => x !== BOT_ID)).size < MIN_PLAYERS) return startRound(s, r.index, ctx)
   if (s.phase !== 'RESULT') advance(s, ctx, false)
 }
 
@@ -328,9 +335,9 @@ function finish(s: RoomState, ctx: Ctx) {
 
 /** People at the bottom of the table. Nobody, when everyone is level. */
 const lastOnes = (s: RoomState) => {
-  const rows = scoreboard(s).filter((r) => !s.members[r.id].left && hasPlayed(s.history, r.id))
+  const rows = scoreboard(s).filter((r) => r.id !== BOT_ID && !s.members[r.id].left && hasPlayed(s.history, r.id))
   const worst = Math.max(0, ...rows.map((r) => r.rank))
-  return worst > 1 ? rows.filter((r) => r.rank === worst).map((r) => r.id) : []
+  return rows.some((r) => r.rank < worst) ? rows.filter((r) => r.rank === worst).map((r) => r.id) : []
 }
 /** Between two rounds the player at the bottom may write the next situation. One of them, if several are level: they take turns. */
 export function askerOf(s: RoomState): RoomView['asker'] {
@@ -345,6 +352,16 @@ export const canDare = (s: RoomState) => s.phase === 'FINAL' && lastOnes(s).leng
 
 const clampInt = (n: unknown, min: number, max: number, old: number) => (typeof n === 'number' && Number.isFinite(n) ? Math.min(max, Math.max(min, Math.round(n))) : old)
 
+/** Gives the machine a seat, or takes it away. Only between matches. */
+function seatBot(s: RoomState, on: boolean) {
+  const here = !!s.members[BOT_ID] && !s.members[BOT_ID].left
+  if (on && !here && activeMembers(s).length < MAX_PLAYERS) {
+    const joinOrder = Math.max(0, ...Object.values(s.members).map((m) => m.joinOrder)) + 1
+    s.members[BOT_ID] = { id: BOT_ID, name: 'Máy Đánh Đại', avatar: '🤖', joinOrder, tokenHash: '', lastSeen: 0, left: false }
+  } else if (!on) delete s.members[BOT_ID]
+  s.settings.bot = !!s.members[BOT_ID]
+}
+
 function mergeSettings(old: Settings, raw: Partial<Settings>): Settings {
   const next = { ...old }
   next.rounds = clampInt(raw.rounds, MIN_ROUNDS, MAX_ROUNDS, old.rounds)
@@ -354,6 +371,7 @@ function mergeSettings(old: Settings, raw: Partial<Settings>): Settings {
     if (memes.length) next.memes = memes
   }
   if (typeof raw.twists === 'boolean') next.twists = raw.twists
+  if (typeof raw.bot === 'boolean') next.bot = raw.bot
   if (raw.mode === 'packs' || raw.mode === 'story') next.mode = raw.mode
   if (Array.isArray(raw.packs)) {
     const packs = PACK_IDS.filter((id) => raw.packs?.includes(id))
@@ -382,6 +400,7 @@ export function applyCommand(prev: RoomState, memberId: string, cmd: Command, ct
       if (!owner) return onlyOwner()
       if (s.phase !== 'LOBBY') return late()
       s.settings = mergeSettings(s.settings, cmd.settings)
+      seatBot(s, s.settings.bot)
       return saved()
 
     case 'ADD_LINE': {
@@ -406,7 +425,7 @@ export function applyCommand(prev: RoomState, memberId: string, cmd: Command, ct
     case 'START':
       if (!owner) return onlyOwner()
       if (s.phase !== 'LOBBY') return late()
-      if (activeMembers(s).length < MIN_PLAYERS) return fail('need_players', `Cần ít nhất ${MIN_PLAYERS} người chơi`)
+      if (humans(s).length < MIN_PLAYERS) return fail('need_players', `Cần ít nhất ${MIN_PLAYERS} người chơi`)
       s.history = []
       s.round = null
       s.swapped = {}
@@ -505,6 +524,7 @@ export function applyCommand(prev: RoomState, memberId: string, cmd: Command, ct
       if (!owner) return onlyOwner()
       if (cmd.id === memberId || !s.members[cmd.id] || s.members[cmd.id].left) return late()
       dropMember(s, cmd.id, ctx)
+      if (cmd.id === BOT_ID) s.settings.bot = false
       return saved()
 
     case 'NUDGE': {

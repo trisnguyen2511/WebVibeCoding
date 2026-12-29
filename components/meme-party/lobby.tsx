@@ -2,7 +2,7 @@
 import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useState } from 'react'
 import { cardImage, CARDS, deckOf, MEME_IDS, MEME_PACKS, packSize } from '@/lib/meme-party/cards'
-import { MAX_CUSTOM_EACH, MAX_HAND, MAX_PLAYERS, MAX_ROUNDS, MIN_HAND, MIN_PLAYERS, MIN_ROUNDS, type Command, type RoomView, type Settings } from '@/lib/meme-party/types'
+import { BOT_ID, MAX_CUSTOM_EACH, MAX_HAND, MAX_PLAYERS, MAX_ROUNDS, MIN_HAND, MIN_PLAYERS, MIN_ROUNDS, type Command, type RoomView, type Settings } from '@/lib/meme-party/types'
 import { PACKS, STORIES, storyById, totalRounds } from '@/lib/meme-party/situations'
 import { LibrarySheet } from './library'
 import { ReactBar } from './play-phases'
@@ -132,6 +132,11 @@ function SettingsPanel({ settings, set }: { settings: Settings; set: (next: Part
         <span className="min-w-0 flex-1"><span className="block font-semibold">Ván bất ngờ</span><span className="block text-xs text-fg/70">Ván đổi luật, ván cuối 2 cúp (từ 3 ván), mỗi người được tất tay một lần</span></span>
         <span aria-hidden className={cx('flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition', settings.twists ? 'bg-accent' : 'bg-fg/25')}><span className={cx('h-5 w-5 rounded-full bg-white transition', settings.twists && 'translate-x-5')} /></span>
       </button>
+      <button type="button" role="switch" aria-checked={settings.bot} onClick={() => set({ bot: !settings.bot })} className={cx(choice(settings.bot), 'flex w-full items-center gap-3')}>
+        <span className="text-2xl">🤖</span>
+        <span className="min-w-0 flex-1"><span className="block font-semibold">Thêm Máy Đánh Đại</span><span className="block text-xs text-fg/70">Mỗi ván máy bốc bừa một lá. Thua nó thì tự hiểu</span></span>
+        <span aria-hidden className={cx('flex h-6 w-11 shrink-0 items-center rounded-full p-0.5 transition', settings.bot ? 'bg-accent' : 'bg-fg/25')}><span className={cx('h-5 w-5 rounded-full bg-white transition', settings.bot && 'translate-x-5')} /></span>
+      </button>
       <MemePacks memes={settings.memes} handSize={settings.handSize} set={set} />
       <section>
         <h3 className="mb-2 text-sm font-semibold text-fg">Tình huống</h3>
@@ -208,7 +213,7 @@ export function Lobby({ view, send, busy, react, fresh, onSettled }: { view: Roo
   const [open, setOpen] = useState(!!fresh)
   const [copied, setCopied] = useState(false)
   const owner = !!view.me?.owner
-  const enough = view.members.length >= MIN_PLAYERS
+  const enough = view.members.filter((m) => m.id !== BOT_ID).length >= MIN_PLAYERS
   const host = view.members.find((m) => m.owner)
 
   async function invite() {

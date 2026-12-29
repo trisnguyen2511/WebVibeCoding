@@ -2,7 +2,7 @@
 import { activeMembers, askerOf, canBet, canDare, canReroll, editsLeft, finished, fullSettings, isMasked, isOnline, maskId, wroteOwn } from './engine'
 import { totalRounds } from './situations'
 import { ledger, scoreboard } from './score'
-import type { Award, EntryView, PlayedRound, PlayedView, Round, RoomState, RoomView } from './types'
+import { BOT_ID, type Award, EntryView, PlayedRound, PlayedView, Round, RoomState, RoomView } from './types'
 
 /** Cards on the table while people laugh and vote. Bets stay secret, and in a masked round so do the owners. */
 function tableView(s: RoomState, r: Round): EntryView[] {
@@ -78,7 +78,9 @@ export function awardsFor(s: RoomState): Award[] {
     const p = byPlayer.get(e.playerId) ?? { ms: 0, n: 0, votes: 0 }
     byPlayer.set(e.playerId, { ms: p.ms + e.ms, n: p.n + 1, votes: p.votes + e.votes })
   }
-  const speed = Array.from(byPlayer.entries()).map(([id, p]) => ({ id, avg: p.ms / p.n })).sort((a, b) => a.avg - b.avg)
+  const machine = s.history.filter((h) => h.winners.includes(BOT_ID)).length
+  if (machine) give('🤖', 'Bốc đại mà trúng', [BOT_ID], `Thắng ${machine} ván mà không hiểu gì hết`)
+  const speed = Array.from(byPlayer.entries()).filter(([id]) => id !== BOT_ID).map(([id, p]) => ({ id, avg: p.ms / p.n })).sort((a, b) => a.avg - b.avg)
   if (speed.length >= 2 && speed[0].avg < speed[speed.length - 1].avg) {
     const slow = speed[speed.length - 1]
     give('⚡', 'Tay nhanh hơn não', [speed[0].id], `Chốt bài trung bình ${Math.max(1, Math.round(speed[0].avg / 1000))} giây`)
@@ -103,7 +105,7 @@ export function awardsFor(s: RoomState): Award[] {
 
   const taken = new Set<string>()
   for (const { id } of scoreboard(s)) {
-    if (has(id) || !byPlayer.has(id)) continue
+    if (has(id) || !byPlayer.has(id) || id === BOT_ID) continue
     const mine = all.filter((e) => e.playerId === id)
     const wrote = mine.filter(wroteOwn).length
     const eye = s.history.filter((h) => !h.duel && h.votes[id] && h.winners.includes(h.votes[id].target)).length

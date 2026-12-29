@@ -7,6 +7,8 @@
 export type Phase = 'LOBBY' | 'DEAL' | 'PICK' | 'SHOW' | 'VOTE' | 'RESULT' | 'FINAL'
 
 export const MIN_PLAYERS = 2
+/** The machine at the table: a member with this id, no phone and no vote. */
+export const BOT_ID = 'bot'
 export const MAX_PLAYERS = 8
 export const MIN_HAND = 2
 export const MAX_HAND = 12
@@ -35,6 +37,8 @@ export interface Settings {
   storyId: string
   /** Surprise rounds and a final worth two cups. */
   twists: boolean
+  /** A machine sits in and plays any card, see BOT_ID. */
+  bot: boolean
 }
 
 export interface Situation {

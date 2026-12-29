@@ -32,6 +32,7 @@ Vào trễ thì ngồi coi tới ván sau, được phát số lá bằng với 
 | `lib/meme-party/mc.ts` (`QUIPS`) | Câu cà khịa nhanh, đi chung đường với emoji; màn hình nào có tiếng thì đọc to |
 | `lib/meme-party/rank.ts` | Cấp độ duyên: 1 điểm mỗi ván đã chơi, 2 mỗi ván thắng, 5 khi vô địch. Chỉ lưu trên máy (`client.ts`: `noteMatch`) |
 | `lib/meme-party/situations.ts` (`lineOfDay`) | Đề hôm nay: tính từ ngày, ai cũng gặp cùng một câu |
+| `lib/meme-party/engine.ts` (`seatBot`) | Máy Đánh Đại: một thành viên có id `bot`, không có điện thoại, bốc bừa một lá khi mọi người khoá xong, không vote, không làm chủ phòng, nhường ghế khi phòng đủ 8 người |
 | `lib/meme-party/engine.ts` (`mixLines`) | Ván Râu ông nọ: lúc giơ bài, chữ của các lá trên bàn xoay vòng, không lá nào giữ chữ của mình |
 | `lib/meme-party/engine.ts` (`askerOf`) | Đứng chót ra đề: giữa hai ván, người cuối bảng được viết một câu, ván sau chơi đúng câu đó. Không có ở chế độ kịch bản và sau ván cuối |
 | `lib/meme-party/news.ts` | Nhật báo Khó Đỡ: tin viết từ chuyện có thật trong trận, vẽ thành ảnh dọc (máy, gửi nhóm) và ngang (TV, 16 giây đầu tổng kết) |

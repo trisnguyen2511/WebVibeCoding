@@ -30,6 +30,15 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.74.0',
+    date: '2026-12-29',
+    title: 'Meme Khó Đỡ: Máy Đánh Đại',
+    changes: [
+      n('Thêm 🤖 Máy Đánh Đại trong cài đặt phòng: mỗi ván máy bốc bừa một lá, hợp với bàn 2 người'),
+      i('TV bàn 6 người: bài xếp một hàng nên lá to hơn'),
+    ],
+  },
+  {
     version: '1.73.0',
     date: '2026-12-29',
     title: 'Meme Khó Đỡ: ván Râu ông nọ',
