@@ -30,6 +30,20 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.69.0',
+    date: '2026-12-29',
+    title: 'Meme Khó Đỡ: cà khịa nhanh',
+    changes: [
+      n('Bấm 💬 để thả một câu cà khịa lên mọi màn hình, TV có tiếng thì đọc to luôn'),
+      n('Lần đầu cầm bài có gợi ý lướt để coi'),
+      i('TV: bàn 4 và 5 người thì lá bài to hơn, tên nằm sát lá'),
+      i('Bấm xem kết quả luôn thì tiếng trống cũng dừng ngay'),
+      f('Người vô phòng lúc trận đã xong không còn bị quay trúng hình phạt'),
+      f('Đổi câu đúng lúc có người khoá bài thì lá đó không bị tính cho câu mới'),
+      f('Máy nhỏ gặp câu tình huống dài: lá bài tự co lại, thanh lướt không bị che nữa'),
+    ],
+  },
+  {
     version: '1.68.0',
     date: '2026-12-29',
     title: 'Meme Khó Đỡ: phòng chờ sống động',

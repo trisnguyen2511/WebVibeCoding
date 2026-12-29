@@ -34,6 +34,7 @@ export async function readBody(req: NextRequest): Promise<Record<string, unknown
 
 const PHASES: Phase[] = ['LOBBY', 'DEAL', 'PICK', 'SHOW', 'VOTE', 'RESULT', 'FINAL']
 const str = (v: unknown): v is string => typeof v === 'string' && v.length > 0 && v.length <= 400
+const count = (x: unknown) => (typeof x === 'number' && Number.isInteger(x) ? x : undefined)
 
 /** Lets through only known commands and only their own fields. */
 export function parseCommand(raw: unknown): Command | null {
@@ -41,7 +42,7 @@ export function parseCommand(raw: unknown): Command | null {
   const c = raw as Record<string, unknown>
   const round = typeof c.round === 'number' ? c.round : -1
   switch (c.type) {
-    case 'START': case 'END': case 'AGAIN': case 'DARE': case 'LEAVE':
+    case 'START': case 'END': case 'AGAIN': case 'LEAVE':
       return { type: c.type }
     case 'SETTINGS':
       return c.settings && typeof c.settings === 'object' ? { type: c.type, settings: c.settings as Partial<Settings> } : null
@@ -49,12 +50,16 @@ export function parseCommand(raw: unknown): Command | null {
       return str(c.text) ? { type: c.type, text: c.text } : null
     case 'REMOVE_LINE': case 'KICK': case 'NUDGE':
       return str(c.id) ? { type: c.type, id: c.id } : null
-    case 'SWAP': case 'UNLOCK': case 'REROLL':
+    case 'SWAP': case 'UNLOCK':
       return { type: c.type, round }
+    case 'REROLL':
+      return { type: c.type, round, n: count(c.n) }
+    case 'DARE':
+      return { type: c.type, n: count(c.n) }
     case 'DONE':
       return c.phase === 'DEAL' || c.phase === 'SHOW' ? { type: c.type, round, phase: c.phase } : null
     case 'LOCK':
-      return str(c.card) ? { type: c.type, round, card: c.card, plain: c.plain === true, text: str(c.text) ? c.text : undefined, bet: c.bet === true } : null
+      return str(c.card) ? { type: c.type, round, card: c.card, plain: c.plain === true, text: str(c.text) ? c.text : undefined, bet: c.bet === true, situation: str(c.situation) ? c.situation : undefined } : null
     case 'VOTE':
       return str(c.target) ? { type: c.type, round, target: c.target, weight: typeof c.weight === 'number' && Number.isFinite(c.weight) ? c.weight : undefined } : null
     case 'NEXT':

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { useHand } from '@/components/meme-party/hand'
-import { ActionBar, Btn, CardViewer } from '@/components/meme-party/ui'
+import { ActionBar, Btn, CardViewer, topRoom, useBox } from '@/components/meme-party/ui'
 import { SaveButton } from '@/components/meme-party/save-button'
 import { CARDS } from '@/lib/meme-party/cards'
 import { loadProfile } from '@/lib/meme-party/client'
@@ -20,12 +20,13 @@ function draw<T>(from: T[], n: number, not: T[]): T[] {
 
 function Table({ cards, line, name, onLine, onCards }: { cards: string[]; line: (typeof LINES)[number]; name: string; onLine: () => void; onCards: () => void }) {
   const h = useHand(cards, name ? [name] : [], Infinity)
+  const top = useBox()
   const save = (size: string) => (
     <SaveButton tone="primary" className={size} label="🖼️ Lưu ảnh gửi bạn" make={() => roundPicture({ situation: line.text, card: h.card, plain: h.plain && !h.text, text: h.text ?? null, name, note: 'Meme Khó Đỡ' })} />
   )
   return (
-    <div className="mx-auto max-w-xl space-y-3">
-      <div className="rounded-3xl border border-accent/50 bg-accent/15 px-4 py-3">
+    <div className="mx-auto max-w-xl space-y-3" style={topRoom(top.h)}>
+      <div ref={top.ref} className="rounded-3xl border border-accent/50 bg-accent/15 px-4 py-3">
         <div className="flex items-center justify-between gap-3 text-sm text-fg/80">
           <span className="min-w-0 truncate">{line.label}</span>
           <button type="button" onClick={onLine} className="-my-3 min-h-11 shrink-0 font-medium text-accent-soft">🎲 Câu khác</button>

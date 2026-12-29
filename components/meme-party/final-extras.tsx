@@ -22,7 +22,7 @@ export function Tally({ view, elapsed, big }: { view: RoomView; elapsed: number;
       <div className="text-center">
         <p className={cx('mk-wiggle leading-none', full ? 'hidden' : big ? 'text-[10vh]' : 'text-5xl')}>🥁</p>
         <p className={cx('mt-2 font-display font-bold text-fg', big ? 'text-[5vh]' : 'text-2xl')}>{r.duel ? 'Đang cộng điểm cười...' : 'Đang kiểm phiếu...'}</p>
-        <p key={n} className={cx('font-medium text-accent-soft', big ? 'h-[4vh] text-[2.8vh]' : 'h-6 text-base', now && 'mk-twist')}>{now && (now.from ? `${now.from} vote cho ${name(now.to)}` : `Thêm một cho ${name(now.to)}`)}</p>
+        <p key={n} className={cx('font-medium text-accent-soft', big ? 'h-[4vh] text-[2.8vh]' : 'h-6 truncate text-base', now && 'mk-twist')}>{now && (now.from ? `${now.from} vote cho ${name(now.to)}` : `Thêm một cho ${name(now.to)}`)}</p>
       </div>
       <ul className={cx('mx-auto w-full', big ? 'max-w-[70vw] space-y-[1.2vh]' : full ? 'space-y-1.5' : 'space-y-2')}>
         {[...rows, ...missing].map((e) => {
@@ -32,8 +32,8 @@ export function Tally({ view, elapsed, big }: { view: RoomView; elapsed: number;
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={cardImage(e.card)} alt={e.text ?? cardById(e.card)?.text ?? ''} className={cx('shrink-0 rounded-lg bg-white object-contain', big ? 'h-[6vh] w-[8vh]' : 'h-10 w-12')} />
               <span className="min-w-0 flex-1 truncate text-left font-medium text-fg">{e.avatar} {e.name}</span>
-              {e.bet && <span className={cx('mk-twist shrink-0 whitespace-nowrap font-semibold text-accent-soft', big ? 'text-[2.2vh]' : 'text-xs')}>🎲 Tất tay</span>}
-              <span aria-hidden className="flex shrink-0 gap-1">{Array.from({ length: got }, (_, i) => <span key={i} className={cx('mk-twist rounded-full bg-accent', big ? 'h-[2.2vh] w-[2.2vh]' : 'h-3 w-3')} />)}</span>
+              {e.bet && <span aria-label="tất tay" className={cx('mk-twist shrink-0 whitespace-nowrap font-semibold text-accent-soft', big ? 'text-[2.2vh]' : 'text-base')}>🎲{big && ' Tất tay'}</span>}
+              <span aria-hidden className={cx('flex shrink-0', big || got < 5 ? 'gap-1' : '-space-x-1')}>{Array.from({ length: got }, (_, i) => <span key={i} className={cx('mk-twist rounded-full bg-accent', big ? 'h-[2.2vh] w-[2.2vh]' : 'h-3 w-3')} />)}</span>
               <span className={cx('shrink-0 text-right font-mono font-bold text-fg', big ? 'w-[1.6em] text-[1.3em]' : 'w-6 text-xl')}>{got}</span>
             </li>
           )

@@ -2,6 +2,7 @@
 import { cardById, deckOf, largestHand, MEME_IDS } from './cards'
 import { AVATARS, DARES } from './mc'
 import { activeMembers, scoreboard } from './score'
+import { cut } from './text'
 import { PACKS, PACK_IDS, STORIES, storyById, storyChapters, totalRounds } from './situations'
 import { twistFor } from './twists'
 import {
@@ -30,7 +31,7 @@ const fail = (code: string, message: string, status = 409): Outcome => ({ ok: fa
 export const fullSettings = (s: Partial<Settings>): Settings => ({ ...defaultSettings(), ...s })
 const clone = (s: RoomState): RoomState => ({ ...(JSON.parse(JSON.stringify(s)) as RoomState), settings: fullSettings(s.settings) })
 
-export const cleanText = (raw: string, max: number) => raw.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max).trim()
+export const cleanText = (raw: string, max: number) => cut(raw.replace(/[\u0000-\u001f\u007f\u200b-\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').replace(/\s+/g, ' ').trim(), max).trim()
 const sameName = (a: string, b: string) => a.normalize('NFC').toLocaleLowerCase('vi') === b.normalize('NFC').toLocaleLowerCase('vi')
 
 export const isOnline = (m: Member, now: number) => !m.left && now - m.lastSeen < OFFLINE_MS
@@ -187,7 +188,7 @@ function startRound(s: RoomState, index: number, ctx: Ctx) {
   // Dealt again halfway: the round stays what it was, but hands are not passed on a second time.
   const again = before?.index === index
   const twist = !s.settings.twists ? undefined
-    : again ? (before.twist === 'pass' ? undefined : before.twist)
+    : again ? (before.twist === 'pass' || (before.twist === 'mask' && players.length < 3) ? undefined : before.twist)
     : twistFor({ index, total: totalRounds(s.settings), used: s.history.map((h) => h.twist), fresh, players: players.length, rng: ctx.rng })
   if (twist === 'pass') {
     const old = players.map((id) => hands[id])
@@ -306,9 +307,12 @@ function finish(s: RoomState, ctx: Ctx) {
   else go(s, 'LOBBY', ctx)
 }
 
+/** Somebody who came in after the last cards were down has nothing to win or to pay for. */
+export const hasPlayed = (s: RoomState, id: string) => s.history.some((h) => h.entries.some((e) => e.playerId === id))
+
 /** People at the bottom of the table. Nobody, when everyone is level. */
 const lastOnes = (s: RoomState) => {
-  const rows = scoreboard(s).filter((r) => !s.members[r.id].left)
+  const rows = scoreboard(s).filter((r) => !s.members[r.id].left && hasPlayed(s, r.id))
   const worst = Math.max(0, ...rows.map((r) => r.rank))
   return worst > 1 ? rows.filter((r) => r.rank === worst).map((r) => r.id) : []
 }
@@ -393,7 +397,7 @@ export function applyCommand(prev: RoomState, memberId: string, cmd: Command, ct
 
     case 'REROLL':
       if (!owner) return onlyOwner()
-      if (!r || r.index !== cmd.round || !canReroll(s)) return late()
+      if (!r || r.index !== cmd.round || !canReroll(s) || (cmd.n ?? r.rerolls ?? 0) !== (r.rerolls ?? 0)) return late()
       r.rerolls = (r.rerolls ?? 0) + 1
       r.situation = nextSituation(s, r.index, ctx.rng)
       // Everyone gets the full time again, which matters when it is short.
@@ -408,6 +412,8 @@ export function applyCommand(prev: RoomState, memberId: string, cmd: Command, ct
 
     case 'LOCK': {
       if (!r || r.index !== cmd.round || s.phase !== 'PICK' || r.locks[memberId]) return late()
+      // The owner asked for another situation a moment ago and this phone had not seen it yet.
+      if (cmd.situation && cmd.situation !== r.situation.id) return late()
       if (!r.hands[memberId]?.includes(cmd.card)) return fail('not_your_card', 'Lá này không có trên tay bạn', 400)
       const text = cleanText(cmd.text ?? '', MAX_CAPTION)
       const own = !!text && text !== cardById(cmd.card)?.text
@@ -448,7 +454,7 @@ export function applyCommand(prev: RoomState, memberId: string, cmd: Command, ct
 
     case 'DARE': {
       if (!owner) return onlyOwner()
-      if (!canDare(s)) return late()
+      if (!canDare(s) || (cmd.n ?? s.dare?.n ?? 0) !== (s.dare?.n ?? 0)) return late()
       // Spinning again keeps the person and changes only the dare.
       const id = s.dare && !s.members[s.dare.id]?.left ? s.dare.id : pickOne(lastOnes(s), ctx.rng)
       s.dare = { id, text: pickOne(DARES.filter((d) => d !== s.dare?.text), ctx.rng), n: (s.dare?.n ?? 0) + 1 }

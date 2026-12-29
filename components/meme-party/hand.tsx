@@ -1,6 +1,6 @@
 'use client'
 import { useState } from 'react'
-import { loadPlain, savePlain } from '@/lib/meme-party/client'
+import { hasSwiped, loadPlain, noteSwipe, savePlain } from '@/lib/meme-party/client'
 import { Fan } from './fan'
 import { Btn } from './ui'
 import { WriteSheet } from './write'
@@ -12,11 +12,14 @@ export function useHand(cards: string[], names: string[], edits = 0) {
   const [open, setOpen] = useState(false)
   const [writing, setWriting] = useState(false)
   const [texts, setTexts] = useState<Record<string, string>>({})
+  const [hint, setHint] = useState(() => cards.length > 1 && !hasSwiped())
+  const go = (i: number) => { setAt(i); if (hint) { setHint(false); noteSwipe() } }
   const now = Math.min(at, cards.length - 1)
-  const turn = (d: number) => setAt((now + d + cards.length) % cards.length)
+  const turn = (d: number) => go((now + d + cards.length) % cards.length)
   const hand = (
-    <div>
-      <Fan cards={cards} at={now} onAt={setAt} onOpen={() => setOpen(true)} plain={plain} texts={texts} />
+    <div className="relative">
+      {hint && <p className="pointer-events-none absolute inset-x-0 -top-3 z-30 mx-auto w-fit animate-bounce rounded-full bg-accent px-3 py-1 text-xs font-semibold text-white shadow-lg">👈 Lướt để coi bài 👉</p>}
+      <Fan cards={cards} at={now} onAt={go} onOpen={() => setOpen(true)} plain={plain} texts={texts} />
       <div className="relative flex items-center justify-center">
         {edits > 0 && <button type="button" onClick={() => setWriting(true)} className="absolute left-0 min-h-11 px-1 text-sm font-medium text-fg/70">✍️ {texts[cards[now]] ? 'Sửa chữ' : 'Chế chữ'}</button>}
         <Btn tone="quiet" aria-label="Lá trước" onClick={() => turn(-1)}><span className="text-xl">←</span></Btn>

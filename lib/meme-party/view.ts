@@ -102,7 +102,7 @@ export function awardsFor(s: RoomState): Award[] {
 
   const taken = new Set<string>()
   for (const { id } of scoreboard(s)) {
-    if (has(id)) continue
+    if (has(id) || !byPlayer.has(id)) continue
     const mine = all.filter((e) => e.playerId === id)
     const wrote = mine.filter((e) => e.text).length
     const eye = s.history.filter((h) => !h.duel && h.votes[id] && h.winners.includes(h.votes[id].target)).length
@@ -175,6 +175,7 @@ export function viewFor(s: RoomState, meId: string | null, now: number): RoomVie
       handSize: Math.max(0, ...Object.values(r.hands).map((h) => h.length)),
       fresh: !!r.fresh,
       twist: r.twist ?? null,
+      rerolls: r.rerolls ?? 0,
       situation: s.phase === 'DEAL' ? null : r.situation,
       duel: r.duel,
       entries: result ? result.entries : onTable ? tableView(s, r) : [],

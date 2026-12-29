@@ -190,6 +190,9 @@ export function usePreload(entries: { card: string }[]) {
   }, [cards])
 }
 
+/** Tells the hand below how much room the situation takes, see .mk-fan-card. */
+export const topRoom = (h: number) => (h ? ({ '--mk-top': `${Math.round(h)}px` } as React.CSSProperties) : undefined)
+
 export const COUNTDOWN_MS = 3000
 export function Countdown({ elapsed, masked }: { elapsed: number; masked?: boolean }) {
   const n = Math.max(1, 3 - Math.floor(elapsed / 1000))
@@ -218,7 +221,9 @@ export function Confetti({ n = 26 }: { n?: number }) {
 export function FlyingReactions({ list, big }: { list: Reaction[]; big?: boolean }) {
   return (
     <div aria-hidden className="pointer-events-none fixed inset-0 z-[70] overflow-hidden">
-      {list.map((r) => (
+      {list.map((r) => r.from ? (
+        <span key={r.id} className={cx('mk-say absolute bottom-24 flex items-center whitespace-nowrap rounded-3xl rounded-bl-md bg-accent font-display font-bold text-white shadow-xl', big ? 'gap-4 px-7 py-3 text-[4.4vh]' : 'gap-2 px-4 py-2 text-base')} style={{ left: `${5 + ((r.id * 23) % 38)}%` }}><span className="text-[1.3em] leading-none">{r.from}</span>{r.emoji}</span>
+      ) : (
         <span key={r.id} className="mk-fly absolute bottom-16" style={{ left: `${8 + ((r.id * 37) % 84)}%`, fontSize: big ? 88 : 46 }}>{r.emoji}</span>
       ))}
     </div>

@@ -2,6 +2,7 @@
 import type { RealtimeChannel } from '@supabase/supabase-js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { fetchRoom, sendCommand } from '@/lib/meme-party/client'
+import { AVATARS, QUIPS } from '@/lib/meme-party/mc'
 import { getSupabaseBrowser } from '@/lib/supabase-browser'
 import type { Command, RoomView } from '@/lib/meme-party/types'
 
@@ -12,7 +13,10 @@ const hasRealtime = !!process.env.NEXT_PUBLIC_SUPABASE_URL && !!process.env.NEXT
 
 export interface Reaction {
   id: number
+  /** An emoji, or one of the ready-made lines. */
   emoji: string
+  /** Who says the line. */
+  from?: string
 }
 
 /**
@@ -82,10 +86,10 @@ export function useRoom(code: string, token: string | null, ready: boolean) {
     }
   }, [live, lost, ready, refresh, tense])
 
-  const fly = useCallback((emoji: string) => {
+  const fly = useCallback((emoji: string, from?: string) => {
     const id = nextId.current++
-    setReactions((list) => [...list.slice(-24), { id, emoji }])
-    setTimeout(() => setReactions((list) => list.filter((x) => x.id !== id)), 2600)
+    setReactions((list) => [...list.slice(-24), { id, emoji, from }])
+    setTimeout(() => setReactions((list) => list.filter((x) => x.id !== id)), from ? SAY_MS : 2600)
   }, [])
 
   refreshRef.current = refresh
@@ -93,7 +97,9 @@ export function useRoom(code: string, token: string | null, ready: boolean) {
     if (!hasRealtime || !ready || !code) return
     const ch = getSupabaseBrowser().channel(`meme-room-${code}`)
     ch.on('broadcast', { event: 'changed' }, () => void refreshRef.current())
-      .on('broadcast', { event: 'react' }, ({ payload }: { payload?: { emoji?: unknown } }) => {
+      .on('broadcast', { event: 'react' }, ({ payload }: { payload?: { emoji?: unknown; from?: unknown } }) => {
+        // Anyone can write to the channel, so only what the game itself could have sent gets on screen.
+        if (typeof payload?.emoji === 'string' && QUIPS.includes(payload.emoji) && typeof payload.from === 'string' && AVATARS.includes(payload.from)) fly(payload.emoji, payload.from)
         if (typeof payload?.emoji === 'string' && REACTIONS.includes(payload.emoji)) fly(payload.emoji)
       })
       .subscribe((status) => setLive(status === 'SUBSCRIBED'))
@@ -123,13 +129,23 @@ export function useRoom(code: string, token: string | null, ready: boolean) {
     return true
   }, [accept, code, refresh, token])
 
+  const mine = view?.members.find((m) => m.id === view.me?.id)?.avatar
+  const saidAt = useRef(0)
   const react = useCallback((emoji: string) => {
-    fly(emoji)
-    void channel.current?.send({ type: 'broadcast', event: 'react', payload: { emoji } })
-  }, [fly])
+    const from = QUIPS.includes(emoji) ? mine : undefined
+    if (from) {
+      // One line at a time, or nobody can read any of them.
+      if (Date.now() - saidAt.current < 1200) return
+      saidAt.current = Date.now()
+    }
+    fly(emoji, from)
+    void channel.current?.send({ type: 'broadcast', event: 'react', payload: { emoji, from } })
+  }, [fly, mine])
 
   return { view, phaseStart, offline, lost, busy, notice, setNotice, send, react, reactions }
 }
 
+/** How long a line stays on screen, see mk-say. */
+const SAY_MS = 3800
 export const REACTIONS = ['😂', '💀', '🔥', '🤡', '😭']
 export type Room = ReturnType<typeof useRoom>

@@ -62,6 +62,22 @@ const WELCOMES = [
 ]
 export const welcome = (name: string, seat: number) => `${name} ${WELCOMES[seat % WELCOMES.length]}`
 
+/** Ready-made teasing, sent to every screen with one tap. */
+export const QUIPS = [
+  'Lẹ lẹ đi mấy má',
+  'Ảo thật đấy',
+  'Không đỡ nổi',
+  'Xin vía nha',
+  'Gà quá gà',
+  'Tới công chuyện rồi',
+  'Đỉnh của chóp',
+  'Chịu luôn',
+  'Khóc đi rồi chơi tiếp',
+  'Cũng cũng',
+  'Thôi xong',
+  'Đếm lại phiếu coi',
+]
+
 /** Said to whoever is still choosing. */
 export const NAG_LINES = [
   'đang suy nghĩ như thi đại học',

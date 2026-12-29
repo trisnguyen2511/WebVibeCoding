@@ -44,6 +44,11 @@ const PLAIN = 'wv-meme-plain'
 export const loadPlain = () => read<boolean>(PLAIN) === true
 export const savePlain = (on: boolean) => write(PLAIN, on || null)
 
+const SWIPED = 'wv-meme-swiped'
+/** Whether this phone has gone through a hand before, so it needs no hint. */
+export const hasSwiped = () => read<boolean>(SWIPED) === true
+export const noteSwipe = () => write(SWIPED, true)
+
 const WINS = 'wv-meme-wins'
 interface Wins { cards: Record<string, number>; last: string }
 /** Cards this phone has won rounds with, and how often. */

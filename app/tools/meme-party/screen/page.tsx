@@ -19,12 +19,12 @@ import { useWakeLock } from '@/lib/use-wake-lock'
 /** Columns that keep every card as large as the screen allows. */
 const columns = (n: number) => {
   if (n <= 2) return 'mx-auto w-full max-w-[72vw] md:grid-cols-2'
-  // 5 and 7 leave a gap in the second row: half-width columns let it sit in the middle.
-  if (n === 5) return 'md:grid-cols-6 md:[&>*]:col-span-2 md:[&>*:nth-child(4)]:col-start-2'
+  // 7 leaves a gap in the second row: half-width columns let it sit in the middle.
+  if (n === 5) return 'md:grid-cols-5'
   if (n === 7) return 'md:grid-cols-8 md:[&>*]:col-span-2 md:[&>*:nth-child(5)]:col-start-2'
   return n === 3 || n === 6 ? 'md:grid-cols-3' : 'md:grid-cols-4'
 }
-const rowsFor = (n: number) => (n > 4 ? 'md:grid-rows-2' : 'md:grid-rows-1')
+const rowsFor = (n: number) => (n > 5 ? 'md:grid-rows-2' : 'md:grid-rows-1')
 
 /** A card with real card proportions, as big as the space it is given. Measured in JS: browsers built into TVs are often too old for container units. */
 function BigCard({ card, plain, text, caption }: { card: string; plain: boolean; text: string | null; caption: string }) {
@@ -37,9 +37,12 @@ function BigCard({ card, plain, text, caption }: { card: string; plain: boolean;
   )
 }
 
+/** In one row the width decides how tall cards get. More height would only push the names away from them. */
+const rowHeight = (n: number) => (n === 5 ? 'md:my-auto md:max-h-[27vw]' : n === 4 ? 'md:my-auto md:max-h-[33vw]' : '')
+
 function CardGrid({ entries }: { entries: EntryView[] }) {
   return (
-    <div className={cx('grid min-h-0 flex-1 grid-cols-2 gap-3 md:gap-[1.2vw]', columns(entries.length), rowsFor(entries.length))}>
+    <div className={cx(rowHeight(entries.length), 'grid min-h-0 flex-1 grid-cols-2 gap-3 md:gap-[1.2vw]', columns(entries.length), rowsFor(entries.length))}>
       {entries.map((e, i) => (
         <div key={e.playerId} className="mk-drop flex min-h-[13rem] min-w-0 flex-col md:min-h-0" style={{ animationDelay: `${i * 140}ms` }}>
           <div className="min-h-0 flex-1"><BigCard card={e.card} plain={e.plain} text={e.text} caption={entries.length > 4 ? '[&_figcaption]:text-[clamp(0.9rem,2.3vh,1.7rem)]' : '[&_figcaption]:text-[clamp(1rem,2.8vh,2.2rem)]'} /></div>

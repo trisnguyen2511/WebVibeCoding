@@ -2,17 +2,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Portal } from '@/components/portal'
 import { cardById } from '@/lib/meme-party/cards'
-import { mcLine, NAG_LINES, verdict } from '@/lib/meme-party/mc'
+import { mcLine, NAG_LINES, QUIPS, verdict } from '@/lib/meme-party/mc'
 import { noteWin } from '@/lib/meme-party/client'
 import { matchPoster } from '@/lib/meme-party/poster'
 import { roundPicture } from '@/lib/meme-party/picture'
 import { cupsWithBet, RUSH_MS, TWISTS } from '@/lib/meme-party/twists'
 import { MAX_STARS, type Command, type EntryView, type MemberView, type PlayedView, type RoomView } from '@/lib/meme-party/types'
+import { skipToFinale } from '@/lib/meme-party/sound'
 import { ballots, tallyMs } from '@/lib/meme-party/score'
 import { useHand } from './hand'
 import { SaveButton } from './save-button'
 import { DareBox, Tally } from './final-extras'
-import { ActionBar, Btn, CardBack, CardViewer, Confetti, Countdown, COUNTDOWN_MS, cx, MemeCard, People, RushBar, Scores, SituationBox, TwistCard, useBox, useElapsed, usePreload } from './ui'
+import { ActionBar, Btn, CardBack, CardViewer, Confetti, Countdown, COUNTDOWN_MS, cx, MemeCard, People, RushBar, Scores, SituationBox, TwistCard, topRoom, useBox, useElapsed, usePreload } from './ui'
 import { REACTIONS } from './use-room'
 
 export interface PhaseProps {
@@ -26,17 +27,25 @@ export interface PhaseProps {
 const Mc = ({ children }: { children: React.ReactNode }) => <p className="text-center text-sm italic text-fg/70">{children}</p>
 
 /** The owner can stop waiting, but only after a moment, and it says who is left behind. */
-function GoOn({ view, phaseStart, busy, send, label }: PhaseProps & { label: string }) {
-  const waited = useElapsed(phaseStart, 15_000) >= 15_000
+function GoOn({ view, phaseStart, busy, send, label, after = 15_000 }: PhaseProps & { label: string; after?: number }) {
+  const waited = useElapsed(phaseStart, after) >= after
   const absent = view.members.some((m) => m.playing && !m.done && !m.online)
   if (!view.me?.owner || !view.round || (!waited && !absent)) return null
   const round = view.round.index
   return <Btn tone="quiet" disabled={busy} onClick={() => void send({ type: 'NEXT', round, phase: view.phase })}>{label}</Btn>
 }
 
-export const ReactBar = ({ react }: { react: (emoji: string) => void }) => (
-  <div className="flex justify-center gap-1">{REACTIONS.map((e) => <button key={e} type="button" aria-label={`Thả ${e}`} onClick={() => react(e)} className="h-11 w-12 text-2xl transition active:scale-125">{e}</button>)}</div>
-)
+export function ReactBar({ react }: { react: (emoji: string) => void }) {
+  const [talk, setTalk] = useState(false)
+  return (
+    <div className="flex items-center justify-center gap-1">
+      {talk
+        ? <div className="-ml-4 flex min-w-0 flex-1 gap-1.5 overflow-x-auto pl-4 [scrollbar-width:none]">{QUIPS.map((q) => <button key={q} type="button" onClick={() => react(q)} className="min-h-11 shrink-0 whitespace-nowrap rounded-full border border-border bg-surface px-3.5 text-sm font-medium text-fg transition active:scale-95 active:bg-accent active:text-white">{q}</button>)}</div>
+        : REACTIONS.map((e) => <button key={e} type="button" aria-label={`Thả ${e}`} onClick={() => react(e)} className="h-11 w-12 text-2xl transition active:scale-125">{e}</button>)}
+      <button type="button" aria-pressed={talk} aria-label="Cà khịa" onClick={() => setTalk(!talk)} className={cx('h-11 w-12 shrink-0 rounded-xl text-2xl transition active:scale-125', talk && 'text-base font-bold text-fg/70')}>{talk ? '✕' : '💬'}</button>
+    </div>
+  )
+}
 
 /** Everyone who is still busy gets a bell. One tap and their phone buzzes. */
 function Waiting({ view, send, nag }: { view: RoomView; send: PhaseProps['send']; nag?: boolean }) {
@@ -111,7 +120,8 @@ export function Pick(p: PhaseProps) {
   const r = view.round!
   const h = useHand(me.hand, view.members.map((m) => m.name), me.edits)
   const [bet, setBet] = useState(false)
-  const lockIt = async () => { if (await send({ type: 'LOCK', round: r.index, card: h.card, plain: h.plain, text: h.text, bet: bet && me.canBet })) h.setOpen(false) }
+  const top = useBox()
+  const lockIt = async () => { if (await send({ type: 'LOCK', round: r.index, card: h.card, plain: h.plain, text: h.text, bet: bet && me.canBet, situation: r.situation?.id })) h.setOpen(false) }
   const lock = <Btn tone="primary" disabled={busy} className="w-full py-4 text-lg" onClick={() => void lockIt()}>{bet && me.canBet ? '🎲 Khoá, tất tay luôn!' : '🔒 Khoá lá này'}</Btn>
   // Time is up: this phone plays the card that is in front, and tries again until the server has it.
   const rush = r.twist === 'rush'
@@ -125,8 +135,8 @@ export function Pick(p: PhaseProps) {
     return () => clearInterval(t)
   }, [timeUp])
   return (
-    <div className="mx-auto max-w-xl space-y-3">
-      <div className="sticky top-[57px] z-10 -mx-4 bg-background/95 px-4 pb-2 pt-1 backdrop-blur">
+    <div className="mx-auto max-w-xl space-y-3" style={topRoom(top.h)}>
+      <div ref={top.ref} className="sticky top-[57px] z-10 -mx-4 bg-background/95 px-4 pb-2 pt-1 backdrop-blur">
         {r.situation && <SituationBox situation={r.situation} index={r.index} total={r.total} twist={r.twist} compact />}
         {rush && <div className="mt-2"><RushBar start={phaseStart} /></div>}
       </div>
@@ -140,7 +150,7 @@ export function Pick(p: PhaseProps) {
         <>
           <div className="flex flex-wrap items-center justify-center gap-x-3 text-sm">
             <p className="font-medium text-fg/80">{bet && me.canBet ? <>🎲 Thắng <b className="font-mono text-fg">+{cupsWithBet(r.twist, true, true)}</b> cúp, không thắng <b className="font-mono text-fg">−1</b> cúp</> : r.twist === 'reverse' ? 'Lá nào trật lất nhất với chuyện này?' : 'Lá nào nói thay lòng bạn lúc này?'}</p>
-            {me.canReroll && !bet && <button type="button" disabled={busy} onClick={() => void send({ type: 'REROLL', round: r.index })} className="-my-3 min-h-11 font-medium text-accent-soft">🎲 Đổi câu</button>}
+            {me.canReroll && !bet && <button type="button" disabled={busy} onClick={() => void send({ type: 'REROLL', round: r.index, n: r.rerolls })} className="-my-3 min-h-11 font-medium text-accent-soft">🎲 Đổi câu</button>}
           </div>
           {h.hand}
         </>
@@ -152,7 +162,8 @@ export function Pick(p: PhaseProps) {
             <div className="min-w-0 flex-1">{lock}</div>
           </div>
         )}
-        <GoOn {...p} label="Bỏ qua người chưa chọn" />
+        {/* Whoever is still choosing has no reason to hurry the others past. */}
+        {me.locked && <GoOn {...p} label="Bỏ qua người chưa chọn" after={rush ? RUSH_MS + 2000 : undefined} />}
       </ActionBar>
       {h.open && !me.locked && <CardViewer title="Chọn lá này?" {...h.viewer} action={lock} />}
     </div>
@@ -329,7 +340,7 @@ export function ResultPhase({ view, phaseStart, busy, send, react }: PhaseProps)
   const wonKey = `${view.code}:${r.index}:${r.situation?.id}`
   useEffect(() => { if (won) noteWin(won, wonKey) }, [won, wonKey])
   if (!settled) {
-    return <button type="button" aria-label="Xem kết quả luôn" onClick={() => setSettled(true)} className="mx-auto block w-full max-w-xl"><Tally view={view} elapsed={elapsed} /><span className="mt-6 block text-center text-sm text-fg/60">Bấm để xem kết quả luôn</span></button>
+    return <button type="button" aria-label="Xem kết quả luôn" onClick={() => { setSettled(true); skipToFinale() }} className="mx-auto block w-full max-w-xl"><Tally view={view} elapsed={elapsed} /><span className="mt-6 block text-center text-sm text-fg/60">Bấm để xem kết quả luôn</span></button>
   }
   const last = r.index + 1 >= r.total
   const owner = view.members.find((m) => m.owner)
@@ -409,7 +420,7 @@ export function Final({ view, busy, send }: PhaseProps) {
     <div className="mx-auto max-w-xl space-y-6">
       {champion && <Confetti n={40} />}
       <Podium view={view} />
-      {(view.canDare || view.dare) && <DareBox view={view} busy={busy} spin={me.owner ? () => void send({ type: 'DARE' }) : undefined} />}
+      {(view.canDare || view.dare) && <DareBox view={view} busy={busy} spin={me.owner ? () => void send({ type: 'DARE', n: view.dare?.n ?? 0 }) : undefined} />}
       {view.history.length > 0 && <SaveButton tone="plain" className="w-full" label="📸 Lưu ảnh tổng kết, gửi vô nhóm" make={() => matchPoster(view)} />}
       <Scores rows={view.scores} duel={onlyDuels(view)} meId={me.id} />
       <Awards view={view} meId={me.id} />

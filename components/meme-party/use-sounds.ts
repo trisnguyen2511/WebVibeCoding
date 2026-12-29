@@ -1,6 +1,6 @@
 'use client'
 import { useEffect, useRef } from 'react'
-import { hush, reactionSound, sounds, speak } from '@/lib/meme-party/sound'
+import { finaleIn, heckle, hush, later, reactionSound, sounds, speak } from '@/lib/meme-party/sound'
 import { RUSH_MS } from '@/lib/meme-party/twists'
 import { ballots, ballotTimes, tallyMs } from '@/lib/meme-party/score'
 import { REEL_MS } from './final-extras'
@@ -9,7 +9,7 @@ import type { Room } from './use-room'
 /** The noise of the table, on whichever screen has its sound on: the TV, or a phone when there is no TV. */
 export function useSounds({ view, phaseStart, reactions }: Room, on: boolean) {
   // One sound per moment. A screen that opens or reloads in the middle stays quiet until the next one.
-  const moment = view ? `${view.phase}:${view.round?.index ?? 0}` : ''
+  const moment = view ? `${view.phase}:${view.round?.index ?? 0}:${view.phase === 'PICK' ? view.round?.situation?.id : ''}` : ''
   const before = useRef('')
   const winner = view?.round?.entries.some((e) => e.winner) ?? false
   const count = view?.phase === 'RESULT' ? ballots(view.round?.entries ?? []).length : 0
@@ -23,11 +23,17 @@ export function useSounds({ view, phaseStart, reactions }: Room, on: boolean) {
     if (first || !on) return
     hush()
     if (phase === 'DEAL') (twist ? sounds.twist : sounds.deal)()
-    else if (phase === 'PICK') { sounds.question(); setTimeout(() => speak(situation), 900) }
+    else if (phase === 'PICK') { sounds.question(); later(900, () => speak(situation)) }
     else if (phase === 'SHOW') sounds.countdown()
-    else if (phase === 'RESULT') { sounds.drumroll(tallyMs(count)); ballotTimes(count).forEach((ms, i) => setTimeout(() => sounds.ballot(i), ms)); setTimeout(() => (winner ? sounds.win() : sounds.sad()), tallyMs(count)) }
+    else if (phase === 'RESULT') {
+      // The picture runs by the server's clock, and the news can reach this screen a little late.
+      const late = Date.now() - phaseStart
+      sounds.drumroll(Math.max(0, tallyMs(count) - late))
+      ballotTimes(count).forEach((ms, i) => { if (ms >= late) later(ms - late, () => sounds.ballot(i)) })
+      finaleIn(tallyMs(count) - late, winner ? sounds.win : sounds.sad)
+    }
     else if (phase === 'FINAL') sounds.win()
-  }, [count, moment, on, phase, situation, twist, winner])
+  }, [count, moment, on, phase, phaseStart, situation, twist, winner])
   useEffect(() => () => hush(), [])
 
   const locked = phase === 'PICK' ? view?.members.filter((m) => m.playing && m.done).length ?? 0 : 0
@@ -57,7 +63,7 @@ export function useSounds({ view, phaseStart, reactions }: Room, on: boolean) {
   const spins = view?.dare?.n ?? 0
   const spun = useRef(spins)
   useEffect(() => {
-    if (spins > spun.current && on) { sounds.drumroll(REEL_MS); setTimeout(sounds.sad, REEL_MS) }
+    if (spins > spun.current && on) { sounds.drumroll(REEL_MS); later(REEL_MS, sounds.sad) }
     spun.current = spins
   }, [on, spins])
 
@@ -70,6 +76,7 @@ export function useSounds({ view, phaseStart, reactions }: Room, on: boolean) {
     // Ten people tapping at once should sound like a crowd, not like static.
     if (!on || Date.now() - heardAt.current < 150) return
     heardAt.current = Date.now()
-    reactionSound(newest.emoji)
+    if (newest.from) heckle(newest.emoji)
+    else reactionSound(newest.emoji)
   }, [newest, on])
 }

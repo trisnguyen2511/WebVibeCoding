@@ -1,6 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { cardById } from '@/lib/meme-party/cards'
+import { cut } from '@/lib/meme-party/text'
 import { MAX_CAPTION } from '@/lib/meme-party/types'
 import { Btn, MemeCard, Sheet } from './ui'
 
@@ -9,7 +10,7 @@ const STARTS = ['Tao lúc', 'Mặt sếp khi', 'Không phải tao, là', 'Khi ng
 /** Puts the player's own line on a card. The names of everyone at the table are one tap away, because that is what the jokes are about. */
 export function WriteSheet({ card, text: before, left, names, onSave, onClose }: { card: string; text: string; left: number; names: string[]; onSave: (text: string) => void; onClose: () => void }) {
   const [text, setText] = useState(before)
-  const add = (piece: string) => setText((t) => `${t.trimEnd()}${t.trim() ? ' ' : ''}${piece} `.slice(0, MAX_CAPTION))
+  const add = (piece: string) => setText((t) => cut(`${t.trimEnd()}${t.trim() ? ' ' : ''}${piece} `, MAX_CAPTION))
   const chip = 'min-h-11 shrink-0 rounded-full border border-border bg-surface px-3.5 text-sm font-medium text-fg'
   return (
     <Sheet title="✍️ Chế chữ cho lá này" onClose={onClose}>

@@ -129,17 +129,17 @@ export type Command =
   | { type: 'START' }
   | { type: 'SWAP'; round: number }
   | { type: 'DONE'; round: number; phase: 'DEAL' | 'SHOW' }
-  | { type: 'LOCK'; round: number; card: string; plain?: boolean; text?: string; bet?: boolean }
+  | { type: 'LOCK'; round: number; card: string; plain?: boolean; text?: string; bet?: boolean; situation?: string }
   | { type: 'UNLOCK'; round: number }
   | { type: 'VOTE'; round: number; target: string; weight?: number }
   /** Owner: go on without waiting for the rest. */
   | { type: 'NEXT'; round: number; phase: Phase }
   | { type: 'END' }
-  /** Owner, at the end: spin for a dare. */
-  | { type: 'DARE' }
+  /** Owner, at the end: spin for a dare. `n`: spins so far, so a tap that is sent twice counts once. Same for REROLL. */
+  | { type: 'DARE'; n?: number }
   | { type: 'AGAIN' }
   /** Owner: this situation falls flat, give us another. */
-  | { type: 'REROLL'; round: number }
+  | { type: 'REROLL'; round: number; n?: number }
   | { type: 'KICK'; id: string }
   /** Tell someone who is still busy to hurry up. */
   | { type: 'NUDGE'; id: string }
@@ -221,6 +221,7 @@ export interface RoundView {
   /** New hands this round, instead of what was left in them. */
   fresh: boolean
   twist: Twist | null
+  rerolls: number
   /** Null while people are still reading their cards. */
   situation: Situation | null
   duel: boolean

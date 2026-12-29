@@ -1,6 +1,10 @@
 // Sounds made on the fly, so there is nothing to download or license. Silent until someone taps the page.
 
 let ctx: AudioContext | null = null
+/** Everything goes through here, so one cut silences it, including notes that are still to come. */
+let bus: GainNode | null = null
+const timers = new Set<ReturnType<typeof setTimeout>>()
+let finale: (() => void) | null = null
 
 export function unlockSound(): boolean {
   try {
@@ -23,7 +27,11 @@ function note(freq: number, at: number, length: number, type: OscillatorType = '
   gain.gain.setValueAtTime(0.0001, t)
   gain.gain.exponentialRampToValueAtTime(volume, t + 0.015)
   gain.gain.exponentialRampToValueAtTime(0.0001, t + length)
-  osc.connect(gain).connect(ctx.destination)
+  if (!bus) {
+    bus = ctx.createGain()
+    bus.connect(ctx.destination)
+  }
+  osc.connect(gain).connect(bus)
   osc.start(t)
   osc.stop(t + length + 0.05)
 }
@@ -74,4 +82,31 @@ export function speak(text: string) {
   u.lang = voice.lang
   speechSynthesis.speak(u)
 }
-export const hush = () => { if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel() }
+/** A line from the table: waits for nothing, and never cuts off what is being read. */
+export function heckle(text: string) {
+  if (typeof speechSynthesis !== 'undefined' && !speechSynthesis.speaking) speak(text)
+}
+/** Plays something in a moment, unless hush() comes first. */
+export function later(ms: number, play: () => void) {
+  const t = setTimeout(() => { timers.delete(t); play() }, Math.max(0, ms))
+  timers.add(t)
+}
+/** The sound at the end of a build-up. skipToFinale() plays it at once and drops the rest. */
+export function finaleIn(ms: number, play: () => void) {
+  finale = play
+  later(ms, () => { finale = null; play() })
+}
+export function skipToFinale() {
+  const play = finale
+  if (!play) return
+  hush()
+  play()
+}
+export function hush() {
+  timers.forEach(clearTimeout)
+  timers.clear()
+  finale = null
+  bus?.disconnect()
+  bus = null
+  if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel()
+}

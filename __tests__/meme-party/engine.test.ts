@@ -1,6 +1,7 @@
 import { applyCommand, createRoom, isMasked, joinRoom, maskId, NUDGE_MS, OFFLINE_MS, OWNER_GONE_MS, touch, voters } from '@/lib/meme-party/engine'
 import { cardById, CARDS, deckOf, MEME_IDS } from '@/lib/meme-party/cards'
 import { ballots, countedAt, ledger, scoreboard, tallyMs } from '@/lib/meme-party/score'
+import { cut } from '@/lib/meme-party/text'
 import { viewFor } from '@/lib/meme-party/view'
 import type { Command, RoomState } from '@/lib/meme-party/types'
 
@@ -1008,5 +1009,71 @@ describe('all in', () => {
       t.do(0, { type: 'START' })
       expect(t.view(0).me!.canBet).toBe(false)
     }
+  })
+})
+
+describe('taps that arrive late or twice', () => {
+  it('does not lock a card on a situation the player has not seen', () => {
+    const t = new Table(3)
+    t.do(0, { type: 'START' })
+    t.ready()
+    const old = t.s.round!.situation.id
+    const card = t.s.round!.hands.p1[0]
+    t.do(0, { type: 'REROLL', round: 0, n: 0 })
+    t.do(1, { type: 'LOCK', round: 0, card, situation: old })
+    expect(t.s.round!.locks.p1).toBeUndefined()
+    t.do(1, { type: 'LOCK', round: 0, card, situation: t.s.round!.situation.id })
+    expect(t.s.round!.locks.p1.card).toBe(card)
+  })
+
+  it('counts a repeated reroll or spin once', () => {
+    const t = new Table(3)
+    t.do(0, { type: 'SETTINGS', settings: { rounds: 1 } })
+    t.do(0, { type: 'START' })
+    t.ready()
+    for (let i = 0; i < 3; i++) t.do(0, { type: 'REROLL', round: 0, n: 0 })
+    expect(t.view(0).round!.rerolls).toBe(1)
+    t.all((i) => ({ type: 'LOCK', round: 0, card: t.s.round!.hands[`p${i}`][0] }))
+    t.all(() => ({ type: 'DONE', round: 0, phase: 'SHOW' }))
+    t.all((i) => ({ type: 'VOTE', round: 0, target: i ? 'p0' : 'p1' }))
+    t.do(0, { type: 'NEXT', round: 0, phase: 'RESULT' })
+    for (let i = 0; i < 3; i++) t.do(0, { type: 'DARE', n: 0 })
+    expect(t.view(0).dare!.n).toBe(1)
+  })
+})
+
+describe('people who come and go around the edges', () => {
+  it('gives no dare and no title to someone who joined after the last cards', () => {
+    const t = new Table(3)
+    t.do(0, { type: 'SETTINGS', settings: { rounds: 1 } })
+    t.do(0, { type: 'START' })
+    t.toVote()
+    t.all((i) => ({ type: 'VOTE', round: 0, target: `p${(i + 1) % 3}` }))
+    t.do(0, { type: 'NEXT', round: 0, phase: 'RESULT' })
+    expect(t.view(0).canDare).toBe(false)
+    t.join(3)
+    expect(t.view(0).members).toHaveLength(4)
+    expect(t.view(0).canDare).toBe(false)
+    expect(t.view(0).awards.flatMap((a) => a.ids)).not.toContain('p3')
+  })
+
+  it('takes the masks off when the round is dealt again for two', () => {
+    const t = new Table(3)
+    t.do(0, { type: 'START' })
+    t.s.round!.twist = 'mask'
+    t.join(3)
+    t.do(1, { type: 'LEAVE' })
+    t.do(2, { type: 'LEAVE' })
+    expect(t.s.round!.players).toEqual(['p0', 'p3'])
+    expect(t.view(0).round!.twist).toBeNull()
+  })
+})
+
+describe('cutting text', () => {
+  it('never leaves half an emoji', () => {
+    expect(cut('abc😂', 4)).toBe('abc')
+    expect(cut('abc😂', 5)).toBe('abc😂')
+    expect(cut('😂'.slice(1) + 'x', 9)).toBe('x')
+    expect(cut('😂😂 tiền', 60)).toBe('😂😂 tiền')
   })
 })
