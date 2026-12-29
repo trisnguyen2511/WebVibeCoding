@@ -56,16 +56,12 @@ function useHand(cards: string[]) {
   const hand = (
     <div>
       <Fan cards={cards} at={now} onAt={setAt} onOpen={() => setOpen(true)} plain={plain} />
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center">
-          <Btn tone="quiet" aria-label="Lá trước" onClick={() => turn(-1)}><span className="text-xl">←</span></Btn>
-          <span className="min-w-12 text-center font-mono text-sm text-fg/80">{now + 1}/{cards.length}</span>
-          <Btn tone="quiet" aria-label="Lá sau" onClick={() => turn(1)}><span className="text-xl">→</span></Btn>
-        </div>
-        <button type="button" role="switch" aria-checked={!plain} aria-label="Chữ dưới hình" onClick={() => { setPlain(!plain); savePlain(!plain) }} className="flex min-h-11 items-center gap-2.5 text-sm font-medium text-fg/80">
-          <span className="text-right leading-tight">Chữ dưới hình{plain && <span className="block text-xs font-normal text-fg/70">Giơ lên cũng ẩn</span>}</span>
-          <span aria-hidden className={cx('flex h-6 w-11 items-center rounded-full p-0.5 transition', plain ? 'bg-fg/25' : 'bg-accent')}><span className={cx('h-5 w-5 rounded-full bg-white transition', !plain && 'translate-x-5')} /></span>
-        </button>
+      <div className="relative flex items-center justify-center">
+        <Btn tone="quiet" aria-label="Lá trước" onClick={() => turn(-1)}><span className="text-xl">←</span></Btn>
+        <span className="min-w-12 text-center font-mono text-sm text-fg/80">{now + 1}/{cards.length}</span>
+        <Btn tone="quiet" aria-label="Lá sau" onClick={() => turn(1)}><span className="text-xl">→</span></Btn>
+        {/* Quiet on purpose: there for whoever looks for it, out of the way for everybody else. */}
+        <button type="button" role="switch" aria-checked={!plain} aria-label="Chữ dưới hình" onClick={() => { setPlain(!plain); savePlain(!plain) }} className="absolute right-0 min-h-11 px-1 text-xs text-fg/45">{plain ? 'Hiện chữ' : 'Ẩn chữ'}</button>
       </div>
     </div>
   )
