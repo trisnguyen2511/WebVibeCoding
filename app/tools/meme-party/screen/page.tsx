@@ -1,13 +1,14 @@
 'use client'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { contentLabel, JoinQr, MatchSize, memeLabel } from '@/components/meme-party/lobby'
-import { Awards, DRUM_MS, headline, onlyDuels, Podium, voteText } from '@/components/meme-party/play-phases'
+import { Awards, DRUM_MS, fromText, headline, onlyDuels, Podium, streakText, voteText } from '@/components/meme-party/play-phases'
 import { Btn, CardBack, Confetti, Countdown, COUNTDOWN_MS, cx, FlyingReactions, MemeCard, People, RushBar, Scores, SituationBox, TwistCard, useBox, useElapsed, usePreload } from '@/components/meme-party/ui'
 import { useRoom } from '@/components/meme-party/use-room'
+import { useSounds } from '@/components/meme-party/use-sounds'
 import { mcLine, verdict } from '@/lib/meme-party/mc'
-import { hush, sounds, speak, unlockSound } from '@/lib/meme-party/sound'
+import { hush, sounds, unlockSound } from '@/lib/meme-party/sound'
 import { cupsFor, TWISTS } from '@/lib/meme-party/twists'
 import { MAX_PLAYERS, type EntryView, type RoomView } from '@/lib/meme-party/types'
 import { useWakeLock } from '@/lib/use-wake-lock'
@@ -78,19 +79,38 @@ function Result({ view, start }: { view: RoomView; start: number }) {
     <div className="flex min-h-full flex-col gap-[2vh] md:h-full">
       {winners.length > 0 && <Confetti n={44} />}
       <Title sub={r.situation?.text}>{winners.length === 1 ? '👑 ' : ''}{headline(r.entries)}</Title>
-      <p className="-mt-[1vh] text-center text-[clamp(1rem,2.6vh,1.8rem)] italic text-fg/80">{verdict(r.entries.map((e) => e.votes), r.duel, r.index)}</p>
+      <p className="-mt-[1vh] text-center text-[clamp(1rem,2.6vh,1.8rem)] italic text-fg/80">{view.streak ? streakText(view.streak) : verdict(r.entries.map((e) => e.votes), r.duel, r.index)}</p>
       <div className="grid min-h-0 flex-1 gap-[2vw] md:grid-cols-[1.15fr_1fr]">
         <div className={cx('grid min-h-[20rem] gap-4 md:min-h-0', winners.length > 1 && 'grid-cols-2')}>
           {(winners.length ? winners : r.entries.slice(0, 1)).map((w) => (
             <div key={w.playerId} className="mk-drop flex min-h-0 min-w-0 flex-col">
               <div className="min-h-0 flex-1"><BigCard card={w.card} plain={w.plain} text={w.text} caption="[&_figcaption]:text-[clamp(1.1rem,3.4vh,2.6rem)]" /></div>
               <p className="mt-2 truncate text-center font-display text-[clamp(1.1rem,3vh,2.2rem)] font-bold text-fg">{w.avatar} {w.name} <span className="font-mono text-fg/80">· {voteText(w, r.duel)}</span></p>
-              {!r.duel && w.voters.length > 0 && <p className="text-center text-[clamp(0.9rem,2vh,1.4rem)] text-fg/70">từ {w.voters.join(', ')}</p>}
+              {!r.duel && w.voters.length > 0 && <p className="text-center text-[clamp(0.9rem,2vh,1.4rem)] text-fg/70">{fromText(w.voters)}</p>}
             </div>
           ))}
         </div>
         <div className="flex min-h-0 flex-col justify-center"><Scores rows={view.scores} duel={onlyDuels(view)} big gained={winners.map((w) => w.playerId)} cups={cupsFor(r.twist)} /></div>
       </div>
+    </div>
+  )
+}
+
+const PAGE_MS = 9000
+/** Titles and album take turns, so both stay readable from the couch. */
+function FinalPages({ view }: { view: RoomView }) {
+  const [page, setPage] = useState(0)
+  useEffect(() => {
+    const t = setInterval(() => setPage((n) => n + 1), PAGE_MS)
+    return () => clearInterval(t)
+  }, [])
+  const best = view.history.flatMap((h) => h.entries.slice(0, 1)).filter((e) => e.winner)
+  if (!best.length || page % 2 === 0) return <div key="titles" className="mk-drop"><p className="mb-[1.5vh] font-display text-[clamp(1.1rem,3vh,2rem)] font-bold text-fg">Danh hiệu</p><Awards view={view} big /></div>
+  const cols = Math.min(best.length, best.length > 10 ? 5 : best.length > 4 ? Math.ceil(best.length / 2) : 3)
+  return (
+    <div key="album" className="mk-drop">
+      <p className="mb-[1.5vh] font-display text-[clamp(1.1rem,3vh,2rem)] font-bold text-fg">Meme thắng từng ván</p>
+      <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>{best.map((e, i) => <div key={i} className="min-w-0"><MemeCard card={e.card} plain={e.plain} text={e.text} low={best.length > 4} className={best.length > 4 ? '[&_figcaption]:min-h-0 [&_figcaption]:text-xs' : ''} /><p className="mt-1 truncate text-center text-[clamp(0.85rem,2vh,1.3rem)] text-fg/80">{e.avatar} {e.name}</p></div>)}</div>
     </div>
   )
 }
@@ -112,10 +132,7 @@ function Stage({ view, start }: { view: RoomView; start: number }) {
       <div className="grid min-h-full items-center gap-[3vw] py-4 md:grid-cols-2">
         <Confetti n={60} />
         <div className="space-y-[2vh]"><Podium view={view} big /><Scores rows={view.scores} duel={onlyDuels(view)} big /></div>
-        <div className="space-y-[2vh]">
-          <Awards view={view} big />
-          <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${view.history.length > 6 ? Math.ceil(view.history.length / 2) : Math.max(4, view.history.length)}, minmax(0, 1fr))` }}>{view.history.map((h) => h.entries[0]).filter((e) => e?.winner).map((e, i) => <div key={i} className="min-w-0"><MemeCard card={e.card} plain={e.plain} text={e.text} className="[&_figcaption]:text-xs" /><p className="mt-1 truncate text-center text-sm text-fg/80">{e.avatar} {e.name}</p></div>)}</div>
-        </div>
+        <FinalPages view={view} />
       </div>
     )
   }
@@ -183,33 +200,8 @@ export default function ScreenPage() {
     return () => document.removeEventListener('fullscreenchange', sync)
   }, [])
 
-  // One sound per moment. A screen that opens or reloads in the middle stays quiet until the next one.
   const moment = view ? `${view.phase}:${view.round?.index ?? 0}` : ''
-  const before = useRef('')
-  const winner = view?.round?.entries.some((e) => e.winner) ?? false
-  const situation = view?.round?.situation?.text ?? ''
-  const phase = view?.phase
-  useEffect(() => {
-    if (!moment || moment === before.current) return
-    const first = !before.current
-    before.current = moment
-    if (first || !sound) return
-    hush()
-    const timers: ReturnType<typeof setTimeout>[] = []
-    if (phase === 'DEAL') sounds.deal()
-    else if (phase === 'PICK') { sounds.question(); timers.push(setTimeout(() => speak(situation), 900)) }
-    else if (phase === 'SHOW') sounds.countdown()
-    else if (phase === 'RESULT') { sounds.drumroll(); timers.push(setTimeout(() => (winner ? sounds.win() : sounds.sad()), DRUM_MS)) }
-    else if (phase === 'FINAL') sounds.win()
-  }, [moment, phase, situation, sound, winner])
-  useEffect(() => () => hush(), [])
-
-  const locked = view?.phase === 'PICK' ? view.members.filter((m) => m.playing && m.done).length : 0
-  const lockedBefore = useRef(0)
-  useEffect(() => {
-    if (sound && locked > lockedBefore.current) sounds.locked()
-    lockedBefore.current = locked
-  }, [locked, sound])
+  useSounds(room, sound)
 
   return (
     <ToolShell name="Màn hình khán giả" icon="📺" fullBleed hideHeader>

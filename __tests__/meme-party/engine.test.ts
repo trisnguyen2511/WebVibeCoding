@@ -1,4 +1,4 @@
-import { applyCommand, createRoom, joinRoom, OFFLINE_MS, OWNER_GONE_MS, touch, voters } from '@/lib/meme-party/engine'
+import { applyCommand, createRoom, joinRoom, NUDGE_MS, OFFLINE_MS, OWNER_GONE_MS, touch, voters } from '@/lib/meme-party/engine'
 import { cardById, CARDS, deckOf, MEME_IDS } from '@/lib/meme-party/cards'
 import { viewFor } from '@/lib/meme-party/view'
 import type { Command, RoomState } from '@/lib/meme-party/types'
@@ -728,5 +728,62 @@ describe('writing your own line on a card', () => {
       t.do(0, { type: 'NEXT', round: r, phase: 'RESULT' })
     }
     expect(t.view(1).me!.edits).toBe(2)
+  })
+})
+
+describe('hurrying people up', () => {
+  it('lets someone who is done ring for someone who is not, once every few seconds', () => {
+    const t = new Table(3)
+    t.do(0, { type: 'START' })
+    t.do(0, { type: 'NUDGE', id: 'p1' })
+    expect(t.view(1).me!.nudge).toBeNull()
+    t.do(0, { type: 'DONE', round: 0, phase: 'DEAL' })
+    t.do(0, { type: 'NUDGE', id: 'p1' })
+    expect(t.view(1).me!.nudge).toEqual({ name: 'Người 0', at: t.now })
+    expect(t.view(2).me!.nudge).toBeNull()
+    const before = t.s
+    t.do(0, { type: 'NUDGE', id: 'p1' })
+    t.do(0, { type: 'NUDGE', id: 'p0' })
+    t.do(0, { type: 'NUDGE', id: 'nobody' })
+    expect(t.s).toBe(before)
+    t.now += NUDGE_MS
+    t.do(0, { type: 'NUDGE', id: 'p1' })
+    expect(t.view(1).me!.nudge!.at).toBe(t.now)
+    t.do(1, { type: 'DONE', round: 0, phase: 'DEAL' })
+    t.do(2, { type: 'DONE', round: 0, phase: 'DEAL' })
+    expect(t.view(1).me!.nudge).toBeNull()
+  })
+})
+
+describe('the end of a match', () => {
+  it('has a title for everybody, no two alike', () => {
+    for (const n of [2, 3, 8]) {
+      const t = new Table(n, n)
+      t.do(0, { type: 'START' })
+      while (t.s.phase !== 'FINAL') {
+        const round = t.round
+        t.toVote()
+        t.all((i) => ({ type: 'VOTE', round, target: `p${i === 0 ? 1 : 0}` }))
+        t.do(0, { type: 'NEXT', round, phase: 'RESULT' })
+      }
+      const awards = t.view(0).awards
+      for (let i = 0; i < n; i++) expect(awards.some((a) => a.ids.includes(`p${i}`))).toBe(true)
+      expect(new Set(awards.map((a) => a.title)).size).toBe(awards.length)
+    }
+  })
+
+  it('counts wins in a row', () => {
+    const t = new Table(3)
+    t.do(0, { type: 'START' })
+    const streaks: (number | null)[] = []
+    for (const winner of [1, 1, 1, 2]) {
+      const round = t.round
+      t.toVote()
+      t.do(0, { type: 'VOTE', round, target: `p${winner}` })
+      t.do(0, { type: 'NEXT', round, phase: 'VOTE' })
+      streaks.push(t.view(0).streak?.n ?? null)
+      t.do(0, { type: 'NEXT', round, phase: 'RESULT' })
+    }
+    expect(streaks).toEqual([null, 2, 3, null])
   })
 })

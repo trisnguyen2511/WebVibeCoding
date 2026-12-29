@@ -30,6 +30,18 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.63.0',
+    date: '2026-12-29',
+    title: 'Meme Khó Đỡ: hối nhau và tiếng động',
+    changes: [
+      n('Bấm 🔔 cạnh tên người đang chọn chậm: máy họ rung và hiện tên bạn'),
+      n('Mỗi emoji có tiếng riêng. Không có TV thì bật tiếng trên một điện thoại, ở nút ⋯'),
+      n('Cuối trận ai cũng có một danh hiệu, của bạn nằm trên đầu'),
+      n('Thắng liên tiếp thì cả bàn biết. Người vào trễ cũng thả emoji được'),
+      i('Tổng kết trên TV gọn trong một màn hình, danh hiệu và album thay phiên nhau hiện'),
+    ],
+  },
+  {
     version: '1.62.0',
     date: '2026-12-29',
     title: 'Meme Khó Đỡ: tự chế chữ cho meme',

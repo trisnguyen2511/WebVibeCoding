@@ -19,6 +19,8 @@ export type Outcome = { ok: true; state: RoomState } | { ok: false; error: GameE
 export const OFFLINE_MS = 25_000
 /** A silent owner hands the room over, so a dead phone never blocks the table. */
 export const OWNER_GONE_MS = 60_000
+/** One nudge per person per this long, whoever sends it. */
+export const NUDGE_MS = 4_000
 
 const fail = (code: string, message: string, status = 409): Outcome => ({ ok: false, error: { code, message, status } })
 /** Rooms opened before a setting existed get its default. */
@@ -192,6 +194,7 @@ function startRound(s: RoomState, index: number, ctx: Ctx) {
 function go(s: RoomState, phase: Phase, ctx: Ctx) {
   s.phase = phase
   s.phaseAt = ctx.now
+  s.nudges = {}
   if (s.round) s.round.done = {}
 }
 
@@ -415,6 +418,15 @@ export function applyCommand(prev: RoomState, memberId: string, cmd: Command, ct
       if (cmd.id === memberId || !s.members[cmd.id] || s.members[cmd.id].left) return late()
       dropMember(s, cmd.id, ctx)
       return saved()
+
+    case 'NUDGE': {
+      const last = s.nudges?.[cmd.id]
+      // Only someone who is done may hurry someone who is not.
+      if (!r || cmd.id === memberId || !present(s, r).includes(cmd.id) || finished(s, cmd.id) || (r.players.includes(memberId) && !finished(s, memberId))) return late()
+      if (s.phase === 'RESULT' || (last && ctx.now - last.at < NUDGE_MS)) return late()
+      s.nudges = { ...s.nudges, [cmd.id]: { by: memberId, at: ctx.now } }
+      return saved()
+    }
 
     case 'LEAVE':
       dropMember(s, memberId, ctx)

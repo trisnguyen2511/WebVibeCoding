@@ -12,6 +12,8 @@ Board game meme cho 2–8 người, mỗi người một điện thoại. Có th
 5. **Vote**: tất cả bấm "Cười xong rồi" thì mở vote, không vote cho mình được. Nhiều phiếu nhất được một cúp (chung kết hai cúp), bằng phiếu thì cùng thắng.
 6. **Tổng kết**: xếp theo số cúp rồi tới số phiếu, kèm danh hiệu vui và album cả trận.
 
+Ai xong trước thì hối được người chưa xong (lệnh `NUDGE`, mỗi người tối đa một lần trong 4 giây). Tiếng động nằm ở `use-sounds.ts`, TV và điện thoại dùng chung. Danh hiệu cuối trận ở `awardsFor`, người chơi nào cũng có ít nhất một cái.
+
 Hai người thì không vote được, nên mỗi người chấm meme của người kia từ 1 tới 5.
 
 Vào trễ thì ngồi coi tới ván sau, được phát số lá bằng với người khác. Tắt máy rồi vào lại vẫn còn chỗ, đổi máy thì nhập lại đúng tên cũ. Chủ phòng mất mạng quá 60 giây thì quyền chủ chuyển cho người khác.

@@ -32,7 +32,18 @@ function GoOn({ view, phaseStart, busy, send, label }: PhaseProps & { label: str
   return <Btn tone="quiet" disabled={busy} onClick={() => void send({ type: 'NEXT', round, phase: view.phase })}>{label}</Btn>
 }
 
-function Waiting({ view, nag }: { view: RoomView; nag?: boolean }) {
+export const ReactBar = ({ react }: { react: (emoji: string) => void }) => (
+  <div className="flex justify-center gap-1">{REACTIONS.map((e) => <button key={e} type="button" aria-label={`Thả ${e}`} onClick={() => react(e)} className="h-11 w-12 text-2xl transition active:scale-125">{e}</button>)}</div>
+)
+
+/** Everyone who is still busy gets a bell. One tap and their phone buzzes. */
+function Waiting({ view, send, nag }: { view: RoomView; send: PhaseProps['send']; nag?: boolean }) {
+  const [rung, setRung] = useState<string | null>(null)
+  useEffect(() => {
+    if (!rung) return
+    const t = setTimeout(() => setRung(null), 4000)
+    return () => clearTimeout(t)
+  }, [rung])
   const [tick, setTick] = useState(0)
   useEffect(() => {
     const t = setInterval(() => setTick((n) => n + 1), 4500)
@@ -42,7 +53,7 @@ function Waiting({ view, nag }: { view: RoomView; nag?: boolean }) {
   const someone = left.length ? left[tick % left.length] : null
   return (
     <div className="space-y-3">
-      <People members={view.members} only="playing" />
+      <People members={view.members} only="playing" rung={rung} onNudge={view.phase === 'RESULT' ? undefined : (id) => { setRung(id); void send({ type: 'NUDGE', id }) }} />
       {nag && someone && <p className="text-center text-sm text-fg/80"><b className="font-semibold">{someone.name}</b> {NAG_LINES[tick % NAG_LINES.length]}</p>}
     </div>
   )
@@ -74,7 +85,7 @@ function useHand(cards: string[], members: MemberView[], edits = 0) {
   return { hand, card: cards[now], text: texts[cards[now]] || undefined, plain, open, setOpen, viewer: { cards, index: now, onIndex: setAt, onClose: () => setOpen(false), look: (i: number) => ({ plain, text: texts[cards[i]] }) } }
 }
 
-export function Spectating({ view }: { view: RoomView }) {
+export function Spectating({ view, send, react }: PhaseProps) {
   const r = view.round
   return (
     <div className="mx-auto max-w-xl space-y-4 pt-6 text-center">
@@ -83,7 +94,8 @@ export function Spectating({ view }: { view: RoomView }) {
       <p className="text-sm text-fg/70">Ván sau bạn sẽ được phát bài như mọi người.</p>
       {r?.situation && <div className="text-left"><SituationBox situation={r.situation} index={r.index} total={r.total} twist={r.twist} /></div>}
       {r && r.entries.length > 0 && <div className="grid grid-cols-2 gap-3">{r.entries.map((e) => <div key={e.playerId}><MemeCard card={e.card} plain={e.plain} text={e.text} /><p className="mt-1.5 truncate text-sm text-fg/80">{e.avatar} {e.name}</p></div>)}</div>}
-      <Waiting view={view} />
+      {r && r.entries.length > 0 && <ReactBar react={react} />}
+      <Waiting view={view} send={send} />
     </div>
   )
 }
@@ -103,7 +115,7 @@ export function Deal(p: PhaseProps) {
       {r.twist && <TwistCard twist={r.twist} note={me.from ? `Bạn đang cầm bài của ${me.from}.` : undefined} />}
       {h.hand}
       <ActionBar>
-        {me.done ? <Waiting view={view} /> : (
+        {me.done ? <Waiting view={view} send={send} /> : (
           <div className="flex gap-2">
             {me.canSwap && <Btn disabled={busy} className="shrink-0 px-4" onClick={() => void send({ type: 'SWAP', round: r.index })}>🔄 Đổi bài</Btn>}
             <Btn tone="primary" disabled={busy} className="flex-1 text-lg" onClick={() => void send({ type: 'DONE', round: r.index, phase: 'DEAL' })}>Sẵn sàng!</Btn>
@@ -154,7 +166,7 @@ export function Pick(p: PhaseProps) {
         </>
       )}
       <ActionBar>
-        {me.locked ? <Waiting view={view} nag /> : lock}
+        {me.locked ? <Waiting view={view} send={send} nag /> : lock}
         <GoOn {...p} label="Bỏ qua người chưa chọn" />
       </ActionBar>
       {h.open && !me.locked && <CardViewer title="Chọn lá này?" {...h.viewer} action={lock} />}
@@ -181,8 +193,8 @@ export function Show(p: PhaseProps) {
         {r.situation && <SituationBox situation={r.situation} index={r.index} total={r.total} twist={r.twist} compact />}
         <div className="grid grid-cols-2 gap-3">{r.entries.map((e) => <div key={e.playerId} className="mk-drop"><MemeCard card={e.card} plain={e.plain} text={e.text} /><p className="mt-1.5 truncate text-center text-sm font-medium text-fg">{e.avatar} {e.name}</p></div>)}</div>
         <ActionBar>
-          <div className="flex justify-center gap-1">{REACTIONS.map((e) => <button key={e} type="button" aria-label={`Thả ${e}`} onClick={() => react(e)} className="h-11 w-12 text-2xl transition active:scale-125">{e}</button>)}</div>
-          {me.done ? <Waiting view={view} /> : <Btn tone="primary" disabled={busy} className="w-full text-lg" onClick={() => void send({ type: 'DONE', round: r.index, phase: 'SHOW' })}>Cười xong rồi, vote thôi!</Btn>}
+          <ReactBar react={react} />
+          {me.done ? <Waiting view={view} send={send} /> : <Btn tone="primary" disabled={busy} className="w-full text-lg" onClick={() => void send({ type: 'DONE', round: r.index, phase: 'SHOW' })}>Cười xong rồi, vote thôi!</Btn>}
           {me.locked && <Btn tone="quiet" onClick={() => setTable(false)}>Giơ lại bài của mình</Btn>}
           <GoOn {...p} label="Không đợi nữa, vote luôn" />
         </ActionBar>
@@ -275,7 +287,7 @@ export function Voting(p: PhaseProps) {
         </>
       )}
       <ActionBar>
-        {me.done ? <Waiting view={view} /> : <p className="py-2 text-center text-sm font-medium text-fg/80">{r.duel ? 'Chấm thật lòng nha' : 'Bấm vào một lá để vote'}</p>}
+        {me.done ? <Waiting view={view} send={send} /> : <p className="py-2 text-center text-sm font-medium text-fg/80">{r.duel ? 'Chấm thật lòng nha' : 'Bấm vào một lá để vote'}</p>}
         <GoOn {...p} label="Chốt phiếu luôn, không đợi nữa" />
       </ActionBar>
       {open !== null && !me.done && others[open] && (
@@ -297,6 +309,7 @@ export const headline = (entries: EntryView[]) => {
 
 /** With two players the score is laughter points, not votes. */
 export const onlyDuels = (view: RoomView) => (view.history.length ? view.history.every((h) => h.duel) : !!view.round?.duel)
+export const streakText = (s: { name: string; n: number }) => `🔥 ${s.name} thắng ${s.n} ván liên tiếp. Ai cản lại đi!`
 export const voteText = (e: EntryView, duel: boolean) => (duel ? `${e.votes}/${MAX_STARS} điểm cười` : `${e.votes} phiếu`)
 
 function SavePicture({ round }: { round: PlayedView }) {
@@ -316,7 +329,7 @@ function SavePicture({ round }: { round: PlayedView }) {
   )
 }
 
-export function ResultPhase({ view, phaseStart, busy, send }: PhaseProps) {
+export function ResultPhase({ view, phaseStart, busy, send, react }: PhaseProps) {
   const elapsed = useElapsed(phaseStart, DRUM_MS)
   const r = view.round!
   const me = view.me!
@@ -335,7 +348,7 @@ export function ResultPhase({ view, phaseStart, busy, send }: PhaseProps) {
       {iWon && <Confetti />}
       <div className="text-center">
         <h2 className="font-display text-2xl font-bold text-fg">{iWon && winners.length === 1 ? '👑 Bạn thắng ván này!' : headline(r.entries)}</h2>
-        <Mc>{verdict(r.entries.map((e) => e.votes), r.duel, r.index)}</Mc>
+        <Mc>{view.streak ? streakText(view.streak) : verdict(r.entries.map((e) => e.votes), r.duel, r.index)}</Mc>
       </div>
       <div className={cx('mx-auto grid gap-4', winners.length > 1 ? 'grid-cols-2' : 'max-w-[17rem]')}>
         {winners.map((w) => <div key={w.playerId} className="mk-drop"><MemeCard card={w.card} plain={w.plain} text={w.text} size={winners.length > 1 ? 'sm' : 'md'} /><Voters e={w} duel={r.duel} /></div>)}
@@ -345,6 +358,7 @@ export function ResultPhase({ view, phaseStart, busy, send }: PhaseProps) {
       <section><h3 className="mb-2 font-display text-lg font-bold text-fg">Bảng điểm</h3><Scores rows={view.scores} duel={onlyDuels(view)} meId={me.id} gained={winners.map((w) => w.playerId)} cups={cupsFor(r.twist)} /></section>
       {r.situation && <div className="text-center"><SavePicture round={{ index: r.index, situation: r.situation, entries: r.entries, duel: r.duel, twist: r.twist }} /></div>}
       <ActionBar>
+        <ReactBar react={react} />
         {me.owner
           ? <Btn tone="primary" disabled={busy} className="w-full py-4 text-lg" onClick={() => void send({ type: 'NEXT', round: r.index, phase: 'RESULT' })}>{last ? '🏆 Xem tổng kết' : 'Qua ván tiếp →'}</Btn>
           : <p className="py-3 text-center text-sm font-medium text-fg/80">Đợi {owner?.avatar} {owner?.name} {last ? 'mở tổng kết' : 'mở ván tiếp'}...</p>}
@@ -353,34 +367,41 @@ export function ResultPhase({ view, phaseStart, busy, send }: PhaseProps) {
   )
 }
 
+/** With a full table the list of names would be longer than the card. */
+export const fromText = (voters: string[]) => `từ ${voters.length > 4 ? `${voters.slice(0, 2).join(', ')} và ${voters.length - 2} người nữa` : voters.join(', ')}`
+
 function Voters({ e, duel, small }: { e: EntryView; duel: boolean; small?: boolean }) {
   return (
     <div className="mt-2 text-center">
       <p className={cx('truncate font-semibold text-fg', small ? 'text-xs' : 'text-base')}>{e.avatar} {e.name}</p>
       <p className={cx('text-fg/80', small ? 'text-xs' : 'text-sm')}><b className="font-mono">{voteText(e, duel)}</b></p>
-      {!duel && e.voters.length > 0 && <p className="text-xs leading-snug text-fg/70">từ {e.voters.join(', ')}</p>}
+      {!duel && e.voters.length > 0 && <p className="text-xs leading-snug text-fg/70">{fromText(e.voters)}</p>}
     </div>
   )
 }
 
 export function Podium({ view, big }: { view: RoomView; big?: boolean }) {
   const champs = view.scores.filter((s) => s.rank === 1)
+  // A long table of scores needs the room on the TV, and it shows the faces anyway.
+  const tight = big && view.scores.length > 5
   return (
     <div className="text-center">
-      <p className={big ? (view.scores.length > 5 ? 'text-[9vh] leading-none' : 'text-[14vh] leading-none') : 'text-7xl'}>{champs.map((c) => c.avatar).join(' ')}</p>
+      <p className={tight ? 'hidden' : big ? 'text-[14vh] leading-none' : 'text-7xl'}>{champs.map((c) => c.avatar).join(' ')}</p>
       <p className={cx('mt-2 font-medium text-fg/70', big ? 'text-[2.6vh]' : 'text-sm')}>{champs.length > 1 ? 'Đồng vô địch' : 'Vua Khó Đỡ'}</p>
-      <h2 className={cx('font-display font-bold text-fg', big ? 'text-[7vh] leading-tight' : 'text-3xl')}>👑 {champs.map((c) => c.name).join(' & ')}</h2>
+      <h2 className={cx('font-display font-bold text-fg', tight ? 'text-[5.5vh] leading-tight' : big ? 'text-[7vh] leading-tight' : 'text-3xl')}>👑 {champs.map((c) => c.name).join(' & ')}</h2>
       {champs[0] && <p className={cx('text-fg/80', big ? 'text-[2.6vh]' : 'text-base')}>Ẵm <b className="font-mono">{champs[0].wins}</b> cúp và <b className="font-mono">{champs[0].votes}</b> {onlyDuels(view) ? 'điểm cười' : 'phiếu'}</p>}
     </div>
   )
 }
 
-export function Awards({ view, big }: { view: RoomView; big?: boolean }) {
+export function Awards({ view, big, meId }: { view: RoomView; big?: boolean; meId?: string }) {
   if (!view.awards.length) return null
+  // On a phone your own titles come first.
+  const list = [...view.awards].sort((a, b) => Number(b.ids.includes(meId ?? '')) - Number(a.ids.includes(meId ?? '')))
   return (
     <ul className={cx('grid gap-2.5', big ? 'grid-cols-2' : '')}>
-      {view.awards.map((a) => (
-        <li key={a.title} className="flex items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-3">
+      {list.map((a) => (
+        <li key={a.title} className={cx('flex items-center gap-3 rounded-2xl border bg-surface', big && list.length > 6 ? 'px-3 py-1.5' : 'px-4 py-3', a.ids.includes(meId ?? '') ? 'border-accent' : 'border-border')}>
           <span className="text-3xl">{a.icon}</span>
           <span className="min-w-0"><span className="block text-xs text-fg/70">{a.title}</span><span className="block truncate font-display text-base font-bold text-fg">{a.name}</span><span className="block text-sm leading-snug text-fg/80">{a.text}</span></span>
         </li>
@@ -398,7 +419,7 @@ export function Final({ view, busy, send }: PhaseProps) {
       {champion && <Confetti n={40} />}
       <Podium view={view} />
       <Scores rows={view.scores} duel={onlyDuels(view)} meId={me.id} />
-      <Awards view={view} />
+      <Awards view={view} meId={me.id} />
       <section className="space-y-4">
         <h3 className="font-display text-lg font-bold text-fg">Album của trận</h3>
         {view.history.map((h) => (

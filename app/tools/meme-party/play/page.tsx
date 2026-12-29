@@ -7,6 +7,8 @@ import { Lobby } from '@/components/meme-party/lobby'
 import { Deal, Final, Pick, ResultPhase, Show, Spectating, Voting, type PhaseProps } from '@/components/meme-party/play-phases'
 import { Btn, FlyingReactions, Sheet } from '@/components/meme-party/ui'
 import { useRoom } from '@/components/meme-party/use-room'
+import { useSounds } from '@/components/meme-party/use-sounds'
+import { hush, sounds, unlockSound } from '@/lib/meme-party/sound'
 import { dropSeat, loadSeat, type Seat } from '@/lib/meme-party/client'
 import type { MemberView } from '@/lib/meme-party/types'
 import { useWakeLock } from '@/lib/use-wake-lock'
@@ -34,6 +36,8 @@ export default function PlayPage() {
 
   const room = useRoom(seat?.code ?? '', seat?.token ?? null, !!seat)
   const { view, lost, offline, notice, setNotice, busy, send } = room
+  const [sound, setSound] = useState(false)
+  useSounds(room, sound)
   const [menu, setMenu] = useState(false)
   const [kick, setKick] = useState<MemberView | null>(null)
   const [ask, setAsk] = useState<'leave' | 'end' | null>(null)
@@ -55,6 +59,17 @@ export default function PlayPage() {
     const t = setTimeout(() => setNotice(null), 4000)
     return () => clearTimeout(t)
   }, [notice, setNotice])
+
+  // Someone at the table rang the bell for this phone.
+  const nudge = view?.me?.nudge
+  const nudged = useRef(0)
+  useEffect(() => {
+    if (!nudge || nudge.at === nudged.current) return
+    nudged.current = nudge.at
+    setNotice(`🔔 ${nudge.name} đang hối bạn. Lẹ lẹ coi!`)
+    navigator.vibrate?.([120, 60, 120, 60, 240])
+    if (sound) sounds.twist()
+  }, [nudge, setNotice, sound])
 
   if (lost && seat) {
     return (
@@ -85,7 +100,7 @@ export default function PlayPage() {
         {!view || !props ? <p className="pt-24 text-center text-fg/70">Đang vào phòng...</p>
           : !view.me ? null
           : view.phase === 'LOBBY' ? <Lobby view={view} send={send} busy={busy} fresh={fresh} onSettled={() => setFresh(false)} />
-          : inRound && !view.me.playing && view.phase !== 'RESULT' ? <Spectating view={view} />
+          : inRound && !view.me.playing && view.phase !== 'RESULT' ? <Spectating {...props} />
           : Current ? <Current key={moment} {...props} /> : null}
       </div>
 
@@ -106,6 +121,8 @@ export default function PlayPage() {
             ))}
           </ul>
           <div className="mt-4 space-y-2 border-t border-border pt-4">
+            <Btn className="w-full" aria-pressed={sound} onClick={() => { if (sound) { hush(); setSound(false) } else if (unlockSound()) { setSound(true); setTimeout(() => sounds.locked(), 80) } }}>{sound ? '🔊 Tắt tiếng máy này' : '🔇 Bật tiếng trên máy này'}</Btn>
+            {!sound && <p className="pb-1 text-center text-xs text-fg/70">Không có TV thì bật một máy là đủ vui cả bàn</p>}
             {view.me.owner && inRound && (ask === 'end'
               ? <Btn tone="primary" className="w-full" onClick={() => { setMenu(false); setAsk(null); void send({ type: 'END' }) }}>Kết thúc và xem tổng kết?</Btn>
               : <Btn className="w-full" onClick={() => setAsk('end')}>Kết thúc trận sớm</Btn>)}

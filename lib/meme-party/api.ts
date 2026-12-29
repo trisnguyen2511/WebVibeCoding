@@ -47,7 +47,7 @@ export function parseCommand(raw: unknown): Command | null {
       return c.settings && typeof c.settings === 'object' ? { type: c.type, settings: c.settings as Partial<Settings> } : null
     case 'ADD_LINE':
       return str(c.text) ? { type: c.type, text: c.text } : null
-    case 'REMOVE_LINE': case 'KICK':
+    case 'REMOVE_LINE': case 'KICK': case 'NUDGE':
       return str(c.id) ? { type: c.type, id: c.id } : null
     case 'SWAP': case 'UNLOCK':
       return { type: c.type, round }

@@ -50,14 +50,38 @@ function playedView(s: RoomState, h: PlayedRound): PlayedView {
   }
 }
 
+/** Rounds in a row the latest winner has won, when that is worth talking about. */
+export function streakOf(s: RoomState): { name: string; n: number } | null {
+  const last = s.history[s.history.length - 1]
+  if (last?.winners.length !== 1) return null
+  const id = last.winners[0]
+  let n = 0
+  for (let i = s.history.length - 1; i >= 0 && s.history[i].winners.includes(id); i--) n++
+  return n >= 2 ? { name: s.members[id]?.name ?? '?', n } : null
+}
+
+const CONSOLATION: [string, string, string][] = [
+  ['🫡', 'Chiến binh tinh thần', 'Số liệu không nói lên điều gì, nhưng thiếu là buồn'],
+  ['🪑', 'Linh hồn của cái ghế', 'Ngồi đúng chỗ, cười đúng lúc'],
+  ['🍵', 'Người giữ nhịp uống nước', 'Không thắng nhưng không hề khát'],
+  ['🧊', 'Bình tĩnh tới lạ', 'Cả bàn gào, riêng người này gật gù'],
+  ['🎭', 'Nghệ thuật vị nghệ thuật', 'Đánh bài vì đam mê, không vì cúp'],
+  ['🛋️', 'Khán giả hạng thương gia', 'Coi miễn phí, lâu lâu góp một lá'],
+  ['🌵', 'Hài kiểu sa mạc', 'Khô lắm, mà ngẫm lại vẫn cười'],
+  ['🐌', 'Từ từ rồi khoai cũng nhừ', 'Trận sau mới là trận của người này'],
+]
+
+/** The big awards first, then something for everyone who got nothing yet: nobody goes home without a title. */
 export function awardsFor(s: RoomState): Award[] {
   const awards: Award[] = []
   const name = (id: string) => s.members[id]?.name ?? '?'
+  const give = (icon: string, title: string, ids: string[], text: string, card?: string) => awards.push({ icon, title, ids, name: ids.map(name).join(' & '), text, ...(card && { card }) })
+  const has = (id: string) => awards.some((a) => a.ids.includes(id))
   const all = s.history.flatMap((h) => h.entries.map((e) => ({ ...e, share: e.votes / Math.max(1, Object.keys(h.votes).length), round: h.index })))
   if (!all.length) return awards
 
   const bestCard = [...all].sort((a, b) => b.share - a.share || b.votes - a.votes || a.round - b.round)[0]
-  if (bestCard.votes > 0) awards.push({ icon: '🖼️', title: 'Meme của trận', name: name(bestCard.playerId), text: `Ván ${bestCard.round + 1}, không ai cãi được`, card: bestCard.card })
+  if (bestCard.votes > 0) give('🖼️', 'Meme của trận', [bestCard.playerId], `Ván ${bestCard.round + 1}, không ai cãi được`, bestCard.card)
 
   const byPlayer = new Map<string, { ms: number; n: number; votes: number }>()
   for (const e of all) {
@@ -67,13 +91,13 @@ export function awardsFor(s: RoomState): Award[] {
   const speed = Array.from(byPlayer.entries()).map(([id, p]) => ({ id, avg: p.ms / p.n })).sort((a, b) => a.avg - b.avg)
   if (speed.length >= 2 && speed[0].avg < speed[speed.length - 1].avg) {
     const slow = speed[speed.length - 1]
-    awards.push({ icon: '⚡', title: 'Tay nhanh hơn não', name: name(speed[0].id), text: `Chốt bài trung bình ${Math.max(1, Math.round(speed[0].avg / 1000))} giây` })
-    awards.push({ icon: '🐢', title: 'Rùa chọn bài', name: name(slow.id), text: `Trung bình ${Math.max(1, Math.round(slow.avg / 1000))} giây, cả bàn đợi` })
+    give('⚡', 'Tay nhanh hơn não', [speed[0].id], `Chốt bài trung bình ${Math.max(1, Math.round(speed[0].avg / 1000))} giây`)
+    give('🐢', 'Rùa chọn bài', [slow.id], `Trung bình ${Math.max(1, Math.round(slow.avg / 1000))} giây, cả bàn đợi`)
   }
 
+  const given = new Map<string, number>()
   if (byPlayer.size >= 3) {
     // Two people who kept voting for each other.
-    const given = new Map<string, number>()
     for (const h of s.history) for (const [from, v] of Object.entries(h.votes)) given.set(`${from}>${v.target}`, (given.get(`${from}>${v.target}`) ?? 0) + 1)
     let pair: { a: string; b: string; n: number } | null = null
     const ids = Array.from(byPlayer.keys())
@@ -82,9 +106,34 @@ export function awardsFor(s: RoomState): Award[] {
       if (n > 0 && (!pair || n > pair.n)) pair = { a, b, n }
     }))
     const found = pair as { a: string; b: string; n: number } | null
-    if (found) awards.push({ icon: '🤝', title: 'Có ăn chia', name: `${name(found.a)} & ${name(found.b)}`, text: 'Vote qua vote lại, nghi lắm à nha' })
+    if (found) give('🤝', 'Có ăn chia', [found.a, found.b], 'Vote qua vote lại, nghi lắm à nha')
     const zero = Array.from(byPlayer.entries()).filter(([, p]) => p.votes === 0)
-    if (zero.length === 1) awards.push({ icon: '🥀', title: 'Thiên tài bị lãng quên', name: name(zero[0][0]), text: 'Không một phiếu, đời không hiểu mình' })
+    if (zero.length === 1) give('🥀', 'Thiên tài bị lãng quên', [zero[0][0]], 'Không một phiếu, đời không hiểu mình')
+  }
+
+  const taken = new Set<string>()
+  for (const { id } of scoreboard(s)) {
+    if (has(id)) continue
+    const mine = all.filter((e) => e.playerId === id)
+    const wrote = mine.filter((e) => e.text).length
+    const eye = s.history.filter((h) => !h.duel && h.votes[id] && h.winners.includes(h.votes[id].target)).length
+    const [idol, times] = Array.from(byPlayer.keys()).map((to): [string, number] => [to, given.get(`${id}>${to}`) ?? 0]).sort((a, b) => b[1] - a[1])[0] ?? ['', 0]
+    const second = s.history.filter((h) => {
+      const votes = h.entries.find((e) => e.playerId === id)?.votes ?? 0
+      return votes > 0 && !h.winners.includes(id) && h.entries.every((e) => h.winners.includes(e.playerId) || e.votes <= votes)
+    }).length
+    const options: [string, string, string, boolean][] = [
+      ['✍️', 'Nhà biên kịch', `Tự chế chữ ${wrote} lần, giải văn học đang gọi tên`, wrote > 0],
+      ['🥈', 'Vua về nhì', `${second} lần suýt thắng. Suýt thôi`, second >= 2],
+      ['🎯', 'Mắt thần', `${eye} lần vote trúng lá thắng`, eye >= 2],
+      ['💘', 'Fan cứng', `Vote cho ${name(idol)} tới ${times} lần`, times >= 2],
+      ['🙊', 'Hình là đủ', 'Đánh bài không cần chữ', mine.filter((e) => e.plain).length >= 2],
+      ...CONSOLATION.map(([icon, title, text]): [string, string, string, boolean] => [icon, title, text, true]),
+    ]
+    const pick = options.find(([, title, , fits]) => fits && !taken.has(title))
+    if (!pick) continue
+    taken.add(pick[1])
+    give(pick[0], pick[1], [id], pick[2])
   }
   return awards
 }
@@ -118,6 +167,7 @@ export function viewFor(s: RoomState, meId: string | null, now: number): RoomVie
       plain: !!r?.locks[me.id]?.plain,
       text: r?.locks[me.id]?.text ?? null,
       edits: editsLeft(s, me.id),
+      nudge: s.nudges?.[me.id] ? { name: s.members[s.nudges[me.id].by]?.name ?? 'Ai đó', at: s.nudges[me.id].at } : null,
       done: finished(s, me.id),
       canSwap: s.phase === 'DEAL' && !s.swapped[me.id],
       vote: r?.votes[me.id] ?? null,
@@ -138,6 +188,7 @@ export function viewFor(s: RoomState, meId: string | null, now: number): RoomVie
         : [],
     } : null,
     scores: scoreboard(s),
+    streak: s.phase === 'RESULT' ? streakOf(s) : null,
     history: s.phase === 'FINAL' ? s.history.map((h) => playedView(s, h)) : [],
     awards: s.phase === 'FINAL' ? awardsFor(s) : [],
   }

@@ -104,7 +104,7 @@ export function RushBar({ start, big }: { start: number; big?: boolean }) {
 }
 
 /** Everyone at the table, with a tick for those who are done with this phase. */
-export function People({ members, big, only }: { members: MemberView[]; big?: boolean; only?: 'playing' }) {
+export function People({ members, big, only, onNudge, rung }: { members: MemberView[]; big?: boolean; only?: 'playing'; onNudge?: (id: string) => void; rung?: string | null }) {
   const list = only ? members.filter((m) => m.playing) : members
   return (
     <ul className={cx('flex flex-wrap justify-center', big ? 'gap-[1.2vw]' : 'gap-2')}>
@@ -120,7 +120,8 @@ export function People({ members, big, only }: { members: MemberView[]; big?: bo
         >
           <span className={m.online ? undefined : 'grayscale'}>{m.avatar}</span>
           <span className="max-w-[9rem] truncate font-medium">{m.name}</span>
-          {!m.online ? <span className="text-xs text-fg/60">mất mạng</span> : m.done ? <span aria-label="xong">✓</span> : null}
+          {!m.online ? <span className="text-xs text-fg/60">mất mạng</span> : m.done ? <span aria-label="xong">✓</span>
+            : onNudge && <button type="button" aria-label={`Hối ${m.name}`} disabled={!!rung} onClick={() => onNudge(m.id)} className={cx('-my-2.5 -mr-2.5 flex h-11 w-9 items-center justify-center text-base disabled:opacity-60', rung === m.id && 'mk-wiggle')}>🔔</button>}
         </li>
       ))}
     </ul>
@@ -305,7 +306,7 @@ export function CardViewer({ cards, index, onIndex, onClose, title, action, look
 export function ActionBar({ children }: { children: React.ReactNode }) {
   return (
     <>
-      <div className="h-32" aria-hidden />
+      <div className="h-40" aria-hidden />
       <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3 backdrop-blur">
         <div className="mx-auto flex max-w-xl flex-col gap-2">{children}</div>
       </div>

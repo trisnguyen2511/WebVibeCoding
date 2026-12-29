@@ -38,10 +38,26 @@ export const sounds = {
   deal() { for (let i = 0; i < 6; i++) note(900 - i * 40, i * 0.08, 0.05, 'triangle', 0.1) },
   question() { note(392, 0, 0.18, 'triangle', 0.18); note(330, 0.2, 0.18, 'triangle', 0.18); note(262, 0.4, 0.5, 'triangle', 0.2) },
   drumroll() { for (let i = 0; i < 44; i++) note(85 + (i % 2) * 14, i * 0.052, 0.05, 'square', 0.03 + i * 0.0016) },
+  /** Something is different this round. */
+  twist() { [440, 554, 440, 659, 880].forEach((f, i) => note(f, i * 0.09, 0.12, 'square', 0.07)) },
+  tick: () => note(1100, 0, 0.05, 'square', 0.07),
   win() { [523, 659, 784, 1047].forEach((f, i) => note(f, i * 0.12, i === 3 ? 0.7 : 0.16, 'triangle', 0.22)) },
   /** Wah wah waaah. */
   sad() { [311, 294, 277, 262].forEach((f, i) => note(f, i * 0.32, i === 3 ? 0.9 : 0.3, 'sawtooth', 0.08, i === 3 ? 220 : f * 0.97)) },
 }
+/** Every emoji people throw at the screen has its own noise. */
+const REACTION_SOUNDS: Record<string, () => void> = {
+  // Ha ha ha ha
+  '😂': () => { for (let i = 0; i < 4; i++) note(480 - i * 45, i * 0.13, 0.1, 'sawtooth', 0.07, 300 - i * 25) },
+  // The deep boom every meme video has
+  '💀': () => { note(110, 0, 0.9, 'sine', 0.4, 38); note(220, 0, 0.12, 'triangle', 0.15, 60) },
+  '🔥': () => note(180, 0, 0.45, 'sawtooth', 0.08, 1500),
+  // Honk honk
+  '🤡': () => { for (let i = 0; i < 2; i++) { note(233, i * 0.26, 0.16, 'square', 0.08, 196); note(294, i * 0.26, 0.16, 'square', 0.06, 247) } },
+  '😭': () => { note(720, 0, 0.35, 'sine', 0.14, 480); note(620, 0.36, 0.6, 'sine', 0.14, 300) },
+}
+export const reactionSound = (emoji: string) => REACTION_SOUNDS[emoji]?.()
+
 export type SoundName = keyof typeof sounds
 
 /** Reads the situation aloud when the device has a Vietnamese voice. */

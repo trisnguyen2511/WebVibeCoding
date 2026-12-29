@@ -112,6 +112,8 @@ export interface RoomState {
   usedLines: string[]
   dealt: string[]
   swapped: Record<string, boolean>
+  /** Who was last told to hurry up in this phase, and by whom. */
+  nudges?: Record<string, { by: string; at: number }>
 }
 
 export type Command =
@@ -129,6 +131,8 @@ export type Command =
   | { type: 'END' }
   | { type: 'AGAIN' }
   | { type: 'KICK'; id: string }
+  /** Tell someone who is still busy to hurry up. */
+  | { type: 'NUDGE'; id: string }
   | { type: 'LEAVE' }
 
 export interface GameError {
@@ -185,6 +189,8 @@ export interface PlayedView {
 export interface Award {
   icon: string
   title: string
+  /** Who gets it. */
+  ids: string[]
   name: string
   text: string
   card?: string
@@ -218,6 +224,8 @@ export interface MyView {
   text: string | null
   /** Own lines this player may still write in this match. */
   edits: number
+  /** Someone is waiting for you. `at` tells one nudge from the next. */
+  nudge: { name: string; at: number } | null
   done: boolean
   canSwap: boolean
   vote: Vote | null
@@ -236,6 +244,8 @@ export interface RoomView {
   me: MyView | null
   round: RoundView | null
   scores: ScoreRow[]
+  /** The latest winner has won this many rounds in a row. */
+  streak: { name: string; n: number } | null
   history: PlayedView[]
   awards: Award[]
 }
