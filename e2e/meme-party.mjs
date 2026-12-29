@@ -127,11 +127,18 @@ try {
   await noSideScroll(host, 'phòng chờ')
   await host.getByRole('button', { name: 'Phát bài, vô ván!' }).click()
 
+  const gone = []
   for (let r = 0; r < ROUNDS; r++) {
     console.log(`ván ${r + 1}`)
     await each((p) => p.getByRole('button', { name: 'Sẵn sàng!' }).waitFor())
+    // One card fewer every round, and new hands for all once they run out.
+    const left = HAND - (r % HAND)
+    const sizes = await each((p) => p.getByRole('group', { name: 'Bài trên tay' }).locator('figure').count())
+    check(sizes.every((s) => s === left), `mỗi người ${left} lá`)
+    check(await host.getByText(r % HAND ? `Còn ${left} lá trên tay` : `${left} lá bài của bạn`).count() === 1, 'tiêu đề đúng số lá')
+    if (r % HAND) check(!(await phones[1].getByRole('group', { name: 'Bài trên tay' }).innerText()).includes(gone[1]), 'lá đã đánh không còn trên tay')
+    if (r === 1) { await host.waitForTimeout(900); await shot(host, 'deal-kept'); await shot(tv, 'tv-kept') }
     if (r === 0) {
-      check(await host.locator('figure').count() === HAND, `mỗi người ${HAND} lá`)
       await host.waitForTimeout(900)
       await shot(host, 'deal')
       await phones[1].getByRole('button', { name: 'Đổi bài' }).click()
@@ -144,15 +151,40 @@ try {
     await each((p) => p.getByText('Lá nào nói thay lòng bạn').waitFor())
     if (r === 0) { await host.waitForTimeout(800); await shot(host, 'pick'); await shot(phones[1], 'pick-small') ; await noSideScroll(phones[1], 'chọn bài 360px') }
     const lock = async (p, i) => {
-      await p.locator('figure').nth((i + r) % HAND).click()
-      if (r === 0 && i === 0) { await p.waitForTimeout(600); await shot(p, 'viewer') }
+      const hand = p.getByRole('group', { name: 'Bài trên tay' })
+      const front = hand.locator('button[aria-current=true]')
+      if (r === 0 && i === 0) {
+        // Swipe left: the next card comes to the middle. Then the same card, large.
+        const before = await front.getAttribute('aria-label')
+        const box = await hand.boundingBox()
+        await p.mouse.move(box.x + box.width * 0.6, box.y + 90)
+        await p.mouse.down()
+        await p.mouse.move(box.x + box.width * 0.6 - 60, box.y + 92, { steps: 6 })
+        await shot(p, 'swiping')
+        await p.mouse.move(box.x + box.width * 0.6 - 115, box.y + 92, { steps: 6 })
+        await p.mouse.up()
+        const after = await front.getAttribute('aria-label')
+        check(before !== after && await p.getByRole('dialog').count() === 0, 'vuốt thì đổi lá, không mở nhầm')
+        await p.waitForTimeout(400)
+        await front.click()
+        await p.waitForTimeout(600)
+        await shot(p, 'viewer')
+        await p.getByRole('dialog').getByRole('button', { name: 'Khoá lá này' }).click()
+        return
+      }
+      if (i === 1 && r < 2) await p.getByRole('switch', { name: 'Chữ dưới hình' }).click() // off in the first round, back on in the second
+      for (let k = 0; k < (i + r) % 3; k++) await p.getByRole('button', { name: 'Lá sau' }).click()
+      if (r === 0 && i === 1) { await p.waitForTimeout(400); await shot(p, 'pick-plain') }
+      const card = await front.getAttribute('aria-label')
       await p.getByRole('button', { name: 'Khoá lá này' }).click()
+      gone[i] = card.replace(/^Lá \d+: /, '')
     }
     await lock(host, 0)
     if (r === 0) { await host.getByText('Đã khoá').waitFor(); await host.waitForTimeout(1700); await shot(host, 'locked'); await shot(tv, 'tv-pick') }
     await Promise.all(phones.slice(1).map((p, i) => lock(p, i + 1)))
     if (r === 0) { await tv.getByText('Chuẩn bị giơ bài').waitFor(); await shot(tv, 'tv-countdown'); await host.getByText('Chuẩn bị giơ bài').waitFor(); await shot(host, 'countdown') }
     await each((p) => p.getByRole('button', { name: 'Cười xong rồi' }).waitFor())
+    if (r < 2) check(await phones[1].locator('figcaption').first().isVisible() === (r === 1), r ? 'bật lại chữ' : 'tắt chữ thì giơ lên không có chữ')
     if (r === 0) {
       await host.waitForTimeout(700)
       await shot(host, 'show')
@@ -190,7 +222,7 @@ try {
       await phones[1].getByText('Bảng điểm').waitFor()
       check(true, 'tải lại trang vẫn còn chỗ')
     }
-    await host.getByRole('button', { name: r === ROUNDS - 1 ? 'Xem tổng kết' : 'Phát bài ván tiếp' }).click()
+    await host.getByRole('button', { name: r === ROUNDS - 1 ? 'Xem tổng kết' : 'Qua ván tiếp' }).click()
   }
   await each((p) => p.getByText('Album của trận').waitFor())
   await host.waitForTimeout(1200)

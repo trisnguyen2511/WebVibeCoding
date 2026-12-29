@@ -121,6 +121,9 @@ function SettingsPanel({ settings, set }: { settings: Settings; set: (next: Part
         <NumberField id="mk-hand" label="Số lá mỗi người" unit="lá" value={settings.handSize} min={MIN_HAND} max={MAX_HAND} onChange={(handSize) => set({ handSize })} />
         <NumberField id="mk-rounds" label="Số ván" unit="ván" value={settings.rounds} min={MIN_ROUNDS} max={MAX_ROUNDS} onChange={(n) => set({ rounds: n })} />
         {rounds < settings.rounds && <p role="status" className="px-1 text-sm text-fg/80">Kịch bản chỉ có <span className="font-mono">{rounds}</span> chương nên trận này chơi <span className="font-mono">{rounds}</span> ván.</p>}
+        <p className="px-1 text-sm text-fg/70">
+          Mỗi ván đánh mất một lá. {rounds > settings.handSize ? 'Hết bài thì cả bàn được phát tay mới.' : rounds === settings.handSize && rounds > 1 ? 'Ván cuối chỉ còn 1 lá, khỏi lựa.' : rounds > 1 && <>Ván cuối còn <span className="font-mono">{settings.handSize - rounds + 1}</span> lá để lựa.</>}
+        </p>
       </div>
       <MemePacks memes={settings.memes} handSize={settings.handSize} set={set} />
       <section>

@@ -22,12 +22,12 @@ const columns = (n: number) => {
 const rowsFor = (n: number) => (n > 4 ? 'md:grid-rows-2' : 'md:grid-rows-1')
 
 /** A card with real card proportions, as big as the space it is given. Measured in JS: browsers built into TVs are often too old for container units. */
-function BigCard({ card, caption }: { card: string; caption: string }) {
+function BigCard({ card, plain, caption }: { card: string; plain: boolean; caption: string }) {
   const { ref, w, h } = useBox()
   const width = Math.min(w, (h * 5) / 6)
   return (
     <div ref={ref} className="relative h-full w-full">
-      <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ width, height: (width * 6) / 5 }}><MemeCard card={card} fill size="md" className={cx('[&_figcaption]:min-h-0 [&_figcaption]:py-[1vh]', caption)} /></div>
+      <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2" style={{ width, height: (width * 6) / 5 }}><MemeCard card={card} plain={plain} fill size="md" className={cx('[&_figcaption]:min-h-0 [&_figcaption]:py-[1vh]', caption)} /></div>
     </div>
   )
 }
@@ -37,7 +37,7 @@ function CardGrid({ entries }: { entries: EntryView[] }) {
     <div className={cx('grid min-h-0 flex-1 grid-cols-2 gap-3 md:gap-[1.2vw]', columns(entries.length), rowsFor(entries.length))}>
       {entries.map((e, i) => (
         <div key={e.playerId} className="mk-drop flex min-h-[13rem] min-w-0 flex-col md:min-h-0" style={{ animationDelay: `${i * 140}ms` }}>
-          <div className="min-h-0 flex-1"><BigCard card={e.card} caption={entries.length > 4 ? '[&_figcaption]:text-[clamp(0.9rem,2.3vh,1.7rem)]' : '[&_figcaption]:text-[clamp(1rem,2.8vh,2.2rem)]'} /></div>
+          <div className="min-h-0 flex-1"><BigCard card={e.card} plain={e.plain} caption={entries.length > 4 ? '[&_figcaption]:text-[clamp(0.9rem,2.3vh,1.7rem)]' : '[&_figcaption]:text-[clamp(1rem,2.8vh,2.2rem)]'} /></div>
           <p className="mt-2 truncate text-center font-display text-[clamp(1rem,2.6vh,1.9rem)] font-semibold text-fg">{e.avatar} {e.name}</p>
         </div>
       ))}
@@ -82,7 +82,7 @@ function Result({ view, start }: { view: RoomView; start: number }) {
         <div className={cx('grid min-h-[20rem] gap-4 md:min-h-0', winners.length > 1 && 'grid-cols-2')}>
           {(winners.length ? winners : r.entries.slice(0, 1)).map((w) => (
             <div key={w.playerId} className="mk-drop flex min-h-0 min-w-0 flex-col">
-              <div className="min-h-0 flex-1"><BigCard card={w.card} caption="[&_figcaption]:text-[clamp(1.1rem,3.4vh,2.6rem)]" /></div>
+              <div className="min-h-0 flex-1"><BigCard card={w.card} plain={w.plain} caption="[&_figcaption]:text-[clamp(1.1rem,3.4vh,2.6rem)]" /></div>
               <p className="mt-2 truncate text-center font-display text-[clamp(1.1rem,3vh,2.2rem)] font-bold text-fg">{w.avatar} {w.name} <span className="font-mono text-fg/80">· {voteText(w, r.duel)}</span></p>
               {!r.duel && w.voters.length > 0 && <p className="text-center text-[clamp(0.9rem,2vh,1.4rem)] text-fg/70">từ {w.voters.join(', ')}</p>}
             </div>
@@ -113,7 +113,7 @@ function Stage({ view, start }: { view: RoomView; start: number }) {
         <div className="space-y-[2vh]"><Podium view={view} big /><Scores rows={view.scores} duel={onlyDuels(view)} big /></div>
         <div className="space-y-[2vh]">
           <Awards view={view} big />
-          <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${view.history.length > 6 ? Math.ceil(view.history.length / 2) : Math.max(4, view.history.length)}, minmax(0, 1fr))` }}>{view.history.map((h) => h.entries[0]).filter((e) => e?.winner).map((e, i) => <div key={i} className="min-w-0"><MemeCard card={e.card} className="[&_figcaption]:text-xs" /><p className="mt-1 truncate text-center text-sm text-fg/80">{e.avatar} {e.name}</p></div>)}</div>
+          <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${view.history.length > 6 ? Math.ceil(view.history.length / 2) : Math.max(4, view.history.length)}, minmax(0, 1fr))` }}>{view.history.map((h) => h.entries[0]).filter((e) => e?.winner).map((e, i) => <div key={i} className="min-w-0"><MemeCard card={e.card} plain={e.plain} className="[&_figcaption]:text-xs" /><p className="mt-1 truncate text-center text-sm text-fg/80">{e.avatar} {e.name}</p></div>)}</div>
         </div>
       </div>
     )
@@ -126,7 +126,7 @@ function Stage({ view, start }: { view: RoomView; start: number }) {
       <div className="flex min-h-full flex-col items-center justify-center gap-[5vh]">
         <p className="font-mono text-[clamp(1rem,3vh,2rem)] text-fg/70">Ván {r.index + 1}/{r.total}</p>
         <div className="flex -space-x-[3vw]">{Array.from({ length: r.handSize }, (_, i) => <div key={i} className="mk-drop" style={{ animationDelay: `${i * 90}ms` }}><CardBack className={r.handSize > 8 ? 'w-[clamp(3.5rem,8.5vw,10rem)]' : 'w-[clamp(4rem,11vw,13rem)]'} /></div>)}</div>
-        <Title sub={mcLine('deal', r.index)}>Coi bài trên điện thoại của bạn</Title>
+        <Title sub={mcLine(r.fresh ? 'deal' : 'keep', r.index)}>{r.fresh ? 'Coi bài trên điện thoại của bạn' : 'Đánh tiếp bài trên tay'}</Title>
         <People members={playing} big />
       </div>
     )
@@ -148,7 +148,7 @@ function Stage({ view, start }: { view: RoomView; start: number }) {
         <p className="text-center font-display text-[clamp(1.15rem,3.4vh,2.6rem)] font-bold leading-snug text-fg">{r.situation?.text}</p>
         {spots > 0 && spot ? (
           <div key={spot.playerId} className="mk-drop flex min-h-[24rem] flex-1 flex-col md:min-h-0">
-            <div className="min-h-0 flex-1"><BigCard card={spot.card} caption="[&_figcaption]:text-[clamp(1.1rem,3.6vh,2.8rem)]" /></div>
+            <div className="min-h-0 flex-1"><BigCard card={spot.card} plain={spot.plain} caption="[&_figcaption]:text-[clamp(1.1rem,3.6vh,2.8rem)]" /></div>
             <p className="mt-2 truncate text-center font-display text-[clamp(1.1rem,3.2vh,2.4rem)] font-bold text-fg">{spot.avatar} {spot.name}</p>
           </div>
         ) : <CardGrid entries={r.entries} />}

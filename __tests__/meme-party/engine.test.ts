@@ -64,7 +64,7 @@ describe('a normal match', () => {
     t.do(0, { type: 'START' })
     for (let round = 0; round < 4; round++) {
       expect(t.s.phase).toBe('DEAL')
-      for (let i = 0; i < 4; i++) expect(t.view(i).me!.hand).toHaveLength(6)
+      for (let i = 0; i < 4; i++) expect(t.view(i).me!.hand).toHaveLength(6 - round)
       t.ready()
       expect(t.s.phase).toBe('PICK')
       t.lock()
@@ -90,28 +90,31 @@ describe('a normal match', () => {
     expect(v.awards.map((a) => a.title)).toContain('Meme của trận')
   })
 
-  it('never deals the same card twice in a full match of 8 players and 6 rounds', () => {
+  it('keeps the hand from round to round, minus the card played, and never deals a card twice', () => {
     const t = new Table(8, 7)
     t.do(0, { type: 'SETTINGS', settings: { rounds: 6 } })
     t.do(0, { type: 'START' })
-    const seen: string[] = []
+    const first = t.s.round!.hands
+    const seen = Object.values(first).flat()
+    expect(t.view(0).round!.fresh).toBe(true)
     for (let r = 0; r < 6; r++) {
-      seen.push(...Object.values(t.s.round!.hands).flat())
+      for (let i = 0; i < 8; i++) expect(t.view(i).me!.hand).toEqual(first[`p${i}`].slice(r))
+      if (r > 0) expect(t.view(0).round!.fresh).toBe(false)
       t.toVote()
       t.do(0, { type: 'NEXT', round: r, phase: 'VOTE' })
       t.do(0, { type: 'NEXT', round: r, phase: 'RESULT' })
     }
-    expect(seen).toHaveLength(8 * 6 * 6)
+    expect(seen).toHaveLength(8 * 6)
     expect(new Set(seen).size).toBe(seen.length)
   })
 
   it('reshuffles when the deck runs out and still gives six different cards each', () => {
     const t = new Table(8, 3)
-    for (let game = 0; game < 4; game++) {
+    for (let game = 0; game < 13; game++) {
       t.do(0, { type: 'START' })
       for (let r = 0; r < 5; r++) {
         const cards = Object.values(t.s.round!.hands).flat()
-        expect(new Set(cards).size).toBe(48)
+        expect(new Set(cards).size).toBe(8 * (6 - r))
         t.toVote()
         t.do(0, { type: 'NEXT', round: r, phase: 'VOTE' })
         t.do(0, { type: 'NEXT', round: r, phase: 'RESULT' })
@@ -270,7 +273,9 @@ describe('people coming and going', () => {
     t.toVote()
     t.do(0, { type: 'NEXT', round: 0, phase: 'VOTE' })
     t.do(0, { type: 'NEXT', round: 0, phase: 'RESULT' })
-    expect(t.view(3).me!.hand).toHaveLength(6)
+    // As many cards as the others have left.
+    expect(t.view(3).me!.hand).toHaveLength(5)
+    expect(t.view(0).me!.hand).toHaveLength(5)
   })
 
   it('does not wait for someone who left', () => {
@@ -435,13 +440,13 @@ describe('match settings', () => {
 
   it('deals only from the chosen packs, swaps and rematches included, even when they run dry', () => {
     const t = new Table(4, 5)
-    settings(t, { memes: ['bua', 'meo'], handSize: 8, rounds: 8 })
+    settings(t, { memes: ['bua', 'meo'], handSize: 8, rounds: 20 })
     t.do(0, { type: 'START' })
-    for (let r = 0; r < 8; r++) {
+    for (let r = 0; r < 20; r++) {
       if (r === 3) t.do(2, { type: 'SWAP', round: r })
       const cards = Object.values(t.s.round!.hands).flat()
-      expect(new Set(cards).size).toBe(32)
-      expect(new Set(cards.map((id) => cardById(id)!.g))).toEqual(new Set(['bua', 'meo']))
+      expect(new Set(cards).size).toBe(4 * (8 - (r % 8)))
+      expect(cards.every((id) => ['bua', 'meo'].includes(cardById(id)!.g))).toBe(true)
       next(t)
     }
     expect(t.s.phase).toBe('FINAL')
@@ -495,5 +500,108 @@ describe('match settings', () => {
     expect(t.view(0).settings).toMatchObject({ handSize: 6, memes: MEME_IDS })
     t.do(0, { type: 'START' })
     expect(t.view(0).me!.hand).toHaveLength(6)
+  })
+})
+
+describe('playing on with the same hand', () => {
+  const next = (t: Table) => {
+    t.do(0, { type: 'NEXT', round: t.round, phase: 'SHOW' })
+    if (t.s.phase === 'VOTE') t.do(0, { type: 'NEXT', round: t.round, phase: 'VOTE' })
+    t.do(0, { type: 'NEXT', round: t.round, phase: 'RESULT' })
+  }
+
+  it('gives everybody a new hand once somebody has played their last card', () => {
+    const t = new Table(3)
+    t.do(0, { type: 'SETTINGS', settings: { handSize: 2, rounds: 5 } })
+    t.do(0, { type: 'START' })
+    const sizes: number[][] = []
+    for (let r = 0; r < 5; r++) {
+      sizes.push(Object.values(t.s.round!.hands).map((h) => h.length))
+      expect(t.s.round!.fresh).toBe(r % 2 === 0)
+      t.ready()
+      // p2 falls asleep in the first round and keeps that card.
+      if (r === 0) {
+        t.do(0, { type: 'LOCK', round: 0, card: t.s.round!.hands.p0[0] })
+        t.do(1, { type: 'LOCK', round: 0, card: t.s.round!.hands.p1[0] })
+        t.do(0, { type: 'NEXT', round: 0, phase: 'PICK' })
+      } else t.lock()
+      next(t)
+    }
+    expect(sizes).toEqual([[2, 2, 2], [1, 1, 2], [2, 2, 2], [1, 1, 1], [2, 2, 2]])
+    expect(t.s.phase).toBe('FINAL')
+  })
+
+  it('returns a chosen card to the hand when the round is dealt again without being shown', () => {
+    const t = new Table(2)
+    t.do(0, { type: 'START' })
+    t.ready()
+    const hand = t.s.round!.hands.p0
+    t.join(2)
+    t.do(1, { type: 'LEAVE' })
+    expect(t.s.round!.hands.p0).toEqual(hand)
+    expect(t.s.round!.hands.p2).toHaveLength(6)
+  })
+
+  it('starts a rematch with new hands', () => {
+    const t = new Table(2)
+    t.do(0, { type: 'SETTINGS', settings: { rounds: 1 } })
+    t.do(0, { type: 'START' })
+    const old = Object.values(t.s.round!.hands).flat()
+    t.ready()
+    t.lock()
+    next(t)
+    t.do(0, { type: 'AGAIN' })
+    t.do(0, { type: 'START' })
+    const cards = Object.values(t.s.round!.hands).flat()
+    expect(cards).toHaveLength(12)
+    expect(cards.some((c) => old.includes(c))).toBe(false)
+  })
+
+  it('always finds cards for late arrivals and swaps, even with the smallest pack', () => {
+    const t = new Table(2, 9)
+    t.do(0, { type: 'SETTINGS', settings: { memes: ['hinh'], handSize: 12, rounds: 20 } })
+    t.do(0, { type: 'START' })
+    for (let r = 0; r < 20; r++) {
+      const hands = Object.values(t.s.round!.hands)
+      for (const h of hands) expect(h.length).toBeGreaterThan(0)
+      expect(new Set(hands.flat()).size).toBe(hands.flat().length)
+      if (r < 6) { t.join(t.n); t.n++ }
+      const here = t.s.round!.players
+      const who = here.length - 1
+      const size = t.s.round!.hands[`p${who}`].length
+      t.do(who, { type: 'SWAP', round: r })
+      expect(t.s.round!.hands[`p${who}`]).toHaveLength(size)
+      t.do(0, { type: 'NEXT', round: r, phase: 'DEAL' })
+      here.forEach((id, i) => t.do(i, { type: 'LOCK', round: r, card: t.s.round!.hands[id][0] }))
+      next(t)
+      if (r >= 6) t.s = { ...t.s, swapped: {} }
+    }
+    expect(t.s.phase).toBe('FINAL')
+  })
+
+  it('goes on in a match that began before hands were kept', () => {
+    const t = new Table(2)
+    t.do(0, { type: 'START' })
+    delete t.s.round!.fresh
+    expect(t.view(0).round!.fresh).toBe(false)
+    t.toVote()
+    t.do(0, { type: 'NEXT', round: 0, phase: 'VOTE' })
+    t.do(0, { type: 'NEXT', round: 0, phase: 'RESULT' })
+    expect(t.view(0).me!.hand).toHaveLength(5)
+  })
+
+  it('shows a card without its line everywhere, only when the player asked for it', () => {
+    const t = new Table(3)
+    t.do(0, { type: 'START' })
+    t.ready()
+    t.do(0, { type: 'LOCK', round: 0, card: t.s.round!.hands.p0[0], plain: true })
+    expect(t.view(0).me!.plain).toBe(true)
+    t.do(1, { type: 'LOCK', round: 0, card: t.s.round!.hands.p1[0] })
+    t.do(2, { type: 'LOCK', round: 0, card: t.s.round!.hands.p2[0], plain: false })
+    expect(t.view(null).round!.entries.map((e) => e.plain)).toEqual([true, false, false])
+    next(t)
+    t.do(0, { type: 'END' })
+    const shown = Object.fromEntries(t.view(1).history[0].entries.map((e) => [e.playerId, e.plain]))
+    expect(shown).toEqual({ p0: true, p1: false, p2: false })
   })
 })

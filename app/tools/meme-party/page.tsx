@@ -21,6 +21,7 @@ const STEPS = [
   ['🔒', 'Chọn lá hợp nhất rồi khoá lại'],
   ['📱', 'Ai cũng khoá xong thì đếm 3-2-1, cùng giơ máy lên'],
   ['🗳️', 'Cười xong thì vote. Nhiều phiếu nhất thắng ván'],
+  ['🫳', 'Lá đã đánh thì mất, ván sau đánh tiếp bài còn lại trên tay'],
 ]
 
 const field = 'w-full rounded-2xl border border-border bg-background px-4 py-3 text-fg outline-none placeholder:text-fg/50 focus:border-accent'

@@ -9,6 +9,13 @@ const LINES = {
     'Coi kỹ nha, lát hối hận không kịp.',
     'Cười mỉm thôi, đừng để lộ bài.',
   ],
+  keep: [
+    'Đánh rồi là mất. Còn nhiêu xài nhiêu.',
+    'Lá ngon để dành, hay để dành tới hết trận luôn?',
+    'Bài ít lại, liều nhiều lên.',
+    'Lá xấu nhất vẫn còn đó, nó đợi bạn.',
+    'Tiếc lá hồi nãy hả? Muộn rồi.',
+  ],
   show: [
     'Không giải thích. Meme tự lên tiếng.',
     'Ai cười trước là người đó thấm.',

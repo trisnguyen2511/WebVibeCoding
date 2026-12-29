@@ -39,6 +39,11 @@ export function dropSeat(code: string) {
 }
 export const lastRoom = () => read<string>(LAST)
 
+const PLAIN = 'wv-meme-plain'
+/** Whether this phone plays its cards without the line under the picture. */
+export const loadPlain = () => read<boolean>(PLAIN) === true
+export const savePlain = (on: boolean) => write(PLAIN, on || null)
+
 export interface Profile {
   name: string
   avatar: string

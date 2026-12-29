@@ -38,6 +38,7 @@ function playedView(s: RoomState, h: PlayedRound): PlayedView {
         name: s.members[e.playerId]?.name ?? '?',
         avatar: s.members[e.playerId]?.avatar ?? '👻',
         card: e.card,
+        plain: !!e.plain,
         votes: e.votes,
         voters: Object.entries(h.votes).filter(([, v]) => v.target === e.playerId).map(([id]) => s.members[id]?.name ?? '?'),
         winner: h.winners.includes(e.playerId),
@@ -110,6 +111,7 @@ export function viewFor(s: RoomState, meId: string | null, now: number): RoomVie
       playing: !!r?.players.includes(me.id),
       hand: r?.hands[me.id] ?? [],
       locked: r?.locks[me.id]?.card ?? null,
+      plain: !!r?.locks[me.id]?.plain,
       done: finished(s, me.id),
       canSwap: s.phase === 'DEAL' && !s.swapped[me.id],
       vote: r?.votes[me.id] ?? null,
@@ -119,11 +121,12 @@ export function viewFor(s: RoomState, meId: string | null, now: number): RoomVie
       index: r.index,
       total: totalRounds(s.settings),
       handSize: Math.max(0, ...Object.values(r.hands).map((h) => h.length)),
+      fresh: !!r.fresh,
       situation: s.phase === 'DEAL' ? null : r.situation,
       duel: r.duel,
       entries: result ? result.entries : onTable
         ? r.players.filter((id) => r.locks[id]).map((id) => ({
-            playerId: id, name: s.members[id].name, avatar: s.members[id].avatar, card: r.locks[id].card, votes: 0, voters: [], winner: false,
+            playerId: id, name: s.members[id].name, avatar: s.members[id].avatar, card: r.locks[id].card, plain: !!r.locks[id].plain, votes: 0, voters: [], winner: false,
           }))
         : [],
     } : null,

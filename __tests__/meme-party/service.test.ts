@@ -89,7 +89,7 @@ describe('api', () => {
   })
 
   it('keeps only the fields a command needs', () => {
-    expect(parseCommand({ type: 'LOCK', round: 1, card: 'doge', evil: 1 })).toEqual({ type: 'LOCK', round: 1, card: 'doge' })
+    expect(parseCommand({ type: 'LOCK', round: 1, card: 'doge', evil: 1 })).toEqual({ type: 'LOCK', round: 1, card: 'doge', plain: false })
     expect(parseCommand({ type: 'LOCK', round: 1 })).toBeNull()
     expect(parseCommand({ type: 'VOTE', round: 0, target: 'a', weight: NaN })).toEqual({ type: 'VOTE', round: 0, target: 'a', weight: undefined })
     expect(parseCommand(null)).toBeNull()

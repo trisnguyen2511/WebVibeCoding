@@ -56,10 +56,14 @@ export interface Round {
   index: number
   situation: Situation
   players: string[]
+  /** Kept from round to round: the card you play is gone, the rest stays in your hand. */
   hands: Record<string, string[]>
+  /** Everybody got a new hand for this round. */
+  fresh?: boolean
   /** Who has finished the current phase (ready / done laughing). */
   done: Record<string, boolean>
-  locks: Record<string, { card: string; ms: number }>
+  /** plain: played without the line under the picture. */
+  locks: Record<string, { card: string; ms: number; plain?: boolean }>
   /** Two cards from two people: rate the other one instead of voting. */
   duel: boolean
   votes: Record<string, Vote>
@@ -68,7 +72,7 @@ export interface Round {
 export interface PlayedRound {
   index: number
   situation: Situation
-  entries: { playerId: string; card: string; votes: number; ms: number }[]
+  entries: { playerId: string; card: string; votes: number; ms: number; plain?: boolean }[]
   votes: Record<string, Vote>
   winners: string[]
   duel: boolean
@@ -106,7 +110,7 @@ export type Command =
   | { type: 'START' }
   | { type: 'SWAP'; round: number }
   | { type: 'DONE'; round: number; phase: 'DEAL' | 'SHOW' }
-  | { type: 'LOCK'; round: number; card: string }
+  | { type: 'LOCK'; round: number; card: string; plain?: boolean }
   | { type: 'UNLOCK'; round: number }
   | { type: 'VOTE'; round: number; target: string; weight?: number }
   /** Owner: go on without waiting for the rest. */
@@ -148,6 +152,8 @@ export interface EntryView {
   name: string
   avatar: string
   card: string
+  /** Shown as a picture only. */
+  plain: boolean
   votes: number
   /** Names of the people who voted for it. */
   voters: string[]
@@ -174,6 +180,8 @@ export interface RoundView {
   total: number
   /** Cards each person holds. */
   handSize: number
+  /** New hands this round, instead of what was left in them. */
+  fresh: boolean
   /** Null while people are still reading their cards. */
   situation: Situation | null
   duel: boolean
@@ -187,6 +195,8 @@ export interface MyView {
   playing: boolean
   hand: string[]
   locked: string | null
+  /** The locked card is played without its line. */
+  plain: boolean
   done: boolean
   canSwap: boolean
   vote: Vote | null

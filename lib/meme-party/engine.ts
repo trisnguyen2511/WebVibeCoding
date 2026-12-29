@@ -117,6 +117,7 @@ function dealHand(s: RoomState, inHands: Set<string>, size: number, rng: () => n
       fresh = deck.filter((c) => !inHands.has(c.id))
     }
     const sameGroup = fresh.filter((c) => c.g === packs[i % packs.length])
+    if (!fresh.length) break
     const card = pickOne(sameGroup.length ? sameGroup : fresh, rng)
     hand.push(card.id)
     inHands.add(card.id)
@@ -156,11 +157,25 @@ function nextSituation(s: RoomState, index: number, rng: () => number): Situatio
 
 function startRound(s: RoomState, index: number, ctx: Ctx) {
   const players = activeMembers(s).map((m) => m.id)
-  const inHands = new Set<string>()
+  const before = s.round
+  // The card played last round is gone. A round that is dealt again never got to show its cards, so those stay.
+  const played = before && before.index !== index ? before.locks : {}
   const hands: Record<string, string[]> = {}
-  const size = Math.min(s.settings.handSize, largestHand(s.settings.memes, players.length))
-  for (const id of players) hands[id] = dealHand(s, inHands, size, ctx.rng)
-  s.round = { index, situation: nextSituation(s, index, ctx.rng), players, hands, done: {}, locks: {}, duel: false, votes: {} }
+  for (const id of players) {
+    const kept = before?.hands[id]?.filter((c) => c !== played[id]?.card)
+    if (kept) hands[id] = kept
+  }
+  // Once somebody runs out, everybody gets a new hand, so nobody plays on with more to choose from.
+  const kept = Object.values(hands)
+  const fresh = !kept.length || kept.some((h) => !h.length)
+  const inHands = new Set(fresh ? [] : kept.flat())
+  const waiting = players.filter((id) => fresh || !hands[id])
+  // A late arrival gets as many cards as the others still have.
+  const size = fresh
+    ? Math.min(s.settings.handSize, largestHand(s.settings.memes, players.length))
+    : Math.min(Math.max(...kept.map((h) => h.length)), Math.max(1, Math.floor((deckOf(s.settings.memes).length - inHands.size) / Math.max(1, waiting.length))))
+  for (const id of waiting) hands[id] = dealHand(s, inHands, size, ctx.rng)
+  s.round = { index, situation: nextSituation(s, index, ctx.rng), players, hands, fresh, done: {}, locks: {}, duel: false, votes: {} }
   go(s, 'DEAL', ctx)
 }
 
@@ -192,6 +207,7 @@ function toResult(s: RoomState, ctx: Ctx) {
   const entries = onTable(r).map((id) => ({
     playerId: id,
     card: r.locks[id].card,
+    ...(r.locks[id].plain && { plain: true }),
     ms: r.locks[id].ms,
     votes: Object.values(r.votes).reduce((sum, v) => sum + (v.target === id ? v.weight : 0), 0),
   }))
@@ -309,6 +325,7 @@ export function applyCommand(prev: RoomState, memberId: string, cmd: Command, ct
       if (s.phase !== 'LOBBY') return late()
       if (activeMembers(s).length < MIN_PLAYERS) return fail('need_players', `Cần ít nhất ${MIN_PLAYERS} người chơi`)
       s.history = []
+      s.round = null
       s.swapped = {}
       startRound(s, 0, ctx)
       return saved()
@@ -317,7 +334,11 @@ export function applyCommand(prev: RoomState, memberId: string, cmd: Command, ct
       if (!r || r.index !== cmd.round || s.phase !== 'DEAL' || !r.hands[memberId] || r.done[memberId]) return late()
       if (s.swapped[memberId]) return fail('swapped', 'Mỗi trận chỉ đổi bài được một lần')
       s.swapped[memberId] = true
-      r.hands[memberId] = dealHand(s, new Set(Object.values(r.hands).flat()), r.hands[memberId].length, ctx.rng)
+      const mine = r.hands[memberId]
+      const held = Object.values(r.hands).flat()
+      // Nothing you give back comes straight to you again, unless the packs are too small to avoid it.
+      const enough = deckOf(s.settings.memes).length - held.length >= mine.length
+      r.hands[memberId] = dealHand(s, new Set(enough ? held : held.filter((c) => !mine.includes(c))), mine.length, ctx.rng)
       return saved()
     }
 
@@ -330,7 +351,7 @@ export function applyCommand(prev: RoomState, memberId: string, cmd: Command, ct
     case 'LOCK':
       if (!r || r.index !== cmd.round || s.phase !== 'PICK' || r.locks[memberId]) return late()
       if (!r.hands[memberId]?.includes(cmd.card)) return fail('not_your_card', 'Lá này không có trên tay bạn', 400)
-      r.locks[memberId] = { card: cmd.card, ms: Math.max(0, ctx.now - s.phaseAt) }
+      r.locks[memberId] = { card: cmd.card, ms: Math.max(0, ctx.now - s.phaseAt), ...(cmd.plain && { plain: true }) }
       advance(s, ctx, false)
       return saved()
 
