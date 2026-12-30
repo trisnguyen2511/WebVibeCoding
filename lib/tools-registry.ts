@@ -197,9 +197,10 @@ export const tools: Tool[] = [
     name: 'Mã QR',
     slug: 'qr-code',
     icon: '🔳',
-    description: 'Tạo mã QR cho link, Wi-Fi, chuyển khoản, danh bạ — và quét mã bằng camera hoặc từ ảnh',
+    description: 'Tạo mã QR cho link, Wi-Fi, chuyển khoản, SMS, vị trí, sự kiện — tạo hàng loạt và quét mã',
     category: 'utility',
-    keywords: 'qr code scan generator vietqr wifi vcard quét mã chuyển khoản ngân hàng',
+    keywords: 'qr code scan generator vietqr wifi vcard quét mã chuyển khoản ngân hàng sms email gọi điện bản đồ lịch in hàng loạt zip',
+    updated: '2026-12-30',
   },
   {
     name: 'Tính Lương',
