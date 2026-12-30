@@ -232,6 +232,7 @@ export const REGEX_LIBRARY: LibraryPattern[] = [
     keywords: 'khoang trang thua space trim dau cach',
   },
   {
+    // Not ^…$ with the m flag: there ^ also matches between \r and \n, and the pattern would eat half of a Windows line break.
     id: 'blank-line', name: 'Dòng trống', group: 'text',
     note: 'Dòng không có gì hoặc chỉ có dấu cách · thay bằng rỗng để xoá',
     pattern: '(?<=^|\\n)[ \\t]*\\r?\\n', flags: 'g',

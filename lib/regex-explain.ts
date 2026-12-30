@@ -113,6 +113,9 @@ function readEscape(pattern: string, at: number, unicode: boolean, inSet: boolea
     const code = parseInt(coded[1], 16)
     return { raw: coded[0], kind: 'char', note: codeNote(code), codePoint: code }
   }
+  // Without the u flag \u{1F600} is the letter u followed by braces, which is never what was meant.
+  const braced = /^\\u\{[0-9a-fA-F]{1,6}\}/.exec(rest)
+  if (braced) return { raw: braced[0], kind: 'unknown', note: `cần bật cờ u thì ${braced[0]} mới là mã của một ký tự` }
   const ctrl = /^\\c([A-Za-z])/.exec(rest)
   if (ctrl) {
     const code = ctrl[1].toUpperCase().charCodeAt(0) - 64
@@ -269,8 +272,14 @@ export function tokenizeRegex(pattern: string, flags = ''): RegexToken[] {
       }
     }
   }
-  // \3 with only two groups is not a reference to anything.
-  return out.map((t) => (t.kind === 'backref' && t.number !== undefined && t.number > captures ? { ...t, kind: 'unknown' as const, note: `không có nhóm ${t.number} để lặp lại` } : t))
+  // \3 with only two groups, or \k<x> with no group named x, is not a reference to anything.
+  const names = out.filter((t) => t.kind === 'open' && t.group === 'named').map((t) => t.name)
+  return out.map((t) => {
+    if (t.kind !== 'backref') return t
+    if (t.number !== undefined && t.number > captures) return { ...t, kind: 'unknown' as const, note: `không có nhóm ${t.number} để lặp lại` }
+    if (t.name !== undefined && !names.includes(t.name)) return { ...t, kind: 'unknown' as const, note: `không có nhóm nào tên «${t.name}» để lặp lại` }
+    return t
+  })
 }
 
 /** What the explanation shows: the same pieces, with runs of plain characters read as one word. */

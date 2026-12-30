@@ -61,9 +61,11 @@ export default function RegexTesterPage() {
   const { copied, copy } = useCopyToClipboard()
   const { copied: linkCopied, copy: copyLink } = useCopyToClipboard(2500)
 
-  // A link wins over what was left here last time.
+  // A link wins over what was left here last time. Once read it is taken out of the address,
+  // so a later reload brings back what the person went on to type, not the link's pattern again.
   useEffect(() => {
     let saved = fromQuery(window.location.search)
+    if (saved) window.history.replaceState(window.history.state, '', window.location.pathname)
     try { saved ??= parseSaved(localStorage.getItem(REGEX_STATE_KEY)) } catch { /* storage blocked */ }
     if (saved) { setPattern(saved.pattern); setFlags(saved.flags); setText(saved.text); setReplacement(saved.replacement) }
     setLoaded(true)
