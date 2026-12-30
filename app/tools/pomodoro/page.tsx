@@ -182,10 +182,25 @@ export default function PomodoroPage() {
     if (running) { apply(pause(timer, Date.now())); return }
     // Safari on iPhone has no Notification outside installed apps — the timer must still start.
     try { if ('Notification' in window && Notification.permission === 'default') void Notification.requestPermission() } catch { /* not allowed here */ }
-    unlockAudio()
+    // No sound wanted, no audio device taken.
+    if (sound.chime || sound.kind !== 'off') unlockAudio()
     setTrying(false)
     apply(start(timer, Date.now()))
   }
+
+  // Space starts and pauses, as long as no button or field has the key.
+  const toggleRef = useRef(toggle)
+  useEffect(() => { toggleRef.current = toggle })
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return
+      if (document.activeElement && document.activeElement !== document.body) return
+      e.preventDefault()
+      toggleRef.current()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [])
 
   const switchMode = (m: PomodoroMode) => { setMissed(null); apply(switchTo(timer, m)) }
 
@@ -251,7 +266,7 @@ export default function PomodoroPage() {
             </button>
 
             <div className="mt-3 grid grid-cols-[1fr_auto_auto] gap-2">
-              <button type="button" onClick={toggle} className={`${PRIMARY} text-base`}>{running ? 'Tạm dừng' : started ? 'Tiếp tục' : 'Bắt đầu'}</button>
+              <button type="button" onClick={toggle} title="Phím cách" aria-keyshortcuts="Space" className={`${PRIMARY} text-base`}>{running ? 'Tạm dừng' : started ? 'Tiếp tục' : 'Bắt đầu'}</button>
               <button type="button" onClick={() => switchMode(mode)} disabled={!started} className={SECONDARY}>Đặt lại</button>
               <button type="button" onClick={() => { setMissed(null); apply(skip(timer, Date.now())) }} className={SECONDARY}>Bỏ qua</button>
             </div>
@@ -286,7 +301,7 @@ export default function PomodoroPage() {
         <div className="space-y-4">
           <Switch label="Mục" value={tab} options={TABS} onChange={setTab} />
           {tab === 'tasks' && <TasksPanel tasks={tasks} activeId={current?.id ?? null} focusMinutes={durations.focus} onChange={setTasks} onPick={(taskId) => setTimer((t) => ({ ...t, taskId }))} />}
-          {tab === 'sound' && <SoundPanel sound={sound} running={running} onChange={setSound} onTry={trySound} onChime={tryChime} />}
+          {tab === 'sound' && <SoundPanel sound={sound} running={running} onChange={(next) => { setSound(next); unlockAudio() }} onTry={trySound} onChime={tryChime} />}
           {tab === 'stats' && <StatsPanel history={history} now={now} onClear={() => { write(LS_HISTORY, []); setHistory([]) }} />}
           {tab === 'settings' && <SettingsPanel timer={timer} onMinutes={(m, v) => apply(setMinutes(timer, m, v))} onChange={(patch) => setTimer((t) => ({ ...t, ...patch }))} />}
         </div>
