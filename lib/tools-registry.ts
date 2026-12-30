@@ -173,9 +173,10 @@ export const tools: Tool[] = [
     name: 'Board Games',
     slug: 'board-games',
     icon: '🎲',
-    description: 'Ma Sói, Xì Dách, Meme Khó Đỡ và các board game khác — chọn game để vào',
+    description: 'Ma Sói, Xì Dách, Bầu Cua, Meme Khó Đỡ và các board game khác — chọn game để vào',
     category: 'game',
-    keywords: 'trò chơi bài',
+    keywords: 'trò chơi bài bầu cua tôm cá tết xúc xắc ma sói xì dách',
+    updated: '2026-12-30',
   },
   {
     name: 'Chia Tiền',

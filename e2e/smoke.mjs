@@ -11,7 +11,9 @@ if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 
 // The registry is TypeScript; its slugs are all this needs.
 const slugs = Array.from(readFileSync(new URL('../lib/tools-registry.ts', import.meta.url), 'utf8').matchAll(/slug: '([a-z-]+)'/g), (m) => m[1])
-const pages = ['/', '/settings', '/offline', ...slugs.map((s) => `/tools/${s}`)]
+// Games that live behind the Board Games hub have their own pages too.
+const nested = Array.from(readFileSync(new URL('../lib/board-games-registry.ts', import.meta.url), 'utf8').matchAll(/href: '(\/tools\/[a-z-]+)'/g), (m) => m[1])
+const pages = Array.from(new Set(['/', '/settings', '/offline', ...slugs.map((s) => `/tools/${s}`), ...nested]))
 const VIEWS = [{ name: 'phone', width: 390, height: 844 }, { name: 'desktop', width: 1280, height: 800 }]
 // Pages that talk to a backend complain when it is not configured; that is not what this run is about.
 const QUIET = /favicon|sw\.js|supabase|Failed to load resource|ERR_|net::|WebSocket|hydrat/i

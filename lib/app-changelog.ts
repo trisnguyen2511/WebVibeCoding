@@ -30,6 +30,19 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.86.0',
+    date: '2026-12-30',
+    title: 'Bầu Cua ngày Tết',
+    changes: [
+      n('Bầu Cua trong Board Games: 2–8 người chơi chung một máy, chỉ tính xu cho vui, không tiền thật'),
+      n('Bấm vào hình để đặt thẻ xu 5, 10, 20, 50; giữ lâu hoặc bật Rút để lấy lại; thấy rõ ai đặt hình nào'),
+      n('Lắc bát có tiếng lắc và tiếng mở bát, tắt được; có thể bật lắc máy để lắc bát trên điện thoại'),
+      n('Tự tính thắng thua từng người sau mỗi ván, hình trúng sáng lên; có nhà cái hoặc chơi với làng'),
+      n('Giữ nguyên cược để đặt lại như ván trước; hết xu thì chủ nhà cho mượn 50 xu để chơi tiếp'),
+      n('Lịch sử 20 ván gần nhất và con nào ra nhiều nhất; ván đang chơi được lưu lại'),
+    ],
+  },
+  {
     version: '1.85.0',
     date: '2026-12-30',
     title: 'Chia Tiền: chia không đều, phí và VAT, nhắc nợ, ảnh tổng kết',
