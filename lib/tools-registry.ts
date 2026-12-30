@@ -31,9 +31,9 @@ export const tools: Tool[] = [
     name: 'Hash Generator',
     slug: 'hash',
     icon: '#',
-    description: 'MD5, SHA-1, SHA-256, SHA-512 for text and files, with checksum compare',
+    description: 'MD5, SHA, CRC-32 và HMAC có khoá bí mật cho chữ và file, đối chiếu checksum, chữ ký',
     category: 'crypto',
-    keywords: 'băm checksum md5 sha',
+    keywords: 'băm checksum md5 sha sha256 sha384 sha512 crc32 hmac chữ ký signature secret key webhook base64',
   },
   {
     name: 'Game Controller',
