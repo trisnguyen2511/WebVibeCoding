@@ -82,6 +82,7 @@ export const tools: Tool[] = [
     description: 'Thử regex, giải thích từng phần, thư viện mẫu Việt Nam, xuất code 5 ngôn ngữ',
     category: 'dev',
     keywords: 'biểu thức chính quy regexp pattern mẫu số điện thoại email cccd mã số thuế biển số',
+    updated: '2026-12-30',
   },
   {
     name: 'Encode / Decode',
@@ -90,6 +91,7 @@ export const tools: Tool[] = [
     description: 'Base64, URL, Hex, HTML, Unicode, đọc JWT, tách tham số link, mã hoá AES bằng mật khẩu',
     category: 'dev',
     keywords: 'mã hoá giải mã token jwt base64url hex html entity unicode escape url query tham số aes decrypt',
+    updated: '2026-12-30',
   },
   {
     name: 'Pomodoro',

@@ -30,6 +30,26 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.79.0',
+    date: '2026-12-30',
+    title: 'Regex có thư viện mẫu, Encode nhận dạng khi dán, Múi giờ',
+    changes: [
+      n('Regex: thư viện 25 mẫu có sẵn như số di động, CCCD, mã số thuế, biển số, số tiền, ngày giờ'),
+      n('Regex: giải thích mẫu, tách regex thành từng phần và nói rõ mỗi phần nghĩa là gì'),
+      n('Regex: xuất code JavaScript, Python, Go, Java, PHP kèm lưu ý chỗ khác nhau'),
+      n('Regex: nhớ mẫu và văn bản thử lần trước; nút Copy link để gửi mẫu cho người khác'),
+      i('Regex: bảng kết quả có vị trí và từng nhóm; mỗi cờ có tên dễ hiểu; giao diện tiếng Việt'),
+      n('Encode: thêm Hex, HTML entity, Unicode escape và Base64URL, đọc đúng tiếng Việt và emoji'),
+      n('Encode: dán vào là nhận ra JWT, Base64, hex, URL-encode và giải mã bằng một chạm'),
+      n('Encode: tách URL thành từng tham số đã giải mã, sửa, thêm, xoá rồi copy lại link'),
+      n('Encode: AES có Copy link giải mã, người nhận mở ra chỉ cần nhập mật khẩu'),
+      i('Encode: JWT báo còn hạn hay hết hạn theo giờ máy, nhắc chữ ký chưa được kiểm tra'),
+      n('Ngày & Giờ: tab Múi giờ xem một thời điểm ở nhiều nước và tìm giờ họp hợp cho mọi bên'),
+      n('Trang chủ: tool mới hoặc vừa nâng cấp có nhãn Mới, Nâng cấp trong hai tuần'),
+      n('Ô tìm kiếm: gõ vay 500tr 10% 5 năm là ra tiền trả mỗi tháng'),
+    ],
+  },
+  {
     version: '1.78.0',
     date: '2026-12-30',
     title: 'Pomodoro có thống kê, Markdown có thanh công cụ',
