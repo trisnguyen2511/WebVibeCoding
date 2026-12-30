@@ -41,6 +41,18 @@ export default function SalaryPage() {
   // The prerendered page cannot know the visitor's date.
   useEffect(() => setFrom(rulesOn(localToday()).from), [])
 
+  // A question carried over from the search box: ?gross=30000000 or ?net=25000000, with &npt=2.
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search)
+    const net = query.get('net')
+    const amount = net ?? query.get('gross')
+    if (!amount || !/^\d{6,11}$/.test(amount)) return
+    setMode(net ? 'net' : 'gross')
+    setAmountText(formatMoney(Number(amount)).replace('đ', ''))
+    const npt = Number(query.get('npt'))
+    if (Number.isInteger(npt) && npt > 0 && npt <= 20) setDependents(npt)
+  }, [])
+
   const rules = RULES.find((r) => r.from === from) ?? RULES[0]
   const amount = read(amountText)
   const insured = read(insuredText)

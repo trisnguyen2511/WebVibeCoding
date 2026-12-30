@@ -1,19 +1,34 @@
 import { evaluate, isCalculation, parsePaste, pretty, prettyExpr } from './calculator'
 import { hexToHsl, hexToRgb, parseColor } from './color-utils'
-import { inZone, parseMoment, relative } from './date-time'
-import { MAX_YEAR, MIN_YEAR, isRealDate, lunarMonthLabel, toJd, toLunar, weekday, type SolarDate } from './lunar'
-import { WEEKDAYS, countdown, formatSolar, holidaysOn } from './lunar-events'
+import { addMonths, addWorkdays, inZone, parseMoment, relative } from './date-time'
+import { MAX_YEAR, MIN_YEAR, fromJd, isRealDate, lunarMonthLabel, toJd, toLunar, toSolar, weekday, yearName, yearZodiac, type SolarDate } from './lunar'
+import { WEEKDAYS, countdown, formatSolar, holidaysOn, nextOccurrences, nextTet, pad2, validDayMonth } from './lunar-events'
+import { DEFAULT_PASSWORD, MAX_LENGTH, MIN_LENGTH, makePassword, makePin, makeUuid, randomInt } from './password'
+import { fromGross, fromNet, rulesOn, salaryText } from './salary'
+import { formatMoney, parseMoney } from './split-bill'
+import { readConversion, showNumber } from './units'
 
 /** What the search box can answer by itself, without opening a tool. */
 export interface QuickAnswer {
-  kind: 'math' | 'date' | 'time' | 'color'
+  kind: 'math' | 'date' | 'time' | 'color' | 'unit' | 'code' | 'salary' | 'secret' | 'random'
   text: string
   note: string
   copy: string
   /** The tool to continue in, and the link that takes the question there. */
   slug: string
   href: string
+  /** A draw: pressing it draws again instead of copying. */
+  again?: boolean
 }
+
+/** Things to type, shown to people who have not found the answers yet. */
+export const QUICK_EXAMPLES: { label: string; examples: string[] }[] = [
+  { label: 'Tính tiền', examples: ['15% của 2tr5', '45k * 3', 'lương 30tr', 'net 25tr 1 npt'] },
+  { label: 'Ngày tháng', examples: ['tết', 'rằm tháng 7', '23/12 âm', '45 ngày nữa', '20 ngày làm việc nữa', 'sinh 1995'] },
+  { label: 'Đổi đơn vị', examples: ['5 inch sang cm', '70 kg sang lb', '2 chỉ vàng', '100°F', '1.5 GB sang MB'] },
+  { label: 'Giờ & mã', examples: ['giờ tokyo', 'now', '0xff', '255 sang hex', '#7c3aed'] },
+  { label: 'Bốc thăm & tạo nhanh', examples: ['tung xu', 'xúc xắc', 'random 1-100', 'chọn phở, bún, cơm', 'uuid', 'mật khẩu 20'] },
+]
 
 const UNIT = '(k|nghìn|ngàn|nghin|ngan|triệu|trieu|tr|tỷ|tỉ|ty|ti)(?![a-zà-ỹđ])'
 const SCALE: Record<string, string> = { k: '1000', n: '1000', t: '1000000' }
@@ -47,7 +62,260 @@ function readDate(text: string, now: Date): SolarDate | null {
   return s.y >= MIN_YEAR && s.y <= MAX_YEAR && isRealDate(s) ? s : null
 }
 
-export function quickAnswers(query: string, now = Date.now()): QuickAnswer[] {
+const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/\s+/g, ' ').trim()
+const jdOf = (d: Date) => toJd({ d: d.getDate(), m: d.getMonth() + 1, y: d.getFullYear() })
+const inRange = (jd: number) => { const y = fromJd(jd).y; return y >= MIN_YEAR && y <= MAX_YEAR }
+
+/** One day, said the way the date answers say it. `lead` goes first in the small line. */
+function dayAnswer(jd: number, today: number, lead = '', slug = 'lunar-calendar'): QuickAnswer {
+  const date = fromJd(jd)
+  const l = toLunar(date)
+  const full = `${WEEKDAYS[weekday(jd)]} ${formatSolar(date)}`
+  const days = jd - today
+  return {
+    kind: 'date',
+    text: full,
+    note: [lead, `${l.d} ${lunarMonthLabel(l.m, l.leap).toLowerCase()} âm`, days < 0 ? `${-days} ngày trước` : countdown(days).toLowerCase(), holidaysOn(date, l)[0]?.name].filter(Boolean).join(' · '),
+    copy: `${full} (${l.d}/${l.m}${l.leap ? ' nhuận' : ''} âm lịch)`,
+    slug,
+    href: `/tools/${slug}`,
+  }
+}
+
+// ── Days asked in words ──────────────────────────────────────────
+
+/** Words that only pad a question about Tết: "còn bao nhiêu ngày nữa đến tết". */
+const PADDING = new Set(['bao', 'gio', 'khi', 'nao', 'con', 'may', 'nhieu', 'ngay', 'nua', 'den', 'toi', 'la', 'thi', 'vao', 'nam', 'nguyen', 'dan', 'am', 'lich', 'ta'])
+const MONTH_WORDS: Record<string, number> = { gieng: 1, chap: 12, mot: 11 }
+
+function readDay(p: string, today: number): QuickAnswer | null {
+  if (/^(hom nay|today)( (la )?(ngay|thu) (may|bao nhieu|gi))?( am lich| am)?$|^(am lich|ngay am|lich am) hom nay$/.test(p)) return dayAnswer(today, today)
+  if (/^(ngay mai|tomorrow|mai (la )?(ngay|thu) may)( (la )?(ngay|thu) may)?( am lich| am)?$/.test(p)) return dayAnswer(today + 1, today)
+  if (/^(hom qua|yesterday)( (la )?(ngay|thu) may)?( am lich| am)?$/.test(p)) return dayAnswer(today - 1, today)
+
+  const words = p.split(' ').filter((w) => !PADDING.has(w))
+  if (words[0] === 'tet' && (words.length === 1 || (words.length === 2 && /^\d{4}$/.test(words[1])))) {
+    const year = words[1] ? Number(words[1]) : null
+    const solar = year !== null && year >= MIN_YEAR && year <= MAX_YEAR ? toSolar({ d: 1, m: 1, y: year, leap: false }) : null
+    const tet = year === null ? nextTet(today) : solar && { jd: toJd(solar), year }
+    return tet ? dayAnswer(tet.jd, today, `Tết ${yearName(tet.year)} ${yearZodiac(tet.year)}`) : null
+  }
+  if (words.join(' ') === 'giao thua') {
+    const tet = nextTet(today + 1)
+    return tet && dayAnswer(tet.jd - 1, today, `Đón năm ${yearName(tet.year)}`)
+  }
+
+  // A lunar day: "rằm", "mùng 1", "rằm tháng 7", "23/12 âm", "10/3/2027 âm".
+  const said = /^(ram|(?:mung|mong|ngay) (\d{1,2}))(?: thang (gieng|chap|mot|\d{1,2}))?( am lich| am| al)?$/.exec(p)
+  const slashed = /^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))? ?(?:am lich|am|al)$/.exec(p)
+  if (slashed || (said && (said[4] || !said[1].startsWith('ngay')))) {
+    const d = slashed ? Number(slashed[1]) : said![1] === 'ram' ? 15 : Number(said![2])
+    const monthText = slashed ? slashed[2] : said![3]
+    const m = monthText === undefined ? null : MONTH_WORDS[monthText] ?? Number(monthText)
+    const y = slashed?.[3] ? Number(slashed[3]) : null
+    if (m === null) {
+      // The next time the moon reaches that day.
+      for (let jd = today; jd < today + 62; jd++) if (toLunar(fromJd(jd)).d === d) return dayAnswer(jd, today)
+      return null
+    }
+    if (!validDayMonth(d, m, true)) return null
+    if (y !== null) {
+      const solar = y >= MIN_YEAR && y <= MAX_YEAR ? toSolar({ d, m, y, leap: false }) : null
+      return solar && dayAnswer(toJd(solar), today)
+    }
+    const next = nextOccurrences({ id: '', name: '', d, m, lunar: true }, today, 1)[0]
+    return next === undefined ? null : dayAnswer(next, today)
+  }
+
+  // Counting from today: "45 ngày nữa", "sau 2 tuần", "20 ngày làm việc nữa", "10 ngày trước".
+  const count = /^(sau |\+ ?)?(\d{1,4}) (ngay|tuan|thang)( lam viec)?( nua| sau| toi| truoc)?$/.exec(p)
+  if (count && (count[1] || count[5]) && !(count[1] && count[5] === ' truoc')) {
+    const n = Number(count[2]) * (count[5] === ' truoc' ? -1 : 1)
+    const working = Boolean(count[4])
+    if (working && count[3] !== 'ngay') return null
+    const jd = working ? addWorkdays(today, n, 'sat-sun') : count[3] === 'thang' ? addMonths(today, n) : today + n * (count[3] === 'tuan' ? 7 : 1)
+    if (!inRange(jd)) return null
+    const unit = working ? 'ngày làm việc' : count[3] === 'tuan' ? 'tuần' : count[3] === 'thang' ? 'tháng' : 'ngày'
+    // Plain days are already counted in the line itself.
+    const lead = working || count[3] !== 'ngay' ? `${Math.abs(n)} ${unit} ${n < 0 ? 'trước' : 'nữa'}${working ? ', trừ T7, CN và lễ' : ''}` : ''
+    return dayAnswer(jd, today, lead, 'date-time')
+  }
+
+  // A year: which animal, how old.
+  const born = /^(?:sinh nam|sinh|nam|tuoi) (\d{4})$|^(\d{4}) (?:tuoi gi|tuoi con gi|con gi|la nam gi|la nam con gi|nam gi|nam con gi|bao nhieu tuoi|may tuoi|tuoi)$/.exec(p)
+  if (born) {
+    const y = Number(born[1] ?? born[2])
+    const tet = y >= MIN_YEAR && y <= MAX_YEAR ? toSolar({ d: 1, m: 1, y, leap: false }) : null
+    if (!tet) return null
+    const age = fromJd(today).y - y
+    const name = `${yearName(y)} ${yearZodiac(y)}`
+    return {
+      kind: 'date',
+      text: name,
+      note: [age > 0 && `Năm nay ${age} tuổi, tuổi mụ ${age + 1}`, `Tết năm đó: ${formatSolar(tet)}, sinh trước ngày này là tuổi ${yearName(y - 1)}`].filter(Boolean).join(' · '),
+      copy: `${y}: năm ${yearName(y)}`,
+      slug: 'lunar-calendar',
+      href: '/tools/lunar-calendar',
+    }
+  }
+  return null
+}
+
+// ── Clocks elsewhere ─────────────────────────────────────────────
+
+const PLACES: [zone: string, name: string, keys: string][] = [
+  ['Asia/Ho_Chi_Minh', 'Việt Nam', 'viet nam|vn|ha noi|sai gon|hcm'], ['UTC', 'UTC', 'utc|gmt'], ['Asia/Singapore', 'Singapore', 'singapore|sing'],
+  ['Asia/Tokyo', 'Tokyo', 'tokyo|nhat|nhat ban|japan'], ['Asia/Seoul', 'Seoul', 'seoul|han|han quoc|korea'], ['Asia/Shanghai', 'Bắc Kinh', 'bac kinh|trung quoc|beijing|china|thuong hai'],
+  ['Asia/Bangkok', 'Bangkok', 'bangkok|thai|thai lan'], ['Asia/Kolkata', 'Ấn Độ', 'an do|india|delhi|mumbai'], ['Asia/Dubai', 'Dubai', 'dubai'],
+  ['Australia/Sydney', 'Sydney', 'sydney|uc|australia'], ['Europe/London', 'London', 'london|anh|uk'], ['Europe/Paris', 'Paris', 'paris|phap'],
+  ['Europe/Berlin', 'Berlin', 'berlin|duc'], ['Europe/Moscow', 'Moscow', 'moscow|nga|moskva'], ['America/New_York', 'New York', 'new york|ny|nyc'],
+  ['America/Los_Angeles', 'San Francisco', 'san francisco|sf|california|cali|los angeles'],
+]
+
+/** Minutes a zone is ahead of UTC at that moment. */
+function offsetOf(ms: number, zone: string): number {
+  const m = /^(\d+)\/(\d+)\/(\d+) (\d+):(\d+):(\d+)$/.exec(inZone(ms, zone))
+  return m ? Math.round((Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +m[6]) - Math.floor(ms / 1000) * 1000) / 60_000) : 0
+}
+
+function readClock(p: string, now: number): QuickAnswer | null {
+  const here = Intl.DateTimeFormat().resolvedOptions().timeZone
+  if (/^(now|timestamp|unix|epoch|unix time|timestamp now)$/.test(p)) {
+    const seconds = String(Math.floor(now / 1000))
+    return { kind: 'time', text: seconds, note: `Unix timestamp lúc ${inZone(now, here)}`, copy: seconds, slug: 'date-time', href: '/tools/date-time' }
+  }
+  const m = /^(?:may gio|bay gio|gio|time)(?: o| tai| ben)? (.+?)(?: may gio| bay gio)?(?: roi)?$/.exec(p) ?? /^(?:o |tai |ben )?(.+?) (?:dang )?(?:may gio|bay gio|time|gio)(?: roi)?$/.exec(p)
+  const place = m && PLACES.find(([, , keys]) => keys.split('|').includes(m[1]))
+  if (!place) return null
+  const [zone, name] = place
+  const at = inZone(now, zone)
+  const ahead = offsetOf(now, zone) - offsetOf(now, here)
+  const hours = showNumber(Math.abs(ahead) / 60)
+  const utc = offsetOf(now, zone) / 60
+  return {
+    kind: 'time',
+    text: `${at.slice(11, 16)} ngày ${at.slice(0, 5)}`,
+    note: `${name}${zone === 'UTC' ? '' : ` (UTC${utc < 0 ? '−' : '+'}${showNumber(Math.abs(utc))})`} · ${ahead === 0 ? 'cùng giờ với máy này' : `${ahead > 0 ? 'đi trước' : 'đi sau'} máy này ${hours} giờ`}`,
+    copy: at,
+    slug: 'date-time',
+    href: '/tools/date-time',
+  }
+}
+
+// ── Numbers in other bases ───────────────────────────────────────
+
+const nibbles = (bits: string) => bits.padStart(Math.ceil(bits.length / 4) * 4, '0').replace(/(.{4})(?=.)/g, '$1 ')
+
+function readBase(p: string): QuickAnswer | null {
+  const answer = (text: string, note: string): QuickAnswer => ({ kind: 'code', text, note, copy: text.replace(/\s/g, ''), slug: 'calculator', href: '/tools/calculator' })
+  if (/^0x[0-9a-f]{1,32}$/.test(p) || /^0b[01]{1,64}$/.test(p)) {
+    const n = BigInt(p)
+    const hex = p[1] === 'x'
+    const other = hex ? (p.length <= 10 ? `nhị phân ${nibbles(n.toString(2))}` : '') : `hex 0x${n.toString(16).toUpperCase()}`
+    return answer(n.toString(), [hex ? 'Hex sang thập phân' : 'Nhị phân sang thập phân', other].filter(Boolean).join(' · '))
+  }
+  const m = /^(\d{1,30}) (?:sang|to|ra|=|->) (?:he )?(hex|16|thap luc phan|bin|binary|2|nhi phan|oct|8|bat phan)$/.exec(p) ?? /^(?:doi )?(\d{1,30}) (?:he )?(hex|bin|binary|nhi phan|thap luc phan)$/.exec(p)
+  if (!m) return null
+  const n = BigInt(m[1])
+  if (/^(hex|16|thap)/.test(m[2])) return answer(`0x${n.toString(16).toUpperCase()}`, `${m[1]} viết ở hệ 16`)
+  if (/^(oct|8|bat)/.test(m[2])) return answer(`0o${n.toString(8)}`, `${m[1]} viết ở hệ 8`)
+  return answer(`0b${nibbles(n.toString(2))}`, `${m[1]} viết ở hệ 2`)
+}
+
+// ── Pay ──────────────────────────────────────────────────────────
+
+function readSalary(p: string, today: SolarDate): QuickAnswer | null {
+  if (!/^(luong|gross|net|thuc nhan) /.test(p) && !/ (gross|net)$/.test(p)) return null
+  const kind = /\b(gross|net|thuc nhan)\b/.exec(p)?.[1] ?? 'gross'
+  const dependents = Number(/(\d) ?(?:npt|nguoi phu thuoc|phu thuoc)\b/.exec(p)?.[1] ?? 0)
+  const amountText = p.replace(/\d ?(?:npt|nguoi phu thuoc|phu thuoc)\b/, '').replace(/\b(luong|gross|net|thuc nhan|sang|ra|to|la|bao nhieu|thang|mot|moi|\/)\b/g, ' ').replace(/trieu/g, 'tr').replace(/\s+/g, '')
+  const amount = amountText ? parseMoney(salaryText(amountText)) : null
+  if (!amount || amount < 1_000_000) return null
+  const input = { rules: rulesOn(`${today.y}-${pad2(today.m)}-${pad2(today.d)}`), region: 0, dependents, insured: null, bonus: 0 }
+  const fromNetPay = kind !== 'gross'
+  const s = fromNetPay ? fromNet(amount, input) : fromGross(amount, input)
+  const shown = fromNetPay ? s.gross : s.net
+  return {
+    kind: 'salary',
+    text: `${fromNetPay ? 'Gross' : 'Net'} ${formatMoney(shown)}`,
+    note: [`${fromNetPay ? 'Net' : 'Gross'} ${formatMoney(amount)}`, `bảo hiểm ${formatMoney(s.insurance)}`, `thuế ${formatMoney(s.tax)}`, `vùng I${dependents ? `, ${dependents} người phụ thuộc` : ''}`].join(' · '),
+    copy: String(shown),
+    slug: 'salary',
+    href: `/tools/salary?${fromNetPay ? 'net' : 'gross'}=${amount}${dependents ? `&npt=${dependents}` : ''}`,
+  }
+}
+
+// ── Made on the spot ─────────────────────────────────────────────
+
+const clampLength = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
+
+function readSecret(p: string, now: number): QuickAnswer | null {
+  const answer = (text: string, note: string): QuickAnswer => ({ kind: 'secret', text, note: `${note} · tạo ngay trên máy này`, copy: text, slug: 'password', href: '/tools/password' })
+  const uuid = /^(?:tao |new )?(?:uuid|guid) ?(?:v ?)?([47])?$/.exec(p)
+  if (uuid) return answer(makeUuid(uuid[1] === '7' ? 7 : 4, now), `UUID v${uuid[1] ?? 4}`)
+  const password = /^(?:tao |gen |random )(?:mat khau|password|pass|mk)(?: (\d{1,2}))?(?: ky tu)?$/.exec(p) ?? /^(?:mat khau|password|pass|mk) (\d{1,2})(?: ky tu)?$/.exec(p)
+  if (password) {
+    const length = clampLength(Number(password[1] ?? DEFAULT_PASSWORD.length), MIN_LENGTH, MAX_LENGTH)
+    return answer(makePassword({ ...DEFAULT_PASSWORD, length }), `Mật khẩu ${length} ký tự`)
+  }
+  const pin = /^(?:tao )?(?:ma )?pin (\d{1,2})(?: so)?$/.exec(p) ?? /^tao (?:ma )?pin$/.exec(p)
+  if (pin) {
+    const length = clampLength(Number(pin[1] ?? 6), 4, 12)
+    return answer(makePin(length), `PIN ${length} số`)
+  }
+  return null
+}
+
+const DICE = ['⚀', '⚁', '⚂', '⚃', '⚄', '⚅']
+const HANDS = ['✌️ Kéo', '✊ Búa', '🖐️ Bao']
+
+function readDraw(text: string, p: string, pick: (n: number) => number): QuickAnswer | null {
+  const answer = (shown: string, note: string, copy = shown): QuickAnswer => ({ kind: 'random', text: shown, note, copy, slug: 'lucky-wheel', href: '/tools/lucky-wheel', again: true })
+  if (/^(tung xu|tung dong xu|tung dong tien|sap ngua|sap hay ngua|ngua hay sap|coin|coin flip|flip|flip a coin)$/.test(p)) return answer(pick(2) ? 'Ngửa' : 'Sấp', 'Tung đồng xu')
+  if (/^(oan tu ti|oan tu xi|keo bua bao|bua keo bao|rock paper scissors)$/.test(p)) return answer(HANDS[pick(3)], 'Oẳn tù tì')
+  if (/^(co hay khong|co khong|nen hay khong|nen khong|co nen khong|yes no|yes or no)$/.test(p)) return answer(pick(2) ? 'Có' : 'Không', 'Hỏi trời')
+
+  const dice = /^(?:tung |do |lac |gieo )?(?:(\d) )?(?:vien )?(?:xuc xac|xi ngau|xuc sac|dice)$/.exec(p) ?? /^roll(?: (\d))?$/.exec(p) ?? /^(\d)d6$/.exec(p)
+  if (dice) {
+    const rolls = Array.from({ length: clampLength(Number(dice[1] ?? 1), 1, 6) }, () => pick(6) + 1)
+    const total = rolls.reduce((a, b) => a + b, 0)
+    const faces = rolls.map((r) => DICE[r - 1]).join(' ')
+    return rolls.length === 1 ? answer(`${faces} ${total}`, 'Xúc xắc 6 mặt', String(total)) : answer(`${faces} = ${total}`, `${rolls.length} xúc xắc: ${rolls.join(' + ')}`, String(total))
+  }
+
+  const range = /^(?:random|rand|ngau nhien|so ngau nhien|boc so|chon so|quay so)(?: tu)? (\d{1,9})(?: den | toi | to | ?- ?| )(\d{1,9})$/.exec(p)
+  if (range) {
+    const [low, high] = [Number(range[1]), Number(range[2])].sort((a, b) => a - b)
+    if (low === high) return null
+    return answer(String(low + pick(high - low + 1)), `Số ngẫu nhiên từ ${low} đến ${high}`)
+  }
+
+  const choose = /^(?:chọn giúp|chon giup|chọn|chon|pick|bốc|boc)\s*:?\s+(.+)$/i.exec(text)
+  if (choose) {
+    const options = choose[1].split(/\s*[,;|]\s*|\s+(?:hay|hoặc|hoac|or)\s+/i).map((o) => o.trim()).filter(Boolean)
+    if (options.length < 2 || options.length > 20 || options.some((o) => o.length > 40)) return null
+    return answer(options[pick(options.length)], `Chọn 1 trong ${options.length}`)
+  }
+  return null
+}
+
+function readUnit(text: string): QuickAnswer | null {
+  const c = readConversion(text)
+  if (!c) return null
+  const result = showNumber(c.result)
+  return {
+    kind: 'unit',
+    text: `${pretty(result)} ${c.to}`,
+    // The rate is said the way round that gives a number above one: 1 giờ = 60 phút.
+    note: [`${pretty(showNumber(c.value))} ${c.from}`, c.rate !== null && c.value !== 1 && (c.rate >= 1 ? `1 ${c.from} = ${pretty(showNumber(c.rate))} ${c.to}` : `1 ${c.to} = ${pretty(showNumber(1 / c.rate))} ${c.from}`)].filter(Boolean).join(' · '),
+    copy: result,
+    slug: 'calculator',
+    href: '/tools/calculator',
+  }
+}
+
+/** `pick(n)` returns a whole number from 0 to n − 1; tests pass their own. */
+export function quickAnswers(query: string, now = Date.now(), pick: (n: number) => number = randomInt): QuickAnswer[] {
   const text = query.trim()
   if (text.length < 2 || text.length > 100) return []
 
@@ -59,23 +327,17 @@ export function quickAnswers(query: string, now = Date.now()): QuickAnswer[] {
     return [{ kind: 'color', text: hex.toUpperCase(), note: `rgb(${r}, ${g}, ${b}) · hsl(${Math.round(hsl.h)}, ${Math.round(hsl.s)}%, ${Math.round(hsl.l)}%)`, copy: hex.toUpperCase(), slug: 'color-palette', href: `/tools/color-palette?color=${encodeURIComponent(hex)}` }]
   }
 
-  const out: QuickAnswer[] = []
   const today = new Date(now)
+  const todayJd = jdOf(today)
+  const p = plain(text)
+  // Asked in words: one answer, and no second guess at what the words might also mean.
+  const worded = readDay(p, todayJd) ?? readClock(p, now) ?? readBase(p) ?? readSalary(p, fromJd(todayJd)) ?? readSecret(p, now) ?? readDraw(text, p, pick) ?? readUnit(text)
+  if (worded) return [worded]
+
+  const out: QuickAnswer[] = []
   const date = readDate(text, today)
   if (date) {
-    const jd = toJd(date)
-    const l = toLunar(date)
-    const holiday = holidaysOn(date, l)[0]
-    const full = `${WEEKDAYS[weekday(jd)]} ${formatSolar(date)}`
-    const days = jd - toJd({ d: today.getDate(), m: today.getMonth() + 1, y: today.getFullYear() })
-    out.push({
-      kind: 'date',
-      text: full,
-      note: [`${l.d} ${lunarMonthLabel(l.m, l.leap).toLowerCase()} âm`, days < 0 ? `${-days} ngày trước` : countdown(days).toLowerCase(), holiday?.name].filter(Boolean).join(' · '),
-      copy: `${full} (${l.d}/${l.m}${l.leap ? ' nhuận' : ''} âm lịch)`,
-      slug: 'lunar-calendar',
-      href: '/tools/lunar-calendar',
-    })
+    out.push(dayAnswer(toJd(date), todayJd))
   } else if (/^[1-9](\d{9}|\d{12})$/.test(text)) {
     const moment = parseMoment(text)
     if (moment) {

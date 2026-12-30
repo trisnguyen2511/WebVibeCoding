@@ -5,9 +5,9 @@ import { Search } from 'lucide-react'
 import { ToolCategory } from '@/lib/tools-registry'
 import { getSlugVisitOrder } from '@/lib/tool-history'
 import { getPinned } from '@/lib/pinned-tools'
-import { quickAnswers, type QuickAnswer } from '@/lib/quick-answer'
+import type { QuickAnswer } from '@/lib/quick-answer'
 import { NESTED_ITEMS, TOOL_ITEMS, rankBy, searchItems, toolsFor, type SearchItem } from '@/lib/tool-search'
-import { AnswerBody, useAnswerCopy } from './quick-answers'
+import { AnswerBody, useQuickAnswers } from './quick-answers'
 
 const CAT_COLORS: Record<ToolCategory, string> = {
   utility:      'text-blue-400 [[data-theme=light]_&]:text-blue-700',
@@ -49,8 +49,7 @@ export function CommandPalette() {
   const returnFocusRef = useRef<HTMLElement | null>(null)
   const router = useRouter()
 
-  const answers = useMemo(() => quickAnswers(query), [query])
-  const { copiedText, copyAnswer } = useAnswerCopy()
+  const { answers, copiedText, act } = useQuickAnswers(query)
   const filtered = useMemo(() => {
     const pool = query.trim() ? [...TOOL_ITEMS, ...NESTED_ITEMS] : TOOL_ITEMS
     const found = searchItems(rankBy(pool, order), query)
@@ -122,7 +121,7 @@ export function CommandPalette() {
     if (e.key === 'ArrowUp') { e.preventDefault(); setSelectedIdx((i) => (i <= 0 ? Math.max(0, last) : i - 1)) }
     if (e.key === 'Enter' && selectedIdx < count) {
       e.preventDefault()
-      if (selectedIdx < answers.length) copyAnswer(answers[selectedIdx])
+      if (selectedIdx < answers.length) act(answers[selectedIdx])
       else navigate(filtered[selectedIdx - answers.length])
     }
     // Everything is reachable from the input, so Tab has nowhere useful to go — keep it out of the page behind.
@@ -181,7 +180,7 @@ export function CommandPalette() {
               role="option"
               aria-selected={idx === selectedIdx}
               tabIndex={-1}
-              onClick={() => copyAnswer(a)}
+              onClick={() => act(a)}
               onMouseMove={() => { if (idx !== selectedIdx) setSelectedIdx(idx) }}
               className={`flex w-full items-center gap-3 px-4 py-3 text-left ${idx === selectedIdx ? 'bg-accent/15' : ''}`}
             >
@@ -219,7 +218,7 @@ export function CommandPalette() {
 
         {/* Footer hints — keyboard only, so not on phones */}
         <div className="hidden shrink-0 gap-5 border-t border-border px-4 py-2 sm:flex">
-          {[['↑↓', 'navigate'], ['↵', selectedIdx < answers.length ? 'copy' : 'open'], ['esc', 'close']].map(([key, label]) => (
+          {[['↑↓', 'navigate'], ['↵', selectedIdx < answers.length ? (answers[selectedIdx].again ? 'again' : 'copy') : 'open'], ['esc', 'close']].map(([key, label]) => (
             <span key={key} className="flex items-center gap-1.5 text-xs text-fg/60">
               <kbd className="rounded border border-border bg-background px-1 py-0.5 font-mono text-xs">{key}</kbd>
               {label}

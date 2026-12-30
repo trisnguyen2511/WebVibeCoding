@@ -12,7 +12,9 @@ it('works out sums, with the way Vietnamese amounts are written', () => {
 })
 
 it('leaves searches for tools alone', () => {
-  for (const q of ['', '5', 'color', 'xi dach', 'aes', '2048', '3d', 'markdown', 'k', 'tr', '#', '#xyz', 'c++', 'json-tools', '0912-345-678', '0912345678', '1/0', 'qr code 2', '12 tran', 'dad', '99/99/2026']) expect([q, ask(q)]).toEqual([q, []])
+  for (const q of ['', '5', 'color', 'xi dach', 'aes', '2048', '3d', 'markdown', 'k', 'tr', '#', '#xyz', 'c++', 'json-tools', '0912-345-678', '0912345678', '1/0', 'qr code 2', '12 tran', 'dad', '99/99/2026',
+    // Names of tools and plain words: Enter must still open the tool.
+    'lich am', 'mat khau', 'password', 'pin', 'luong', 'tinh luong', 'random', 'chọn màu', 'tet duong lich', 'ngay', '45 ngay', '5 in', '2 chi', 'hex', 'gio', 'tokyo', '1995', 'nam']) expect([q, ask(q)]).toEqual([q, []])
 })
 
 it('answers dates, timestamps and colours', () => {
@@ -25,4 +27,132 @@ it('answers dates, timestamps and colours', () => {
   expect(quickAnswers(String(Math.floor(NOW / 1000)), NOW)[0]).toMatchObject({ kind: 'time', text: '28/12/2026 19:00:00' })
   expect(quickAnswers('#7c3aed', NOW)[0]).toMatchObject({ copy: '#7C3AED', note: expect.stringContaining('rgb(124, 58, 237)'), href: '/tools/color-palette?color=%237c3aed' })
   expect(ask('hsl(0, 100%, 50%)')).toEqual(['color #FF0000'])
+})
+
+// Wednesday 30/12/2026, 22 tháng 11 âm; Tết Đinh Mùi is 06/02/2027.
+const DAY = new Date(2026, 11, 30, 10, 30).getTime()
+const first = (q: string, pick: (n: number) => number = () => 0) => quickAnswers(q, DAY, pick)[0]
+const day = (q: string) => first(q)?.text
+
+it('finds days asked in words', () => {
+  expect(day('hôm nay')).toBe('Thứ Tư 30/12/2026')
+  expect(day('ngày mai')).toBe('Thứ Năm 31/12/2026')
+  expect(day('hom qua')).toBe('Thứ Ba 29/12/2026')
+  for (const q of ['tết', 'tet', 'còn bao nhiêu ngày nữa đến tết', 'bao giờ tết', 'Tết Nguyên Đán']) expect([q, day(q)]).toEqual([q, 'Thứ Bảy 06/02/2027'])
+  expect(first('tết').note).toContain('Tết Đinh Mùi')
+  expect(first('tết').note).toContain('còn 38 ngày')
+  expect(day('tết 2028')).toBe('Thứ Tư 26/01/2028')
+  expect(day('giao thừa')).toBe('Thứ Sáu 05/02/2027')
+  expect(day('tết 2099')).toBeUndefined()
+})
+
+it('turns lunar days into the calendar on the wall', () => {
+  expect(day('rằm')).toBe('Thứ Sáu 22/01/2027')
+  expect(day('mùng 1')).toBe('Thứ Sáu 08/01/2027')
+  expect(day('rằm tháng 7')).toBe('Thứ Hai 16/08/2027')
+  expect(first('rằm tháng 7').note).toContain('Vu Lan')
+  expect(day('rằm tháng giêng')).toBe('Thứ Bảy 20/02/2027')
+  expect(day('23/12 âm')).toBe('Thứ Bảy 30/01/2027')
+  expect(day('10/3/2027 âm lịch')).toBe('Thứ Sáu 16/04/2027')
+  expect(day('ngày 5 tháng 5 âm')).toBe('Thứ Tư 09/06/2027')
+  // No such lunar day, and a plain "ngày 5 tháng 5" is the solar one, which the date reader owns.
+  expect(day('31/12 âm')).toBeUndefined()
+  expect(day('ngày 5 tháng 5')).toBeUndefined()
+})
+
+it('counts days from today, working days too', () => {
+  expect(day('45 ngày nữa')).toBe('Thứ Bảy 13/02/2027')
+  expect(day('sau 2 tuần')).toBe('Thứ Tư 13/01/2027')
+  expect(day('+3 tháng')).toBe('Thứ Ba 30/03/2027')
+  expect(day('10 ngày trước')).toBe('Chủ Nhật 20/12/2026')
+  // 1/1 is a holiday and weekends do not count.
+  expect(day('1 ngày làm việc nữa')).toBe('Thứ Năm 31/12/2026')
+  expect(day('2 ngày làm việc nữa')).toBe('Thứ Hai 04/01/2027')
+  expect(first('20 ngày làm việc nữa')).toMatchObject({ text: 'Thứ Năm 28/01/2027', slug: 'date-time' })
+  expect(day('9999 ngày nữa')).toBeUndefined()
+  expect(day('sau 3 ngày trước')).toBeUndefined()
+})
+
+it('names the year someone was born in', () => {
+  expect(first('sinh 1995')).toMatchObject({ kind: 'date', text: 'Ất Hợi 🐷', note: expect.stringContaining('Năm nay 31 tuổi, tuổi mụ 32') })
+  expect(first('sinh 1995').note).toContain('31/01/1995')
+  expect(first('2027 con gì').text).toBe('Đinh Mùi 🐐')
+  expect(first('2027 con gì').note).not.toContain('tuổi mụ')
+  expect(first('sinh 1800')).toBeUndefined()
+})
+
+it('reads clocks elsewhere and the current timestamp', () => {
+  const noonUtc = Date.UTC(2026, 11, 30, 12, 0, 0)
+  expect(quickAnswers('giờ tokyo', noonUtc)[0]).toMatchObject({ kind: 'time', text: '21:00 ngày 30/12', copy: '30/12/2026 21:00:00', note: expect.stringContaining('Tokyo (UTC+9)') })
+  expect(quickAnswers('mấy giờ ở new york', noonUtc)[0].text).toBe('07:00 ngày 30/12')
+  expect(quickAnswers('ấn độ mấy giờ rồi', noonUtc)[0].note).toContain('UTC+5.5')
+  expect(quickAnswers('giờ utc', noonUtc)[0].text).toBe('12:00 ngày 30/12')
+  expect(quickAnswers('giờ sao hoả', noonUtc)).toEqual([])
+  expect(quickAnswers('now', noonUtc)[0]).toMatchObject({ kind: 'time', copy: String(noonUtc / 1000) })
+})
+
+it('reads numbers in other bases, however long', () => {
+  expect(first('0xff')).toMatchObject({ kind: 'code', copy: '255', note: expect.stringContaining('1111 1111') })
+  expect(first('0XFF').copy).toBe('255')
+  expect(first('0b1010')).toMatchObject({ copy: '10', note: expect.stringContaining('0xA') })
+  expect(first('255 sang hex').copy).toBe('0xFF')
+  expect(first('255 to bin')).toMatchObject({ text: '0b1111 1111', copy: '0b11111111' })
+  expect(first('8 sang oct').copy).toBe('0o10')
+  expect(first('0xdeadbeefcafebabe1234').copy).toBe('1051570404360395033547316')
+  expect(first('0xzz')).toBeUndefined()
+})
+
+it('works out pay both ways with the rules in force', () => {
+  expect(first('lương 30tr')).toMatchObject({ kind: 'salary', text: 'Net 26.215.000đ', copy: '26215000', href: '/tools/salary?gross=30000000' })
+  for (const q of ['gross 30tr', 'lương 30', '30tr gross', 'lương 30 triệu', 'luong gross 30tr sang net']) expect([q, first(q)?.copy]).toEqual([q, '26215000'])
+  expect(first('net 25tr')).toMatchObject({ text: 'Gross 28.491.620đ', href: '/tools/salary?net=25000000' })
+  expect(first('lương net 25tr 2 npt')).toMatchObject({ copy: '27932961', href: '/tools/salary?net=25000000&npt=2', note: expect.stringContaining('2 người phụ thuộc') })
+})
+
+it('makes secrets on the spot, only when clearly asked', () => {
+  expect(first('uuid').copy).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/)
+  expect(first('uuid v7').copy).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7/)
+  expect(first('mật khẩu 20').copy).toHaveLength(20)
+  expect(first('tạo mật khẩu').copy).toHaveLength(16)
+  expect(first('mật khẩu 99').copy).toHaveLength(64)
+  expect(first('pin 4').copy).toMatch(/^\d{4}$/)
+  expect(first('tạo pin').copy).toMatch(/^\d{6}$/)
+  expect(first('uuid')).toMatchObject({ kind: 'secret', slug: 'password' })
+  expect(first('uuid').again).toBeUndefined()
+})
+
+it('draws: coin, dice, a number, one of a list', () => {
+  const zero = () => 0
+  const top = (n: number) => n - 1
+  expect(first('tung xu', zero)).toMatchObject({ kind: 'random', text: 'Sấp', again: true })
+  expect(first('tung xu', top).text).toBe('Ngửa')
+  expect(first('xúc xắc', top)).toMatchObject({ text: '⚅ 6', copy: '6' })
+  expect(first('3 xúc xắc', top)).toMatchObject({ text: '⚅ ⚅ ⚅ = 18', copy: '18' })
+  expect(first('2d6', zero).copy).toBe('2')
+  expect(first('random 1-100', zero).copy).toBe('1')
+  expect(first('random 1-100', top).copy).toBe('100')
+  expect(first('ngẫu nhiên từ 10 đến 5', top).copy).toBe('10')
+  expect(first('random 7 7')).toBeUndefined()
+  expect(first('oẳn tù tì', zero).text).toBe('✌️ Kéo')
+  expect(first('có hay không', top).text).toBe('Có')
+  expect(first('chọn phở, bún chả, cơm tấm', top)).toMatchObject({ text: 'cơm tấm', note: 'Chọn 1 trong 3' })
+  expect(first('chọn trà sữa hay cà phê', zero).text).toBe('trà sữa')
+  expect(first('chọn phở')).toBeUndefined()
+  // Every draw stays within its range.
+  for (let k = 0; k < 200; k++) expect(Number(quickAnswers('random 3-5', DAY)[0].copy)).toBeGreaterThanOrEqual(3)
+  for (let k = 0; k < 200; k++) expect(Number(quickAnswers('random 3-5', DAY)[0].copy)).toBeLessThanOrEqual(5)
+})
+
+it('converts units and says the rate the readable way round', () => {
+  expect(first('5 inch sang cm')).toMatchObject({ kind: 'unit', text: '12.7 cm', copy: '12.7', note: '5 inch · 1 inch = 2.54 cm' })
+  expect(first('90 phút sang giờ').note).toBe('90 phút · 1 giờ = 60 phút')
+  expect(first('1.5 GB sang MB').text).toBe('1\u202f536 MB')
+  expect(first('100°F')).toMatchObject({ text: '37.7778 °C', note: '100 °F' })
+})
+
+it('gives one answer per kind, so rows keep their place', () => {
+  for (const q of ['10/2', '28/12', 'tết', '5 inch', 'tung xu', '0xff', 'lương 30tr']) {
+    const kinds = quickAnswers(q, DAY).map((a) => a.kind)
+    expect(new Set(kinds).size).toBe(kinds.length)
+  }
 })

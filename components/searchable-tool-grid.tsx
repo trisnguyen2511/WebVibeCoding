@@ -1,14 +1,13 @@
 'use client'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { Pin } from 'lucide-react'
 import { ToolCategory } from '@/lib/tools-registry'
 import { getSlugVisitOrder } from '@/lib/tool-history'
 import { getPinned, togglePinned } from '@/lib/pinned-tools'
-import { quickAnswers } from '@/lib/quick-answer'
 import { NESTED_ITEMS, TOOL_ITEMS, rankBy, searchItems, toolsFor, type SearchItem } from '@/lib/tool-search'
-import { AnswerBody, useAnswerCopy } from './quick-answers'
+import { AnswerBody, QuickExamples, useQuickAnswers } from './quick-answers'
 
 const CATEGORIES: { label: string; value: ToolCategory | 'all'; icon: string }[] = [
   { label: 'All', value: 'all', icon: '◈' },
@@ -51,8 +50,9 @@ export function SearchableToolGrid() {
   }, [])
 
   const searching = query.trim() !== ''
-  const answers = useMemo(() => quickAnswers(query), [query])
-  const { copiedText, copyAnswer } = useAnswerCopy()
+  const { answers, copiedText, act } = useQuickAnswers(query)
+  const [examples, setExamples] = useState(false)
+  const inputRef = useRef<HTMLInputElement>(null)
   const filtered = useMemo(() => {
     const pool = (searching ? [...TOOL_ITEMS, ...NESTED_ITEMS] : TOOL_ITEMS)
       .filter((t) => category === 'all' || t.category === category)
@@ -72,12 +72,13 @@ export function SearchableToolGrid() {
           </svg>
         </span>
         <input
+          ref={inputRef}
           type="text"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.nativeEvent.isComposing && searching) {
-              if (answers[0]) copyAnswer(answers[0])
+              if (answers[0]) act(answers[0])
               else if (filtered[0]) router.push(filtered[0].href)
             }
             if (e.key === 'Escape') setQuery('')
@@ -87,6 +88,23 @@ export function SearchableToolGrid() {
           enterKeyHint="go"
           className="w-full rounded-xl border border-border bg-surface py-3 pl-10 pr-12 text-sm text-fg outline-none transition-all placeholder:text-fg/50 focus:border-accent focus:ring-1 focus:ring-accent/15"
         />
+        {!query && (
+          <button
+            type="button"
+            aria-label="Xem ô tìm kiếm trả lời được gì"
+            title="Gõ là có câu trả lời"
+            onClick={() => setExamples(true)}
+            className={`absolute right-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg font-mono text-sm text-accent-soft transition-colors hover:bg-accent/10 ${FOCUS}`}
+          >
+            ?
+          </button>
+        )}
+        {examples && (
+          <QuickExamples
+            onClose={() => setExamples(false)}
+            onPick={(example) => { setExamples(false); setQuery(example); requestAnimationFrame(() => inputRef.current?.focus({ preventScroll: true })) }}
+          />
+        )}
         {query && (
           <button
             type="button"
@@ -102,7 +120,7 @@ export function SearchableToolGrid() {
       {answers.length > 0 && (
         <div className="space-y-2">
           {answers.map((a) => (
-            <button key={a.kind} type="button" onClick={() => copyAnswer(a)} className={`flex w-full items-center gap-3 rounded-xl border border-accent/40 bg-accent/10 px-3.5 py-3 text-left transition-colors hover:border-accent ${FOCUS}`}>
+            <button key={a.kind} type="button" onClick={() => act(a)} className={`flex w-full items-center gap-3 rounded-xl border border-accent/40 bg-accent/10 px-3.5 py-3 text-left transition-colors hover:border-accent ${FOCUS}`}>
               <AnswerBody answer={a} copied={copiedText === a.copy} />
             </button>
           ))}
