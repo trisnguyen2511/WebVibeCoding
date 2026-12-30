@@ -14,6 +14,13 @@ export interface PlayerSession {
   name: string
 }
 
+/** A saved session is only worth resuming when it names a room — anything else in storage is ignored. */
+function hasRoom(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null) return false
+  const s = value as { roomId?: unknown; code?: unknown }
+  return typeof s.roomId === 'string' && s.roomId !== '' && typeof s.code === 'string' && s.code !== ''
+}
+
 function getOrCreateId(key: string): string {
   let id = localStorage.getItem(key)
   if (!id) {
@@ -42,7 +49,8 @@ export function saveGmOnlineSession(session: GmOnlineSession): void {
 export function loadGmOnlineSession(): GmOnlineSession | null {
   try {
     const raw = localStorage.getItem(GM_SESSION_KEY)
-    return raw ? (JSON.parse(raw) as GmOnlineSession) : null
+    const parsed: unknown = raw ? JSON.parse(raw) : null
+    return hasRoom(parsed) ? (parsed as GmOnlineSession) : null
   } catch {
     return null
   }
@@ -67,7 +75,8 @@ export function savePlayerSession(session: PlayerSession): void {
 export function loadPlayerSession(): PlayerSession | null {
   try {
     const raw = localStorage.getItem(PLAYER_SESSION_KEY)
-    return raw ? (JSON.parse(raw) as PlayerSession) : null
+    const parsed: unknown = raw ? JSON.parse(raw) : null
+    return hasRoom(parsed) && typeof (parsed as { name?: unknown }).name === 'string' ? (parsed as PlayerSession) : null
   } catch {
     return null
   }
