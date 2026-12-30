@@ -1,5 +1,5 @@
 import { parseJson } from '@/lib/json-format'
-import { toCsv, toQueryString, toTypeScript, toYaml, typeName } from '@/lib/json-convert'
+import { toCsv, toJsonString, toQueryString, toTypeScript, toYaml, typeName } from '@/lib/json-convert'
 
 const ts = (json: string) => toTypeScript(parseJson(json))
 const yaml = (json: string) => toYaml(parseJson(json))
@@ -258,6 +258,16 @@ describe('toCsv', () => {
     expect(csv('[]')).toBe('! Mảng rỗng, không có dòng nào để xuất.')
     expect(csv('[{"a":1},2]')).toBe('! Mảng này trộn object với giá trị khác nên không xếp thành bảng được.')
     expect(csv('[{},{}]')).toBe('! Các object trong mảng đều rỗng, không có cột nào.')
+  })
+})
+
+describe('toJsonString', () => {
+  it('escapes the document into one JSON string that reads back as the same document', () => {
+    const json = '{ "id": 1234567890123456789, "name": "Lê \\"Tí\\" 🎉", "path": "C:\\\\tmp", "list": [1.0, null] }'
+    const text = toJsonString(parseJson(json))
+    expect(text).toBe('"{\\"id\\":1234567890123456789,\\"name\\":\\"Lê \\\\\\"Tí\\\\\\" 🎉\\",\\"path\\":\\"C:\\\\\\\\tmp\\",\\"list\\":[1.0,null]}"')
+    expect(JSON.parse(text)).toBe('{"id":1234567890123456789,"name":"Lê \\"Tí\\" 🎉","path":"C:\\\\tmp","list":[1.0,null]}')
+    expect(toJsonString(parseJson('"x"'))).toBe('"\\"x\\""')
   })
 })
 

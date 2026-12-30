@@ -4,14 +4,11 @@ import { FOCUS, PRIMARY, Panel, QUIET } from '@/components/tool-ui'
 import { errorSpot, formatBytes, type JsonStats, type ParseResult } from '@/lib/json-format'
 import { fixLabel, type Fix, type Repair } from '@/lib/json-repair'
 import { BigTextarea, type BigTextareaHandle } from './big-textarea'
+import { BAD_TEXT, OK_TEXT, WARN_TEXT } from './output'
 
 const MAX_FILE = 10 * 1024 * 1024
 
-export const SAMPLE = '{"requestId":"DTMM_20240501_000123","code":"00","message":"Thành công","data":{"orderId":1234567890123456789,"amount":150000,"currency":"VND","createdAt":1714557600,"paid":true,"customer":{"name":"Nguyễn Văn A","phone":"0901234567"},"items":[{"sku":"AT-01","name":"Áo thun","qty":2,"price":50000},{"sku":"QJ-02","name":"Quần jean","qty":1,"price":50000,"note":null}],"extraData":"{\\"channel\\":\\"QR\\",\\"terminal\\":{\\"id\\":\\"T001\\"}}"}}'
-
-export const OK_TEXT = 'text-green-400 [[data-theme=light]_&]:text-green-700'
-export const BAD_TEXT = 'text-red-400 [[data-theme=light]_&]:text-red-700'
-export const WARN_TEXT = 'text-amber-400 [[data-theme=light]_&]:text-amber-700'
+const SAMPLE = '{"requestId":"DTMM_20240501_000123","code":"00","message":"Thành công","data":{"orderId":1234567890123456789,"amount":150000,"currency":"VND","createdAt":1714557600,"paid":true,"customer":{"name":"Nguyễn Văn A","phone":"0901234567"},"items":[{"sku":"AT-01","name":"Áo thun","qty":2,"price":50000},{"sku":"QJ-02","name":"Quần jean","qty":1,"price":50000,"note":null}],"extraData":"{\\"channel\\":\\"QR\\",\\"terminal\\":{\\"id\\":\\"T001\\"}}"}}'
 
 interface SourceProps {
   text: string

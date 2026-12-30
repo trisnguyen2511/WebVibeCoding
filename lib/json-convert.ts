@@ -1,4 +1,4 @@
-// JSON → TypeScript interfaces, YAML, CSV and URL query strings. Everything works on the token tree,
+// JSON → TypeScript interfaces, YAML, CSV, URL query strings and escaped strings. Everything works on the token tree,
 // so numbers reach the output as they were written.
 import { isContainer, printJson, tokenText, type JsonNode, type JsonObject } from './json-format'
 
@@ -204,6 +204,11 @@ export function toCsv(root: JsonNode, flatten = true): Converted {
   }
   return { ok: true, text: lines.join('\n') + '\n', note: `${root.items.length.toLocaleString('vi-VN')} dòng × ${columns} cột` }
 }
+
+// ── JSON inside a string ─────────────────────────────────────────
+
+/** The document on one line, escaped as a JSON string: what goes into a field such as `"extraData": "{\"a\":1}"`. */
+export const toJsonString = (root: JsonNode): string => JSON.stringify(printJson(root, 0))
 
 // ── URL query string ─────────────────────────────────────────────
 

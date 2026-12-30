@@ -4,12 +4,11 @@ import { DiffView } from '@/components/diff-view'
 import { Chip, FIELD, FOCUS, QUIET, Switch } from '@/components/tool-ui'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { diffText, toLines, toPatch } from '@/lib/diff'
-import { toCsv, toQueryString, toTypeScript, toYaml, type Converted } from '@/lib/json-convert'
+import { toCsv, toJsonString, toQueryString, toTypeScript, toYaml, type Converted } from '@/lib/json-convert'
 import { errorSpot, isContainer, jsonStats, tryParseJson, tryPrintJson, type Indent, type JsonNode } from '@/lib/json-format'
 import { findTables, parsePath, PathError, resultNode, runQuery, suggestSteps } from '@/lib/json-query'
 import { BigTextarea } from './big-textarea'
-import { Notice, Output } from './output'
-import { BAD_TEXT, OK_TEXT, WARN_TEXT } from './source-panel'
+import { BAD_TEXT, Notice, OK_TEXT, Output, WARN_TEXT } from './output'
 
 export interface JsonOptions {
   indent: Indent
@@ -24,7 +23,7 @@ export interface JsonOptions {
 export const DEFAULT_OPTIONS: JsonOptions = { indent: 2, sortKeys: false, wrap: false, flatten: true, ignoreOrder: true }
 
 const INDENTS: readonly (readonly [Indent, string])[] = [[2, '2'], [4, '4'], ['tab', 'Tab'], [0, '1 dòng']]
-const Code = ({ children }: { children: ReactNode }) => <code className="rounded bg-background px-1 py-0.5 font-mono text-fg/85">{children}</code>
+const Code = ({ children }: { children: ReactNode }) => <code className="whitespace-nowrap rounded bg-background px-1 py-0.5 font-mono text-fg/85">{children}</code>
 const stem = (name: string) => name.replace(/\.[^.]+$/, '') || 'data'
 
 const TOO_DEEP = 'JSON này lồng quá sâu nên bản thụt lề sẽ quá lớn. Chọn “1 dòng” ở tab Format để xem.'
@@ -81,7 +80,7 @@ function pickPath(doc: JsonNode, path: string): Picked {
 /** The path without its last step. */
 const stepBack = (path: string) => path.trim().replace(/(\.[^.[\]]*|\[[^\]]*\]?|^[^.[\]]+)$/, '')
 
-function PathError_({ path, error }: { path: string; error: Extract<Picked, { ok: false }> }) {
+function PathNotice({ path, error }: { path: string; error: Extract<Picked, { ok: false }> }) {
   return (
     <Notice tone="warn">
       {error.at !== undefined && path && (
@@ -131,7 +130,7 @@ export function QueryTab({ doc, options, name, query, onQuery }: TabProps & { qu
         </p>
       </div>
 
-      {!picked.ok ? <PathError_ path={query} error={picked} />
+      {!picked.ok ? <PathNotice path={query} error={picked} />
         : text === null ? <Notice tone="warn">{TOO_DEEP}</Notice>
         : <Output text={text} note={picked.note} file={`${stem(name)}.part.json`} json wrap={options.wrap || options.indent === 0} />}
     </div>
@@ -140,7 +139,7 @@ export function QueryTab({ doc, options, name, query, onQuery }: TabProps & { qu
 
 // ── Convert ──────────────────────────────────────────────────────
 
-export const CONVERT_KINDS = [['ts', 'TypeScript'], ['yaml', 'YAML'], ['csv', 'CSV'], ['url', 'URL']] as const
+export const CONVERT_KINDS = [['ts', 'TS'], ['yaml', 'YAML'], ['csv', 'CSV'], ['url', 'URL'], ['string', 'Chuỗi']] as const
 export type ConvertKind = (typeof CONVERT_KINDS)[number][0]
 
 interface ConvertProps extends TabProps {
@@ -160,6 +159,7 @@ export function ConvertTab({ doc, options, onOptions, name, kind, onKind, path, 
       if (kind === 'ts') return { ok: true, text: toTypeScript(node), note: '' }
       if (kind === 'yaml') return { ok: true, text: toYaml(node), note: '' }
       if (kind === 'csv') return toCsv(node, options.flatten)
+      if (kind === 'string') return { ok: true, text: toJsonString(node), note: 'Đã escape thành chuỗi' }
       return toQueryString(node)
     } catch (e) {
       if (e instanceof RangeError) return { ok: false, reason: 'JSON lồng quá sâu nên không đổi được.' }
@@ -195,7 +195,7 @@ export function ConvertTab({ doc, options, onOptions, name, kind, onKind, path, 
         )}
       </div>
 
-      {!picked.ok && <PathError_ path={path} error={picked} />}
+      {!picked.ok && <PathNotice path={path} error={picked} />}
       {result && !result.ok && (
         <Notice tone="warn">
           {result.reason}
@@ -218,6 +218,7 @@ export function ConvertTab({ doc, options, onOptions, name, kind, onKind, path, 
           {kind === 'yaml' && <Output text={result.text} file={`${base}.yaml`} mime="text/yaml" />}
           {kind === 'csv' && <Output text={result.text} note={result.note} file={`${base}.csv`} mime="text/csv" />}
           {kind === 'url' && <Output text={result.text} note={result.note} file={`${base}.txt`} mime="text/plain" wrap />}
+          {kind === 'string' && <Output text={result.text} note={result.note} file={`${base}.escaped.txt`} mime="text/plain" wrap />}
         </>
       )}
     </div>

@@ -19,6 +19,10 @@ export const TOKEN_TONE = {
   null: 'text-red-300 [[data-theme=light]_&]:text-red-700',
 }
 
+export const OK_TEXT = 'text-green-400 [[data-theme=light]_&]:text-green-700'
+export const BAD_TEXT = 'text-red-400 [[data-theme=light]_&]:text-red-700'
+export const WARN_TEXT = 'text-amber-400 [[data-theme=light]_&]:text-amber-700'
+
 const TOKEN = /("(?:\\.|[^"\\])*")(\s*:)?|\b(?:true|false|null)\b|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g
 
 function highlight(text: string): ReactNode[] {

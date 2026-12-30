@@ -5,8 +5,7 @@ import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { isContainer, isUnsafeInteger, printJson, sizeOf, tryPrintJson, type Indent, type JsonContainer, type JsonNode } from '@/lib/json-format'
 import { formatPath } from '@/lib/json-query'
 import { epochDate, findMatch, flattenTree, rowPath, searchTree, valueText, type NodeRow, type TreeRow } from '@/lib/json-tree'
-import { TOKEN_TONE } from './output'
-import { WARN_TEXT } from './source-panel'
+import { TOKEN_TONE, WARN_TEXT } from './output'
 import { useDebounced } from './use-debounced'
 
 /** Children listed per object or array before "Hiện thêm", and rows drawn in all. */
