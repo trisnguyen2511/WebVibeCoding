@@ -116,9 +116,10 @@ export const tools: Tool[] = [
     name: 'Lucky Wheel',
     slug: 'lucky-wheel',
     icon: '🎡',
-    description: 'Vòng quay may mắn — preset đa dạng, tùy chỉnh lựa chọn, lịch sử kết quả',
+    description: 'Vòng quay may mắn — bốc một hay nhiều người, chia đội, gửi danh sách qua link',
     category: 'utility',
-    keywords: 'bốc thăm random ngẫu nhiên',
+    keywords: 'bốc thăm random ngẫu nhiên chia đội chia nhóm team ai trả tiền xếp giải',
+    updated: '2026-12-30',
   },
   {
     name: 'Emulator',

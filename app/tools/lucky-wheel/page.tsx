@@ -1,7 +1,15 @@
 'use client'
 import { useState, useRef, useCallback, useEffect, useMemo } from 'react'
+import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import { Teams } from '@/components/lucky-wheel/teams'
+import { Chip, FOCUS, QUIET, SECONDARY, Switch } from '@/components/tool-ui'
 import { ToolShell } from '@/components/tool-shell'
-import { MAX_HISTORY, MAX_ITEMS, MAX_ITEM_LENGTH, fitText, itemAt, landOn, parseList, sanitizeWheel } from '@/lib/lucky-wheel'
+import {
+  LONG_SHARE_LENGTH, MAX_DRAW, MAX_HISTORY, MAX_ITEMS, MAX_ITEM_LENGTH,
+  decodeShare, drawMany, encodeShare, fitText, formatOdds, landOnSlice, odds, parseEntry, parseList, prizeName, sanitizeWheel, sliceAt,
+  type Entry,
+} from '@/lib/lucky-wheel'
+import { randomInt } from '@/lib/password'
 
 // ------- palette -------
 const SEG_COLORS = [
@@ -10,8 +18,14 @@ const SEG_COLORS = [
   '#EA580C', '#4F46E5', '#DB2777', '#0D9488',
 ]
 
+/** No two neighbours share a colour, also where the last slice meets the first. */
+const segColor = (i: number, n: number) => SEG_COLORS[n > 1 && i === n - 1 && i % SEG_COLORS.length === 0 ? 5 : i % SEG_COLORS.length]
+
 const WHEEL_SIZE = 340
 const LS_KEY = 'wv-lucky-wheel'
+/** "#w=<code>" in the address carries a list from a friend. */
+const SHARE_PARAM = 'w'
+const STEP = `h-11 w-11 shrink-0 rounded-xl border border-border bg-background text-lg text-fg/80 transition-colors hover:border-accent/50 hover:text-fg disabled:opacity-30 ${FOCUS}`
 
 // ------- speed levels -------
 // slide: 0–1, controls how much sinusoidal easing blends in.
@@ -83,11 +97,11 @@ const PRESETS = [
   { label: 'Truth / Dare',    options: ['Truth 💬', 'Dare 🎯', 'Truth 💬', 'Dare 🎯', 'Skip ⏭️', '2× Dare 🔥'] },
   { label: 'Ngày trong tuần', options: ['Thứ 2', 'Thứ 3', 'Thứ 4', 'Thứ 5', 'Thứ 6', 'Thứ 7', 'Chủ nhật'] },
   { label: 'Nhóm làm việc',   options: ['Team A 🔵', 'Team B 🔴', 'Team C 🟢', 'Team D 🟡'] },
-  { label: 'Custom',          options: ['Lựa chọn 1', 'Lựa chọn 2', 'Lựa chọn 3', 'Lựa chọn 4'] },
+  { label: 'Tự đặt',          options: ['Lựa chọn 1', 'Lựa chọn 2', 'Lựa chọn 3', 'Lựa chọn 4'] },
 ]
 
 // ------- wheel painter -------
-function paintWheel(canvas: HTMLCanvasElement, items: string[], rotDeg: number) {
+function paintWheel(canvas: HTMLCanvasElement, items: Entry[], rotDeg: number) {
   const ctx = canvas.getContext('2d')
   if (!ctx) return
 
@@ -95,10 +109,10 @@ function paintWheel(canvas: HTMLCanvasElement, items: string[], rotDeg: number) 
   const cy  = WHEEL_SIZE / 2
   const R   = WHEEL_SIZE / 2 - 8
   const n   = items.length
-  const seg = (Math.PI * 2) / n
+  const total = items.reduce((a, e) => a + e.weight, 0) || 1
   const rot = (rotDeg * Math.PI) / 180
 
-  // Sharp on retina screens: draw at device pixels, keep coordinates in CSS pixels.
+  // Sharp on retina screens and when shown large: draw at device pixels, keep coordinates in wheel units.
   const dpr = canvas.width / WHEEL_SIZE
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
   ctx.clearRect(0, 0, WHEEL_SIZE, WHEEL_SIZE)
@@ -115,11 +129,12 @@ function paintWheel(canvas: HTMLCanvasElement, items: string[], rotDeg: number) 
   ctx.restore()
 
   // Labels run along the radius, so length is limited by the radius and height by the slice at the rim end.
-  const fontSize = Math.max(7, Math.min(15, (seg * R * 0.6)))
   const maxWidth = R - 20 - 22
 
+  let a0 = rot - Math.PI / 2
   for (let i = 0; i < n; i++) {
-    const a0  = rot - Math.PI / 2 + i * seg
+    // A slice is as wide as its share of the draw.
+    const seg = (items[i].weight / total) * Math.PI * 2
     const a1  = a0 + seg
     const mid = a0 + seg / 2
 
@@ -127,14 +142,16 @@ function paintWheel(canvas: HTMLCanvasElement, items: string[], rotDeg: number) 
     ctx.moveTo(cx, cy)
     ctx.arc(cx, cy, R, a0, a1)
     ctx.closePath()
-    ctx.fillStyle   = SEG_COLORS[i % SEG_COLORS.length]
+    ctx.fillStyle   = segColor(i, n)
     ctx.fill()
     ctx.strokeStyle = 'rgba(8,8,14,0.7)'
     ctx.lineWidth   = n > 30 ? 0.5 : 1.5
     ctx.stroke()
+    a0 = a1
 
     // Only draw label if segment is large enough to be readable
-    if (n <= 60) {
+    const fontSize = Math.min(15, seg * R * 0.6)
+    if (fontSize >= 10.1) {
       ctx.save()
       ctx.translate(cx, cy)
       ctx.rotate(mid)
@@ -144,11 +161,11 @@ function paintWheel(canvas: HTMLCanvasElement, items: string[], rotDeg: number) 
       let size = fontSize
       const font = () => { ctx.font = `bold ${size}px Inter, system-ui, sans-serif` }
       font()
-      while (size > 10 && ctx.measureText(items[i]).width > maxWidth) { size -= 1; font() }
+      while (size > 10 && ctx.measureText(items[i].label).width > maxWidth) { size -= 1; font() }
       ctx.fillStyle    = '#fff'
       ctx.shadowColor  = 'rgba(0,0,0,0.6)'
       ctx.shadowBlur   = 3
-      ctx.fillText(fitText(items[i], maxWidth, (t) => ctx.measureText(t).width), R - 12, 0)
+      ctx.fillText(fitText(items[i].label, maxWidth, (t) => ctx.measureText(t).width), R - 12, 0)
       ctx.restore()
     }
   }
@@ -171,16 +188,24 @@ function paintWheel(canvas: HTMLCanvasElement, items: string[], rotDeg: number) 
 }
 
 // ------- page -------
+type Mode = 'spin' | 'teams'
+
 export default function LuckyWheelPage() {
   const canvasRef  = useRef<HTMLCanvasElement>(null)
+  const stageRef   = useRef<HTMLDivElement>(null)
   const audioRef   = useRef<AudioContext | null>(null)
   const animRef    = useRef<number | null>(null)
   const rotRef     = useRef(0)
   const lastSegRef = useRef(-1)
+  const mutedRef   = useRef(false)
+  const opened     = useRef<string[] | null | undefined>(undefined)
 
+  const [mode,            setMode]            = useState<Mode>('spin')
   const [items,           setItems]           = useState(PRESETS[0].options)
   const [spinning,        setSpinning]        = useState(false)
-  const [result,          setResult]          = useState<string | null>(null)
+  /** Winners of the last spin in the order drawn, and how many of them are on screen yet. */
+  const [result,          setResult]          = useState<string[] | null>(null)
+  const [shown,           setShown]           = useState(0)
   const [history,         setHistory]         = useState<string[]>([])
   const [editMode,        setEditMode]        = useState(false)
   const [pasteMode,       setPasteMode]       = useState(false)
@@ -190,31 +215,82 @@ export default function LuckyWheelPage() {
   const [speedIdx,        setSpeedIdx]        = useState(1)
   const [removeAfterSpin, setRemoveAfterSpin] = useState(false)
   const [winnerRemoved,   setWinnerRemoved]   = useState(false)
+  const [drawCount,       setDrawCount]       = useState(1)
+  const [ranked,          setRanked]          = useState(false)
+  const [muted,           setMuted]           = useState(false)
+  const [big,             setBig]             = useState(false)
+  /** Set when the list came from a link: what was here before, so it can be brought back. */
+  const [fromLink,        setFromLink]        = useState<{ previous: string[]; preset: number } | null>(null)
 
   const [ready,           setReady]           = useState(false)
 
-  const parsedBulk = useMemo(() => parseList(bulkText), [bulkText])
+  const linkCopy   = useCopyToClipboard()
+  const resultCopy = useCopyToClipboard()
 
-  // The list, options and history survive a reload.
+  const parsedBulk = useMemo(() => parseList(bulkText), [bulkText])
+  const entries    = useMemo(() => items.map(parseEntry), [items])
+  const chances    = useMemo(() => odds(entries.map((e) => e.weight)), [entries])
+  const names      = useMemo(() => entries.map((e) => e.label).filter(Boolean), [entries])
+  const weighted   = entries.some((e) => e.weight > 1)
+  const shareCode  = useMemo(() => encodeShare(items.map((v) => v.trim()).filter(Boolean)), [items])
+  const drawing    = Math.max(1, Math.min(drawCount, MAX_DRAW, items.length))
+
+  useEffect(() => { mutedRef.current = muted }, [muted])
+  const itemsRef = useRef(items)
+  useEffect(() => { itemsRef.current = items }, [items])
+
+  /** Takes a list out of the address, then clears it so a reload doesn't bring the list back over later edits. */
+  const readLink = useCallback((): string[] | null => {
+    const hash = window.location.hash.replace(/^#/, '')
+    if (!hash.startsWith(`${SHARE_PARAM}=`)) return null
+    const shared = decodeShare(hash.slice(SHARE_PARAM.length + 1))
+    try { window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search) } catch { /* keep the address as it is */ }
+    return shared
+  }, [])
+
+  // The list, options and history survive a reload. A list in the link wins, and the saved one can be brought back.
   useEffect(() => {
+    let mine = PRESETS[0].options
+    let preset = 0
     try {
       const saved = sanitizeWheel(JSON.parse(localStorage.getItem(LS_KEY) ?? 'null'), PRESETS.length, SPEED_LEVELS.length)
       if (saved) {
+        mine = saved.items; preset = saved.preset
         setItems(saved.items); setActivePreset(saved.preset); setSpeedIdx(saved.speed)
         setRemoveAfterSpin(saved.removeWinner); setHistory(saved.history)
+        setMuted(saved.muted); setDrawCount(saved.draw); setRanked(saved.ranked)
       }
     } catch { /* unreadable — start with the first preset */ }
+    // Read once: the address is cleared by the read, and React runs this effect twice while developing.
+    if (opened.current === undefined) opened.current = readLink()
+    const shared = opened.current
+    if (shared && shared.join('\n') !== mine.join('\n')) {
+      setItems(shared); setActivePreset(-1); setFromLink({ previous: mine, preset })
+    }
     setReady(true)
-  }, [])
+  }, [readLink])
+
+  // A link pasted into the address bar while the page is open.
+  useEffect(() => {
+    const onHash = () => {
+      const shared = readLink()
+      if (!shared || animRef.current !== null) return
+      const mine = itemsRef.current
+      setFromLink((f) => f ?? { previous: mine, preset: -1 })
+      setItems(shared); setActivePreset(-1); setResult(null); setEditMode(false); rotRef.current = 0
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [readLink])
 
   useEffect(() => {
     if (!ready) return
     try {
-      localStorage.setItem(LS_KEY, JSON.stringify({ items, preset: activePreset, speed: speedIdx, removeWinner: removeAfterSpin, history }))
+      localStorage.setItem(LS_KEY, JSON.stringify({ items, preset: activePreset, speed: speedIdx, removeWinner: removeAfterSpin, history, muted, draw: drawCount, ranked }))
     } catch { /* storage full or blocked */ }
-  }, [ready, items, activePreset, speedIdx, removeAfterSpin, history])
+  }, [ready, items, activePreset, speedIdx, removeAfterSpin, history, muted, drawCount, ranked])
 
-  // audio
+  // audio — the context is only made inside a tap (spin), so nothing plays before the person has touched the page
   const getAudio = useCallback((): AudioContext | null => {
     try {
       if (!audioRef.current)
@@ -224,64 +300,68 @@ export default function LuckyWheelPage() {
     } catch { return null }
   }, [])
 
-  const playTick = useCallback(() => {
-    const ac = getAudio()
+  const beep = useCallback((freq: number, gain: number, length: number, delay = 0) => {
+    if (mutedRef.current) return
+    const ac = audioRef.current
     if (!ac) return
     try {
       const o = ac.createOscillator(); const g = ac.createGain()
       o.connect(g); g.connect(ac.destination)
-      o.frequency.value = 550 + Math.random() * 250
-      g.gain.setValueAtTime(0.07, ac.currentTime)
-      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + 0.04)
-      o.start(); o.stop(ac.currentTime + 0.04)
+      o.frequency.value = freq
+      g.gain.setValueAtTime(gain, ac.currentTime + delay)
+      g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + delay + length)
+      o.start(ac.currentTime + delay); o.stop(ac.currentTime + delay + length)
     } catch { /* ignore */ }
-  }, [getAudio])
+  }, [])
 
-  const playWin = useCallback(() => {
-    const ac = getAudio()
-    if (!ac) return
-    try {
-      ;[523, 659, 784, 1047].forEach((f, i) => {
-        const o = ac.createOscillator(); const g = ac.createGain()
-        o.connect(g); g.connect(ac.destination)
-        o.frequency.value = f
-        g.gain.setValueAtTime(0.1,   ac.currentTime + i * 0.13)
-        g.gain.exponentialRampToValueAtTime(0.001, ac.currentTime + i * 0.13 + 0.22)
-        o.start(ac.currentTime + i * 0.13)
-        o.stop(ac.currentTime  + i * 0.13 + 0.22)
-      })
-    } catch { /* ignore */ }
-  }, [getAudio])
+  const playTick = useCallback(() => beep(550 + Math.random() * 250, 0.07, 0.04), [beep])
+  const playName = useCallback(() => beep(880, 0.08, 0.12), [beep])
+  const playWin  = useCallback(() => [523, 659, 784, 1047].forEach((f, i) => beep(f, 0.1, 0.22, i * 0.13)), [beep])
 
-  // draw
-  const draw = useCallback((rot: number, list: string[] = items) => {
+  // draw — the canvas holds as many pixels as it shows, so the big wheel stays sharp
+  const draw = useCallback((rot: number, list: Entry[] = entries) => {
     const canvas = canvasRef.current
     if (!canvas) return
-    const px = Math.round(WHEEL_SIZE * Math.min(window.devicePixelRatio || 1, 3))
+    const shownAt = canvas.clientWidth || WHEEL_SIZE
+    const px = Math.min(2400, Math.round(shownAt * Math.min(window.devicePixelRatio || 1, 3)))
     if (canvas.width !== px) { canvas.width = px; canvas.height = px }
     paintWheel(canvas, list, rot)
-  }, [items])
+  }, [entries])
 
-  useEffect(() => { draw(rotRef.current) }, [draw])
+  const drawRef = useRef(draw)
+  useEffect(() => { drawRef.current = draw; draw(rotRef.current) }, [draw])
+
+  useEffect(() => {
+    const canvas = canvasRef.current
+    if (!canvas || typeof ResizeObserver === 'undefined') return
+    const watch = new ResizeObserver(() => { if (animRef.current === null) drawRef.current(rotRef.current) })
+    watch.observe(canvas)
+    return () => watch.disconnect()
+  }, [])
 
   // spin
   const spin = useCallback(() => {
     // An open editor may hold blanked-out items; the wheel spins on what is left and the editor closes.
     const list = items.map((v) => v.trim()).filter(Boolean)
     if (spinning || list.length < 2) return
+    const parsed  = list.map(parseEntry)
+    const weights = parsed.map((e) => e.weight)
     setItems(list)
     setEditMode(false)
     setPasteMode(false)
     setResult(null)
+    setShown(0)
     setSpinning(true)
-    lastSegRef.current = itemAt(rotRef.current, list.length)
-    void getAudio()?.resume()
+    lastSegRef.current = sliceAt(rotRef.current, weights)
+    if (!mutedRef.current) void getAudio()?.resume()
 
     const { minSpins, maxSpins, minDur, maxDur, easePow, slide } = SPEED_LEVELS[speedIdx]
-    const turns    = minSpins + Math.floor(Math.random() * (maxSpins - minSpins + 1))
+    const turns    = minSpins + randomInt(maxSpins - minSpins + 1)
     const startRot = rotRef.current
-    const idx      = Math.floor(Math.random() * list.length)
-    const endRot   = landOn(idx, list.length, startRot, turns, Math.random())
+    // Who wins is settled here, by the browser's secure random source; the wheel then turns to the first winner.
+    const winners  = drawMany(weights, Math.max(1, Math.min(drawCount, MAX_DRAW, list.length)), randomInt)
+    const idx      = winners[0]
+    const endRot   = landOnSlice(idx, weights, startRot, turns, Math.random())
     const calm     = window.matchMedia('(prefers-reduced-motion: reduce)').matches
     const dur      = calm ? 600 : minDur + Math.random() * (maxDur - minDur)
     const t0       = performance.now()
@@ -298,28 +378,69 @@ export default function LuckyWheelPage() {
       const t   = Math.min((now - t0) / dur, 1)
       const cur = startRot + (endRot - startRot) * ease(t)
       rotRef.current = cur
-      draw(cur, list)
-      const under = itemAt(cur, list.length)
+      drawRef.current(cur, parsed)
+      const under = sliceAt(cur, weights)
       if (under !== lastSegRef.current) { lastSegRef.current = under; playTick() }
       if (t < 1) {
         animRef.current = requestAnimationFrame(frame)
       } else {
+        animRef.current = null
         setSpinning(false)
-        const winner = list[idx]
-        setResult(winner)
-        setHistory((h) => [winner, ...h].slice(0, MAX_HISTORY))
-        setWinnerRemoved(removeAfterSpin && list.length > 2)
-        if (removeAfterSpin && list.length > 2) {
-          setItems((p) => p.filter((_, j) => j !== idx))
+        const won = winners.map((i) => parsed[i].label)
+        setResult(won)
+        setShown(1)
+        setHistory((h) => [...won, ...h].slice(0, MAX_HISTORY))
+        // At least two stay on the wheel, or there would be nothing left to spin.
+        const remove = removeAfterSpin && list.length - winners.length >= 2
+        setWinnerRemoved(remove)
+        if (remove) {
+          setItems(list.filter((_, j) => !winners.includes(j)))
           rotRef.current = 0
         }
-        playWin()
+        if (won.length === 1) playWin(); else playName()
       }
     }
     animRef.current = requestAnimationFrame(frame)
-  }, [spinning, items, speedIdx, draw, getAudio, playTick, playWin, removeAfterSpin])
+  }, [spinning, items, speedIdx, drawCount, getAudio, playTick, playWin, playName, removeAfterSpin])
 
   useEffect(() => () => { if (animRef.current) cancelAnimationFrame(animRef.current) }, [])
+
+  // Several winners come up one by one.
+  const revealing = result !== null && shown < result.length
+  useEffect(() => {
+    if (!result || shown >= result.length) return
+    const timer = setTimeout(() => {
+      setShown(shown + 1)
+      if (shown + 1 === result.length) playWin(); else playName()
+    }, result.length > 5 ? 450 : 800)
+    return () => clearTimeout(timer)
+  }, [result, shown, playWin, playName])
+
+  // ------- big screen -------
+  const openBig = () => {
+    setBig(true)
+    // Real full screen where the browser has it (TV, laptop, Android); on iPhone the page itself fills the screen.
+    try { void stageRef.current?.requestFullscreen?.().catch(() => undefined) } catch { /* not supported */ }
+  }
+  const closeBig = useCallback(() => {
+    setBig(false)
+    try { if (document.fullscreenElement) void document.exitFullscreen().catch(() => undefined) } catch { /* not supported */ }
+  }, [])
+
+  useEffect(() => {
+    if (!big) return
+    const overflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeBig() }
+    const onChange = () => { if (!document.fullscreenElement) setBig(false) }
+    window.addEventListener('keydown', onKey)
+    document.addEventListener('fullscreenchange', onChange)
+    return () => {
+      document.body.style.overflow = overflow
+      window.removeEventListener('keydown', onKey)
+      document.removeEventListener('fullscreenchange', onChange)
+    }
+  }, [big, closeBig])
 
   // item management
   const addItem = () => {
@@ -364,86 +485,187 @@ export default function LuckyWheelPage() {
     setBulkText(''); rotRef.current = 0
   }
 
+  const undoLink = () => {
+    if (!fromLink) return
+    setItems(fromLink.previous); setActivePreset(fromLink.preset)
+    setFromLink(null); setResult(null); setEditMode(false); rotRef.current = 0
+  }
+
+  const copyLink = () => {
+    if (shareCode) void linkCopy.copy(`${window.location.origin}${window.location.pathname}#${SHARE_PARAM}=${shareCode}`)
+  }
+
   const activeSpeed = SPEED_LEVELS[speedIdx]
+  const place = (i: number) => (ranked ? prizeName(i) : `${i + 1}.`)
+  const resultText = result ? (result.length === 1 ? result[0] : result.map((r, i) => `${place(i)}${ranked ? ':' : ''} ${r}`).join('\n')) : ''
+  const spinLabel = spinning
+    ? `⏳ Đang quay... (${activeSpeed.label})`
+    : drawing > 1 ? `🎯 Bốc ${drawing} ${ranked ? 'giải' : 'mục'}` : '🎯 Quay ngay!'
+
+  // Behind the big wheel nothing else may be reached by Tab or a screen reader.
+  const rest = big ? 'hidden' : ''
 
   // ------- render -------
   return (
     <ToolShell
       name="Lucky Wheel"
       icon="🎡"
-      description="Vòng quay may mắn — tới 100 lựa chọn, 5 mức độ hồi hộp"
+      description="Quay chọn một hay nhiều người, chia đội — tới 100 lựa chọn"
+      hideHeader={big}
     >
       <div className="mx-auto max-w-4xl">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[auto_1fr]">
+        {fromLink && (
+          <div role="status" className={`mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-accent/40 bg-accent/10 px-4 py-2.5 text-sm text-fg ${rest}`}>
+            <span className="min-w-0 flex-1 basis-48">Đang dùng danh sách từ link bạn bè gửi (<span className="font-mono">{items.length}</span> mục).</span>
+            <button type="button" onClick={undoLink} disabled={spinning} className={`${QUIET} -mx-1 text-accent-soft`}>Về danh sách của tôi</button>
+            <button type="button" onClick={() => setFromLink(null)} aria-label="Đóng thông báo" className={`${QUIET} -mx-1`}>✕</button>
+          </div>
+        )}
+
+        <div className={`mb-4 ${rest}`}>
+          <Switch label="Chế độ" value={mode} options={[['spin', '🎡 Vòng quay'], ['teams', '👥 Chia đội']]} onChange={(m) => { if (!spinning) setMode(m) }} />
+        </div>
+
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,388px)_minmax(0,1fr)]">
+
+          {/* ── Left: teams ── */}
+          <div hidden={mode !== 'teams'}>
+            <Teams names={names} colors={SEG_COLORS} />
+          </div>
 
           {/* ── Left: wheel + controls ── */}
-          <div className="flex flex-col items-center gap-4">
+          <div hidden={mode !== 'spin'} className={mode === 'spin' ? 'flex min-w-0 flex-col items-center gap-4' : undefined}>
 
-            {/* Canvas */}
-            <div className="relative select-none">
-              <div className="absolute left-1/2 top-0 z-10 -translate-x-1/2 -translate-y-0.5">
-                <svg width="22" height="26" viewBox="0 0 22 26" fill="none">
-                  <polygon points="11,26 0,0 22,0" fill="url(#ptrGrad)" />
-                  <defs>
-                    <linearGradient id="ptrGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#A78BFA" />
-                      <stop offset="100%" stopColor="#7C3AED" />
-                    </linearGradient>
-                  </defs>
-                </svg>
-              </div>
-              <button
-                type="button"
-                aria-label="Quay bánh xe"
-                onClick={spin}
-                disabled={spinning}
-                className="block rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-soft"
-              >
-                <canvas
-                  ref={canvasRef}
-                  width={WHEEL_SIZE}
-                  height={WHEEL_SIZE}
-                  className="block aspect-square rounded-full drop-shadow-xl"
-                  style={{ width: `min(${WHEEL_SIZE}px, calc(100vw - 3rem))` }}
-                />
-              </button>
-            </div>
-
-            {/* Spin button */}
-            <button
-              onClick={spin}
-              disabled={spinning || items.length < 2}
-              className="w-full rounded-2xl py-3.5 font-display text-base font-bold text-white transition-all duration-150 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50"
-              style={{
-                background: '#7C3AED',
-                boxShadow: spinning ? 'none' : '0 0 28px rgba(124,58,237,0.42)',
-              }}
+            {/* Stage: the part that fills the screen in big mode */}
+            <div
+              ref={stageRef}
+              className={big
+                ? 'fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 overflow-y-auto bg-background p-4 landscape:flex-row landscape:gap-8'
+                : 'flex w-full flex-col items-center gap-4'}
             >
-              {spinning ? `⏳ Đang quay... (${activeSpeed.label})` : '🎯 Quay ngay!'}
-            </button>
-
-            {/* Result */}
-            {result && !spinning && (
-              <div role="status" className="w-full animate-fade-up rounded-2xl border border-accent/40 bg-accent/10 p-5 text-center">
-                <p className="mb-1 font-mono text-xs uppercase tracking-widest text-fg/60">Kết quả</p>
-                <p className="break-words font-display text-2xl font-bold text-fg">{result}</p>
-                {winnerRemoved && (
-                  <p className="mt-1 font-mono text-xs text-fg/60">
-                    Đã xoá khỏi bánh xe · còn {items.length} mục
-                  </p>
-                )}
+              <div className={big ? 'absolute right-3 top-3 z-20 flex gap-1' : 'flex w-full items-center justify-between gap-2'}>
                 <button
-                  onClick={spin}
-                  disabled={items.length < 2}
-                  className="mt-2 min-h-[36px] px-3 text-xs text-accent-soft underline underline-offset-2 transition-colors hover:text-fg disabled:cursor-not-allowed disabled:opacity-40"
+                  type="button"
+                  onClick={() => setMuted((m) => !m)}
+                  aria-pressed={!muted}
+                  className={QUIET}
                 >
-                  {items.length < 2 ? 'Hết mục để quay' : 'Quay lại'}
+                  {muted ? '🔇 Đang tắt tiếng' : '🔊 Có tiếng'}
+                </button>
+                {big ? (
+                  <button type="button" onClick={closeBig} className={QUIET}>✕ Thoát</button>
+                ) : (
+                  <button type="button" onClick={openBig} className={QUIET}>⛶ Toàn màn hình</button>
+                )}
+              </div>
+
+              {/* Canvas */}
+              <div className="relative shrink-0 select-none">
+                <div className="absolute left-1/2 top-0 z-10 -translate-x-1/2 -translate-y-0.5">
+                  <svg width={big ? 33 : 22} height={big ? 39 : 26} viewBox="0 0 22 26" fill="none" aria-hidden>
+                    <polygon points="11,26 0,0 22,0" fill="url(#ptrGrad)" />
+                    <defs>
+                      <linearGradient id="ptrGrad" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="0%" stopColor="#A78BFA" />
+                        <stop offset="100%" stopColor="#7C3AED" />
+                      </linearGradient>
+                    </defs>
+                  </svg>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Quay bánh xe"
+                  onClick={spin}
+                  disabled={spinning}
+                  className="block rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-soft"
+                >
+                  <canvas
+                    ref={canvasRef}
+                    width={WHEEL_SIZE}
+                    height={WHEEL_SIZE}
+                    className={`block aspect-square rounded-full drop-shadow-xl ${big
+                      ? 'w-[min(calc(100vw-2rem),calc(100dvh-19rem),900px)] landscape:w-[min(calc(100dvh-2rem),52vw,900px)]'
+                      : 'w-[min(340px,calc(100vw-3rem))]'}`}
+                  />
                 </button>
               </div>
-            )}
+
+              <div className={big ? 'flex w-full max-w-xl flex-col items-center gap-4 landscape:min-w-0 landscape:flex-1' : 'flex w-full flex-col items-center gap-4'}>
+                {/* Spin button */}
+                <button
+                  type="button"
+                  onClick={spin}
+                  disabled={spinning || items.length < 2}
+                  className={`w-full rounded-2xl bg-accent font-display font-bold text-white transition-all duration-150 active:scale-95 disabled:cursor-not-allowed disabled:opacity-50 ${FOCUS} ${big ? 'py-5 text-xl sm:text-2xl' : 'py-3.5 text-base'}`}
+                  style={{ boxShadow: spinning ? 'none' : '0 0 28px rgba(124,58,237,0.42)' }}
+                >
+                  {spinLabel}
+                </button>
+
+                {/* Result */}
+                {result && !spinning && (
+                  <div role="status" className={`w-full animate-fade-up rounded-2xl border border-accent/40 bg-accent/10 text-center ${big ? 'p-6' : 'p-5'}`}>
+                    <p className="mb-1 font-mono text-xs uppercase tracking-widest text-fg/60">Kết quả</p>
+                    {result.length === 1 ? (
+                      <p className={`break-words font-display font-bold text-fg ${big ? 'text-4xl sm:text-6xl' : 'text-2xl'}`}>{result[0]}</p>
+                    ) : (
+                      <ol role="list" className={`mx-auto mt-2 max-w-md space-y-1.5 text-left ${big ? 'max-h-[40dvh] overflow-y-auto' : ''}`}>
+                        {result.slice(0, shown).map((r, i) => (
+                          <li key={i} className={`flex items-baseline gap-3 rounded-xl bg-background/60 px-3 py-2 motion-safe:animate-pop-in ${big ? 'text-2xl sm:text-3xl' : 'text-lg'}`}>
+                            <span className={`shrink-0 font-mono text-accent-soft ${big ? 'text-base' : 'text-xs'} ${ranked ? '' : 'w-7'}`}>{place(i)}</span>
+                            <span className="min-w-0 flex-1 break-words font-display font-bold text-fg">{r}</span>
+                          </li>
+                        ))}
+                        {revealing && <li aria-hidden className="px-3 py-1 font-mono text-sm text-fg/60">… còn {result.length - shown}</li>}
+                      </ol>
+                    )}
+                    {winnerRemoved && !revealing && (
+                      <p className="mt-2 font-mono text-xs text-fg/60">
+                        Đã xoá khỏi bánh xe · còn {items.length} mục
+                      </p>
+                    )}
+                    <div className="mt-2 flex flex-wrap items-center justify-center gap-x-1">
+                      {revealing ? (
+                        <button type="button" onClick={() => setShown(result.length)} className={`${QUIET} text-accent-soft`}>Hiện hết luôn</button>
+                      ) : (
+                        <>
+                          {!big && (
+                            <button type="button" onClick={spin} disabled={items.length < 2} className={`${QUIET} text-accent-soft disabled:cursor-not-allowed disabled:opacity-40`}>
+                              {items.length < 2 ? 'Hết mục để quay' : 'Quay lại'}
+                            </button>
+                          )}
+                          <button type="button" onClick={() => resultCopy.copy(resultText)} className={QUIET}>{resultCopy.copied ? '✓ Đã copy' : 'Copy kết quả'}</button>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* ── How many per spin ── */}
+            <div className={`w-full rounded-xl border border-border bg-surface p-3 ${rest}`}>
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-medium text-fg">Số mục bốc mỗi lượt</p>
+                  <p className="text-xs leading-snug text-fg/60">{drawing > 1 ? 'Quay một lần, tên hiện ra lần lượt — không trùng nhau' : 'Tăng lên để bốc nhiều người cùng lúc'}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button type="button" onClick={() => setDrawCount(drawing - 1)} disabled={spinning || drawing <= 1} aria-label="Bốc ít hơn" className={STEP}>−</button>
+                  <span aria-live="polite" className="w-8 text-center font-mono text-lg font-semibold text-fg">{drawing}</span>
+                  <button type="button" onClick={() => setDrawCount(drawing + 1)} disabled={spinning || drawing >= Math.min(MAX_DRAW, items.length)} aria-label="Bốc nhiều hơn" className={STEP}>+</button>
+                </div>
+              </div>
+              {drawing > 1 && (
+                <div className="mt-2.5 flex flex-wrap gap-2 border-t border-border pt-2.5" role="group" aria-label="Cách gọi kết quả">
+                  <Chip on={!ranked} onClick={() => setRanked(false)}>1. 2. 3.</Chip>
+                  <Chip on={ranked} onClick={() => setRanked(true)}>Giải nhất, nhì, ba</Chip>
+                </div>
+              )}
+            </div>
 
             {/* ── Speed selector ── */}
-            <div className="w-full rounded-xl border border-border bg-surface p-3">
+            <div className={`w-full rounded-xl border border-border bg-surface p-3 ${rest}`}>
               <div className="mb-2.5 flex items-center justify-between">
                 <p className="font-mono text-xs uppercase tracking-widest text-fg/60">Mức độ hồi hộp</p>
                 <span className={`rounded-md border px-2 py-0.5 font-mono text-xs ${activeSpeed.activeClass}`}>
@@ -494,7 +716,7 @@ export default function LuckyWheelPage() {
             </div>
 
             {/* Remove-after-spin toggle */}
-            <label className="flex w-full cursor-pointer items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 transition-colors hover:border-accent/30">
+            <label className={`flex w-full cursor-pointer items-center gap-3 rounded-xl border border-border bg-surface px-4 py-3 transition-colors hover:border-accent/30 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent/70 ${rest}`}>
               <input
                 type="checkbox"
                 checked={removeAfterSpin}
@@ -509,7 +731,7 @@ export default function LuckyWheelPage() {
                 <p className="text-xs font-medium text-fg">Xoá mục trúng sau mỗi lượt</p>
                 <p className="text-xs leading-snug text-fg/60">
                   {removeAfterSpin
-                    ? `Còn ${items.length} mục · mỗi lượt xoá mục vừa trúng`
+                    ? `Còn ${items.length} mục · mỗi lượt xoá ${drawing > 1 ? `${drawing} mục` : 'mục'} vừa trúng`
                     : 'Hữu ích khi chọn ngẫu nhiên không trùng lặp'}
                 </p>
               </div>
@@ -517,7 +739,7 @@ export default function LuckyWheelPage() {
           </div>
 
           {/* ── Right panel ── */}
-          <div className="flex flex-col gap-4">
+          <div className={`flex min-w-0 flex-col gap-4 ${rest}`}>
 
             {/* Presets */}
             <div className="rounded-xl border border-border bg-surface p-4">
@@ -529,7 +751,7 @@ export default function LuckyWheelPage() {
                     onClick={() => loadPreset(i)}
                     disabled={spinning}
                     aria-pressed={activePreset === i}
-                    className={`min-h-[36px] rounded-lg border px-3 py-1.5 disabled:opacity-40 text-xs font-medium transition-all ${
+                    className={`min-h-[40px] rounded-lg border px-3 py-1.5 disabled:opacity-40 text-xs font-medium transition-all ${
                       activePreset === i
                         ? 'border-accent/40 bg-accent/15 text-accent-soft'
                         : 'border-border bg-background text-fg/60 hover:border-accent/30 hover:text-fg'
@@ -544,21 +766,21 @@ export default function LuckyWheelPage() {
             {/* Options */}
             <div className="rounded-xl border border-border bg-surface p-4">
               <div className="mb-3 flex items-center justify-between">
-                <div className="flex items-center gap-2">
+                <div className="flex min-w-0 items-center gap-2">
                   <p className="font-mono text-xs uppercase tracking-widest text-fg/60">
-                    Lựa chọn
+                    {mode === 'teams' ? 'Người chơi' : 'Lựa chọn'}
                   </p>
                   <span className="rounded-full border border-border bg-background px-1.5 py-0.5 font-mono text-xs text-fg/60">
                     {items.length}
                   </span>
-                  {items.length > 30 && (
-                    <span className="text-xs text-amber-400 [[data-theme=light]_&]:text-amber-700">· Nhiều ô → chữ nhỏ</span>
+                  {items.length > 30 && mode === 'spin' && (
+                    <span className="truncate text-xs text-amber-400 [[data-theme=light]_&]:text-amber-700">· Nhiều ô → chữ nhỏ</span>
                   )}
                 </div>
                 <button
                   onClick={() => { if (editMode) finishEdit(); setEditMode((v) => !v); setPasteMode(false); setBulkText('') }}
                   disabled={spinning}
-                  className={`min-h-[36px] rounded-lg border px-3 py-1 text-xs transition-colors disabled:opacity-40 ${
+                  className={`min-h-[40px] shrink-0 rounded-lg border px-3 py-1 text-xs transition-colors disabled:opacity-40 ${
                     editMode ? 'border-accent bg-accent/20 text-accent-soft' : 'border-border text-fg/60 hover:text-fg'
                   }`}
                 >
@@ -575,7 +797,7 @@ export default function LuckyWheelPage() {
                   >
                     <span
                       className="h-2.5 w-2.5 shrink-0 rounded-full"
-                      style={{ backgroundColor: SEG_COLORS[i % SEG_COLORS.length] }}
+                      style={{ backgroundColor: segColor(i, items.length) }}
                     />
                     {editMode ? (
                       <input
@@ -583,17 +805,23 @@ export default function LuckyWheelPage() {
                         onChange={(e) => updateItem(i, e.target.value)}
                         maxLength={MAX_ITEM_LENGTH}
                         aria-label={`Lựa chọn ${i + 1}`}
-                        className="min-h-[36px] min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-0.5 text-sm text-fg outline-none focus:border-accent"
+                        className="min-h-[40px] min-w-0 flex-1 rounded-md border border-border bg-background px-2 py-0.5 text-sm text-fg outline-none focus:border-accent"
                       />
                     ) : (
-                      <span className="min-w-0 flex-1 break-words text-sm text-fg">{item}</span>
+                      <span className="min-w-0 flex-1 break-words text-sm text-fg">
+                        {entries[i].label}
+                        {entries[i].weight > 1 && <span className="ml-1.5 rounded border border-accent/40 bg-accent/10 px-1 font-mono text-xs text-accent-soft">×{entries[i].weight}</span>}
+                      </span>
+                    )}
+                    {mode === 'spin' && (
+                      <span className="w-12 shrink-0 text-right font-mono text-xs text-fg/60" title="Khả năng trúng">{formatOdds(chances[i])}</span>
                     )}
                     {editMode && (
                       <button
                         onClick={() => removeItem(i)}
                         disabled={items.length <= 2}
                         aria-label={`Xoá ${item || `lựa chọn ${i + 1}`}`}
-                        className="h-9 w-9 shrink-0 text-xs text-fg/60 transition-colors hover:text-red-400 disabled:opacity-25"
+                        className="h-10 w-10 shrink-0 text-xs text-fg/60 transition-colors hover:text-red-400 disabled:opacity-25"
                       >
                         ✕
                       </button>
@@ -602,6 +830,10 @@ export default function LuckyWheelPage() {
                 ))}
               </div>
 
+              {mode === 'teams' && weighted && (
+                <p className="mt-2 text-xs text-fg/60">Khi chia đội, mỗi dòng là một người — phần ×2, ×3 không tính.</p>
+              )}
+
               {/* Edit controls */}
               {editMode && (
                 <div className="mt-3 border-t border-border pt-3">
@@ -609,7 +841,8 @@ export default function LuckyWheelPage() {
                   <div className="mb-2.5 flex gap-1 rounded-lg border border-border bg-background p-0.5">
                     <button
                       onClick={() => setPasteMode(false)}
-                      className={`min-h-[36px] flex-1 rounded-md py-1 text-xs font-medium transition-colors ${
+                      aria-pressed={!pasteMode}
+                      className={`min-h-[40px] flex-1 rounded-md py-1 text-xs font-medium transition-colors ${
                         !pasteMode ? 'bg-surface text-fg' : 'text-fg/60 hover:text-fg'
                       }`}
                     >
@@ -617,7 +850,8 @@ export default function LuckyWheelPage() {
                     </button>
                     <button
                       onClick={() => setPasteMode(true)}
-                      className={`min-h-[36px] flex-1 rounded-md py-1 text-xs font-medium transition-colors ${
+                      aria-pressed={pasteMode}
+                      className={`min-h-[40px] flex-1 rounded-md py-1 text-xs font-medium transition-colors ${
                         pasteMode ? 'bg-surface text-fg' : 'text-fg/60 hover:text-fg'
                       }`}
                     >
@@ -641,7 +875,7 @@ export default function LuckyWheelPage() {
                         onClick={addItem}
                         disabled={!newItem.trim()}
                         aria-label="Thêm lựa chọn"
-                        className="rounded-lg bg-accent px-3.5 py-1.5 text-sm font-bold text-white transition-colors hover:bg-accent/80 disabled:opacity-40"
+                        className="min-w-[44px] rounded-lg bg-accent px-3.5 py-1.5 text-sm font-bold text-white transition-colors hover:bg-accent/80 disabled:opacity-40"
                       >
                         +
                       </button>
@@ -660,20 +894,20 @@ export default function LuckyWheelPage() {
                         className="w-full resize-none rounded-lg border border-border bg-background p-2.5 font-mono text-sm text-fg placeholder:text-fg/45 outline-none focus:border-accent"
                       />
                       {parsedBulk.length > 0 && (
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="flex-1 font-mono text-xs text-fg/60">
                             {parsedBulk.length} mục{parsedBulk.length > MAX_ITEMS && `, lấy ${MAX_ITEMS} mục đầu`}
                           </span>
                           <button
                             onClick={addBulk}
-                            className="rounded-lg border border-accent/40 bg-accent/10 min-h-[36px] px-3 py-1 text-xs text-accent-soft transition-colors hover:bg-accent/20"
+                            className="rounded-lg border border-accent/40 bg-accent/10 min-h-[40px] px-3 py-1 text-xs text-accent-soft transition-colors hover:bg-accent/20"
                           >
                             + Thêm vào
                           </button>
                           <button
                             onClick={replaceBulk}
                             disabled={parsedBulk.length < 2}
-                            className="rounded-lg bg-accent min-h-[36px] px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-accent/80 disabled:opacity-40"
+                            className="rounded-lg bg-accent min-h-[40px] px-3 py-1 text-xs font-medium text-white transition-colors hover:bg-accent/80 disabled:opacity-40"
                           >
                             Thay thế tất cả
                           </button>
@@ -682,19 +916,40 @@ export default function LuckyWheelPage() {
                     </div>
                   )}
 
+                  <p className="mt-2 text-xs leading-relaxed text-fg/60">
+                    Muốn một mục dễ trúng hơn? Viết <span className="font-mono text-fg/80">Phở x3</span> hoặc <span className="font-mono text-fg/80">Phở*3</span> — ô đó rộng gấp 3.
+                    Tên thật sự kết thúc bằng “x2” thì thêm <span className="font-mono text-fg/80">x1</span> phía sau.
+                  </p>
+
                   {items.length >= MAX_ITEMS && (
                     <p className="mt-1.5 text-xs text-amber-400 [[data-theme=light]_&]:text-amber-700">Đã đạt giới hạn {MAX_ITEMS} lựa chọn</p>
                   )}
                 </div>
               )}
+
+              {/* Share */}
+              {!editMode && (
+                <div className="mt-3 border-t border-border pt-3">
+                  <button type="button" onClick={copyLink} disabled={!shareCode} className={`w-full ${SECONDARY}`}>
+                    {linkCopy.copied ? '✓ Đã copy link' : '🔗 Copy link danh sách này'}
+                  </button>
+                  <p className="mt-1.5 text-xs leading-relaxed text-fg/60">
+                    {!shareCode
+                      ? 'Danh sách quá dài để gửi bằng link. Hãy rút ngắn tên hoặc bớt mục.'
+                      : shareCode.length > LONG_SHARE_LENGTH
+                        ? 'Bạn bè mở link là có ngay danh sách này. Link khá dài — vài app chat có thể cắt bớt.'
+                        : 'Bạn bè mở link là có ngay danh sách này trên máy họ. Danh sách nằm trong link, không lưu ở đâu khác.'}
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* History */}
-            {history.length > 0 && (
+            {history.length > 0 && mode === 'spin' && (
               <div className="rounded-xl border border-border bg-surface p-4">
                 <div className="mb-3 flex items-center justify-between">
                   <p className="font-mono text-xs uppercase tracking-widest text-fg/60">Lịch sử quay</p>
-                  <button onClick={() => setHistory([])} className="-my-2 min-h-[36px] px-2 text-xs text-fg/60 transition-colors hover:text-fg">
+                  <button onClick={() => setHistory([])} className="-my-2 min-h-[40px] px-2 text-xs text-fg/60 transition-colors hover:text-fg">
                     Xoá hết
                   </button>
                 </div>
@@ -702,11 +957,11 @@ export default function LuckyWheelPage() {
                   {history.map((h, i) => (
                     <div
                       key={i}
-                      className={`flex items-center gap-2 rounded-lg px-2 py-1 text-sm transition-colors hover:bg-background/40 ${
+                      className={`flex items-center gap-2 rounded-lg px-2 py-0.5 text-sm transition-colors hover:bg-background/40 ${
                         i === 0 ? 'bg-accent/10 text-fg' : 'text-fg/70'
                       }`}
                     >
-                      <span className={`w-6 shrink-0 font-mono text-xs ${i === 0 ? 'text-accent-soft' : 'text-fg/60'}`}>
+                      <span className={`w-7 shrink-0 font-mono text-xs ${i === 0 ? 'text-accent-soft' : 'text-fg/60'}`}>
                         #{i + 1}
                       </span>
                       <span className="flex-1 truncate">{h}</span>
@@ -715,7 +970,7 @@ export default function LuckyWheelPage() {
                       )}
                       <button
                         onClick={() => deleteHistory(i)}
-                        className="h-8 w-8 shrink-0 text-xs text-fg/60 transition-colors hover:text-red-400"
+                        className="h-10 w-10 shrink-0 text-xs text-fg/60 transition-colors hover:text-red-400"
                         aria-label={`Xoá lượt ${i + 1}`}
                       >
                         ✕
@@ -731,9 +986,10 @@ export default function LuckyWheelPage() {
               <p className="mb-2 font-mono text-xs uppercase tracking-widest text-fg/60">Mẹo sử dụng</p>
               <ul className="space-y-1.5 text-xs text-fg/60">
                 <li className="flex gap-2"><span className="text-accent-soft">→</span><span>Tối đa {MAX_ITEMS} lựa chọn — dán cả danh sách lớp, team; lần sau mở lại vẫn còn</span></li>
-                <li className="flex gap-2"><span className="text-accent-soft">→</span><span>Chế độ <span className="text-fg font-medium">Dán danh sách</span>: mỗi dòng 1 mục hoặc phân tách bằng dấu phẩy</span></li>
-                <li className="flex gap-2"><span className="text-accent-soft">→</span><span>Mức <span className="text-accent-soft font-medium">Cực căng 🌀</span> quay ~30 vòng, giảm tốc siêu chậm — đảm bảo hồi hộp tột độ</span></li>
-                <li className="flex gap-2"><span className="text-accent-soft">→</span><span>Bật loa để nghe tick-tick và nhạc fanfare khi kết quả hiện ra</span></li>
+                <li className="flex gap-2"><span className="text-accent-soft">→</span><span><span className="text-fg font-medium">Bốc nhiều mục một lượt</span>: chọn 3 để ra luôn giải nhất, nhì, ba — tên hiện lần lượt</span></li>
+                <li className="flex gap-2"><span className="text-accent-soft">→</span><span><span className="text-fg font-medium">Chia đội</span> dùng chung danh sách này: chọn số đội hoặc số người mỗi đội rồi copy kết quả vào nhóm chat</span></li>
+                <li className="flex gap-2"><span className="text-accent-soft">→</span><span>Viết <span className="font-mono text-fg/80">Phở x3</span> để mục đó dễ trúng gấp 3; cột % cho biết khả năng trúng của từng mục</span></li>
+                <li className="flex gap-2"><span className="text-accent-soft">→</span><span><span className="text-fg font-medium">Toàn màn hình</span> khi chiếu lên TV hoặc chuyền điện thoại; kết quả do trình duyệt chọn ngẫu nhiên, không ai can thiệp được</span></li>
               </ul>
             </div>
           </div>
