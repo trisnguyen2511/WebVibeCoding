@@ -30,6 +30,22 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.81.0',
+    date: '2026-12-30',
+    title: 'Meme Khó Đỡ thêm bộ Dân IT, vá lỗi trên điện thoại',
+    changes: [
+      n('Meme Khó Đỡ: bộ tình huống Dân IT khó đỡ và Tiền bạc phân minh, mỗi bộ 24 câu'),
+      n('Meme Khó Đỡ: kịch bản Deploy chiều thứ Sáu và Tất niên công ty'),
+      n('Hộp tìm nhanh trong mỗi tool có sẵn vài câu gõ thử để bấm'),
+      f('Chia Tiền: tên người dài không còn làm cả trang bị kéo ngang trên điện thoại'),
+      f('Timeline: tên dự án dài không còn làm danh sách bị kéo ngang trên điện thoại'),
+      f('Tính Lương: ô Thời điểm hiện đủ chữ trên điện thoại, không còn bị cắt'),
+      f('Trang chủ và các tool không còn bị trắng trang khi dữ liệu lưu trong máy bị hỏng'),
+      f('Timeline, Task Queue: mở lại được khi dữ liệu lưu trong máy hoặc file nhập bị lỗi'),
+      f('Ma Sói: không còn tự nhảy vào phòng online cũ khi phiên lưu trong máy bị hỏng'),
+    ],
+  },
+  {
     version: '1.80.0',
     date: '2026-12-30',
     title: 'JSON Tools làm lại, công cụ Văn Bản',

@@ -24,9 +24,12 @@ export function ResizablePanel({
 
   useEffect(() => {
     if (!storageKey) return
-    const stored = localStorage.getItem(`wv-resize-${storageKey}`)
-    if (stored) setSplit(Number(stored))
-  }, [storageKey])
+    try {
+      // A saved split is used only when it is a sane percentage: "abc" or 500 would break the layout.
+      const stored = Number(localStorage.getItem(`wv-resize-${storageKey}`))
+      if (stored >= minSize && stored <= 100 - minSize) setSplit(stored)
+    } catch { /* storage blocked */ }
+  }, [storageKey, minSize])
 
   const handleMouseDown = useCallback((e: React.MouseEvent) => {
     e.preventDefault()
@@ -42,7 +45,7 @@ export function ResizablePanel({
       const pct = ((e.clientX - rect.left) / rect.width) * 100
       const clamped = Math.min(100 - minSize, Math.max(minSize, pct))
       setSplit(clamped)
-      if (storageKey) localStorage.setItem(`wv-resize-${storageKey}`, String(clamped))
+      if (storageKey) { try { localStorage.setItem(`wv-resize-${storageKey}`, String(clamped)) } catch { /* storage full or blocked */ } }
     }
 
     const handleMouseUp = () => {
