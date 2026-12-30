@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { FLAG_NOTES, explainRegex, tokenizeRegex } from '@/lib/regex-explain'
+import { FLAG_NOTES, explainRegex, friendlyRegexError, tokenizeRegex } from '@/lib/regex-explain'
 import { REGEX_FLAGS } from '@/lib/regex-run'
 
 const notes = (pattern: string, flags = '') => explainRegex(pattern, flags).map((t) => [t.raw, t.note])
@@ -148,5 +148,29 @@ describe('explanations', () => {
       expect(FLAG_NOTES[f].label.length).toBeLessThanOrEqual(22)
       expect(FLAG_NOTES[f].note.length).toBeGreaterThan(10)
     }
+  })
+})
+
+describe('friendlyRegexError', () => {
+  const engine = (pattern: string, flags = '') => { try { new RegExp(pattern, flags); return '' } catch (e) { return e instanceof Error ? e.message : '' } }
+
+  it('says the usual mistakes in Vietnamese, from what the engine really reports', () => {
+    const cases: [string, string, string][] = [
+      ['(', '', 'thiếu dấu )'], ['a)', '', 'thừa dấu )'], ['[a', '', 'thiếu dấu ]'], ['*a', '', 'không có gì để lặp'], ['a{3,1}', '', 'số đầu phải nhỏ hơn'],
+      ['[z-a]', '', 'bị ngược'], ['a\\', '', 'đứng cuối'], ['(?<a>x)(?<a>y)', '', 'trùng tên'], ['(?<1>x)', '', 'tên nhóm'], ['\\k<x>(?<y>a)', '', 'nhóm không có'],
+      ['\\p{Nope}', 'u', '\\p{…}'], ['\\u12', 'u', '\\u'], ['a{', 'u', '\\{'], ['\\q', 'u', 'không cần thoát'], ['(?x)', '', 'sai cú pháp'],
+    ]
+    for (const [pattern, flags, part] of cases) {
+      const message = engine(pattern, flags)
+      expect([pattern, message]).not.toEqual([pattern, ''])
+      expect(friendlyRegexError(message)).toContain(part)
+      expect(friendlyRegexError(message).startsWith('Mẫu chưa đúng: ')).toBe(true)
+    }
+  })
+
+  it('passes an unfamiliar message on without the engine lead-in, and never returns nothing', () => {
+    expect(friendlyRegexError('Invalid regular expression: /a/b/g: Some new complaint')).toBe('Mẫu chưa đúng: Some new complaint')
+    expect(friendlyRegexError('weird')).toBe('Mẫu chưa đúng: weird')
+    expect(friendlyRegexError('')).toBe('Mẫu chưa đúng: ')
   })
 })

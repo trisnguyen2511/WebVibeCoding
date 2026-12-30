@@ -295,9 +295,38 @@ export function explainRegex(pattern: string, flags = ''): RegexToken[] {
 
 export const FLAG_NOTES: Record<string, { label: string; note: string }> = {
   g: { label: 'Tìm tất cả', note: 'tìm mọi chỗ khớp, không dừng ở chỗ đầu tiên' },
-  i: { label: 'Bỏ qua hoa/thường', note: 'không phân biệt chữ hoa và chữ thường' },
-  m: { label: '^ $ theo từng dòng', note: '^ và $ tính theo từng dòng thay vì cả chuỗi' },
-  s: { label: 'Dấu . gồm xuống dòng', note: 'dấu . khớp cả ký tự xuống dòng' },
+  i: { label: 'Bỏ qua hoa thường', note: 'không phân biệt chữ hoa và chữ thường' },
+  m: { label: '^ $ từng dòng', note: '^ và $ tính theo từng dòng thay vì cả chuỗi' },
+  s: { label: 'Dấu . qua dòng', note: 'dấu . khớp cả ký tự xuống dòng' },
   u: { label: 'Unicode, \\p{L}', note: 'hiểu đúng Unicode: emoji là một ký tự, dùng được \\p{L}' },
   y: { label: 'Khớp liền nhau', note: 'chỉ khớp ngay tại vị trí đang đứng, không nhảy cóc (sticky)' },
+}
+
+// Engines report a bad pattern in English, each in its own words. The usual ones are said in Vietnamese;
+// anything else is passed on as the engine wrote it, without the "Invalid regular expression: /…/:" lead-in.
+const ERRORS: [RegExp, string][] = [
+  [/unterminated group|missing \)|unterminated parenthetical/i, 'thiếu dấu ) để đóng nhóm'],
+  [/unmatched '?\)'?|unmatched \) /i, 'thừa dấu ), không có nhóm nào đang mở'],
+  [/unterminated character class|missing closing ']'|unterminated \[/i, 'thiếu dấu ] để đóng nhóm ký tự'],
+  [/nothing to repeat/i, 'có dấu lặp (* + ? {n}) mà trước nó không có gì để lặp'],
+  [/numbers out of order|out of order in quantifier/i, 'trong {n,m} số đầu phải nhỏ hơn hoặc bằng số sau'],
+  [/range out of order/i, 'khoảng trong [ ] bị ngược, ví dụ [z-a]'],
+  [/\\ at end of pattern/i, 'dấu \\ đứng cuối, thiếu ký tự theo sau'],
+  [/duplicate capture group name|duplicate group name/i, 'có hai nhóm trùng tên'],
+  [/invalid capture group name|invalid group name/i, 'tên nhóm không hợp lệ'],
+  [/invalid named (capture )?reference/i, '\\k<tên> trỏ tới một nhóm không có'],
+  [/invalid property name/i, 'tên trong \\p{…} không đúng'],
+  [/invalid unicode escape/i, '\\u viết chưa đủ, cần \\u kèm 4 chữ số hex hoặc \\u{…}'],
+  [/lone quantifier brackets|incomplete quantifier/i, 'dấu { } dùng làm ký tự thường phải viết là \\{ \\} khi bật cờ u'],
+  [/invalid escape|invalid identity escape/i, 'có \\ đứng trước một ký tự không cần thoát (không hợp lệ khi bật cờ u)'],
+  [/invalid lookbehind|invalid regexp group|invalid group/i, 'nhóm (?…) viết sai cú pháp, hoặc trình duyệt này chưa hỗ trợ'],
+  [/invalid flags/i, 'cờ không hợp lệ'],
+  [/too large|too big|stack overflow|too much recursion/i, 'mẫu quá lớn hoặc lồng quá sâu'],
+]
+
+export function friendlyRegexError(message: string): string {
+  const known = ERRORS.find(([re]) => re.test(message))
+  if (known) return `Mẫu chưa đúng: ${known[1]}.`
+  const tail = message.replace(/^(?:SyntaxError: )?Invalid regular expression: (?:\/[\s\S]*\/[a-z]*: )?/i, '')
+  return `Mẫu chưa đúng: ${tail || message}`
 }

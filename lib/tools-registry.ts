@@ -71,9 +71,9 @@ export const tools: Tool[] = [
     name: 'Regex Tester',
     slug: 'regex-tester',
     icon: '.*',
-    description: 'Test regular expressions with live match highlighting',
+    description: 'Thử regex, giải thích từng phần, thư viện mẫu Việt Nam, xuất code 5 ngôn ngữ',
     category: 'dev',
-    keywords: 'biểu thức chính quy',
+    keywords: 'biểu thức chính quy regexp pattern mẫu số điện thoại email cccd mã số thuế biển số',
   },
   {
     name: 'Encode / Decode',
