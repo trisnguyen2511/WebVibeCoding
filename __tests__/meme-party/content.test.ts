@@ -36,15 +36,17 @@ describe('meme packs', () => {
 })
 
 describe('situations', () => {
-  it('offers 8 packs without repeats', () => {
-    expect(PACKS).toHaveLength(8)
+  it('offers 10 packs without repeats', () => {
+    expect(PACKS).toHaveLength(10)
+    expect(new Set(PACKS.map((p) => p.id)).size).toBe(PACKS.length)
     const all = PACKS.flatMap((p) => p.lines)
     expect(new Set(all).size).toBe(all.length)
     for (const p of PACKS) expect(p.lines.length).toBeGreaterThanOrEqual(24)
     for (const line of all) expect(line.length).toBeLessThanOrEqual(140)
   })
   it('has stories that end properly at every length', () => {
-    expect(STORIES).toHaveLength(8)
+    expect(STORIES).toHaveLength(10)
+    expect(new Set(STORIES.map((s) => s.id)).size).toBe(STORIES.length)
     for (const s of STORIES) {
       expect(s.chapters).toHaveLength(6)
       for (const n of [4, 5, 6]) {
