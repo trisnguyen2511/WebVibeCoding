@@ -47,9 +47,9 @@ export const tools: Tool[] = [
     name: 'Markdown Editor',
     slug: 'markdown-editor',
     icon: '📝',
-    description: 'Markdown notes with live preview, saved in this browser',
+    description: 'Ghi chú Markdown có thanh công cụ, xem trước, mục lục, xuất HTML và PDF',
     category: 'utility',
-    keywords: 'soạn thảo ghi chú nhiều ghi chú note md',
+    keywords: 'soạn thảo ghi chú nhiều ghi chú note md markdown editor checklist mục lục đếm từ xuất html pdf in',
   },
   {
     name: 'JSON Tools',
@@ -87,9 +87,9 @@ export const tools: Tool[] = [
     name: 'Pomodoro',
     slug: 'pomodoro',
     icon: '🍅',
-    description: 'Focus timer with task list and break reminders',
+    description: 'Đồng hồ tập trung có thống kê, âm thanh nền, mục tiêu ngày và danh sách việc',
     category: 'productivity',
-    keywords: 'đồng hồ tập trung hẹn giờ',
+    keywords: 'đồng hồ tập trung hẹn giờ focus timer thống kê tiếng mưa nhiễu trắng nhiễu nâu white noise việc cần làm todo',
   },
   {
     name: 'Image Tools',

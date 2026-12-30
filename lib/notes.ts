@@ -43,15 +43,18 @@ export function deleteNote(store: Storage, id: string): Note[] {
 }
 
 /** Turns the document of earlier versions into a note. It is only removed once the note is safely written. */
-export function adoptOldDocument(store: Storage, sample: string): Note[] {
+export function adoptOldDocument(store: Storage, sample: string | string[]): Note[] {
   const old = store.getItem(OLD_KEY)
   let notes = readNotes(store)
   if (old === null) return notes
-  if (old.trim() && old !== sample && !notes.some((n) => n.text === old)) notes = saveNote(store, newNote(old))
+  // The sample text has been reworded over time; none of its versions is something the person wrote.
+  const samples = typeof sample === 'string' ? [sample] : sample
+  if (old.trim() && !samples.includes(old) && !notes.some((n) => n.text === old)) notes = saveNote(store, newNote(old))
   store.removeItem(OLD_KEY)
   return notes
 }
 
+export const UNTITLED = 'Chưa có tiêu đề'
 const HAS_WORD = new RegExp('[\\p{L}\\p{N}]', 'u')
 
 /** First line with text, without its Markdown marks. */
@@ -60,7 +63,7 @@ export function noteTitle(text: string): string {
     const clean = line.replace(/^\s*(#{1,6}\s+|>\s*|[-*+]\s+(\[[ xX]\]\s+)?|\d+[.)]\s+)/, '').replace(/[*_`~]/g, '').trim()
     if (HAS_WORD.test(clean)) return clean.slice(0, 80)
   }
-  return 'Untitled'
+  return UNTITLED
 }
 
 export function noteFileName(text: string): string {
