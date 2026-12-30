@@ -30,6 +30,25 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.78.0',
+    date: '2026-12-30',
+    title: 'Pomodoro có thống kê, Markdown có thanh công cụ',
+    changes: [
+      n('Pomodoro: tab Thống kê với hôm nay, tuần này, chuỗi ngày, biểu đồ 7 ngày, thời gian từng việc'),
+      n('Pomodoro: âm thanh nền khi tập trung gồm tiếng mưa, nhiễu nâu, nhiễu trắng, tích tắc'),
+      n('Pomodoro: mục tiêu số phiên mỗi ngày, số phiên dự tính cho từng việc, nút Bỏ qua'),
+      n('Pomodoro: chuông hết phiên và hết giờ nghỉ nghe khác nhau; phím cách để chạy, dừng'),
+      i('Pomodoro: giao diện tiếng Việt, đồng hồ vòng tròn lớn, thời gian còn lại hiện trên tên tab'),
+      f('Pomodoro: phiên kết thúc lúc đóng trang được tính đúng vào ngày nó kết thúc'),
+      n('Markdown: thanh công cụ đậm, nghiêng, tiêu đề, danh sách, checklist, code, link, bảng'),
+      n('Markdown: Ctrl+B, Ctrl+I, Ctrl+K; Enter tự xuống mục kế, Tab thụt mục vào ra'),
+      n('Markdown: bấm ô checklist ở bản xem trước là đánh dấu luôn trong ghi chú'),
+      n('Markdown: xuất file .html, copy dạng HTML, in hoặc lưu PDF chỉ gồm nội dung ghi chú'),
+      n('Markdown: mục lục theo tiêu đề, đếm từ, ký tự và thời gian đọc'),
+      i('Markdown: trên điện thoại có nút chuyển Viết / Xem rõ ràng; giao diện tiếng Việt'),
+    ],
+  },
+  {
     version: '1.77.0',
     date: '2026-12-30',
     title: 'Lãi Suất, HMAC và nén ảnh theo dung lượng',
