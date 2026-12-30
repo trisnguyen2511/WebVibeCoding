@@ -181,9 +181,10 @@ export const tools: Tool[] = [
     name: 'Chia Tiền',
     slug: 'split-bill',
     icon: '💸',
-    description: 'Chia tiền ăn chơi theo nhóm — gom nợ còn ít lượt chuyển nhất, có mã VietQR, gửi link cho cả nhóm',
+    description: 'Chia tiền nhóm: đều, theo phần hay số riêng, có VAT, mã VietQR, nhắc nợ, ảnh tổng kết',
     category: 'utility',
-    keywords: 'split bill nợ ăn uống du lịch chuyển khoản ngân hàng qr',
+    keywords: 'split bill nợ ăn uống du lịch chuyển khoản ngân hàng qr tất niên liên hoan chia không đều theo phần phí dịch vụ vat giảm giá nhắc nợ ảnh tổng kết',
+    updated: '2026-12-30',
   },
   {
     name: 'Lịch Âm',

@@ -1,13 +1,16 @@
 'use client'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
+import { ExpenseForm } from '@/components/split-bill/expense-form'
 import { AccountForm, TransferSheet } from '@/components/split-bill/sheets'
-import { Chip, FIELD, FOCUS, PRIMARY, Panel, QUIET, SECONDARY, Sheet } from '@/components/tool-ui'
+import { FIELD, FOCUS, PRIMARY, Panel, QUIET, SECONDARY, Sheet } from '@/components/tool-ui'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import { saveFile } from '@/lib/save-file'
 import {
-  MAX_EXPENSES, MAX_MEMBERS, billText, decodeBill, emptyBill, encodeBill, formatMoney, newId, parseMoney, sanitizeBill,
+  MAX_EXPENSES, MAX_MEMBERS, billText, decodeBill, emptyBill, encodeBill, extrasFormula, formatMoney, newId, reminderText, sanitizeBill,
   settle, summarize, totalSpent, type Bill, type Expense, type Member, type Transfer,
 } from '@/lib/split-bill'
+import { billImage } from '@/lib/split-bill-image'
 import { bankName } from '@/lib/vietqr'
 
 const LS_KEY = 'wv-split-bill'
@@ -285,77 +288,11 @@ function ExpenseText({ expense, payer, sharers }: { expense: Expense; payer: str
     <>
       <span className="min-w-0 flex-1">
         <span className="block truncate text-sm font-medium text-fg">{expense.title || 'Khoản chi'}</span>
-        <span className="mt-0.5 line-clamp-2 text-xs text-fg/60">{payer} trả, chia cho {sharers}</span>
+        <span className="mt-0.5 line-clamp-2 text-xs text-fg/60">{payer} trả, chia {expense.shares ? 'theo phần ' : ''}cho {sharers}{expense.exact ? ', có số tiền riêng' : ''}</span>
+        {expense.extras && <span className="mt-0.5 block truncate font-mono text-[11px] text-fg/60">{extrasFormula(expense.extras)}</span>}
       </span>
       <span className="shrink-0 font-mono text-sm tabular-nums text-fg">{formatMoney(expense.amount)}</span>
     </>
-  )
-}
-
-function ExpenseForm({ members, expense, lastPayer, onSave, onDelete }: {
-  members: Member[]
-  expense?: Expense
-  lastPayer?: string
-  onSave: (e: Expense) => void
-  onDelete?: () => void
-}) {
-  const [title, setTitle] = useState(expense?.title ?? '')
-  const [amount, setAmount] = useState(expense ? String(expense.amount) : '')
-  const [payerPick, setPayer] = useState(expense?.payerId ?? lastPayer)
-  // Stores who is left OUT, so people added later are included by default.
-  const [excluded, setExcluded] = useState<string[]>(expense ? members.filter((m) => !expense.sharedBy.includes(m.id)).map((m) => m.id) : [])
-  const titleRef = useRef<HTMLInputElement>(null)
-
-  const payer = members.some((m) => m.id === payerPick) ? payerPick! : members[0].id
-  const sharedBy = members.filter((m) => !excluded.includes(m.id)).map((m) => m.id)
-  // An untouched stored amount is already exact đồng — don't re-read "500" as 500 nghìn.
-  const value = expense && amount === String(expense.amount) ? expense.amount : parseMoney(amount)
-  const unreadable = amount.trim() !== '' && value === null
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (value === null || sharedBy.length === 0) return
-    onSave({ id: expense?.id ?? newId(), title: title.trim().slice(0, 60), amount: value, payerId: payer, sharedBy })
-    if (!expense) {
-      setTitle('')
-      setAmount('')
-      setExcluded([])
-      setPayer(payer)
-      titleRef.current?.focus()
-    }
-  }
-
-  return (
-    <form onSubmit={submit} className="space-y-3.5">
-      <div className="grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)]">
-        <input ref={titleRef} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Khoản gì? VD: Lẩu" aria-label="Tên khoản chi" autoComplete="off" className={FIELD} />
-        <input value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="Số tiền, VD: 350k" aria-label="Số tiền" aria-invalid={unreadable} autoComplete="off" autoCapitalize="off" className={`font-mono ${FIELD}`} />
-      </div>
-      <p role="status" className={`-mt-1 min-h-[1rem] text-xs ${unreadable ? 'text-red-500' : 'text-fg/60'}`}>
-        {unreadable ? 'Chưa đọc được số tiền. Thử 350k, 1tr2 hoặc 120k+35k.'
-          : value === null ? 'Gõ tắt được: 350k, 1tr2, 120k+35k'
-          : sharedBy.length > 0 ? <>= <span className="font-mono text-fg">{formatMoney(value)}</span>, mỗi người <span className="font-mono text-fg">{formatMoney(Math.ceil(value / sharedBy.length))}</span></> : ''}
-      </p>
-      <fieldset className="min-w-0">
-        <legend className="mb-2 text-xs text-fg/70">Ai trả?</legend>
-        <div className="flex flex-wrap gap-2">
-          {members.map((m) => <Chip key={m.id} on={m.id === payer} onClick={() => setPayer(m.id)}>{m.name}</Chip>)}
-        </div>
-      </fieldset>
-      <fieldset className="min-w-0">
-        <legend className="mb-2 text-xs text-fg/70">Chia cho ai? <span className="text-fg/60">Bấm để bỏ người không tham gia</span></legend>
-        <div className="flex flex-wrap gap-2">
-          {members.map((m) => (
-            <Chip key={m.id} on={!excluded.includes(m.id)} onClick={() => setExcluded((x) => (x.includes(m.id) ? x.filter((i) => i !== m.id) : [...x, m.id]))}>{m.name}</Chip>
-          ))}
-        </div>
-        {sharedBy.length === 0 && <p role="alert" className="mt-2 text-xs text-red-500">Chọn ít nhất một người</p>}
-      </fieldset>
-      <div className="flex gap-2">
-        {onDelete && <button type="button" onClick={onDelete} className={`${SECONDARY} text-red-500 hover:text-red-500`}>Xoá</button>}
-        <button type="submit" disabled={value === null || sharedBy.length === 0} className={`flex-1 ${PRIMARY}`}>{expense ? 'Lưu' : 'Thêm khoản chi'}</button>
-      </div>
-    </form>
   )
 }
 
@@ -365,6 +302,9 @@ function Result({ bill, update }: { bill: Bill; update?: Update }) {
   const [open, setOpen] = useState<{ from: string; to: string } | null>(null)
   const text = useCopyToClipboard()
   const link = useCopyToClipboard()
+  const nudge = useCopyToClipboard()
+  const [nudged, setNudged] = useState('')
+  const [image, setImage] = useState<'idle' | 'busy' | 'failed'>('idle')
   const rows = useMemo(() => summarize(bill), [bill])
   const transfers = useMemo(() => settle(rows), [rows])
   const member = (id: string) => bill.members.find((m) => m.id === id)!
@@ -387,6 +327,15 @@ function Result({ bill, update }: { bill: Bill; update?: Update }) {
     void link.copy(url)
   }
   const active = open && transfers.find((t) => t.from === open.from && t.to === open.to)
+  const remind = (t: Transfer) => { setNudged(`${t.from}-${t.to}`); void nudge.copy(reminderText(bill, t)) }
+  const picture = async () => {
+    setImage('busy')
+    try {
+      const file = await billImage(bill, new Date())
+      if (file) await saveFile(file)
+      setImage(file ? 'idle' : 'failed')
+    } catch { setImage('failed') }
+  }
 
   return (
     <Panel title="Ai trả ai" aside={transfers.length > 0 && <span className="font-mono text-xs text-fg/60">{transfers.length} lượt chuyển</span>}>
@@ -395,14 +344,19 @@ function Result({ bill, update }: { bill: Bill; update?: Update }) {
       ) : (
         <ul className="space-y-2">
           {transfers.map((t) => (
-            <li key={`${t.from}-${t.to}`}>
-              <button type="button" onClick={() => setOpen({ from: t.from, to: t.to })} className={`flex w-full items-center gap-3 rounded-xl border border-border bg-background px-3.5 py-3 text-left transition-colors hover:border-accent/50 ${FOCUS}`}>
-                <span className="min-w-0 flex-1">
-                  <span className="block break-words text-sm text-fg">{member(t.from).name} <span className="text-fg/60">trả</span> {member(t.to).name}</span>
-                  <span className="mt-0.5 block font-mono text-base font-semibold tabular-nums text-accent-soft">{formatMoney(t.amount)}</span>
-                </span>
-                <span className="shrink-0 rounded-lg border border-accent/40 bg-accent/10 px-2.5 py-1.5 text-xs font-medium text-accent-soft">{member(t.to).bin ? 'Mã QR' : update ? 'Tạo QR' : 'Chi tiết'}</span>
-              </button>
+            <li key={`${t.from}-${t.to}`} className="rounded-xl border border-border bg-background p-3.5">
+              <p className="break-words text-sm text-fg">{member(t.from).name} <span className="text-fg/60">trả</span> {member(t.to).name}</p>
+              <div className="mt-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+                <p className="font-mono text-base font-semibold tabular-nums text-accent-soft">{formatMoney(t.amount)}</p>
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => remind(t)} aria-label={`Copy lời nhắn nhắc ${member(t.from).name} trả ${member(t.to).name}`} className={`!min-h-[40px] !px-3 !text-xs ${SECONDARY}`}>
+                    {nudge.copied && nudged === `${t.from}-${t.to}` ? '✓ Đã copy' : 'Copy lời nhắn'}
+                  </button>
+                  <button type="button" onClick={() => setOpen({ from: t.from, to: t.to })} aria-label={`${member(t.to).bin ? 'Mã QR' : update ? 'Tạo QR' : 'Chi tiết'}: ${member(t.from).name} trả ${member(t.to).name}`} className={`min-h-[40px] rounded-xl border border-accent/40 bg-accent/10 px-3 text-xs font-medium text-accent-soft transition-colors hover:border-accent ${FOCUS}`}>
+                    {member(t.to).bin ? 'Mã QR' : update ? 'Tạo QR' : 'Chi tiết'}
+                  </button>
+                </div>
+              </div>
             </li>
           ))}
         </ul>
@@ -444,15 +398,17 @@ function Result({ bill, update }: { bill: Bill; update?: Update }) {
         </table>
       </details>
 
-      {update && (
-        <div className="mt-3 border-t border-border pt-4">
-          <div className="flex gap-2">
-            <button type="button" onClick={share} className={`flex-1 ${PRIMARY}`}>{link.copied ? '✓ Đã copy link' : 'Gửi cho nhóm'}</button>
-            <button type="button" onClick={() => text.copy(billText(bill))} className={`flex-1 ${SECONDARY}`}>{text.copied ? '✓ Đã copy' : 'Copy chữ'}</button>
-          </div>
-          <p className="mt-2.5 text-xs leading-relaxed text-fg/60">Link chứa toàn bộ buổi này, gồm cả số tài khoản đã nhập. Ai có link đều xem được.</p>
+      <div className="mt-3 border-t border-border pt-4">
+        {update && <button type="button" onClick={share} className={`mb-2 w-full ${PRIMARY}`}>{link.copied ? '✓ Đã copy link' : 'Gửi link cho nhóm'}</button>}
+        <div className="flex gap-2">
+          <button type="button" onClick={() => text.copy(billText(bill))} className={`min-w-0 flex-1 !px-2 ${SECONDARY}`}>{text.copied ? '✓ Đã copy' : 'Copy tất cả'}</button>
+          <button type="button" onClick={picture} disabled={image === 'busy'} className={`min-w-0 flex-1 !px-2 ${SECONDARY}`}>{image === 'busy' ? 'Đang vẽ…' : 'Ảnh tổng kết'}</button>
         </div>
-      )}
+        {image === 'failed' && <p role="alert" className="mt-2 text-xs text-red-500">Chưa tạo được ảnh. Thử lại, hoặc dùng Copy tất cả.</p>}
+        <p className="mt-2.5 text-xs leading-relaxed text-fg/60">
+          {update ? 'Link chứa toàn bộ buổi này, gồm cả số tài khoản đã nhập. Ai có link đều xem được. ' : ''}Copy tất cả và ảnh tổng kết dùng để dán vào nhóm chat.
+        </p>
+      </div>
 
       {active && (
         <TransferSheet
