@@ -30,6 +30,22 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.77.0',
+    date: '2026-12-30',
+    title: 'Lãi Suất, HMAC và nén ảnh theo dung lượng',
+    changes: [
+      n('Công cụ mới Lãi Suất: vay trả góp mỗi tháng bao nhiêu, tổng lãi, lịch trả từng tháng'),
+      n('Lãi Suất: lãi ưu đãi rồi thả nổi, gốc đều hay trả đều, và lãi phẳng thật ra đắt cỡ nào'),
+      n('Lãi Suất: gửi tiết kiệm một lần hoặc góp hàng tháng, lãi cuối kỳ hay nhập gốc'),
+      n('Hash có HMAC với khoá bí mật dạng chữ, hex hoặc Base64, để đối chiếu chữ ký'),
+      n('Hash thêm SHA-384, CRC-32; kết quả viết dạng hex, HEX hoặc Base64'),
+      i('Hash báo khi cuối nội dung còn dấu cách hay xuống dòng, thứ hay làm lệch chữ ký'),
+      n('Image Tools nén ảnh xuống dưới mức dung lượng cần: 100 KB, 200 KB, 1 MB hay tự nhập'),
+      n('Image Tools cắt ảnh theo tỉ lệ 1:1, 4:5, 3:4, 16:9 từ giữa ảnh, xoay trái phải'),
+      n('Image Tools có nút xoá thông tin trong ảnh: vị trí chụp, máy chụp'),
+    ],
+  },
+  {
     version: '1.76.0',
     date: '2026-12-30',
     title: 'Gõ là có câu trả lời',
