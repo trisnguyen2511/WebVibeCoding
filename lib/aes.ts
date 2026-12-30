@@ -70,7 +70,7 @@ const OLD = /^([0-9a-f]{32}):((?:[0-9a-f]{32})+)$/i
 const OLD_SALT = 'webvibe-static-salt'
 
 function needSubtle(): void {
-  if (!globalThis.crypto?.subtle) throw new Error('This browser only allows encryption on HTTPS pages')
+  if (!globalThis.crypto?.subtle) throw new Error('Trình duyệt chỉ cho mã hoá trên trang HTTPS')
 }
 
 async function key(password: string, salt: Uint8Array, name: 'AES-GCM' | 'AES-CBC', use: 'encrypt' | 'decrypt') {
@@ -89,8 +89,8 @@ export async function encrypt(text: string, password: string): Promise<string> {
   return PREFIX + btoa(bin)
 }
 
-export const NOT_ENCRYPTED = 'This is not text encrypted with this tool'
-export const WRONG_PASSWORD = 'Wrong password, or the text was changed'
+export const NOT_ENCRYPTED = 'Đây không phải văn bản đã mã hoá bằng công cụ này'
+export const WRONG_PASSWORD = 'Sai mật khẩu, hoặc văn bản đã bị sửa'
 
 export async function decrypt(text: string, password: string): Promise<string> {
   needSubtle()
@@ -122,4 +122,15 @@ export async function decrypt(text: string, password: string): Promise<string> {
   } catch {
     throw new Error(WRONG_PASSWORD)
   }
+}
+
+/** Where a decrypt link keeps the encrypted text: after the #, which browsers never send to a server. */
+export const decryptLink = (origin: string, code: string): string => `${origin}/tools/decrypt#${encodeURIComponent(code)}`
+
+/** The encrypted text a decrypt link carries, or '' when the address has none. */
+export function fromDecryptHash(hash: string): string {
+  let code = hash.replace(/^#/, '')
+  try { code = decodeURIComponent(code) } catch { /* not ours: checked below */ }
+  code = code.trim()
+  return OLD.test(code) || /^wv2:[A-Za-z0-9+/]+={0,2}$/.test(code) ? code : ''
 }
