@@ -30,6 +30,23 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.76.0',
+    date: '2026-12-30',
+    title: 'Gõ là có câu trả lời',
+    changes: [
+      n('Ô tìm kiếm đổi đơn vị ngay khi gõ: 5 inch sang cm, 70 kg sang lb, 2 chỉ vàng, 100°F'),
+      n('Gõ tết, rằm tháng 7, 23/12 âm, 45 ngày nữa, 20 ngày làm việc nữa là ra ngày dương, thứ mấy'),
+      n('Gõ lương 30tr hoặc net 25tr 1 npt là ra Net, Gross, bảo hiểm và thuế'),
+      n('Gõ tung xu, xúc xắc, random 1-100, chọn phở, bún, cơm để bốc thăm; bấm lần nữa để bốc lại'),
+      n('Gõ uuid, mật khẩu 20, giờ tokyo, 0xff, sinh 1995 cũng có câu trả lời; nút ? liệt kê ví dụ'),
+      n('Calculator có thêm chế độ Đổi đơn vị: gõ một số, thấy luôn mọi đơn vị cùng loại'),
+      n('Color Palette làm lại: thang màu 50–950 kiểu Tailwind, thêm phối bộ bốn và bổ sung xẻ đôi'),
+      n('Color Palette xuất CSS, Tailwind, SCSS, JSON; xem thử trên giao diện; lưu và gửi link bảng màu'),
+      n('Mật Khẩu: kiểm tra mật khẩu đang dùng mạnh cỡ nào, bị dò mất bao lâu, yếu ở đâu'),
+      i('Bấm kết quả lương hay đổi đơn vị ở ô tìm kiếm thì tool mở ra với đúng con số đó'),
+    ],
+  },
+  {
     version: '1.75.0',
     date: '2026-12-29',
     title: 'Meme Khó Đỡ: hai người chơi với máy',
