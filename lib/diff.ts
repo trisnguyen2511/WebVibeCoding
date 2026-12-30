@@ -82,6 +82,10 @@ export interface DiffRow {
 export interface DiffOptions {
   ignoreCase?: boolean
   ignoreSpace?: boolean
+  /** Lines holding nothing but spaces are left out of the comparison (line numbers still point at the original text). */
+  ignoreBlank?: boolean
+  /** Compares the lines as two unordered lists: both sides are sorted first. */
+  sortLines?: boolean
 }
 
 export const toLines = (text: string): string[] => (text === '' ? [] : text.replace(/\r\n?/g, '\n').split('\n'))
@@ -111,23 +115,35 @@ export function wordParts(a: string, b: string, key: (s: string) => string = (s)
   return [left, right]
 }
 
-export function diffText(a: string[], b: string[], { ignoreCase = false, ignoreSpace = false }: DiffOptions = {}): DiffRow[] {
+export function diffText(a: string[], b: string[], { ignoreCase = false, ignoreSpace = false, ignoreBlank = false, sortLines = false }: DiffOptions = {}): DiffRow[] {
   const key = (s: string) => {
     const spaced = ignoreSpace ? s.trim().replace(/\s+/g, ' ') : s
     return ignoreCase ? spaced.toLowerCase() : spaced
   }
-  const ops = diffLists(a.map(key), b.map(key))
+  // Which lines take part, and in which order: positions into the original text.
+  const pick = (lines: string[]): number[] => {
+    let at = lines.map((_, i) => i)
+    if (ignoreBlank) at = at.filter((i) => lines[i].trim() !== '')
+    if (sortLines) {
+      const keys = lines.map(key)
+      at.sort((x, y) => (keys[x] < keys[y] ? -1 : keys[x] > keys[y] ? 1 : x - y))
+    }
+    return at
+  }
+  const ia = pick(a)
+  const ib = pick(b)
+  const ops = diffLists(ia.map((i) => key(a[i])), ib.map((i) => key(b[i])))
   const rows: DiffRow[] = []
   const whole = (text: string): Part[] => [{ text, changed: false }]
   for (let i = 0; i < ops.length;) {
     if (ops[i].type === 'same') {
       const { a: x, b: y } = ops[i++]
-      rows.push({ type: 'same', a: x + 1, b: y + 1, parts: whole(b[y]) })
+      rows.push({ type: 'same', a: ia[x] + 1, b: ib[y] + 1, parts: whole(b[ib[y]]) })
       continue
     }
     const dels: number[] = []
     const adds: number[] = []
-    for (; i < ops.length && ops[i].type !== 'same'; i++) (ops[i].type === 'del' ? dels : adds).push(ops[i].type === 'del' ? ops[i].a : ops[i].b)
+    for (; i < ops.length && ops[i].type !== 'same'; i++) (ops[i].type === 'del' ? dels : adds).push(ops[i].type === 'del' ? ia[ops[i].a] : ib[ops[i].b])
     // The nth removed line is most likely the old version of the nth added one.
     const pairs = dels.map((x, n) => (n < adds.length ? wordParts(a[x], b[adds[n]], key) : null))
     dels.forEach((x, n) => rows.push({ type: 'del', a: x + 1, b: null, parts: pairs[n]?.[0] ?? whole(a[x]) }))
@@ -179,6 +195,143 @@ export function toPatch(rows: DiffRow[], nameA = 'a', nameB = 'b'): string {
     }
     nextA += countA
     nextB += countB
+  }
+  return out.join('\n') + '\n'
+}
+
+// ── Reading a comparison ─────────────────────────────────────────
+
+/** Half-open range of positions in a list of rows. */
+export interface Span {
+  start: number
+  end: number
+}
+
+/** Every stretch of changed rows: one entry per "place that differs". */
+export function changeRuns(rows: DiffRow[]): Span[] {
+  const runs: Span[] = []
+  rows.forEach((r, i) => {
+    if (r.type === 'same') return
+    const last = runs[runs.length - 1]
+    if (last && last.end === i) last.end = i + 1
+    else runs.push({ start: i, end: i + 1 })
+  })
+  return runs
+}
+
+/** Changes with `context` unchanged rows around each; two changes whose context touches or overlaps become one hunk. */
+export function hunkSpans(rows: DiffRow[], context = 3): Span[] {
+  const around = Math.max(0, Math.floor(context))
+  const hunks: Span[] = []
+  for (const run of changeRuns(rows)) {
+    const start = Math.max(0, run.start - around)
+    const end = Math.min(rows.length, run.end + around)
+    const last = hunks[hunks.length - 1]
+    if (last && start <= last.end) last.end = end
+    else hunks.push({ start, end })
+  }
+  return hunks
+}
+
+export interface DiffStats {
+  added: number
+  removed: number
+  same: number
+  /** 0–100: how much of the two texts is shared, counted in lines. */
+  similarity: number
+}
+
+export function diffStats(rows: DiffRow[]): DiffStats {
+  let added = 0
+  let removed = 0
+  let same = 0
+  for (const r of rows) {
+    if (r.type === 'add') added++
+    else if (r.type === 'del') removed++
+    else same++
+  }
+  const total = 2 * same + added + removed
+  return { added, removed, same, similarity: total === 0 ? 100 : (200 * same) / total }
+}
+
+export interface RowPair {
+  left: DiffRow | null
+  right: DiffRow | null
+}
+
+/** Rows laid out for two columns: an unchanged line sits on both sides, a removed line faces the line that replaced it. */
+export function pairRows(rows: DiffRow[]): RowPair[] {
+  const pairs: RowPair[] = []
+  for (let i = 0; i < rows.length;) {
+    if (rows[i].type === 'same') { pairs.push({ left: rows[i], right: rows[i] }); i++; continue }
+    const dels: DiffRow[] = []
+    const adds: DiffRow[] = []
+    for (; i < rows.length && rows[i].type !== 'same'; i++) (rows[i].type === 'del' ? dels : adds).push(rows[i])
+    for (let n = 0; n < Math.max(dels.length, adds.length); n++) pairs.push({ left: dels[n] ?? null, right: adds[n] ?? null })
+  }
+  return pairs
+}
+
+/** True for what a binary file looks like once read as text: NUL bytes, or many bytes that are not valid UTF-8 / control codes. */
+export function looksBinary(text: string): boolean {
+  const head = text.slice(0, 8192)
+  if (head.includes('\0')) return true
+  let odd = 0
+  for (let i = 0; i < head.length; i++) {
+    const c = head.charCodeAt(i)
+    if (c === 0xfffd || (c < 32 && c !== 9 && c !== 10 && c !== 12 && c !== 13 && c !== 27)) odd++
+  }
+  return head.length > 0 && odd / head.length > 0.1
+}
+
+const NO_NEWLINE = '\\ No newline at end of file'
+
+/**
+ * Unified patch between two whole texts, exactly as `diff -u` writes it: nothing is ignored, an empty file
+ * is `-0,0` / `+0,0`, and a last line without a line break is followed by the "No newline" marker.
+ * Returns '' when the texts are the same.
+ */
+export function unifiedPatch(textA: string, textB: string, nameA = 'a', nameB = 'b', context = 3): string {
+  const split = (text: string) => {
+    const lines = text === '' ? [] : text.replace(/\r\n?/g, '\n').split('\n')
+    const ended = lines.length === 0 || lines[lines.length - 1] === ''
+    if (lines.length && ended) lines.pop()
+    return { lines, ended }
+  }
+  const a = split(textA)
+  const b = split(textB)
+  // A last line with no line break is a different line from the same words followed by one.
+  const keys = ({ lines, ended }: { lines: string[]; ended: boolean }) => lines.map((l, i) => (!ended && i === lines.length - 1 ? `${l}\n\\` : l))
+  const ops = diffLists(keys(a), keys(b))
+  const rows: DiffRow[] = ops.map((o) => ({
+    type: o.type,
+    a: o.type === 'add' ? null : o.a + 1,
+    b: o.type === 'del' ? null : o.b + 1,
+    parts: [{ text: o.type === 'add' ? b.lines[o.b] : a.lines[o.a], changed: false }],
+  }))
+  const hunks = hunkSpans(rows, context)
+  if (hunks.length === 0) return ''
+  const out = [`--- ${nameA}`, `+++ ${nameB}`]
+  let doneA = 0
+  let doneB = 0
+  let at = 0
+  for (const hunk of hunks) {
+    for (; at < hunk.start; at++) { doneA++; doneB++ }
+    const list = rows.slice(hunk.start, hunk.end)
+    const countA = list.filter((r) => r.type !== 'add').length
+    const countB = list.filter((r) => r.type !== 'del').length
+    // `diff` names the line before an empty range, and leaves out a count of one.
+    const span = (done: number, count: number) => (count === 1 ? `${done + 1}` : `${count ? done + 1 : done},${count}`)
+    out.push(`@@ -${span(doneA, countA)} +${span(doneB, countB)} @@`)
+    for (const r of list) {
+      out.push(`${r.type === 'same' ? ' ' : r.type === 'del' ? '-' : '+'}${rowText(r)}`)
+      const lastA = r.a === a.lines.length && !a.ended
+      const lastB = r.b === b.lines.length && !b.ended
+      if ((r.type === 'del' && lastA) || (r.type === 'add' && lastB) || (r.type === 'same' && lastA)) out.push(NO_NEWLINE)
+    }
+    doneA += countA
+    doneB += countB
+    at = hunk.end
   }
   return out.join('\n') + '\n'
 }

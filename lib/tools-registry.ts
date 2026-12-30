@@ -233,9 +233,10 @@ export const tools: Tool[] = [
     name: 'So Sánh Văn Bản',
     slug: 'text-diff',
     icon: '⇄',
-    description: 'Tìm chỗ khác nhau giữa hai đoạn văn, code hoặc file — tô rõ từng từ, copy dạng patch',
+    description: 'So hai đoạn văn, code hoặc file: xem cạnh nhau, nhảy tới từng chỗ khác, tải .patch',
     category: 'dev',
-    keywords: 'diff compare text file khác nhau patch git',
+    keywords: 'diff compare text file khác nhau so sánh patch git side by side cạnh nhau config merge unified',
+    updated: '2026-12-30',
   },
   {
     name: 'Ngày & Giờ',
