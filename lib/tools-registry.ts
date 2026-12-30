@@ -63,9 +63,9 @@ export const tools: Tool[] = [
     name: 'Color Palette',
     slug: 'color-palette',
     icon: '🖌️',
-    description: 'Generate palettes — shades, complementary, triadic and more',
+    description: 'Bảng màu từ một màu gốc — thang 50–950, phối màu, xuất CSS, Tailwind, SCSS',
     category: 'utility',
-    keywords: 'bảng màu phối màu',
+    keywords: 'bảng màu phối màu palette shades tailwind css variables scss bổ sung tương đồng',
   },
   {
     name: 'Regex Tester',
