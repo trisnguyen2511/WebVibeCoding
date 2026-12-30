@@ -162,3 +162,10 @@ it('gives one answer per kind, so rows keep their place', () => {
     expect(new Set(kinds).size).toBe(kinds.length)
   }
 })
+
+it('works out a loan asked in one line', () => {
+  expect(first('vay 100tr 12% 12 tháng')).toMatchObject({ text: '8.884.879đ mỗi tháng', copy: '8884879', slug: 'interest', href: '/tools/interest?vay=100000000&lai=12&thang=12' })
+  expect(first('vay 100tr 12% 1 năm').copy).toBe('8884879')
+  expect(first('vay 1 tỷ 2 lãi suất 9,5%/năm trong 20 năm')).toMatchObject({ href: '/tools/interest?vay=1200000000&lai=9.5&thang=240', note: expect.stringContaining('20 năm') })
+  for (const q of ['vay', 'vay 100tr', 'vay 100tr 12%', 'vay abc 12% 5 năm', 'vay 100tr 12% 99 năm', 'vay 100tr 12% 0 tháng']) expect([q, first(q)]).toEqual([q, undefined])
+})

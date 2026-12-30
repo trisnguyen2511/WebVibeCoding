@@ -6,7 +6,7 @@ import { Pin } from 'lucide-react'
 import { ToolCategory } from '@/lib/tools-registry'
 import { getSlugVisitOrder } from '@/lib/tool-history'
 import { getPinned, togglePinned } from '@/lib/pinned-tools'
-import { NESTED_ITEMS, TOOL_ITEMS, rankBy, searchItems, toolsFor, type SearchItem } from '@/lib/tool-search'
+import { NESTED_ITEMS, TOOL_ITEMS, freshTag, rankBy, searchItems, toolsFor, type SearchItem } from '@/lib/tool-search'
 import { AnswerBody, QuickExamples, useQuickAnswers } from './quick-answers'
 
 const CATEGORIES: { label: string; value: ToolCategory | 'all'; icon: string }[] = [
@@ -44,9 +44,13 @@ export function SearchableToolGrid() {
   const [visitOrder, setVisitOrder] = useState<string[]>([])
   const [pinned, setPinned] = useState<string[]>([])
 
+  // Zero until mounted: the page is built ahead of time and cannot know the day.
+  const [now, setNow] = useState(0)
+
   useEffect(() => {
     setVisitOrder(getSlugVisitOrder())
     setPinned(getPinned())
+    setNow(Date.now())
   }, [])
 
   const searching = query.trim() !== ''
@@ -175,6 +179,7 @@ export function SearchableToolGrid() {
             <ToolCard
               key={item.key}
               item={item}
+              tag={now ? freshTag(item, now) : null}
               pinned={pinned.includes(item.key)}
               onTogglePin={() => setPinned(togglePinned(item.key))}
             />
@@ -185,7 +190,7 @@ export function SearchableToolGrid() {
   )
 }
 
-function ToolCard({ item, pinned, onTogglePin }: { item: SearchItem; pinned: boolean; onTogglePin: () => void }) {
+function ToolCard({ item, tag, pinned, onTogglePin }: { item: SearchItem; tag: string | null; pinned: boolean; onTogglePin: () => void }) {
   const styles = CAT_STYLES[item.category]
   return (
     <div className="group relative">
@@ -201,7 +206,10 @@ function ToolCard({ item, pinned, onTogglePin }: { item: SearchItem; pinned: boo
             {item.icon}
           </span>
           <span className="min-w-0 flex-1 sm:pr-7">
-            <span className="block font-display font-semibold leading-tight text-fg">{item.name}</span>
+            <span className="block font-display font-semibold leading-tight text-fg">
+              {item.name}
+              {tag && <span className="ml-2 inline-block rounded-md border border-accent/40 bg-accent/15 px-1.5 py-0.5 align-middle font-sans text-[10px] font-semibold uppercase leading-none tracking-wide text-accent-soft">{tag}</span>}
+            </span>
             <span className="mt-0.5 line-clamp-1 text-[13px] leading-snug text-fg/60 sm:mt-1 sm:line-clamp-3 sm:text-sm">{item.description}</span>
           </span>
         </span>

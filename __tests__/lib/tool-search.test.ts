@@ -44,3 +44,29 @@ describe('pinned tools', () => {
     expect(getPinned()).toEqual([])
   })
 })
+
+describe('freshTag', () => {
+  const { freshTag } = jest.requireActual<typeof import('@/lib/tool-search')>('@/lib/tool-search')
+  const at = (day: string) => Date.parse(`${day}T05:00:00Z`)
+
+  it('announces a new tool or an upgrade for two weeks, then goes quiet', () => {
+    expect(freshTag({ added: '2026-12-30' }, at('2026-12-30'))).toBe('Mới')
+    expect(freshTag({ updated: '2026-12-30' }, at('2027-01-12'))).toBe('Nâng cấp')
+    expect(freshTag({ updated: '2026-12-30' }, at('2027-01-13'))).toBeNull()
+    expect(freshTag({ added: '2026-12-01', updated: '2026-12-30' }, at('2026-12-31'))).toBe('Nâng cấp')
+    expect(freshTag({ added: '2026-12-30', updated: '2026-12-30' }, at('2026-12-31'))).toBe('Mới')
+  })
+
+  it('stays quiet without a date, with a bad one, or before the day comes', () => {
+    expect(freshTag({}, at('2026-12-30'))).toBeNull()
+    expect(freshTag({ updated: 'soon' }, at('2026-12-30'))).toBeNull()
+    expect(freshTag({ updated: '2027-06-01' }, at('2026-12-30'))).toBeNull()
+    // A device a few hours behind the release day still sees it.
+    expect(freshTag({ updated: '2026-12-30' }, Date.parse('2026-12-29T18:00:00Z'))).toBe('Nâng cấp')
+  })
+
+  it('only real dates are written in the registry', () => {
+    const { tools } = jest.requireActual<typeof import('@/lib/tools-registry')>('@/lib/tools-registry')
+    for (const t of tools) for (const day of [t.added, t.updated]) if (day !== undefined) expect([t.slug, /^\d{4}-\d{2}-\d{2}$/.test(day) && !Number.isNaN(Date.parse(day))]).toEqual([t.slug, true])
+  })
+})

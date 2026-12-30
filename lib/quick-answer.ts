@@ -4,6 +4,7 @@ import { addMonths, addWorkdays, inZone, parseMoment, relative } from './date-ti
 import { MAX_YEAR, MIN_YEAR, fromJd, isRealDate, lunarMonthLabel, toJd, toLunar, toSolar, weekday, yearName, yearZodiac, type SolarDate } from './lunar'
 import { WEEKDAYS, countdown, formatSolar, holidaysOn, nextOccurrences, nextTet, pad2, validDayMonth } from './lunar-events'
 import { DEFAULT_PASSWORD, MAX_LENGTH, MIN_LENGTH, makePassword, makePin, makeUuid, randomInt } from './password'
+import { MAX_MONTHS, loan, monthsText, readAmount, readRate } from './interest'
 import { fromGross, fromNet, rulesOn, salaryText } from './salary'
 import { formatMoney, parseMoney } from './split-bill'
 import { readConversion, showNumber } from './units'
@@ -24,7 +25,7 @@ export interface QuickAnswer {
 
 /** Things to type, shown to people who have not found the answers yet. */
 export const QUICK_EXAMPLES: { label: string; examples: string[] }[] = [
-  { label: 'Tính tiền', examples: ['15% của 2tr5', '45k * 3', 'lương 30tr', 'net 25tr 1 npt'] },
+  { label: 'Tính tiền', examples: ['15% của 2tr5', '45k * 3', 'lương 30tr', 'net 25tr 1 npt', 'vay 500tr 10% 5 năm'] },
   { label: 'Ngày tháng', examples: ['tết', 'rằm tháng 7', '23/12 âm', '45 ngày nữa', '20 ngày làm việc nữa', 'sinh 1995'] },
   { label: 'Đổi đơn vị', examples: ['5 inch sang cm', '70 kg sang lb', '2 chỉ vàng', '100°F', '1.5 GB sang MB'] },
   { label: 'Giờ & mã', examples: ['giờ tokyo', 'now', '0xff', '255 sang hex', '#7c3aed'] },
@@ -240,6 +241,25 @@ function readSalary(p: string, today: SolarDate): QuickAnswer | null {
   }
 }
 
+/** "vay 500tr 10% 5 năm": the monthly payment with equal instalments. */
+function readLoan(p: string): QuickAnswer | null {
+  const m = /^vay (.+?) (?:lai (?:suat )?)?(\d{1,2}(?:[.,]\d{1,2})?) ?%(?: ?\/ ?nam| nam| mot nam)?(?: trong| tra gop| tra trong)? (\d{1,3}) (nam|thang)$/.exec(p)
+  if (!m) return null
+  const principal = readAmount(m[1])
+  const rate = readRate(m[2])
+  const months = Number(m[3]) * (m[4] === 'nam' ? 12 : 1)
+  if (!principal || rate === null || months < 1 || months > MAX_MONTHS) return null
+  const result = loan({ principal, months, rate, method: 'annuity', introMonths: 0, laterRate: 0 })
+  return {
+    kind: 'salary',
+    text: `${formatMoney(result.rows[0].payment)} mỗi tháng`,
+    note: [`Vay ${formatMoney(principal)}`, `${m[2].replace('.', ',')}%/năm`, monthsText(months), `tổng lãi ${formatMoney(result.totalInterest)}`].join(' · '),
+    copy: String(result.rows[0].payment),
+    slug: 'interest',
+    href: `/tools/interest?vay=${principal}&lai=${rate}&thang=${months}`,
+  }
+}
+
 // ── Made on the spot ─────────────────────────────────────────────
 
 const clampLength = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
@@ -326,7 +346,7 @@ export function quickAnswers(query: string, now = Date.now(), pick: (n: number) 
   const todayJd = jdOf(today)
   const p = plain(text)
   // Asked in words: one answer, and no second guess at what the words might also mean.
-  const worded = readDay(p, todayJd) ?? readClock(p, now) ?? readBase(p) ?? readSalary(p, fromJd(todayJd)) ?? readSecret(p, now) ?? readDraw(text, p, pick) ?? readUnit(text)
+  const worded = readDay(p, todayJd) ?? readClock(p, now) ?? readBase(p) ?? readLoan(p) ?? readSalary(p, fromJd(todayJd)) ?? readSecret(p, now) ?? readDraw(text, p, pick) ?? readUnit(text)
   if (worded) return [worded]
 
   const out: QuickAnswer[] = []

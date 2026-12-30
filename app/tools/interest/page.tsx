@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Chip, FIELD, Field, Panel, QUIET, Switch } from '@/components/tool-ui'
 import { ToolShell } from '@/components/tool-shell'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
@@ -70,6 +70,15 @@ function LoanSide() {
   const [laterText, setLaterText] = useState('')
   const [all, setAll] = useState(false)
   const { copied, copy } = useCopyToClipboard()
+
+  // A question carried over from the search box: ?vay=500000000&lai=10&thang=60
+  useEffect(() => {
+    const query = new URLSearchParams(window.location.search)
+    const [vay, lai, thang] = [query.get('vay') ?? '', query.get('lai') ?? '', Number(query.get('thang'))]
+    if (/^\d{4,12}$/.test(vay)) setAmountText(Number(vay).toLocaleString('vi-VN'))
+    if (readRate(lai) !== null) setRateText(lai.replace('.', ','))
+    if (Number.isInteger(thang) && thang >= 1 && thang <= MAX_MONTHS) setMonths(thang)
+  }, [])
 
   const amount = amountText.trim() ? readAmount(amountText) : undefined
   const rate = readRate(rateText)

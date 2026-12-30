@@ -8,6 +8,10 @@ export interface Tool {
   category: ToolCategory
   /** Extra words people may search for (accents optional), e.g. the Vietnamese name. */
   keywords?: string
+  /** YYYY-MM-DD the tool first shipped: its card says "Mới" for two weeks. */
+  added?: string
+  /** YYYY-MM-DD of the last upgrade worth a second look: its card says "Nâng cấp" for two weeks. */
+  updated?: string
 }
 
 export const tools: Tool[] = [
@@ -18,6 +22,7 @@ export const tools: Tool[] = [
     description: 'Tính nhanh có ngoặc, phần trăm, lịch sử — và đổi đơn vị',
     category: 'utility',
     keywords: 'máy tính cộng trừ nhân chia phần trăm ngoặc lịch sử đổi đơn vị unit converter inch cm kg lb độ f chỉ vàng',
+    updated: '2026-12-30',
   },
   {
     name: 'Color Picker',
@@ -34,6 +39,7 @@ export const tools: Tool[] = [
     description: 'MD5, SHA, CRC-32 và HMAC có khoá bí mật cho chữ và file, đối chiếu checksum, chữ ký',
     category: 'crypto',
     keywords: 'băm checksum md5 sha sha256 sha384 sha512 crc32 hmac chữ ký signature secret key webhook base64',
+    updated: '2026-12-30',
   },
   {
     name: 'Game Controller',
@@ -50,6 +56,7 @@ export const tools: Tool[] = [
     description: 'Ghi chú Markdown có thanh công cụ, xem trước, mục lục, xuất HTML và PDF',
     category: 'utility',
     keywords: 'soạn thảo ghi chú nhiều ghi chú note md markdown editor checklist mục lục đếm từ xuất html pdf in',
+    updated: '2026-12-30',
   },
   {
     name: 'JSON Tools',
@@ -66,6 +73,7 @@ export const tools: Tool[] = [
     description: 'Bảng màu từ một màu gốc — thang 50–950, phối màu, xuất CSS, Tailwind, SCSS',
     category: 'utility',
     keywords: 'bảng màu phối màu palette shades tailwind css variables scss bổ sung tương đồng',
+    updated: '2026-12-30',
   },
   {
     name: 'Regex Tester',
@@ -90,6 +98,7 @@ export const tools: Tool[] = [
     description: 'Đồng hồ tập trung có thống kê, âm thanh nền, mục tiêu ngày và danh sách việc',
     category: 'productivity',
     keywords: 'đồng hồ tập trung hẹn giờ focus timer thống kê tiếng mưa nhiễu trắng nhiễu nâu white noise việc cần làm todo',
+    updated: '2026-12-30',
   },
   {
     name: 'Image Tools',
@@ -98,6 +107,7 @@ export const tools: Tool[] = [
     description: 'Nén ảnh xuống dưới mức dung lượng cần, đổi cỡ, cắt, xoay, đổi định dạng, xoá EXIF',
     category: 'media',
     keywords: 'ảnh nén đổi kích thước compress resize convert crop rotate cắt xoay jpg png webp dung lượng kb exif vị trí',
+    updated: '2026-12-30',
   },
   {
     name: 'Lucky Wheel',
@@ -202,6 +212,7 @@ export const tools: Tool[] = [
     description: 'Vay trả góp mỗi tháng bao nhiêu, gửi tiết kiệm lãi bao nhiêu, lãi phẳng thật ra đắt cỡ nào',
     category: 'utility',
     keywords: 'lai suat vay trả góp tiết kiệm ngân hàng loan savings interest lãi kép dư nợ giảm dần lãi phẳng mua nhà mua xe',
+    added: '2026-12-30',
   },
   {
     name: 'So Sánh Văn Bản',
@@ -218,6 +229,7 @@ export const tools: Tool[] = [
     description: 'Đếm ngày làm việc trừ lễ, cộng trừ ngày, giờ các nước và giờ họp chung, đổi timestamp',
     category: 'utility',
     keywords: 'date time ngày làm việc nghỉ lễ khoảng cách đếm ngày cộng ngày unix timestamp epoch múi giờ timezone deadline world clock giờ quốc tế họp meeting tokyo london new york',
+    updated: '2026-12-30',
   },
   {
     name: 'Mật Khẩu',
@@ -226,5 +238,6 @@ export const tools: Tool[] = [
     description: 'Tạo mật khẩu mạnh, cụm từ dễ nhớ, PIN, UUID — và kiểm tra mật khẩu đang dùng',
     category: 'utility',
     keywords: 'password generator passphrase pin uuid guid random ngẫu nhiên bảo mật kiểm tra độ mạnh strength checker',
+    updated: '2026-12-30',
   },
 ]

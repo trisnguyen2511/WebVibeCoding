@@ -14,10 +14,12 @@ export interface SearchItem {
   category: ToolCategory
   href: string
   keywords?: string
+  added?: string
+  updated?: string
 }
 
 export function toolItem(t: Tool): SearchItem {
-  return { key: t.slug, name: t.name, icon: t.icon, description: t.description, category: t.category, href: `/tools/${t.slug}`, keywords: t.keywords }
+  return { key: t.slug, name: t.name, icon: t.icon, description: t.description, category: t.category, href: `/tools/${t.slug}`, keywords: t.keywords, added: t.added, updated: t.updated }
 }
 
 export const TOOL_ITEMS: SearchItem[] = tools.map(toolItem)
@@ -27,6 +29,17 @@ export const NESTED_ITEMS: SearchItem[] = [
   ...games.map((g) => ({ key: `games/${g.slug}`, name: g.name, icon: g.icon, description: g.description, category: 'game' as const, href: `/tools/games/${g.slug}` })),
   ...boardGames.map((g) => ({ key: g.slug, name: g.name, icon: g.icon, description: g.description, category: 'game' as const, href: g.href })),
 ]
+
+const FRESH_DAYS = 14
+
+/** What a card should announce at `now`: a tool that just arrived, or one that just got better. */
+export function freshTag(item: Pick<SearchItem, 'added' | 'updated'>, now: number): 'Mới' | 'Nâng cấp' | null {
+  const recent = (day?: string) => {
+    const at = day ? Date.parse(`${day}T00:00:00Z`) : NaN
+    return !Number.isNaN(at) && now >= at - 86_400_000 && now - at < FRESH_DAYS * 86_400_000
+  }
+  return recent(item.added) ? 'Mới' : recent(item.updated) ? 'Nâng cấp' : null
+}
 
 /** Lowercase, no Vietnamese diacritics. */
 export function normalizeText(s: string): string {
