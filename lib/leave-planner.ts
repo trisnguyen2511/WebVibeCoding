@@ -109,8 +109,9 @@ export interface Bridge {
   periods: HolidayPeriod[]
 }
 
-/** Days the rest grows by for each day of leave: the higher, the better the deal. */
+/** Days the longest rest grows by. */
 export const gainOf = (b: Bridge): number => b.length - b.base
+/** The same for each day of leave: the higher, the better the deal. */
 export const ratioOf = (b: Bridge): number => gainOf(b) / b.leave.length
 
 const clamp = (budget: number) => (Number.isFinite(budget) ? Math.max(0, Math.min(MAX_BUDGET, Math.floor(budget))) : 0)
@@ -161,8 +162,8 @@ export interface PeriodAdvice {
 
 /**
  * For each holiday that leave can still reach: the ways to stretch it, best first, at most `limit` each. Holidays
- * come in order of their best deal (the longer break first when equal), those out of reach of the budget last. January 1st of the next year is one of
- * them, since December leave reaches it.
+ * come in order of their best deal (the longer break first when equal), those out of reach of the budget last.
+ * January 1st of the next year is one of them, since December leave reaches it.
  */
 export function adviceByPeriod(year: number, week: Week, budget: number, after = 0, limit = 3): PeriodAdvice[] {
   const all = candidates(year, week, MAX_BUDGET, after)
@@ -171,7 +172,7 @@ export function adviceByPeriod(year: number, week: Week, budget: number, after =
   for (const b of all) for (const p of b.periods) if (!periods.some((x) => x.from === p.from)) periods.push(p)
   const advice = periods.map((period): PeriodAdvice => {
     const mine = all.filter((b) => b.periods.some((p) => p.from === period.from))
-    const options = mine.filter((b) => b.leave.length <= max).sort(byDeal).slice(0, Math.max(0, limit))
+    const options = mine.filter((b) => b.leave.length <= max).sort(byDeal).slice(0, Math.max(1, limit))
     return { period, options, need: options.length > 0 ? null : Math.min(...mine.map((b) => b.leave.length)) }
   })
   return advice.sort((a, b) => {

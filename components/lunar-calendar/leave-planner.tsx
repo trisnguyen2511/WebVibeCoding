@@ -159,6 +159,8 @@ export function LeavePlanner({ year, budget, today, full, onYear, onWeek, onBudg
   const within = advice.filter((a) => a.options.length > 0)
   const beyond = advice.filter((a) => a.options.length === 0)
   const over = fromJd(today).y > year
+  // Late in a year the page opens on the next one; December leave still reaches its January 1st.
+  const lastYear = fromJd(today).y === year - 1 && adviceByPeriod(year - 1, week, MAX_BUDGET, today).length > 0
 
   return (
     <>
@@ -175,6 +177,12 @@ export function LeavePlanner({ year, budget, today, full, onYear, onWeek, onBudg
         <div className="mt-3">
           <Switch label="Tuần làm việc" value={week} options={WEEK_OPTIONS} onChange={onWeek} />
         </div>
+        {lastYear && (
+          <p className="mt-3 flex items-center justify-between gap-2 rounded-xl bg-overlay/[0.05] py-1 pl-3.5 pr-1 text-xs leading-relaxed text-fg/80">
+            <span className="min-w-0">Ngày phép cuối năm {year - 1} vẫn nối được với Tết Dương lịch {year}.</span>
+            <button type="button" onClick={() => onYear(year - 1)} className={`${QUIET} shrink-0 whitespace-nowrap`}>Xem {year - 1}</button>
+          </p>
+        )}
         {full && <p role="alert" className="mt-3 text-sm text-red-500 [[data-theme=light]_&]:text-red-700">Danh sách ngày cần nhớ đã đầy, hãy xoá bớt rồi lưu lại.</p>}
       </Panel>
 

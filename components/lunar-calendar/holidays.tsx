@@ -48,7 +48,7 @@ export function NextHoliday({ period, today, onShow }: { period: HolidayPeriod; 
         </span>
       </span>
       <span className="shrink-0 text-right">
-        {days <= 0 ? <span className="font-display text-lg font-bold text-accent-soft">{period.from <= today ? 'Đang nghỉ' : 'Hôm nay!'}</span> : (
+        {days <= 0 ? <span className="font-display text-lg font-bold text-accent-soft">{days === 0 ? 'Hôm nay!' : 'Đang nghỉ'}</span> : (
           <><span className="block font-mono text-3xl font-bold leading-none text-accent-soft">{days}</span><span className="text-xs text-fg/70">ngày nữa</span></>
         )}
       </span>
