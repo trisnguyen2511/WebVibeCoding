@@ -31,7 +31,7 @@ export function PaletteButton() {
       onClick={() => window.dispatchEvent(new Event(OPEN_EVENT))}
       aria-label="Tìm tool"
       title="Tìm tool ( / )"
-      className="flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-fg/60 transition-colors hover:border-accent/50 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
+      className="flex h-10 min-w-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-fg/60 transition-colors hover:border-accent/50 hover:text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70"
     >
       <Search size={14} />
       <kbd className="hidden rounded border border-border bg-background px-1.5 font-mono text-[11px] sm:inline">/</kbd>

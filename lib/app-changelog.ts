@@ -30,6 +30,22 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.84.0',
+    date: '2026-12-30',
+    title: 'So Sánh Văn Bản: xem cạnh nhau, nhảy tới chỗ khác, tải patch',
+    changes: [
+      n('So Sánh Văn Bản: xem hai bản cạnh nhau trên màn hình rộng, điện thoại vẫn một cột'),
+      n('Nút ↑ ↓ nhảy tới chỗ khác kế tiếp, có đếm kiểu 3/12 và luôn nằm trên đầu khi cuộn'),
+      n('Thống kê số dòng thêm, bớt, giống nhau và phần trăm giống nhau của hai bản'),
+      n('Tải file .patch; nút Dán cho từng bản; bỏ qua dòng trống; sắp xếp dòng trước khi so'),
+      i('Chỉ hiện chỗ khác bật, tắt được; gõ vẫn mượt khi mỗi bản dài 5.000 dòng'),
+      f('Patch luôn đúng nguyên văn hai bản, kể cả file rỗng và dòng cuối không xuống dòng'),
+      f('So Sánh Văn Bản từ chối file ảnh, PDF, file nén thay vì hiện ký tự rác'),
+      f('Nút Back, tìm kiếm, cài đặt ở đầu mọi tool to hơn, dễ bấm trên điện thoại'),
+      f('Cài đặt, Task Queue, Ma Sói: mấy nút nhỏ được nới ra cho dễ bấm'),
+    ],
+  },
+  {
     version: '1.83.1',
     date: '2026-12-30',
     title: 'Vá nhỏ sau khi dùng thử lại',
