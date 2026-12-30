@@ -219,8 +219,11 @@ export default function LuckyWheelPage() {
   const [ranked,          setRanked]          = useState(false)
   const [muted,           setMuted]           = useState(false)
   const [big,             setBig]             = useState(false)
-  /** Set when the list came from a link: what was here before, so it can be brought back. */
-  const [fromLink,        setFromLink]        = useState<{ previous: string[]; preset: number } | null>(null)
+  /**
+   * Set when the list came from a link. `previous` is the person's own list: it stays in storage, untouched,
+   * until they choose to keep the new one. Null when there was nothing of theirs to protect.
+   */
+  const [fromLink,        setFromLink]        = useState<{ previous: string[] | null; preset: number } | null>(null)
 
   const [ready,           setReady]           = useState(false)
 
@@ -237,7 +240,8 @@ export default function LuckyWheelPage() {
 
   useEffect(() => { mutedRef.current = muted }, [muted])
   const itemsRef = useRef(items)
-  useEffect(() => { itemsRef.current = items }, [items])
+  const presetRef = useRef(activePreset)
+  useEffect(() => { itemsRef.current = items; presetRef.current = activePreset }, [items, activePreset])
 
   /** Takes a list out of the address, then clears it so a reload doesn't bring the list back over later edits. */
   const readLink = useCallback((): string[] | null => {
@@ -252,10 +256,11 @@ export default function LuckyWheelPage() {
   useEffect(() => {
     let mine = PRESETS[0].options
     let preset = 0
+    let own = false
     try {
       const saved = sanitizeWheel(JSON.parse(localStorage.getItem(LS_KEY) ?? 'null'), PRESETS.length, SPEED_LEVELS.length)
       if (saved) {
-        mine = saved.items; preset = saved.preset
+        mine = saved.items; preset = saved.preset; own = true
         setItems(saved.items); setActivePreset(saved.preset); setSpeedIdx(saved.speed)
         setRemoveAfterSpin(saved.removeWinner); setHistory(saved.history)
         setMuted(saved.muted); setDrawCount(saved.draw); setRanked(saved.ranked)
@@ -265,7 +270,7 @@ export default function LuckyWheelPage() {
     if (opened.current === undefined) opened.current = readLink()
     const shared = opened.current
     if (shared && shared.join('\n') !== mine.join('\n')) {
-      setItems(shared); setActivePreset(-1); setFromLink({ previous: mine, preset })
+      setItems(shared); setActivePreset(-1); setFromLink({ previous: own ? mine : null, preset })
     }
     setReady(true)
   }, [readLink])
@@ -275,8 +280,8 @@ export default function LuckyWheelPage() {
     const onHash = () => {
       const shared = readLink()
       if (!shared || animRef.current !== null) return
-      const mine = itemsRef.current
-      setFromLink((f) => f ?? { previous: mine, preset: -1 })
+      const mine = { previous: itemsRef.current, preset: presetRef.current }
+      setFromLink((f) => (f?.previous ? f : mine))
       setItems(shared); setActivePreset(-1); setResult(null); setEditMode(false); rotRef.current = 0
     }
     window.addEventListener('hashchange', onHash)
@@ -285,10 +290,15 @@ export default function LuckyWheelPage() {
 
   useEffect(() => {
     if (!ready) return
+    // A friend's list is only tried out: the person's own stays saved until they say to keep the new one.
+    const own = fromLink?.previous
     try {
-      localStorage.setItem(LS_KEY, JSON.stringify({ items, preset: activePreset, speed: speedIdx, removeWinner: removeAfterSpin, history, muted, draw: drawCount, ranked }))
+      localStorage.setItem(LS_KEY, JSON.stringify({
+        items: own ?? items, preset: own ? fromLink.preset : activePreset,
+        speed: speedIdx, removeWinner: removeAfterSpin, history, muted, draw: drawCount, ranked,
+      }))
     } catch { /* storage full or blocked */ }
-  }, [ready, items, activePreset, speedIdx, removeAfterSpin, history, muted, drawCount, ranked])
+  }, [ready, items, activePreset, fromLink, speedIdx, removeAfterSpin, history, muted, drawCount, ranked])
 
   // audio — the context is only made inside a tap (spin), so nothing plays before the person has touched the page
   const getAudio = useCallback((): AudioContext | null => {
@@ -458,7 +468,7 @@ export default function LuckyWheelPage() {
   const replaceBulk = () => {
     if (parsedBulk.length < 2) return
     setItems(parsedBulk.slice(0, MAX_ITEMS))
-    setActivePreset(-1)
+    setActivePreset(-1); setFromLink(null)
     setBulkText(''); setResult(null); rotRef.current = 0
   }
 
@@ -480,13 +490,13 @@ export default function LuckyWheelPage() {
     setHistory((h) => h.filter((_, j) => j !== i))
 
   const loadPreset = (i: number) => {
-    setActivePreset(i); setItems([...PRESETS[i].options])
+    setActivePreset(i); setItems([...PRESETS[i].options]); setFromLink(null)
     setResult(null); setEditMode(false); setPasteMode(false)
     setBulkText(''); rotRef.current = 0
   }
 
   const undoLink = () => {
-    if (!fromLink) return
+    if (!fromLink?.previous) return
     setItems(fromLink.previous); setActivePreset(fromLink.preset)
     setFromLink(null); setResult(null); setEditMode(false); rotRef.current = 0
   }
@@ -516,9 +526,18 @@ export default function LuckyWheelPage() {
       <div className="mx-auto max-w-4xl">
         {fromLink && (
           <div role="status" className={`mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-accent/40 bg-accent/10 px-4 py-2.5 text-sm text-fg ${rest}`}>
-            <span className="min-w-0 flex-1 basis-48">Đang dùng danh sách từ link bạn bè gửi (<span className="font-mono">{items.length}</span> mục).</span>
-            <button type="button" onClick={undoLink} disabled={spinning} className={`${QUIET} -mx-1 text-accent-soft`}>Về danh sách của tôi</button>
-            <button type="button" onClick={() => setFromLink(null)} aria-label="Đóng thông báo" className={`${QUIET} -mx-1`}>✕</button>
+            <span className="min-w-0 flex-1 basis-48">
+              Đang dùng danh sách từ link bạn bè gửi (<span className="font-mono">{items.length}</span> mục).
+              {fromLink.previous && ' Danh sách của bạn vẫn còn nguyên trên máy.'}
+            </span>
+            {fromLink.previous ? (
+              <>
+                <button type="button" onClick={() => setFromLink(null)} className={`${QUIET} -mx-1`}>Giữ danh sách mới</button>
+                <button type="button" onClick={undoLink} disabled={spinning} className={`${QUIET} -mx-1 text-accent-soft`}>Về danh sách của tôi</button>
+              </>
+            ) : (
+              <button type="button" onClick={() => setFromLink(null)} aria-label="Đóng thông báo" className={`${QUIET} -mx-1`}>✕</button>
+            )}
           </div>
         )}
 
