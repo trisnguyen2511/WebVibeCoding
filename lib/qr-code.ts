@@ -419,7 +419,9 @@ function readContact(text: string): Contact | null {
 
 export function readScanned(text: string): Scanned {
   const t = text.trim()
-  if (/^https?:\/\/\S+$/i.test(t)) {
+  // Marks that flip the reading direction can make a link show as another address: such a code stays plain text.
+  const flipped = new RegExp('[\\u200e\\u200f\\u202a-\\u202e\\u2066-\\u2069]').test(t)
+  if (!flipped && /^https?:\/\/\S+$/i.test(t)) {
     try {
       const { host } = new URL(t)
       return { kind: 'url', url: t, host }

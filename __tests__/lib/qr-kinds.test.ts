@@ -166,6 +166,8 @@ describe('what a scanned code is', () => {
     // only http(s) ever becomes a link, and the host shown is the real one, not the look-alike before the @
     expect(readScanned('https://vietcombank.com.vn@evil.example/login')).toEqual({ kind: 'url', url: 'https://vietcombank.com.vn@evil.example/login', host: 'evil.example' })
     expect(readScanned('HTTP://EXAMPLE.COM/x')).toMatchObject({ kind: 'url', host: 'example.com' })
+    // A mark that reverses the reading direction can dress one address up as another: never a link.
+    for (const mark of ['\u202e', '\u200f', '\u2067']) expect(readScanned(`https://example.com/${mark}moc.live`).kind).not.toBe('url')
     expect(readScanned('ftp://example.com/x')).toEqual({ kind: 'text' })
     // huge and odd input comes back quickly and whole
     const big = `WIFI:${'S:a\\;'.repeat(20000)}`

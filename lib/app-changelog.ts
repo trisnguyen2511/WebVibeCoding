@@ -30,6 +30,15 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.83.1',
+    date: '2026-12-30',
+    title: 'Vá nhỏ sau khi dùng thử lại',
+    changes: [
+      f('Image Tools: ảnh PNG đã đủ nhẹ thì giữ nguyên PNG khi đặt giới hạn dung lượng, không đổi sang JPEG'),
+      f('Mã QR: mã chứa ký tự đảo chiều chữ không còn được hiện thành link bấm được'),
+    ],
+  },
+  {
     version: '1.83.0',
     date: '2026-12-30',
     title: 'Lucky Wheel chia đội, Mã QR thêm loại mã và lịch sử quét',

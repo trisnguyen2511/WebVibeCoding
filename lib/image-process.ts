@@ -116,9 +116,8 @@ export async function processImage(file: File, { format, quality, maxSide, ratio
     const whole = turned(sourceW, sourceH, turn)
     const crop = cropRect(whole.w, whole.h, ratio)
     const full = fitWithin(crop.w, crop.h, maxSide)
-    // PNG cannot trade quality for size, so a weight limit on a PNG means JPEG.
     const wanted = targetFormat(format, file.type)
-    const type = maxBytes > 0 && wanted === 'image/png' && format === 'keep' && file.size > maxBytes ? 'image/jpeg' : wanted
+    let type = wanted
     let size = full
 
     const encode = async (scale: number, q: number): Promise<Blob> => {
@@ -148,6 +147,9 @@ export async function processImage(file: File, { format, quality, maxSide, ratio
       return blob
     }
 
+    // PNG cannot trade quality for size, so a PNG that is still too heavy once re-encoded becomes a JPEG.
+    // One that already fits stays a PNG: sharper, and often lighter than the JPEG would be.
+    if (maxBytes > 0 && wanted === 'image/png' && format === 'keep' && (await encode(1, quality)).size > maxBytes) type = 'image/jpeg'
     const out = await fitBytes(encode, maxBytes, quality, type !== 'image/png')
     // The last encode is not always the one kept: work the size out again from the scale that won.
     size = { w: Math.max(1, Math.round(full.w * out.scale)), h: Math.max(1, Math.round(full.h * out.scale)) }
