@@ -30,6 +30,20 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.85.0',
+    date: '2026-12-30',
+    title: 'Chia Tiền: chia không đều, phí và VAT, nhắc nợ, ảnh tổng kết',
+    changes: [
+      n('Chia Tiền: chia không đều theo phần (An 2 phần, Bình 1 phần) hoặc gõ số tiền riêng cho vài người'),
+      n('Thấy ngay mỗi người phải trả bao nhiêu cho khoản đó; số tiền riêng vượt tổng thì không lưu được'),
+      n('Thêm phí phục vụ, VAT, giảm giá vào khoản chi, hiện rõ 450.000 + 5% + 8% = 510.300đ'),
+      n('Nút Copy lời nhắn ở từng lượt chuyển: lời nhắc nợ lịch sự, kèm số tài khoản người nhận nếu có'),
+      n('Ảnh tổng kết: một tấm ảnh gồm tổng chi, phần từng người, ai trả ai, để gửi nhóm'),
+      i('Copy tất cả gom tài khoản nhận thành một mục riêng; danh sách Ai trả ai gọn hơn trên điện thoại'),
+      i('Bản chia sẻ chỉ xem cũng copy được lời nhắn và lưu ảnh tổng kết'),
+    ],
+  },
+  {
     version: '1.84.0',
     date: '2026-12-30',
     title: 'So Sánh Văn Bản: xem cạnh nhau, nhảy tới chỗ khác, tải patch',
