@@ -19,6 +19,7 @@ export const CLEARABLE_CACHES: CacheEntry[] = [
   { slug: 'date-time', label: 'Ngày & Giờ — các nơi đã chọn ở tab Múi giờ', keys: ['wv-date-time-zones'] },
   { slug: 'markdown-editor', label: 'Markdown Editor — các ghi chú', keys: ['wv-markdown-notes', 'wv-markdown-current', 'wv-markdown-content'] },
   { slug: 'score-board', label: 'Ghi Điểm — bảng điểm đang chơi', keys: ['wv-score-board'] },
+  { slug: 'bau-cua', label: 'Bầu Cua — người chơi, số xu & lịch sử các ván', keys: ['wv-bau-cua'] },
   { slug: 'password', label: 'Mật Khẩu — tùy chọn', keys: ['wv-password-options'] },
   { slug: 'regex-tester', label: 'Regex Tester — mẫu & văn bản thử lần trước', keys: ['wv-regex-state'] },
   { slug: 'json-tools', label: 'JSON Tools — tùy chọn', keys: ['wv-json-options', 'wv-resize-json-diff'] },

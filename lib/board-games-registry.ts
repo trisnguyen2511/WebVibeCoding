@@ -36,4 +36,11 @@ export const boardGames: BoardGame[] = [
     description: 'Bộ đếm điểm toàn màn hình, bảng ván, quy ra tiền ai trả ai, xúc xắc và hẹn giờ lượt chơi',
     href: '/tools/score-board',
   },
+  {
+    name: 'Bầu Cua',
+    slug: 'bau-cua',
+    icon: '🦀',
+    description: 'Bầu cua tôm cá ngày Tết trên một máy: 2–8 người đặt xu cho vui, lắc bát, tự tính thắng thua, có nhà cái',
+    href: '/tools/bau-cua',
+  },
 ]
