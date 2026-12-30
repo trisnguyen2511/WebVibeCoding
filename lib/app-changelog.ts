@@ -30,6 +30,26 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.80.0',
+    date: '2026-12-30',
+    title: 'JSON Tools làm lại, công cụ Văn Bản',
+    changes: [
+      n('JSON Tools làm lại: một ô nhập dùng chung cho Format, Cây, Lọc, Đổi, Diff; giao diện tiếng Việt'),
+      n('JSON: báo lỗi đúng dòng, cột, kèm dòng bị lỗi và nút nhảy tới chỗ lỗi'),
+      n('JSON: nút Sửa JSON lỗi cho dấu phẩy thừa, nháy đơn, khoá thiếu nháy, chú thích, True/None'),
+      n('JSON: dán cả dòng log vẫn sửa được; bung JSON nằm trong chuỗi thành object thật'),
+      n('JSON: tab Cây mở, thu gọn, tìm không cần gõ dấu, chạm một dòng để copy đường dẫn hay giá trị'),
+      n('JSON: tab Lọc, gõ data.items[*].id để lấy riêng một phần'),
+      n('JSON: tab Đổi sang interface TypeScript, YAML, CSV, query string; copy và tải về'),
+      i('JSON: thụt lề 2, 4, Tab; sắp khoá A→Z; mở file, thả file; Diff bỏ qua thứ tự khoá'),
+      i('JSON 1 MB không còn làm đơ trang; nội dung đang dán còn nguyên khi đổi tab hoặc tải lại'),
+      f('JSON: ID 19 chữ số, 1.0 và khoá trùng giữ nguyên ở mọi tab'),
+      n('Công cụ mới Văn Bản: bỏ dấu tiếng Việt, đổi hoa thường, tạo slug, snake_case, camelCase'),
+      n('Văn Bản: sắp xếp dòng, bỏ dòng trùng, dòng trống, gộp và tách dòng, đếm ký tự, từ, byte'),
+      n('Văn Bản: đọc số tiền thành chữ để viết hoá đơn, hợp đồng; gõ 1.250.000 bằng chữ ở ô tìm kiếm'),
+    ],
+  },
+  {
     version: '1.79.0',
     date: '2026-12-30',
     title: 'Regex có thư viện mẫu, Encode nhận dạng khi dán, Múi giờ',

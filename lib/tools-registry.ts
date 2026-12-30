@@ -65,6 +65,7 @@ export const tools: Tool[] = [
     description: 'Làm đẹp, sửa JSON lỗi, xem cây, lọc theo đường dẫn, đổi sang TS/YAML/CSV, so sánh',
     category: 'dev',
     keywords: 'định dạng format validate repair sửa lỗi tree cây query lọc jsonpath convert typescript interface yaml csv minify diff so sánh',
+    updated: '2026-12-30',
   },
   {
     name: 'Color Palette',
