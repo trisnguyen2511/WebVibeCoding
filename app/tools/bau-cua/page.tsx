@@ -184,7 +184,7 @@ function Rules() {
       <li>Tới lượt ai thì người đó bấm vào hình muốn đặt. Mỗi lần bấm thêm một thẻ xu; đặt bao nhiêu hình cũng được, miễn còn xu.</li>
       <li>Bấm <b className="text-fg">Lắc</b>: ba viên xúc xắc mang sáu hình Nai, Bầu, Gà, Cá, Cua, Tôm.</li>
       <li>Hình mình đặt ra <b className="text-fg">1 viên</b> thì thắng 1 lần số đặt, <b className="text-fg">2 viên</b> thắng 2 lần, <b className="text-fg">3 viên</b> thắng 3 lần. Không ra viên nào thì mất số đã đặt.</li>
-      <li><b className="text-fg">Có nhà cái</b>: người làm cái không đặt, trả cho người thắng và thu của người thua. <b className="text-fg">Không có nhà cái</b>: thắng thua tính với "làng".</li>
+      <li><b className="text-fg">Có nhà cái</b>: người làm cái không đặt, trả cho người thắng và thu của người thua. <b className="text-fg">Không có nhà cái</b>: thắng thua tính với “làng”.</li>
       <li>Hết xu thì nhờ chủ nhà cho mượn {LOAN} xu để chơi tiếp.</li>
     </ol>
   )
@@ -211,6 +211,44 @@ export default function BauCuaPage() {
   }, [])
 
   const sounds = useSounds(game?.muted ?? true)
+
+  // Optional: shake the phone to shake the bowl. Off until someone turns it on with a tap.
+  const [canMotion, setCanMotion] = useState(false)
+  const [motion, setMotion] = useState(false)
+  const shakeRef = useRef<() => void>(() => undefined)
+  useEffect(() => {
+    setCanMotion(typeof window.DeviceMotionEvent !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches)
+  }, [])
+  useEffect(() => {
+    if (!motion) return
+    let last: { x: number; y: number; z: number } | null = null
+    let jolts = 0
+    let joltAt = 0
+    const onMove = (e: DeviceMotionEvent) => {
+      const a = e.accelerationIncludingGravity
+      if (!a || a.x === null || a.y === null || a.z === null) return
+      const now = { x: a.x, y: a.y, z: a.z }
+      const change = last ? Math.abs(now.x - last.x) + Math.abs(now.y - last.y) + Math.abs(now.z - last.z) : 0
+      last = now
+      if (change < 22) return
+      const t = Date.now()
+      jolts = t - joltAt < 700 ? jolts + 1 : 1
+      joltAt = t
+      if (jolts >= 3) { jolts = 0; shakeRef.current() }
+    }
+    window.addEventListener('devicemotion', onMove)
+    return () => window.removeEventListener('devicemotion', onMove)
+  }, [motion])
+
+  async function toggleMotion() {
+    if (motion) { setMotion(false); return }
+    try {
+      // iOS only hands out motion data after the person agrees, and only when asked from a tap.
+      const sensor = window.DeviceMotionEvent as unknown as { requestPermission?: () => Promise<string> }
+      if (typeof sensor.requestPermission === 'function' && (await sensor.requestPermission()) === 'denied') { setNote('Máy chưa cho phép dùng cảm biến lắc — cứ bấm nút Lắc nhé.'); return }
+      setMotion(true)
+    } catch { setNote('Máy này không dùng được cảm biến lắc — cứ bấm nút Lắc nhé.') }
+  }
 
   if (!game) {
     return <ToolShell name="Bầu Cua" icon="🦀" description="Bầu cua tôm cá ngày Tết — chơi bằng xu cho vui"><div className="mx-auto h-64 max-w-xl rounded-2xl border border-border bg-surface" /></ToolShell>
@@ -257,6 +295,8 @@ export default function BauCuaPage() {
     }, wait)
   }
 
+  shakeRef.current = shake
+
   function next(keep: boolean) {
     if (!game) return
     const { game: fresh, dropped } = newRound(game, keep)
@@ -274,9 +314,9 @@ export default function BauCuaPage() {
   return (
     <ToolShell name="Bầu Cua" icon="🦀" description="Bầu cua tôm cá ngày Tết — chơi bằng xu cho vui">
       <style>{'@keyframes bc-shake{0%,100%{transform:translate(0,0) rotate(0)}20%{transform:translate(-7px,-5px) rotate(-7deg)}40%{transform:translate(6px,2px) rotate(6deg)}60%{transform:translate(-5px,-7px) rotate(-5deg)}80%{transform:translate(7px,-2px) rotate(7deg)}}@keyframes bc-glow{0%,100%{box-shadow:0 0 0 0 rgba(124,58,237,0)}50%{box-shadow:0 0 0 5px rgba(124,58,237,.35)}}'}</style>
-      <div className="mx-auto max-w-xl space-y-4">
-        <div className="flex items-center justify-between gap-2">
-          <p className="min-w-0 text-xs text-fg/70">Chơi cho vui ngày Tết — chỉ tính <b className="text-fg">xu</b>, không dùng tiền thật.</p>
+      <div className="mx-auto max-w-xl space-y-3">
+        <div className="-mt-1 flex items-center justify-between gap-2">
+          <p className="min-w-0 text-xs text-fg/70">Chơi bằng <b className="text-fg">xu</b> cho vui — không dùng tiền thật.</p>
           <div className="flex shrink-0 gap-1">
             <button type="button" onClick={() => setSheet('rules')} className={QUIET}>Luật chơi</button>
             <button type="button" aria-pressed={!game.muted} aria-label={game.muted ? 'Bật âm thanh' : 'Tắt âm thanh'} onClick={() => update({ ...game, muted: !game.muted })} className={`${QUIET} w-10 !px-0 text-base`}>
@@ -295,8 +335,8 @@ export default function BauCuaPage() {
           </Panel>
         ) : (
           <>
-            <section className="rounded-2xl border border-border bg-surface p-4 sm:p-5">
-              <div className="flex items-center justify-between gap-3">
+            <section className="rounded-2xl border border-border bg-surface p-3 sm:p-5">
+              <div className="flex items-center justify-between gap-3 px-1 sm:px-0">
                 <div className="min-w-0">
                   <p className="text-xs text-fg/60">{game.phase === 'result' ? 'Kết quả ván này' : 'Lượt của'}</p>
                   <h2 className="truncate font-display text-xl font-semibold text-fg" aria-live="polite">
@@ -305,20 +345,20 @@ export default function BauCuaPage() {
                 </div>
                 {game.phase === 'bet' && current && (
                   <div className="shrink-0 text-right">
-                    <p className="text-xs text-fg/60">Còn đặt được</p>
+                    <p className="text-xs text-fg/60">{betTotal(game, current.id) > 0 ? <>Đã đặt <span className="font-mono text-fg/80">{betTotal(game, current.id)}</span> · còn</> : 'Còn đặt được'}</p>
                     <p className="font-mono text-xl font-semibold text-fg">{left} <span className="text-sm font-normal text-fg/60">xu</span></p>
                   </div>
                 )}
               </div>
 
-              <div className="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Người chơi">
+              <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Người chơi">
                 {players.map((p) => {
                   const on = game.phase === 'bet' && p.id === current?.id
                   const delta = game.deltas[p.id] ?? 0
                   return (
                     <button key={p.id} type="button" aria-pressed={on} disabled={!betting} onClick={() => { setNote(''); update({ ...game, turn: p.id }) }}
-                      className={`flex min-h-[44px] max-w-full items-center gap-2 rounded-full border py-1 pl-1.5 pr-3 text-sm transition-colors ${FOCUS} ${on ? 'border-accent bg-accent/15 text-fg' : 'border-border bg-background text-fg/80'}`}>
-                      <Dot player={p} className="h-7 w-7 text-xs" />
+                      className={`flex min-h-[40px] max-w-full items-center gap-1.5 rounded-full border py-1 pl-1.5 pr-2.5 text-sm transition-colors ${FOCUS} ${on ? 'border-accent bg-accent/15 text-fg' : 'border-border bg-background text-fg/80'}`}>
+                      <Dot player={p} className="h-6 w-6 text-[11px]" />
                       <span className="min-w-0 truncate font-medium">{p.name}</span>
                       <span className="shrink-0 font-mono text-xs text-fg/70">{p.balance}</span>
                       {game.phase === 'result' && delta !== 0 && <span className={`shrink-0 font-mono text-xs font-semibold ${delta > 0 ? WIN : LOSE}`}>{signed(delta)}</span>}
@@ -341,9 +381,9 @@ export default function BauCuaPage() {
 
             <section className="rounded-2xl border border-border bg-surface p-3 sm:p-5">
               {/* Bowl or dice */}
-              <div className="flex h-28 items-end justify-center" aria-live="polite">
+              <div className="flex h-24 items-end justify-center" aria-live="polite">
                 {game.phase === 'result' && game.roll ? (
-                  <div className="flex items-center gap-3 pb-2" role="img" aria-label={`Ra ${game.roll.map((f) => FACE_NAMES[f]).join(', ')}`}>
+                  <div className="flex items-center gap-3 pb-1" role="img" aria-label={`Ra ${game.roll.map((f) => FACE_NAMES[f]).join(', ')}`}>
                     {game.roll.map((f, i) => (
                       <span key={i} data-die={f} className="flex h-[76px] w-[76px] flex-col items-center justify-center rounded-2xl border border-border bg-background motion-safe:animate-pop-in" style={{ animationDelay: `${i * 90}ms`, animationFillMode: 'backwards' }}>
                         <Picture face={f} size={44} />
@@ -352,9 +392,9 @@ export default function BauCuaPage() {
                     ))}
                   </div>
                 ) : (
-                  <div className="relative h-28 w-48" role="img" aria-label={shaking ? 'Đang lắc' : 'Bát đang úp'}>
+                  <div className="relative h-24 w-44" role="img" aria-label={shaking ? 'Đang lắc' : 'Bát đang úp'}>
                     <div className="absolute inset-x-0 bottom-1 h-7 rounded-[50%] border border-border bg-background" />
-                    <div className={`absolute inset-x-7 bottom-4 h-[84px] rounded-b-2xl rounded-t-[84px] border border-accent/60 bg-gradient-to-b from-accent/50 to-accent/20 ${shaking ? 'motion-safe:[animation:bc-shake_0.24s_linear_infinite]' : ''}`}>
+                    <div className={`absolute inset-x-7 bottom-4 h-[72px] rounded-b-2xl rounded-t-[72px] border border-accent/60 bg-gradient-to-b from-accent/50 to-accent/20 ${shaking ? 'motion-safe:[animation:bc-shake_0.24s_linear_infinite]' : ''}`}>
                       <div className="absolute -top-2.5 left-1/2 h-4 w-8 -translate-x-1/2 rounded-full border border-accent/60 bg-accent/50" />
                     </div>
                   </div>
@@ -376,14 +416,14 @@ export default function BauCuaPage() {
                       onPointerUp={() => { if (held.current.timer) clearTimeout(held.current.timer) }}
                       onPointerLeave={() => { if (held.current.timer) clearTimeout(held.current.timer) }}
                       onContextMenu={(e) => e.preventDefault()}
-                      className={`relative flex min-h-[132px] touch-manipulation select-none flex-col items-center rounded-2xl border px-1.5 pb-2 pt-2.5 transition-colors ${FOCUS} ${
+                      className={`relative flex min-h-[120px] touch-manipulation select-none flex-col items-center rounded-2xl border px-1.5 pb-1.5 pt-2 transition-colors ${FOCUS} ${
                         hits > 0 ? 'border-accent bg-accent/15 motion-safe:[animation:bc-glow_1.4s_ease-in-out_infinite]'
                           : game.phase === 'result' ? 'border-border bg-background opacity-60'
                           : mine > 0 ? 'border-accent/60 bg-accent/10' : 'border-border bg-background hover:border-accent/50'
                       } ${betting ? 'active:scale-[0.97]' : ''}`}>
                       {hits > 0 && <span className="absolute right-1.5 top-1.5 rounded-full bg-accent px-1.5 py-0.5 font-mono text-[11px] font-bold text-white">×{hits}</span>}
                       <Picture face={face} size={48} />
-                      <span className="mt-1 font-display text-sm font-semibold text-fg">{FACE_NAMES[face]}</span>
+                      <span className="mt-0.5 font-display text-sm font-semibold text-fg">{FACE_NAMES[face]}</span>
                       <span className="mt-1.5 flex min-h-[22px] flex-wrap items-center justify-center gap-1">
                         {stakes.map((p) => {
                           const color = PLAYER_COLORS[p.color] ?? PLAYER_COLORS[0]
@@ -416,8 +456,7 @@ export default function BauCuaPage() {
                     </button>
                   </div>
                   <p className="mt-2 text-xs text-fg/60">
-                    {undo ? `Đang rút: bấm vào hình để lấy lại ${game.chip} xu.` : `Bấm vào hình để đặt ${game.chip} xu. Giữ lâu trên hình để rút lại.`}
-                    {current && betTotal(game, current.id) > 0 && <> {current.name} đang đặt <span className="font-mono text-fg">{betTotal(game, current.id)}</span> xu.</>}
+                    {undo ? `Đang rút: bấm vào hình để lấy lại ${game.chip} xu.` : `Bấm hình để đặt ${game.chip} xu, giữ lâu để rút lại.`}
                   </p>
                   <div className="mt-3 flex gap-2">
                     {players.length > 1 && <button type="button" disabled={shaking} onClick={nextTurn} className={`${SECONDARY} shrink-0`}>Người kế →</button>}
@@ -436,7 +475,7 @@ export default function BauCuaPage() {
                         <li key={p.id} data-line={p.name} className="flex min-h-[44px] items-center gap-2 py-1 text-sm">
                           <Dot player={p} />
                           <span className="min-w-0 flex-1 truncate text-fg">{p.name}{p.id === game.bankerId && <span className="text-fg/60"> · cái</span>}</span>
-                          <span className={`shrink-0 font-mono font-semibold ${delta > 0 ? WIN : delta < 0 ? LOSE : 'text-fg/60'}`}>{sat ? 'không đặt' : signed(delta)}</span>
+                          {sat ? <span className="shrink-0 text-xs text-fg/60">không đặt</span> : <span className={`shrink-0 font-mono font-semibold ${delta > 0 ? WIN : delta < 0 ? LOSE : 'text-fg/60'}`}>{signed(delta)}</span>}
                           <span className="w-16 shrink-0 text-right font-mono text-xs text-fg/70">{p.balance} xu</span>
                           {p.id !== game.bankerId && p.balance < CHIPS[0] && (
                             <button type="button" onClick={() => update(topUp(game, p.id))} className={`${QUIET} shrink-0 !px-2 text-accent-soft`}>Mượn {LOAN}</button>
@@ -485,6 +524,7 @@ export default function BauCuaPage() {
             <div className="flex flex-wrap justify-center gap-2">
               <button type="button" disabled={shaking} onClick={() => setSheet('people')} className={SECONDARY}>Người chơi & nhà cái</button>
               <button type="button" disabled={shaking} onClick={() => setSheet('reset')} className={SECONDARY}>Chơi lại từ đầu</button>
+              {canMotion && <button type="button" data-motion aria-pressed={motion} onClick={() => void toggleMotion()} className={`${SECONDARY} ${motion ? '!border-accent !text-fg' : ''}`}>Lắc máy để lắc bát: {motion ? 'bật' : 'tắt'}</button>}
             </div>
           </>
         )}
