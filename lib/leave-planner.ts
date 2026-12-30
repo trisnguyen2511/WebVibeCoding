@@ -1,5 +1,5 @@
 import { HOLIDAYS_FROM, addWorkdays, isRestDay, isoToJd, jdToIso, publicHolidays, type Week } from '@/lib/date-time'
-import { MAX_YEAR, fromJd, toJd, weekday } from '@/lib/lunar'
+import { MAX_YEAR, fromJd, lunarMonthLabel, toJd, toLunar, weekday } from '@/lib/lunar'
 import { NAME_MAX, WEEKDAYS, pad2, type Reminder } from '@/lib/lunar-events'
 
 // Where to put annual leave so that it joins a public holiday to the weekends around it.
@@ -114,7 +114,8 @@ export const gainOf = (b: Bridge): number => b.length - b.base
 export const ratioOf = (b: Bridge): number => gainOf(b) / b.leave.length
 
 const clamp = (budget: number) => (Number.isFinite(budget) ? Math.max(0, Math.min(MAX_BUDGET, Math.floor(budget))) : 0)
-const byDeal = (a: Bridge, b: Bridge) => ratioOf(b) - ratioOf(a) || b.length - a.length || a.leave.length - b.leave.length || a.from - b.from
+/** Best deal first; of two equal deals the one that costs fewer days, then the earlier one. */
+const byDeal = (a: Bridge, b: Bridge) => ratioOf(b) - ratioOf(a) || a.leave.length - b.leave.length || b.length - a.length || a.from - b.from
 
 /**
  * Every way to join a holiday of `year` to the days off around it with at most `budget` days of leave.
@@ -160,7 +161,7 @@ export interface PeriodAdvice {
 
 /**
  * For each holiday that leave can still reach: the ways to stretch it, best first, at most `limit` each. Holidays
- * come in order of their best deal, those out of reach of the budget last. January 1st of the next year is one of
+ * come in order of their best deal (the longer break first when equal), those out of reach of the budget last. January 1st of the next year is one of
  * them, since December leave reaches it.
  */
 export function adviceByPeriod(year: number, week: Week, budget: number, after = 0, limit = 3): PeriodAdvice[] {
@@ -175,7 +176,9 @@ export function adviceByPeriod(year: number, week: Week, budget: number, after =
   })
   return advice.sort((a, b) => {
     if (a.options.length === 0 || b.options.length === 0) return (b.options.length ? 1 : 0) - (a.options.length ? 1 : 0) || a.period.from - b.period.from
-    return byDeal(a.options[0], b.options[0])
+    // Between two holidays an equal deal goes to the longer break.
+    const [x, y] = [a.options[0], b.options[0]]
+    return ratioOf(y) - ratioOf(x) || y.length - x.length || x.from - y.from
   })
 }
 
@@ -280,6 +283,55 @@ export function planMessage(plan: Plan, year: number, week: Week): string {
 export function leaveReminder(b: Bridge): Omit<Reminder, 'id'> {
   const s = fromJd(b.leave[0])
   return { name: `Nghỉ phép ${leaveLabel(b.leave)} · nghỉ liền ${b.length} ngày`.slice(0, NAME_MAX), d: s.d, m: s.m, y: s.y, lunar: false }
+}
+
+const lunarDay = (jd: number) => {
+  const l = toLunar(fromJd(jd))
+  return `${l.d <= 10 ? 'mùng ' : ''}${l.d} ${lunarMonthLabel(l.m, l.leap).replace('Tháng', 'tháng')}`
+}
+
+/** "28 tháng Chạp – mùng 3 tháng Giêng" for Tết and Giỗ Tổ; empty for the holidays of the solar calendar. */
+export function lunarNote(p: HolidayPeriod): string {
+  const days = p.days.filter((d) => LUNAR.includes(d.name) && !d.makeUp)
+  if (days.length === 0) return ''
+  const [first, last] = [days[0].jd, days[days.length - 1].jd]
+  return first === last ? lunarDay(first) : `${lunarDay(first)} – ${lunarDay(last)}`
+}
+
+/** What the days of a holiday are made of: "Lễ 04–08/02 · nghỉ bù 09/02, 10/02", "Lễ 16–20/02 · 4 ngày cuối tuần". */
+export function makeupNote(p: HolidayPeriod): string {
+  const official = runs(p.days.filter((d) => !d.makeUp).map((d) => d.jd)).map(([a, b]) => rangeLabel(a, b)).join(', ')
+  const back = p.days.filter((d) => d.makeUp).map((d) => dm(d.jd)).join(', ')
+  const paid = new Set(p.days.map((d) => d.jd))
+  let weekly = 0
+  for (let jd = p.from; jd <= p.to; jd++) if (!paid.has(jd)) weekly++
+  return [`Lễ ${official}`, back && `nghỉ bù ${back}`, weekly > 0 && `${weekly} ngày nghỉ hằng tuần`].filter(Boolean).join(' · ')
+}
+
+/** What the month grid writes under a day. */
+export interface DayTag {
+  /** "Lễ", "Bù" or "Phép". */
+  text: string
+  name: string
+  leave: boolean
+}
+
+/**
+ * Paid days of the years around `year` and the leave days picked from a suggestion, by day. A picked day that is
+ * off anyway (the week changed since) is not marked.
+ */
+export function dayTags(year: number, week: Week, picked: string[]): Map<number, DayTag> {
+  const map = new Map<number, DayTag>()
+  for (const y of [year - 1, year, year + 1]) {
+    for (const h of publicHolidays(y, week)) {
+      if (!map.has(h.jd)) map.set(h.jd, h.name.startsWith(MAKE_UP) ? { text: 'Bù', name: h.name, leave: false } : { text: 'Lễ', name: 'Nghỉ lễ', leave: false })
+    }
+  }
+  for (const iso of picked) {
+    const jd = isoToJd(iso)
+    if (jd !== null && !map.has(jd) && !isRestDay(jd, week)) map.set(jd, { text: 'Phép', name: 'Ngày phép gợi ý', leave: true })
+  }
+  return map
 }
 
 /** Paid days next to each other as one all-day event each, for the calendar file. */

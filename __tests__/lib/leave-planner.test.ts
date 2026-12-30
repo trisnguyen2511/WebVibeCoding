@@ -1,7 +1,7 @@
 import { isRestDay, isoToJd, jdToIso, publicHolidays, span, type Week } from '@/lib/date-time'
 import {
-  DEFAULT_LEAVE, MAX_BUDGET, PLAN_FROM, PLAN_TO, adviceByPeriod, bestPlan, bridges, dayLabel, gainOf, holidayEvents, holidayPeriods, isProvisional,
-  leaveLabel, leaveMessage, leaveReminder, nextHoliday, planMessage, rangeLabel, ratioOf, runs, sanitizeLeave, type Bridge, type HolidayPeriod,
+  DEFAULT_LEAVE, MAX_BUDGET, PLAN_FROM, PLAN_TO, adviceByPeriod, bestPlan, bridges, dayLabel, dayTags, gainOf, holidayEvents, holidayPeriods, isProvisional,
+  leaveLabel, leaveMessage, leaveReminder, lunarNote, makeupNote, nextHoliday, planMessage, rangeLabel, ratioOf, runs, sanitizeLeave, type Bridge, type HolidayPeriod,
 } from '@/lib/leave-planner'
 import { fromJd } from '@/lib/lunar'
 import { buildIcs, nextOccurrences, sanitizeReminders } from '@/lib/lunar-events'
@@ -304,6 +304,48 @@ describe('words', () => {
     expect(nextOccurrences(reminder, jd('2026-12-30'), 5)).toEqual([jd('2027-02-11')])
     expect(nextOccurrences(reminder, jd('2027-02-12'), 5)).toEqual([])
     for (const b of bridges(2027, 'sat-sun', MAX_BUDGET)) expect(leaveReminder(b).name.length).toBeLessThanOrEqual(60)
+  })
+})
+
+describe('what the list and the month grid write', () => {
+  const period = (y: number, week: Week, title: string) => holidayPeriods(y, week).find((p) => p.title === title)!
+
+  it('gives the lunar days of Tết and Giỗ Tổ, and nothing for solar holidays', () => {
+    // Chạp of the year before has 29 days in 2027: 4/2 is the 28th, 8/2 is mùng 3.
+    expect(lunarNote(period(2027, 'sat-sun', 'Tết Nguyên đán'))).toBe('28 tháng Chạp – mùng 3 tháng Giêng')
+    expect(lunarNote(period(2026, 'sat-sun', 'Tết Nguyên đán'))).toBe('29 tháng Chạp – mùng 4 tháng Giêng')
+    expect(lunarNote(period(2027, 'sat-sun', 'Giỗ Tổ Hùng Vương'))).toBe('mùng 10 tháng 3')
+    expect(lunarNote(period(2023, 'sat-sun', 'Giỗ Tổ Hùng Vương + Lễ 30/4 – 1/5'))).toBe('mùng 10 tháng 3')
+    expect([lunarNote(period(2027, 'sat-sun', 'Quốc khánh 2/9')), lunarNote(period(2027, 'sat-sun', 'Tết Dương lịch'))]).toEqual(['', ''])
+  })
+
+  it('says what a holiday is made of', () => {
+    expect(makeupNote(period(2027, 'sat-sun', 'Tết Nguyên đán'))).toBe('Lễ 04–08/02 · nghỉ bù 09/02, 10/02')
+    expect(makeupNote(period(2026, 'sat-sun', 'Tết Nguyên đán'))).toBe('Lễ 16–20/02 · 4 ngày nghỉ hằng tuần')
+    expect(makeupNote(period(2027, 'sat-sun', 'Lễ 30/4 – 1/5'))).toBe('Lễ 30/04–01/05 · nghỉ bù 03/05 · 1 ngày nghỉ hằng tuần')
+    expect(makeupNote(period(2027, 'sat-sun', 'Ngày Thương binh Liệt sĩ 27/7'))).toBe('Lễ 27/07')
+    // Every day of the rest is in exactly one of the three parts.
+    for (const week of WEEKS) for (const p of holidayPeriods(2029, week)) {
+      const weekly = Number(/(\d+) ngày nghỉ hằng tuần/.exec(makeupNote(p))?.[1] ?? 0)
+      expect(weekly + p.days.length).toBe(p.to - p.from + 1)
+    }
+  })
+
+  it('tags paid days, days given back and picked leave for the grid', () => {
+    const tags = dayTags(2027, 'sat-sun', ['2027-02-11', '2027-02-12', '2027-02-13', '2027-02-10', 'rubbish'])
+    const at = (day: string) => tags.get(jd(day))
+    expect(at('2027-02-06')).toEqual({ text: 'Lễ', name: 'Nghỉ lễ', leave: false })
+    expect(at('2027-02-09')).toEqual({ text: 'Bù', name: 'Nghỉ bù Tết Nguyên đán', leave: false })
+    expect(at('2027-02-11')).toEqual({ text: 'Phép', name: 'Ngày phép gợi ý', leave: true })
+    // A picked Saturday or holiday is not leave; other days have nothing.
+    expect([at('2027-02-13'), at('2027-02-10')?.text, at('2027-02-03')]).toEqual([undefined, 'Bù', undefined])
+    // The grid shows days of the months around: the years on both sides are there.
+    expect([at('2026-11-24')?.text, at('2028-01-03')?.text]).toEqual(['Lễ', 'Bù'])
+    // For a six-day week Saturday 13/2 is a working day, and 10/2 is not given back.
+    const six = dayTags(2027, 'sun', ['2027-02-13', '2027-02-10'])
+    expect([six.get(jd('2027-02-13'))?.text, six.get(jd('2027-02-10'))?.text]).toEqual(['Phép', 'Phép'])
+    expect(Array.from(dayTags(2027, 'sat-sun', []).keys()).filter((d) => fromJd(d).y === 2027)).toEqual(publicHolidays(2027, 'sat-sun').map((h) => h.jd))
+    expect(dayTags(1990, 'sat-sun', []).size).toBe(0)
   })
 })
 

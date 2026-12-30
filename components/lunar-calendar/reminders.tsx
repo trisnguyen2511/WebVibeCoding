@@ -3,7 +3,7 @@ import { useState, type FormEvent } from 'react'
 import { Chip, FIELD, FOCUS, PRIMARY, Panel, QUIET, SECONDARY } from '@/components/tool-ui'
 import { fromJd, toLunar, weekday } from '@/lib/lunar'
 import {
-  ICS_YEARS, WEEKDAYS, MAX_REMINDERS, NAME_MAX, buildIcs, countdown, formatDayMonth, formatSolar, nextOccurrences, validDayMonth, type Reminder,
+  ICS_YEARS, WEEKDAYS, MAX_REMINDERS, NAME_MAX, buildIcs, countdown, formatDayMonth, formatSolar, nextOccurrences, validDayMonth, type IcsSpan, type Reminder,
 } from '@/lib/lunar-events'
 import { saveFile } from '@/lib/save-file'
 
@@ -17,9 +17,11 @@ interface Props {
   selected: number
   onChange: (next: Reminder[]) => void
   onShow: (jd: number) => void
+  /** Public holidays the calendar file can carry along, with the year they are for. */
+  holidays: { year: number; spans: IcsSpan[]; on: boolean; onToggle: (on: boolean) => void }
 }
 
-export function Reminders({ reminders, today, selected, onChange, onShow }: Props) {
+export function Reminders({ reminders, today, selected, onChange, onShow, holidays }: Props) {
   const [open, setOpen] = useState(false)
   const [name, setName] = useState('')
   const [lunar, setLunar] = useState(true)
@@ -98,12 +100,12 @@ export function Reminders({ reminders, today, selected, onChange, onShow }: Prop
             <li key={r.id} className="flex items-center gap-1">
               <button type="button" disabled={jd === undefined} onClick={() => jd !== undefined && onShow(jd)} className={`flex min-h-[60px] min-w-0 flex-1 items-center justify-between gap-3 rounded-lg py-2 text-left ${FOCUS}`}>
                 <span className="min-w-0">
-                  <span className="block truncate text-sm font-medium text-fg">{r.name}</span>
+                  <span className="block break-words text-sm font-medium text-fg">{r.name}</span>
                   <span className="block text-xs text-fg/60">
-                    {formatDayMonth(r)}{jd !== undefined && ` · ${WEEKDAYS[weekday(jd)]} ${formatSolar(fromJd(jd))}`}
+                    {formatDayMonth(r)}{jd !== undefined && ` · ${WEEKDAYS[weekday(jd)]}${r.y === undefined || r.lunar ? ` ${formatSolar(fromJd(jd))}` : ''}`}
                   </span>
                 </span>
-                {jd !== undefined && <span className="shrink-0 text-xs font-medium text-accent-soft">{countdown(jd - today)}</span>}
+                {jd !== undefined ? <span className="shrink-0 text-xs font-medium text-accent-soft">{countdown(jd - today)}</span> : <span className="shrink-0 text-xs text-fg/60">Đã qua</span>}
               </button>
               <button type="button" aria-label={`Xoá ${r.name}`} onClick={() => { onChange(reminders.filter((x) => x.id !== r.id)); setRemoved(r) }} className={`${QUIET} min-w-[40px] shrink-0`}>✕</button>
             </li>
@@ -120,8 +122,14 @@ export function Reminders({ reminders, today, selected, onChange, onShow }: Prop
                 {LEADS.map(([v, label]) => <option key={v} value={v}>{label}</option>)}
               </select>
             </label>
-            <button type="button" onClick={() => saveIcs(buildIcs(reminders, today, lead, new Date()))} className={PRIMARY}>Xuất sang lịch</button>
+            <button type="button" onClick={() => saveIcs(buildIcs(reminders, today, lead, new Date(), holidays.on ? holidays.spans : []))} className={PRIMARY}>Xuất sang lịch</button>
           </div>
+          {holidays.spans.length > 0 && (
+            <label className="mt-1 flex min-h-[44px] items-center gap-2.5 text-sm text-fg/80">
+              <input type="checkbox" checked={holidays.on} onChange={(e) => holidays.onToggle(e.target.checked)} className="h-5 w-5 shrink-0 accent-accent" />
+              Kèm {holidays.spans.length} kỳ nghỉ lễ {holidays.year}
+            </label>
+          )}
           <p className="mt-2 text-xs leading-relaxed text-fg/60">
             File .ics có sẵn {ICS_YEARS} năm tới, mở bằng app Lịch trên máy. Vài app lịch có thể dùng giờ nhắc mặc định của riêng nó.
           </p>
