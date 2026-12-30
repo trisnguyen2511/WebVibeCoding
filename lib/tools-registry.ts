@@ -62,9 +62,9 @@ export const tools: Tool[] = [
     name: 'JSON Tools',
     slug: 'json-tools',
     icon: '{ }',
-    description: 'Format, validate and diff JSON documents',
+    description: 'Làm đẹp, sửa JSON lỗi, xem cây, lọc theo đường dẫn, đổi sang TS/YAML/CSV, so sánh',
     category: 'dev',
-    keywords: 'định dạng so sánh',
+    keywords: 'định dạng format validate repair sửa lỗi tree cây query lọc jsonpath convert typescript interface yaml csv minify diff so sánh',
   },
   {
     name: 'Color Palette',

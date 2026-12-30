@@ -21,6 +21,7 @@ export const CLEARABLE_CACHES: CacheEntry[] = [
   { slug: 'score-board', label: 'Ghi Điểm — bảng điểm đang chơi', keys: ['wv-score-board'] },
   { slug: 'password', label: 'Mật Khẩu — tùy chọn', keys: ['wv-password-options'] },
   { slug: 'regex-tester', label: 'Regex Tester — mẫu & văn bản thử lần trước', keys: ['wv-regex-state'] },
+  { slug: 'json-tools', label: 'JSON Tools — tùy chọn', keys: ['wv-json-options', 'wv-resize-json-diff'] },
   { slug: 'split-bill', label: 'Chia Tiền — các buổi đã lưu', keys: ['wv-split-bill'] },
   { slug: 'qr-code', label: 'Mã QR — tài khoản nhận tiền', keys: ['wv-qr-account'] },
   { slug: 'lunar-calendar', label: 'Lịch Âm — các ngày cần nhớ', keys: ['wv-lunar-reminders'] },
