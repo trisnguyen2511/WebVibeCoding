@@ -3,7 +3,7 @@ import { WEEKDAYS, countdown, holidaysOn } from '@/lib/lunar-events'
 
 const distance = (days: number) => (days < -1 ? `${-days} ngày trước` : days === -1 ? 'Hôm qua' : countdown(days))
 
-export function DayDetail({ jd, today, own }: { jd: number; today: number; own: string[] }) {
+export function DayDetail({ jd, today, own, tag }: { jd: number; today: number; own: string[]; tag?: string }) {
   const s = fromJd(jd)
   const l = toLunar(s)
   const term = solarTerm(jd)
@@ -30,6 +30,7 @@ export function DayDetail({ jd, today, own }: { jd: number; today: number; own: 
       <p className="mt-3 text-sm text-fg/70">
         {distance(jd - today)}
         {events.length > 0 && <> · <strong className="font-semibold text-fg">{events.join(', ')}</strong></>}
+        {tag && <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-accent/15 px-2 py-0.5 text-xs font-medium text-accent-soft">{tag}</span>}
       </p>
       <dl className="mt-3 grid grid-cols-3 gap-3 border-t border-border pt-3">
         {rows.map(([k, v]) => (

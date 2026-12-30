@@ -57,7 +57,15 @@ export function nextTet(jd: number): { jd: number; year: number } | null {
   return null
 }
 
-export interface Reminder { id: string; name: string; d: number; m: number; lunar: boolean }
+export interface Reminder {
+  id: string
+  name: string
+  d: number
+  m: number
+  lunar: boolean
+  /** Only that year (the lunar year when lunar); every year when absent. */
+  y?: number
+}
 
 export const MAX_REMINDERS = 60
 export const NAME_MAX = 60
@@ -68,11 +76,12 @@ export function sanitizeReminders(raw: unknown): Reminder[] {
   const out: Reminder[] = []
   for (const item of raw as unknown[]) {
     if (typeof item !== 'object' || item === null) continue
-    const { id, name, d, m, lunar } = item as Record<string, unknown>
+    const { id, name, d, m, lunar, y } = item as Record<string, unknown>
     if (typeof id !== 'string' || !id || out.some((r) => r.id === id)) continue
     if (typeof name !== 'string' || !name.trim() || typeof lunar !== 'boolean') continue
     if (!validDayMonth(d, m, lunar)) continue
-    out.push({ id, name: name.trim().slice(0, NAME_MAX), d: d as number, m: m as number, lunar })
+    const once = typeof y === 'number' && Number.isInteger(y) && y >= MIN_YEAR && y <= MAX_YEAR ? { y } : {}
+    out.push({ id, name: name.trim().slice(0, NAME_MAX), d: d as number, m: m as number, lunar, ...once })
     if (out.length === MAX_REMINDERS) break
   }
   return out
@@ -91,6 +100,7 @@ export function validDayMonth(d: unknown, m: unknown, lunar: boolean): boolean {
  * the 29th, and 29/2 on 28/2 — the last day of the month, as families usually keep it.
  */
 export function occurrence(r: Reminder, y: number): number | null {
+  if (r.y !== undefined && r.y !== y) return null
   if (r.lunar) {
     const days = lunarMonthDays(r.m, y)
     const s = days ? toSolar({ d: Math.min(r.d, days), m: r.m, y, leap: false }) : null
@@ -115,8 +125,10 @@ export const WEEKDAYS = ['Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Th
 
 export const pad2 = (n: number) => String(n).padStart(2, '0')
 export const formatSolar = (s: SolarDate) => `${pad2(s.d)}/${pad2(s.m)}/${s.y}`
-export const formatDayMonth = (r: Reminder) =>
-  r.lunar ? `${r.d} ${lunarMonthLabel(r.m, false).toLowerCase()} âm` : `${pad2(r.d)}/${pad2(r.m)} dương`
+export const formatDayMonth = (r: Reminder) => {
+  const year = r.y === undefined ? '' : r.lunar ? ` ${r.y}` : `/${r.y}`
+  return r.lunar ? `${r.d} ${lunarMonthLabel(r.m, false).toLowerCase()} âm${year}` : `${pad2(r.d)}/${pad2(r.m)}${year || ' dương'}`
+}
 
 export function countdown(days: number): string {
   if (days === 0) return 'Hôm nay'
@@ -143,11 +155,15 @@ function fold(line: string): string {
 
 export const ICS_YEARS = 10
 
+/** Days off in a row as one all-day event, first and last day included. */
+export interface IcsSpan { from: number; to: number; name: string }
+
 /**
  * A calendar file with each reminder's next ten years written out one by one, since phones cannot repeat an
- * event by lunar date. UIDs are stable, so importing again updates instead of duplicating.
+ * event by lunar date. UIDs are stable, so importing again updates instead of duplicating. `spans` (public
+ * holidays) come after the reminders, without an alarm.
  */
-export function buildIcs(reminders: Reminder[], from: number, daysBefore: number, stamp: Date): string {
+export function buildIcs(reminders: Reminder[], from: number, daysBefore: number, stamp: Date, spans: IcsSpan[] = []): string {
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//WebVibeCoding//Lich Am//VI', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH']
   const dtstamp = stamp.toISOString().replace(/[-:]|\.\d+/g, '')
   // 8:00 on the chosen day, counted from midnight of the event.
@@ -168,6 +184,19 @@ export function buildIcs(reminders: Reminder[], from: number, daysBefore: number
         'END:VEVENT',
       )
     }
+  }
+  for (const s of spans) {
+    if (s.to < s.from) continue
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:le-${icsDate(s.from)}-${s.to - s.from + 1}@webvibecoding`,
+      `DTSTAMP:${dtstamp}`,
+      `DTSTART;VALUE=DATE:${icsDate(s.from)}`,
+      `DTEND;VALUE=DATE:${icsDate(s.to + 1)}`,
+      `SUMMARY:${icsText(s.name)}`,
+      'TRANSP:TRANSPARENT',
+      'END:VEVENT',
+    )
   }
   lines.push('END:VCALENDAR')
   return lines.map(fold).join('\r\n') + '\r\n'

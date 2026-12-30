@@ -2,6 +2,7 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { FOCUS } from '@/components/tool-ui'
 import { MAX_YEAR, MIN_YEAR, fromJd, toJd, toLunar, weekday } from '@/lib/lunar'
+import type { DayTag } from '@/lib/leave-planner'
 import { WEEKDAYS, formatSolar, holidaysOn } from '@/lib/lunar-events'
 
 const SHORT = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
@@ -22,11 +23,13 @@ interface Props {
   selected: number
   /** Names of the user's own reminders, by day. */
   marks: Map<number, string[]>
+  /** Paid holidays, days given back and suggested leave, by day. */
+  tags: Map<number, DayTag>
   onSelect: (jd: number) => void
   onShift: (by: number) => void
 }
 
-export function MonthGrid({ view, today, selected, marks, onSelect, onShift }: Props) {
+export function MonthGrid({ view, today, selected, marks, tags, onSelect, onShift }: Props) {
   const first = toJd({ d: 1, m: view.m, y: view.y })
   const start = first - weekday(first)
   const next = shiftMonth(view, 1)
@@ -54,6 +57,8 @@ export function MonthGrid({ view, today, selected, marks, onSelect, onShift }: P
 
   // Tab stops on one day only; arrow keys move between days.
   const tabStop = days.includes(selected) ? selected : first
+  // A month with a tagged day keeps a third line in every cell, so the numbers stay level.
+  const tagged = days.some((jd) => tags.has(jd))
 
   return (
     <div
@@ -80,12 +85,14 @@ export function MonthGrid({ view, today, selected, marks, onSelect, onShift }: P
           const isToday = jd === today
           const isSelected = jd === selected
           const outside = s.m !== view.m
-          const festive = holidays.some((h) => h.big)
+          const tag = tags.get(jd)
+          const paid = !!tag && !tag.leave
+          const festive = paid || holidays.some((h) => h.big)
           const lunarText = l.d === 1 || s.d === 1 ? `${l.d}/${l.m}${l.leap ? 'n' : ''}` : String(l.d)
           const label = [
             `${WEEKDAYS[weekday(jd)]} ${formatSolar(s)}`,
             `âm lịch ${l.d}/${l.m}${l.leap ? ' nhuận' : ''}`,
-            isToday ? 'hôm nay' : '', ...holidays.map((h) => h.name), ...own,
+            isToday ? 'hôm nay' : '', ...holidays.map((h) => h.name), tag?.name ?? '', ...own,
           ].filter(Boolean).join(', ')
           return (
             <button
@@ -100,11 +107,14 @@ export function MonthGrid({ view, today, selected, marks, onSelect, onShift }: P
               className={`relative flex h-14 flex-col items-center justify-center rounded-xl border font-mono transition-colors sm:h-16 ${FOCUS} ${
                 isToday ? 'border-accent bg-accent text-white'
                   : isSelected ? 'border-accent bg-accent/15 text-fg'
-                    : `border-transparent hover:bg-overlay/[0.06] ${outside ? 'text-fg/60' : festive ? 'text-accent-soft' : weekday(jd) === 6 ? 'text-fg/70' : 'text-fg'}`
+                    : `${tag?.leave ? 'border-dashed border-accent/80' : 'border-transparent'} ${paid ? 'bg-accent/10 hover:bg-accent/15' : 'hover:bg-overlay/[0.06]'} ${outside ? 'text-fg/60' : festive ? 'text-accent-soft' : weekday(jd) === 6 ? 'text-fg/70' : 'text-fg'}`
               } ${isToday && isSelected ? 'ring-2 ring-accent/50 ring-offset-2 ring-offset-surface' : ''}`}
             >
               <span className={`text-base leading-5 ${outside ? '' : festive ? 'font-bold' : 'font-medium'}`}>{s.d}</span>
               <span className={`text-[11px] leading-4 ${isToday ? 'text-white/90' : !outside && (l.d === 1 || l.d === 15 || festive) ? 'text-accent-soft' : 'text-fg/60'}`}>{lunarText}</span>
+              {tagged && (
+                <span className={`h-3 font-sans text-[10px] font-semibold leading-3 ${isToday ? 'text-white' : outside ? 'text-fg/60' : 'text-accent-soft'}`} aria-hidden="true">{tag?.text}</span>
+              )}
               {(own.length > 0 || holidays.length > 0) && (
                 <span className={`absolute right-1.5 top-1.5 flex gap-0.5 ${outside ? 'opacity-50' : ''}`} aria-hidden="true">
                   {own.length > 0 && <span className={`h-1.5 w-1.5 rounded-full ${isToday ? 'bg-white' : 'bg-accent'}`} />}

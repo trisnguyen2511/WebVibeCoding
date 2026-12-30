@@ -188,9 +188,10 @@ export const tools: Tool[] = [
     name: 'Lịch Âm',
     slug: 'lunar-calendar',
     icon: '🌙',
-    description: 'Lịch âm dương Việt Nam — đổi ngày, đếm ngược Tết, nhắc giỗ và sinh nhật âm lịch',
+    description: 'Lịch âm dương, lịch nghỉ lễ, xin nghỉ phép ngày nào lợi nhất, nhắc giỗ và sinh nhật',
     category: 'utility',
-    keywords: 'am lich lunar calendar tết ngày giỗ hoàng đạo tiết khí rằm mùng can chi',
+    keywords: 'am lich lunar calendar tết ngày giỗ hoàng đạo tiết khí rằm mùng can chi nghỉ lễ nghỉ phép nghỉ tết nghỉ bù lịch nghỉ 2027 quốc khánh 30/4 holiday leave',
+    updated: '2026-12-30',
   },
   {
     name: 'Mã QR',
