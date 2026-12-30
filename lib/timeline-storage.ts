@@ -27,8 +27,55 @@ function write<T>(key: string, value: T): void {
   localStorage.setItem(key, JSON.stringify(value))
 }
 
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v)
+
+/**
+ * Storage (or an imported file) can hold anything. Rows that cannot be a project are dropped and the
+ * parts every screen reads without checking (sprints, sprint settings, dates) are filled in, so one bad
+ * row cannot crash the project list.
+ */
+export function sanitizeProjects(raw: unknown): Project[] {
+  if (!Array.isArray(raw)) return []
+  const out: Project[] = []
+  for (const row of raw as unknown[]) {
+    if (!isRecord(row) || typeof row.id !== 'string' || row.id === '' || typeof row.name !== 'string') continue
+    const p = row as unknown as Project
+    const cfg = isRecord(row.sprintConfig) ? (row.sprintConfig as unknown as Project['sprintConfig']) : undefined
+    const createdAt = typeof row.createdAt === 'string' ? row.createdAt : new Date(0).toISOString()
+    out.push({
+      ...p,
+      sprints: Array.isArray(row.sprints) ? p.sprints.filter(s => isRecord(s) && typeof s.id === 'string' && typeof s.startDate === 'string' && typeof s.endDate === 'string') : [],
+      sprintConfig: {
+        ...cfg,
+        defaultStartDayOfWeek: typeof cfg?.defaultStartDayOfWeek === 'number' ? cfg.defaultStartDayOfWeek : 1,
+        defaultWeeksPerSprint: typeof cfg?.defaultWeeksPerSprint === 'number' ? cfg.defaultWeeksPerSprint : 2,
+      },
+      createdAt,
+      updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : createdAt,
+    })
+  }
+  return out
+}
+
+/** Same idea for tasks: keep rows that belong to a project, and give them the lists/numbers the views assume. */
+export function sanitizeTasks(raw: unknown): Task[] {
+  if (!Array.isArray(raw)) return []
+  const out: Task[] = []
+  for (const row of raw as unknown[]) {
+    if (!isRecord(row) || typeof row.id !== 'string' || typeof row.projectId !== 'string') continue
+    const t = row as unknown as Task
+    out.push({
+      ...t,
+      title: typeof row.title === 'string' ? row.title : '',
+      timeEntries: Array.isArray(row.timeEntries) ? t.timeEntries.filter(e => isRecord(e) && typeof e.id === 'string') : [],
+      order: typeof row.order === 'number' && Number.isFinite(row.order) ? row.order : 0,
+    })
+  }
+  return out
+}
+
 export function getProjects(): Project[] {
-  return read<Project[]>(PROJECTS_KEY, [])
+  return sanitizeProjects(read<unknown>(PROJECTS_KEY, []))
 }
 
 export function getProject(id: string): Project | undefined {
@@ -50,7 +97,7 @@ export function deleteProject(id: string): void {
 }
 
 function getAllTasks(): Task[] {
-  return read<Task[]>(TASKS_KEY, [])
+  return sanitizeTasks(read<unknown>(TASKS_KEY, []))
 }
 
 function dedupeJiraTasks(list: Task[]): Task[] {
@@ -156,7 +203,7 @@ export function importData(data: ExportData): void {
   // Check both before writing either, so a wrong file changes nothing
   if (!Array.isArray(data?.projects) || !Array.isArray(data.tasks)) throw new Error('not a timeline export')
   const existing = getProjects()
-  for (const p of data.projects) {
+  for (const p of sanitizeProjects(data.projects)) {
     const idx = existing.findIndex(e => e.id === p.id)
     if (idx >= 0) existing[idx] = p
     else existing.push(p)
@@ -164,7 +211,7 @@ export function importData(data: ExportData): void {
   write(PROJECTS_KEY, existing)
 
   const existingTasks = getAllTasks()
-  for (const t of data.tasks) {
+  for (const t of sanitizeTasks(data.tasks)) {
     const idx = existingTasks.findIndex(e => e.id === t.id)
     if (idx >= 0) existingTasks[idx] = t
     else existingTasks.push(t)

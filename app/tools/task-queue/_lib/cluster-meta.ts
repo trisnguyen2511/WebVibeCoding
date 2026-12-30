@@ -42,8 +42,16 @@ export function normalizeClusterId(input: string): string {
 export function loadClusters(): ClusterMeta[] {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(LS_CLUSTERS) ?? '[]')
-    return Array.isArray(parsed) ? (parsed as ClusterMeta[]) : []
+    return Array.isArray(parsed) ? parsed.filter(isClusterMeta) : []
   } catch { return [] }
+}
+
+/** Storage can hold anything — a row without a usable id/name/time would crash the picker. */
+function isClusterMeta(value: unknown): value is ClusterMeta {
+  if (typeof value !== 'object' || value === null) return false
+  const c = value as { id?: unknown; name?: unknown; createdAt?: unknown; lastAccessed?: unknown }
+  return typeof c.id === 'string' && c.id !== '' && typeof c.name === 'string'
+    && typeof c.createdAt === 'number' && typeof c.lastAccessed === 'number'
 }
 
 export function saveClusters(list: ClusterMeta[]): void {

@@ -90,7 +90,7 @@ export default function SalaryPage() {
               <input value={insuredText} onChange={(e) => setInsuredText(e.target.value)} autoComplete="off" className={`${FIELD} font-mono`} />
             </Field>
 
-            <div className="grid grid-cols-2 gap-3">
+            <div className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-3">
               <Field label="Nơi làm việc">
                 <select value={region} onChange={(e) => setRegion(Number(e.target.value))} className={FIELD}>
                   {REGIONS.map((r, i) => <option key={r} value={i}>Vùng {r}</option>)}

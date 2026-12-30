@@ -9,12 +9,20 @@ const MAX_HISTORY = 20
 
 export type ToolHistoryEntry = { path: string; visitedAt: number }
 
+// Storage can hold anything (an old format, a hand edit, a half-written restore) — one bad
+// row must not take the home page and every tool page down with it.
+function isEntry(value: unknown): value is ToolHistoryEntry {
+  if (typeof value !== 'object' || value === null) return false
+  const entry = value as { path?: unknown; visitedAt?: unknown }
+  return typeof entry.path === 'string' && typeof entry.visitedAt === 'number' && Number.isFinite(entry.visitedAt)
+}
+
 export function getToolHistory(): ToolHistoryEntry[] {
   try {
     const raw = localStorage.getItem(TOOL_HISTORY_KEY)
     if (!raw) return []
-    const parsed = JSON.parse(raw)
-    return Array.isArray(parsed) ? parsed : []
+    const parsed: unknown = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed.filter(isEntry) : []
   } catch {
     return []
   }
@@ -23,7 +31,11 @@ export function getToolHistory(): ToolHistoryEntry[] {
 export function recordToolVisit(path: string): void {
   const history = getToolHistory().filter((entry) => entry.path !== path)
   history.unshift({ path, visitedAt: Date.now() })
-  localStorage.setItem(TOOL_HISTORY_KEY, JSON.stringify(history.slice(0, MAX_HISTORY)))
+  try {
+    localStorage.setItem(TOOL_HISTORY_KEY, JSON.stringify(history.slice(0, MAX_HISTORY)))
+  } catch {
+    // storage full or blocked — the visit just isn't remembered
+  }
 }
 
 export function getMostRecentTool(): ToolHistoryEntry | null {
