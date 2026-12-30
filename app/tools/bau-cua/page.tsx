@@ -250,6 +250,17 @@ export default function BauCuaPage() {
     } catch { setNote('Máy này không dùng được cảm biến lắc — cứ bấm nút Lắc nhé.') }
   }
 
+  // Whoever's turn it is stays in view in the row of names, without moving the page itself.
+  const strip = useRef<HTMLDivElement>(null)
+  const turnId = game?.turn
+  useEffect(() => {
+    const box = strip.current
+    const chip = box?.querySelector<HTMLElement>('[aria-pressed="true"]')
+    if (!box || !chip) return
+    const [outer, inner] = [box.getBoundingClientRect(), chip.getBoundingClientRect()]
+    if (inner.left < outer.left || inner.right > outer.right) box.scrollLeft += inner.left - outer.left - 12
+  }, [turnId])
+
   if (!game) {
     return <ToolShell name="Bầu Cua" icon="🦀" description="Bầu cua tôm cá ngày Tết — chơi bằng xu cho vui"><div className="mx-auto h-64 max-w-xl rounded-2xl border border-border bg-surface" /></ToolShell>
   }
@@ -351,13 +362,14 @@ export default function BauCuaPage() {
                 )}
               </div>
 
-              <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Người chơi">
+              {/* One swipeable row on a phone: with eight players a wrapped list pushed the mat and "Lắc!" off the first screen. */}
+              <div ref={strip} className="mt-2 flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none] sm:flex-wrap sm:overflow-visible [&::-webkit-scrollbar]:hidden" role="group" aria-label="Người chơi">
                 {players.map((p) => {
                   const on = game.phase === 'bet' && p.id === current?.id
                   const delta = game.deltas[p.id] ?? 0
                   return (
                     <button key={p.id} type="button" aria-pressed={on} disabled={!betting} onClick={() => { setNote(''); update({ ...game, turn: p.id }) }}
-                      className={`flex min-h-[40px] max-w-full items-center gap-1.5 rounded-full border py-1 pl-1.5 pr-2.5 text-sm transition-colors ${FOCUS} ${on ? 'border-accent bg-accent/15 text-fg' : 'border-border bg-background text-fg/80'}`}>
+                      className={`flex min-h-[40px] max-w-[75%] shrink-0 items-center gap-1.5 rounded-full border py-1 pl-1.5 pr-2.5 text-sm transition-colors sm:max-w-full sm:shrink ${FOCUS} ${on ? 'border-accent bg-accent/15 text-fg' : 'border-border bg-background text-fg/80'}`}>
                       <Dot player={p} className="h-6 w-6 text-[11px]" />
                       <span className="min-w-0 truncate font-medium">{p.name}</span>
                       <span className="shrink-0 font-mono text-xs text-fg/70">{p.balance}</span>
