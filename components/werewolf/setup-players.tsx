@@ -163,7 +163,7 @@ export function SetupPlayers({ players, onChange }: SetupPlayersProps) {
           {players.map((player, i) => (
             <li
               key={player.id}
-              className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-2"
+              className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3 py-1"
             >
               <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-border font-mono text-xs text-fg/60">
                 {i + 1}
@@ -178,13 +178,13 @@ export function SetupPlayers({ players, onChange }: SetupPlayersProps) {
                     if (e.key === 'Escape') setEditingId(null)
                   }}
                   onBlur={saveEdit}
-                  className="min-w-0 flex-1 rounded-lg border border-accent bg-background px-2 py-1.5 text-sm text-fg outline-none"
+                  className="min-h-[40px] min-w-0 flex-1 rounded-lg border border-accent bg-background px-2 py-1.5 text-sm text-fg outline-none"
                 />
               ) : (
                 <button
                   type="button"
                   onClick={() => startEdit(player)}
-                  className="min-w-0 flex-1 truncate text-left text-sm text-fg"
+                  className="min-h-[40px] min-w-0 flex-1 truncate text-left text-sm text-fg"
                   title="Nhấn để sửa tên"
                 >
                   {player.name}
@@ -194,7 +194,7 @@ export function SetupPlayers({ players, onChange }: SetupPlayersProps) {
                 type="button"
                 onClick={() => removePlayer(player.id)}
                 aria-label={`Xóa ${player.name}`}
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-fg/60 transition-colors hover:bg-red-500/10 hover:text-red-400"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-fg/60 transition-colors hover:bg-red-500/10 hover:text-red-400"
               >
                 ✕
               </button>
