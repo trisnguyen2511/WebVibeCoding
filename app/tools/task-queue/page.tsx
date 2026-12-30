@@ -189,7 +189,7 @@ export default function TaskQueuePickerPage() {
 
         <button
           onClick={() => router.push('/tools/task-queue/quan-ly')}
-          className="w-full text-xs text-fg/60 hover:text-accent-soft transition-colors py-1"
+          className="w-full min-h-[40px] text-xs text-fg/60 hover:text-accent-soft transition-colors py-1"
         >🔐 Quản lý cụm (tất cả cụm trên DB)</button>
 
         {clusters.length === 0 && (
