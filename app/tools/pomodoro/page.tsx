@@ -61,6 +61,8 @@ export default function PomodoroPage() {
   const [trying, setTrying] = useState(false)
   /** Bumped when the audio device starts or stops, so the sound is brought back in line. */
   const [audioTurn, setAudioTurn] = useState(0)
+  /** Sound is allowed: there has been a tap or a key press since the page opened. */
+  const [audioOn, setAudioOn] = useState(false)
   const audio = useRef<PomodoroAudio | null>(null)
   const tryTimer = useRef<ReturnType<typeof setTimeout>>()
   const loaded = useRef(false)
@@ -134,7 +136,9 @@ export default function PomodoroPage() {
   const unlockAudio = useCallback(() => {
     audio.current ??= new PomodoroAudio()
     audio.current.onChange = () => setAudioTurn((n) => n + 1)
-    if (audio.current.unlock()) setAudioTurn((n) => n + 1)
+    if (!audio.current.unlock()) return
+    setAudioOn(true)
+    setAudioTurn((n) => n + 1)
   }, [])
 
   // The page was reloaded with the timer running: sound comes back with the first tap, never before.
@@ -293,7 +297,7 @@ export default function PomodoroPage() {
             </div>
 
             <button type="button" onClick={() => setTab('sound')} className={`${QUIET} mt-1 w-full`}>
-              Âm thanh nền: <span className="text-fg">{SOUND_NAME[sound.kind]}</span>{loop && !trying ? ' · đang phát' : ''}
+              Âm thanh nền: <span className="text-fg">{SOUND_NAME[sound.kind]}</span>{loop && !trying ? (audioOn ? ' · đang phát' : ' · chạm để phát') : ''}
             </button>
           </section>
         </div>
