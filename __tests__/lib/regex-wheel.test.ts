@@ -53,6 +53,6 @@ describe('lucky wheel helpers', () => {
     expect(sanitizeWheel({ items: ['a'] }, 7, 5)).toBeNull()
     expect(sanitizeWheel('x', 7, 5)).toBeNull()
     expect(sanitizeWheel({ items: ['a', 'b', 3], preset: 99, speed: -1, removeWinner: 1, history: 'x' }, 7, 5))
-      .toEqual({ items: ['a', 'b'], preset: -1, speed: 1, removeWinner: false, history: [] })
+      .toEqual({ items: ['a', 'b'], preset: -1, speed: 1, removeWinner: false, history: [], muted: false, draw: 1, ranked: false })
   })
 })
