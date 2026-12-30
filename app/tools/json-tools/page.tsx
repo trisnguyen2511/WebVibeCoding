@@ -1,176 +1,174 @@
 'use client'
-import { useState, useMemo } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Notice } from '@/components/json-tools/output'
+import { SourcePanel } from '@/components/json-tools/source-panel'
+import { CONVERT_KINDS, ConvertTab, DEFAULT_OPTIONS, DiffTab, FormatTab, QueryTab, type ConvertKind, type JsonOptions } from '@/components/json-tools/tabs'
+import { TreeTab } from '@/components/json-tools/tree-tab'
+import { useDebounced } from '@/components/json-tools/use-debounced'
+import { Switch } from '@/components/tool-ui'
 import { ToolShell } from '@/components/tool-shell'
-import { ResizablePanel } from '@/components/resizable-panel'
-import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
-import { DiffView } from '@/components/diff-view'
-import { diffText } from '@/lib/diff'
-import { formatJson } from '@/lib/json-format'
+import { byteSize, expandEmbedded, jsonStats, tryParseJson, type JsonNode } from '@/lib/json-format'
+import { repairJson } from '@/lib/json-repair'
 
-type Tab = 'format' | 'diff'
+const TABS = [['format', 'Format'], ['tree', 'Cây'], ['query', 'Lọc'], ['convert', 'Đổi'], ['diff', 'Diff']] as const
+type Tab = (typeof TABS)[number][0]
 
-// Simple syntax highlight for formatted JSON
-function syntaxHighlight(json: string): string {
-  return json
-    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-    .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, (match) => {
-      let cls = 'text-blue-300 [[data-theme=light]_&]:text-blue-700' // number
-      if (/^"/.test(match)) {
-        cls = /:$/.test(match) ? 'text-violet-300 [[data-theme=light]_&]:text-violet-700' : 'text-green-300 [[data-theme=light]_&]:text-emerald-700' // key vs string
-      } else if (/true|false/.test(match)) {
-        cls = 'text-yellow-300 [[data-theme=light]_&]:text-amber-700'
-      } else if (/null/.test(match)) {
-        cls = 'text-red-300 [[data-theme=light]_&]:text-red-700'
-      }
-      return `<span class="${cls}">${match}</span>`
-    })
+const OPTIONS_KEY = 'wv-json-options'
+/** The pasted text stays in sessionStorage only: payloads can hold tokens and customer data, and it goes away with the tab. */
+const SESSION_KEY = 'wv-json-session'
+const MAX_SESSION_CHARS = 2_000_000
+
+const HINTS: Record<Exclude<Tab, 'diff'>, string> = {
+  format: 'Dán JSON vào ô nhập để làm đẹp, kiểm tra lỗi, sắp khoá hoặc thu về một dòng.',
+  tree: 'Xem JSON dạng cây, tìm khoá hay giá trị, chạm một dòng để lấy đường dẫn.',
+  query: 'Lấy riêng một phần của JSON bằng đường dẫn như data.items[*].id.',
+  convert: 'Đổi JSON sang interface TypeScript, YAML, CSV hoặc query string.',
 }
 
-function FormatTab() {
-  const [input, setInput] = useState('')
-  const [minify, setMinify] = useState(false)
-  const { copied, copy } = useCopyToClipboard()
-
-  const { formatted, error } = useMemo(() => {
-    if (!input.trim()) return { formatted: null, error: null }
-    try {
-      return { formatted: formatJson(input, minify ? 0 : 2), error: null }
-    } catch (e) {
-      return { formatted: null, error: (e as Error).message }
+/** Saved options come from storage, so every field is checked before use. */
+function readOptions(): JsonOptions {
+  try {
+    const s = JSON.parse(localStorage.getItem(OPTIONS_KEY) ?? '{}') as Record<string, unknown> | null
+    const flag = (v: unknown, d: boolean) => (typeof v === 'boolean' ? v : d)
+    const indent = s?.indent
+    return {
+      indent: indent === 0 || indent === 2 || indent === 4 || indent === 'tab' ? indent : DEFAULT_OPTIONS.indent,
+      sortKeys: flag(s?.sortKeys, DEFAULT_OPTIONS.sortKeys),
+      wrap: flag(s?.wrap, DEFAULT_OPTIONS.wrap),
+      flatten: flag(s?.flatten, DEFAULT_OPTIONS.flatten),
+      ignoreOrder: flag(s?.ignoreOrder, DEFAULT_OPTIONS.ignoreOrder),
     }
-  }, [input, minify])
-
-  return (
-    <div className="space-y-4">
-      <textarea value={input} onChange={(e) => setInput(e.target.value)} rows={8}
-        placeholder='Paste JSON here... {"key": "value"}' aria-label="JSON"
-        className={`w-full resize-none rounded-xl border bg-surface p-4 font-mono text-sm text-fg outline-none placeholder-muted transition-colors ${error ? 'border-red-500/60' : 'border-border focus:border-accent'}`} />
-      {error && (
-        <div className="rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-2 font-mono text-xs text-red-400">
-          ✕ {error}
-        </div>
-      )}
-      {formatted && (
-        <div className="relative rounded-xl border border-border bg-surface p-4">
-          <div className="mb-3 flex items-center justify-between">
-            <span className="text-xs font-medium text-green-400">✓ Valid JSON</span>
-            <span className="flex gap-2">
-              <button onClick={() => setMinify((m) => !m)} aria-pressed={minify}
-                className={`min-h-[36px] rounded-lg border px-3 text-xs transition-colors ${minify ? 'border-accent bg-accent/20 text-accent-soft' : 'border-border bg-background text-fg/70 hover:text-fg'}`}>
-                Minify
-              </button>
-              <button onClick={() => copy(formatted)}
-                className="min-h-[36px] rounded-lg border border-border bg-background px-3 text-xs text-fg/70 hover:text-fg transition-colors">
-                {copied ? '✓ Copied' : 'Copy'}
-              </button>
-            </span>
-          </div>
-          <pre className={`max-h-[60vh] overflow-auto font-mono text-sm ${minify ? 'whitespace-pre-wrap break-all' : ''}`}
-            dangerouslySetInnerHTML={{ __html: syntaxHighlight(formatted) }} />
-        </div>
-      )}
-    </div>
-  )
+  } catch {
+    return DEFAULT_OPTIONS
+  }
 }
 
-function DiffTab() {
-  const [a, setA] = useState('')
-  const [b, setB] = useState('')
+interface Session {
+  text: string
+  name: string
+  other: string
+  query: string
+  convertPath: string
+  convertKind: ConvertKind
+}
 
-  const diff = useMemo(() => {
-    if (!a.trim() && !b.trim()) return null
-    try {
-      const fmtA = a.trim() ? formatJson(a).split('\n') : []
-      const fmtB = b.trim() ? formatJson(b).split('\n') : []
-      return { lines: diffText(fmtA, fmtB), error: null }
-    } catch (e) {
-      return { lines: [], error: (e as Error).message }
+const EMPTY: Session = { text: '', name: '', other: '', query: '', convertPath: '', convertKind: 'ts' }
+
+function readSession(): Session {
+  try {
+    const s = JSON.parse(sessionStorage.getItem(SESSION_KEY) ?? '{}') as Record<string, unknown> | null
+    const str = (v: unknown) => (typeof v === 'string' ? v : '')
+    return {
+      text: str(s?.text), name: str(s?.name), other: str(s?.other), query: str(s?.query), convertPath: str(s?.convertPath),
+      convertKind: CONVERT_KINDS.find(([id]) => id === s?.convertKind)?.[0] ?? 'ts',
     }
-  }, [a, b])
-
-  const changes = diff?.lines.filter((l) => l.type !== 'same').length ?? 0
-
-  const panelA = (
-    <div className="flex h-full flex-col pr-0">
-      <p className="mb-1.5 text-xs text-fg/60">JSON A</p>
-      <textarea value={a} onChange={(e) => setA(e.target.value)}
-        placeholder='{"a": 1}' aria-label="JSON A"
-        className="flex-1 w-full resize-none rounded-xl border border-border bg-surface p-3 font-mono text-xs text-fg outline-none placeholder-muted focus:border-accent"
-        style={{ minHeight: '180px' }} />
-    </div>
-  )
-
-  const panelB = (
-    <div className="flex h-full flex-col">
-      <p className="mb-1.5 text-xs text-fg/60">JSON B</p>
-      <textarea value={b} onChange={(e) => setB(e.target.value)}
-        placeholder='{"a": 2}' aria-label="JSON B"
-        className="flex-1 w-full resize-none rounded-xl border border-border bg-surface p-3 font-mono text-xs text-fg outline-none placeholder-muted focus:border-accent"
-        style={{ minHeight: '180px' }} />
-    </div>
-  )
-
-  return (
-    <div className="space-y-4">
-      {/* Desktop: resizable side-by-side */}
-      <div className="hidden sm:block" style={{ height: '220px' }}>
-        <ResizablePanel
-          storageKey="json-diff"
-          defaultSplit={50}
-          left={panelA}
-          right={panelB}
-        />
-      </div>
-      {/* Mobile: stacked */}
-      <div className="grid grid-cols-1 gap-3 sm:hidden">
-        <div>
-          <p className="mb-1.5 text-xs text-fg/60">JSON A</p>
-          <textarea value={a} onChange={(e) => setA(e.target.value)} rows={7}
-            placeholder='{"a": 1}' aria-label="JSON A"
-            className="w-full resize-none rounded-xl border border-border bg-surface p-3 font-mono text-xs text-fg outline-none placeholder-muted focus:border-accent" />
-        </div>
-        <div>
-          <p className="mb-1.5 text-xs text-fg/60">JSON B</p>
-          <textarea value={b} onChange={(e) => setB(e.target.value)} rows={7}
-            placeholder='{"a": 2}' aria-label="JSON B"
-            className="w-full resize-none rounded-xl border border-border bg-surface p-3 font-mono text-xs text-fg outline-none placeholder-muted focus:border-accent" />
-        </div>
-      </div>
-
-      {diff?.error && (
-        <p className="font-mono text-xs text-red-400">{diff.error}</p>
-      )}
-      {diff && !diff.error && (
-        <div className="overflow-hidden rounded-xl border border-border bg-surface">
-          <div className="flex items-center justify-between border-b border-border px-4 py-2">
-            <p className="text-xs uppercase tracking-widest text-fg/60">Diff</p>
-            {changes === 0
-              ? <span className="text-xs text-green-400">✓ Identical</span>
-              : <span className="text-xs text-yellow-400">{changes} change{changes !== 1 ? 's' : ''}</span>}
-          </div>
-          {changes > 0 && <DiffView rows={diff.lines} />}
-        </div>
-      )}
-    </div>
-  )
+  } catch {
+    return EMPTY
+  }
 }
+
+const isTab = (v: string | null): v is Tab => TABS.some(([id]) => id === v)
 
 export default function JsonToolsPage() {
   const [tab, setTab] = useState<Tab>('format')
+  const [session, setSession] = useState<Session>(EMPTY)
+  const [options, setOptions] = useState<JsonOptions>(DEFAULT_OPTIONS)
+  /** Whether JSON carried inside strings is shown opened; null until the person chooses. */
+  const [expand, setExpand] = useState<boolean | null>(null)
+  const loaded = useRef(false)
+
+  useEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('tab')
+    if (isTab(wanted)) setTab(wanted)
+    setOptions(readOptions())
+    setSession(readSession())
+    loaded.current = true
+  }, [])
+
+  // Written a moment after the last change, so typing in a big document is not slowed by it.
+  useEffect(() => {
+    if (!loaded.current) return
+    const timer = setTimeout(() => {
+      try {
+        const fits = session.text.length + session.other.length <= MAX_SESSION_CHARS
+        sessionStorage.setItem(SESSION_KEY, JSON.stringify(fits ? session : { ...session, text: '', other: '' }))
+      } catch { /* storage full or blocked */ }
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [session])
+
+  function changeTab(next: Tab) {
+    setTab(next)
+    const url = new URL(window.location.href)
+    if (next === 'format') url.searchParams.delete('tab')
+    else url.searchParams.set('tab', next)
+    window.history.replaceState(window.history.state, '', url)
+  }
+
+  function changeOptions(next: Partial<JsonOptions>) {
+    const merged = { ...options, ...next }
+    setOptions(merged)
+    try { localStorage.setItem(OPTIONS_KEY, JSON.stringify(merged)) } catch { /* storage full or blocked */ }
+  }
+
+  const set = (next: Partial<Session>) => setSession((s) => ({ ...s, ...next }))
+
+  const { text } = session
+  // A big document is read once typing pauses, so every keystroke does not wait for it.
+  const settled = useDebounced(text, text.length > 300_000 ? 350 : text.length > 30_000 ? 120 : 0)
+  const parsed = useMemo(() => (settled.trim() ? tryParseJson(settled) : null), [settled])
+  const repair = useMemo(() => (parsed && !parsed.ok ? repairJson(settled) : null), [parsed, settled])
+  const embedded = useMemo(() => {
+    if (!parsed?.ok) return null
+    try { return expandEmbedded(parsed.node) } catch { return null } // nested too deep to walk
+  }, [parsed])
+  // A document that is nothing but a string holding JSON ("{\"a\":1}" from a log) is opened without asking.
+  const expanded = expand ?? (parsed?.ok === true && parsed.node.kind === 'string')
+  const doc: JsonNode | null = parsed?.ok ? (expanded && embedded?.count ? embedded.node : parsed.node) : null
+  const stats = useMemo(() => (doc ? jsonStats(doc) : null), [doc])
+  const bytes = useMemo(() => byteSize(text), [text])
+  const stale = settled !== text
 
   return (
-    <ToolShell name="JSON Tools" icon="{ }" description="Format, validate and diff JSON documents">
-      <div className="mx-auto max-w-3xl space-y-6">
-        <div className="flex gap-1 rounded-xl border border-border bg-surface p-1">
-          {(['format', 'diff'] as Tab[]).map((t) => (
-            <button key={t} onClick={() => setTab(t)}
-              className={`flex-1 rounded-lg py-2 text-sm font-medium capitalize transition-colors ${tab === t ? 'bg-accent/20 text-accent-soft' : 'text-fg/60 hover:text-fg'}`}>
-              {t}
-            </button>
-          ))}
-        </div>
-        {tab === 'format' && <FormatTab />}
-        {tab === 'diff' && <DiffTab />}
+    <ToolShell name="JSON Tools" icon="{ }" description="Làm đẹp, sửa lỗi, xem cây, lọc, đổi và so sánh JSON" wide>
+      <div className="space-y-4">
+        <Switch label="Chức năng" value={tab} options={TABS} onChange={changeTab} />
+
+        {tab === 'diff' ? (
+          <DiffTab a={text} b={session.other} onA={(v) => set({ text: v })} onB={(v) => set({ other: v })} ignoreOrder={options.ignoreOrder} onIgnoreOrder={(on) => changeOptions({ ignoreOrder: on })} />
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-2 lg:items-start">
+            <SourcePanel
+              text={text}
+              name={session.name}
+              onChange={(next, name = '') => set({ text: next, name })}
+              parsed={parsed}
+              parsedText={settled}
+              bytes={bytes}
+              stats={stats}
+              repair={repair}
+              embedded={embedded?.count ?? 0}
+              expand={expanded}
+              onExpand={setExpand}
+              compact={tab !== 'format' && doc !== null}
+            />
+            <div className={`min-w-0 transition-opacity ${stale ? 'opacity-60' : ''}`} aria-busy={stale}>
+              {!doc ? (
+                <Notice>{parsed && !parsed.ok ? 'JSON chưa hợp lệ. Xem chỗ lỗi ở ô nhập, sửa xong kết quả sẽ hiện ở đây.' : HINTS[tab]}</Notice>
+              ) : tab === 'format' ? (
+                <FormatTab doc={doc} options={options} onOptions={changeOptions} name={session.name} />
+              ) : tab === 'tree' ? (
+                <TreeTab doc={doc} indent={options.indent} onQuery={(path) => { set({ query: path }); changeTab('query') }} />
+              ) : tab === 'query' ? (
+                <QueryTab doc={doc} options={options} onOptions={changeOptions} name={session.name} query={session.query} onQuery={(query) => set({ query })} />
+              ) : (
+                <ConvertTab doc={doc} options={options} onOptions={changeOptions} name={session.name} kind={session.convertKind} onKind={(convertKind) => set({ convertKind })} path={session.convertPath} onPath={(convertPath) => set({ convertPath })} />
+              )}
+            </div>
+          </div>
+        )}
+
+        <p className="text-center text-xs text-fg/60">Dữ liệu chỉ nằm trên máy bạn: không gửi đi đâu, đóng tab là hết.</p>
       </div>
     </ToolShell>
   )

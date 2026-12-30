@@ -24,6 +24,7 @@ export const BACKUP_GROUPS: BackupGroup[] = [
   { label: 'Lucky Wheel', keys: { 'wv-lucky-wheel': 'object' } },
   { label: 'Màu gần đây', keys: { 'wv-recent-colors': 'list' } },
   { label: 'Markdown', keys: { 'wv-markdown-notes': 'list', 'wv-markdown-content': 'text' } },
+  { label: 'JSON Tools', keys: { 'wv-json-options': 'object' } },
 ]
 
 const APP = 'webvibecoding'

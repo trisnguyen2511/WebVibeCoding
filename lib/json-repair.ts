@@ -21,21 +21,22 @@ export interface Repair {
 const KINDS: FixKind[] = ['escaped', 'wrapped', 'junk', 'joined', 'comment', 'unclosed', 'trailing-comma', 'missing-comma', 'unquoted-key', 'single-quote', 'smart-quote', 'literal', 'number', 'string', 'space']
 
 export function fixLabel({ kind, count }: Fix): string {
+  const n = count.toLocaleString('vi-VN')
   switch (kind) {
     case 'escaped': return 'Gỡ lớp escape bọc ngoài (\\" thành ")'
     case 'wrapped': return 'Bỏ cặp nháy bọc quanh JSON'
     case 'junk': return 'Bỏ phần chữ thừa trước và sau JSON'
-    case 'joined': return `Gộp ${count} JSON đứng liền nhau thành một mảng`
-    case 'comment': return `Bỏ ${count} chú thích`
-    case 'unclosed': return `Đóng ${count} ngoặc hoặc nháy còn thiếu`
-    case 'trailing-comma': return `Bỏ ${count} dấu phẩy thừa`
-    case 'missing-comma': return `Thêm ${count} dấu phẩy còn thiếu`
-    case 'unquoted-key': return `Thêm nháy kép cho ${count} tên khoá`
-    case 'single-quote': return `Đổi ${count} chuỗi nháy đơn sang nháy kép`
-    case 'smart-quote': return `Đổi ${count} chuỗi nháy cong sang nháy kép`
-    case 'literal': return `Đổi ${count} giá trị kiểu True, None, undefined sang true, false, null`
-    case 'number': return `Sửa ${count} số viết sai dạng`
-    case 'string': return `Sửa ${count} chuỗi bị xuống dòng hoặc có ký tự thoát sai`
+    case 'joined': return `Gộp ${n} JSON đứng liền nhau thành một mảng`
+    case 'comment': return `Bỏ ${n} chú thích`
+    case 'unclosed': return `Đóng ${n} ngoặc hoặc nháy còn thiếu`
+    case 'trailing-comma': return `Bỏ ${n} dấu phẩy thừa`
+    case 'missing-comma': return `Thêm ${n} dấu phẩy còn thiếu`
+    case 'unquoted-key': return `Thêm nháy kép cho ${n} tên khoá`
+    case 'single-quote': return `Đổi ${n} chuỗi nháy đơn sang nháy kép`
+    case 'smart-quote': return `Đổi ${n} chuỗi nháy cong sang nháy kép`
+    case 'literal': return `Đổi ${n} giá trị kiểu True, None, undefined sang true, false, null`
+    case 'number': return `Sửa ${n} số viết sai dạng`
+    case 'string': return `Sửa ${n} chuỗi bị xuống dòng hoặc có ký tự thoát sai`
     case 'space': return 'Bỏ ký tự trắng lạ'
   }
 }

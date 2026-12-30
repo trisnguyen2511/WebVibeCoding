@@ -216,6 +216,7 @@ describe('fixLabel', () => {
     expect(fixLabel({ kind: 'trailing-comma', count: 2 })).toBe('Bỏ 2 dấu phẩy thừa')
     expect(fixLabel({ kind: 'joined', count: 3 })).toBe('Gộp 3 JSON đứng liền nhau thành một mảng')
     expect(fixLabel({ kind: 'junk', count: 1 })).toBe('Bỏ phần chữ thừa trước và sau JSON')
+    expect(fixLabel({ kind: 'unquoted-key', count: 1500 })).toBe('Thêm nháy kép cho 1.500 tên khoá')
     const kinds: FixKind[] = ['escaped', 'wrapped', 'junk', 'joined', 'comment', 'trailing-comma', 'missing-comma', 'single-quote', 'smart-quote', 'unquoted-key', 'literal', 'number', 'string', 'unclosed', 'space']
     for (const kind of kinds) expect(fixLabel({ kind, count: 4 }).length).toBeGreaterThan(5)
   })

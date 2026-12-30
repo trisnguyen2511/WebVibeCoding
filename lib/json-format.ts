@@ -235,12 +235,22 @@ function sortedOrder(node: JsonObject): number[] {
   return names.map((_, i) => i).sort((a, b) => (names[a] < names[b] ? -1 : names[a] > names[b] ? 1 : a - b))
 }
 
+/** Longest text printJson will build. Indenting a document nested thousands of levels deep grows with the square of its depth. */
+export const MAX_PRINT_CHARS = 100_000_000
+
+/** Throws RangeError when the result would be longer than MAX_PRINT_CHARS. */
 export function printJson(root: JsonNode, indent: Indent = 2, sortKeys = false): string {
   const unit = indent === 'tab' ? '\t' : ' '.repeat(Math.max(0, indent))
   const pretty = unit !== ''
   const colon = pretty ? ': ' : ':'
   const pads = ['\n']
-  const pad = (depth: number) => { while (pads.length <= depth) pads.push(pads[pads.length - 1] + unit); return pads[depth] }
+  let padded = 0
+  const pad = (depth: number) => {
+    while (pads.length <= depth) pads.push(pads[pads.length - 1] + unit)
+    padded += pads[depth].length
+    if (padded > MAX_PRINT_CHARS) throw new RangeError('JSON too deep to indent')
+    return pads[depth]
+  }
   const out: string[] = []
   const nodes: JsonContainer[] = []
   const at: number[] = []
@@ -283,6 +293,16 @@ export function printJson(root: JsonNode, indent: Indent = 2, sortKeys = false):
     }
   }
   return out.join('')
+}
+
+/** printJson, or null when the indented result would be too long to build (nesting thousands of levels deep). */
+export function tryPrintJson(root: JsonNode, indent: Indent = 2, sortKeys = false): string | null {
+  try {
+    return printJson(root, indent, sortKeys)
+  } catch (e) {
+    if (e instanceof RangeError) return null
+    throw e
+  }
 }
 
 /** Throws JsonSyntaxError when `source` isn't valid JSON. indent 0 = minified. */

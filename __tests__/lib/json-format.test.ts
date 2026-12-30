@@ -1,5 +1,5 @@
 import {
-  byteSize, errorSpot, expandEmbedded, formatBytes, formatJson, jsonStats, JsonSyntaxError, parseJson, printJson, tokenText, tryParseJson,
+  byteSize, errorSpot, expandEmbedded, formatBytes, formatJson, jsonStats, JsonSyntaxError, parseJson, printJson, tokenText, tryParseJson, tryPrintJson,
 } from '@/lib/json-format'
 
 const accepts = (text: string) => tryParseJson(text).ok
@@ -160,6 +160,16 @@ describe('printJson', () => {
   it('sorts keys A→Z at every level, leaving arrays in order and values untouched', () => {
     const text = '{"b":1234567890123456789,"a":{"z":1.0,"y":[{"k":2,"c":1}]},"B":0}'
     expect(formatJson(text, 0, true)).toBe('{"B":0,"a":{"y":[{"c":1,"k":2}],"z":1.0},"b":1234567890123456789}')
+  })
+
+  it('refuses to indent a document so deep that the result would not fit in memory', () => {
+    const deep = parseJson('['.repeat(20_000) + ']'.repeat(20_000))
+    expect(() => printJson(deep, 2)).toThrow(RangeError)
+    expect(tryPrintJson(deep, 2)).toBeNull()
+    expect(tryPrintJson(deep, 0)).toHaveLength(40_000)
+    expect(printJson(deep, 0)).toHaveLength(40_000)
+    const fine = parseJson('['.repeat(2_000) + '1' + ']'.repeat(2_000))
+    expect(printJson(fine, 2).length).toBeGreaterThan(4_000_000)
   })
 
   it('sorts by the key text, not by how it was escaped, and keeps duplicates in order', () => {
