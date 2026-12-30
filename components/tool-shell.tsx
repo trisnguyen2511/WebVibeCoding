@@ -81,7 +81,7 @@ export function ToolShell({
         className={`sticky top-0 z-20 shrink-0 border-b border-border backdrop-blur-md ${headerTranslucent ? 'bg-background/35' : 'bg-background/85'}`}
         style={headerStyle}
       >
-        <div className={`mx-auto flex ${maxW} items-center gap-3 px-4 py-2.5`}>
+        <div className={`mx-auto flex ${maxW} items-center gap-3 px-4 py-2`}>
           {/* A real link to the parent route, so it still works with JS off,
               middle-click / Cmd-click, and on deep links. Plain clicks use
               history back when the previous page is in-app (see
@@ -95,7 +95,7 @@ export function ToolShell({
               goBack()
             }}
             aria-label="Back"
-            className="flex h-9 shrink-0 items-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs text-fg/70 transition-all hover:border-accent/50 hover:text-fg"
+            className="flex h-10 min-w-[40px] shrink-0 items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-2.5 text-xs text-fg/70 transition-all hover:border-accent/50 hover:text-fg"
           >
             <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
               <path d="M19 12H5M12 5l-7 7 7 7"/>

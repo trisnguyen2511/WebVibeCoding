@@ -991,7 +991,7 @@ export default function TaskQueuePage() {
             <button
               onClick={startRename}
               title="Đổi tên cụm"
-              className="group/rename flex items-center gap-1.5 min-w-0 text-left"
+              className="group/rename flex min-h-[40px] items-center gap-1.5 min-w-0 text-left"
             >
               <span className="text-sm font-semibold text-fg truncate max-w-[200px] group-hover/rename:text-accent-soft transition-colors">{clusterName || placeholderName(clusterId)}</span>
               <span className="text-xs opacity-40 group-hover/rename:opacity-100 transition-opacity flex-shrink-0">✏️</span>
