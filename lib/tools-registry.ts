@@ -87,9 +87,9 @@ export const tools: Tool[] = [
     name: 'Pomodoro',
     slug: 'pomodoro',
     icon: '🍅',
-    description: 'Focus timer with task list and break reminders',
+    description: 'Đồng hồ tập trung có thống kê, âm thanh nền, mục tiêu ngày và danh sách việc',
     category: 'productivity',
-    keywords: 'đồng hồ tập trung hẹn giờ',
+    keywords: 'đồng hồ tập trung hẹn giờ focus timer thống kê tiếng mưa nhiễu trắng nhiễu nâu white noise việc cần làm todo',
   },
   {
     name: 'Image Tools',

@@ -20,7 +20,7 @@ export const BACKUP_GROUPS: BackupGroup[] = [
   { label: 'Chia Tiền', keys: { 'wv-split-bill': 'object' } },
   { label: 'Mã QR', keys: { 'wv-qr-account': 'object' } },
   { label: 'Timeline', keys: { 'timeline:projects': 'projects', 'timeline:tasks': 'tasks' } },
-  { label: 'Pomodoro', keys: { 'wv-pomodoro-tasks': 'list', 'wv-pomodoro-state': 'object' } },
+  { label: 'Pomodoro', keys: { 'wv-pomodoro-tasks': 'list', 'wv-pomodoro-state': 'object', 'wv-pomodoro-history': 'list', 'wv-pomodoro-sound': 'object' } },
   { label: 'Lucky Wheel', keys: { 'wv-lucky-wheel': 'object' } },
   { label: 'Màu gần đây', keys: { 'wv-recent-colors': 'list' } },
   { label: 'Markdown', keys: { 'wv-markdown-notes': 'list', 'wv-markdown-content': 'text' } },
