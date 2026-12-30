@@ -196,6 +196,14 @@ export const tools: Tool[] = [
     keywords: 'salary gross net thuế tncn thu nhập cá nhân bhxh bảo hiểm thưởng tết giảm trừ gia cảnh',
   },
   {
+    name: 'Lãi Suất',
+    slug: 'interest',
+    icon: '🏦',
+    description: 'Vay trả góp mỗi tháng bao nhiêu, gửi tiết kiệm lãi bao nhiêu, lãi phẳng thật ra đắt cỡ nào',
+    category: 'utility',
+    keywords: 'lai suat vay trả góp tiết kiệm ngân hàng loan savings interest lãi kép dư nợ giảm dần lãi phẳng mua nhà mua xe',
+  },
+  {
     name: 'So Sánh Văn Bản',
     slug: 'text-diff',
     icon: '⇄',
