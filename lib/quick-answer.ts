@@ -310,7 +310,7 @@ function readUnit(text: string): QuickAnswer | null {
     note: [`${pretty(showNumber(c.value))} ${c.from}`, c.rate !== null && c.value !== 1 && (c.rate >= 1 ? `1 ${c.from} = ${pretty(showNumber(c.rate))} ${c.to}` : `1 ${c.to} = ${pretty(showNumber(1 / c.rate))} ${c.from}`)].filter(Boolean).join(' · '),
     copy: result,
     slug: 'calculator',
-    href: '/tools/calculator',
+    href: `/tools/calculator?doi=${encodeURIComponent(`${showNumber(c.value, 12)} ${c.from} sang ${c.to}`)}`,
   }
 }
 

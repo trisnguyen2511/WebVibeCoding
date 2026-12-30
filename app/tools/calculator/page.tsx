@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
-import { FOCUS, Panel, QUIET } from '@/components/tool-ui'
+import { UnitConverter } from '@/components/calculator/unit-converter'
+import { FOCUS, Panel, QUIET, Switch } from '@/components/tool-ui'
 import { ToolShell } from '@/components/tool-shell'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { evaluate, isCalculation, parsePaste, press, pretty, prettyExpr } from '@/lib/calculator'
@@ -35,9 +36,14 @@ export default function CalculatorPage() {
   const [done, setDone] = useState<Done | null>(null)
   const [history, setHistory] = useState<Done[]>([])
   const [note, setNote] = useState('')
+  const [mode, setMode] = useState<'calc' | 'units'>('calc')
+  /** A conversion carried over from the search box: ?doi=5 inch sang cm */
+  const [asked, setAsked] = useState('')
   const { copied, copy } = useCopyToClipboard()
 
   useEffect(() => {
+    const doi = new URLSearchParams(window.location.search).get('doi')
+    if (doi !== null) { setMode('units'); setAsked(doi.slice(0, 80)) }
     try {
       const saved: unknown = JSON.parse(localStorage.getItem(LS_KEY) ?? '[]')
       if (Array.isArray(saved)) setHistory(saved.filter(isDone).slice(0, MAX_HISTORY))
@@ -87,13 +93,13 @@ export default function CalculatorPage() {
     else setNote('Nội dung vừa dán không phải số hay phép tính')
   }
 
-  const actions = useRef({ handle, paste })
-  useEffect(() => { actions.current = { handle, paste } })
+  const actions = useRef({ handle, paste, mode })
+  useEffect(() => { actions.current = { handle, paste, mode } })
 
   useEffect(() => {
     const typing = (e: Event) => /^(INPUT|TEXTAREA)$/.test((e.target as HTMLElement).tagName) // e.g. the search palette
     const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey || typing(e)) return
+      if (e.ctrlKey || e.metaKey || e.altKey || typing(e) || actions.current.mode !== 'calc') return
       const tag = (e.target as HTMLElement).tagName
       if (e.key === 'Enter' && (tag === 'BUTTON' || tag === 'A')) return // let the focused control act
       const key = /^[0-9.+\-*/%()=]$/.test(e.key) ? e.key : { ',': '.', x: '*', Enter: '=', Backspace: '⌫', Escape: 'C', Delete: 'C' }[e.key]
@@ -103,7 +109,7 @@ export default function CalculatorPage() {
       e.stopPropagation() // "/" means divide here, not "open search"
     }
     const onPaste = (e: ClipboardEvent) => {
-      if (typing(e)) return
+      if (typing(e) || actions.current.mode !== 'calc') return
       const text = e.clipboardData?.getData('text')
       if (text) actions.current.paste(text)
     }
@@ -122,8 +128,16 @@ export default function CalculatorPage() {
   const size = main.length > 34 ? 'text-lg leading-7' : main.length > 22 ? 'text-2xl leading-8' : main.length > 12 ? 'text-3xl leading-10' : 'text-5xl leading-[1.15]'
 
   return (
-    <ToolShell name="Calculator" icon="🔢" description="Có ngoặc, phần trăm và lịch sử">
-      <div className="mx-auto grid max-w-[22rem] items-start gap-5 md:max-w-3xl md:grid-cols-[22rem_minmax(0,1fr)]">
+    <ToolShell name="Calculator" icon="🔢" description="Có ngoặc, phần trăm, lịch sử và đổi đơn vị">
+      <div className="mx-auto mb-5 max-w-[22rem] md:max-w-3xl">
+        <Switch label="Chế độ" value={mode} options={[['calc', 'Máy tính'], ['units', 'Đổi đơn vị']]} onChange={(next) => {
+          setMode(next)
+          // Back at the keypad, Enter means "=": it must not press the switch again.
+          if (next === 'calc' && document.activeElement instanceof HTMLElement) document.activeElement.blur()
+        }} />
+      </div>
+      {mode === 'units' && <UnitConverter asked={asked} />}
+      <div className={`mx-auto max-w-[22rem] items-start gap-5 md:max-w-3xl md:grid-cols-[22rem_minmax(0,1fr)] ${mode === 'calc' ? 'grid' : 'hidden'}`}>
         <div>
           <div className="mb-4 rounded-2xl border border-border bg-surface px-5 pb-2 pt-4">
             <p className="flex min-h-[4.5rem] items-end justify-end text-right font-mono font-light tracking-tight text-fg">

@@ -144,7 +144,13 @@ it('draws: coin, dice, a number, one of a list', () => {
 })
 
 it('converts units and says the rate the readable way round', () => {
-  expect(first('5 inch sang cm')).toMatchObject({ kind: 'unit', text: '12.7 cm', copy: '12.7', note: '5 inch · 1 inch = 2.54 cm' })
+  expect(first('5 inch sang cm')).toMatchObject({ kind: 'unit', text: '12.7 cm', copy: '12.7', note: '5 inch · 1 inch = 2.54 cm', href: '/tools/calculator?doi=5%20inch%20sang%20cm' })
+  // The link must give the same answer when the calculator reads it back.
+  for (const q of ['1,5 tấn ra kg', '100°F', '2 chỉ vàng', '-40 c sang f', '1.5 GB sang MB']) {
+    const a = first(q)
+    const again = quickAnswers(decodeURIComponent(a.href.split('doi=')[1]), DAY)[0]
+    expect([q, again?.copy]).toEqual([q, a.copy])
+  }
   expect(first('90 phút sang giờ').note).toBe('90 phút · 1 giờ = 60 phút')
   expect(first('1.5 GB sang MB').text).toBe('1\u202f536 MB')
   expect(first('100°F')).toMatchObject({ text: '37.7778 °C', note: '100 °F' })

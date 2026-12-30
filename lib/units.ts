@@ -35,6 +35,25 @@ const GROUPS: Row[][] = [
   ],
 ]
 
+const GROUP_LABELS = ['Độ dài', 'Khối lượng', 'Diện tích', 'Thể tích', 'Dữ liệu', 'Thời gian', 'Tốc độ', 'Nhiệt độ']
+/** Said in full where the sign alone could puzzle. */
+const FULL: Record<string, string> = { ft: 'ft (feet)', lb: 'lb (pound)', oz: 'oz (ounce)', 'chỉ': 'chỉ vàng', 'lượng': 'lượng vàng (cây)', K: 'K (Kelvin)', knot: 'knot (hải lý/giờ)', byte: 'byte' }
+
+export interface UnitGroup { label: string; units: { sign: string; name: string }[] }
+/** Every group and its units, smallest first, for pickers. */
+export const UNIT_GROUPS: UnitGroup[] = GROUPS.map((rows, i) => ({ label: GROUP_LABELS[i], units: rows.map(([sign]) => ({ sign, name: FULL[sign] ?? sign })) }))
+
+/** `value` of one unit in another of the same group; null when they do not belong together or the amount cannot exist. */
+export function convert(value: number, from: string, to: string): number | null {
+  const group = GROUPS.find((rows) => rows.some((r) => r[0] === from))
+  const a = group?.find((r) => r[0] === from)
+  const b = group?.find((r) => r[0] === to)
+  if (!a || !b || !Number.isFinite(value)) return null
+  const base = (value + (a[4] ?? 0)) * a[1]
+  const result = base / b[1] - (b[4] ?? 0)
+  return Number.isFinite(result) && base >= -1e-9 ? result : null
+}
+
 /** Too short or too common a word to stand without "sang …": "5 in", "2 chi", "100 f". */
 const NEEDS_TARGET = new Set(['in', 'mi', 'f', 'dam', 'chi', 'luong'])
 
@@ -49,6 +68,8 @@ function find(name: string): Found | null {
 }
 
 export interface Conversion {
+  /** Index into UNIT_GROUPS. */
+  group: number
   value: number
   from: string
   result: number
@@ -60,7 +81,7 @@ export interface Conversion {
 const plain = (s: string) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
 
 /** "1,5" and "1.5" are both one and a half; "1.500,5" and "1,500.5" keep their thousands. */
-function readNumber(raw: string): number | null {
+export function readNumber(raw: string): number | null {
   if (!/^-?\d[\d.,]*$/.test(raw) || /[.,]$/.test(raw)) return null
   const marks = raw.replace(/[-\d]/g, '')
   if (marks.length <= 1) return Number(raw.replace(',', '.'))
@@ -84,12 +105,11 @@ export function readConversion(text: string): Conversion | null {
   if (bare && (!from.row[3] || NEEDS_TARGET.has(m[2]))) return null
   const to = asked ? find(asked[3]) : find(plain(from.row[3] ?? ''))
   if (!to || to.group !== from.group || to.row === from.row) return null
-  const base = (value + (from.row[4] ?? 0)) * from.row[1]
-  const result = base / to.row[1] - (to.row[4] ?? 0)
-  // Below absolute zero, or a negative length: not a real quantity.
-  if (!Number.isFinite(result) || base < -1e-9) return null
+  // Null below absolute zero or for a negative length: not a real quantity.
+  const result = convert(value, from.row[0], to.row[0])
+  if (result === null) return null
   const shifted = from.row[4] !== undefined || to.row[4] !== undefined
-  return { value, from: from.row[0], result, to: to.row[0], rate: shifted ? null : from.row[1] / to.row[1] }
+  return { group: GROUPS.indexOf(from.group), value, from: from.row[0], result, to: to.row[0], rate: shifted ? null : from.row[1] / to.row[1] }
 }
 
 /** A few significant digits, never 0.30000000000000004. */

@@ -46,3 +46,34 @@ it('shows numbers without float noise', () => {
   expect(showNumber(1.5e-9)).toBe('1.5e-9')
   expect(showNumber(2e21)).toBe('2e21')
 })
+
+describe('for the converter page', () => {
+  const { UNIT_GROUPS, convert } = jest.requireActual<typeof import('@/lib/units')>('@/lib/units')
+
+  it('lists eight groups whose units all convert to each other and back', () => {
+    expect(UNIT_GROUPS.map((g) => g.label)).toEqual(['Độ dài', 'Khối lượng', 'Diện tích', 'Thể tích', 'Dữ liệu', 'Thời gian', 'Tốc độ', 'Nhiệt độ'])
+    const signs = UNIT_GROUPS.flatMap((g) => g.units.map((u) => u.sign))
+    expect(new Set(signs).size).toBe(signs.length)
+    for (const g of UNIT_GROUPS) {
+      for (const a of g.units) for (const b of g.units) {
+        const there = convert(300, a.sign, b.sign)
+        expect([a.sign, b.sign, there !== null]).toEqual([a.sign, b.sign, true])
+        expect(convert(there!, b.sign, a.sign)).toBeCloseTo(300, 6)
+      }
+    }
+  })
+
+  it('refuses units of different kinds and amounts that cannot exist', () => {
+    expect(convert(1, 'km', 'kg')).toBeNull()
+    expect(convert(1, 'km', 'nope')).toBeNull()
+    expect(convert(-1, 'km', 'm')).toBeNull()
+    expect(convert(-500, '°C', '°F')).toBeNull()
+    expect(convert(NaN, 'km', 'm')).toBeNull()
+    expect(convert(-40, '°C', '°F')).toBeCloseTo(-40, 9)
+  })
+
+  it('tells which group a sentence belongs to', () => {
+    expect(readConversion('5 inch sang cm')?.group).toBe(0)
+    expect(readConversion('100°F')?.group).toBe(7)
+  })
+})

@@ -15,9 +15,9 @@ export const tools: Tool[] = [
     name: 'Calculator',
     slug: 'calculator',
     icon: '🔢',
-    description: 'Tính nhanh có ngoặc, phần trăm và lịch sử',
+    description: 'Tính nhanh có ngoặc, phần trăm, lịch sử — và đổi đơn vị',
     category: 'utility',
-    keywords: 'máy tính cộng trừ nhân chia phần trăm ngoặc lịch sử',
+    keywords: 'máy tính cộng trừ nhân chia phần trăm ngoặc lịch sử đổi đơn vị unit converter inch cm kg lb độ f chỉ vàng',
   },
   {
     name: 'Color Picker',
