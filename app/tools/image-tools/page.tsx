@@ -1,7 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
-import { formatBytes, processImage, uniqueNames, type FormatChoice, type ProcessedImage } from '@/lib/image-process'
+import { formatBytes, processImage, uniqueNames, type FormatChoice, type ProcessedImage, type Turn } from '@/lib/image-process'
 
 const FORMATS: { value: FormatChoice; label: string }[] = [
   { value: 'keep', label: 'Giữ nguyên' },
@@ -10,6 +10,13 @@ const FORMATS: { value: FormatChoice; label: string }[] = [
   { value: 'image/png', label: 'PNG' },
 ]
 const SIZES = [0, 2560, 1920, 1280, 800]
+/** Width ÷ height, cut from the middle of the picture. */
+const RATIOS: { value: number; label: string }[] = [
+  { value: 0, label: 'Gốc' }, { value: 1, label: '1:1' }, { value: 4 / 5, label: '4:5' }, { value: 3 / 4, label: '3:4' },
+  { value: 4 / 3, label: '4:3' }, { value: 16 / 9, label: '16:9' }, { value: 9 / 16, label: '9:16' },
+]
+/** Heaviest file allowed, in KB: the limits upload forms usually set. */
+const WEIGHTS = [0, 100, 200, 500, 1024, 2048]
 const MAX_FILES = 50
 
 interface Item {
@@ -35,6 +42,10 @@ export default function ImageToolsPage() {
   const [format, setFormat] = useState<FormatChoice>('keep')
   const [quality, setQuality] = useState(80)
   const [maxSide, setMaxSide] = useState(0)
+  const [ratio, setRatio] = useState(0)
+  const [turn, setTurn] = useState<Turn>(0)
+  const [maxKb, setMaxKb] = useState(0)
+  const [strip, setStrip] = useState(false)
   const [busy, setBusy] = useState(false)
   const [zipping, setZipping] = useState(false)
   const [note, setNote] = useState('')
@@ -66,7 +77,7 @@ export default function ImageToolsPage() {
   const ids = items.map((i) => i.id).join(',')
   const doneWith = useRef(new Map<number, string>())
   useEffect(() => {
-    const options = `${format}|${quality}|${maxSide}`
+    const options = `${format}|${quality}|${maxSide}|${ratio}|${turn}|${maxKb}|${strip}`
     let cancelled = false
     const timer = setTimeout(async () => {
       const todo = itemsRef.current.filter((i) => doneWith.current.get(i.id) !== options)
@@ -75,7 +86,7 @@ export default function ImageToolsPage() {
       for (const { id, file } of todo) {
         let patch: Partial<Item>
         try {
-          const r = await processImage(file, { format, quality: quality / 100, maxSide })
+          const r = await processImage(file, { format, quality: quality / 100, maxSide, ratio, turn, maxBytes: maxKb * 1024, strip })
           if (cancelled) return
           patch = { result: { ...r, url: URL.createObjectURL(r.blob) }, error: undefined }
         } catch (e) {
@@ -90,7 +101,7 @@ export default function ImageToolsPage() {
       setBusy(false)
     }, 250)
     return () => { cancelled = true; clearTimeout(timer); setBusy(false) }
-  }, [ids, format, quality, maxSide])
+  }, [ids, format, quality, maxSide, ratio, turn, maxKb, strip])
 
   useEffect(() => () => itemsRef.current.forEach((i) => i.result && URL.revokeObjectURL(i.result.url)), [])
 
@@ -123,7 +134,7 @@ export default function ImageToolsPage() {
   }
 
   return (
-    <ToolShell name="Image Tools" icon="🖼️" description="Compress, resize and convert images in the browser">
+    <ToolShell name="Image Tools" icon="🖼️" description="Nén, đổi cỡ, cắt, xoay và đổi định dạng ảnh ngay trên máy">
       <div className="mx-auto max-w-2xl space-y-4">
         <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" aria-hidden tabIndex={-1} onChange={(e) => { addFiles(Array.from(e.target.files ?? [])); e.target.value = '' }} />
         <button
@@ -164,6 +175,42 @@ export default function ImageToolsPage() {
                   </label>
                 </div>
               </fieldset>
+              <fieldset>
+                <legend className="mb-2 text-xs text-fg/70">Cắt theo tỉ lệ, lấy phần giữa ảnh</legend>
+                <div className="flex flex-wrap gap-2">
+                  {RATIOS.map((r) => <button key={r.label} type="button" aria-pressed={ratio === r.value} onClick={() => setRatio(r.value)} className={`${pill(ratio === r.value)} ${r.value ? 'font-mono' : ''}`}>{r.label}</button>)}
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend className="mb-2 text-xs text-fg/70">Xoay</legend>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={() => setTurn(((turn + 270) % 360) as Turn)} aria-label="Xoay trái 90 độ" className={pill(false)}>↺ Trái</button>
+                  <button type="button" onClick={() => setTurn(((turn + 90) % 360) as Turn)} aria-label="Xoay phải 90 độ" className={pill(false)}>↻ Phải</button>
+                  <span role="status" className="font-mono text-xs text-fg/70">{turn ? `đang xoay ${turn}°` : 'chưa xoay'}</span>
+                  {turn !== 0 && <button type="button" onClick={() => setTurn(0)} className={`min-h-[40px] rounded-lg px-2 text-xs text-fg/70 hover:text-fg ${FOCUS}`}>Trả về</button>}
+                </div>
+              </fieldset>
+              <fieldset>
+                <legend className="mb-2 text-xs text-fg/70">Dung lượng tối đa mỗi ảnh</legend>
+                <div className="flex flex-wrap items-center gap-2">
+                  {WEIGHTS.map((kb) => <button key={kb} type="button" aria-pressed={maxKb === kb} onClick={() => setMaxKb(kb)} className={`${pill(maxKb === kb)} ${kb ? 'font-mono' : ''}`}>{kb === 0 ? 'Không giới hạn' : kb < 1024 ? `${kb} KB` : `${kb / 1024} MB`}</button>)}
+                  <label className="flex items-center gap-2 text-xs text-fg/70">
+                    <input
+                      type="number" min={10} max={51200} inputMode="numeric" placeholder="Tự nhập"
+                      value={WEIGHTS.includes(maxKb) ? '' : maxKb}
+                      onChange={(e) => setMaxKb(Math.min(51200, Math.max(0, Math.floor(Number(e.target.value) || 0))))}
+                      aria-label="Dung lượng tối đa, tính bằng KB"
+                      className="h-10 w-28 rounded-lg border border-border bg-background px-3 font-mono text-xs text-fg outline-none placeholder:text-fg/45 focus:border-accent"
+                    />
+                    KB
+                  </label>
+                </div>
+                {maxKb > 0 && <p className="mt-2 text-xs text-fg/60">Ảnh nặng hơn mức này sẽ được giảm chất lượng trước, vẫn nặng thì thu nhỏ dần. Ảnh PNG quá nặng được đổi sang JPEG.</p>}
+              </fieldset>
+              <div>
+                <button type="button" aria-pressed={strip} onClick={() => setStrip(!strip)} className={pill(strip)}>{strip ? '✓ ' : ''}Xoá thông tin trong ảnh: vị trí chụp, máy chụp</button>
+                <p className="mt-2 text-xs text-fg/60">{strip ? 'Mọi ảnh đều được lưu lại từ đầu, không còn dữ liệu EXIF.' : 'Ảnh đã tối ưu sẵn được giữ nguyên bản gốc, kể cả thông tin nơi chụp.'}</p>
+              </div>
               <div>
                 <div className="mb-1 flex items-center justify-between text-xs">
                   <label htmlFor="img-quality" className="text-fg/70">Chất lượng</label>
@@ -199,6 +246,7 @@ export default function ImageToolsPage() {
                     {i.error ? <p className="mt-0.5 text-xs text-red-500">{i.error}</p> : i.result && (
                       <p className="mt-0.5 font-mono text-xs leading-relaxed text-fg/60">
                         {i.result.w}×{i.result.h} · {formatBytes(i.result.blob.size)}
+                        {i.result.overLimit && <span className="font-sans text-amber-400 [[data-theme=light]_&]:text-amber-700"> · chưa xuống được dưới mức đã chọn</span>}
                         {i.result.keptOriginal ? <span className="font-sans"> · đã tối ưu sẵn, giữ bản gốc</span> : i.result.blob.size < i.file.size && <span className="text-accent-soft"> −{Math.round((1 - i.result.blob.size / i.file.size) * 100)}%</span>}
                       </p>
                     )}

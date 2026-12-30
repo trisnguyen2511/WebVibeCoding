@@ -95,9 +95,9 @@ export const tools: Tool[] = [
     name: 'Image Tools',
     slug: 'image-tools',
     icon: '🖼️',
-    description: 'Compress, resize and convert images in the browser',
+    description: 'Nén ảnh xuống dưới mức dung lượng cần, đổi cỡ, cắt, xoay, đổi định dạng, xoá EXIF',
     category: 'media',
-    keywords: 'ảnh nén đổi kích thước',
+    keywords: 'ảnh nén đổi kích thước compress resize convert crop rotate cắt xoay jpg png webp dung lượng kb exif vị trí',
   },
   {
     name: 'Lucky Wheel',
