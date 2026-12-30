@@ -79,9 +79,9 @@ export const tools: Tool[] = [
     name: 'Encode / Decode',
     slug: 'encode-decode',
     icon: '⇄',
-    description: 'Base64, URL encode, JWT decode, and AES-256 encryption',
+    description: 'Base64, URL, Hex, HTML, Unicode, đọc JWT, tách tham số link, mã hoá AES bằng mật khẩu',
     category: 'dev',
-    keywords: 'mã hoá giải mã token',
+    keywords: 'mã hoá giải mã token jwt base64url hex html entity unicode escape url query tham số aes decrypt',
   },
   {
     name: 'Pomodoro',
