@@ -19,10 +19,10 @@ export function NotesSheet({ notes, current, onOpen, onDelete, onImport, onClose
   const found = useMemo(() => searchNotes(notes, query), [notes, query])
 
   return (
-    <Sheet title="Notes" onClose={onClose}>
-      {notes.length > 4 && <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search in notes..." aria-label="Search in notes" className={`mb-3 ${FIELD}`} />}
-      {notes.length === 0 && <p className="mb-4 text-sm text-fg/70">Nothing saved yet. Start writing and the note shows up here.</p>}
-      {notes.length > 0 && found.length === 0 && <p className="mb-4 text-sm text-fg/70">No note contains “{query.trim()}”.</p>}
+    <Sheet title="Ghi chú" onClose={onClose}>
+      {notes.length > 4 && <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Tìm trong ghi chú" aria-label="Tìm trong ghi chú" className={`mb-3 ${FIELD}`} />}
+      {notes.length === 0 && <p className="mb-4 text-sm text-fg/70">Chưa lưu ghi chú nào. Viết vài chữ là ghi chú hiện ở đây.</p>}
+      {notes.length > 0 && found.length === 0 && <p className="mb-4 text-sm text-fg/70">Không ghi chú nào có “{query.trim()}”.</p>}
       <ul className="-mx-2 mb-4 space-y-0.5">
         {found.map((n) => {
           const title = noteTitle(n.text)
@@ -33,16 +33,16 @@ export function NotesSheet({ notes, current, onOpen, onDelete, onImport, onClose
                 <span className="mt-0.5 block font-mono text-xs text-fg/60">{when(n.at)}</span>
               </button>
               {asking === n.id ? (
-                <button type="button" autoFocus onBlur={() => setAsking(null)} onClick={() => { setAsking(null); onDelete(n.id) }} className={`min-h-[44px] shrink-0 rounded-lg bg-red-500/15 px-3 text-xs font-medium text-red-400 [[data-theme=light]_&]:text-red-700 ${FOCUS}`}>Delete for good</button>
+                <button type="button" autoFocus onBlur={() => setAsking(null)} onClick={() => { setAsking(null); onDelete(n.id) }} className={`min-h-[44px] shrink-0 rounded-lg bg-red-500/15 px-3 text-xs font-medium text-red-400 [[data-theme=light]_&]:text-red-700 ${FOCUS}`}>Xoá hẳn</button>
               ) : (
-                <button type="button" onClick={() => setAsking(n.id)} aria-label={`Delete ${title}`} className={`h-11 w-11 shrink-0 rounded-lg text-sm text-fg/60 hover:text-fg ${FOCUS}`}>✕</button>
+                <button type="button" onClick={() => setAsking(n.id)} aria-label={`Xoá ${title}`} className={`h-11 w-11 shrink-0 rounded-lg text-sm text-fg/60 hover:text-fg ${FOCUS}`}>✕</button>
               )}
             </li>
           )
         })}
       </ul>
       <label className={`flex cursor-pointer items-center justify-center focus-within:ring-2 focus-within:ring-accent/70 ${SECONDARY}`}>
-        Open .md or .txt files
+        Mở file .md hoặc .txt
         <input type="file" multiple accept=".md,.markdown,.txt,text/markdown,text/plain" className="sr-only" onChange={(e) => { const files = Array.from(e.target.files ?? []); e.target.value = ''; if (files.length) onImport(files) }} />
       </label>
     </Sheet>

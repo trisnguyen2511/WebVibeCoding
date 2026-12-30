@@ -16,6 +16,12 @@ it('keeps the document of earlier versions as a note, once', () => {
     localStorage.setItem(OLD_KEY, nothing)
     expect(adoptOldDocument(localStorage, 'sample')).toHaveLength(2)
   }
+  // The sample was reworded: neither the old wording nor the new one is the person's own note.
+  for (const sample of ['old sample', 'mẫu mới']) {
+    localStorage.setItem(OLD_KEY, sample)
+    expect(adoptOldDocument(localStorage, ['mẫu mới', 'old sample'])).toHaveLength(2)
+    expect(localStorage.getItem(OLD_KEY)).toBeNull()
+  }
 })
 
 it('does not drop the old document when the note cannot be written', () => {
@@ -42,8 +48,8 @@ it('survives damaged storage', () => {
 })
 
 it('names notes and files', () => {
-  expect(['\n\n## Họp *tuần* này\nx', '- [ ] Mua `sữa`', '---\n> trích', '1. Một', '', '***', '日本'].map(noteTitle)).toEqual(['Họp tuần này', 'Mua sữa', 'trích', 'Một', 'Untitled', 'Untitled', '日本'])
-  expect([noteFileName('# a/b: c?'), noteFileName(''), noteFileName(`# ${'x'.repeat(200)}`)]).toEqual(['a b c.md', 'Untitled.md', `${'x'.repeat(60)}.md`])
+  expect(['\n\n## Họp *tuần* này\nx', '- [ ] Mua `sữa`', '---\n> trích', '1. Một', '', '***', '日本'].map(noteTitle)).toEqual(['Họp tuần này', 'Mua sữa', 'trích', 'Một', 'Chưa có tiêu đề', 'Chưa có tiêu đề', '日本'])
+  expect([noteFileName('# a/b: c?'), noteFileName(''), noteFileName(`# ${'x'.repeat(200)}`)]).toEqual(['a b c.md', 'Chưa có tiêu đề.md', `${'x'.repeat(60)}.md`])
 })
 
 it('searches without accents', () => {
