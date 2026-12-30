@@ -30,6 +30,24 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.83.0',
+    date: '2026-12-30',
+    title: 'Lucky Wheel chia đội, Mã QR thêm loại mã và lịch sử quét',
+    changes: [
+      n('Lucky Wheel: Chia đội theo số đội hoặc số người mỗi đội, chia lại, copy kết quả gửi nhóm'),
+      n('Lucky Wheel: bốc nhiều mục một lượt, tới 20 tên không trùng, có giải nhất, nhì, ba'),
+      n('Lucky Wheel: viết Phở x3 để mục đó dễ trúng gấp 3; có cột % khả năng trúng'),
+      n('Lucky Wheel: Copy link danh sách, bạn bè mở là có vòng quay giống hệt'),
+      n('Lucky Wheel: chế độ toàn màn hình để chiếu TV; nút tắt, bật tiếng được nhớ'),
+      f('Lucky Wheel: hai ô cạnh nhau không còn trùng màu khi số mục là 13, 25, 37'),
+      n('Mã QR: thêm mã gọi điện, SMS, email, vị trí bản đồ, sự kiện lịch'),
+      n('Mã QR: chọn màu chắc chắn quét được, cỡ ảnh, mức sửa lỗi, viền, dòng chữ dưới mã'),
+      n('Mã QR: dán mỗi dòng một mã để tạo hàng loạt, lưu ZIP hoặc in trên một trang'),
+      n('Mã QR: nhớ 20 mã đã quét gần nhất trên máy; nhận ra số điện thoại, SMS, email, vị trí, sự kiện'),
+      f('Mã QR: ảnh PNG lưu trên điện thoại đúng cỡ đã chọn, không còn to gấp 2–3 lần'),
+    ],
+  },
+  {
     version: '1.82.0',
     date: '2026-12-30',
     title: 'Lịch Âm: nghỉ lễ và xin nghỉ phép ngày nào lợi nhất',
