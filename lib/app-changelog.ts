@@ -30,6 +30,23 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.82.0',
+    date: '2026-12-30',
+    title: 'Lịch Âm: nghỉ lễ và xin nghỉ phép ngày nào lợi nhất',
+    changes: [
+      n('Lịch Âm: tab Nghỉ lễ, lịch nghỉ lễ có lương từng năm kèm nghỉ bù, ngày âm và đếm ngược'),
+      n('Lịch Âm: tab Nghỉ phép, chọn số ngày phép là biết nên xin ngày nào để nghỉ liền dài nhất'),
+      n('Ví dụ xin 2 ngày 11 và 12/02/2027 là nghỉ Tết liền 11 ngày; có kế hoạch cho cả năm'),
+      n('Copy sẵn lời xin nghỉ gửi sếp, có cả ngày đi làm lại; lưu kỳ nghỉ vào Ngày cần nhớ'),
+      n('Lưới tháng ghi rõ Lễ, Bù và Phép; xuất sang lịch điện thoại kèm được các kỳ nghỉ lễ'),
+      n('Chọn tuần làm 5 hay 6 ngày, nghỉ bù và gợi ý xin phép tính theo đó'),
+      n('Ô tìm kiếm: gõ nghỉ tết, nghỉ lễ, nghỉ phép 3 ngày là có câu trả lời'),
+      i('Năm từ 2028 ghi rõ dự kiến cho Tết và Quốc khánh vì chưa có thông báo'),
+      f('Ngày & Giờ: lịch nghỉ Tết 2025 đúng là thứ Hai 27/01 đến thứ Sáu 31/01'),
+      f('Lịch Âm: tên ngày cần nhớ dài không còn bị cắt cụt trên điện thoại'),
+    ],
+  },
+  {
     version: '1.81.0',
     date: '2026-12-30',
     title: 'Meme Khó Đỡ thêm bộ Dân IT, vá lỗi trên điện thoại',

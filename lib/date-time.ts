@@ -39,7 +39,8 @@ export function publicHolidays(year: number, week: Week): DayOff[] {
   const list: DayOff[] = [{ jd: at(1, 1), name: 'Tết Dương lịch' }]
   const tet = lunar(1, 1)
   if (tet) {
-    const before = weekday(tet) >= 4 ? 2 : 1
+    // Two days before Tết when it falls from Friday to Sunday, and on a Wednesday (2025: Monday to Friday off).
+    const before = weekday(tet) >= 4 || weekday(tet) === 2 ? 2 : 1
     for (let i = 0; i < 5; i++) list.push({ jd: tet - before + i, name: 'Tết Nguyên đán' })
   }
   const kings = lunar(10, 3)

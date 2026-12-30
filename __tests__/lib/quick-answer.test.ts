@@ -176,3 +176,16 @@ it('writes amounts in words and takes accents off', () => {
   expect(first('bỏ dấu Nguyễn Văn Ánh')).toMatchObject({ text: 'Nguyen Van Anh', copy: 'Nguyen Van Anh' })
   for (const q of ['bỏ dấu', 'bo dau abc', 'đọc số', 'abc bằng chữ', '1.5.7 bằng chữ']) expect([q, first(q)]).toEqual([q, undefined])
 })
+
+it('knows the public holidays and the leave worth asking for', () => {
+  expect(first('nghỉ tết')).toMatchObject({ kind: 'date', text: 'Nghỉ 7 ngày, 04–10/02', href: '/tools/lunar-calendar?tab=nghi-le&nam=2027', note: expect.stringContaining('Tết Đinh Mùi') })
+  expect(first('tết nghỉ mấy ngày').text).toBe('Nghỉ 7 ngày, 04–10/02')
+  expect(first('nghỉ tết 2028').note).toContain('dự kiến')
+  expect(first('nghỉ tết 2027').note).not.toContain('dự kiến')
+  expect(first('nghỉ lễ')).toMatchObject({ text: 'Tết Dương lịch: 3 ngày, 01–03/01', note: expect.stringContaining('còn 2 ngày') })
+  expect(first('nghỉ phép')).toMatchObject({ text: 'Xin 11–12/02, nghỉ liền 11 ngày', href: '/tools/lunar-calendar?tab=nghi-phep&nam=2027&phep=2' })
+  expect(first('nghỉ phép 5 ngày').href).toBe('/tools/lunar-calendar?tab=nghi-phep&nam=2027&phep=5')
+  // Plain words stay searches; "tết" alone is still the day itself.
+  for (const q of ['lễ', 'nghỉ', 'phép', 'nghỉ tết 1900']) expect([q, first(q)]).toEqual([q, undefined])
+  expect(first('tết').text).toBe('Thứ Bảy 06/02/2027')
+})

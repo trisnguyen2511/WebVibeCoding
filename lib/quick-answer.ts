@@ -1,6 +1,7 @@
 import { evaluate, isCalculation, parsePaste, pretty, prettyExpr } from './calculator'
 import { hexToHsl, hexToRgb, parseColor } from './color-utils'
 import { addMonths, addWorkdays, inZone, parseMoment, relative } from './date-time'
+import { bestPlan, holidayPeriods, isProvisional, leaveLabel, nextHoliday, rangeLabel } from './leave-planner'
 import { MAX_YEAR, MIN_YEAR, fromJd, isRealDate, lunarMonthLabel, toJd, toLunar, toSolar, weekday, yearName, yearZodiac, type SolarDate } from './lunar'
 import { WEEKDAYS, countdown, formatSolar, holidaysOn, nextOccurrences, nextTet, pad2, validDayMonth } from './lunar-events'
 import { DEFAULT_PASSWORD, MAX_LENGTH, MIN_LENGTH, makePassword, makePin, makeUuid, randomInt } from './password'
@@ -27,7 +28,7 @@ export interface QuickAnswer {
 /** Things to type, shown to people who have not found the answers yet. */
 export const QUICK_EXAMPLES: { label: string; examples: string[] }[] = [
   { label: 'Tính tiền', examples: ['15% của 2tr5', '45k * 3', 'lương 30tr', 'net 25tr 1 npt', 'vay 500tr 10% 5 năm'] },
-  { label: 'Ngày tháng', examples: ['tết', 'rằm tháng 7', '23/12 âm', '45 ngày nữa', '20 ngày làm việc nữa', 'sinh 1995'] },
+  { label: 'Ngày tháng', examples: ['tết', 'nghỉ tết', 'nghỉ phép 2 ngày', 'rằm tháng 7', '23/12 âm', '45 ngày nữa', '20 ngày làm việc nữa', 'sinh 1995'] },
   { label: 'Đổi đơn vị', examples: ['5 inch sang cm', '70 kg sang lb', '2 chỉ vàng', '100°F', '1.5 GB sang MB'] },
   { label: 'Giờ & mã', examples: ['giờ tokyo', 'now', '0xff', '255 sang hex', '#7c3aed'] },
   { label: 'Chữ', examples: ['1.250.000 bằng chữ', 'bỏ dấu Nguyễn Văn Ánh'] },
@@ -160,6 +161,61 @@ function readDay(p: string, today: number): QuickAnswer | null {
       copy: `${y}: năm ${yearName(y)}`,
       slug: 'lunar-calendar',
       href: '/tools/lunar-calendar',
+    }
+  }
+  return null
+}
+
+// ── Days off ─────────────────────────────────────────────────────
+
+/** "nghỉ tết 2027", "nghỉ lễ", "nghỉ phép 3 ngày": the public holidays and the leave days worth asking for. */
+function readHoliday(p: string, today: number): QuickAnswer | null {
+  const rest = (from: number, to: number) => `${to - from + 1} ngày, ${rangeLabel(from, to)}`
+  const soon = (from: number) => (from > today ? countdown(from - today).toLowerCase() : 'đang nghỉ')
+  const tet = /^(?:lich )?nghi tet(?: nguyen dan| am lich| am| ta)?(?: (\d{4}))?(?: may ngay| bao nhieu ngay| tu ngay nao| ngay nao)?$/.exec(p) ?? /^tet(?: (\d{4}))? (?:duoc )?nghi (?:may|bao nhieu) ngay$/.exec(p)
+  if (tet) {
+    const year = tet[1] ? Number(tet[1]) : nextTet(today)?.year
+    const period = year ? holidayPeriods(year, 'sat-sun').find((h) => h.title === 'Tết Nguyên đán') : undefined
+    if (!year || !period) return null
+    return {
+      kind: 'date',
+      text: `Nghỉ ${rest(period.from, period.to)}`,
+      note: [`Tết ${yearName(year)} ${yearZodiac(year)}`, 'tính cả cuối tuần và nghỉ bù', period.to >= today && soon(period.from), isProvisional(period, year) && 'dự kiến, chưa có thông báo'].filter(Boolean).join(' · '),
+      copy: `Nghỉ Tết ${year}: ${rangeLabel(period.from, period.to)}`,
+      slug: 'lunar-calendar',
+      href: `/tools/lunar-calendar?tab=nghi-le&nam=${year}`,
+    }
+  }
+  if (/^(?:lich )?(?:nghi le|ky nghi|le)(?: sap toi| tiep theo| gan nhat| toi)?$|^(?:bao gio|khi nao) (?:duoc )?nghi(?: le)?$/.test(p) && p !== 'le') {
+    const next = nextHoliday(today, 'sat-sun')
+    if (!next) return null
+    const year = fromJd(next.from).y
+    return {
+      kind: 'date',
+      text: `${next.title}: ${rest(next.from, next.to)}`,
+      note: ['Kỳ nghỉ lễ sắp tới', soon(next.from), 'tính cả cuối tuần và nghỉ bù'].join(' · '),
+      copy: `${next.title}: ${rangeLabel(next.from, next.to)}`,
+      slug: 'lunar-calendar',
+      href: `/tools/lunar-calendar?tab=nghi-le&nam=${year}`,
+    }
+  }
+  const leave = /^(?:xin )?nghi phep(?: (\d{1,2}) ngay)?(?: ngay nao| khi nao| the nao)?(?: loi nhat| dep nhat)?$/.exec(p) ?? /^(\d{1,2}) ngay phep$/.exec(p)
+  if (leave) {
+    const budget = Math.min(15, Math.max(1, Number(leave[1] ?? 2)))
+    // Late in a year there is nothing left to plan: look at the next one.
+    const plans = [fromJd(today).y, fromJd(today).y + 1].filter((y) => y <= MAX_YEAR).map((y) => ({ year: y, plan: bestPlan(y, 'sat-sun', budget, today) }))
+    const found = plans.find((x) => x.plan.breaks.length > 0)
+    if (!found) return null
+    const { year, plan } = found
+    const pick = plan.breaks[0]
+    const lead = plan.breaks.length > 1 ? `Kỳ đầu trong ${plan.breaks.length} kỳ nghỉ của ${plan.used} ngày phép năm ${year}` : `${pick.leave.length} ngày phép năm ${year}`
+    return {
+      kind: 'date',
+      text: `Xin ${leaveLabel(pick.leave)}, nghỉ liền ${pick.length} ngày`,
+      note: [lead, pick.periods[0]?.title, rangeLabel(pick.from, pick.to)].filter(Boolean).join(' · '),
+      copy: `Xin nghỉ phép ${leaveLabel(pick.leave)}/${year}, nghỉ liền ${pick.length} ngày (${rangeLabel(pick.from, pick.to)})`,
+      slug: 'lunar-calendar',
+      href: `/tools/lunar-calendar?tab=nghi-phep&nam=${year}&phep=${budget}`,
     }
   }
   return null
@@ -364,7 +420,7 @@ export function quickAnswers(query: string, now = Date.now(), pick: (n: number) 
   const todayJd = jdOf(today)
   const p = plain(text)
   // Asked in words: one answer, and no second guess at what the words might also mean.
-  const worded = readDay(p, todayJd) ?? readClock(p, now) ?? readBase(p) ?? readLoan(p) ?? readText(text, p) ?? readSalary(p, fromJd(todayJd)) ?? readSecret(p, now) ?? readDraw(text, p, pick) ?? readUnit(text)
+  const worded = readHoliday(p, todayJd) ?? readDay(p, todayJd) ?? readClock(p, now) ?? readBase(p) ?? readLoan(p) ?? readText(text, p) ?? readSalary(p, fromJd(todayJd)) ?? readSecret(p, now) ?? readDraw(text, p, pick) ?? readUnit(text)
   if (worded) return [worded]
 
   const out: QuickAnswer[] = []

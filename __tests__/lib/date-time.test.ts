@@ -9,7 +9,7 @@ describe('public holidays', () => {
   })
   it('gives the published Tết and Quốc khánh of earlier years', () => {
     const tet = (y: number) => { const t = publicHolidays(y, 'sat-sun').filter((h) => h.name.includes('Nguyên đán')).map((h) => jdToIso(h.jd).slice(5)); return `${t[0]}…${t[t.length - 1]}` }
-    expect([2021, 2022, 2023, 2024, 2026, 2027].map(tet)).toEqual(['02-10…02-16', '01-31…02-04', '01-20…01-26', '02-08…02-14', '02-16…02-20', '02-04…02-10'])
+    expect([2021, 2022, 2023, 2024, 2025, 2026, 2027].map(tet)).toEqual(['02-10…02-16', '01-31…02-04', '01-20…01-26', '02-08…02-14', '01-27…01-31', '02-16…02-20', '02-04…02-10'])
     const sept = (y: number) => off(y).filter((d) => d.startsWith('09')).join()
     expect([2021, 2022, 2023, 2024, 2025, 2026, 2027].map(sept)).toEqual(['09-02,09-03', '09-01,09-02', '09-01,09-02,09-04', '09-02,09-03', '09-01,09-02', '09-01,09-02', '09-02,09-03'])
   })
