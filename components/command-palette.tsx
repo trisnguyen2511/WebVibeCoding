@@ -39,6 +39,8 @@ export function PaletteButton() {
   )
 }
 
+const TRY = ['tết', '5 inch sang cm', 'lương 30tr', '1.250.000 bằng chữ', 'tung xu', 'uuid']
+
 export function CommandPalette() {
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -169,6 +171,24 @@ export function CommandPalette() {
             esc
           </button>
         </div>
+
+        {/* Before anything is typed: a few questions the box answers by itself. */}
+        {!query && (
+          <div className="flex shrink-0 items-center gap-2 overflow-x-auto px-4 pb-2 pt-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <span className="shrink-0 text-xs text-fg/60">Gõ thử</span>
+            {TRY.map((example) => (
+              <button
+                key={example}
+                type="button"
+                tabIndex={-1}
+                onClick={() => { setQuery(example); setSelectedIdx(0); inputRef.current?.focus() }}
+                className="min-h-[36px] shrink-0 rounded-lg border border-border bg-background px-2.5 font-mono text-xs text-fg/80 hover:border-accent/50 hover:text-fg"
+              >
+                {example}
+              </button>
+            ))}
+          </div>
+        )}
 
         {/* Results */}
         <div id={LIST_ID} role="listbox" aria-label="Tools" className="min-h-0 overflow-y-auto overscroll-contain py-1 sm:max-h-80">
