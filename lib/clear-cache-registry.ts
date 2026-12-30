@@ -16,6 +16,7 @@ export const CLEARABLE_CACHES: CacheEntry[] = [
   { slug: 'calculator', label: 'Calculator — lịch sử', keys: ['wv-calc-history'] },
   { slug: 'color-picker', label: 'Color Picker — màu gần đây', keys: ['wv-recent-colors'] },
   { slug: 'color-palette', label: 'Color Palette — bảng màu đã lưu', keys: ['wv-color-palettes'] },
+  { slug: 'date-time', label: 'Ngày & Giờ — các nơi đã chọn ở tab Múi giờ', keys: ['wv-date-time-zones'] },
   { slug: 'markdown-editor', label: 'Markdown Editor — các ghi chú', keys: ['wv-markdown-notes', 'wv-markdown-current', 'wv-markdown-content'] },
   { slug: 'score-board', label: 'Ghi Điểm — bảng điểm đang chơi', keys: ['wv-score-board'] },
   { slug: 'password', label: 'Mật Khẩu — tùy chọn', keys: ['wv-password-options'] },

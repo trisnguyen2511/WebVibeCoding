@@ -215,9 +215,9 @@ export const tools: Tool[] = [
     name: 'Ngày & Giờ',
     slug: 'date-time',
     icon: '📆',
-    description: 'Đếm ngày làm việc trừ lễ, cộng trừ ngày, đổi timestamp',
+    description: 'Đếm ngày làm việc trừ lễ, cộng trừ ngày, giờ các nước và giờ họp chung, đổi timestamp',
     category: 'utility',
-    keywords: 'date time ngày làm việc nghỉ lễ khoảng cách đếm ngày cộng ngày unix timestamp epoch múi giờ timezone deadline',
+    keywords: 'date time ngày làm việc nghỉ lễ khoảng cách đếm ngày cộng ngày unix timestamp epoch múi giờ timezone deadline world clock giờ quốc tế họp meeting tokyo london new york',
   },
   {
     name: 'Mật Khẩu',

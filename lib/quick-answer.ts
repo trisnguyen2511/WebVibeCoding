@@ -7,6 +7,7 @@ import { DEFAULT_PASSWORD, MAX_LENGTH, MIN_LENGTH, makePassword, makePin, makeUu
 import { fromGross, fromNet, rulesOn, salaryText } from './salary'
 import { formatMoney, parseMoney } from './split-bill'
 import { readConversion, showNumber } from './units'
+import { offsetOf } from './zones'
 
 /** What the search box can answer by itself, without opening a tool. */
 export interface QuickAnswer {
@@ -171,12 +172,6 @@ const PLACES: [zone: string, name: string, keys: string][] = [
   ['Europe/Berlin', 'Berlin', 'berlin|duc'], ['Europe/Moscow', 'Moscow', 'moscow|nga|moskva'], ['America/New_York', 'New York', 'new york|ny|nyc'],
   ['America/Los_Angeles', 'San Francisco', 'san francisco|sf|california|cali|los angeles'],
 ]
-
-/** Minutes a zone is ahead of UTC at that moment. */
-function offsetOf(ms: number, zone: string): number {
-  const m = /^(\d+)\/(\d+)\/(\d+) (\d+):(\d+):(\d+)$/.exec(inZone(ms, zone))
-  return m ? Math.round((Date.UTC(+m[3], +m[2] - 1, +m[1], +m[4], +m[5], +m[6]) - Math.floor(ms / 1000) * 1000) / 60_000) : 0
-}
 
 function readClock(p: string, now: number): QuickAnswer | null {
   const here = Intl.DateTimeFormat().resolvedOptions().timeZone
