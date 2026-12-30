@@ -1,4 +1,4 @@
-export const REGEX_FLAGS = ['g', 'i', 'm', 's', 'u'] as const
+export const REGEX_FLAGS = ['g', 'i', 'm', 's', 'u', 'y'] as const
 export type RegexFlag = (typeof REGEX_FLAGS)[number]
 
 export const MAX_MATCHES = 1000
