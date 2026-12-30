@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import { PasswordChecker } from '@/components/password/checker'
 import { Chip, PRIMARY, SECONDARY, Switch } from '@/components/tool-ui'
 import { ToolShell } from '@/components/tool-shell'
 import {
@@ -140,6 +141,8 @@ export default function PasswordPage() {
         </section>
 
         <p className="text-center text-xs text-fg/60">Tạo ngay trên máy bạn, không gửi đi và không lưu lại.</p>
+
+        <PasswordChecker />
       </div>
     </ToolShell>
   )

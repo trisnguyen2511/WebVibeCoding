@@ -215,8 +215,8 @@ export const tools: Tool[] = [
     name: 'Mật Khẩu',
     slug: 'password',
     icon: '🔑',
-    description: 'Tạo mật khẩu mạnh, cụm từ dễ nhớ, PIN, UUID ngay trên máy',
+    description: 'Tạo mật khẩu mạnh, cụm từ dễ nhớ, PIN, UUID — và kiểm tra mật khẩu đang dùng',
     category: 'utility',
-    keywords: 'password generator passphrase pin uuid guid random ngẫu nhiên bảo mật',
+    keywords: 'password generator passphrase pin uuid guid random ngẫu nhiên bảo mật kiểm tra độ mạnh strength checker',
   },
 ]
