@@ -107,7 +107,7 @@ export default function SettingsPage() {
                 <button
                   type="button"
                   onClick={() => handleClearCache(entry.slug, entry.label)}
-                  className={`flex shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                  className={`flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-medium transition-colors ${
                     clearedSlug === entry.slug
                       ? 'border-emerald-500/40 text-emerald-400'
                       : 'border-border text-fg/70 hover:border-red-500/40 hover:text-red-400'
