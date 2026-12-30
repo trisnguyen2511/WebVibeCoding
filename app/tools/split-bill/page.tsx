@@ -117,11 +117,11 @@ export default function SplitBillPage() {
             {(store.bills.length > 1 || bill.members.length > 0) && <button type="button" onClick={deleteBill} className={QUIET}>Xoá buổi</button>}
           </div>
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)]">
-            <div className="space-y-4">
+            <div className="min-w-0 space-y-4">
               <Members key={`m-${bill.id}`} bill={bill} update={update} />
               <Expenses key={`e-${bill.id}`} bill={bill} update={update} />
             </div>
-            <div className="lg:sticky lg:top-20"><Result key={`r-${bill.id}`} bill={bill} update={update} /></div>
+            <div className="min-w-0 lg:sticky lg:top-20"><Result key={`r-${bill.id}`} bill={bill} update={update} /></div>
           </div>
         </>
       )}
@@ -336,13 +336,13 @@ function ExpenseForm({ members, expense, lastPayer, onSave, onDelete }: {
           : value === null ? 'Gõ tắt được: 350k, 1tr2, 120k+35k'
           : sharedBy.length > 0 ? <>= <span className="font-mono text-fg">{formatMoney(value)}</span>, mỗi người <span className="font-mono text-fg">{formatMoney(Math.ceil(value / sharedBy.length))}</span></> : ''}
       </p>
-      <fieldset>
+      <fieldset className="min-w-0">
         <legend className="mb-2 text-xs text-fg/70">Ai trả?</legend>
         <div className="flex flex-wrap gap-2">
           {members.map((m) => <Chip key={m.id} on={m.id === payer} onClick={() => setPayer(m.id)}>{m.name}</Chip>)}
         </div>
       </fieldset>
-      <fieldset>
+      <fieldset className="min-w-0">
         <legend className="mb-2 text-xs text-fg/70">Chia cho ai? <span className="text-fg/60">Bấm để bỏ người không tham gia</span></legend>
         <div className="flex flex-wrap gap-2">
           {members.map((m) => (
