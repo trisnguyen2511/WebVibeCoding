@@ -169,3 +169,10 @@ it('works out a loan asked in one line', () => {
   expect(first('vay 1 tỷ 2 lãi suất 9,5%/năm trong 20 năm')).toMatchObject({ href: '/tools/interest?vay=1200000000&lai=9.5&thang=240', note: expect.stringContaining('20 năm') })
   for (const q of ['vay', 'vay 100tr', 'vay 100tr 12%', 'vay abc 12% 5 năm', 'vay 100tr 12% 99 năm', 'vay 100tr 12% 0 tháng']) expect([q, first(q)]).toEqual([q, undefined])
 })
+
+it('writes amounts in words and takes accents off', () => {
+  expect(first('1.250.000 bằng chữ')).toMatchObject({ text: 'Một triệu hai trăm năm mươi nghìn đồng', href: '/tools/text-tools?so=1250000', slug: 'text-tools' })
+  expect(first('đọc số 15000').copy).toBe('Mười lăm nghìn đồng')
+  expect(first('bỏ dấu Nguyễn Văn Ánh')).toMatchObject({ text: 'Nguyen Van Anh', copy: 'Nguyen Van Anh' })
+  for (const q of ['bỏ dấu', 'bo dau abc', 'đọc số', 'abc bằng chữ', '1.5.7 bằng chữ']) expect([q, first(q)]).toEqual([q, undefined])
+})

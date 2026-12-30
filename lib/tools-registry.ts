@@ -217,6 +217,15 @@ export const tools: Tool[] = [
     added: '2026-12-30',
   },
   {
+    name: 'Văn Bản',
+    slug: 'text-tools',
+    icon: '🔤',
+    description: 'Bỏ dấu tiếng Việt, đổi hoa thường, tạo slug, sắp xếp và lọc dòng, đọc số tiền thành chữ',
+    category: 'utility',
+    keywords: 'van ban text bỏ dấu không dấu viết hoa chữ thường slug snake camel case đếm từ đếm ký tự sắp xếp dòng trùng đọc số bằng chữ số tiền hoá đơn',
+    added: '2026-12-30',
+  },
+  {
     name: 'So Sánh Văn Bản',
     slug: 'text-diff',
     icon: '⇄',

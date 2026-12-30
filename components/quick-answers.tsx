@@ -4,9 +4,9 @@ import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { QUICK_EXAMPLES, quickAnswers, type QuickAnswer } from '@/lib/quick-answer'
 import { FOCUS, Sheet } from './tool-ui'
 
-const ICON: Record<Exclude<QuickAnswer['kind'], 'color'>, string> = { math: '=', date: '🌙', time: '🕑', unit: '⇄', code: '0x', salary: '💰', secret: '🔑', random: '🎲' }
+const ICON: Record<Exclude<QuickAnswer['kind'], 'color'>, string> = { math: '=', date: '🌙', time: '🕑', unit: '⇄', code: '0x', text: 'Aa', salary: '💰', secret: '🔑', random: '🎲' }
 /** Answers that are words, not figures to copy digit by digit. */
-const WORDS: QuickAnswer['kind'][] = ['date', 'random', 'salary']
+const WORDS: QuickAnswer['kind'][] = ['date', 'random', 'salary', 'text']
 
 /**
  * The answers for what is typed, and what pressing one does: a draw is drawn again, anything else is copied.

@@ -7,12 +7,13 @@ import { DEFAULT_PASSWORD, MAX_LENGTH, MIN_LENGTH, makePassword, makePin, makeUu
 import { MAX_MONTHS, loan, monthsText, readAmount, readRate } from './interest'
 import { fromGross, fromNet, rulesOn, salaryText } from './salary'
 import { formatMoney, parseMoney } from './split-bill'
+import { moneyInWords, removeAccents } from './text-tools'
 import { readConversion, showNumber } from './units'
 import { offsetOf } from './zones'
 
 /** What the search box can answer by itself, without opening a tool. */
 export interface QuickAnswer {
-  kind: 'math' | 'date' | 'time' | 'color' | 'unit' | 'code' | 'salary' | 'secret' | 'random'
+  kind: 'math' | 'date' | 'time' | 'color' | 'unit' | 'code' | 'text' | 'salary' | 'secret' | 'random'
   text: string
   note: string
   copy: string
@@ -29,6 +30,7 @@ export const QUICK_EXAMPLES: { label: string; examples: string[] }[] = [
   { label: 'Ngày tháng', examples: ['tết', 'rằm tháng 7', '23/12 âm', '45 ngày nữa', '20 ngày làm việc nữa', 'sinh 1995'] },
   { label: 'Đổi đơn vị', examples: ['5 inch sang cm', '70 kg sang lb', '2 chỉ vàng', '100°F', '1.5 GB sang MB'] },
   { label: 'Giờ & mã', examples: ['giờ tokyo', 'now', '0xff', '255 sang hex', '#7c3aed'] },
+  { label: 'Chữ', examples: ['1.250.000 bằng chữ', 'bỏ dấu Nguyễn Văn Ánh'] },
   { label: 'Bốc thăm & tạo nhanh', examples: ['tung xu', 'xúc xắc', 'random 1-100', 'chọn phở, bún, cơm', 'uuid', 'mật khẩu 20'] },
 ]
 
@@ -260,6 +262,22 @@ function readLoan(p: string): QuickAnswer | null {
   }
 }
 
+/** "1250000 bằng chữ", "đọc số 1.250.000": the amount as written on an invoice. "bỏ dấu Tiếng Việt": accents off. */
+function readText(text: string, p: string): QuickAnswer | null {
+  const number = /^(?:doc so |doc )?(\d[\d.,]*) (?:bang chu|thanh chu|viet bang chu|doc la gi)$/.exec(p) ?? /^doc so (\d[\d.,]*)$/.exec(p)
+  if (number) {
+    const said = moneyInWords(number[1])
+    const digits = number[1].replace(/[.,]/g, '')
+    return said ? { kind: 'text', text: said, note: 'Số tiền bằng chữ', copy: said, slug: 'text-tools', href: `/tools/text-tools?so=${digits}` } : null
+  }
+  const plainText = /^(?:bỏ dấu|bo dau|không dấu|khong dau)\s*:?\s+(.+)$/i.exec(text)
+  if (plainText && removeAccents(plainText[1]) !== plainText[1]) {
+    const out = removeAccents(plainText[1])
+    return { kind: 'text', text: out, note: 'Bỏ dấu tiếng Việt', copy: out, slug: 'text-tools', href: '/tools/text-tools' }
+  }
+  return null
+}
+
 // ── Made on the spot ─────────────────────────────────────────────
 
 const clampLength = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
@@ -346,7 +364,7 @@ export function quickAnswers(query: string, now = Date.now(), pick: (n: number) 
   const todayJd = jdOf(today)
   const p = plain(text)
   // Asked in words: one answer, and no second guess at what the words might also mean.
-  const worded = readDay(p, todayJd) ?? readClock(p, now) ?? readBase(p) ?? readLoan(p) ?? readSalary(p, fromJd(todayJd)) ?? readSecret(p, now) ?? readDraw(text, p, pick) ?? readUnit(text)
+  const worded = readDay(p, todayJd) ?? readClock(p, now) ?? readBase(p) ?? readLoan(p) ?? readText(text, p) ?? readSalary(p, fromJd(todayJd)) ?? readSecret(p, now) ?? readDraw(text, p, pick) ?? readUnit(text)
   if (worded) return [worded]
 
   const out: QuickAnswer[] = []
