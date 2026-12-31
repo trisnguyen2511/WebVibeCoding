@@ -189,3 +189,66 @@ it('knows the public holidays and the leave worth asking for', () => {
   for (const q of ['lễ', 'nghỉ', 'phép', 'nghỉ tết 1900']) expect([q, first(q)]).toEqual([q, undefined])
   expect(first('tết').text).toBe('Thứ Bảy 06/02/2027')
 })
+
+it('reads a whole cron expression, and nothing that only looks like one', () => {
+  expect(first('30 8 * * 1-5')).toMatchObject({ kind: 'cron', text: 'Lúc 08:30, từ thứ Hai đến thứ Sáu', copy: 'Lúc 08:30, từ thứ Hai đến thứ Sáu', note: 'Lần tới: 08:30 Thứ Năm 31/12/2026 · còn 22 giờ · giờ máy này', slug: 'cron', href: '/tools/cron?expr=30%208%20*%20*%201-5' })
+  expect(first('*/15 * * * *')).toMatchObject({ text: 'Mỗi 15 phút', note: expect.stringContaining('Lần tới: 10:45 Thứ Tư 30/12/2026 · còn 15 phút') })
+  expect(first('@daily')).toMatchObject({ text: 'Lúc 00:00 mỗi ngày', href: '/tools/cron?expr=0%200%20*%20*%20*' })
+  // Six fields start with seconds; names are read in any case.
+  expect(first('0 30 8 * * MON-FRI')).toMatchObject({ text: 'Lúc 08:30, từ thứ Hai đến thứ Sáu', note: expect.stringContaining('08:30:00 Thứ Năm 31/12/2026') })
+  expect(first('0 9 * * mon').note).toContain('09:00 Thứ Hai 04/01/2027 · còn 4 ngày')
+  expect(first('0 0 29 2 *').note).toContain('29/02/2028')
+  expect(first('0 0 31 2 *')).toMatchObject({ kind: 'cron', note: 'Không có lần chạy nào trong 12 năm tới' })
+  // Numbers in a row, too few or too many fields, a field out of range, Quartz extras, a shortcut with no clock.
+  for (const q of ['1 2 3 4 5', '1 2 3 4 5 6', '1 2 3 4 5 6 7', '* * * *', '* * * * * * *', '61 * * * *', '0 0 L * *', '@reboot', '@daily 5', '0912 345 678 * *', 'a b c d e', '*', '* *']) expect([q, quickAnswers(q, DAY)]).toEqual([q, []])
+  // Sums with a star stay sums.
+  expect(ask('1 * 2 * 3')).toEqual(['math 6'])
+  expect(ask('3 * 4')).toEqual(['math 12'])
+})
+
+it('picks good days of a month, Tam nương and Nguyệt kỵ left out', () => {
+  expect(first('ngày tốt tháng 2')).toMatchObject({
+    kind: 'date', text: 'T2\u00a001/02 · T5\u00a004/02 · T6\u00a005/02', slug: 'lunar-calendar', href: '/tools/lunar-calendar?tab=chon-ngay&tu=2027-02-01&den=2027-02-28',
+    note: '3 ngày đầu trong 10 ngày tốt tháng 2/2027 · 01/02 là 25 tháng Chạp âm, Hoàng đạo Minh Đường · Trực Khai · đã bỏ Tam nương, Nguyệt kỵ',
+    copy: 'Ngày tốt tháng 2/2027: Thứ Hai 01/02/2027 (25 tháng Chạp), Thứ Năm 04/02/2027 (28 tháng Chạp), Thứ Sáu 05/02/2027 (29 tháng Chạp)',
+  })
+  for (const q of ['ngày đẹp tháng 2 2027', 'ngày hoàng đạo tháng 2', 'xem ngày tốt tháng 2/2027', 'ngay tot thang 2 nam 2027']) expect([q, first(q)?.text]).toEqual([q, 'T2\u00a001/02 · T5\u00a004/02 · T6\u00a005/02'])
+  expect(first('ngày hoàng đạo tháng 3').text).toBe('T3\u00a002/03 · T4\u00a003/03 · T6\u00a005/03')
+  expect(first('ngày tốt tháng 2/2028').href).toBe('/tools/lunar-calendar?tab=chon-ngay&tu=2028-02-01&den=2028-02-29')
+  // A purpose keeps the days whose trực suits it, and the link carries it.
+  expect(first('ngày tốt khai trương tháng 2')).toMatchObject({ text: 'T2\u00a001/02 · CN\u00a007/02 · CN\u00a014/02', note: expect.stringContaining('5 ngày tốt khai trương tháng 2/2027'), href: '/tools/lunar-calendar?tab=chon-ngay&tu=2027-02-01&den=2027-02-28&viec=opening' })
+  expect(first('ngày tốt để cưới tháng 2').href).toContain('&viec=wedding')
+  // A month already gone is next year's; the month we are in only offers the days still to come.
+  expect(first('ngày tốt tháng 12').note).toContain('tháng 12/2027')
+  expect(first('ngày tốt tháng 12 2026').note).toContain('tháng 12/2026')
+  // No day offered is one the almanac warns about.
+  for (const q of ['ngày tốt tháng 2', 'ngày tốt tháng 7', 'ngày tốt chuyển nhà tháng 5', 'ngày tốt']) expect([q, first(q).copy]).toEqual([q, expect.not.stringMatching(/Tam nương|Nguyệt kỵ|tránh/)])
+})
+
+it('names the next good day when no month is given', () => {
+  expect(first('ngày tốt')).toMatchObject({ kind: 'date', text: 'Thứ Tư 06/01/2027', note: 'Ngày tốt gần nhất · 29 tháng 11 âm · Hoàng đạo Minh Đường · Trực Thành · còn 7 ngày', href: '/tools/lunar-calendar?tab=chon-ngay' })
+  expect(first('ngày tốt').copy).toContain('Ngày hoàng đạo: Thứ Tư 06/01/2027 (29 tháng 11 âm lịch')
+  expect(first('ngày tốt cưới hỏi')).toMatchObject({ note: expect.stringContaining('Ngày tốt cưới hỏi gần nhất'), href: '/tools/lunar-calendar?tab=chon-ngay&viec=wedding' })
+  for (const q of ['ngày', 'tốt', 'ngày tốt tháng', 'ngày tốt tháng 13', 'ngày tốt tháng 0', 'ngày tốt tháng 2 1800', 'ngày tốt nghiệp', 'ngày xấu', 'khai trương', 'ngày tốt abc tháng 2', 'chọn ngày']) expect([q, first(q)]).toEqual([q, undefined])
+})
+
+it('invents a name or a mobile number for a form being tested', () => {
+  const zero = () => 0
+  const top = (n: number) => n - 1
+  expect(first('tên giả', zero)).toMatchObject({ kind: 'random', text: 'Nguyễn Văn Anh', copy: 'Nguyễn Văn Anh', note: 'Tên bịa để test · không phải người thật', slug: 'fake-data', href: '/tools/fake-data', again: true })
+  expect(first('tên ngẫu nhiên', top).text).toBe('Quách Tuyết Chi')
+  expect(first('họ tên giả', zero).text).toBe('Nguyễn Văn Anh')
+  expect(first('sđt giả', zero)).toMatchObject({ kind: 'random', text: '0860 000 000', copy: '0860000000', note: expect.stringContaining('Số bịa để test'), slug: 'fake-data', again: true })
+  expect(first('số điện thoại giả', top).copy).toBe('0599999999')
+  // Real draws: always a Vietnamese mobile number, always a name of three words or more.
+  for (let k = 0; k < 100; k++) {
+    expect(quickAnswers('sdt giả', DAY)[0].copy).toMatch(/^0[35789]\d{8}$/)
+    expect(quickAnswers('tên giả', DAY)[0].text.split(' ').length).toBeGreaterThanOrEqual(3)
+  }
+  for (const q of ['tên', 'giả', 'sđt', 'số điện thoại', 'tên miền', 'tên giả mạo', 'dữ liệu mẫu', 'fake', 'email giả']) expect([q, first(q)]).toEqual([q, undefined])
+})
+
+it('offers examples that all answer', () => {
+  const { QUICK_EXAMPLES } = jest.requireActual<typeof import('@/lib/quick-answer')>('@/lib/quick-answer')
+  for (const example of QUICK_EXAMPLES.flatMap((g) => g.examples)) expect([example, quickAnswers(example, DAY).length]).toEqual([example, 1])
+})

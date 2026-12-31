@@ -1,6 +1,9 @@
 import { evaluate, isCalculation, parsePaste, pretty, prettyExpr } from './calculator'
 import { hexToHsl, hexToRgb, parseColor } from './color-utils'
+import { describeCron, nextRuns, parseCron } from './cron'
 import { addMonths, addWorkdays, inZone, parseMoment, relative } from './date-time'
+import { fullName, makePerson, makePhone } from './fake-data'
+import { findGoodDays, goodDaysOfMonth, lunarLabel, purposeOf, reasons, shareLine, type DayReading, type Purpose } from './good-days'
 import { bestPlan, holidayPeriods, isProvisional, leaveLabel, nextHoliday, rangeLabel } from './leave-planner'
 import { MAX_YEAR, MIN_YEAR, fromJd, isRealDate, lunarMonthLabel, toJd, toLunar, toSolar, weekday, yearName, yearZodiac, type SolarDate } from './lunar'
 import { WEEKDAYS, countdown, formatSolar, holidaysOn, nextOccurrences, nextTet, pad2, validDayMonth } from './lunar-events'
@@ -10,11 +13,11 @@ import { fromGross, fromNet, rulesOn, salaryText } from './salary'
 import { formatMoney, parseMoney } from './split-bill'
 import { moneyInWords, removeAccents } from './text-tools'
 import { readConversion, showNumber } from './units'
-import { offsetOf } from './zones'
+import { offsetOf, wallIn } from './zones'
 
 /** What the search box can answer by itself, without opening a tool. */
 export interface QuickAnswer {
-  kind: 'math' | 'date' | 'time' | 'color' | 'unit' | 'code' | 'text' | 'salary' | 'secret' | 'random'
+  kind: 'math' | 'date' | 'time' | 'color' | 'unit' | 'code' | 'text' | 'salary' | 'secret' | 'random' | 'cron'
   text: string
   note: string
   copy: string
@@ -28,9 +31,9 @@ export interface QuickAnswer {
 /** Things to type, shown to people who have not found the answers yet. */
 export const QUICK_EXAMPLES: { label: string; examples: string[] }[] = [
   { label: 'Tính tiền', examples: ['15% của 2tr5', '45k * 3', 'lương 30tr', 'net 25tr 1 npt', 'vay 500tr 10% 5 năm'] },
-  { label: 'Ngày tháng', examples: ['tết', 'nghỉ tết', 'nghỉ phép 2 ngày', 'rằm tháng 7', '23/12 âm', '45 ngày nữa', '20 ngày làm việc nữa', 'sinh 1995'] },
+  { label: 'Ngày tháng', examples: ['tết', 'nghỉ tết', 'nghỉ phép 2 ngày', 'ngày tốt tháng 2', 'rằm tháng 7', '23/12 âm', '45 ngày nữa', '20 ngày làm việc nữa', 'sinh 1995'] },
   { label: 'Đổi đơn vị', examples: ['5 inch sang cm', '70 kg sang lb', '2 chỉ vàng', '100°F', '1.5 GB sang MB'] },
-  { label: 'Giờ & mã', examples: ['giờ tokyo', 'now', '0xff', '255 sang hex', '#7c3aed'] },
+  { label: 'Giờ & mã', examples: ['giờ tokyo', 'now', '30 8 * * 1-5', '0xff', '255 sang hex', '#7c3aed'] },
   { label: 'Chữ', examples: ['1.250.000 bằng chữ', 'bỏ dấu Nguyễn Văn Ánh'] },
   { label: 'Bốc thăm & tạo nhanh', examples: ['tung xu', 'xúc xắc', 'random 1-100', 'chọn phở, bún, cơm', 'uuid', 'mật khẩu 20'] },
 ]
@@ -334,6 +337,94 @@ function readText(text: string, p: string): QuickAnswer | null {
   return null
 }
 
+// ── Good days ────────────────────────────────────────────────────
+
+const PURPOSE_WORDS: [words: string, purpose: Purpose][] = [
+  ['khai truong|mo cua hang|mo hang', 'opening'], ['cuoi hoi|cuoi|dam cuoi|ket hon|an hoi', 'wedding'], ['dong tho|khoi cong|xay nha', 'groundbreaking'],
+  ['chuyen nha|nhap trach|don nha|ve nha moi', 'moving'], ['xuat hanh|di xa', 'travel'],
+]
+const GOOD_DAY = new RegExp(`^(?:xem |chon |tim )?ngay (?:tot|dep|hoang dao)(?: (?:de |cho )?(${PURPOSE_WORDS.map(([w]) => w).join('|')}))?(?: (?:trong )?thang (\\d{1,2})(?:(?: nam |[ /])(\\d{4}))?)?$`)
+const SHORT_DAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
+const isoDay = (s: SolarDate) => `${s.y}-${pad2(s.m)}-${pad2(s.d)}`
+
+/** "ngày tốt tháng 2", "ngày đẹp khai trương tháng 2 2027", "ngày hoàng đạo": hoàng đạo days, Tam nương and Nguyệt kỵ left out. */
+function readGoodDay(p: string, today: number): QuickAnswer | null {
+  const m = GOOD_DAY.exec(p)
+  if (!m) return null
+  const purpose: Purpose = PURPOSE_WORDS.find(([w]) => m[1] !== undefined && w.split('|').includes(m[1]))?.[1] ?? 'general'
+  const asked = purpose !== 'general'
+  const noun = asked ? ` ${purposeOf(purpose).noun}` : ''
+  // A day called good here has nothing held against it: no Tam nương, no Nguyệt kỵ, no trực to avoid.
+  // For a purpose, the days whose trực suits it come first; a month without any falls back to the rest.
+  const choose = (find: (favouredOnly: boolean) => DayReading[]) => {
+    const suited = asked ? find(true) : []
+    return suited.length > 0 ? suited : find(false).filter((d) => reasons(d, purpose).fit !== 'against')
+  }
+  const link = `/tools/lunar-calendar?tab=chon-ngay`
+  const viec = asked ? `&viec=${purpose}` : ''
+  const line = (d: DayReading) => `${WEEKDAYS[weekday(d.jd)]} ${formatSolar(d.solar)} (${lunarLabel(d.lunar)})`
+
+  if (m[2] === undefined) {
+    const next = choose((favouredOnly) => findGoodDays(today, today + 90, { skipAvoided: true, favouredOnly, purpose }))[0]
+    if (!next) return null
+    return {
+      kind: 'date',
+      text: `${WEEKDAYS[weekday(next.jd)]} ${formatSolar(next.solar)}`,
+      note: [`Ngày tốt${noun} gần nhất`, `${lunarLabel(next.lunar)} âm`, reasons(next, purpose).why, countdown(next.jd - today).toLowerCase()].join(' · '),
+      copy: shareLine(next, purpose),
+      slug: 'lunar-calendar',
+      href: `${link}${viec}`,
+    }
+  }
+
+  const month = Number(m[2])
+  if (month < 1 || month > 12) return null
+  const now = fromJd(today)
+  let year = m[3] ? Number(m[3]) : month < now.m ? now.y + 1 : now.y
+  let days = choose((favouredOnly) => goodDaysOfMonth(month, year, { skipAvoided: true, favouredOnly, purpose }))
+  if (!m[3]) {
+    // "tháng này" is asked for the days still to come; when none are left, the same month next year.
+    days = days.filter((d) => d.jd >= today)
+    if (days.length === 0) { year++; days = choose((favouredOnly) => goodDaysOfMonth(month, year, { skipAvoided: true, favouredOnly, purpose })) }
+  }
+  if (days.length === 0) return null
+  const shown = days.slice(0, 3)
+  const from = toJd({ d: 1, m: month, y: year })
+  const to = (month === 12 ? toJd({ d: 1, m: 1, y: year + 1 }) : toJd({ d: 1, m: month + 1, y: year })) - 1
+  return {
+    kind: 'date',
+    // A no-break space keeps each weekday with its date when the line wraps on a phone.
+    text: shown.map((d) => `${SHORT_DAYS[weekday(d.jd)]}\u00a0${pad2(d.solar.d)}/${pad2(d.solar.m)}`).join(' · '),
+    note: [`${shown.length < days.length ? `${shown.length} ngày đầu trong ${days.length}` : `${days.length}`} ngày tốt${noun} tháng ${month}/${year}`, `${pad2(shown[0].solar.d)}/${pad2(shown[0].solar.m)} là ${lunarLabel(shown[0].lunar)} âm, ${reasons(shown[0], purpose).why}`, 'đã bỏ Tam nương, Nguyệt kỵ'].join(' · '),
+    copy: `Ngày tốt${noun} tháng ${month}/${year}: ${shown.map(line).join(', ')}`,
+    slug: 'lunar-calendar',
+    href: `${link}&tu=${isoDay(fromJd(from))}&den=${isoDay(fromJd(to))}${viec}`,
+  }
+}
+
+// ── Cron ─────────────────────────────────────────────────────────
+
+/** "30 8 * * 1-5", "@daily": a whole cron expression, said in words with its next run on this device's clock. */
+function readCron(text: string, now: number): QuickAnswer | null {
+  const words = text.split(/\s+/)
+  const shortcut = words.length === 1 && words[0][0] === '@'
+  // Five or six fields with something only cron writes: "1 2 3 4 5" and "1 * 2 * 3" are numbers and a sum.
+  if (!shortcut && (words.length < 5 || words.length > 6 || !words.some((w) => /[*/?]|\d-\d|[a-z]{3}/i.test(w)) || /^\d+ \* \d+ \* \d+$/.test(words.join(' ')))) return null
+  const parsed = parseCron(text)
+  if (!parsed.ok) return null
+  const { cron } = parsed
+  const here = Intl.DateTimeFormat().resolvedOptions().timeZone
+  const next = nextRuns(cron, now, 1, here)[0]
+  const sentence = describeCron(cron)
+  let note = 'Không có lần chạy nào trong 12 năm tới'
+  if (next !== undefined) {
+    const w = wallIn(next, here)
+    const clock = `${pad2(w.h)}:${pad2(w.min)}${cron.hasSeconds ? `:${pad2(Math.floor(next / 1000) % 60)}` : ''}`
+    note = [`Lần tới: ${clock} ${WEEKDAYS[weekday(toJd(w))]} ${formatSolar(w)}`, `còn ${relative(next, now).replace(/ nữa$/, '')}`, 'giờ máy này'].join(' · ')
+  }
+  return { kind: 'cron', text: sentence, note, copy: sentence, slug: 'cron', href: `/tools/cron?expr=${encodeURIComponent(cron.text)}` }
+}
+
 // ── Made on the spot ─────────────────────────────────────────────
 
 const clampLength = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n))
@@ -388,6 +479,18 @@ function readDraw(text: string, p: string, pick: (n: number) => number): QuickAn
   return null
 }
 
+/** "tên giả", "sđt giả": one invented name or mobile number for a form being tested. */
+function readSample(p: string, now: number, pick: (n: number) => number): QuickAnswer | null {
+  const rng = () => pick(1_000_000) / 1_000_000
+  const answer = (text: string, note: string, copy = text): QuickAnswer => ({ kind: 'random', text, note, copy, slug: 'fake-data', href: '/tools/fake-data', again: true })
+  if (/^(?:tao )?(?:ho ten|ho va ten|ten|ten nguoi) (?:gia|ngau nhien|mau|bia)$|^(?:fake|random) name$/.test(p)) return answer(fullName(makePerson(rng, 18, 60, now)), 'Tên bịa để test · không phải người thật')
+  if (/^(?:tao )?(?:sdt|so dien thoai|so dt|so di dong) (?:gia|ngau nhien|mau|bia)$|^(?:fake|random) phone$/.test(p)) {
+    const number = makePhone(rng, 'all', 'plain')
+    return answer(`${number.slice(0, 4)} ${number.slice(4, 7)} ${number.slice(7)}`, 'Số bịa để test · đúng đầu số di động, có thể trùng số thật', number)
+  }
+  return null
+}
+
 function readUnit(text: string): QuickAnswer | null {
   const c = readConversion(text)
   if (!c) return null
@@ -420,7 +523,7 @@ export function quickAnswers(query: string, now = Date.now(), pick: (n: number) 
   const todayJd = jdOf(today)
   const p = plain(text)
   // Asked in words: one answer, and no second guess at what the words might also mean.
-  const worded = readHoliday(p, todayJd) ?? readDay(p, todayJd) ?? readClock(p, now) ?? readBase(p) ?? readLoan(p) ?? readText(text, p) ?? readSalary(p, fromJd(todayJd)) ?? readSecret(p, now) ?? readDraw(text, p, pick) ?? readUnit(text)
+  const worded = readHoliday(p, todayJd) ?? readDay(p, todayJd) ?? readClock(p, now) ?? readBase(p) ?? readLoan(p) ?? readText(text, p) ?? readSalary(p, fromJd(todayJd)) ?? readSecret(p, now) ?? readDraw(text, p, pick) ?? readSample(p, now, pick) ?? readGoodDay(p, todayJd) ?? readCron(text, now) ?? readUnit(text)
   if (worded) return [worded]
 
   const out: QuickAnswer[] = []
