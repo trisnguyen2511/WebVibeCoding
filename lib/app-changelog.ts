@@ -30,6 +30,20 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.93.0',
+    date: '2026-12-31',
+    title: 'Ký tham số như cổng thanh toán, kiểm tra chữ ký JWT',
+    changes: [
+      n('Hash: kiểu Ký tham số, dán JSON, query string hay các dòng key=value để ký như cổng thanh toán'),
+      n('Hash: thấy đúng chuỗi ký kèm số byte, copy để so với log bên kia'),
+      n('Hash: chọn thứ tự tham số, trường bỏ ra, bỏ giá trị rỗng, URL-encode, dấu nối, chỉ nối giá trị'),
+      n('Hash: dữ liệu có sẵn chữ ký thì tự đối chiếu, báo khớp thuật toán nào và viết dạng gì'),
+      n('Encode: JWT kiểm tra được chữ ký HS256, HS384, HS512 bằng khoá bí mật, báo đúng hay sai'),
+      n('Encode: tạo JWT để test, sửa header và payload, đặt hạn 5 phút, 1 giờ, 1 ngày rồi ký'),
+      i('Encode: JWT không chữ ký và loại cần public key (RS, ES, PS) có lời giải thích rõ'),
+    ],
+  },
+  {
     version: '1.92.0',
     date: '2026-12-31',
     title: 'Góc Tết trên trang chủ',
