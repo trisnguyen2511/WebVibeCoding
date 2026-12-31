@@ -36,10 +36,10 @@ export const tools: Tool[] = [
     name: 'Hash Generator',
     slug: 'hash',
     icon: '#',
-    description: 'MD5, SHA, CRC-32 và HMAC có khoá bí mật cho chữ và file, đối chiếu checksum, chữ ký',
+    description: 'MD5, SHA, CRC-32, HMAC và ký tham số kiểu cổng thanh toán, đối chiếu checksum, chữ ký',
     category: 'crypto',
-    keywords: 'băm checksum md5 sha sha256 sha384 sha512 crc32 hmac chữ ký signature secret key webhook base64',
-    updated: '2026-12-30',
+    keywords: 'băm checksum md5 sha sha256 sha384 sha512 crc32 hmac chữ ký signature ký tham số chuỗi ký raw string sign params secure hash secret key webhook payment gateway cổng thanh toán base64',
+    updated: '2026-12-31',
   },
   {
     name: 'Game Controller',
