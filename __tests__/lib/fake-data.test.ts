@@ -557,7 +557,7 @@ describe('presets and saved setup', () => {
     }, TODAY)
     expect(setup.rows).toBe(MAX_ROWS)
     expect(setup.seed).toBe('')
-    expect([setup.ageMin, setup.ageMax]).toEqual([70, 70])
+    expect([setup.ageMin, setup.ageMax]).toEqual([20, 70])
     expect([setup.keyCase, setup.format, setup.table]).toEqual(['snake', 'json', 'customers'])
     expect(setup.fields.map((f) => [f.id, f.type, f.key])).toEqual([['a', 'phone', 'tel'], ['a_', 'email', '']])
     expect(setup.fields[0].opts).toEqual(defaultOptions('phone', TODAY))

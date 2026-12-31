@@ -302,13 +302,14 @@ export function readSetup(raw: unknown, today: string): Setup {
     seen.add(id)
     fields.push({ id, type: item.type, key: str(item.key, '', 60), opts: readOptions(item.type, item.opts, today) })
   }
-  const ageMin = Math.round(num(raw.ageMin, base.ageMin, 0, 100))
+  // The two ends may be saved the wrong way round (someone half-way through typing); the generator reads them as a range either way.
+  const ages = [Math.round(num(raw.ageMin, base.ageMin, 0, 100)), Math.round(num(raw.ageMax, base.ageMax, 0, 100))]
   return {
     fields: Array.isArray(raw.fields) ? fields : base.fields,
     rows: Math.round(num(raw.rows, base.rows, 1, MAX_ROWS)),
     seed: str(raw.seed, '', 60),
-    ageMin,
-    ageMax: Math.max(ageMin, Math.round(num(raw.ageMax, base.ageMax, 0, 100))),
+    ageMin: Math.min(ages[0], ages[1]),
+    ageMax: Math.max(ages[0], ages[1]),
     keyCase: raw.keyCase === 'camel' ? 'camel' : 'snake',
     table: str(raw.table, base.table, 60),
     format: EXPORT_FORMATS.some(([id]) => id === raw.format) ? (raw.format as ExportFormat) : 'json',

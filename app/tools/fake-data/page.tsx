@@ -99,9 +99,10 @@ function FieldEditor({ field, setup, change, rename, setAges }: EditorProps) {
         <div>
           <p className="mb-1.5 text-xs text-fg/70">Độ tuổi (dùng chung cho cả dòng)</p>
           <Pair>
-            <NumberBox label="Tuổi nhỏ nhất" value={setup.ageMin} min={0} max={100} onChange={(n) => setAges(Math.round(n), Math.max(Math.round(n), setup.ageMax))} />
-            <NumberBox label="Tuổi lớn nhất" value={setup.ageMax} min={0} max={100} onChange={(n) => setAges(Math.min(Math.round(n), setup.ageMin), Math.round(n))} />
+            <NumberBox label="Tuổi nhỏ nhất" value={setup.ageMin} min={0} max={100} onChange={(n) => setAges(Math.round(n), setup.ageMax)} />
+            <NumberBox label="Tuổi lớn nhất" value={setup.ageMax} min={0} max={100} onChange={(n) => setAges(setup.ageMin, Math.round(n))} />
           </Pair>
+          <p className={`${NOTE} mt-1.5`}>Tuổi tính theo năm nay: cùng seed thì ngày sinh giữ nguyên suốt năm, sang năm mới sẽ lùi theo.</p>
         </div>
       )}
 
