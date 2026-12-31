@@ -28,10 +28,20 @@ function describe(today: number): { date: string; note: string } {
 export function TodayStrip() {
   const [text, setText] = useState<ReturnType<typeof describe> | null>(null)
   useEffect(() => {
-    const refresh = () => setText(describe(todayJd()))
+    let timer: number | undefined
+    const refresh = () => {
+      window.clearTimeout(timer)
+      setText(describe(todayJd()))
+      // A page left open over midnight (New Year's Eve, giao thừa) turns to the new day with the clock.
+      const now = new Date()
+      timer = window.setTimeout(refresh, new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).getTime() - now.getTime() + 50)
+    }
     refresh()
     document.addEventListener('visibilitychange', refresh)
-    return () => document.removeEventListener('visibilitychange', refresh)
+    return () => {
+      window.clearTimeout(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
   }, [])
 
   return (
