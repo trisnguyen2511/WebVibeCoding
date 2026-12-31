@@ -43,4 +43,11 @@ export const boardGames: BoardGame[] = [
     description: 'Bầu cua tôm cá ngày Tết trên một máy: 2–8 người đặt xu cho vui, lắc bát, tự tính thắng thua, có nhà cái',
     href: '/tools/bau-cua',
   },
+  {
+    name: 'Lô Tô',
+    slug: 'lo-to',
+    icon: '🎟️',
+    description: 'Lô tô hội chợ ngày Tết: một máy kêu số và đọc thành tiếng, mỗi người một tờ dò trên điện thoại, dò vé khi có người Kinh',
+    href: '/tools/lo-to',
+  },
 ]
