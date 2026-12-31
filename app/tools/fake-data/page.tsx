@@ -5,7 +5,7 @@ import { ToolShell } from '@/components/tool-shell'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import {
   EXPORT_FILES, EXPORT_FORMATS, FIELD_TYPES, FORMATS, MAX_FIELDS, MAX_ROWS, PRESETS, PREVIEW_ROWS, STORAGE_KEY,
-  columnKeys, exportText, fieldInfo, generateRows, listValues, makeField, presetFields, readSetup, todayInVietnam,
+  columnKeys, decodeSetup, encodeSetup, exportText, fieldInfo, generateRows, listValues, makeField, presetFields, readSetup, todayInVietnam,
   type Cell, type Field as DataField, type FieldOptions, type FieldType, type KeyCase, type Setup,
 } from '@/lib/fake-data'
 import { CARRIERS } from '@/lib/fake-data-vn'
@@ -192,6 +192,7 @@ function Generator({ initial, today }: { initial: Setup; today: string }) {
   const [saved, setSaved] = useState(false)
   const counter = useRef(0)
   const { copied, copy } = useCopyToClipboard()
+  const link = useCopyToClipboard()
   const { fields } = setup
   const patch = (part: Partial<Setup>) => setSetup((s) => ({ ...s, ...part }))
   const setFields = (next: DataField[]) => patch({ fields: next })
@@ -229,6 +230,8 @@ function Generator({ initial, today }: { initial: Setup; today: string }) {
     patch({ fields: presetFields(id, today), table: preset.table })
     setOpen(null)
   }
+  // The link pins the seed in use, so whoever opens it sees these very rows.
+  const copyLink = () => link.copy(`${window.location.origin}${window.location.pathname}#s=${encodeSetup({ ...setup, seed }, today)}`)
   const download = async () => {
     const file = EXPORT_FILES[setup.format]
     const name = (setup.table.trim() || 'du-lieu-mau').replace(/[^\w.-]+/g, '_')
@@ -318,7 +321,7 @@ function Generator({ initial, today }: { initial: Setup; today: string }) {
                   <input value={setup.seed} onChange={(e) => patch({ seed: e.target.value })} placeholder="Để trống = ngẫu nhiên" maxLength={60} autoComplete="off" autoCapitalize="none" spellCheck={false} className={`${FIELD} font-mono`} />
                 </Field>
                 {setup.seed.trim() ? (
-                  <p className={`${NOTE} mt-2`}>Gửi seed này kèm cách chọn trường cho đồng nghiệp là họ tạo ra đúng bộ này.</p>
+                  <p className={`${NOTE} mt-2`}>Cùng seed và cùng cách chọn trường thì máy nào cũng ra đúng bộ này.</p>
                 ) : (
                   <p className={`${NOTE} mt-1 flex flex-wrap items-center gap-x-2`}>
                     <span>Seed lần này: <span className="font-mono text-fg">{autoSeed}</span></span>
@@ -327,9 +330,15 @@ function Generator({ initial, today }: { initial: Setup; today: string }) {
                 )}
               </div>
             </div>
-            <button type="button" onClick={() => { setAutoSeed(newSeed()); patch({ seed: '' }) }} className={`${PRIMARY} mt-3 w-full sm:w-auto`}>
-              {setup.seed.trim() ? 'Bỏ seed và tạo bộ khác' : 'Tạo lại'}
-            </button>
+            <div className="mt-3 grid gap-2.5 sm:flex">
+              <button type="button" onClick={() => { setAutoSeed(newSeed()); patch({ seed: '' }) }} className={PRIMARY}>
+                {setup.seed.trim() ? 'Bỏ seed và tạo bộ khác' : 'Tạo lại'}
+              </button>
+              <button type="button" onClick={copyLink} disabled={fields.length === 0} title="Ai mở link cũng thấy đúng bộ dữ liệu này" className={SECONDARY}>
+                {link.copied ? '✓ Đã copy link' : 'Copy link bộ này'}
+              </button>
+            </div>
+            <p className={`${NOTE} mt-2`}>Link chỉ chứa cách chọn trường và seed. Người mở link tự tạo lại đúng bộ này trên máy họ.</p>
           </Panel>
 
           <Panel title="Xem thử" aside={<span className="font-mono text-xs text-fg/60">{rows.length > PREVIEW_ROWS ? `${PREVIEW_ROWS} / ${group(rows.length)} dòng` : `${rows.length} dòng`}</span>}>
@@ -366,13 +375,21 @@ function Generator({ initial, today }: { initial: Setup; today: string }) {
 
 export default function FakeDataPage() {
   const [start, setStart] = useState<{ setup: Setup; today: string } | null>(null)
+  const read = useRef(false)
 
   // Read after mount: today's date and the saved setup are only known in the browser.
   useEffect(() => {
+    // Once only: the link is removed from the address after reading, so a second pass would lose it.
+    if (read.current) return
+    read.current = true
     const today = todayInVietnam()
     let raw: unknown = null
     try { raw = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? 'null') } catch { /* garbage in storage: start from the default */ }
-    setStart({ setup: readSetup(raw, today), today })
+    // A link from a teammate (#s=…) wins over what was saved here; the address is then cleaned up.
+    const shared = /^#s=(.+)$/.exec(window.location.hash)
+    const fromLink = shared ? decodeSetup(shared[1], today) : null
+    if (shared) window.history.replaceState(null, '', window.location.pathname + window.location.search)
+    setStart({ setup: fromLink ?? readSetup(raw, today), today })
   }, [])
 
   return (

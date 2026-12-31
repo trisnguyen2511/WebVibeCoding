@@ -315,6 +315,46 @@ export function readSetup(raw: unknown, today: string): Setup {
   }
 }
 
+// ── A link that carries the setup, so a teammate opens exactly the same set ───
+
+const toBase64Url = (text: string): string =>
+  btoa(encodeURIComponent(text).replace(/%([0-9A-F]{2})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))))
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+
+function fromBase64Url(text: string): string | null {
+  try {
+    const bytes = atob(text.replace(/-/g, '+').replace(/_/g, '/'))
+    return decodeURIComponent(Array.from(bytes, (c) => `%${c.charCodeAt(0).toString(16).padStart(2, '0')}`).join(''))
+  } catch {
+    return null
+  }
+}
+
+const DATED: readonly FieldType[] = ['timestamp', 'orderCode']
+
+/** The setup as short text for a link. Options left at their default are dropped; date ranges always travel, since the default depends on the day. */
+export function encodeSetup(setup: Setup, today: string): string {
+  const fields = setup.fields.map((f) => {
+    const base = defaultOptions(f.type, today)
+    const names = (Object.keys(base) as (keyof FieldOptions)[]).filter((k) => f.opts[k] !== base[k] || (DATED.includes(f.type) && (k === 'from' || k === 'to')))
+    const opts = Object.fromEntries(names.map((k) => [k, f.opts[k]]))
+    return { type: f.type, ...(f.key.trim() ? { key: f.key } : {}), ...(names.length ? { opts } : {}) }
+  })
+  return toBase64Url(JSON.stringify({ ...setup, fields }))
+}
+
+/** Reads the text back; null when it is not one of ours. Anything odd inside is repaired like saved settings are. */
+export function decodeSetup(text: string, today: string): Setup | null {
+  const json = fromBase64Url(text.trim())
+  if (json === null) return null
+  try {
+    const raw: unknown = JSON.parse(json)
+    return isObj(raw) && Array.isArray(raw.fields) ? readSetup(raw, today) : null
+  } catch {
+    return null
+  }
+}
+
 // ── One invented person per row, shared by every column of that row ─────────
 
 export interface Person {

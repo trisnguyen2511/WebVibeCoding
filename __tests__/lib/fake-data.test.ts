@@ -1,6 +1,6 @@
 import {
   FIELD_TYPES, MAX_ROWS, PRESETS, ageOn, columnKeys, defaultSetup, exportText, formatTime, generateRows, hashSeed, listValues, makeAmount,
-  makeCccd, birthWindow, makeEmail, makeField, makePerson, makePhone, makeRng, makeTime, makeUuid, parseDay, pickWeighted, presetFields, readSetup,
+  makeCccd, birthWindow, decodeSetup, encodeSetup, makeEmail, makeField, makePerson, makePhone, makeRng, makeTime, makeUuid, parseDay, pickWeighted, presetFields, readSetup,
   sqlValue, toCamel, toCsv, toJson, toSql, toTsv, todayInVietnam, defaultOptions, fullName,
   type Cell, type Field, type FieldType,
 } from '@/lib/fake-data'
@@ -563,5 +563,44 @@ describe('presets and saved setup', () => {
     expect(setup.fields[0].opts).toEqual(defaultOptions('phone', TODAY))
     expect(readSetup({ fields: [] }, TODAY).fields).toEqual([])
     expect(readSetup({ fields: Array.from({ length: 90 }, () => ({ type: 'id' })) }, TODAY).fields).toHaveLength(40)
+  })
+})
+
+describe('setup in a link', () => {
+  const mine = {
+    ...defaultSetup(TODAY), rows: 250, seed: 'đội thanh toán #1', keyCase: 'camel' as const, format: 'sql' as const, table: 'giao_dich', ageMin: 20, ageMax: 21,
+    fields: [
+      makeField('orderCode', 'a', TODAY, 'mã', { prefix: 'GD' }),
+      makeField('timestamp', 'b', TODAY, '', { sorted: true, format: 'iso' }),
+      makeField('status', 'c', TODAY, 'tên', { list: "D'Arcy\nNguyễn, Văn A\n“ngoặc” + / = ?" }),
+      makeField('amount', 'd', TODAY),
+      makeField('fullName', 'e', TODAY),
+    ],
+  }
+  const data = (setup: typeof mine | ReturnType<typeof defaultSetup>, today: string) => generateRows(setup, today)
+
+  it('uses only characters that are safe in a link and stays short', () => {
+    const text = encodeSetup(mine, TODAY)
+    expect(text).toMatch(/^[A-Za-z0-9_-]+$/)
+    expect(text.length).toBeLessThan(900)
+    expect(encodeSetup(defaultSetup(TODAY), TODAY).length).toBeLessThan(400)
+  })
+
+  it('gives the reader the same settings and the same rows, also on a later day of the year', () => {
+    for (const day of [TODAY, '2026-03-05']) {
+      const theirs = decodeSetup(encodeSetup(mine, TODAY), day)!
+      expect(theirs.fields.map((f) => [f.type, f.key])).toEqual(mine.fields.map((f) => [f.type, f.key]))
+      expect(theirs.fields[1].opts).toEqual(mine.fields[1].opts)
+      expect(theirs.fields[2].opts.list).toBe(mine.fields[2].opts.list)
+      expect({ ...theirs, fields: [] }).toEqual({ ...mine, fields: [] })
+      expect(columnKeys(theirs.fields, theirs.keyCase)).toEqual(columnKeys(mine.fields, mine.keyCase))
+      expect(data({ ...theirs, ageMin: 18, ageMax: 60 }, day)).toEqual(data({ ...mine, ageMin: 18, ageMax: 60 }, TODAY))
+    }
+    expect(decodeSetup(encodeSetup(defaultSetup(TODAY), TODAY), TODAY)!.fields.map((f) => f.opts)).toEqual(defaultSetup(TODAY).fields.map((f) => f.opts))
+  })
+
+  it('refuses text that is not a setup', () => {
+    for (const junk of ['', 'abc', '%%%', 'bm90IGpzb24', 'eyJhIjoxfQ', 'WzEsMl0', 'đây không phải link']) expect(decodeSetup(junk, TODAY)).toBeNull()
+    expect(decodeSetup('eyJmaWVsZHMiOlt7InR5cGUiOiJ4In0sNV19', TODAY)!.fields).toEqual([])
   })
 })
