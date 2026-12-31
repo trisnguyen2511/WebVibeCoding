@@ -9,6 +9,7 @@ import {
   type AutoSeconds, type LoTo,
 } from '@/lib/lo-to'
 import { randomInt } from '@/lib/password'
+import { useWakeLock } from '@/lib/use-wake-lock'
 import { TicketGrid } from './ticket'
 import { useVoice } from './use-voice'
 
@@ -46,8 +47,8 @@ function CheckSheet({ room, called, onClose }: { room: string; called: number[];
                 <p className="font-display text-xl font-bold">KINH thật! 🎉</p>
                 {check.rows.map((row, r) => row.wonAt !== null && (
                   <p key={r} className="mt-1 text-sm">
-                    Hàng {r + 1} đủ từ lượt kêu thứ <span className="font-mono font-semibold">{row.wonAt}</span>:{' '}
-                    <span className="font-mono font-semibold">{row.numbers.join(' · ')}</span>
+                    Hàng {r + 1} — đủ từ lượt kêu thứ <span className="font-mono font-semibold">{row.wonAt}</span>
+                    <span className="block font-mono text-base font-semibold">{row.numbers.join(' · ')}</span>
                   </p>
                 ))}
               </>
@@ -82,7 +83,7 @@ function InviteSheet({ room, onClose }: { room: string; onClose: () => void }) {
         {url && <QRCodeSVG value={url} className="h-full w-full" bgColor="#FFFFFF" fgColor="#08080E" />}
       </div>
       <p className="mt-4 text-center text-xs text-fg/60">hoặc mở Lô Tô, chọn “Tôi chơi” và nhập mã phòng</p>
-      <p data-room-big className="mt-1 text-center font-mono text-4xl font-bold tracking-[0.3em] text-fg">{room}</p>
+      <p data-room-big className="mt-1 pl-[0.3em] text-center font-mono text-4xl font-bold tracking-[0.3em] text-fg">{room}</p>
       <button type="button" onClick={() => copy(url)} disabled={!url} className={`${SECONDARY} mt-5 w-full`}>
         {copied ? '✓ Đã copy link' : 'Copy link mời'}
       </button>
@@ -103,6 +104,7 @@ export function Caller({ game, room, update, onSwitchRole, onRules }: {
   const [running, setRunning] = useState(false)
   const [line, setLine] = useState<{ n: number; text: string } | null>(null)
   const voice = useVoice()
+  useWakeLock(true) // the caller's device lies on the table: keep its screen on
   const latest = useRef(game)
   useEffect(() => { latest.current = game })
 
@@ -201,10 +203,10 @@ export function Caller({ game, room, update, onSwitchRole, onRules }: {
             )}
             <div className="grid grid-cols-2 gap-2">
               <button type="button" data-mute aria-pressed={!muted} onClick={() => { if (!muted) hush(); update((g) => setSettings(g, { muted: !muted })) }} className={SECONDARY}>
-                {muted ? '🔇 Đã tắt tiếng' : '🔊 Đọc thành tiếng'}
+                {muted ? '🔇 Tắt tiếng' : '🔊 Có tiếng'}
               </button>
               <button type="button" data-plain aria-pressed={!plain} onClick={() => update((g) => setSettings(g, { plain: !plain }))} className={SECONDARY}>
-                {plain ? 'Chỉ đọc số' : 'Có lời rao vui'}
+                {plain ? 'Chỉ đọc số' : '🎶 Có lời rao'}
               </button>
             </div>
             {(voice.state === 'none' || voice.state === 'no-vi') && (
@@ -239,9 +241,15 @@ export function Caller({ game, room, update, onSwitchRole, onRules }: {
                 )
               })}
             </div>
+            {called.length > 0 && (
+              <details className="mt-3">
+                <summary className={`cursor-pointer rounded-lg py-2.5 text-xs text-fg/70 hover:text-fg ${FOCUS}`}>Thứ tự đã kêu ({called.length} số)</summary>
+                <p data-order className="break-words font-mono text-sm leading-relaxed text-fg/80">{called.join(' · ')}</p>
+              </details>
+            )}
           </Panel>
           <div className="grid grid-cols-2 gap-2">
-            <button type="button" data-check onClick={() => setSheet('check')} className={`${PRIMARY} !min-h-[52px]`}>Có người “Kinh!” — dò vé</button>
+            <button type="button" data-check onClick={() => setSheet('check')} className={`${PRIMARY} !min-h-[52px]`}>“Kinh!” — dò vé</button>
             <button type="button" data-new onClick={() => setSheet('new')} className={`${SECONDARY} !min-h-[52px]`}>Ván mới</button>
           </div>
         </div>

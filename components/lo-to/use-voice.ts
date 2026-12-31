@@ -51,7 +51,7 @@ export function useVoice() {
     const synth = synthesis()
     if (!synth || foreignOnly.current) return
     try {
-      synth.cancel()
+      if (synth.speaking || synth.pending) synth.cancel()
       const line = new window.SpeechSynthesisUtterance(text)
       line.lang = 'vi-VN'
       if (voice.current) line.voice = voice.current

@@ -1,5 +1,5 @@
 'use client'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { PRIMARY, QUIET, SECONDARY, Sheet } from '@/components/tool-ui'
 import {
   MAX_TICKETS, ROWS, PER_ROW,
@@ -7,6 +7,7 @@ import {
   type LoTo,
 } from '@/lib/lo-to'
 import { randomInt } from '@/lib/password'
+import { useWakeLock } from '@/lib/use-wake-lock'
 import { TicketGrid } from './ticket'
 
 type Ask = { kind: 'swap' | 'drop'; no: number } | { kind: 'clear' } | null
@@ -20,6 +21,7 @@ export function Player({ game, room, update, onSwitchRole, onRules }: {
 }) {
   const { tickets } = game.player
   const [ask, setAsk] = useState<Ask>(null)
+  useWakeLock(true) // nobody wants the ticket to go dark between two numbers
   const numbers = tickets.map((t) => t.no).join(',')
   const sheets = useMemo(() => numbers.split(',').filter(Boolean).map((no) => makeTicket(room, Number(no))), [room, numbers])
 
@@ -29,6 +31,14 @@ export function Player({ game, room, update, onSwitchRole, onRules }: {
     if (sheet) completeRows(sheet, t.marks).forEach((row) => wins.push({ no: t.no, row, numbers: rowNumbers(sheet, row) }))
   })
   const marked = tickets.reduce((sum, t) => sum + t.marks.length, 0)
+
+  // A short buzz when a row is completed (phones that can), never on reload.
+  const winCount = wins.length
+  const buzzed = useRef(winCount)
+  useEffect(() => {
+    if (winCount > buzzed.current) { try { if ('vibrate' in navigator) navigator.vibrate([80, 60, 160]) } catch { /* optional */ } }
+    buzzed.current = winCount
+  }, [winCount])
 
   const swap = (no: number) => update((g) => {
     const next = freshTicketNo(g.player.tickets.map((t) => t.no), randomInt)
