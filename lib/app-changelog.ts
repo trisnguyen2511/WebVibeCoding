@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.92.0',
+    date: '2026-12-31',
+    title: 'Góc Tết trên trang chủ',
+    changes: [
+      n('Trang chủ có Góc Tết: Bầu Cua, Lô Tô, Bốc Lì Xì, chọn ngày tốt, lịch nghỉ Tết, nghỉ phép, chia tiền'),
+      n('Góc Tết tự hiện từ 45 ngày trước Tết đến rằm tháng Giêng, kèm đếm ngược tới mùng 1'),
+      n('Bấm ✕ để ẩn Góc Tết cho mùa Tết này; tắt Hiệu ứng ngày lễ trong Cài đặt cũng ẩn luôn'),
+    ],
+  },
+  {
     version: '1.91.0',
     date: '2026-12-31',
     title: 'Ba công cụ mới cho dev: Dữ Liệu Mẫu, Cron, cURL',
