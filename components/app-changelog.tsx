@@ -69,6 +69,12 @@ export function AppChangelog() {
     return () => io.disconnect()
   }, [shown])
 
+  // The block is not there on first paint (the saved choice arrives after mount), so a link to
+  // "/#co-gi-moi" finds nothing to scroll to. Finish the jump once the block exists.
+  useEffect(() => {
+    if (shown && window.location.hash === `#${CHANGELOG_ID}`) sectionRef.current?.scrollIntoView({ block: 'start' })
+  }, [shown])
+
   const go = (next: number) => {
     setPage(next)
     // Pages differ in height — keep the block's top in view so the reader
