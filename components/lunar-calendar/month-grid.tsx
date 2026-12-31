@@ -2,6 +2,7 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react'
 import { FOCUS } from '@/components/tool-ui'
 import { MAX_YEAR, MIN_YEAR, fromJd, toJd, toLunar, weekday } from '@/lib/lunar'
+import { spiritOf } from '@/lib/good-days'
 import type { DayTag } from '@/lib/leave-planner'
 import { WEEKDAYS, formatSolar, holidaysOn } from '@/lib/lunar-events'
 
@@ -88,11 +89,12 @@ export function MonthGrid({ view, today, selected, marks, tags, onSelect, onShif
           const tag = tags.get(jd)
           const paid = !!tag && !tag.leave
           const festive = paid || holidays.some((h) => h.big)
+          const spirit = spiritOf(l.m, jd)
           const lunarText = l.d === 1 || s.d === 1 ? `${l.d}/${l.m}${l.leap ? 'n' : ''}` : String(l.d)
           const label = [
             `${WEEKDAYS[weekday(jd)]} ${formatSolar(s)}`,
             `âm lịch ${l.d}/${l.m}${l.leap ? ' nhuận' : ''}`,
-            isToday ? 'hôm nay' : '', ...holidays.map((h) => h.name), tag?.name ?? '', ...own,
+            isToday ? 'hôm nay' : '', ...holidays.map((h) => h.name), tag?.name ?? '', ...own, spirit.good ? 'ngày hoàng đạo' : '',
           ].filter(Boolean).join(', ')
           return (
             <button
@@ -114,6 +116,9 @@ export function MonthGrid({ view, today, selected, marks, tags, onSelect, onShif
               <span className={`text-[11px] leading-4 ${isToday ? 'text-white/90' : !outside && (l.d === 1 || l.d === 15 || festive) ? 'text-accent-soft' : 'text-fg/60'}`}>{lunarText}</span>
               {tagged && (
                 <span className={`h-3 font-sans text-[10px] font-semibold leading-3 ${isToday ? 'text-white' : outside ? 'text-fg/60' : 'text-accent-soft'}`} aria-hidden="true">{tag?.text}</span>
+              )}
+              {spirit.good && (
+                <span className={`absolute left-1.5 top-1 font-sans text-[8px] leading-none ${isToday ? 'text-white' : outside ? 'text-fg/40' : 'text-accent-soft'}`} aria-hidden="true">✦</span>
               )}
               {(own.length > 0 || holidays.length > 0) && (
                 <span className={`absolute right-1.5 top-1.5 flex gap-0.5 ${outside ? 'opacity-50' : ''}`} aria-hidden="true">

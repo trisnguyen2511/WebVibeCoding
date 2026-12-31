@@ -201,3 +201,10 @@ export function solarTerm(jd: number): { name: string; starts: boolean } {
   const now = termIndex(jd + 1)
   return { name: TERMS[now], starts: now !== termIndex(jd) }
 }
+
+/** Index of that day's solar term: 0 = Xuân phân, one step per 15° of the sun, 21 = Lập xuân. */
+export const solarTermIndex = (jd: number): number => termIndex(jd + 1)
+
+/** 0 = Tý … 11 = Hợi, the branch of the day. */
+export const dayChi = (jd: number): number => (jd + 1) % 12
+export const chiName = (i: number): string => CHI[((i % 12) + 12) % 12]

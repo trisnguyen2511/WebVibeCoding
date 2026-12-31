@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Converter } from '@/components/lunar-calendar/converter'
 import { DayDetail } from '@/components/lunar-calendar/day-detail'
+import { GoodDays, type GoodDaysStart } from '@/components/lunar-calendar/good-days'
 import { Holidays, NextHoliday } from '@/components/lunar-calendar/holidays'
 import { LeavePlanner } from '@/components/lunar-calendar/leave-planner'
 import { MonthGrid, shiftMonth, type MonthView } from '@/components/lunar-calendar/month-grid'
@@ -9,6 +10,7 @@ import { Reminders } from '@/components/lunar-calendar/reminders'
 import { FOCUS, QUIET, SECONDARY } from '@/components/tool-ui'
 import { ToolShell } from '@/components/tool-shell'
 import { isoToJd, type Week } from '@/lib/date-time'
+import { PURPOSES } from '@/lib/good-days'
 import {
   DEFAULT_LEAVE, LEAVE_KEY, MAX_BUDGET, PLAN_FROM, PLAN_TO, dayTags, holidayEvents, leaveLabel, loadLeave, nextHoliday, toIsoDays, type LeaveState,
 } from '@/lib/leave-planner'
@@ -18,12 +20,13 @@ import { MAX_REMINDERS, REMINDERS_KEY, formatSolar, loadReminders, nextTet, occu
 const ARROW = `flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-background text-fg/80 transition-colors hover:border-accent/50 hover:text-fg disabled:opacity-40 ${FOCUS}`
 const PICK = `min-h-[44px] rounded-xl border border-transparent bg-transparent px-1 font-display text-base font-semibold text-fg hover:border-border sm:text-lg ${FOCUS}`
 
-type Tab = 'calendar' | 'holidays' | 'leave'
+type Tab = 'calendar' | 'holidays' | 'leave' | 'pick'
 /** Id, its name in the address (?tab=), the label on a phone and the one beside the calendar on a wide screen. */
 const TABS: [Tab, string, string, string][] = [
   ['calendar', '', 'Lịch', 'Ngày cần nhớ'],
   ['holidays', 'nghi-le', 'Nghỉ lễ', 'Nghỉ lễ'],
   ['leave', 'nghi-phep', 'Nghỉ phép', 'Nghỉ phép'],
+  ['pick', 'chon-ngay', 'Chọn ngày', 'Chọn ngày'],
 ]
 
 const validYear = (y: number) => Number.isInteger(y) && y >= PLAN_FROM && y <= PLAN_TO
@@ -40,6 +43,7 @@ export default function LunarCalendarPage() {
   const [year, setYear] = useState(PLAN_FROM)
   const [leave, setLeave] = useState<LeaveState>(DEFAULT_LEAVE)
   const [full, setFull] = useState(false)
+  const [pickStart, setPickStart] = useState<GoodDaysStart>({})
   const calendar = useRef<HTMLDivElement>(null)
 
   const select = (jd: number) => {
@@ -64,6 +68,10 @@ export default function LunarCalendarPage() {
     // ?tab=nghi-le&nam=2027 opens a tab straight away (links from the search box).
     const asked = TABS.find(([, name]) => name && name === params.get('tab'))
     if (asked) setTab(asked[0])
+    // ?tab=chon-ngay&tu=2027-02-01&den=2027-02-28&viec=opening opens "Chọn ngày" on that question.
+    const [askedFrom, askedTo] = [isoToJd(params.get('tu') ?? ''), isoToJd(params.get('den') ?? '')]
+    const askedPurpose = PURPOSES.find((p) => p.id === params.get('viec'))?.id
+    setPickStart({ ...(askedFrom !== null && askedTo !== null && askedTo >= askedFrom ? { from: askedFrom, to: askedTo } : {}), ...(askedPurpose ? { purpose: askedPurpose } : {}) })
     const askedYear = Number(params.get('nam'))
     setYear(params.has('nam') && validYear(askedYear) ? askedYear : planYear)
     // An app left open overnight must not keep yesterday as "today".
@@ -75,7 +83,7 @@ export default function LunarCalendarPage() {
 
   const address = (nextTab: Tab, nextYearShown: number) => {
     const name = TABS.find(([id]) => id === nextTab)?.[1]
-    try { window.history.replaceState(null, '', name ? `?tab=${name}&nam=${nextYearShown}` : window.location.pathname) } catch { /* the address stays as it is */ }
+    try { window.history.replaceState(null, '', name ? (nextTab === 'pick' ? `?tab=${name}` : `?tab=${name}&nam=${nextYearShown}`) : window.location.pathname) } catch { /* the address stays as it is */ }
   }
   const openTab = (next: Tab) => { setTab(next); address(next, year) }
   const openYear = (y: number) => { if (validYear(y)) { setYear(y); address(tab, y) } }
@@ -134,7 +142,7 @@ export default function LunarCalendarPage() {
   const spans = today === null ? [] : holidayEvents(nextYear, leave.week).filter((s) => s.to >= today)
 
   return (
-    <ToolShell name="Lịch Âm" icon="🌙" description="Lịch âm dương, nghỉ lễ, xin nghỉ phép, nhắc giỗ và sinh nhật" wide>
+    <ToolShell name="Lịch Âm" icon="🌙" description="Lịch âm dương, nghỉ lễ, xin nghỉ phép, chọn ngày hoàng đạo, nhắc giỗ và sinh nhật" wide>
       {today === null ? (
         <div className="min-h-[70vh]" aria-busy="true" />
       ) : (
@@ -158,6 +166,7 @@ export default function LunarCalendarPage() {
                 <p className="flex min-w-0 flex-wrap gap-x-3 text-xs leading-relaxed text-fg/60">
                   <span className="whitespace-nowrap"><span className="mr-1 inline-block h-1.5 w-1.5 rounded-full border border-accent-soft align-middle" aria-hidden="true" /> ngày lễ</span>
                   <span className="whitespace-nowrap"><span className="mr-1 inline-block h-1.5 w-1.5 rounded-full bg-accent align-middle" aria-hidden="true" /> ngày của bạn</span>
+                  <span className="whitespace-nowrap"><span className="mr-1 text-[9px] text-accent-soft" aria-hidden="true">✦</span>hoàng đạo</span>
                   <span className="whitespace-nowrap"><strong className="font-semibold text-accent-soft">Lễ</strong>, <strong className="font-semibold text-accent-soft">Bù</strong>: được nghỉ</span>
                 </p>
                 <button type="button" onClick={() => select(today)} className={`${SECONDARY} shrink-0 whitespace-nowrap`}>Hôm nay</button>
@@ -180,7 +189,7 @@ export default function LunarCalendarPage() {
                   type="button"
                   aria-pressed={tab === id}
                   onClick={() => openTab(id)}
-                  className={`min-h-[44px] rounded-lg px-2 text-sm font-medium transition-colors ${FOCUS} ${tab === id ? 'bg-accent text-white' : 'text-fg/70 hover:text-fg'}`}
+                  className={`min-h-[44px] whitespace-nowrap rounded-lg px-1 text-sm font-medium transition-colors ${FOCUS} ${tab === id ? 'bg-accent text-white' : 'text-fg/70 hover:text-fg'}`}
                 >
                   <span className="lg:hidden">{phone}</span>
                   <span className="hidden lg:inline">{wide}</span>
@@ -233,6 +242,10 @@ export default function LunarCalendarPage() {
                 onPick={pickLeave}
                 onRemember={remember}
               />
+            </div>
+
+            <div hidden={tab !== 'pick'} className="order-3 min-w-0 space-y-4 lg:order-none">
+              <GoodDays today={today} start={pickStart} reminders={reminders} full={full} onShow={showOnCalendar} onRemember={remember} />
             </div>
           </div>
         </div>
