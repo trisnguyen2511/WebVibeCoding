@@ -30,6 +30,21 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.95.0',
+    date: '2026-12-31',
+    title: 'Ô tìm kiếm đọc cron và ngày tốt, vá lỗi sau khi dùng thử lại',
+    changes: [
+      n('Ô tìm kiếm đọc biểu thức cron: gõ 30 8 * * 1-5 là ra câu tiếng Việt và lần chạy tới'),
+      n('Gõ ngày tốt tháng 2 hay ngày tốt khai trương tháng 2 để có ngay ba ngày đẹp đầu tháng'),
+      n('Gõ tên giả hoặc sđt giả để lấy nhanh một họ tên, một số di động bịa khi test form'),
+      f('Trang chủ: để máy mở qua nửa đêm, dòng ngày hôm nay tự sang ngày mới'),
+      f('Lô Tô: hàng số trúng trong khung KINH nằm gọn một dòng trên điện thoại'),
+      f('Hash: nút HMAC trên điện thoại không còn bị xuống hai dòng'),
+      f('Ghép PDF: dòng Đã tạo không còn hiện dung lượng cũ sau khi đổi tuỳ chọn'),
+      f('JWT: token bị bỏ trống chữ ký không còn bị ghi nhầm là alg: none'),
+    ],
+  },
+  {
     version: '1.94.0',
     date: '2026-12-31',
     title: 'Ghép ảnh thành PDF, mã 2FA cho khoá test',
