@@ -1,11 +1,11 @@
 'use client'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { FIELD, FOCUS, PRIMARY, QUIET, SECONDARY, Field, Panel, Sheet, Switch } from '@/components/tool-ui'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import {
-  MAX_ENVELOPES, MAX_ROWS, PEOPLE_TEXT_MAX, SHARES, STEPS, WISHES,
-  currentName, emptyGame, finish, manualAmounts, newTray, openEnvelope, peopleList, planRandom, resultText, sanitize,
+  MAX_ENVELOPES, MAX_ROWS, PEOPLE_TEXT_MAX, QUICK_AMOUNTS, SHARES, STEPS, WISHES,
+  addDenomination, currentName, emptyGame, finish, groupAmounts, isJackpot, manualAmounts, newTray, openEnvelope, peopleList, planRandom, resultText, sanitize,
   sealedCount, shortMoney, startDraw, summarize, turnName, undoLast,
   type LiXi, type Mode, type RandomSettings, type RowText, type Split, type Step,
 } from '@/lib/li-xi'
@@ -13,7 +13,7 @@ import { randomInt } from '@/lib/password'
 import { formatMoney } from '@/lib/split-bill'
 
 const KEY = 'wv-li-xi'
-const DESCRIPTION = 'Khay lì xì ngày Tết — mỗi người bốc một bao'
+const DESCRIPTION = 'Khay lì xì ngày Tết'
 const WARN = 'rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm text-amber-300 [[data-theme=light]_&]:text-amber-800'
 const MODES: readonly (readonly [Mode, string])[] = [['manual', 'Tự xếp'], ['random', 'Chia ngẫu nhiên']]
 const STEP_OPTIONS: readonly (readonly [string, string])[] = STEPS.map((s) => [String(s), shortMoney(s)] as const)
@@ -85,6 +85,17 @@ function ManualRows({ rows, onChange }: { rows: RowText[]; onChange: (rows: RowT
         </div>
       ))}
       <button type="button" data-add-row disabled={rows.length >= MAX_ROWS} onClick={() => onChange([...rows, { count: '1', amount: '' }])} className={`${SECONDARY} w-full border-dashed`}>+ Thêm mệnh giá</button>
+      <div className="pt-1">
+        <p className="mb-1.5 text-xs text-fg/60">Thêm nhanh một bao</p>
+        <div className="grid grid-cols-6 gap-1.5" role="group" aria-label="Thêm nhanh một bao">
+          {QUICK_AMOUNTS.map((a) => (
+            <button key={a} type="button" data-quick={a} onClick={() => onChange(addDenomination(rows, a))} aria-label={`Thêm một bao ${shortMoney(a)}`}
+              className={`min-h-[40px] rounded-lg border border-border bg-background font-mono text-xs font-medium text-fg/80 transition-colors hover:border-accent/50 hover:text-fg active:bg-accent/15 ${FOCUS}`}>
+              +{shortMoney(a)}
+            </button>
+          ))}
+        </div>
+      </div>
     </div>
   )
 }
@@ -131,7 +142,7 @@ function RandomForm({ value, onChange }: { value: RandomSettings; onChange: (v: 
 
 export default function LiXiPage() {
   const [game, setGame] = useState<LiXi | null>(null)
-  const [draft, setDraft] = useState<Split | null>(null)
+  const [roll, setRoll] = useState(0)
   const [showing, setShowing] = useState<number | null>(null)
   const [sheet, setSheet] = useState<'rules' | 'undo' | 'end' | null>(null)
   const busy = useRef(false)
@@ -149,10 +160,8 @@ export default function LiXiPage() {
   // The random tray is rolled as the host types, so what they see is exactly what gets sealed.
   const random = game?.random
   const rolling = game?.phase === 'setup' && game.mode === 'random'
-  useEffect(() => {
-    if (!rolling || !random) return
-    setDraft(planRandom(random, randomInt))
-  }, [rolling, random])
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `roll` is the "Chia lại" button: same settings, new split
+  const draft = useMemo<Split | null>(() => (rolling && random ? planRandom(random, randomInt) : null), [rolling, random, roll])
 
   if (!game) {
     return <ToolShell name="Bốc Lì Xì" icon="🧧" description={DESCRIPTION}><div className="mx-auto h-64 max-w-xl rounded-2xl border border-border bg-surface" /></ToolShell>
@@ -219,7 +228,7 @@ export default function LiXiPage() {
                 <div className="mt-4">
                   <div className="mb-2 flex items-center justify-between gap-2">
                     <p className="text-xs text-fg/70">Các bao sẽ có trong khay</p>
-                    <button type="button" data-reroll onClick={() => setDraft(planRandom(game.random, randomInt))} className={`${QUIET} text-accent-soft`}>↻ Chia lại</button>
+                    <button type="button" data-reroll onClick={() => setRoll(roll + 1)} className={`${QUIET} text-accent-soft`}>↻ Chia lại</button>
                   </div>
                   <ul data-preview className="flex flex-wrap gap-1.5">
                     {plan.amounts.slice().sort((a, b) => b - a).map((a, i) => (
@@ -278,7 +287,7 @@ export default function LiXiPage() {
                         <span className="mt-1.5 font-mono text-xs text-fg/60">{i + 1}</span>
                       </button>
                     ) : (
-                      <div data-opened={i} className={`flex aspect-[4/5] w-full flex-col items-center justify-center rounded-2xl border px-1 text-center motion-safe:animate-pop-in ${i === lastOpened ? 'border-accent bg-accent/15' : 'border-accent/30 bg-accent/[0.06]'}`}>
+                      <div data-opened={i} className={`flex aspect-[4/5] w-full flex-col items-center justify-center rounded-2xl border px-1 text-center ${i === lastOpened ? 'border-accent bg-accent/15 motion-safe:animate-pop-in' : 'border-accent/30 bg-accent/[0.06]'}`}>
                         <span className="w-full truncate text-[11px] leading-tight text-fg/70">{e.by}</span>
                         <span className="mt-1 w-full truncate font-mono text-[13px] font-semibold leading-tight text-fg">{shortMoney(e.amount)}</span>
                         <span className="mt-1 font-mono text-[10px] text-fg/50">bao {i + 1}</span>
@@ -326,7 +335,7 @@ export default function LiXiPage() {
                 )}
               </dl>
               {summary.leftCount > 0 && (
-                <p className="mt-2 break-words text-xs text-fg/60">Bao chưa ai bốc: <span className="font-mono">{game.tray.filter((e) => e.by === null).map((e) => shortMoney(e.amount)).sort().join(', ')}</span></p>
+                <p className="mt-2 break-words text-xs text-fg/60">Bao chưa ai bốc: <span data-leftover-list className="font-mono">{groupAmounts(game.tray.filter((e) => e.by === null).map((e) => e.amount))}</span></p>
               )}
               <div className="mt-4 grid grid-cols-2 gap-2">
                 <button type="button" data-copy disabled={summary.rows.length === 0} onClick={() => void copy(resultText(game))} className={`${SECONDARY} !min-h-[52px]`}>{copied ? '✓ Đã copy' : 'Copy kết quả'}</button>
@@ -343,6 +352,7 @@ export default function LiXiPage() {
           <div data-reveal className="flex flex-col items-center text-center motion-safe:animate-pop-in">
             <span aria-hidden="true" className="text-6xl leading-none">🧧</span>
             <p data-amount className="mt-3 break-all font-mono text-4xl font-bold text-fg">{formatMoney(shown.amount)}</p>
+            {isJackpot(game, showing) && <p data-jackpot className="mt-2 rounded-full border border-accent bg-accent/15 px-3 py-1 text-sm font-semibold text-fg">🎉 Bao lớn nhất khay!</p>}
             <p data-wish className="mt-3 text-base leading-relaxed text-accent-soft">{WISHES[shown.wish] ?? WISHES[0]}</p>
             <p className="mt-1 font-mono text-xs text-fg/50">bao số {showing + 1}</p>
           </div>

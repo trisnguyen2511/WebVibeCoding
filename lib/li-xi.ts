@@ -145,6 +145,21 @@ export function manualAmounts(rows: RowText[]): Split {
   return { ok: true, amounts }
 }
 
+export const QUICK_AMOUNTS = [10_000, 20_000, 50_000, 100_000, 200_000, 500_000] as const
+
+/** One more envelope of `amount`: the row that already has it grows by one, otherwise an empty row is filled or a new one added. */
+export function addDenomination(rows: RowText[], amount: number): RowText[] {
+  const same = rows.findIndex((r) => parseMoney(r.amount) === amount)
+  if (same >= 0) {
+    const n = parseCount(rows[same].count) ?? 0
+    return rows.map((r, i) => (i === same ? { ...r, count: String(Math.min(n + 1, MAX_ENVELOPES)) } : r))
+  }
+  const fresh = { count: '1', amount: shortMoney(amount) }
+  const blank = rows.findIndex((r) => !r.amount.trim())
+  if (blank >= 0) return rows.map((r, i) => (i === blank ? fresh : r))
+  return rows.length >= MAX_ROWS ? rows : [...rows, fresh]
+}
+
 /** Cuts `units` into `parts` non-negative whole pieces at random cut points (the "broken stick"). */
 function sticks(units: number, parts: number, pick: Picker): number[] {
   if (parts === 1) return [units]
@@ -310,6 +325,21 @@ export function summarize(g: LiXi): Summary {
     leftCount: left.length,
     leftTotal: sum(left.map((e) => e.amount)),
   }
+}
+
+/** "1 × 500k, 2 × 200k, 7 × 50k" — biggest first. */
+export function groupAmounts(amounts: number[]): string {
+  const counts: Record<number, number> = {}
+  for (const a of amounts) counts[a] = (counts[a] ?? 0) + 1
+  return Object.keys(counts).map(Number).sort((a, b) => b - a).map((a) => `${counts[a]} × ${shortMoney(a)}`).join(', ')
+}
+
+/** True when this envelope holds the single biggest amount of a tray that has more than one amount. */
+export function isJackpot(g: LiXi, index: number): boolean {
+  const env = g.tray[index]
+  if (!env) return false
+  const amounts = g.tray.map((e) => e.amount)
+  return env.amount === Math.max(...amounts) && amounts.filter((a) => a === env.amount).length === 1 && amounts.length > 1
 }
 
 /** The result as plain text for the family chat. */

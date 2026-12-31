@@ -1,6 +1,6 @@
 import {
-  DEFAULT_ROWS, MAX_ENVELOPES, NAME_MAX, WISHES,
-  currentName, emptyGame, finish, manualAmounts, newTray, nextWish, openEnvelope, parseCount, peopleList, planRandom,
+  DEFAULT_ROWS, MAX_ENVELOPES, MAX_ROWS, NAME_MAX, WISHES,
+  addDenomination, currentName, emptyGame, finish, groupAmounts, isJackpot, manualAmounts, newTray, nextWish, openEnvelope, parseCount, peopleList, planRandom,
   randomSplit, resultText, sanitize, sealedCount, shortMoney, shuffle, startDraw, summarize, turnName, undoLast,
   type LiXi, type Split,
 } from '@/lib/li-xi'
@@ -100,6 +100,29 @@ describe('manualAmounts', () => {
     expect(errorOf(manualAmounts([{ count: ' ', amount: ' ' }]))).toMatch(/trống/)
     expect(amountsOf(manualAmounts([{ count: '100', amount: '10k' }]))).toHaveLength(100)
     expect(errorOf(manualAmounts([{ count: '60', amount: '10k' }, { count: '41', amount: '20k' }]))).toMatch(/tối đa 100/)
+  })
+})
+
+describe('addDenomination', () => {
+  it('grows the row that already has that amount, however it was typed', () => {
+    expect(addDenomination(DEFAULT_ROWS, 50_000)[2]).toEqual({ count: '8', amount: '50k' })
+    expect(addDenomination([{ count: '2', amount: '50.000' }], 50_000)).toEqual([{ count: '3', amount: '50.000' }])
+    expect(addDenomination([{ count: '', amount: '50' }], 50_000)).toEqual([{ count: '1', amount: '50' }])
+    expect(addDenomination([{ count: '100', amount: '10k' }], 10_000)).toEqual([{ count: '100', amount: '10k' }])
+  })
+
+  it('fills an empty row first, then adds a new one, up to the row limit', () => {
+    expect(addDenomination([{ count: '1', amount: '' }], 20_000)).toEqual([{ count: '1', amount: '20k' }])
+    expect(addDenomination(DEFAULT_ROWS, 100_000)).toEqual([...DEFAULT_ROWS, { count: '1', amount: '100k' }])
+    expect(addDenomination([], 10_000)).toEqual([{ count: '1', amount: '10k' }])
+    const full = Array.from({ length: MAX_ROWS }, (_, i) => ({ count: '1', amount: `${i + 1}tr` }))
+    expect(addDenomination(full, 10_000)).toBe(full)
+  })
+
+  it('does not change the rows it was given', () => {
+    const rows = DEFAULT_ROWS.map((r) => ({ ...r }))
+    addDenomination(rows, 50_000)
+    expect(rows).toEqual(DEFAULT_ROWS)
   })
 })
 
@@ -390,6 +413,22 @@ describe('summary', () => {
     const s = summarize(emptyGame())
     expect(s).toEqual({ rows: [], handed: 0, leftCount: 0, leftTotal: 0 })
     expect(resultText(emptyGame())).toMatch(/chưa ai bốc/)
+  })
+
+  it('groups what is left, biggest first', () => {
+    expect(groupAmounts([50_000, 500_000, 50_000, 200_000, 50_000, 1_500_000])).toBe('1 × 1tr5, 1 × 500k, 1 × 200k, 3 × 50k')
+    expect(groupAmounts([])).toBe('')
+  })
+
+  it('knows the one biggest envelope of the tray', () => {
+    const g = played()
+    expect(isJackpot(g, 0)).toBe(true)
+    expect(isJackpot(g, 1)).toBe(false)
+    expect(isJackpot(g, 99)).toBe(false)
+    const tie: LiXi = { ...g, tray: [100_000, 100_000, 50_000].map((amount) => ({ amount, by: null, wish: -1 })), opened: [] }
+    expect(isJackpot(tie, 0)).toBe(false)
+    const single: LiXi = { ...g, tray: [{ amount: 100_000, by: null, wish: -1 }], opened: [] }
+    expect(isJackpot(single, 0)).toBe(false)
   })
 
   it('writes plain text for the family chat', () => {
