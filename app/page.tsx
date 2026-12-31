@@ -4,6 +4,7 @@ import { SearchableToolGrid } from '@/components/searchable-tool-grid'
 import { LastToolRedirect } from '@/components/last-tool-redirect'
 import { TodayStrip } from '@/components/today-strip'
 import { SeasonGreeting } from '@/components/season-greeting'
+import { TetCorner } from '@/components/tet-corner'
 import { SettingsMenu } from '@/components/settings-menu'
 import { AppChangelog, FooterVersion, VersionBadge } from '@/components/app-changelog'
 
@@ -64,6 +65,9 @@ export default function HomePage() {
           <TodayStrip />
         </div>
       </section>
+
+      {/* ── Góc Tết: only in the weeks around Tết ─────────────── */}
+      <TetCorner />
 
       {/* ── Tool grid ────────────────────────────────────────── */}
       <div className="mx-auto max-w-5xl px-6 pb-14 pt-6">

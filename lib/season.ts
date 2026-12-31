@@ -1,4 +1,4 @@
-import { fromJd, toJd, yearName, yearZodiac } from '@/lib/lunar'
+import { fromJd, toJd, toSolar, yearName, yearZodiac } from '@/lib/lunar'
 import { nextTet } from '@/lib/lunar-events'
 
 // The few days a year the home page says something: the two New Years and the evenings before them.
@@ -112,3 +112,52 @@ export function previewMoment(kind: OccasionKind, now: Date): Date | null {
   const s = fromJd(tet.jd)
   return kind === 'tet' ? new Date(s.y, s.m - 1, s.d, 9) : new Date(s.y, s.m - 1, s.d - 1, 23, 59, 60 - PREVIEW_EVE_SECONDS)
 }
+
+// ── Góc Tết: the weeks around Tết, when the home page puts the Tết things in one place ──────────────
+
+/** The corner opens this many days before mùng 1. */
+export const TET_SEASON_DAYS_BEFORE = 45
+
+export interface TetSeason {
+  /** The lunar year that Tết opens (2027 for Tết Đinh Mùi). */
+  year: number
+  /** Days from that day to mùng 1: 37 before, 0 on mùng 1, -1 on mùng 2 … down to rằm tháng Giêng. */
+  daysToTet: number
+}
+
+/** The Tết season that day falls in, or null outside it. Read off the local calendar date. */
+export function tetSeason(date: Date): TetSeason | null {
+  if (Number.isNaN(date.getTime())) return null
+  const jd = toJd({ d: date.getDate(), m: date.getMonth() + 1, y: date.getFullYear() })
+  // Rằm tháng Giêng is the 15th day of the lunar year, so the Tết this day can belong to is at most 14 days back.
+  const tet = nextTet(jd - 14)
+  if (!tet) return null
+  const full = toSolar({ d: 15, m: 1, y: tet.year, leap: false })
+  const last = full ? toJd(full) : tet.jd + 14
+  return jd >= tet.jd - TET_SEASON_DAYS_BEFORE && jd <= last ? { year: tet.year, daysToTet: tet.jd - jd } : null
+}
+
+/** From 45 days before Tết through rằm tháng Giêng of that lunar year. */
+export const tetSeasonOn = (date: Date): boolean => tetSeason(date) !== null
+
+/** Beside the heading: "còn 37 ngày", "mai là Tết", "Mùng 2 Tết", "Rằm tháng Giêng". */
+export function tetSeasonLabel({ daysToTet }: TetSeason): string {
+  if (daysToTet > 1) return `còn ${daysToTet} ngày`
+  if (daysToTet === 1) return 'mai là Tết'
+  const day = 1 - daysToTet
+  if (day <= 10) return `Mùng ${day} Tết`
+  return day === 15 ? 'Rằm tháng Giêng' : `${day} tháng Giêng`
+}
+
+export interface TetLink { icon: string; name: string; note: string; href: string }
+
+/** What the corner offers. Every address must exist — `__tests__/lib/tet-corner.test.ts` checks them. */
+export const TET_LINKS: TetLink[] = [
+  { icon: '🦀', name: 'Bầu Cua', note: 'Lắc bát, đặt xu cho vui', href: '/tools/bau-cua' },
+  { icon: '🎟️', name: 'Lô Tô', note: 'Máy kêu số, cả nhà dò vé', href: '/tools/lo-to' },
+  { icon: '🧧', name: 'Bốc Lì Xì', note: 'Mỗi người bốc một bao', href: '/tools/li-xi' },
+  { icon: '🗓️', name: 'Chọn ngày tốt', note: 'Khai trương, xuất hành', href: '/tools/lunar-calendar?tab=chon-ngay' },
+  { icon: '🏮', name: 'Lịch nghỉ Tết', note: 'Nghỉ từ hôm nào, mấy ngày', href: '/tools/lunar-calendar?tab=nghi-le' },
+  { icon: '🏖️', name: 'Xin nghỉ phép', note: 'Ít ngày phép, nghỉ dài nhất', href: '/tools/lunar-calendar?tab=nghi-phep' },
+  { icon: '🧾', name: 'Chia Tiền tất niên', note: 'Ai trả bao nhiêu, ai chuyển ai', href: '/tools/split-bill' },
+]
