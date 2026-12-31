@@ -209,9 +209,10 @@ export const tools: Tool[] = [
     name: 'Tính Lương',
     slug: 'salary',
     icon: '💰',
-    description: 'Đổi lương Gross ↔ Net theo luật mới — bảo hiểm, thuế TNCN từng bậc, thưởng Tết còn bao nhiêu',
+    description: 'Lương Gross ↔ Net, so sánh offer, tăng lương, cả năm có thưởng Tết, lương theo ngày và giờ',
     category: 'utility',
-    keywords: 'salary gross net thuế tncn thu nhập cá nhân bhxh bảo hiểm thưởng tết giảm trừ gia cảnh',
+    keywords: 'salary gross net thuế tncn thu nhập cá nhân bhxh bảo hiểm thưởng tết giảm trừ gia cảnh so sánh offer tăng lương tháng 13 cả năm lương giờ lương ngày freelance',
+    updated: '2026-12-31',
   },
   {
     name: 'Lãi Suất',
