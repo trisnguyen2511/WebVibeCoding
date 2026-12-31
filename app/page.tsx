@@ -3,6 +3,7 @@ import { PaletteButton } from '@/components/command-palette'
 import { SearchableToolGrid } from '@/components/searchable-tool-grid'
 import { LastToolRedirect } from '@/components/last-tool-redirect'
 import { TodayStrip } from '@/components/today-strip'
+import { SeasonGreeting } from '@/components/season-greeting'
 import { SettingsMenu } from '@/components/settings-menu'
 import { AppChangelog, FooterVersion, VersionBadge } from '@/components/app-changelog'
 
@@ -40,11 +41,13 @@ export default function HomePage() {
       <section className="relative border-b border-overlay/[0.05] pb-6 pt-6 sm:pb-10 sm:pt-10">
         <div className="mx-auto max-w-5xl px-6">
 
-          {/* Badge */}
-          <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-accent/25 bg-accent/[0.08] px-3.5 py-1.5 sm:mb-7">
-            <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent-soft" style={{ animationDuration: '2.4s' }} />
-            <span className="font-mono text-xs text-accent-soft">Personal toolkit · open source</span>
-          </div>
+          {/* Badge — on the New Years a greeting takes its place */}
+          <SeasonGreeting>
+            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-accent/25 bg-accent/[0.08] px-3.5 py-1.5 sm:mb-7">
+              <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent-soft" style={{ animationDuration: '2.4s' }} />
+              <span className="font-mono text-xs text-accent-soft">Personal toolkit · open source</span>
+            </div>
+          </SeasonGreeting>
 
           {/* Headline */}
           <h1 className="mb-3 max-w-3xl text-balance font-display text-[2.3rem] font-bold leading-[1.06] tracking-tight text-fg sm:mb-5 sm:text-5xl lg:text-[3.75rem]">

@@ -16,3 +16,28 @@ export function writeShowVersion(on: boolean): void {
   } catch { /* storage blocked: the choice lasts for this page only */ }
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(PREFS_EVENT, { detail: { showVersion: on } }))
 }
+
+export const SEASON_FX_KEY = 'wv-season-fx'
+/** Which celebration's fireworks this device has already seen (`ny-2027`, `tet-2027`). */
+export const SEASON_SEEN_KEY = 'wv-season-seen'
+
+/** New Year greeting and fireworks on the home page: on unless switched off in Settings. */
+export function readSeasonFx(): boolean {
+  try { return localStorage.getItem(SEASON_FX_KEY) !== 'off' } catch { return true }
+}
+
+export function writeSeasonFx(on: boolean): void {
+  try {
+    if (on) localStorage.removeItem(SEASON_FX_KEY)
+    else localStorage.setItem(SEASON_FX_KEY, 'off')
+  } catch { /* storage blocked: the choice lasts for this page only */ }
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(PREFS_EVENT, { detail: { seasonFx: on } }))
+}
+
+export function readSeasonSeen(): string {
+  try { return localStorage.getItem(SEASON_SEEN_KEY) ?? '' } catch { return '' }
+}
+
+export function writeSeasonSeen(id: string): void {
+  try { localStorage.setItem(SEASON_SEEN_KEY, id) } catch { /* storage blocked: it plays again next visit */ }
+}
