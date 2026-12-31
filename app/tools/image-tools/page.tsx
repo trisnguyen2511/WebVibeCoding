@@ -1,6 +1,8 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
+import { Switch } from '@/components/tool-ui'
+import { PdfMaker } from '@/components/image-tools/pdf-maker'
 import { formatBytes, processImage, uniqueNames, type FormatChoice, type ProcessedImage, type Turn } from '@/lib/image-process'
 
 const FORMATS: { value: FormatChoice; label: string }[] = [
@@ -37,7 +39,28 @@ function download(url: string, name: string) {
   a.click()
 }
 
+type Mode = 'edit' | 'pdf'
+const MODES = [['edit', 'Xử lý ảnh'], ['pdf', 'Ghép thành PDF']] as const
+
 export default function ImageToolsPage() {
+  const [mode, setMode] = useState<Mode>('edit')
+  // The PDF side is only built once someone opens it; after that both keep their pictures while you switch.
+  const [pdfOpened, setPdfOpened] = useState(false)
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('mode') === 'pdf') { setMode('pdf'); setPdfOpened(true) }
+  }, [])
+  return (
+    <ToolShell name="Image Tools" icon="🖼️" description="Nén, đổi cỡ, cắt, xoay, đổi định dạng ảnh và ghép ảnh thành PDF ngay trên máy">
+      <div className="mx-auto max-w-2xl space-y-4">
+        <Switch label="Chế độ" value={mode} options={MODES} onChange={(m) => { setMode(m); if (m === 'pdf') setPdfOpened(true) }} />
+        <div hidden={mode !== 'edit'} className="space-y-4"><Editor active={mode === 'edit'} /></div>
+        {pdfOpened && <div hidden={mode !== 'pdf'} className="space-y-4"><PdfMaker active={mode === 'pdf'} /></div>}
+      </div>
+    </ToolShell>
+  )
+}
+
+function Editor({ active }: { active: boolean }) {
   const [items, setItems] = useState<Item[]>([])
   const [format, setFormat] = useState<FormatChoice>('keep')
   const [quality, setQuality] = useState(80)
@@ -64,13 +87,14 @@ export default function ImageToolsPage() {
 
   // Screenshots go straight from the clipboard.
   useEffect(() => {
+    if (!active) return
     const onPaste = (e: ClipboardEvent) => {
       const files = Array.from(e.clipboardData?.files ?? [])
       if (files.length) { e.preventDefault(); addFiles(files) }
     }
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)
-  }, [addFiles])
+  }, [active, addFiles])
 
   // (Re)process whenever the files or options change. One at a time: phones
   // run out of memory decoding several large photos at once.
@@ -134,8 +158,7 @@ export default function ImageToolsPage() {
   }
 
   return (
-    <ToolShell name="Image Tools" icon="🖼️" description="Nén, đổi cỡ, cắt, xoay và đổi định dạng ảnh ngay trên máy">
-      <div className="mx-auto max-w-2xl space-y-4">
+    <>
         <input ref={fileRef} type="file" accept="image/*" multiple className="hidden" aria-hidden tabIndex={-1} onChange={(e) => { addFiles(Array.from(e.target.files ?? [])); e.target.value = '' }} />
         <button
           type="button"
@@ -258,7 +281,6 @@ export default function ImageToolsPage() {
             </ul>
           </>
         )}
-      </div>
-    </ToolShell>
+    </>
   )
 }
