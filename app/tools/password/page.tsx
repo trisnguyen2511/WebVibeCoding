@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { PasswordChecker } from '@/components/password/checker'
+import { TotpBench } from '@/components/password/totp'
 import { Chip, PRIMARY, SECONDARY, Switch } from '@/components/tool-ui'
 import { ToolShell } from '@/components/tool-shell'
 import {
@@ -79,7 +80,7 @@ export default function PasswordPage() {
   const power = bits === null ? null : strength(bits)
 
   return (
-    <ToolShell name="Mật Khẩu" icon="🔑" description="Tạo mật khẩu mạnh, cụm từ dễ nhớ, PIN, UUID">
+    <ToolShell name="Mật Khẩu" icon="🔑" description="Tạo mật khẩu mạnh, cụm từ dễ nhớ, PIN, UUID, mã 2FA">
       <div className="mx-auto max-w-xl space-y-4">
         <Switch label="Loại" value={tab} options={TABS} onChange={setTab} />
 
@@ -143,6 +144,8 @@ export default function PasswordPage() {
         <p className="text-center text-xs text-fg/60">Tạo ngay trên máy bạn, không gửi đi và không lưu lại.</p>
 
         <PasswordChecker />
+
+        <TotpBench />
       </div>
     </ToolShell>
   )

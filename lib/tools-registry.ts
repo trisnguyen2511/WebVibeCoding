@@ -272,10 +272,10 @@ export const tools: Tool[] = [
     name: 'Mật Khẩu',
     slug: 'password',
     icon: '🔑',
-    description: 'Tạo mật khẩu mạnh, cụm từ dễ nhớ, PIN, UUID — và kiểm tra mật khẩu đang dùng',
+    description: 'Tạo mật khẩu mạnh, cụm từ, PIN, UUID, kiểm tra mật khẩu đang dùng và mã 2FA cho khoá test',
     category: 'utility',
-    keywords: 'password generator passphrase pin uuid guid random ngẫu nhiên bảo mật kiểm tra độ mạnh strength checker',
-    updated: '2026-12-30',
+    keywords: 'password generator passphrase pin uuid guid random ngẫu nhiên bảo mật kiểm tra độ mạnh strength checker 2fa totp otp authenticator mã xác thực google authenticator hai lớp',
+    updated: '2026-12-31',
   },
   {
     name: 'Dữ Liệu Mẫu',
