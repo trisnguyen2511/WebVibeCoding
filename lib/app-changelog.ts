@@ -30,6 +30,23 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.89.0',
+    date: '2026-12-31',
+    title: 'Lô Tô ngày Tết',
+    changes: [
+      n('Lô Tô trong Board Games: một máy kêu số, mỗi người một tờ dò trên điện thoại'),
+      n('Người kêu: số to giữa màn hình, bảng 90 số, tự kêu mỗi 5, 8, 12 giây, lùi số kêu nhầm'),
+      n('Đọc số thành tiếng Việt với lời rao vui kiểu hội chợ; có thể chỉ đọc số hoặc tắt tiếng'),
+      n('Tờ dò đúng kiểu giấy: 3 hàng 9 cột, chạm để dò, đủ một hàng là hiện KINH kèm hàng số'),
+      n('Có người hô Kinh: nhập số vé, máy hiện lại đúng tờ dò và báo kinh thật hay kinh nhầm'),
+      n('Mời người chơi bằng mã QR hoặc mã phòng 4 ký tự; tải lại trang giữa ván không mất gì'),
+      f('Chia Tiền: số tiền từng người từ trăm triệu trở lên không còn tràn khỏi khung trên điện thoại'),
+      f('Markdown: số tiền trong bảng không còn bị ngắt đôi trên điện thoại, cả bản xem và file .html'),
+      f('Lucky Wheel: toàn màn hình trên điện thoại, bốc nhiều giải không còn che mất phần trên bánh xe'),
+      f('Trang báo lỗi không còn hiện số phiên bản khi bạn đã tắt hiện thông tin phiên bản'),
+    ],
+  },
+  {
     version: '1.88.0',
     date: '2026-12-31',
     title: 'Chúc mừng năm mới, Tính Lương so sánh hai mức lương',
