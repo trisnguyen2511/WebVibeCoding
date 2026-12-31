@@ -80,7 +80,7 @@ function VerifyPanel({ token, jwt, secret, onSecret }: { token: string; jwt: Jwt
   }, [token, kind, secret])
 
   if (kind === 'none') {
-    return <p className={WARN_BOX} data-testid="jwt-note">⚠ Token này không có chữ ký (alg: none): ai cũng tự viết ra được. Đừng tin nội dung của nó, và server nào nhận token kiểu này là có lỗ hổng.</p>
+    return <p className={WARN_BOX} data-testid="jwt-note">⚠ Token này không có chữ ký ({jwt.alg.toLowerCase() === 'none' ? 'alg: none' : 'phần chữ ký để trống'}): ai cũng tự viết ra được. Đừng tin nội dung của nó, và server nào nhận token kiểu này là có lỗ hổng.</p>
   }
   if (kind !== 'hmac') {
     return (
