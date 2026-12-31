@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
+import { useShowVersion } from '@/hooks/use-show-version'
 import {
   APP_VERSION, RELEASES, SEEN_VERSION_KEY, compareVersions, formatReleaseDate, releasePage, type ChangeKind,
 } from '@/lib/app-changelog'
@@ -23,6 +24,7 @@ function readSeen(): string | null {
 /** Version pill for the home header — a dot marks a version you haven't looked at yet. */
 export function VersionBadge() {
   const [unseen, setUnseen] = useState(false)
+  const [shown] = useShowVersion()
 
   useEffect(() => {
     const seen = readSeen()
@@ -31,6 +33,8 @@ export function VersionBadge() {
     window.addEventListener(SEEN_EVENT, clear)
     return () => window.removeEventListener(SEEN_EVENT, clear)
   }, [])
+
+  if (!shown) return null
 
   return (
     <Link
@@ -47,6 +51,7 @@ export function VersionBadge() {
 /** "Có gì mới" — paged release notes, newest first. */
 export function AppChangelog() {
   const [page, setPage] = useState(0)
+  const [shown] = useShowVersion()
   const sectionRef = useRef<HTMLElement>(null)
   const { items, page: current, pages } = releasePage(page, PER_PAGE)
 
@@ -62,7 +67,7 @@ export function AppChangelog() {
     }, { rootMargin: '0px 0px -120px 0px' })
     io.observe(el)
     return () => io.disconnect()
-  }, [])
+  }, [shown])
 
   const go = (next: number) => {
     setPage(next)
@@ -76,6 +81,8 @@ export function AppChangelog() {
 
   const navBtn =
     'flex min-h-[40px] items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-xs font-medium text-fg/80 transition-colors hover:border-accent/50 hover:text-fg disabled:pointer-events-none disabled:opacity-35 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70'
+
+  if (!shown) return null
 
   return (
     <section
@@ -124,4 +131,10 @@ export function AppChangelog() {
       </nav>
     </section>
   )
+}
+
+/** "v1.2.3 · " in the home footer, only when version details are switched on. */
+export function FooterVersion() {
+  const [shown] = useShowVersion()
+  return shown ? <>v{APP_VERSION} · </> : null
 }

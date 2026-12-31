@@ -4,8 +4,7 @@ import { SearchableToolGrid } from '@/components/searchable-tool-grid'
 import { LastToolRedirect } from '@/components/last-tool-redirect'
 import { TodayStrip } from '@/components/today-strip'
 import { SettingsMenu } from '@/components/settings-menu'
-import { AppChangelog, VersionBadge } from '@/components/app-changelog'
-import { APP_VERSION } from '@/lib/app-changelog'
+import { AppChangelog, FooterVersion, VersionBadge } from '@/components/app-changelog'
 
 export default function HomePage() {
   return (
@@ -66,7 +65,8 @@ export default function HomePage() {
       {/* ── Tool grid ────────────────────────────────────────── */}
       <div className="mx-auto max-w-5xl px-6 pb-14 pt-6">
         <SearchableToolGrid />
-        <div className="mt-14">
+        {/* Hidden unless "Hiện thông tin phiên bản" is on in Settings; the gap above comes with the block. */}
+        <div className="[&>section]:mt-14">
           <AppChangelog />
         </div>
       </div>
@@ -80,7 +80,7 @@ export default function HomePage() {
               Built with Next.js · Utilities run in your browser · Chat & sync use the cloud
             </p>
             <p className="font-mono text-[11px] text-fg/60">
-              v{APP_VERSION} · Made by{' '}
+              <FooterVersion />Made by{' '}
               <a
                 href="https://trisnguyen2511.github.io/CVHTML/Index/index.html"
                 target="_blank"

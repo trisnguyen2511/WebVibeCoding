@@ -7,6 +7,7 @@ import { CLEARABLE_CACHES, clearToolCache } from '@/lib/clear-cache-registry'
 import { APP_VERSION, RELEASES, formatReleaseDate } from '@/lib/app-changelog'
 import { BackupSection } from '@/components/backup-section'
 import { useBackNavigation } from '@/hooks/use-back-navigation'
+import { useShowVersion } from '@/hooks/use-show-version'
 
 // App-wide settings — deliberately its own page (not a tool, doesn't use
 // ToolShell) so it isn't tracked as "last tool visited" and so more setting
@@ -16,6 +17,7 @@ export default function SettingsPage() {
   const { goBack } = useBackNavigation()
   const [mounted, setMounted] = useState(false)
   const [clearedSlug, setClearedSlug] = useState<string | null>(null)
+  const [showVersion, setShowVersion] = useShowVersion()
   useEffect(() => setMounted(true), [])
 
   function handleClearCache(slug: string, label: string) {
@@ -122,21 +124,45 @@ export default function SettingsPage() {
         </section>
 
         <section className="rounded-2xl border border-border bg-surface p-5">
-          <h2 className="font-display text-sm font-semibold text-fg">Phiên bản</h2>
-          <dl className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 text-xs">
-            <dt className="text-fg/60">Đang dùng</dt>
-            <dd className="font-mono font-semibold text-accent-soft">v{APP_VERSION}</dd>
-            <dt className="text-fg/60">Phát hành</dt>
-            <dd className="font-mono text-fg">{formatReleaseDate(RELEASES[0].date)}</dd>
-            <dt className="text-fg/60">Bản build</dt>
-            <dd className="font-mono text-fg">{process.env.NEXT_PUBLIC_BUILD_ID}</dd>
-          </dl>
-          <Link
-            href="/#co-gi-moi"
-            className="mt-4 inline-flex min-h-[36px] items-center rounded-lg border border-border bg-background px-3 text-xs font-medium text-fg/80 transition-colors hover:border-accent/50 hover:text-fg"
-          >
-            Xem có gì mới
-          </Link>
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h2 id="show-version-title" className="font-display text-sm font-semibold text-fg">Hiện thông tin phiên bản</h2>
+              <p id="show-version-help" className="mt-0.5 text-xs text-fg/70">
+                Số phiên bản và khối “Có gì mới” ở trang chủ, số phiên bản trong thông báo có bản mới, và chi tiết bản build ở đây.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={showVersion}
+              aria-labelledby="show-version-title"
+              aria-describedby="show-version-help"
+              onClick={() => setShowVersion(!showVersion)}
+              className={`relative mt-0.5 flex h-10 w-[3.75rem] shrink-0 items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 ${
+                showVersion ? 'border-accent bg-accent' : 'border-border bg-background'
+              }`}
+            >
+              <span aria-hidden className={`absolute left-1 h-7 w-7 rounded-full transition-transform motion-reduce:transition-none ${showVersion ? 'translate-x-[1.375rem] bg-white' : 'bg-fg/45'}`} />
+            </button>
+          </div>
+          {showVersion && (
+            <>
+              <dl className="mt-4 grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 gap-y-2 border-t border-border pt-4 text-xs">
+                <dt className="text-fg/60">Đang dùng</dt>
+                <dd className="font-mono font-semibold text-accent-soft">v{APP_VERSION}</dd>
+                <dt className="text-fg/60">Phát hành</dt>
+                <dd className="font-mono text-fg">{formatReleaseDate(RELEASES[0].date)}</dd>
+                <dt className="text-fg/60">Bản build</dt>
+                <dd className="font-mono text-fg">{process.env.NEXT_PUBLIC_BUILD_ID}</dd>
+              </dl>
+              <Link
+                href="/#co-gi-moi"
+                className="mt-4 inline-flex min-h-[40px] items-center rounded-lg border border-border bg-background px-3 text-xs font-medium text-fg/80 transition-colors hover:border-accent/50 hover:text-fg"
+              >
+                Xem có gì mới
+              </Link>
+            </>
+          )}
         </section>
       </main>
     </div>
