@@ -559,7 +559,7 @@ export default function LuckyWheelPage() {
             <div
               ref={stageRef}
               className={big
-                ? 'fixed inset-0 z-50 flex flex-col items-center justify-center gap-4 overflow-y-auto bg-background p-4 landscape:flex-row landscape:gap-8'
+                ? 'fixed inset-0 z-50 flex flex-col items-center gap-4 overflow-y-auto bg-background p-4 pt-14 landscape:flex-row landscape:justify-center landscape:gap-8 landscape:pt-4'
                 : 'flex w-full flex-col items-center gap-4'}
             >
               <div className={big ? 'absolute right-3 top-3 z-20 flex gap-1' : 'flex w-full items-center justify-between gap-2'}>
@@ -578,8 +578,8 @@ export default function LuckyWheelPage() {
                 )}
               </div>
 
-              {/* Canvas */}
-              <div className="relative shrink-0 select-none">
+              {/* Canvas. Auto margins centre the stage and, unlike justify-center, keep the top reachable when a long result list makes it taller than the screen. */}
+              <div className={`relative shrink-0 select-none ${big ? 'mt-auto landscape:mt-0' : ''}`}>
                 <div className="absolute left-1/2 top-0 z-10 -translate-x-1/2 -translate-y-0.5">
                   <svg width={big ? 33 : 22} height={big ? 39 : 26} viewBox="0 0 22 26" fill="none" aria-hidden>
                     <polygon points="11,26 0,0 22,0" fill="url(#ptrGrad)" />
@@ -609,7 +609,7 @@ export default function LuckyWheelPage() {
                 </button>
               </div>
 
-              <div className={big ? 'flex w-full max-w-xl flex-col items-center gap-4 landscape:min-w-0 landscape:flex-1' : 'flex w-full flex-col items-center gap-4'}>
+              <div className={big ? 'mb-auto flex w-full max-w-xl flex-col items-center gap-4 landscape:mb-0 landscape:min-w-0 landscape:flex-1' : 'flex w-full flex-col items-center gap-4'}>
                 {/* Spin button */}
                 <button
                   type="button"
