@@ -330,6 +330,20 @@ describe('other fields', () => {
     for (const [code, stamp] of rows) expect(String(code).split('-')[1]).toBe(String(stamp).slice(0, 10).replace(/-/g, ''))
   })
 
+  it('puts rows in time order when asked, renumbering but keeping every row', () => {
+    const fields = (sorted: boolean) => [field('id'), field('orderCode'), field('timestamp', '', { from: '2026-11-01', to: '2026-12-31', sorted }), field('fullName'), field('phone')]
+    const loose = table(fields(false), 300)
+    const sorted = table(fields(true), 300)
+    const stamps = sorted.map((r) => String(r[2]))
+    expect(stamps).toEqual(stamps.slice().sort())
+    expect(loose.map((r) => String(r[2]))).not.toEqual(stamps)
+    expect(sorted.map((r) => r[0])).toEqual(Array.from({ length: 300 }, (_, i) => i + 1))
+    sorted.forEach((r, i) => expect(String(r[1])).toBe(`DH-${stamps[i].slice(0, 10).replace(/-/g, '')}-${String(i + 1).padStart(4, '0')}`))
+    const people = (rows: Cell[][]) => rows.map((r) => r.slice(2).join('|')).sort()
+    expect(people(sorted)).toEqual(people(loose))
+    expect(table(fields(true), 300)).toEqual(sorted)
+  })
+
   it('makes valid version-4 UUIDs with no repeats', () => {
     const ids = column('uuid', {}, 1000).map(String)
     expect(ids.every((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id))).toBe(true)
@@ -338,7 +352,9 @@ describe('other fields', () => {
   })
 
   it('picks statuses only from the typed list', () => {
-    expect(listValues(' a, b\n\n c ,, ')).toEqual(['a', 'b', 'c'])
+    expect(listValues(' a, b ,, c ')).toEqual(['a', 'b', 'c'])
+    expect(listValues('Nguyễn, Văn A\r\n\n  Đã hủy \n')).toEqual(['Nguyễn, Văn A', 'Đã hủy'])
+    expect(listValues('')).toEqual([])
     const list = "Mới\nĐang xử lý\nD'Arcy"
     expect(column('status', { list }, 200).every((s) => ['Mới', 'Đang xử lý', "D'Arcy"].includes(String(s)))).toBe(true)
     expect(column('status', { list: ' \n ' }, 3)).toEqual(['', '', ''])

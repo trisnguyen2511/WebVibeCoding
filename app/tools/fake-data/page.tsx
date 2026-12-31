@@ -129,11 +129,13 @@ function FieldEditor({ field, setup, change, rename, setAges }: EditorProps) {
       )}
 
       {(type === 'timestamp' || type === 'orderCode') && (
-        <Pair>
+        <div className="grid gap-3 min-[480px]:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
           <Field label="Từ ngày"><input type="date" value={opts.from} onChange={(e) => e.target.value && change({ from: e.target.value })} className={`${FIELD} font-mono`} /></Field>
           <Field label="Đến ngày"><input type="date" value={opts.to} onChange={(e) => e.target.value && change({ to: e.target.value })} className={`${FIELD} font-mono`} /></Field>
-        </Pair>
+        </div>
       )}
+
+      {type === 'timestamp' && <Chip on={opts.sorted} onClick={() => change({ sorted: !opts.sorted })}>Xếp các dòng từ cũ đến mới</Chip>}
 
       {type === 'status' && (
         <Field label="Các giá trị (mỗi dòng một giá trị)" hint={`${listValues(opts.list).length} giá trị. Viết lặp lại một giá trị để nó ra nhiều hơn.`}>

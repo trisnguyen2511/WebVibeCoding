@@ -148,10 +148,12 @@ export interface FieldOptions {
   /** YYYY-MM-DD, both ends included. */
   from: string
   to: string
-  /** Values to pick from, one per line or separated by commas. */
+  /** Values to pick from: one per line, or one line separated by commas. */
   list: string
   /** How often "true" comes up, 0–100. */
   truePercent: number
+  /** On a "Thời điểm" column: put the rows in time order, oldest first. */
+  sorted: boolean
 }
 
 export interface Field {
@@ -192,13 +194,16 @@ export function defaultOptions(type: FieldType, today: string): FieldOptions {
     to: dayText(day),
     list: 'Mới tạo\nĐang xử lý\nHoàn tất\nĐã hủy',
     truePercent: 50,
+    sorted: false,
   }
 }
 
 export const makeField = (type: FieldType, id: string, today: string, key = '', opts: Partial<FieldOptions> = {}): Field =>
   ({ id, type, key, opts: { ...defaultOptions(type, today), ...opts } })
 
-export const listValues = (text: string): string[] => text.split(/[\n,]/).map((v) => v.trim()).filter(Boolean)
+/** One value per line; a single line may list them with commas instead. A value on its own line can hold a comma. */
+export const listValues = (text: string): string[] =>
+  text.trim().split(text.trim().includes('\n') ? /\r?\n/ : ',').map((v) => v.trim()).filter(Boolean)
 
 // ── Presets ─────────────────────────────────────────────────────────────────
 
@@ -212,7 +217,7 @@ export const PRESETS: readonly { id: string; label: string; table: string; field
   {
     id: 'payment', label: 'Giao dịch thanh toán', table: 'transactions',
     fields: [
-      ['orderCode', 'transaction_id', { prefix: 'GD' }], ['uuid', 'request_id'], ['timestamp'], ['fullName', 'payer_name', { noAccent: true }],
+      ['orderCode', 'transaction_id', { prefix: 'GD' }], ['uuid', 'request_id'], ['timestamp', '', { sorted: true }], ['fullName', 'payer_name', { noAccent: true }],
       ['bankName'], ['bankAccount'], ['amount', '', { min: 10_000, max: 20_000_000 }], ['status', '', { list: 'SUCCESS\nSUCCESS\nSUCCESS\nPENDING\nFAILED\nREFUNDED' }],
     ],
   },
@@ -226,7 +231,7 @@ export const PRESETS: readonly { id: string; label: string; table: string; field
   {
     id: 'order', label: 'Đơn hàng', table: 'orders',
     fields: [
-      ['orderCode'], ['timestamp'], ['fullName', 'customer_name'], ['phone'], ['address', 'shipping_address'], ['integer', '', { min: 1, max: 10 }],
+      ['orderCode'], ['timestamp', '', { sorted: true }], ['fullName', 'customer_name'], ['phone'], ['address', 'shipping_address'], ['integer', '', { min: 1, max: 10 }],
       ['amount', 'total', { min: 50_000, max: 5_000_000 }], ['status', '', { list: 'Chờ xác nhận\nĐang giao\nĐã giao\nĐã hủy' }], ['lorem'],
     ],
   },
@@ -280,6 +285,7 @@ function readOptions(type: FieldType, raw: unknown, today: string): FieldOptions
     to: typeof raw.to === 'string' && parseDay(raw.to) !== null ? raw.to : base.to,
     list: str(raw.list, base.list, 4000),
     truePercent: num(raw.truePercent, base.truePercent, 0, 100),
+    sorted: raw.sorted === true,
   }
 }
 
@@ -486,9 +492,16 @@ export function generateRows({ fields, rows, seed, ageMin, ageMax }: GenerateInp
   const slots = fields.map((f) => { const n = seenOfType[f.type] ?? 0; seenOfType[f.type] = n + 1; return `${f.type}#${n}` })
   const clockAt = fields.findIndex((f) => f.type === 'timestamp')
   const emails = fields.map(() => new Set<string>())
+  // Rows can be put in time order (a transaction log reads oldest first); numbering then follows the new order.
+  const sortAt = fields.findIndex((f) => f.type === 'timestamp' && f.opts.sorted)
+  const order = Array.from({ length: count }, (_, i) => i)
+  if (sortAt >= 0) {
+    const times = order.map((i) => makeTime(makeRng(`${seed}\u0001${i}\u0001${slots[sortAt]}`), fields[sortAt].opts, day))
+    order.sort((a, b) => times[a] - times[b] || a - b)
+  }
   const out: Cell[][] = []
   for (let row = 0; row < count; row++) {
-    const base = `${seed}\u0001${row}\u0001`
+    const base = `${seed}\u0001${order[row]}\u0001`
     const person = makePerson(makeRng(`${base}person`), ageMin, ageMax, day)
     // A code such as DH-20261231-0007 carries the day of the row's first "Thời điểm" column when there is one.
     const time = clockAt < 0 ? null : makeTime(makeRng(base + slots[clockAt]), fields[clockAt].opts, day)
