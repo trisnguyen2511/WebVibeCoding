@@ -236,7 +236,7 @@ html:where([data-theme='light']) .bg-accent\/20:where(.text-accent-soft) {
 .md-preview blockquote { padding-left: 1em; color: rgb(var(--color-fg) / 0.7); border-left: 2px solid rgb(var(--color-fg) / 0.25); }
 .md-preview hr { border-top: 1px solid rgb(var(--color-border)); margin: 1.75em 0; }
 .md-preview table { display: block; overflow-x: auto; border-collapse: collapse; }
-.md-preview :is(th, td) { border: 1px solid rgb(var(--color-border)); padding: 0.4em 0.75em; text-align: left; }
+.md-preview :is(th, td) { border: 1px solid rgb(var(--color-border)); padding: 0.4em 0.75em; text-align: left; overflow-wrap: break-word; }
 .md-preview img { max-width: 100%; border-radius: 8px; }
 
 /* Markdown Editor — on paper there is the rendered note and nothing else. The page

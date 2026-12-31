@@ -156,7 +156,7 @@ pre code{background:none;padding:0;overflow-wrap:normal}
 blockquote{margin-left:0;padding-left:1em;color:var(--soft);border-left:3px solid var(--line)}
 hr{border:0;border-top:1px solid var(--line);margin:2em 0}
 table{border-collapse:collapse;display:block;overflow-x:auto}
-th,td{border:1px solid var(--line);padding:.4em .75em;text-align:left}
+th,td{border:1px solid var(--line);padding:.4em .75em;text-align:left;overflow-wrap:break-word}
 img{max-width:100%;border-radius:8px}
 @media print{:root{--bg:#fff;--fg:#000;--soft:#444;--line:#ccc;--code:#f4f4f6;--link:#7C3AED}main{max-width:none;padding:0}pre{white-space:pre-wrap}pre,blockquote,img,tr{break-inside:avoid}h1,h2,h3,h4{break-after:avoid}table{display:table;width:100%}}
 `.trim()

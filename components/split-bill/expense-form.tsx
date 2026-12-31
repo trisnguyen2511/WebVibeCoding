@@ -214,7 +214,7 @@ export function ExpenseForm({ members, expense, lastPayer, onSave, onDelete }: {
                       className={`!min-h-[40px] !w-28 shrink-0 !px-2.5 font-mono ${FIELD}`}
                     />
                   )}
-                  <span className="w-20 shrink-0 whitespace-nowrap text-right font-mono text-xs tabular-nums text-fg">{parts ? formatMoney(parts[m.id]) : '—'}</span>
+                  <span className="min-w-[5rem] shrink-0 whitespace-nowrap text-right font-mono text-xs tabular-nums text-fg">{parts ? formatMoney(parts[m.id]) : '—'}</span>
                 </li>
               ))}
             </ul>
