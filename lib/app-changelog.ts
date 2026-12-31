@@ -30,6 +30,21 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.88.0',
+    date: '2026-12-31',
+    title: 'Chúc mừng năm mới, Tính Lương so sánh hai mức lương',
+    changes: [
+      n('Trang chủ chúc mừng năm mới vào 1/1 và mùng 1–3 Tết, kèm một màn pháo hoa ngắn'),
+      n('Đêm 31/12 và đêm giao thừa: đếm ngược từng giây từ 18:00, đúng 0 giờ tự bắn pháo hoa'),
+      n('Chạm vào lời chúc để bắn pháo hoa lần nữa; Cài đặt có công tắc Hiệu ứng ngày lễ'),
+      n('Tính Lương: so sánh hai mức lương cạnh nhau, chênh bao nhiêu mỗi tháng và cả năm'),
+      n('Tính Lương: bấm +5%, +10%, +15%, +20% hoặc tự nhập để xem tăng lương về túi được bao nhiêu'),
+      n('Tính Lương: xem cả năm có tháng 13, thưởng Tết: tổng thực nhận, thuế, bảo hiểm, công ty chi'),
+      n('Tính Lương: lương theo ngày và theo giờ, 22 hoặc 26 ngày công, để báo giá khi làm tự do'),
+      n('Tính Lương: Copy tóm tắt để gửi qua chat, Copy link mở lại đúng mọi con số đã nhập'),
+    ],
+  },
+  {
     version: '1.87.0',
     date: '2026-12-31',
     title: 'Ẩn thông tin phiên bản theo mặc định',
