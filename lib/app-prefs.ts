@@ -41,3 +41,18 @@ export function readSeasonSeen(): string {
 export function writeSeasonSeen(id: string): void {
   try { localStorage.setItem(SEASON_SEEN_KEY, id) } catch { /* storage blocked: it plays again next visit */ }
 }
+
+/** "Góc Tết" on the home page was closed for this Tết — holds the lunar year, so it comes back next season. */
+export const TET_CORNER_HIDDEN_KEY = 'wv-tet-corner-hidden'
+
+export function readTetCornerHidden(): number | null {
+  try {
+    const raw = localStorage.getItem(TET_CORNER_HIDDEN_KEY)
+    const year = Number(raw)
+    return raw !== null && /^\d{4}$/.test(raw) && Number.isInteger(year) ? year : null
+  } catch { return null }
+}
+
+export function writeTetCornerHidden(year: number): void {
+  try { localStorage.setItem(TET_CORNER_HIDDEN_KEY, String(year)) } catch { /* storage blocked: it is back on the next visit */ }
+}

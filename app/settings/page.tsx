@@ -130,7 +130,7 @@ export default function SettingsPage() {
             <div className="min-w-0">
               <h2 id="season-fx-title" className="font-display text-sm font-semibold text-fg">Hiệu ứng ngày lễ</h2>
               <p id="season-fx-help" className="mt-0.5 text-xs text-fg/70">
-                Lời chúc, đếm ngược và pháo hoa ở trang chủ vào dịp Tết Dương lịch và Tết Nguyên đán.
+                Lời chúc, đếm ngược, pháo hoa và Góc Tết ở trang chủ vào dịp Tết Dương lịch và Tết Nguyên đán.
               </p>
             </div>
             <button
