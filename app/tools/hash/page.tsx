@@ -16,7 +16,7 @@ const ERROR = 'text-red-400 [[data-theme=light]_&]:text-red-700'
 const OK = 'text-emerald-400 [[data-theme=light]_&]:text-emerald-700'
 const NAME: Record<string, string> = { md5: 'MD5', sha1: 'SHA-1', sha256: 'SHA-256', sha384: 'SHA-384', sha512: 'SHA-512', crc32: 'CRC-32' }
 const FORMAT_NAME: Record<DigestFormat, string> = { hex: 'hex', HEX: 'HEX (chữ hoa)', base64: 'Base64' }
-const MODES = [['hash', 'Hash'], ['hmac', 'HMAC (có khoá)'], ['sign', 'Ký tham số']] as const
+const MODES = [['hash', 'Hash'], ['hmac', 'HMAC'], ['sign', 'Ký tham số']] as const
 type Mode = (typeof MODES)[number][0]
 
 export default function HashPage() {
