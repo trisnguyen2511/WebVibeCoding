@@ -28,6 +28,7 @@ export const BACKUP_GROUPS: BackupGroup[] = [
   { label: 'Múi giờ', keys: { 'wv-date-time-zones': 'list' } },
   { label: 'Markdown', keys: { 'wv-markdown-notes': 'list', 'wv-markdown-content': 'text' } },
   { label: 'JSON Tools', keys: { 'wv-json-options': 'object' } },
+  { label: 'Dữ Liệu Mẫu', keys: { 'wv-fake-data': 'object' } },
 ]
 
 const APP = 'webvibecoding'

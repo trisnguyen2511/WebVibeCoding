@@ -26,6 +26,7 @@ export const CLEARABLE_CACHES: CacheEntry[] = [
   { slug: 'split-bill', label: 'Chia Tiền — các buổi đã lưu', keys: ['wv-split-bill'] },
   { slug: 'qr-code', label: 'Mã QR — tài khoản nhận tiền, kiểu mã & các mã đã quét', keys: ['wv-qr-account', 'wv-qr-style', 'wv-qr-history'] },
   { slug: 'lunar-calendar', label: 'Lịch Âm — các ngày cần nhớ, số ngày phép và ngày phép đã đánh dấu', keys: ['wv-lunar-reminders', 'wv-lunar-leave'] },
+  { slug: 'fake-data', label: 'Dữ Liệu Mẫu — các trường đã chọn & tuỳ chọn xuất', keys: ['wv-fake-data'] },
   { slug: 'lucky-wheel', label: 'Lucky Wheel — danh sách & lịch sử quay', keys: ['wv-lucky-wheel'] },
   { slug: 'pomodoro', label: 'Pomodoro — việc cần làm, đồng hồ, thống kê & cài đặt', keys: ['wv-pomodoro-tasks', 'wv-pomodoro-state', 'wv-pomodoro-history', 'wv-pomodoro-sound'] },
   {

@@ -259,4 +259,13 @@ export const tools: Tool[] = [
     keywords: 'password generator passphrase pin uuid guid random ngẫu nhiên bảo mật kiểm tra độ mạnh strength checker',
     updated: '2026-12-30',
   },
+  {
+    name: 'Dữ Liệu Mẫu',
+    slug: 'fake-data',
+    icon: '🧪',
+    description: 'Dữ liệu test kiểu Việt Nam: họ tên, SĐT, địa chỉ, giao dịch… xuất JSON, CSV, SQL',
+    category: 'dev',
+    keywords: 'fake data mock seed test data faker dummy dữ liệu giả dữ liệu mẫu du lieu gia họ tên số điện thoại email địa chỉ số tài khoản khách hàng đơn hàng giao dịch insert sql csv json',
+    added: '2026-12-31',
+  },
 ]
