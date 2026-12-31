@@ -83,6 +83,9 @@ export default function HashPage() {
   const wanted = carried ? carried.value : expected
   const match = shown && wanted.trim() ? matchHash(shown, wanted) : null
   const found = mode === 'sign' && shown && wanted.trim() ? matchSignature(shown, wanted) : null
+  const signVerdict = mode === 'sign' && shown && wanted.trim()
+    ? { ok: !!found, text: found ? `✓ Khớp HMAC-${NAME[found.algorithm].replace('-', '')}, dạng ${FORMAT_NAME[found.format]}` : '✕ Chưa khớp chữ ký. Thử đổi thứ tự, cách viết giá trị hoặc kiểm tra lại khoá.' }
+    : null
   const bytes = file ? file.size : new TextEncoder().encode(text).length
   // The classic reason two sides disagree on a signature.
   const trailing = !file && /\s$/.test(text)
@@ -136,7 +139,7 @@ export default function HashPage() {
 
         {/* Kept mounted so the pasted data survives a look at the other modes. */}
         <div className={mode === 'sign' ? '' : 'hidden'}>
-          <SignParamsPanel onChange={onSigned} onSample={useSampleKey} />
+          <SignParamsPanel onChange={onSigned} onSample={useSampleKey} verdict={signVerdict} />
         </div>
 
         {keyed && (
@@ -194,8 +197,8 @@ export default function HashPage() {
             />
             {wanted.trim() && mode === 'sign' && (
               <p role="status" data-testid="sign-verdict" className={`mt-2 text-sm leading-relaxed ${found ? OK : ERROR}`}>
-                {found
-                  ? `✓ Khớp HMAC-${NAME[found.algorithm].replace('-', '')}, dạng ${FORMAT_NAME[found.format]}`
+                {found && signVerdict
+                  ? signVerdict.text
                   : '✕ Không khớp thuật toán nào. Ba chỗ hay sai nhất: thứ tự tham số, cách mã hoá giá trị, khoá bí mật.'}
               </p>
             )}

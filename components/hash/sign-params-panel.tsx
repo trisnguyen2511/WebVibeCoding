@@ -11,6 +11,7 @@ const AREA = 'block w-full resize-y rounded-xl border border-border bg-backgroun
 const CELL = `min-h-[40px] w-full min-w-0 rounded-lg border border-border bg-background px-2.5 font-mono text-[13px] text-fg outline-none transition-colors placeholder:text-fg/40 focus:border-accent`
 const WARN = 'text-amber-400 [[data-theme=light]_&]:text-amber-700'
 const ERROR = 'text-red-400 [[data-theme=light]_&]:text-red-700'
+const OK = 'text-emerald-400 [[data-theme=light]_&]:text-emerald-700'
 
 /** A request made up for the example, signed with SAMPLE_KEY: sorted A→Z, key=value joined with &, HMAC-SHA256. */
 export const SAMPLE_KEY = 'test-secret'
@@ -53,7 +54,12 @@ export interface SignOutput {
 }
 
 /** Paste a request, see its parameters, and build the exact string that gets signed. Nothing here is saved or sent. */
-export function SignParamsPanel({ onChange, onSample }: { onChange: (out: SignOutput) => void; onSample: () => void }) {
+export function SignParamsPanel({ onChange, onSample, verdict }: {
+  onChange: (out: SignOutput) => void
+  onSample: () => void
+  /** The result of comparing, repeated next to the string so it is in view while the choices are being changed. */
+  verdict: { ok: boolean; text: string } | null
+}) {
   const [input, setInput] = useState('')
   const [kind, setKind] = useState<InputKind>('empty')
   const [parseError, setParseError] = useState('')
@@ -213,6 +219,7 @@ export function SignParamsPanel({ onChange, onSample }: { onChange: (out: SignOu
         <p className="mt-2 text-xs leading-relaxed text-fg/60">
           <span className="font-mono" data-testid="sign-bytes">{utf8Length(built.raw).toLocaleString('vi-VN')} byte UTF-8</span>. Đây đúng là chuỗi được đem đi ký: so nó với chuỗi bên kia log ra, khác một ký tự là chữ ký khác hẳn.
         </p>
+        {verdict && <p role="status" data-testid="sign-verdict-top" className={`mt-2 text-sm font-medium ${verdict.ok ? OK : ERROR}`}>{verdict.text}</p>}
       </Panel>
     </div>
   )
