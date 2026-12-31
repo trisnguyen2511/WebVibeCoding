@@ -107,10 +107,10 @@ export const tools: Tool[] = [
     name: 'Image Tools',
     slug: 'image-tools',
     icon: '🖼️',
-    description: 'Nén ảnh xuống dưới mức dung lượng cần, đổi cỡ, cắt, xoay, đổi định dạng, xoá EXIF',
+    description: 'Nén, đổi cỡ, cắt, xoay, đổi định dạng ảnh, xoá EXIF, ghép nhiều ảnh thành một file PDF',
     category: 'media',
-    keywords: 'ảnh nén đổi kích thước compress resize convert crop rotate cắt xoay jpg png webp dung lượng kb exif vị trí',
-    updated: '2026-12-30',
+    keywords: 'ảnh nén đổi kích thước compress resize convert crop rotate cắt xoay jpg png webp dung lượng kb exif vị trí pdf ghép ảnh thành pdf ảnh sang pdf image to pdf scan hồ sơ cccd căn cước giấy tờ a4',
+    updated: '2026-12-31',
   },
   {
     name: 'Lucky Wheel',
