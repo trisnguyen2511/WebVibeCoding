@@ -89,10 +89,10 @@ export const tools: Tool[] = [
     name: 'Encode / Decode',
     slug: 'encode-decode',
     icon: '⇄',
-    description: 'Base64, URL, Hex, HTML, Unicode, đọc JWT, tách tham số link, mã hoá AES bằng mật khẩu',
+    description: 'Base64, URL, Hex, HTML, Unicode, đọc và kiểm tra chữ ký JWT, tách tham số link, AES',
     category: 'dev',
-    keywords: 'mã hoá giải mã token jwt base64url hex html entity unicode escape url query tham số aes decrypt',
-    updated: '2026-12-30',
+    keywords: 'mã hoá giải mã token jwt jwt verify kiểm tra chữ ký signature hs256 hs384 hs512 tạo jwt test secret base64url hex html entity unicode escape url query tham số aes decrypt',
+    updated: '2026-12-31',
   },
   {
     name: 'Pomodoro',

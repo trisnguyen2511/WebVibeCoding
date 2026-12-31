@@ -115,6 +115,7 @@ export function SignParamsPanel({ onChange, onSample }: { onChange: (out: SignOu
           autoCorrect="off"
           className={AREA}
         />
+        {input === SAMPLE && <p className="mt-2 text-xs leading-relaxed text-fg/70" data-testid="sign-sample-note">Ví dụ này được ký bằng khoá <span className="font-mono">{SAMPLE_KEY}</span>, đã điền sẵn vào ô khoá bên dưới.</p>}
         {parseError ? (
           <p role="alert" className={`mt-2 text-xs ${ERROR}`}>{parseError}</p>
         ) : (
