@@ -30,6 +30,22 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.91.0',
+    date: '2026-12-31',
+    title: 'Ba công cụ mới cho dev: Dữ Liệu Mẫu, Cron, cURL',
+    changes: [
+      n('Dữ Liệu Mẫu: tạo dữ liệu test kiểu Việt Nam gồm họ tên, SĐT, email, địa chỉ, công ty, số tiền'),
+      n('Dữ Liệu Mẫu: 4 mẫu một chạm là Khách hàng, Giao dịch thanh toán, Nhân viên, Đơn hàng'),
+      n('Dữ Liệu Mẫu: xuất JSON, CSV, SQL INSERT, TSV; cùng seed ra cùng dữ liệu, có link gửi đồng nghiệp'),
+      n('Cron: dán biểu thức, đọc ra một câu tiếng Việt và giải thích từng ô phút, giờ, ngày, tháng, thứ'),
+      n('Cron: xem 10 lần chạy kế tiếp theo giờ máy bạn và một múi giờ khác, kèm còn bao lâu'),
+      n('Cron: dựng nhanh bằng lịch mẫu hoặc chọn giờ và các thứ trong tuần; báo rõ ô nào sai'),
+      n('cURL: dán lệnh curl, kể cả Copy as cURL từ Chrome, Firefox, để xem URL, header, cookie, body'),
+      n('cURL: đổi sang fetch, axios, Python, Go, PHP, Java, hoặc viết lại lệnh curl cho gọn'),
+      n('cURL: tự che token, cookie, API key, mật khẩu để dán vào ticket; lệnh không được gửi đi hay lưu lại'),
+    ],
+  },
+  {
     version: '1.90.0',
     date: '2026-12-31',
     title: 'Bốc Lì Xì, chọn ngày tốt trong Lịch Âm',
