@@ -3,11 +3,12 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 /**
  * 'ok'      a Vietnamese voice is installed
- * 'no-vi'   the device speaks, but not Vietnamese (or lists no voice at all)
+ * 'no-vi'   the device speaks, but not Vietnamese
+ * 'unsure'  the device lists no voice at all: it may still speak (some phones), or stay silent
  * 'none'    this browser cannot speak
  * 'unknown' still finding out
  */
-export type VoiceState = 'unknown' | 'ok' | 'no-vi' | 'none'
+export type VoiceState = 'unknown' | 'ok' | 'no-vi' | 'unsure' | 'none'
 
 function synthesis(): SpeechSynthesis | null {
   try {
@@ -38,7 +39,7 @@ export function useVoice() {
     }
     load()
     // Some phones fill the list a moment later; some never list anything.
-    const late = setTimeout(() => { load(); setState((s) => (s === 'unknown' ? 'no-vi' : s)) }, 2000)
+    const late = setTimeout(() => { load(); setState((s) => (s === 'unknown' ? 'unsure' : s)) }, 2000)
     try { synth.addEventListener('voiceschanged', load) } catch { /* old Safari */ }
     return () => {
       clearTimeout(late)

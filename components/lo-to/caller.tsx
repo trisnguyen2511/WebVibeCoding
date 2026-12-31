@@ -209,9 +209,11 @@ export function Caller({ game, room, update, onSwitchRole, onRules }: {
                 {plain ? 'Chỉ đọc số' : '🎶 Có lời rao'}
               </button>
             </div>
-            {(voice.state === 'none' || voice.state === 'no-vi') && (
+            {(voice.state === 'none' || voice.state === 'no-vi' || voice.state === 'unsure') && (
               <p data-voice-note className="text-xs text-fg/60">
-                {voice.state === 'none' ? 'Trình duyệt này không đọc được thành tiếng' : 'Máy này chưa có giọng đọc tiếng Việt'} — số vẫn hiện trên màn hình, bạn kêu giúp nhé.
+                {voice.state === 'none' ? 'Trình duyệt này không đọc được thành tiếng'
+                  : voice.state === 'no-vi' ? 'Máy này chưa có giọng đọc tiếng Việt'
+                  : 'Nếu không nghe thấy tiếng thì máy này chưa cài giọng đọc tiếng Việt'} — số vẫn hiện trên màn hình, bạn kêu giúp nhé.
               </p>
             )}
             <button type="button" data-undo onClick={undo} disabled={called.length === 0} className={`${QUIET} w-full`}>
