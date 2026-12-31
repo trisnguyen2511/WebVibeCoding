@@ -30,6 +30,20 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.94.0',
+    date: '2026-12-31',
+    title: 'Ghép ảnh thành PDF, mã 2FA cho khoá test',
+    changes: [
+      n('Image Tools: ghép nhiều ảnh thành một file PDF ngay trên máy: hai mặt CCCD, đơn đã ký, hoá đơn'),
+      n('Sắp lại thứ tự trang, xoay từng ảnh 90°, xem trước từng trang trên khổ giấy đã chọn'),
+      n('Chọn khổ A4 dọc, A4 ngang, theo từng ảnh hoặc vừa khít ảnh; lề không, hẹp, vừa'),
+      n('Giới hạn dung lượng file PDF 1, 2, 5 MB hoặc tự nhập: ảnh nặng được nén cho vừa'),
+      n('Mật Khẩu: xem mã 2FA (TOTP) của khoá test ngay trên trang, khỏi mở ứng dụng xác thực'),
+      n('Dán link otpauth:// là tự điền thuật toán, số chữ số và chu kỳ; có mã trước và mã kế tiếp'),
+      n('Tạo khoá test sinh khoá ngẫu nhiên kèm mã QR; khoá 2FA không lưu vào máy và không gửi đi'),
+    ],
+  },
+  {
     version: '1.93.0',
     date: '2026-12-31',
     title: 'Ký tham số như cổng thanh toán, kiểm tra chữ ký JWT',
