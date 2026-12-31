@@ -1,3 +1,4 @@
+import { TRUC, readDay } from '@/lib/good-days'
 import { dayName, fromJd, goodHours, lunarMonthLabel, monthName, solarTerm, toLunar, weekday, yearName, yearZodiac } from '@/lib/lunar'
 import { WEEKDAYS, countdown, holidaysOn } from '@/lib/lunar-events'
 
@@ -7,6 +8,8 @@ export function DayDetail({ jd, today, own, tag }: { jd: number; today: number; 
   const s = fromJd(jd)
   const l = toLunar(s)
   const term = solarTerm(jd)
+  const reading = readDay(jd, l)
+  const avoided = [reading.tamNuong ? 'Tam nương' : '', reading.nguyetKy ? 'Nguyệt kỵ' : ''].filter(Boolean).join(', ')
   const events = [...holidaysOn(s, l).map((h) => h.name), ...own]
   const rows: [string, string][] = [
     ['Ngày', dayName(jd)],
@@ -40,6 +43,14 @@ export function DayDetail({ jd, today, own, tag }: { jd: number; today: number; 
           </div>
         ))}
       </dl>
+      <div className="mt-3 border-t border-border pt-3">
+        <h2 className="text-xs text-fg/60">Theo lịch dân gian</h2>
+        <p className="mt-0.5 text-sm text-fg">
+          {reading.spirit.good && <span aria-hidden="true" className="mr-1 text-accent-soft">✦</span>}
+          <strong className="font-medium">{reading.spirit.good ? 'Ngày hoàng đạo' : 'Ngày hắc đạo'}</strong> <span className="text-fg/70">({reading.spirit.name})</span> · Trực {TRUC[reading.truc]}
+        </p>
+        {avoided && <p className="mt-0.5 text-xs text-fg/70">{avoided}: dân gian thường tránh việc lớn.</p>}
+      </div>
       <div className="mt-3 border-t border-border pt-3">
         <h2 className="text-xs text-fg/60">Giờ hoàng đạo</h2>
         <ul className="mt-1.5 grid grid-cols-3 gap-x-3 gap-y-1.5">
