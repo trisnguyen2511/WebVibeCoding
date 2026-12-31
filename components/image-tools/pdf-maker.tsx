@@ -162,6 +162,9 @@ export function PdfMaker({ active }: { active: boolean }) {
     return () => live.forEach((s) => URL.revokeObjectURL(s.url))
   }, [])
 
+  // "Đã tạo …" speaks of the file as it was made: it goes as soon as a setting would make a different one.
+  useEffect(() => { setMade('') }, [paper, marginMm, quality, maxSide, limitMb])
+
   const change = (next: (prev: PageItem[]) => PageItem[]) => { setMade(''); setPages(next) }
   const remove = (id: number) => {
     const old = shown.current.get(id)
