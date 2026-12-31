@@ -168,7 +168,8 @@ export const FORMATS: Partial<Record<FieldType, readonly (readonly [string, stri
   gender: [['vn', 'Nam / Nữ'], ['en', 'male / female'], ['short', 'M / F']],
   birthDate: [['iso', '1992-05-21'], ['vn', '21/05/1992']],
   phone: [['plain', '0912345678'], ['spaced', '0912 345 678'], ['intl', '+84912345678']],
-  email: [['real', 'gmail.com, yahoo.com…'], ['example', 'example.com (an toàn)']],
+  // The safe test domain comes first and is the default: a made-up gmail address may well belong to somebody.
+  email: [['example', 'example.com (an toàn)'], ['real', 'gmail.com, yahoo.com…']],
   timestamp: TIME_FORMATS,
   lorem: [['sentence', 'Một câu'], ['paragraph', 'Một đoạn']],
 }
@@ -491,7 +492,7 @@ function cell(field: Field, rng: Rng, ctx: RowContext): Cell {
     case 'birthDate': return opts.format === 'vn' ? vnDay(p.birth) : dayText(p.birth)
     case 'age': return ageOn(p.birth, ctx.today)
     case 'phone': return makePhone(rng, opts.carrier, opts.format)
-    case 'email': return makeEmail(rng, p, opts.format === 'example')
+    case 'email': return makeEmail(rng, p, opts.format !== 'real')
     case 'address': return text(makeAddress(rng, p.province))
     case 'province': return text(p.province.name)
     case 'company': return text(makeCompany(rng))
