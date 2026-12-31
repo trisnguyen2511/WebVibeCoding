@@ -50,4 +50,11 @@ export const boardGames: BoardGame[] = [
     description: 'Lô tô hội chợ ngày Tết: một máy kêu số và đọc thành tiếng, mỗi người một tờ dò trên điện thoại, dò vé khi có người Kinh',
     href: '/tools/lo-to',
   },
+  {
+    name: 'Bốc Lì Xì',
+    slug: 'li-xi',
+    icon: '🧧',
+    description: 'Khay lì xì Tết trên một máy: tự xếp hoặc chia ngẫu nhiên, mỗi người bốc một bao, có bảng tổng kết',
+    href: '/tools/li-xi',
+  },
 ]
