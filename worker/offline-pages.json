@@ -5,6 +5,8 @@
   "/tools/calculator",
   "/tools/color-palette",
   "/tools/color-picker",
+  "/tools/cron",
+  "/tools/curl-converter",
   "/tools/date-time",
   "/tools/encode-decode",
   "/tools/fake-data",
