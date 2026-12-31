@@ -30,6 +30,15 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.87.0',
+    date: '2026-12-31',
+    title: 'Ẩn thông tin phiên bản theo mặc định',
+    changes: [
+      n('Cài đặt có công tắc Hiện thông tin phiên bản, mặc định tắt'),
+      i('Khi tắt: trang chủ không còn số phiên bản và khối Có gì mới, thông báo có bản mới không kèm số'),
+    ],
+  },
+  {
     version: '1.86.1',
     date: '2026-12-30',
     title: 'Bầu Cua: bàn đông người',

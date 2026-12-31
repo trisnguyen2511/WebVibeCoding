@@ -69,6 +69,12 @@ export function AppChangelog() {
     return () => io.disconnect()
   }, [shown])
 
+  // The block is drawn after the saved choice is read, later than the browser's own jump to "#co-gi-moi":
+  // arriving with that address (from Settings, say) still has to land here.
+  useEffect(() => {
+    if (shown && window.location.hash === `#${CHANGELOG_ID}`) sectionRef.current?.scrollIntoView?.({ block: 'start' })
+  }, [shown])
+
   const go = (next: number) => {
     setPage(next)
     // Pages differ in height — keep the block's top in view so the reader
