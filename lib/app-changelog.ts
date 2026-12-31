@@ -30,6 +30,20 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.95.0',
+    date: '2026-12-31',
+    title: 'Chộp Màu: cả nhóm đặt điện thoại lên bàn',
+    changes: [
+      n('Chộp Màu trong Board Games: 2–8 người, mỗi người một máy, vào phòng bằng mã 4 số hoặc quét QR'),
+      n('Mỗi người một màu và một hình riêng, đổi được sang màu còn trống trước khi chơi'),
+      n('Chủ phòng bấm Bắt đầu, mọi máy cùng đếm ngược 5 giây để cả nhóm đặt điện thoại lên bàn'),
+      n('Màu của bạn hiện trên một máy bất kỳ: chạm trúng được 1 điểm rồi màu nhảy ngay sang máy khác'),
+      n('Thỉnh thoảng có ô ×2 được 2 điểm và ô nhiễu xám gây rối, chủ phòng tắt được cả hai'),
+      n('Chọn ván 30, 45, 60 hoặc 90 giây; hết giờ mọi máy cùng hiện bảng xếp hạng và người thắng'),
+      n('Chơi ván nữa ngay, phòng nhớ số ván mỗi người đã thắng; ai vào trễ thì chơi từ ván sau'),
+    ],
+  },
+  {
     version: '1.94.0',
     date: '2026-12-31',
     title: 'Ghép ảnh thành PDF, mã 2FA cho khoá test',

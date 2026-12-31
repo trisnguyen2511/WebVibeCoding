@@ -173,9 +173,9 @@ export const tools: Tool[] = [
     name: 'Board Games',
     slug: 'board-games',
     icon: '🎲',
-    description: 'Ma Sói, Xì Dách, Bầu Cua, Lô Tô, Bốc Lì Xì, Meme Khó Đỡ và nhiều game khác — chọn game để vào',
+    description: 'Ma Sói, Xì Dách, Bầu Cua, Lô Tô, Bốc Lì Xì, Chộp Màu, Meme Khó Đỡ và nhiều game khác — chọn game để vào',
     category: 'game',
-    keywords: 'trò chơi bài bầu cua tôm cá lô tô loto bingo lì xì tết xúc xắc ma sói xì dách',
+    keywords: 'trò chơi bài bầu cua tôm cá lô tô loto bingo lì xì tết xúc xắc ma sói xì dách chộp màu chop mau chạm màu đặt điện thoại lên bàn phản xạ',
     updated: '2026-12-31',
   },
   {

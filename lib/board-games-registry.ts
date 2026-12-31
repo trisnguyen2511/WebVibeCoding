@@ -57,4 +57,11 @@ export const boardGames: BoardGame[] = [
     description: 'Khay lì xì Tết trên một máy: tự xếp hoặc chia ngẫu nhiên, mỗi người bốc một bao, có bảng tổng kết',
     href: '/tools/li-xi',
   },
+  {
+    name: 'Chộp Màu',
+    slug: 'chop-mau',
+    icon: '🖐️',
+    description: 'Đặt hết điện thoại lên bàn: mỗi người một màu, chạm trúng màu của mình trước khi nó nhảy sang máy khác. 2–8 người, hết giờ thì xếp hạng',
+    href: '/tools/chop-mau',
+  },
 ]
