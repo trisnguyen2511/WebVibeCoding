@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react'
+import ErrorPage from '@/app/error'
 import { AppChangelog, FooterVersion, VersionBadge } from '@/components/app-changelog'
 import { APP_VERSION } from '@/lib/app-changelog'
 import { PREFS_EVENT, SHOW_VERSION_KEY, readShowVersion, writeShowVersion } from '@/lib/app-prefs'
@@ -68,5 +69,47 @@ describe('version details on the home page', () => {
     localStorage.setItem(SHOW_VERSION_KEY, 'on')
     act(() => { window.dispatchEvent(new StorageEvent('storage', { key: SHOW_VERSION_KEY })) })
     expect(screen.getByRole('heading', { name: 'Có gì mới' })).toBeTruthy()
+  })
+})
+
+describe('the error page', () => {
+  const boom = Object.assign(new Error('Không đọc được dữ liệu'), { digest: undefined })
+  let quiet: jest.SpyInstance
+  beforeEach(() => { quiet = jest.spyOn(console, 'error').mockImplementation(() => undefined) })
+  afterEach(() => quiet.mockRestore())
+
+  it('says what went wrong without a version number by default', () => {
+    render(<ErrorPage error={boom} reset={() => undefined} />)
+    expect(screen.getByText('Không đọc được dữ liệu')).toBeTruthy()
+    expect(document.body.textContent).not.toContain(`v${APP_VERSION}`)
+  })
+
+  it('adds the version when the preference is on', () => {
+    writeShowVersion(true)
+    render(<ErrorPage error={boom} reset={() => undefined} />)
+    expect(document.body.textContent).toContain(`Không đọc được dữ liệu · v${APP_VERSION}`)
+  })
+})
+
+describe('a link to "Có gì mới"', () => {
+  const scrolled = jest.fn()
+  beforeEach(() => { scrolled.mockClear(); Element.prototype.scrollIntoView = scrolled })
+  afterEach(() => { window.location.hash = '' })
+
+  it('scrolls to the block once it exists, because it is not there on first paint', () => {
+    window.location.hash = '#co-gi-moi'
+    writeShowVersion(true)
+    render(<AppChangelog />)
+    expect(scrolled).toHaveBeenCalledTimes(1)
+  })
+
+  it('does nothing when versions are hidden, or when the address points elsewhere', () => {
+    window.location.hash = '#co-gi-moi'
+    render(<AppChangelog />).unmount()
+    expect(scrolled).not.toHaveBeenCalled()
+    window.location.hash = ''
+    writeShowVersion(true)
+    render(<AppChangelog />)
+    expect(scrolled).not.toHaveBeenCalled()
   })
 })
