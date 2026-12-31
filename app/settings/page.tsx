@@ -8,6 +8,7 @@ import { APP_VERSION, RELEASES, formatReleaseDate } from '@/lib/app-changelog'
 import { BackupSection } from '@/components/backup-section'
 import { useBackNavigation } from '@/hooks/use-back-navigation'
 import { useShowVersion } from '@/hooks/use-show-version'
+import { useSeasonFx } from '@/hooks/use-season-fx'
 
 // App-wide settings — deliberately its own page (not a tool, doesn't use
 // ToolShell) so it isn't tracked as "last tool visited" and so more setting
@@ -18,6 +19,7 @@ export default function SettingsPage() {
   const [mounted, setMounted] = useState(false)
   const [clearedSlug, setClearedSlug] = useState<string | null>(null)
   const [showVersion, setShowVersion] = useShowVersion()
+  const [seasonFx, setSeasonFx] = useSeasonFx()
   useEffect(() => setMounted(true), [])
 
   function handleClearCache(slug: string, label: string) {
@@ -121,6 +123,30 @@ export default function SettingsPage() {
               </li>
             ))}
           </ul>
+        </section>
+
+        <section className="rounded-2xl border border-border bg-surface p-5">
+          <div className="flex items-start justify-between gap-4">
+            <div className="min-w-0">
+              <h2 id="season-fx-title" className="font-display text-sm font-semibold text-fg">Hiệu ứng ngày lễ</h2>
+              <p id="season-fx-help" className="mt-0.5 text-xs text-fg/70">
+                Lời chúc, đếm ngược và pháo hoa ở trang chủ vào dịp Tết Dương lịch và Tết Nguyên đán.
+              </p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={seasonFx}
+              aria-labelledby="season-fx-title"
+              aria-describedby="season-fx-help"
+              onClick={() => setSeasonFx(!seasonFx)}
+              className={`relative mt-0.5 flex h-10 w-[3.75rem] shrink-0 items-center rounded-full border transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/70 ${
+                seasonFx ? 'border-accent bg-accent' : 'border-border bg-background'
+              }`}
+            >
+              <span aria-hidden className={`absolute left-1 h-7 w-7 rounded-full transition-transform motion-reduce:transition-none ${seasonFx ? 'translate-x-[1.375rem] bg-white' : 'bg-fg/45'}`} />
+            </button>
+          </div>
         </section>
 
         <section className="rounded-2xl border border-border bg-surface p-5">

@@ -11,7 +11,7 @@ export interface CacheEntry {
 }
 
 export const CLEARABLE_CACHES: CacheEntry[] = [
-  { slug: 'home', label: 'Trang chủ — tool đã ghim & thứ tự dùng gần đây', keys: ['wv-pinned-tools', 'wv-tool-history'] },
+  { slug: 'home', label: 'Trang chủ — tool đã ghim & thứ tự dùng gần đây', keys: ['wv-pinned-tools', 'wv-tool-history', 'wv-season-seen'] },
   { slug: 'werewolf-gm', label: 'Werewolf GM — ván đang chơi', keys: ['wv-werewolf-gm-state'] },
   { slug: 'calculator', label: 'Calculator — lịch sử', keys: ['wv-calc-history'] },
   { slug: 'color-picker', label: 'Color Picker — màu gần đây', keys: ['wv-recent-colors'] },
