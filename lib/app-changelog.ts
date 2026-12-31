@@ -30,6 +30,21 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.90.0',
+    date: '2026-12-31',
+    title: 'Bốc Lì Xì, chọn ngày tốt trong Lịch Âm',
+    changes: [
+      n('Bốc Lì Xì trong Board Games: khay lì xì Tết trên một máy, chuyền tay nhau, mỗi người bốc một bao'),
+      n('Tự xếp khay theo số bao và mệnh giá, hoặc chia ngẫu nhiên một tổng tiền, tổng luôn khớp'),
+      n('Mở bao là thấy số tiền, lời chúc Tết và tiếng chuông nhẹ; bấm nhầm thì chủ nhà hoàn tác'),
+      n('Bảng tổng kết ai được bao nhiêu, 👑 cho người hên nhất, copy kết quả gửi nhóm chat'),
+      n('Lịch Âm: tab Chọn ngày tìm ngày hoàng đạo cho khai trương, cưới hỏi, động thổ, chuyển nhà, xuất hành'),
+      n('Lọc bỏ ngày Tam nương, Nguyệt kỵ, chỉ cuối tuần, hoặc chỉ ngày có trực hợp việc định làm'),
+      n('Mỗi ngày đẹp có giờ hoàng đạo, đếm ngược, Copy gửi cả nhà và Lưu nhắc'),
+      i('Lịch tháng đánh dấu ✦ ngày hoàng đạo; ngày đang chọn ghi rõ tên thần, trực, Tam nương, Nguyệt kỵ'),
+    ],
+  },
+  {
     version: '1.89.0',
     date: '2026-12-31',
     title: 'Lô Tô ngày Tết',
