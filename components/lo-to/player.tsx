@@ -75,7 +75,7 @@ export function Player({ game, room, update, onSwitchRole, onRules }: {
           {wins.map((w) => (
             <p key={`${w.no}-${w.row}`} className="mt-2 text-sm text-fg">
               Vé <span className="font-mono font-bold">{w.no}</span> · hàng {w.row + 1}:{' '}
-              <span data-kinh-row className="font-mono text-base font-bold">{w.numbers.join(' · ')}</span>
+              <span data-kinh-row className="inline-block whitespace-nowrap font-mono text-base font-bold">{w.numbers.join(' · ')}</span>
             </p>
           ))}
         </section>
