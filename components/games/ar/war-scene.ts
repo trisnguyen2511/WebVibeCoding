@@ -383,7 +383,7 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
   const draw = (dt: number, now: number) => {
     if (!snap) return
     const running = snap.stage === 'play' && !snap.held
-    const clock = snap.time + (running ? Math.min(0.25, (now - snapAt) / 1000) : 0)
+    const clock = snap.time + (running ? Math.min(0.25, (now - snapAt) / 1000) * (snap.rate ?? 1) : 0)
     for (const mesh of everyTroop) mesh.count = 0
     shadows.count = bars.count = fills.count = arrows.count = bolts.count = rocks.count = shells.count = warnings.count = planes[0].count = planes[1].count = 0
     const facingMe = camera.quaternion.setFromRotationMatrix(camera.matrix)

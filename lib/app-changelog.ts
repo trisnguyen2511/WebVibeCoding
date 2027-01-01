@@ -37,6 +37,7 @@ export const RELEASES: Release[] = [
       n('Nút Thu nhỏ: cả căn nhà thành mô hình trên bàn, ngồi một chỗ mà xây'),
       n('Nút Gửi trong kho nhà: bạn bè mở link là dựng được đúng căn nhà đó ở phòng mình'),
       i('Kho nhà có hình từng căn'),
+      n('Xếp quân: nút tua nhanh ×2 khi ngồi xem hai đội đánh nhau'),
       n('Bấm Vào trong nhà: mô hình lớn dần lên quanh bạn, đúng kích thước thật'),
     ],
   },

@@ -32,6 +32,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
   /** Upgrades instead of soldiers on the buttons. */
   const [shop, setShop] = useState(false)
   /** What the finger has hold of. */
+  const [fast, setFast] = useState(war.fast)
   const [holding, setHolding] = useState<string | null>(null)
   /** Lessons for the first battles, against the machine only. */
   const [learned, setLearned] = useState(loadLearned)
@@ -206,6 +207,11 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
         </div>
       )}
       {playing && !fixing && <Crosshair on />}
+      {array && stage === 'play' && !war.code && !fixing && !menu && !covered && (
+        <div className="absolute inset-x-0 bottom-0 flex justify-center" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}>
+          <button type="button" aria-pressed={fast} onClick={() => { war.fast = !fast; setFast(!fast) }} className={cx('min-h-[48px] rounded-full border border-white/25 px-5 text-sm font-semibold', FOCUS, fast ? 'bg-accent' : 'bg-black/60')}>{fast ? '⏩ Đang tua ×2' : '⏩ Tua nhanh ×2'}</button>
+        </div>
+      )}
       {ready && fixing && <Fixing adjust={adjust} onChange={setAdjust} onDone={() => setFixing(false)} />}
 
       {ready && !fixing && !array && (stage === 'play' || stage === 'count') && (

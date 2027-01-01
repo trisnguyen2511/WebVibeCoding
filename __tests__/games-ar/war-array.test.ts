@@ -127,6 +127,30 @@ describe('puzzles', () => {
     expect(two).toBeLessThan(m.setup.gold![0])
   })
 
+  test('watching can go twice as fast, and only watching', () => {
+    const w = new War(TASTE)
+    open.push(w)
+    w.choose(PUZZLES[0])
+    w.fast = true
+    w.see('build')
+    wait(300)
+    w.do({ c: 'put', what: 'cung', age: 0, x: -5, z: 0 })
+    w.do({ c: 'ready' })
+    wait(200)
+    while (w.snap.stage === 'count') wait(100)
+    const from = w.snap.time
+    wait(1000)
+    expect(w.snap.rate).toBe(2)
+    expect(w.snap.time - from).toBeCloseTo(2, 0)
+    const free = new War({ ...TASTE, mode: 'thanh' })
+    open.push(free)
+    free.fast = true
+    free.see('build')
+    wait(8000)
+    expect(free.snap.stage).toBe('play')
+    expect(free.snap.rate).toBeUndefined()
+  })
+
   test('the first: four archers are enough for all three stars, and they are still there for the next try', () => {
     const w = new War(TASTE)
     open.push(w)

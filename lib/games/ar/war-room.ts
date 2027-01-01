@@ -31,6 +31,8 @@ export interface Snap {
   stage: Stage
   /** Somebody is away or scanning: the battle stands still. */
   held: boolean
+  /** Seconds of battle in a second, when not one. */
+  rate?: number
   count: number
   time: number
   winner: Side | 'draw' | null
@@ -174,6 +176,8 @@ export class War {
   private owed = 0
   private steps = 0
   private paused = false
+  /** Watching an arranged battle alone, twice as fast. */
+  fast = false
   private told = 0
   /** Armies as they were set up last, to start from in the next round. */
   private arrays: [Command[], Command[]] = [[], []]
@@ -313,6 +317,7 @@ export class War {
     }
   }
 
+  private rate() { return this.fast && !this.code && this.battle.setup.mode === 'quan' ? 2 : 1 }
   private step() {
     if (this.stage === 'wait') {
       this.battle = this.fresh()
@@ -330,7 +335,7 @@ export class War {
       if (this.count <= 0) this.stage = 'play'
     } else if (this.stage === 'play') {
       if (this.battle.setup.mode !== 'quan') this.bot?.step(this.battle)
-      this.battle.step()
+      for (let i = this.rate(); i > 0 && this.battle.winner === null; i--) this.battle.step()
       if (this.battle.winner !== null) this.stage = 'over'
     }
   }
@@ -358,6 +363,7 @@ export class War {
       n: ++this.n,
       stage: this.stage,
       held: this.held(),
+      ...(this.rate() > 1 && { rate: this.rate() }),
       count: Math.max(1, Math.ceil(this.count)),
       time: b.time,
       winner: b.winner,
