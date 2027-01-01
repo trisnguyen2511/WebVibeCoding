@@ -4,10 +4,14 @@ import { Portal } from '@/components/portal'
 import { FOCUS, PRIMARY, SECONDARY } from '@/components/tool-ui'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { loadEngine, reason, startSession, type Frame, type Session, type Trouble } from '@/lib/games/ar/engine'
-import { BLOCKS, keyOf, MAX_BLOCKS, roofless, save, SIZES, type Size, type World } from '@/lib/games/ar/world'
+import { difference, NONE, undone, type Change, type Look, type Person, type Site } from '@/lib/games/ar/site'
+import { BLOCKS, keyOf, MAX_BLOCKS, roofless, SIZES, type Size } from '@/lib/games/ar/world'
 import { useWakeLock } from '@/lib/use-wake-lock'
+import { Invite } from './invite'
+import { FriendTags } from './people'
 import { createScene, type SceneView } from './scene'
 import { blockSkins } from './textures'
+import { useSite } from './use-site'
 
 const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ')
 
@@ -25,7 +29,9 @@ type Phase = 'loading' | 'scan' | 'build'
 interface Hud { phase: Phase; scan: number; steady: boolean; sheetSeen: boolean; canPlace: boolean; canBreak: boolean }
 const START: Hud = { phase: 'loading', scan: 0, steady: true, sheetSeen: false, canPlace: false, canBreak: false }
 
-export function Stage({ size: firstSize, blocks: firstBlocks, onExit }: { size: Size; blocks: World; onExit: () => void }) {
+export function Stage({ site, me, onExit }: { site: Site; /** My id in the room. */ me: string | null; onExit: () => void }) {
+  useSite(site)
+  const { world, size, line } = site
   const feed = useRef<HTMLCanvasElement>(null)
   const overlay = useRef<HTMLCanvasElement>(null)
   const session = useRef<Session | null>(null)
@@ -33,14 +39,11 @@ export function Stage({ size: firstSize, blocks: firstBlocks, onExit }: { size: 
   const [attempt, setAttempt] = useState(0)
   const [trouble, setTrouble] = useState<{ what: Trouble; detail: string } | null>(null)
   const [hud, setHud] = useState<Hud>(START)
-  const [world, setWorld] = useState<World>(firstBlocks)
-  const [size, setSize] = useState<Size>(firstSize)
   const [brush, setBrush] = useState(3)
   const [note, setNote] = useState<string | null>(null)
   const [menu, setMenu] = useState(false)
-  const past = useRef<World[]>([])
-  /** The same blocks as `world`, readable between two renders while a button is held down. */
-  const now = useRef<World>(firstBlocks)
+  /** What this phone did, latest last. Undo takes back my own work, not a friend's. */
+  const past = useRef<Change[][]>([])
   const startedAt = useRef(0)
   useWakeLock(true)
 
@@ -81,10 +84,16 @@ export function Stage({ size: firstSize, blocks: firstBlocks, onExit }: { size: 
       session.current = null
       setTrouble({ what, detail })
     }
+    let moves = -1
     const onFrame = (f: Frame) => {
       clearTimeout(patience)
+      if (site.moves !== moves) {
+        moves = site.moves
+        view.setFriends(site.friends())
+      }
       view.render(f)
       const aimed = view.aimed()
+      site.see(f.eye ? 'build' : 'scan', f.eye && lookFrom(f.eye, aimed?.place ?? null))
       const next: Hud = {
         phase: f.eye ? 'build' : 'scan',
         scan: Math.round(f.scan * 20) / 20,
@@ -126,42 +135,52 @@ export function Stage({ size: firstSize, blocks: firstBlocks, onExit }: { size: 
       resize.disconnect()
       view.dispose()
       scene.current = null
+      site.see('away', null)
     }
-  }, [attempt])
+  }, [attempt, site])
 
   useEffect(() => { scene.current?.setWorld(world, size) }, [world, size, attempt])
   useEffect(() => { scene.current?.setBrush(brush) }, [brush, attempt])
-  useEffect(() => save({ size, blocks: world }), [size, world])
   useEffect(() => {
     if (!note) return
     const timer = setTimeout(() => setNote(null), 5000)
     return () => clearTimeout(timer)
   }, [note])
 
-  const change = useCallback((next: World) => {
-    past.current = [...past.current.slice(-49), now.current]
-    now.current = next
-    setWorld(next)
-  }, [])
+  const change = useCallback((changes: Change[]) => {
+    const done = site.edit(changes)
+    if (done.length) past.current = [...past.current.slice(-49), done]
+    return done.length > 0
+  }, [site])
 
   const act = useCallback((what: 'place' | 'break') => {
     const aimed = scene.current?.aimed()
     const cell = what === 'place' ? aimed?.place : aimed?.hit
     if (!cell) return
-    const next = new Map(now.current)
-    if (what === 'break') next.delete(keyOf(cell))
-    else if (next.size >= MAX_BLOCKS) return setNote(`Đã đủ ${MAX_BLOCKS} khối`)
-    else next.set(keyOf(cell), brush)
-    change(next)
-    navigator.vibrate?.(12)
-  }, [brush, change])
+    const key = keyOf(cell)
+    const from = site.world.get(key) ?? NONE
+    if (from === NONE && site.world.size >= MAX_BLOCKS) return setNote(`Đã đủ ${MAX_BLOCKS} khối`)
+    if (change([{ key, from, to: what === 'break' ? NONE : brush }])) navigator.vibrate?.(12)
+  }, [brush, change, site])
 
   const undo = () => {
-    const last = past.current.pop()
-    if (!last) return
-    now.current = last
-    setWorld(last)
+    // A step a friend has built over since is gone: go on to the one before.
+    while (past.current.length) if (site.edit(undone(past.current.pop() ?? [])).length) break
   }
+
+  // Who came and who left, told once.
+  const known = useRef<Person[] | null>(null)
+  const { people } = site
+  useEffect(() => {
+    const before = known.current
+    known.current = people
+    if (!before?.length || !people.length) return
+    const came = people.filter((p) => !before.some((b) => b.id === p.id))
+    const left = before.filter((b) => !people.some((p) => p.id === b.id))
+    if (came.length) setNote(`${came.map((p) => p.name).join(', ')} đã vào phòng`)
+    else if (left.length) setNote(`${left.map((p) => p.name).join(', ')} đã rời phòng`)
+  }, [people])
+  const friends = people.filter((p) => p.id !== me)
 
   const building = hud.phase === 'build' && !trouble
   return (
@@ -179,7 +198,11 @@ export function Stage({ size: firstSize, blocks: firstBlocks, onExit }: { size: 
         <div className="absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-3" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>
           <RoundButton label="Thoát" onClick={onExit}>✕</RoundButton>
           <div className="min-w-0 flex-1 text-center" role="status">
-            {building && !hud.steady ? (
+            {line === 'over' ? (
+              <Pill alert>Chủ phòng đã đóng phòng. Nhà chung nằm trên máy chủ phòng</Pill>
+            ) : line !== 'live' ? (
+              <Pill alert>{line === 'full' ? 'Phòng đã đủ người' : 'Mất kết nối với phòng, đang nối lại. Bạn vẫn xây tiếp được'}</Pill>
+            ) : building && !hud.steady ? (
               <Pill alert>Đang mất dấu căn phòng. Lia chậm về chỗ có nhiều đồ vật</Pill>
             ) : note ? (
               <Pill>{note}</Pill>
@@ -189,6 +212,7 @@ export function Stage({ size: firstSize, blocks: firstBlocks, onExit }: { size: 
           </div>
           {building ? <RoundButton label="Tuỳ chọn" onClick={() => setMenu(true)}>⋯</RoundButton> : <span className="w-12" />}
         </div>
+        <div className="absolute inset-x-0 top-0 pt-20" style={{ marginTop: 'env(safe-area-inset-top)', pointerEvents: 'none' }}><FriendTags friends={friends} /></div>
 
         {!building && !trouble && (
           <div className="absolute inset-x-0 bottom-0 p-4" style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>
@@ -242,11 +266,9 @@ export function Stage({ size: firstSize, blocks: firstBlocks, onExit }: { size: 
           <Menu
             session={session.current}
             startedAt={startedAt.current}
-            size={size}
-            count={world.size}
-            onSize={setSize}
-            onHouse={() => { change(roofless()); setMenu(false) }}
-            onClear={() => { change(new Map()); setMenu(false) }}
+            site={site}
+            onHouse={() => { change(difference(world, roofless())); setMenu(false) }}
+            onClear={() => { change(difference(world, new Map())); setMenu(false) }}
             onRescan={() => { session.current?.rescan(); setMenu(false) }}
             onClose={() => setMenu(false)}
           />
@@ -255,6 +277,9 @@ export function Stage({ size: firstSize, blocks: firstBlocks, onExit }: { size: 
     </Portal>
   )
 }
+
+/** Where the phone is and which way it points (three.js cameras look along their own -Z). */
+const lookFrom = ({ p, R }: NonNullable<Frame['eye']>, place: readonly [number, number, number] | null): Look => ({ p, d: [-R[2], -R[5], -R[8]], cell: place && keyOf([...place]) })
 
 const Pill = ({ alert, children }: { alert?: boolean; children: React.ReactNode }) => (
   <span className={cx('inline-block rounded-2xl px-4 py-2.5 text-sm font-medium', alert ? 'bg-white text-black' : 'bg-black/65 text-white')}>{children}</span>
@@ -305,18 +330,18 @@ function BlockButton({ type, name, on, onPick }: { type: number; name: string; o
   )
 }
 
-function Menu({ session, startedAt, size, count, onSize, onHouse, onClear, onRescan, onClose }: {
+function Menu({ session, startedAt, site, onHouse, onClear, onRescan, onClose }: {
   session: Session
   startedAt: number
-  size: Size
-  count: number
-  onSize: (s: Size) => void
+  site: Site
   onHouse: () => void
   onClear: () => void
   onRescan: () => void
   onClose: () => void
 }) {
   const { copied, copy } = useCopyToClipboard()
+  const { size, boss, code, people } = site
+  const count = site.world.size
   const [stats, setStats] = useState(() => session.stats())
   const [sure, setSure] = useState<'house' | 'clear' | null>(null)
   const [refused, setRefused] = useState(false)
@@ -328,7 +353,7 @@ function Menu({ session, startedAt, size, count, onSize, onHouse, onClear, onRes
   const report = () => [
     'AR Xây Nhà, kết quả thử',
     `Máy: ${navigator.userAgent}`,
-    `Chơi ${minutes} phút, ${count} khối ${sizeLabel(size)}`,
+    `Chơi ${minutes} phút, ${count} khối ${sizeLabel(size)}${people.length > 1 ? `, ${people.length} người` : ''}`,
     `${Math.round(stats.fps)} hình/giây (chậm nhất ${stats.worst.toFixed(0)} ms), định vị ${Math.round(stats.poses)} lần/giây, camera ${stats.camera} hình/giây, đọc giấy ${stats.readMs.toFixed(0)} ms, video ${stats.video}, tiêu cự ${stats.focal.toFixed(3)}, giấy nghiêng ${stats.tilt.toFixed(1)}°`,
     `Mất bám tổng cộng ${stats.lostSeconds.toFixed(0)} giây, định vị nhảy ${stats.leaps} lần`,
     ...(stats.returns.length ? stats.returns.map((r, i) => `Lần ${i + 1}: rời giấy ${r.awaySeconds.toFixed(0)} giây, lệch ${(r.metres * 100).toFixed(1)} cm, xoay ${r.degrees.toFixed(1)}°`) : ['Chưa nhìn lại tờ giấy lần nào']),
@@ -341,13 +366,18 @@ function Menu({ session, startedAt, size, count, onSize, onHouse, onClear, onRes
           <h2 className="font-display text-lg font-semibold">Tuỳ chọn</h2>
           <button type="button" onClick={onClose} className={SECONDARY}>Đóng</button>
         </div>
-        <div>
-          <p className="mb-1.5 text-sm text-fg/80">Cạnh một khối</p>
-          <SizePicker value={size} onChange={onSize} />
-        </div>
+        {code && <Invite code={code} />}
+        {boss ? (
+          <div>
+            <p className="mb-1.5 text-sm text-fg/80">Cạnh một khối</p>
+            <SizePicker value={size} onChange={(s) => site.setSize(s)} />
+          </div>
+        ) : (
+          <p className="text-sm text-fg/70">Cỡ khối, nhà mẫu và xoá hết do chủ phòng chọn.</p>
+        )}
         <div className="grid grid-cols-2 gap-2">
-          <button type="button" className={SECONDARY} onClick={() => (count && sure !== 'house' ? setSure('house') : onHouse())}>{sure === 'house' ? 'Thay công trình cũ?' : 'Nhà mẫu chưa nóc'}</button>
-          <button type="button" className={SECONDARY} disabled={!count} onClick={() => (sure !== 'clear' ? setSure('clear') : onClear())}>{sure === 'clear' ? `Xoá ${count} khối?` : 'Xoá hết'}</button>
+          {boss && <button type="button" className={SECONDARY} onClick={() => (count && sure !== 'house' ? setSure('house') : onHouse())}>{sure === 'house' ? 'Thay công trình cũ?' : 'Nhà mẫu chưa nóc'}</button>}
+          {boss && <button type="button" className={SECONDARY} disabled={!count} onClick={() => (sure !== 'clear' ? setSure('clear') : onClear())}>{sure === 'clear' ? `Xoá ${count} khối?` : 'Xoá hết'}</button>}
           <button type="button" className={cx(SECONDARY, 'col-span-2')} onClick={onRescan}>Quét lại tờ giấy (giữ công trình)</button>
         </div>
         {stats.canFast && (

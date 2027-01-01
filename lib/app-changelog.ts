@@ -30,6 +30,18 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.100.0',
+    date: '2027-01-01',
+    title: 'AR Xây Nhà: xây chung với bạn bè',
+    changes: [
+      n('Xây chung tối đa 6 người: tạo phòng, gửi link, QR hoặc mã, mỗi người một điện thoại'),
+      n('Cả nhóm quét cùng một tờ giấy là thấy chung một căn nhà, ai đặt hay phá khối mọi máy đều thấy'),
+      n('Mỗi người một màu, tên nổi ngay chỗ họ đang đứng và khung màu ở ô họ đang ngắm'),
+      n('Mất mạng vẫn xây tiếp được, nối lại là tự khớp; Hoàn tác chỉ gỡ khối của chính bạn'),
+      i('Nhà chung lưu trên máy chủ phòng; chỉ chủ phòng đổi cỡ khối, đặt nhà mẫu và xoá hết'),
+    ],
+  },
+  {
     version: '1.99.0',
     date: '2027-01-01',
     title: 'AR Xây Nhà: chạy mượt hơn',

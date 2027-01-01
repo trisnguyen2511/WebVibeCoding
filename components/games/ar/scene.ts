@@ -1,6 +1,7 @@
 // What is drawn over the camera picture: blocks, their shadow on the real floor, and the block about to be placed.
 import * as THREE from 'three'
 import type { Frame } from '@/lib/games/ar/engine'
+import { PERSON_COLORS, type Friend } from '@/lib/games/ar/site'
 import { aim, BLOCKS, cellOf, kind, type Aim, type World } from '@/lib/games/ar/world'
 import { Pace } from '@/lib/games/ar/pace'
 import { blockSkins } from './textures'
@@ -13,6 +14,8 @@ export interface SceneView {
   setWorld(world: World, size: number): void
   setBrush(type: number): void
   render(frame: Frame): void
+  /** Call when somebody came, left or moved; they glide to the new place. */
+  setFriends(friends: Friend[]): void
   /** What the middle of the screen points at, as of the last frame. */
   aimed(): Aim | null
   resize(): void
@@ -99,6 +102,42 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   grid.material.opacity = 0.35
   yard.add(grid)
 
+  // The others: a phone in their colour where they hold theirs, their name over it, and a frame around what they aim at.
+  const body = new THREE.BoxGeometry(0.08, 0.16, 0.012)
+  const others = new Map<string, Other>()
+  const look = new THREE.Vector3()
+  const gone = (id: string, o: Other) => {
+    scene.remove(o.phone, o.label)
+    yard.remove(o.frame)
+    o.phone.material.dispose()
+    o.label.material.map?.dispose()
+    o.label.material.dispose()
+    o.frame.material.dispose()
+    others.delete(id)
+  }
+  /** Moves everybody a bit closer to where they really are; true while somebody is still on the way. */
+  const follow = (dtMs: number, eye: readonly number[]): boolean => {
+    const k = 1 - Math.exp(-dtMs / 90)
+    let moving = false
+    others.forEach((o) => {
+      if (o.phone.position.distanceToSquared(o.goal) > 1e-6 || o.phone.quaternion.angleTo(o.turn) > 0.004) {
+        o.phone.position.lerp(o.goal, k)
+        o.phone.quaternion.slerp(o.turn, k)
+        moving = true
+      }
+      // Readable from across the room, not a poster from nearby.
+      const far = Math.hypot(o.goal.x - eye[0], o.goal.y - eye[1], o.goal.z - eye[2])
+      const tall = Math.min(0.4, Math.max(0.05, far * 0.05))
+      o.label.scale.set(tall * 4, tall, 1)
+      o.label.position.copy(o.phone.position)
+      o.label.position.y += 0.12 + tall / 2
+      // Somebody standing (nearly) where I stand would fill my screen.
+      o.phone.visible = far > 0.25
+      o.label.visible = far > 0.25
+    })
+    return moving
+  }
+
   let world: World = new Map()
   let size = 0.5
   let pointed: Aim | null = null
@@ -181,11 +220,54 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       sunlight()
       stale = true
     },
+    setFriends: (friends) => {
+      const here = new Set<string>()
+      for (const f of friends) {
+        if (!f.look || f.phase !== 'build') continue
+        here.add(f.id)
+        const { p, d, cell } = f.look
+        let o = others.get(f.id)
+        if (o && o.name !== f.name) {
+          gone(f.id, o)
+          o = undefined
+        }
+        const fresh = !o
+        if (!o) {
+          const color = PERSON_COLORS[f.color] ?? PERSON_COLORS[0]
+          o = {
+            name: f.name,
+            phone: new THREE.Mesh(body, new THREE.MeshBasicMaterial({ color })),
+            label: nameTag(f.name, color),
+            frame: new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color })),
+            goal: new THREE.Vector3(),
+            turn: new THREE.Quaternion(),
+          }
+          o.frame.scale.setScalar(1.02)
+          scene.add(o.phone, o.label)
+          yard.add(o.frame)
+          others.set(f.id, o)
+        }
+        o.goal.set(p[0], p[1], p[2])
+        o.turn.setFromRotationMatrix(place.lookAt(o.goal, look.set(p[0] + d[0], p[1] + d[1], p[2] + d[2]), camera.up))
+        if (fresh) {
+          o.phone.position.copy(o.goal)
+          o.phone.quaternion.copy(o.turn)
+        }
+        o.frame.visible = cell !== null
+        if (cell !== null) {
+          const [x, y, z] = cellOf(cell)
+          o.frame.position.set(x, y + 0.5, z)
+        }
+      }
+      Array.from(others).forEach(([id, o]) => { if (!here.has(id)) gone(id, o) })
+      stale = true
+    },
     render: (frame) => {
       const { eye, lens, steady } = frame
       if (eye && pace.add(frame.dtMs)) resize()
       // The screen refreshes more often than the camera has a new picture: what is there already is still right.
-      if (!stale && drawn && same(drawn, frame)) return
+      const moving = !!eye && follow(frame.dtMs, eye.p)
+      if (!stale && !moving && drawn && same(drawn, frame)) return
       stale = false
       drawn = frame
       scene.visible = !!eye
@@ -220,6 +302,8 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       renderer.render(scene, camera)
     },
     dispose: () => {
+      Array.from(others).forEach(([id, o]) => gone(id, o))
+      body.dispose()
       for (const mesh of meshes) mesh?.dispose()
       for (const m of [...materials.flat(), ...ghost.material]) m.dispose()
       for (const t of textures) t.dispose()
@@ -230,6 +314,40 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       renderer.dispose()
     },
   }
+}
+
+interface Other {
+  name: string
+  phone: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>
+  label: THREE.Sprite
+  frame: THREE.LineSegments<THREE.EdgesGeometry, THREE.LineBasicMaterial>
+  goal: THREE.Vector3
+  turn: THREE.Quaternion
+}
+
+/** A name that shows through walls: finding each other matters more than hiding. */
+function nameTag(name: string, color: string): THREE.Sprite {
+  const image = document.createElement('canvas')
+  image.width = 256
+  image.height = 64
+  const g = image.getContext('2d')
+  if (g) {
+    g.font = '600 34px Inter, system-ui, sans-serif'
+    const w = Math.min(252, g.measureText(name).width + 36)
+    g.fillStyle = color
+    g.beginPath()
+    g.roundRect(128 - w / 2, 4, w, 56, 28)
+    g.fill()
+    g.fillStyle = '#08080E'
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.fillText(name, 128, 34, 224)
+  }
+  const map = new THREE.CanvasTexture(image)
+  map.colorSpace = THREE.SRGBColorSpace
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, transparent: true }))
+  label.renderOrder = 10
+  return label
 }
 
 /** Seen from the same place, give or take what nobody can see. */

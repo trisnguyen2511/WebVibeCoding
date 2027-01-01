@@ -1,6 +1,6 @@
 {
   "name": "webvibecoding",
-  "version": "1.99.0",
+  "version": "1.100.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -11,6 +11,7 @@
     "e2e:meme-party": "node e2e/meme-party.mjs",
     "e2e:chop-mau": "node e2e/chop-mau.mjs",
     "e2e:ar": "node e2e/ar.mjs",
+    "e2e:ar-together": "node e2e/ar-together.mjs",
     "e2e:smoke": "node e2e/smoke.mjs"
   },
   "dependencies": {

@@ -103,7 +103,7 @@ try {
   const asked = await page.evaluate(() => window.__filmed)
   check(asked.width.ideal === 480 && asked.height.ideal === 640 && asked.frameRate.ideal === 30, 'bật rồi tắt camera 60 hình/giây, giữ nguyên cỡ hình')
   await shot('menu')
-  await page.getByRole('button', { name: 'Đóng' }).click()
+  await page.getByRole('button', { name: 'Đóng', exact: true }).click()
   await page.getByRole('button', { name: 'Thoát' }).click()
   await page.getByRole('button', { name: /Xây tiếp/ }).waitFor()
   check(true, 'thoát ra vẫn giữ công trình')
