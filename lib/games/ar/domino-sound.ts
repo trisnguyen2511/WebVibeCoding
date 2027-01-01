@@ -1,6 +1,6 @@
 // Domino Quanh Phòng — wood on wood, a music box, bells and a cannon.
 import type { Kind } from './domino'
-import { hissOf, tone, withSound } from './war-sound'
+import { hissOf, outOf, tone, withSound } from './war-sound'
 
 const click = (c: AudioContext, low: number, long: number, loud: number) => {
   const s = c.createBufferSource()
@@ -12,7 +12,7 @@ const click = (c: AudioContext, low: number, long: number, loud: number) => {
   f.Q.value = 2.5
   g.gain.setValueAtTime(loud, c.currentTime)
   g.gain.exponentialRampToValueAtTime(0.0001, c.currentTime + long)
-  s.connect(f).connect(g).connect(c.destination)
+  s.connect(f).connect(g).connect(outOf(c))
   s.start(c.currentTime, Math.random() * 0.8, long)
 }
 /** `note`: semitones above middle C. */

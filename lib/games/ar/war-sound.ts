@@ -27,7 +27,26 @@ export function withSound(f: (c: AudioContext) => void) {
   if (on && ctx?.state === 'running') f(ctx)
 }
 
-export function tone(c: AudioContext, type: OscillatorType, from: number, to: number, at: number, long: number, loud: number, out: AudioNode = c.destination) {
+/** Where every sound leaves: the loudspeaker, and the film if one is being made. */
+let mouth: GainNode | null = null
+export function outOf(c: AudioContext): AudioNode {
+  if (!mouth || mouth.context !== c) {
+    mouth = c.createGain()
+    mouth.connect(c.destination)
+  }
+  return mouth
+}
+/** The game's sounds, to put under a film. `end` takes the ear away again. */
+export function listen(): { track: MediaStreamTrack; end: () => void } | null {
+  if (!ctx || typeof ctx.createMediaStreamDestination !== 'function') return null
+  const ear = ctx.createMediaStreamDestination()
+  const from = outOf(ctx)
+  from.connect(ear)
+  const [track] = ear.stream.getAudioTracks()
+  return track ? { track, end: () => { from.disconnect(ear); track.stop() } } : null
+}
+
+export function tone(c: AudioContext, type: OscillatorType, from: number, to: number, at: number, long: number, loud: number, out: AudioNode = outOf(c)) {
   const o = c.createOscillator()
   const g = c.createGain()
   o.type = type
@@ -57,7 +76,7 @@ function noise(c: AudioContext, low: number, at: number, long: number, loud: num
   f.frequency.value = low
   g.gain.setValueAtTime(loud, at)
   g.gain.exponentialRampToValueAtTime(0.0001, at + long)
-  s.connect(f).connect(g).connect(c.destination)
+  s.connect(f).connect(g).connect(outOf(c))
   s.start(at, Math.random() * 0.5, long)
 }
 

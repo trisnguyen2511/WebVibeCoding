@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.122.0',
+    date: '2027-01-02',
+    title: 'Quay video trong game AR',
+    changes: [
+      n('Giữ nút 📷 để quay video 30 giây cả căn phòng lẫn game, có tiếng game, rồi gửi bạn bè'),
+      n('Quay được ở cả sáu game AR, cũng có trong mục Tuỳ chọn. Không thu tiếng trong phòng bạn'),
+      i('Domino khi xoay ngang máy: nút gọn lại, chừa nhiều sàn hơn để xếp'),
+    ],
+  },
+  {
     version: '1.121.0',
     date: '2027-01-02',
     title: 'Nhiệm vụ AR mỗi ngày',

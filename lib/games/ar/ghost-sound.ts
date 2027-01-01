@@ -1,12 +1,12 @@
 // Săn Ma Quanh Phòng — sounds that come from where the ghost is. `pan` is -1 on the left, 1 on the right; `near` 0..1.
-import { hissOf, tone, withSound } from './war-sound'
+import { hissOf, outOf, tone, withSound } from './war-sound'
 
 function side(c: AudioContext, pan: number): AudioNode {
   // Old iPhones have no panner; then it sounds from everywhere.
-  if (!c.createStereoPanner) return c.destination
+  if (!c.createStereoPanner) return outOf(c)
   const p = c.createStereoPanner()
   p.pan.value = Math.max(-1, Math.min(1, pan))
-  p.connect(c.destination)
+  p.connect(outOf(c))
   return p
 }
 export type Noise = 'giggle' | 'boo' | 'charge' | 'throw' | 'caught' | 'big' | 'splat' | 'pop' | 'poof' | 'jam'
@@ -50,7 +50,7 @@ export class Hum {
         filter.type = 'bandpass'
         filter.Q.value = 2.5
         gain.gain.value = 0.0001
-        s.connect(filter).connect(gain).connect(c.destination)
+        s.connect(filter).connect(gain).connect(outOf(c))
         s.start()
         this.nodes = { stop: () => { gain.gain.setTargetAtTime(0.0001, c.currentTime, 0.05); s.stop(c.currentTime + 0.3) }, filter, gain }
       }

@@ -11,6 +11,7 @@ import type { Tweak } from '@/lib/games/ar/free'
 import { loadEngine, reason, startSession, type Frame, type Session, type Trouble } from '@/lib/games/ar/engine'
 import { cameraChoices, loadRates, saveRates, type CameraRate, type GameRate, type Rates } from '@/lib/games/ar/rates'
 import { useWakeLock } from '@/lib/use-wake-lock'
+import { canFilm, Film, FILM_SECONDS } from './film'
 import { compose, PhotoSheet, toBlob } from './photo'
 
 export const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ')
@@ -73,6 +74,8 @@ export interface Camera<V> {
   /** Just taken, and being looked at. */
   photo: Blob | null
   shoot(): void
+  filming: boolean
+  roll(): void
   putAway(): void
   /** Something lies over the game: a photo, or the board is being fitted. Alone, the game stands still meanwhile. */
   covered: boolean
@@ -91,6 +94,8 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
   const [hud, setHud] = useState<Hud>(START)
   const [photo, setPhoto] = useState<Blob | null>(null)
   const wanted = useRef(false)
+  const film = useRef<Film | null>(null)
+  const [filming, setFilming] = useState(false)
   const startedAt = useRef(0)
   const latest = useRef(wishes)
   latest.current = wishes
@@ -128,6 +133,7 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
     resize.observe(top)
     const halt = () => {
       clearTimeout(patience)
+      film.current?.stop()
       running?.stop()
       running = null
       setSession(null)
@@ -141,6 +147,7 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
     const onFrame = (f: Frame) => {
       clearTimeout(patience)
       latest.current.onFrame(mine, f)
+      film.current?.add(latest.current.dim ?? 0)
       if (wanted.current) {
         wanted.current = false
         const picture = compose([canvas, top], latest.current.name, latest.current.dim)
@@ -179,9 +186,21 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
 
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
   const shoot = useCallback(() => { wanted.current = true }, [])
+  /** Starts, or stops before its time is up. */
+  const roll = useCallback(() => {
+    if (film.current) return film.current.stop()
+    const [canvas, top] = [feed.current, overlay.current]
+    if (!canvas || !top) return
+    film.current = Film.start([canvas, top], latest.current.name, (made) => {
+      film.current = null
+      setFilming(false)
+      setPhoto(made)
+    })
+    setFilming(!!film.current)
+  }, [])
   const [fitting, setFitting] = useState(false)
   const putAway = useCallback(() => setPhoto(null), [])
-  return { where: wishes.where, dim: wishes.dim ?? 0, torch: !!wishes.torch, feed, overlay, hud, trouble, ready: hud.phase === 'build' && !trouble, session, startedAt: startedAt.current, attempt, view, retry, name: wishes.name, photo, shoot, putAway, covered: !!photo || fitting, fitting, setFitting }
+  return { where: wishes.where, dim: wishes.dim ?? 0, torch: !!wishes.torch, feed, overlay, hud, trouble, ready: hud.phase === 'build' && !trouble, session, startedAt: startedAt.current, attempt, view, retry, name: wishes.name, photo, shoot, filming, roll, putAway, covered: !!photo || fitting, fitting, setFitting }
 }
 
 /** `status`: what the game has to say, if the camera has nothing more urgent. */
@@ -202,7 +221,7 @@ export function CameraScreen<V>({ camera, urgent, status, onExit, onMenu, friend
     const timer = setTimeout(() => setJob(null), 5000)
     return () => clearTimeout(timer)
   }, [job])
-  const { where, dim, torch, feed, overlay, hud, trouble, ready, retry, name, photo, shoot, putAway, session, fitting, setFitting } = camera
+  const { where, dim, torch, feed, overlay, hud, trouble, ready, retry, name, photo, shoot, filming, roll, putAway, session, fitting, setFitting } = camera
   return (
     <Portal>
       <div className="fixed inset-0 z-50 select-none overflow-hidden bg-black text-white" style={{ touchAction: 'none', WebkitTouchCallout: 'none' }} data-phase={trouble ? 'trouble' : hud.phase}>
@@ -273,10 +292,49 @@ export function CameraScreen<V>({ camera, urgent, status, onExit, onMenu, friend
         )}
         {children}
         {ready && fitting && session && <Fitting session={session} where={where} onDone={() => setFitting(false)} />}
-        {ready && !photo && !fitting && <button type="button" aria-label="Chụp ảnh" onClick={() => { navigator.vibrate?.(15); shoot() }} className={cx('absolute right-3 top-[max(13rem,30%)] z-[1] h-11 w-11 rounded-full border border-white/25 bg-black/50 text-lg [@media(max-height:500px)]:top-[4.75rem]', FOCUS)} style={{ right: 'max(0.75rem, env(safe-area-inset-right))' }}>📷</button>}
-        {photo && <PhotoSheet photo={photo} name={name} onClose={putAway} />}
+        {ready && !photo && !fitting && <Shutter filming={filming} onShoot={shoot} onRoll={roll} />}
+        {photo && <PhotoSheet photo={photo} name={name} hint={canFilm() ? 'Giữ nút 📷 để quay video.' : undefined} onClose={putAway} />}
       </div>
     </Portal>
+  )
+}
+
+/** A tap takes a photo, holding it a moment starts a film, and another tap ends that. */
+function Shutter({ filming, onShoot, onRoll }: { filming: boolean; onShoot: () => void; onRoll: () => void }) {
+  const [left, setLeft] = useState(FILM_SECONDS)
+  const hold = useRef<ReturnType<typeof setTimeout>>()
+  const held = useRef(false)
+  useEffect(() => () => clearTimeout(hold.current), [])
+  useEffect(() => {
+    if (!filming) return
+    const since = Date.now()
+    setLeft(FILM_SECONDS)
+    const timer = setInterval(() => setLeft(Math.max(0, Math.ceil(FILM_SECONDS - (Date.now() - since) / 1000))), 250)
+    return () => clearInterval(timer)
+  }, [filming])
+  return (
+    <button
+      type="button"
+      aria-label={filming ? `Dừng quay, còn ${left} giây` : 'Chụp ảnh'}
+      onPointerDown={() => {
+        held.current = false
+        clearTimeout(hold.current)
+        if (!filming && canFilm()) hold.current = setTimeout(() => { held.current = true; navigator.vibrate?.(40); onRoll() }, 450)
+      }}
+      onPointerUp={() => clearTimeout(hold.current)}
+      onPointerCancel={() => clearTimeout(hold.current)}
+      onClick={() => {
+        // The end of the press that started it.
+        if (held.current) { held.current = false; return }
+        navigator.vibrate?.(15)
+        if (filming) onRoll()
+        else onShoot()
+      }}
+      className={cx('absolute right-3 top-[max(13rem,30%)] z-[1] h-11 w-11 rounded-full border text-lg [@media(max-height:500px)]:top-[4.75rem]', FOCUS, filming ? 'border-black/40 bg-white font-mono text-sm font-bold text-black' : 'border-white/25 bg-black/50')}
+      style={{ right: 'max(0.75rem, env(safe-area-inset-right))', touchAction: 'none' }}
+    >
+      {filming ? <><span aria-hidden className="mx-auto mb-0.5 block h-2 w-2 animate-pulse rounded-full bg-accent motion-reduce:animate-none" />{left}</> : '📷'}
+    </button>
   )
 }
 
@@ -305,10 +363,15 @@ function Fitting({ session, where, onDone }: { session: Session; where: 'sàn' |
 }
 
 /** In every menu. `onDone` closes it. */
-export function PlaceButton({ camera: { session, hud, setFitting }, onDone }: { camera: Pick<Camera<unknown>, 'session' | 'hud' | 'setFitting'>; onDone: () => void }) {
-  return hud.free === 'placed'
-    ? <button type="button" className={SECONDARY} onClick={() => { setFitting(true); onDone() }}>Chỉnh chỗ đặt</button>
-    : <button type="button" className={SECONDARY} onClick={() => { session?.rescan(); onDone() }}>Quét lại tờ giấy</button>
+export function PlaceButton({ camera: { session, hud, setFitting, filming, roll }, onDone }: { camera: Pick<Camera<unknown>, 'session' | 'hud' | 'setFitting' | 'filming' | 'roll'>; onDone: () => void }) {
+  return (
+    <>
+      {hud.free === 'placed'
+        ? <button type="button" className={SECONDARY} onClick={() => { setFitting(true); onDone() }}>Chỉnh chỗ đặt</button>
+        : <button type="button" className={SECONDARY} onClick={() => { session?.rescan(); onDone() }}>Quét lại tờ giấy</button>}
+      {canFilm() && <button type="button" className={SECONDARY} onClick={() => { roll(); onDone() }}>{filming ? 'Dừng quay' : `Quay video ${FILM_SECONDS} giây`}</button>}
+    </>
+  )
 }
 
 export const Pill = ({ alert, children }: { alert?: boolean; children: ReactNode }) => (
