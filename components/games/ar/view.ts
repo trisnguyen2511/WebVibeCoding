@@ -1,0 +1,55 @@
+// What every view over the camera picture needs: looking through the phone's own lens, and name tags.
+import * as THREE from 'three'
+import type { Vec3 } from '@/lib/games/ar/anchor'
+import type { Frame } from '@/lib/games/ar/engine'
+
+const NEAR = 0.03
+const FAR = 200
+
+/** Puts the camera where the phone is. Its `matrixAutoUpdate` must be off. */
+export function lookThrough(camera: THREE.PerspectiveCamera, { p, R }: NonNullable<Frame['eye']>, lens: Frame['lens']) {
+  camera.matrix.set(R[0], R[1], R[2], p[0], R[3], R[4], R[5], p[1], R[6], R[7], R[8], p[2], 0, 0, 0, 1)
+  camera.matrixWorldNeedsUpdate = true
+  camera.projectionMatrix.set(lens.x, 0, lens.cx, 0, 0, lens.y, lens.cy, 0, 0, 0, -(FAR + NEAR) / (FAR - NEAR), (-2 * FAR * NEAR) / (FAR - NEAR), 0, 0, -1, 0)
+  camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+}
+
+/** Which way the crosshair points: the middle of the screen, which need not be the middle of the lens. */
+export function aimed({ R }: NonNullable<Frame['eye']>, lens: Frame['lens']): Vec3 {
+  const a = [lens.cx / lens.x, lens.cy / lens.y, -1]
+  const n = Math.hypot(...a)
+  return [0, 1, 2].map((i) => (R[i * 3] * a[0] + R[i * 3 + 1] * a[1] + R[i * 3 + 2] * a[2]) / n) as Vec3
+}
+
+/** A name that shows through walls: finding each other matters more than hiding. */
+export function nameTag(name: string, color: string): THREE.Sprite {
+  const image = document.createElement('canvas')
+  image.width = 256
+  image.height = 64
+  const g = image.getContext('2d')
+  if (g) {
+    g.font = '600 34px Inter, system-ui, sans-serif'
+    const w = Math.min(252, g.measureText(name).width + 36)
+    g.fillStyle = color
+    g.beginPath()
+    g.roundRect(128 - w / 2, 4, w, 56, 28)
+    g.fill()
+    g.fillStyle = '#08080E'
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.fillText(name, 128, 34, 224)
+  }
+  const map = new THREE.CanvasTexture(image)
+  map.colorSpace = THREE.SRGBColorSpace
+  const label = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, transparent: true }))
+  label.renderOrder = 10
+  return label
+}
+
+/** Seen from the same place, give or take what nobody can see. */
+export function same(a: Frame, b: Frame): boolean {
+  if (!a.eye || !b.eye) return a.eye === b.eye
+  const { eye } = b
+  return a.steady === b.steady && a.lens.x === b.lens.x && a.lens.y === b.lens.y && a.lens.cx === b.lens.cx && a.lens.cy === b.lens.cy
+    && a.eye.p.every((v, i) => Math.abs(v - eye.p[i]) < 1e-4) && a.eye.R.every((v, i) => Math.abs(v - eye.R[i]) < 1e-4)
+}

@@ -1,0 +1,165 @@
+/** @jest-environment node */
+import { fromWire, GuestWar, HostWar, toWire, War, type Taste, type WarMsg } from '@/lib/games/ar/war-room'
+import { START_GOLD } from '@/lib/games/ar/war'
+import { FakeNet } from '../helpers/fake-hub'
+
+jest.useFakeTimers()
+const wait = (ms: number) => jest.advanceTimersByTime(ms)
+const TASTE: Taste = { length: 1, level: 'vua' }
+const open: War[] = []
+afterEach(() => { open.splice(0).forEach((w) => w.close()); wait(200) })
+
+function room() {
+  const net = new FakeNet<WarMsg>()
+  const host = new HostWar(TASTE, { id: 'h', name: 'Tí', code: 'ABCDE' }, net.hub())
+  const lines: ReturnType<typeof net.dial>[] = []
+  const guest = (id = 'g', name = 'Sửu') => {
+    const g = new GuestWar({ length: 0.6, level: 'de' }, { id, name, code: 'ABCDE' }, () => { const l = net.dial(); lines.push(l); return l })
+    open.push(g)
+    return g
+  }
+  open.push(host)
+  return { net, host, guest, lines }
+}
+function playing() {
+  const r = room()
+  const g = r.guest()
+  wait(300)
+  r.host.see('build')
+  g.see('build')
+  wait(3500)
+  return { ...r, g }
+}
+
+it('đấu với máy: quét xong mới đếm ngược rồi vào trận; mở menu thì trận đứng yên', () => {
+  const w = new War(TASTE)
+  open.push(w)
+  wait(1000)
+  expect(w.snap.stage).toBe('wait')
+  w.see('scan')
+  wait(1000)
+  expect(w.snap.stage).toBe('wait')
+  w.see('build')
+  wait(1000)
+  expect(w.snap.stage).toBe('count')
+  wait(3000)
+  expect(w.snap.stage).toBe('play')
+  w.do({ c: 'buy', what: 'kiem' })
+  expect(w.snap.camps[0].queue).toEqual(['kiem'])
+  wait(4000)
+  expect(w.snap.units.some((u) => u.side === 0)).toBe(true)
+  w.pause(true)
+  wait(200)
+  const { time } = w.snap
+  wait(5000)
+  expect(w.snap.time).toBe(time)
+  expect(w.snap.held).toBe(true)
+})
+
+it('gói dữ liệu đi về nguyên vẹn, rác thì bị bỏ', () => {
+  const { host } = playing()
+  host.do({ c: 'buy', what: 'kiem' })
+  host.do({ c: 'fire', x: 1.25, z: -0.5 })
+  wait(3000)
+  const s = host.snap
+  const back = fromWire(JSON.parse(JSON.stringify(toWire(s))))
+  expect(back).toMatchObject({ n: s.n, stage: 'play', held: false, length: 1, winner: null })
+  expect(back?.units).toHaveLength(s.units.length)
+  expect(back?.units[0].x).toBeCloseTo(s.units[0].x, 1)
+  for (const junk of [null, 5, [], [1, [9, 0, 0, 0, 0, 0], [], [], [], []], [1, 'x'], [1, [2, 0, 0, 0, -1, 1], [1, 2, 3, 0, 0, 0], [1, 2, 3, 0, 0, 0], ['a'], []]]) expect(fromWire(junk)).toBeNull()
+})
+
+it('hai máy: cả hai sẵn sàng mới đánh, lệnh của khách tới nơi, khách ở bên phải', () => {
+  const { host, guest } = room()
+  const g = guest()
+  wait(300)
+  expect(g.line).toBe('live')
+  expect(g.people.map((p) => p.name)).toEqual(['Tí', 'Sửu'])
+  expect(g.length).toBe(1)
+  host.see('build')
+  wait(4000)
+  expect(host.snap.stage).toBe('wait')
+  g.see('build')
+  wait(3500)
+  expect(g.snap.stage).toBe('play')
+  g.do({ c: 'buy', what: 'cung' })
+  g.do({ c: 'order', to: 'cong' })
+  wait(300)
+  expect(g.snap.camps[1]).toMatchObject({ queue: ['cung'], order: 'cong' })
+  expect(g.snap.camps[1].gold).toBeLessThan(START_GOLD)
+  expect(host.snap.camps[0]).toMatchObject({ queue: [], order: 'giu' })
+  expect(host.names).toEqual(g.names)
+})
+
+it('gói tin rơi thì lệnh vẫn tới, và chỉ được làm một lần', () => {
+  const { net, host, g } = playing()
+  let n = 0
+  net.lose = (m, from) => from === 'guest' && m.k === 'do' && ++n <= 2
+  g.do({ c: 'buy', what: 'kiem' })
+  g.do({ c: 'order', to: 'thu' })
+  wait(1500)
+  expect(host.snap.camps[1]).toMatchObject({ queue: ['kiem'], order: 'thu' })
+  // The answers get lost: the same commands come in again and again.
+  net.lose = (m, from) => from === 'host' && m.k === 'snap'
+  g.do({ c: 'buy', what: 'kiem' })
+  wait(1000)
+  net.lose = () => false
+  wait(1000)
+  expect(host.snap.camps[1].queue.length + host.snap.units.length).toBe(2)
+})
+
+it('một người quét lại giấy hoặc rớt mạng thì trận chờ, quay lại đánh tiếp', () => {
+  const { host, g, lines } = playing()
+  g.see('scan')
+  wait(300)
+  const { time } = host.snap
+  wait(3000)
+  expect(host.snap.time).toBe(time)
+  expect(g.snap.held).toBe(true)
+  g.see('build')
+  wait(1000)
+  expect(host.snap.time).toBeGreaterThan(time)
+  lines[0].cut()
+  wait(300)
+  expect(g.line).toBe('lost')
+  const held = host.snap.time
+  wait(2000)
+  expect(host.snap.time).toBe(held)
+  wait(4000)
+  expect(g.line).toBe('live')
+  expect(g.snap.stage).toBe('play')
+  expect(g.snap.time).toBeGreaterThan(held)
+  expect(host.people).toHaveLength(2)
+})
+
+it('người thứ ba được báo phòng đủ; đối thủ đi hẳn thì trận bỏ, chờ người mới', () => {
+  const { host, guest } = room()
+  const g = guest()
+  wait(300)
+  const third = guest('x', 'Dần')
+  wait(300)
+  expect(third.line).toBe('full')
+  host.see('build')
+  g.see('build')
+  wait(5000)
+  expect(host.snap.stage).toBe('play')
+  g.close()
+  wait(1000)
+  expect(host.people).toHaveLength(1)
+  expect(host.snap.stage).toBe('wait')
+})
+
+it('hết trận: khách bấm chơi lại thì trận mới bắt đầu; chủ phòng đóng thì khách biết', () => {
+  const { host, g } = playing()
+  // Nobody does anything: both castles crumble at the same time.
+  wait(480_000)
+  expect(g.snap.stage).toBe('over')
+  expect(g.snap.winner).toBe('draw')
+  g.again()
+  wait(4000)
+  expect(g.snap.stage).toBe('play')
+  expect(host.snap.time).toBeLessThan(3)
+  host.close()
+  wait(300)
+  expect(g.line).toBe('over')
+})

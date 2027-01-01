@@ -1,8 +1,7 @@
 import { useEffect, useReducer } from 'react'
-import type { Site } from '@/lib/games/ar/site'
 
-/** Renders again whenever blocks, size, people or the connection change. */
-export function useSite(site: Site | null) {
+/** Renders again whenever the building, the battle, the people or the connection change. */
+export function useSite(site: { subscribe(f: () => void): () => void } | null) {
   const [, again] = useReducer((n: number) => n + 1, 0)
   useEffect(() => {
     if (!site) return

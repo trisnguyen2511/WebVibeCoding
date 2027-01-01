@@ -1,0 +1,81 @@
+// Chiến Tranh Trên Bàn — sounds made on the spot, no files. Silent until `wake` was called from inside a tap.
+const KEY = 'wv-ar-chien-tranh-tieng'
+let ctx: AudioContext | null = null
+let hiss: AudioBuffer | null = null
+let on = true
+const last = new Map<string, number>()
+
+export type Sound = 'clash' | 'fall' | 'shoot' | 'boom' | 'stone' | 'buy' | 'no' | 'tick' | 'start' | 'win' | 'lose'
+
+export function soundOn(): boolean {
+  try { on = localStorage.getItem(KEY) !== '0' } catch { /* private mode */ }
+  return on
+}
+export function setSound(next: boolean) {
+  on = next
+  try { localStorage.setItem(KEY, next ? '1' : '0') } catch { /* private mode */ }
+}
+export function wake() {
+  soundOn()
+  if (typeof AudioContext === 'undefined') return
+  ctx ??= new AudioContext()
+  void ctx.resume().catch(() => undefined)
+}
+
+function tone(c: AudioContext, type: OscillatorType, from: number, to: number, at: number, long: number, loud: number) {
+  const o = c.createOscillator()
+  const g = c.createGain()
+  o.type = type
+  o.frequency.setValueAtTime(from, at)
+  o.frequency.exponentialRampToValueAtTime(to, at + long)
+  g.gain.setValueAtTime(loud, at)
+  g.gain.exponentialRampToValueAtTime(0.0001, at + long)
+  o.connect(g).connect(c.destination)
+  o.start(at)
+  o.stop(at + long)
+}
+function noise(c: AudioContext, low: number, at: number, long: number, loud: number) {
+  if (!hiss) {
+    hiss = c.createBuffer(1, c.sampleRate, c.sampleRate)
+    const d = hiss.getChannelData(0)
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
+  }
+  const s = c.createBufferSource()
+  const f = c.createBiquadFilter()
+  const g = c.createGain()
+  s.buffer = hiss
+  f.type = 'bandpass'
+  f.frequency.value = low
+  g.gain.setValueAtTime(loud, at)
+  g.gain.exponentialRampToValueAtTime(0.0001, at + long)
+  s.connect(f).connect(g).connect(c.destination)
+  s.start(at, Math.random() * 0.5, long)
+}
+
+/** A whole crowd clashes at once: the same sound again within `rest` seconds is left out. */
+const REST: Partial<Record<Sound, number>> = { clash: 0.09, fall: 0.1, stone: 0.12 }
+
+export function play(s: Sound) {
+  const c = ctx
+  if (!on || !c || c.state !== 'running') return
+  const t = c.currentTime
+  if (t - (last.get(s) ?? -1) < (REST[s] ?? 0.03)) return
+  last.set(s, t)
+  if (s === 'clash') {
+    tone(c, 'triangle', 1500 + Math.random() * 900, 900, t, 0.07, 0.05)
+    noise(c, 3800, t, 0.05, 0.05)
+  } else if (s === 'fall') tone(c, 'sawtooth', 260 + Math.random() * 80, 70, t, 0.22, 0.05)
+  else if (s === 'shoot') {
+    tone(c, 'square', 220, 90, t, 0.1, 0.06)
+    noise(c, 1800, t, 0.16, 0.12)
+  } else if (s === 'boom') {
+    tone(c, 'sine', 130, 40, t, 0.3, 0.3)
+    noise(c, 420, t, 0.25, 0.25)
+  } else if (s === 'stone') noise(c, 300, t, 0.3, 0.2)
+  else if (s === 'buy') [880, 1320].forEach((f, i) => tone(c, 'sine', f, f, t + i * 0.07, 0.12, 0.1))
+  else if (s === 'no') tone(c, 'square', 160, 120, t, 0.14, 0.05)
+  else if (s === 'tick') tone(c, 'sine', 520, 520, t, 0.12, 0.15)
+  else if (s === 'start') [392, 523, 659].forEach((f, i) => tone(c, 'sawtooth', f, f, t + i * 0.12, 0.3, 0.07))
+  else if (s === 'win') [523, 659, 784, 1047].forEach((f, i) => tone(c, 'triangle', f, f, t + i * 0.14, 0.4, 0.16))
+  else [392, 330, 262].forEach((f, i) => tone(c, 'triangle', f, f * 0.97, t + i * 0.22, 0.45, 0.14))
+}

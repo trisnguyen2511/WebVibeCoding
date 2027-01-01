@@ -1,13 +1,14 @@
 import { PERSON_COLORS, type Person, type Phase } from '@/lib/games/ar/site'
 
 const DOING: Record<Phase, string> = { away: 'chưa vào', scan: 'đang quét giấy', build: 'đang xây' }
+const PLAYING: Record<Phase, string> = { ...DOING, build: 'sẵn sàng' }
 
-export function PersonRow({ person, me }: { person: Person; me: boolean }) {
+export function PersonRow({ person, me, battle }: { person: Person; me: boolean; battle?: boolean }) {
   return (
     <li className="flex min-h-[40px] items-center gap-3">
       <span aria-hidden className="h-3.5 w-3.5 shrink-0 rounded-full border border-border" style={{ backgroundColor: PERSON_COLORS[person.color] }} />
       <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">{person.name}{me && <span className="font-normal text-fg/60"> (bạn)</span>}</span>
-      <span className="text-sm text-fg/70">{DOING[person.phase]}</span>
+      <span className="text-sm text-fg/70">{(battle ? PLAYING : DOING)[person.phase]}</span>
     </li>
   )
 }

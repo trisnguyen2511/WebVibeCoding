@@ -28,7 +28,35 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 - Chỉ chủ phòng đổi cỡ, dựng nhà mẫu, xoá hết. Công trình chung lưu trên máy chủ phòng, nhà riêng của khách giữ nguyên.
 - Khách mất mạng quá 20 giây thì mất tên trong phòng, quay lại vẫn là người cũ. Chủ phòng tải lại trang thì phòng mở lại đúng mã.
 
-**Chưa làm:** vật thật che khối ảo, Chiến Tranh Trên Bàn, Đấu Trên Giấy.
+**Chưa làm:** vật thật che khối ảo, Đấu Trên Giấy.
+
+## Chiến Tranh Trên Bàn (`chien-tranh`), bản thử
+> Gợi ý ý tưởng game như Age of War, Stick War Legacy, Epic Battle Simulator. → "Ok làm chiến tranh trên bàn thử đi"
+
+**Một câu:** mặt bàn thành chiến trường, bạn nuôi quân, ra lệnh và tự ngắm nỏ bằng điện thoại để phá thành địch.
+
+**Vòng chơi:** đào vàng → mua quân khắc quân địch → Thủ / Giữ / Tấn công → ngắm nỏ vào chỗ đông.
+**Thắng:** thành địch sập. Sau 6 phút cả hai thành tự sập dần, nên trận nào cũng xong trước 8 phút.
+
+- [x] Sân trên bàn (60 cm, 1 m, 1,5 m), hai thành vỡ dần theo máu
+- [x] Thợ mỏ, 3 loại quân: kiếm > cung > khổng lồ > kiếm
+- [x] 3 lệnh cho cả đội
+- [x] Nỏ ngắm bằng điện thoại, bắt dính lính ở gần tâm ngắm
+- [x] Đấu với máy, 3 mức
+- [x] Đấu 2 người qua phòng
+
+**Để sau (nếu bản thử vui):** lên đời (đồ đá → trung cổ → hiện đại), quân mới, Đại Chiến Mô Phỏng dùng lại lính và sân này.
+**Câu hỏi bản này phải trả lời:** ngắm bằng điện thoại có vui không, trận có dài quá hay ngắn quá, máy yếu có giật không?
+
+| File | Việc |
+|---|---|
+| `war.ts` | Luật, số liệu quân, ngắm nỏ. Thuần logic, 20 bước mỗi giây, đơn vị là "bước" (sân dài 20 bước) |
+| `war-bot.ts` | Máy chơi: dùng đúng các lệnh của người chơi, khác nhau ở độ nhanh, độ chuẩn và tiền thu về |
+| `war-room.ts` | `War` (đấu máy), `HostWar`, `GuestWar`. Trận chạy trên máy chủ phòng, khách nhận ảnh chụp cả sân 10 lần mỗi giây nên mất gói không sao |
+| `war-scene.ts`, `war-figures.ts`, `war-sound.ts` | Vẽ sân, lính, thành, mảnh vỡ; tiếng tự tạo |
+
+Hai bên phải cùng ở trong màn chơi và quét xong thì trận mới chạy; một người ra ngoài, quét lại hoặc rớt mạng thì trận chờ. Chỉnh số liệu
+quân xong thì chạy `npx jest games-ar/war`: bài test giữ vòng khắc chế và thứ tự ba mức máy.
 
 ## Cách hoạt động
 | File | Việc |
@@ -40,7 +68,8 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 | `world.ts` | Khối, ngắm khối, nhà mẫu, lưu máy (`wv-ar-xay-nha`) |
 | `scene.ts`, `textures.ts` | Vẽ khối đè lên hình camera bằng three.js |
 | `site.ts` | Một công trình và các thay đổi; màn chơi chỉ biết cái này, nên xây một mình và xây chung là một game |
-| `room.ts`, `seat.ts` | `HostSite` / `GuestSite` nói chuyện qua `lib/games/p2p.ts`; tên, mã phòng, vào lại sau khi tải trang |
+| `room.ts`, `seat.ts`, `caller.ts` | `HostSite` / `GuestSite` nói chuyện qua `lib/games/p2p.ts`; tên, mã phòng, vào lại sau khi tải trang; `Caller` là đường dây của khách, tự gọi lại khi đứt |
+| `camera.tsx`, `view.ts`, `lobby.tsx` | Phần mọi game AR dùng chung: màn camera và quét giấy, nhìn qua ống kính điện thoại, trang chờ và phòng |
 | `steady.ts` | Chống rung: gần như đứng yên thì lấy trung bình dài, đang di chuyển thì thả ra để nhà không bị kéo lê |
 | `pace.ts` | Máy chậm thì giảm độ nét lớp khối; giảm mà không nhanh hơn thì trả lại |
 
@@ -62,3 +91,4 @@ trước 5 ngày. Cần quyền camera và cảm biến chuyển động; trên 
   engine hụt khi camera đi nhanh, nên mặc định đi chậm 2 lần (`SLOW=2`); số độ lệch in ra để tham khảo, không phải số của điện thoại.
 - `npm run e2e:ar-together`: hai điện thoại giả trong hai tab, xây chung bằng engine thật và WebRTC thật. Chưa có Supabase thì tìm nhau qua
   BroadcastChannel; đường vòng qua Supabase chỉ thử được trên staging.
+- `npm run e2e:ar-war`: đánh một trận với máy, rồi hai điện thoại giả đấu nhau (`WHO=one` hoặc `WHO=two` để chạy một nửa).

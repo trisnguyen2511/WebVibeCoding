@@ -5,6 +5,7 @@ import { PERSON_COLORS, type Friend } from '@/lib/games/ar/site'
 import { aim, BLOCKS, cellOf, kind, type Aim, type World } from '@/lib/games/ar/world'
 import { Pace } from '@/lib/games/ar/pace'
 import { blockSkins } from './textures'
+import { aimed, lookThrough, nameTag, same } from './view'
 
 /** Metres, and blocks: how far away one can build. */
 const REACH_METRES = 14
@@ -278,17 +279,9 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       drawn = frame
       scene.visible = !!eye
       if (eye) {
-        const { p, R } = eye
-        camera.matrix.set(R[0], R[1], R[2], p[0], R[3], R[4], R[5], p[1], R[6], R[7], R[8], p[2], 0, 0, 0, 1)
-        camera.matrixWorldNeedsUpdate = true
-        const near = 0.03
-        const far = 200
-        camera.projectionMatrix.set(lens.x, 0, lens.cx, 0, 0, lens.y, lens.cy, 0, 0, 0, -(far + near) / (far - near), (-2 * far * near) / (far - near), 0, 0, -1, 0)
-        camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
-
-        // The crosshair is the middle of the screen, which need not be the middle of the lens.
-        const ahead: [number, number, number] = [lens.cx / lens.x, lens.cy / lens.y, -1]
-        const dir = [0, 1, 2].map((i) => R[i * 3] * ahead[0] + R[i * 3 + 1] * ahead[1] + R[i * 3 + 2] * ahead[2]) as [number, number, number]
+        const { p } = eye
+        lookThrough(camera, eye, lens)
+        const dir = aimed(eye, lens)
         let next = aim(world, [p[0] / size, p[1] / size, p[2] / size], dir, Math.min(REACH_BLOCKS, REACH_METRES / size))
         // Never wall the player in: no block where the phone is.
         const at = next?.place
@@ -341,37 +334,4 @@ interface Other {
   frame: THREE.LineSegments<THREE.EdgesGeometry, THREE.LineBasicMaterial>
   goal: THREE.Vector3
   turn: THREE.Quaternion
-}
-
-/** A name that shows through walls: finding each other matters more than hiding. */
-function nameTag(name: string, color: string): THREE.Sprite {
-  const image = document.createElement('canvas')
-  image.width = 256
-  image.height = 64
-  const g = image.getContext('2d')
-  if (g) {
-    g.font = '600 34px Inter, system-ui, sans-serif'
-    const w = Math.min(252, g.measureText(name).width + 36)
-    g.fillStyle = color
-    g.beginPath()
-    g.roundRect(128 - w / 2, 4, w, 56, 28)
-    g.fill()
-    g.fillStyle = '#08080E'
-    g.textAlign = 'center'
-    g.textBaseline = 'middle'
-    g.fillText(name, 128, 34, 224)
-  }
-  const map = new THREE.CanvasTexture(image)
-  map.colorSpace = THREE.SRGBColorSpace
-  const label = new THREE.Sprite(new THREE.SpriteMaterial({ map, depthTest: false, transparent: true }))
-  label.renderOrder = 10
-  return label
-}
-
-/** Seen from the same place, give or take what nobody can see. */
-function same(a: Frame, b: Frame): boolean {
-  if (!a.eye || !b.eye) return a.eye === b.eye
-  const { eye } = b
-  return a.steady === b.steady && a.lens.x === b.lens.x && a.lens.y === b.lens.y && a.lens.cx === b.lens.cx && a.lens.cy === b.lens.cy
-    && a.eye.p.every((v, i) => Math.abs(v - eye.p[i]) < 1e-4) && a.eye.R.every((v, i) => Math.abs(v - eye.R[i]) < 1e-4)
 }

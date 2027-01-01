@@ -1,0 +1,505 @@
+// Chiến Tranh Trên Bàn — who plays whom. The screen only knows `War`: against the machine, as a room's host, or as its
+// guest. The battle runs on one phone (the host's); the guest sends commands and gets a picture of the field ten times
+// a second. Every picture is complete, so a lost one does not matter.
+import { localSignal, openHub, openLink, supabaseSignal, type HubLink, type PeerHub, type PeerLink, type SignalChannel } from '../p2p'
+import { Caller } from './caller'
+import { online, type Seat } from './seat'
+import { PERSON_COLORS, tidyName, type Line, type Person, type Phase } from './site'
+import { Battle, BOLT, CASTLE_HP, FIGHTERS, ORDERS, SPECS, STEP, type Buy, type Command, type Fighter, type Order, type Shot, type Side, type Unit } from './war'
+import { Bot, LEVELS, SKILLS, type Level } from './war-bot'
+
+/** Length of the battlefield in metres. */
+export const LENGTHS = [0.6, 1, 1.5] as const
+export type Length = (typeof LENGTHS)[number]
+/** Indices into PERSON_COLORS: orange against blue can be told apart by everybody. */
+export const SIDE_COLORS = [0, 2] as const
+export const colorOf = (side: Side) => PERSON_COLORS[SIDE_COLORS[side]]
+
+/** wait: not everybody is here yet; count: three, two, one. */
+export type Stage = 'wait' | 'count' | 'play' | 'over'
+const STAGES: readonly Stage[] = ['wait', 'count', 'play', 'over']
+const DOING: readonly Unit['doing'][] = ['walk', 'stand', 'hit']
+const BUYS: readonly Buy[] = ['mo', ...FIGHTERS]
+
+export interface CampView { gold: number; miners: number; /** 0..1 */ hp: number; order: Order; queue: Buy[]; /** 0..1 of the first in the queue. */ done: number; /** Seconds until the crossbow is ready. */ reload: number }
+export interface UnitView { id: number; side: Side; kind: Fighter; x: number; z: number; /** 0..1 */ hp: number; doing: Unit['doing'] }
+export type ShotView = Pick<Shot, 'id' | 'side' | 'bolt' | 'x0' | 'z0' | 'x1' | 'z1' | 'from' | 'to'>
+export interface Snap {
+  n: number
+  stage: Stage
+  /** Somebody is away or scanning: the battle stands still. */
+  held: boolean
+  count: number
+  time: number
+  winner: Side | 'draw' | null
+  length: Length
+  camps: [CampView, CampView]
+  units: UnitView[]
+  shots: ShotView[]
+}
+
+// ── On the wire: plain numbers ────────────────────────────────
+
+type Wire = [n: number, head: number[], a: number[], b: number[], units: number[], shots: number[]]
+const r2 = (v: number) => Math.round(v * 100)
+
+export function toWire(s: Snap): Wire {
+  const camp = (c: CampView) => [Math.floor(c.gold), c.miners, Math.ceil(c.hp * 1000), ORDERS.indexOf(c.order), r2(c.done), r2(c.reload), ...c.queue.map((q) => BUYS.indexOf(q))]
+  return [
+    s.n,
+    [STAGES.indexOf(s.stage), s.held ? 1 : 0, s.count, r2(s.time), s.winner === null ? -1 : s.winner === 'draw' ? 2 : s.winner, LENGTHS.indexOf(s.length)],
+    camp(s.camps[0]),
+    camp(s.camps[1]),
+    s.units.flatMap((u) => [u.id, u.side + 2 * FIGHTERS.indexOf(u.kind) + 6 * DOING.indexOf(u.doing), r2(u.x), r2(u.z), r2(u.hp)]),
+    s.shots.flatMap((h) => [h.id, h.side + (h.bolt ? 2 : 0), r2(h.x0), r2(h.z0), r2(h.x1), r2(h.z1), r2(h.from), r2(h.to)]),
+  ]
+}
+
+const numbers = (v: unknown, least: number): v is number[] => Array.isArray(v) && v.length >= least && v.length < 2000 && v.every((n) => typeof n === 'number' && Number.isFinite(n))
+
+/** Null for anything that is not a picture of a battle. */
+export function fromWire(w: unknown): Snap | null {
+  if (!Array.isArray(w)) return null
+  const [n, head, a, b, us, hs] = w as unknown[]
+  if (typeof n !== 'number' || !numbers(head, 6) || !numbers(a, 6) || !numbers(b, 6) || !numbers(us, 0) || !numbers(hs, 0)) return null
+  const stage = STAGES[head[0]]
+  const length = LENGTHS[head[5]]
+  const camp = (c: number[]): CampView => ({ gold: c[0], miners: c[1], hp: c[2] / 1000, order: ORDERS[c[3]] ?? 'giu', done: c[4] / 100, reload: c[5] / 100, queue: c.slice(6, 12).flatMap((q) => BUYS[q] ?? []) })
+  if (!stage || !length) return null
+  const units: UnitView[] = []
+  for (let i = 0; i + 4 < us.length; i += 5) {
+    const kind = FIGHTERS[Math.floor((us[i + 1] % 6) / 2)]
+    const doing = DOING[Math.floor(us[i + 1] / 6)]
+    if (kind && doing) units.push({ id: us[i], side: us[i + 1] % 2 ? 1 : 0, kind, doing, x: us[i + 2] / 100, z: us[i + 3] / 100, hp: us[i + 4] / 100 })
+  }
+  const shots: ShotView[] = []
+  for (let i = 0; i + 7 < hs.length; i += 8) shots.push({ id: hs[i], side: hs[i + 1] % 2 ? 1 : 0, bolt: hs[i + 1] >= 2, x0: hs[i + 2] / 100, z0: hs[i + 3] / 100, x1: hs[i + 4] / 100, z1: hs[i + 5] / 100, from: hs[i + 6] / 100, to: hs[i + 7] / 100 })
+  return { n, stage, held: head[1] === 1, count: head[2], time: head[3] / 100, winner: head[4] === 2 ? 'draw' : head[4] === 0 || head[4] === 1 ? head[4] : null, length, camps: [camp(a), camp(b)], units, shots }
+}
+
+/** A guest's command as it arrived: believed only as far as it makes sense. */
+function asCommand(v: unknown): Command | null {
+  if (!v || typeof v !== 'object') return null
+  const { c, what, to, x, z, id } = v as Record<string, unknown>
+  if (c === 'buy') return BUYS.includes(what as Buy) ? { c, what: what as Buy } : null
+  if (c === 'order') return ORDERS.includes(to as Order) ? { c, to: to as Order } : null
+  if (c !== 'fire' || !Number.isFinite(x) || !Number.isFinite(z)) return null
+  return { c, x: x as number, z: z as number, ...(typeof id === 'number' ? { id } : {}) }
+}
+
+// ── What this phone remembers ─────────────────────────────────
+
+const KEY = 'wv-ar-chien-tranh'
+export interface Taste { length: Length; level: Level }
+export function loadTaste(): Taste {
+  let raw: Partial<Record<keyof Taste, unknown>> = {}
+  try {
+    raw = (JSON.parse(localStorage.getItem(KEY) ?? 'null') as typeof raw | null) ?? {}
+  } catch { /* broken or blocked: the usual */ }
+  return { length: LENGTHS.find((l) => l === raw.length) ?? 1, level: LEVELS.find((l) => l === raw.level) ?? 'de' }
+}
+function saveTaste(t: Taste) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(t))
+  } catch { /* private mode */ }
+}
+
+// ── Against the machine ───────────────────────────────────────
+
+const COUNT = 3
+/** A picture of the field every this many steps. */
+const SNAP_EVERY = 2
+
+export class War {
+  readonly code: string | null = null
+  /** Decides size, level and when to play again. */
+  readonly boss: boolean = true
+  line: Line = 'live'
+  silent = false
+  people: Person[] = []
+  side: Side = 0
+  level: Level
+  length: Length
+  snap: Snap
+  protected phase: Phase = 'away'
+  private battle: Battle
+  private bot: Bot | null = null
+  private stage: Stage = 'wait'
+  private count = COUNT
+  private n = Date.now()
+  private last = Date.now()
+  private owed = 0
+  private steps = 0
+  private paused = false
+  private told = 0
+  private ears = new Set<() => void>()
+  private clock: ReturnType<typeof setInterval> | undefined
+
+  constructor(taste: Taste) {
+    this.level = taste.level
+    this.length = taste.length
+    this.battle = new Battle()
+    this.snap = this.picture()
+  }
+
+  subscribe(f: () => void) {
+    this.ears.add(f)
+    return () => { this.ears.delete(f) }
+  }
+
+  get names(): [string, string] { return ['Bạn', 'Máy'] }
+
+  do(cmd: Command) { if (this.stage === 'play' && !this.held() && this.battle.command(this.side, cmd)) this.publish(true) }
+
+  /** What this phone is doing: in the lobby, scanning, or looking at the field. */
+  see(phase: Phase) {
+    if (phase === this.phase) return
+    this.phase = phase
+    this.run()
+    this.publish(true)
+  }
+
+  /** The menu is open. Only alone: a friend should not have to wait for that. */
+  pause(on: boolean) { this.paused = on }
+
+  setTaste(t: Partial<Taste>) {
+    if (t.length) this.length = t.length
+    if (t.level) this.level = t.level
+    saveTaste({ length: this.length, level: this.level })
+    this.publish(true)
+  }
+
+  /** A new battle. */
+  again() {
+    this.battle = this.fresh()
+    this.stage = this.held() ? 'wait' : 'count'
+    this.count = COUNT
+    this.publish(true)
+  }
+
+  close() {
+    this.ears.clear()
+    clearInterval(this.clock)
+  }
+
+  protected changed() {
+    this.told = Date.now()
+    this.ears.forEach((f) => f())
+  }
+
+  protected fresh(): Battle {
+    this.bot = new Bot(this.level, 1)
+    return new Battle(Math.random, [1, SKILLS[this.level].pay])
+  }
+
+  /** Somebody is missing. */
+  protected held(): boolean { return this.phase !== 'build' || this.paused }
+
+  /** The first battle, or one for a new opponent: nothing of the old one counts. */
+  protected reset() {
+    this.stage = 'wait'
+    this.battle = new Battle()
+    this.publish(true)
+  }
+
+  protected command(side: Side, cmd: Command) { if (this.stage === 'play' && !this.held()) this.battle.command(side, cmd) }
+
+  /** Runs only while this phone is in the game; otherwise everything stands still anyway. */
+  private run() {
+    clearInterval(this.clock)
+    if (this.phase === 'away') return
+    this.last = Date.now()
+    this.clock = setInterval(() => this.tick(), STEP * 1000)
+  }
+
+  private tick() {
+    const now = Date.now()
+    // A browser in the background calls once a second: better to slow down than to jump ahead.
+    this.owed += Math.min(0.25, (now - this.last) / 1000)
+    this.last = now
+    while (this.owed >= STEP) {
+      this.owed -= STEP
+      if (!this.held()) this.step()
+      if (++this.steps % SNAP_EVERY === 0) this.publish()
+    }
+  }
+
+  private step() {
+    if (this.stage === 'wait') {
+      this.battle = this.fresh()
+      this.stage = 'count'
+      this.count = COUNT
+    } else if (this.stage === 'count') {
+      this.count -= STEP
+      if (this.count <= 0) this.stage = 'play'
+    } else if (this.stage === 'play') {
+      this.bot?.step(this.battle)
+      this.battle.step()
+      if (this.battle.winner !== null) this.stage = 'over'
+    }
+  }
+
+  protected publish(now = false) {
+    const before = this.snap.stage
+    this.snap = this.picture()
+    this.sent()
+    // The field is drawn from `snap` directly; buttons and numbers do not need ten updates a second.
+    if (now || before !== this.snap.stage || Date.now() - this.told > 190) this.changed()
+  }
+
+  /** A new picture is ready. */
+  protected sent() { /* nobody to send it to */ }
+
+  private picture(): Snap {
+    const { battle: b } = this
+    const camp = (c: Battle['camps'][0]): CampView => {
+      const first = c.queue[0]
+      const whole = first ? (first.what === 'mo' ? 3 : SPECS[first.what].train) : 1
+      return { gold: Math.floor(c.gold), miners: c.miners, hp: Math.max(0, c.hp / CASTLE_HP), order: c.order, queue: c.queue.map((q) => q.what), done: first ? 1 - Math.max(0, first.left) / whole : 0, reload: Math.min(BOLT.every, c.reload) }
+    }
+    return {
+      n: ++this.n,
+      stage: this.stage,
+      held: this.held(),
+      count: Math.max(1, Math.ceil(this.count)),
+      time: b.time,
+      winner: b.winner,
+      length: this.length,
+      camps: [camp(b.camps[0]), camp(b.camps[1])],
+      units: b.units.map(({ id, side, kind, x, z, hp, doing }) => ({ id, side, kind, x, z, doing, hp: hp / SPECS[kind].hp })),
+      shots: b.shots.map(({ id, side, bolt, x0, z0, x1, z1, from, to }) => ({ id, side, bolt, x0, z0, x1, z1, from, to })),
+    }
+  }
+}
+
+// ── Two phones ────────────────────────────────────────────────
+
+export type WarMsg =
+  // guest → host
+  | { k: 'join'; id: string; name: string }
+  | { k: 'phase'; phase: Phase }
+  /** Everything the host has not confirmed yet, oldest first. */
+  | { k: 'do'; c: [number, Command][] }
+  | { k: 'again'; time: number }
+  | { k: 'bye' }
+  // host → guest
+  | { k: 'snap'; s: Wire; /** The last command dealt with. */ ack: number }
+  | { k: 'who'; people: Person[] }
+  | { k: 'full' }
+  | { k: 'end' }
+
+const isPhase = (v: unknown): v is Phase => v === 'away' || v === 'scan' || v === 'build'
+const DROP_MS = 20000
+const BEAT_MS = 1000
+/** Commands wait this long for an answer before they are sent again. */
+const RETRY_MS = 400
+
+export class HostWar extends War {
+  readonly code: string
+  private me: Person
+  private guest: { person: Person; link: HubLink<WarMsg>; ack: number; lostAt: number | null } | null = null
+  private beatTimer: ReturnType<typeof setInterval>
+
+  constructor(taste: Taste, me: { id: string; name: string; code: string }, private hub: PeerHub<WarMsg>) {
+    super(taste)
+    this.code = me.code
+    this.me = { id: me.id, name: tidyName(me.name) || 'Chủ phòng', color: SIDE_COLORS[0], phase: 'away' }
+    this.people = [this.me]
+    hub.onPeer((link) => {
+      link.onMessage((m) => this.hear(link, m))
+      link.onStatus((s) => {
+        if (this.guest?.link !== link) return
+        // A dead line is closed before a new one is tried: whoever really leaves says so.
+        if (s === 'lost' || s === 'closed') this.guest.lostAt ??= Date.now()
+        else this.guest.lostAt = null
+      })
+    })
+    this.beatTimer = setInterval(() => this.beat(), BEAT_MS)
+  }
+
+  get names(): [string, string] { return [this.me.name, this.guest?.person.name ?? 'Chưa có ai'] }
+
+  see(phase: Phase) {
+    if (phase !== this.phase) {
+      this.me = { ...this.me, phase }
+      this.list()
+    }
+    super.see(phase)
+  }
+
+  pause() { /* the friend plays on */ }
+
+  close() {
+    super.close()
+    clearInterval(this.beatTimer)
+    this.hub.broadcast({ k: 'end' })
+    this.hub.close()
+  }
+
+  protected held() { return this.phase !== 'build' || !this.guest || this.guest.lostAt !== null || this.guest.person.phase !== 'build' }
+  protected fresh() { return new Battle() }
+  protected sent() {
+    const { guest } = this
+    guest?.link.send({ k: 'snap', s: toWire(this.snap), ack: guest.ack }, { fast: true, key: 'snap' })
+  }
+
+  private hear(link: HubLink<WarMsg>, m: WarMsg) {
+    if (m.k === 'join') return this.join(link, m)
+    const { guest } = this
+    if (guest?.link !== link) return
+    guest.lostAt = null
+    if (m.k === 'bye') this.left()
+    else if (m.k === 'phase') {
+      if (!isPhase(m.phase) || m.phase === guest.person.phase) return
+      guest.person = { ...guest.person, phase: m.phase }
+      this.list()
+    } else if (m.k === 'do') {
+      for (const [n, raw] of Array.isArray(m.c) ? m.c.slice(0, 50) : []) {
+        if (typeof n !== 'number' || n <= guest.ack) continue
+        guest.ack = n
+        const cmd = asCommand(raw)
+        if (cmd) this.command(1, cmd)
+      }
+      // While the host scans or waits no pictures go out by themselves.
+      this.publish()
+    } else if (m.k === 'again' && this.snap.stage === 'over' && Math.abs(m.time - this.snap.time) < 0.02) this.again()
+  }
+
+  private join(link: HubLink<WarMsg>, m: { id: string; name: string }) {
+    if (typeof m.id !== 'string' || !m.id || m.id === this.me.id) return
+    if (this.guest && this.guest.person.id !== m.id) return link.send({ k: 'full' })
+    if (this.guest) {
+      // The same phone on a fresh connection.
+      const old = this.guest.link
+      this.guest.link = link
+      this.guest.lostAt = null
+      if (old !== link) this.hub.drop(old)
+    } else this.guest = { person: { id: m.id, name: tidyName(m.name) || 'Khách', color: SIDE_COLORS[1], phase: 'away' }, link, ack: 0, lostAt: null }
+    this.list()
+    this.publish(true)
+  }
+
+  private left() {
+    this.guest = null
+    this.list()
+    this.reset()
+  }
+
+  private list() {
+    this.people = [this.me, ...(this.guest ? [this.guest.person] : [])]
+    this.guest?.link.send({ k: 'who', people: this.people })
+    this.changed()
+  }
+
+  private beat() {
+    const { guest } = this
+    if (!guest) return
+    if (guest.lostAt && Date.now() - guest.lostAt > DROP_MS) {
+      this.hub.drop(guest.link)
+      if (this.guest) this.left()
+      return
+    }
+    guest.link.send({ k: 'who', people: this.people })
+    if (this.phase === 'away') this.publish()
+  }
+}
+
+export class GuestWar extends War {
+  readonly code: string
+  readonly boss = false
+  line: Line = 'dialing'
+  side: Side = 1
+  private me: { id: string; name: string }
+  private caller: Caller<WarMsg>
+  private waiting: [number, Command][] = []
+  /** Grows across reloads too: the host ignores numbers it has seen. */
+  private nr = Date.now()
+  private sentAt = 0
+  private timer: ReturnType<typeof setInterval>
+  private beats = 0
+
+  constructor(taste: Taste, me: { id: string; name: string; code: string }, open: () => PeerLink<WarMsg>) {
+    super(taste)
+    this.code = me.code
+    this.me = { id: me.id, name: tidyName(me.name) }
+    this.snap = { ...this.snap, n: 0 }
+    this.caller = new Caller(open, {
+      hello: () => ({ k: 'join', ...this.me }),
+      hear: (m) => this.hear(m),
+      turned: () => {
+        this.line = this.caller.line
+        this.silent = this.caller.silent
+        this.changed()
+      },
+    })
+    this.timer = setInterval(() => {
+      if (!this.caller.tick()) return
+      if (++this.beats % 2 === 0) this.caller.send({ k: 'phase', phase: this.phase })
+      if (this.waiting.length && Date.now() - this.sentAt > RETRY_MS) this.pass()
+    }, 500)
+  }
+
+  get names(): [string, string] { return [this.people[0]?.name ?? 'Chủ phòng', this.me.name] }
+
+  do(cmd: Command) {
+    if (this.snap.stage !== 'play' || this.snap.held) return
+    this.waiting.push([++this.nr, cmd])
+    this.pass()
+  }
+
+  see(phase: Phase) {
+    if (phase === this.phase) return
+    this.phase = phase
+    this.caller.send({ k: 'phase', phase })
+    this.changed()
+  }
+
+  pause() { /* the host's battle */ }
+  setTaste() { /* the host decides */ }
+  again() { this.caller.send({ k: 'again', time: this.snap.time }) }
+
+  close() {
+    super.close()
+    clearInterval(this.timer)
+    this.caller.send({ k: 'bye' })
+    this.caller.close()
+  }
+
+  private pass() {
+    this.sentAt = Date.now()
+    this.caller.send({ k: 'do', c: this.waiting.slice(0, 50) })
+  }
+
+  private hear(m: WarMsg) {
+    if (m.k === 'snap') {
+      const snap = fromWire(m.s)
+      if (!snap || (this.line === 'live' && snap.n <= this.snap.n)) return
+      const news = this.line !== 'live' || snap.stage !== this.snap.stage || snap.held !== this.snap.held
+      this.snap = snap
+      this.length = snap.length
+      this.waiting = this.waiting.filter(([n]) => n > m.ack)
+      if (this.line !== 'live') {
+        this.caller.live()
+        this.line = 'live'
+        this.silent = false
+        this.caller.send({ k: 'phase', phase: this.phase })
+      }
+      if (news || snap.n % 2 === 0) this.changed()
+    } else if (m.k === 'who') {
+      if (!Array.isArray(m.people)) return
+      this.people = m.people.slice(0, 2).flatMap((p) => (p && typeof p.id === 'string' && Number.isInteger(p.color) && isPhase(p.phase) ? [{ id: p.id, name: tidyName(p.name), color: p.color, phase: p.phase }] : []))
+      this.changed()
+    } else if (m.k === 'end' || m.k === 'full') {
+      this.people = []
+      this.caller.end(m.k === 'end' ? 'over' : 'full')
+    }
+  }
+}
+
+const signal = (code: string): SignalChannel => (online ? supabaseSignal(`ar-war-${code}`) : localSignal(`ar-war-${code}`))
+
+export function enterWar(seat: Seat, name: string, taste: Taste): HostWar | GuestWar {
+  const me = { id: seat.id, code: seat.code, name }
+  // More places than players: a phone coming back before the host has noticed that it left, and one too many gets told so.
+  return seat.host ? new HostWar(taste, me, openHub<WarMsg>(signal(seat.code), { maxPeers: 6 })) : new GuestWar(taste, me, () => openLink<WarMsg>('guest', signal(seat.code)))
+}

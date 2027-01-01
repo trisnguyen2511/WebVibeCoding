@@ -6,6 +6,7 @@
 // asks for the whole building again, so a bad connection can delay things but not make two phones disagree for good.
 import { isSize, MAX_BLOCKS, pack, unpack, type Size, type World } from './world'
 import { applied, fitting, isChange, MAX_PEOPLE, NONE, Site, tidyName, type Change, type Friend, type Line, type Look, type Person, type Phase } from './site'
+import { Caller } from './caller'
 import type { HubLink, PeerHub, PeerLink } from '../p2p'
 
 /** Changes as plain numbers: key, from, to, key, from, to … */
@@ -39,7 +40,6 @@ const IDLE_LOOK_MS = 1000
 /** A guest gone this long loses its place in the list; coming back later is fine. */
 const DROP_MS = 20000
 const RETRY_MS = 2000
-const REDIAL_MS = 3000
 
 const flat = (changes: readonly Change[]): Flat => changes.flatMap((c) => [c.key, c.from, c.to])
 function unflat(raw: unknown): Change[] {
@@ -220,7 +220,7 @@ export class GuestSite extends Site {
   readonly boss = false
   line: Line = 'dialing'
   private me: { id: string; name: string }
-  private link: PeerLink<Msg> | null = null
+  private caller: Caller<Msg>
   /** The host's world, without what this phone did and the host has not seen. */
   private base: World = new Map()
   private rev = 0
@@ -234,17 +234,21 @@ export class GuestSite extends Site {
   private look: Look | null = null
   private lookedAt = 0
   private askedAt = 0
-  private joinedAt = 0
-  private dialedAt = 0
-  private lostAt: number | null = null
-  private redial: ReturnType<typeof setTimeout> | undefined
   private timer: ReturnType<typeof setInterval>
 
-  constructor(size: Size, me: { id: string; name: string; code: string }, private open: () => PeerLink<Msg>) {
+  constructor(size: Size, me: { id: string; name: string; code: string }, open: () => PeerLink<Msg>) {
     super({ size, blocks: new Map() })
     this.code = me.code
     this.me = { id: me.id, name: tidyName(me.name) }
-    this.dial()
+    this.caller = new Caller(open, {
+      hello: () => ({ k: 'join', ...this.me }),
+      hear: (m) => this.hear(m),
+      turned: () => {
+        this.line = this.caller.line
+        this.silent = this.caller.silent
+        this.changed()
+      },
+    })
     this.timer = setInterval(() => this.tick(), 500)
   }
 
@@ -253,7 +257,7 @@ export class GuestSite extends Site {
     if (!good.length) return good
     const n = ++this.n
     this.waiting.set(n, { changes: good, at: Date.now() })
-    this.link?.send({ k: 'try', n, e: flat(good) })
+    this.caller.send({ k: 'try', n, e: flat(good) })
     this.show()
     return good
   }
@@ -272,79 +276,23 @@ export class GuestSite extends Site {
   close() {
     super.close()
     clearInterval(this.timer)
-    clearTimeout(this.redial)
-    const old = this.link
-    this.link = null
-    old?.close()
+    this.caller.close()
   }
 
   protected keep() { /* somebody else's house: what this phone has saved stays */ }
 
   private sendLook() {
     this.lookedAt = Date.now()
-    this.link?.send({ k: 'see', phase: this.phase, s: this.look && spotOf(this.look) }, { fast: this.phase === 'build', key: 'see' })
-  }
-
-  private dial() {
-    const link = this.open()
-    this.link = link
-    this.dialedAt = Date.now()
-    this.lostAt = null
-    link.onMessage((m) => { if (this.link === link) this.hear(m) })
-    link.onStatus((s) => {
-      if (this.link !== link || this.line === 'over' || this.line === 'full') return
-      if (s === 'open' || s === 'relay') this.join()
-      else if (s === 'lost') {
-        this.lostAt = Date.now()
-        this.setLine('lost')
-      } else if (s === 'closed') this.hangUp()
-    })
-  }
-
-  /** Drops the dead connection and tries a fresh one; the old channel needs a moment to go away. */
-  private hangUp() {
-    const old = this.link
-    // Forgotten before it is closed, or its "closed" would bring us back here.
-    this.link = null
-    this.lostAt = null
-    old?.close()
-    if (this.line === 'live') this.setLine('lost')
-    clearTimeout(this.redial)
-    this.redial = setTimeout(() => this.dial(), 800)
-  }
-
-  private join() {
-    this.lostAt = null
-    this.joinedAt = Date.now()
-    this.link?.send({ k: 'join', ...this.me })
-  }
-
-  private setLine(line: Line) {
-    if (this.line === line) return
-    this.line = line
-    this.changed()
+    this.caller.send({ k: 'see', phase: this.phase, s: this.look && spotOf(this.look) }, { fast: this.phase === 'build', key: 'see' })
   }
 
   private tick() {
+    if (!this.caller.tick()) return
     const now = Date.now()
-    if (this.line === 'over' || this.line === 'full') return
-    const status = this.link?.status
-    if (this.lostAt && now - this.lostAt > REDIAL_MS) return this.hangUp()
-    const silent = this.line === 'dialing' && now - this.dialedAt > 10000
-    if (silent !== this.silent) {
-      this.silent = silent
-      this.changed()
-    }
-    if (status !== 'open' && status !== 'relay') return
-    // Over the detour through the server a message can get lost: say again whatever has not been answered.
-    if (this.line !== 'live') {
-      if (now - this.joinedAt > RETRY_MS) this.join()
-      return
-    }
     this.waiting.forEach((w, n) => {
       if (now - w.at < RETRY_MS) return
       w.at = now
-      this.link?.send({ k: 'try', n, e: flat(w.changes) })
+      this.caller.send({ k: 'try', n, e: flat(w.changes) })
     })
     if (now - this.lookedAt > IDLE_LOOK_MS) this.sendLook()
   }
@@ -360,6 +308,7 @@ export class GuestSite extends Site {
       this.base = unpack(all)
       this.rev = m.rev
       if (isSize(m.size)) this.size = m.size
+      this.caller.live()
       this.line = 'live'
       this.silent = false
       this.show()
@@ -390,14 +339,14 @@ export class GuestSite extends Site {
     } else if (m.k === 'end' || m.k === 'full') {
       this.looks.clear()
       this.people = []
-      this.setLine(m.k === 'end' ? 'over' : 'full')
+      this.caller.end(m.k === 'end' ? 'over' : 'full')
     }
   }
 
   private again() {
     if (Date.now() - this.askedAt < 1000) return
     this.askedAt = Date.now()
-    this.link?.send({ k: 'again' })
+    this.caller.send({ k: 'again' })
   }
 
   /** The host's world with this phone's unanswered changes on top. */

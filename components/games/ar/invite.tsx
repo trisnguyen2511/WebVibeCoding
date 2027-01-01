@@ -5,12 +5,13 @@ import { SECONDARY } from '@/components/tool-ui'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { online } from '@/lib/games/ar/seat'
 
-export function Invite({ code }: { code: string }) {
+/** `game`: its slug; `text`: what the friend reads next to the link. */
+export function Invite({ code, game, title, text }: { code: string; game: string; title: string; text: string }) {
   const [url, setUrl] = useState('')
   const { copied, copy } = useCopyToClipboard()
-  useEffect(() => setUrl(`${window.location.origin}/tools/games/ar/xay-nha?phong=${code}`), [code])
+  useEffect(() => setUrl(`${window.location.origin}/tools/games/ar/${game}?phong=${code}`), [code, game])
   const share = () => {
-    if (navigator.share) void navigator.share({ title: 'Xây Nhà Quanh Mình', text: `Vào phòng ${code} xây nhà chung với mình`, url }).catch(() => undefined)
+    if (navigator.share) void navigator.share({ title, text, url }).catch(() => undefined)
     else copy(url)
   }
   return (

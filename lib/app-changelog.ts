@@ -30,6 +30,18 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.101.0',
+    date: '2027-01-01',
+    title: 'Game mới: AR Chiến Tranh Trên Bàn',
+    changes: [
+      n('Chiến Tranh Trên Bàn: sân cỏ, hai thành và lính tí hon đánh nhau ngay trên bàn của bạn'),
+      n('Đào vàng, mua lính kiếm, lính cung, khổng lồ, ra lệnh Thủ, Giữ hoặc Tấn công'),
+      n('Tự ngắm nỏ bằng điện thoại: đi vòng quanh bàn hay cúi xuống để tìm góc bắn'),
+      n('Đấu với máy (Dễ, Vừa, Khó) hoặc hai người, mỗi người một điện thoại'),
+      n('Dùng chung tờ giấy với Xây Nhà, sân dài 60 cm, 1 m hoặc 1,5 m'),
+    ],
+  },
+  {
     version: '1.100.1',
     date: '2027-01-01',
     title: 'AR Xây Nhà: để yên máy thì nhà đứng yên',
