@@ -134,6 +134,7 @@ async function one() {
   await page.getByText('Camera vừa bị ngắt').waitFor({ timeout: 40000 })
   await shot(page, 'cut')
   await page.getByRole('button', { name: 'Mở lại camera' }).click()
+  await go(page, [-0.25, 0.75, 0.55], [0, 0, 0], 1.5)
   await scan(page)
   check((await burst(page)) >= had, `camera bị ngắt, mở lại vẫn còn nguyên (${had} → ${await burst(page)})`)
   await page.mouse.click(195, 300)
