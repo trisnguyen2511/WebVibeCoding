@@ -209,6 +209,17 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
     })
   }, [fresh])
   const next = lesson?.next ?? null
+  const buying = (lean: boolean) => (['mo', ...FIGHTERS] as const).map((b) => {
+    const waiting = mine.queue.filter((q) => q === b).length
+    if (!known(b, mine.age) && b !== 'mo') {
+      return <Item key={b} lean={lean} icon="🔒" name={SPEC[SINCE[b]][b].name} dim label={`${SPEC[SINCE[b]][b].name}, mở ở thời ${AGES[SINCE[b]]}`} onClick={() => { play('no'); setNote(SINCE[b] > top ? `Màn này chưa có ${SPEC[SINCE[b]][b].name}` : `Lên ${AGES[SINCE[b]]} để mở ${SPEC[SINCE[b]][b].name}`) }} />
+    }
+    return (
+      <Item key={b} lean={lean} icon={iconOf(b, mine.age)} name={nameOf(b, mine.age)} price={price(b)} dim={!!why(b)} label={`Mua ${nameOf(b, mine.age)}, ${price(b)} vàng`} done={mine.queue[0] === b ? mine.done : 0} glow={next?.glow === b} onClick={() => buy(b)} {...(b !== 'mo' && { onCarry: (at: Finger) => carry(b, at), onPut: (at: Finger | null) => { setHolding(null); if (at) buy(b, at); else view.current?.place(null) } })}>
+        {waiting > 0 && <span className="absolute right-0.5 top-0.5 rounded-full bg-accent px-1.5 font-mono text-xs font-bold">{waiting}</span>}
+      </Item>
+    )
+  })
   return (
     <CameraScreen
       camera={camera}
@@ -247,7 +258,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
       )}
       {ready && fixing && <Fixing adjust={adjust} onChange={setAdjust} onDone={() => setFixing(false)} />}
 
-      {playing && !fixing && led && <Lead view={view} unit={led} slash={mine.slash} left={layout.left} onDo={act} onSlash={slash} />}
+      {playing && !fixing && led && <Lead view={view} unit={led} slash={mine.slash} left={layout.left} gold={mine.gold} onDo={act} onSlash={slash}>{buying(true)}</Lead>}
       {ready && !fixing && !array && !led && (stage === 'play' || stage === 'count') && (
         <div className={cx('pointer-events-none absolute inset-x-0 bottom-0 grid gap-x-3 gap-y-2 bg-gradient-to-t from-black/75 to-transparent pt-6 [&_button]:pointer-events-auto', layout.left ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)_auto]')} style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', paddingLeft: 'max(0.75rem, env(safe-area-inset-left))', paddingRight: 'max(0.75rem, env(safe-area-inset-right))' }}>
             <div className="min-w-0 space-y-2 self-end [@media(max-height:500px)]:flex [@media(max-height:500px)]:items-end [@media(max-height:500px)]:gap-2 [@media(max-height:500px)]:space-y-0">
@@ -285,19 +296,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
               </Item>
             </div>
           ) : (
-            <div className={cx('col-span-2 grid gap-1.5 [@media(max-height:500px)]:col-span-1 [@media(max-height:500px)]:grid-cols-8', layout.lean ? 'grid-cols-8' : 'grid-cols-4')}>
-              {(['mo', ...FIGHTERS] as const).map((b) => {
-                const waiting = mine.queue.filter((q) => q === b).length
-                if (!known(b, mine.age) && b !== 'mo') {
-                  return <Item key={b} lean={layout.lean} icon="🔒" name={SPEC[SINCE[b]][b].name} dim label={`${SPEC[SINCE[b]][b].name}, mở ở thời ${AGES[SINCE[b]]}`} onClick={() => { play('no'); setNote(SINCE[b] > top ? `Màn này chưa có ${SPEC[SINCE[b]][b].name}` : `Lên ${AGES[SINCE[b]]} để mở ${SPEC[SINCE[b]][b].name}`) }} />
-                }
-                return (
-                  <Item key={b} lean={layout.lean} icon={iconOf(b, mine.age)} name={nameOf(b, mine.age)} price={price(b)} dim={!!why(b)} label={`Mua ${nameOf(b, mine.age)}, ${price(b)} vàng`} done={mine.queue[0] === b ? mine.done : 0} glow={next?.glow === b} onClick={() => buy(b)} {...(b !== 'mo' && { onCarry: (at: Finger) => carry(b, at), onPut: (at: Finger | null) => { setHolding(null); if (at) buy(b, at); else view.current?.place(null) } })}>
-                    {waiting > 0 && <span className="absolute right-0.5 top-0.5 rounded-full bg-accent px-1.5 font-mono text-xs font-bold">{waiting}</span>}
-                  </Item>
-                )
-              })}
-            </div>
+            <div className={cx('col-span-2 grid gap-1.5 [@media(max-height:500px)]:col-span-1 [@media(max-height:500px)]:grid-cols-8', layout.lean ? 'grid-cols-8' : 'grid-cols-4')}>{buying(layout.lean)}</div>
           )}
         </div>
       )}

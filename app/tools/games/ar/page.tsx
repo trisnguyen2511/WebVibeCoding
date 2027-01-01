@@ -30,6 +30,7 @@ export default function ArGamesPage() {
               <span className="flex flex-1 flex-col p-4">
                 <span className="font-display text-lg font-semibold text-fg"><span aria-hidden className="mr-2">{game.icon}</span>{game.name}</span>
                 <span className="mt-1 text-sm text-fg/80">{game.description}</span>
+                <span className="mt-2 flex flex-wrap gap-1.5 text-xs text-fg/80">{[`1–${game.players} người`, game.room === 'cả phòng' ? 'Quanh cả phòng' : `Trên ${game.room}`].map((t) => <span key={t} className="rounded-full border border-border px-2.5 py-1">{t}</span>)}</span>
                 {p && (
                   <span className="mt-3 block text-sm">
                     <span className="flex flex-wrap justify-between gap-x-3 font-medium text-fg"><span>{p.text}</span>{p.next && <span className="text-accent dark:text-accent-soft">{p.next}</span>}</span>
