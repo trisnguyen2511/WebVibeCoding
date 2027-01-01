@@ -3,20 +3,39 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { FOCUS, SECONDARY } from '@/components/tool-ui'
 import type { Frame, Session } from '@/lib/games/ar/engine'
 import { difference, NONE, undone, type Change, type Look, type Person, type Site } from '@/lib/games/ar/site'
+import { clearing, filling, STAMPS, type Tool } from '@/lib/games/ar/build'
+import { MOST_PETS, PET, PETS, savePets, type PetKind } from '@/lib/games/ar/pets'
 import { BLOCKS, keyOf, MAX_BLOCKS, roofless, SIZES, type Size } from '@/lib/games/ar/world'
 import { CameraScreen, Crosshair, cx, HoldButton, MenuSheet, Pill, returnNote, SessionPanel, useCamera } from './camera'
 import { Invite } from './invite'
 import { FriendTags } from './people'
 import { createScene, type SceneView } from './scene'
+import { Shelf } from './shelf'
 import { blockSkins } from './textures'
 import { useSite } from './use-site'
 
 export const sizeLabel = (s: Size) => (s === 1 ? '1 m' : `${s * 100} cm`)
+const TOOL: [Tool, string][] = [['khoi', 'Từng khối'], ['tuong', 'Tường'], ['san', 'Sàn'], ['do', 'Đồ sẵn']]
+const HOW: Record<Tool, string> = {
+  khoi: 'Ngắm rồi bấm Đặt, giữ để xây liên tục',
+  tuong: 'Giữ Đặt ở chân tường, lia máy lên và sang bên rồi thả',
+  san: 'Giữ Đặt ở một góc, lia máy tới góc kia rồi thả. Trần nhà cũng vậy',
+  do: 'Ngắm chỗ trống rồi bấm Đặt. Mặt trước quay về phía bạn',
+}
+const NIGHT = 0.62
+
 export function Stage({ site, me, onExit }: { site: Site; /** My id in the room. */ me: string | null; onExit: () => void }) {
   useSite(site)
   const { world, size, line } = site
   const [can, setCan] = useState({ place: false, take: false })
   const [brush, setBrush] = useState(3)
+  const [tool, setTool] = useState<Tool>('khoi')
+  const [stamp, setStamp] = useState(STAMPS[0])
+  /** Instead of the ready-made thing. */
+  const [pet, setPet] = useState<PetKind | null>(null)
+  const [night, setNight] = useState(false)
+  /** How large the wall or floor under the finger is. */
+  const [swept, setSwept] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [menu, setMenu] = useState(false)
   /** What this phone did, latest last. Undo takes back my own work, not a friend's. */
@@ -25,6 +44,7 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
   const camera = useCamera<SceneView>({
     name: 'Xây Nhà Quanh Mình',
     where: 'sàn',
+    dim: night ? NIGHT : 0,
     create: (canvas) => {
       moves.current = -1
       return createScene(canvas)
@@ -36,17 +56,24 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
       }
       view.render(f)
       const aimed = view.aimed()
+      const cells = view.sweeping()
+      setSwept(cells && sizeOf(cells))
       site.see(f.eye ? 'build' : 'scan', f.eye && lookFrom(f.eye, aimed?.place ?? null))
       const next = { place: !!aimed?.place, take: !!aimed?.hit }
       setCan((now) => (now.place === next.place && now.take === next.take ? now : next))
     },
     onReturn: (r) => setNote(returnNote(r)),
-    onEnd: () => site.see('away', null),
+    onEnd: () => {
+      if (scene.current) savePets(scene.current.pets.list)
+      site.see('away', null)
+    },
   })
   const { attempt, view: scene, hud, session } = camera
 
   useEffect(() => { scene.current?.setWorld(world, size) }, [world, size, attempt, scene])
   useEffect(() => { scene.current?.setBrush(brush) }, [brush, attempt, scene])
+  useEffect(() => { scene.current?.setTool(tool, pet ? null : stamp) }, [tool, stamp, pet, attempt, scene])
+  useEffect(() => { scene.current?.night(night) }, [night, attempt, scene])
   useEffect(() => {
     if (!note) return
     const timer = setTimeout(() => setNote(null), 5000)
@@ -68,6 +95,34 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
     if (from === NONE && site.world.size >= MAX_BLOCKS) return setNote(`Đã đủ ${MAX_BLOCKS} khối`)
     if (change([{ key, from, to: what === 'break' ? NONE : brush }])) navigator.vibrate?.(12)
   }, [brush, change, scene, site])
+
+  /** Several blocks at once: what a sweep covered, or something ready-made. */
+  const many = (what: 'place' | 'break', cells: readonly (readonly [[number, number, number], number])[]) => {
+    const eye = scene.current?.eye()
+    if (!eye || !cells.length) return
+    const changes = what === 'break' ? clearing(site.world, cells.map(([c]) => c)) : filling(site.world, cells, eye)
+    if (!changes.length) return setNote(what === 'break' ? 'Ở đó không có khối nào' : site.world.size >= MAX_BLOCKS ? `Đã đủ ${MAX_BLOCKS} khối` : 'Chỗ này hết ô trống rồi')
+    if (!change(changes)) return
+    navigator.vibrate?.(25)
+    setNote(what === 'break' ? `Đã phá ${changes.length} khối` : `Đã đặt ${changes.length} khối`)
+  }
+  const putReady = () => {
+    const view = scene.current
+    if (!pet) return many('place', view?.stampAt() ?? [])
+    const at = view?.aimed()?.place
+    if (!view || !at) return
+    if (!view.pets.add(pet, at)) return setNote(`Nuôi tối đa ${MOST_PETS} con thôi`)
+    navigator.vibrate?.(25)
+    savePets(view.pets.list)
+    setNote(`${PET[pet].name} đã vào nhà. Lại gần nhìn thì nó mừng`)
+  }
+  const sweeps = tool === 'tuong' || tool === 'san'
+  const begin = (what: 'place' | 'break') => { if (scene.current?.begin(what === 'break')) navigator.vibrate?.(12) }
+  const finish = (what: 'place' | 'break', keep: boolean) => {
+    const cells = scene.current?.finish()
+    setSwept(null)
+    if (keep && cells) many(what, cells.map((c) => [c, brush] as const))
+  }
 
   const undo = () => {
     // A step a friend has built over since is gone: go on to the one before.
@@ -95,19 +150,54 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
       onExit={onExit}
       onMenu={() => setMenu(true)}
       urgent={line === 'over' ? 'Chủ phòng đã đóng phòng. Nhà chung nằm trên máy chủ phòng' : line === 'full' ? 'Phòng đã đủ người' : line !== 'live' && 'Mất kết nối với phòng, đang nối lại. Bạn vẫn xây tiếp được'}
-      status={note ? <Pill>{note}</Pill> : building && hud.sheetSeen && <Pill>Đang thấy tờ giấy</Pill>}
+      status={swept ? <Pill>{swept}</Pill> : note ? <Pill>{note}</Pill> : building && hud.sheetSeen && <Pill>Đang thấy tờ giấy</Pill>}
     >
         <div className="absolute inset-x-0 top-0 pt-20" style={{ marginTop: 'env(safe-area-inset-top)', pointerEvents: 'none' }}><FriendTags friends={friends} /></div>
         {building && <Crosshair on={can.place || can.take} />}
         {building && (
           <div className="absolute inset-x-0 bottom-0 space-y-3 bg-gradient-to-t from-black/70 to-transparent pt-8" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
-            <div className="flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]" style={{ touchAction: 'pan-x' }} role="group" aria-label="Loại khối">
-              {BLOCKS.map((b, i) => <BlockButton key={b.id} type={i} name={b.name} on={brush === i} onPick={() => setBrush(i)} />)}
+            {tool === 'do' ? (
+              <div className="flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]" style={{ touchAction: 'pan-x' }} role="group" aria-label="Đồ dựng sẵn">
+                {STAMPS.map((s) => (
+                  <button key={s.id} type="button" aria-pressed={!pet && stamp === s} onClick={() => { setStamp(s); setPet(null) }} className={cx('w-[4.5rem] shrink-0 rounded-xl border-2 bg-black/60 p-1.5 text-center', FOCUS, !pet && stamp === s ? 'border-white' : 'border-transparent')}>
+                    <span aria-hidden className="block h-9 text-2xl leading-9">{s.icon}</span>
+                    <span className="mt-1 block truncate text-xs">{s.name}</span>
+                  </button>
+                ))}
+                {PETS.map((k) => (
+                  <button key={k} type="button" aria-pressed={pet === k} onClick={() => setPet(k)} className={cx('w-[4.5rem] shrink-0 rounded-xl border-2 bg-accent/60 p-1.5 text-center', FOCUS, pet === k ? 'border-white' : 'border-transparent')}>
+                    <span aria-hidden className="block h-9 text-2xl leading-9">{PET[k].icon}</span>
+                    <span className="mt-1 block truncate text-xs">{PET[k].name}</span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <div className="flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]" style={{ touchAction: 'pan-x' }} role="group" aria-label="Loại khối">
+                {BLOCKS.map((b, i) => <BlockButton key={b.id} type={i} name={b.name} on={brush === i} onPick={() => setBrush(i)} />)}
+              </div>
+            )}
+            <div className="space-y-3 [@media(max-height:500px)]:flex [@media(max-height:500px)]:items-center [@media(max-height:500px)]:justify-between [@media(max-height:500px)]:gap-4 [@media(max-height:500px)]:space-y-0">
+            <div className="mx-3 grid grid-cols-4 gap-1 rounded-xl border border-white/20 bg-black/60 p-1 [@media(max-height:500px)]:w-96" role="group" aria-label="Cách xây">
+              {TOOL.map(([id, name]) => (
+                <button key={id} type="button" aria-pressed={tool === id} onClick={() => { setTool(id); setNote(HOW[id]) }} className={cx('min-h-[44px] rounded-lg text-sm font-semibold', FOCUS, tool === id ? 'bg-white text-black' : 'text-white/85')}>{name}</button>
+              ))}
             </div>
             <div className="flex items-center justify-center gap-5 px-4">
-              <HoldButton label="Phá khối" disabled={!can.take} onAct={() => act('break')} className="h-16 w-16 bg-black/60 text-sm">Phá</HoldButton>
-              <HoldButton label="Đặt khối" disabled={!can.place} onAct={() => act('place')} className="h-20 w-20 bg-accent text-lg">Đặt</HoldButton>
+              {sweeps ? (
+                <>
+                  <SweepButton label="Phá cả vùng" disabled={!can.take} onBegin={() => begin('break')} onEnd={(keep) => finish('break', keep)} className="h-16 w-16 bg-black/60 text-sm">Phá</SweepButton>
+                  <SweepButton label="Đặt cả vùng" disabled={!can.place} onBegin={() => begin('place')} onEnd={(keep) => finish('place', keep)} className="h-20 w-20 bg-accent text-lg">Đặt</SweepButton>
+                </>
+              ) : (
+                <>
+                  <HoldButton label="Phá khối" disabled={!can.take} onAct={() => act('break')} className="h-16 w-16 bg-black/60 text-sm">Phá</HoldButton>
+                  {tool === 'do'
+                    ? <button type="button" aria-label={pet ? `Thả ${PET[pet].name}` : `Đặt ${stamp.name}`} aria-disabled={!can.place} onClick={putReady} className={cx('h-20 w-20 shrink-0 rounded-full border border-white/25 bg-accent font-display text-lg font-semibold', FOCUS, !can.place && 'opacity-40')}>{pet ? 'Thả' : 'Đặt'}</button>
+                    : <HoldButton label="Đặt khối" disabled={!can.place} onAct={() => act('place')} className="h-20 w-20 bg-accent text-lg">Đặt</HoldButton>}
+                </>
+              )}
               <button type="button" onClick={undo} disabled={!past.current.length} className={cx('h-16 w-16 rounded-full border border-white/25 bg-black/60 text-sm font-semibold disabled:opacity-40', FOCUS)}>Hoàn tác</button>
+            </div>
             </div>
           </div>
         )}
@@ -117,6 +207,10 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
             session={session}
             startedAt={camera.startedAt}
             site={site}
+            pets={scene.current?.pets.list.length ?? 0}
+            onPets={() => { scene.current?.pets.clear(); savePets([]); setMenu(false) }}
+            night={night}
+            onNight={() => { setNight(!night); setMenu(false) }}
             onHouse={() => { change(difference(world, roofless())); setMenu(false) }}
             onClear={() => { change(difference(world, new Map())); setMenu(false) }}
             onRescan={() => { session.rescan(); setMenu(false) }}
@@ -124,6 +218,36 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
           />
         )}
     </CameraScreen>
+  )
+}
+
+const sizeOf = (cells: readonly (readonly number[])[]) => {
+  const [w, h, d] = [0, 1, 2].map((i) => Math.abs(cells[cells.length - 1][i] - cells[0][i]) + 1)
+  return `${Math.max(w, d)} × ${h > 1 ? h : Math.min(w, d)} · ${cells.length} khối`
+}
+
+/** Down where it starts, up where it ends. */
+function SweepButton({ label, disabled, onBegin, onEnd, className, children }: { label: string; disabled: boolean; onBegin: () => void; onEnd: (keep: boolean) => void; className: string; children: string }) {
+  const down = useRef(false)
+  const end = (keep: boolean) => {
+    if (!down.current) return
+    down.current = false
+    onEnd(keep)
+  }
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-disabled={disabled}
+      onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); down.current = true; onBegin() }}
+      onPointerUp={() => end(true)}
+      onPointerCancel={() => end(false)}
+      onLostPointerCapture={() => end(false)}
+      className={cx('shrink-0 rounded-full border border-white/25 font-display font-semibold transition-opacity', FOCUS, disabled && 'opacity-40', className)}
+      style={{ touchAction: 'none' }}
+    >
+      {children}
+    </button>
   )
 }
 
@@ -141,10 +265,14 @@ function BlockButton({ type, name, on, onPick }: { type: number; name: string; o
   )
 }
 
-function Menu({ session, startedAt, site, onHouse, onClear, onRescan, onClose }: {
+function Menu({ session, startedAt, site, pets, onPets, night, onNight, onHouse, onClear, onRescan, onClose }: {
   session: Session
   startedAt: number
   site: Site
+  pets: number
+  onPets: () => void
+  night: boolean
+  onNight: () => void
   onHouse: () => void
   onClear: () => void
   onRescan: () => void
@@ -167,8 +295,11 @@ function Menu({ session, startedAt, site, onHouse, onClear, onRescan, onClose }:
         <div className="grid grid-cols-2 gap-2">
           {boss && <button type="button" className={SECONDARY} onClick={() => (count && sure !== 'house' ? setSure('house') : onHouse())}>{sure === 'house' ? 'Thay công trình cũ?' : 'Nhà mẫu chưa nóc'}</button>}
           {boss && <button type="button" className={SECONDARY} disabled={!count} onClick={() => (sure !== 'clear' ? setSure('clear') : onClear())}>{sure === 'clear' ? `Xoá ${count} khối?` : 'Xoá hết'}</button>}
-          <button type="button" className={cx(SECONDARY, 'col-span-2')} onClick={onRescan}>Quét lại tờ giấy (giữ công trình)</button>
+          <button type="button" className={SECONDARY} aria-pressed={night} onClick={onNight}>{night ? 'Trở lại ban ngày' : 'Ban đêm'}</button>
+          <button type="button" className={SECONDARY} onClick={onRescan}>Quét lại tờ giấy</button>
+          {pets > 0 && <button type="button" className={cx(SECONDARY, 'col-span-2')} onClick={onPets}>Cho {pets} con thú về</button>}
         </div>
+        {boss && <Shelf site={site} onOpen={onClose} />}
         <SessionPanel session={session} startedAt={startedAt} game="Xây Nhà" played={`${count} khối ${sizeLabel(size)}${people.length > 1 ? `, ${people.length} người` : ''}`} />
     </MenuSheet>
   )

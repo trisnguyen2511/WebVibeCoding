@@ -14,6 +14,13 @@ export const BLOCKS = [
   { id: 'sand', name: 'Cát' },
   { id: 'white', name: 'Tường trắng' },
   { id: 'lamp', name: 'Đèn' },
+  // New ones go to the end: the numbers are in saved houses and travel between phones.
+  { id: 'water', name: 'Nước' },
+  { id: 'red', name: 'Len đỏ' },
+  { id: 'yellow', name: 'Len vàng' },
+  { id: 'blue', name: 'Len xanh' },
+  { id: 'black', name: 'Than' },
+  { id: 'gold', name: 'Vàng' },
 ] as const
 export type BlockId = (typeof BLOCKS)[number]['id']
 export const kind = (id: BlockId) => BLOCKS.findIndex((b) => b.id === id)

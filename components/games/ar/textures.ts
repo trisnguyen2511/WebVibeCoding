@@ -30,12 +30,22 @@ const FACES: Record<BlockId, readonly [Paint, Paint, Paint]> = {
   roof: all((x, y, rnd) => shade([184, 84, 52], (y % 5 === 4 ? 0.6 : 0.84 + ((x + Math.floor(y / 5) * 2) % 4) * 0.07) + rnd() * 0.06)),
   sand: all(speckle([222, 206, 156], 0.14)),
   white: all(speckle([236, 234, 228], 0.07)),
+  water: all((x, y, rnd) => ((y + Math.round(Math.sin(x * 0.8) * 1.5)) % 6 === 0 ? 'rgb(200 232 255 / 0.75)' : `rgb(52 118 214 / ${0.6 + rnd() * 0.1})`)),
+  red: wool([196, 52, 48]),
+  yellow: wool([240, 196, 56]),
+  blue: wool([56, 96, 196]),
+  black: all((x, y, rnd) => shade([52, 52, 60], (x * 3 + y * 7) % 13 === 0 ? 0.7 : 0.9 + rnd() * 0.3)),
+  gold: all((x, y, rnd) => shade([250, 208, 72], x === 0 || y === 0 ? 1.02 : x === N - 1 || y === N - 1 ? 0.72 : (x + y) % 9 === 0 ? 1.02 : 0.9 + rnd() * 0.06)),
   lamp: all((x, y, rnd) => (x < 1 || y < 1 || x > 14 || y > 14 ? shade([120, 84, 40], 1) : shade([255, 214, 120], 0.9 + rnd() * 0.15))),
 }
 
 function all(p: Paint) {
   return [p, p, p] as const
 }
+
+/** Woven: every other pixel a little darker. */
+const knit = (base: readonly [number, number, number]): Paint => (x, y, rnd) => shade(base, ((x >> 1) + (y >> 1)) % 2 ? 0.98 + rnd() * 0.04 : 0.86 + rnd() * 0.06)
+function wool(base: readonly [number, number, number]) { return all(knit(base)) }
 
 function draw(paint: Paint, seed: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas')

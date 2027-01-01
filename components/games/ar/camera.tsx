@@ -37,6 +37,8 @@ interface Wishes<V> {
   name: string
   /** What the sheet lies on. */
   where: 'sàn' | 'bàn'
+  /** 0..1: the room drawn darker than it is. */
+  dim?: number
   create: (canvas: HTMLCanvasElement) => V
   /** Draws, and whatever else has to happen for every picture. */
   onFrame: (view: V, f: Frame) => void
@@ -53,6 +55,7 @@ export interface Camera<V> {
   /** Scanned, and nothing wrong. */
   ready: boolean
   where: 'sàn' | 'bàn'
+  dim: number
   session: Session | null
   startedAt: number
   /** Changes with every new `view`. */
@@ -129,7 +132,7 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
       latest.current.onFrame(mine, f)
       if (wanted.current) {
         wanted.current = false
-        const picture = compose([canvas, top], latest.current.name)
+        const picture = compose([canvas, top], latest.current.name, latest.current.dim)
         if (picture) void toBlob(picture).then((b) => { if (!gone) setPhoto(b) })
       }
       const next: Hud = { phase: f.eye ? 'build' : 'scan', scan: Math.round(f.scan * 20) / 20, steady: f.steady, sheetSeen: f.sheetSeen }
@@ -166,7 +169,7 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
   const shoot = useCallback(() => { wanted.current = true }, [])
   const putAway = useCallback(() => setPhoto(null), [])
-  return { where: wishes.where, feed, overlay, hud, trouble, ready: hud.phase === 'build' && !trouble, session, startedAt: startedAt.current, attempt, view, retry, name: wishes.name, photo, shoot, putAway }
+  return { where: wishes.where, dim: wishes.dim ?? 0, feed, overlay, hud, trouble, ready: hud.phase === 'build' && !trouble, session, startedAt: startedAt.current, attempt, view, retry, name: wishes.name, photo, shoot, putAway }
 }
 
 /** `status`: what the game has to say, if the camera has nothing more urgent. */
@@ -178,11 +181,12 @@ export function CameraScreen<V>({ camera, urgent, status, onExit, onMenu, childr
   onMenu: () => void
   children: ReactNode
 }) {
-  const { where, feed, overlay, hud, trouble, ready, retry, name, photo, shoot, putAway } = camera
+  const { where, dim, feed, overlay, hud, trouble, ready, retry, name, photo, shoot, putAway } = camera
   return (
     <Portal>
       <div className="fixed inset-0 z-50 select-none overflow-hidden bg-black text-white" style={{ touchAction: 'none', WebkitTouchCallout: 'none' }} data-phase={trouble ? 'trouble' : hud.phase}>
         <canvas ref={feed} className="absolute inset-0 h-full w-full" />
+        {ready && dim > 0 && <div aria-hidden className="absolute inset-0" style={{ background: `rgba(4,6,24,${dim})` }} />}
         <canvas ref={overlay} className="pointer-events-none absolute inset-0 h-full w-full" />
 
         <div className="absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 p-3" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>

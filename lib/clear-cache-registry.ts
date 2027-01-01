@@ -23,7 +23,7 @@ export const CLEARABLE_CACHES: CacheEntry[] = [
   { slug: 'lo-to', label: 'Lô Tô — vai, phòng, số đã kêu, vé & dấu đã dò', keys: ['wv-lo-to'] },
   { slug: 'li-xi', label: 'Bốc Lì Xì — khay đang bốc, cách xếp khay & danh sách người', keys: ['wv-li-xi'] },
   { slug: 'chop-mau', label: 'Chộp Màu — tên của bạn & bật tắt tiếng', keys: ['wv-chop-mau'] },
-  { slug: 'ar-xay-nha', label: 'AR Xây Nhà — công trình đang xây, cỡ khối, tên của bạn & số hình mỗi giây', keys: ['wv-ar-xay-nha', 'wv-ar-toi', 'wv-ar-fps', 'wv-ar-tired'] },
+  { slug: 'ar-xay-nha', label: 'AR Xây Nhà — công trình đang xây, nhà đã cất, tên của bạn & số hình mỗi giây', keys: ['wv-ar-xay-nha', 'wv-ar-xay-nha-kho', 'wv-ar-xay-nha-thu', 'wv-ar-toi', 'wv-ar-fps', 'wv-ar-tired'] },
   { slug: 'ar-chien-tranh', label: 'AR Chiến Tranh Trên Bàn — sao chiến dịch, huy chương, kỷ lục & tuỳ chọn', keys: ['wv-ar-chien-tranh', 'wv-ar-chien-tranh-tieng', 'wv-ar-chien-tranh-hoc', 'wv-ar-chien-tranh-nut', 'wv-ar-chien-tranh-san', 'wv-ar-chien-dich', 'wv-ar-huy-chuong', 'wv-ar-huy-chuong-co', 'wv-ar-sinh-ton'] },
   { slug: 'ar-dau-giay', label: 'AR Đấu Trên Giấy — sao leo thang, thú đã chọn & cỡ sân', keys: ['wv-ar-dau-giay', 'wv-ar-dau-giay-sao'] },
   { slug: 'password', label: 'Mật Khẩu — tùy chọn', keys: ['wv-password-options'] },

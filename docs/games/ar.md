@@ -19,6 +19,11 @@ Câu hỏi bản này phải trả lời: **quét giấy một lần, đi vòng 
 3. Xây: vòng tròn giữa màn hình là chỗ ngắm, nút Đặt / Phá (giữ để làm liên tục), Hoàn tác.
 4. Nhìn lại tờ giấy: game báo lệch bao nhiêu cm rồi tự chỉnh. ⋯ → Chép kết quả để gửi số đo.
 
+**Xây nhanh** (`build.ts`): Tường và Sàn là một lần giữ rồi lia (tối đa 24 khối mỗi cạnh, không đè khối cũ, không nhốt người chơi);
+Đồ sẵn là 10 mẫu viết bằng lớp chữ, mặt trước quay về phía người chơi. Ban đêm: lớp tối phủ lên hình camera, khối sáng theo
+khoảng cách tới đèn gần nhất. Nhà đã cất nằm ở `wv-ar-xay-nha-kho`.
+Thú nuôi (`pets.ts`) chỉ có trên máy của người thả, không gửi cho bạn cùng phòng. Khối mới luôn thêm vào **cuối** danh sách `BLOCKS`.
+
 ### Xây chung (2–6 người)
 Chủ phòng tạo phòng, khách vào bằng link, QR hoặc mã 5 ký tự. Mọi máy quét **cùng một tờ giấy** nên chung hệ toạ độ: chỉ gửi ô khối
 và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được nếu mỗi nơi có tờ giấy riêng.

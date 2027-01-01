@@ -30,6 +30,20 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.110.0',
+    date: '2027-01-02',
+    title: 'Xây Nhà Quanh Mình: xây nhanh, thú nuôi và ban đêm',
+    changes: [
+      n('Nút Tường và Sàn: giữ Đặt ở góc đầu, lia máy tới góc cuối rồi thả là xong cả mảng'),
+      n('10 món dựng sẵn đặt một chạm: cây, cầu thang, bàn ghế, sofa, giường, hồ nước, tháp, nhà nhỏ'),
+      n('Nuôi mèo, chó, gà, thỏ: tự đi lại trong nhà, trèo lên khối, lại gần nhìn thì nó mừng'),
+      n('6 loại khối mới: nước, len đỏ, len vàng, len xanh, than, vàng'),
+      n('Ban đêm: cả phòng tối lại, đèn bạn đặt sẽ sáng lên'),
+      n('Cất tới 8 căn nhà trên máy, lúc nào cũng mở lại được'),
+      i('Hoàn tác lấy lại cả mảng vừa xây trong một lần bấm'),
+    ],
+  },
+  {
     version: '1.109.0',
     date: '2027-01-02',
     title: 'Game AR mới: Đấu Trên Giấy',

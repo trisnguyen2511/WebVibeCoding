@@ -8,7 +8,8 @@ import { PRIMARY, SECONDARY } from '@/components/tool-ui'
 const LONG = 1920
 
 /** Has to run right after both have drawn, in the same turn: their pictures are gone afterwards. */
-export function compose(layers: readonly HTMLCanvasElement[], name: string): HTMLCanvasElement | null {
+/** `dim`: 0..1, how much darker than it is the room looks in the game. */
+export function compose(layers: readonly HTMLCanvasElement[], name: string, dim = 0): HTMLCanvasElement | null {
   const top = layers[layers.length - 1]
   const [w, h] = [top.clientWidth, top.clientHeight]
   if (!w || !h) return null
@@ -18,7 +19,12 @@ export function compose(layers: readonly HTMLCanvasElement[], name: string): HTM
   out.height = Math.round(h * k)
   const g = out.getContext('2d')
   if (!g) return null
-  for (const layer of layers) g.drawImage(layer, 0, 0, out.width, out.height)
+  layers.forEach((layer, i) => {
+    g.drawImage(layer, 0, 0, out.width, out.height)
+    if (i || !dim) return
+    g.fillStyle = `rgba(4,6,24,${dim})`
+    g.fillRect(0, 0, out.width, out.height)
+  })
   const size = Math.round(out.width * 0.036)
   g.font = `600 ${size}px "Space Grotesk", sans-serif`
   g.textAlign = 'right'

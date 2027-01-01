@@ -2,10 +2,13 @@
 import * as THREE from 'three'
 import type { Frame } from '@/lib/games/ar/engine'
 import { PERSON_COLORS, type Friend } from '@/lib/games/ar/site'
-import { aim, BLOCKS, cellOf, kind, type Aim, type World } from '@/lib/games/ar/world'
+import { aim, BLOCKS, cellOf, keyOf, kind, type Aim, type Cell, type World } from '@/lib/games/ar/world'
+import { cellsOf, facing, lit, placed, sweep, sweepTo, type Stamp, type Sweep, type Tool } from '@/lib/games/ar/build'
+import { loadPets, PETS, Pets, type PetKind } from '@/lib/games/ar/pets'
 import { Pace } from '@/lib/games/ar/pace'
 import { blockSkins } from './textures'
 import { aimed, lookThrough, nameTag, same } from './view'
+import { heart, petShape } from './pet-figures'
 
 /** Metres, and blocks: how far away one can build. */
 const REACH_METRES = 14
@@ -21,6 +24,21 @@ export interface SceneView {
   setFriends(friends: Friend[]): void
   /** What the middle of the screen points at, as of the last frame. */
   aimed(): Aim | null
+  /** `stamp`: what the tool `do` puts down. */
+  setTool(tool: Tool, stamp: Stamp | null): void
+  /** Starts a wall or a floor at what the middle of the screen points at; false when there is nothing. */
+  begin(breaking: boolean): boolean
+  /** The sweep so far, in blocks. */
+  sweeping(): Cell[] | null
+  /** Ends it and returns what it covered. */
+  finish(): Cell[] | null
+  /** The ready-made thing where it would stand now. */
+  stampAt(): [Cell, number][] | null
+  /** The phone, in blocks. */
+  eye(): readonly number[] | null
+  night(on: boolean): void
+  /** Animals walking about. */
+  readonly pets: Pets
   resize(): void
   dispose(): void
 }
@@ -79,7 +97,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   const box = litBox()
   const textures: THREE.Texture[] = []
   const materials = blockSkins().map((skin, type) => {
-    const clear = type === kind('glass')
+    const clear = type === kind('glass') || type === kind('water')
     const make = (image: HTMLCanvasElement) => {
       const map = new THREE.CanvasTexture(image)
       map.colorSpace = THREE.SRGBColorSpace
@@ -141,6 +159,130 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
     return moving
   }
 
+  // A wall or a floor on the way, and something ready-made before it is put down.
+  const spans = [0xa78bfa, 0xe5484d].map((color) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false }))
+  const span = new THREE.Mesh(box, spans[0])
+  const spanEdge = new THREE.LineSegments(edges, outline.material)
+  span.add(spanEdge)
+  span.visible = false
+  const model = new THREE.Group()
+  yard.add(span, model)
+  let tool: Tool = 'khoi'
+  let stamp: Stamp | null = null
+  let turn = -1
+  let going: Sweep | null = null
+  let spot: readonly number[] | null = null
+  let gaze: readonly number[] = [0, 0, -1]
+  const reachOf = () => Math.min(REACH_BLOCKS, REACH_METRES / size)
+  const emptyModel = () => {
+    model.children.slice().forEach((o) => {
+      model.remove(o)
+      const mesh = o as THREE.InstancedMesh<THREE.BoxGeometry, THREE.MeshBasicMaterial[]>
+      mesh.material.forEach((x) => x.dispose())
+      mesh.dispose()
+    })
+  }
+  const showModel = () => {
+    emptyModel()
+    if (!stamp || turn < 0) return
+    const cells: Cell[][] = BLOCKS.map(() => [])
+    placed(stamp, turn).forEach(([c, type]) => cells[type].push(c))
+    cells.forEach((list, type) => {
+      if (!list.length) return
+      const mesh = new THREE.InstancedMesh(box, materials[type].map((x) => ghostly(x)), list.length)
+      mesh.frustumCulled = false
+      list.forEach(([x, y, z], i) => mesh.setMatrixAt(i, place.makeTranslation(x, y + 0.5, z)))
+      model.add(mesh)
+    })
+  }
+
+  // Night: blocks go dark but for what the lamps reach, and every lamp gets a halo and a pool of light on the floor.
+  const soft = document.createElement('canvas')
+  soft.width = soft.height = 64
+  const paint = soft.getContext('2d')
+  if (paint) {
+    const round = paint.createRadialGradient(32, 32, 2, 32, 32, 32)
+    round.addColorStop(0, 'rgba(255,214,140,0.85)')
+    round.addColorStop(0.35, 'rgba(255,190,100,0.3)')
+    round.addColorStop(1, 'rgba(255,170,80,0)')
+    paint.fillStyle = round
+    paint.fillRect(0, 0, 64, 64)
+  }
+  const softMap = new THREE.CanvasTexture(soft)
+  textures.push(softMap)
+  const halos = new THREE.Points(new THREE.BufferGeometry(), new THREE.PointsMaterial({ map: softMap, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))
+  halos.frustumCulled = false
+  const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: softMap, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }), 64)
+  pools.frustumCulled = false
+  halos.visible = pools.visible = false
+  yard.add(halos, pools)
+  // The animals: a body and four legs (or two) each; few enough to draw one by one.
+  const pets = new Pets()
+  loadPets().forEach(([k, at]) => pets.add(k, at))
+  const fur = new THREE.MeshBasicMaterial({ vertexColors: true })
+  const shapes = Object.fromEntries(PETS.map((k) => [k, petShape(k)])) as Record<PetKind, ReturnType<typeof petShape>>
+  const heartMap = new THREE.CanvasTexture(heart())
+  heartMap.colorSpace = THREE.SRGBColorSpace
+  textures.push(heartMap)
+  const love = new THREE.SpriteMaterial({ map: heartMap, transparent: true, depthWrite: false })
+  const bodies = new Map<number, { all: THREE.Group; legs: THREE.Mesh[]; heart: THREE.Sprite }>()
+  const showPets = (dtMs: number, now: number) => {
+    pets.step(world, Math.min(0.1, dtMs / 1000), spot)
+    if (spot) pets.pat(spot, gaze)
+    bodies.forEach((b, id) => { if (!pets.list.some((o) => o.id === id)) { yard.remove(b.all); bodies.delete(id) } })
+    for (const o of pets.list) {
+      const shape = shapes[o.kind]
+      let b = bodies.get(o.id)
+      if (!b) {
+        const all = new THREE.Group()
+        const legs = shape.legs.map(([x, , z]) => { const leg = new THREE.Mesh(shape.leg, fur); leg.position.set(x, shape.hip, z); return leg })
+        b = { all, legs, heart: new THREE.Sprite(love) }
+        b.heart.scale.setScalar(0.3)
+        all.add(new THREE.Mesh(shape.body, fur), ...legs, b.heart)
+        yard.add(all)
+        bodies.set(o.id, b)
+      }
+      const hop = o.moving ? Math.abs(Math.sin(o.step * (o.kind === 'tho' ? 5 : 9))) * (o.kind === 'tho' ? 0.22 : 0.03) : 0
+      b.all.position.set(o.x, o.y + hop, o.z)
+      b.all.rotation.y = -o.face
+      b.legs.forEach((leg, i) => { leg.rotation.z = o.moving ? Math.sin(o.step * 9 + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.6 : 0 })
+      b.heart.visible = o.happy > 0
+      b.heart.position.y = shape.tall + 0.25 + Math.sin(now / 200) * 0.04
+    }
+    fur.color.setScalar(dark ? 0.5 : 1)
+  }
+  let dark = false
+  const tint = new THREE.Color()
+  const shine = () => {
+    floor.material.opacity = dark ? 0.15 : 0.34
+    halos.visible = pools.visible = dark
+    const glow = dark ? lit(world) : null
+    const lamps: Cell[] = []
+    meshes.forEach((mesh, type) => {
+      if (!mesh) return
+      if (!glow) {
+        mesh.instanceColor = null
+        return
+      }
+      for (let i = 0; i < mesh.count; i++) {
+        mesh.getMatrixAt(i, place)
+        const c: Cell = [Math.round(place.elements[12]), Math.round(place.elements[13] - 0.5), Math.round(place.elements[14])]
+        const k = glow(keyOf(c))
+        mesh.setColorAt(i, type === kind('lamp') ? tint.set(0xffffff) : tint.setRGB(0.2 + 1.05 * k, 0.22 + 0.85 * k, 0.34 + 0.5 * k))
+        if (type === kind('lamp')) lamps.push(c)
+      }
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    })
+    if (!dark) return
+    halos.geometry.setAttribute('position', new THREE.Float32BufferAttribute(lamps.flatMap(([x, y, z]) => [x, y + 0.5, z]), 3))
+    halos.material.size = 4.5 * size
+    // Only lamps near the floor light it up; those on top of each other count once.
+    const low = lamps.filter(([x, y, z], i) => y < 5 && lamps.findIndex((o) => o[0] === x && o[2] === z) === i).slice(0, 64)
+    low.forEach(([x, y, z], i) => pools.setMatrixAt(i, place.makeScale(10 - y, 1, 10 - y).setPosition(x, 0.01 + i * 0.0005, z)))
+    pools.count = low.length
+    pools.instanceMatrix.needsUpdate = true
+  }
+
   let world: World = new Map()
   let size = 0.5
   let pointed: Aim | null = null
@@ -189,6 +331,35 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   return {
     resize,
     aimed: () => pointed,
+    eye: () => spot,
+    pets,
+    setTool: (next, thing) => {
+      tool = next
+      going = null
+      if (stamp !== thing) { stamp = thing; showModel() }
+      stale = true
+    },
+    begin: (breaking) => {
+      const from = breaking ? pointed?.hit : pointed?.place
+      if (!from || (tool !== 'tuong' && tool !== 'san')) return false
+      going = sweep(tool, from, gaze)
+      span.material = spans[breaking ? 1 : 0]
+      stale = true
+      return true
+    },
+    sweeping: () => going && cellsOf(going),
+    finish: () => {
+      const cells = going && cellsOf(going)
+      going = null
+      stale = true
+      return cells
+    },
+    stampAt: () => (stamp && pointed?.place && turn >= 0 ? placed(stamp, turn, pointed.place) : null),
+    night: (on) => {
+      dark = on
+      shine()
+      stale = true
+    },
     setBrush: (type) => {
       for (const m of ghost.material) m.dispose()
       ghost.material = materials[type].map((m) => ghostly(m))
@@ -210,7 +381,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
         if (!mesh && keys.length) {
           mesh = new THREE.InstancedMesh(box, materials[type], Math.max(64, keys.length * 2))
           mesh.frustumCulled = false
-          mesh.castShadow = type !== kind('glass')
+          mesh.castShadow = type !== kind('glass') && type !== kind('water')
           yard.add(mesh)
         }
         meshes[type] = mesh
@@ -223,6 +394,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
         mesh.instanceMatrix.needsUpdate = true
       })
       sunlight()
+      shine()
       stale = true
     },
     setFriends: (friends) => {
@@ -273,7 +445,9 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       if (eye && pace.add(frame.dtMs)) resize()
       // The screen refreshes more often than the camera has a new picture: what is there already is still right.
       const moving = !!eye && follow(frame.dtMs, eye.p)
-      if (!stale && !moving && !maybe && drawn && same(drawn, frame)) return
+      const lively = !!eye && pets.list.length + bodies.size > 0
+      if (lively) showPets(frame.dtMs, now)
+      if (!stale && !moving && !lively && !maybe && drawn && same(drawn, frame)) return
       const fresh = stale
       stale = false
       drawn = frame
@@ -282,7 +456,11 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
         const { p } = eye
         lookThrough(camera, eye, lens)
         const dir = aimed(eye, lens)
-        let next = aim(world, [p[0] / size, p[1] / size, p[2] / size], dir, Math.min(REACH_BLOCKS, REACH_METRES / size))
+        spot = [p[0] / size, p[1] / size, p[2] / size]
+        gaze = dir
+        if (going) going = { ...going, end: sweepTo(going, spot, dir, reachOf()) }
+        if (tool === 'do' && turn !== facing(dir)) { turn = facing(dir); showModel() }
+        let next = aim(world, [p[0] / size, p[1] / size, p[2] / size], dir, reachOf())
         // Never wall the player in: no block where the phone is.
         const at = next?.place
         if (next && at && Math.abs(p[0] / size - at[0]) < 0.62 && Math.abs(p[2] / size - at[2]) < 0.62 && Math.abs(p[1] / size - at[1] - 0.5) < 0.62) next = { ...next, place: null }
@@ -298,15 +476,27 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       } else {
         pointed = null
         maybe = null
+        spot = null
       }
       const at = pointed?.place
-      ghost.visible = outline.visible = !!at && steady
+      const free = !!at && steady && !going
+      ghost.visible = free && tool !== 'do'
+      outline.visible = free && !(tool === 'do' && stamp)
+      model.visible = free && tool === 'do'
+      if (at) model.position.set(at[0], at[1], at[2])
+      span.visible = !!going
+      if (going) {
+        const { from, end } = going
+        // A hair larger than the blocks it goes through.
+        span.scale.set(...(from.map((v, i) => Math.abs(end[i] - v) + 1.02) as Cell))
+        span.position.set((from[0] + end[0]) / 2, (from[1] + end[1]) / 2 + 0.5, (from[2] + end[2]) / 2)
+      }
       if (at) {
         ghost.position.set(at[0], at[1] + 0.5, at[2])
         outline.position.copy(ghost.position)
       }
       const hit = pointed?.hit
-      target.visible = !!hit
+      target.visible = !!hit && !going
       if (hit) target.position.set(hit[0], hit[1] + 0.5, hit[2])
       grid.visible = !!at && !hit
       if (at) grid.position.set(at[0], 0.004, at[2])
@@ -315,6 +505,16 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
     dispose: () => {
       Array.from(others).forEach(([id, o]) => gone(id, o))
       body.dispose()
+      emptyModel()
+      fur.dispose()
+      love.dispose()
+      PETS.forEach((k) => { shapes[k].body.dispose(); shapes[k].leg.dispose() })
+      spans.forEach((x) => x.dispose())
+      halos.geometry.dispose()
+      halos.material.dispose()
+      pools.geometry.dispose()
+      pools.material.dispose()
+      pools.dispose()
       for (const mesh of meshes) mesh?.dispose()
       for (const m of [...materials.flat(), ...ghost.material]) m.dispose()
       for (const t of textures) t.dispose()

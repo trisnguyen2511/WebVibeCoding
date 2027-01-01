@@ -3,6 +3,7 @@ import dynamic from 'next/dynamic'
 import { useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { Panel, PRIMARY, SECONDARY } from '@/components/tool-ui'
+import { Shelf } from '@/components/games/ar/shelf'
 import { Credits, PaperPanel, PhonePanel, prepare, RoomPanel, StepsPanel, TogetherPanel, useLobby } from '@/components/games/ar/lobby'
 import { enter, type Seat } from '@/lib/games/ar/seat'
 import { difference, MAX_PEOPLE, Site } from '@/lib/games/ar/site'
@@ -22,6 +23,7 @@ const STEPS = [
   'Bấm Bắt đầu, cho phép camera và cảm biến',
   'Hướng máy vào tờ giấy, đưa máy qua lại vài giây cho đầy thanh quét',
   'Xong thì rời mắt khỏi giấy: ngắm vòng tròn giữa màn hình vào sàn hoặc vào khối, bấm Đặt. Giữ nút để xây liên tục',
+  'Nút Tường và Sàn dựng cả mảng một lần: giữ Đặt ở góc đầu, lia máy tới góc cuối rồi thả. Nút Đồ sẵn có cây, cầu thang, bàn ghế, cả căn nhà nhỏ',
   'Đi vòng quanh nhà, nhìn lên xây nóc, rồi quay lại nhìn tờ giấy để xem nhà lệch bao nhiêu',
   'Xây chung: mọi người quét cùng một tờ giấy, đừng dời giấy khi đang chơi. Mỗi người có một màu, tên nổi trên máy của họ. Thấy nhà lệch nhau thì từng người nhìn lại tờ giấy',
 ]
@@ -94,6 +96,7 @@ export default function XayNhaPage() {
             </div>
           </Panel>}
 
+          {!guest && !invited && <Panel title="Nhà của bạn"><Shelf site={site} /></Panel>}
           {!invited && friends}
           <StepsPanel steps={STEPS} />
           <Credits sent="Khi xây chung, các máy chỉ gửi nhau tên, khối và chỗ đứng." />
