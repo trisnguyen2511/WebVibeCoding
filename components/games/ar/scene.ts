@@ -5,6 +5,7 @@ import { PERSON_COLORS, type Friend } from '@/lib/games/ar/site'
 import { aim, BLOCKS, cellOf, keyOf, kind, type Aim, type Cell, type World } from '@/lib/games/ar/world'
 import { cellsOf, facing, lit, placed, sweep, sweepTo, type Stamp, type Sweep, type Tool } from '@/lib/games/ar/build'
 import { loadPets, PETS, Pets, type PetKind } from '@/lib/games/ar/pets'
+import { FAR } from '@/lib/games/ar/mini'
 import { Pace } from '@/lib/games/ar/pace'
 import { blockSkins } from './textures'
 import { aimed, lookThrough, nameTag, same } from './view'
@@ -37,6 +38,8 @@ export interface SceneView {
   /** The phone, in blocks. */
   eye(): readonly number[] | null
   night(on: boolean): void
+  /** The house as a model, this many times smaller: one reaches further, and the sheet looks larger next to it. */
+  toy(times: number): void
   /** Animals walking about. */
   readonly pets: Pets
   resize(): void
@@ -173,7 +176,8 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   let going: Sweep | null = null
   let spot: readonly number[] | null = null
   let gaze: readonly number[] = [0, 0, -1]
-  const reachOf = () => Math.min(REACH_BLOCKS, REACH_METRES / size)
+  let times = 1
+  const reachOf = () => (times > 1.5 ? FAR : Math.min(REACH_BLOCKS, REACH_METRES / size))
   const emptyModel = () => {
     model.children.slice().forEach((o) => {
       model.remove(o)
@@ -332,6 +336,12 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
     resize,
     aimed: () => pointed,
     eye: () => spot,
+    toy: (n) => {
+      if (n === times) return
+      times = n
+      sheet.scale.setScalar(n)
+      stale = true
+    },
     pets,
     setTool: (next, thing) => {
       tool = next

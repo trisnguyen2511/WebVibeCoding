@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { FOCUS, SECONDARY } from '@/components/tool-ui'
+import { Shrink } from '@/lib/games/ar/mini'
 import type { Frame, Session } from '@/lib/games/ar/engine'
 import { difference, NONE, undone, type Change, type Look, type Person, type Site } from '@/lib/games/ar/site'
 import { clearing, filling, STAMPS, type Tool } from '@/lib/games/ar/build'
@@ -34,6 +35,11 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
   /** Instead of the ready-made thing. */
   const [pet, setPet] = useState<PetKind | null>(null)
   const [night, setNight] = useState(false)
+  /** Built as a model on the table, or standing in the middle of it. */
+  const [mini, setMini] = useState(false)
+  const shrink = useRef(new Shrink())
+  const calm = useRef(false)
+  useEffect(() => { calm.current = window.matchMedia('(prefers-reduced-motion: reduce)').matches }, [])
   /** How large the wall or floor under the finger is. */
   const [swept, setSwept] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
@@ -49,7 +55,9 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
       moves.current = -1
       return createScene(canvas)
     },
-    onFrame: (view, f) => {
+    onFrame: (view, real) => {
+      view.toy(shrink.current.step(mini, size, real.dtMs, calm.current))
+      const f = real.eye ? { ...real, eye: shrink.current.look(real.eye) } : real
       if (site.moves !== moves.current) {
         moves.current = site.moves
         view.setFriends(site.friends())
@@ -203,6 +211,11 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
           </div>
         )}
 
+        {building && !camera.covered && !menu && (
+          <button type="button" aria-pressed={mini} onClick={() => { setMini(!mini); navigator.vibrate?.(20); setNote(mini ? 'Bạn đang đứng trong nhà, kích thước thật' : 'Mô hình thu nhỏ: ngồi một chỗ mà xây') }} className={cx('absolute left-3 top-[max(13rem,30%)] z-[1] flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/25 px-3.5 text-sm font-semibold [@media(max-height:500px)]:top-[4.75rem]', FOCUS, mini ? 'bg-accent' : 'bg-black/50')} style={{ left: 'max(0.75rem, env(safe-area-inset-left))' }}>
+            <span aria-hidden>{mini ? '🏠' : '🔍'}</span>{mini ? 'Vào trong nhà' : 'Thu nhỏ'}
+          </button>
+        )}
         {menu && session && (
           <Menu
             session={session}
