@@ -81,7 +81,7 @@ export function sparksOf({ kind, color, second }: Pick<Rocket, 'kind' | 'color' 
       for (let k = 0; k < 5; k++) { const q = ball(5, k, rnd); out.push({ to: [p[0] + q[0] * 0.28, p[1] + q[1] * 0.28, p[2] + q[2] * 0.28], life: 0.45 + rnd() * 0.3, late: 0.75 + rnd() * 0.3, color: second, size: 0.8, fall: 0.03 }) }
     }
   } else {
-    for (const [x, y] of dots) out.push({ to: [x * 1.6, y * 1.6, (rnd() - 0.5) * 0.04], life: 3 + rnd() * 0.5, late: rnd() * 0.06, color, size: 0.85, fall: 0.015 })
+    for (const [x, y] of dots) out.push({ to: [x * 1.6, y * 1.6, (rnd() - 0.5) * 0.04], life: 2.7 + rnd() * 0.5, late: rnd() * 0.06, color, size: 0.85, fall: 0.015 })
     for (let i = 0; i < 40; i++) out.push({ to: ball(40, i, rnd).map((v) => v * 1.5) as unknown as Spark['to'], life: 0.8, late: 0, color: second, size: 0.7, fall: 0.1 })
   }
   return out
@@ -100,21 +100,27 @@ export function wordsOf(message: string): string[] {
   return out
 }
 
+/** Seconds until the next word: by then the one before has gone out. */
+const WORD_TAKES = 3.1
+
 interface Cue { at: number; kind: Kind; x: number; z: number; y?: number; word?: string }
-/** A minute or so: a quiet beginning, the message in the middle, everything at once at the end. */
+/** Just under half a minute, so that it fits in one film: a quiet beginning, the message in the middle, everything at once
+ * at the end. The longer the message, the shorter the beginning. */
 export function showOf(message: string, seed = 1): Cue[] {
   const rnd = dice(seed)
   const plain = KINDS.map((k) => k.id).filter((k) => k !== 'chu')
   const any = () => plain[Math.floor(rnd() * plain.length)]
   const cues: Cue[] = []
-  let t = 0.3
-  for (let i = 0; i < 6; i++, t += 1.25) cues.push({ at: t, kind: plain[i % plain.length], x: (i % 2 ? 1 : -1) * (0.08 + rnd() * 0.18), z: -0.1 - rnd() * 0.3 })
-  for (let i = 0; i < 5; i++, t += 1.5) for (const side of [-1, 1]) cues.push({ at: t, kind: i % 2 ? 'cuc' : any(), x: side * (0.2 + i * 0.05), z: -0.15 - i * 0.04 })
-  t += 0.8
-  for (const word of wordsOf(message)) {
+  const words = wordsOf(message)
+  const until = Math.max(2.6, Math.min(10.5, 19.6 - words.length * WORD_TAKES))
+  let t = 0.2
+  for (let i = 0; i < 3 || t < until * 0.45; i++, t += 0.9) cues.push({ at: t, kind: plain[i % plain.length], x: (i % 2 ? 1 : -1) * (0.08 + rnd() * 0.18), z: -0.1 - rnd() * 0.3 })
+  for (let i = 0; t < until; i++, t += 1.3) for (const side of [-1, 1]) cues.push({ at: t, kind: i % 2 ? 'cuc' : any(), x: side * (0.2 + (i % 5) * 0.05), z: -0.15 - (i % 5) * 0.04 })
+  t += 0.4
+  for (const word of words) {
     cues.push({ at: t, kind: 'chu', x: 0, z: -0.35, y: 1.05, word })
-    for (const side of [-1, 1]) cues.push({ at: t + 1.5, kind: 'no', x: side * 0.38, z: -0.3, y: 0.66 })
-    t += 3.5
+    for (const side of [-1, 1]) cues.push({ at: t + 1.3, kind: 'no', x: side * 0.38, z: -0.3, y: 0.66 })
+    t += WORD_TAKES
   }
   for (let i = 0; i < 16; i++, t += 0.24) cues.push({ at: t, kind: i % 4 === 3 ? 'lieu' : any(), x: -0.6 + rnd() * 1.2, z: -0.7 + rnd() * 0.7, y: 0.75 + rnd() * 0.45 })
   cues.push({ at: t + 0.9, kind: 'tim', x: 0, z: -0.3, y: 1.1 })
@@ -163,7 +169,7 @@ export class Sky {
     this.show = on ? 0 : null
     this.changed()
   }
-  get long() { return this.cues.length ? this.cues[this.cues.length - 1].at + RISE + 2 : 0 }
+  get long() { return this.cues.length ? this.cues[this.cues.length - 1].at + RISE + 2.3 : 0 }
 
   advance(dt: number): Flash[] {
     this.time += dt

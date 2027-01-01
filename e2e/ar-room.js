@@ -133,6 +133,8 @@ export async function install(sheetUrl) {
     const stream = canvas.captureStream(15)
     // The switch to 60 pictures a second only shows on cameras that can.
     const track = stream.getVideoTracks()[0]
+    /** As when a phone call takes the camera away. */
+    window.__cut = () => track.stop()
     track.getCapabilities = () => ({ frameRate: { min: 1, max: 60 } })
     track.getSettings = () => ({ width: sideways() ? LONG : SHORT, height: sideways() ? SHORT : LONG, frameRate: rate })
     track.applyConstraints = async (c) => { window.__filmed = c; rate = c.frameRate.ideal }

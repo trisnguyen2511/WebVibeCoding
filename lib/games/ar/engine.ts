@@ -30,7 +30,8 @@ interface PipelineModule {
   onStart?: (a: { videoWidth: number; videoHeight: number }) => void
   onVideoSizeChange?: (a: { videoWidth: number; videoHeight: number }) => void
   onCameraStatusChange?: (a: { status: string; stream?: MediaStream }) => void
-  onProcessGpu?: (a: object) => object | undefined
+  /** `repeatFrame`: the camera has had nothing new since the last call. */
+  onProcessGpu?: (a: { frameStartResult?: { repeatFrame?: boolean } }) => object | undefined
   onProcessCpu?: (a: { processGpuResult: { camerapixelarray?: PixelArray } }) => { id: number } | undefined
   onUpdate?: (a: { processCpuResult: CpuResult }) => void
   onRender?: () => void
@@ -102,7 +103,8 @@ export async function askMotion(): Promise<boolean> {
 
 // ── Session ───────────────────────────────────────────────────
 
-export type Trouble = 'load' | 'camera' | 'motion' | 'engine'
+/** `cut`: the camera was fine, but is no longer: a phone call, another app that wants it. */
+export type Trouble = 'load' | 'camera' | 'motion' | 'engine' | 'cut'
 
 export interface Frame {
   /** The camera in world space, or null until the sheet has been scanned. */
@@ -156,6 +158,8 @@ const PROBE_EVERY = 250
 const FITS = 0.004
 /** The camera picture has no more detail than this many pixels per CSS pixel. */
 const FEED_SHARPNESS = 1.2
+/** The same picture for this long (ms, while the game is being looked at): there will be no other one. */
+const FROZEN = 7000
 /** Pictures a second: what phones film at by themselves, and what is asked of them unless told otherwise. */
 const CALM = 30
 const FAST = 60
@@ -297,6 +301,11 @@ export function startSession(xr: Xr8, { canvas, where, onFrame, onTrouble, onRet
     return undefined
   }
 
+  const cut = (detail: string) => { if (!stopped) onTrouble('cut', detail) }
+  /** When the camera last had something new. Time the page spent in the background does not count. */
+  let fresh = performance.now()
+  let asked = fresh
+
   const mine: PipelineModule = {
     // Also the name its onProcessCpu answer is filed under.
     name: 'sheet',
@@ -314,11 +323,19 @@ export function startSession(xr: Xr8, { canvas, where, onFrame, onTrouble, onRet
       const now = stream?.getVideoTracks()[0]
       if (!now || now === track) return
       track = now
+      now.addEventListener('ended', () => cut('track ended'), { once: true })
       void film()
     },
     onException: (e) => {
       const permission = e && typeof e === 'object' && 'permission' in e ? String(e.permission) : ''
       onTrouble(/motion|orientation/.test(permission) ? 'motion' : /camera|video/.test(permission) ? 'camera' : 'engine', reason(e))
+    },
+    onProcessGpu: ({ frameStartResult }) => {
+      const now = performance.now()
+      if (now - asked > 1000 || !frameStartResult?.repeatFrame) fresh = now
+      asked = now
+      if (now - fresh > FROZEN) cut(`no picture for ${FROZEN / 1000} s`)
+      return undefined
     },
     onProcessCpu: ({ processGpuResult: { camerapixelarray: shot } }) => {
       if (!shot?.pixels || busy || stopped) return undefined

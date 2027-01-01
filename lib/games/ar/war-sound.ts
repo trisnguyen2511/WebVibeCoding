@@ -3,6 +3,7 @@ const KEY = 'wv-ar-chien-tranh-tieng'
 let ctx: AudioContext | null = null
 let hiss: AudioBuffer | null = null
 let on = true
+let minding = false
 const last = new Map<string, number>()
 
 export type Sound = 'clash' | 'fall' | 'shoot' | 'boom' | 'stone' | 'buy' | 'no' | 'tick' | 'start' | 'win' | 'lose' | 'blast' | 'horn' | 'plane' | 'age' | 'flag'
@@ -20,6 +21,12 @@ export function wake() {
   if (typeof AudioContext === 'undefined') return
   ctx ??= new AudioContext()
   void ctx.resume().catch(() => undefined)
+  if (minding) return
+  minding = true
+  // A phone call or a look at another app silences it, and some phones leave it so until they are touched again.
+  const back = () => { if (ctx && ctx.state !== 'running' && !document.hidden) void ctx.resume().catch(() => undefined) }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) void ctx?.suspend().catch(() => undefined); else back() })
+  document.addEventListener('pointerdown', back, { capture: true, passive: true })
 }
 
 /** For games with sounds of their own; nothing happens while it is silent. */

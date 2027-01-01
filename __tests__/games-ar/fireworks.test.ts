@@ -61,6 +61,16 @@ test('the show says the whole message, in order, and ends', () => {
   expect(cues.filter((c) => c !== at && Math.abs(c.at - at.at) < 1)).toEqual([])
 })
 
+test('a show fits in one film, and no word covers another', () => {
+  for (const m of ['', 'a', 'Chúc mừng năm mới 2027', 'Chúc mừng sinh nhật', 'Chúc cả nhà năm mới bình an vui vẻ nhé']) {
+    const cues = showOf(m, 5)
+    expect(cues[cues.length - 1].at + RISE + 2.3).toBeLessThan(30)
+    expect(cues[cues.length - 1].at).toBeGreaterThan(10)
+    const words = cues.filter((c) => c.word).map((c) => c.at)
+    for (let i = 1; i < words.length; i++) expect(words[i] - words[i - 1]).toBeGreaterThan(3)
+  }
+})
+
 test('stopping the show stops it', () => {
   const s = new Sky('a', 1)
   s.play(true)

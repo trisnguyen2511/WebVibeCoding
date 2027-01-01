@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.125.0',
+    date: '2027-01-02',
+    title: 'Có cuộc gọi cũng không mất ván',
+    changes: [
+      n('Pháo hoa: nút "Quay cả màn", một chạm là có video trọn màn để gửi bạn bè'),
+      f('Camera bị cuộc gọi hay app khác lấy mất: game báo và mở lại được, ván đang chơi còn nguyên'),
+      f('Chuyển sang app khác rồi quay lại thì tiếng có lại'),
+      i('Trang game gọn hơn: chơi rồi thì phần hướng dẫn in giấy thu thành một dòng'),
+    ],
+  },
+  {
     version: '1.124.0',
     date: '2027-01-02',
     title: 'Chúc mừng năm mới: Pháo Hoa Quanh Phòng',

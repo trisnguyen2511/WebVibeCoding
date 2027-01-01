@@ -21,6 +21,7 @@ const TROUBLE: Record<Trouble, [string, string]> = {
   load: ['Chưa tải được bộ bám không gian', 'Kiểm tra mạng rồi thử lại. Lần đầu cần tải khoảng 6,5 MB.'],
   camera: ['Không mở được camera', 'Cho phép trang này dùng camera trong cài đặt trình duyệt. Nếu đang mở trong Zalo hay Facebook, hãy mở bằng Safari hoặc Chrome.'],
   motion: ['Cần quyền cảm biến chuyển động', 'Thiếu cảm biến này thì khối không đứng yên được. Tải lại trang, bấm Bắt đầu và chọn Cho phép. Máy tính không có cảm biến này, hãy dùng điện thoại.'],
+  cut: ['Camera vừa bị ngắt', 'Có cuộc gọi, hoặc ứng dụng khác đang dùng camera. Bấm mở lại rồi quét lần nữa, những gì đang chơi vẫn còn nguyên.'],
   engine: ['Bộ bám không gian bị dừng', 'Thử lại. Nếu vẫn lỗi thì có thể máy này chưa được hỗ trợ: hãy dùng iPhone (Safari) hoặc Android (Chrome).'],
 }
 
@@ -280,7 +281,7 @@ export function CameraScreen<V>({ camera, urgent, status, onExit, onMenu, friend
               <p className="mt-3 break-words font-mono text-xs text-white/60" data-testid="trouble">{trouble.detail}</p>
               <div className="mt-5 flex justify-center gap-2">
                 <button type="button" onClick={onExit} className={SECONDARY}>Quay lại</button>
-                <button type="button" onClick={retry} className={PRIMARY}>Thử lại</button>
+                <button type="button" onClick={retry} className={PRIMARY}>{trouble.what === 'cut' ? 'Mở lại camera' : 'Thử lại'}</button>
               </div>
             </div>
           </div>

@@ -6,6 +6,7 @@ import { addCount, KINDS, MESSAGE_MAX, saveMessage, tidyMessage, type Kind, type
 import { heard } from '@/lib/games/ar/fireworks-sound'
 import { setSound, soundOn } from '@/lib/games/ar/war-sound'
 import { CameraScreen, cx, MenuSheet, Pill, PlaceButton, returnNote, SessionPanel, useCamera } from './camera'
+import { canFilm } from './film'
 import { createFireworksScene, type FireworksView } from './fireworks-scene'
 import { useSite } from './use-site'
 
@@ -87,6 +88,14 @@ export function FireworksStage({ sky, size, show, onExit }: { sky: Sky; size: Si
   }, [note])
 
   const playing = sky.show !== null
+  // A film of the show ends with the show.
+  const { filming, roll } = camera
+  const [whole, setWhole] = useState(false)
+  useEffect(() => {
+    if (!whole || playing) return
+    setWhole(false)
+    if (filming) roll()
+  }, [whole, playing, filming, roll])
   const lift = () => {
     const o = finger.current
     finger.current = null
@@ -128,8 +137,9 @@ export function FireworksStage({ sky, size, show, onExit }: { sky: Sky; size: Si
                 </button>
               ))}
             </div>
-            <div className="flex shrink-0 justify-center px-4">
+            <div className="flex shrink-0 items-center justify-center gap-3 px-4">
               <button type="button" onClick={() => { if (view.current) begin(view.current) }} className={cx('h-16 rounded-full border border-white/25 bg-accent px-8 font-display text-xl font-semibold', FOCUS)}>Trình diễn</button>
+              {canFilm() && !filming && <button type="button" onClick={() => { if (view.current && begin(view.current)) { setWhole(true); roll() } }} className={cx('h-16 rounded-full border border-white/25 bg-black/60 px-5 text-sm font-semibold', FOCUS)}><span aria-hidden>🎬</span> Quay cả màn</button>}
             </div>
           </div>
         ))}
