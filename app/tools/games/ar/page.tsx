@@ -11,7 +11,7 @@ export default function ArGamesPage() {
   const [known, setKnown] = useState<Record<string, Progress | null>>({})
   useEffect(() => {
     let here = true
-    // The rules of four games are only needed to read what is stored, so the page does not wait for them.
+    // The rules of the games are only needed to read what is stored, so the page does not wait for them.
     void import('@/lib/games/ar/progress').then(({ progressOf }) => { if (here) setKnown(Object.fromEntries(arGames.map((g) => [g.slug, progressOf(g.slug)]))) })
     return () => { here = false }
   }, [])
@@ -39,7 +39,7 @@ export default function ArGamesPage() {
           )
         })}
       </div>
-      <div className="mt-4"><PaperPanel title="Một tờ giấy cho cả bốn game" where="bàn" text="In một lần ở khổ A4, tỉ lệ 100%, rồi dùng chung cho mọi game ở đây." /></div>
+      <div className="mt-4"><PaperPanel title="Một tờ giấy cho cả năm game" where="bàn" text="In một lần ở khổ A4, tỉ lệ 100%, rồi dùng chung cho mọi game ở đây." /></div>
     </ToolShell>
   )
 }

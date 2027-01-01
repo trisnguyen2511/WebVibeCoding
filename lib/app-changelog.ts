@@ -30,6 +30,20 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.115.0',
+    date: '2027-01-02',
+    title: 'Game AR mới: Săn Ma Quanh Phòng',
+    changes: [
+      n('Săn Ma Quanh Phòng: phòng bạn tối đi, ma bay quanh bốn phía, lia máy tìm rồi giữ tay để hút'),
+      n('Quét tờ giấy một lần rồi cứ nhìn quanh, nhìn lên, nhìn xuống, không cần thấy nó nữa'),
+      n('7 loại ma: ma nhát trốn khi bị nhìn, ma tàng hình chỉ hiện khi rọi trúng, ma chúa ném ba cục nhầy'),
+      n('10 đêm có sao, thêm Đêm không ngủ để phá kỷ lục'),
+      n('Săn chung tới 4 người, mỗi người một máy, hai máy cùng hút một con thì nhanh gấp đôi'),
+      n('Sổ tay săn ma ghi lại từng loại ma bạn đã bắt'),
+      i('Gôn: bãi cỏ phủ lên tờ giấy, sân trông liền một khối với mặt bàn'),
+    ],
+  },
+  {
     version: '1.114.0',
     date: '2027-01-02',
     title: 'Trang game AR mới',

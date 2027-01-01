@@ -22,7 +22,12 @@ export function wake() {
   void ctx.resume().catch(() => undefined)
 }
 
-function tone(c: AudioContext, type: OscillatorType, from: number, to: number, at: number, long: number, loud: number) {
+/** For games with sounds of their own; nothing happens while it is silent. */
+export function withSound(f: (c: AudioContext) => void) {
+  if (on && ctx?.state === 'running') f(ctx)
+}
+
+export function tone(c: AudioContext, type: OscillatorType, from: number, to: number, at: number, long: number, loud: number, out: AudioNode = c.destination) {
   const o = c.createOscillator()
   const g = c.createGain()
   o.type = type
@@ -30,20 +35,24 @@ function tone(c: AudioContext, type: OscillatorType, from: number, to: number, a
   o.frequency.exponentialRampToValueAtTime(to, at + long)
   g.gain.setValueAtTime(loud, at)
   g.gain.exponentialRampToValueAtTime(0.0001, at + long)
-  o.connect(g).connect(c.destination)
+  o.connect(g).connect(out)
   o.start(at)
   o.stop(at + long)
 }
-function noise(c: AudioContext, low: number, at: number, long: number, loud: number) {
+/** One second of hiss. */
+export function hissOf(c: AudioContext): AudioBuffer {
   if (!hiss) {
     hiss = c.createBuffer(1, c.sampleRate, c.sampleRate)
     const d = hiss.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
   }
+  return hiss
+}
+function noise(c: AudioContext, low: number, at: number, long: number, loud: number) {
   const s = c.createBufferSource()
   const f = c.createBiquadFilter()
   const g = c.createGain()
-  s.buffer = hiss
+  s.buffer = hissOf(c)
   f.type = 'bandpass'
   f.frequency.value = low
   g.gain.setValueAtTime(loud, at)

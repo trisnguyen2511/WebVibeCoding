@@ -1,5 +1,6 @@
 // AR games — how far one has come in each of them, for the page that lists them.
 import { LIVES } from './duel'
+import { loadRecord, loadStars as loadNights, NIGHTS } from './ghost-nights'
 import { LADDER, loadRungs, nextRung } from './duel-ladder'
 import { HOLES } from './golf-holes'
 import { loadBest, starsOf } from './golf-round'
@@ -35,6 +36,14 @@ export function progressOf(slug: string, now = new Date()): Progress | null {
     const have = sum(HOLES.map((h) => starsOf(h, best)))
     const open = HOLES.find((h) => !best[h.id])
     return Object.keys(best).length ? { have, of: HOLES.length * 3, text: `${have}/${HOLES.length * 3} sao`, next: open && `Lỗ kế: ${open.name}` } : null
+  }
+  if (slug === 'san-ma') {
+    const stars = loadNights()
+    const have = sum(Object.values(stars))
+    const all = NIGHTS.length * 3
+    const open = NIGHTS.find((n) => !stars[n.id])
+    const record = loadRecord()
+    return have ? { have, of: all, text: `${have}/${all} sao`, next: open ? `Đêm kế: ${open.name}` : record ? `Kỷ lục ${record} điểm` : 'Đêm không ngủ đang chờ' } : null
   }
   return null
 }

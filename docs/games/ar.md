@@ -201,3 +201,22 @@ Tự thêm đêm 1/1/2027 theo lời nhắn "tự cải thiện và phát triể
 | `golf-scene.ts`, `golf-figures.ts`, `golf-map.tsx` | Cảnh vẽ và bản đồ |
 
 **Kiểm tra được:** `golf-solve.ts` tự đánh thử từng lỗ. Cả 18 lỗ đều xong trong số gậy chuẩn hoặc ít hơn, và đánh hết sức 60 hướng ở mỗi lỗ không lần nào bóng lọt ra ngoài.
+
+## Săn Ma Quanh Phòng (`san-ma`)
+**Một câu:** phòng bạn tối đi, ma bay quanh bốn phía, điện thoại vừa là đèn pin vừa là máy hút ma.
+
+Game này hợp với ý "nhìn tờ giấy một lần thôi, sau đó nhìn lên trời, nhìn xuống đất": quét xong là không cần tờ giấy nữa.
+
+**Điều khiển:** lia máy để ngắm, giữ ngón tay bất kỳ đâu để hút. Né cục nhầy bằng cách bước sang bên.
+**Vòng chơi:** tìm ma (mũi tên, tiếng cười bên trái hay bên phải) → giữ ma trong vòng tròn mà hút → thả tay trước khi máy nóng → né hoặc hút cục nhầy.
+**Thắng:** hút hết các đợt của đêm. **Thua:** hết 3 tim (chơi chung: cả nhóm hết tim).
+
+- [x] 7 loại ma, mỗi loại một cách đối phó; ma đỏ lên 1,3 giây rồi mới ném nhầy
+- [x] 10 đêm có sao (số tim còn lại), Đêm không ngủ có kỷ lục
+- [x] Sổ tay săn ma, ghi loại ma đã bắt
+- [x] Tới 4 người một phòng: máy chủ phòng giữ bầy ma, khách chỉ gửi chỗ đứng, hướng máy và có đang hút không
+- [x] Phòng tối, tắt được cho ai đang ngồi trong tối
+
+**Cân bằng** (`__tests__/games-ar/ghost-player.ts` là người chơi giả lập với tay quay chậm, phản xạ trễ, tay run), 20 ván mỗi đêm:
+người mới thắng hết 5 đêm đầu, 14/20 ở đêm 9, 8/20 ở đêm 10; người quen tay thắng từ 19/20. Đêm không ngủ: người mới tới đợt 9,
+người quen tay đợt 13, người giỏi đợt 26.

@@ -20,6 +20,8 @@ const TROUBLE: Record<Trouble, [string, string]> = {
   engine: ['Bộ bám không gian bị dừng', 'Thử lại. Nếu vẫn lỗi thì có thể máy này chưa được hỗ trợ: hãy dùng iPhone (Safari) hoặc Android (Chrome).'],
 }
 
+const TORCH = 'radial-gradient(circle at 50% 50%, rgba(4,6,24,0.02) 0, rgba(4,6,24,0.12) 24vmin, rgba(4,6,24,0.62) 46vmin, rgba(4,6,24,0.84) 90vmin)'
+
 const centimetres = (m: number) => (m < 0.995 ? `${Math.round(m * 100)} cm` : `${m.toFixed(1).replace('.', ',')} m`)
 export const returnNote = (r: Return) => `Thấy lại tờ giấy sau ${Math.round(r.awaySeconds)} giây: lệch ${centimetres(r.metres)}, đã chỉnh lại`
 
@@ -39,6 +41,8 @@ interface Wishes<V> {
   where: 'sàn' | 'bàn'
   /** 0..1: the room drawn darker than it is. */
   dim?: number
+  /** Dark but for a round patch of light in the middle. */
+  torch?: boolean
   create: (canvas: HTMLCanvasElement) => V
   /** Draws, and whatever else has to happen for every picture. */
   onFrame: (view: V, f: Frame) => void
@@ -56,6 +60,7 @@ export interface Camera<V> {
   ready: boolean
   where: 'sàn' | 'bàn'
   dim: number
+  torch: boolean
   session: Session | null
   startedAt: number
   /** Changes with every new `view`. */
@@ -169,7 +174,7 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
   const shoot = useCallback(() => { wanted.current = true }, [])
   const putAway = useCallback(() => setPhoto(null), [])
-  return { where: wishes.where, dim: wishes.dim ?? 0, feed, overlay, hud, trouble, ready: hud.phase === 'build' && !trouble, session, startedAt: startedAt.current, attempt, view, retry, name: wishes.name, photo, shoot, putAway }
+  return { where: wishes.where, dim: wishes.dim ?? 0, torch: !!wishes.torch, feed, overlay, hud, trouble, ready: hud.phase === 'build' && !trouble, session, startedAt: startedAt.current, attempt, view, retry, name: wishes.name, photo, shoot, putAway }
 }
 
 /** `status`: what the game has to say, if the camera has nothing more urgent. */
@@ -181,12 +186,12 @@ export function CameraScreen<V>({ camera, urgent, status, onExit, onMenu, childr
   onMenu: () => void
   children: ReactNode
 }) {
-  const { where, dim, feed, overlay, hud, trouble, ready, retry, name, photo, shoot, putAway } = camera
+  const { where, dim, torch, feed, overlay, hud, trouble, ready, retry, name, photo, shoot, putAway } = camera
   return (
     <Portal>
       <div className="fixed inset-0 z-50 select-none overflow-hidden bg-black text-white" style={{ touchAction: 'none', WebkitTouchCallout: 'none' }} data-phase={trouble ? 'trouble' : hud.phase}>
         <canvas ref={feed} className="absolute inset-0 h-full w-full" />
-        {ready && dim > 0 && <div aria-hidden className="absolute inset-0" style={{ background: `rgba(4,6,24,${dim})` }} />}
+        {ready && dim > 0 && <div aria-hidden className="absolute inset-0" style={{ background: torch ? TORCH : `rgba(4,6,24,${dim})` }} />}
         <canvas ref={overlay} className="pointer-events-none absolute inset-0 h-full w-full" />
 
         <div className="absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 p-3" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>

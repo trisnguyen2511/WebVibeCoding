@@ -1,6 +1,6 @@
 {
   "name": "webvibecoding",
-  "version": "1.114.0",
+  "version": "1.115.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -15,6 +15,7 @@
     "e2e:ar-war": "node e2e/ar-war.mjs",
     "e2e:ar-duel": "node e2e/ar-duel.mjs",
     "e2e:ar-golf": "node e2e/ar-golf.mjs",
+    "e2e:ar-ghost": "node e2e/ar-ghost.mjs",
     "e2e:smoke": "node e2e/smoke.mjs"
   },
   "dependencies": {

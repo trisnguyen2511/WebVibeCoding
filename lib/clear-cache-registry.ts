@@ -27,6 +27,7 @@ export const CLEARABLE_CACHES: CacheEntry[] = [
   { slug: 'ar-chien-tranh', label: 'AR Chiến Tranh Trên Bàn — sao chiến dịch, huy chương, kỷ lục & tuỳ chọn', keys: ['wv-ar-chien-tranh', 'wv-ar-chien-tranh-tieng', 'wv-ar-chien-tranh-hoc', 'wv-ar-chien-tranh-nut', 'wv-ar-chien-tranh-san', 'wv-ar-chien-dich', 'wv-ar-huy-chuong', 'wv-ar-huy-chuong-co', 'wv-ar-sinh-ton'] },
   { slug: 'ar-dau-giay', label: 'AR Đấu Trên Giấy — sao leo thang, thú đã chọn & cỡ sân', keys: ['wv-ar-dau-giay', 'wv-ar-dau-giay-sao', 'wv-ar-dau-giay-tay'] },
   { slug: 'ar-gon', label: 'AR Gôn Quanh Phòng — kỷ lục, sân tự vẽ, cỡ sân & tên người chơi', keys: ['wv-ar-gon', 'wv-ar-gon-gay', 'wv-ar-gon-san'] },
+  { slug: 'ar-san-ma', label: 'AR Săn Ma Quanh Phòng — sao từng đêm, kỷ lục & sổ tay săn ma', keys: ['wv-ar-san-ma-sao', 'wv-ar-san-ma-dai', 'wv-ar-san-ma-so', 'wv-ar-san-ma-sang'] },
   { slug: 'password', label: 'Mật Khẩu — tùy chọn', keys: ['wv-password-options'] },
   { slug: 'cron', label: 'Cron — biểu thức & múi giờ lần trước', keys: ['wv-cron'] },
   { slug: 'regex-tester', label: 'Regex Tester — mẫu & văn bản thử lần trước', keys: ['wv-regex-state'] },
