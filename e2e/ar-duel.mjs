@@ -164,14 +164,14 @@ async function two() {
   await scan(guest, -1)
   await Promise.all([begun(host), begun(guest)])
   check(true, 'đủ hai người thì vào đấu trên cả hai máy')
-  await Promise.all([go(host, [0.1, 0.5, 0.5], [0, 0, 0], 3), go(guest, [-0.1, 0.5, -0.5], [0, 0, 0], 3)])
+  await Promise.all([go(host, [0, 0.5, 0.5], [0, 0, 0], 3), go(guest, [0, 0.5, -0.5], [0, 0, 0], 3)])
   await host.bringToFront()
   await host.waitForTimeout(1500)
   await shot(host, 'host')
   await guest.bringToFront()
   await guest.waitForTimeout(1500)
   await shot(guest, 'guest')
-  // Each sees its own animal nearest: straight up the screen leads both to the middle.
+  // Both phones look along the sheet, or the two would walk past each other: straight up the screen, they meet in the middle.
   const [a, b] = [await fingers(host), await fingers(guest)]
   const hit = await middle(guest, /^Đánh/)
   await Promise.all([a([90, 700]), b([90, 700])])
