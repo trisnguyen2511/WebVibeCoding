@@ -140,6 +140,17 @@ describe('a round', () => {
     expect(wet).toMatchObject({ stage: 'aim', strokes: 2 })
     expect(wet.hear()).toContain('water')
   })
+  test.each(HOLES.map((h) => [h.name, h] as const))('the machine can show how %s is done, and it counts for nothing', (_, h) => {
+    const r = new Round([h], ['Bạn'])
+    const way = solve(h, h.par, 48)
+    r.demo(way ?? [])
+    expect(r.planned).not.toBeNull()
+    const heard: string[] = []
+    for (let i = 0; i < 2000 && r.stage === 'demo'; i++) { r.advance(1 / 60); heard.push(...r.hear()) }
+    expect(heard).toContain('cup')
+    expect(r).toMatchObject({ stage: 'aim', strokes: 0 })
+    expect(r.player.scores).toEqual([])
+  }, 20000)
   test('stars, words, and what opens next', () => {
     expect([1, 2, 3, MOST].map((n) => starsFor(n, 2))).toEqual([3, 2, 1, 0])
     expect([verdict(1, 3), verdict(3, 3), verdict(5, 3), verdict(MOST, 3, false)]).toEqual(['Một gậy vào lỗ!', 'Đúng chuẩn', 'Hơn chuẩn 2 gậy', 'Hết gậy'])

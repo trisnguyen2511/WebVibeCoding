@@ -2,6 +2,7 @@
 // everybody finishes the hole before passing it on.
 import { MOST, Roll, STEP, starsFor, type Happening, type Hole } from './golf'
 import { HOLES } from './golf-holes'
+import type { Stroke } from './golf-solve'
 import { PERSON_COLORS, tidyName } from './site'
 
 /** Metres for one tile. */
@@ -9,8 +10,11 @@ export const SIZES = { ban: 0.045, san: 0.12, phong: 0.28 } as const
 export type Size = keyof typeof SIZES
 export const MOST_PLAYERS = 4
 export interface Player { name: string; color: string; /** Strokes, hole by hole. */ scores: number[] }
-/** `pass`: the phone goes to the next one. */
-export type Stage = 'aim' | 'roll' | 'done' | 'pass' | 'end'
+/** `pass`: the phone goes to the next one; `demo`: the machine shows how, which counts for nothing. */
+export type Stage = 'aim' | 'roll' | 'done' | 'pass' | 'demo' | 'end'
+/** The machine takes aim this long, for everybody to see. */
+const AIMING = 0.9
+const ADMIRE = 1.6
 
 /** Somebody else's ball, as heard from their phone. */
 export interface Other { id: string; name: string; color: string; x: number; z: number; vx: number; vz: number; done: boolean }
@@ -26,6 +30,10 @@ export class Round {
   /** What happened since somebody last asked. */
   private news: Happening[] = []
   private owed = 0
+  private plan: Stroke[] = []
+  private pause = 0
+  /** Steps waited for a mill to turn out of the way. */
+  private held = 0
   private ears = new Set<() => void>()
 
   constructor(readonly holes: readonly Hole[], names: readonly string[], start = 0) {
@@ -56,6 +64,63 @@ export class Round {
   get ahead() { return this.owed }
   hear(): Happening[] { return this.news.splice(0) }
 
+  /** What the machine is about to do. */
+  get planned(): { angle: number; power: number } | null {
+    const [next] = this.plan
+    return this.stage === 'demo' && next && !this.roll.moving ? { angle: next[0], power: next[1] } : null
+  }
+
+  /** The way in, shown from the tee; afterwards one starts there oneself. */
+  demo(way: readonly Stroke[]) {
+    // From the moment the machine counted from, or the mills would stand elsewhere.
+    this.roll = new Roll(this.hole)
+    this.owed = 0
+    this.strokes = 0
+    this.plan = [...way]
+    this.held = 0
+    this.pause = AIMING
+    this.stage = 'demo'
+    this.changed()
+  }
+  stopDemo() {
+    if (this.stage !== 'demo') return
+    this.plan = []
+    this.again()
+  }
+  private advanceDemo(seconds: number) {
+    const { roll } = this
+    if (!roll.moving && this.pause > 0) {
+      this.pause -= seconds
+      return
+    }
+    if (roll.done || (!roll.moving && !this.plan.length)) return this.stopDemo()
+    if (!roll.moving) {
+      const [[angle, power, wait]] = this.plan
+      const until = Math.round(wait / STEP)
+      if (this.held < until) {
+        this.owed += Math.min(0.1, seconds)
+        for (; this.owed >= STEP && this.held < until; this.held++) {
+          this.owed -= STEP
+          roll.step()
+        }
+        return
+      }
+      this.held = this.owed = 0
+      this.plan.shift()
+      roll.hit(angle, power)
+    }
+    this.owed += Math.min(0.1, seconds)
+    while (this.owed >= STEP && roll.moving) {
+      this.owed -= STEP
+      roll.step()
+    }
+    this.news.push(...roll.happened.splice(0))
+    if (!roll.moving) {
+      this.owed = 0
+      this.pause = roll.done ? ADMIRE : AIMING
+    }
+  }
+
   ready() {
     if (this.stage !== 'pass') return
     this.stage = 'aim'
@@ -73,6 +138,7 @@ export class Round {
   /** Real seconds; nothing moves while somebody reads the score. */
   advance(seconds: number) {
     if (this.stage === 'end') return
+    if (this.stage === 'demo') return this.advanceDemo(seconds)
     this.owed += Math.min(0.1, seconds)
     while (this.owed >= STEP) {
       this.owed -= STEP

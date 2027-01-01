@@ -266,11 +266,11 @@ export function createGolfScene(canvas: HTMLCanvasElement): GolfView {
       halo.position.set(x, 0.022, z)
       halo.scale.setScalar(0.36 + (calm ? 0 : Math.sin(t * 4) * 0.05))
 
-      const strong = aiming && pull && pull.power > 0 ? pull : null
+      const strong = aiming && pull && pull.power > 0 ? { angle: angleOf(pull), power: pull.power } : r.planned
       needle.visible = !!strong
       dots.count = 0
       if (strong) {
-        const a = angleOf(strong)
+        const a = strong.angle
         dotPaint.color.setHSL(0.33 - strong.power * 0.33, strong.power < 0.1 ? 0 : 0.95, 0.62)
         const path = preview(r.hole, [b.x, b.z], a, strong.power)
         path.slice(0, DOTS).forEach(([px, pz], i) => dots.setMatrixAt(i, m.makeScale(0.1 - i * 0.0025, 1, 0.1 - i * 0.0025).setPosition(px - mid[0], 0.03, pz - mid[1])))

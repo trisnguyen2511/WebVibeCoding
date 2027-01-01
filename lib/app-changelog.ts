@@ -37,6 +37,7 @@ export const RELEASES: Release[] = [
       n('Gôn Quanh Phòng: tự vẽ lỗ bằng ngón tay, có tường, nước, cát, băng, dốc, hầm, cối xay'),
       n('Máy tự đánh thử lỗ bạn vẽ để tính số gậy chuẩn, và báo nếu không có đường vào'),
       n('Gửi link lỗ tự vẽ để thách bạn bè'),
+      n('Bí một lỗ thì bấm Xem máy đánh mẫu'),
     ],
   },
   {

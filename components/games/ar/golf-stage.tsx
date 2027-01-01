@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { PRIMARY, SECONDARY } from '@/components/tool-ui'
 import { MOST, starsFor } from '@/lib/games/ar/golf'
+import { solveSoftly } from '@/lib/games/ar/golf-solve'
 import { saveBest, signed, verdict, type Round, type Size } from '@/lib/games/ar/golf-round'
 import { play, setSound, soundOn } from '@/lib/games/ar/war-sound'
 import type { Club } from '@/lib/games/ar/golf-room'
@@ -70,6 +71,17 @@ export function GolfStage({ round, size, club, onExit, onAgain }: { round: Round
     before.current = stage
   }, [stage, round, hole, strokes, together])
 
+  const [thinking, setThinking] = useState(false)
+  const here = useRef(true)
+  useEffect(() => { here.current = true; return () => { here.current = false } }, [])
+  const show = async () => {
+    setThinking(true)
+    const way = await solveSoftly(hole, 6, () => !here.current || round.hole !== hole)
+    if (!here.current) return
+    setThinking(false)
+    setMenu(false)
+    if (way && round.hole === hole) round.demo(way)
+  }
   const shoot = () => {
     const p = pull.current
     pull.current = null
@@ -78,6 +90,7 @@ export function GolfStage({ round, size, club, onExit, onAgain }: { round: Round
     play(p.power > 0.6 ? 'shoot' : 'clash')
     navigator.vibrate?.(Math.round(10 + p.power * 30))
   }
+  const teach = !together && !waiting && <button type="button" disabled={thinking} className={SECONDARY} onClick={() => void show()}>{thinking ? 'Máy đang tính…' : 'Xem máy đánh mẫu'}</button>
   const stars = round.made ? starsFor(strokes, hole.par) : 0
   const pulling = ready && !gone && stage === 'aim' && !menu && !photo
   return (
@@ -98,12 +111,14 @@ export function GolfStage({ round, size, club, onExit, onAgain }: { round: Round
         <div className="pointer-events-none absolute inset-x-0 top-[max(6rem,13%)] z-[1] flex flex-col items-center gap-2 px-5 text-center [@media(max-height:500px)]:top-[4.5rem]" role="status">
           {club?.line === 'lost' ? <Pill alert>Mất kết nối với phòng, đang nối lại…</Pill>
             : note ? <Pill>{note}</Pill>
+            : stage === 'demo' ? <Pill>Máy đánh mẫu, không tính gậy</Pill>
             : stage === 'aim' && strokes === 0 ? <Pill><b>{hole.name}.</b> {hole.text}</Pill>
             : stage === 'aim' && strokes >= MOST - 2 && <Pill alert>Còn {MOST - strokes} gậy</Pill>}
         </div>
       )}
       {pulling && <Pull key={`${at}-${round.turn}-${strokes}`} onPull={(p) => { pull.current = p }} onShoot={shoot} />}
 
+      {ready && stage === 'demo' && !menu && !photo && <div className="absolute inset-x-0 bottom-0 z-[2] p-5 text-center" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}><button type="button" onClick={() => round.stopDemo()} className={SECONDARY}>Để tôi đánh</button></div>}
       {ready && stage === 'pass' && !menu && !photo && (
         <Card>
           <p className="text-sm text-white/80">Lỗ {at + 1}: {hole.name}, chuẩn {hole.par}</p>
@@ -123,7 +138,8 @@ export function GolfStage({ round, size, club, onExit, onAgain }: { round: Round
           {!together && <p className="mt-1 text-2xl" aria-label={`${stars} trên 3 sao`}>{[1, 2, 3].map((n) => <span key={n} aria-hidden className={stars >= n ? '' : 'opacity-30 grayscale'}>⭐</span>)}</p>}
           <p className="mt-1 text-sm text-white/80">{strokes} gậy, chuẩn {hole.par}{record ? '. Kỷ lục mới của bạn!' : ''}</p>
           {waiting && waiting.length > 0 && <p className="mt-2 text-sm font-medium" role="status">Đang chờ {waiting.join(', ')} đánh xong</p>}
-          <div className="mt-4 flex justify-center gap-2">
+          <div className="mt-4 flex flex-wrap justify-center gap-2">
+            {!round.made && teach}
             {!together && !waiting && <button type="button" onClick={() => round.again()} className={SECONDARY}>Đánh lại</button>}
             <button type="button" disabled={!!waiting?.length} onClick={() => round.next()} className={PRIMARY}>{together && round.turn < round.players.length - 1 ? 'Đưa máy cho người kế' : round.last ? 'Xem kết quả' : 'Lỗ tiếp'}</button>
           </div>
@@ -145,6 +161,7 @@ export function GolfStage({ round, size, club, onExit, onAgain }: { round: Round
           <Scores round={round} />
           <div className="flex flex-wrap gap-2">
             {(stage === 'aim' || stage === 'roll') && !together && !waiting && <button type="button" className={SECONDARY} onClick={() => { round.again(); setMenu(false) }}>Đánh lại lỗ này</button>}
+            {(stage === 'aim' || stage === 'roll') && teach}
             <button type="button" className={SECONDARY} aria-pressed={sound} onClick={() => { setSound(!sound); setLoud(!sound) }}>Âm thanh: {sound ? 'bật' : 'tắt'}</button>
             <button type="button" className={SECONDARY} onClick={() => { session?.rescan(); setMenu(false) }}>Quét lại tờ giấy</button>
           </div>
