@@ -93,11 +93,11 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
   under.rotation.x = -Math.PI / 2
   table.add(under)
   /** The lie of the land: painted anew only when the next battle is fought somewhere else. */
-  let land: { map: MapId; grass: THREE.Texture; things: THREE.Mesh | null } | null = null
-  const lay = (map: MapId) => {
-    if (land?.map === map) return
+  let land: { map: MapId; mines: boolean; grass: THREE.Texture; things: THREE.Mesh | null } | null = null
+  const lay = (map: MapId, mines: boolean) => {
+    if (land?.map === map && land.mines === mines) return
     clearLand()
-    const grass = new THREE.CanvasTexture(ground(map))
+    const grass = new THREE.CanvasTexture(ground(map, mines))
     grass.colorSpace = THREE.SRGBColorSpace
     grass.magFilter = THREE.NearestFilter
     top.map = grass
@@ -105,7 +105,7 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
     const shape = terrain(map)
     const things = shape && new THREE.Mesh(shape, painted)
     if (things) field.add(things)
-    land = { map, grass, things }
+    land = { map, mines, grass, things }
   }
   const clearLand = () => {
     land?.grass.dispose()
@@ -113,7 +113,7 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
     land?.things?.removeFromParent()
     land = null
   }
-  lay('dong')
+  lay('dong', true)
 
   const instanced = (geometry: THREE.BufferGeometry, material: THREE.Material, count: number, parent: THREE.Object3D = field) => {
     const mesh = keep(new THREE.InstancedMesh(geometry, material, count))
@@ -284,7 +284,7 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
 
   const show = (next: Snap) => {
     const now = performance.now()
-    lay(next.map)
+    lay(next.map, next.mode !== 'quan')
     outposts.visible = next.mode !== 'quan'
     front.visible = next.stage === 'place'
     const fresh = !snap || next.time < snap.time
@@ -597,7 +597,7 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
   const point = (frame: Frame) => {
     mark = null
     if (frame.eye && snap && snap.stage !== 'over') mark = aimAt(eye, aimed(frame.eye, frame.lens), Array.from(movers.values()).filter((u) => u.side !== mySide).map((u) => ({ id: u.id, kind: u.kind, x: u.px, z: u.pz })), mySide)
-    ring.visible = !!mark && snap?.stage === 'play' && !placing
+    ring.visible = !!mark && snap?.stage === 'play' && snap.mode !== 'quan' && !placing
     if (!mark || !snap) return
     const foe = mark.id === undefined ? undefined : movers.get(mark.id)
     ring.position.set(mark.x, 0.04, mark.z)

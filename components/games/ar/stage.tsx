@@ -23,6 +23,7 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
   const past = useRef<Change[][]>([])
   const moves = useRef(-1)
   const camera = useCamera<SceneView>({
+    name: 'Xây Nhà Quanh Mình',
     where: 'sàn',
     create: (canvas) => {
       moves.current = -1

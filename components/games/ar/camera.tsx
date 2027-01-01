@@ -9,6 +9,7 @@ import type { Return } from '@/lib/games/ar/anchor'
 import { loadEngine, reason, startSession, type Frame, type Session, type Trouble } from '@/lib/games/ar/engine'
 import { cameraChoices, loadRates, saveRates, type CameraRate, type GameRate, type Rates } from '@/lib/games/ar/rates'
 import { useWakeLock } from '@/lib/use-wake-lock'
+import { compose, PhotoSheet, toBlob } from './photo'
 
 export const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ')
 
@@ -32,6 +33,8 @@ interface Hud { phase: Phase; scan: number; steady: boolean; sheetSeen: boolean 
 const START: Hud = { phase: 'loading', scan: 0, steady: true, sheetSeen: false }
 
 interface Wishes<V> {
+  /** Of the game, for its photos. */
+  name: string
   /** What the sheet lies on. */
   where: 'sàn' | 'bàn'
   create: (canvas: HTMLCanvasElement) => V
@@ -56,6 +59,11 @@ export interface Camera<V> {
   attempt: number
   view: RefObject<V>
   retry(): void
+  name: string
+  /** Just taken, and being looked at. */
+  photo: Blob | null
+  shoot(): void
+  putAway(): void
 }
 
 /** One camera session per attempt, from opening the screen to leaving it. */
@@ -67,6 +75,8 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
   const [attempt, setAttempt] = useState(0)
   const [trouble, setTrouble] = useState<Camera<V>['trouble']>(null)
   const [hud, setHud] = useState<Hud>(START)
+  const [photo, setPhoto] = useState<Blob | null>(null)
+  const wanted = useRef(false)
   const startedAt = useRef(0)
   const latest = useRef(wishes)
   latest.current = wishes
@@ -117,6 +127,11 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
     const onFrame = (f: Frame) => {
       clearTimeout(patience)
       latest.current.onFrame(mine, f)
+      if (wanted.current) {
+        wanted.current = false
+        const picture = compose([canvas, top], latest.current.name)
+        if (picture) void toBlob(picture).then((b) => { if (!gone) setPhoto(b) })
+      }
       const next: Hud = { phase: f.eye ? 'build' : 'scan', scan: Math.round(f.scan * 20) / 20, steady: f.steady, sheetSeen: f.sheetSeen }
       // Sixty frames a second, but what is written on screen only changes now and then.
       if ((Object.keys(next) as (keyof Hud)[]).some((k) => next[k] !== shown[k])) {
@@ -149,7 +164,9 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
   }, [attempt])
 
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
-  return { where: wishes.where, feed, overlay, hud, trouble, ready: hud.phase === 'build' && !trouble, session, startedAt: startedAt.current, attempt, view, retry }
+  const shoot = useCallback(() => { wanted.current = true }, [])
+  const putAway = useCallback(() => setPhoto(null), [])
+  return { where: wishes.where, feed, overlay, hud, trouble, ready: hud.phase === 'build' && !trouble, session, startedAt: startedAt.current, attempt, view, retry, name: wishes.name, photo, shoot, putAway }
 }
 
 /** `status`: what the game has to say, if the camera has nothing more urgent. */
@@ -161,7 +178,7 @@ export function CameraScreen<V>({ camera, urgent, status, onExit, onMenu, childr
   onMenu: () => void
   children: ReactNode
 }) {
-  const { where, feed, overlay, hud, trouble, ready, retry } = camera
+  const { where, feed, overlay, hud, trouble, ready, retry, name, photo, shoot, putAway } = camera
   return (
     <Portal>
       <div className="fixed inset-0 z-50 select-none overflow-hidden bg-black text-white" style={{ touchAction: 'none', WebkitTouchCallout: 'none' }} data-phase={trouble ? 'trouble' : hud.phase}>
@@ -212,6 +229,8 @@ export function CameraScreen<V>({ camera, urgent, status, onExit, onMenu, childr
         )}
 
         {children}
+        {ready && !photo && <button type="button" aria-label="Chụp ảnh" onClick={() => { navigator.vibrate?.(15); shoot() }} className={cx('absolute right-3 top-[max(13rem,30%)] z-[1] h-11 w-11 rounded-full border border-white/25 bg-black/50 text-lg [@media(max-height:500px)]:top-[4.75rem]', FOCUS)} style={{ right: 'max(0.75rem, env(safe-area-inset-right))' }}>📷</button>}
+        {photo && <PhotoSheet photo={photo} name={name} onClose={putAway} />}
       </div>
     </Portal>
   )

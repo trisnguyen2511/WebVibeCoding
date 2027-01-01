@@ -1,8 +1,8 @@
 /** @jest-environment node */
-import { Battle, BOSS, CASTLE_HP, FIGHTERS, MINES, POINTS, SPEC, STEP, WALL, WIDE } from '@/lib/games/ar/war'
-import { isOpen, met, MISSIONS, nextOf, starsFor } from '@/lib/games/ar/war-campaign'
+import { Battle, BOSS, CASTLE_HP, FIGHTERS, MINES, POINTS, SPEC, STEP, WALL, WAVES, waveWorth, WIDE } from '@/lib/games/ar/war'
+import { isOpen, met, MISSIONS, nextOf, starsFor, SURVIVAL } from '@/lib/games/ar/war-campaign'
 import { clear, inWoods, LANDS, MAPS, way } from '@/lib/games/ar/war-maps'
-import { fromWire, toWire, War } from '@/lib/games/ar/war-room'
+import { fromWire, toWire, War, type Snap } from '@/lib/games/ar/war-room'
 
 const rng = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647)
 const run = (b: Battle, seconds: number) => { for (let i = 0; i < seconds / STEP; i++) b.step() }
@@ -119,5 +119,33 @@ describe('chiến dịch', () => {
     expect(back).toMatchObject({ map: 'da', mode: 'thanh' })
     expect(back!.units.map((u) => [u.kind, u.boss, u.age])).toEqual(w.snap.units.map((u) => [u.kind, u.boss, u.age]))
     expect(back!.units.some((u) => u.boss)).toBe(true)
+  })
+})
+
+describe('sinh tồn', () => {
+  const last = (b: Battle) => { while (b.winner === null && b.time < 600) b.step(); return b }
+
+  it('đợt sau nặng hơn đợt trước, đợt thứ bảy có trùm, chỉ dừng khi thành sập', () => {
+    for (let n = 1; n < 30; n++) expect(waveWorth(n + 1)).toBeGreaterThan(waveWorth(n))
+    const b = new Battle(rng(5), { ...SURVIVAL.setup, walls: [30, 1000] })
+    run(b, WAVES.first - 1)
+    expect([b.wave, b.units.length]).toEqual([0, 0])
+    run(b, 2)
+    expect(b.wave).toBe(1)
+    expect(b.units.length).toBeGreaterThan(0)
+    run(b, WAVES.every * (WAVES.boss - 1))
+    expect(b.wave).toBe(WAVES.boss)
+    expect(b.units.some((u) => u.boss)).toBe(true)
+    run(b, 200)
+    expect(b.army(1)).toBeLessThanOrEqual(WAVES.most + 1)
+    expect(b.winner).toBeNull()
+  })
+
+  it('không làm gì thì thua sớm; sao tính theo số đợt', () => {
+    const b = last(new Battle(rng(5), SURVIVAL.setup))
+    expect(b.winner).toBe(1)
+    expect(b.wave).toBeLessThan(10)
+    const at = (wave: number) => starsFor(SURVIVAL, { wave, winner: 1, camps: [{}, {}] } as unknown as Snap)
+    expect([5, 6, 13, 14, 22].map(at)).toEqual([0, 1, 1, 2, 3])
   })
 })

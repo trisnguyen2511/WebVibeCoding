@@ -1,7 +1,7 @@
 // Plays AR Chiến Tranh Trên Bàn with the real motion-tracking engine in a pretend room: first against the machine, then a
 // battle of the campaign, then (WHO=two) two phones against each other, as two tabs of one browser with a real WebRTC connection between them.
 //   npx next start -p 3100 &
-//   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-war          # WHO=one, two, campaign or puzzle for a part of it
+//   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-war          # WHO=one, two, campaign, puzzle or waves for a part of it
 import { mkdirSync, readFileSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
 
@@ -264,6 +264,50 @@ async function puzzle() {
   await page.close()
 }
 
+async function waves() {
+  const page = await open(await phoneSet(), 'sinh tồn', PAGE)
+  await page.getByRole('button', { name: 'Xếp quân' }).click()
+  await page.getByRole('button', { name: /Câu đố hôm nay/ }).click()
+  check(/Mỗi ngày một câu/.test(await page.getByTestId('mission').innerText()), 'có câu đố hôm nay')
+  await noSideScroll(page, 'câu đố hôm nay')
+  await page.screenshot({ path: `${SHOTS ?? '/tmp'}/hom-nay.png`, fullPage: true })
+  await page.getByRole('button', { name: 'Chiến dịch' }).click()
+  await page.getByRole('button', { name: /^.*Sinh tồn/ }).click()
+  await film(page)
+  await page.getByRole('button', { name: 'Vào sinh tồn' }).click()
+  await scan(page)
+  await page.getByTestId('gold').waitFor()
+  await go(page, [-0.35, 0.5, 0.5], [-0.4, 0, 0], 4)
+  check(await until(async () => page.getByText('Đợt 1', { exact: true }).first().isVisible(), 60000), 'đợt 1 kéo tới')
+  await shot(page, 'wave')
+  await page.getByRole('button', { name: 'Chụp ảnh' }).click()
+  const photo = page.getByRole('dialog', { name: 'Ảnh vừa chụp' })
+  await photo.waitFor()
+  // The camera's picture is in it as well as the game's, not just black.
+  const colours = await photo.getByRole('img').evaluate(async (img) => {
+    await img.decode()
+    const c = document.createElement('canvas')
+    c.width = c.height = 40
+    const g = c.getContext('2d')
+    g.drawImage(img, 0, 0, 40, 40)
+    const { data } = g.getImageData(0, 0, 40, 40)
+    const at = (x, y) => Array.from(data.slice((y * 40 + x) * 4, (y * 40 + x) * 4 + 3))
+    return { size: [img.naturalWidth, img.naturalHeight], top: at(20, 4), middle: at(20, 20) }
+  })
+  check(Math.max(...colours.top) > 40 && Math.max(...colours.middle) > 40 && colours.size[1] > 1500, `ảnh có cả phòng thật lẫn trận đấu (${JSON.stringify(colours)})`)
+  await shot(page, 'photo')
+  const [download] = await Promise.all([page.waitForEvent('download'), photo.getByRole('link', { name: 'Lưu ảnh' }).click()])
+  check(/^chien-tranh-tren-ban-\d+\.jpg$/.test(download.suggestedFilename()), 'lưu được ảnh')
+  await photo.getByRole('button', { name: 'Chơi tiếp' }).click()
+  // Nobody defends: it ends by itself, with a record.
+  await page.getByTestId('result').waitFor({ timeout: 300000 })
+  check(/Đợt \d+/.test(await page.getByTestId('result').innerText()) && await page.getByText('Kỷ lục mới!').isVisible(), 'thành sập thì báo số đợt và kỷ lục')
+  await shot(page, 'wave-over')
+  await page.getByRole('button', { name: 'Chọn màn' }).click()
+  check(await until(async () => page.getByText(/Kỷ lục: đợt \d+/).isVisible()), 'trang đầu nhớ kỷ lục')
+  await page.close()
+}
+
 async function two() {
   const ctx = await phoneSet()
   const host = await open(ctx, 'chủ phòng', PAGE)
@@ -311,6 +355,7 @@ try {
   if (WHO === 'one' || WHO === 'both') await alone()
   if (WHO === 'campaign' || WHO === 'both') await campaign()
   if (WHO === 'puzzle' || WHO === 'both') await puzzle()
+  if (WHO === 'waves' || WHO === 'both') await waves()
   if (WHO === 'two' || WHO === 'both') await two()
 } catch (e) {
   problems.push(`dừng giữa chừng: ${e.message.split('\n').slice(0, 3).join(' ')}`)

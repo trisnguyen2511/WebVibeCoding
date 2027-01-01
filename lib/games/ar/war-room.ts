@@ -39,6 +39,8 @@ export interface Snap {
   mode: Mode
   /** How long to hold out, where that is the aim. */
   last: number
+  /** Which wave, where they never end; 0 before the first, -1 elsewhere. */
+  wave: number
   /** The mines out in the field. */
   mines: Claim[]
   camps: [CampView, CampView]
@@ -55,7 +57,7 @@ export function toWire(s: Snap): Wire {
   const camp = (c: CampView) => [Math.floor(c.gold), c.miners, Math.ceil(c.hp * 1000), ORDERS.indexOf(c.order), r2(c.done), r2(c.reload), Math.floor(c.merit), c.age, r2(c.rest), r2(c.mending), r2(c.income), ...UPGRADES.map((u) => c.up[u]), c.tally.felled, c.tally.lost, c.tally.mines, Math.round(c.tally.aimed), Math.floor(c.points), c.ready ? 1 : 0, ...c.queue.map((q) => BUYS.indexOf(q))]
   return [
     s.n,
-    [STAGES.indexOf(s.stage), s.held ? 1 : 0, s.count, r2(s.time), s.winner === null ? -1 : s.winner === 'draw' ? 2 : s.winner, LENGTHS.indexOf(s.length), MAPS.indexOf(s.map), MODES.indexOf(s.mode), s.last, ...s.mines.flatMap((c) => [r2(c.flag), c.owner ?? -1])],
+    [STAGES.indexOf(s.stage), s.held ? 1 : 0, s.count, r2(s.time), s.winner === null ? -1 : s.winner === 'draw' ? 2 : s.winner, LENGTHS.indexOf(s.length), MAPS.indexOf(s.map), MODES.indexOf(s.mode), s.last, s.wave, ...s.mines.flatMap((c) => [r2(c.flag), c.owner ?? -1])],
     camp(s.camps[0]),
     camp(s.camps[1]),
     s.units.flatMap((u) => [u.id, u.side + 2 * FIGHTERS.indexOf(u.kind) + 16 * DOING.indexOf(u.doing) + 48 * u.age + (u.boss ? 144 : 0), r2(u.x), r2(u.z), r2(u.hp)]),
@@ -72,7 +74,7 @@ const asAge = (v: number): Age => (v === 1 || v === 2 ? v : 0)
 export function fromWire(w: unknown): Snap | null {
   if (!Array.isArray(w)) return null
   const [n, head, a, b, us, hs] = w as unknown[]
-  if (typeof n !== 'number' || !numbers(head, 9 + 2 * MINES.length) || !numbers(a, 20) || !numbers(b, 20) || !numbers(us, 0) || !numbers(hs, 0)) return null
+  if (typeof n !== 'number' || !numbers(head, 10 + 2 * MINES.length) || !numbers(a, 20) || !numbers(b, 20) || !numbers(us, 0) || !numbers(hs, 0)) return null
   const stage = STAGES[head[0]]
   const length = LENGTHS[head[5]]
   const map = MAPS[head[6]]
@@ -91,7 +93,7 @@ export function fromWire(w: unknown): Snap | null {
     const what = SHOTS[Math.floor((hs[i + 1] % 10) / 2)]
     if (what) shots.push({ id: hs[i], side: hs[i + 1] % 2 ? 1 : 0, what, age: asAge(Math.floor(hs[i + 1] / 10)), x0: hs[i + 2] / 100, z0: hs[i + 3] / 100, x1: hs[i + 4] / 100, z1: hs[i + 5] / 100, from: hs[i + 6] / 100, to: hs[i + 7] / 100 })
   }
-  return { n, stage, held: head[1] === 1, count: head[2], time: head[3] / 100, winner: head[4] === 2 ? 'draw' : asSide(head[4]), length, map, mode, last: head[8], mines: MINES.map((_, i) => ({ flag: head[9 + 2 * i] / 100, owner: asSide(head[10 + 2 * i]) })), camps: [camp(a), camp(b)], units, shots }
+  return { n, stage, held: head[1] === 1, count: head[2], time: head[3] / 100, winner: head[4] === 2 ? 'draw' : asSide(head[4]), length, map, mode, last: head[8], wave: head[9], mines: MINES.map((_, i) => ({ flag: head[10 + 2 * i] / 100, owner: asSide(head[11 + 2 * i]) })), camps: [camp(a), camp(b)], units, shots }
 }
 
 /** A guest's command as it arrived: believed only as far as it makes sense. */
@@ -363,6 +365,7 @@ export class War {
       map: b.setup.map,
       mode: b.setup.mode,
       last: b.setup.last,
+      wave: b.setup.endless ? b.wave : -1,
       mines: b.mines.map((c) => ({ ...c })),
       camps: [camp(0), camp(1)],
       units: b.units.map(({ id, side, kind, age, x, z, hp, full, boss, doing }) => ({ id, side, kind, age, x, z, doing, boss, hp: hp / full })),

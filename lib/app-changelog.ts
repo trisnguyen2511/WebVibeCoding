@@ -30,6 +30,18 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.107.0',
+    date: '2027-01-02',
+    title: 'Chiến Tranh Trên Bàn: Sinh tồn và câu đố mỗi ngày',
+    changes: [
+      n('Sinh tồn: từng đợt quân kéo tới, đợt sau đông hơn đợt trước, bảy đợt lại có một trùm. Đua kỷ lục'),
+      n('Câu đố hôm nay: mỗi ngày một đội quân mới, ai cũng giống nhau, giải liên tiếp để giữ chuỗi ngày'),
+      n('Nút chụp ảnh trong cả hai game AR: trận đấu hay căn nhà nằm ngay trên cảnh thật, lưu hoặc gửi bạn'),
+      i('Máy mức Vừa nhận ra khi bạn chỉ dùng một loại lính và sẽ tìm cách khắc'),
+      i('Mỗi bản đồ có màu cỏ riêng. Sân Xếp quân gọn hơn, không còn vòng mỏ vàng'),
+    ],
+  },
+  {
     version: '1.106.0',
     date: '2027-01-02',
     title: 'Chiến Tranh Trên Bàn: Xếp quân',

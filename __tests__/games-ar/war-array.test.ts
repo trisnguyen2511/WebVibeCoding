@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { ARRAY, Battle, seeded, SPEC, type Fighter } from '@/lib/games/ar/war'
-import { goalText, isOpen, met, MISSIONS, missionOf, nextOf, numberOf, PUZZLES, starsFor } from '@/lib/games/ar/war-campaign'
+import { callOf, dailyOf, dayOf, goalText, isOpen, met, MISSIONS, missionOf, nextOf, numberOf, PUZZLES, starsFor, streakOf } from '@/lib/games/ar/war-campaign'
 import { GuestWar, HostWar, War, type Taste, type WarMsg } from '@/lib/games/ar/war-room'
 import { FakeNet } from '../helpers/fake-hub'
 
@@ -150,6 +150,39 @@ describe('puzzles', () => {
     expect(w.snap.units.filter((u) => u.side === 0)).toHaveLength(4)
     w.choose(PUZZLES[1])
     expect(w.snap.units.filter((u) => u.side === 0)).toHaveLength(0)
+  })
+})
+
+describe('the puzzle of the day', () => {
+  const days = Array.from({ length: 40 }, (_, i) => dayOf(new Date(2027, 0, 1 + i)))
+
+  test('is the same all day for everybody, and another one tomorrow', () => {
+    expect(dailyOf(days[3])).toEqual(dailyOf(days[3]))
+    expect(new Set(days.map((d) => JSON.stringify(dailyOf(d).setup))).size).toBe(days.length)
+    expect(callOf(dailyOf(days[0]))).toBe('Câu đố hôm nay')
+    expect(dailyOf('2027-01-02').name).toBe('Thứ bảy, 2/1')
+    expect(nextOf(dailyOf(days[0]).id)).toBeNull()
+    expect(isOpen(dailyOf(days[0]).id, {})).toBe(true)
+  })
+
+  test('has an army to beat, and something missing from mine', () => {
+    for (const d of days) {
+      const m = dailyOf(d)
+      const b = new Battle(seeded(1), m.setup)
+      expect(b.units.length).toBeGreaterThan(3)
+      for (const u of b.units) expect(u.x).toBeGreaterThanOrEqual(ARRAY.apart)
+      expect(m.setup.only![0]).toHaveLength(6)
+    }
+  })
+
+  test('days in a row: today may still come, a gap ends it', () => {
+    const on = (...ds: number[]) => Object.fromEntries(ds.map((d) => [`ngay-2027-01-${String(d).padStart(2, '0')}`, 1]))
+    const today = new Date(2027, 0, 9, 23, 30)
+    expect(streakOf({}, today)).toBe(0)
+    expect(streakOf(on(9), today)).toBe(1)
+    expect(streakOf(on(6, 7, 8), today)).toBe(3)
+    expect(streakOf(on(5, 7, 8, 9), today)).toBe(3)
+    expect(streakOf(on(7), today)).toBe(0)
   })
 })
 

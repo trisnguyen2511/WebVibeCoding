@@ -1,8 +1,8 @@
 // Chiến Tranh Trên Bàn — the campaign: twelve battles against the machine, each with a twist of its own, in three
 // chapters. Winning opens the next one; two more stars are for winning well.
-import { AGES, type Age, type Fighter, type Mode, type Setup, type Side } from './war'
+import { AGES, Battle, FIGHTERS, seeded, SPEC, type Age, type Fighter, type Mode, type Setup, type Side } from './war'
 import type { Level, Skill } from './war-bot'
-import { LANDS } from './war-maps'
+import { LANDS, MAPS } from './war-maps'
 import type { Snap } from './war-room'
 
 /** What a star is for, besides winning. */
@@ -12,6 +12,7 @@ export type Goal =
   | { k: 'lost'; most: number }
   | { k: 'mines'; least: number }
   | { k: 'spent'; most: number }
+  | { k: 'waves'; least: number }
 
 export interface Mission {
   id: string
@@ -30,19 +31,25 @@ export function goalText(g: Goal): string {
   if (g.k === 'time') return `Thắng trước ${clock(g.most)}`
   if (g.k === 'wall') return `Thành còn từ ${g.least * 100}%`
   if (g.k === 'lost') return `Mất không quá ${g.most} lính`
+  if (g.k === 'waves') return `Trụ được tới đợt ${g.least}`
   if (g.k === 'spent') return `Dùng không quá ${g.most} vàng`
   return `Giữ ${g.least} mỏ vàng lúc thắng`
 }
 export function met(g: Goal, s: Snap, m: Mission, side: Side = 0): boolean {
   const mine = s.camps[side]
   if (g.k === 'spent') return (m.setup.gold?.[side] ?? 0) - mine.gold <= g.most
+  if (g.k === 'waves') return s.wave >= g.least
   if (g.k === 'time') return s.time <= g.most
   if (g.k === 'wall') return mine.hp >= g.least
   if (g.k === 'lost') return mine.tally.lost <= g.most
   return s.mines.filter((m) => m.owner === side).length >= g.least
 }
 /** 0..3 for a battle that is over. */
-export const starsFor = (m: Mission, s: Snap): number => (s.winner === 0 ? 1 + m.goals.filter((g) => met(g, s, m)).length : 0)
+export const starsFor = (m: Mission, s: Snap): number => (won(m, s) ? 1 + m.goals.filter((g) => met(g, s, m)).length : 0)
+/** Nobody wins against waves without end: there, lasting for a while is enough. */
+const ENOUGH = 6
+export const won = (m: Mission, s: Snap, side: Side = 0) => (m.setup.endless ? s.wave >= ENOUGH : s.winner === side)
+export const aimOf = (m: Mission) => (m.setup.endless ? goalText({ k: 'waves', least: ENOUGH }) : AIM[m.setup.mode ?? 'thanh'])
 
 /** What it takes to win, in a few words. */
 export const AIM: Record<Mode, string> = { thanh: 'Phá sập thành địch', mo: 'Giữ mỏ để được 200 điểm trước', tru: 'Giữ thành tới hết giờ', quan: 'Hạ hết quân địch' }
@@ -94,10 +101,51 @@ export const PUZZLES: readonly Mission[] = [
 ]
 export const PUZZLE_SETS = [{ name: 'Khởi động', missions: PUZZLES.slice(0, 4) }, { name: 'Bậc thầy', missions: PUZZLES.slice(4) }]
 
+/** Waves without end. */
+export const SURVIVAL: Mission = { id: 'sinh-ton', icon: '🏰', name: 'Thành trì cuối cùng', text: 'Từng đợt quân kéo tới, đợt sau đông hơn đợt trước, cứ bảy đợt lại có trùm. Trụ được bao lâu?', level: 'de', setup: { mode: 'tru', last: 1e6, endless: true, gold: [350, 0], pay: [1.1, 0], merit: [1, 0], walls: [1, 1000] }, goals: [{ k: 'waves', least: 14 }, { k: 'waves', least: 22 }] }
+
+// ── One puzzle a day, the same for everybody ──────────────────
+
+const DAILY = 'ngay-'
+export const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+const NUMBERS = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy']
+export function dailyOf(day: string): Mission {
+  const rnd = seeded(Array.from(day).reduce((n, c) => (n * 31 + c.charCodeAt(0)) | 0, 7))
+  const pick = <T,>(list: readonly T[]) => list[Math.floor(rnd() * list.length)]
+  const [gold, top, map] = [pick([700, 900, 1200, 1500]), pick([0, 1, 1, 2, 2] as const), pick(MAPS)]
+  // Their army is one the machine would set up; mine has to do without one kind of soldier.
+  const b = new Battle(rnd, { mode: 'quan', map, gold: [0, gold], top: [top, top] })
+  b.command(1, { c: 'auto' })
+  const without = pick(['kiem', 'cung', 'giao', 'lon'] as const)
+  const mine = Math.round((gold * 1.05) / 10) * 10
+  const part = (share: number) => Math.round((gold * share) / 10) * 10
+  return {
+    id: DAILY + day,
+    icon: '📅',
+    name: `${NUMBERS[new Date(`${day}T12:00:00`).getDay()]}, ${Number(day.slice(8))}/${Number(day.slice(5, 7))}`,
+    text: `Mỗi ngày một câu, ai cũng gặp đúng đội quân này. Hôm nay bạn không có ${SPEC[0][without].name}`,
+    level: 'vua',
+    setup: puzzle(mine, top, { map, only: [FIGHTERS.filter((k) => k !== without), null], troops: b.units.map(({ kind, age, x, z }) => ({ side: 1 as const, kind, age, x, z })) }),
+    goals: [{ k: 'spent', most: part(0.95) }, { k: 'spent', most: part(0.85) }],
+  }
+}
+/** Days in a row with the puzzle of the day solved, today or up to yesterday. */
+export function streakOf(stars: Stars, today = new Date()): number {
+  const at = (back: number) => stars[DAILY + dayOf(new Date(today.getFullYear(), today.getMonth(), today.getDate() - back, 12))] ?? 0
+  let n = 0
+  for (let back = at(0) ? 0 : 1; at(back); back++) n++
+  return n
+}
+
 const LISTS = [MISSIONS, PUZZLES]
-const listOf = (id: string) => LISTS.find((l) => l.some((m) => m.id === id)) ?? MISSIONS
+const listOf = (id: string): readonly Mission[] => LISTS.find((l) => l.some((m) => m.id === id)) ?? []
+/** What to call it: a number in its list, or a name of its own. */
+export const callOf = (m: Mission) => (m === SURVIVAL ? 'Sinh tồn' : m.id.startsWith(DAILY) ? 'Câu đố hôm nay' : `${m.setup.mode === 'quan' ? 'Câu đố' : 'Màn'} ${numberOf(m)}`)
 export const missionOf = (id: string | null | undefined) => LISTS.flat().find((m) => m.id === id) ?? null
-export const nextOf = (id: string): Mission | null => listOf(id)[listOf(id).findIndex((m) => m.id === id) + 1] ?? null
+export const nextOf = (id: string): Mission | null => {
+  const list = listOf(id)
+  return list[list.findIndex((m) => m.id === id) + 1] ?? null
+}
 /** Its number in its own list. */
 export const numberOf = (m: Mission) => listOf(m.id).indexOf(m) + 1
 export const landOf = (m: Mission) => LANDS[m.setup.map ?? 'dong'].name
@@ -110,10 +158,8 @@ export function loadStars(): Stars {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}')
     if (!raw || typeof raw !== 'object') return {}
-    return Object.fromEntries(LISTS.flat().flatMap(({ id }) => {
-      const n = (raw as Record<string, unknown>)[id]
-      return typeof n === 'number' && n >= 1 && n <= 3 ? [[id, Math.floor(n)]] : []
-    }))
+    const known = new Set([...LISTS.flat(), SURVIVAL].map((m) => m.id))
+    return Object.fromEntries(Object.entries(raw).flatMap(([id, n]: [string, unknown]) => ((known.has(id) || id.startsWith(DAILY)) && typeof n === 'number' && n >= 1 && n <= 3 ? [[id, Math.floor(n)]] : [])))
   } catch { return {} }
 }
 /** Keeps the best. */
@@ -127,5 +173,21 @@ export function saveStars(id: string, n: number): Stars {
 export const isOpen = (id: string, stars: Stars) => {
   const list = listOf(id)
   const i = list.findIndex((m) => m.id === id)
-  return i === 0 || (i > 0 && (stars[list[i - 1].id] ?? 0) > 0)
+  // What belongs to no list waits for nobody.
+  return !list.length || i === 0 || (i > 0 && (stars[list[i - 1].id] ?? 0) > 0)
+}
+
+const BEST = 'wv-ar-sinh-ton'
+/** The furthest wave on this phone. */
+export function loadBest(): number {
+  try {
+    const n = Number(localStorage.getItem(BEST))
+    return Number.isInteger(n) && n > 0 ? n : 0
+  } catch { return 0 }
+}
+/** True for a new record. */
+export function saveBest(wave: number): boolean {
+  if (wave <= loadBest()) return false
+  try { localStorage.setItem(BEST, String(wave)) } catch { /* private mode */ }
+  return true
 }

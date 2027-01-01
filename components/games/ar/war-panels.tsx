@@ -4,7 +4,7 @@ import { Fragment, useState, type ReactNode } from 'react'
 import { PRIMARY, SECONDARY } from '@/components/tool-ui'
 import type { Session } from '@/lib/games/ar/engine'
 import type { Side } from '@/lib/games/ar/war'
-import { AIM, goalText, met, nextOf, numberOf, starsFor } from '@/lib/games/ar/war-campaign'
+import { aimOf, callOf, goalText, loadBest, met, nextOf, starsFor, won as wonOf } from '@/lib/games/ar/war-campaign'
 import { SKILLS } from '@/lib/games/ar/war-bot'
 import { colorOf, type Snap, type War } from '@/lib/games/ar/war-room'
 import { setSound, soundOn } from '@/lib/games/ar/war-sound'
@@ -29,7 +29,7 @@ export function saveAdjust(a: Adjust) {
 }
 
 /** Whatever keeps the battle from going on, and how it ended. */
-export function Notice({ war, snap, side, onExit }: { war: War; snap: Snap; side: Side; onExit: () => void }) {
+export function Notice({ war, snap, side, record, onExit }: { war: War; snap: Snap; side: Side; /** Further than ever before. */ record: boolean; onExit: () => void }) {
   const { stage, held, count, winner, time } = snap
   const { people, code, line } = war
   const other = people.find((p) => p.color !== people[side]?.color)
@@ -40,14 +40,17 @@ export function Notice({ war, snap, side, onExit }: { war: War; snap: Snap; side
     const how = array ? (won ? 'Quân địch đã tan' : 'Quân của bạn đã tan') : snap.mode === 'mo' && snap.camps.every((c) => c.hp > 0) ? (won ? 'Bạn đủ điểm trước' : 'Địch đủ điểm trước') : snap.mode === 'tru' && won && snap.camps[1 - side].hp > 0 ? 'Thành vẫn đứng vững' : won ? 'Thành địch đã sập' : 'Thành của bạn đã sập'
     const { mission } = war
     if (mission) {
+      const won = wonOf(mission, snap, side)
+      const { endless } = mission.setup
       const next = won ? nextOf(mission.id) : null
       return (
         <Card>
-          <p className="text-sm text-white/80">{array ? 'Câu đố' : 'Màn'} {numberOf(mission)}: {mission.name}</p>
-          <p className="mt-1 font-display text-3xl font-bold" data-testid="result">{won ? 'Thắng rồi!' : 'Thua rồi'}</p>
+          <p className="text-sm text-white/80">{callOf(mission)}: {mission.name}</p>
+          <p className="mt-1 font-display text-3xl font-bold" data-testid="result">{endless ? `Đợt ${snap.wave}` : won ? 'Thắng rồi!' : 'Thua rồi'}</p>
+          {endless && <p className="mt-1 text-sm font-semibold text-accent-soft">{record ? 'Kỷ lục mới!' : `Kỷ lục: đợt ${loadBest()}`}</p>}
           <StarRow n={starsFor(mission, snap)} className="mt-1 block text-5xl" />
           <ul className="mx-auto mt-3 w-fit space-y-1 text-left text-sm">
-            {[[AIM[snap.mode], won] as const, ...mission.goals.map((g) => [goalText(g), won && met(g, snap, mission, side)] as const)].map(([text, ok]) => (
+            {[[aimOf(mission), won] as const, ...mission.goals.map((g) => [goalText(g), won && met(g, snap, mission, side)] as const)].map(([text, ok]) => (
               <li key={text} className={ok ? '' : 'text-white/60'}><span aria-hidden className="mr-2 inline-block w-4 text-center">{ok ? '✓' : '·'}</span>{text}<span className="sr-only">{ok ? ', đạt' : ', chưa đạt'}</span></li>
             ))}
           </ul>
@@ -55,7 +58,7 @@ export function Notice({ war, snap, side, onExit }: { war: War; snap: Snap; side
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <button type="button" onClick={onExit} className={SECONDARY}>Chọn màn</button>
             <button type="button" onClick={() => war.again()} className={next ? SECONDARY : PRIMARY}>{array ? 'Xếp lại' : 'Đánh lại'}</button>
-            {next && <button type="button" onClick={() => war.choose(next)} className={PRIMARY}>{array ? 'Câu' : 'Màn'} {numberOf(next)}</button>}
+            {next && <button type="button" onClick={() => war.choose(next)} className={PRIMARY}>{callOf(next)}</button>}
           </div>
         </Card>
       )
@@ -93,7 +96,7 @@ export function Notice({ war, snap, side, onExit }: { war: War; snap: Snap; side
       <p className="font-display text-8xl font-bold" style={{ textShadow: '0 2px 16px rgba(0,0,0,0.7)' }}>{count}</p>
       {war.mission && snap.mode !== 'quan' && (
         <div className="mx-6 mt-2 max-w-sm rounded-2xl bg-black/75 px-5 py-3 text-center">
-          <p className="font-display text-lg font-semibold">Màn {numberOf(war.mission)}: {war.mission.name}</p>
+          <p className="font-display text-lg font-semibold">{callOf(war.mission)}: {war.mission.name}</p>
           <p className="mt-1 text-sm text-white/85">{war.mission.text}</p>
         </div>
       )}

@@ -345,7 +345,11 @@ export function terrain(map: MapId): THREE.BufferGeometry | null {
   return out.length ? boxes(out) : null
 }
 
-export function ground(map: MapId): HTMLCanvasElement {
+/** Every place its own grass: hue, how lively, how light. */
+const GRASS: Record<MapId, [number, number, number]> = { dong: [98, 34, 34], ho: [112, 34, 36], da: [66, 27, 40], rung: [124, 28, 29] }
+
+/** `mines`: with the rings in which a mine is taken. */
+export function ground(map: MapId, mines: boolean): HTMLCanvasElement {
   const c = document.createElement('canvas')
   const px = 16
   c.width = BOARD.long * px
@@ -354,6 +358,7 @@ export function ground(map: MapId): HTMLCanvasElement {
   if (!g) return c
   let seed = 5
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const [hue, live, light] = GRASS[map]
   const cell = 4
   for (let x = 0; x < c.width; x += cell) for (let y = 0; y < c.height; y += cell) {
     const z = Math.abs(y + cell / 2 - c.height / 2) / px
@@ -372,7 +377,7 @@ export function ground(map: MapId): HTMLCanvasElement {
     }
     // A trodden road down the middle with a ragged edge.
     const road = z < 1.15 + Math.sin(x * 0.05) * 0.2 + rnd() * 0.35
-    g.fillStyle = road ? `hsl(34 ${30 + rnd() * 6}% ${46 + rnd() * 8}%)` : `hsl(${98 + rnd() * 14} ${34 + rnd() * 10}% ${34 + rnd() * 9}%)`
+    g.fillStyle = road ? `hsl(34 ${30 + rnd() * 6}% ${46 + rnd() * 8}%)` : `hsl(${hue + rnd() * 14} ${live + rnd() * 10}% ${light + rnd() * 9}%)`
     g.fillRect(x, y, cell, cell)
   }
   for (let i = 0; i < 90; i++) {
@@ -384,7 +389,7 @@ export function ground(map: MapId): HTMLCanvasElement {
   g.fillStyle = 'rgba(255,255,255,0.35)'
   for (let y = px; y < c.height - px; y += 12) g.fillRect(c.width / 2 - 1, y, 2, 6)
   // Whoever stands inside one of these takes the mine.
-  for (const at of MINES) {
+  if (mines) for (const at of MINES) {
     const [x, y] = [(at.x + BOARD.long / 2) * px, (at.z + BOARD.wide / 2) * px]
     g.fillStyle = 'rgba(120,84,46,0.55)'
     g.beginPath()

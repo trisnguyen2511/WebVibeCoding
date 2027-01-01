@@ -2,7 +2,7 @@
 // Chiến Tranh Trên Bàn — everything to press and to read while a battle is on.
 import { useRef, useState, type PointerEvent as Press, type ReactNode } from 'react'
 import { FOCUS } from '@/components/tool-ui'
-import { AGE_COST, AGES, POINTS, POWERS, type Age, type Side } from '@/lib/games/ar/war'
+import { AGE_COST, AGES, POINTS, POWERS, WAVES, type Age, type Side } from '@/lib/games/ar/war'
 import { colorOf, type War } from '@/lib/games/ar/war-room'
 import { cx, HoldButton } from './camera'
 import { AGE_ICON, POWER_ICON } from './war-names'
@@ -151,12 +151,12 @@ export function Score({ war }: { war: War }) {
     <div className="min-w-0 flex-1">
       <p className={cx('flex gap-1 text-xs', s === 1 && 'justify-end', s === side ? 'font-bold' : 'text-white/85')}>
         {snap.mode !== 'quan' && <span role="img" aria-label={AGES[snap.camps[s].age]}>{AGE_ICON[snap.camps[s].age]}</span>}
-        <span className="truncate">{names[s]}</span>
+        <span className="truncate">{snap.wave >= 0 && s !== side ? (snap.wave ? `Đợt ${snap.wave}` : 'Sắp tới') : names[s]}</span>
         {snap.mode === 'mo' && <b className="shrink-0 font-mono" aria-label={`${snap.camps[s].points} trên ${POINTS.win} điểm`}>{snap.camps[s].points}<span className="font-normal text-white/70">/{POINTS.win}</span></b>}
         {snap.mode === 'quan' && <b className="shrink-0 font-mono">{snap.units.filter((u) => u.side === s).length}</b>}
       </p>
       <div className={cx('mt-1 flex h-2.5 overflow-hidden rounded-full bg-white/20', s === 0 && 'justify-start', s === 1 && 'justify-end')} role="meter" aria-label={`${snap.mode === 'quan' ? 'Quân còn lại của' : 'Thành'} ${names[s]}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.ceil(snap.camps[s].hp * 100)}>
-        <div className="h-full rounded-full transition-[width]" style={{ width: `${snap.camps[s].hp * 100}%`, backgroundColor: colorOf(s) }} />
+        <div className="h-full rounded-full transition-[width]" style={{ width: `${(snap.wave >= 0 && s !== side ? Math.min(1, Math.max(0, 1 - (WAVES.first + WAVES.every * snap.wave - snap.time) / WAVES.every)) : snap.camps[s].hp) * 100}%`, backgroundColor: colorOf(s) }} />
       </div>
     </div>
   )
@@ -164,7 +164,7 @@ export function Score({ war }: { war: War }) {
     <div className="flex min-h-[48px] items-center gap-2.5 rounded-2xl bg-black/65 px-3 py-1.5 text-left">
       {one(0)}
       <div className="text-center">
-        <span className="font-mono text-sm font-bold tabular-nums">{snap.mode === 'quan' && snap.stage === 'place' && war.code ? `⏳${snap.count}` : snap.mode === 'tru' ? `⏳${clock(Math.max(0, Math.ceil(snap.last - snap.time)))}` : clock(snap.time)}</span>
+        <span className="font-mono text-sm font-bold tabular-nums">{snap.wave >= 0 ? clock(snap.time) : snap.mode === 'quan' && snap.stage === 'place' && war.code ? `⏳${snap.count}` : snap.mode === 'tru' ? `⏳${clock(Math.max(0, Math.ceil(snap.last - snap.time)))}` : clock(snap.time)}</span>
         {snap.mode !== 'quan' && <span className="mt-0.5 flex justify-center gap-1" role="img" aria-label={`Mỏ vàng: bạn giữ ${snap.mines.filter((c) => c.owner === side).length}, địch giữ ${snap.mines.filter((c) => c.owner === 1 - side).length}`}>
           {snap.mines.map((c, i) => <span key={i} className="h-2 w-2 rounded-full border border-white/60" style={{ backgroundColor: c.owner === null ? 'transparent' : colorOf(c.owner) }} />)}
         </span>}

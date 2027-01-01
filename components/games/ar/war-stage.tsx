@@ -1,8 +1,8 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FOCUS } from '@/components/tool-ui'
-import { AGES, FIGHTERS, known, LIMIT, MAX_ARMY, MAX_MINERS, MAX_QUEUE, MEND, minerCost, POWERS, SINCE, SPEC, UPGRADE_COST, UPGRADES, type Age, type Buy, type Command, type Mark, type Order, type Side } from '@/lib/games/ar/war'
-import { saveStars, starsFor } from '@/lib/games/ar/war-campaign'
+import { AGES, FIGHTERS, known, LIMIT, MAX_ARMY, MAX_MINERS, MAX_QUEUE, MEND, minerCost, POWERS, SINCE, SPEC, UPGRADE_COST, UPGRADES, WAVES, type Age, type Buy, type Command, type Mark, type Order, type Side } from '@/lib/games/ar/war'
+import { saveBest, saveStars, starsFor, won } from '@/lib/games/ar/war-campaign'
 import { LESSONS, loadLearned, saveLearned, teach } from '@/lib/games/ar/war-lesson'
 import type { Snap, War } from '@/lib/games/ar/war-room'
 import { play } from '@/lib/games/ar/war-sound'
@@ -34,11 +34,13 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
   const [holding, setHolding] = useState<string | null>(null)
   /** Lessons for the first battles, against the machine only. */
   const [learned, setLearned] = useState(loadLearned)
+  const [record, setRecord] = useState(false)
   const [brush, setBrush] = useState(() => firstBrush(war))
   const did = useRef(new Set<string>())
   const shown = useRef(-1)
   const seen = useRef<Snap | null>(null)
   const camera = useCamera<WarView>({
+    name: 'Chiến Tranh Trên Bàn',
     where: 'bàn',
     create: (canvas) => {
       shown.current = -1
@@ -59,12 +61,12 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
     onReturn: (r) => { if (r.metres > 0.03) setNote(returnNote(r)) },
     onEnd: () => war.see('away'),
   })
-  const { ready, view, session } = camera
+  const { ready, view, session, photo } = camera
 
   useEffect(() => {
-    war.pause(menu || fixing)
+    war.pause(menu || fixing || !!photo)
     return () => war.pause(false)
-  }, [menu, fixing, war])
+  }, [menu, fixing, photo, war])
   useEffect(() => {
     view.current?.adjust(adjust)
     saveAdjust(adjust)
@@ -83,8 +85,10 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
     if (before.current === 'play' && stage === 'over') {
       const { mission } = war
       if (mission) saveStars(mission.id, starsFor(mission, war.snap))
-      play(winner === side ? 'win' : 'lose')
-      navigator.vibrate?.(winner === side ? [40, 60, 40, 60, 120] : 200)
+      setRecord(war.snap.wave > 0 && saveBest(war.snap.wave))
+      const good = mission ? won(mission, war.snap, side) : winner === side
+      play(good ? 'win' : 'lose')
+      navigator.vibrate?.(good ? [40, 60, 40, 60, 120] : 200)
     }
     before.current = stage
   }, [side, stage, war, winner])
@@ -252,7 +256,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
         </div>
       )}
 
-      {ready && !menu && !fixing && <Notice war={war} snap={snap} side={side} onExit={onExit} />}
+      {ready && !menu && !fixing && <Notice war={war} snap={snap} side={side} record={record} onExit={onExit} />}
 
       {menu && session && <Menu war={war} session={session} startedAt={camera.startedAt} onFix={() => { setFixing(true); setMenu(false) }} onRescan={() => { session.rescan(); setMenu(false) }} onClose={() => setMenu(false)} />}
     </CameraScreen>
@@ -267,6 +271,10 @@ function news(a: Snap | null, b: Snap, side: Side, names: [string, string]): str
   if (me.age > a.camps[side].age) {
     const fresh = FIGHTERS.filter((k) => SINCE[k] === me.age).map((k) => SPEC[me.age][k].name)
     return `Lên ${AGES[me.age]}! Có thêm ${fresh.join(', ')}`
+  }
+  if (b.wave > a.wave && b.wave > 0) {
+    play('horn')
+    return b.units.some((u) => u.boss && u.side === other) && b.wave % WAVES.boss === 0 ? `Đợt ${b.wave}: có trùm!` : `Đợt ${b.wave}`
   }
   const were = new Set(a.shots.map((s) => s.id))
   if (b.shots.some((s) => s.what === 'rain' && s.side === other && !were.has(s.id)) && !a.shots.some((s) => s.what === 'rain' && s.side === other)) return `${POWERS[foe.age].name} của địch! Kéo lính ra khỏi vùng đỏ`

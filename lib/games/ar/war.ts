@@ -167,8 +167,13 @@ export interface Setup {
   troops: readonly (Troop & { at?: number })[]
   /** Side 0 wins by lasting this long (mode 'tru'). */
   last: number
+  /** Wave after wave, always stronger, until the castle falls (mode 'tru'). */
+  endless: boolean
 }
-export const PLAIN: Setup = { map: 'dong', mode: 'thanh', pay: [1, 1], merit: [1, 1], gold: [START_GOLD, START_GOLD], age: [0, 0], top: [2, 2], walls: [1, 1], only: [null, null], troops: [], last: 180 }
+export const PLAIN: Setup = { map: 'dong', mode: 'thanh', pay: [1, 1], merit: [1, 1], gold: [START_GOLD, START_GOLD], age: [0, 0], top: [2, 2], walls: [1, 1], only: [null, null], troops: [], last: 180, endless: false }
+/** Wave n (from 1) comes every `every` seconds and is worth this much gold; every `boss`th brings a boss. */
+export const WAVES = { first: 15, every: 20, start: 110, more: 42, steeper: 2.4, boss: 7, ages: [9, 18], most: 34 }
+export const waveWorth = (n: number) => WAVES.start + WAVES.more * n + WAVES.steeper * n * n
 /** A boss lives this much longer, hits this much harder and is this much bigger than others of his kind. */
 export const BOSS = { hp: 5.5, hit: 1.5, size: 1.75 }
 
@@ -263,6 +268,8 @@ export class Battle {
   readonly setup: Setup
   /** What each castle has when it is whole. */
   readonly whole: [number, number]
+  /** How many have come, where they never end. */
+  wave = 0
   /** Done setting up. */
   ready: [boolean, boolean] = [false, false]
   /** What the armies were worth when it began, for how much is left of them. */
@@ -467,6 +474,7 @@ export class Battle {
     if (this.winner !== null) return
     this.time += STEP
     this.arrive()
+    if (this.setup.endless && this.time >= WAVES.first + WAVES.every * this.wave) this.storm()
     const array = this.setup.mode === 'quan'
     if (array) this.began ??= [this.worth(0), this.worth(1)]
     if (!array) for (const side of [0, 1] as const) this.work(side)
@@ -492,6 +500,26 @@ export class Battle {
       for (const c of this.camps) c.hp = Math.max(0, c.hp)
     } else if (this.setup.mode === 'tru' && this.time >= this.setup.last) this.winner = 0
     else if (this.setup.mode === 'mo' && Math.max(a.points, b.points) >= POINTS.win) this.winner = a.points === b.points ? 'draw' : a.points > b.points ? 0 : 1
+  }
+
+  /** The next wave: one or two kinds of soldiers, more of them every time. */
+  private storm() {
+    const n = ++this.wave
+    const age = (n < WAVES.ages[0] ? 0 : n < WAVES.ages[1] ? 1 : 2) as Age
+    let gold = waveWorth(n)
+    const gate = homeOf(1) - 0.5
+    if (n % WAVES.boss === 0) {
+      this.add(1, 'lon', gate, 0, { age, boss: true, wild: true })
+      gold *= 0.45
+    }
+    const kinds = FIGHTERS.filter((k) => SINCE[k] <= age && k !== 'y')
+    const two = [kinds[Math.floor(this.rnd() * kinds.length)], kinds[Math.floor(this.rnd() * kinds.length)]]
+    for (let i = 0; this.army(1) < WAVES.most; i++) {
+      const kind = two[i % 2]
+      if (gold < SPEC[age][kind].cost) break
+      gold -= SPEC[age][kind].cost
+      this.add(1, kind, gate + 0.4 * Math.floor(i / 6), ((i % 6) - 2.5) * 0.9, { age, wild: true })
+    }
   }
 
   /** Two armies: whoever still stands has won; if it takes forever, whoever has more left. */

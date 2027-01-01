@@ -1,15 +1,15 @@
 'use client'
 import dynamic from 'next/dynamic'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { Chip, Panel, PRIMARY, Switch } from '@/components/tool-ui'
 import { Credits, PaperPanel, PhonePanel, prepare, RoomPanel, StepsPanel, TogetherPanel, useLobby } from '@/components/games/ar/lobby'
-import { Missions, upNext } from '@/components/games/ar/war-missions'
+import { Missions, upNext, type MissionSet } from '@/components/games/ar/war-missions'
 import { iconOf, losesTo, MAP_ICON, MODE, ROLE } from '@/components/games/ar/war-names'
 import type { Seat } from '@/lib/games/ar/seat'
 import { AGES, BEATS, FIGHTERS, SINCE, SPEC } from '@/lib/games/ar/war'
 import { LEVELS, type Level } from '@/lib/games/ar/war-bot'
-import { CHAPTERS, loadStars, MISSIONS, PUZZLE_SETS, PUZZLES, type Stars } from '@/lib/games/ar/war-campaign'
+import { CHAPTERS, dailyOf, dayOf, loadBest, loadStars, MISSIONS, PUZZLE_SETS, PUZZLES, streakOf, SURVIVAL, type Stars } from '@/lib/games/ar/war-campaign'
 import { LANDS, MAPS } from '@/lib/games/ar/war-maps'
 import { BUDGETS, DUELS, enterWar, LENGTHS, loadTaste, War, type Length } from '@/lib/games/ar/war-room'
 import { wake } from '@/lib/games/ar/war-sound'
@@ -31,8 +31,8 @@ const ARMY_LEVEL: Record<Level, string> = { de: 'Quân của máy ít vàng hơn
 
 type Way = 'chien-dich' | 'xep-quan' | 'tu-do'
 const LISTS = {
-  'chien-dich': { all: MISSIONS, sets: CHAPTERS, word: 'Màn', intro: 'Đánh 12 màn, màn nào cũng có cách chơi riêng' },
-  'xep-quan': { all: PUZZLES, sets: PUZZLE_SETS, word: 'Câu đố', intro: 'Quân địch đã đứng sẵn. Xếp quân của bạn rồi bấm Đánh, càng ít vàng càng nhiều sao' },
+  'chien-dich': { all: MISSIONS, sets: CHAPTERS.map((c, i): MissionSet => ({ ...c, name: `Chương ${i + 1}: ${c.name}` })), intro: 'Đánh 12 màn, màn nào cũng có cách chơi riêng' },
+  'xep-quan': { all: PUZZLES, sets: PUZZLE_SETS as readonly MissionSet[], intro: 'Quân địch đã đứng sẵn. Xếp quân của bạn rồi bấm Đánh, càng ít vàng càng nhiều sao' },
 }
 
 const STEPS = [
@@ -59,9 +59,20 @@ export default function ChienTranhPage() {
   const [way, setWay] = useState<Way>('chien-dich')
   const [stars, setStars] = useState<Stars>({})
   const [chosen, setChosen] = useState<string | null>(null)
-  useEffect(() => setStars(loadStars()), [])
+  const [best, setBest] = useState(0)
+  const [today, setToday] = useState('')
+  const look = () => {
+    setStars(loadStars())
+    setBest(loadBest())
+    setToday(dayOf())
+  }
+  useEffect(look, [])
   const list = way === 'tu-do' ? null : LISTS[way]
-  const mission = list && (list.all.find((m) => m.id === chosen) ?? upNext(list.all, stars))
+  const daily = useMemo(() => (today ? dailyOf(today) : null), [today])
+  const streak = streakOf(stars)
+  const extra: MissionSet[] = way === 'chien-dich' ? [{ name: 'Sinh tồn', missions: [SURVIVAL], aside: best ? `Kỷ lục: đợt ${best}` : 'Đợt này nối đợt kia, trụ được bao lâu?' }]
+    : way === 'xep-quan' && daily ? [{ name: 'Câu đố hôm nay', missions: [daily], aside: streak ? `Đã giải ${streak} ngày liền` : 'Mỗi ngày một câu mới, ai cũng giống nhau' }] : []
+  const mission = list && ([...list.all, ...extra.flatMap((s) => s.missions)].find((m) => m.id === chosen) ?? upNext(list.all, stars))
 
   const start = async () => {
     wake()
@@ -143,7 +154,7 @@ export default function ChienTranhPage() {
             <Panel title={guest ? '2. Vào trận' : '3. Vào trận'}>
               <div className="space-y-2.5">
                 {!seat && list && mission
-                  ? <Missions sets={list.sets} word={list.word} intro={list.intro} stars={stars} chosen={mission} onChoose={(m) => setChosen(m.id)} onStart={() => void start()} />
+                  ? <Missions sets={way === 'xep-quan' ? [...extra, ...list.sets] : [...list.sets, ...extra]} intro={list.intro} stars={stars} chosen={mission} onChoose={(m) => setChosen(m.id)} onStart={() => void start()} />
                   : <button type="button" disabled={!!seat && !inside} onClick={() => void start()} className={`${PRIMARY} min-h-[52px] w-full text-base`}>{seat ? 'Vào trận' : 'Đấu với máy'}</button>}
                 <p className="text-sm text-fg/80">Cất ly nước và đồ dễ vỡ khỏi bàn, vì lính ảo che mất đồ thật trên màn hình.</p>
               </div>
@@ -179,7 +190,7 @@ export default function ChienTranhPage() {
           <Credits sent="Khi đấu hai người, các máy chỉ gửi nhau tên, lệnh và vị trí lính." />
         </div>
       )}
-      {playing && war && <Stage war={war} onExit={() => { setPlaying(false); setChosen(null); setStars(loadStars()) }} />}
+      {playing && war && <Stage war={war} onExit={() => { setPlaying(false); setChosen(null); look() }} />}
     </ToolShell>
   )
 }
