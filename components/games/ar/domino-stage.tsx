@@ -154,7 +154,7 @@ export function DominoStage({ yard, floor, size, tune: first, onExit, onNext }: 
         </div>
       )}
       {building && !menu && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 space-y-2.5 bg-gradient-to-t from-black/75 to-transparent pt-8 [&_button]:pointer-events-auto" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 space-y-2.5 bg-gradient-to-t from-black/75 to-transparent pt-8 [&_button]:pointer-events-auto [@media(max-height:500px)]:space-y-1" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
           {!level && tool !== 'xoa' && !THINGS.some(([t]) => t === tool) && (
             <div className="flex justify-center gap-0.5 px-3" role="group" aria-label="Màu domino">
               {[RAINBOW, ...COLORS.map((_, i) => i)].map((c) => (
@@ -164,20 +164,23 @@ export function DominoStage({ yard, floor, size, tune: first, onExit, onNext }: 
               ))}
             </div>
           )}
-          <div className={cx('pointer-events-auto flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]', level && 'justify-center')} style={{ touchAction: 'pan-x' }} role="group" aria-label="Dụng cụ">
-            {(level ? TOOLS.slice(0, 2) : TOOLS).map(([id, icon, name]) => (
-              <button key={id} type="button" aria-pressed={tool === id} onClick={() => pick(id)} className={cx('w-[4.25rem] shrink-0 rounded-xl border-2 bg-black/60 p-1.5 text-center', FOCUS, tool === id ? 'border-white' : 'border-transparent')}>
-                <span aria-hidden className="block h-8 text-2xl leading-8">{icon}</span>
-                <span className="mt-0.5 block truncate text-xs">{name}</span>
-              </button>
-            ))}
-          </div>
-          <div className="flex items-center justify-center gap-4 px-4">
-            <button type="button" onClick={() => yard.undo()} disabled={!yard.canUndo} className={cx('h-14 w-20 rounded-full border border-white/25 bg-black/60 text-sm font-semibold disabled:opacity-40', FOCUS)}>Hoàn tác</button>
-            <button type="button" onClick={push} className={cx('h-16 w-32 rounded-full border border-white/25 bg-accent font-display text-xl font-semibold', FOCUS)}>Đẩy!</button>
-            {level
-              ? <button type="button" aria-pressed={yard.hinting} onClick={() => { yard.hinting = !yard.hinting; yard.told() }} className={cx('h-14 w-20 rounded-full border border-white/25 text-sm font-semibold', FOCUS, yard.hinting ? 'bg-white text-black' : 'bg-black/60')}>Gợi ý</button>
-              : <button type="button" onClick={() => yard.clear()} disabled={!yard.pieces.length} className={cx('h-14 w-20 rounded-full border border-white/25 bg-black/60 text-sm font-semibold disabled:opacity-40', FOCUS)}>Xoá hết</button>}
+          {/* Lying on its side, a phone has no height to spare: tools and buttons share a row. */}
+          <div className="space-y-2.5 [@media(max-height:500px)]:flex [@media(max-height:500px)]:items-center [@media(max-height:500px)]:space-y-0">
+            <div className={cx('pointer-events-auto flex min-w-0 flex-1 gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]', level && 'justify-center')} style={{ touchAction: 'pan-x' }} role="group" aria-label="Dụng cụ">
+              {(level ? TOOLS.slice(0, 2) : TOOLS).map(([id, icon, name]) => (
+                <button key={id} type="button" aria-pressed={tool === id} onClick={() => pick(id)} className={cx('w-[4.25rem] shrink-0 rounded-xl border-2 bg-black/60 p-1.5 text-center', FOCUS, tool === id ? 'border-white' : 'border-transparent')}>
+                  <span aria-hidden className="block h-8 text-2xl leading-8">{icon}</span>
+                  <span className="mt-0.5 block truncate text-xs">{name}</span>
+                </button>
+              ))}
+            </div>
+            <div className="flex shrink-0 items-center justify-center gap-4 px-4 [@media(max-height:500px)]:gap-2">
+              <button type="button" onClick={() => yard.undo()} disabled={!yard.canUndo} className={cx('h-14 w-20 rounded-full border border-white/25 bg-black/60 text-sm font-semibold disabled:opacity-40', FOCUS)}>Hoàn tác</button>
+              <button type="button" onClick={push} className={cx('h-16 w-32 rounded-full border border-white/25 bg-accent font-display text-xl font-semibold', FOCUS)}>Đẩy!</button>
+              {level
+                ? <button type="button" aria-pressed={yard.hinting} onClick={() => { yard.hinting = !yard.hinting; yard.told() }} className={cx('h-14 w-20 rounded-full border border-white/25 text-sm font-semibold', FOCUS, yard.hinting ? 'bg-white text-black' : 'bg-black/60')}>Gợi ý</button>
+                : <button type="button" onClick={() => yard.clear()} disabled={!yard.pieces.length} className={cx('h-14 w-20 rounded-full border border-white/25 bg-black/60 text-sm font-semibold disabled:opacity-40', FOCUS)}>Xoá hết</button>}
+            </div>
           </div>
         </div>
       )}
