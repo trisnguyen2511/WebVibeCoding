@@ -32,9 +32,11 @@ export const RELEASES: Release[] = [
   {
     version: '1.118.0',
     date: '2027-01-02',
-    title: 'Xây Nhà: thu nhỏ lên bàn',
+    title: 'Xây Nhà: thu nhỏ lên bàn, gửi nhà cho bạn bè',
     changes: [
       n('Nút Thu nhỏ: cả căn nhà thành mô hình trên bàn, ngồi một chỗ mà xây'),
+      n('Nút Gửi trong kho nhà: bạn bè mở link là dựng được đúng căn nhà đó ở phòng mình'),
+      i('Kho nhà có hình từng căn'),
       n('Bấm Vào trong nhà: mô hình lớn dần lên quanh bạn, đúng kích thước thật'),
     ],
   },

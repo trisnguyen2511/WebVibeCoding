@@ -168,6 +168,15 @@ try {
   await page.getByRole('button', { name: 'Thoát' }).click()
   await page.getByRole('button', { name: /Xây tiếp/ }).waitFor()
   check(await page.getByText('Nhà thử', { exact: true }).isVisible(), 'thoát ra vẫn giữ công trình, thấy cả nhà đã cất')
+  await page.getByText('Nhà thử', { exact: true }).scrollIntoViewIfNeeded()
+  await shot('kept')
+  // A friend's link: a small brick hut with a lamp on top. What stands here now goes to the shelf.
+  await page.goto(`${BASE}/tools/games/ar/xay-nha?nha=Ch%C3%B2i%20g%E1%BA%A1ch~25~-1.0.-1.3.4.3~E4AE4E4AE4J9A4MA4`)
+  await page.getByRole('button', { name: 'Nhận nhà' }).waitFor()
+  await shot('gift')
+  await page.getByRole('button', { name: 'Nhận nhà' }).click()
+  check(await page.getByRole('button', { name: 'Xây tiếp (26 khối)' }).isVisible() && await page.getByText('Nhà đang xây dở').isVisible(), 'nhận nhà bạn gửi, nhà cũ vào kho')
+  await shot('received')
 } catch (e) {
   problems.push(`dừng giữa chừng: ${e.message.split('\n')[0]}`)
   await shot('fail')

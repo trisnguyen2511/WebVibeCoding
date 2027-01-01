@@ -1,8 +1,24 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { FIELD, SECONDARY } from '@/components/tool-ui'
+import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { dropHouse, loadHouses, MOST_HOUSES, storeHouse, type House } from '@/lib/games/ar/build'
+import { houseCode } from '@/lib/games/ar/house-link'
 import { difference, type Site } from '@/lib/games/ar/site'
+import { HousePicture } from './house-picture'
+
+/** Sends a house to a friend, who opens it on their own phone. */
+export async function sendHouse(h: Pick<House, 'name' | 'size' | 'blocks'>, copy: (s: string) => void): Promise<string> {
+  const code = houseCode(h.name, h.size, h.blocks)
+  if (!code) return 'Nhà này quá lớn để gửi qua link'
+  const url = `${window.location.origin}/tools/games/ar/xay-nha?nha=${code}`
+  if (!navigator.share) {
+    copy(url)
+    return 'Đã chép link nhà, dán vào chat là gửi được'
+  }
+  await navigator.share({ title: 'Xây Nhà Quanh Mình', text: `Vào xem nhà "${h.name}" mình xây`, url }).catch(() => undefined)
+  return ''
+}
 
 /** Houses put away on this phone. Opening one takes the place of what stands there now. */
 export function Shelf({ site, onOpen }: { site: Site; onOpen?: () => void }) {
@@ -11,6 +27,7 @@ export function Shelf({ site, onOpen }: { site: Site; onOpen?: () => void }) {
   const [sure, setSure] = useState<string | null>(null)
   const [said, setSaid] = useState('')
   useEffect(() => setHouses(loadHouses()), [])
+  const { copy } = useCopyToClipboard()
   const { world } = site
   const store = () => {
     const next = storeHouse(name, site.size, world)
@@ -44,13 +61,17 @@ export function Shelf({ site, onOpen }: { site: Site; onOpen?: () => void }) {
       {houses.length > 0 && (
         <ul className="divide-y divide-border">
           {houses.map((h) => (
-            <li key={h.id} className="flex items-center gap-2 py-2">
+            <li key={h.id} className="flex flex-wrap items-center gap-2 py-2.5">
+              <HousePicture blocks={h.blocks} className="h-16 w-16 shrink-0" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-medium">{h.name}</p>
                 <p className="font-mono text-xs text-fg/70">{h.blocks.size} khối · {h.size * 100} cm</p>
               </div>
-              <button type="button" onClick={() => open(h)} className={`${SECONDARY} shrink-0`}>{sure === h.id ? 'Thay nhà đang có?' : 'Mở'}</button>
-              <button type="button" aria-label={`Xoá ${h.name}`} onClick={() => { if (sure !== `x${h.id}`) return setSure(`x${h.id}`); setHouses(dropHouse(h.id)); setSure(null) }} className={`${SECONDARY} shrink-0`}>{sure === `x${h.id}` ? 'Xoá thật?' : 'Xoá'}</button>
+              <div className="flex w-full gap-2 [&>*]:flex-1">
+                <button type="button" onClick={() => open(h)} className={SECONDARY}>{sure === h.id ? 'Thay nhà đang có?' : 'Mở'}</button>
+                <button type="button" aria-label={`Gửi ${h.name}`} onClick={() => void sendHouse(h, copy).then(setSaid)} className={SECONDARY}>Gửi</button>
+                <button type="button" aria-label={`Xoá ${h.name}`} onClick={() => { if (sure !== `x${h.id}`) return setSure(`x${h.id}`); setHouses(dropHouse(h.id)); setSure(null) }} className={SECONDARY}>{sure === `x${h.id}` ? 'Xoá thật?' : 'Xoá'}</button>
+              </div>
             </li>
           ))}
         </ul>

@@ -1,10 +1,13 @@
 'use client'
 import dynamic from 'next/dynamic'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { Panel, PRIMARY, SECONDARY } from '@/components/tool-ui'
+import { HousePicture } from '@/components/games/ar/house-picture'
 import { Shelf } from '@/components/games/ar/shelf'
 import { Credits, PaperPanel, PhonePanel, prepare, RoomPanel, StepsPanel, TogetherPanel, useLobby } from '@/components/games/ar/lobby'
+import { MOST_HOUSES, storeHouse } from '@/lib/games/ar/build'
+import { houseFrom, type Gift } from '@/lib/games/ar/house-link'
 import { enter, type Seat } from '@/lib/games/ar/seat'
 import { difference, MAX_PEOPLE, Site } from '@/lib/games/ar/site'
 import { load, roofless, SIZES, type Size } from '@/lib/games/ar/world'
@@ -35,6 +38,22 @@ export default function XayNhaPage() {
   const lobby = useLobby('xay-nha', alone, together)
   const { play: site, seat, invited } = lobby
   const [playing, setPlaying] = useState(false)
+  /** A house a friend sent in a link. */
+  const [gift, setGift] = useState<Gift | null>(null)
+  const [full, setFull] = useState(false)
+  useEffect(() => setGift(houseFrom(new URLSearchParams(window.location.search).get('nha'))), [])
+  const noGift = () => {
+    setGift(null)
+    window.history.replaceState(null, '', window.location.pathname)
+  }
+  const move = () => {
+    if (!gift || !site) return
+    // What stands there now is put away first, never lost.
+    if (site.world.size && !storeHouse('Nhà đang xây dở', site.size, site.world)) return setFull(true)
+    site.edit(difference(site.world, gift.blocks))
+    site.setSize(gift.size)
+    noGift()
+  }
 
   const start = async (withHouse: boolean) => {
     await prepare()
@@ -58,6 +77,20 @@ export default function XayNhaPage() {
         <div className="space-y-4">
           <PhonePanel />
           {invited && friends}
+          {gift && !guest && (
+            <Panel title="Bạn bè gửi bạn một căn nhà">
+              <div className="flex items-center gap-4">
+                <HousePicture blocks={gift.blocks} className="h-36 w-36 shrink-0" />
+                <div className="min-w-0 flex-1 space-y-2">
+                  <p className="break-words font-semibold">{gift.name}</p>
+                  <p className="font-mono text-xs text-fg/75">{gift.blocks.size} khối · {gift.size * 100} cm</p>
+                  <button type="button" className={`${PRIMARY} w-full`} onClick={move}>Nhận nhà</button>
+                  <button type="button" className={`${SECONDARY} w-full`} onClick={noGift}>Để sau</button>
+                </div>
+              </div>
+              <p className="mt-3 text-sm text-fg/80" role="status">{full ? `Kho đã đủ ${MOST_HOUSES} nhà, xoá bớt một nhà rồi nhận lại` : count ? 'Nhà bạn đang xây sẽ được cất vào kho trước' : 'Nhận rồi bấm Xây tiếp để dựng nó ngay trong phòng bạn'}</p>
+            </Panel>
+          )}
           <RoomPanel
             lobby={lobby}
             title="Phòng xây chung"
@@ -96,7 +129,7 @@ export default function XayNhaPage() {
             </div>
           </Panel>}
 
-          {!guest && !invited && <Panel title="Nhà của bạn"><Shelf key={String(playing)} site={site} /></Panel>}
+          {!guest && !invited && <Panel title="Nhà của bạn"><Shelf key={`${playing}${!gift}`} site={site} /></Panel>}
           {!invited && friends}
           <StepsPanel steps={STEPS} />
           <Credits sent="Khi xây chung, các máy chỉ gửi nhau tên, khối và chỗ đứng." />
