@@ -28,11 +28,12 @@ const STEPS = [
   'Đặt tờ giấy nằm phẳng giữa bàn, dọc theo chỗ bạn đứng. Sân trải sang hai bên trái và phải của tờ giấy',
   'Bấm vào trận, hướng máy vào tờ giấy rồi đưa máy qua lại cho đầy thanh quét',
   'Mua thợ mỏ để có nhiều vàng hơn, mua lính khắc với lính địch. Xem Sổ quân bên dưới để biết ai thắng ai',
-  'Chạm vào lính rồi kéo tới chỗ bạn muốn: lính cùng loại ở gần sẽ đi theo. Giữ yên nửa giây trước khi kéo thì cả nhóm đi cùng',
+  'Chạm vào lính rồi chạm chỗ muốn đến, hoặc kéo thẳng tới đó: lính cùng loại ở gần sẽ đi theo. Chạm thêm lần nữa để chọn hết loại đó, khoanh một vòng để chọn cả nhóm',
+  'Kéo nút mua lính ra sân thì lính vừa ra lò chạy thẳng tới chỗ bạn thả',
   'Kéo lính tới bốn mỏ vàng ngoài sân để chiếm. Mỗi mỏ cho thêm vàng và chiến công cho tới khi bị cướp lại',
   'Ba nút Thủ, Giữ, Tấn công ra lệnh cho cả đội, kể cả lính bạn đã kéo',
-  'Đánh nhau và giữ mỏ thì có chiến công ⭐. Dùng để lên đời cho quân mạnh hơn, hoặc tung tuyệt chiêu: nhấn giữ nút, ngắm rồi thả tay',
-  'Ngắm vòng tròn vào lính địch rồi giữ Bắn để bắn nỏ. Nút Nâng cấp dùng vàng để tăng vũ khí, giáp, nỏ và vá thành',
+  'Đánh nhau và giữ mỏ thì có chiến công ⭐. Dùng để lên đời cho quân mạnh hơn, hoặc tung tuyệt chiêu: kéo nút ra chỗ muốn đánh rồi thả tay',
+  'Chạm vào lính địch để bắn nỏ, hoặc ngắm vòng tròn rồi giữ nút Bắn. Nút Nâng cấp dùng vàng để tăng vũ khí, giáp, nỏ và vá thành',
   'Phá sập thành địch là thắng. Sau 6 phút rưỡi cả hai thành tự sập dần, bên giữ nhiều mỏ vàng hơn thì sập chậm hơn',
 ]
 

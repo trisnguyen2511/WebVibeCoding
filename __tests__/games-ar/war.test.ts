@@ -184,6 +184,31 @@ describe('chiều sâu', () => {
     for (const u of mine) expect(u.x).toBeLessThan(-WALL + 3)
   })
 
+  it('kéo lính từ nút mua ra sân: ra lò là chạy thẳng tới đó; thả ngoài sân thì đi theo lệnh chung', () => {
+    const b = new Battle(rng(7))
+    b.camps[0].gold = 1000
+    b.command(0, { c: 'order', to: 'thu' })
+    b.command(0, { c: 'buy', what: 'kiem', x: MINES[0].x, z: MINES[0].z })
+    b.command(0, { c: 'buy', what: 'kiem', x: 99, z: 0 })
+    run(b, 20)
+    expect(Math.hypot(b.units[0].x - MINES[0].x, b.units[0].z - MINES[0].z)).toBeLessThan(1)
+    expect(b.units[1].post).toBeNull()
+    expect(b.units[1].x).toBeLessThan(-WALL + 4)
+  })
+
+  it('bảng thành tích: đếm lính hạ được, mỏ chiếm được, sức phá của nỏ', () => {
+    const b = new Battle(rng(8))
+    const foe = put(b, 1, 'kiem', -6)
+    foe.hp = 5
+    b.command(0, { c: 'fire', x: -6, z: 0, id: foe.id })
+    run(b, 1.5)
+    expect(b.camps[0].tally).toMatchObject({ felled: 1, lost: 0, aimed: 5 })
+    expect(b.camps[1].tally).toMatchObject({ felled: 0, lost: 1 })
+    put(b, 0, 'kiem', MINES[0].x, MINES[0].z).post = { x: MINES[0].x, z: MINES[0].z }
+    run(b, 15)
+    expect(b.camps[0].tally.mines).toBe(1)
+  })
+
   it('kéo về phía sau thì rút được khỏi chỗ đang đánh nhau; kéo sát thành địch thì phá thành', () => {
     const b = new Battle(rng(2))
     const u = put(b, 0, 'kiem', 0)

@@ -6,20 +6,26 @@
 // different places, pins one world onto the other. After that the sheet may leave the picture — and each time it comes
 // back, the drift collected meanwhile is measured and taken out.
 //
+// One picture of a small sheet says precisely where the sheet is *on the screen*, but only roughly how far away it is and
+// how it is tilted. So the pin is not worked out from camera positions alone: the last step moves the sheet about in the
+// SLAM world until its printed corners land where they were seen, in all the pictures at once (`polish`).
+//
 // World space: metres, origin in the middle of the sheet, X right and Z down the page, Y up (three.js axes).
 
 import { METRES } from './mat'
-import { cameraAt, type Pose } from './pose'
+import { cameraAt, multiply, rotation, solve, transpose, type Pose } from './pose'
 
 export type Vec3 = [number, number, number]
 
 /** A camera: where it is and how it is turned (row-major camera → world, three.js camera axes). */
 export interface Eye { p: Vec3; R: number[] }
 
-/** slam = scale · turn(yaw) · world + t. Both worlds have gravity pointing down, so one angle is enough. */
-export interface Anchor { yaw: number; scale: number; t: Vec3 }
+/** slam = scale · R · world + t. Gravity points down in both worlds, but tables are not level and sensors not perfect. */
+export interface Anchor { R: number[]; scale: number; t: Vec3 }
 
-export interface Sighting { sheet: Eye; slam: Eye; at: number }
+/** A printed corner (centimetres on the sheet) and where it was seen, from the picture's centre, in long sides of the picture. */
+export interface Corner { x: number; y: number; u: number; v: number }
+export interface Sighting { sheet: Eye; slam: Eye; at: number; corners?: readonly Corner[] }
 
 /** From the sheet's pose (camera = R · sheet + t, z into the floor) to a camera in world space. */
 export function eyeFromSheet(pose: Pose): Eye {
@@ -44,18 +50,19 @@ export function eyeFromQuaternion(p: { x: number; y: number; z: number }, q: { x
   }
 }
 
-const turned = (yaw: number, [x, y, z]: Vec3): Vec3 => {
-  const c = Math.cos(yaw)
-  const s = Math.sin(yaw)
-  return [c * x + s * z, y, -s * x + c * z]
-}
+/** A turn about the vertical, and nothing else. */
+export const level = (yaw: number): number[] => [Math.cos(yaw), 0, Math.sin(yaw), 0, 1, 0, -Math.sin(yaw), 0, Math.cos(yaw)]
+/** Which way an anchor is turned about the vertical. */
+export const headingOf = ({ R }: Pick<Anchor, 'R'>) => Math.atan2(R[2] - R[6], R[0] + R[8])
+
+const apply = (R: readonly number[], [x, y, z]: readonly number[]): Vec3 => [R[0] * x + R[1] * y + R[2] * z, R[3] * x + R[4] * y + R[5] * z, R[6] * x + R[7] * y + R[8] * z]
+const DEG = 180 / Math.PI
 
 /** Where a camera of the SLAM world stands in ours. */
 export function toWorld(a: Anchor, eye: Eye): Eye {
   const shifted: Vec3 = [(eye.p[0] - a.t[0]) / a.scale, (eye.p[1] - a.t[1]) / a.scale, (eye.p[2] - a.t[2]) / a.scale]
-  const { R } = eye
-  const columns = [0, 1, 2].map((c) => turned(-a.yaw, [R[c], R[3 + c], R[6 + c]]))
-  return { p: turned(-a.yaw, shifted), R: [0, 1, 2].flatMap((r) => columns.map((col) => col[r])) }
+  const back = transpose(a.R)
+  return { p: apply(back, shifted), R: multiply(back, eye.R) }
 }
 
 /** Turn about the vertical that best takes sheet directions to SLAM directions, and how level the sheet looks (degrees). */
@@ -63,7 +70,7 @@ function yawOf(s: Sighting): { yaw: number; tilt: number } {
   const A = s.slam.R
   const B = s.sheet.R
   const at = (r: number, c: number) => A[r * 3] * B[c * 3] + A[r * 3 + 1] * B[c * 3 + 1] + A[r * 3 + 2] * B[c * 3 + 2]
-  return { yaw: Math.atan2(at(0, 2) - at(2, 0), at(0, 0) + at(2, 2)), tilt: (Math.acos(Math.min(1, Math.max(-1, at(1, 1)))) * 180) / Math.PI }
+  return { yaw: Math.atan2(at(0, 2) - at(2, 0), at(0, 0) + at(2, 2)), tilt: Math.acos(Math.min(1, Math.max(-1, at(1, 1)))) * DEG }
 }
 
 /** How far apart the camera positions are, in metres: the longest side of their bounding box. */
@@ -87,14 +94,14 @@ export function fitAnchor(sightings: Sighting[], scale?: number): { anchor: Anch
     cos += Math.cos(y.yaw)
     tilt += y.tilt / n
   }
-  const yaw = Math.atan2(sin, cos)
+  const R = level(Math.atan2(sin, cos))
   const mean = (pick: (s: Sighting) => Vec3): Vec3 => {
     const sum: Vec3 = [0, 0, 0]
     for (const s of sightings) pick(s).forEach((v, i) => { sum[i] += v / n })
     return sum
   }
-  const a = sightings.map((s) => turned(yaw, s.sheet.p))
-  const ma = turned(yaw, mean((s) => s.sheet.p))
+  const a = sightings.map((s) => apply(R, s.sheet.p))
+  const ma = apply(R, mean((s) => s.sheet.p))
   const mb = mean((s) => s.slam.p)
   let k = scale ?? 0
   if (scale === undefined) {
@@ -112,8 +119,104 @@ export function fitAnchor(sightings: Sighting[], scale?: number): { anchor: Anch
   const t: Vec3 = [mb[0] - k * ma[0], mb[1] - k * ma[1], mb[2] - k * ma[2]]
   let error = 0
   sightings.forEach((s, j) => { error += Math.hypot(...[0, 1, 2].map((i) => (s.slam.p[i] - k * a[j][i] - t[i]) / k)) / n })
-  return { anchor: { yaw, scale: k, t }, tilt, error }
+  return { anchor: { R, scale: k, t }, tilt, error }
 }
+
+/** How sure the parts of a fit are before looking at any picture. */
+export interface Trust {
+  /** Degrees the sheet may lie off level ground: a table a good deal, a floor hardly. */
+  tilt: number
+  /** Part by which the scale may differ from the one it starts with. */
+  scale: number
+}
+/** A corner is found to about this part of the picture's long side; further off than `HUBER` of these it counts less and less. */
+const SHARP = 0.0008
+const HUBER = 2.5
+/** Pictures taken one after the other share their mistakes: however many there are, they count as this many. */
+const WITNESSES = 8
+/** Pictures looked at per fit, spread over the visit, and rounds of improvement: this runs between two frames. */
+const PICTURES = 20
+const ROUNDS = 5
+
+const U = new Float64Array(7)
+const V = new Float64Array(7)
+
+/** Turns and moves the sheet in the SLAM world until its corners land where they were seen (Gauss–Newton). */
+export function polish(start: Anchor, sightings: readonly Sighting[], focal: number, trust: Trust, weigh: (s: Sighting) => number = () => 1): Anchor {
+  const all = sightings.filter((s) => s.corners?.length)
+  const every = Math.max(1, all.length / PICTURES)
+  // Counted from the newest one, which must not be missing.
+  const seen = Array.from({ length: Math.min(PICTURES, all.length) }, (_, i) => all[all.length - 1 - Math.floor(i * every)]).map((s) => ({ s, w: weigh(s), back: transpose(s.slam.R) }))
+  const total = seen.reduce((n, x) => n + x.w, 0)
+  if (!(total > 0)) return start
+  const many = Math.min(1, WITNESSES / total) / (SHARP * SHARP)
+  const firm = 1 / (trust.tilt / DEG) ** 2
+  const k0 = start.scale
+  let a = start
+  for (let round = 0; round < ROUNDS; round++) {
+    // Turn about x, y, z; scale; shift in metres along x, y, z. Only the upper half is filled in, then mirrored.
+    const A = Array.from({ length: 7 }, () => new Array<number>(7).fill(0))
+    const b = new Array<number>(7).fill(0)
+    const { R, scale: k, t } = a
+    for (const { s, w, back: B } of seen) {
+      const corners = s.corners ?? []
+      const [ox, oy, oz] = apply(B, [t[0] - s.slam.p[0], t[1] - s.slam.p[1], t[2] - s.slam.p[2]])
+      for (const c of corners) {
+        // The corner in the SLAM world from the sheet's middle, then as seen by the camera (which looks along -Z).
+        const x = c.x * METRES
+        const z = c.y * METRES
+        const qx = R[0] * x + R[2] * z
+        const qy = R[3] * x + R[5] * z
+        const qz = R[6] * x + R[8] * z
+        const sx = B[0] * qx + B[1] * qy + B[2] * qz
+        const sy = B[3] * qx + B[4] * qy + B[5] * qz
+        const sz = B[6] * qx + B[7] * qy + B[8] * qz
+        const cx = sx * k + ox
+        const cy = sy * k + oy
+        const far = -sz * k - oz
+        if (far < 0.01 * k) continue
+        const eu = c.u - (focal * cx) / far
+        const ev = c.v + (focal * cy) / far
+        const off = Math.sqrt(eu * eu + ev * ev) / SHARP
+        const weight = (w * many * (off > HUBER ? HUBER / off : 1)) / corners.length
+        const g = (focal * k) / (far * far)
+        // How the corner moves in the picture for each of the seven, `d` being how it moves before the camera.
+        const put = (i: number, dx: number, dy: number, dz: number) => {
+          U[i] = g * (dx * far + cx * dz)
+          V[i] = -g * (dy * far + cy * dz)
+        }
+        put(0, B[2] * qy - B[1] * qz, B[5] * qy - B[4] * qz, B[8] * qy - B[7] * qz)
+        put(1, B[0] * qz - B[2] * qx, B[3] * qz - B[5] * qx, B[6] * qz - B[8] * qx)
+        put(2, B[1] * qx - B[0] * qy, B[4] * qx - B[3] * qy, B[7] * qx - B[6] * qy)
+        put(3, sx, sy, sz)
+        put(4, B[0], B[3], B[6])
+        put(5, B[1], B[4], B[7])
+        put(6, B[2], B[5], B[8])
+        for (let i = 0; i < 7; i++) {
+          b[i] += weight * (U[i] * eu + V[i] * ev)
+          for (let j = i; j < 7; j++) A[i][j] += weight * (U[i] * U[j] + V[i] * V[j])
+        }
+      }
+    }
+    for (let i = 0; i < 7; i++) for (let j = 0; j < i; j++) A[i][j] = A[j][i]
+    // Unless the pictures say otherwise, the sheet lies level and the scale is what it was. (1, 4, 7: where "up" points.)
+    A[0][0] += firm
+    A[2][2] += firm
+    b[0] += firm * -R[7]
+    b[2] += firm * R[1]
+    A[3][3] += 1 / trust.scale ** 2
+    b[3] += Math.log(k0 / k) / trust.scale ** 2
+    for (let i = 4; i < 7; i++) A[i][i] += 1
+    const d = solve(A, b)
+    if (!d || d.some((v) => !Number.isFinite(v))) return a
+    a = { R: multiply(rotation(d.slice(0, 3)), R), scale: k * Math.exp(Math.max(-0.2, Math.min(0.2, d[3]))), t: [t[0] + d[4] * k, t[1] + d[5] * k, t[2] + d[6] * k] }
+    if (Math.hypot(...d) < 2e-5) break
+  }
+  return a
+}
+
+/** Degrees between the sheet and level ground. */
+export const tiltOf = (a: Anchor) => Math.acos(Math.min(1, Math.max(-1, a.R[4]))) * DEG
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 
@@ -121,12 +224,33 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 export function drift(from: Anchor, to: Anchor): { metres: number; degrees: number } {
   // The SLAM point where the sheet is now, looked up in the old world: it should have been the origin.
   const p = toWorld(from, { p: to.t, R: [1, 0, 0, 0, 1, 0, 0, 0, 1] }).p
-  return { metres: Math.hypot(...p), degrees: Math.abs((wrap(to.yaw - from.yaw) * 180) / Math.PI) }
+  return { metres: Math.hypot(...p), degrees: Math.abs(wrap(headingOf(to) - headingOf(from)) * DEG) }
+}
+
+/** The furthest any point within a forearm's length of the sheet moved, in metres: what the eye notices. */
+export function shift(from: Anchor, to: Anchor): number {
+  const slam = (a: Anchor, x: number, z: number) => apply(a.R, [x, 0, z]).map((v, i) => (v * a.scale + a.t[i]) / from.scale)
+  return Math.max(...[[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].map(([x, z]) => {
+    const [a, b] = [slam(from, x, z), slam(to, x, z)]
+    return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2])
+  }))
+}
+
+/** The turn that takes one rotation to the other, as an axis times an angle. */
+function between(from: readonly number[], to: readonly number[]): number[] {
+  const D = multiply([...to], transpose([...from]))
+  const cos = Math.min(1, Math.max(-1, (D[0] + D[4] + D[8] - 1) / 2))
+  const angle = Math.acos(cos)
+  if (angle < 1e-9) return [0, 0, 0]
+  const axis = [D[7] - D[5], D[2] - D[6], D[3] - D[1]]
+  const n = Math.hypot(...axis)
+  // Half a turn exactly: about the vertical, which is the only way sheets get turned that far.
+  return n < 1e-9 ? [0, angle, 0] : axis.map((v) => (v / n) * angle)
 }
 
 export function mix(from: Anchor, to: Anchor, k: number): Anchor {
   return {
-    yaw: from.yaw + wrap(to.yaw - from.yaw) * k,
+    R: multiply(rotation(between(from.R, to.R).map((v) => v * k)), from.R),
     scale: from.scale + (to.scale - from.scale) * k,
     t: [0, 1, 2].map((i) => from.t[i] + (to.t[i] - from.t[i]) * k) as Vec3,
   }
@@ -179,6 +303,16 @@ const RECENT = 2500
 const AGREE = 0.05
 /** Scanning and still no agreement after this many ms: better a rough start than none. */
 const PATIENCE = 20000
+/** Older sightings of a visit fade (ms): the SLAM world may have slipped since. */
+const FADE = 2500
+/** With nothing but one's own movement to go by, the scale of a first scan is this sure. */
+const FIRST_SCALE = 0.05
+const LATER_SCALE = 0.01
+/** What the pins are used for: a board on a table, or a house on the floor. */
+export const ON_TABLE: Ground = { tilt: 2.5, still: 0.0015, per: 0.002 }
+export const ON_FLOOR: Ground = { tilt: 0.15, still: 0.004, per: 0.005 }
+/** `tilt`: see `Trust`. Corrections smaller than `still` metres, and `per` more for each metre between camera and sheet, are left alone. */
+export interface Ground { tilt: number; still: number; per: number }
 
 export interface Return { awaySeconds: number; metres: number; degrees: number }
 
@@ -195,6 +329,16 @@ export class Anchoring {
   private before: { anchor: Anchor; away: number } | null = null
   /** Degrees between the sheet and level ground, as of the last fit. */
   tilt = 0
+  /** Focal length over the picture's long side; the corners mean nothing without it. */
+  focal: number | null = null
+  /** Typical distance between where the sheet is drawn and where it is seen, in metres on the table. */
+  miss = 0
+
+  constructor(private ground: Ground = ON_FLOOR) {}
+
+  /** Enough pictures of this visit to believe what the pin says. */
+  get settled() { return this.count > 30 }
+
   onReturn: (r: Return) => void = () => undefined
 
   /** 0..1 while scanning the sheet for the first time. */
@@ -240,6 +384,13 @@ export class Anchoring {
       found = fitAnchor(recent, found?.anchor.scale ?? this.target.scale)
     }
     if (!found) return
+    if (this.focal) {
+      const old = this.target
+      // Anything the old pin knew about the tilt is still true, unless the sheet was moved.
+      const anchor = polish(found.anchor, this.visit, this.focal, { tilt: this.ground.tilt, scale: old ? LATER_SCALE : FIRST_SCALE }, (s) => Math.exp((s.at - newest.at) / FADE))
+      found = { ...found, anchor, tilt: newest.corners ? tiltOf(anchor) : found.tilt }
+      if (this.current) this.miss += (missed(this.current, newest, this.focal) - this.miss) * 0.2
+    }
     this.tilt = found.tilt
     if (this.before && this.count >= REPORT_AFTER) {
       const { anchor, away } = this.before
@@ -247,10 +398,9 @@ export class Anchoring {
       this.onReturn({ awaySeconds: away / 1000, ...drift(anchor, found.anchor) })
     }
     if (this.target) {
-      // From standing height the sheet is read to a few centimetres: do not pass that tremble on to the house. Every
-      // reading gives a slightly different scale as well, which alone would keep the walls moving.
-      const off = drift(this.target, found.anchor)
-      if (off.metres < 0.008 + 0.012 * Math.hypot(...newest.sheet.p) && off.degrees < 0.6 && Math.abs(found.anchor.scale / this.target.scale - 1) < 0.02) return
+      // A trembling reading must not make the board tremble, and every reading gives a slightly different scale as well,
+      // which alone would keep the walls moving.
+      if (shift(this.target, found.anchor) < this.ground.still + this.ground.per * Math.hypot(...newest.sheet.p)) return
     }
     this.target = found.anchor
     this.current ??= found.anchor
@@ -260,7 +410,7 @@ export class Anchoring {
   glide(dtMs: number): Anchor | null {
     if (this.current && this.target) {
       // A few centimetres are put right so slowly that nobody sees it happen; a house in the wrong place comes back at once.
-      const far = drift(this.current, this.target).metres > 0.2
+      const far = shift(this.current, this.target) > 0.2
       this.current = mix(this.current, this.target, 1 - Math.exp(-dtMs / (far ? 180 : 700)))
     }
     return this.current
@@ -274,6 +424,18 @@ export class Anchoring {
     this.visit = []
     this.count = 0
   }
+}
+
+/** How far from its corners the sheet is drawn with this pin, in metres. */
+function missed(a: Anchor, s: Sighting, focal: number): number {
+  const eye = toWorld(a, s.slam)
+  const back = transpose(eye.R)
+  let sum = 0
+  for (const c of s.corners ?? []) {
+    const cam = apply(back, [c.x * METRES - eye.p[0], -eye.p[1], c.y * METRES - eye.p[2]])
+    sum += (Math.hypot(c.u + (focal * cam[0]) / cam[2], c.v - (focal * cam[1]) / cam[2]) * -cam[2]) / focal
+  }
+  return sum / (s.corners?.length || 1)
 }
 
 const apart = (a: Sighting, b: Sighting) => Math.hypot(...[0, 1, 2].map((i) => a.sheet.p[i] - b.sheet.p[i]))

@@ -23,6 +23,7 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
   const past = useRef<Change[][]>([])
   const moves = useRef(-1)
   const camera = useCamera<SceneView>({
+    where: 'sàn',
     create: (canvas) => {
       moves.current = -1
       return createScene(canvas)
@@ -90,7 +91,6 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
   return (
     <CameraScreen
       camera={camera}
-      where="sàn"
       onExit={onExit}
       onMenu={() => setMenu(true)}
       urgent={line === 'over' ? 'Chủ phòng đã đóng phòng. Nhà chung nằm trên máy chủ phòng' : line === 'full' ? 'Phòng đã đủ người' : line !== 'live' && 'Mất kết nối với phòng, đang nối lại. Bạn vẫn xây tiếp được'}

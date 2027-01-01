@@ -43,3 +43,50 @@ export class Pace {
     return true
   }
 }
+
+/** Filming at 60 is too much when a picture takes longer than this on average (ms): while scanning, and in the middle of a game. */
+const TIRED = { scan: 24, game: 29 }
+/** Milliseconds looked at in one go, and how many such stretches in a row have to be bad. */
+const STRETCH = 2500
+const BAD_LUCK = 2
+const TIRED_KEY = 'wv-ar-tired'
+/** A phone that could not keep up gets another chance after this many days: it may only have been hot. */
+const REST_DAYS = 3
+
+/** Decides whether this phone can film at 60 pictures a second and still have time for the game. */
+export class Filming {
+  tired: boolean
+  private sum = 0
+  private frames = 0
+  /** The first stretch is spent starting up. */
+  private bad = -1
+
+  constructor(private now: () => number = Date.now) {
+    let since = 0
+    try { since = Number(localStorage.getItem(TIRED_KEY)) || 0 } catch { /* No storage: find out again. */ }
+    this.tired = this.now() - since < REST_DAYS * 86400000
+  }
+
+  /** Once per frame; true when it is time to go back to 30. */
+  add(dtMs: number, scanning: boolean): boolean {
+    if (this.tired) return false
+    this.sum += dtMs
+    this.frames++
+    if (this.sum < STRETCH) return false
+    const mean = this.sum / this.frames
+    this.sum = this.frames = 0
+    if (this.bad < 0) this.bad = 0
+    else this.bad = mean > (scanning ? TIRED.scan : TIRED.game) ? this.bad + 1 : 0
+    if (this.bad < BAD_LUCK) return false
+    this.tired = true
+    try { localStorage.setItem(TIRED_KEY, String(this.now())) } catch { /* Then it is found out again next time. */ }
+    return true
+  }
+
+  forgive() {
+    this.tired = false
+    this.bad = -1
+    this.sum = this.frames = 0
+    try { localStorage.removeItem(TIRED_KEY) } catch { /* Nothing kept. */ }
+  }
+}

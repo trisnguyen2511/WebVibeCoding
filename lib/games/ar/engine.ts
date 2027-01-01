@@ -4,7 +4,9 @@
 // public/noprecache/xr8 under the licence next to it. It works in Safari on iPhone, which has no WebXR.
 // This file is the only one that knows it; everything above sees `Frame`s in world space.
 
-import { Anchoring, Bridge, eyeFromQuaternion, eyeFromSheet, toWorld, type Eye, type Return } from './anchor'
+import { Anchoring, Bridge, ON_FLOOR, ON_TABLE, eyeFromQuaternion, eyeFromSheet, toWorld, type Eye, type Return } from './anchor'
+import { Filming } from './pace'
+import { loadRates, type Rates } from './rates'
 import { Steady } from './steady'
 import type { Answer, Job } from './tracker.worker'
 
@@ -37,7 +39,10 @@ interface Xr8 {
   loadChunk(name: string): Promise<void>
   addCameraPipelineModules(modules: (PipelineModule | object)[]): void
   clearCameraPipelineModules(): void
-  run(options: { canvas: HTMLCanvasElement; allowedDevices: unknown }): void
+  run(options: { canvas: HTMLCanvasElement; allowedDevices: unknown; /** False: whoever started it calls the three below, in this order. */ ownRunLoop: boolean }): void
+  runPreRender(timestamp: number): void
+  runRender(): void
+  runPostRender(): void
   stop(): void
   GlTextureRenderer: {
     pipelineModule(): object
@@ -110,18 +115,19 @@ export interface Frame {
   dtMs: number
 }
 
-export interface Stats { fps: number; /** New camera positions a second. */ poses: number; /** The slowest 5% of frames take at least this many ms. */ worst: number; /** What the camera films at, and whether it can do 60. */ camera: number; canFast: boolean; readMs: number; markers: number; focal: number; tilt: number; scale: number; returns: Return[]; lostSeconds: number; leaps: number; video: string }
+export interface Stats { fps: number; /** New camera positions a second. */ poses: number; /** The slowest 5% of frames take at least this many ms. */ worst: number; /** What the camera films at, and the most it can do. */ camera: number; cameraMax: number; /** Filming at 60 was tried and this phone could not keep up. */ tired: boolean; /** Metres between the sheet and where it is drawn. */ miss: number; readMs: number; markers: number; focal: number; tilt: number; scale: number; returns: Return[]; lostSeconds: number; leaps: number; video: string }
 
 export interface Session {
   stats(): Stats
   rescan(): void
-  /** Films at 60 pictures a second instead of 30. False when the phone refuses. */
-  setFast(on: boolean): Promise<boolean>
+  /** False when the camera refuses. */
+  setRates(rates: Rates): Promise<boolean>
   stop(): void
 }
 
 interface Options {
   canvas: HTMLCanvasElement
+  where: 'sàn' | 'bàn'
   onFrame: (f: Frame) => void
   /** `detail` is the technical reason, for a screenshot sent back to the developer. */
   onTrouble: (t: Trouble, detail: string) => void
@@ -132,14 +138,18 @@ interface Options {
 const READ_SIZE = 640
 /**
  * Time between two readings, in ms. Fetching a picture from the graphics chip makes everything else wait, so it is done
- * sparingly: often while scanning or with the sheet in view, now and then to notice it coming back.
+ * sparingly: often while scanning and until everything fits, then only to see that it still does, or that the sheet is back.
  */
-const READ_EVERY = { scan: 60, seen: 150, build: 400 }
+const READ_EVERY = { scan: 60, seen: 150, fits: 380, build: 400 }
+/** Drawn no further than this from the sheet (metres), it fits. */
+const FITS = 0.004
 /** The camera picture has no more detail than this many pixels per CSS pixel. */
 const FEED_SHARPNESS = 1.2
-/** Pictures a second: what phones film at by themselves, and what most can do when asked. */
+/** Pictures a second: what phones film at by themselves, and what is asked of them unless told otherwise. */
 const CALM = 30
 const FAST = 60
+/** The learned zoom is trusted this far from what the engine believes. */
+const ZOOM = [0.85, 1.18] as const
 
 export const reason = (e: unknown): string => {
   if (e instanceof Error) return `${e.name}: ${e.message}`
@@ -150,8 +160,8 @@ export const reason = (e: unknown): string => {
   }
 }
 
-export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: Options): Session {
-  const anchoring = new Anchoring()
+export function startSession(xr: Xr8, { canvas, where, onFrame, onTrouble, onReturn }: Options): Session {
+  const anchoring = new Anchoring(where === 'bàn' ? ON_TABLE : ON_FLOOR)
   const bridge = new Bridge()
   const worker = new Worker(new URL('./tracker.worker.ts', import.meta.url))
   /** Camera of the SLAM world for the pictures now being read, by picture number. */
@@ -162,6 +172,8 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
   let lastSeen = -Infinity
   let lastFrame = performance.now()
   let focal: number | null = null
+  /** Learned zoom over the engine's: the board is drawn through the same lens the sheet is read with. */
+  let zoom = 1
   let video = { w: 0, h: 0 }
   let stopped = false
   let frame: Frame | null = null
@@ -176,6 +188,8 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
   let newAt = performance.now()
   const recent: number[] = []
   let track: MediaStreamTrack | null = null
+  let rates = loadRates()
+  const filming = new Filming()
   const info = { readMs: 0, markers: 0, focal: 0 }
   const returns: Return[] = []
 
@@ -195,7 +209,24 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
     info.focal = focal
     info.markers = data.found.markers
     lastSeen = performance.now()
-    anchoring.add({ sheet: eyeFromSheet(data.found.pose), slam: shot.slam, at: shot.at }, settled)
+    anchoring.focal = focal
+    anchoring.add({ sheet: eyeFromSheet(data.found.pose), slam: shot.slam, at: shot.at, corners: data.found.corners }, settled)
+  }
+
+  const most = () => Math.round(track?.getCapabilities?.().frameRate?.max ?? 0)
+  /** Asks the camera for as many pictures a second as the player wants, or the phone has shown to be able to handle. */
+  const film = async (): Promise<boolean> => {
+    if (!track) return false
+    const want = rates.camera === 'auto' ? (filming.tired || most() < 50 ? CALM : Math.min(FAST, most())) : rates.camera
+    const { width, height, frameRate } = track.getSettings()
+    if (Math.abs((frameRate ?? 0) - want) < 2) return true
+    try {
+      // Size repeated, or the browser is free to pick another one.
+      await track.applyConstraints({ width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: want } })
+      return true
+    } catch {
+      return false
+    }
   }
 
   const fitCanvas = () => {
@@ -230,7 +261,7 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
       shown = false
       return collect?.(a)
     }
-    const every = !anchoring.current ? READ_EVERY.scan : now - lastSeen < 1000 ? READ_EVERY.seen : READ_EVERY.build
+    const every = !anchoring.current ? READ_EVERY.scan : now - lastSeen < 1000 ? (anchoring.miss < FITS && anchoring.settled ? READ_EVERY.fits : READ_EVERY.seen) : READ_EVERY.build
     if (busy || stopped || now - lastRead < every) return undefined
     lastRead = now
     shown = true
@@ -252,7 +283,10 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
     onVideoSizeChange: setVideo,
     onCameraStatusChange: ({ status, stream }) => {
       if (status === 'failed') onTrouble('camera', status)
-      track = stream?.getVideoTracks()[0] ?? track
+      const now = stream?.getVideoTracks()[0]
+      if (!now || now === track) return
+      track = now
+      void film()
     },
     onException: (e) => {
       const permission = e && typeof e === 'object' && 'permission' in e ? String(e.permission) : ''
@@ -279,6 +313,7 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
       if (recent.length > 300) recent.shift()
       lastFrame = now
       fps += (1000 / Math.max(1, dtMs) - fps) * 0.05
+      if (rates.camera === 'auto' && rates.game !== 30 && filming.add(dtMs, !anchoring.current)) void film()
       const steady = trackingStatus === 'NORMAL'
       if (!steady && anchoring.current) lost += dtMs / 1000
       const slam = bridge.pass(eyeFromQuaternion(position, rotation), now, steady, anchoring.current?.scale ?? null)
@@ -292,14 +327,16 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
       const own = result.sheet
       if (own && steady && waiting.has(own.id)) waiting.set(own.id, { slam, at: now })
       // The engine knows many phones' cameras: a better first guess than one number for all.
-      if (!focal && video.w && canvas.width) {
+      if (video.w && canvas.width) {
         const cover = Math.max(canvas.width / video.w, canvas.height / video.h)
         const guess = (k[0] * canvas.width) / 2 / cover / Math.max(video.w, video.h)
-        if (guess > 0.55 && guess < 1.5) focal = guess
+        if (!focal && guess > 0.55 && guess < 1.5) focal = guess
+        // Little by little: the board must not be seen to zoom.
+        if (focal) zoom += (Math.min(ZOOM[1], Math.max(ZOOM[0], focal / guess)) - zoom) * (1 - Math.exp(-dtMs / 400))
       }
       frame = {
         eye,
-        lens: { x: k[0], y: k[5], cx: k[8], cy: k[9] },
+        lens: { x: k[0] * zoom, y: k[5] * zoom, cx: k[8], cy: k[9] },
         steady,
         sheetSeen: now - lastSeen < 600,
         scan: anchoring.progress,
@@ -320,26 +357,39 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
     mine,
   ])
   fitCanvas()
-  xr.run({ canvas, allowedDevices: xr.XrConfig.device().ANY })
+  xr.run({ canvas, allowedDevices: xr.XrConfig.device().ANY, ownRunLoop: false })
+
+  // The beat of the whole game: camera picture, place and blocks always belong together, so they are held back together.
+  let due = 0
+  let beat = requestAnimationFrame(function turn(now) {
+    if (stopped) return
+    beat = requestAnimationFrame(turn)
+    if (rates.game !== 'max') {
+      const every = 1000 / rates.game
+      // Screens are not exact either: two ms early is on time.
+      if (now < due - 2) return
+      due = Math.max(due + every, now)
+    }
+    xr.runPreRender(now)
+    xr.runRender()
+    xr.runPostRender()
+  })
 
   return {
-    setFast: async (on) => {
-      if (!track) return false
-      const { width, height } = track.getSettings()
-      try {
-        // Size repeated, or the browser is free to pick another one.
-        await track.applyConstraints({ width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: on ? FAST : CALM } })
-        return true
-      } catch {
-        return false
-      }
+    setRates: (next) => {
+      // Asked for by hand: worth another try.
+      if (next.camera === 'auto' && rates.camera !== 'auto') filming.forgive()
+      rates = next
+      return film()
     },
     stats: () => ({
       fps,
       poses,
       worst: [...recent].sort((a, b) => a - b)[Math.floor(recent.length * 0.95)] ?? 0,
       camera: Math.round(track?.getSettings().frameRate ?? 0),
-      canFast: (track?.getCapabilities?.().frameRate?.max ?? 0) >= 50,
+      cameraMax: most(),
+      tired: filming.tired,
+      miss: anchoring.miss,
       ...info, tilt: anchoring.tilt, scale: anchoring.current?.scale ?? 0, returns: [...returns], lostSeconds: lost, leaps: bridge.leaps, video: `${video.w}x${video.h}`,
     }),
     rescan: () => {
@@ -350,6 +400,7 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
     stop: () => {
       if (stopped) return
       stopped = true
+      cancelAnimationFrame(beat)
       resize.disconnect()
       worker.terminate()
       xr.stop()

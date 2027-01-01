@@ -4,27 +4,49 @@
 import * as THREE from 'three'
 import type { Frame } from '@/lib/games/ar/engine'
 import { Pace } from '@/lib/games/ar/pace'
-import { aimAt, FIGHTERS, homeOf, MAX_ARMY, MAX_MINERS, MINES, POWERS, SPEC, WALL, WIDE, type Age, type Fighter, type Mark, type Side } from '@/lib/games/ar/war'
+import { multiply } from '@/lib/games/ar/pose'
+import { aimAt, BOLT, FIGHTERS, homeOf, MAX_ARMY, MAX_MINERS, MINES, POWER_KEEP_OFF, POWERS, SPEC, WALL, WIDE, type Age, type Fighter, type Mark, type Side } from '@/lib/games/ar/war'
 import { colorOf, type Snap, type UnitView } from '@/lib/games/ar/war-room'
 import type { View } from './camera'
 import { aimed, lookThrough } from './view'
-import { arrow, BOARD, bolt, BRICK, castle, cloth, crossbow, FLAG_AT, figures, flag, GATE, ground, JOINTS, MINE, mine, PERCH, plane, pole, rock, shell, splinter, type Brick, type Figure, type Joint, type Model } from './war-figures'
+import { arrow, BOARD, bolt, BRICK, castle, cloth, crossbow, FLAG_AT, figures, flag, GATE, ground, JOINTS, MINE, mine, PERCH, plane, pole, rock, shade, SHADE, shell, splinter, type Brick, type Figure, type Joint, type Model } from './war-figures'
 
 export type Noise = 'clash' | 'fall' | 'shoot' | 'boom' | 'stone' | 'blast' | 'horn' | 'plane' | 'age'
+
+/** The sheet under a thick cloth, or lying across the table: the player knows better. */
+export interface Adjust { lift: number; turn: 0 | 1 | 2 | 3 }
+
+export interface Picked { kind: Fighter; count: number; /** Not all of one kind. */ mixed: boolean }
+/** Somewhere on the field. `power`: a great blow may fall here. */
+export interface Spot { x: number; z: number; mine: boolean; power: boolean }
 
 export interface WarView extends View {
   /** The newest picture of the field. */
   show(snap: Snap): void
   /** Where my crossbow would hit, as of the last frame. */
   mark(): Mark | null
+  /** Put right by hand: metres up, and quarter turns. */
+  adjust(a: Adjust): void
   /** Aim the great blow instead: a wide ring. */
   wide(on: boolean): void
-  /** A finger on the screen (-1..1, up is +) takes hold of my soldiers there: those of one kind, or with `all` everybody around. */
-  grab(x: number, y: number, all: boolean): { kind: Fighter; count: number } | null
-  /** The finger moved. True over a mine. */
+  /**
+   * Fingers; all spots on the screen are -1..1, up is +. `grab` takes hold of my soldiers under one: those of his kind
+   * around him, with `near` everybody around, with `kind` all of his kind. They stay picked until sent or let go of.
+   */
+  grab(x: number, y: number, who: 'some' | 'near' | 'kind'): Picked | null
+  /** Everybody of mine inside a line drawn with the finger. */
+  lasso(path: readonly (readonly [number, number])[]): Picked | null
+  /** The finger has them and moves. True over a mine. */
   drag(x: number, y: number): boolean
-  /** Let go: who goes where. Null outside the field. */
-  drop(): { ids: number[]; x: number; z: number } | null
+  /** Who goes where, if sent to this spot now. Null outside the field. */
+  send(x: number, y: number): { ids: number[]; x: number; z: number } | null
+  letGo(): void
+  /** How many are still picked. */
+  picked(): number
+  /** An enemy under the finger. */
+  foe(x: number, y: number): Mark | null
+  /** Shows a ring of this size (steps) under the finger, for somebody or something about to be put there. Null: no more. */
+  place(at: readonly [number, number] | null, wide?: number): Spot | null
 }
 
 const SIDES = [0, 1] as const
@@ -66,7 +88,8 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
   const slab = new THREE.Mesh(keep(new THREE.BoxGeometry(BOARD.long, BOARD.thick, BOARD.wide)), [earthDark, earthDark, top, earthDark, earth, earth])
   slab.position.y = BOARD.thick / 2
   table.add(slab)
-  const under = new THREE.Mesh(keep(new THREE.PlaneGeometry(BOARD.long + 0.8, BOARD.wide + 0.8)), keep(new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.25, depthWrite: false })))
+  const shadow = keep(new THREE.CanvasTexture(shade()))
+  const under = new THREE.Mesh(keep(new THREE.PlaneGeometry(BOARD.long + SHADE * 2, BOARD.wide + SHADE * 2)), keep(new THREE.MeshBasicMaterial({ map: shadow, transparent: true, depthWrite: false })))
   under.rotation.x = -Math.PI / 2
   table.add(under)
 
@@ -177,11 +200,14 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
   let gap = 100
   let mark: Mark | null = null
   let big = false
-  let held: { ids: Set<number>; finger: [number, number]; spot: { x: number; z: number; mine: boolean } | null } | null = null
+  /** `finger` null: picked, and waiting to be told where to. */
+  let held: { ids: Set<number>; finger: readonly [number, number] | null } | null = null
+  let placing: { finger: readonly [number, number]; wide: number } | null = null
   let sentTo: { x: number; z: number; at: number } | null = null
   let last: Frame | null = null
   let eye: [number, number, number] = [0, 0, 0]
   const pace = new Pace()
+  let set: Adjust = { lift: 0, turn: 0 }
 
   const burst = (x: number, y: number, z: number, color: string, n: number, force: number, size = 0.1) => {
     for (let i = 0; i < n && flying.length < SPLINTERS; i++) {
@@ -437,7 +463,7 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
   }
 
   /** Where a spot on the screen meets the ground, in steps. Null beside the field. */
-  const groundAt = (finger: readonly [number, number]) => {
+  const groundAt = (finger: readonly [number, number]): Spot | null => {
     if (!last?.eye) return null
     const d = aimed(last.eye, last.lens, finger)
     if (d[1] > -0.02) return null
@@ -446,62 +472,75 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
     // A finger on a castle looks past it: that means the castle.
     if (Math.abs(x) > WALL + 4 || Math.abs(z) > WIDE + 1.6) return null
     const at = MINES.find((c) => Math.hypot(c.x - x, c.z - z) < 1.3)
-    return at ? { ...at, mine: true } : { x: Math.max(-WALL, Math.min(WALL, x)), z: Math.max(-WIDE, Math.min(WIDE, z)), mine: false }
+    const spot = at ?? { x: Math.max(-WALL, Math.min(WALL, x)), z: Math.max(-WIDE, Math.min(WIDE, z)) }
+    return { x: spot.x, z: spot.z, mine: !!at, power: Math.abs(x) <= WALL && Math.abs(spot.x - homeOf((1 - mySide) as Side)) >= POWER_KEEP_OFF }
+  }
+
+  const hoopAt = (spot: Spot, size: number, color: string, clear = 1) => {
+    target.visible = true
+    target.position.set(spot.x, 0.05, spot.z)
+    target.scale.setScalar(size)
+    target.material.color.set(color)
+    target.material.opacity = clear
   }
 
   const hand = (now: number) => {
     picked.count = trail.count = 0
-    const ghost = sentTo ? 1 - (now - sentTo.at) / 900 : 0
     target.visible = false
-    if (held) {
+    const ghost = sentTo ? 1 - (now - sentTo.at) / 900 : 0
+    if (sentTo && ghost > 0) hoopAt({ ...sentTo, mine: false, power: false }, 0.5 + ghost * 0.6, '#FFFFFF', ghost)
+    if (placing) {
       // The phone moves as well as the finger.
-      held.spot = groundAt(held.finger)
-      let [n, mx, mz] = [0, 0, 0]
-      for (const id of Array.from(held.ids)) {
-        const u = movers.get(id)
-        if (!u) { held.ids.delete(id); continue }
-        n++
-        mx += u.px
-        mz += u.pz
-        if (picked.count < MANY) picked.setMatrixAt(picked.count++, m.makeScale(0.5 * (u.kind === 'lon' ? 1.7 : 1), 1, 0.5 * (u.kind === 'lon' ? 1.7 : 1)).setPosition(u.px, 0.05, u.pz))
-      }
-      const { spot } = held
-      if (!spot || !n) return
-      const [x, z] = [mx / n, mz / n]
-      const steps = Math.min(24, Math.floor(Math.hypot(spot.x - x, spot.z - z) / 0.45))
-      for (let i = 1; i < steps; i++) trail.setMatrixAt(trail.count++, m.makeScale(0.08, 1, 0.08).setPosition(x + ((spot.x - x) * i) / steps, 0.05, z + ((spot.z - z) * i) / steps))
-      target.visible = true
-      target.position.set(spot.x, 0.05, spot.z)
-      target.scale.setScalar(spot.mine ? 1.5 : 0.9)
-      target.material.color.set(spot.mine ? '#F2C230' : '#FFFFFF')
-      target.material.opacity = 1
-    } else if (sentTo && ghost > 0) {
-      target.visible = true
-      target.position.set(sentTo.x, 0.05, sentTo.z)
-      target.scale.setScalar(0.5 + ghost * 0.6)
-      target.material.color.set('#FFFFFF')
-      target.material.opacity = ghost
+      const spot = groundAt(placing.finger)
+      if (spot) hoopAt(spot, placing.wide > 1.2 ? placing.wide : spot.mine ? 1.5 : placing.wide, placing.wide > 1.2 ? (spot.power ? '#F59E0B' : '#52525B') : spot.mine ? '#F2C230' : '#FFFFFF')
     }
+    if (!held) return
+    const spot = held.finger && groundAt(held.finger)
+    let [n, mx, mz] = [0, 0, 0]
+    // Breathing while they wait for a word.
+    const swell = held.finger ? 1 : 1 + Math.sin(now / 130) * 0.1
+    for (const id of Array.from(held.ids)) {
+      const u = movers.get(id)
+      if (!u) { held.ids.delete(id); continue }
+      n++
+      mx += u.px
+      mz += u.pz
+      const size = 0.5 * swell * (u.kind === 'lon' ? 1.7 : 1)
+      if (picked.count < MANY) picked.setMatrixAt(picked.count++, m.makeScale(size, 1, size).setPosition(u.px, 0.05, u.pz))
+    }
+    if (!spot || !n) return
+    const [x, z] = [mx / n, mz / n]
+    const steps = Math.min(24, Math.floor(Math.hypot(spot.x - x, spot.z - z) / 0.45))
+    for (let i = 1; i < steps; i++) trail.setMatrixAt(trail.count++, m.makeScale(0.08, 1, 0.08).setPosition(x + ((spot.x - x) * i) / steps, 0.05, z + ((spot.z - z) * i) / steps))
+    hoopAt(spot, spot.mine ? 1.5 : 0.9, spot.mine ? '#F2C230' : '#FFFFFF')
   }
 
-  /** My soldier nearest to the finger, as seen on screen. */
-  const nearest = ([x, y]: readonly [number, number]): Mover | null => {
+  /** Where somebody is seen on the screen, or null behind the camera. */
+  const onScreen = (u: Mover): [number, number] | null => {
+    v.set(u.px, 0.5, u.pz).applyMatrix4(field.matrixWorld).project(camera)
+    return v.z > 1 ? null : [v.x, v.y]
+  }
+  /** The soldier of that side nearest to the finger, as seen on screen. */
+  const nearest = ([x, y]: readonly [number, number], side: Side, reach: number): Mover | null => {
     let best: Mover | null = null
-    let near = 46
+    let near = reach
     movers.forEach((u) => {
-      if (u.side !== mySide) return
-      v.set(u.px, 0.5, u.pz).applyMatrix4(field.matrixWorld).project(camera)
-      if (v.z > 1) return
-      const d = Math.hypot(((v.x - x) * canvas.clientWidth) / 2, ((v.y - y) * canvas.clientHeight) / 2)
+      const at = u.side === side && onScreen(u)
+      if (!at) return
+      const d = Math.hypot(((at[0] - x) * canvas.clientWidth) / 2, ((at[1] - y) * canvas.clientHeight) / 2)
       if (d < near) { near = d; best = u }
     })
     return best
+  }
+  const pick = (group: Mover[], kind: Fighter): Picked => {
+    held = { ids: new Set(group.map((u) => u.id)), finger: null }
+    return { kind, count: group.length, mixed: group.some((u) => u.kind !== kind) }
   }
 
   const point = (frame: Frame) => {
     mark = null
     if (frame.eye && snap && snap.stage !== 'over') mark = aimAt(eye, aimed(frame.eye, frame.lens), Array.from(movers.values()).filter((u) => u.side !== mySide).map((u) => ({ id: u.id, kind: u.kind, x: u.px, z: u.pz })), mySide)
-    ring.visible = !!mark && snap?.stage === 'play'
+    ring.visible = !!mark && snap?.stage === 'play' && !placing
     if (!mark || !snap) return
     const foe = mark.id === undefined ? undefined : movers.get(mark.id)
     ring.position.set(mark.x, 0.04, mark.z)
@@ -528,29 +567,48 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
     show,
     mark: () => mark,
     wide: (on) => { big = on },
-    grab: (x, y, all) => {
-      const first = nearest([x, y])
+    adjust: (a) => { set = a },
+    grab: (x, y, who) => {
+      const first = nearest([x, y], mySide, 46)
       if (!first) return null
-      const group = Array.from(movers.values()).filter((u) => u.side === mySide && (all || u.kind === first.kind) && Math.hypot(u.px - first.px, u.pz - first.pz) < (all ? 3 : 2))
-      held = { ids: new Set(group.map((u) => u.id)), finger: [x, y], spot: null }
-      return { kind: first.kind, count: group.length }
+      const far = who === 'kind' ? Infinity : who === 'near' ? 3 : 2
+      return pick(Array.from(movers.values()).filter((u) => u.side === mySide && (who === 'near' || u.kind === first.kind) && Math.hypot(u.px - first.px, u.pz - first.pz) < far), first.kind)
+    },
+    lasso: (path) => {
+      const group = Array.from(movers.values()).filter((u) => {
+        const at = u.side === mySide && onScreen(u)
+        return at && inside(at, path)
+      })
+      return group.length ? pick(group, group[0].kind) : null
     },
     drag: (x, y) => {
       if (!held) return false
       held.finger = [x, y]
       return !!groundAt(held.finger)?.mine
     },
-    drop: () => {
-      const spot = held && groundAt(held.finger)
+    send: (x, y) => {
+      const spot = groundAt([x, y])
       const ids = Array.from(held?.ids ?? [])
-      held = null
       if (!spot || !ids.length) return null
+      held = null
       sentTo = { x: spot.x, z: spot.z, at: performance.now() }
       return { ids, x: spot.x, z: spot.z }
     },
+    letGo: () => { held = null },
+    picked: () => held?.ids.size ?? 0,
+    foe: (x, y) => {
+      const u = nearest([x, y], (1 - mySide) as Side, 52)
+      return u && { x: u.px, z: u.pz, id: u.id, ok: Math.abs(u.px - homeOf(mySide)) <= BOLT.range, power: false }
+    },
+    place: (at, wide = 0.9) => {
+      placing = at && { finger: at, wide }
+      return at && groundAt(at)
+    },
     resize,
-    render: (frame) => {
+    render: (seen) => {
       const now = performance.now()
+      // Lifting and turning the board is the same as lowering and turning the phone; then nobody else has to know.
+      const frame = seen.eye && (set.lift || set.turn) ? { ...seen, eye: moved(seen.eye, set) } : seen
       last = frame
       if (frame.eye && pace.add(frame.dtMs)) resize()
       scene.visible = !!frame.eye
@@ -570,6 +628,22 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
       renderer.dispose()
     },
   }
+}
+
+/** Is a point within a line drawn around it? (Counts how often one crosses the line going right.) */
+function inside([x, y]: readonly [number, number], path: readonly (readonly [number, number])[]): boolean {
+  let is = false
+  for (let i = 0, j = path.length - 1; i < path.length; j = i++) {
+    const [[ax, ay], [bx, by]] = [path[i], path[j]]
+    if (ay > y !== by > y && x < ((bx - ax) * (y - ay)) / (by - ay) + ax) is = !is
+  }
+  return is
+}
+
+function moved({ p, R }: NonNullable<Frame['eye']>, { lift, turn }: Adjust): NonNullable<Frame['eye']> {
+  const [c, n] = [[1, 0], [0, 1], [-1, 0], [0, -1]][turn]
+  const spin = [c, 0, -n, 0, 1, 0, n, 0, c]
+  return { p: [c * p[0] - n * p[2], p[1] - lift, n * p[0] + c * p[2]], R: multiply(spin, R) }
 }
 
 /** Whoever strikes looks at the nearest enemy, or at the castle. */

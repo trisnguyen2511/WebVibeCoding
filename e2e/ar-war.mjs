@@ -61,27 +61,32 @@ async function scan(page, side = 1) {
   }
   await page.locator('[data-phase="build"]').waitFor()
 }
-/** Feels its way over the field until a finger finds one of our soldiers, then drags him to `to` (of the screen). */
-async function drag(page, to) {
-  const at = await page.getByTestId('field').evaluate(async (el) => {
-    const touch = (type, x, y) => el.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX: x, clientY: y, bubbles: true }))
-    for (let y = 200; y < 560; y += 24) for (let x = 24; x < 380; x += 24) {
-      touch('pointerdown', x, y)
-      await new Promise((r) => queueMicrotask(r))
-      const hit = document.body.innerText.includes('kéo tới chỗ muốn đến')
-      touch('pointercancel', x, y)
-      if (hit) return [x, y]
-    }
-    return null
-  })
-  if (!at) return ''
-  await page.mouse.move(...at)
+/** Feels its way over the field until a finger finds one of our soldiers. */
+const find = (page) => page.getByTestId('field').evaluate(async (el) => {
+  const touch = (type, x, y) => el.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX: x, clientY: y, bubbles: true }))
+  for (let y = 200; y < 560; y += 24) for (let x = 24; x < 380; x += 24) {
+    touch('pointerdown', x, y)
+    await new Promise((r) => queueMicrotask(r))
+    const hit = document.body.innerText.includes('kéo tới chỗ muốn đến')
+    touch('pointercancel', x, y)
+    if (hit) return [x, y]
+  }
+  return null
+})
+/** Presses at `from`, moves through `path` (of the screen) and lets go. What the screen said before that. */
+async function swipe(page, from, path, said, name) {
+  await page.mouse.move(...from)
   await page.mouse.down()
-  await page.mouse.move(390 * to[0], 844 * to[1], { steps: 6 })
-  const said = await page.getByText(/: thả/).innerText({ timeout: 3000 }).catch(() => '')
-  await shot(page, 'drag')
+  for (const [x, y] of path) await page.mouse.move(390 * x, 844 * y, { steps: 6 })
+  const text = said ? await page.getByText(said).innerText({ timeout: 3000 }).catch(() => '') : ''
+  await shot(page, name)
   await page.mouse.up()
-  return said
+  return text
+}
+/** Drags one of our soldiers to `to`. */
+async function drag(page, to) {
+  const at = await find(page)
+  return at ? swipe(page, at, [to], /: thả/, 'drag') : ''
 }
 const buy = (page, what) => page.getByRole('button', { name: new RegExp(`^Mua ${what}`) }).click()
 
@@ -97,6 +102,8 @@ async function alone() {
   check(true, 'quét xong, thấy bàn trận')
   await shot(page, 'count')
   await page.getByTestId('gold').waitFor()
+  check(/Thợ mỏ/.test(await page.getByTestId('lesson').innerText()), 'trận đầu có hướng dẫn, bắt đầu từ thợ mỏ')
+  await shot(page, 'lesson')
   await until(async () => (await gold(page)) > 150)
   const before = await gold(page)
   await buy(page, 'Thợ mỏ')
@@ -115,6 +122,22 @@ async function alone() {
   await shot(page, 'midfield')
   const said = await drag(page, [0.5, 0.45])
   check(/thả/.test(said), `chạm vào lính rồi kéo được (${said})`)
+  const one = await find(page)
+  if (one) {
+    await page.mouse.click(...one)
+    check(await page.getByText(/^Đã chọn/).isVisible(), 'chạm vào lính thì chọn được')
+    await shot(page, 'picked')
+    await page.mouse.click(200, 360)
+    check(await until(async () => !(await page.getByText(/^Đã chọn/).count())), 'chạm chỗ khác thì lính đi')
+  } else check(false, 'chạm vào lính thì chọn được')
+  await swipe(page, [20, 190], [[0.97, 0.22], [0.97, 0.6], [0.05, 0.6], [0.05, 0.24]], null, 'lasso')
+  check(await page.getByText(/^Đã chọn/).isVisible(), `khoanh vòng thì chọn được cả nhóm (${await page.getByText(/^Đã chọn/).innerText().catch(() => '')})`)
+  await page.mouse.click(200, 400)
+  await until(async () => (await gold(page)) > 80)
+  const club = await page.getByRole('button', { name: /^Mua Chuỳ gỗ/ }).boundingBox()
+  const had = await gold(page)
+  const put = await swipe(page, [club.x + club.width / 2, club.y + club.height / 2], [[0.5, 0.45]], /Chuỳ gỗ: thả/, 'recruit')
+  check(/thả/.test(put) && await until(async () => (await gold(page)) < had), 'kéo nút mua ra sân thì mua và gửi lính tới đó')
   await page.getByRole('button', { name: 'Nâng cấp' }).click()
   check(await page.getByRole('button', { name: /^Nâng Vũ khí/ }).isVisible(), 'mở được bảng nâng cấp')
   await noSideScroll(page, 'bảng nâng cấp')
@@ -138,6 +161,11 @@ async function alone() {
   }, 110000)
   check(evolved && !(await page.getByTestId('result').count()), 'đủ chiến công thì lên Trung cổ, mở thêm Kỵ binh')
   await shot(page, 'middle-ages')
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.waitForTimeout(1200)
+  await noSideScroll(page, 'cầm ngang')
+  await shot(page, 'landscape')
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
   const clock = () => page.getByText(/^\d+:\d\d$/).first().innerText()
   const at = await clock()
@@ -145,7 +173,14 @@ async function alone() {
   check((await clock()) === at, 'mở menu thì trận với máy đứng yên')
   console.log('     ', await page.getByRole('dialog').getByText('mất bám').innerText())
   await shot(page, 'menu')
-  await page.getByRole('button', { name: 'Đóng', exact: true }).click()
+  await page.getByRole('button', { name: /^Chỉnh sân/ }).click()
+  await page.getByRole('button', { name: 'Hạ sân' }).click()
+  await page.getByRole('button', { name: 'Xoay sân 90 độ' }).click()
+  check((await page.getByTestId('lift').innerText()) === '-5 mm', 'chỉnh được độ cao của sân')
+  await page.waitForTimeout(600)
+  await shot(page, 'fixing')
+  await page.getByRole('button', { name: 'Về như tờ giấy' }).click()
+  await page.getByRole('button', { name: 'Xong', exact: true }).click()
   await page.getByRole('button', { name: 'Thoát' }).click()
   await page.getByRole('button', { name: 'Đấu với máy' }).waitFor()
   check(true, 'thoát ra lại trang đầu')

@@ -30,6 +30,21 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.104.0',
+    date: '2027-01-02',
+    title: 'AR: sân nằm sát mặt bàn, điều khiển dễ hơn',
+    changes: [
+      i('Sân và nhà bám sát tờ giấy hơn nhiều, kể cả khi bàn hơi nghiêng. Hết cảm giác lơ lửng khi đi quanh bàn'),
+      i('Sân mỏng hơn, bóng ôm theo mép sân'),
+      n('Chiến Tranh Trên Bàn: nút Chỉnh sân trong Tuỳ chọn để tự nâng, hạ từng 5 mm và xoay sân'),
+      n('Điều khiển bằng chạm: chạm lính rồi chạm chỗ muốn đến, khoanh một vòng để chọn cả nhóm, chạm lính địch để bắn nỏ'),
+      n('Kéo nút mua lính ra sân thì lính ra lò chạy thẳng tới đó. Tuyệt chiêu cũng kéo ra sân để ngắm được'),
+      n('Hướng dẫn từng bước ngay trong trận đầu, và bảng thành tích cuối trận'),
+      i('Chơi được khi xoay ngang điện thoại'),
+      n('Chọn số hình mỗi giây riêng cho camera và game. Để Tự chọn thì game lấy mức cao nhất mà máy theo kịp'),
+    ],
+  },
+  {
     version: '1.103.0',
     date: '2027-01-01',
     title: 'Chiến Tranh Trên Bàn: sân dài hơn',

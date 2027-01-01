@@ -5,7 +5,7 @@ import { localSignal, openHub, openLink, supabaseSignal, type HubLink, type Peer
 import { Caller } from './caller'
 import { online, type Seat } from './seat'
 import { PERSON_COLORS, tidyName, type Line, type Person, type Phase } from './site'
-import { Battle, CASTLE_HP, FIGHTERS, MAX_ARMY, MINES, ORDERS, SHOTS, SPEC, STEP, UPGRADES, type Age, type Buy, type Claim, type Command, type Fighter, type Order, type Shot, type Side, type Unit, type Upgrade } from './war'
+import { Battle, CASTLE_HP, FIGHTERS, MAX_ARMY, MINES, ORDERS, SHOTS, SPEC, STEP, UPGRADES, type Age, type Buy, type Claim, type Command, type Fighter, type Order, type Shot, type Side, type Tally, type Unit, type Upgrade } from './war'
 import { Bot, LEVELS, SKILLS, type Level } from './war-bot'
 
 /** Length of the battlefield in metres. */
@@ -21,7 +21,7 @@ const STAGES: readonly Stage[] = ['wait', 'count', 'play', 'over']
 const DOING: readonly Unit['doing'][] = ['walk', 'stand', 'hit']
 const BUYS: readonly Buy[] = ['mo', ...FIGHTERS]
 
-export interface CampView { gold: number; /** Gold a second. */ income: number; merit: number; age: Age; miners: number; /** 0..1 */ hp: number; order: Order; queue: Buy[]; /** 0..1 of the first in the queue. */ done: number; /** Seconds until the crossbow, the great blow and the masons are ready. */ reload: number; rest: number; mending: number; up: Record<Upgrade, number> }
+export interface CampView { gold: number; /** Gold a second. */ income: number; merit: number; age: Age; miners: number; /** 0..1 */ hp: number; order: Order; queue: Buy[]; /** 0..1 of the first in the queue. */ done: number; /** Seconds until the crossbow, the great blow and the masons are ready. */ reload: number; rest: number; mending: number; up: Record<Upgrade, number>; tally: Tally }
 export interface UnitView { id: number; side: Side; kind: Fighter; age: Age; x: number; z: number; /** 0..1 */ hp: number; doing: Unit['doing'] }
 export type ShotView = Pick<Shot, 'id' | 'side' | 'what' | 'age' | 'x0' | 'z0' | 'x1' | 'z1' | 'from' | 'to'>
 export interface Snap {
@@ -46,7 +46,7 @@ type Wire = [n: number, head: number[], a: number[], b: number[], units: number[
 const r2 = (v: number) => Math.round(v * 100)
 
 export function toWire(s: Snap): Wire {
-  const camp = (c: CampView) => [Math.floor(c.gold), c.miners, Math.ceil(c.hp * 1000), ORDERS.indexOf(c.order), r2(c.done), r2(c.reload), Math.floor(c.merit), c.age, r2(c.rest), r2(c.mending), r2(c.income), ...UPGRADES.map((u) => c.up[u]), ...c.queue.map((q) => BUYS.indexOf(q))]
+  const camp = (c: CampView) => [Math.floor(c.gold), c.miners, Math.ceil(c.hp * 1000), ORDERS.indexOf(c.order), r2(c.done), r2(c.reload), Math.floor(c.merit), c.age, r2(c.rest), r2(c.mending), r2(c.income), ...UPGRADES.map((u) => c.up[u]), c.tally.felled, c.tally.lost, c.tally.mines, Math.round(c.tally.aimed), ...c.queue.map((q) => BUYS.indexOf(q))]
   return [
     s.n,
     [STAGES.indexOf(s.stage), s.held ? 1 : 0, s.count, r2(s.time), s.winner === null ? -1 : s.winner === 'draw' ? 2 : s.winner, LENGTHS.indexOf(s.length), ...s.mines.flatMap((c) => [r2(c.flag), c.owner ?? -1])],
@@ -66,10 +66,10 @@ const asAge = (v: number): Age => (v === 1 || v === 2 ? v : 0)
 export function fromWire(w: unknown): Snap | null {
   if (!Array.isArray(w)) return null
   const [n, head, a, b, us, hs] = w as unknown[]
-  if (typeof n !== 'number' || !numbers(head, 6 + 2 * MINES.length) || !numbers(a, 14) || !numbers(b, 14) || !numbers(us, 0) || !numbers(hs, 0)) return null
+  if (typeof n !== 'number' || !numbers(head, 6 + 2 * MINES.length) || !numbers(a, 18) || !numbers(b, 18) || !numbers(us, 0) || !numbers(hs, 0)) return null
   const stage = STAGES[head[0]]
   const length = LENGTHS[head[5]]
-  const camp = (c: number[]): CampView => ({ gold: c[0], miners: c[1], hp: c[2] / 1000, order: ORDERS[c[3]] ?? 'giu', done: c[4] / 100, reload: c[5] / 100, merit: c[6], age: asAge(c[7]), rest: c[8] / 100, mending: c[9] / 100, income: c[10] / 100, up: { arms: c[11], armour: c[12], bow: c[13] }, queue: c.slice(14, 20).flatMap((q) => BUYS[q] ?? []) })
+  const camp = (c: number[]): CampView => ({ gold: c[0], miners: c[1], hp: c[2] / 1000, order: ORDERS[c[3]] ?? 'giu', done: c[4] / 100, reload: c[5] / 100, merit: c[6], age: asAge(c[7]), rest: c[8] / 100, mending: c[9] / 100, income: c[10] / 100, up: { arms: c[11], armour: c[12], bow: c[13] }, tally: { felled: c[14], lost: c[15], mines: c[16], aimed: c[17] }, queue: c.slice(18, 24).flatMap((q) => BUYS[q] ?? []) })
   if (!stage || !length) return null
   const units: UnitView[] = []
   for (let i = 0; i + 4 < us.length; i += 5) {
@@ -90,7 +90,7 @@ export function fromWire(w: unknown): Snap | null {
 function asCommand(v: unknown): Command | null {
   if (!v || typeof v !== 'object') return null
   const { c, what, to, x, z, id, ids } = v as Record<string, unknown>
-  if (c === 'buy') return BUYS.includes(what as Buy) ? { c, what: what as Buy } : null
+  if (c === 'buy') return BUYS.includes(what as Buy) ? { c, what: what as Buy, ...(Number.isFinite(x) && Number.isFinite(z) ? { x: x as number, z: z as number } : {}) } : null
   if (c === 'order') return ORDERS.includes(to as Order) ? { c, to: to as Order } : null
   if (c === 'age' || c === 'mend') return { c }
   if (c === 'up') return UPGRADES.includes(what as Upgrade) ? { c, what: what as Upgrade } : null
@@ -269,7 +269,7 @@ export class War {
       const c = b.camps[side]
       const first = c.queue[0]
       const whole = first ? (first.what === 'mo' ? 3 : SPEC[c.age][first.what].train) : 1
-      return { gold: Math.floor(c.gold), miners: c.miners, hp: Math.max(0, c.hp / CASTLE_HP), order: c.order, queue: c.queue.map((q) => q.what), done: first ? 1 - Math.max(0, first.left) / whole : 0, reload: c.reload, income: b.income(side), merit: Math.floor(c.merit), age: c.age, rest: c.rest, mending: c.mending, up: { ...c.up } }
+      return { gold: Math.floor(c.gold), miners: c.miners, hp: Math.max(0, c.hp / CASTLE_HP), order: c.order, queue: c.queue.map((q) => q.what), done: first ? 1 - Math.max(0, first.left) / whole : 0, reload: c.reload, income: b.income(side), merit: Math.floor(c.merit), age: c.age, rest: c.rest, mending: c.mending, up: { ...c.up }, tally: { ...c.tally } }
     }
     return {
       n: ++this.n,

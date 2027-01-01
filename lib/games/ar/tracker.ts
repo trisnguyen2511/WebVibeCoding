@@ -1,6 +1,7 @@
 // Xây Khối AR — one camera picture in, "the camera is here, as seen from the sheet" out.
 // Also learns the camera's zoom (focal length), which browsers do not tell.
 
+import type { Corner } from './anchor'
 import { Detector } from './detect'
 import { cameraAt, cost, poseFromMatches, refine, toMatches, type Match, type Pose } from './pose'
 
@@ -11,6 +12,8 @@ export interface Tracked {
   markers: number
   /** Typical distance between where corners should be and where they were seen, in pixels. */
   error: number
+  /** Every corner that was believed. */
+  corners: Corner[]
 }
 
 /** A phone's main camera in video mode, before anything is known. */
@@ -57,7 +60,7 @@ export class Tracker {
       f = this.focal * long
       found = refine(found.pose, f, matches)
     }
-    return { pose: found.pose, focal: this.focal, markers: matches.length / 4, error: Math.sqrt(found.cost) }
+    return { pose: found.pose, focal: this.focal, markers: matches.length / 4, error: Math.sqrt(found.cost), corners: matches.map(({ x, y, u, v }) => ({ x, y, u: u / long, v: v / long })) }
   }
 
   /** Collect views from different sides; the focal length that explains all of them together is the camera's. */

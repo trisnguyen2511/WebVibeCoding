@@ -48,6 +48,9 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 - [x] 7 loại quân. Vòng chính: cận chiến > bắn xa > giáo > khổng lồ > cận chiến. Kỵ binh > bắn xa và công thành, giáo > kỵ binh
 - [x] Kéo lính bằng ngón tay (cùng loại, hoặc giữ yên để lấy cả nhóm)
 - [x] 4 mỏ vàng ngoài sân: 2 ở giữa, mỗi bên 1 mỏ gần hơn
+- [x] Chỉnh sân bằng tay: nâng, hạ, xoay
+- [x] Chạm để chọn rồi chạm để đi, khoanh vòng, kéo nút mua lính và tuyệt chiêu ra sân, chạm địch để bắn
+- [x] Hướng dẫn từng bước trong trận đầu, bảng thành tích cuối trận, chơi được khi cầm ngang
 - [x] Nâng cấp bằng vàng: vũ khí, giáp, nỏ; vá thành
 
 **Để sau:** Đại Chiến Mô Phỏng dùng lại lính và sân này, thêm thời Tương lai, nhiều bản đồ.
@@ -59,6 +62,8 @@ một loại quân thì thắng Khó nhiều nhất 5/16; trên mức Vừa, ch�
 
 | File | Việc |
 |---|---|
+| `war-stage.tsx` | Ghép màn chơi. `war-hand.tsx`: ngón tay trên sân; `war-hud.tsx`: các nút; `war-panels.tsx`: thẻ chờ, kết quả, menu, chỉnh sân |
+| `war-lesson.ts` | Hướng dẫn trận đầu: mỗi lúc một câu, chỉ hiện khi làm được, làm rồi thì thôi |
 | `war-names.ts` | Hình và mô tả ngắn của từng loại quân, dùng cho nút bấm và Sổ quân |
 | `war.ts` | Luật, số liệu quân (`ROLES`, `EDGE`, `STRONGER`, `MINES`, `POWERS`), ngắm nỏ. Thuần logic, 20 bước mỗi giây, đơn vị là "bước" (hai thành cách nhau 26 bước) |
 | `war-bot.ts` | Máy chơi: dùng đúng các lệnh của người chơi, khác nhau ở độ nhanh, độ chuẩn và tiền thu về |
@@ -74,7 +79,8 @@ quân xong thì chạy `npx jest games-ar/war`: bài test giữ vòng khắc ch�
 | `mat.ts` | Tờ giấy: 6 mã, vị trí, PDF. **Đổi gì ở đây là mọi tờ đã in thành vô dụng** |
 | `detect.ts`, `pose.ts`, `tracker.ts` | Ảnh xám → mã → máy đang ở đâu so với tờ giấy; tự học tiêu cự. Chạy trong `tracker.worker.ts` |
 | `engine.ts` | Nơi duy nhất biết tới 8th Wall XR Engine (SLAM). Trả ra `Frame` trong hệ toạ độ của tờ giấy |
-| `anchor.ts` | Ghép thế giới SLAM (gốc, hướng, tỉ lệ bất kỳ, trôi dần) vào thế giới tờ giấy; đo và sửa độ lệch; `Bridge` chặn những cú engine tự nhảy mấy mét |
+| `anchor.ts` | Ghép thế giới SLAM (gốc, hướng, tỉ lệ bất kỳ, trôi dần) vào thế giới tờ giấy; đo và sửa độ lệch; `Bridge` chặn những cú engine tự nhảy mấy mét. Bước cuối (`polish`) dời tờ giấy cho tới khi các góc mã rơi đúng chỗ đã thấy trên nhiều ảnh cùng lúc |
+| `rates.ts` | Số hình mỗi giây của camera và game do người chơi chọn. `Filming` trong `pace.ts` quyết định khi nào máy không kham nổi 60 |
 | `world.ts` | Khối, ngắm khối, nhà mẫu, lưu máy (`wv-ar-xay-nha`) |
 | `scene.ts`, `textures.ts` | Vẽ khối đè lên hình camera bằng three.js |
 | `site.ts` | Một công trình và các thay đổi; màn chơi chỉ biết cái này, nên xây một mình và xây chung là một game |
@@ -85,7 +91,13 @@ quân xong thì chạy `npx jest games-ar/war`: bài test giữ vòng khắc ch�
 
 **Mượt trước, đẹp sau.** Ánh sáng sơn sẵn lên mặt khối, bóng chỉ đổ xuống sàn, không khử răng cưa, không vẽ lại khi camera
 chưa có hình mới. Lấy ảnh từ GPU về để đọc giấy làm cả máy phải chờ, nên chỉ lấy vài lần mỗi giây (`READ_EVERY`). Hình phòng
-không thể mượt hơn camera: mặc định 30 hình/giây, nút trong Tuỳ chọn xin 60.
+không thể mượt hơn camera, nên game xin camera 60 hình/giây ngay từ đầu; máy chậm thì tự lùi về 30 và nhớ 3 ngày. Game tự giữ nhịp vẽ
+(`ownRunLoop: false`), nên giới hạn 30 hay 60 thì hình camera và sân vẫn đi cùng nhau.
+
+**Nằm sát bàn.** Một ảnh nói rất đúng tờ giấy ở đâu *trên màn hình*, nhưng nói kém về khoảng cách và độ nghiêng. Bản cũ ghép theo vị trí
+camera nên sân lơ lửng. Đo bằng điện thoại mô phỏng (bàn nghiêng 1,2°, tiêu cự engine sai 3%): lệch ở tờ giấy 17 mm → 2 mm, ở mép sân
+35 mm → 3 mm. Ba điều phải giữ: vẽ bằng **cùng tiêu cự** với lúc đọc giấy (`zoom`), tin độ nghiêng của bàn (`ON_TABLE`) nhưng tin phương
+thẳng đứng hơn khi chơi trên sàn (`ON_FLOOR`, vì nhà cao mấy mét), và bóng đậm nhất đúng ở mép sân (`shade`).
 
 Hệ toạ độ chung: mét, gốc ở tâm tờ giấy, X sang phải và Z xuống dưới theo trang giấy, Y lên trời. Nhiều máy quét cùng một tờ
 giấy thì cùng hệ này, nên khi xây chung chỉ cần gửi ô khối.

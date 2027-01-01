@@ -278,7 +278,30 @@ export const mine = () => boxes([
 // ── The field ─────────────────────────────────────────────────
 
 /** Whole board in steps. Its length is what the player picks in metres. */
-export const BOARD = { long: 32, wide: 9.4, thick: 0.25 }
+export const BOARD = { long: 32, wide: 9.4, thick: 0.16 }
+
+/** How far the shadow under the board reaches beyond its edge, in steps. */
+export const SHADE = 3
+/**
+ * The shadow where the board meets the table: darkest right at the edge and gone a hand further out. This, more than
+ * anything, is what makes it lie on the table instead of hovering over it.
+ */
+export function shade(): HTMLCanvasElement {
+  const c = document.createElement('canvas')
+  const px = 6
+  c.width = Math.round((BOARD.long + SHADE * 2) * px)
+  c.height = Math.round((BOARD.wide + SHADE * 2) * px)
+  const g = c.getContext('2d')
+  if (!g) return c
+  const image = g.createImageData(c.width, c.height)
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+    const out = (at: number, all: number, half: number) => Math.max(0, Math.abs((at + 0.5) / px - all / 2 / px) - half)
+    const far = Math.hypot(out(x, c.width, BOARD.long / 2), out(y, c.height, BOARD.wide / 2)) / SHADE
+    image.data[(y * c.width + x) * 4 + 3] = far >= 1 ? 0 : 255 * (0.34 * (1 - far) ** 2 + 0.34 * Math.max(0, 1 - far * 7))
+  }
+  g.putImageData(image, 0, 0)
+  return c
+}
 
 export function ground(): HTMLCanvasElement {
   const c = document.createElement('canvas')

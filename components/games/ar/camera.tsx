@@ -7,6 +7,7 @@ import { FOCUS, PRIMARY, SECONDARY } from '@/components/tool-ui'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import type { Return } from '@/lib/games/ar/anchor'
 import { loadEngine, reason, startSession, type Frame, type Session, type Trouble } from '@/lib/games/ar/engine'
+import { cameraChoices, loadRates, saveRates, type CameraRate, type GameRate, type Rates } from '@/lib/games/ar/rates'
 import { useWakeLock } from '@/lib/use-wake-lock'
 
 export const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ')
@@ -31,6 +32,8 @@ interface Hud { phase: Phase; scan: number; steady: boolean; sheetSeen: boolean 
 const START: Hud = { phase: 'loading', scan: 0, steady: true, sheetSeen: false }
 
 interface Wishes<V> {
+  /** What the sheet lies on. */
+  where: 'sàn' | 'bàn'
   create: (canvas: HTMLCanvasElement) => V
   /** Draws, and whatever else has to happen for every picture. */
   onFrame: (view: V, f: Frame) => void
@@ -46,6 +49,7 @@ export interface Camera<V> {
   trouble: { what: Trouble; detail: string } | null
   /** Scanned, and nothing wrong. */
   ready: boolean
+  where: 'sàn' | 'bàn'
   session: Session | null
   startedAt: number
   /** Changes with every new `view`. */
@@ -124,7 +128,7 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
       (xr) => {
         if (gone) return
         try {
-          running = startSession(xr, { canvas, onFrame, onTrouble: fail, onReturn: (r) => latest.current.onReturn(r) })
+          running = startSession(xr, { canvas, where: latest.current.where, onFrame, onTrouble: fail, onReturn: (r) => latest.current.onReturn(r) })
           setSession(running)
           startedAt.current = Date.now()
           // On a device it does not know, the engine says nothing at all. Long enough to read and answer the camera question.
@@ -145,20 +149,19 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
   }, [attempt])
 
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
-  return { feed, overlay, hud, trouble, ready: hud.phase === 'build' && !trouble, session, startedAt: startedAt.current, attempt, view, retry }
+  return { where: wishes.where, feed, overlay, hud, trouble, ready: hud.phase === 'build' && !trouble, session, startedAt: startedAt.current, attempt, view, retry }
 }
 
-/** `status`: what the game has to say, if the camera has nothing more urgent. `where` the sheet lies. */
-export function CameraScreen<V>({ camera, where, urgent, status, onExit, onMenu, children }: {
+/** `status`: what the game has to say, if the camera has nothing more urgent. */
+export function CameraScreen<V>({ camera, urgent, status, onExit, onMenu, children }: {
   camera: Camera<V>
-  where: 'sàn' | 'bàn'
   urgent?: ReactNode
   status?: ReactNode
   onExit: () => void
   onMenu: () => void
   children: ReactNode
 }) {
-  const { feed, overlay, hud, trouble, ready, retry } = camera
+  const { where, feed, overlay, hud, trouble, ready, retry } = camera
   return (
     <Portal>
       <div className="fixed inset-0 z-50 select-none overflow-hidden bg-black text-white" style={{ touchAction: 'none', WebkitTouchCallout: 'none' }} data-phase={trouble ? 'trouble' : hud.phase}>
@@ -273,11 +276,17 @@ export function MenuSheet({ onClose, children }: { onClose: () => void; children
   )
 }
 
-/** The 60 pictures switch and the measurements, with a button to copy them. `game` and `played` go into the report. */
+/** Pictures a second and the measurements, with a button to copy them. `game` and `played` go into the report. */
 export function SessionPanel({ session, startedAt, game, played }: { session: Session; startedAt: number; game: string; played: string }) {
   const { copied, copy } = useCopyToClipboard()
   const [stats, setStats] = useState(() => session.stats())
   const [refused, setRefused] = useState(false)
+  const [rates, setRates] = useState(loadRates)
+  const choose = (next: Rates) => {
+    setRates(next)
+    saveRates(next)
+    void session.setRates(next).then((ok) => { setRefused(!ok && next.camera !== 'auto'); setStats(session.stats()) })
+  }
   useEffect(() => {
     const timer = setInterval(() => setStats(session.stats()), 500)
     return () => clearInterval(timer)
@@ -287,21 +296,23 @@ export function SessionPanel({ session, startedAt, game, played }: { session: Se
     `AR ${game}, kết quả thử`,
     `Máy: ${navigator.userAgent}`,
     `Chơi ${minutes} phút, ${played}`,
-    `${Math.round(stats.fps)} hình/giây (chậm nhất ${stats.worst.toFixed(0)} ms), định vị ${Math.round(stats.poses)} lần/giây, camera ${stats.camera} hình/giây, đọc giấy ${stats.readMs.toFixed(0)} ms, video ${stats.video}, tiêu cự ${stats.focal.toFixed(3)}, giấy nghiêng ${stats.tilt.toFixed(1)}°`,
+    `${Math.round(stats.fps)} hình/giây (chậm nhất ${stats.worst.toFixed(0)} ms), định vị ${Math.round(stats.poses)} lần/giây, camera ${stats.camera} hình/giây, đọc giấy ${stats.readMs.toFixed(0)} ms, video ${stats.video}, tiêu cự ${stats.focal.toFixed(3)}, giấy nghiêng ${stats.tilt.toFixed(1)}°, lệch giấy ${(stats.miss * 1000).toFixed(1)} mm`,
     `Mất bám tổng cộng ${stats.lostSeconds.toFixed(0)} giây, định vị nhảy ${stats.leaps} lần`,
     ...(stats.returns.length ? stats.returns.map((r, i) => `Lần ${i + 1}: rời giấy ${r.awaySeconds.toFixed(0)} giây, lệch ${(r.metres * 100).toFixed(1)} cm, xoay ${r.degrees.toFixed(1)}°`) : ['Chưa nhìn lại tờ giấy lần nào']),
   ].join('\n')
 
   return (
     <>
-        {stats.canFast && (
-          <div>
-            <button type="button" aria-pressed={stats.camera >= 50} className={cx(SECONDARY, 'w-full')} onClick={() => void session.setFast(stats.camera < 50).then((ok) => { setRefused(!ok); setStats(session.stats()) })}>
-              Camera 60 hình/giây: {stats.camera >= 50 ? 'đang bật' : 'đang tắt'}
-            </button>
-            <p className="mt-1.5 text-sm text-fg/70">{refused ? 'Camera máy này không chịu đổi.' : 'Thử nghiệm: mượt hơn nếu máy khoẻ, nhưng tốn pin và mau nóng. Nếu khối lệch đi thì quét lại tờ giấy.'}</p>
-          </div>
-        )}
+        <div className="space-y-3">
+          <Choices label="Camera" now={`${stats.camera || '?'} hình/giây`} value={rates.camera} options={cameraChoices(stats.cameraMax).map((c) => [c, c === 'auto' ? 'Tự chọn' : String(c)] as const)} onPick={(camera: CameraRate) => choose({ ...rates, camera })} />
+          <Choices label="Game" now={`${Math.round(stats.fps)} hình/giây`} value={rates.game} options={[['max', 'Cao nhất'], [60, '60'], [30, '30']] as const} onPick={(game: GameRate) => choose({ ...rates, game })} />
+          <p className="text-sm text-fg/70">
+            {refused ? 'Camera máy này không chịu đổi.'
+              : rates.camera === 'auto' && stats.tired ? 'Máy này quay 60 hình/giây thì game bị chậm, nên camera đang để 30.'
+              : rates.camera === 'auto' ? 'Tự lấy mức cao nhất mà máy theo kịp. Chọn 30 cho cả hai nếu máy nóng hoặc mau hết pin.'
+              : 'Đổi camera giữa chừng mà sân bị lệch thì nhìn lại tờ giấy vài giây.'}
+          </p>
+        </div>
         <div>
           <div className="mb-2 flex items-center justify-between gap-3">
             <p className="text-sm text-fg/80">Độ lệch mỗi lần nhìn lại giấy</p>
@@ -314,8 +325,24 @@ export function SessionPanel({ session, startedAt, game, played }: { session: Se
           ) : (
             <p className="text-sm text-fg/70">Đi một vòng rồi nhìn lại tờ giấy, số đo sẽ hiện ở đây.</p>
           )}
-          <p className="mt-3 font-mono text-xs text-fg/70">{Math.round(stats.fps)} hình/giây · camera {stats.camera} · mất bám {stats.lostSeconds.toFixed(0)} giây · {played}</p>
+          <p className="mt-3 font-mono text-xs text-fg/70">{Math.round(stats.fps)} hình/giây · camera {stats.camera} · lệch giấy {(stats.miss * 1000).toFixed(0)} mm · mất bám {stats.lostSeconds.toFixed(0)} giây · {played}</p>
         </div>
     </>
+  )
+}
+
+function Choices<T extends string | number>({ label, now, value, options, onPick }: { label: string; now: string; value: T; options: readonly (readonly [T, string])[]; onPick: (v: T) => void }) {
+  return (
+    <div>
+      <div className="mb-1.5 flex items-baseline justify-between gap-3">
+        <p className="text-sm text-fg/80">{label}</p>
+        <p className="font-mono text-xs text-fg/70">{now}</p>
+      </div>
+      <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl border border-border bg-background p-1" role="group" aria-label={`${label}, hình mỗi giây`}>
+        {options.map(([v, name]) => (
+          <button key={v} type="button" aria-pressed={value === v} onClick={() => onPick(v)} className={cx('min-h-[44px] rounded-lg text-sm transition-colors', FOCUS, value === v ? 'bg-accent text-white' : 'text-fg/80 hover:text-fg')}>{name}</button>
+        ))}
+      </div>
+    </div>
   )
 }
