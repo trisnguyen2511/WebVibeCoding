@@ -41,6 +41,7 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 | `scene.ts`, `textures.ts` | Vẽ khối đè lên hình camera bằng three.js |
 | `site.ts` | Một công trình và các thay đổi; màn chơi chỉ biết cái này, nên xây một mình và xây chung là một game |
 | `room.ts`, `seat.ts` | `HostSite` / `GuestSite` nói chuyện qua `lib/games/p2p.ts`; tên, mã phòng, vào lại sau khi tải trang |
+| `steady.ts` | Chống rung: gần như đứng yên thì lấy trung bình dài, đang di chuyển thì thả ra để nhà không bị kéo lê |
 | `pace.ts` | Máy chậm thì giảm độ nét lớp khối; giảm mà không nhanh hơn thì trả lại |
 
 **Mượt trước, đẹp sau.** Ánh sáng sơn sẵn lên mặt khối, bóng chỉ đổ xuống sàn, không khử răng cưa, không vẽ lại khi camera

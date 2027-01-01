@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.100.1',
+    date: '2027-01-01',
+    title: 'AR Xây Nhà: để yên máy thì nhà đứng yên',
+    changes: [
+      f('Giữ yên máy thì khối bớt rung hẳn; xoay hay bước đi thì nhà vẫn theo kịp'),
+      f('Nhìn lại tờ giấy thì nhà lệch vài cm được chỉnh từ từ, không giật về chỗ'),
+      f('Khối mờ đang ngắm không còn nhảy qua lại giữa hai ô khi tay hơi run'),
+      i('Viền khối mịn hơn'),
+    ],
+  },
+  {
     version: '1.100.0',
     date: '2027-01-01',
     title: 'AR Xây Nhà: xây chung với bạn bè',

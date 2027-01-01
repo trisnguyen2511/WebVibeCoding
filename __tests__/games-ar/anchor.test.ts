@@ -84,7 +84,10 @@ describe('ghép thế giới SLAM với tờ giấy', () => {
     expect(seen[0].awaySeconds).toBeCloseTo(28, 0)
     expect(seen[0].metres).toBeCloseTo(0.12, 2)
     expect(seen[0].degrees).toBeCloseTo(3, 1)
-    for (let i = 0; i < 80; i++) a.glide(33)
+    // Put right slowly enough not to be seen, and then all the way.
+    a.glide(33)
+    expect(Math.abs(a.current!.t[0] - slipped.t[0])).toBeGreaterThan(0.1 * REAL.scale)
+    for (let i = 0; i < 240; i++) a.glide(33)
     near(a.current!.t, slipped.t, 3)
   })
 

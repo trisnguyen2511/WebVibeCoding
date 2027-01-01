@@ -5,6 +5,7 @@
 // This file is the only one that knows it; everything above sees `Frame`s in world space.
 
 import { Anchoring, Bridge, eyeFromQuaternion, eyeFromSheet, toWorld, type Eye, type Return } from './anchor'
+import { Steady } from './steady'
 import type { Answer, Job } from './tracker.worker'
 
 // ── The part of the engine used here ──────────────────────────
@@ -168,6 +169,10 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
   let lost = 0
   let poses = 0
   let lastPose: Eye | null = null
+  const steadied = new Steady()
+  /** Where the camera is drawn from: worked out once per new position, together with the picture it belongs to. */
+  let eye: Eye | null = null
+  let feedPicture: WebGLTexture | null = null
   let newAt = performance.now()
   const recent: number[] = []
   let track: MediaStreamTrack | null = null
@@ -237,7 +242,12 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
     // Also the name its onProcessCpu answer is filed under.
     name: 'sheet',
     // The reader would have the screen show only the pictures it has read.
-    onAttach: () => xr.GlTextureRenderer.setTextureProvider(({ processCpuResult: { reality }, frameStartResult }) => reality?.realityTexture ?? frameStartResult.cameraTexture),
+    onAttach: () => xr.GlTextureRenderer.setTextureProvider(({ processCpuResult: { reality }, frameStartResult }) => {
+      // In between, the engine may have nothing: keep the last picture. The camera's newest one is ahead of the blocks,
+      // and going back and forth between the two looks like stuttering.
+      feedPicture = reality?.realityTexture ?? feedPicture
+      return feedPicture ?? frameStartResult.cameraTexture
+    }),
     onStart: setVideo,
     onVideoSizeChange: setVideo,
     onCameraStatusChange: ({ status, stream }) => {
@@ -272,14 +282,15 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
       const steady = trackingStatus === 'NORMAL'
       if (!steady && anchoring.current) lost += dtMs / 1000
       const slam = bridge.pass(eyeFromQuaternion(position, rotation), now, steady, anchoring.current?.scale ?? null)
+      const anchor = anchoring.glide(dtMs)
       if (!lastPose || slam.p.some((v, i) => v !== lastPose?.p[i]) || slam.R.some((v, i) => v !== lastPose?.R[i])) {
         poses += (1000 / Math.max(1, now - newAt) - poses) * 0.05
+        eye = anchor && steadied.pass(toWorld(anchor, slam), Math.min(250, now - newAt))
         newAt = now
         lastPose = slam
       }
       const own = result.sheet
       if (own && steady && waiting.has(own.id)) waiting.set(own.id, { slam, at: now })
-      const anchor = anchoring.glide(dtMs)
       // The engine knows many phones' cameras: a better first guess than one number for all.
       if (!focal && video.w && canvas.width) {
         const cover = Math.max(canvas.width / video.w, canvas.height / video.h)
@@ -287,7 +298,7 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
         if (guess > 0.55 && guess < 1.5) focal = guess
       }
       frame = {
-        eye: anchor && toWorld(anchor, slam),
+        eye,
         lens: { x: k[0], y: k[5], cx: k[8], cy: k[9] },
         steady,
         sheetSeen: now - lastSeen < 600,
@@ -331,7 +342,11 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
       canFast: (track?.getCapabilities?.().frameRate?.max ?? 0) >= 50,
       ...info, tilt: anchoring.tilt, scale: anchoring.current?.scale ?? 0, returns: [...returns], lostSeconds: lost, leaps: bridge.leaps, video: `${video.w}x${video.h}`,
     }),
-    rescan: () => anchoring.reset(),
+    rescan: () => {
+      anchoring.reset()
+      steadied.reset()
+      eye = null
+    },
     stop: () => {
       if (stopped) return
       stopped = true

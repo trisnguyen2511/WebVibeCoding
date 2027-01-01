@@ -9,6 +9,8 @@ import { blockSkins } from './textures'
 /** Metres, and blocks: how far away one can build. */
 const REACH_METRES = 14
 const REACH_BLOCKS = 30
+/** How long a new cell has to stay under the crosshair before the ghost block goes there. */
+const AIM_MS = 70
 
 export interface SceneView {
   setWorld(world: World, size: number): void
@@ -41,7 +43,7 @@ function litBox(): THREE.BoxGeometry {
 }
 
 export function createScene(canvas: HTMLCanvasElement): SceneView {
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: 'high-performance' })
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
   renderer.setClearColor(0, 0)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap
@@ -141,6 +143,8 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   let world: World = new Map()
   let size = 0.5
   let pointed: Aim | null = null
+  /** A new aim that has yet to prove it is not just the hand trembling between two cells. */
+  let maybe: { at: string; since: number } | null = null
   const pace = new Pace()
   /** What the picture on screen was drawn for. */
   let drawn: Frame | null = null
@@ -264,10 +268,12 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
     },
     render: (frame) => {
       const { eye, lens, steady } = frame
+      const now = performance.now()
       if (eye && pace.add(frame.dtMs)) resize()
       // The screen refreshes more often than the camera has a new picture: what is there already is still right.
       const moving = !!eye && follow(frame.dtMs, eye.p)
-      if (!stale && !moving && drawn && same(drawn, frame)) return
+      if (!stale && !moving && !maybe && drawn && same(drawn, frame)) return
+      const fresh = stale
       stale = false
       drawn = frame
       scene.visible = !!eye
@@ -283,11 +289,23 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
         // The crosshair is the middle of the screen, which need not be the middle of the lens.
         const ahead: [number, number, number] = [lens.cx / lens.x, lens.cy / lens.y, -1]
         const dir = [0, 1, 2].map((i) => R[i * 3] * ahead[0] + R[i * 3 + 1] * ahead[1] + R[i * 3 + 2] * ahead[2]) as [number, number, number]
-        pointed = aim(world, [p[0] / size, p[1] / size, p[2] / size], dir, Math.min(REACH_BLOCKS, REACH_METRES / size))
+        let next = aim(world, [p[0] / size, p[1] / size, p[2] / size], dir, Math.min(REACH_BLOCKS, REACH_METRES / size))
         // Never wall the player in: no block where the phone is.
-        const at = pointed?.place
-        if (pointed && at && Math.abs(p[0] / size - at[0]) < 0.62 && Math.abs(p[2] / size - at[2]) < 0.62 && Math.abs(p[1] / size - at[1] - 0.5) < 0.62) pointed = { ...pointed, place: null }
-      } else pointed = null
+        const at = next?.place
+        if (next && at && Math.abs(p[0] / size - at[0]) < 0.62 && Math.abs(p[2] / size - at[2]) < 0.62 && Math.abs(p[1] / size - at[1] - 0.5) < 0.62) next = { ...next, place: null }
+        const id = `${next?.hit}|${next?.place}`
+        if (fresh || id === `${pointed?.hit}|${pointed?.place}`) {
+          pointed = next
+          maybe = null
+        } else if (maybe?.at !== id) maybe = { at: id, since: now }
+        else if (now - maybe.since >= AIM_MS) {
+          pointed = next
+          maybe = null
+        }
+      } else {
+        pointed = null
+        maybe = null
+      }
       const at = pointed?.place
       ghost.visible = outline.visible = !!at && steady
       if (at) {

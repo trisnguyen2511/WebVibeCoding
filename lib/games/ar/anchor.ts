@@ -246,10 +246,11 @@ export class Anchoring {
       this.before = null
       this.onReturn({ awaySeconds: away / 1000, ...drift(anchor, found.anchor) })
     }
-    if (this.target && this.target.scale === found.anchor.scale) {
-      // From standing height the sheet is read to a few centimetres: do not pass that tremble on to the house.
+    if (this.target) {
+      // From standing height the sheet is read to a few centimetres: do not pass that tremble on to the house. Every
+      // reading gives a slightly different scale as well, which alone would keep the walls moving.
       const off = drift(this.target, found.anchor)
-      if (off.metres < 0.008 + 0.012 * Math.hypot(...newest.sheet.p) && off.degrees < 0.6) return
+      if (off.metres < 0.008 + 0.012 * Math.hypot(...newest.sheet.p) && off.degrees < 0.6 && Math.abs(found.anchor.scale / this.target.scale - 1) < 0.02) return
     }
     this.target = found.anchor
     this.current ??= found.anchor
@@ -257,7 +258,11 @@ export class Anchoring {
 
   /** Once per drawn frame. */
   glide(dtMs: number): Anchor | null {
-    if (this.current && this.target) this.current = mix(this.current, this.target, 1 - Math.exp(-dtMs / 180))
+    if (this.current && this.target) {
+      // A few centimetres are put right so slowly that nobody sees it happen; a house in the wrong place comes back at once.
+      const far = drift(this.current, this.target).metres > 0.2
+      this.current = mix(this.current, this.target, 1 - Math.exp(-dtMs / (far ? 180 : 700)))
+    }
     return this.current
   }
 

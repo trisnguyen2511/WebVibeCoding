@@ -66,7 +66,8 @@ export async function install(sheetUrl) {
     const u = Math.min(1, Math.max(0, (t - leg.start) / leg.seconds))
     const k = u * u * u * (u * (u * 6 - 15) + 10)
     const lerp = (a, b) => a.map((v, i) => v + (b[i] - v) * k)
-    const sway = [0.008 * Math.sin(t * 1.3), 0.006 * Math.sin(t * 1.9 + 1), 0.008 * Math.cos(t * 1.1)]
+    // __still: the phone lies on something; otherwise a hand holds it.
+    const sway = window.__still ? [0, 0, 0] : [0.008 * Math.sin(t * 1.3), 0.006 * Math.sin(t * 1.9 + 1), 0.008 * Math.cos(t * 1.1)]
     return { eye: lerp(leg.from.eye, leg.to.eye).map((v, i) => v + sway[i]), at: lerp(leg.from.at, leg.to.at) }
   }
   window.__go = (eye, at, seconds) => {
@@ -84,8 +85,33 @@ export async function install(sheetUrl) {
     const { p, q } = look(now())
     // For whoever wants to compare the game's idea of the camera with the truth.
     window.__truth = { p: p.toArray(), q: q.toArray(), t: now() }
+    renderer.autoClear = true
     renderer.render(scene, camera)
+    if (window.__grain) {
+      grain.t.offset.set(Math.random(), Math.random())
+      renderer.autoClear = false
+      renderer.render(grain.film, grain.eye)
+    }
   }
+  // Cameras are never quite sure: a little grain, different in every picture (off unless asked for).
+  const grain = (() => {
+    const c = document.createElement('canvas')
+    c.width = c.height = 256
+    const g = c.getContext('2d')
+    const d = g.createImageData(256, 256)
+    for (let i = 0; i < d.data.length; i += 4) {
+      d.data[i] = d.data[i + 1] = d.data[i + 2] = Math.random() * 255
+      d.data[i + 3] = 255 * (window.__grain ?? 0)
+    }
+    g.putImageData(d, 0, 0)
+    const t = new THREE.CanvasTexture(c)
+    t.wrapS = t.wrapT = THREE.RepeatWrapping
+    t.repeat.set(W / 256, H / 256)
+    t.magFilter = THREE.NearestFilter
+    const film = new THREE.Scene()
+    film.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false })))
+    return { film, t, eye: new THREE.OrthographicCamera(-1, 1, 1, -1, -1, 1) }
+  })()
   setInterval(draw, 66)
   draw()
   const stream = canvas.captureStream(15)
