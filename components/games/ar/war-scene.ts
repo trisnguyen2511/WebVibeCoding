@@ -634,7 +634,7 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
   const point = (frame: Frame) => {
     mark = null
     if (frame.eye && snap && snap.stage !== 'over') mark = aimAt(eye, aimed(frame.eye, frame.lens), Array.from(movers.values()).filter((u) => u.side !== mySide).map((u) => ({ id: u.id, kind: u.kind, x: u.px, z: u.pz })), mySide)
-    ring.visible = !!mark && snap?.stage === 'play' && snap.mode !== 'quan' && !placing
+    ring.visible = !!mark && snap?.stage === 'play' && snap.mode !== 'quan' && !placing && !snap.camps[mySide].lead
     if (!mark || !snap) return
     const foe = mark.id === undefined ? undefined : movers.get(mark.id)
     ring.position.set(mark.x, 0.04, mark.z)

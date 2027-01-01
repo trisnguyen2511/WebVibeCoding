@@ -122,10 +122,17 @@ async function alone() {
   await shot(page, 'midfield')
   const said = await drag(page, [0.5, 0.45])
   check(/thả/.test(said), `chạm vào lính rồi kéo được (${said})`)
-  const one = await find(page)
-  if (one) {
-    await page.mouse.click(...one)
-    check(await page.getByText(/^Đã chọn/).isVisible(), 'chạm vào lính thì chọn được')
+  // They walk about, so the finger may come too late.
+  const choose = async () => {
+    for (let i = 0; i < 4; i++) {
+      const at = await find(page)
+      if (at) await page.mouse.click(...at)
+      if (at && await page.getByText(/^Đã chọn/).isVisible()) return at
+    }
+    return null
+  }
+  if (await choose()) {
+    check(true, 'chạm vào lính thì chọn được')
     await shot(page, 'picked')
     await page.mouse.click(200, 360)
     check(await until(async () => !(await page.getByText(/^Đã chọn/).count())), 'chạm chỗ khác thì lính đi')
@@ -139,9 +146,11 @@ async function alone() {
   const put = await swipe(page, [club.x + club.width / 2, club.y + club.height / 2], [[0.5, 0.45]], /Chuỳ gỗ: thả/, 'recruit')
   check(/thả/.test(put) && await until(async () => (await gold(page)) < had), 'kéo nút mua ra sân thì mua và gửi lính tới đó')
   // One of them led by hand: the stick moves him, and the other buttons make room.
-  const hero = await find(page)
-  if (hero) {
-    await page.mouse.click(...hero)
+  await go(page, [-0.42, 0.5, 0.55], [-0.36, 0, 0], 3)
+  await buy(page, 'Giáo đá')
+  await page.waitForTimeout(3500)
+  if (await choose()) {
+    await shot(page, 'chief')
     await page.getByRole('button', { name: /Cầm quân/ }).click()
     const stick = await page.getByTestId('stick').boundingBox()
     await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2)

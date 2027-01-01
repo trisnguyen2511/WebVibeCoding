@@ -2,11 +2,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FOCUS } from '@/components/tool-ui'
 import { mark } from '@/lib/games/ar/daily'
-import { AGES, FIGHTERS, homeOf, known, LIMIT, MAX_ARMY, MAX_MINERS, MAX_QUEUE, MEND, minerCost, POWERS, SINCE, SPEC, UPGRADE_COST, UPGRADES, WAVES, type Age, type Buy, type Command, type Mark, type Order, type Side } from '@/lib/games/ar/war'
+import { AGES, FIGHTERS, canLead, homeOf, known, LIMIT, MAX_ARMY, MAX_MINERS, MAX_QUEUE, MEND, minerCost, POWERS, SINCE, SPEC, UPGRADE_COST, UPGRADES, WAVES, type Age, type Buy, type Command, type Mark, type Order, type Side } from '@/lib/games/ar/war'
 import { saveBest, saveStars, starsFor, won } from '@/lib/games/ar/war-campaign'
 import { award, count as tallied, loadRecord, saveCounts, type Medal } from '@/lib/games/ar/war-medals'
 import { LESSONS, loadLearned, saveLearned, teach } from '@/lib/games/ar/war-lesson'
-import type { Snap, War } from '@/lib/games/ar/war-room'
+import type { Snap, UnitView, War } from '@/lib/games/ar/war-room'
 import { play } from '@/lib/games/ar/war-sound'
 import { CameraScreen, Crosshair, cx, Pill, PlaceButton, returnNote, useCamera } from './camera'
 import { useSite } from './use-site'
@@ -181,11 +181,23 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
     setChief(null)
     war.do({ c: 'lead', id: chief.id })
   }
-  const was = useRef<number | null>(null)
+  // When he falls, whoever was nearest to him is one press away.
+  const was = useRef<UnitView | null>(null)
   useEffect(() => {
-    if (was.current && !mine.lead && stage === 'play' && !snap.units.some((u) => u.id === was.current)) setNote('Lính bạn cầm đã ngã. Chạm lính khác để cầm tiếp')
-    was.current = mine.lead || null
-  }, [mine.lead, stage, snap.units])
+    const u = was.current
+    was.current = led ?? null
+    if (!u || led || stage !== 'play' || snap.units.some((o) => o.id === u.id)) return
+    const far = (o: UnitView) => Math.hypot(o.x - u.x, o.z - u.z)
+    const next = snap.units.filter((o) => o.side === side && canLead(o)).sort((a, b) => far(a) - far(b))[0]
+    setNote('Lính bạn cầm đã ngã')
+    setChief(next ?? null)
+  }, [led, stage, snap.units, side])
+  const waits = chief && !holding ? chief.id : null
+  useEffect(() => {
+    if (!waits) return
+    const timer = setTimeout(() => setChief(null), 8000)
+    return () => clearTimeout(timer)
+  }, [waits])
   const slash = () => {
     if (mine.slash > 0.05 || !led) return
     const spec = SPEC[led.age][led.kind]
@@ -240,17 +252,17 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
               <div className="flex items-center gap-2 text-xs font-semibold"><span>{iconOf(boss.kind, boss.age)} Trùm</span><span className="h-2 flex-1 overflow-hidden rounded-full bg-white/20"><span className="block h-full rounded-full bg-white transition-[width]" style={{ width: `${boss.hp * 100}%` }} /></span></div>
             </div>
           )}
-          {next && !holding && (
+          {next && !holding && !led && (
             <div className="pointer-events-auto flex max-w-md items-center gap-2 rounded-2xl bg-white py-1.5 pl-4 pr-1.5 text-left text-black shadow-lg" data-testid="lesson">
               <p className="text-sm font-medium"><span className="mr-1.5 font-mono text-xs text-black/60">{LESSONS.findIndex((l) => l.id === next.id) + 1}/{LESSONS.length}</span>{next.text}</p>
               <button type="button" onClick={() => { const all = new Set(LESSONS.map((l) => l.id)); saveLearned(all); setLearned(all) }} className={cx('min-h-[44px] shrink-0 rounded-xl px-3 text-sm text-black/70', FOCUS)}>Bỏ qua</button>
             </div>
           )}
           {(holding || note) && <div role="status"><Pill>{holding ?? note}</Pill></div>}
-          {chief && playing && chief.id !== mine.lead && <button type="button" onClick={take} className={cx('pointer-events-auto min-h-[48px] rounded-full border border-white/25 bg-accent px-5 text-sm font-semibold', FOCUS)}><span aria-hidden>🎮</span> Cầm quân: {SPEC[chief.age][chief.kind].name}</button>}
+          {chief && playing && chief.id !== mine.lead && snap.units.some((u) => u.id === chief.id) && <button type="button" onClick={take} className={cx('pointer-events-auto min-h-[48px] rounded-full border border-white/25 bg-accent px-5 text-sm font-semibold', FOCUS)}><span aria-hidden>🎮</span> {holding ? 'Cầm quân' : 'Cầm tiếp'}: {SPEC[chief.age][chief.kind].name}</button>}
         </div>
       )}
-      {playing && !fixing && <Crosshair on />}
+      {playing && !fixing && !led && <Crosshair on />}
       {array && stage === 'play' && !war.code && !fixing && !menu && !covered && (
         <div className="absolute inset-x-0 bottom-0 flex justify-center" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}>
           <button type="button" aria-pressed={fast} onClick={() => { war.fast = !fast; setFast(!fast) }} className={cx('min-h-[48px] rounded-full border border-white/25 px-5 text-sm font-semibold', FOCUS, fast ? 'bg-accent' : 'bg-black/60')}>{fast ? '⏩ Đang tua ×2' : '⏩ Tua nhanh ×2'}</button>
