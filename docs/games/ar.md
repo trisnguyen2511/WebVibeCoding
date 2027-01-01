@@ -175,3 +175,26 @@ trước 5 ngày. Cần quyền camera và cảm biến chuyển động; trên 
 
 **Bóng giấy** dùng chung `duel.ts` với `sport: 'bong'`: số chẵn một đội, số lẻ một đội, không ai rơi, không xé giấy, mỗi con có lực sút riêng (`kick`).
 Đo 20 trận mỗi cặp, mỗi bên sân, máy Vừa: thỏ thắng 62/120, ếch 69, rồng 55, gấu 54. Khó thắng Vừa 26/30, Vừa thắng Dễ 29/30. Trận 1 đấu 1 dài khoảng 1 phút, 2 đấu 2 gần 2 phút.
+
+## Gôn Quanh Phòng (`gon`)
+Tự thêm đêm 1/1/2027 theo lời nhắn "tự cải thiện và phát triển game tiếp… hãy làm tôi bất ngờ".
+
+**Một câu:** sân gôn mini 18 lỗ hiện trên bàn hoặc giữa sàn nhà, kéo ngón tay như ná để đánh.
+
+**Điều khiển:** đặt ngón ở đâu cũng được, kéo ra sau rồi thả; hướng tính theo chỗ người chơi đang đứng nhìn. Kéo về chỗ cũ là huỷ.
+**Vòng chơi:** ngắm (có chấm báo đường lăn tới lần bật thứ hai) → đánh → đi tới chỗ bóng, ngắm lại → vào lỗ.
+**Thắng:** ít gậy. Dưới chuẩn 3 sao, đúng chuẩn 2 sao, xong là 1 sao. Tối đa 10 gậy một lỗ, rơi nước thêm 1 gậy.
+
+- [x] 3 sân, mỗi sân 6 lỗ, mở dần từng lỗ; 3 cỡ: trên bàn, trên sàn, cả phòng
+- [x] Chuyền máy 2–4 người, bảng điểm
+- [ ] Nhiều máy cùng lúc qua mạng
+- [ ] Tự vẽ sân
+
+| File | Việc |
+|---|---|
+| `golf.ts` | Luật bóng lăn, 120 bước mỗi giây, đơn vị là ô |
+| `golf-holes.ts` | 18 lỗ viết bằng chữ, mỗi chữ một ô. Thêm lỗ: thêm vào đây, test tự kiểm tra |
+| `golf-round.ts` | Lượt, gậy, kỷ lục (`wv-ar-gon-gay`), cỡ sân và tên (`wv-ar-gon`) |
+| `golf-scene.ts`, `golf-figures.ts`, `golf-map.tsx` | Cảnh vẽ và bản đồ |
+
+**Kiểm tra được:** `golf-solve.ts` tự đánh thử từng lỗ. Cả 18 lỗ đều xong trong số gậy chuẩn hoặc ít hơn, và đánh hết sức 60 hướng ở mỗi lỗ không lần nào bóng lọt ra ngoài.

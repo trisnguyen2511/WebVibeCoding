@@ -8,7 +8,7 @@ import type { Fighting, Ring } from '@/lib/games/ar/duel-room'
 import { splinter } from './war-figures'
 import { animal, card, crumpled, fence, FLOAT, goalFrame, ink, net, paper, rim, squares, TRAY } from './duel-figures'
 import type { View } from './camera'
-import { lookThrough, nameTag } from './view'
+import { lookThrough, nameTag, turned } from './view'
 import { PERSON_COLORS } from '@/lib/games/ar/site'
 
 export interface DuelView extends View {
@@ -319,15 +319,7 @@ export function createDuelScene(canvas: HTMLCanvasElement, onEvent: (e: Event, m
 
   return {
     show: (r) => { ring = r },
-    turn: (x, up) => {
-      if (!eye) return { x, z: -up }
-      const { R } = eye
-      // Up on the screen, laid down on the table: works looking across it as well as straight down at it.
-      const [ux, uz] = [R[1] - R[2], R[7] - R[8]]
-      const n = Math.hypot(ux, uz) || 1
-      const [fx, fz] = [ux / n, uz / n]
-      return { x: fx * up - fz * x, z: fz * up + fx * x }
-    },
+    turn: (x, up) => turned(eye, x, up),
     render: (f) => {
       const now = performance.now() / 1000
       const dt = Math.min(0.1, Math.max(0, now - last))

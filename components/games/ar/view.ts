@@ -21,6 +21,16 @@ export function aimed({ R }: NonNullable<Frame['eye']>, lens: Frame['lens'], [x,
   return [0, 1, 2].map((i) => (R[i * 3] * a[0] + R[i * 3 + 1] * a[1] + R[i * 3 + 2] * a[2]) / n) as Vec3
 }
 
+/** A way on the screen (up is away from the player) laid down on the table: works looking across it as well as straight down. */
+export function turned(eye: Frame['eye'], x: number, up: number): { x: number; z: number } {
+  if (!eye) return { x, z: -up }
+  const { R } = eye
+  const [ux, uz] = [R[1] - R[2], R[7] - R[8]]
+  const n = Math.hypot(ux, uz) || 1
+  const [fx, fz] = [ux / n, uz / n]
+  return { x: fx * up - fz * x, z: fz * up + fx * x }
+}
+
 /** A name that shows through walls: finding each other matters more than hiding. */
 export function nameTag(name: string, color: string): THREE.Sprite {
   const image = document.createElement('canvas')

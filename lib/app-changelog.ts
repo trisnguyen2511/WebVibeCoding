@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.112.0',
+    date: '2027-01-02',
+    title: 'Game AR mới: Gôn Quanh Phòng',
+    changes: [
+      n('Gôn Quanh Phòng: sân gôn mini hiện trên bàn, trên sàn, hoặc to bằng cả phòng'),
+      n('18 lỗ trên 3 sân: bãi cát, hồ nước, cối xay, dốc, băng trơn, đường hầm, khối trượt'),
+      n('Kéo ngón tay ra sau rồi thả để đánh, các chấm cho biết bóng sẽ lăn đi đâu'),
+      n('Chơi một mình lấy sao, hoặc chuyền máy cho nhau tới 4 người'),
+    ],
+  },
+  {
     version: '1.111.0',
     date: '2027-01-02',
     title: 'Đấu Trên Giấy: thêm chế độ Bóng giấy',

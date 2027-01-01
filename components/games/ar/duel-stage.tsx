@@ -150,7 +150,7 @@ export function DuelStage({ ring, onExit, onRung }: { ring: Ring; onExit: () => 
             </>
           ) : me < 0 && stage === 'play' ? <Pill>Bạn vào đấu từ ván sau</Pill>
             : stage === 'play' && duel.nextTear < 3 && duel.half(duel.tears + 1).x < duel.half().x ? <Pill alert>Sắp xé mép giấy, vào giữa mau!</Pill>
-            : duel.pause > 0 && stage === 'play' ? <p className="font-display text-5xl font-bold" style={{ textShadow: '0 2px 12px rgba(0,0,0,0.8)' }}>VÀO!</p>
+            : duel.pause > 0 && stage === 'play' ? <p className="font-display text-5xl font-bold" style={{ textShadow: '0 2px 12px rgba(0,0,0,0.8)' }}>{duel.events.some((e) => e.what === 'goal' && e.who === team) || me < 0 ? 'VÀO!' : 'Thủng lưới!'}</p>
             : mine?.doing === 'gone' && stage === 'play' ? <Pill>Bạn hết mạng rồi, xem nốt nhé</Pill>
             : lesson ? <Pill alert>{lesson}</Pill>
             : note && <Pill>{note}</Pill>}
