@@ -12,6 +12,10 @@ export interface Player { name: string; color: string; /** Strokes, hole by hole
 /** `pass`: the phone goes to the next one. */
 export type Stage = 'aim' | 'roll' | 'done' | 'pass' | 'end'
 
+/** Somebody else's ball, as heard from their phone. */
+export interface Other { id: string; name: string; color: string; x: number; z: number; vx: number; vz: number; done: boolean }
+const NOBODY: readonly Other[] = []
+
 export class Round {
   at = 0
   turn = 0
@@ -35,14 +39,19 @@ export class Round {
     this.ears.add(f)
     return () => { this.ears.delete(f) }
   }
-  private changed() { this.ears.forEach((f) => f()) }
+  protected changed() { this.ears.forEach((f) => f()) }
 
   get hole() { return this.holes[this.at] }
   get player() { return this.players[this.turn] }
-  get together() { return this.players.length > 1 }
+  /** From hand to hand. */
+  get together(): boolean { return this.players.length > 1 }
+  /** The balls of friends with phones of their own. */
+  get others(): readonly Other[] { return NOBODY }
+  /** Still playing this hole, on phones of their own; null when this is no such round. */
+  get waiting(): readonly string[] | null { return null }
   get last() { return this.at === this.holes.length - 1 }
   /** In the cup, or given up. */
-  get made() { return this.roll.done }
+  get made() { return this.roll.done || (this.stage === 'done' && this.strokes < MOST) }
   /** Seconds the picture is ahead of the last step. */
   get ahead() { return this.owed }
   hear(): Happening[] { return this.news.splice(0) }
@@ -82,7 +91,7 @@ export class Round {
     }
   }
 
-  private finish(strokes: number) {
+  protected finish(strokes: number) {
     this.strokes = strokes
     this.player.scores[this.at] = strokes
     this.stage = 'done'
@@ -111,7 +120,7 @@ export class Round {
     this.changed()
   }
 
-  private fresh() {
+  protected fresh() {
     this.strokes = 0
     // The mill goes on turning.
     this.roll = new Roll(this.hole, this.roll.time)

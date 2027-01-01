@@ -187,7 +187,7 @@ Tự thêm đêm 1/1/2027 theo lời nhắn "tự cải thiện và phát triể
 
 - [x] 3 sân, mỗi sân 6 lỗ, mở dần từng lỗ; 3 cỡ: trên bàn, trên sàn, cả phòng
 - [x] Chuyền máy 2–4 người, bảng điểm
-- [ ] Nhiều máy cùng lúc qua mạng
+- [x] Mỗi người một máy, tới 6 người, cùng đánh một lỗ. Bóng không chạm nhau nên máy nào tự lăn bóng máy đó
 - [ ] Tự vẽ sân
 
 | File | Việc |
@@ -195,6 +195,7 @@ Tự thêm đêm 1/1/2027 theo lời nhắn "tự cải thiện và phát triể
 | `golf.ts` | Luật bóng lăn, 120 bước mỗi giây, đơn vị là ô |
 | `golf-holes.ts` | 18 lỗ viết bằng chữ, mỗi chữ một ô. Thêm lỗ: thêm vào đây, test tự kiểm tra |
 | `golf-round.ts` | Lượt, gậy, kỷ lục (`wv-ar-gon-gay`), cỡ sân và tên (`wv-ar-gon`) |
+| `golf-room.ts` | Chơi mỗi người một máy: chủ phòng giữ điểm và cho sang lỗ. Vắng mặt thì lỗ đó tính chuẩn cộng 2 |
 | `golf-scene.ts`, `golf-figures.ts`, `golf-map.tsx` | Cảnh vẽ và bản đồ |
 
 **Kiểm tra được:** `golf-solve.ts` tự đánh thử từng lỗ. Cả 18 lỗ đều xong trong số gậy chuẩn hoặc ít hơn, và đánh hết sức 60 hướng ở mỗi lỗ không lần nào bóng lọt ra ngoài.

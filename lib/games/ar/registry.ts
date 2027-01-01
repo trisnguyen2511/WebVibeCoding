@@ -16,5 +16,5 @@ export const arGames: ArGame[] = [
   },
   { name: 'Chiến Tranh Trên Bàn', slug: 'chien-tranh', icon: '⚔️', description: 'Nuôi quân, lên đời, kéo lính tranh mỏ vàng ngay trên mặt bàn. Đấu với máy hoặc với bạn' },
   { name: 'Đấu Trên Giấy', slug: 'dau-giay', icon: '📄', description: 'Thú giấy đứng lên từ tờ A4 và đẩy nhau rơi khỏi mép. Đấu với máy hoặc tới 4 người' },
-  { name: 'Gôn Quanh Phòng', slug: 'gon', icon: '⛳', description: 'Sân gôn mini 18 lỗ hiện trên bàn hoặc giữa sàn nhà. Một mình hoặc chuyền máy tới 4 người' },
+  { name: 'Gôn Quanh Phòng', slug: 'gon', icon: '⛳', description: 'Sân gôn mini 18 lỗ hiện trên bàn hoặc giữa sàn nhà. Một mình hoặc tới 6 người cùng chơi' },
 ]

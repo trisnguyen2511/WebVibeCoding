@@ -1,12 +1,14 @@
 'use client'
 import dynamic from 'next/dynamic'
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { FIELD, Panel, PRIMARY, SECONDARY, Switch } from '@/components/tool-ui'
 import { GolfMap } from '@/components/games/ar/golf-map'
-import { Credits, PaperPanel, PhonePanel, prepare, StepsPanel } from '@/components/games/ar/lobby'
+import { Credits, PaperPanel, PhonePanel, prepare, RoomPanel, StepsPanel, TogetherPanel, useLobby } from '@/components/games/ar/lobby'
 import { COURSES } from '@/lib/games/ar/golf-holes'
 import { loadBest, loadTaste, MOST_PLAYERS, openHole, Round, saveTaste, starsOf, type Best, type Size, type Taste } from '@/lib/games/ar/golf-round'
+import { Alone, enterClub, HostClub, type Club } from '@/lib/games/ar/golf-room'
+import type { Seat } from '@/lib/games/ar/seat'
 import { PERSON_COLORS, tidyName } from '@/lib/games/ar/site'
 import { wake } from '@/lib/games/ar/war-sound'
 
@@ -25,10 +27,16 @@ const STEPS = [
   'Xong một lỗ với ít gậy hơn số chuẩn được 3 sao. Rơi xuống nước thì thêm một gậy',
 ]
 
+const alone = (): Club => new Alone()
+const together = (seat: Seat, name: string): Club => enterClub(seat, name, loadTaste().size)
+
 export default function GonPage() {
+  const lobby = useLobby('gon', alone, together)
+  const { play: club, seat, invited } = lobby
+  const [playing, setPlaying] = useState(false)
   const [taste, setTaste] = useState<Taste | null>(null)
   const [best, setBest] = useState<Best>({})
-  const [course, setCourse] = useState(COURSES[0])
+  const [mine, setMine] = useState(COURSES[0])
   const [chosen, setChosen] = useState<number | null>(null)
   const [way, setWay] = useState<'mot' | 'nhieu'>('mot')
   const [round, setRound] = useState<Round | null>(null)
@@ -41,7 +49,26 @@ export default function GonPage() {
     const next = { ...taste, ...t }
     setTaste(next)
     saveTaste(next)
+    if (t.size && club instanceof HostClub) club.setting({ size: t.size })
   }
+  const guest = !!seat && !seat.host
+  const course = seat && club ? club.course : mine
+  const size = seat && club ? club.size : taste?.size ?? 'ban'
+  const pick = (c: typeof mine) => {
+    setMine(c)
+    setChosen(null)
+    if (club instanceof HostClub) club.setting({ course: c })
+  }
+  const exit = useCallback(() => {
+    setPlaying(false)
+    setRound(null)
+    setChosen(null)
+    setBest(loadBest())
+  }, [])
+  // The host has chosen another course, or this phone is going out for the first time.
+  const shared = playing && seat ? club?.round ?? null : null
+  const out = !!shared
+  useEffect(() => { if (playing && seat && club && !out) club.play() }, [playing, seat, club, out])
   const { holes } = course
   const fresh = holes.findIndex((h) => !best[h.id])
   const at = chosen ?? Math.max(0, fresh)
@@ -53,27 +80,35 @@ export default function GonPage() {
   const start = async () => {
     wake()
     await prepare()
-    begin(at)
+    if (seat) setPlaying(true)
+    else begin(at)
   }
+  const inside = club?.line === 'live' || club?.line === 'lost'
+  const friends = !seat && (
+    <TogetherPanel lobby={lobby} title="Mỗi người một máy" text="Tới sáu người, cùng quét một tờ giấy rồi đánh cùng lúc, thấy bóng của nhau lăn trên sân." create="Tạo phòng gôn" alone="Không, tôi muốn chơi một mình" />
+  )
   return (
-    <ToolShell name="Gôn Quanh Phòng" icon="⛳" description="Sân gôn mini hiện ngay trên bàn hoặc giữa sàn nhà. Kéo ngón tay để đánh, 1 tới 4 người">
+    <ToolShell name="Gôn Quanh Phòng" icon="⛳" description="Sân gôn mini hiện ngay trên bàn hoặc giữa sàn nhà. Kéo ngón tay để đánh, một mình hoặc cùng bạn bè">
       {!taste ? <div className="h-60 animate-pulse rounded-2xl border border-border bg-surface" /> : (
         <div className="space-y-4">
           <PhonePanel />
-          <PaperPanel title="1. Tờ giấy định vị" where={taste.size === 'ban' ? 'bàn' : 'sàn'} text="Cùng tờ giấy với các game AR khác. In khổ A4, tỉ lệ 100%." />
-          <Panel title="2. Chọn sân">
+          {invited && friends}
+          <RoomPanel lobby={lobby} title="Phòng gôn" game="gon" gameName="Gôn Quanh Phòng" call={(code) => `Vào phòng ${code} đánh gôn với mình`} over="Chủ phòng đã đóng phòng." full="Phòng đã đủ sáu người." hostNote="Giữ máy này mở trong lúc chơi: điểm của cả phòng nằm trên máy của bạn." battle />
+          <PaperPanel title="1. Tờ giấy định vị" where={size === 'ban' ? 'bàn' : 'sàn'} text="Cùng tờ giấy với các game AR khác. In khổ A4, tỉ lệ 100%." />
+          {guest && <Panel title="2. Sân đấu"><p className="text-sm text-fg">Chủ phòng chọn <b>{course.name}</b>, {SIZE[size][0].toLowerCase()}. {SIZE[size][1]}</p></Panel>}
+          {!invited && !guest && <Panel title="2. Chọn sân">
             <div className="space-y-4">
               <div className="grid grid-cols-3 gap-2" role="group" aria-label="Chọn sân">
                 {COURSES.map((c) => (
-                  <button key={c.id} type="button" aria-pressed={c === course} onClick={() => { setCourse(c); setChosen(null) }} className={`rounded-xl border px-1 py-3 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${c === course ? 'border-accent bg-accent/15' : 'border-border bg-background hover:border-accent/40'}`}>
+                  <button key={c.id} type="button" aria-pressed={c === course} onClick={() => pick(c)} className={`rounded-xl border px-1 py-3 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${c === course ? 'border-accent bg-accent/15' : 'border-border bg-background hover:border-accent/40'}`}>
                     <span aria-hidden className="block text-2xl">{c.icon}</span>
                     <span className="mt-1 block text-sm font-semibold">{c.name}</span>
                     <span className="block font-mono text-xs text-fg/75">{c.holes.reduce((n, h) => n + starsOf(h, best), 0)}/{c.holes.length * 3} ★</span>
                   </button>
                 ))}
               </div>
-              <Switch label="Mấy người" value={way} options={[['mot', 'Một mình'], ['nhieu', 'Chuyền máy']] as const} onChange={setWay} />
-              {way === 'mot' ? (
+              {!seat && <Switch label="Mấy người" value={way} options={[['mot', 'Một mình'], ['nhieu', 'Chuyền máy']] as const} onChange={setWay} />}
+              {seat ? <div className="grid grid-cols-6 gap-2">{holes.map((h) => <GolfMap key={h.id} hole={h} className="h-16 w-full" />)}</div> : way === 'mot' ? (
                 <>
                   <div className="grid grid-cols-6 gap-1.5" role="group" aria-label="Chọn lỗ">
                     {holes.map((h, i) => {
@@ -110,21 +145,23 @@ export default function GonPage() {
                 </div>
               )}
             </div>
-          </Panel>
-          <Panel title="3. Ra sân">
+          </Panel>}
+          {!invited && <Panel title="3. Ra sân">
             <div className="space-y-4">
-              <div>
-                <Switch label="Cỡ sân" value={taste.size} options={(Object.keys(SIZE) as Size[]).map((s) => [s, SIZE[s][0]] as const)} onChange={(size) => change({ size })} />
-                <p className="mt-2 text-sm text-fg/80">{SIZE[taste.size][1]}</p>
-              </div>
-              <button type="button" onClick={() => void start()} className={`${PRIMARY} min-h-[52px] w-full text-base`}>{way === 'mot' ? `Ra sân, lỗ ${at + 1}` : `Ra sân, ${taste.names.length} người`}</button>
+              {!guest && <div>
+                <Switch label="Cỡ sân" value={size} options={(Object.keys(SIZE) as Size[]).map((s) => [s, SIZE[s][0]] as const)} onChange={(size) => change({ size })} />
+                <p className="mt-2 text-sm text-fg/80">{SIZE[size][1]}</p>
+              </div>}
+              <button type="button" disabled={!!seat && !inside} onClick={() => void start()} className={`${PRIMARY} min-h-[52px] w-full text-base`}>{seat ? 'Ra sân' : way === 'mot' ? `Ra sân, lỗ ${at + 1}` : `Ra sân, ${taste.names.length} người`}</button>
             </div>
-          </Panel>
+          </Panel>}
+          {!invited && friends}
           <StepsPanel steps={STEPS} />
-          <Credits sent="Game này chạy hẳn trên máy bạn, không gửi gì đi." />
+          <Credits sent="Khi mỗi người một máy, các máy chỉ gửi nhau tên, vị trí bóng và số gậy." />
         </div>
       )}
-      {round && taste && <Stage key={round.holes[0].id} round={round} size={taste.size} onExit={() => { setRound(null); setChosen(null); setBest(loadBest()) }} onAgain={() => begin(0)} />}
+      {round && taste && !seat && <Stage key={round.holes[0].id} round={round} size={taste.size} onExit={exit} onAgain={() => begin(0)} />}
+      {shared && club && <Stage round={shared} size={club.size} club={club} onExit={exit} onAgain={() => shared.next()} />}
     </ToolShell>
   )
 }

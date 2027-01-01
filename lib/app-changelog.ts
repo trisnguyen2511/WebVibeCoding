@@ -38,6 +38,7 @@ export const RELEASES: Release[] = [
       n('18 lỗ trên 3 sân: bãi cát, hồ nước, cối xay, dốc, băng trơn, đường hầm, khối trượt'),
       n('Kéo ngón tay ra sau rồi thả để đánh, các chấm cho biết bóng sẽ lăn đi đâu'),
       n('Chơi một mình lấy sao, hoặc chuyền máy cho nhau tới 4 người'),
+      n('Mỗi người một máy: tới 6 người cùng đánh một lỗ, thấy bóng của nhau lăn'),
     ],
   },
   {

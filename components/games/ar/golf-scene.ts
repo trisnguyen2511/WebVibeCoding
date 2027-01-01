@@ -2,11 +2,11 @@
 import * as THREE from 'three'
 import type { Frame } from '@/lib/games/ar/engine'
 import { BALL, CUP, placeOf, preview, slopeOf, type Hole, type Happening } from '@/lib/games/ar/golf'
-import { SIZES, type Round, type Size } from '@/lib/games/ar/golf-round'
+import { SIZES, type Other, type Round, type Size } from '@/lib/games/ar/golf-round'
 import { Pace } from '@/lib/games/ar/pace'
 import type { View } from './camera'
 import { arrows, cloth, crate, golfBall, ground, peg, pole, ripples, sail } from './golf-figures'
-import { lookThrough, turned } from './view'
+import { lookThrough, nameTag, turned } from './view'
 import { splinter } from './war-figures'
 
 export interface GolfView extends View {
@@ -142,6 +142,52 @@ export function createGolfScene(canvas: HTMLCanvasElement): GolfView {
     }
   }
 
+  // ── Friends' balls ──
+  interface Friend { ball: THREE.Mesh; shade: THREE.Mesh; tag: THREE.Sprite; key: string; x: number; z: number; drop(): void }
+  const friends = new Map<string, Friend>()
+  const friendOf = (o: Other): Friend => {
+    const key = `${o.name}${o.color}`
+    const old = friends.get(o.id)
+    if (old?.key === key) return old
+    old?.drop()
+    const shape = golfBall(o.color)
+    const f: Friend = {
+      ball: new THREE.Mesh(shape, painted), shade: new THREE.Mesh(disc, shadowPaint), tag: nameTag(o.name, o.color), key, x: o.x, z: o.z,
+      drop: () => {
+        table.remove(f.ball, f.shade, f.tag)
+        shape.dispose()
+        f.tag.material.map?.dispose()
+        f.tag.material.dispose()
+        friends.delete(o.id)
+      },
+    }
+    f.ball.scale.setScalar(BALL)
+    f.shade.scale.setScalar(BALL * 1.05)
+    f.tag.scale.set(1.9, 0.475, 1)
+    table.add(f.ball, f.shade, f.tag)
+    friends.set(o.id, f)
+    return f
+  }
+  const drawFriends = (others: readonly Other[], dt: number) => {
+    friends.forEach((f, id) => { if (!others.some((o) => o.id === id)) f.drop() })
+    for (const o of others) {
+      const f = friendOf(o)
+      const [dx, dz] = [o.x - f.x, o.z - f.z]
+      // Ten messages a second, smoothed; a far jump is a tunnel or a new hole.
+      const k = Math.hypot(dx, dz) > 2.5 ? 1 : 1 - Math.exp(-12 * dt)
+      const [mx, mz] = [dx * k, dz * k]
+      f.x += mx
+      f.z += mz
+      const far = Math.hypot(mx, mz)
+      if (far > 1e-4) f.ball.quaternion.premultiply(roll.setFromAxisAngle(axis.set(mz / far, 0, -mx / far), far / BALL))
+      const [x, z] = [f.x - mid[0], f.z - mid[1]]
+      f.ball.position.set(x, BALL, z)
+      f.shade.position.set(x + 0.04, 0.019, z + 0.04)
+      f.tag.position.set(x, 0.95, z)
+      f.ball.visible = f.shade.visible = f.tag.visible = !o.done
+    }
+  }
+
   let round: Round | null = null
   let size: Size = 'ban'
   let pull: { x: number; up: number; power: number } | null = null
@@ -214,6 +260,7 @@ export function createGolfScene(canvas: HTMLCanvasElement): GolfView {
       ball.visible = sunk < 1
       shade.visible = !sunk
       shade.position.set(x + 0.04, 0.02, z + 0.04)
+      drawFriends(r.others, dt)
       const aiming = r.stage === 'aim' && !r.roll.moving
       halo.visible = aiming
       halo.position.set(x, 0.022, z)
@@ -255,6 +302,7 @@ export function createGolfScene(canvas: HTMLCanvasElement): GolfView {
     resize,
     dispose: () => {
       made.forEach((x) => x.dispose())
+      friends.forEach((f) => f.drop())
       ball.geometry.dispose()
       used.forEach((x) => x.dispose())
       renderer.dispose()
