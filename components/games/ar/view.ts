@@ -14,9 +14,9 @@ export function lookThrough(camera: THREE.PerspectiveCamera, { p, R }: NonNullab
   camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
 }
 
-/** Which way the crosshair points: the middle of the screen, which need not be the middle of the lens. */
-export function aimed({ R }: NonNullable<Frame['eye']>, lens: Frame['lens']): Vec3 {
-  const a = [lens.cx / lens.x, lens.cy / lens.y, -1]
+/** Which way a spot on the screen looks (-1..1, up is +); the crosshair in the middle, which need not be the middle of the lens. */
+export function aimed({ R }: NonNullable<Frame['eye']>, lens: Frame['lens'], [x, y]: readonly [number, number] = [0, 0]): Vec3 {
+  const a = [(x + lens.cx) / lens.x, (y + lens.cy) / lens.y, -1]
   const n = Math.hypot(...a)
   return [0, 1, 2].map((i) => (R[i * 3] * a[0] + R[i * 3 + 1] * a[1] + R[i * 3 + 2] * a[2]) / n) as Vec3
 }

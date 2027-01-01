@@ -4,7 +4,9 @@ import { useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { Panel, PRIMARY, Switch } from '@/components/tool-ui'
 import { Credits, PaperPanel, PhonePanel, prepare, RoomPanel, StepsPanel, TogetherPanel, useLobby } from '@/components/games/ar/lobby'
+import { iconOf, losesTo, ROLE } from '@/components/games/ar/war-names'
 import type { Seat } from '@/lib/games/ar/seat'
+import { AGES, BEATS, FIGHTERS, SINCE, SPEC } from '@/lib/games/ar/war'
 import { LEVELS, type Level } from '@/lib/games/ar/war-bot'
 import { enterWar, LENGTHS, loadTaste, War, type Length } from '@/lib/games/ar/war-room'
 import { wake } from '@/lib/games/ar/war-sound'
@@ -18,17 +20,20 @@ const LENGTH: Record<Length, [string, string]> = {
 }
 const LEVEL: Record<Level, [string, string]> = {
   de: ['Dễ', 'Máy nghĩ chậm và kiếm ít vàng hơn bạn'],
-  vua: ['Vừa', 'Máy biết chọn quân khắc quân của bạn, đôi lúc'],
+  vua: ['Vừa', 'Máy biết chọn quân khắc quân của bạn và đi chiếm mỏ'],
   kho: ['Khó', 'Máy phản ứng nhanh, bắn nỏ chuẩn. Cần đủ thợ mỏ và chọn đúng quân'],
 }
 
 const STEPS = [
   'Đặt tờ giấy nằm phẳng giữa bàn, dọc theo chỗ bạn đứng. Sân trải sang hai bên trái và phải của tờ giấy',
   'Bấm vào trận, hướng máy vào tờ giấy rồi đưa máy qua lại cho đầy thanh quét',
-  'Mua thợ mỏ để có nhiều vàng hơn, mua lính để đánh. Lính kiếm thắng lính cung, lính cung thắng khổng lồ, khổng lồ thắng lính kiếm',
-  'Ra lệnh cho cả đội: Thủ là lùi về thành, Giữ là đứng giữa sân nhà, Tấn công là tràn lên phá thành',
-  'Ngắm vòng tròn vào lính địch rồi bấm Bắn, giữ nút để bắn liên tục. Đi vòng quanh bàn hoặc cúi xuống để ngắm cho dễ',
-  'Phá sập thành địch là thắng. Sau 6 phút cả hai thành tự sập dần, nên đừng thủ mãi',
+  'Mua thợ mỏ để có nhiều vàng hơn, mua lính khắc với lính địch. Xem Sổ quân bên dưới để biết ai thắng ai',
+  'Chạm vào lính rồi kéo tới chỗ bạn muốn: lính cùng loại ở gần sẽ đi theo. Giữ yên nửa giây trước khi kéo thì cả nhóm đi cùng',
+  'Kéo lính tới bốn mỏ vàng ngoài sân để chiếm. Mỗi mỏ cho thêm vàng và chiến công cho tới khi bị cướp lại',
+  'Ba nút Thủ, Giữ, Tấn công ra lệnh cho cả đội, kể cả lính bạn đã kéo',
+  'Đánh nhau và giữ mỏ thì có chiến công ⭐. Dùng để lên đời cho quân mạnh hơn, hoặc tung tuyệt chiêu: nhấn giữ nút, ngắm rồi thả tay',
+  'Ngắm vòng tròn vào lính địch rồi giữ Bắn để bắn nỏ. Nút Nâng cấp dùng vàng để tăng vũ khí, giáp, nỏ và vá thành',
+  'Phá sập thành địch là thắng. Sau 6 phút rưỡi cả hai thành tự sập dần, nên đừng thủ mãi',
 ]
 
 const alone = () => new War(loadTaste())
@@ -102,6 +107,30 @@ export default function ChienTranhPage() {
 
           {!invited && friends}
           <StepsPanel steps={STEPS} />
+          <Panel title="Sổ quân">
+            <ul className="divide-y divide-border">
+              {FIGHTERS.map((k) => {
+                const names = ([0, 1, 2] as const).filter((age) => age >= SINCE[k]).map((age) => SPEC[age][k].name)
+                const weak = losesTo(k)
+                return (
+                  <li key={k} className="flex gap-3 py-3 first:pt-0 last:pb-0">
+                    <span aria-hidden className="text-2xl leading-8">{iconOf(k, 1)}</span>
+                    <div className="min-w-0 flex-1 text-sm">
+                      <p className="font-semibold">{ROLE[k][0]} <span className="font-normal text-fg/80">· {names.join(' → ')}</span></p>
+                      <p className="mt-0.5 text-fg/80">{ROLE[k][1]}{SINCE[k] > 0 && `. Mở ở thời ${AGES[SINCE[k]]}`}</p>
+                      {(BEATS[k].length > 0 || weak.length > 0) && (
+                        <p className="mt-1 text-fg/80">
+                          {BEATS[k].length > 0 && <>Thắng <b className="text-fg">{BEATS[k].map((o) => ROLE[o][0]).join(', ')}</b></>}
+                          {BEATS[k].length > 0 && weak.length > 0 && ' · '}
+                          {weak.length > 0 && <>Thua <b className="text-fg">{weak.map((o) => ROLE[o][0]).join(', ')}</b></>}
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          </Panel>
           <Credits sent="Khi đấu hai người, các máy chỉ gửi nhau tên, lệnh và vị trí lính." />
         </div>
       )}

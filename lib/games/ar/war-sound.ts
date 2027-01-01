@@ -5,7 +5,7 @@ let hiss: AudioBuffer | null = null
 let on = true
 const last = new Map<string, number>()
 
-export type Sound = 'clash' | 'fall' | 'shoot' | 'boom' | 'stone' | 'buy' | 'no' | 'tick' | 'start' | 'win' | 'lose'
+export type Sound = 'clash' | 'fall' | 'shoot' | 'boom' | 'stone' | 'buy' | 'no' | 'tick' | 'start' | 'win' | 'lose' | 'blast' | 'horn' | 'plane' | 'age' | 'flag'
 
 export function soundOn(): boolean {
   try { on = localStorage.getItem(KEY) !== '0' } catch { /* private mode */ }
@@ -53,7 +53,7 @@ function noise(c: AudioContext, low: number, at: number, long: number, loud: num
 }
 
 /** A whole crowd clashes at once: the same sound again within `rest` seconds is left out. */
-const REST: Partial<Record<Sound, number>> = { clash: 0.09, fall: 0.1, stone: 0.12 }
+const REST: Partial<Record<Sound, number>> = { clash: 0.09, fall: 0.1, stone: 0.12, horn: 3, blast: 0.08, boom: 0.06 }
 
 export function play(s: Sound) {
   const c = ctx
@@ -76,6 +76,17 @@ export function play(s: Sound) {
   else if (s === 'no') tone(c, 'square', 160, 120, t, 0.14, 0.05)
   else if (s === 'tick') tone(c, 'sine', 520, 520, t, 0.12, 0.15)
   else if (s === 'start') [392, 523, 659].forEach((f, i) => tone(c, 'sawtooth', f, f, t + i * 0.12, 0.3, 0.07))
+  else if (s === 'blast') {
+    tone(c, 'sine', 100, 28, t, 0.55, 0.45)
+    noise(c, 260, t, 0.5, 0.4)
+  } else if (s === 'horn') {
+    tone(c, 'sawtooth', 233, 233, t, 0.55, 0.09)
+    tone(c, 'sawtooth', 311, 311, t + 0.28, 0.7, 0.09)
+  } else if (s === 'plane') {
+    tone(c, 'sawtooth', 150, 240, t, 1.1, 0.07)
+    tone(c, 'sawtooth', 240, 90, t + 1.1, 1.3, 0.08)
+  } else if (s === 'age') [262, 330, 392, 523, 784].forEach((f, i) => tone(c, 'triangle', f, f, t + i * 0.09, 0.5, 0.13))
+  else if (s === 'flag') [587, 880].forEach((f, i) => tone(c, 'triangle', f, f, t + i * 0.1, 0.25, 0.1))
   else if (s === 'win') [523, 659, 784, 1047].forEach((f, i) => tone(c, 'triangle', f, f, t + i * 0.14, 0.4, 0.16))
   else [392, 330, 262].forEach((f, i) => tone(c, 'triangle', f, f * 0.97, t + i * 0.22, 0.45, 0.14))
 }

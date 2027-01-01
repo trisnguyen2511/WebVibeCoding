@@ -66,7 +66,9 @@ it('gói dữ liệu đi về nguyên vẹn, rác thì bị bỏ', () => {
   expect(back).toMatchObject({ n: s.n, stage: 'play', held: false, length: 1, winner: null })
   expect(back?.units).toHaveLength(s.units.length)
   expect(back?.units[0].x).toBeCloseTo(s.units[0].x, 1)
-  for (const junk of [null, 5, [], [1, [9, 0, 0, 0, 0, 0], [], [], [], []], [1, 'x'], [1, [2, 0, 0, 0, -1, 1], [1, 2, 3, 0, 0, 0], [1, 2, 3, 0, 0, 0], ['a'], []]]) expect(fromWire(junk)).toBeNull()
+  expect(back?.camps[0]).toMatchObject({ age: 0, up: { arms: 0, armour: 0, bow: 0 }, queue: s.camps[0].queue })
+  const [n, head, a, b] = toWire(s)
+  for (const junk of [null, 5, [], [n, [9, ...head.slice(1)], a, b, [], []], [1, 'x'], [n, head, a, b, ['a'], []], [n, head, a.slice(0, 6), b, [], []]]) expect(fromWire(junk)).toBeNull()
 })
 
 it('hai máy: cả hai sẵn sàng mới đánh, lệnh của khách tới nơi, khách ở bên phải', () => {

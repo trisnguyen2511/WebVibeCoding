@@ -1,24 +1,47 @@
 // Chiến Tranh Trên Bàn — the machine as an opponent. It gives the same commands a player has and sees the same field;
 // what sets the levels apart is how fast it thinks, how well it picks, and (below "Khó") how much its mines give.
-import { BOLT, FIGHTERS, homeOf, SPECS, STEP, WALL, type Battle, type Fighter, type Side } from './war'
+import { AGE_COST, BEATS, BOLT, CASTLE_HP, CLAIM, FIGHTERS, homeOf, known, MEND, MINES, POWER_KEEP_OFF, POWERS, SPEC, STEP, UPGRADE_COST, UPGRADES, WALL, type Age, type Battle, type Fighter, type Side } from './war'
 
 export const LEVELS = ['de', 'vua', 'kho'] as const
 export type Level = (typeof LEVELS)[number]
 
-interface Skill { pay: number; /** Seconds between thoughts. */ think: number; miners: number; /** How often it buys what beats the other side, rather than anything. */ wise: number; /** Seconds between crossbow shots. */ shoot: number; /** Steps beside the target. */ miss: number; /** How much stronger it wants to be before it attacks. */ dare: number }
-export const SKILLS: Record<Level, Skill> = {
-  de: { pay: 0.7, think: 2.8, miners: 2, wise: 0.2, shoot: 8, miss: 1.4, dare: 1.1 },
-  vua: { pay: 0.78, think: 2, miners: 3, wise: 0.55, shoot: 6, miss: 0.9, dare: 1.25 },
-  kho: { pay: 0.86, think: 1.4, miners: 4, wise: 0.7, shoot: 4, miss: 0.6, dare: 1.3 },
+interface Skill {
+  pay: number
+  /** Seconds between thoughts. */
+  think: number
+  miners: number
+  /** How often it buys what beats the other side, rather than anything. */
+  wise: number
+  /** Seconds between crossbow shots. */
+  shoot: number
+  /** Steps beside the target. */
+  miss: number
+  /** How much stronger it wants to be before it attacks. */
+  dare: number
+  /** Seconds it takes to notice that it could evolve. */
+  late: number
+  /** Soldiers in one place that are worth a great blow. */
+  crowd: number
+  /** Chance per thought to put spare gold into upgrades. */
+  invest: number
+  /** Chance per thought to send somebody to a mine out in the field. */
+  greed: number
 }
-/** What to send against whom. */
-const BEATS: Record<Fighter, Fighter> = { kiem: 'lon', cung: 'kiem', lon: 'cung' }
+export const SKILLS: Record<Level, Skill> = {
+  de: { pay: 0.66, think: 2.8, miners: 2, wise: 0.2, shoot: 8, miss: 1.4, dare: 1.1, late: 30, crowd: 4, invest: 0.02, greed: 0.15 },
+  vua: { pay: 0.78, think: 2, miners: 3, wise: 0.65, shoot: 6, miss: 0.9, dare: 1.25, late: 12, crowd: 3, invest: 0.06, greed: 0.35 },
+  kho: { pay: 0.86, think: 1.4, miners: 4, wise: 0.82, shoot: 4, miss: 0.6, dare: 1.3, late: 2, crowd: 3, invest: 0.1, greed: 0.6 },
+}
+/** What it buys when it has no better idea, out of 1. */
+const TASTE: readonly [Fighter, number][] = [['kiem', 0.28], ['cung', 0.2], ['giao', 0.16], ['lon', 0.12], ['ngua', 0.12], ['xe', 0.07], ['y', 0.05]]
+const QUICK: readonly Fighter[] = ['kiem', 'cung', 'giao']
 
 export class Bot {
   private think = 1
   private shoot: number
   private steady = 0
   private wish: Fighter | null = null
+  private ripe = 0
   private skill: Skill
 
   constructor(level: Level, private side: Side, private rnd: () => number = Math.random) {
@@ -32,34 +55,77 @@ export class Bot {
     this.shoot -= STEP
     this.steady -= STEP
     if (this.shoot <= 0) this.fire(b)
+    if (b.camps[this.side].merit >= (AGE_COST[b.camps[this.side].age] ?? Infinity)) this.ripe += STEP
     if (this.think > 0) return
     this.think = this.skill.think * (0.8 + this.rnd() * 0.4)
     this.command(b)
+    this.claim(b)
+    this.merit(b)
     this.buy(b)
   }
 
-  private worth(b: Battle, side: Side) { return b.units.reduce((n, u) => n + (u.side === side ? (SPECS[u.kind].cost * u.hp) / SPECS[u.kind].hp : 0), 0) }
+  private worth(b: Battle, side: Side) { return b.units.reduce((n, u) => n + (u.side === side ? (SPEC[u.age][u.kind].cost * u.hp) / SPEC[u.age][u.kind].hp : 0), 0) }
+
+  private pressed(b: Battle) { return this.worth(b, (1 - this.side) as Side) > this.worth(b, this.side) + 120 }
+
+  /** Evolve, or strike? Evolving comes first unless things look bad. */
+  private merit(b: Battle) {
+    const { side, skill } = this
+    const camp = b.camps[side]
+    if (this.ripe >= skill.late && b.command(side, { c: 'age' })) {
+      this.ripe = 0
+      this.wish = null
+      return
+    }
+    const last = AGE_COST[camp.age] === undefined
+    if (camp.merit < POWERS[camp.age].cost || camp.rest > 0 || !(last || this.pressed(b))) return
+    const foes = b.units.filter((u) => u.side !== side && Math.abs(u.x - homeOf((1 - side) as Side)) > POWER_KEEP_OFF)
+    const near = (u: { x: number; z: number }) => foes.filter((o) => Math.hypot(o.x - u.x, o.z - u.z) < 2).length
+    const at = foes.reduce<(typeof foes)[0] | null>((a, c) => (!a || near(c) > near(a) ? c : a), null)
+    if (at && near(at) >= skill.crowd) b.command(side, { c: 'power', x: at.x, z: at.z })
+  }
 
   private buy(b: Battle) {
     const { side, skill } = this
     const camp = b.camps[side]
     const other = (1 - side) as Side
-    const pressed = this.worth(b, other) > this.worth(b, side) + 120
-    if (camp.queue.length > 1) return
+    const pressed = this.pressed(b)
     const miners = camp.miners + camp.queue.filter((q) => q.what === 'mo').length
+    if (camp.hp < CASTLE_HP * 0.5 && camp.gold >= MEND.cost + 60 && skill.wise > 0.5) b.command(side, { c: 'mend' })
+    if (camp.queue.length > 1) return
     if (!pressed && miners < skill.miners && miners < 1 + b.time / 14) {
       b.command(side, { c: 'buy', what: 'mo' })
       return
     }
+    if (!pressed && b.time > 50 && this.rnd() < skill.invest) {
+      const what = UPGRADES[Math.floor(this.rnd() * UPGRADES.length)]
+      if (camp.gold >= (UPGRADE_COST[camp.up[what]] ?? Infinity) && b.command(side, { c: 'up', what })) return
+    }
     if (!this.wish) {
-      // The enemy's most expensive crowd decides; before there is one, mostly swords.
-      const count = FIGHTERS.map((k) => b.units.reduce((n, u) => n + (u.side === other && u.kind === k ? SPECS[k].cost : 0), 0))
+      // The enemy's most expensive crowd decides; before there is one, mostly the cheap ones.
+      const count = FIGHTERS.map((k) => b.units.reduce((n, u) => n + (u.side === other && u.kind === k ? SPEC[u.age][k].cost : 0), 0))
       const most = Math.max(...count)
-      this.wish = most > 0 && this.rnd() < skill.wise ? BEATS[FIGHTERS[count.indexOf(most)]] : FIGHTERS[this.rnd() < 0.5 ? 0 : this.rnd() < 0.6 ? 1 : 2]
+      const answers = FIGHTERS.filter((k) => known(k, camp.age) && BEATS[k].includes(FIGHTERS[count.indexOf(most)]))
+      this.wish = most > 0 && answers.length && this.rnd() < skill.wise ? answers[Math.floor(this.rnd() * answers.length)] : this.fancy(camp.age)
     }
     // No saving up for a giant with the enemy at the gate.
-    if (pressed && b.camps[side].gold < SPECS[this.wish].cost) this.wish = 'kiem'
-    if (b.command(side, { c: 'buy', what: this.wish })) this.wish = null
+    if (pressed && camp.gold < SPEC[camp.age][this.wish].cost * (skill.wise > 0.5 ? 0.5 : 1)) this.wish = this.quick(b)
+    // Rich enough and still no: there are enough of those.
+    if (b.command(side, { c: 'buy', what: this.wish }) || camp.gold > SPEC[camp.age][this.wish].cost) this.wish = null
+  }
+
+  /** Somebody cheap who at least does not lose against most of them. */
+  private quick(b: Battle): Fighter {
+    const foes = b.units.filter((u) => u.side !== this.side)
+    const lost = (k: Fighter) => foes.reduce((n, u) => n + (BEATS[u.kind].includes(k) ? 1 : BEATS[k].includes(u.kind) ? -1 : 0), 0)
+    if (this.rnd() < this.skill.wise) return QUICK.reduce((a, k) => (lost(k) < lost(a) ? k : a))
+    return QUICK[Math.floor(this.rnd() * QUICK.length)]
+  }
+
+  private fancy(age: Age): Fighter {
+    let r = this.rnd()
+    for (const [k, share] of TASTE) if ((r -= share) < 0) return known(k, age) ? k : 'kiem'
+    return 'kiem'
   }
 
   private command(b: Battle) {
@@ -73,6 +139,20 @@ export class Bot {
     if (to === camp.order) return
     b.command(side, { c: 'order', to })
     this.steady = skill.think * 2.5
+  }
+
+  /** A few quick ones go to the nearest mine that is not its own, if there are not too many of the others about. */
+  private claim(b: Battle) {
+    const { side } = this
+    if (this.rnd() >= this.skill.greed || this.pressed(b)) return
+    const free = b.units.filter((u) => u.side === side && !u.post && !['lon', 'xe', 'y'].includes(u.kind))
+    if (free.length < 2) return
+    const near = (at: { x: number; z: number }, who: Side, far: number) => b.units.filter((u) => u.side === who && Math.hypot(u.x - at.x, u.z - at.z) < far).length
+    const at = MINES.filter((m, i) => b.mines[i].owner !== side && near(m, (1 - side) as Side, 2.5) < 3 && !b.units.some((u) => u.side === side && u.post && Math.hypot(u.post.x - m.x, u.post.z - m.z) < CLAIM.near))
+      .sort((p, q) => Math.abs(p.x - homeOf(side)) - Math.abs(q.x - homeOf(side)))[0]
+    if (!at) return
+    const party = free.sort((p, q) => Math.hypot(p.x - at.x, p.z - at.z) - Math.hypot(q.x - at.x, q.z - at.z)).slice(0, 2 + near(at, (1 - side) as Side, 2.5))
+    b.command(side, { c: 'move', ids: party.map((u) => u.id), ...at })
   }
 
   private fire(b: Battle) {

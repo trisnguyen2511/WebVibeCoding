@@ -30,27 +30,36 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 
 **Chưa làm:** vật thật che khối ảo, Đấu Trên Giấy.
 
-## Chiến Tranh Trên Bàn (`chien-tranh`), bản thử
+## Chiến Tranh Trên Bàn (`chien-tranh`)
 > Gợi ý ý tưởng game như Age of War, Stick War Legacy, Epic Battle Simulator. → "Ok làm chiến tranh trên bàn thử đi"
+> "Cải thiện tính năng lên đời và trải nghiệm chiều sâu cho game đi"
+> "Cải thiện cân bằng game nữa cho tôi nha, nên làm chiều rộng rộng ra nữa nha, nên thêm lình khác nhau nữa nha, để cân bằng game"
+> "Thêm tính năng kéo lính trên màn hình đến nơi mình muốn để lính đi đến đó theo chiến lược của người chơi"
+> "Làm nhiều mỏ vàng xa xa để người chơi cạnh tranh nhau mỏ vàng nữa"
 
-**Một câu:** mặt bàn thành chiến trường, bạn nuôi quân, ra lệnh và tự ngắm nỏ bằng điện thoại để phá thành địch.
+**Một câu:** mặt bàn thành chiến trường, bạn nuôi quân, lên đời, kéo lính đi tranh mỏ và tự ngắm nỏ để phá thành địch.
 
-**Vòng chơi:** đào vàng → mua quân khắc quân địch → Thủ / Giữ / Tấn công → ngắm nỏ vào chỗ đông.
-**Thắng:** thành địch sập. Sau 6 phút cả hai thành tự sập dần, nên trận nào cũng xong trước 8 phút.
+**Vòng chơi:** đào vàng và chiếm mỏ → mua quân khắc quân địch → kéo lính tới chỗ cần → chiến công ⭐: để dành lên đời hay tung tuyệt chiêu?
+**Thắng:** thành địch sập. Sau 6 phút rưỡi cả hai thành tự sập dần, nên trận nào cũng xong trong khoảng 8 phút.
 
-- [x] Sân trên bàn (60 cm, 1 m, 1,5 m), hai thành vỡ dần theo máu
-- [x] Thợ mỏ, 3 loại quân: kiếm > cung > khổng lồ > kiếm
-- [x] 3 lệnh cho cả đội
-- [x] Nỏ ngắm bằng điện thoại, bắt dính lính ở gần tâm ngắm
-- [x] Đấu với máy, 3 mức
-- [x] Đấu 2 người qua phòng
+- [x] Sân trên bàn (60 cm, 1 m, 1,5 m), thành vỡ dần theo máu, thợ mỏ, 3 lệnh, nỏ tự ngắm, máy 3 mức, phòng 2 người
+- [x] 3 thời đại, mỗi thời có hình dáng, tuyệt chiêu và quân mới
+- [x] 7 loại quân. Vòng chính: cận chiến > bắn xa > giáo > khổng lồ > cận chiến. Kỵ binh > bắn xa và công thành, giáo > kỵ binh
+- [x] Kéo lính bằng ngón tay (cùng loại, hoặc giữ yên để lấy cả nhóm)
+- [x] 4 mỏ vàng ngoài sân: 2 ở giữa, mỗi bên 1 mỏ gần hơn
+- [x] Nâng cấp bằng vàng: vũ khí, giáp, nỏ; vá thành
 
-**Để sau (nếu bản thử vui):** lên đời (đồ đá → trung cổ → hiện đại), quân mới, Đại Chiến Mô Phỏng dùng lại lính và sân này.
-**Câu hỏi bản này phải trả lời:** ngắm bằng điện thoại có vui không, trận có dài quá hay ngắn quá, máy yếu có giật không?
+**Để sau:** Đại Chiến Mô Phỏng dùng lại lính và sân này, thêm thời Tương lai, nhiều bản đồ.
+**Câu hỏi bản này phải trả lời:** kéo lính trên màn hình nhỏ có chính xác không, màn hình có quá nhiều nút không, lên đời có đủ "đã" không?
+
+**Cân bằng** (máy tự đấu, 16 trận mỗi cách chơi): người mới thắng Dễ 15/16; người chơi bình thường thắng Vừa 14/16, Khó 3/16; người giỏi thắng
+Khó 13/16. Không lên đời thì chỉ thắng Vừa 2/16. Người giỏi bỏ hẳn bất kỳ loại quân nào vẫn thắng Khó 9–16/16, nên không có loại bắt buộc. Chỉ mua
+một loại quân thì thắng Khó nhiều nhất 2/16; trên mức Vừa, chỉ mua cung vẫn thắng 16/16. Lên Trung cổ khoảng phút thứ 1, Hiện đại khoảng phút 2,5.
 
 | File | Việc |
 |---|---|
-| `war.ts` | Luật, số liệu quân, ngắm nỏ. Thuần logic, 20 bước mỗi giây, đơn vị là "bước" (sân dài 20 bước) |
+| `war-names.ts` | Hình và mô tả ngắn của từng loại quân, dùng cho nút bấm và Sổ quân |
+| `war.ts` | Luật, số liệu quân (`ROLES`, `EDGE`, `STRONGER`, `MINES`, `POWERS`), ngắm nỏ. Thuần logic, 20 bước mỗi giây, đơn vị là "bước" (sân dài 20 bước) |
 | `war-bot.ts` | Máy chơi: dùng đúng các lệnh của người chơi, khác nhau ở độ nhanh, độ chuẩn và tiền thu về |
 | `war-room.ts` | `War` (đấu máy), `HostWar`, `GuestWar`. Trận chạy trên máy chủ phòng, khách nhận ảnh chụp cả sân 10 lần mỗi giây nên mất gói không sao |
 | `war-scene.ts`, `war-figures.ts`, `war-sound.ts` | Vẽ sân, lính, thành, mảnh vỡ; tiếng tự tạo |

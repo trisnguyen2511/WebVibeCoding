@@ -4,44 +4,122 @@
 // somebody else's business. Side 0 lives on the left (-x), side 1 on the right. One phone runs this, 20 times a second.
 
 export type Side = 0 | 1
-export const FIGHTERS = ['kiem', 'cung', 'lon'] as const
+/** Roles that stay the same through the ages: sword and shield, bow, spear, giant, rider, siege engine, medic. */
+export const FIGHTERS = ['kiem', 'cung', 'giao', 'lon', 'ngua', 'xe', 'y'] as const
 export type Fighter = (typeof FIGHTERS)[number]
 export type Buy = Fighter | 'mo'
 export const ORDERS = ['thu', 'giu', 'cong'] as const
 export type Order = (typeof ORDERS)[number]
 
+/** Stone, middle ages, modern times. */
+export type Age = 0 | 1 | 2
+export const AGES = ['Đồ đá', 'Trung cổ', 'Hiện đại'] as const
+/** arms: everybody hits harder; armour: everybody takes less; bow: my own crossbow. */
+export const UPGRADES = ['arms', 'armour', 'bow'] as const
+export type Upgrade = (typeof UPGRADES)[number]
+
 export type Command =
   | { c: 'buy'; what: Buy }
+  | { c: 'age' }
+  | { c: 'up'; what: Upgrade }
+  | { c: 'mend' }
+  /** The age's great blow, on a spot of the ground. */
+  | { c: 'power'; x: number; z: number }
   | { c: 'order'; to: Order }
+  /** Dragged there by hand: they go and hold that spot until the next order. */
+  | { c: 'move'; ids: readonly number[]; x: number; z: number }
   /** At a spot on the ground, or at a soldier, who is then hit wherever he has got to. */
   | { c: 'fire'; x: number; z: number; id?: number }
 
 export const STEP = 0.05
 /** Where the castle walls stand, and how far soldiers spread sideways. */
 export const WALL = 9
-export const WIDE = 1.9
-export const CASTLE_HP = 2600
+export const WIDE = 3
+export const CASTLE_HP = 2400
 export const MAX_ARMY = 18
 export const MAX_MINERS = 6
+/** A wall of engines would shoot everything before it arrives, a crowd of medics would make everybody immortal. */
+export const LIMIT: Partial<Record<Fighter, number>> = { xe: 3, y: 2 }
 export const MAX_QUEUE = 4
 export const START_GOLD = 150
 export const INCOME = 6
 export const PER_MINER = 2
 /** Seconds; from then on both castles crumble by themselves, so that every battle ends. */
-export const CRUMBLE_AT = 360
+export const CRUMBLE_AT = 390
 const CRUMBLE = CASTLE_HP / 90
 
+/** Merit for the next age. Comes from fighting (won or lost), from the mines out there, and a little by itself. */
+export const AGE_COST: readonly (number | undefined)[] = [80, 190]
+const MERIT = { time: 0.45, kill: 0.1, loss: 0.045, mine: 0.12 }
+/** Evolving patches the castle up by this part. */
+const AGE_MEND = 0.15
+
 export interface Spec { name: string; hp: number; hit: number; reach: number; every: number; speed: number; cost: number; train: number; splash: number; body: number; /** Against castle walls. */ siege: number }
-export const SPECS: Record<Fighter, Spec> = {
-  kiem: { name: 'Lính kiếm', hp: 105, hit: 14, reach: 0.75, every: 0.8, speed: 1.7, cost: 50, train: 2.2, splash: 0, body: 0.28, siege: 1 },
-  cung: { name: 'Lính cung', hp: 55, hit: 13, reach: 4.6, every: 1.2, speed: 1.4, cost: 65, train: 2.6, splash: 0, body: 0.28, siege: 0.5 },
-  lon: { name: 'Khổng lồ', hp: 540, hit: 44, reach: 1.15, every: 1.7, speed: 0.95, cost: 220, train: 6.5, splash: 1, body: 0.55, siege: 1.6 },
+const ROLES: Record<Fighter, Omit<Spec, 'name'>> = {
+  kiem: { hp: 100, hit: 14, reach: 0.75, every: 0.8, speed: 1.7, cost: 60, train: 2.2, splash: 0, body: 0.28, siege: 0.3 },
+  cung: { hp: 58, hit: 13, reach: 4.6, every: 1.2, speed: 1.4, cost: 55, train: 2.6, splash: 0, body: 0.28, siege: 0.35 },
+  giao: { hp: 98, hit: 12, reach: 1.35, every: 1, speed: 1.5, cost: 60, train: 2.4, splash: 0, body: 0.28, siege: 0.5 },
+  lon: { hp: 490, hit: 44, reach: 1.15, every: 1.7, speed: 0.95, cost: 200, train: 6.5, splash: 1, body: 0.55, siege: 1.3 },
+  xe: { hp: 170, hit: 42, reach: 6.6, every: 3.2, speed: 0.8, cost: 170, train: 5.5, splash: 1, body: 0.5, siege: 3.2 },
+  ngua: { hp: 165, hit: 19, reach: 0.95, every: 0.9, speed: 2.7, cost: 110, train: 3.4, splash: 0, body: 0.4, siege: 0.5 },
+  // What he "hits" is given back to his own people.
+  y: { hp: 80, hit: 23, reach: 2.2, every: 1.2, speed: 1.6, cost: 100, train: 4, splash: 0, body: 0.28, siege: 0 },
 }
-/** Sword beats bow (the shield), bow beats giant (a big target), giant beats sword (several at a blow). */
-const EDGE: Partial<Record<`${Fighter}>${Fighter}`, number>> = { 'cung>kiem': 0.6, 'cung>lon': 3 }
+const NAMES: Record<Fighter, readonly [string, string, string]> = {
+  kiem: ['Chuỳ gỗ', 'Lính kiếm', 'Đặc nhiệm'],
+  cung: ['Ném lao', 'Lính cung', 'Xạ thủ'],
+  lon: ['Ma mút', 'Khổng lồ', 'Rô-bốt'],
+  giao: ['Giáo đá', 'Lính giáo', 'Chống tăng'],
+  ngua: ['', 'Kỵ binh', 'Mô-tô'],
+  xe: ['', 'Bắn đá', 'Xe tăng'],
+  y: ['', '', 'Quân y'],
+}
+/** Later soldiers are worth more than they cost more: that is what evolving is for. */
+const STRONGER = [1, 1.42, 1.95] as const
+const DEARER = [1, 1.12, 1.26] as const
+export const SPEC: readonly Record<Fighter, Spec>[] = ([0, 1, 2] as const).map((age) => Object.fromEntries(FIGHTERS.map((k) => {
+  const r = ROLES[k]
+  return [k, { ...r, name: NAMES[k][age], hp: Math.round(r.hp * STRONGER[age]), hit: r.hit * STRONGER[age], cost: Math.round((r.cost * DEARER[age]) / 5) * 5 }]
+})) as Record<Fighter, Spec>)
+/** Every age brings somebody new. */
+export const SINCE: Record<Fighter, Age> = { kiem: 0, cung: 0, giao: 0, lon: 0, ngua: 1, xe: 1, y: 2 }
+export const known = (what: Buy, age: Age) => what === 'mo' || age >= SINCE[what]
+
+/** Who should be sent against whom. The round: sword > bow > spear > giant > sword; riders run down what shoots, spears stop riders. */
+export const BEATS: Record<Fighter, readonly Fighter[]> = { kiem: ['cung'], cung: ['giao'], giao: ['lon', 'ngua'], lon: ['kiem'], ngua: ['cung', 'xe'], xe: ['giao'], y: [] }
+const EDGE: Partial<Record<`${Fighter}>${Fighter}`, number>> = { 'cung>kiem': 0.6, 'cung>giao': 2, 'cung>lon': 1.8, 'cung>ngua': 0.7, 'cung>xe': 0.6, 'giao>lon': 3.8, 'giao>ngua': 2.4, 'giao>kiem': 1.4, 'kiem>ngua': 0.8, 'kiem>xe': 1.8, 'ngua>cung': 1.3, 'ngua>xe': 2, 'lon>giao': 0.55, 'lon>ngua': 0.8, 'xe>kiem': 0.8, 'xe>cung': 0.8, 'xe>ngua': 0.5 }
+/** Goes for these first, even if somebody else stands a little nearer. */
+const HUNTS: Partial<Record<Fighter, readonly Fighter[]>> = { ngua: ['cung', 'xe', 'y'], giao: ['lon', 'ngua'] }
+const KEEN = 1.5
+/** A rider's first blow after a run this long (seconds) counts this much more. Not against spears. */
+const CHARGE = { after: 0.8, more: 2 }
+/** How many hurt comrades a medic looks after at once. */
+const PATIENTS = 3
 export const edge = (by: Fighter, on: Fighter) => EDGE[`${by}>${on}`] ?? 1
 
 export const BOLT = { hit: 42, splash: 0.75, every: 1.8, range: 13, speed: 20 }
+/** Levels to buy, the gold for each, and what one level is worth. */
+export const UPGRADE_COST = [100, 180, 280] as const
+const WORTH = { arms: 0.12, armour: 0.12, bow: 0.25 }
+const FASTER = 0.1
+export const MEND = { cost: 120, part: 0.12, every: 20 }
+
+/** One great blow per age. `count` strikes land within `wide` steps of the spot, one every `gap` seconds. */
+export const POWERS = [
+  { name: 'Mưa đá', cost: 65, count: 7, hit: 46, splash: 0.85, wide: 1.5, gap: 0.22 },
+  { name: 'Mưa tên', cost: 80, count: 14, hit: 42, splash: 0.7, wide: 1.9, gap: 0.12 },
+  { name: 'Không kích', cost: 115, count: 7, hit: 120, splash: 1.1, wide: 3, gap: 0.16 },
+] as const
+export const POWER_EVERY = 12
+/** Nobody drops it on the other one's doorstep. */
+export const POWER_KEEP_OFF = 2.5
+
+/**
+ * Gold mines out in the field: two in the middle, and one a little nearer to each side. Whoever stands at one alone for
+ * a while owns it until the other side does the same. They bring gold, and merit, without miners.
+ */
+export const MINES: readonly { x: number; z: number }[] = [{ x: -4.2, z: -2.2 }, { x: 0, z: 2.2 }, { x: 0, z: -2.2 }, { x: 4.2, z: 2.2 }]
+export const CLAIM = { near: 1.5, seconds: 2.5, gold: 2 }
 
 export const minerCost = (have: number) => 50 + 20 * have
 
@@ -49,26 +127,55 @@ export interface Unit {
   id: number
   side: Side
   kind: Fighter
+  /** The age he was trained in. */
+  age: Age
   x: number
   z: number
   hp: number
   /** The line he keeps to when nobody is near. */
   lane: number
+  /** Where the player put him by hand; null: he follows the order. */
+  post: { x: number; z: number } | null
+  /** Seconds left in which he thinks of nothing but getting there. */
+  march: number
   wait: number
+  /** Seconds on the move without a stop. */
+  run: number
   doing: 'walk' | 'stand' | 'hit'
 }
-export interface Shot { id: number; side: Side; bolt: boolean; x0: number; z0: number; x1: number; z1: number; /** Battle time. */ from: number; to: number; target: number; hit: number }
-export interface Camp { gold: number; miners: number; hp: number; order: Order; queue: { what: Buy; left: number }[]; reload: number }
+/** arrow: of a soldier; bolt: of the player's crossbow; stone: of an engine; rain: of a great blow; plane: harmless, only to be seen. */
+export const SHOTS = ['arrow', 'bolt', 'stone', 'rain', 'plane'] as const
+export type ShotKind = (typeof SHOTS)[number]
+export interface Shot { id: number; side: Side; what: ShotKind; age: Age; x0: number; z0: number; x1: number; z1: number; /** Battle time; may still be to come. */ from: number; to: number; /** A soldier, 0 for the ground, -1 for the castle. */ target: number; hit: number; splash: number }
+export interface Camp {
+  gold: number
+  merit: number
+  age: Age
+  miners: number
+  hp: number
+  order: Order
+  queue: { what: Buy; left: number }[]
+  /** Seconds until the crossbow, the great blow and the masons are ready again. */
+  reload: number
+  rest: number
+  mending: number
+  up: Record<Upgrade, number>
+}
 
 const SIGHT = 4.5
 /** How far from his post a soldier goes after somebody while holding a line. */
 const LEASH = 3.5
+/** How far a group put down in one spot spreads around it. */
+const GROUP = 1.4
 export const homeOf = (side: Side) => (side === 0 ? -WALL : WALL)
 /** +1 towards the enemy. */
 export const ahead = (side: Side) => (side === 0 ? 1 : -1)
 const post = (order: Order, side: Side) => (order === 'thu' ? homeOf(side) + ahead(side) * 2.4 : -ahead(side) * 1.6)
 /** Bows stay behind the swords. */
-const BEHIND: Record<Fighter, number> = { kiem: 0, cung: 1.5, lon: -0.4 }
+const BEHIND: Record<Fighter, number> = { kiem: 0, cung: 1.5, giao: 0.5, lon: -0.4, ngua: 0.8, xe: 2.6, y: 1.8 }
+
+/** `flag` 1: all side 0's, -1: side 1's; in between it is being taken. */
+export interface Claim { flag: number; owner: Side | null }
 
 export class Battle {
   time = 0
@@ -76,40 +183,98 @@ export class Battle {
   units: Unit[] = []
   shots: Shot[] = []
   winner: Side | 'draw' | null = null
+  mines: Claim[] = MINES.map(() => ({ flag: 0, owner: null }))
   private next = 1
 
   /** `pay`: how quickly each side's gold comes in (an easy machine earns less). */
   constructor(private rnd: () => number = Math.random, private pay: [number, number] = [1, 1]) {
-    const camp = (): Camp => ({ gold: START_GOLD, miners: 0, hp: CASTLE_HP, order: 'giu', queue: [], reload: 0 })
+    const camp = (): Camp => ({ gold: START_GOLD, merit: 0, age: 0, miners: 0, hp: CASTLE_HP, order: 'giu', queue: [], reload: 0, rest: 0, mending: 0, up: { arms: 0, armour: 0, bow: 0 } })
     this.camps = [camp(), camp()]
   }
 
   army(side: Side) { return this.units.reduce((n, u) => n + (u.side === side ? 1 : 0), 0) }
   private coming(side: Side, what: 'mo' | 'army') { return this.camps[side].queue.reduce((n, q) => n + ((q.what === 'mo') === (what === 'mo') ? 1 : 0), 0) }
-  price(side: Side, what: Buy) { return what === 'mo' ? minerCost(this.camps[side].miners + this.coming(side, 'mo')) : SPECS[what].cost }
+  price(side: Side, what: Buy) { return what === 'mo' ? minerCost(this.camps[side].miners + this.coming(side, 'mo')) : SPEC[this.camps[side].age][what].cost }
 
   canBuy(side: Side, what: Buy): boolean {
     const camp = this.camps[side]
+    if (what !== 'mo' && this.units.filter((u) => u.side === side && u.kind === what).length + camp.queue.filter((q) => q.what === what).length >= (LIMIT[what] ?? Infinity)) return false
     const room = what === 'mo' ? camp.miners + this.coming(side, 'mo') < MAX_MINERS : this.army(side) + this.coming(side, 'army') < MAX_ARMY
-    return room && camp.queue.length < MAX_QUEUE && camp.gold >= this.price(side, what)
+    return room && known(what, camp.age) && camp.queue.length < MAX_QUEUE && camp.gold >= this.price(side, what)
   }
 
   /** False when it cannot be done (any more). */
   command(side: Side, cmd: Command): boolean {
     if (this.winner !== null) return false
     const camp = this.camps[side]
-    if (cmd.c === 'order') camp.order = cmd.to
+    if (cmd.c === 'order') {
+      camp.order = cmd.to
+      for (const u of this.units) if (u.side === side) u.post = null
+    } else if (cmd.c === 'move') return this.place(side, cmd.ids, cmd.x, cmd.z)
     else if (cmd.c === 'buy') {
       if (!this.canBuy(side, cmd.what)) return false
       camp.gold -= this.price(side, cmd.what)
-      camp.queue.push({ what: cmd.what, left: cmd.what === 'mo' ? 3 : SPECS[cmd.what].train })
-    } else {
+      camp.queue.push({ what: cmd.what, left: cmd.what === 'mo' ? 3 : SPEC[camp.age][cmd.what].train })
+    } else if (cmd.c === 'age') {
+      const cost = AGE_COST[camp.age]
+      if (cost === undefined || camp.merit < cost) return false
+      camp.merit -= cost
+      camp.age = (camp.age + 1) as Age
+      camp.hp = Math.min(CASTLE_HP, camp.hp + CASTLE_HP * AGE_MEND)
+    } else if (cmd.c === 'up') {
+      const cost = UPGRADE_COST[camp.up[cmd.what]]
+      if (cost === undefined || camp.gold < cost) return false
+      camp.gold -= cost
+      camp.up[cmd.what]++
+    } else if (cmd.c === 'mend') {
+      if (camp.gold < MEND.cost || camp.mending > 0 || camp.hp >= CASTLE_HP) return false
+      camp.gold -= MEND.cost
+      camp.mending = MEND.every
+      camp.hp = Math.min(CASTLE_HP, camp.hp + CASTLE_HP * MEND.part)
+    } else if (cmd.c === 'power') return this.power(side, cmd.x, cmd.z)
+    else {
       const foe = cmd.id === undefined ? undefined : this.units.find((u) => u.id === cmd.id && u.side !== side)
       const [x, z] = foe ? [foe.x, foe.z] : [cmd.x, cmd.z]
       const far = Math.abs(x - homeOf(side))
       if (camp.reload > 0 || far > BOLT.range || Math.abs(z) > WIDE + 1) return false
-      camp.reload = BOLT.every
-      this.shots.push({ id: this.next++, side, bolt: true, x0: homeOf(side) - ahead(side), z0: 0, x1: x, z1: z, from: this.time, to: this.time + 0.25 + far / BOLT.speed, target: foe?.id ?? 0, hit: BOLT.hit })
+      camp.reload = BOLT.every * (1 - FASTER * camp.up.bow)
+      this.shots.push({ id: this.next++, side, what: 'bolt', age: camp.age, x0: homeOf(side) - ahead(side), z0: 0, x1: x, z1: z, from: this.time, to: this.time + 0.25 + far / BOLT.speed, target: foe?.id ?? 0, hit: BOLT.hit * STRONGER[camp.age] * (1 + WORTH.bow * camp.up.bow), splash: BOLT.splash })
+    }
+    return true
+  }
+
+  /** They keep their places among each other, a little closer together. */
+  private place(side: Side, ids: readonly number[], x: number, z: number): boolean {
+    const group = this.units.filter((u) => u.side === side && ids.includes(u.id))
+    if (!group.length || Math.abs(x) > WALL || Math.abs(z) > WIDE) return false
+    const mid = (k: 'x' | 'z') => group.reduce((n, u) => n + u[k], 0) / group.length
+    const [mx, mz] = [mid('x'), mid('z')]
+    for (const u of group) {
+      const far = Math.hypot(u.x - mx, u.z - mz)
+      const keep = far > GROUP ? GROUP / far : 1
+      u.post = { x: Math.max(-WALL, Math.min(WALL, x + (u.x - mx) * keep)), z: Math.max(-WIDE, Math.min(WIDE, z + (u.z - mz) * keep)) }
+      u.march = 0.5 + (1.4 * Math.hypot(u.post.x - u.x, u.post.z - u.z)) / ROLES[u.kind].speed
+    }
+    return true
+  }
+
+  private power(side: Side, x: number, z: number): boolean {
+    const camp = this.camps[side]
+    const p = POWERS[camp.age]
+    if (camp.rest > 0 || camp.merit < p.cost || Math.abs(z) > WIDE + 1 || Math.abs(x) > WALL || Math.abs(x - homeOf(side === 0 ? 1 : 0)) < POWER_KEEP_OFF) return false
+    camp.merit -= p.cost
+    camp.rest = POWER_EVERY
+    const go = ahead(side)
+    const planes = camp.age === 2
+    // A moment of warning: whoever watches can still pull back.
+    const start = this.time + (planes ? 1.1 : 0.7)
+    if (planes) this.shots.push({ id: this.next++, side, what: 'plane', age: 2, x0: x - go * 16, z0: z, x1: x + go * 16, z1: z, from: this.time, to: this.time + 2.6 + p.gap * p.count, target: 0, hit: 0, splash: 0 })
+    for (let i = 0; i < p.count; i++) {
+      const a = this.rnd() * Math.PI * 2
+      const d = Math.sqrt(this.rnd()) * p.wide
+      const [x1, z1] = planes ? [x + go * p.wide * ((2 * i) / (p.count - 1) - 1), z + (this.rnd() - 0.5) * 1.2] : [x + Math.cos(a) * d, z + Math.sin(a) * d]
+      const from = start + i * p.gap
+      this.shots.push({ id: this.next++, side, what: 'rain', age: camp.age, x0: x1 - go * (planes ? 1.5 : 3), z0: z1, x1, z1, from, to: from + 0.55, target: 0, hit: p.hit, splash: p.splash })
     }
     return true
   }
@@ -121,7 +286,14 @@ export class Battle {
     for (const u of this.units) this.act(u)
     this.spread()
     this.land()
-    this.units = this.units.filter((u) => u.hp > 0)
+    this.units = this.units.filter((u) => {
+      if (u.hp > 0) return true
+      const { cost } = SPEC[u.age][u.kind]
+      this.camps[u.side].merit += cost * MERIT.loss
+      this.camps[u.side === 0 ? 1 : 0].merit += cost * MERIT.kill
+      return false
+    })
+    this.hoist()
     if (this.time > CRUMBLE_AT) for (const c of this.camps) c.hp -= CRUMBLE * STEP
     const [a, b] = this.camps
     if (a.hp <= 0 || b.hp <= 0) {
@@ -130,10 +302,33 @@ export class Battle {
     }
   }
 
+  /** How many of the mines out there are this side's. */
+  held(side: Side) { return this.mines.reduce((n, c) => n + (c.owner === side ? 1 : 0), 0) }
+
+  /** Gold a second. */
+  income(side: Side) { return (INCOME + PER_MINER * this.camps[side].miners + CLAIM.gold * this.held(side)) * this.pay[side] }
+
+  private hoist() {
+    MINES.forEach((at, i) => {
+      const here = [0, 0]
+      for (const u of this.units) if (Math.hypot(u.x - at.x, u.z - at.z) < CLAIM.near) here[u.side]++
+      if (!here[0] === !here[1]) return
+      const c = this.mines[i]
+      const to = here[0] ? 1 : -1
+      c.flag = Math.max(-1, Math.min(1, c.flag + (to * STEP) / CLAIM.seconds))
+      if (c.flag === to) c.owner = to === 1 ? 0 : 1
+      // Lost as soon as it is more theirs than mine.
+      else if (c.owner !== null && c.owner !== (to === 1 ? 0 : 1) && Math.sign(c.flag) !== -to) c.owner = null
+    })
+  }
+
   private work(side: Side) {
     const camp = this.camps[side]
-    camp.gold += (INCOME + PER_MINER * camp.miners) * this.pay[side] * STEP
+    camp.gold += this.income(side) * STEP
+    camp.merit += (MERIT.time + MERIT.mine * this.held(side)) * STEP
     camp.reload = Math.max(0, camp.reload - STEP)
+    camp.rest = Math.max(0, camp.rest - STEP)
+    camp.mending = Math.max(0, camp.mending - STEP)
     const first = camp.queue[0]
     if (!first) return
     first.left -= STEP
@@ -142,24 +337,37 @@ export class Battle {
     if (first.what === 'mo') camp.miners++
     else {
       const lane = (this.rnd() * 2 - 1) * (WIDE - 0.3)
-      this.units.push({ id: this.next++, side, kind: first.what, x: homeOf(side), z: lane * 0.3, hp: SPECS[first.what].hp, lane, wait: 0.3, doing: 'walk' })
+      this.units.push({ id: this.next++, side, kind: first.what, age: camp.age, x: homeOf(side), z: lane * 0.3, hp: SPEC[camp.age][first.what].hp, lane, post: null, march: 0, wait: 0.3, run: 0, doing: 'walk' })
     }
   }
 
   private act(u: Unit) {
-    const spec = SPECS[u.kind]
+    const spec = SPEC[u.age][u.kind]
     const camp = this.camps[u.side]
     u.wait -= STEP
-    const goal = camp.order === 'cong' ? null : post(camp.order, u.side) - ahead(u.side) * BEHIND[u.kind]
+    const goal = u.post ?? (camp.order === 'cong' ? null : { x: post(camp.order, u.side) - ahead(u.side) * BEHIND[u.kind], z: u.lane })
+    if (u.post) {
+      u.march -= STEP
+      if (Math.hypot(u.post.x - u.x, u.post.z - u.z) < 0.7) u.march = 0
+    }
+    const marching = !!u.post && u.march > 0
+    if (u.kind === 'y') return this.nurse(u, spec, goal)
     let foe: Unit | null = null
     let near = Infinity
+    let best = Infinity
     for (const o of this.units) {
       if (o.side === u.side || o.hp <= 0) continue
-      const d = Math.hypot(o.x - u.x, o.z - u.z) - SPECS[o.kind].body
-      if (d > Math.max(SIGHT, spec.reach) || d >= near) continue
+      const d = Math.hypot(o.x - u.x, o.z - u.z) - ROLES[o.kind].body
+      const rank = HUNTS[u.kind]?.includes(o.kind) ? d - KEEN : d
+      if (d > Math.max(SIGHT, spec.reach) || rank >= best) continue
+      if (marching && goal) {
+        // On the way he only stops for somebody who stands in it: that is how to pull back, or go around.
+        const way = Math.hypot(goal.x - u.x, goal.z - u.z) * Math.hypot(o.x - u.x, o.z - u.z)
+        if (d > Math.min(1, spec.reach) || (goal.x - u.x) * (o.x - u.x) + (goal.z - u.z) * (o.z - u.z) < way * 0.5) continue
       // Whoever holds a line lets the enemy come, unless he can be reached from where he stands.
-      if (goal !== null && d > spec.reach && Math.abs(o.x - goal) > LEASH) continue
+      } else if (goal && d > spec.reach && (u.post ? Math.hypot(o.x - goal.x, o.z - goal.z) : Math.abs(o.x - goal.x)) > LEASH) continue
       near = d
+      best = rank
       foe = o
     }
     if (foe) {
@@ -170,40 +378,79 @@ export class Battle {
       return
     }
     const wall = homeOf(u.side === 0 ? 1 : 0)
-    if (goal === null) {
+    // Put down within reach of the castle, he knows what to do.
+    if (!goal || (u.post && !marching)) {
       if (Math.abs(wall - u.x) <= spec.reach + 0.1) {
         u.doing = 'hit'
         if (u.wait <= 0) this.strike(u, null)
-      } else this.walk(u, wall, u.lane)
-    } else if (Math.hypot(goal - u.x, u.lane - u.z) > 0.25) this.walk(u, goal, u.lane)
-    else u.doing = 'stand'
+        return
+      }
+      if (!goal) return this.walk(u, wall, u.lane)
+    }
+    if (Math.hypot(goal.x - u.x, goal.z - u.z) > 0.25) this.walk(u, goal.x, goal.z)
+    else this.stand(u)
+  }
+
+  private stand(u: Unit) {
+    u.doing = 'stand'
+    u.run = 0
+  }
+
+  /** Stays behind the others and patches up whoever is hurt. */
+  private nurse(u: Unit, spec: Spec, goal: { x: number; z: number } | null) {
+    const mates = this.units.filter((o) => o.side === u.side && o !== u && o.hp > 0)
+    const far = (o: Unit) => Math.hypot(o.x - u.x, o.z - u.z)
+    const hurt = mates.filter((o) => o.hp < SPEC[o.age][o.kind].hp - 1).sort((a, b) => far(a) - far(b))
+    const close = hurt.filter((o) => far(o) <= spec.reach).slice(0, PATIENTS)
+    if (close.length) {
+      u.doing = 'hit'
+      u.run = 0
+      if (u.wait > 0) return
+      u.wait = spec.every
+      for (const o of close) o.hp = Math.min(SPEC[o.age][o.kind].hp, o.hp + spec.hit)
+    } else if (hurt[0] && far(hurt[0]) < SIGHT && !(u.post && u.march > 0)) this.walk(u, hurt[0].x, hurt[0].z)
+    else {
+      const go = ahead(u.side)
+      const front = mates.filter((o) => o.kind !== 'y').reduce((x, o) => Math.max(x, o.x * go), -Infinity)
+      // Nobody left to follow: home.
+      const to = goal ?? { x: front > -Infinity ? (front - BEHIND.y) * go : post('thu', u.side), z: u.lane }
+      if (Math.hypot(to.x - u.x, to.z - u.z) > 0.25) this.walk(u, to.x, to.z)
+      else this.stand(u)
+    }
   }
 
   private walk(u: Unit, x: number, z: number) {
     const d = Math.hypot(x - u.x, z - u.z)
-    const go = Math.min(d, SPECS[u.kind].speed * STEP)
+    const go = Math.min(d, ROLES[u.kind].speed * STEP)
     u.doing = 'walk'
+    u.run += STEP
     if (d < 1e-6) return
     u.x += ((x - u.x) / d) * go
     u.z += ((z - u.z) / d) * go
   }
 
+  private hurt(o: Unit, hit: number) { o.hp -= hit / (1 + WORTH.armour * this.camps[o.side].up.armour) }
+
   /** `foe` null: the castle. */
   private strike(u: Unit, foe: Unit | null) {
-    const spec = SPECS[u.kind]
+    const spec = SPEC[u.age][u.kind]
     u.wait = spec.every * (0.92 + this.rnd() * 0.16)
     const other = (u.side === 0 ? 1 : 0) as Side
-    if (u.kind === 'cung') {
+    const charge = u.kind === 'ngua' && u.run > CHARGE.after && foe?.kind !== 'giao'
+    u.run = 0
+    const hit = spec.hit * (1 + WORTH.arms * this.camps[u.side].up.arms) * (charge ? CHARGE.more : 1)
+    if (u.kind === 'cung' || u.kind === 'xe') {
       const [x1, z1] = foe ? [foe.x, foe.z] : [homeOf(other), u.z]
-      this.shots.push({ id: this.next++, side: u.side, bolt: false, x0: u.x, z0: u.z, x1, z1, from: this.time, to: this.time + 0.2 + Math.hypot(x1 - u.x, z1 - u.z) * 0.07, target: foe?.id ?? -1, hit: spec.hit })
+      const lob = u.kind === 'xe'
+      this.shots.push({ id: this.next++, side: u.side, what: lob ? 'stone' : 'arrow', age: u.age, x0: u.x, z0: u.z, x1, z1, from: this.time, to: this.time + (lob ? 0.5 : 0.2) + Math.hypot(x1 - u.x, z1 - u.z) * 0.07, target: foe ? (lob ? 0 : foe.id) : -1, hit, splash: spec.splash })
       return
     }
     if (!foe) {
-      this.camps[other].hp -= spec.hit * spec.siege
+      this.camps[other].hp -= hit * spec.siege
       return
     }
     for (const o of this.units) {
-      if (o === foe || (spec.splash && o.side === other && Math.hypot(o.x - foe.x, o.z - foe.z) < spec.splash)) o.hp -= spec.hit * edge(u.kind, o.kind)
+      if (o === foe || (spec.splash && o.side === other && Math.hypot(o.x - foe.x, o.z - foe.z) < spec.splash)) this.hurt(o, hit * edge(u.kind, o.kind))
     }
   }
 
@@ -212,10 +459,11 @@ export class Battle {
       const foe = s.target > 0 ? this.units.find((u) => u.id === s.target) : undefined
       if (foe) { s.x1 = foe.x; s.z1 = foe.z }
       if (this.time < s.to) return true
-      if (s.bolt) {
-        for (const o of this.units) if (o.side !== s.side && Math.hypot(o.x - s.x1, o.z - s.z1) < BOLT.splash + SPECS[o.kind].body) o.hp -= s.hit
-      } else if (s.target < 0) this.camps[s.side === 0 ? 1 : 0].hp -= s.hit * SPECS.cung.siege
-      else if (foe) foe.hp -= s.hit * edge('cung', foe.kind)
+      const by = s.what === 'stone' ? 'xe' : 'cung'
+      if (s.target < 0) this.camps[s.side === 0 ? 1 : 0].hp -= s.hit * ROLES[by].siege
+      else if (s.splash) {
+        for (const o of this.units) if (o.side !== s.side && Math.hypot(o.x - s.x1, o.z - s.z1) < s.splash + ROLES[o.kind].body) this.hurt(o, s.hit * (s.what === 'stone' ? edge('xe', o.kind) : 1))
+      } else if (foe) this.hurt(foe, s.hit * edge(by, foe.kind))
       return false
     })
   }
@@ -227,7 +475,7 @@ export class Battle {
       const a = all[i]
       for (let j = i + 1; j < all.length; j++) {
         const b = all[j]
-        const need = SPECS[a.kind].body + SPECS[b.kind].body
+        const need = ROLES[a.kind].body + ROLES[b.kind].body
         const dx = b.x - a.x
         const dz = b.z - a.z
         const d = Math.hypot(dx, dz)
@@ -235,7 +483,7 @@ export class Battle {
         // Exactly on top of each other: any direction will do, as long as it is always the same one.
         const [nx, nz] = d > 1e-4 ? [dx / d, dz / d] : [0, a.id < b.id ? 1 : -1]
         // The heavier one gives way less.
-        const share = SPECS[b.kind].body / need
+        const share = ROLES[b.kind].body / need
         const push = (need - d) * 0.35
         a.x -= nx * push * share
         a.z -= nz * push * share
@@ -252,7 +500,7 @@ export class Battle {
 
 // ── Aiming the crossbow ───────────────────────────────────────
 
-export interface Mark { x: number; z: number; id?: number; ok: boolean }
+export interface Mark { x: number; z: number; id?: number; ok: boolean; /** The great blow may fall here. */ power: boolean }
 
 /**
  * Where a look from `p` along `d` (in steps) meets the field: an enemy soldier if it passes close to one, else the
@@ -260,10 +508,11 @@ export interface Mark { x: number; z: number; id?: number; ok: boolean }
  */
 export function aimAt(p: readonly number[], d: readonly number[], foes: readonly { id: number; x: number; z: number; kind: Fighter }[], side: Side): Mark | null {
   const inRange = (x: number) => Math.abs(x - homeOf(side)) <= BOLT.range
+  const open = (x: number) => Math.abs(x) <= WALL && Math.abs(x - homeOf(side === 0 ? 1 : 0)) >= POWER_KEEP_OFF
   let best: Mark | null = null
   let near = Infinity
   for (const f of foes) {
-    const tall = f.kind === 'lon' ? 0.9 : 0.5
+    const tall = f.kind === 'lon' ? 0.9 : f.kind === 'xe' ? 0.6 : 0.5
     const to = [f.x - p[0], tall - p[1], f.z - p[2]]
     const along = to[0] * d[0] + to[1] * d[1] + to[2] * d[2]
     if (along <= 0) continue
@@ -271,7 +520,7 @@ export function aimAt(p: readonly number[], d: readonly number[], foes: readonly
     // Forgiving, and more so from afar: a hand is not a tripod.
     if (miss > tall + along * 0.02 || miss >= near) continue
     near = miss
-    best = { x: f.x, z: f.z, id: f.id, ok: inRange(f.x) }
+    best = { x: f.x, z: f.z, id: f.id, ok: inRange(f.x), power: open(f.x) }
   }
   if (best) return best
   if (d[1] > -0.02) return null
@@ -279,5 +528,5 @@ export function aimAt(p: readonly number[], d: readonly number[], foes: readonly
   const x = p[0] + d[0] * t
   const z = p[2] + d[2] * t
   if (t <= 0 || Math.abs(x) > WALL + 1.5 || Math.abs(z) > WIDE + 1) return null
-  return { x, z, ok: inRange(x) }
+  return { x, z, ok: inRange(x), power: open(x) }
 }

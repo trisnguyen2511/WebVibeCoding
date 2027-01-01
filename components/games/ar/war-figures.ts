@@ -2,7 +2,7 @@
 // Light is painted on (the sun never moves), so one plain material draws them all. Figures look along +x.
 import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { WALL, type Fighter } from '@/lib/games/ar/war'
+import { CLAIM, MINES, WALL, type Age, type Fighter } from '@/lib/games/ar/war'
 
 /** Size, middle, colour. */
 type Box = [w: number, h: number, d: number, x: number, y: number, z: number, color: string]
@@ -29,25 +29,74 @@ const DARK = '#3A3A48'
 const WOOD = '#8A5A32'
 const GOLD = '#F2C230'
 
+const FUR = '#7A5230'
+const GUN = '#2B2D36'
+const CAMO = '#56643F'
+
 export type Figure = Fighter | 'mo'
 export type Joint = 'body' | 'left' | 'right' | 'arm'
 export const JOINTS: readonly Joint[] = ['body', 'left', 'right', 'arm']
-export interface Model { parts: Record<Joint, THREE.BufferGeometry>; /** Where the legs and the arm turn. */ hip: number; stance: number; shoulder: [number, number, number]; size: number; /** Top of the head. */ tall: number }
+/** swing: strikes with the arm; aim: holds it out; thrust: jabs with it; lob: throws from behind, once per shot; gun: kicks back, once per shot. */
+export type Manner = 'swing' | 'aim' | 'thrust' | 'lob' | 'gun'
+export interface Model { parts: Record<Joint, THREE.BufferGeometry>; /** Where the legs and the arm turn. */ hip: number; stance: number; shoulder: [number, number, number]; size: number; /** Top of the head. */ tall: number; manner: Manner; /** How far the legs swing; 'roll' for wheels. */ gait: number | 'roll' }
 
-function soldier(color: string, more: { head: Box[]; body?: Box[]; arm: Box[] }): Model {
-  const leg = () => boxes([[0.15, 0.34, 0.14, 0, -0.17, 0, DARK]])
+function soldier(color: string, more: { head: Box[]; body?: Box[]; arm: Box[]; shirt?: string; legs?: string; manner?: Manner }): Model {
+  const shirt = more.shirt ?? color
+  const leg = () => boxes([[0.15, 0.34, 0.14, 0, -0.17, 0, more.legs ?? DARK]])
   return {
     parts: {
-      body: boxes([[0.22, 0.36, 0.36, 0, 0.52, 0, color], [0.24, 0.07, 0.38, 0, 0.37, 0, DARK], [0.24, 0.24, 0.24, 0, 0.82, 0, SKIN], ...more.head, ...(more.body ?? [])]),
+      body: boxes([[0.22, 0.36, 0.36, 0, 0.52, 0, shirt], [0.24, 0.07, 0.38, 0, 0.37, 0, DARK], [0.24, 0.24, 0.24, 0, 0.82, 0, SKIN], ...more.head, ...(more.body ?? [])]),
       left: leg(),
       right: leg(),
-      arm: boxes([[0.11, 0.3, 0.11, 0, -0.12, 0, color], [0.1, 0.08, 0.1, 0, -0.29, 0, SKIN], ...more.arm]),
+      arm: boxes([[0.11, 0.3, 0.11, 0, -0.12, 0, shirt], [0.1, 0.08, 0.1, 0, -0.29, 0, SKIN], ...more.arm]),
     },
-    hip: 0.35, stance: 0.1, shoulder: [0, 0.66, 0.24], size: 1, tall: 1.05,
+    hip: 0.35, stance: 0.1, shoulder: [0, 0.66, 0.24], size: 1, tall: 1.05, manner: more.manner ?? 'swing', gait: 0.7,
   }
 }
 
-export function figures(color: string): Record<Figure, Model> {
+const wheel = (r: number, color: string): Box[] => [[r * 2, r * 1.1, 0.1, 0, 0, 0, color], [r * 1.1, r * 2, 0.1, 0, 0, 0, color], [r * 1.5, r * 1.5, 0.11, 0, 0, 0, color], [r * 0.5, r * 0.5, 0.14, 0, 0, 0, STEEL]]
+
+const miner = (color: string) => soldier('#9A8F7E', {
+  head: [[0.3, 0.1, 0.3, 0, 0.95, 0, GOLD], [0.1, 0.07, 0.1, 0.14, 0.99, 0, '#FFF6C8']],
+  body: [[0.05, 0.1, 0.38, 0.1, 0.62, 0, color]],
+  arm: [[0.42, 0.05, 0.05, 0.24, -0.28, 0, WOOD], [0.06, 0.36, 0.06, 0.44, -0.28, 0, STEEL]],
+})
+
+function stoneAge(color: string): Partial<Record<Figure, Model>> {
+  const leg = () => boxes([[0.2, 0.42, 0.18, 0.3, -0.21, 0, '#5F3F25'], [0.2, 0.42, 0.18, -0.34, -0.21, 0, '#5F3F25']])
+  return {
+    mo: miner(color),
+    kiem: soldier(color, {
+      shirt: FUR, legs: SKIN,
+      head: [[0.28, 0.1, 0.28, -0.01, 0.96, 0, '#2E2018'], [0.08, 0.26, 0.28, -0.13, 0.84, 0, '#2E2018'], [0.06, 0.1, 0.2, 0.12, 0.72, 0, '#2E2018']],
+      body: [[0.25, 0.12, 0.39, 0, 0.64, 0, color]],
+      arm: [[0.42, 0.1, 0.1, 0.24, -0.28, 0, WOOD], [0.24, 0.2, 0.2, 0.48, -0.28, 0, '#6F4523']],
+    }),
+    cung: soldier(color, {
+      shirt: FUR, legs: SKIN, manner: 'aim',
+      head: [[0.28, 0.1, 0.28, -0.01, 0.96, 0, '#2E2018'], [0.06, 0.26, 0.06, -0.06, 1.1, 0, color]],
+      body: [[0.25, 0.12, 0.39, 0, 0.64, 0, color], [0.06, 0.8, 0.06, -0.16, 0.7, 0.08, WOOD], [0.06, 0.8, 0.06, -0.16, 0.7, -0.06, WOOD]],
+      // Along the arm, so that it points ahead once the arm does.
+      arm: [[0.05, 0.95, 0.05, 0.07, -0.28, 0, WOOD], [0.09, 0.18, 0.05, 0.07, -0.82, 0, STEEL]],
+    }),
+    giao: soldier(color, {
+      shirt: '#8C6A45', legs: SKIN, manner: 'thrust',
+      head: [[0.28, 0.1, 0.28, -0.01, 0.96, 0, '#2E2018'], [0.3, 0.07, 0.3, 0, 0.9, 0, color]],
+      body: [[0.25, 0.12, 0.39, 0, 0.5, 0, color], [0.07, 0.42, 0.36, 0.2, 0.52, -0.16, '#A77B4A'], [0.08, 0.1, 0.1, 0.22, 0.52, -0.16, '#F1EBDC']],
+      arm: [[0.055, 1.5, 0.055, 0.07, -0.35, 0, WOOD], [0.1, 0.24, 0.06, 0.07, -1.18, 0, '#D9DDE3']],
+    }),
+    lon: {
+      parts: {
+        body: boxes([[0.95, 0.55, 0.62, -0.08, 0.7, 0, FUR], [0.6, 0.18, 0.5, -0.12, 1.05, 0, '#694526'], [0.5, 0.05, 0.66, -0.12, 0.98, 0, color], [0.3, 0.26, 0.05, -0.12, 0.84, 0.33, color], [0.3, 0.26, 0.05, -0.12, 0.84, -0.33, color], [0.42, 0.48, 0.46, 0.52, 0.94, 0, '#835A36'], [0.3, 0.14, 0.34, 0.5, 1.22, 0, '#5F3F25'], [0.1, 0.34, 0.12, 0.42, 0.95, 0.28, '#694526'], [0.1, 0.34, 0.12, 0.42, 0.95, -0.28, '#694526'], [0.36, 0.08, 0.08, 0.84, 0.66, 0.17, '#F1EBDC'], [0.36, 0.08, 0.08, 0.84, 0.66, -0.17, '#F1EBDC'], [0.08, 0.2, 0.08, 1, 0.76, 0.17, '#F1EBDC'], [0.08, 0.2, 0.08, 1, 0.76, -0.17, '#F1EBDC']]),
+        left: leg(), right: leg(),
+        arm: boxes([[0.16, 0.36, 0.16, 0, -0.16, 0, '#835A36'], [0.12, 0.3, 0.12, 0.02, -0.46, 0, '#694526']]),
+      },
+      hip: 0.43, stance: 0.2, shoulder: [0.74, 0.9, 0], size: 1.3, tall: 1.35, manner: 'swing', gait: 0.3,
+    },
+  }
+}
+
+function middleAges(color: string): Partial<Record<Figure, Model>> {
   return {
     kiem: soldier(color, {
       head: [[0.28, 0.12, 0.28, 0, 0.95, 0, STEEL], [0.05, 0.16, 0.06, 0.13, 0.84, 0, STEEL], [0.08, 0.12, 0.05, 0, 1.06, 0, color]],
@@ -55,10 +104,26 @@ export function figures(color: string): Record<Figure, Model> {
       arm: [[0.5, 0.06, 0.035, 0.32, -0.28, 0, '#EEF1F5'], [0.05, 0.16, 0.06, 0.08, -0.28, 0, GOLD]],
     }),
     cung: soldier(color, {
+      manner: 'aim',
       head: [[0.29, 0.14, 0.29, -0.02, 0.94, 0, '#4B6B3C'], [0.06, 0.26, 0.28, -0.13, 0.82, 0, '#4B6B3C']],
       body: [[0.12, 0.34, 0.12, -0.16, 0.58, 0.05, WOOD], [0.3, 0.08, 0.08, 0.16, 0.6, -0.2, color], [0.05, 0.3, 0.05, 0.36, 0.6, -0.2, WOOD], [0.05, 0.16, 0.05, 0.31, 0.8, -0.2, WOOD], [0.05, 0.16, 0.05, 0.31, 0.4, -0.2, WOOD]],
       arm: [],
     }),
+    giao: soldier(color, {
+      shirt: '#6B7280', manner: 'thrust',
+      head: [[0.3, 0.1, 0.3, 0, 0.95, 0, STEEL], [0.4, 0.04, 0.4, 0, 0.91, 0, STEEL], [0.1, 0.1, 0.1, 0, 1.04, 0, color]],
+      body: [[0.25, 0.2, 0.39, 0, 0.56, 0, color]],
+      arm: [[0.055, 1.9, 0.055, 0.07, -0.45, 0, WOOD], [0.1, 0.24, 0.05, 0.07, -1.48, 0, '#EEF1F5'], [0.03, 0.26, 0.24, 0.07, -1.16, 0, color]],
+    }),
+    ngua: {
+      parts: {
+        body: boxes([[0.9, 0.36, 0.34, 0, 0.66, 0, '#7B4B2A'], [0.24, 0.5, 0.2, 0.48, 0.95, 0, '#7B4B2A'], [0.38, 0.2, 0.19, 0.62, 1.16, 0, '#85532F'], [0.08, 0.5, 0.08, 0.36, 1.02, 0, '#2E2018'], [0.1, 0.42, 0.1, -0.5, 0.62, 0, '#2E2018'], [0.5, 0.1, 0.38, -0.05, 0.84, 0, color], [0.5, 0.3, 0.03, -0.05, 0.68, 0.19, color], [0.5, 0.3, 0.03, -0.05, 0.68, -0.19, color], [0.2, 0.36, 0.3, -0.05, 1.06, 0, STEEL], [0.22, 0.22, 0.22, -0.05, 1.34, 0, SKIN], [0.26, 0.12, 0.26, -0.05, 1.46, 0, STEEL], [0.08, 0.16, 0.05, -0.05, 1.58, 0, color]]),
+        left: boxes([[0.12, 0.5, 0.11, 0.33, -0.25, 0, '#623A1F'], [0.12, 0.5, 0.11, -0.33, -0.25, 0, '#623A1F']]),
+        right: boxes([[0.12, 0.5, 0.11, 0.33, -0.25, 0, '#623A1F'], [0.12, 0.5, 0.11, -0.33, -0.25, 0, '#623A1F']]),
+        arm: boxes([[0.1, 0.28, 0.1, 0, -0.1, 0, STEEL], [0.62, 0.06, 0.035, 0.36, -0.26, 0, '#EEF1F5'], [0.05, 0.16, 0.06, 0.06, -0.26, 0, GOLD]]),
+      },
+      hip: 0.5, stance: 0.11, shoulder: [-0.05, 1.18, 0.21], size: 1.05, tall: 1.6, manner: 'swing', gait: 0.45,
+    },
     lon: {
       parts: {
         body: boxes([[0.42, 0.56, 0.62, 0, 0.72, 0, '#7D9A62'], [0.46, 0.2, 0.66, 0, 0.45, 0, color], [0.44, 0.1, 0.64, 0, 0.98, 0, color], [0.32, 0.3, 0.32, 0.06, 1.18, 0, '#8CAB6E'], [0.08, 0.07, 0.26, 0.22, 1.22, 0, DARK], [0.08, 0.2, 0.08, 0.02, 1.38, 0.17, '#EDE6D2'], [0.08, 0.2, 0.08, 0.02, 1.38, -0.17, '#EDE6D2'], [0.18, 0.5, 0.18, 0.04, 0.7, -0.4, '#7D9A62']]),
@@ -66,22 +131,89 @@ export function figures(color: string): Record<Figure, Model> {
         right: boxes([[0.24, 0.42, 0.24, 0, -0.21, 0, '#6B8553']]),
         arm: boxes([[0.19, 0.5, 0.19, 0, -0.2, 0, '#7D9A62'], [0.66, 0.14, 0.14, 0.36, -0.46, 0, WOOD], [0.3, 0.26, 0.26, 0.72, -0.46, 0, '#6F4523']]),
       },
-      hip: 0.43, stance: 0.17, shoulder: [0.02, 0.92, 0.42], size: 1.45, tall: 1.5,
+      hip: 0.43, stance: 0.17, shoulder: [0.02, 0.92, 0.42], size: 1.45, tall: 1.5, manner: 'swing', gait: 0.7,
     },
-    mo: soldier('#9A8F7E', {
-      head: [[0.3, 0.1, 0.3, 0, 0.95, 0, GOLD], [0.1, 0.07, 0.1, 0.14, 0.99, 0, '#FFF6C8']],
-      body: [[0.05, 0.1, 0.38, 0.1, 0.62, 0, color]],
-      arm: [[0.42, 0.05, 0.05, 0.24, -0.28, 0, WOOD], [0.06, 0.36, 0.06, 0.44, -0.28, 0, STEEL]],
-    }),
+    xe: {
+      parts: {
+        body: boxes([[1.1, 0.12, 0.1, 0, 0.3, 0.24, WOOD], [1.1, 0.12, 0.1, 0, 0.3, -0.24, WOOD], [0.1, 0.1, 0.5, 0.5, 0.3, 0, WOOD], [0.1, 0.1, 0.5, -0.5, 0.3, 0, WOOD], [0.1, 0.55, 0.1, 0.12, 0.6, 0.24, '#6F4523'], [0.1, 0.55, 0.1, 0.12, 0.6, -0.24, '#6F4523'], [0.12, 0.1, 0.6, 0.12, 0.88, 0, color], [0.5, 0.24, 0.04, -0.2, 0.46, 0.3, color], [0.5, 0.24, 0.04, -0.2, 0.46, -0.3, color]]),
+        left: boxes(wheel(0.24, '#4A3320')), right: boxes(wheel(0.24, '#4A3320')),
+        arm: boxes([[0.09, 0.85, 0.09, 0, -0.32, 0, WOOD], [0.24, 0.1, 0.3, 0.04, -0.78, 0, '#4A3320'], [0.2, 0.2, 0.22, 0, 0.16, 0, STEEL]]),
+      },
+      hip: 0.24, stance: 0.36, shoulder: [0.12, 0.76, 0], size: 1.25, tall: 1.05, manner: 'lob', gait: 'roll',
+    },
   }
 }
+
+function modern(color: string): Partial<Record<Figure, Model>> {
+  const track = () => boxes([[1.15, 0.26, 0.2, 0, -0.07, 0, GUN], [0.9, 0.34, 0.18, 0, -0.07, 0, GUN], [0.9, 0.08, 0.21, 0, -0.08, 0, '#565A66']])
+  return {
+    kiem: soldier(color, {
+      shirt: '#39414F', legs: GUN,
+      head: [[0.29, 0.14, 0.29, 0, 0.93, 0, GUN], [0.05, 0.1, 0.22, 0.13, 0.84, 0, '#9FD3E8'], [0.3, 0.04, 0.08, 0, 1.01, 0, color]],
+      body: [[0.25, 0.2, 0.39, 0, 0.56, 0, color], [0.05, 0.62, 0.36, 0.24, 0.5, -0.14, '#8FB6C8'], [0.06, 0.1, 0.37, 0.245, 0.6, -0.14, color], [0.1, 0.1, 0.1, 0.13, 0.52, -0.2, '#39414F']],
+      arm: [[0.44, 0.06, 0.06, 0.24, -0.28, 0, GUN]],
+    }),
+    cung: soldier(color, {
+      shirt: CAMO, legs: '#465233', manner: 'aim',
+      head: [[0.3, 0.13, 0.3, 0, 0.94, 0, '#465233'], [0.31, 0.04, 0.31, 0, 0.89, 0, color]],
+      body: [[0.14, 0.3, 0.28, -0.17, 0.56, 0, '#465233'], [0.25, 0.07, 0.39, 0, 0.66, 0, color], [0.66, 0.08, 0.06, 0.34, 0.62, 0.1, GUN], [0.2, 0.14, 0.07, 0.04, 0.58, 0.1, GUN], [0.14, 0.05, 0.05, 0.24, 0.69, 0.1, GUN], [0.3, 0.09, 0.09, 0.18, 0.56, -0.1, CAMO]],
+      arm: [],
+    }),
+    giao: soldier(color, {
+      shirt: '#5B5347', legs: '#4A4338', manner: 'thrust',
+      head: [[0.3, 0.13, 0.3, 0, 0.94, 0, '#4A4338'], [0.05, 0.08, 0.26, 0.13, 0.85, 0, GUN]],
+      body: [[0.25, 0.1, 0.39, 0, 0.6, 0, color], [0.16, 0.3, 0.26, -0.18, 0.56, 0, '#4A4338'], [0.05, 0.3, 0.05, -0.2, 0.84, 0.06, '#E5484D']],
+      // A launcher, carried along the arm.
+      arm: [[0.16, 1, 0.16, 0.12, -0.3, 0, GUN], [0.2, 0.14, 0.2, 0.12, -0.84, 0, color], [0.13, 0.24, 0.13, 0.12, -1, 0, '#E5484D']],
+    }),
+    ngua: {
+      parts: {
+        body: boxes([[0.44, 0.44, 0.13, 0.46, 0.24, 0, GUN], [0.3, 0.52, 0.12, 0.46, 0.24, 0, GUN], [0.18, 0.18, 0.15, 0.46, 0.24, 0, STEEL], [0.44, 0.44, 0.15, -0.46, 0.24, 0, GUN], [0.3, 0.52, 0.14, -0.46, 0.24, 0, GUN], [0.18, 0.18, 0.17, -0.46, 0.24, 0, STEEL], [0.62, 0.2, 0.2, 0, 0.42, 0, color], [0.5, 0.09, 0.22, -0.26, 0.56, 0, GUN], [0.09, 0.44, 0.09, 0.4, 0.56, 0, STEEL], [0.07, 0.06, 0.5, 0.34, 0.78, 0, GUN], [0.1, 0.13, 0.13, 0.48, 0.68, 0, '#FFF6C8'], [0.42, 0.08, 0.08, -0.4, 0.3, 0.13, STEEL], [0.2, 0.36, 0.32, -0.08, 0.8, 0, '#39414F'], [0.36, 0.08, 0.08, 0.14, 0.84, -0.18, '#39414F'], [0.28, 0.26, 0.28, -0.04, 1.1, 0, color], [0.05, 0.1, 0.22, 0.11, 1.1, 0, '#9FD3E8']]),
+        left: boxes([[0.32, 0.12, 0.11, 0.06, 0, 0, '#39414F'], [0.11, 0.3, 0.1, 0.18, -0.16, 0, '#39414F']]),
+        right: boxes([[0.32, 0.12, 0.11, 0.06, 0, 0, '#39414F'], [0.11, 0.3, 0.1, 0.18, -0.16, 0, '#39414F']]),
+        arm: boxes([[0.1, 0.28, 0.1, 0, -0.1, 0, '#39414F'], [0.55, 0.07, 0.07, 0.3, -0.26, 0, STEEL]]),
+      },
+      hip: 0.6, stance: 0.17, shoulder: [-0.06, 0.94, 0.22], size: 1.15, tall: 1.28, manner: 'swing', gait: 0,
+    },
+    y: soldier(color, {
+      shirt: '#F4F6F8', legs: '#D5DAE1',
+      head: [[0.29, 0.13, 0.29, 0, 0.94, 0, '#F4F6F8'], [0.02, 0.1, 0.04, 0.15, 0.94, 0, '#E5484D'], [0.02, 0.04, 0.1, 0.151, 0.94, 0, '#E5484D'], [0.26, 0.1, 0.25, 0.01, 0.76, 0, '#CFE3EA']],
+      body: [[0.25, 0.07, 0.39, 0, 0.66, 0, color], [0.16, 0.3, 0.28, -0.18, 0.54, 0, '#E5484D'], [0.02, 0.2, 0.06, -0.27, 0.54, 0, '#FFFFFF'], [0.02, 0.06, 0.2, -0.271, 0.54, 0, '#FFFFFF']],
+      arm: [[0.24, 0.18, 0.12, 0.06, -0.36, 0, '#E5484D'], [0.1, 0.05, 0.13, 0.06, -0.36, 0, '#FFFFFF']],
+    }),
+    lon: {
+      parts: {
+        body: boxes([[0.44, 0.5, 0.66, 0, 0.76, 0, '#AEB6C2'], [0.46, 0.16, 0.3, 0.02, 0.84, 0, color], [0.34, 0.14, 0.44, 0, 0.45, 0, GUN], [0.3, 0.24, 0.32, 0.04, 1.14, 0, '#8E96A3'], [0.06, 0.08, 0.26, 0.19, 1.16, 0, '#F2C230'], [0.04, 0.24, 0.04, -0.06, 1.36, 0.1, GUN], [0.3, 0.16, 0.24, 0, 1, 0.42, color], [0.3, 0.16, 0.24, 0, 1, -0.42, color], [0.2, 0.44, 0.18, 0.04, 0.7, -0.43, '#8E96A3'], [0.24, 0.2, 0.22, 0.06, 0.44, -0.43, GUN]]),
+        left: boxes([[0.2, 0.3, 0.2, 0, -0.14, 0, '#8E96A3'], [0.36, 0.14, 0.26, 0.05, -0.36, 0, GUN]]),
+        right: boxes([[0.2, 0.3, 0.2, 0, -0.14, 0, '#8E96A3'], [0.36, 0.14, 0.26, 0.05, -0.36, 0, GUN]]),
+        arm: boxes([[0.2, 0.44, 0.18, 0, -0.18, 0, '#8E96A3'], [0.32, 0.3, 0.3, 0.04, -0.5, 0, GUN], [0.33, 0.08, 0.31, 0.04, -0.46, 0, color]]),
+      },
+      hip: 0.43, stance: 0.18, shoulder: [0.02, 0.94, 0.43], size: 1.5, tall: 1.5, manner: 'swing', gait: 0.6,
+    },
+    xe: {
+      parts: {
+        body: boxes([[1.05, 0.24, 0.5, 0, 0.36, 0, CAMO], [0.9, 0.06, 0.74, -0.03, 0.47, 0, '#465233'], [0.3, 0.05, 0.75, -0.28, 0.475, 0, color]]),
+        left: track(), right: track(),
+        arm: boxes([[0.5, 0.22, 0.44, -0.08, 0, 0, CAMO], [0.2, 0.1, 0.2, -0.16, 0.15, 0, color], [0.66, 0.09, 0.09, 0.46, 0.01, 0, GUN], [0.12, 0.13, 0.13, 0.76, 0.01, 0, GUN]]),
+      },
+      hip: 0.24, stance: 0.34, shoulder: [0, 0.61, 0], size: 1.35, tall: 0.95, manner: 'gun', gait: 0,
+    },
+  }
+}
+
+/** What each age brings; anything missing looks as it did in the first age that has it. */
+export const figures = (color: string) => [stoneAge(color), middleAges(color), modern(color)] as const
 
 /** Anything small and hard: arrows, bolts, splinters. */
 export const splinter = () => boxes([[1, 1, 1, 0, 0, 0, '#FFFFFF']])
 export const arrow = () => boxes([[0.5, 0.045, 0.045, 0, 0, 0, '#5A3D22'], [0.1, 0.08, 0.08, 0.27, 0, 0, '#F4F6F8'], [0.1, 0.12, 0.03, -0.22, 0, 0, '#FFFFFF']])
 export const bolt = () => boxes([[1, 0.11, 0.11, 0, 0, 0, '#4A3320'], [0.24, 0.2, 0.2, 0.55, 0, 0, '#F4F6F8'], [0.2, 0.28, 0.06, -0.42, 0, 0, '#E5484D'], [0.2, 0.06, 0.28, -0.42, 0, 0, '#E5484D']])
+/** Thrown by catapults and by the sky. */
+export const rock = () => boxes([[0.36, 0.3, 0.32, 0, 0, 0, '#7C7882'], [0.28, 0.4, 0.26, 0.02, 0, 0.02, '#6E6A72'], [0.24, 0.24, 0.4, 0, 0.02, 0, '#8A8690']])
+export const shell = () => boxes([[0.42, 0.16, 0.16, 0, 0, 0, GUN], [0.12, 0.1, 0.1, 0.26, 0, 0, GOLD], [0.14, 0.28, 0.04, -0.22, 0, 0, '#E5484D'], [0.14, 0.04, 0.28, -0.22, 0, 0, '#E5484D']])
+export const plane = (color: string) => boxes([[2.2, 0.3, 0.32, 0, 0, 0, '#AEB6C2'], [0.4, 0.2, 0.24, 1.2, -0.02, 0, '#8E96A3'], [0.5, 0.18, 0.24, 0.45, 0.2, 0, '#9FD3E8'], [0.7, 0.07, 2.9, 0.1, 0, 0, '#8E96A3'], [0.72, 0.075, 0.5, 0.1, 0, 1.1, color], [0.72, 0.075, 0.5, 0.1, 0, -1.1, color], [0.4, 0.06, 1.1, -0.95, 0.05, 0, '#8E96A3'], [0.4, 0.6, 0.07, -0.95, 0.35, 0, color]])
 /** Turns on its own axis, aims along +x. */
-export const crossbow = (color: string) => boxes([[0.16, 0.4, 0.16, 0, 0.2, 0, WOOD], [1, 0.14, 0.18, 0.1, 0.45, 0, WOOD], [0.12, 0.1, 1.1, 0.42, 0.5, 0, color], [0.3, 0.08, 0.14, 0.32, 0.5, 0.42, color], [0.3, 0.08, 0.14, 0.32, 0.5, -0.42, color]])
+export const crossbow = (color: string, age: Age) => boxes(age === 2 ? [[0.3, 0.3, 0.3, 0, 0.15, 0, GUN], [0.5, 0.3, 0.5, 0, 0.42, 0, '#8E96A3'], [1, 0.12, 0.12, 0.6, 0.46, 0.12, GUN], [1, 0.12, 0.12, 0.6, 0.46, -0.12, GUN], [0.3, 0.1, 0.52, -0.06, 0.58, 0, color]] : [[0.16, 0.4, 0.16, 0, 0.2, 0, WOOD], [1, 0.14, 0.18, 0.1, 0.45, 0, WOOD], [0.12, 0.1, 1.1, 0.42, 0.5, 0, color], [0.3, 0.08, 0.14, 0.32, 0.5, 0.42, color], [0.3, 0.08, 0.14, 0.32, 0.5, -0.42, color]])
 
 // ── Castle ────────────────────────────────────────────────────
 
@@ -90,14 +222,22 @@ export const BRICK = 0.5
 export const PERCH: [number, number, number] = [0.25, 3, 0]
 export interface Brick { x: number; y: number; z: number; color: string }
 
+/** What the walls are made of: logs and mud, stone, steel and concrete. */
+const WALLS: readonly ((r: number) => [number, number, number])[] = [
+  (r) => [0.2 + r * 0.1, 0.105 + r * 0.06, 0.045 + r * 0.03],
+  (r) => [0.27 + r * 0.13, 0.27 + r * 0.13, (0.27 + r * 0.13) * 1.04],
+  (r) => [0.1 + r * 0.04, 0.125 + r * 0.045, 0.17 + r * 0.05],
+]
+/** Height of the corner towers, in bricks. */
+const TOWERS = [4, 6, 8] as const
+
 /** Side 0's castle around its own middle, the front looking along +x. In the order in which it stands longest. */
-export function castle(color: string): Brick[] {
+export function castle(color: string, age: Age): Brick[] {
   const out: (Brick & { stays: number })[] = []
   let seed = 11
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
   const put = (i: number, j: number, k: number, special?: string) => {
-    const grey = 0.27 + rnd() * 0.13
-    out.push({ x: i * BRICK, y: (j + 0.5) * BRICK, z: k * BRICK, color: special ?? `#${new THREE.Color(grey, grey, grey * 1.04).getHexString()}`, stays: j + rnd() * 1.6 })
+    out.push({ x: i * BRICK, y: (j + 0.5) * BRICK, z: k * BRICK, color: special ?? `#${new THREE.Color(...WALLS[age](rnd())).getHexString()}`, stays: j + rnd() * 1.6 })
   }
   // Front wall with a gate, battlements on top.
   for (let k = -4; k <= 4; k++) for (let j = 0; j < 4; j++) {
@@ -106,9 +246,10 @@ export function castle(color: string): Brick[] {
     put(2, j, k, j === 3 ? color : undefined)
   }
   // Corner towers.
-  for (const c of [-5, 5]) for (let i = 1; i <= 2; i++) for (let k = 0; k <= 1; k++) for (let j = 0; j < 6; j++) {
-    if (j === 5 && (i + k) % 2) continue
-    put(i, j, c - Math.sign(c) * k, j === 5 ? color : undefined)
+  for (const c of [-5, 5]) for (let i = 1; i <= 2; i++) for (let k = 0; k <= 1; k++) for (let j = 0; j < TOWERS[age]; j++) {
+    const top = j === TOWERS[age] - 1
+    if (top && (i + k) % 2) continue
+    put(i, j, c - Math.sign(c) * k, top || (age === 2 && j === 4) ? color : undefined)
   }
   // The keep, a walkway short of the wall: this is what carries the crossbow.
   for (let i = -1; i <= 1; i++) for (let k = -2; k <= 2; k++) for (let j = 0; j < 6; j++) {
@@ -120,11 +261,14 @@ export function castle(color: string): Brick[] {
 }
 export const FLAG_AT: [number, number, number] = [-0.5, 3, 0]
 export const flag = (color: string) => boxes([[0.07, 1.5, 0.07, 0, 0.75, 0, WOOD], [0.04, 0.45, 0.75, 0, 1.25, 0.4, color]])
+/** At every mine out in the field; the cloth rises with whoever takes it. */
+export const pole = () => boxes([[0.1, 2.3, 0.1, 0, 1.15, 0, WOOD], [0.16, 0.12, 0.16, 0, 2.34, 0, GOLD], [0.6, 0.16, 0.6, 0, 0.08, 0, '#7C7882']])
+export const cloth = () => boxes([[0.05, 0.55, 0.95, 0, 0, 0.52, '#FFFFFF']])
 
 // ── Mine ──────────────────────────────────────────────────────
 
 /** Beside the field, on side 0; mirrored for side 1. */
-export const MINE: [number, number] = [-(WALL - 1.3), 2.75]
+export const MINE: [number, number] = [-(WALL - 1.3), 3.85]
 export const GATE: [number, number] = [-WALL, 0.4]
 export const mine = () => boxes([
   [0.7, 0.5, 0.6, 0, 0.25, 0.15, '#6E6A72'], [0.5, 0.4, 0.5, 0.5, 0.2, 0.2, '#7C7882'], [0.45, 0.35, 0.45, -0.5, 0.17, 0.2, '#625E68'], [0.4, 0.35, 0.4, 0.1, 0.62, 0.2, '#7C7882'],
@@ -134,7 +278,7 @@ export const mine = () => boxes([
 // ── The field ─────────────────────────────────────────────────
 
 /** Whole board in steps. Its length is what the player picks in metres. */
-export const BOARD = { long: 24, wide: 7.6, thick: 0.25 }
+export const BOARD = { long: 24, wide: 9.4, thick: 0.25 }
 
 export function ground(): HTMLCanvasElement {
   const c = document.createElement('canvas')
@@ -161,5 +305,17 @@ export function ground(): HTMLCanvasElement {
   }
   g.fillStyle = 'rgba(255,255,255,0.35)'
   for (let y = px; y < c.height - px; y += 12) g.fillRect(c.width / 2 - 1, y, 2, 6)
+  // Whoever stands inside one of these takes the mine.
+  for (const at of MINES) {
+    const [x, y] = [(at.x + BOARD.long / 2) * px, (at.z + BOARD.wide / 2) * px]
+    g.fillStyle = 'rgba(120,84,46,0.55)'
+    g.beginPath()
+    g.arc(x, y, CLAIM.near * px, 0, Math.PI * 2)
+    g.fill()
+    g.strokeStyle = 'rgba(242,194,48,0.85)'
+    g.lineWidth = 2
+    g.setLineDash([5, 4])
+    g.stroke()
+  }
   return c
 }

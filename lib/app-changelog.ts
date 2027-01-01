@@ -30,6 +30,21 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.102.0',
+    date: '2027-01-01',
+    title: 'Chiến Tranh Trên Bàn: lên đời, kéo lính, tranh mỏ vàng',
+    changes: [
+      n('Lên đời từ Đồ đá tới Trung cổ rồi Hiện đại: lính, thành và nỏ đổi hẳn hình dáng, mạnh hơn'),
+      n('Chạm vào lính rồi kéo tới chỗ bạn muốn, giữ yên nửa giây để kéo cả nhóm'),
+      n('Bốn mỏ vàng ngoài sân để hai bên tranh nhau, giữ được thì có thêm vàng và chiến công'),
+      n('Bốn loại quân mới: lính giáo, kỵ binh, máy công thành và quân y'),
+      n('Tuyệt chiêu mỗi thời: Mưa đá, Mưa tên, Không kích. Nhấn giữ để ngắm, thả tay để đánh'),
+      n('Dùng vàng nâng vũ khí, giáp, nỏ hoặc vá thành'),
+      i('Sân rộng ngang hơn và cân bằng lại toàn bộ, loại quân nào cũng có quân khắc nó'),
+      i('Thêm Sổ quân ở trang chờ: ai thắng ai, thời nào mở quân nào'),
+    ],
+  },
+  {
     version: '1.101.0',
     date: '2027-01-01',
     title: 'Game mới: AR Chiến Tranh Trên Bàn',

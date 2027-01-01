@@ -5,7 +5,7 @@ import { localSignal, openHub, openLink, supabaseSignal, type HubLink, type Peer
 import { Caller } from './caller'
 import { online, type Seat } from './seat'
 import { PERSON_COLORS, tidyName, type Line, type Person, type Phase } from './site'
-import { Battle, BOLT, CASTLE_HP, FIGHTERS, ORDERS, SPECS, STEP, type Buy, type Command, type Fighter, type Order, type Shot, type Side, type Unit } from './war'
+import { Battle, CASTLE_HP, FIGHTERS, MAX_ARMY, MINES, ORDERS, SHOTS, SPEC, STEP, UPGRADES, type Age, type Buy, type Claim, type Command, type Fighter, type Order, type Shot, type Side, type Unit, type Upgrade } from './war'
 import { Bot, LEVELS, SKILLS, type Level } from './war-bot'
 
 /** Length of the battlefield in metres. */
@@ -21,9 +21,9 @@ const STAGES: readonly Stage[] = ['wait', 'count', 'play', 'over']
 const DOING: readonly Unit['doing'][] = ['walk', 'stand', 'hit']
 const BUYS: readonly Buy[] = ['mo', ...FIGHTERS]
 
-export interface CampView { gold: number; miners: number; /** 0..1 */ hp: number; order: Order; queue: Buy[]; /** 0..1 of the first in the queue. */ done: number; /** Seconds until the crossbow is ready. */ reload: number }
-export interface UnitView { id: number; side: Side; kind: Fighter; x: number; z: number; /** 0..1 */ hp: number; doing: Unit['doing'] }
-export type ShotView = Pick<Shot, 'id' | 'side' | 'bolt' | 'x0' | 'z0' | 'x1' | 'z1' | 'from' | 'to'>
+export interface CampView { gold: number; /** Gold a second. */ income: number; merit: number; age: Age; miners: number; /** 0..1 */ hp: number; order: Order; queue: Buy[]; /** 0..1 of the first in the queue. */ done: number; /** Seconds until the crossbow, the great blow and the masons are ready. */ reload: number; rest: number; mending: number; up: Record<Upgrade, number> }
+export interface UnitView { id: number; side: Side; kind: Fighter; age: Age; x: number; z: number; /** 0..1 */ hp: number; doing: Unit['doing'] }
+export type ShotView = Pick<Shot, 'id' | 'side' | 'what' | 'age' | 'x0' | 'z0' | 'x1' | 'z1' | 'from' | 'to'>
 export interface Snap {
   n: number
   stage: Stage
@@ -33,6 +33,8 @@ export interface Snap {
   time: number
   winner: Side | 'draw' | null
   length: Length
+  /** The mines out in the field. */
+  mines: Claim[]
   camps: [CampView, CampView]
   units: UnitView[]
   shots: ShotView[]
@@ -44,46 +46,57 @@ type Wire = [n: number, head: number[], a: number[], b: number[], units: number[
 const r2 = (v: number) => Math.round(v * 100)
 
 export function toWire(s: Snap): Wire {
-  const camp = (c: CampView) => [Math.floor(c.gold), c.miners, Math.ceil(c.hp * 1000), ORDERS.indexOf(c.order), r2(c.done), r2(c.reload), ...c.queue.map((q) => BUYS.indexOf(q))]
+  const camp = (c: CampView) => [Math.floor(c.gold), c.miners, Math.ceil(c.hp * 1000), ORDERS.indexOf(c.order), r2(c.done), r2(c.reload), Math.floor(c.merit), c.age, r2(c.rest), r2(c.mending), r2(c.income), ...UPGRADES.map((u) => c.up[u]), ...c.queue.map((q) => BUYS.indexOf(q))]
   return [
     s.n,
-    [STAGES.indexOf(s.stage), s.held ? 1 : 0, s.count, r2(s.time), s.winner === null ? -1 : s.winner === 'draw' ? 2 : s.winner, LENGTHS.indexOf(s.length)],
+    [STAGES.indexOf(s.stage), s.held ? 1 : 0, s.count, r2(s.time), s.winner === null ? -1 : s.winner === 'draw' ? 2 : s.winner, LENGTHS.indexOf(s.length), ...s.mines.flatMap((c) => [r2(c.flag), c.owner ?? -1])],
     camp(s.camps[0]),
     camp(s.camps[1]),
-    s.units.flatMap((u) => [u.id, u.side + 2 * FIGHTERS.indexOf(u.kind) + 6 * DOING.indexOf(u.doing), r2(u.x), r2(u.z), r2(u.hp)]),
-    s.shots.flatMap((h) => [h.id, h.side + (h.bolt ? 2 : 0), r2(h.x0), r2(h.z0), r2(h.x1), r2(h.z1), r2(h.from), r2(h.to)]),
+    s.units.flatMap((u) => [u.id, u.side + 2 * FIGHTERS.indexOf(u.kind) + 16 * DOING.indexOf(u.doing) + 48 * u.age, r2(u.x), r2(u.z), r2(u.hp)]),
+    s.shots.flatMap((h) => [h.id, h.side + 2 * SHOTS.indexOf(h.what) + 10 * h.age, r2(h.x0), r2(h.z0), r2(h.x1), r2(h.z1), r2(h.from), r2(h.to)]),
   ]
 }
 
 const numbers = (v: unknown, least: number): v is number[] => Array.isArray(v) && v.length >= least && v.length < 2000 && v.every((n) => typeof n === 'number' && Number.isFinite(n))
 
+const asSide = (v: number): Side | null => (v === 0 || v === 1 ? v : null)
+const asAge = (v: number): Age => (v === 1 || v === 2 ? v : 0)
+
 /** Null for anything that is not a picture of a battle. */
 export function fromWire(w: unknown): Snap | null {
   if (!Array.isArray(w)) return null
   const [n, head, a, b, us, hs] = w as unknown[]
-  if (typeof n !== 'number' || !numbers(head, 6) || !numbers(a, 6) || !numbers(b, 6) || !numbers(us, 0) || !numbers(hs, 0)) return null
+  if (typeof n !== 'number' || !numbers(head, 6 + 2 * MINES.length) || !numbers(a, 14) || !numbers(b, 14) || !numbers(us, 0) || !numbers(hs, 0)) return null
   const stage = STAGES[head[0]]
   const length = LENGTHS[head[5]]
-  const camp = (c: number[]): CampView => ({ gold: c[0], miners: c[1], hp: c[2] / 1000, order: ORDERS[c[3]] ?? 'giu', done: c[4] / 100, reload: c[5] / 100, queue: c.slice(6, 12).flatMap((q) => BUYS[q] ?? []) })
+  const camp = (c: number[]): CampView => ({ gold: c[0], miners: c[1], hp: c[2] / 1000, order: ORDERS[c[3]] ?? 'giu', done: c[4] / 100, reload: c[5] / 100, merit: c[6], age: asAge(c[7]), rest: c[8] / 100, mending: c[9] / 100, income: c[10] / 100, up: { arms: c[11], armour: c[12], bow: c[13] }, queue: c.slice(14, 20).flatMap((q) => BUYS[q] ?? []) })
   if (!stage || !length) return null
   const units: UnitView[] = []
   for (let i = 0; i + 4 < us.length; i += 5) {
-    const kind = FIGHTERS[Math.floor((us[i + 1] % 6) / 2)]
-    const doing = DOING[Math.floor(us[i + 1] / 6)]
-    if (kind && doing) units.push({ id: us[i], side: us[i + 1] % 2 ? 1 : 0, kind, doing, x: us[i + 2] / 100, z: us[i + 3] / 100, hp: us[i + 4] / 100 })
+    const what = us[i + 1]
+    const kind = FIGHTERS[Math.floor((what % 16) / 2)]
+    const doing = DOING[Math.floor((what % 48) / 16)]
+    if (kind && doing) units.push({ id: us[i], side: what % 2 ? 1 : 0, kind, doing, age: asAge(Math.floor(what / 48)), x: us[i + 2] / 100, z: us[i + 3] / 100, hp: us[i + 4] / 100 })
   }
   const shots: ShotView[] = []
-  for (let i = 0; i + 7 < hs.length; i += 8) shots.push({ id: hs[i], side: hs[i + 1] % 2 ? 1 : 0, bolt: hs[i + 1] >= 2, x0: hs[i + 2] / 100, z0: hs[i + 3] / 100, x1: hs[i + 4] / 100, z1: hs[i + 5] / 100, from: hs[i + 6] / 100, to: hs[i + 7] / 100 })
-  return { n, stage, held: head[1] === 1, count: head[2], time: head[3] / 100, winner: head[4] === 2 ? 'draw' : head[4] === 0 || head[4] === 1 ? head[4] : null, length, camps: [camp(a), camp(b)], units, shots }
+  for (let i = 0; i + 7 < hs.length; i += 8) {
+    const what = SHOTS[Math.floor((hs[i + 1] % 10) / 2)]
+    if (what) shots.push({ id: hs[i], side: hs[i + 1] % 2 ? 1 : 0, what, age: asAge(Math.floor(hs[i + 1] / 10)), x0: hs[i + 2] / 100, z0: hs[i + 3] / 100, x1: hs[i + 4] / 100, z1: hs[i + 5] / 100, from: hs[i + 6] / 100, to: hs[i + 7] / 100 })
+  }
+  return { n, stage, held: head[1] === 1, count: head[2], time: head[3] / 100, winner: head[4] === 2 ? 'draw' : asSide(head[4]), length, mines: MINES.map((_, i) => ({ flag: head[6 + 2 * i] / 100, owner: asSide(head[7 + 2 * i]) })), camps: [camp(a), camp(b)], units, shots }
 }
 
 /** A guest's command as it arrived: believed only as far as it makes sense. */
 function asCommand(v: unknown): Command | null {
   if (!v || typeof v !== 'object') return null
-  const { c, what, to, x, z, id } = v as Record<string, unknown>
+  const { c, what, to, x, z, id, ids } = v as Record<string, unknown>
   if (c === 'buy') return BUYS.includes(what as Buy) ? { c, what: what as Buy } : null
   if (c === 'order') return ORDERS.includes(to as Order) ? { c, to: to as Order } : null
-  if (c !== 'fire' || !Number.isFinite(x) || !Number.isFinite(z)) return null
+  if (c === 'age' || c === 'mend') return { c }
+  if (c === 'up') return UPGRADES.includes(what as Upgrade) ? { c, what: what as Upgrade } : null
+  if ((c !== 'fire' && c !== 'power' && c !== 'move') || !Number.isFinite(x) || !Number.isFinite(z)) return null
+  if (c === 'power') return { c, x: x as number, z: z as number }
+  if (c === 'move') return Array.isArray(ids) ? { c, ids: ids.slice(0, MAX_ARMY).filter((i): i is number => typeof i === 'number'), x: x as number, z: z as number } : null
   return { c, x: x as number, z: z as number, ...(typeof id === 'number' ? { id } : {}) }
 }
 
@@ -252,10 +265,11 @@ export class War {
 
   private picture(): Snap {
     const { battle: b } = this
-    const camp = (c: Battle['camps'][0]): CampView => {
+    const camp = (side: Side): CampView => {
+      const c = b.camps[side]
       const first = c.queue[0]
-      const whole = first ? (first.what === 'mo' ? 3 : SPECS[first.what].train) : 1
-      return { gold: Math.floor(c.gold), miners: c.miners, hp: Math.max(0, c.hp / CASTLE_HP), order: c.order, queue: c.queue.map((q) => q.what), done: first ? 1 - Math.max(0, first.left) / whole : 0, reload: Math.min(BOLT.every, c.reload) }
+      const whole = first ? (first.what === 'mo' ? 3 : SPEC[c.age][first.what].train) : 1
+      return { gold: Math.floor(c.gold), miners: c.miners, hp: Math.max(0, c.hp / CASTLE_HP), order: c.order, queue: c.queue.map((q) => q.what), done: first ? 1 - Math.max(0, first.left) / whole : 0, reload: c.reload, income: b.income(side), merit: Math.floor(c.merit), age: c.age, rest: c.rest, mending: c.mending, up: { ...c.up } }
     }
     return {
       n: ++this.n,
@@ -265,9 +279,10 @@ export class War {
       time: b.time,
       winner: b.winner,
       length: this.length,
-      camps: [camp(b.camps[0]), camp(b.camps[1])],
-      units: b.units.map(({ id, side, kind, x, z, hp, doing }) => ({ id, side, kind, x, z, doing, hp: hp / SPECS[kind].hp })),
-      shots: b.shots.map(({ id, side, bolt, x0, z0, x1, z1, from, to }) => ({ id, side, bolt, x0, z0, x1, z1, from, to })),
+      mines: b.mines.map((c) => ({ ...c })),
+      camps: [camp(0), camp(1)],
+      units: b.units.map(({ id, side, kind, age, x, z, hp, doing }) => ({ id, side, kind, age, x, z, doing, hp: hp / SPEC[age][kind].hp })),
+      shots: b.shots.map(({ id, side, what, age, x0, z0, x1, z1, from, to }) => ({ id, side, what, age, x0, z0, x1, z1, from, to })),
     }
   }
 }
