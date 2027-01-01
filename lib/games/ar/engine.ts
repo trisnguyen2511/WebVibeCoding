@@ -15,15 +15,18 @@ interface Reality {
   /** 4×4 projection matrix, column by column. */
   intrinsics: ArrayLike<number>
   trackingStatus: string
+  realityTexture: WebGLTexture
 }
 interface PixelArray { rows: number; cols: number; rowBytes: number; pixels: Uint8Array | null }
 /** In the first frames `reality` is there, but empty. */
 interface CpuResult { reality?: Partial<Reality>; sheet?: { id: number } }
 interface PipelineModule {
   name: string
+  onAttach?: () => void
   onStart?: (a: { videoWidth: number; videoHeight: number }) => void
   onVideoSizeChange?: (a: { videoWidth: number; videoHeight: number }) => void
-  onCameraStatusChange?: (a: { status: string }) => void
+  onCameraStatusChange?: (a: { status: string; stream?: MediaStream }) => void
+  onProcessGpu?: (a: object) => object | undefined
   onProcessCpu?: (a: { processGpuResult: { camerapixelarray?: PixelArray } }) => { id: number } | undefined
   onUpdate?: (a: { processCpuResult: CpuResult }) => void
   onRender?: () => void
@@ -35,8 +38,11 @@ interface Xr8 {
   clearCameraPipelineModules(): void
   run(options: { canvas: HTMLCanvasElement; allowedDevices: unknown }): void
   stop(): void
-  GlTextureRenderer: { pipelineModule(): object }
-  CameraPixelArray: { pipelineModule(o: { luminance: boolean; maxDimension: number }): object }
+  GlTextureRenderer: {
+    pipelineModule(): object
+    setTextureProvider(f: (a: { processCpuResult: CpuResult; frameStartResult: { cameraTexture: WebGLTexture } }) => WebGLTexture): void
+  }
+  CameraPixelArray: { pipelineModule(o: { luminance: boolean; maxDimension: number }): PipelineModule }
   XrController: {
     pipelineModule(): object
     configure(o: { disableWorldTracking: boolean; scale: 'responsive' | 'absolute' }): void
@@ -103,11 +109,13 @@ export interface Frame {
   dtMs: number
 }
 
-export interface Stats { fps: number; readMs: number; markers: number; focal: number; tilt: number; scale: number; returns: Return[]; lostSeconds: number; leaps: number; video: string }
+export interface Stats { fps: number; /** New camera positions a second. */ poses: number; /** The slowest 5% of frames take at least this many ms. */ worst: number; /** What the camera films at, and whether it can do 60. */ camera: number; canFast: boolean; readMs: number; markers: number; focal: number; tilt: number; scale: number; returns: Return[]; lostSeconds: number; leaps: number; video: string }
 
 export interface Session {
   stats(): Stats
   rescan(): void
+  /** Films at 60 pictures a second instead of 30. False when the phone refuses. */
+  setFast(on: boolean): Promise<boolean>
   stop(): void
 }
 
@@ -121,8 +129,16 @@ interface Options {
 
 /** Longest side of the picture handed to the sheet reader. */
 const READ_SIZE = 640
-/** While scanning, read as fast as the worker can; afterwards now and then is enough to notice the sheet. */
-const READ_EVERY = { scan: 0, build: 180 }
+/**
+ * Time between two readings, in ms. Fetching a picture from the graphics chip makes everything else wait, so it is done
+ * sparingly: often while scanning or with the sheet in view, now and then to notice it coming back.
+ */
+const READ_EVERY = { scan: 60, seen: 150, build: 400 }
+/** The camera picture has no more detail than this many pixels per CSS pixel. */
+const FEED_SHARPNESS = 1.2
+/** Pictures a second: what phones film at by themselves, and what most can do when asked. */
+const CALM = 30
+const FAST = 60
 
 export const reason = (e: unknown): string => {
   if (e instanceof Error) return `${e.name}: ${e.message}`
@@ -150,6 +166,11 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
   let frame: Frame | null = null
   let fps = 30
   let lost = 0
+  let poses = 0
+  let lastPose: Eye | null = null
+  let newAt = performance.now()
+  const recent: number[] = []
+  let track: MediaStreamTrack | null = null
   const info = { readMs: 0, markers: 0, focal: 0 }
   const returns: Return[] = []
 
@@ -173,7 +194,7 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
   }
 
   const fitCanvas = () => {
-    const ratio = Math.min(2, window.devicePixelRatio || 1)
+    const ratio = Math.min(FEED_SHARPNESS, window.devicePixelRatio || 1)
     const w = Math.round(canvas.clientWidth * ratio)
     const h = Math.round(canvas.clientHeight * ratio)
     if (!w || !h) return
@@ -194,20 +215,41 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
     fitCanvas()
   }
 
+  // The reader hands over the picture it was shown the time before: show it one, then collect it on the next frame.
+  const reader = xr.CameraPixelArray.pipelineModule({ luminance: true, maxDimension: READ_SIZE })
+  const collect = reader.onProcessGpu
+  let shown = false
+  reader.onProcessGpu = (a) => {
+    const now = performance.now()
+    if (shown) {
+      shown = false
+      return collect?.(a)
+    }
+    const every = !anchoring.current ? READ_EVERY.scan : now - lastSeen < 1000 ? READ_EVERY.seen : READ_EVERY.build
+    if (busy || stopped || now - lastRead < every) return undefined
+    lastRead = now
+    shown = true
+    collect?.(a)
+    return undefined
+  }
+
   const mine: PipelineModule = {
     // Also the name its onProcessCpu answer is filed under.
     name: 'sheet',
+    // The reader would have the screen show only the pictures it has read.
+    onAttach: () => xr.GlTextureRenderer.setTextureProvider(({ processCpuResult: { reality }, frameStartResult }) => reality?.realityTexture ?? frameStartResult.cameraTexture),
     onStart: setVideo,
     onVideoSizeChange: setVideo,
-    onCameraStatusChange: ({ status }) => { if (status === 'failed') onTrouble('camera', status) },
+    onCameraStatusChange: ({ status, stream }) => {
+      if (status === 'failed') onTrouble('camera', status)
+      track = stream?.getVideoTracks()[0] ?? track
+    },
     onException: (e) => {
       const permission = e && typeof e === 'object' && 'permission' in e ? String(e.permission) : ''
       onTrouble(/motion|orientation/.test(permission) ? 'motion' : /camera|video/.test(permission) ? 'camera' : 'engine', reason(e))
     },
     onProcessCpu: ({ processGpuResult: { camerapixelarray: shot } }) => {
-      const now = performance.now()
-      if (!shot?.pixels || busy || stopped || now - lastRead < (anchoring.current ? READ_EVERY.build : READ_EVERY.scan)) return undefined
-      lastRead = now
+      if (!shot?.pixels || busy || stopped) return undefined
       busy = true
       const { rows: h, cols: w, rowBytes, pixels } = shot
       const grey = new Uint8Array(w * h)
@@ -223,11 +265,18 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
       if (!position || !rotation || !k || !Number.isFinite(k[0]) || stopped) return
       const now = performance.now()
       const dtMs = Math.min(250, now - lastFrame)
+      recent.push(dtMs)
+      if (recent.length > 300) recent.shift()
       lastFrame = now
       fps += (1000 / Math.max(1, dtMs) - fps) * 0.05
       const steady = trackingStatus === 'NORMAL'
       if (!steady && anchoring.current) lost += dtMs / 1000
       const slam = bridge.pass(eyeFromQuaternion(position, rotation), now, steady, anchoring.current?.scale ?? null)
+      if (!lastPose || slam.p.some((v, i) => v !== lastPose?.p[i]) || slam.R.some((v, i) => v !== lastPose?.R[i])) {
+        poses += (1000 / Math.max(1, now - newAt) - poses) * 0.05
+        newAt = now
+        lastPose = slam
+      }
       const own = result.sheet
       if (own && steady && waiting.has(own.id)) waiting.set(own.id, { slam, at: now })
       const anchor = anchoring.glide(dtMs)
@@ -255,7 +304,7 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
   xr.XrController.configure({ disableWorldTracking: false, scale: 'responsive' })
   xr.addCameraPipelineModules([
     xr.GlTextureRenderer.pipelineModule(),
-    xr.CameraPixelArray.pipelineModule({ luminance: true, maxDimension: READ_SIZE }),
+    reader,
     xr.XrController.pipelineModule(),
     mine,
   ])
@@ -263,7 +312,25 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
   xr.run({ canvas, allowedDevices: xr.XrConfig.device().ANY })
 
   return {
-    stats: () => ({ fps, ...info, tilt: anchoring.tilt, scale: anchoring.current?.scale ?? 0, returns: [...returns], lostSeconds: lost, leaps: bridge.leaps, video: `${video.w}x${video.h}` }),
+    setFast: async (on) => {
+      if (!track) return false
+      const { width, height } = track.getSettings()
+      try {
+        // Size repeated, or the browser is free to pick another one.
+        await track.applyConstraints({ width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: on ? FAST : CALM } })
+        return true
+      } catch {
+        return false
+      }
+    },
+    stats: () => ({
+      fps,
+      poses,
+      worst: [...recent].sort((a, b) => a - b)[Math.floor(recent.length * 0.95)] ?? 0,
+      camera: Math.round(track?.getSettings().frameRate ?? 0),
+      canFast: (track?.getCapabilities?.().frameRate?.max ?? 0) >= 50,
+      ...info, tilt: anchoring.tilt, scale: anchoring.current?.scale ?? 0, returns: [...returns], lostSeconds: lost, leaps: bridge.leaps, video: `${video.w}x${video.h}`,
+    }),
     rescan: () => anchoring.reset(),
     stop: () => {
       if (stopped) return

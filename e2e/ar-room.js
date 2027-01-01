@@ -89,6 +89,12 @@ export async function install(sheetUrl) {
   setInterval(draw, 66)
   draw()
   const stream = canvas.captureStream(15)
+  // The switch to 60 pictures a second only shows on cameras that can.
+  const track = stream.getVideoTracks()[0]
+  let rate = 30
+  track.getCapabilities = () => ({ frameRate: { min: 1, max: 60 } })
+  track.getSettings = () => ({ width: W, height: H, frameRate: rate })
+  track.applyConstraints = async (c) => { window.__filmed = c; rate = c.frameRate.ideal }
   Object.defineProperty(navigator, 'mediaDevices', {
     configurable: true,
     value: {

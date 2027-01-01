@@ -2,6 +2,7 @@
 import * as THREE from 'three'
 import type { Frame } from '@/lib/games/ar/engine'
 import { aim, BLOCKS, cellOf, kind, type Aim, type World } from '@/lib/games/ar/world'
+import { Pace } from '@/lib/games/ar/pace'
 import { blockSkins } from './textures'
 
 /** Metres, and blocks: how far away one can build. */
@@ -18,26 +19,44 @@ export interface SceneView {
   dispose(): void
 }
 
+/**
+ * The sun never moves and blocks never turn, so the light on each side is known beforehand and painted on: no lighting
+ * to work out for every pixel. Sides share one draw call, then top, then bottom.
+ */
+function litBox(): THREE.BoxGeometry {
+  const box = new THREE.BoxGeometry(1, 1, 1)
+  // BoxGeometry's order: +x, -x, +y (top), -y (bottom), +z, -z; four corners and six indices each.
+  const light = [0.8, 0.54, 1.12, 0.34, 0.68, 0.5]
+  box.setAttribute('color', new THREE.Float32BufferAttribute(light.flatMap((v) => Array.from({ length: 12 }, () => v)), 3))
+  const index = Array.from(box.index!.array)
+  box.setIndex([0, 1, 4, 5, 2, 3].flatMap((face) => index.slice(face * 6, face * 6 + 6)))
+  box.clearGroups()
+  box.addGroup(0, 24, 0)
+  box.addGroup(24, 6, 1)
+  box.addGroup(30, 6, 2)
+  return box
+}
+
 export function createScene(canvas: HTMLCanvasElement): SceneView {
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: false, powerPreference: 'high-performance' })
   renderer.setClearColor(0, 0)
   renderer.shadowMap.enabled = true
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap
+  renderer.shadowMap.type = THREE.PCFShadowMap
   // The sun never moves: shadows only change when a block does.
   renderer.shadowMap.autoUpdate = false
 
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera()
   camera.matrixAutoUpdate = false
-  scene.add(new THREE.HemisphereLight(0xffffff, 0xb8a890, 1.9))
-  const sun = new THREE.DirectionalLight(0xfff2dc, 2)
+  // Only there to cast the shadow on the floor.
+  const sun = new THREE.DirectionalLight(0xffffff, 1)
   sun.castShadow = true
   sun.shadow.mapSize.set(1024, 1024)
   sun.shadow.bias = -0.002
   sun.shadow.normalBias = 0.02
   scene.add(sun, sun.target)
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.ShadowMaterial({ opacity: 0.34 }))
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.34 }))
   floor.rotation.x = -Math.PI / 2
   floor.receiveShadow = true
   scene.add(floor)
@@ -51,7 +70,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   // Everything below is in blocks.
   const yard = new THREE.Group()
   scene.add(yard)
-  const box = new THREE.BoxGeometry(1, 1, 1)
+  const box = litBox()
   const textures: THREE.Texture[] = []
   const materials = blockSkins().map((skin, type) => {
     const clear = type === kind('glass')
@@ -59,13 +78,11 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       const map = new THREE.CanvasTexture(image)
       map.colorSpace = THREE.SRGBColorSpace
       map.magFilter = THREE.NearestFilter
-      map.anisotropy = 4
       textures.push(map)
       const glow = type === kind('lamp')
-      return new THREE.MeshLambertMaterial({ map, transparent: clear, depthWrite: !clear, ...(glow && { emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.7 }) })
+      return new THREE.MeshBasicMaterial({ map, transparent: clear, depthWrite: !clear, vertexColors: !glow })
     }
-    const side = make(skin.side)
-    return [side, side, make(skin.top), make(skin.bottom), side, side]
+    return [make(skin.side), make(skin.top), make(skin.bottom)]
   })
   const meshes: (THREE.InstancedMesh | null)[] = BLOCKS.map(() => null)
   const place = new THREE.Matrix4()
@@ -85,8 +102,12 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   let world: World = new Map()
   let size = 0.5
   let pointed: Aim | null = null
+  const pace = new Pace()
+  /** What the picture on screen was drawn for. */
+  let drawn: Frame | null = null
+  let stale = true
 
-  function ghostly(m: THREE.MeshLambertMaterial) {
+  function ghostly(m: THREE.MeshBasicMaterial) {
     const copy = m.clone()
     copy.transparent = true
     copy.opacity = 0.6
@@ -109,13 +130,15 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
     c.near = 0.01
     c.far = r * 5
     c.updateProjectionMatrix()
+    // No larger than the shadow can reach: every pixel of it costs.
+    floor.scale.setScalar(far * size * 3)
     renderer.shadowMap.needsUpdate = true
   }
 
   const resize = () => {
-    const ratio = Math.min(2, window.devicePixelRatio || 1)
-    renderer.setPixelRatio(ratio)
+    renderer.setPixelRatio(Math.min(pace.sharpness, window.devicePixelRatio || 1))
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)
+    stale = true
   }
   resize()
 
@@ -125,6 +148,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
     setBrush: (type) => {
       for (const m of ghost.material) m.dispose()
       ghost.material = materials[type].map((m) => ghostly(m))
+      stale = true
     },
     setWorld: (next, edge) => {
       world = next
@@ -143,7 +167,6 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
           mesh = new THREE.InstancedMesh(box, materials[type], Math.max(64, keys.length * 2))
           mesh.frustumCulled = false
           mesh.castShadow = type !== kind('glass')
-          mesh.receiveShadow = true
           yard.add(mesh)
         }
         meshes[type] = mesh
@@ -156,8 +179,15 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
         mesh.instanceMatrix.needsUpdate = true
       })
       sunlight()
+      stale = true
     },
-    render: ({ eye, lens, steady }) => {
+    render: (frame) => {
+      const { eye, lens, steady } = frame
+      if (eye && pace.add(frame.dtMs)) resize()
+      // The screen refreshes more often than the camera has a new picture: what is there already is still right.
+      if (!stale && drawn && same(drawn, frame)) return
+      stale = false
+      drawn = frame
       scene.visible = !!eye
       if (eye) {
         const { p, R } = eye
@@ -200,4 +230,12 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       renderer.dispose()
     },
   }
+}
+
+/** Seen from the same place, give or take what nobody can see. */
+function same(a: Frame, b: Frame): boolean {
+  if (!a.eye || !b.eye) return a.eye === b.eye
+  const { eye } = b
+  return a.steady === b.steady && a.lens.x === b.lens.x && a.lens.y === b.lens.y && a.lens.cx === b.lens.cx && a.lens.cy === b.lens.cy
+    && a.eye.p.every((v, i) => Math.abs(v - eye.p[i]) < 1e-4) && a.eye.R.every((v, i) => Math.abs(v - eye.R[i]) < 1e-4)
 }

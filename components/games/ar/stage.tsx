@@ -192,7 +192,7 @@ export function Stage({ size: firstSize, blocks: firstBlocks, onExit }: { size: 
 
         {!building && !trouble && (
           <div className="absolute inset-x-0 bottom-0 p-4" style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>
-            <div className="mx-auto max-w-md rounded-2xl bg-black/75 p-5 backdrop-blur">
+            <div className="mx-auto max-w-md rounded-2xl bg-black/75 p-5">
               {hud.phase === 'loading' ? (
                 <>
                   <p className="font-display text-lg font-semibold">Đang mở camera…</p>
@@ -319,6 +319,7 @@ function Menu({ session, startedAt, size, count, onSize, onHouse, onClear, onRes
   const { copied, copy } = useCopyToClipboard()
   const [stats, setStats] = useState(() => session.stats())
   const [sure, setSure] = useState<'house' | 'clear' | null>(null)
+  const [refused, setRefused] = useState(false)
   useEffect(() => {
     const timer = setInterval(() => setStats(session.stats()), 500)
     return () => clearInterval(timer)
@@ -328,7 +329,7 @@ function Menu({ session, startedAt, size, count, onSize, onHouse, onClear, onRes
     'AR Xây Nhà, kết quả thử',
     `Máy: ${navigator.userAgent}`,
     `Chơi ${minutes} phút, ${count} khối ${sizeLabel(size)}`,
-    `${Math.round(stats.fps)} hình/giây, đọc giấy ${stats.readMs.toFixed(0)} ms, video ${stats.video}, tiêu cự ${stats.focal.toFixed(3)}, giấy nghiêng ${stats.tilt.toFixed(1)}°`,
+    `${Math.round(stats.fps)} hình/giây (chậm nhất ${stats.worst.toFixed(0)} ms), định vị ${Math.round(stats.poses)} lần/giây, camera ${stats.camera} hình/giây, đọc giấy ${stats.readMs.toFixed(0)} ms, video ${stats.video}, tiêu cự ${stats.focal.toFixed(3)}, giấy nghiêng ${stats.tilt.toFixed(1)}°`,
     `Mất bám tổng cộng ${stats.lostSeconds.toFixed(0)} giây, định vị nhảy ${stats.leaps} lần`,
     ...(stats.returns.length ? stats.returns.map((r, i) => `Lần ${i + 1}: rời giấy ${r.awaySeconds.toFixed(0)} giây, lệch ${(r.metres * 100).toFixed(1)} cm, xoay ${r.degrees.toFixed(1)}°`) : ['Chưa nhìn lại tờ giấy lần nào']),
   ].join('\n')
@@ -349,6 +350,14 @@ function Menu({ session, startedAt, size, count, onSize, onHouse, onClear, onRes
           <button type="button" className={SECONDARY} disabled={!count} onClick={() => (sure !== 'clear' ? setSure('clear') : onClear())}>{sure === 'clear' ? `Xoá ${count} khối?` : 'Xoá hết'}</button>
           <button type="button" className={cx(SECONDARY, 'col-span-2')} onClick={onRescan}>Quét lại tờ giấy (giữ công trình)</button>
         </div>
+        {stats.canFast && (
+          <div>
+            <button type="button" aria-pressed={stats.camera >= 50} className={cx(SECONDARY, 'w-full')} onClick={() => void session.setFast(stats.camera < 50).then((ok) => { setRefused(!ok); setStats(session.stats()) })}>
+              Camera 60 hình/giây: {stats.camera >= 50 ? 'đang bật' : 'đang tắt'}
+            </button>
+            <p className="mt-1.5 text-sm text-fg/70">{refused ? 'Camera máy này không chịu đổi.' : 'Thử nghiệm: mượt hơn nếu máy khoẻ, nhưng tốn pin và mau nóng. Nếu khối lệch đi thì quét lại tờ giấy.'}</p>
+          </div>
+        )}
         <div>
           <div className="mb-2 flex items-center justify-between gap-3">
             <p className="text-sm text-fg/80">Độ lệch mỗi lần nhìn lại giấy</p>
@@ -361,7 +370,7 @@ function Menu({ session, startedAt, size, count, onSize, onHouse, onClear, onRes
           ) : (
             <p className="text-sm text-fg/70">Đi một vòng rồi nhìn lại tờ giấy, số đo sẽ hiện ở đây.</p>
           )}
-          <p className="mt-3 font-mono text-xs text-fg/70">{Math.round(stats.fps)} hình/giây · mất bám {stats.lostSeconds.toFixed(0)} giây · {count} khối</p>
+          <p className="mt-3 font-mono text-xs text-fg/70">{Math.round(stats.fps)} hình/giây · camera {stats.camera} · mất bám {stats.lostSeconds.toFixed(0)} giây · {count} khối</p>
         </div>
       </div>
     </div>

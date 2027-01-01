@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.99.0',
+    date: '2027-01-01',
+    title: 'AR Xây Nhà: chạy mượt hơn',
+    changes: [
+      i('Vẽ nhẹ hơn nhiều để lia máy mượt hơn; khối bớt nét hơn một chút và không còn đổ bóng lên nhau'),
+      i('Máy nào vẫn chậm thì game tự giảm độ nét để giữ độ mượt'),
+      n('Tuỳ chọn có nút Camera 60 hình/giây (thử nghiệm), hiện trên máy có camera quay được 60 hình'),
+      i('Chép kết quả có thêm số hình/giây của màn hình và camera'),
+    ],
+  },
+  {
     version: '1.98.0',
     date: '2027-01-01',
     title: 'AR: xây nhà khối ngay trong phòng bạn (bản thử)',

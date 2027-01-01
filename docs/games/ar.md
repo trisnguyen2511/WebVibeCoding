@@ -30,6 +30,11 @@ Câu hỏi bản này phải trả lời: **quét giấy một lần, đi vòng 
 | `anchor.ts` | Ghép thế giới SLAM (gốc, hướng, tỉ lệ bất kỳ, trôi dần) vào thế giới tờ giấy; đo và sửa độ lệch; `Bridge` chặn những cú engine tự nhảy mấy mét |
 | `world.ts` | Khối, ngắm khối, nhà mẫu, lưu máy (`wv-ar-xay-nha`) |
 | `scene.ts`, `textures.ts` | Vẽ khối đè lên hình camera bằng three.js |
+| `pace.ts` | Máy chậm thì giảm độ nét lớp khối; giảm mà không nhanh hơn thì trả lại |
+
+**Mượt trước, đẹp sau.** Ánh sáng sơn sẵn lên mặt khối, bóng chỉ đổ xuống sàn, không khử răng cưa, không vẽ lại khi camera
+chưa có hình mới. Lấy ảnh từ GPU về để đọc giấy làm cả máy phải chờ, nên chỉ lấy vài lần mỗi giây (`READ_EVERY`). Hình phòng
+không thể mượt hơn camera: mặc định 30 hình/giây, nút trong Tuỳ chọn xin 60.
 
 Hệ toạ độ chung: mét, gốc ở tâm tờ giấy, X sang phải và Z xuống dưới theo trang giấy, Y lên trời. Nhiều máy quét cùng một tờ
 giấy thì cùng hệ này, nên khi làm chơi chung chỉ cần gửi ô khối.

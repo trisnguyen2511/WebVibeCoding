@@ -96,7 +96,12 @@ try {
   const off = Number(/([\d.]+) cm/.exec(row)?.[1])
   // How much depends on how many pictures a second this computer manages, so the number is printed, not judged.
   check(Number.isFinite(off), `rời giấy rồi nhìn lại thì báo độ lệch: ${row.replace(/\s+/g, ' ')}`)
-  console.log('     ', await page.getByRole('dialog').getByText('hình/giây').innerText())
+  console.log('     ', await page.getByRole('dialog').getByText('mất bám').innerText())
+  await page.getByRole('button', { name: /Camera 60 hình\/giây: đang tắt/ }).click()
+  await page.getByRole('button', { name: /Camera 60 hình\/giây: đang bật/ }).click()
+  await page.getByRole('button', { name: /Camera 60 hình\/giây: đang tắt/ }).waitFor()
+  const asked = await page.evaluate(() => window.__filmed)
+  check(asked.width.ideal === 480 && asked.height.ideal === 640 && asked.frameRate.ideal === 30, 'bật rồi tắt camera 60 hình/giây, giữ nguyên cỡ hình')
   await shot('menu')
   await page.getByRole('button', { name: 'Đóng' }).click()
   await page.getByRole('button', { name: 'Thoát' }).click()
