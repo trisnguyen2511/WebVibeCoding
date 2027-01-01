@@ -1,0 +1,343 @@
+// Đấu Trên Giấy — the rules. Paper animals on a sheet of paper push each other over the edge. The more blows somebody
+// has taken, the further the next one sends them. Lengths in centimetres on A4, x to the right, z down the page, time in
+// seconds. No pictures, no network: the room steps it, people and machine players steer through the same `Input`.
+
+export const STEP = 1 / 60
+/** Half the sheet. */
+export const SHEET = { x: 10.5, z: 14.85 }
+export const MAX_FIGHTERS = 4
+
+export const ANIMALS = ['tho', 'gau', 'ech', 'rong'] as const
+export type Animal = (typeof ANIMALS)[number]
+export interface Kind { name: string; icon: string; text: string; /** 1 is usual, for all of these. */ speed: number; power: number; weight: number; reach: number; dash: number }
+export const KINDS: Record<Animal, Kind> = {
+  tho: { name: 'Thỏ', icon: '🐰', text: 'Chạy nhanh nhất, đòn nhẹ', speed: 1.17, power: 0.98, weight: 1, reach: 1, dash: 1.05 },
+  gau: { name: 'Gấu', icon: '🐻', text: 'Chậm nhưng khó đẩy, đòn nặng', speed: 0.86, power: 1.06, weight: 1.08, reach: 1, dash: 0.9 },
+  ech: { name: 'Ếch', icon: '🐸', text: 'Lướt xa, né giỏi', speed: 1.05, power: 1.05, weight: 1.02, reach: 1, dash: 1.35 },
+  rong: { name: 'Rồng', icon: '🐲', text: 'Tay dài, đánh trước', speed: 0.96, power: 0.97, weight: 0.98, reach: 1.13, dash: 1 },
+}
+
+export const ITEMS = ['tay', 'keo', 'but', 'bang', 'quat'] as const
+export type Item = (typeof ITEMS)[number]
+/** `lasts`: seconds; 0 for what works at once; `tay` waits for the next blow. */
+export const GOODS: Record<Item, { name: string; icon: string; text: string; lasts: number }> = {
+  tay: { name: 'Cục tẩy', icon: '🧽', text: 'Cú đấm tới mạnh gấp rưỡi', lasts: 15 },
+  keo: { name: 'Keo dán', icon: '🧴', text: 'Khó bị đẩy', lasts: 6 },
+  but: { name: 'Bút chì', icon: '✏️', text: 'Đánh xa hơn', lasts: 8 },
+  bang: { name: 'Băng keo', icon: '🩹', text: 'Dán lành vết rách', lasts: 0 },
+  quat: { name: 'Quạt', icon: '🌀', text: 'Thổi bay mọi người quanh bạn', lasts: 0 },
+}
+
+export const BODY = 1.1
+const WALK = 9.5
+/** How quickly the paper feet grip: cm/s². */
+const GRIP = 60
+const SLIDE = 34
+const DASH = { speed: 27, lasts: 0.2, every: 1.1, safe: 0.2 }
+const BLOW = { wait: 0.09, every: 0.42, reach: 2.9, arc: 1.05, push: 13.5, more: 0.19, hurt: 8, stun: 0.2 }
+/** Holding the button: after `from` it counts as gathering strength, full after `full`. */
+const CHARGE = { from: 0.22, full: 0.95, push: 1.5, hurt: 2.2, slow: 0.42 }
+const GUST = { near: 7.5, push: 24, hurt: 3 }
+export const LIVES = 3
+const FALL = 0.9
+/** More than a step, in cm. */
+const FOOT = 0.5
+const BACK = { safe: 1.6 }
+export const TEAR = { first: 35, every: 11, warn: 3, x: 1.45, z: 2.05, leastX: 3.4, leastZ: 4.8 }
+const DROP = { first: 6, every: 7, most: 2, stays: 14, near: 1.7 }
+
+export interface Input { x: number; z: number; hit: boolean; dash: boolean }
+export const IDLE: Input = { x: 0, z: 0, hit: false, dash: false }
+
+export type Doing = 'free' | 'blow' | 'dash' | 'stun' | 'fall' | 'gone'
+export interface Fighter {
+  id: number
+  animal: Animal
+  x: number; z: number; vx: number; vz: number
+  /** Which way it looks; radians, 0 to the right, a quarter turn is down the page. */
+  face: number
+  hurt: number
+  lives: number
+  doing: Doing
+  /** Seconds since it began doing that. */
+  since: number
+  /** 0..1, how much strength has been gathered. */
+  charge: number
+  held: number
+  rest: number
+  dashRest: number
+  safe: number
+  has: Item | null
+  left: number
+  /** Who touched it last, for who gets the credit. */
+  by: number | null
+  byAt: number
+  out: number
+  place: number
+}
+export interface Thing { id: number; what: Item; x: number; z: number; at: number }
+export type Happening = 'blow' | 'strong' | 'swing' | 'out' | 'pick' | 'tear' | 'gust' | 'dash' | 'back'
+export interface Event { id: number; what: Happening; at: number; x: number; z: number; who: number }
+
+export interface Saved { time: number; tears: number; winner: number | 'draw' | null; fighters: Fighter[]; things: Thing[]; events: Event[]; before: Input[] }
+
+export const seeded = (seed: number) => () => {
+  seed = (seed + 0x6d2b79f5) | 0
+  let t = Math.imul(seed ^ (seed >>> 15), 1 | seed)
+  t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+  return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+}
+const around = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
+
+/** How far one blow sends somebody, in cm: what the whole game is about. */
+export const pushOf = (by: Animal, on: Animal, hurt: number, charge = 0) => (BLOW.push + BLOW.more * hurt) * (1 + (CHARGE.push - 1) * charge) * KINDS[by].power / KINDS[on].weight
+export const farOf = (speed: number) => (speed * speed) / (2 * SLIDE)
+
+export class Duel {
+  time = 0
+  fighters: Fighter[]
+  things: Thing[] = []
+  events: Event[] = []
+  /** How often the sheet has been torn. */
+  tears = 0
+  winner: number | 'draw' | null = null
+  private nr = 0
+  private before: Input[] = []
+  private nextThing = DROP.first
+
+  /** `rnd` null: a copy of a fight that runs elsewhere. Nothing new falls from the sky here. */
+  constructor(animals: readonly Animal[], private rnd: (() => number) | null = Math.random) {
+    this.fighters = animals.map((animal, id) => {
+      const at = this.corner(id, animals.length)
+      return { id, animal, ...at, vx: 0, vz: 0, face: Math.atan2(-at.z, -at.x), hurt: 0, lives: LIVES, doing: 'free', since: 0, charge: 0, held: 0, rest: 0, dashRest: 0, safe: 0, has: null, left: 0, by: null, byAt: 0, out: 0, place: 0 }
+    })
+  }
+
+  /** Two face each other down the page, more stand in the corners. */
+  private corner(id: number, n: number) {
+    if (n <= 2) return { x: 0, z: id ? -7 : 7 }
+    return { x: id === 0 || id === 2 ? -5.5 : 5.5, z: id === 0 || id === 3 ? 7 : -7 }
+  }
+
+  half(tears = this.tears) { return { x: Math.max(TEAR.leastX, SHEET.x - TEAR.x * tears), z: Math.max(TEAR.leastZ, SHEET.z - TEAR.z * tears) } }
+  /** Seconds until the next strip is torn off. */
+  get nextTear() { return TEAR.first + TEAR.every * this.tears - this.time }
+
+  /** Everything that matters for going on from here. */
+  save(): Saved { return { time: this.time, tears: this.tears, winner: this.winner, fighters: this.fighters, things: this.things, events: this.events, before: this.before } }
+  load(s: Saved) {
+    Object.assign(this, { ...s, fighters: s.fighters.map((f) => ({ ...f })), before: s.before.map((i) => ({ ...i })) })
+  }
+  /** What everybody did in the last step. */
+  get inputs(): readonly Input[] { return this.before }
+
+  private tell(what: Happening, x: number, z: number, who: number) { this.events.push({ id: ++this.nr, what, at: this.time, x, z, who }) }
+
+  step(inputs: readonly (Input | undefined)[]) {
+    if (this.winner !== null) return
+    this.time += STEP
+    this.events = this.events.filter((e) => this.time - e.at < 1)
+    if (this.nextTear <= 0) {
+      const { x, z } = this.half()
+      this.tears++
+      const now = this.half()
+      if (now.x < x || now.z < z) this.tell('tear', 0, 0, -1)
+    }
+    this.drop()
+    for (const f of this.fighters) this.act(f, inputs[f.id] ?? IDLE)
+    this.before = this.fighters.map((f) => inputs[f.id] ?? IDLE)
+    this.bump()
+    const { x, z } = this.half()
+    for (const f of this.fighters) {
+      if (f.doing === 'fall' || f.doing === 'gone') continue
+      if (Math.abs(f.x) > x || Math.abs(f.z) > z) {
+        // Nobody walks over the edge: one is pushed, dashes too far, or stands on a strip when it is torn off.
+        const walked = (f.doing === 'free' || f.doing === 'blow') && Math.abs(f.x) < x + FOOT && Math.abs(f.z) < z + FOOT
+        if (walked) {
+          f.x = Math.max(-x, Math.min(x, f.x))
+          f.z = Math.max(-z, Math.min(z, f.z))
+          continue
+        }
+        f.doing = 'fall'
+        f.since = 0
+        f.charge = f.held = 0
+        f.has = null
+        this.tell('out', f.x, f.z, f.id)
+      } else this.pick(f)
+    }
+    this.judge()
+  }
+
+  private act(f: Fighter, input: Input) {
+    f.since += STEP
+    f.rest = Math.max(0, f.rest - STEP)
+    f.dashRest = Math.max(0, f.dashRest - STEP)
+    f.safe = Math.max(0, f.safe - STEP)
+    if (f.has && (f.left -= STEP) <= 0) f.has = null
+    if (f.doing === 'gone') return
+    if (f.doing === 'fall') {
+      f.x += f.vx * STEP
+      f.z += f.vz * STEP
+      if (f.since >= FALL) this.lose(f)
+      return
+    }
+    const kind = KINDS[f.animal]
+    const was = this.before[f.id] ?? IDLE
+    const wish = Math.hypot(input.x, input.z)
+    const [wx, wz] = wish > 0.15 ? [input.x / Math.max(1, wish), input.z / Math.max(1, wish)] : [0, 0]
+
+    if (f.doing === 'stun') {
+      // Slides until it stops; then the legs take over again.
+      const v = Math.hypot(f.vx, f.vz)
+      const next = Math.max(0, v - SLIDE * STEP)
+      if (v) { f.vx *= next / v; f.vz *= next / v }
+      // A little steering, enough to save oneself at the very edge.
+      f.vx += wx * 7 * STEP
+      f.vz += wz * 7 * STEP
+      if (next < 2 && f.since > BLOW.stun) this.turn(f, 'free')
+    } else if (f.doing === 'dash') {
+      if (f.since >= DASH.lasts) { this.turn(f, 'free'); f.vx *= 0.4; f.vz *= 0.4 }
+    } else {
+      if (wish > 0.15) f.face += around(Math.atan2(wz, wx) - f.face) * Math.min(1, STEP * (f.charge > 0 ? 7 : 16))
+      const pace = WALK * kind.speed * (f.charge > 0 ? CHARGE.slow : f.doing === 'blow' ? 0.5 : 1)
+      const [dx, dz] = [wx * pace - f.vx, wz * pace - f.vz]
+      const d = Math.hypot(dx, dz)
+      const k = d > 0 ? Math.min(1, (GRIP * STEP) / d) : 0
+      f.vx += dx * k
+      f.vz += dz * k
+      if (f.doing === 'blow') {
+        if (f.since >= BLOW.wait && f.since - STEP < BLOW.wait) this.blow(f)
+        if (f.since >= BLOW.wait + 0.12) { this.turn(f, 'free'); f.charge = 0 }
+      } else {
+        if (input.dash && !was.dash && f.dashRest <= 0) {
+          const a = wish > 0.15 ? Math.atan2(wz, wx) : f.face
+          this.turn(f, 'dash')
+          f.face = a
+          f.vx = Math.cos(a) * DASH.speed * kind.dash
+          f.vz = Math.sin(a) * DASH.speed * kind.dash
+          f.dashRest = DASH.every
+          f.safe = Math.max(f.safe, DASH.safe)
+          f.held = f.charge = 0
+          this.tell('dash', f.x, f.z, f.id)
+        } else if (input.hit && f.rest <= 0) {
+          f.held += STEP
+          f.charge = Math.min(1, Math.max(0, (f.held - CHARGE.from) / (CHARGE.full - CHARGE.from)))
+        } else if (f.held > 0) {
+          this.turn(f, 'blow')
+          f.held = 0
+          f.rest = BLOW.every
+          this.tell('swing', f.x, f.z, f.id)
+        }
+      }
+    }
+    f.x += f.vx * STEP
+    f.z += f.vz * STEP
+  }
+
+  private turn(f: Fighter, doing: Doing) { f.doing = doing; f.since = 0 }
+
+  private blow(f: Fighter) {
+    const strong = f.has === 'tay'
+    const reach = BLOW.reach * KINDS[f.animal].reach * (f.has === 'but' ? 1.55 : 1) + f.charge * 0.5
+    for (const o of this.fighters) {
+      if (o === f || o.safe > 0 || o.doing === 'fall' || o.doing === 'gone') continue
+      const [dx, dz] = [o.x - f.x, o.z - f.z]
+      const d = Math.hypot(dx, dz)
+      if (d > reach + BODY * 0.5 || (d > BODY && Math.abs(around(Math.atan2(dz, dx) - f.face)) > BLOW.arc)) continue
+      o.hurt += BLOW.hurt * (1 + (CHARGE.hurt - 1) * f.charge) * KINDS[f.animal].power
+      // Halfway between straight away from the other one and where he was looking.
+      const a = d > 0.01 ? f.face + around(Math.atan2(dz, dx) - f.face) * 0.5 : f.face
+      this.shove(o, a, pushOf(f.animal, o.animal, o.hurt, f.charge) * (strong ? 1.5 : 1), f.id)
+      this.tell(strong || f.charge > 0.5 ? 'strong' : 'blow', o.x, o.z, o.id)
+      if (strong) f.has = null
+    }
+  }
+
+  private shove(o: Fighter, a: number, speed: number, by: number) {
+    const v = speed * (o.has === 'keo' ? 0.4 : 1)
+    o.vx = Math.cos(a) * v
+    o.vz = Math.sin(a) * v
+    o.charge = o.held = 0
+    o.by = by
+    o.byAt = this.time
+    this.turn(o, 'stun')
+  }
+
+  /** Nobody stands inside anybody else; running into someone moves both a little. */
+  private bump() {
+    const here = this.fighters.filter((f) => f.doing !== 'fall' && f.doing !== 'gone')
+    here.forEach((a, i) => here.slice(i + 1).forEach((b) => {
+      if (a.doing === 'dash' || b.doing === 'dash') return
+      const [dx, dz] = [b.x - a.x, b.z - a.z]
+      const d = Math.hypot(dx, dz)
+      const over = BODY * 1.7 - d
+      if (over <= 0) return
+      const [nx, nz] = d > 0.001 ? [dx / d, dz / d] : [1, 0]
+      const [wa, wb] = [KINDS[a.animal].weight, KINDS[b.animal].weight]
+      a.x -= (nx * over * wb) / (wa + wb)
+      a.z -= (nz * over * wb) / (wa + wb)
+      b.x += (nx * over * wa) / (wa + wb)
+      b.z += (nz * over * wa) / (wa + wb)
+    }))
+  }
+
+  private drop() {
+    this.things = this.things.filter((t) => this.time - t.at < DROP.stays)
+    const { rnd } = this
+    if (!rnd || this.time < this.nextThing) return
+    this.nextThing = this.time + DROP.every * (0.8 + rnd() * 0.4)
+    if (this.things.length >= DROP.most) return
+    const { x, z } = this.half(this.tears + 1)
+    this.things.push({ id: ++this.nr, what: ITEMS[Math.floor(rnd() * ITEMS.length)], x: (rnd() * 2 - 1) * (x - 1.5), z: (rnd() * 2 - 1) * (z - 1.5), at: this.time })
+  }
+
+  private pick(f: Fighter) {
+    // It has to land first.
+    const t = this.things.find((o) => this.time - o.at > 0.6 && Math.hypot(o.x - f.x, o.z - f.z) < DROP.near)
+    if (!t) return
+    this.things = this.things.filter((o) => o !== t)
+    this.tell('pick', f.x, f.z, f.id)
+    if (t.what === 'bang') f.hurt = Math.max(0, f.hurt - 40)
+    else if (t.what === 'quat') {
+      this.tell('gust', f.x, f.z, f.id)
+      for (const o of this.fighters) {
+        const d = Math.hypot(o.x - f.x, o.z - f.z)
+        if (o === f || o.safe > 0 || o.doing === 'fall' || o.doing === 'gone' || d > GUST.near) continue
+        o.hurt += GUST.hurt
+        this.shove(o, Math.atan2(o.z - f.z, o.x - f.x), ((GUST.push + o.hurt * 0.1) * (1 - (d / GUST.near) * 0.5)) / KINDS[o.animal].weight, f.id)
+      }
+    } else {
+      f.has = t.what
+      f.left = GOODS[t.what].lasts
+    }
+  }
+
+  private lose(f: Fighter) {
+    f.lives--
+    const by = f.by !== null && this.time - f.byAt < 4 ? this.fighters[f.by] : null
+    if (by && by !== f) by.out++
+    f.by = null
+    if (f.lives <= 0) {
+      f.place = this.fighters.filter((o) => o.doing !== 'gone').length
+      this.turn(f, 'gone')
+      return
+    }
+    // Where it is emptiest, away from the edge.
+    const { x, z } = this.half(this.tears + 1)
+    let best = { x: 0, z: 0, far: -1 }
+    for (const px of [-0.45, 0, 0.45]) for (const pz of [-0.5, 0, 0.5]) {
+      const far = Math.min(...this.fighters.filter((o) => o !== f && o.doing !== 'gone').map((o) => Math.hypot(o.x - px * x, o.z - pz * z)), 99)
+      if (far > best.far) best = { x: px * x, z: pz * z, far }
+    }
+    Object.assign(f, { x: best.x, z: best.z, vx: 0, vz: 0, hurt: 0, safe: BACK.safe, charge: 0, held: 0, rest: 0, dashRest: 0, face: Math.atan2(-best.z, -best.x || 1e-6) })
+    this.turn(f, 'free')
+    this.tell('back', f.x, f.z, f.id)
+  }
+
+  private judge() {
+    const left = this.fighters.filter((f) => f.doing !== 'gone')
+    if (left.length > 1) return
+    this.winner = left[0]?.id ?? 'draw'
+    if (left[0]) left[0].place = 1
+  }
+}

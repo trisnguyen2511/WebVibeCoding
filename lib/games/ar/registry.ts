@@ -15,5 +15,5 @@ export const arGames: ArGame[] = [
     description: 'Quét tờ giấy một lần rồi xây nhà khối ngay trong phòng, một mình hoặc tới 6 người',
   },
   { name: 'Chiến Tranh Trên Bàn', slug: 'chien-tranh', icon: '⚔️', description: 'Nuôi quân, lên đời, kéo lính tranh mỏ vàng ngay trên mặt bàn. Đấu với máy hoặc với bạn' },
-  { name: 'Đấu Trên Giấy', slug: 'dau-giay', icon: '📄', description: 'Nhân vật đứng lên từ tờ giấy và đấu nhau', soon: true },
+  { name: 'Đấu Trên Giấy', slug: 'dau-giay', icon: '📄', description: 'Thú giấy đứng lên từ tờ A4 và đẩy nhau rơi khỏi mép. Đấu với máy hoặc tới 4 người' },
 ]

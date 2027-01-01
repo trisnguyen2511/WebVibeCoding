@@ -30,6 +30,18 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.109.0',
+    date: '2027-01-02',
+    title: 'Game AR mới: Đấu Trên Giấy',
+    changes: [
+      n('Thú giấy đứng lên từ tờ A4, đẩy nhau rơi khỏi mép. Càng bị thương càng bay xa'),
+      n('4 con thú với lối đánh riêng, 5 món đồ rơi xuống, mép giấy bị xé dần'),
+      n('Leo thang 10 trận có sao, hoặc đấu tự do với 1 tới 3 máy'),
+      n('Đấu 2 tới 4 người, mỗi người một điện thoại, cùng quét một tờ giấy'),
+      i('Chiến Tranh Trên Bàn: phần cách chơi viết gọn lại'),
+    ],
+  },
+  {
     version: '1.108.0',
     date: '2027-01-02',
     title: 'Chiến Tranh Trên Bàn: huy chương và nút bấm theo ý bạn',

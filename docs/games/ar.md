@@ -28,7 +28,7 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 - Chỉ chủ phòng đổi cỡ, dựng nhà mẫu, xoá hết. Công trình chung lưu trên máy chủ phòng, nhà riêng của khách giữ nguyên.
 - Khách mất mạng quá 20 giây thì mất tên trong phòng, quay lại vẫn là người cũ. Chủ phòng tải lại trang thì phòng mở lại đúng mã.
 
-**Chưa làm:** vật thật che khối ảo, Đấu Trên Giấy.
+**Chưa làm:** vật thật che khối ảo.
 
 ## Chiến Tranh Trên Bàn (`chien-tranh`)
 > Gợi ý ý tưởng game như Age of War, Stick War Legacy, Epic Battle Simulator. → "Ok làm chiến tranh trên bàn thử đi"
@@ -141,3 +141,27 @@ trước 5 ngày. Cần quyền camera và cảm biến chuyển động; trên 
 - `npm run e2e:ar-together`: hai điện thoại giả trong hai tab, xây chung bằng engine thật và WebRTC thật. Chưa có Supabase thì tìm nhau qua
   BroadcastChannel; đường vòng qua Supabase chỉ thử được trên staging.
 - `npm run e2e:ar-war`: đánh một trận với máy, rồi hai điện thoại giả đấu nhau (`WHO=one` hoặc `WHO=two` để chạy một nửa).
+
+## Đấu Trên Giấy (`dau-giay`)
+> "kiểu như là chiến tranh trên bàn, đấu trên giấy, hay là xây nhà xung quanh chúng ta"
+
+**Một câu:** thú giấy đứng lên từ tờ A4 rồi đẩy nhau rơi xuống khay mực; bị đánh càng nhiều thì bay càng xa.
+
+**Điều khiển:** ngón trái đặt đâu cũng được ở nửa trái (theo hướng nhìn của người chơi), nút Đánh (giữ để tụ lực), nút Lướt (né được đòn).
+**Vòng chơi:** áp sát → đánh cho phần trăm tăng → tụ lực hất khỏi mép → nhặt đồ, tránh mép giấy sắp bị xé.
+**Thắng:** còn lại cuối cùng, mỗi con 3 mạng. Từ giây 35 mép giấy bị xé dần nên trận nào cũng xong trong khoảng một phút.
+
+- [x] 4 con thú (nhanh, nặng, lướt xa, tay dài), 5 món đồ, giấy xé dần
+- [x] Leo thang 10 trận có sao (số mạng còn lại), đấu tự do với 1–3 máy, 3 mức
+- [x] Phòng 2–4 người, thêm máy cho vui; máy chơi thay người rời phòng
+- [x] Ba cỡ sân: như tờ giấy, gấp rưỡi, trải ra sàn
+
+| File | Việc |
+|---|---|
+| `duel.ts` | Luật, chạy 60 bước mỗi giây, không hình không mạng |
+| `duel-bot.ts` | Máy chơi, lái bằng cùng cần và nút như người |
+| `duel-ladder.ts` | 10 trận leo thang và sao (`wv-ar-dau-giay-sao`) |
+| `duel-room.ts` | Đồng hồ và phòng. Máy chủ phòng chạy trận; máy khách chạy trước bản sao với cần của mình, mỗi hình từ chủ phòng chỉnh lại rồi chạy lại phần chưa được xác nhận |
+| `duel-scene.ts`, `duel-figures.ts` | Cảnh vẽ |
+
+**Cân bằng đo được** (40 trận mỗi cặp, máy mức Vừa): mỗi con thắng con khác 14–28 trên 40; Khó thắng Vừa 39/40, Vừa thắng Dễ 37/40; trận hai người dài 25–50 giây ở mức Vừa, khoảng chín phần mười số lần rơi là do bị đánh.
