@@ -218,15 +218,15 @@ async function two() {
   // The host stands still and the guest walks straight up the screen to them: two that both walk may slip past each other.
   const b = await fingers(guest)
   const hit = await middle(guest, /^Đánh/)
-  await b([90, 700])
-  await b([90, 650])
+  // Letting go of one pretend finger lifts them all, so the thumb comes down again every time.
   for (let i = 0; i < 40 && !(await fighter(host, 0)).hurt; i++) {
+    await b([90, 700])
+    await b([90, 650])
+    await guest.waitForTimeout(300)
     await b([90, 650], hit)
     await guest.waitForTimeout(80)
-    await b([90, 650])
-    await guest.waitForTimeout(200)
+    await b()
   }
-  await b()
   const [onHost, onGuest] = [await fighter(host, 0), await fighter(guest, 0)]
   check(onHost.hurt > 0 || onHost.lives < 3, `khách đánh trúng chủ phòng (${onHost.hurt}%)`)
   check(await until(async () => JSON.stringify(await fighter(host, 0)) === JSON.stringify(await fighter(guest, 0)), 4000), `hai máy thấy cùng một trận (${onHost.hurt}% và ${onGuest.hurt}%)`)
