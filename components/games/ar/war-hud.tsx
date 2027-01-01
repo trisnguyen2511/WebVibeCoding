@@ -23,7 +23,7 @@ const OUT = 26
  * One thing to buy. `done` 0..1 fills it from below. With `onCarry` it can also be dragged out onto the field: told where
  * the finger is, then `onPut` when it lets go (null: changed their mind).
  */
-export function Item({ icon, name, price, label, dim, tall, glow, done = 0, onClick, onCarry, onPut, children }: { icon: string; name: string; price?: number; label: string; dim: boolean; tall?: boolean; glow?: boolean; done?: number; onClick: () => void; onCarry?: (at: Finger) => void; onPut?: (at: Finger | null) => void; children?: ReactNode }) {
+export function Item({ icon, name, price, label, dim, tall, glow, on, done = 0, onClick, onCarry, onPut, children }: { icon: string; name: string; price?: number; label: string; dim: boolean; tall?: boolean; glow?: boolean; /** One of several, and this is the one. */ on?: boolean; done?: number; onClick: () => void; onCarry?: (at: Finger) => void; onPut?: (at: Finger | null) => void; children?: ReactNode }) {
   const from = useRef<{ y: number; out: boolean } | null>(null)
   /** A finger that carried something out has not pressed the button, whatever the browser says afterwards. */
   const carried = useRef(false)
@@ -40,6 +40,7 @@ export function Item({ icon, name, price, label, dim, tall, glow, done = 0, onCl
     <button
       type="button"
       aria-label={label}
+      aria-pressed={on}
       onClick={() => { if (!carried.current) onClick() }}
       onPointerDown={(e) => {
         carried.current = false
@@ -59,7 +60,7 @@ export function Item({ icon, name, price, label, dim, tall, glow, done = 0, onCl
       }}
       onPointerUp={(e) => end(e, true)}
       onPointerCancel={(e) => end(e, false)}
-      className={cx('relative overflow-hidden rounded-xl border bg-black/60 px-1 py-1 text-center transition-transform active:scale-95 motion-reduce:transition-none', FOCUS, out ? 'scale-95 border-white' : 'border-white/20', tall ? 'min-h-[110px] [@media(max-height:500px)]:min-h-[52px]' : 'min-h-[52px]', dim && 'text-white/60', glow && GLOW)}
+      className={cx('relative overflow-hidden rounded-xl border px-1 py-1 text-center transition-transform active:scale-95 motion-reduce:transition-none', FOCUS, on ? 'border-white bg-accent' : 'bg-black/60', out ? 'scale-95 border-white' : !on && 'border-white/20', tall ? 'min-h-[110px] [@media(max-height:500px)]:min-h-[52px]' : 'min-h-[52px]', dim && 'text-white/60', glow && GLOW)}
       style={{ touchAction: 'none' }}
     >
       {done > 0 && <span aria-hidden className="absolute inset-x-0 bottom-0 bg-white/20" style={{ height: `${done * 100}%` }} />}
@@ -148,8 +149,13 @@ export function Score({ war }: { war: War }) {
   const { snap, names, side } = war
   const one = (s: Side) => (
     <div className="min-w-0 flex-1">
-      <p className={cx('truncate text-xs', s === 1 && 'text-right', s === side ? 'font-bold' : 'text-white/85')}><span role="img" aria-label={AGES[snap.camps[s].age]}>{AGE_ICON[snap.camps[s].age]}</span> {names[s]}{snap.mode === 'mo' && <b className="ml-1.5 font-mono">{snap.camps[s].points}/{POINTS.win}</b>}</p>
-      <div className={cx('mt-1 flex h-2.5 overflow-hidden rounded-full bg-white/20', s === 0 && 'justify-start', s === 1 && 'justify-end')} role="meter" aria-label={`Thành ${names[s]}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.ceil(snap.camps[s].hp * 100)}>
+      <p className={cx('flex gap-1 text-xs', s === 1 && 'justify-end', s === side ? 'font-bold' : 'text-white/85')}>
+        {snap.mode !== 'quan' && <span role="img" aria-label={AGES[snap.camps[s].age]}>{AGE_ICON[snap.camps[s].age]}</span>}
+        <span className="truncate">{names[s]}</span>
+        {snap.mode === 'mo' && <b className="shrink-0 font-mono" aria-label={`${snap.camps[s].points} trên ${POINTS.win} điểm`}>{snap.camps[s].points}<span className="font-normal text-white/70">/{POINTS.win}</span></b>}
+        {snap.mode === 'quan' && <b className="shrink-0 font-mono">{snap.units.filter((u) => u.side === s).length}</b>}
+      </p>
+      <div className={cx('mt-1 flex h-2.5 overflow-hidden rounded-full bg-white/20', s === 0 && 'justify-start', s === 1 && 'justify-end')} role="meter" aria-label={`${snap.mode === 'quan' ? 'Quân còn lại của' : 'Thành'} ${names[s]}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.ceil(snap.camps[s].hp * 100)}>
         <div className="h-full rounded-full transition-[width]" style={{ width: `${snap.camps[s].hp * 100}%`, backgroundColor: colorOf(s) }} />
       </div>
     </div>
@@ -158,10 +164,10 @@ export function Score({ war }: { war: War }) {
     <div className="flex min-h-[48px] items-center gap-2.5 rounded-2xl bg-black/65 px-3 py-1.5 text-left">
       {one(0)}
       <div className="text-center">
-        <span className="font-mono text-sm font-bold tabular-nums">{snap.mode === 'tru' ? `⏳${clock(Math.max(0, Math.ceil(snap.last - snap.time)))}` : clock(snap.time)}</span>
-        <span className="mt-0.5 flex justify-center gap-1" role="img" aria-label={`Mỏ vàng: bạn giữ ${snap.mines.filter((c) => c.owner === side).length}, địch giữ ${snap.mines.filter((c) => c.owner === 1 - side).length}`}>
+        <span className="font-mono text-sm font-bold tabular-nums">{snap.mode === 'quan' && snap.stage === 'place' && war.code ? `⏳${snap.count}` : snap.mode === 'tru' ? `⏳${clock(Math.max(0, Math.ceil(snap.last - snap.time)))}` : clock(snap.time)}</span>
+        {snap.mode !== 'quan' && <span className="mt-0.5 flex justify-center gap-1" role="img" aria-label={`Mỏ vàng: bạn giữ ${snap.mines.filter((c) => c.owner === side).length}, địch giữ ${snap.mines.filter((c) => c.owner === 1 - side).length}`}>
           {snap.mines.map((c, i) => <span key={i} className="h-2 w-2 rounded-full border border-white/60" style={{ backgroundColor: c.owner === null ? 'transparent' : colorOf(c.owner) }} />)}
-        </span>
+        </span>}
       </div>
       {one(1)}
     </div>

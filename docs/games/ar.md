@@ -49,6 +49,8 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 - [x] Kéo lính bằng ngón tay (cùng loại, hoặc giữ yên để lấy cả nhóm)
 - [x] 4 mỏ vàng ngoài sân: 2 ở giữa, mỗi bên 1 mỏ gần hơn
 - [x] Chỉnh sân bằng tay: nâng, hạ, xoay
+- [x] Xếp quân: 8 câu đố có sao, đấu máy, đấu bạn (cùng số vàng, tự xếp đội hình rồi hai đạo quân đánh nhau tới người cuối)
+- [x] Cảnh ăn mừng khi thắng
 - [x] Chiến dịch 12 màn có sao, 3 trùm, 4 bản đồ, ba cách thắng (phá thành, giữ mỏ, thủ thành)
 - [x] Chạm để chọn rồi chạm để đi, khoanh vòng, kéo nút mua lính và tuyệt chiêu ra sân, chạm địch để bắn
 - [x] Hướng dẫn từng bước trong trận đầu, bảng thành tích cuối trận, chơi được khi cầm ngang
@@ -61,6 +63,11 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 Khó 12/16. Không lên đời thì chỉ thắng Vừa 4/16. Người giỏi bỏ hẳn bất kỳ loại quân nào vẫn thắng Khó 8–16/16, nên không có loại bắt buộc. Chỉ mua
 một loại quân thì thắng Khó nhiều nhất 5/16; trên mức Vừa, chỉ mua cung (16/16) hoặc chỉ mua giáo (15/16) vẫn thắng gần hết.
 
+**Câu đố xếp quân**: mốc 3 sao lấy từ máy dò 50 giây mỗi câu, tìm đội quân rẻ nhất vẫn thắng. Rẻ nhất tìm được: 240, 240, 240, 600, 420, 770, 840, 1865 vàng;
+mốc 3 sao là 240, 240, 270, 630, 460, 820, 880, 1950. Ném hết vàng ra sân ngẫu nhiên (60 lần) thắng 33, 6, 30, 2, 48, 4, 0, 4 lần.
+Lính trong kiểu này có giá riêng (`arrayCost`): mạnh gấp đôi thì đắt gấp đôi, vì được mua cả ba đời cùng lúc. Với giá thường thì toàn khổng lồ hay kỵ binh đời cuối
+thắng 10–12/12; với giá riêng, không loại nào đứng một mình thắng quá 9/12 trước đội quân máy xếp cùng số vàng (600, 1200, 2000). Cùng một đội hình thì luôn ra cùng một kết quả.
+
 **Chiến dịch** (người giả, 12 trận mỗi màn): người mới qua màn 1–3 gần như luôn, màn 4 khoảng 1/4, các màn sau ít khi; người chơi bình thường qua mọi
 màn, khó nhất là màn 12 (3/12) và màn 7, 10 (4–5/12); người giỏi thắng 7–12/12, trung bình 1,1–3 sao.
 
@@ -68,6 +75,7 @@ màn, khó nhất là màn 12 (3/12) và màn 7, 10 (4–5/12); người giỏi 
 |---|---|
 | `war-stage.tsx` | Ghép màn chơi. `war-hand.tsx`: ngón tay trên sân; `war-hud.tsx`: các nút; `war-panels.tsx`: thẻ chờ, kết quả, menu, chỉnh sân |
 | `war-lesson.ts` | Hướng dẫn trận đầu: mỗi lúc một câu, chỉ hiện khi làm được, làm rồi thì thôi |
+| `war-array.tsx` | Xếp quân: đặt lính bằng ngón tay, nút chọn lính. Luật nằm trong `war.ts` (mode `quan`), câu đố trong `war-campaign.ts` |
 | `war-maps.ts` | Địa hình: vật cản hình tròn và rừng, đối xứng tâm cho công bằng; đường đi vòng (`way`) |
 | `war-campaign.ts`, `war-missions.tsx` | 12 màn: mỗi màn là một `Setup` của `Battle` cộng hai mục tiêu lấy sao; lưu ở `wv-ar-chien-dich` |
 | `war-names.ts` | Hình và mô tả ngắn của từng loại quân, dùng cho nút bấm và Sổ quân |

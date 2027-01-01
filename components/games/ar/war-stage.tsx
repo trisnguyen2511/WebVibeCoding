@@ -8,6 +8,7 @@ import type { Snap, War } from '@/lib/games/ar/war-room'
 import { play } from '@/lib/games/ar/war-sound'
 import { CameraScreen, Crosshair, cx, Pill, returnNote, useCamera } from './camera'
 import { useSite } from './use-site'
+import { ArrayBar, ArrayHand, firstBrush } from './war-array'
 import { Hand } from './war-hand'
 import { AgeButton, FireButton, Item, PowerButton, Score, type Finger } from './war-hud'
 import { iconOf, UPGRADE } from './war-names'
@@ -33,6 +34,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
   const [holding, setHolding] = useState<string | null>(null)
   /** Lessons for the first battles, against the machine only. */
   const [learned, setLearned] = useState(loadLearned)
+  const [brush, setBrush] = useState(() => firstBrush(war))
   const did = useRef(new Set<string>())
   const shown = useRef(-1)
   const seen = useRef<Snap | null>(null)
@@ -45,7 +47,8 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
     onFrame: (view, f) => {
       if (war.snap.n !== shown.current) {
         shown.current = war.snap.n
-        view.show(war.snap)
+        // What a friend is setting up stays a secret until both are done.
+        view.show(war.code && war.snap.stage === 'place' ? { ...war.snap, units: war.snap.units.filter((u) => u.side === side) } : war.snap)
         const text = news(seen.current, war.snap, side, war.names)
         seen.current = war.snap
         if (text) setNote(text)
@@ -150,7 +153,9 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
     war.do({ c: 'move', ...go })
   }, [war])
 
-  const playing = ready && stage === 'play'
+  const array = snap.mode === 'quan'
+  const playing = ready && stage === 'play' && !array
+  const placing = ready && stage === 'place' && !fixing
   const lesson = playing && !war.code ? teach(snap, side, did.current, learned) : null
   const fresh = lesson?.fresh.join()
   useEffect(() => {
@@ -171,9 +176,12 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
       status={ready ? <Score war={war} /> : null}
     >
       {playing && !fixing && <Hand view={view} onHold={setHolding} onSend={send} onFire={fire} onMiss={() => setNote('Chạm trong sân để lính đi tới đó')} />}
+      {placing && !mine.ready && !snap.held && <ArrayHand view={view} war={war} brush={brush} onNote={setNote} />}
+      {placing && !snap.held && <ArrayBar war={war} brush={brush} onBrush={setBrush} onNote={setNote} />}
       {ready && !fixing && (
         <div className="pointer-events-none absolute inset-x-0 top-[max(5.25rem,13%)] flex flex-col items-center gap-2 px-5 text-center [@media(max-height:500px)]:top-[4.25rem]">
-          {boss && playing && (
+          {placing && !holding && !note && !army && <div data-testid="how"><Pill>{war.mission ? war.mission.text : 'Chọn loại lính, rồi chạm hoặc quét ngón tay trên nửa sân của bạn'}</Pill></div>}
+          {boss && (playing || placing || (array && stage === 'play')) && (
             <div className="w-full max-w-xs rounded-full bg-black/65 px-3 py-1.5" role="meter" aria-label={`Trùm ${SPEC[boss.age][boss.kind].name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.ceil(boss.hp * 100)}>
               <div className="flex items-center gap-2 text-xs font-semibold"><span>{iconOf(boss.kind, boss.age)} Trùm</span><span className="h-2 flex-1 overflow-hidden rounded-full bg-white/20"><span className="block h-full rounded-full bg-white transition-[width]" style={{ width: `${boss.hp * 100}%` }} /></span></div>
             </div>
@@ -190,7 +198,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
       {playing && !fixing && <Crosshair on />}
       {ready && fixing && <Fixing adjust={adjust} onChange={setAdjust} onDone={() => setFixing(false)} />}
 
-      {ready && !fixing && (stage === 'play' || stage === 'count') && (
+      {ready && !fixing && !array && (stage === 'play' || stage === 'count') && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 bg-gradient-to-t from-black/75 to-transparent pt-6 [&_button]:pointer-events-auto" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', paddingLeft: 'max(0.75rem, env(safe-area-inset-left))', paddingRight: 'max(0.75rem, env(safe-area-inset-right))' }}>
             <div className="min-w-0 space-y-2 self-end [@media(max-height:500px)]:flex [@media(max-height:500px)]:items-end [@media(max-height:500px)]:gap-2 [@media(max-height:500px)]:space-y-0">
               <p className="shrink-0 font-mono text-sm" style={{ textShadow: '0 1px 4px rgba(0,0,0,0.9)' }}>

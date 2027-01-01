@@ -4,7 +4,7 @@ import { Fragment, useState, type ReactNode } from 'react'
 import { PRIMARY, SECONDARY } from '@/components/tool-ui'
 import type { Session } from '@/lib/games/ar/engine'
 import type { Side } from '@/lib/games/ar/war'
-import { AIM, goalText, met, nextOf, starsFor } from '@/lib/games/ar/war-campaign'
+import { AIM, goalText, met, nextOf, numberOf, starsFor } from '@/lib/games/ar/war-campaign'
 import { SKILLS } from '@/lib/games/ar/war-bot'
 import { colorOf, type Snap, type War } from '@/lib/games/ar/war-room'
 import { setSound, soundOn } from '@/lib/games/ar/war-sound'
@@ -36,25 +36,26 @@ export function Notice({ war, snap, side, onExit }: { war: War; snap: Snap; side
   if (line !== 'live') return null
   if (stage === 'over') {
     const won = winner === side
-    const how = snap.mode === 'mo' && snap.camps.every((c) => c.hp > 0) ? (won ? 'Bạn đủ điểm trước' : 'Địch đủ điểm trước') : snap.mode === 'tru' && won && snap.camps[1 - side].hp > 0 ? 'Thành vẫn đứng vững' : won ? 'Thành địch đã sập' : 'Thành của bạn đã sập'
+    const array = snap.mode === 'quan'
+    const how = array ? (won ? 'Quân địch đã tan' : 'Quân của bạn đã tan') : snap.mode === 'mo' && snap.camps.every((c) => c.hp > 0) ? (won ? 'Bạn đủ điểm trước' : 'Địch đủ điểm trước') : snap.mode === 'tru' && won && snap.camps[1 - side].hp > 0 ? 'Thành vẫn đứng vững' : won ? 'Thành địch đã sập' : 'Thành của bạn đã sập'
     const { mission } = war
     if (mission) {
       const next = won ? nextOf(mission.id) : null
       return (
         <Card>
-          <p className="text-sm text-white/80">Màn {mission.id}: {mission.name}</p>
+          <p className="text-sm text-white/80">{array ? 'Câu đố' : 'Màn'} {numberOf(mission)}: {mission.name}</p>
           <p className="mt-1 font-display text-3xl font-bold" data-testid="result">{won ? 'Thắng rồi!' : 'Thua rồi'}</p>
           <StarRow n={starsFor(mission, snap)} className="mt-1 block text-5xl" />
           <ul className="mx-auto mt-3 w-fit space-y-1 text-left text-sm">
-            {[[AIM[snap.mode], won] as const, ...mission.goals.map((g) => [goalText(g), won && met(g, snap, side)] as const)].map(([text, ok]) => (
+            {[[AIM[snap.mode], won] as const, ...mission.goals.map((g) => [goalText(g), won && met(g, snap, mission, side)] as const)].map(([text, ok]) => (
               <li key={text} className={ok ? '' : 'text-white/60'}><span aria-hidden className="mr-2 inline-block w-4 text-center">{ok ? '✓' : '·'}</span>{text}<span className="sr-only">{ok ? ', đạt' : ', chưa đạt'}</span></li>
             ))}
           </ul>
-          <p className="mt-3 text-sm text-white/80">{how} sau <span className="font-mono">{clock(time)}</span>. Hạ {snap.camps[side].tally.felled}, mất {snap.camps[side].tally.lost} lính</p>
+          <p className="mt-3 text-sm text-white/80">{how} sau <span className="font-mono">{clock(time)}</span>. Hạ {snap.camps[side].tally.felled}, mất {snap.camps[side].tally.lost} lính{array && <>. Dùng <span className="font-mono">{(mission.setup.gold?.[side] ?? 0) - snap.camps[side].gold}</span> vàng</>}</p>
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <button type="button" onClick={onExit} className={SECONDARY}>Chọn màn</button>
-            <button type="button" onClick={() => war.again()} className={next ? SECONDARY : PRIMARY}>Đánh lại</button>
-            {next && <button type="button" onClick={() => war.choose(next)} className={PRIMARY}>Màn {next.id}</button>}
+            <button type="button" onClick={() => war.again()} className={next ? SECONDARY : PRIMARY}>{array ? 'Xếp lại' : 'Đánh lại'}</button>
+            {next && <button type="button" onClick={() => war.choose(next)} className={PRIMARY}>{array ? 'Câu' : 'Màn'} {numberOf(next)}</button>}
           </div>
         </Card>
       )
@@ -68,7 +69,7 @@ export function Notice({ war, snap, side, onExit }: { war: War; snap: Snap; side
           <dd className="truncate text-right font-semibold" style={{ color: colorOf(side) }}>{war.names[side]}</dd>
           <span />
           <dd className="truncate text-left font-semibold" style={{ color: colorOf((1 - side) as Side) }}>{war.names[1 - side]}</dd>
-          {([['Hạ', 'felled'], ['Lần chiếm mỏ', 'mines'], ['Nỏ và tuyệt chiêu', 'aimed']] as const).map(([name, k]) => (
+          {([['Hạ', 'felled'], ['Lần chiếm mỏ', 'mines'], ['Nỏ và tuyệt chiêu', 'aimed']] as const).slice(0, array ? 1 : 3).map(([name, k]) => (
             <Fragment key={k}>
               <dd className="text-right font-mono text-base font-bold">{snap.camps[side].tally[k]}</dd>
               <dt className="text-xs text-white/70">{name}</dt>
@@ -90,9 +91,9 @@ export function Notice({ war, snap, side, onExit }: { war: War; snap: Snap; side
   if (stage === 'count') return (
     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center" role="status">
       <p className="font-display text-8xl font-bold" style={{ textShadow: '0 2px 16px rgba(0,0,0,0.7)' }}>{count}</p>
-      {war.mission && (
+      {war.mission && snap.mode !== 'quan' && (
         <div className="mx-6 mt-2 max-w-sm rounded-2xl bg-black/75 px-5 py-3 text-center">
-          <p className="font-display text-lg font-semibold">Màn {war.mission.id}: {war.mission.name}</p>
+          <p className="font-display text-lg font-semibold">Màn {numberOf(war.mission)}: {war.mission.name}</p>
           <p className="mt-1 text-sm text-white/85">{war.mission.text}</p>
         </div>
       )}

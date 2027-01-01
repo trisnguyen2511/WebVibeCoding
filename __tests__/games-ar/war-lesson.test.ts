@@ -4,7 +4,7 @@ import { War, type Snap } from '@/lib/games/ar/war-room'
 
 const none = new Set<string>()
 function fresh(): Snap {
-  const w = new War({ length: 1.35, level: 'de', map: 'dong', mode: 'thanh' })
+  const w = new War({ length: 1.35, level: 'de', map: 'dong', mode: 'thanh', budget: 1200 })
   w.close()
   return { ...w.snap, stage: 'play' }
 }

@@ -100,7 +100,7 @@ describe('chiến dịch', () => {
     expect(isOpen('2', { 1: 1 })).toBe(true)
     expect(nextOf(MISSIONS[MISSIONS.length - 1].id)).toBeNull()
     expect(new Set(MISSIONS.map((m) => m.id)).size).toBe(MISSIONS.length)
-    const w = new War({ length: 1.35, level: 'kho', map: 'da', mode: 'mo' })
+    const w = new War({ length: 1.35, level: 'kho', map: 'da', mode: 'mo', budget: 1200 })
     w.choose(MISSIONS[0])
     w.close()
     expect(w.snap).toMatchObject({ map: 'dong', mode: 'thanh' })
@@ -108,11 +108,11 @@ describe('chiến dịch', () => {
     expect(starsFor(MISSIONS[0], s)).toBe(3)
     expect(starsFor(MISSIONS[0], { ...s, time: 1000 })).toBe(2)
     expect(starsFor(MISSIONS[0], { ...s, winner: 1 })).toBe(0)
-    expect(met({ k: 'mines', least: 1 }, s)).toBe(false)
+    expect(met({ k: 'mines', least: 1 }, s, MISSIONS[0])).toBe(false)
   })
 
   it('trùm, bản đồ, kiểu chơi, điểm đi qua mạng nguyên vẹn', () => {
-    const w = new War({ length: 1.35, level: 'de', map: 'dong', mode: 'thanh' })
+    const w = new War({ length: 1.35, level: 'de', map: 'dong', mode: 'thanh', budget: 1200 })
     w.choose(MISSIONS[7])
     w.close()
     const back = fromWire(JSON.parse(JSON.stringify(toWire(w.snap))))

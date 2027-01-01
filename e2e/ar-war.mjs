@@ -1,7 +1,7 @@
 // Plays AR Chiến Tranh Trên Bàn with the real motion-tracking engine in a pretend room: first against the machine, then a
 // battle of the campaign, then (WHO=two) two phones against each other, as two tabs of one browser with a real WebRTC connection between them.
 //   npx next start -p 3100 &
-//   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-war          # WHO=one, two or campaign for a part of it
+//   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-war          # WHO=one, two, campaign or puzzle for a part of it
 import { mkdirSync, readFileSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
 
@@ -200,7 +200,7 @@ async function campaign() {
   await film(page)
   await page.getByRole('button', { name: 'Vào màn 8' }).click()
   await scan(page)
-  check(await page.getByText('Màn 8: Vua khổng lồ').isVisible(), 'vào màn thì nói rõ màn gì')
+  check(await page.getByText('Màn 8: Vua khổng lồ').last().isVisible(), 'vào màn thì nói rõ màn gì')
   await shot(page, 'briefing')
   await page.getByTestId('gold').waitFor()
   check(await until(async () => page.getByRole('meter', { name: /^Trùm/ }).isVisible()), 'có thanh máu của trùm')
@@ -223,6 +223,45 @@ async function campaign() {
     await shot(other, name)
     await other.close()
   }
+}
+
+async function puzzle() {
+  const page = await open(await phoneSet(), 'xếp quân', PAGE)
+  await page.getByRole('button', { name: 'Xếp quân' }).click()
+  await noSideScroll(page, 'trang câu đố')
+  await page.screenshot({ path: `${SHOTS ?? '/tmp'}/cau-do.png`, fullPage: true })
+  await film(page)
+  await page.getByRole('button', { name: 'Vào câu đố 1' }).click()
+  await scan(page)
+  await page.getByTestId('how').waitFor()
+  await go(page, [-0.1, 0.5, 0.42], [-0.12, 0, 0], 4)
+  await shot(page, 'array-empty')
+  const field = page.getByTestId('array-field')
+  const army = async () => Number(/quân (\d+)/.exec(await page.getByText(/quân \d+\//).innerText())?.[1])
+  await page.getByRole('button', { name: /^Chọn Ném lao/ }).click()
+  const box = await field.boundingBox()
+  const at = (x, y) => [box.x + box.width * x, box.y + box.height * y]
+  await page.mouse.click(...at(0.3, 0.42))
+  check(await until(async () => (await army()) === 1), 'chạm vào sân là có lính')
+  await page.mouse.move(...at(0.14, 0.34))
+  await page.mouse.down()
+  await page.mouse.move(...at(0.24, 0.54), { steps: 12 })
+  await page.mouse.up()
+  check(await until(async () => (await army()) >= 3), 'quét ngón tay thì xếp được cả hàng')
+  await page.mouse.click(...at(0.9, 0.42))
+  await shot(page, 'array')
+  const before = await army()
+  await page.getByRole('button', { name: 'Xếp giúp' }).click()
+  await until(async () => (await army()) >= before)
+  await page.getByRole('button', { name: 'Đánh!' }).click()
+  await page.waitForTimeout(6500)
+  await shot(page, 'array-fight')
+  await page.getByTestId('result').waitFor({ timeout: 180000 })
+  check(true, 'đánh xong có kết quả')
+  await shot(page, 'array-result')
+  await page.getByRole('button', { name: 'Xếp lại' }).click()
+  check(await until(async () => (await army()) >= before), 'xếp lại vẫn còn đội hình cũ')
+  await page.close()
 }
 
 async function two() {
@@ -271,6 +310,7 @@ async function two() {
 try {
   if (WHO === 'one' || WHO === 'both') await alone()
   if (WHO === 'campaign' || WHO === 'both') await campaign()
+  if (WHO === 'puzzle' || WHO === 'both') await puzzle()
   if (WHO === 'two' || WHO === 'both') await two()
 } catch (e) {
   problems.push(`dừng giữa chừng: ${e.message.split('\n').slice(0, 3).join(' ')}`)

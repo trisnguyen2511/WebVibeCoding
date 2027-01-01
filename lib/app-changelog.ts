@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.106.0',
+    date: '2027-01-02',
+    title: 'Chiến Tranh Trên Bàn: Xếp quân',
+    changes: [
+      n('Kiểu chơi Xếp quân: đặt lính lên bàn bằng ngón tay, bấm Đánh rồi xem hai đạo quân lao vào nhau'),
+      n('Tám câu đố: quân địch đứng sẵn, dùng càng ít vàng để thắng thì càng nhiều sao'),
+      n('Xếp quân đấu với máy hoặc với bạn: cùng số vàng, không ai thấy đội hình của ai cho tới lúc đánh'),
+      i('Thắng trận thì lính nhảy mừng và có pháo hoa'),
+    ],
+  },
+  {
     version: '1.105.0',
     date: '2027-01-02',
     title: 'Chiến Tranh Trên Bàn: chiến dịch 12 màn',

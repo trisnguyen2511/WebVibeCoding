@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import type { Frame } from '@/lib/games/ar/engine'
 import { Pace } from '@/lib/games/ar/pace'
 import { multiply } from '@/lib/games/ar/pose'
-import { aimAt, BOLT, BOSS, FIGHTERS, homeOf, MAX_ARMY, MAX_MINERS, MINES, POWER_KEEP_OFF, POWERS, SPEC, WALL, WIDE, type Age, type Fighter, type Mark, type Side } from '@/lib/games/ar/war'
+import { aimAt, ARRAY, BOLT, BOSS, FIGHTERS, homeOf, MAX_ARMY, MAX_MINERS, MINES, POWER_KEEP_OFF, POWERS, SPEC, WALL, WIDE, type Age, type Fighter, type Mark, type Side } from '@/lib/games/ar/war'
 import type { MapId } from '@/lib/games/ar/war-maps'
 import { colorOf, type Snap, type UnitView } from '@/lib/games/ar/war-room'
 import type { View } from './camera'
@@ -32,9 +32,9 @@ export interface WarView extends View {
   wide(on: boolean): void
   /**
    * Fingers; all spots on the screen are -1..1, up is +. `grab` takes hold of my soldiers under one: those of his kind
-   * around him, with `near` everybody around, with `kind` all of his kind. They stay picked until sent or let go of.
+   * around him, with `near` everybody around, with `kind` all of his kind, with `one` only him. They stay picked until sent or let go of.
    */
-  grab(x: number, y: number, who: 'some' | 'near' | 'kind'): Picked | null
+  grab(x: number, y: number, who: 'one' | 'some' | 'near' | 'kind'): Picked | null
   /** Everybody of mine inside a line drawn with the finger. */
   lasso(path: readonly (readonly [number, number])[]): Picked | null
   /** The finger has them and moves. True over a mine. */
@@ -57,6 +57,7 @@ const AGE = [0, 1, 2] as const
 const MANY = MAX_ARMY * 3
 const SPLINTERS = 200
 const SHOTS = 48
+const PARTY_MS = 5000
 const DYING = 1.3
 
 interface Mover extends UnitView { /** Shown at; on the way from `fx, fz` since `at`. */ px: number; pz: number; fx: number; fz: number; at: number; turn: number; want: number; /** Its last shot went off at. */ shot: number }
@@ -183,6 +184,8 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
   })
 
   const [ore, mast, sheet] = [keep(mine()), keep(pole()), keep(cloth())]
+  const outposts = new THREE.Group()
+  field.add(outposts)
   const sheets = MINES.map((at) => {
     // At the edge of the field, out of everybody's way.
     const edge = Math.sign(at.z) * (WIDE + 0.75)
@@ -194,7 +197,7 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
     const flown = new THREE.Mesh(sheet, keep(new THREE.MeshBasicMaterial()))
     flown.position.copy(post.position)
     flown.rotation.y = Math.PI / 2
-    field.add(heap, post, flown)
+    outposts.add(heap, post, flown)
     return flown
   })
 
@@ -207,6 +210,13 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
   const target = new THREE.Mesh(hoop, keep(new THREE.MeshBasicMaterial({ transparent: true, depthTest: false })))
   target.renderOrder = 7
   field.add(target)
+
+  // Setting up an army: how far forward one may go.
+  const front = new THREE.Mesh(keep(new THREE.PlaneGeometry(0.1, WIDE * 2 + 1).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: colorOf(mySide), transparent: true, opacity: 0.9, depthTest: false })))
+  front.position.set(homeOf(mySide) < 0 ? -ARRAY.apart : ARRAY.apart, 0.03, 0)
+  front.renderOrder = 5
+  front.visible = false
+  field.add(front)
 
   // Where the crossbow will hit.
   const ring = new THREE.Mesh(keep(new THREE.RingGeometry(0.78, 1, 28).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, opacity: 0.9 })))
@@ -229,6 +239,9 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
   let eye: [number, number, number] = [0, 0, 0]
   const pace = new Pace()
   let set: Adjust = { lift: 0, turn: 0 }
+  /** Fireworks after a victory. */
+  let party: { until: number; next: number } | null = null
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   const burst = (x: number, y: number, z: number, color: string, n: number, force: number, size = 0.1) => {
     for (let i = 0; i < n && flying.length < SPLINTERS; i++) {
@@ -272,6 +285,8 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
   const show = (next: Snap) => {
     const now = performance.now()
     lay(next.map)
+    outposts.visible = next.mode !== 'quan'
+    front.visible = next.stage === 'place'
     const fresh = !snap || next.time < snap.time
     // How often pictures come decides how fast to walk from one to the next.
     if (!fresh && now - snapAt < 400) gap += (now - snapAt - gap) * 0.15
@@ -298,7 +313,8 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
     movers.forEach((u, id) => {
       if (here.has(id)) return
       movers.delete(id)
-      if (next.stage === 'wait') return
+      // Taken back while setting up, or gone with the battle before.
+      if (next.stage === 'wait' || next.stage === 'place') return
       fallen.push({ side: u.side, kind: u.kind, age: u.age, boss: u.boss, x: u.px, z: u.pz, turn: u.turn, at: now })
       const heavy = u.kind === 'lon' || u.kind === 'xe' || u.kind === 'ngua'
       burst(u.px, 0.5, u.pz, colorOf(u.side), heavy ? 14 : 6, heavy ? 2.4 : 1.7)
@@ -333,17 +349,19 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
       }
     }
     for (const side of SIDES) standing(side, next.camps[side].hp, next.camps[side].age)
+    if (snap?.stage === 'play' && next.stage === 'over' && next.winner !== 'draw' && !calm) party = { until: now + PARTY_MS, next: now }
+    if (next.stage !== 'over') party = null
     snap = next
     snapAt = now
   }
 
-  /** One figure: body, legs and arm, each turned on its own joint. `fall` 0..1 tips it over. */
+  /** One figure: body, legs and arm, each turned on its own joint. `fall` 0..1 tips it over, below 0 is a jump. */
   const pose = (side: Side, age: Age, kind: Figure, x: number, z: number, turn: number, step: number, swing: number, fall: number, kick = 0, big = 1) => {
     const known = troop(side, age, kind)
     if (!known) return
     const { model, meshes } = known
     const s = model.size * big
-    root.compose(v.set(x, (typeof model.gait === 'number' && model.gait > 0 ? Math.abs(Math.sin(step)) * 0.05 * s : 0) - Math.max(0, fall - 1) * 0.4 * s, z), q.setFromEuler(e.set(0, turn, Math.min(1, fall) * 1.5, 'YXZ')), scale.setScalar(s))
+    root.compose(v.set(x, (typeof model.gait === 'number' && model.gait > 0 ? Math.abs(Math.sin(step)) * 0.05 * s : 0) + (fall < 0 ? -fall : -Math.max(0, fall - 1) * 0.4) * s, z), q.setFromEuler(e.set(0, turn, Math.max(0, Math.min(1, fall)) * 1.5, 'YXZ')), scale.setScalar(s))
     const i = meshes.body.count
     if (i >= MANY) return
     const at = (joint: Joint, px: number, py: number, pz: number, rz: number) => {
@@ -382,10 +400,12 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
       const beat = ((clock / spec.every + u.id * 0.37) % 1)
       // Raise slowly, strike quickly.
       const since = (now - u.shot) / 1000
-      const swing = model.manner === 'gun' ? 0
+      const cheer = !calm && snap?.stage === 'over' && snap.winner === u.side
+      const swing = cheer && model.manner !== 'gun' ? 2.6 + Math.sin(now / 90 + u.id) * 0.3
+        : model.manner === 'gun' ? 0
         : model.manner === 'lob' ? (since < 0.18 ? -1.25 - (since / 0.18) * 2.1 : -3.35 + Math.min(1, (since - 0.18) / 1.6) * 2.1)
         : u.doing !== 'hit' || !running ? (model.manner === 'thrust' ? 2.5 : 0.15) : model.manner === 'aim' ? 1.5 : model.manner === 'thrust' ? 1.55 : beat < 0.65 ? 0.3 + (beat / 0.65) * 1.9 : 2.2 - ((beat - 0.65) / 0.35) * 2.6
-      pose(u.side, u.age, u.kind, u.px, u.pz, u.turn, u.doing === 'walk' && running ? clock * spec.speed * (model.gait === 'roll' ? 3.4 : 6.5) + u.id : 0, swing, 0, model.manner === 'gun' ? 0.22 * Math.max(0, 1 - since * 3) : model.manner === 'thrust' && u.doing === 'hit' && running ? (u.age === 2 ? 0.2 : -0.35) * Math.max(0, 1 - Math.abs(beat - 0.2) * 6) : 0, u.boss ? BOSS.size : 1)
+      pose(u.side, u.age, u.kind, u.px, u.pz, u.turn, u.doing === 'walk' && running ? clock * spec.speed * (model.gait === 'roll' ? 3.4 : 6.5) + u.id : 0, swing, cheer ? -Math.abs(Math.sin(now / 190 + u.id * 1.7)) * 0.4 : 0, model.manner === 'gun' ? 0.22 * Math.max(0, 1 - since * 3) : model.manner === 'thrust' && u.doing === 'hit' && running ? (u.age === 2 ? 0.2 : -0.35) * Math.max(0, 1 - Math.abs(beat - 0.2) * 6) : 0, u.boss ? BOSS.size : 1)
       if (u.hp < 0.995 && bars.count < MANY) {
         const tall = model.tall * (u.boss ? BOSS.size : 1)
         const { size } = model
@@ -466,11 +486,20 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
     })
     chips.count = flying.length
 
+    if (party && snap.winner !== null && snap.winner !== 'draw') {
+      if (now > party.until) party = null
+      else if (now > party.next) {
+        party.next = now + 280
+        const gold = Math.random() < 0.4
+        burst((Math.random() * 2 - 1) * WALL * 0.8, 3.5 + Math.random() * 2.5, (Math.random() * 2 - 1) * WIDE, gold ? '#F2C230' : colorOf(snap.winner), 16, 3.2, 0.17)
+      }
+    }
+
     forts.forEach((f, side) => {
-      const hp = snap?.camps[side].hp ?? 1
+      const hp = snap && snap.mode !== 'quan' ? snap.camps[side].hp : 1
       f.banner.visible = hp > 0.05
       f.banner.rotation.y = Math.sin(now / 420 + side) * 0.25
-      f.bow.visible = hp > 0
+      f.bow.visible = hp > 0 && snap?.mode !== 'quan'
     })
     // White while nobody has it, then it goes up in the colour of whoever takes it.
     snap.mines.forEach(({ flag: f, owner }, i) => {
@@ -499,7 +528,7 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
     const [x, z] = [eye[0] + d[0] * t, eye[2] + d[2] * t]
     // A finger on a castle looks past it: that means the castle.
     if (Math.abs(x) > WALL + 4 || Math.abs(z) > WIDE + 1.6) return null
-    const at = MINES.find((c) => Math.hypot(c.x - x, c.z - z) < 1.3)
+    const at = snap?.mode === 'quan' ? undefined : MINES.find((c) => Math.hypot(c.x - x, c.z - z) < 1.3)
     const spot = at ?? { x: Math.max(-WALL, Math.min(WALL, x)), z: Math.max(-WIDE, Math.min(WIDE, z)) }
     return { x: spot.x, z: spot.z, mine: !!at, power: Math.abs(x) <= WALL && Math.abs(spot.x - homeOf((1 - mySide) as Side)) >= POWER_KEEP_OFF }
   }
@@ -599,6 +628,7 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
     grab: (x, y, who) => {
       const first = nearest([x, y], mySide, 46)
       if (!first) return null
+      if (who === 'one') return pick([first], first.kind)
       const far = who === 'kind' ? Infinity : who === 'near' ? 3 : 2
       return pick(Array.from(movers.values()).filter((u) => u.side === mySide && (who === 'near' || u.kind === first.kind) && Math.hypot(u.px - first.px, u.pz - first.pz) < far), first.kind)
     },

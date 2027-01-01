@@ -5,7 +5,7 @@ import { FakeNet } from '../helpers/fake-hub'
 
 jest.useFakeTimers()
 const wait = (ms: number) => jest.advanceTimersByTime(ms)
-const TASTE: Taste = { length: 1.35, level: 'vua', map: 'dong', mode: 'thanh' }
+const TASTE: Taste = { length: 1.35, level: 'vua', map: 'dong', mode: 'thanh', budget: 1200 }
 const open: War[] = []
 afterEach(() => { open.splice(0).forEach((w) => w.close()); wait(200) })
 

@@ -9,9 +9,9 @@ import { iconOf, losesTo, MAP_ICON, MODE, ROLE } from '@/components/games/ar/war
 import type { Seat } from '@/lib/games/ar/seat'
 import { AGES, BEATS, FIGHTERS, SINCE, SPEC } from '@/lib/games/ar/war'
 import { LEVELS, type Level } from '@/lib/games/ar/war-bot'
-import { loadStars, missionOf, type Stars } from '@/lib/games/ar/war-campaign'
+import { CHAPTERS, loadStars, MISSIONS, PUZZLE_SETS, PUZZLES, type Stars } from '@/lib/games/ar/war-campaign'
 import { LANDS, MAPS } from '@/lib/games/ar/war-maps'
-import { DUELS, enterWar, LENGTHS, loadTaste, War, type Length } from '@/lib/games/ar/war-room'
+import { BUDGETS, DUELS, enterWar, LENGTHS, loadTaste, War, type Length } from '@/lib/games/ar/war-room'
 import { wake } from '@/lib/games/ar/war-sound'
 
 const Stage = dynamic(() => import('@/components/games/ar/war-stage').then((m) => m.WarStage), { ssr: false })
@@ -27,6 +27,14 @@ const LEVEL: Record<Level, [string, string]> = {
   kho: ['Khó', 'Máy phản ứng nhanh, bắn nỏ chuẩn. Cần đủ thợ mỏ và chọn đúng quân'],
 }
 
+const ARMY_LEVEL: Record<Level, string> = { de: 'Quân của máy ít vàng hơn bạn một phần tư', vua: 'Quân của máy nhiều vàng hơn bạn một chút', kho: 'Quân của máy nhiều vàng hơn bạn một phần ba' }
+
+type Way = 'chien-dich' | 'xep-quan' | 'tu-do'
+const LISTS = {
+  'chien-dich': { all: MISSIONS, sets: CHAPTERS, word: 'Màn', intro: 'Đánh 12 màn, màn nào cũng có cách chơi riêng' },
+  'xep-quan': { all: PUZZLES, sets: PUZZLE_SETS, word: 'Câu đố', intro: 'Quân địch đã đứng sẵn. Xếp quân của bạn rồi bấm Đánh, càng ít vàng càng nhiều sao' },
+}
+
 const STEPS = [
   'Đặt tờ giấy nằm phẳng giữa bàn, dọc theo chỗ bạn đứng. Sân trải sang hai bên trái và phải của tờ giấy',
   'Bấm vào trận, hướng máy vào tờ giấy rồi đưa máy qua lại cho đầy thanh quét',
@@ -38,6 +46,7 @@ const STEPS = [
   'Đánh nhau và giữ mỏ thì có chiến công ⭐. Dùng để lên đời cho quân mạnh hơn, hoặc tung tuyệt chiêu: kéo nút ra chỗ muốn đánh rồi thả tay',
   'Chạm vào lính địch để bắn nỏ, hoặc ngắm vòng tròn rồi giữ nút Bắn. Nút Nâng cấp dùng vàng để tăng vũ khí, giáp, nỏ và vá thành',
   'Có ba cách thắng tuỳ trận: phá sập thành địch, giữ mỏ để được 200 điểm trước, hoặc đứng vững tới hết giờ. Khi đánh phá thành, sau 6 phút rưỡi cả hai thành tự sập dần, bên giữ nhiều mỏ vàng hơn thì sập chậm hơn',
+  'Xếp quân là kiểu chơi khác: chọn loại lính rồi chạm hoặc quét ngón tay trên nửa sân của bạn. Kéo lính để đổi chỗ, chạm vào lính để lấy lại vàng, xong bấm Đánh và xem',
 ]
 
 const alone = () => new War(loadTaste())
@@ -47,15 +56,16 @@ export default function ChienTranhPage() {
   const lobby = useLobby('chien-tranh', alone, together)
   const { play: war, seat, invited } = lobby
   const [playing, setPlaying] = useState(false)
-  const [campaign, setCampaign] = useState(true)
+  const [way, setWay] = useState<Way>('chien-dich')
   const [stars, setStars] = useState<Stars>({})
   const [chosen, setChosen] = useState<string | null>(null)
   useEffect(() => setStars(loadStars()), [])
-  const mission = missionOf(chosen) ?? upNext(stars)
+  const list = way === 'tu-do' ? null : LISTS[way]
+  const mission = list && (list.all.find((m) => m.id === chosen) ?? upNext(list.all, stars))
 
   const start = async () => {
     wake()
-    if (!seat) war?.choose(campaign ? mission : null)
+    if (!seat) war?.choose(mission)
     await prepare()
     setPlaying(true)
   }
@@ -90,8 +100,8 @@ export default function ChienTranhPage() {
           {!guest && !invited && (
             <Panel title={seat ? '2. Sân đấu' : '2. Chọn trận'}>
               <div className="space-y-4">
-                {!seat && <Switch label="Chơi kiểu gì" value={campaign ? 'chien-dich' : 'tu-do'} options={[['chien-dich', 'Chiến dịch'], ['tu-do', 'Trận tự do']] as const} onChange={(v) => setCampaign(v === 'chien-dich')} />}
-                {(seat || !campaign) && (
+                {!seat && <Switch label="Chơi kiểu gì" value={way} options={[['chien-dich', 'Chiến dịch'], ['xep-quan', 'Xếp quân'], ['tu-do', 'Trận tự do']] as const} onChange={setWay} />}
+                {(seat || !list) && (
                   <>
                     <div>
                       <p className="mb-1.5 text-sm text-fg/80">Bản đồ</p>
@@ -105,6 +115,12 @@ export default function ChienTranhPage() {
                       <Switch label="Cách thắng" value={war.mode} options={DUELS.map((m) => [m, MODE[m][0]] as const)} onChange={(mode) => war.setTaste({ mode })} />
                       <p className="mt-2 text-sm text-fg/80">{MODE[war.mode][1]}</p>
                     </div>
+                    {war.mode === 'quan' && (
+                      <div>
+                        <p className="mb-1.5 text-sm text-fg/80">Vàng mỗi bên</p>
+                        <Switch label="Vàng mỗi bên" value={String(war.budget)} options={BUDGETS.map((b) => [String(b), String(b)] as const)} onChange={(v) => war.setTaste({ budget: BUDGETS.find((b) => String(b) === v) })} />
+                      </div>
+                    )}
                   </>
                 )}
                 <div>
@@ -112,11 +128,11 @@ export default function ChienTranhPage() {
                   <Switch label="Chiều dài sân" value={String(war.length)} options={LENGTHS.map((l) => [String(l), LENGTH[l][0]] as const)} onChange={(v) => war.setTaste({ length: LENGTHS.find((l) => String(l) === v) })} />
                   <p className="mt-2 text-sm text-fg/80">{LENGTH[war.length][1]}</p>
                 </div>
-                {!seat && !campaign && (
+                {!seat && !list && (
                   <div>
                     <p className="mb-1.5 text-sm text-fg/80">Máy chơi</p>
                     <Switch label="Máy chơi" value={war.level} options={LEVELS.map((l) => [l, LEVEL[l][0]] as const)} onChange={(level) => war.setTaste({ level })} />
-                    <p className="mt-2 text-sm text-fg/80">{LEVEL[war.level][1]}</p>
+                    <p className="mt-2 text-sm text-fg/80">{war.mode === 'quan' ? ARMY_LEVEL[war.level] : LEVEL[war.level][1]}</p>
                   </div>
                 )}
               </div>
@@ -126,8 +142,8 @@ export default function ChienTranhPage() {
           {!invited && (
             <Panel title={guest ? '2. Vào trận' : '3. Vào trận'}>
               <div className="space-y-2.5">
-                {!seat && campaign
-                  ? <Missions stars={stars} chosen={mission} onChoose={(m) => setChosen(m.id)} onStart={() => void start()} />
+                {!seat && list && mission
+                  ? <Missions sets={list.sets} word={list.word} intro={list.intro} stars={stars} chosen={mission} onChoose={(m) => setChosen(m.id)} onStart={() => void start()} />
                   : <button type="button" disabled={!!seat && !inside} onClick={() => void start()} className={`${PRIMARY} min-h-[52px] w-full text-base`}>{seat ? 'Vào trận' : 'Đấu với máy'}</button>}
                 <p className="text-sm text-fg/80">Cất ly nước và đồ dễ vỡ khỏi bàn, vì lính ảo che mất đồ thật trên màn hình.</p>
               </div>
