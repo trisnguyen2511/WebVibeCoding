@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.97.0',
+    date: '2027-01-01',
+    title: 'AR: xây nhà khối ngay trong phòng bạn (bản thử)',
+    changes: [
+      n('Mục AR trong Games: game chơi ngay trong phòng bạn, nhìn qua camera điện thoại'),
+      n('Xây Nhà Quanh Mình: quét tờ giấy đặt giữa sàn một lần, xây nhà khối rồi đi vòng quanh nhà'),
+      n('12 loại khối, cạnh từ 10 cm đến 1 m, có nhà mẫu chưa nóc; công trình tự lưu trên máy'),
+      n('Nhìn lại tờ giấy thì game báo nhà đã lệch bao nhiêu rồi tự chỉnh về đúng chỗ'),
+    ],
+  },
+  {
     version: '1.96.0',
     date: '2026-12-31',
     title: 'Chộp Màu: cả nhóm đặt điện thoại lên bàn',

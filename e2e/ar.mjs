@@ -1,0 +1,118 @@
+// Plays AR Xây Nhà with the real motion-tracking engine, a pretend room and the sheet the app itself hands out:
+// scan the sheet, walk around the house, look up and build, look back at the sheet and read how far things drifted.
+//   npx next start -p 3100 &
+//   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar     # SLOW=4 to measure drift on a computer without a GPU
+import { mkdirSync, readFileSync } from 'node:fs'
+import { chromium, devices } from 'playwright'
+
+const BASE = process.env.BASE ?? 'http://localhost:3100'
+const SHOTS = process.env.SHOTS
+/** Without a GPU the engine gets some 7 pictures a second instead of 30: walking slower makes up for it. */
+const SLOW = Number(process.env.SLOW ?? 1)
+if (SHOTS) mkdirSync(SHOTS, { recursive: true })
+const PAGE = `${BASE}/tools/games/ar/xay-nha`
+
+const problems = []
+const check = (ok, what) => { if (!ok) problems.push(what); console.log(ok ? '  ok ' : '  FAIL', what) }
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+const ctx = await browser.newContext({ ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'vi-VN', serviceWorkers: 'block' })
+const page = await ctx.newPage()
+page.setDefaultTimeout(20000)
+page.on('pageerror', (e) => problems.push(e.message))
+page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404|503|supabase/i.test(m.text())) problems.push(`console: ${m.text().slice(0, 300)}`) })
+let n = 0
+const shot = async (name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${String(++n).padStart(2, '0')}-${name}.png` }) }
+const file = (path, type) => ({ contentType: type, body: readFileSync(new URL(path, import.meta.url)) })
+await page.route('**/__fake/room.js', (r) => r.fulfill(file('./ar-room.js', 'text/javascript')))
+await page.route('**/__fake/three.*.js', (r) => r.fulfill(file(`../node_modules/three/build/${r.request().url().split('/').pop()}`, 'text/javascript')))
+const noSideScroll = async (where) => check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${where}: không tràn ngang`)
+const go = (eye, at, seconds) => page.evaluate(([e, a, s]) => window.__go(e, a, s), [eye, at, seconds * SLOW])
+const blocks = async () => page.evaluate(() => JSON.parse(localStorage.getItem('wv-ar-xay-nha')).blocks.length / 2)
+
+try {
+  await page.goto(`${BASE}/tools/games/ar`)
+  check((await page.getByText('Sắp có').count()) === 2, 'mục AR: một game chơi được, hai game sắp có')
+  await noSideScroll('mục AR')
+  await shot('hub')
+  await page.getByRole('link', { name: /Xây Nhà Quanh Mình/ }).click()
+  await page.getByRole('button', { name: 'Tải PDF để in' }).waitFor()
+  await noSideScroll('trang đầu')
+  await shot('home')
+
+  const svg = await page.getByRole('img', { name: 'Tờ giấy định vị' }).evaluate((el) => {
+    const copy = el.cloneNode(true)
+    copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+    copy.setAttribute('width', '840')
+    copy.setAttribute('height', '1188')
+    return `data:image/svg+xml,${encodeURIComponent(copy.outerHTML)}`
+  })
+  await page.addScriptTag({ type: 'module', content: `import { install } from '/__fake/room.js'; await install(${JSON.stringify(svg)}); window.__ready = true` })
+  await page.waitForFunction(() => window.__ready)
+
+  await page.getByRole('button', { name: '50 cm' }).click()
+  await page.getByRole('button', { name: 'Bắt đầu với nhà mẫu chưa nóc' }).click()
+  await page.locator('[data-phase="scan"]').waitFor()
+  check((await page.evaluate(() => window.__asked)) >= 2, 'xin quyền cảm biến ngay lúc bấm Bắt đầu')
+  await page.getByText('Thấy tờ giấy rồi').waitFor()
+  check(true, 'engine thật đã chạy và đọc được tờ giấy')
+  await shot('scan')
+  for (let i = 0; i < 4 && !(await page.locator('[data-phase="build"]').count()); i++) {
+    await go([0.3, 0.8, 0.55], [0, 0, 0], 3.5)
+    await go([-0.3, 0.75, 0.6], [0, 0, 0], 3.5)
+  }
+  await page.locator('[data-phase="build"]').waitFor()
+  check(true, 'quét xong, vào màn xây')
+  await page.waitForTimeout(500)
+  await shot('build-start')
+
+  // Out of the house and around it, never looking at the sheet.
+  const start = await blocks()
+  await go([2.6, 1.5, 2.6], [0, 0.5, 0], 6)
+  await shot('outside')
+  await page.getByRole('button', { name: 'Đặt khối' }).dispatchEvent('pointerdown', { pointerId: 1 }).catch(() => undefined)
+  await page.getByRole('button', { name: 'Đặt khối' }).dispatchEvent('pointerup', { pointerId: 1 })
+  await page.waitForTimeout(300)
+  check((await blocks()) > start, `đứng ngoài đặt thêm được khối (${start} → ${await blocks()})`)
+  await go([-2.6, 1.5, 2.6], [-3.4, 1.6, -1], 8)
+  // Inside again, head back: the top of the wall is where a roof starts.
+  await go([-0.2, 1.3, 0.3], [1.75, 1.8, 0.3], 7)
+  await shot('look-up')
+  const before = await blocks()
+  await page.getByRole('button', { name: 'Đặt khối' }).dispatchEvent('pointerdown', { pointerId: 1 })
+  await go([-0.2, 1.3, 0.3], [1.75, 1.8, -0.9], 2)
+  await page.getByRole('button', { name: 'Đặt khối' }).dispatchEvent('pointerup', { pointerId: 1 })
+  await page.waitForTimeout(300)
+  await shot('roof')
+  check((await blocks()) > before, `ngước lên, giữ nút Đặt và lia máy thì xây được nóc (${before} → ${await blocks()})`)
+  await page.getByRole('button', { name: 'Hoàn tác' }).click()
+
+  // Back to the sheet: the game must notice, say how far off it was, and correct it.
+  await go([0.1, 0.9, 0.6], [0, 0, 0], 5)
+  await page.waitForTimeout(1500)
+  await shot('return')
+  await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
+  const row = await page.getByRole('dialog').locator('li').last().innerText()
+  const off = Number(/([\d.]+) cm/.exec(row)?.[1])
+  // How much depends on how many pictures a second this computer manages, so the number is printed, not judged.
+  check(Number.isFinite(off), `rời giấy rồi nhìn lại thì báo độ lệch: ${row.replace(/\s+/g, ' ')}`)
+  console.log('     ', await page.getByRole('dialog').getByText('hình/giây').innerText())
+  await shot('menu')
+  await page.getByRole('button', { name: 'Đóng' }).click()
+  await page.getByRole('button', { name: 'Thoát' }).click()
+  await page.getByRole('button', { name: /Xây tiếp/ }).waitFor()
+  check(true, 'thoát ra vẫn giữ công trình')
+} catch (e) {
+  problems.push(`dừng giữa chừng: ${e.message.split('\n')[0]}`)
+  await shot('fail')
+  const trouble = page.getByTestId('trouble')
+  if (await trouble.count()) problems.push(`màn lỗi: ${await trouble.innerText()}`)
+} finally {
+  await browser.close()
+}
+
+if (problems.length) {
+  console.log(`\n${problems.length} lỗi:`)
+  for (const p of problems) console.log(' -', p)
+  process.exit(1)
+}
+console.log('\nỔn hết.')

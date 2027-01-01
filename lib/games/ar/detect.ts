@@ -1,7 +1,7 @@
-// Bàn Xây AR — finding the mat's markers in one grey camera frame. Pure functions, no DOM.
+// Xây Khối AR — finding the sheet's markers in one grey camera frame. Pure functions, no DOM.
 //
 // dark pixels (against their surroundings) → connected blobs → outline → four corners → sharpened to a fraction of a
-// pixel → the 5×5 code inside. Anything that does not read as one of the mat's codes is dropped.
+// pixel → the 5×5 code inside. Anything that does not read as one of the sheet's codes is dropped.
 
 import { CODE_DISTANCE, CODES, MARKER_BITS, MARKER_MODULES } from './mat'
 

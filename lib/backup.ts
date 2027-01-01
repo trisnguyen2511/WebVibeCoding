@@ -20,6 +20,7 @@ export const BACKUP_GROUPS: BackupGroup[] = [
   { label: 'Bầu Cua', keys: { 'wv-bau-cua': 'object' } },
   { label: 'Lô Tô', keys: { 'wv-lo-to': 'object' } },
   { label: 'Bốc Lì Xì', keys: { 'wv-li-xi': 'object' } },
+  { label: 'AR Xây Nhà', keys: { 'wv-ar-xay-nha': 'object' } },
   { label: 'Chia Tiền', keys: { 'wv-split-bill': 'object' } },
   { label: 'Mã QR', keys: { 'wv-qr-account': 'object', 'wv-qr-style': 'object' } },
   { label: 'Timeline', keys: { 'timeline:projects': 'projects', 'timeline:tasks': 'tasks' } },

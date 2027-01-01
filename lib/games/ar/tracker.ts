@@ -1,8 +1,8 @@
-// Bàn Xây AR — camera frames in, steady pose out. Also learns the camera's zoom (focal length), which browsers do not tell.
+// Xây Khối AR — one camera picture in, "the camera is here, as seen from the sheet" out.
+// Also learns the camera's zoom (focal length), which browsers do not tell.
 
 import { Detector } from './detect'
-import { blend, cameraAt, cost, poseFromMatches, project, refine, toMatches, type Match, type Pose } from './pose'
-import { MARKER_COLS, MARKER_PITCH, MARKER_ROWS } from './mat'
+import { cameraAt, cost, poseFromMatches, refine, toMatches, type Match, type Pose } from './pose'
 
 export interface Tracked {
   pose: Pose
@@ -13,7 +13,7 @@ export interface Tracked {
   error: number
 }
 
-/** A phone's main camera in video mode, before anything is learned. */
+/** A phone's main camera in video mode, before anything is known. */
 export const FOCAL_GUESS = 0.8
 const FOCAL_MIN = 0.55
 const FOCAL_MAX = 1.5
@@ -25,42 +25,31 @@ const BAD = 9
 
 interface View { matches: Match[]; long: number; look: [number, number, number] }
 
-const EDGE: [number, number][] = [-1, 1].flatMap((sx) => [-1, 1].map((sy): [number, number] => [(sx * MARKER_COLS * MARKER_PITCH) / 2, (sy * MARKER_ROWS * MARKER_PITCH) / 2]))
-
 export class Tracker {
   private detector = new Detector()
-  private last: { pose: Pose; at: number; w: number; h: number } | null = null
   private views: View[] = []
   private focal: number
-  private learned = 0
 
   constructor(focal?: number | null) {
     this.focal = focal && focal >= FOCAL_MIN && focal <= FOCAL_MAX ? focal : FOCAL_GUESS
   }
 
-  /** True once the focal length comes from enough different views to be worth remembering. */
-  get focalIsLearned() {
-    return this.learned >= 6
-  }
-
-  /** One frame. Null when the mat is not (well enough) in the picture. `now` in ms. */
-  track(grey: Uint8Array | Uint8ClampedArray, w: number, h: number, now: number): Tracked | null {
+  /** Null when the sheet is not (well enough) in the picture. */
+  track(grey: Uint8Array | Uint8ClampedArray, w: number, h: number): Tracked | null {
     const long = Math.max(w, h)
     const seen = this.detector.detect(grey, w, h)
-    const last = this.last && now - this.last.at < 400 && this.last.w === w && this.last.h === h ? this.last : null
-    // One marker alone can be read as tilted either way; it is only enough to carry on from a pose we already trust.
-    if (seen.length < (last ? 1 : 2)) return null
+    // One marker alone can be read as tilted either way.
+    if (seen.length < 2) return null
     let matches = toMatches(seen, w, h)
     let f = this.focal * long
-    let found = this.locate(matches, f, last?.pose ?? null)
+    let found = locate(matches, f)
     if (found && seen.length > 3) {
       // Drop markers that disagree with the rest (misread, or on a part of the sheet that curls up).
-      const pose = found.pose
-      const limit = Math.max(4, found.cost * 6)
-      const good = seen.filter((_, i) => cost(pose, f, matches.slice(i * 4, i * 4 + 4)) < limit)
+      const { pose, cost: all } = found
+      const good = seen.filter((_, i) => cost(pose, f, matches.slice(i * 4, i * 4 + 4)) < Math.max(4, all * 6))
       if (good.length >= 3 && good.length < seen.length) {
         matches = toMatches(good, w, h)
-        found = this.locate(matches, f, pose)
+        found = locate(matches, f)
       }
     }
     if (!found || found.cost > BAD) return null
@@ -68,35 +57,12 @@ export class Tracker {
       f = this.focal * long
       found = refine(found.pose, f, matches)
     }
-    const pose = last ? blend(last.pose, found.pose, this.trust(last.pose, found.pose, f)) : found.pose
-    this.last = { pose, at: now, w, h }
-    return { pose, focal: this.focal, markers: matches.length / 4, error: Math.sqrt(found.cost) }
-  }
-
-  private locate(matches: Match[], f: number, near: Pose | null) {
-    const above = (p: Pose) => cameraAt(p)[2] < 0
-    const options = [matches.length >= 8 || !near ? poseFromMatches(matches, f) : null, near]
-      .filter((p): p is Pose => !!p)
-      .map((p) => refine(p, f, matches))
-      .filter((r) => Number.isFinite(r.cost) && above(r.pose))
-    return options.sort((a, b) => a.cost - b.cost)[0] ?? null
-  }
-
-  /** Still hand: average the tremble of the measurements away. Moving hand: follow at once. */
-  private trust(from: Pose, to: Pose, f: number): number {
-    let moved = 0
-    for (const [x, y] of EDGE) {
-      const a = project(from, f, x, y)
-      const b = project(to, f, x, y)
-      // A corner behind the camera says nothing.
-      if (a.depth > 0.1 && b.depth > 0.1) moved = Math.max(moved, Math.min(50, Math.hypot(a.u - b.u, a.v - b.v)))
-    }
-    return Math.min(1, 0.18 + moved * 0.28)
+    return { pose: found.pose, focal: this.focal, markers: matches.length / 4, error: Math.sqrt(found.cost) }
   }
 
   /** Collect views from different sides; the focal length that explains all of them together is the camera's. */
   private learn(matches: Match[], long: number, pose: Pose): boolean {
-    if (matches.length < 24) return false
+    if (matches.length < 16) return false
     const [x, y, z] = cameraAt(pose)
     const n = Math.hypot(x, y, z)
     const look: [number, number, number] = [x / n, y / n, z / n]
@@ -105,14 +71,18 @@ export class Tracker {
     const apart = (v: View) => Math.acos(Math.min(1, v.look[0] * look[0] + v.look[1] * look[1] + v.look[2] * look[2]))
     if (this.views.some((v) => apart(v) < VIEW_APART)) return false
     this.views = [...this.views.slice(-(VIEWS - 1)), { matches, long, look }]
-    this.learned = Math.min(VIEWS, this.learned + 1)
     if (this.views.length < 3) return false
-    const next = fitFocal(this.views, this.focal)
     const before = this.focal
     // Early estimates rest on a few views: move towards them, not all the way.
-    this.focal += (next - this.focal) * Math.min(1, this.views.length / 6)
+    this.focal += (fitFocal(this.views, before) - before) * Math.min(1, this.views.length / 6)
     return Math.abs(this.focal - before) > 1e-4
   }
+}
+
+function locate(matches: Match[], f: number): { pose: Pose; cost: number } | null {
+  const start = poseFromMatches(matches, f)
+  const found = start && refine(start, f, matches)
+  return found && Number.isFinite(found.cost) && cameraAt(found.pose)[2] < 0 ? found : null
 }
 
 function fitFocal(views: View[], from: number): number {

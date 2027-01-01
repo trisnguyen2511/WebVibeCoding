@@ -1,7 +1,7 @@
-// Bàn Xây AR — from marker corners to "where is the camera". Pure maths, no DOM.
+// Xây Khối AR — from marker corners to "where is the camera". Pure maths, no DOM.
 //
-// Mat space: cells, x right, y down the page, z into the table. Camera space: x right, y down, z forward.
-// A pose turns the first into the second: camera = R · mat + t.
+// Sheet space: centimetres, x right, y down the page, z into the table. Camera space: x right, y down, z forward.
+// A pose turns the first into the second: camera = R · sheet + t.
 
 import { markerCorners } from './mat'
 import type { Point, Seen } from './detect'
@@ -12,7 +12,7 @@ export interface Pose {
   t: [number, number, number]
 }
 
-/** One mat corner (mat x, mat y) and where it was seen, in pixels from the picture's centre. */
+/** One corner on the sheet (x, y) and where it was seen, in pixels from the picture's centre. */
 export interface Match { x: number; y: number; u: number; v: number }
 
 export const toMatches = (seen: Seen[], w: number, h: number): Match[] =>
@@ -43,7 +43,7 @@ export function solve(A: number[][], b: number[]): number[] | null {
   return x
 }
 
-/** Least-squares mat → picture homography (row-major, last entry 1), in units of `scale` pixels. */
+/** Least-squares sheet → picture homography (row-major, last entry 1), in units of `scale` pixels. */
 export function homography(matches: Match[], scale: number): number[] | null {
   const A = Array.from({ length: 8 }, () => new Array<number>(8).fill(0))
   const b = new Array<number>(8).fill(0)
@@ -104,14 +104,6 @@ export function rotation(w: number[]): number[] {
   return [c + x * x * k, x * y * k - z * s, x * z * k + y * s, y * x * k + z * s, c + y * y * k, y * z * k - x * s, z * x * k - y * s, z * y * k + x * s, c + z * z * k]
 }
 
-/** The inverse of `rotation`. */
-export function rotationVector(R: number[]): number[] {
-  const a = Math.acos(Math.min(1, Math.max(-1, (R[0] + R[4] + R[8] - 1) / 2)))
-  if (a < 1e-9) return [0, 0, 0]
-  const k = a / (2 * Math.sin(a))
-  return [(R[7] - R[5]) * k, (R[2] - R[6]) * k, (R[3] - R[1]) * k]
-}
-
 export const multiply = (A: number[], B: number[]) => {
   const out = new Array<number>(9)
   for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) out[r * 3 + c] = A[r * 3] * B[c] + A[r * 3 + 1] * B[3 + c] + A[r * 3 + 2] * B[6 + c]
@@ -167,7 +159,7 @@ export function refine(start: Pose, f: number, matches: Match[], steps = 8): { p
       const fz = f * iz
       const ax = -fz * X * iz
       const ay = -fz * Y * iz
-      // Rows of d(u,v)/d(turn, shift), the turn being about the mat's own centre.
+      // Rows of d(u,v)/d(turn, shift), the turn being about the sheet's own centre.
       const ju = [ax * py, fz * pz - ax * px, -fz * py, fz, 0, ax]
       const jv = [-fz * pz + ay * py, -ay * px, fz * px, 0, fz, ay]
       for (let i = 0; i < 6; i++) {
@@ -196,19 +188,7 @@ export function refine(start: Pose, f: number, matches: Match[], steps = 8): { p
   return { pose, cost: now }
 }
 
-/** Camera position in mat space. Above the table means z < 0. */
+/** Camera position in sheet space. Above the table means z < 0. */
 export function cameraAt({ R, t }: Pose): [number, number, number] {
   return [-(R[0] * t[0] + R[3] * t[1] + R[6] * t[2]), -(R[1] * t[0] + R[4] * t[1] + R[7] * t[2]), -(R[2] * t[0] + R[5] * t[1] + R[8] * t[2])]
 }
-
-/** Part of the way from one pose to another (k = 1 is all the way). */
-export function blend(from: Pose, to: Pose, k: number): Pose {
-  if (k >= 1) return to
-  const turn = rotationVector(multiply(to.R, transpose(from.R)))
-  return {
-    R: multiply(rotation(turn.map((v) => v * k)), from.R),
-    t: [from.t[0] + (to.t[0] - from.t[0]) * k, from.t[1] + (to.t[1] - from.t[1]) * k, from.t[2] + (to.t[2] - from.t[2]) * k],
-  }
-}
-
-export type { Point }

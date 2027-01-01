@@ -1,6 +1,6 @@
-// A pretend phone camera looking at the printed mat from a known place: the tests know the right answer.
-import { CELL_MM, matRects, PAGE_MM } from '@/lib/ar-build/mat'
-import { transpose, type Pose } from '@/lib/ar-build/pose'
+// A pretend phone camera looking at the printed sheet from a known place: the tests know the right answer.
+import { matRects, PAGE_MM } from '@/lib/games/ar/mat'
+import { transpose, type Pose } from '@/lib/games/ar/pose'
 
 const SCALE = 4 // mat picture: pixels per millimetre
 const MW = PAGE_MM.w * SCALE
@@ -12,7 +12,7 @@ const mat = (() => {
   return px
 })()
 
-/** Camera at (x, y, height) in cells, looking at a point on the mat, rolled about its own axis. */
+/** Camera at (x, y, height) in centimetres, looking at a point on the mat, rolled about its own axis. */
 export function lookAt(from: [number, number, number], at: [number, number] = [0, 0], roll = 0): Pose {
   const eye = [from[0], from[1], -from[2]]
   const unit = (v: number[]) => { const n = Math.hypot(...v); return v.map((c) => c / n) }
@@ -53,11 +53,11 @@ export function photograph(pose: Pose, { w, h, focal, noise = 4, seed = 1, shade
           const far = -eye[2] / dz
           const x = eye[0] + (B[0] * u + B[1] * v + B[2]) * far
           const y = eye[1] + (B[3] * u + B[4] * v + B[5]) * far
-          const mx = Math.floor((x * CELL_MM + PAGE_MM.w / 2) * SCALE)
-          const my = Math.floor((y * CELL_MM + PAGE_MM.h / 2) * SCALE)
+          const mx = Math.floor((x * 10 + PAGE_MM.w / 2) * SCALE)
+          const my = Math.floor((y * 10 + PAGE_MM.h / 2) * SCALE)
           if (cover?.(x, y)) g = 150
           else if (mx >= 0 && my >= 0 && mx < MW && my < MH) g = mat[my * MW + mx]
-          else g = 70 + 25 * Math.sin(x * 2.1) * Math.sin(y * 0.3)
+          else g = 70 + 25 * Math.sin(x * 1.3) * Math.sin(y * 0.2)
         }
         sum += g
       }

@@ -1,0 +1,19 @@
+export interface ArGame {
+  name: string
+  slug: string
+  icon: string
+  description: string
+  /** Not built yet: listed so people know what is coming, but not openable. */
+  soon?: boolean
+}
+
+export const arGames: ArGame[] = [
+  {
+    name: 'Xây Nhà Quanh Mình',
+    slug: 'xay-nha',
+    icon: '🏠',
+    description: 'Quét tờ giấy một lần rồi xây nhà khối ngay trong phòng, đi vòng quanh và bước vào trong',
+  },
+  { name: 'Chiến Tranh Trên Bàn', slug: 'chien-tranh', icon: '⚔️', description: 'Biến mặt bàn thành chiến trường cho hai đội', soon: true },
+  { name: 'Đấu Trên Giấy', slug: 'dau-giay', icon: '📄', description: 'Nhân vật đứng lên từ tờ giấy và đấu nhau', soon: true },
+]

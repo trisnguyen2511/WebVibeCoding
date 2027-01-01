@@ -18,4 +18,10 @@ export const games: Game[] = [
     icon: '🪄',
     description: 'Đấu phép góc nhìn thứ nhất: vẽ bùa bằng tay thật trước camera, cầm món đồ rồi ném dép, kéo cung, giơ khiên, vung chảo phản đòn — đấu máy 4 độ khó',
   },
+  {
+    name: 'AR',
+    slug: 'ar',
+    icon: '📱',
+    description: 'Game chơi ngay trong phòng bạn qua camera: xây nhà khối trên sàn rồi đi vòng quanh. Sắp có chiến tranh trên bàn, đấu trên giấy',
+  },
 ]
