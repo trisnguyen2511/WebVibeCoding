@@ -67,6 +67,7 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 - [x] Cảnh ăn mừng khi thắng
 - [x] Chiến dịch 12 màn có sao, 3 trùm, 4 bản đồ, ba cách thắng (phá thành, giữ mỏ, thủ thành)
 - [x] Chạm để chọn rồi chạm để đi, khoanh vòng, kéo nút mua lính và tuyệt chiêu ra sân, chạm địch để bắn
+- [x] Cầm quân: tự tay chạy một người lính bằng cần gạt, có đòn mạnh hồi sau 7 giây (máy ngang sức: thắng khoảng 55–65%)
 - [x] Hướng dẫn từng bước trong trận đầu, bảng thành tích cuối trận, chơi được khi cầm ngang
 - [x] Nâng cấp bằng vàng: vũ khí, giáp, nỏ; vá thành
 

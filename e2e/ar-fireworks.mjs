@@ -120,7 +120,7 @@ async function one() {
   check(true, 'quay cả màn: hết màn thì có video')
   await shot(page, 'film')
   await page.getByRole('button', { name: 'Chơi tiếp' }).click()
-  await page.getByRole('button', { name: 'Trình diễn' }).click()
+  await page.getByRole('button', { name: 'Trình diễn', exact: true }).click()
   await go(page, [-0.3, 1.2, 0.9], [-3, 1.6, 1.2], 1.5)
   await page.getByText('Pháo hoa ở bên phải').waitFor()
   check(true, 'quay đi chỗ khác thì có mũi tên chỉ')

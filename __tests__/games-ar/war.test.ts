@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { AGE_COST, aimAt, Battle, BOLT, CASTLE_HP, BEATS, FIGHTERS, LIMIT, MAX_ARMY, MAX_MINERS, MINES, POWERS, SPEC, STEP, UPGRADE_COST, WALL, WIDE, type Age, type Fighter, type Side, type Unit } from '@/lib/games/ar/war'
+import { AGE_COST, aimAt, Battle, BOLT, CASTLE_HP, BEATS, FIGHTERS, LEAD, LIMIT, MAX_ARMY, MAX_MINERS, MINES, POWERS, SPEC, STEP, UPGRADE_COST, WALL, WIDE, type Age, type Fighter, type Side, type Unit } from '@/lib/games/ar/war'
 import { Bot, LEVELS, SKILLS, type Level } from '@/lib/games/ar/war-bot'
 
 const rng = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647)
@@ -241,6 +241,120 @@ describe('chiều sâu', () => {
     run(b, 6)
     expect(hurt.hp).toBeGreaterThan(100)
     expect(b.camps[1].hp).toBe(CASTLE_HP)
+  })
+})
+
+describe('tự tay cầm một người lính', () => {
+  const field = () => {
+    const b = new Battle(rng(5))
+    b.camps[0].order = b.camps[1].order = 'giu'
+    return b
+  }
+  const steer = (b: Battle, dx: number, dz: number, seconds: number) => { for (let i = 0; i < seconds / STEP; i++) { b.command(0, { c: 'steer', dx, dz }); b.step() } }
+
+  it('chạy theo cần gạt, buông ra thì đứng lại', () => {
+    const b = field()
+    const u = put(b, 0, 'kiem', -6)
+    expect(b.command(0, { c: 'steer', dx: 1, dz: 0 })).toBe(false)
+    expect(b.command(0, { c: 'lead', id: u.id })).toBe(true)
+    steer(b, 1, 0, 1)
+    expect(u.x).toBeGreaterThan(-4.2)
+    steer(b, 0, -5, 0.5)
+    expect(u.z).toBeLessThan(-0.8)
+    steer(b, 0, 0, 0.1)
+    const at = { x: u.x, z: u.z }
+    run(b, 3)
+    expect([u.x, u.z]).toEqual([at.x, at.z])
+    // Thôi cầm thì lại theo lệnh chung.
+    expect(b.command(0, { c: 'lead', id: null })).toBe(true)
+    run(b, 3)
+    expect(u.x).not.toBe(at.x)
+  })
+  it('mất liên lạc thì chạy thêm một giây rồi dừng, không chạy mãi', () => {
+    const b = field()
+    const u = put(b, 0, 'kiem', -10)
+    b.command(0, { c: 'lead', id: u.id })
+    b.command(0, { c: 'steer', dx: 1, dz: 0 })
+    run(b, 1.2)
+    const { x } = u
+    run(b, 2)
+    expect(u.x).toBe(x)
+  })
+  it('không cầm được lính địch, quân y, hay ai không còn đó', () => {
+    const b = field()
+    for (const id of [put(b, 1, 'kiem', 3).id, put(b, 0, 'y', -5).id, 999]) expect(b.command(0, { c: 'lead', id })).toBe(false)
+  })
+  it('đánh đau hơn và chịu đòn giỏi hơn người khác cùng loại', () => {
+    const left = (led: boolean) => {
+      const b = field()
+      const [a, c] = [put(b, 0, 'kiem', -0.5), put(b, 1, 'kiem', 0.5)]
+      if (led) b.command(0, { c: 'lead', id: a.id })
+      run(b, 3)
+      return [a.hp, c.hp]
+    }
+    const [with1, without] = [left(true), left(false)]
+    expect(with1[0]).toBeGreaterThan(without[0])
+    expect(with1[1]).toBeLessThan(without[1])
+  })
+  it('ra đòn trúng mọi người quanh mình, rồi phải chờ; không có ai thì không mất lượt', () => {
+    const b = field()
+    const u = put(b, 0, 'kiem', -4)
+    b.command(0, { c: 'lead', id: u.id })
+    expect(b.command(0, { c: 'slash' })).toBe(false)
+    expect(b.camps[0].slash).toBe(0)
+    const foes = [-1, 0, 1].map((z) => put(b, 1, 'giao', -3.3, z))
+    expect(b.command(0, { c: 'slash' })).toBe(true)
+    for (const f of foes) expect(f.hp).toBeLessThan(f.full)
+    expect(b.command(0, { c: 'slash' })).toBe(false)
+    run(b, LEAD.every + 0.1)
+    expect(b.camps[0].slash).toBe(0)
+  })
+  it('cung vừa chạy thì không bắn được, đứng lại mới bắn', () => {
+    const b = field()
+    const u = put(b, 0, 'cung', -4)
+    put(b, 1, 'lon', -1).wait = 99
+    b.command(0, { c: 'lead', id: u.id })
+    steer(b, -0.3, 0, 1)
+    expect(b.shots).toHaveLength(0)
+    steer(b, 0, 0, 0.2)
+    expect(b.shots.filter((x) => x.what === 'arrow')).toHaveLength(1)
+  })
+  it('ngã rồi thì không còn cầm ai; trận xếp quân thì không được cầm', () => {
+    const b = field()
+    const u = put(b, 0, 'kiem', -4)
+    b.command(0, { c: 'lead', id: u.id })
+    u.hp = 0
+    b.step()
+    expect(b.camps[0].lead).toBeNull()
+    const q = new Battle(rng(5), { mode: 'quan' })
+    expect(q.command(0, { c: 'lead', id: put(q, 0, 'kiem', -4).id })).toBe(false)
+  })
+  it.each(['lon', 'kiem'] as const)('có lợi, nhưng không thắng thay cả đội (%s)', (only) => {
+    // Người chơi giả: lúc nào cũng cầm một lính loại này, cứ thế chạy tới địch gần nhất và ra đòn khi có thể.
+    let won = 0
+    const n = 16
+    for (let s = 1; s <= n; s++) {
+      const r = rng(s * 131 + 7)
+      const side = (s % 2) as Side
+      const b = new Battle(r, { pay: [SKILLS.vua.pay, SKILLS.vua.pay] })
+      const bots = [new Bot('vua', 0, r), new Bot('vua', 1, r)]
+      for (let i = 0; b.winner === null && b.time < 1000; i++) {
+        bots.forEach((x) => x.step(b))
+        const mine = b.units.filter((u) => u.side === side && u.kind === only)
+        const u = mine.find((o) => o.id === b.camps[side].lead?.id) ?? mine[0]
+        const foe = u && b.units.filter((o) => o.side !== side).sort((x, y) => Math.hypot(x.x - u.x, x.z - u.z) - Math.hypot(y.x - u.x, y.z - u.z))[0]
+        if (u && foe && i % 4 === 0) {
+          if (b.camps[side].lead?.id !== u.id) b.command(side, { c: 'lead', id: u.id })
+          b.command(side, { c: 'slash' })
+          const close = Math.hypot(foe.x - u.x, foe.z - u.z) < SPEC[u.age][u.kind].reach
+          b.command(side, { c: 'steer', dx: close ? 0 : foe.x - u.x, dz: close ? 0 : foe.z - u.z })
+        }
+        b.step()
+      }
+      if (b.winner === side) won++
+    }
+    expect(won / n).toBeGreaterThanOrEqual(0.4)
+    expect(won / n).toBeLessThan(0.88)
   })
 })
 

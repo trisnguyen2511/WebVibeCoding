@@ -16,6 +16,7 @@ export const LESSONS: readonly Lesson[] = [
   { id: 'fire', text: () => 'Chạm thẳng vào lính địch để bắn nỏ', when: (s, side) => s.units.some((u) => u.side !== side && Math.abs(u.x - homeOf(side)) < BOLT.range - 1), done: (_, __, did) => did.has('fire') },
   { id: 'age', glow: 'age', text: (s, side) => `Đủ chiến công ⭐ rồi, bấm Lên ${AGES[s.camps[side].age + 1] ?? 'đời'}`, when: (s, side) => s.camps[side].merit >= (AGE_COST[s.camps[side].age] ?? Infinity), done: (s, side) => s.camps[side].age > 0 },
   { id: 'attack', glow: 'cong', text: () => 'Quân đã đông. Bấm Tấn công để cả đội tiến lên', when: (s, side) => army(s, side) >= 7, done: (s, side) => s.camps[side].order === 'cong' },
+  { id: 'lead', text: () => 'Muốn tự tay đánh? Chạm một lính rồi bấm 🎮 Cầm quân', when: (s, side) => s.time > 45 && army(s, side) >= 3, done: (_, __, did) => did.has('lead') },
 ]
 
 const KEY = 'wv-ar-chien-tranh-hoc'

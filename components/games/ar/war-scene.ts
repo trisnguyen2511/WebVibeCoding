@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import type { Frame } from '@/lib/games/ar/engine'
 import { Pace } from '@/lib/games/ar/pace'
 import { multiply } from '@/lib/games/ar/pose'
-import { aimAt, ARRAY, BOLT, BOSS, FIGHTERS, homeOf, MAX_ARMY, MAX_MINERS, MINES, POWER_KEEP_OFF, POWERS, SPEC, WALL, WIDE, type Age, type Fighter, type Mark, type Side } from '@/lib/games/ar/war'
+import { aimAt, ARRAY, BOLT, BOSS, canLead, FIGHTERS, homeOf, MAX_ARMY, MAX_MINERS, MINES, POWER_KEEP_OFF, POWERS, SPEC, WALL, WIDE, type Age, type Fighter, type Mark, type Side } from '@/lib/games/ar/war'
 import type { MapId } from '@/lib/games/ar/war-maps'
 import { colorOf, type Snap, type UnitView } from '@/lib/games/ar/war-room'
 import type { View } from './camera'
@@ -44,6 +44,10 @@ export interface WarView extends View {
   letGo(): void
   /** How many are still picked. */
   picked(): number
+  /** The one of them under the finger, if he can be led by hand. */
+  chief(): { id: number; kind: Fighter; age: Age } | null
+  /** Which way on the field is this way on the screen? x to the right, y up, -1..1. */
+  steer(x: number, y: number): { dx: number; dz: number }
   /** An enemy under the finger. */
   foe(x: number, y: number): Mark | null
   /** Shows a ring of this size (steps) under the finger, for somebody or something about to be put there. Null: no more. */
@@ -211,6 +215,18 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
   target.renderOrder = 7
   field.add(target)
 
+  // Whom a player leads by hand: a ring, and an arrow over his head.
+  const leaders = SIDES.map((side) => {
+    const color = keep(new THREE.MeshBasicMaterial({ color: side === mySide ? '#F2C230' : colorOf(side), transparent: true, opacity: 0.95, depthTest: false }))
+    const under = new THREE.Mesh(hoop, color)
+    const over = new THREE.Mesh(keep(new THREE.ConeGeometry(0.2, 0.34, 4).rotateX(Math.PI)), color)
+    under.renderOrder = over.renderOrder = 6
+    const both = new THREE.Group().add(under, over)
+    both.visible = false
+    field.add(both)
+    return { both, under, over }
+  })
+
   // Setting up an army: how far forward one may go.
   const front = new THREE.Mesh(keep(new THREE.PlaneGeometry(0.1, WIDE * 2 + 1).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: colorOf(mySide), transparent: true, opacity: 0.9, depthTest: false })))
   front.position.set(homeOf(mySide) < 0 ? -ARRAY.apart : ARRAY.apart, 0.03, 0)
@@ -232,6 +248,8 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
   let mark: Mark | null = null
   let big = false
   /** `finger` null: picked, and waiting to be told where to. */
+  /** The one under the finger when they were picked. */
+  let first = 0
   let held: { ids: Set<number>; finger: readonly [number, number] | null } | null = null
   let placing: { finger: readonly [number, number]; wide: number } | null = null
   let sentTo: { x: number; z: number; at: number } | null = null
@@ -347,6 +365,13 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
         if (fire) burst(s.x1, 0.3, s.z1, '#F59E0B', 9, 3.2, 0.2)
         onNoise(fire ? 'blast' : arrowRain ? 'clash' : 'boom')
       }
+    }
+    for (const side of SIDES) {
+      const u = movers.get(next.camps[side].lead)
+      if (fresh || !u || !snap || next.camps[side].slash < snap.camps[side].slash + 1) continue
+      u.shot = now
+      burst(u.px, 0.5, u.pz, '#F2C230', 26, 3.6, 0.15)
+      onNoise('blast')
     }
     for (const side of SIDES) standing(side, next.camps[side].hp, next.camps[side].age)
     if (snap?.stage === 'play' && next.stage === 'over' && next.winner !== 'draw' && !calm) party = { until: now + PARTY_MS, next: now }
@@ -542,6 +567,17 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
   }
 
   const hand = (now: number) => {
+    leaders.forEach(({ both, under, over }, side) => {
+      const u = snap?.stage === 'play' ? movers.get(snap.camps[side].lead) : undefined
+      both.visible = !!u
+      if (!u) return
+      const big = (u.kind === 'lon' ? 1.7 : u.kind === 'ngua' || u.kind === 'xe' ? 1.4 : 1) * (u.boss ? BOSS.size : 1)
+      both.position.set(u.px, 0, u.pz)
+      under.position.y = 0.06
+      under.scale.setScalar(0.62 * big)
+      over.position.y = 1.15 * big + 0.55 + (calm ? 0 : Math.sin(now / 200) * 0.08)
+      over.rotation.y = now / 700
+    })
     picked.count = trail.count = 0
     target.visible = false
     const ghost = sentTo ? 1 - (now - sentTo.at) / 900 : 0
@@ -591,6 +627,7 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
   }
   const pick = (group: Mover[], kind: Fighter): Picked => {
     held = { ids: new Set(group.map((u) => u.id)), finger: null }
+    first = group[0]?.id ?? 0
     return { kind, count: group.length, mixed: group.some((u) => u.kind !== kind) }
   }
 
@@ -626,11 +663,11 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
     wide: (on) => { big = on },
     adjust: (a) => { set = a },
     grab: (x, y, who) => {
-      const first = nearest([x, y], mySide, 46)
-      if (!first) return null
-      if (who === 'one') return pick([first], first.kind)
+      const touched = nearest([x, y], mySide, 46)
+      if (!touched) return null
+      if (who === 'one') return pick([touched], touched.kind)
       const far = who === 'kind' ? Infinity : who === 'near' ? 3 : 2
-      return pick(Array.from(movers.values()).filter((u) => u.side === mySide && (who === 'near' || u.kind === first.kind) && Math.hypot(u.px - first.px, u.pz - first.pz) < far), first.kind)
+      return pick(Array.from(movers.values()).filter((u) => u.side === mySide && (who === 'near' || u.kind === touched.kind) && Math.hypot(u.px - touched.px, u.pz - touched.pz) < far).sort((a, b) => Number(b === touched) - Number(a === touched)), touched.kind)
     },
     lasso: (path) => {
       const group = Array.from(movers.values()).filter((u) => {
@@ -654,6 +691,18 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
     },
     letGo: () => { held = null },
     picked: () => held?.ids.size ?? 0,
+    chief: () => {
+      const u = held?.ids.has(first) ? movers.get(first) : undefined
+      return u && canLead(u) ? { id: u.id, kind: u.kind, age: u.age } : null
+    },
+    steer: (x, y) => {
+      if (!last?.eye) return { dx: 0, dz: 0 }
+      const { R } = last.eye
+      // Ahead on the ground; looking straight down there is no ahead, then it is what is up on the screen.
+      const [fx, fz] = Math.hypot(R[2], R[8]) > 0.35 ? [-R[2], -R[8]] : [R[1], R[7]]
+      const n = Math.hypot(fx, fz) || 1
+      return { dx: (-fz * x + fx * y) / n, dz: (fx * x + fz * y) / n }
+    },
     foe: (x, y) => {
       const u = nearest([x, y], (1 - mySide) as Side, 52)
       return u && { x: u.px, z: u.pz, id: u.id, ok: Math.abs(u.px - homeOf(mySide)) <= BOLT.range, power: false }

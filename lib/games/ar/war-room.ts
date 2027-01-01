@@ -23,7 +23,7 @@ const STAGES: readonly Stage[] = ['wait', 'count', 'play', 'over', 'place']
 const DOING: readonly Unit['doing'][] = ['walk', 'stand', 'hit']
 const BUYS: readonly Buy[] = ['mo', ...FIGHTERS]
 
-export interface CampView { gold: number; /** Gold a second. */ income: number; merit: number; age: Age; miners: number; /** 0..1 */ hp: number; order: Order; queue: Buy[]; /** 0..1 of the first in the queue. */ done: number; /** Seconds until the crossbow, the great blow and the masons are ready. */ reload: number; rest: number; mending: number; up: Record<Upgrade, number>; /** Counts only in the race for the mines. */ points: number; /** Done setting up the army. */ ready: boolean; tally: Tally }
+export interface CampView { gold: number; /** Gold a second. */ income: number; merit: number; age: Age; miners: number; /** 0..1 */ hp: number; order: Order; queue: Buy[]; /** 0..1 of the first in the queue. */ done: number; /** Seconds until the crossbow, the great blow and the masons are ready. */ reload: number; rest: number; mending: number; up: Record<Upgrade, number>; /** Whom the player leads himself (0: nobody), and seconds until his great blow. */ lead: number; slash: number; /** Counts only in the race for the mines. */ points: number; /** Done setting up the army. */ ready: boolean; tally: Tally }
 export interface UnitView { id: number; side: Side; kind: Fighter; age: Age; x: number; z: number; /** 0..1 */ hp: number; doing: Unit['doing']; boss: boolean }
 export type ShotView = Pick<Shot, 'id' | 'side' | 'what' | 'age' | 'x0' | 'z0' | 'x1' | 'z1' | 'from' | 'to'>
 export interface Snap {
@@ -56,7 +56,7 @@ type Wire = [n: number, head: number[], a: number[], b: number[], units: number[
 const r2 = (v: number) => Math.round(v * 100)
 
 export function toWire(s: Snap): Wire {
-  const camp = (c: CampView) => [Math.floor(c.gold), c.miners, Math.ceil(c.hp * 1000), ORDERS.indexOf(c.order), r2(c.done), r2(c.reload), Math.floor(c.merit), c.age, r2(c.rest), r2(c.mending), r2(c.income), ...UPGRADES.map((u) => c.up[u]), c.tally.felled, c.tally.lost, c.tally.mines, Math.round(c.tally.aimed), Math.floor(c.points), c.ready ? 1 : 0, c.tally.bosses, ...c.queue.map((q) => BUYS.indexOf(q))]
+  const camp = (c: CampView) => [Math.floor(c.gold), c.miners, Math.ceil(c.hp * 1000), ORDERS.indexOf(c.order), r2(c.done), r2(c.reload), Math.floor(c.merit), c.age, r2(c.rest), r2(c.mending), r2(c.income), ...UPGRADES.map((u) => c.up[u]), c.tally.felled, c.tally.lost, c.tally.mines, Math.round(c.tally.aimed), Math.floor(c.points), c.ready ? 1 : 0, c.tally.bosses, c.lead, r2(c.slash), ...c.queue.map((q) => BUYS.indexOf(q))]
   return [
     s.n,
     [STAGES.indexOf(s.stage), s.held ? 1 : 0, s.count, r2(s.time), s.winner === null ? -1 : s.winner === 'draw' ? 2 : s.winner, LENGTHS.indexOf(s.length), MAPS.indexOf(s.map), MODES.indexOf(s.mode), s.last, s.wave, ...s.mines.flatMap((c) => [r2(c.flag), c.owner ?? -1])],
@@ -76,12 +76,12 @@ const asAge = (v: number): Age => (v === 1 || v === 2 ? v : 0)
 export function fromWire(w: unknown): Snap | null {
   if (!Array.isArray(w)) return null
   const [n, head, a, b, us, hs] = w as unknown[]
-  if (typeof n !== 'number' || !numbers(head, 10 + 2 * MINES.length) || !numbers(a, 21) || !numbers(b, 21) || !numbers(us, 0) || !numbers(hs, 0)) return null
+  if (typeof n !== 'number' || !numbers(head, 10 + 2 * MINES.length) || !numbers(a, 23) || !numbers(b, 23) || !numbers(us, 0) || !numbers(hs, 0)) return null
   const stage = STAGES[head[0]]
   const length = LENGTHS[head[5]]
   const map = MAPS[head[6]]
   const mode = MODES[head[7]]
-  const camp = (c: number[]): CampView => ({ gold: c[0], miners: c[1], hp: c[2] / 1000, order: ORDERS[c[3]] ?? 'giu', done: c[4] / 100, reload: c[5] / 100, merit: c[6], age: asAge(c[7]), rest: c[8] / 100, mending: c[9] / 100, income: c[10] / 100, up: { arms: c[11], armour: c[12], bow: c[13] }, tally: { felled: c[14], lost: c[15], mines: c[16], aimed: c[17], bosses: c[20] }, points: c[18], ready: c[19] === 1, queue: c.slice(21, 27).flatMap((q) => BUYS[q] ?? []) })
+  const camp = (c: number[]): CampView => ({ gold: c[0], miners: c[1], hp: c[2] / 1000, order: ORDERS[c[3]] ?? 'giu', done: c[4] / 100, reload: c[5] / 100, merit: c[6], age: asAge(c[7]), rest: c[8] / 100, mending: c[9] / 100, income: c[10] / 100, up: { arms: c[11], armour: c[12], bow: c[13] }, tally: { felled: c[14], lost: c[15], mines: c[16], aimed: c[17], bosses: c[20] }, points: c[18], ready: c[19] === 1, lead: c[21], slash: c[22] / 100, queue: c.slice(23, 29).flatMap((q) => BUYS[q] ?? []) })
   if (!stage || !length || !map || !mode) return null
   const units: UnitView[] = []
   for (let i = 0; i + 4 < us.length; i += 5) {
@@ -101,11 +101,14 @@ export function fromWire(w: unknown): Snap | null {
 /** A guest's command as it arrived: believed only as far as it makes sense. */
 function asCommand(v: unknown): Command | null {
   if (!v || typeof v !== 'object') return null
-  const { c, what, to, x, z, id, ids, age } = v as Record<string, unknown>
+  const { c, what, to, x, z, id, ids, age, dx, dz } = v as Record<string, unknown>
   const who = Array.isArray(ids) ? ids.slice(0, MAX_ARMY * 2).filter((i): i is number => typeof i === 'number') : null
   if (c === 'buy') return BUYS.includes(what as Buy) ? { c, what: what as Buy, ...(Number.isFinite(x) && Number.isFinite(z) ? { x: x as number, z: z as number } : {}) } : null
   if (c === 'order') return ORDERS.includes(to as Order) ? { c, to: to as Order } : null
   if (c === 'age' || c === 'mend' || c === 'auto' || c === 'ready') return { c }
+  if (c === 'slash') return { c }
+  if (c === 'lead') return id === null || Number.isSafeInteger(id) ? { c, id: id as number | null } : null
+  if (c === 'steer') return Number.isFinite(dx) && Number.isFinite(dz) ? { c, dx: dx as number, dz: dz as number } : null
   if (c === 'lift') return { c, ...(who && { ids: who }) }
   if (c === 'up') return UPGRADES.includes(what as Upgrade) ? { c, what: what as Upgrade } : null
   if ((c !== 'fire' && c !== 'power' && c !== 'move' && c !== 'put') || !Number.isFinite(x) || !Number.isFinite(z)) return null
@@ -207,7 +210,8 @@ export class War {
   /** Is this the moment for orders? */
   private open() { return (this.stage === 'play' || this.stage === 'place') && !this.held() }
 
-  do(cmd: Command) { if (this.open() && this.battle.command(this.side, cmd)) this.publish(true) }
+  /** Steering comes many times a second, and is seen soon enough by itself. */
+  do(cmd: Command) { if (this.open() && this.battle.command(this.side, cmd) && cmd.c !== 'steer') this.publish(true) }
 
   /** What this phone is doing: in the lobby, scanning, or looking at the field. */
   see(phase: Phase) {
@@ -357,7 +361,7 @@ export class War {
       const c = b.camps[side]
       const first = c.queue[0]
       const whole = first ? (first.what === 'mo' ? 3 : SPEC[c.age][first.what].train) : 1
-      return { gold: Math.floor(c.gold), miners: c.miners, hp: b.setup.mode === 'quan' ? b.left(side) : Math.max(0, c.hp / b.whole[side]), order: c.order, queue: c.queue.map((q) => q.what), done: first ? 1 - Math.max(0, first.left) / whole : 0, reload: c.reload, income: b.income(side), merit: Math.floor(c.merit), age: c.age, rest: c.rest, mending: c.mending, up: { ...c.up }, points: Math.floor(c.points), ready: b.ready[side], tally: { ...c.tally } }
+      return { gold: Math.floor(c.gold), miners: c.miners, hp: b.setup.mode === 'quan' ? b.left(side) : Math.max(0, c.hp / b.whole[side]), order: c.order, queue: c.queue.map((q) => q.what), done: first ? 1 - Math.max(0, first.left) / whole : 0, reload: c.reload, income: b.income(side), merit: Math.floor(c.merit), age: c.age, rest: c.rest, mending: c.mending, up: { ...c.up }, points: Math.floor(c.points), lead: c.lead?.id ?? 0, slash: c.slash, ready: b.ready[side], tally: { ...c.tally } }
     }
     return {
       n: ++this.n,
@@ -551,6 +555,8 @@ export class GuestWar extends War {
 
   do(cmd: Command) {
     if ((this.snap.stage !== 'play' && this.snap.stage !== 'place') || this.snap.held) return
+    // Only the latest word on where to run is worth anything.
+    if (cmd.c === 'steer') this.waiting = this.waiting.filter(([, w]) => w.c !== 'steer')
     this.waiting.push([++this.nr, cmd])
     this.pass()
   }

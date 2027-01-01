@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.126.0',
+    date: '2027-01-02',
+    title: 'Tự tay cầm một người lính ra trận',
+    changes: [
+      n('Chiến Tranh Trên Bàn: chạm một lính, bấm Cầm quân rồi dùng cần gạt tự chạy, tự đánh'),
+      n('Nút Ra đòn: chém trúng mọi kẻ địch đứng quanh, cung và xe thì bắn một phát thật mạnh'),
+      n('Đấu với bạn cũng cầm được, lính do người chơi cầm có vòng sáng và mũi tên trên đầu'),
+    ],
+  },
+  {
     version: '1.125.0',
     date: '2027-01-02',
     title: 'Có cuộc gọi cũng không mất ván',

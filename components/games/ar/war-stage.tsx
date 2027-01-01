@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FOCUS } from '@/components/tool-ui'
 import { mark } from '@/lib/games/ar/daily'
-import { AGES, FIGHTERS, known, LIMIT, MAX_ARMY, MAX_MINERS, MAX_QUEUE, MEND, minerCost, POWERS, SINCE, SPEC, UPGRADE_COST, UPGRADES, WAVES, type Age, type Buy, type Command, type Mark, type Order, type Side } from '@/lib/games/ar/war'
+import { AGES, FIGHTERS, homeOf, known, LIMIT, MAX_ARMY, MAX_MINERS, MAX_QUEUE, MEND, minerCost, POWERS, SINCE, SPEC, UPGRADE_COST, UPGRADES, WAVES, type Age, type Buy, type Command, type Mark, type Order, type Side } from '@/lib/games/ar/war'
 import { saveBest, saveStars, starsFor, won } from '@/lib/games/ar/war-campaign'
 import { award, count as tallied, loadRecord, saveCounts, type Medal } from '@/lib/games/ar/war-medals'
 import { LESSONS, loadLearned, saveLearned, teach } from '@/lib/games/ar/war-lesson'
@@ -12,6 +12,7 @@ import { CameraScreen, Crosshair, cx, Pill, PlaceButton, returnNote, useCamera }
 import { useSite } from './use-site'
 import { ArrayBar, ArrayHand, firstBrush } from './war-array'
 import { Hand } from './war-hand'
+import { Lead } from './war-lead'
 import { AgeButton, FireButton, Item, PowerButton, Score, type Finger } from './war-hud'
 import { iconOf, UPGRADE } from './war-names'
 import { Fixing, loadAdjust, loadLayout, Menu, Notice, saveAdjust, saveLayout } from './war-panels'
@@ -41,6 +42,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
   const [medals, setMedals] = useState<readonly Medal[]>([])
   const [layout, setLayout] = useState(loadLayout)
   const [brush, setBrush] = useState(() => firstBrush(war))
+  const [chief, setChief] = useState<ReturnType<WarView['chief']>>(null)
   const did = useRef(new Set<string>())
   const shown = useRef(-1)
   const seen = useRef<Snap | null>(null)
@@ -166,6 +168,33 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
     war.do({ c: 'move', ...go })
   }, [war])
 
+  // One soldier led by hand. His buttons take the place of the others until he falls or is let go of.
+  const led = snap.units.find((u) => u.id === mine.lead)
+  const act = useCallback((c: Command) => war.do(c), [war])
+  const take = () => {
+    if (!chief) return
+    did.current.add('lead')
+    play('horn')
+    navigator.vibrate?.([20, 30, 20])
+    view.current?.letGo()
+    setHolding(null)
+    setChief(null)
+    war.do({ c: 'lead', id: chief.id })
+  }
+  const was = useRef<number | null>(null)
+  useEffect(() => {
+    if (was.current && !mine.lead && stage === 'play' && !snap.units.some((u) => u.id === was.current)) setNote('Lính bạn cầm đã ngã. Chạm lính khác để cầm tiếp')
+    was.current = mine.lead || null
+  }, [mine.lead, stage, snap.units])
+  const slash = () => {
+    if (mine.slash > 0.05 || !led) return
+    const spec = SPEC[led.age][led.kind]
+    const near = snap.units.some((u) => u.side !== side && Math.hypot(u.x - led.x, u.z - led.z) < spec.reach + 1.6) || Math.abs(homeOf((1 - side) as Side) - led.x) < spec.reach + 0.5
+    if (!near) return setNote('Lại gần địch hơn rồi hãy ra đòn')
+    navigator.vibrate?.([15, 20, 40])
+    war.do({ c: 'slash' })
+  }
+
   const array = snap.mode === 'quan'
   const playing = ready && stage === 'play' && !array
   const placing = ready && stage === 'place' && !fixing
@@ -189,7 +218,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
       urgent={line === 'over' ? 'Chủ phòng đã đóng phòng' : line === 'full' ? 'Phòng đã đủ hai người' : line !== 'live' && 'Mất kết nối, đang nối lại. Trận đang chờ bạn'}
       status={ready ? <Score war={war} /> : null}
     >
-      {playing && !fixing && <Hand view={view} onHold={setHolding} onSend={send} onFire={fire} onMiss={() => setNote('Chạm trong sân để lính đi tới đó')} />}
+      {playing && !fixing && <Hand view={view} onHold={setHolding} onChief={setChief} onSend={send} onFire={fire} onMiss={() => setNote('Chạm trong sân để lính đi tới đó')} />}
       {placing && !mine.ready && !snap.held && <ArrayHand view={view} war={war} brush={brush} onNote={setNote} />}
       {placing && !snap.held && <ArrayBar war={war} brush={brush} onBrush={setBrush} onNote={setNote} />}
       {ready && !fixing && (
@@ -207,6 +236,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
             </div>
           )}
           {(holding || note) && <div role="status"><Pill>{holding ?? note}</Pill></div>}
+          {chief && playing && chief.id !== mine.lead && <button type="button" onClick={take} className={cx('pointer-events-auto min-h-[48px] rounded-full border border-white/25 bg-accent px-5 text-sm font-semibold', FOCUS)}><span aria-hidden>🎮</span> Cầm quân: {SPEC[chief.age][chief.kind].name}</button>}
         </div>
       )}
       {playing && !fixing && <Crosshair on />}
@@ -217,7 +247,8 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
       )}
       {ready && fixing && <Fixing adjust={adjust} onChange={setAdjust} onDone={() => setFixing(false)} />}
 
-      {ready && !fixing && !array && (stage === 'play' || stage === 'count') && (
+      {playing && !fixing && led && <Lead view={view} unit={led} slash={mine.slash} left={layout.left} onDo={act} onSlash={slash} />}
+      {ready && !fixing && !array && !led && (stage === 'play' || stage === 'count') && (
         <div className={cx('pointer-events-none absolute inset-x-0 bottom-0 grid gap-x-3 gap-y-2 bg-gradient-to-t from-black/75 to-transparent pt-6 [&_button]:pointer-events-auto', layout.left ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)_auto]')} style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', paddingLeft: 'max(0.75rem, env(safe-area-inset-left))', paddingRight: 'max(0.75rem, env(safe-area-inset-right))' }}>
             <div className="min-w-0 space-y-2 self-end [@media(max-height:500px)]:flex [@media(max-height:500px)]:items-end [@media(max-height:500px)]:gap-2 [@media(max-height:500px)]:space-y-0">
               <p className="shrink-0 font-mono text-sm" style={{ textShadow: '0 1px 4px rgba(0,0,0,0.9)' }}>

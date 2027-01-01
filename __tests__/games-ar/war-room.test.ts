@@ -165,3 +165,26 @@ it('hết trận: khách bấm chơi lại thì trận mới bắt đầu; chủ
   wait(300)
   expect(g.line).toBe('over')
 })
+
+it('khách tự tay cầm lính: chạy theo cần gạt của khách, chủ cũng thấy, lệnh cũ không dồn lại', () => {
+  const { host, g } = playing()
+  g.do({ c: 'buy', what: 'kiem' })
+  wait(5000)
+  const mine = () => g.snap.units.find((u) => u.side === 1)!
+  const { id } = mine()
+  g.do({ c: 'lead', id })
+  wait(300)
+  expect([g.snap.camps[1].lead, host.snap.camps[1].lead]).toEqual([id, id])
+  const from = mine()
+  for (let i = 0; i < 20; i++) { g.do({ c: 'steer', dx: 0, dz: 1 }); wait(100) }
+  expect(mine().z).toBeGreaterThan(from.z + 1)
+  expect((g as unknown as { waiting: unknown[] }).waiting.length).toBeLessThan(3)
+  g.do({ c: 'lead', id: null })
+  wait(300)
+  expect(host.snap.camps[1].lead).toBe(0)
+  // Không nhận rác.
+  g.do({ c: 'steer', dx: 'x', dz: 1 } as never)
+  g.do({ c: 'lead', id: 'x' } as never)
+  wait(300)
+  expect(host.snap.stage).toBe('play')
+})

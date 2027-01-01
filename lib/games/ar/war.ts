@@ -31,6 +31,12 @@ export type Command =
   | { c: 'order'; to: Order }
   /** Dragged there by hand: they go and hold that spot until the next order. */
   | { c: 'move'; ids: readonly number[]; x: number; z: number }
+  /** One's own hand on one soldier, until he falls or is let go of (null). */
+  | { c: 'lead'; id: number | null }
+  /** Where he runs, -1..1 along the field and across; good for a second. */
+  | { c: 'steer'; dx: number; dz: number }
+  /** His great blow. */
+  | { c: 'slash' }
   /** At a spot on the ground, or at a soldier, who is then hit wherever he has got to. */
   | { c: 'fire'; x: number; z: number; id?: number }
   /** Setting up (mode 'quan'): somebody of any age, on one's own half. */
@@ -118,6 +124,15 @@ export const UPGRADE_COST = [100, 180, 280] as const
 const WORTH = { arms: 0.12, armour: 0.12, bow: 0.25 }
 const FASTER = 0.1
 export const MEND = { cost: 120, part: 0.12, every: 20 }
+
+/**
+ * The soldier the player leads by hand hits harder and takes less, which is what the attention is worth. His blow strikes
+ * everybody around him; an archer's or an engine's goes off as one big shot. `holds`: seconds he runs on without a word.
+ */
+export const LEAD = { hit: 1.1, harm: 0.8, holds: 1, every: 7, more: 1.7, wide: 0.7, /** Giants and engines are worth a whole group as they are. */ big: { hit: 1, harm: 1, more: 1.2 } }
+const gain = (kind: Fighter) => (kind === 'lon' || kind === 'xe' ? LEAD.big : LEAD)
+/** A medic has other things to do. */
+export const canLead = (u: { kind: Fighter }) => u.kind !== 'y'
 
 /** One great blow per age. `count` strikes land within `wide` steps of the spot, one every `gap` seconds. */
 export const POWERS = [
@@ -229,6 +244,9 @@ export interface Camp {
   rest: number
   mending: number
   up: Record<Upgrade, number>
+  /** Whom the player leads himself, where to, and for how long that word is good; seconds until his next great blow. */
+  lead: { id: number; dx: number; dz: number; left: number } | null
+  slash: number
   /** From holding mines; only counts in mode 'mo'. */
   points: number
   tally: Tally
@@ -281,7 +299,7 @@ export class Battle {
     this.setup = { ...PLAIN, ...setup }
     const { walls, gold, age, troops } = this.setup
     this.whole = [CASTLE_HP * walls[0], CASTLE_HP * walls[1]]
-    const camp = (side: Side): Camp => ({ gold: gold[side], merit: 0, age: age[side], miners: 0, hp: this.whole[side], points: 0, order: 'giu', queue: [], reload: 0, rest: 0, mending: 0, up: { arms: 0, armour: 0, bow: 0 }, tally: { felled: 0, lost: 0, mines: 0, aimed: 0, bosses: 0 } })
+    const camp = (side: Side): Camp => ({ gold: gold[side], merit: 0, age: age[side], miners: 0, hp: this.whole[side], points: 0, order: 'giu', queue: [], reload: 0, rest: 0, mending: 0, lead: null, slash: 0, up: { arms: 0, armour: 0, bow: 0 }, tally: { felled: 0, lost: 0, mines: 0, aimed: 0, bosses: 0 } })
     this.camps = [camp(0), camp(1)]
     this.later = [...troops]
     this.arrive()
@@ -349,6 +367,12 @@ export class Battle {
       camp.mending = MEND.every
       camp.hp = Math.min(this.whole[side], camp.hp + this.whole[side] * MEND.part)
     } else if (cmd.c === 'power') return this.power(side, cmd.x, cmd.z)
+    else if (cmd.c === 'lead') return this.lead(side, cmd.id)
+    else if (cmd.c === 'steer') {
+      if (!camp.lead) return false
+      const far = Math.max(1, Math.hypot(cmd.dx, cmd.dz))
+      Object.assign(camp.lead, { dx: cmd.dx / far, dz: cmd.dz / far, left: LEAD.holds })
+    } else if (cmd.c === 'slash') return this.slash(side)
     else if (cmd.c === 'put') return this.put(side, cmd.what, cmd.age, cmd.x, cmd.z)
     else if (cmd.c === 'lift') return this.lift(side, cmd.ids)
     else if (cmd.c === 'auto') return this.muster(side)
@@ -449,6 +473,63 @@ export class Battle {
     return true
   }
 
+  private lead(side: Side, id: number | null): boolean {
+    const camp = this.camps[side]
+    if (id === null) {
+      const was = camp.lead
+      camp.lead = null
+      return !!was
+    }
+    const u = this.units.find((o) => o.id === id)
+    if (!u || u.side !== side || u.stays || !canLead(u)) return false
+    camp.lead = { id, dx: 0, dz: 0, left: 0 }
+    u.post = null
+    return true
+  }
+  /** Led by the player himself? */
+  private led(u: Unit) { return this.camps[u.side].lead?.id === u.id }
+
+  /** False, and nothing spent, when there is nobody to hit. */
+  private slash(side: Side): boolean {
+    const camp = this.camps[side]
+    const u = camp.lead && this.units.find((o) => o.id === camp.lead?.id)
+    if (!u || camp.slash > 0) return false
+    const spec = SPEC[u.age][u.kind]
+    const far = u.kind === 'cung' || u.kind === 'xe'
+    const foes = this.units.filter((o) => o.side !== side && o.hp > 0 && Math.hypot(o.x - u.x, o.z - u.z) - bodyOf(o) <= spec.reach + (far ? 1 : LEAD.wide))
+    const other = (side === 0 ? 1 : 0) as Side
+    const gate = this.setup.mode !== 'quan' && Math.abs(homeOf(other) - u.x) <= spec.reach + 0.1
+    if (!foes.length && !gate) return false
+    camp.slash = LEAD.every
+    u.wait = spec.every
+    const hit = this.force(u) * gain(u.kind).more
+    if (far && foes.length) {
+      const near = (o: Unit) => Math.hypot(o.x - u.x, o.z - u.z)
+      this.shoot(u, foes.reduce((a, b) => (near(b) < near(a) ? b : a)), hit, Math.max(spec.splash, 0.8))
+    } else if (foes.length) foes.forEach((o) => this.hurt(o, hit * edge(u.kind, o.kind)))
+    else this.camps[other].hp -= hit * spec.siege
+    return true
+  }
+
+  /** Goes where he is steered. Standing still he fights whoever is near; on the run only who carries a blade does. */
+  private obey(u: Unit, spec: Spec, { dx, dz, left }: NonNullable<Camp['lead']>) {
+    const moving = left > 0 && Math.hypot(dx, dz) > 0.15
+    let foe: Unit | null = null
+    let near: number = spec.reach
+    for (const o of this.units) {
+      const d = o.side === u.side || o.hp <= 0 ? Infinity : Math.hypot(o.x - u.x, o.z - u.z) - bodyOf(o)
+      if (d <= near) { near = d; foe = o }
+    }
+    if (moving) {
+      if (foe && u.wait <= 0 && u.kind !== 'cung' && u.kind !== 'xe') this.strike(u, foe)
+      return this.walk(u, Math.max(-WALL, Math.min(WALL, u.x + dx * 1.5)), Math.max(-WIDE, Math.min(WIDE, u.z + dz * 1.5)), RUN * Math.min(1, Math.hypot(dx, dz)))
+    }
+    const gate = this.setup.mode !== 'quan' && Math.abs(homeOf(u.side === 0 ? 1 : 0) - u.x) <= spec.reach + 0.1
+    if (!foe && !gate) return this.stand(u)
+    u.doing = 'hit'
+    if (u.wait <= 0) this.strike(u, foe)
+  }
+
   private power(side: Side, x: number, z: number): boolean {
     const camp = this.camps[side]
     const p = POWERS[camp.age]
@@ -478,6 +559,7 @@ export class Battle {
     const array = this.setup.mode === 'quan'
     if (array) this.began ??= [this.worth(0), this.worth(1)]
     if (!array) for (const side of [0, 1] as const) this.work(side)
+    for (const { lead } of this.camps) if (lead) lead.left -= STEP
     for (const u of this.units) this.act(u)
     this.spread()
     this.land()
@@ -490,6 +572,7 @@ export class Battle {
       this.camps[u.side].tally.lost++
       this.camps[other].tally.felled++
       if (u.boss) this.camps[other].tally.bosses++
+      if (this.led(u)) this.camps[u.side].lead = null
       return false
     })
     if (array) return this.judge()
@@ -564,6 +647,7 @@ export class Battle {
     camp.reload = Math.max(0, camp.reload - STEP)
     camp.rest = Math.max(0, camp.rest - STEP)
     camp.mending = Math.max(0, camp.mending - STEP)
+    camp.slash = Math.max(0, camp.slash - STEP)
     const first = camp.queue[0]
     if (!first) return
     first.left -= STEP
@@ -580,6 +664,7 @@ export class Battle {
     const spec = SPEC[u.age][u.kind]
     const camp = this.camps[u.side]
     u.wait -= STEP
+    if (camp.lead?.id === u.id) return this.obey(u, spec, camp.lead)
     const goal = u.post ?? (camp.order === 'cong' || u.wild || this.setup.mode === 'quan' ? null : this.stands(post(camp.order, u.side) - ahead(u.side) * BEHIND[u.kind], u.lane, u.kind))
     if (u.post) {
       u.march -= STEP
@@ -673,9 +758,19 @@ export class Battle {
 
   /** `aimed`: by the other player's own hand. */
   private hurt(o: Unit, hit: number, aimed = false) {
-    const harm = hit / (1 + WORTH.armour * this.camps[o.side].up.armour)
+    const harm = (hit * (this.led(o) ? gain(o.kind).harm : 1)) / (1 + WORTH.armour * this.camps[o.side].up.armour)
     if (aimed) this.camps[o.side === 0 ? 1 : 0].tally.aimed += Math.min(harm, Math.max(0, o.hp))
     o.hp -= harm
+  }
+
+  /** What one blow of his does, before whom it hits. */
+  private force(u: Unit) { return SPEC[u.age][u.kind].hit * (1 + WORTH.arms * this.camps[u.side].up.arms) * (u.boss ? BOSS.hit : 1) * (this.led(u) ? gain(u.kind).hit : 1) }
+
+  /** `foe` null: at the castle. */
+  private shoot(u: Unit, foe: Unit | null, hit: number, splash: number) {
+    const [x1, z1] = foe ? [foe.x, foe.z] : [homeOf(u.side === 0 ? 1 : 0), u.z]
+    const lob = u.kind === 'xe'
+    this.shots.push({ id: this.next++, side: u.side, what: lob ? 'stone' : 'arrow', age: u.age, x0: u.x, z0: u.z, x1, z1, from: this.time, to: this.time + (lob ? 0.5 : 0.2) + Math.hypot(x1 - u.x, z1 - u.z) * 0.07, target: foe ? (lob ? 0 : foe.id) : -1, hit, splash })
   }
 
   /** `foe` null: the castle. */
@@ -685,13 +780,8 @@ export class Battle {
     const other = (u.side === 0 ? 1 : 0) as Side
     const charge = u.kind === 'ngua' && u.run > CHARGE.after && foe?.kind !== 'giao'
     u.run = 0
-    const hit = spec.hit * (1 + WORTH.arms * this.camps[u.side].up.arms) * (charge ? CHARGE.more : 1) * (u.boss ? BOSS.hit : 1)
-    if (u.kind === 'cung' || u.kind === 'xe') {
-      const [x1, z1] = foe ? [foe.x, foe.z] : [homeOf(other), u.z]
-      const lob = u.kind === 'xe'
-      this.shots.push({ id: this.next++, side: u.side, what: lob ? 'stone' : 'arrow', age: u.age, x0: u.x, z0: u.z, x1, z1, from: this.time, to: this.time + (lob ? 0.5 : 0.2) + Math.hypot(x1 - u.x, z1 - u.z) * 0.07, target: foe ? (lob ? 0 : foe.id) : -1, hit, splash: spec.splash })
-      return
-    }
+    const hit = this.force(u) * (charge ? CHARGE.more : 1)
+    if (u.kind === 'cung' || u.kind === 'xe') return this.shoot(u, foe, hit, spec.splash)
     if (!foe) {
       this.camps[other].hp -= hit * spec.siege
       return
@@ -712,7 +802,7 @@ export class Battle {
       const by = s.what === 'stone' ? 'xe' : 'cung'
       if (s.target < 0) this.camps[s.side === 0 ? 1 : 0].hp -= s.hit * ROLES[by].siege
       else if (s.splash) {
-        for (const o of this.units) if (o.side !== s.side && Math.hypot(o.x - s.x1, o.z - s.z1) < s.splash + bodyOf(o)) this.hurt(o, s.hit * (s.what === 'stone' ? edge('xe', o.kind) : s.what === 'bolt' ? this.cover(o) : 1), s.what !== 'stone')
+        for (const o of this.units) if (o.side !== s.side && Math.hypot(o.x - s.x1, o.z - s.z1) < s.splash + bodyOf(o)) this.hurt(o, s.hit * (s.what === 'stone' ? edge('xe', o.kind) : s.what === 'arrow' ? edge('cung', o.kind) * this.cover(o) : s.what === 'bolt' ? this.cover(o) : 1), s.what === 'bolt' || s.what === 'rain')
       } else if (foe) this.hurt(foe, s.hit * edge(by, foe.kind) * this.cover(foe))
       return false
     })

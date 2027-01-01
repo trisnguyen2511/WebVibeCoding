@@ -4,6 +4,7 @@
 //   tap a soldier: he and his kind stay picked, tap again for all of his kind; then tap where they should go
 //   a line drawn around some of them picks those
 //   tap an enemy: the crossbow shoots at him
+// Whoever is picked by a tap can also be led by hand (`onChief`).
 import { useEffect, useRef, useState, type RefObject } from 'react'
 import type { Mark } from '@/lib/games/ar/war'
 import { ROLE } from './war-names'
@@ -18,10 +19,12 @@ const FORGET_MS = 9000
 
 const words = ({ kind, count, mixed }: Picked) => (mixed ? `${count} lính` : `${count} ${ROLE[kind][0].toLowerCase()}`)
 
-export function Hand({ view, onHold, onSend, onFire, onMiss }: {
+export function Hand({ view, onHold, onChief, onSend, onFire, onMiss }: {
   view: RefObject<WarView>
   /** What the finger has, in words. */
   onHold: (text: string | null) => void
+  /** Somebody waits for a word: he could be led by hand. */
+  onChief: (who: ReturnType<WarView['chief']>) => void
   onSend: (go: { ids: number[]; x: number; z: number }) => void
   onFire: (mark: Mark) => void
   onMiss: () => void
@@ -35,15 +38,18 @@ export function Hand({ view, onHold, onSend, onFire, onMiss }: {
     clearTimeout(timer.current)
     clearTimeout(forget.current)
     onHold(null)
-  }, [onHold])
+    onChief(null)
+  }, [onHold, onChief])
 
   const letGo = () => {
     clearTimeout(forget.current)
     view.current?.letGo()
     onHold(null)
+    onChief(null)
   }
   const wait = (who: string) => {
     onHold(`Đã chọn ${who}: chạm chỗ muốn đến`)
+    onChief(view.current?.chief() ?? null)
     clearTimeout(forget.current)
     forget.current = setTimeout(letGo, FORGET_MS)
   }
