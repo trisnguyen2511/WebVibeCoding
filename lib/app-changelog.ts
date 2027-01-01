@@ -30,6 +30,18 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.119.0',
+    date: '2027-01-02',
+    title: 'Game AR mới: Domino Quanh Phòng',
+    changes: [
+      n('Vuốt ngón tay trên sàn là domino mọc theo, giữ yên rồi đi quanh phòng thì mọc theo bước chân'),
+      n('Đẩy một cái đổ cả hàng, mỗi quân là một nốt nhạc: 4 bài và chế độ ngẫu hứng'),
+      n('10 thử thách rung chuông: tường, vũng nước, bóng lăn, bình hoa dễ vỡ. Có gợi ý và máy làm mẫu'),
+      n('Xếp tự do tới 400 quân, chạm một cái có trái tim, xoắn ốc, con sóng, bông hoa'),
+      n('Gửi hàng domino cho bạn bè bằng link. Ba cỡ quân: 5 cm, 13 cm và 34 cm'),
+    ],
+  },
+  {
     version: '1.118.0',
     date: '2027-01-02',
     title: 'Xây Nhà: thu nhỏ lên bàn, gửi nhà cho bạn bè',

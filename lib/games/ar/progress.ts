@@ -1,4 +1,6 @@
 // AR games — how far one has come in each of them, for the page that lists them.
+import { loadFell, loadStars as loadDominoes } from './domino-keep'
+import { LEVELS } from './domino-levels'
 import { LIVES } from './duel'
 import { loadRecord, loadStars as loadNights, NIGHTS } from './ghost-nights'
 import { LADDER, loadRungs, nextRung } from './duel-ladder'
@@ -13,7 +15,7 @@ export interface Progress { have: number; of?: number; text: string; next?: stri
 const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0)
 
 /** Of every AR game together; they open hats for the paper animals. */
-export const allStars = (): number => sum(['chien-tranh', 'dau-giay', 'gon', 'san-ma'].map((slug) => progressOf(slug)?.have ?? 0))
+export const allStars = (): number => sum(['chien-tranh', 'dau-giay', 'gon', 'san-ma', 'domino'].map((slug) => progressOf(slug)?.have ?? 0))
 
 export function progressOf(slug: string, now = new Date()): Progress | null {
   if (slug === 'xay-nha') {
@@ -47,6 +49,14 @@ export function progressOf(slug: string, now = new Date()): Progress | null {
     const open = NIGHTS.find((n) => !stars[n.id])
     const record = loadRecord()
     return have ? { have, of: all, text: `${have}/${all} sao`, next: open ? `Đêm kế: ${open.name}` : record ? `Kỷ lục ${record} điểm` : 'Đêm không ngủ đang chờ' } : null
+  }
+  if (slug === 'domino') {
+    const stars = loadDominoes()
+    const have = sum(Object.values(stars))
+    const all = LEVELS.length * 3
+    const open = LEVELS.find((l) => !stars[l.id])
+    const fell = loadFell()
+    return have || fell ? { have, of: all, text: `${have}/${all} sao`, next: open ? `Thử thách kế: ${open.name}` : `Nhiều nhất ${fell} quân một lần đẩy` } : null
   }
   return null
 }

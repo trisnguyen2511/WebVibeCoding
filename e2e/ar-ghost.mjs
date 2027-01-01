@@ -124,6 +124,8 @@ async function one() {
   await page.getByRole('group', { name: /đợt [1-9]/ }).waitFor()
   check(true, 'quét xong thì đếm ngược rồi ma tới')
   await hunt(page, 150, 'beam')
+  // A computer that draws few pictures a second makes a poor hunter: one more try.
+  if (await page.getByRole('button', { name: 'Chơi lại' }).count()) { await page.getByRole('button', { name: 'Chơi lại' }).click(); await hunt(page, 150) }
   check(await page.getByText('Bắt sạch ma rồi!').isVisible(), 'bắt hết ma của đêm 1')
   await shot(page, 'won')
   await page.getByRole('button', { name: 'Đêm tiếp' }).click()

@@ -230,3 +230,18 @@ Game này hợp với ý "nhìn tờ giấy một lần thôi, sau đó nhìn l�
 **Cân bằng** (`__tests__/helpers/ghost-player.ts` là người chơi giả lập với tay quay chậm, phản xạ trễ, tay run), 20 ván mỗi đêm:
 người mới thắng hết 5 đêm đầu, 14/20 ở đêm 9, 8/20 ở đêm 10; người quen tay thắng từ 19/20. Đêm không ngủ: người mới tới đợt 9,
 người quen tay đợt 13, người giỏi đợt 26.
+
+## Domino Quanh Phòng (`domino`)
+**Một câu:** vuốt tới đâu domino mọc tới đó, đẩy một cái đổ cả hàng theo điệu nhạc.
+
+**Điều khiển:** cả màn hình là mặt sàn. Chạm rồi vuốt để rải; giữ yên ngón tay mà đi thì hàng domino mọc theo chỗ máy nhìn. Nút Đẩy to ở giữa.
+**Vòng chơi:** rải → đẩy → xem chỗ nào hở → dựng lại và nối tiếp.
+**Thắng (thử thách):** rung hết chuông, không vỡ bình hoa. **Sao:** càng ít quân càng nhiều sao.
+
+- [x] Vật lý riêng, bước cố định 1/120 giây (`domino.ts`): quân này nghiêng chạm quân kia thì truyền đà; đứng nghiêng quá thì không đổ
+- [x] Bút vẽ không bao giờ bẻ gắt hơn mức đổ được: vẽ kiểu gì cũng đổ tới quân cuối
+- [x] Nối dài từ quân cuối, rẽ nhánh từ giữa hàng; bóng lăn qua vũng nước, tự lái nhẹ về quân gần hướng lăn
+- [x] 10 thử thách, mỗi thử thách kèm một lời giải (`way`) dùng cho gợi ý, máy làm mẫu và kiểm thử (phải được 3 sao)
+- [x] Nhạc: mỗi quân đổ là một nốt, các bài đều đã hết hạn bản quyền
+- [x] Xếp tự do tới 400 quân, lưu trên máy, gửi bằng link (6 ký tự mỗi quân)
+- [ ] Nhiều người cùng rải trong một phòng
