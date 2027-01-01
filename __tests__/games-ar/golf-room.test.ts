@@ -1,5 +1,6 @@
 import { Club, ClubRound, GuestClub, HostClub, type GolfMsg } from '@/lib/games/ar/golf-room'
 import { COURSES } from '@/lib/games/ar/golf-holes'
+import { EMPTY, ownCourse, paint, unpack } from '@/lib/games/ar/golf-own'
 import { FakeNet } from '../helpers/fake-hub'
 
 jest.useFakeTimers()
@@ -118,6 +119,37 @@ test('a phone that loads the page again keeps its place and what it has done', (
   expect(a.players).toHaveLength(2)
 })
 
+test('holes the host drew travel to the friends, once', () => {
+  const { host, guest } = room()
+  const g = guest('g', 'Sửu')
+  wait(300)
+  const mine = ownCourse([{ id: 'own-a', name: 'Dốc dài', cells: EMPTY, par: 4 }, { id: 'own-b', name: 'Hồ', cells: paint(EMPTY, 30, 'nuoc'), par: 2 }])
+  host.setting({ course: mine })
+  wait(300)
+  const got = g.course
+  expect(got.holes.map((h) => [h.name, h.par, h.rows])).toEqual(mine.holes.map((h) => [h.name, h.par, h.rows]))
+  const [a, b] = [host.play(), g.play()]
+  host.see('build')
+  g.see('build')
+  wait(2500)
+  expect(g.course).toBe(got)
+  expect(g.round).toBe(b)
+  sink(a)
+  sink(b, 3)
+  wait(400)
+  a.next()
+  wait(400)
+  expect([a.at, b.at]).toEqual([1, 1])
+  host.setting({ course: COURSES[1] })
+  wait(300)
+  expect(g.course).toBe(COURSES[1])
+})
+test('nonsense instead of holes is not played', () => {
+  expect(unpack(['9x~A77'])).toBeNull()
+  expect(unpack([])).toBeNull()
+  expect(unpack('no')).toBeNull()
+  expect(unpack([ownCourse([{ id: 'own-a', name: 'A', cells: EMPTY, par: 3 }]).pack[0], 7])).toBeNull()
+})
 test('the host picks the course, a guest hears of it, and a closed room says so', () => {
   const { host, guest } = room()
   const g = guest('g', 'Sửu')

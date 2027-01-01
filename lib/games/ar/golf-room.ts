@@ -4,6 +4,7 @@ import { localSignal, openHub, openLink, supabaseSignal, type HubLink, type Peer
 import { Caller } from './caller'
 import { MOST } from './golf'
 import { COURSES, type Course } from './golf-holes'
+import { OWN, unpack, type OwnCourse } from './golf-own'
 import { Round, SIZES, type Other, type Size } from './golf-round'
 import { online, type Seat } from './seat'
 import { MAX_PEOPLE, PERSON_COLORS, tidyName, type Line, type Person, type Phase } from './site'
@@ -19,11 +20,12 @@ export type GolfMsg =
   | { k: 'next'; g: number; h: number; ended: boolean }
   | { k: 'bye' }
   // host → guest
-  | { k: 'who'; people: Person[]; course: string; size: Size; g: number; h: number; ended: boolean; scores: Scores }
+  | { k: 'who'; people: Person[]; course: string; /** Holes the host drew. */ own?: readonly string[]; size: Size; g: number; h: number; ended: boolean; scores: Scores }
   | { k: 'balls'; g: number; h: number; t: number; list: [string, BallNow][] }
   | { k: 'end' }
   | { k: 'full' }
 
+const packOf = (c: Course) => (c.id === OWN ? (c as OwnCourse).pack : undefined)
 const TICK_MS = 100
 const BEAT_MS = 1000
 /** Away this long: the others need not wait. */
@@ -294,7 +296,7 @@ export class HostClub extends Club {
     this.changed()
   }
   private tell() {
-    this.guests.forEach((g) => g.link.send({ k: 'who', people: this.people, course: this.course.id, size: this.size, g: this.g, h: this.h, ended: this.ended, scores: this.scores }))
+    this.guests.forEach((g) => g.link.send({ k: 'who', people: this.people, course: this.course.id, own: packOf(this.course), size: this.size, g: this.g, h: this.h, ended: this.ended, scores: this.scores }))
   }
 
   private beat() {
@@ -362,7 +364,8 @@ export class GuestClub extends Club {
 
   private hear(m: GolfMsg) {
     if (m.k === 'who') {
-      const course = COURSES.find((c) => c.id === m.course)
+      // Every second the same again: only a changed one is a new course.
+      const course = m.course !== OWN ? COURSES.find((c) => c.id === m.course) : packOf(this.course)?.join() === String(m.own) ? this.course : unpack(m.own)
       if (!Array.isArray(m.people) || !course || !(m.size in SIZES) || !Number.isInteger(m.g) || !course.holes[m.h] || !m.scores || typeof m.scores !== 'object') return
       this.people = m.people.slice(0, MAX_PEOPLE).flatMap((p) => (p && typeof p.id === 'string' && !!PERSON_COLORS[p.color] && isPhase(p.phase) ? [{ id: p.id, name: tidyName(p.name), color: p.color, phase: p.phase }] : []))
       this.scores = Object.fromEntries(this.people.map((p) => {

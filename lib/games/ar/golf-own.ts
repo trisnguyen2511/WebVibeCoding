@@ -1,5 +1,6 @@
 // Gôn Quanh Phòng — holes one draws oneself: a field of tiles, kept on this phone, passed on as a link.
 import type { Hole } from './golf'
+import type { Course } from './golf-holes'
 import { NAME_MAX } from './site'
 
 export const WIDE = 7
@@ -88,6 +89,20 @@ export function fromCode(code: string | null): Pick<Own, 'name' | 'cells'> | nul
   return wellMade(cells) ? { name: holeName(plain), cells } : null
 }
 export const holeName = (raw: string) => Array.from(raw.replace(/\s+/g, ' ').trim()).slice(0, NAME_MAX + 6).join('') || 'Lỗ của tôi'
+
+export const OWN = 'tu-ve'
+/** What one drew oneself, as a course. `pack` is how it travels to friends' phones. */
+export interface OwnCourse extends Course { pack: readonly string[] }
+export const ownCourse = (list: readonly Own[]): OwnCourse => ({ id: OWN, name: 'Sân tự vẽ', icon: '✏️', holes: list.map(toHole), pack: list.map((o) => `${o.par}${toCode(o)}`) })
+export function unpack(pack: unknown): OwnCourse | null {
+  if (!Array.isArray(pack)) return null
+  const list = pack.slice(0, MOST_OWN).flatMap((p: unknown, i): Own[] => {
+    const par = typeof p === 'string' ? Number(p[0]) : NaN
+    const hole = typeof p === 'string' && par >= 2 && par <= 5 ? fromCode(p.slice(1)) : null
+    return hole ? [{ ...hole, par, id: `own-${i}` }] : []
+  })
+  return list.length === pack.length && list.length ? ownCourse(list) : null
+}
 
 const KEY = 'wv-ar-gon-san'
 export function loadOwn(): Own[] {

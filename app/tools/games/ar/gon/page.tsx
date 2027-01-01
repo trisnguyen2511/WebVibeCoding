@@ -7,7 +7,7 @@ import { GolfMap } from '@/components/games/ar/golf-map'
 import { Credits, PaperPanel, PhonePanel, prepare, RoomPanel, StepsPanel, TogetherPanel, useLobby } from '@/components/games/ar/lobby'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { COURSES, type Course } from '@/lib/games/ar/golf-holes'
-import { fromCode, holeName, loadOwn, MOST_OWN, newId, parOf, saveOwn, toCode, toHole, type Own } from '@/lib/games/ar/golf-own'
+import { fromCode, holeName, loadOwn, MOST_OWN, newId, OWN, ownCourse as courseOf, parOf, saveOwn, toCode, toHole, type Own } from '@/lib/games/ar/golf-own'
 import { forgetBest, loadBest, loadTaste, MOST_PLAYERS, openHole, Round, saveTaste, starsOf, type Best, type Size, type Taste } from '@/lib/games/ar/golf-round'
 import { solveSoftly } from '@/lib/games/ar/golf-solve'
 import { Alone, enterClub, HostClub, type Club } from '@/lib/games/ar/golf-room'
@@ -32,7 +32,6 @@ const STEPS = [
   'Xong một lỗ với ít gậy hơn số chuẩn được 3 sao. Rơi xuống nước thì thêm một gậy',
 ]
 
-const OWN = 'tu-ve'
 const alone = (): Club => new Alone()
 const together = (seat: Seat, name: string): Club => enterClub(seat, name, loadTaste().size)
 
@@ -49,7 +48,7 @@ export default function GonPage() {
   const [gift, setGift] = useState<Pick<Own, 'name' | 'cells'> | null>(null)
   const [said, setSaid] = useState<string | null>(null)
   const { copied, copy } = useCopyToClipboard()
-  const ownCourse = useMemo<Course>(() => ({ id: OWN, name: 'Sân tự vẽ', icon: '✏️', holes: own.map(toHole) }), [own])
+  const ownCourse = useMemo<Course>(() => courseOf(own), [own])
   const [chosen, setChosen] = useState<number | null>(null)
   const [way, setWay] = useState<'mot' | 'nhieu'>('mot')
   const [round, setRound] = useState<Round | null>(null)
@@ -74,6 +73,8 @@ export default function GonPage() {
     setChosen(null)
     if (club instanceof HostClub) club.setting({ course: c })
   }
+  // Drawn on while the room is open: the friends get the new one.
+  useEffect(() => { if (club instanceof HostClub && club.course.id === OWN) club.setting({ course: ownCourse.holes.length ? ownCourse : COURSES[0] }) }, [club, ownCourse])
   const exit = useCallback(() => {
     setPlaying(false)
     setRound(null)
@@ -162,8 +163,8 @@ export default function GonPage() {
           {guest && <Panel title="2. Sân đấu"><p className="text-sm text-fg">Chủ phòng chọn <b>{course.name}</b>, {SIZE[size][0].toLowerCase()}. {SIZE[size][1]}</p></Panel>}
           {!invited && !guest && <Panel title="2. Chọn sân">
             <div className="space-y-4">
-              <div className={`grid gap-2 ${seat ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'}`} role="group" aria-label="Chọn sân">
-                {(seat ? COURSES : [...COURSES, ownCourse]).map((c) => (
+              <div className={`grid gap-2 ${seat && !own.length ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'}`} role="group" aria-label="Chọn sân">
+                {(seat && !own.length ? COURSES : [...COURSES, ownCourse]).map((c) => (
                   <button key={c.id} type="button" aria-pressed={c === course} onClick={() => pick(c)} className={`rounded-xl border px-1 py-3 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${c === course ? 'border-accent bg-accent/15' : 'border-border bg-background hover:border-accent/40'}`}>
                     <span aria-hidden className="block text-2xl">{c.icon}</span>
                     <span className="mt-1 block text-sm font-semibold">{c.name}</span>

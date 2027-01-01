@@ -37,6 +37,7 @@ export const RELEASES: Release[] = [
       n('Đấu Trên Giấy: 8 chiếc mũ cho thú, từ nón lá tới vương miện, bạn cùng phòng cũng nhìn thấy'),
       n('Mũ mở dần theo tổng số sao bạn có ở mọi game AR'),
       i('Các trận khó của Leo thang: đối thủ cũng đội mũ riêng'),
+      n('Gôn: chủ phòng chọn được sân tự vẽ, cả phòng cùng đánh những lỗ bạn vẽ'),
     ],
   },
   {
