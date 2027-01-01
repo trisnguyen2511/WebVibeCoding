@@ -17,6 +17,10 @@ const planks: Paint = (x, y, rnd) => shade(PLANK, y % 4 === 3 || (x === ((y >> 2
 const bark: Paint = (x, _y, rnd) => shade([104, 78, 48], x % 4 === 0 ? 0.7 : 0.88 + rnd() * 0.24)
 const rings: Paint = (x, y, rnd) => shade([176, 142, 92], Math.round(Math.hypot(x - 7.5, y - 7.5)) % 3 === 0 ? 0.72 : 0.92 + rnd() * 0.12)
 
+/** Woven: every other pixel a little darker. */
+const knit = (base: readonly [number, number, number]): Paint => (x, y, rnd) => shade(base, ((x >> 1) + (y >> 1)) % 2 ? 0.98 + rnd() * 0.04 : 0.86 + rnd() * 0.06)
+function wool(base: readonly [number, number, number]) { return all(knit(base)) }
+
 /** side, top, bottom */
 const FACES: Record<BlockId, readonly [Paint, Paint, Paint]> = {
   grass: [(x, y, rnd) => (y < 3 + ((x * 7) % 3) ? grassTop(x, y, rnd) : dirt(x, y, rnd)), grassTop, dirt],
@@ -42,10 +46,6 @@ const FACES: Record<BlockId, readonly [Paint, Paint, Paint]> = {
 function all(p: Paint) {
   return [p, p, p] as const
 }
-
-/** Woven: every other pixel a little darker. */
-const knit = (base: readonly [number, number, number]): Paint => (x, y, rnd) => shade(base, ((x >> 1) + (y >> 1)) % 2 ? 0.98 + rnd() * 0.04 : 0.86 + rnd() * 0.06)
-function wool(base: readonly [number, number, number]) { return all(knit(base)) }
 
 function draw(paint: Paint, seed: number): HTMLCanvasElement {
   const canvas = document.createElement('canvas')
