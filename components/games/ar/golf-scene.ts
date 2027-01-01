@@ -5,7 +5,7 @@ import { BALL, CUP, placeOf, preview, slopeOf, type Hole, type Happening } from 
 import { SIZES, type Other, type Round, type Size } from '@/lib/games/ar/golf-round'
 import { Pace } from '@/lib/games/ar/pace'
 import type { View } from './camera'
-import { arrows, cloth, crate, golfBall, ground, peg, pole, RIM, ripples, sail } from './golf-figures'
+import { arrows, cloth, crate, golfBall, ground, lawn, peg, pole, RIM, ripples, sail } from './golf-figures'
 import { lookThrough, nameTag, turned } from './view'
 import { splinter } from './war-figures'
 
@@ -17,6 +17,8 @@ export interface GolfView extends View {
 }
 
 const SLAB = 0.3
+/** An A4 sheet and a bit, in metres. */
+const SHEET = [0.25, 0.34]
 const DOTS = 24
 const CHIPS = 120
 
@@ -57,8 +59,10 @@ export function createGolfScene(canvas: HTMLCanvasElement): GolfView {
   let flag: THREE.Mesh | null = null
   let now: Hole | null = null
   let mid: readonly [number, number] = [0, 0]
+  let builtFor: Size | null = null
   const build = (hole: Hole) => {
     now = hole
+    builtFor = size
     place.clear()
     made.forEach((x) => x.dispose())
     made = []
@@ -67,9 +71,12 @@ export function createGolfScene(canvas: HTMLCanvasElement): GolfView {
     mid = [rows[0].length / 2, rows.length / 2]
     place.add(new THREE.Mesh(own(ground(hole)), twoSided))
     const under = new THREE.Mesh(flat, shadowPaint)
-    under.position.set(0.25, -SLAB + 0.005, 0.25)
+    under.position.set(0.25, -SLAB + 0.085, 0.25)
     under.scale.set(rows[0].length - 2 * (1 - RIM), 1, rows.length - 2 * (1 - RIM))
     place.add(under)
+    const grass = new THREE.Mesh(own(lawn(Math.max(rows[0].length + 1, SHEET[0] / SIZES[size]), Math.max(rows.length + 1, SHEET[1] / SIZES[size]))), painted)
+    grass.position.y = -SLAB
+    place.add(grass)
     const cells = (test: (c: string) => boolean) => rows.flatMap((row, z) => Array.from(row).flatMap((c, x): { c: string; x: number; z: number }[] => (test(c) ? [{ c, x: x + 0.5 - mid[0], z: z + 0.5 - mid[1] }] : [])))
     const sheets = (list: { c: string; x: number; z: number }[], paint: THREE.Material, y: number) => {
       if (!list.length) return
@@ -232,7 +239,7 @@ export function createGolfScene(canvas: HTMLCanvasElement): GolfView {
       if (!f.eye || !round) return renderer.render(scene, camera)
       lookThrough(camera, f.eye, f.lens)
       const r = round
-      if (r.hole !== now) build(r.hole)
+      if (r.hole !== now || size !== builtFor) build(r.hole)
       table.scale.setScalar(SIZES[size])
       table.position.y = SLAB * SIZES[size]
       if (r.player.color !== color) {

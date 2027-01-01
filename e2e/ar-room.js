@@ -124,17 +124,21 @@ export async function install(sheetUrl) {
   })()
   setInterval(draw, 66)
   draw()
-  const stream = canvas.captureStream(15)
-  // The switch to 60 pictures a second only shows on cameras that can.
-  const track = stream.getVideoTracks()[0]
   let rate = 30
-  track.getCapabilities = () => ({ frameRate: { min: 1, max: 60 } })
-  track.getSettings = () => ({ width: sideways() ? LONG : SHORT, height: sideways() ? SHORT : LONG, frameRate: rate })
-  track.applyConstraints = async (c) => { window.__filmed = c; rate = c.frameRate.ideal }
+  // Every time anew, as a phone does: the engine stops the one it had when a game is left.
+  const film = () => {
+    const stream = canvas.captureStream(15)
+    // The switch to 60 pictures a second only shows on cameras that can.
+    const track = stream.getVideoTracks()[0]
+    track.getCapabilities = () => ({ frameRate: { min: 1, max: 60 } })
+    track.getSettings = () => ({ width: sideways() ? LONG : SHORT, height: sideways() ? SHORT : LONG, frameRate: rate })
+    track.applyConstraints = async (c) => { window.__filmed = c; rate = c.frameRate.ideal }
+    return stream
+  }
   Object.defineProperty(navigator, 'mediaDevices', {
     configurable: true,
     value: {
-      getUserMedia: async () => stream,
+      getUserMedia: async () => film(),
       enumerateDevices: async () => [{ kind: 'videoinput', deviceId: 'fake', groupId: 'g', label: 'camera2 0, facing back' }],
       getSupportedConstraints: () => ({ facingMode: true, width: true, height: true }),
       addEventListener() {},

@@ -70,6 +70,17 @@ export function ground({ rows }: Hole): THREE.BufferGeometry {
   return all
 }
 
+/** Grass around the hole, over the sheet, which would only look odd sticking out. In tiles. */
+export function lawn(wide: number, long: number): THREE.BufferGeometry {
+  const list: Box[] = [[wide, 0.06, long, 0, 0.03, 0, '#2C6B3A']]
+  for (let i = 0; i < 60; i++) {
+    const [x, z, s] = [(wave(i) - 0.5) * (wide - 0.6), (wave(i + 99) - 0.5) * (long - 0.6), 0.25 + wave(i + 7) * 0.5]
+    list.push([s, 0.02, s, x, 0.065, z, i % 6 ? (i % 2 ? '#34773F' : '#286234') : ['#F4D06F', '#F4F1E8', '#F9A8D4'][i % 3]])
+    if (i % 6 === 0) { list[list.length - 1][0] = list[list.length - 1][2] = 0.14 }
+  }
+  return boxes(list)
+}
+
 export const pole = () => boxes([[0.06, 2.1, 0.06, 0, 1.05, 0, '#F4F1E8'], [0.08, 0.1, 0.08, 0, 2.12, 0, '#F59E0B']])
 export const cloth = (color: string) => boxes([[0.75, 0.44, 0.04, 0.4, 1.82, 0, color], [0.22, 0.28, 0.045, 0.86, 1.82, 0, color]])
 export const peg = () => {

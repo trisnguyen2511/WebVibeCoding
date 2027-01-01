@@ -114,6 +114,7 @@ async function one() {
   await page.getByLabel('Tên người 1').fill('Tí')
   await page.getByLabel('Tên người 2').fill('Sửu')
   await noSideScroll(page, 'chọn nhiều người')
+  await go(page, [-0.25, 0.75, 0.55], [0, 0, 0], 1)
   await page.getByRole('button', { name: 'Ra sân, 2 người' }).click()
   await scan(page)
   check(await page.getByText('Tới lượt Tí').isVisible(), 'nhiều người thì báo tới lượt ai')
