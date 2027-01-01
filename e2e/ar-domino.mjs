@@ -164,7 +164,7 @@ async function one() {
   const video = page.locator('video')
   await video.waitFor()
   await page.waitForTimeout(1500)
-  const film = await video.evaluate(async (v) => {
+  const clip = await video.evaluate(async (v) => {
     const blob = await (await fetch(v.src)).blob()
     const c = document.createElement('canvas')
     Object.assign(c, { width: 40, height: 80 })
@@ -175,7 +175,7 @@ async function one() {
     for (let i = 0; i < d.length; i += 4) seen.add(`${d[i] >> 5},${d[i + 1] >> 5},${d[i + 2] >> 5}`)
     return { kb: Math.round(blob.size / 1024), type: blob.type, w: v.videoWidth, h: v.videoHeight, at: v.currentTime, colors: seen.size }
   })
-  check(film.kb > 50 && film.h > 900 && film.at > 0 && film.colors > 12, `quay video được: ${JSON.stringify(film)}`)
+  check(clip.kb > 50 && clip.h > 900 && clip.at > 0 && clip.colors > 12, `quay video được: ${JSON.stringify(clip)}`)
   await shot(page, 'film')
   await page.getByRole('button', { name: 'Chơi tiếp' }).click()
   await page.getByRole('button', { name: 'Dựng lại' }).click()

@@ -242,6 +242,7 @@ người quen tay đợt 13, người giỏi đợt 26.
 - [x] Bút vẽ không bao giờ bẻ gắt hơn mức đổ được: vẽ kiểu gì cũng đổ tới quân cuối
 - [x] Nối dài từ quân cuối, rẽ nhánh từ giữa hàng; bóng lăn qua vũng nước, tự lái nhẹ về quân gần hướng lăn
 - [x] 10 thử thách, mỗi thử thách kèm một lời giải (`way`) dùng cho gợi ý, máy làm mẫu và kiểm thử (phải được 3 sao)
+- [x] Thử thách hôm nay (`domino-daily.ts`): máy bày, tự tìm đường, tự đẩy thử; bài nào máy không giải được hoặc quá thẳng thì bỏ
 - [x] Nhạc: mỗi quân đổ là một nốt, các bài đều đã hết hạn bản quyền
 - [x] Xếp tự do tới 400 quân, lưu trên máy, gửi bằng link (6 ký tự mỗi quân)
 - [x] Tới 6 người cùng rải trong một phòng, mỗi người một màu: sàn của chủ phòng là sàn thật, mỗi giây so mã kiểm tra để bù tin bị mất, ai đẩy thì hàng đổ trên mọi máy

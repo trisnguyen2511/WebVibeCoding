@@ -7,7 +7,9 @@ import { DominoMap } from '@/components/games/ar/domino-map'
 import { Credits, PaperPanel, PhonePanel, prepare, RoomPanel, StepsPanel, TogetherPanel, useLobby } from '@/components/games/ar/lobby'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useWakeLock } from '@/lib/use-wake-lock'
+import { dayOf } from '@/lib/games/ar/daily'
 import type { Piece } from '@/lib/games/ar/domino'
+import { dailyPuzzle } from '@/lib/games/ar/domino-daily'
 import { fromCode, isOpen, loadFell, loadLayout, loadSize, loadStars, nextLevel, saveLayout, saveSize, toCode, type Stars } from '@/lib/games/ar/domino-keep'
 import { LEVELS, type Level } from '@/lib/games/ar/domino-levels'
 import { enterFloor, HostFloor, NoFriends, type Floor } from '@/lib/games/ar/domino-room'
@@ -41,6 +43,7 @@ export default function DominoPage() {
   const guest = !!seat && !seat.host
   const [known, setKnown] = useState<{ stars: Stars; fell: number; mine: Loose } | null>(null)
   const [level, setLevel] = useState<Level | null>(null)
+  const [today, setToday] = useState<Level | null>(null)
   const [size, setSize] = useState<Size>('ban')
   const pickSize = (s: Size) => { setSize(s); saveSize(s); if (floor instanceof HostFloor) floor.resize(s) }
   const [tune, setTune] = useState(TUNES[1])
@@ -48,10 +51,11 @@ export default function DominoPage() {
   const [gift, setGift] = useState<Loose | null>(null)
   const { copied, copy } = useCopyToClipboard()
   useWakeLock(!!yard)
-  const look = useCallback(() => setKnown({ stars: loadStars(), fell: loadFell(), mine: loadLayout() }), [])
+  const look = useCallback(() => setKnown({ stars: loadStars(true), fell: loadFell(), mine: loadLayout() }), [])
   useEffect(() => {
     look()
     setSize(loadSize())
+    setToday(dailyPuzzle(dayOf()))
     setGift(fromCode(new URLSearchParams(window.location.search).get('hang')))
   }, [look])
 
@@ -122,6 +126,12 @@ export default function DominoPage() {
                 <span><span className="block font-semibold">🎨 Xếp tự do</span><span className="block text-sm text-fg/80">{known.mine.length ? `Đang có ${known.mine.length} quân, vào là xếp tiếp` : 'Tới 400 quân, có trái tim, xoắn ốc, bóng, pháo'}</span></span>
                 <span className="shrink-0 text-right text-xs text-fg/75">Kỷ lục<span className="block font-mono text-base font-bold text-fg">{known.fell}</span></span>
               </button>
+              {today && (
+                <button type="button" aria-pressed={level === today} onClick={() => setLevel(today)} className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left ${CARD} ${level === today ? 'border-accent bg-accent/15' : 'border-border bg-background'}`}>
+                  <span><span className="block font-semibold">📅 Thử thách hôm nay</span><span className="block text-sm text-fg/80">{today.name}. Mỗi ngày một bài mới, ai cũng giống nhau</span></span>
+                  <span className="shrink-0 text-sm" aria-label={`${known.stars[today.id] ?? 0} trên 3 sao`}><span aria-hidden>{'★'.repeat(known.stars[today.id] ?? 0) || 'Chưa giải'}</span></span>
+                </button>
+              )}
               <div>
                 <p className="mb-2 text-sm text-fg/80">Thử thách rung chuông</p>
                 <div className="grid grid-cols-5 gap-2" role="group" aria-label="Chọn thử thách">
@@ -136,7 +146,7 @@ export default function DominoPage() {
                     )
                   })}
                 </div>
-                {level && <p className="mt-3 text-sm text-fg/80"><b className="text-fg">{level.name}.</b> {level.text}</p>}
+                {level && at >= 0 && <p className="mt-3 text-sm text-fg/80"><b className="text-fg">{level.name}.</b> {level.text}</p>}
               </div>
               </>}
               {!guest && <div>
@@ -151,7 +161,7 @@ export default function DominoPage() {
                   {TUNES.map((t) => <button key={t.id} type="button" aria-pressed={tune === t} onClick={() => setTune(t)} className={`min-h-[44px] px-3 text-sm ${CARD} ${tune === t ? 'border-accent bg-accent/15 font-semibold' : 'border-border bg-background'}`}><span aria-hidden className="mr-1.5">{t.icon}</span>{t.name}</button>)}
                 </div>
               </div>
-              <button type="button" disabled={!!seat && floor?.line !== 'live'} onClick={() => void start(null)} className={`${PRIMARY} min-h-[52px] w-full text-base`}>{seat ? 'Vào xếp chung' : level ? `Vào thử thách ${at + 1}` : 'Bắt đầu xếp'}</button>
+              <button type="button" disabled={!!seat && floor?.line !== 'live'} onClick={() => void start(null)} className={`${PRIMARY} min-h-[52px] w-full text-base`}>{seat ? 'Vào xếp chung' : level ? at >= 0 ? `Vào thử thách ${at + 1}` : 'Vào thử thách hôm nay' : 'Bắt đầu xếp'}</button>
               {!seat && !level && !Object.keys(known.stars).length && <button type="button" onClick={() => setLevel(nextLevel(known.stars))} className={`${SECONDARY} w-full`}>Lần đầu chơi? Thử thách 1 dễ lắm</button>}
             </div>
           </Panel>

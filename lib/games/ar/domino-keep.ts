@@ -1,22 +1,23 @@
 // Domino Quanh Phòng — what stays on this phone, and how a layout travels in a link.
-import { SIZES, type Size } from './domino-yard'
 import { COLORS, KINDS, MOST, type Piece } from './domino'
 import { LEVELS, type Level } from './domino-levels'
-import { FAR } from './domino-yard'
+import { FAR, SIZES, type Size } from './domino-yard'
 
 const STARS = 'wv-ar-domino-sao'
 const LAYOUT = 'wv-ar-domino'
 const FELL = 'wv-ar-domino-dai'
 export type Stars = Record<string, number>
 
-export function loadStars(): Stars {
+const DAY = /^ngay-\d{4}-\d\d-\d\d$/
+/** Of the ten puzzles, or with `days` of the daily ones too. */
+export function loadStars(days = false): Stars {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(STARS) ?? '{}')
-    return raw && typeof raw === 'object' ? Object.fromEntries(Object.entries(raw).filter(([id, n]) => LEVELS.some((l) => l.id === id) && Number.isInteger(n) && n >= 1 && n <= 3)) : {}
+    return raw && typeof raw === 'object' ? Object.fromEntries(Object.entries(raw).filter(([id, n]) => (LEVELS.some((l) => l.id === id) || (days && DAY.test(id))) && Number.isInteger(n) && n >= 1 && n <= 3)) : {}
   } catch { return {} }
 }
 export function saveStars(id: string, stars: number) {
-  const all = loadStars()
+  const all = loadStars(true)
   if (stars <= (all[id] ?? 0)) return
   try { localStorage.setItem(STARS, JSON.stringify({ ...all, [id]: stars })) } catch { /* private mode */ }
 }
