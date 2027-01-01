@@ -4,11 +4,7 @@ import { Bot, LEVELS, SKILLS, type Level } from '@/lib/games/ar/war-bot'
 
 const rng = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647)
 const run = (b: Battle, seconds: number) => { for (let i = 0; i < seconds / STEP; i++) b.step() }
-const put = (b: Battle, side: Side, kind: Fighter, x: number, z = 0, age: Age = 0) => {
-  const u: Unit = { id: 9000 + b.units.length, side, kind, age, x, z, hp: SPEC[age][kind].hp, lane: z, post: null, march: 0, run: 0, wait: 0, doing: 'walk' }
-  b.units.push(u)
-  return u
-}
+const put = (b: Battle, side: Side, kind: Fighter, x: number, z = 0, age: Age = 0) => Object.assign(b.add(side, kind, x, z, { age }), { wait: 0 })
 
 describe('luật trận đấu', () => {
   it('mua thì trừ vàng, chờ rồi lính mới ra; thiếu vàng thì không mua được', () => {
@@ -270,7 +266,7 @@ describe('cân bằng', () => {
 
   const match = (a: Level, c: Level, seed: number) => {
     const r = rng(seed * 131 + 7)
-    const b = new Battle(r, [SKILLS[a].pay, SKILLS[c].pay])
+    const b = new Battle(r, { pay: [SKILLS[a].pay, SKILLS[c].pay] })
     const bots = [new Bot(a, 0, r), new Bot(c, 1, r)]
     while (b.winner === null && b.time < 1000) { bots.forEach((x) => x.step(b)); b.step() }
     return b

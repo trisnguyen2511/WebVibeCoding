@@ -30,6 +30,19 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.105.0',
+    date: '2027-01-02',
+    title: 'Chiến Tranh Trên Bàn: chiến dịch 12 màn',
+    changes: [
+      n('Chiến dịch 12 màn qua ba thời đại, mỗi màn một cách chơi riêng và có 3 sao để lấy'),
+      n('Ba con trùm: ma mút chúa, vua khổng lồ và rô-bốt thống soái'),
+      n('Bốn bản đồ: đồng cỏ, hồ lớn, đèo đá, rừng thưa. Lính tự đi vòng, vào rừng thì khó trúng tên'),
+      n('Cách thắng mới: giữ mỏ để được 200 điểm trước, chọn được cả khi đấu với bạn'),
+      f('Camera quay lệch nhịp thì sân về lại đúng tờ giấy nhanh hơn nhiều'),
+      i('Vẽ nhẹ hơn khi nhiều lính'),
+    ],
+  },
+  {
     version: '1.104.0',
     date: '2027-01-02',
     title: 'AR: sân nằm sát mặt bàn, điều khiển dễ hơn',

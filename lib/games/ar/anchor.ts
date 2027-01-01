@@ -405,7 +405,7 @@ export class Anchoring {
         }
       }
       found = { ...found, anchor, tilt: newest.corners ? tiltOf(anchor) : found.tilt }
-      if (this.current) this.miss += (missed(this.current, newest, this.focal) - this.miss) * 0.2
+      if (this.current) this.miss += (missed(this.current, newest, this.focal) - this.miss) * 0.4
     }
     this.tilt = found.tilt
     if (this.before && this.count >= REPORT_AFTER) {

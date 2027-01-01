@@ -4,12 +4,14 @@ import { Fragment, useState, type ReactNode } from 'react'
 import { PRIMARY, SECONDARY } from '@/components/tool-ui'
 import type { Session } from '@/lib/games/ar/engine'
 import type { Side } from '@/lib/games/ar/war'
+import { AIM, goalText, met, nextOf, starsFor } from '@/lib/games/ar/war-campaign'
 import { SKILLS } from '@/lib/games/ar/war-bot'
 import { colorOf, type Snap, type War } from '@/lib/games/ar/war-room'
 import { setSound, soundOn } from '@/lib/games/ar/war-sound'
 import { cx, HoldButton, MenuSheet, SessionPanel } from './camera'
 import { Invite } from './invite'
 import { clock } from './war-hud'
+import { StarRow } from './war-missions'
 import type { Adjust } from './war-scene'
 
 /** How the player has put the board right by hand, kept on this phone. */
@@ -34,10 +36,33 @@ export function Notice({ war, snap, side, onExit }: { war: War; snap: Snap; side
   if (line !== 'live') return null
   if (stage === 'over') {
     const won = winner === side
+    const how = snap.mode === 'mo' && snap.camps.every((c) => c.hp > 0) ? (won ? 'Bạn đủ điểm trước' : 'Địch đủ điểm trước') : snap.mode === 'tru' && won && snap.camps[1 - side].hp > 0 ? 'Thành vẫn đứng vững' : won ? 'Thành địch đã sập' : 'Thành của bạn đã sập'
+    const { mission } = war
+    if (mission) {
+      const next = won ? nextOf(mission.id) : null
+      return (
+        <Card>
+          <p className="text-sm text-white/80">Màn {mission.id}: {mission.name}</p>
+          <p className="mt-1 font-display text-3xl font-bold" data-testid="result">{won ? 'Thắng rồi!' : 'Thua rồi'}</p>
+          <StarRow n={starsFor(mission, snap)} className="mt-1 block text-5xl" />
+          <ul className="mx-auto mt-3 w-fit space-y-1 text-left text-sm">
+            {[[AIM[snap.mode], won] as const, ...mission.goals.map((g) => [goalText(g), won && met(g, snap, side)] as const)].map(([text, ok]) => (
+              <li key={text} className={ok ? '' : 'text-white/60'}><span aria-hidden className="mr-2 inline-block w-4 text-center">{ok ? '✓' : '·'}</span>{text}<span className="sr-only">{ok ? ', đạt' : ', chưa đạt'}</span></li>
+            ))}
+          </ul>
+          <p className="mt-3 text-sm text-white/80">{how} sau <span className="font-mono">{clock(time)}</span>. Hạ {snap.camps[side].tally.felled}, mất {snap.camps[side].tally.lost} lính</p>
+          <div className="mt-5 flex flex-wrap justify-center gap-2">
+            <button type="button" onClick={onExit} className={SECONDARY}>Chọn màn</button>
+            <button type="button" onClick={() => war.again()} className={next ? SECONDARY : PRIMARY}>Đánh lại</button>
+            {next && <button type="button" onClick={() => war.choose(next)} className={PRIMARY}>Màn {next.id}</button>}
+          </div>
+        </Card>
+      )
+    }
     return (
       <Card>
         <p className="font-display text-3xl font-bold" data-testid="result">{winner === 'draw' ? 'Hoà!' : won ? 'Thắng rồi!' : 'Thua rồi'}</p>
-        <p className="mt-2 text-sm text-white/80">{winner === 'draw' ? 'Hai thành sập cùng lúc' : won ? 'Thành địch đã sập' : 'Thành của bạn đã sập'} sau <span className="font-mono">{clock(time)}</span></p>
+        <p className="mt-2 text-sm text-white/80">{winner === 'draw' ? 'Hai bên ngang nhau' : how} sau <span className="font-mono">{clock(time)}</span></p>
         <dl className="mt-4 grid grid-cols-[1fr_auto_1fr] items-baseline gap-x-3 gap-y-1.5 text-sm">
           <dt className="sr-only">Bên</dt>
           <dd className="truncate text-right font-semibold" style={{ color: colorOf(side) }}>{war.names[side]}</dd>
@@ -65,6 +90,12 @@ export function Notice({ war, snap, side, onExit }: { war: War; snap: Snap; side
   if (stage === 'count') return (
     <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center" role="status">
       <p className="font-display text-8xl font-bold" style={{ textShadow: '0 2px 16px rgba(0,0,0,0.7)' }}>{count}</p>
+      {war.mission && (
+        <div className="mx-6 mt-2 max-w-sm rounded-2xl bg-black/75 px-5 py-3 text-center">
+          <p className="font-display text-lg font-semibold">Màn {war.mission.id}: {war.mission.name}</p>
+          <p className="mt-1 text-sm text-white/85">{war.mission.text}</p>
+        </div>
+      )}
       <p className="mt-2 rounded-full bg-black/65 px-4 py-2 text-sm">Bạn ở thành <b style={{ color: colorOf(side) }}>{side ? 'xanh' : 'cam'}</b></p>
     </div>
   )
@@ -73,7 +104,7 @@ export function Notice({ war, snap, side, onExit }: { war: War; snap: Snap; side
 
 const Card = ({ children }: { children: ReactNode }) => (
   <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-    <div className="pointer-events-auto w-full max-w-sm rounded-3xl bg-black/80 p-6 text-center" role="status">{children}</div>
+    <div className="pointer-events-auto max-h-full w-full max-w-sm overflow-y-auto rounded-3xl bg-black/80 p-6 text-center" role="status">{children}</div>
   </div>
 )
 

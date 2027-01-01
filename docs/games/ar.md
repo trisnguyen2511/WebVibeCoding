@@ -49,6 +49,7 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 - [x] Kéo lính bằng ngón tay (cùng loại, hoặc giữ yên để lấy cả nhóm)
 - [x] 4 mỏ vàng ngoài sân: 2 ở giữa, mỗi bên 1 mỏ gần hơn
 - [x] Chỉnh sân bằng tay: nâng, hạ, xoay
+- [x] Chiến dịch 12 màn có sao, 3 trùm, 4 bản đồ, ba cách thắng (phá thành, giữ mỏ, thủ thành)
 - [x] Chạm để chọn rồi chạm để đi, khoanh vòng, kéo nút mua lính và tuyệt chiêu ra sân, chạm địch để bắn
 - [x] Hướng dẫn từng bước trong trận đầu, bảng thành tích cuối trận, chơi được khi cầm ngang
 - [x] Nâng cấp bằng vàng: vũ khí, giáp, nỏ; vá thành
@@ -60,10 +61,15 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 Khó 12/16. Không lên đời thì chỉ thắng Vừa 4/16. Người giỏi bỏ hẳn bất kỳ loại quân nào vẫn thắng Khó 8–16/16, nên không có loại bắt buộc. Chỉ mua
 một loại quân thì thắng Khó nhiều nhất 5/16; trên mức Vừa, chỉ mua cung (16/16) hoặc chỉ mua giáo (15/16) vẫn thắng gần hết.
 
+**Chiến dịch** (người giả, 12 trận mỗi màn): người mới qua màn 1–3 gần như luôn, màn 4 khoảng 1/4, các màn sau ít khi; người chơi bình thường qua mọi
+màn, khó nhất là màn 12 (3/12) và màn 7, 10 (4–5/12); người giỏi thắng 7–12/12, trung bình 1,1–3 sao.
+
 | File | Việc |
 |---|---|
 | `war-stage.tsx` | Ghép màn chơi. `war-hand.tsx`: ngón tay trên sân; `war-hud.tsx`: các nút; `war-panels.tsx`: thẻ chờ, kết quả, menu, chỉnh sân |
 | `war-lesson.ts` | Hướng dẫn trận đầu: mỗi lúc một câu, chỉ hiện khi làm được, làm rồi thì thôi |
+| `war-maps.ts` | Địa hình: vật cản hình tròn và rừng, đối xứng tâm cho công bằng; đường đi vòng (`way`) |
+| `war-campaign.ts`, `war-missions.tsx` | 12 màn: mỗi màn là một `Setup` của `Battle` cộng hai mục tiêu lấy sao; lưu ở `wv-ar-chien-dich` |
 | `war-names.ts` | Hình và mô tả ngắn của từng loại quân, dùng cho nút bấm và Sổ quân |
 | `war.ts` | Luật, số liệu quân (`ROLES`, `EDGE`, `STRONGER`, `MINES`, `POWERS`), ngắm nỏ. Thuần logic, 20 bước mỗi giây, đơn vị là "bước" (hai thành cách nhau 26 bước) |
 | `war-bot.ts` | Máy chơi: dùng đúng các lệnh của người chơi, khác nhau ở độ nhanh, độ chuẩn và tiền thu về |

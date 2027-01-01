@@ -4,7 +4,7 @@ import { War, type Snap } from '@/lib/games/ar/war-room'
 
 const none = new Set<string>()
 function fresh(): Snap {
-  const w = new War({ length: 1.35, level: 'de' })
+  const w = new War({ length: 1.35, level: 'de', map: 'dong', mode: 'thanh' })
   w.close()
   return { ...w.snap, stage: 'play' }
 }
@@ -20,10 +20,10 @@ it('chỉ nhắc khi làm được: chưa có lính thì chưa dạy kéo, đị
   const s = fresh()
   const learned = new Set(['mo', 'linh'])
   expect(teach(s, 0, none, learned).next).toBeNull()
-  s.units = [{ id: 1, side: 0, kind: 'kiem', age: 0, x: -8, z: 0, hp: 1, doing: 'walk' }]
+  s.units = [{ id: 1, side: 0, kind: 'kiem', age: 0, x: -8, z: 0, hp: 1, boss: false, doing: 'walk' }]
   expect(teach(s, 0, none, learned).next?.id).toBe('move')
   expect(teach(s, 0, new Set(['move']), learned).fresh).toEqual(['move'])
-  s.units.push({ id: 2, side: 1, kind: 'kiem', age: 0, x: -5, z: 0, hp: 1, doing: 'walk' })
+  s.units.push({ id: 2, side: 1, kind: 'kiem', age: 0, x: -5, z: 0, hp: 1, boss: false, doing: 'walk' })
   expect(teach(s, 0, none, new Set([...Array.from(learned), 'move'])).next?.id).toBe('fire')
 })
 

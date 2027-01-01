@@ -2,7 +2,7 @@
 // Chiến Tranh Trên Bàn — everything to press and to read while a battle is on.
 import { useRef, useState, type PointerEvent as Press, type ReactNode } from 'react'
 import { FOCUS } from '@/components/tool-ui'
-import { AGE_COST, AGES, POWERS, type Age, type Side } from '@/lib/games/ar/war'
+import { AGE_COST, AGES, POINTS, POWERS, type Age, type Side } from '@/lib/games/ar/war'
 import { colorOf, type War } from '@/lib/games/ar/war-room'
 import { cx, HoldButton } from './camera'
 import { AGE_ICON, POWER_ICON } from './war-names'
@@ -73,8 +73,8 @@ export function Item({ icon, name, price, label, dim, tall, glow, done = 0, onCl
   )
 }
 
-export function AgeButton({ merit, age, glow, onEvolve, onNo }: { merit: number; age: Age; glow: boolean; onEvolve: () => void; onNo: (text: string) => void }) {
-  const cost = AGE_COST[age]
+export function AgeButton({ merit, age, top, glow, onEvolve, onNo }: { merit: number; age: Age; /** As far as this battle goes. */ top: Age; glow: boolean; onEvolve: () => void; onNo: (text: string) => void }) {
+  const cost = age >= top ? undefined : AGE_COST[age]
   const ripe = cost !== undefined && merit >= cost
   const next = cost === undefined ? null : AGES[age + 1]
   return (
@@ -82,7 +82,7 @@ export function AgeButton({ merit, age, glow, onEvolve, onNo }: { merit: number;
       type="button"
       data-testid="age"
       aria-label={next ? `Lên ${next}, cần ${cost} chiến công, đang có ${merit}` : `Đã ở thời ${AGES[age]}, đang có ${merit} chiến công`}
-      onClick={() => (ripe ? onEvolve() : onNo(cost !== undefined ? `Cần thêm ${cost - merit} chiến công: đánh địch và giữ mỏ` : 'Đã ở thời cao nhất, dùng chiến công cho tuyệt chiêu'))}
+      onClick={() => (ripe ? onEvolve() : onNo(cost !== undefined ? `Cần thêm ${cost - merit} chiến công: đánh địch và giữ mỏ` : age < 2 ? 'Màn này chỉ tới đây, dùng chiến công cho tuyệt chiêu' : 'Đã ở thời cao nhất, dùng chiến công cho tuyệt chiêu'))}
       className={cx('relative min-h-[44px] min-w-[104px] flex-1 overflow-hidden rounded-xl border px-2 text-left', FOCUS, ripe ? 'animate-pulse border-white bg-accent motion-reduce:animate-none' : 'border-white/20 bg-black/60', glow && GLOW)}
     >
       {!ripe && cost !== undefined && <span aria-hidden className="absolute inset-y-0 left-0 bg-accent/50" style={{ width: `${(merit / cost) * 100}%` }} />}
@@ -148,7 +148,7 @@ export function Score({ war }: { war: War }) {
   const { snap, names, side } = war
   const one = (s: Side) => (
     <div className="min-w-0 flex-1">
-      <p className={cx('truncate text-xs', s === 1 && 'text-right', s === side ? 'font-bold' : 'text-white/85')}><span role="img" aria-label={AGES[snap.camps[s].age]}>{AGE_ICON[snap.camps[s].age]}</span> {names[s]}</p>
+      <p className={cx('truncate text-xs', s === 1 && 'text-right', s === side ? 'font-bold' : 'text-white/85')}><span role="img" aria-label={AGES[snap.camps[s].age]}>{AGE_ICON[snap.camps[s].age]}</span> {names[s]}{snap.mode === 'mo' && <b className="ml-1.5 font-mono">{snap.camps[s].points}/{POINTS.win}</b>}</p>
       <div className={cx('mt-1 flex h-2.5 overflow-hidden rounded-full bg-white/20', s === 0 && 'justify-start', s === 1 && 'justify-end')} role="meter" aria-label={`Thành ${names[s]}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.ceil(snap.camps[s].hp * 100)}>
         <div className="h-full rounded-full transition-[width]" style={{ width: `${snap.camps[s].hp * 100}%`, backgroundColor: colorOf(s) }} />
       </div>
@@ -158,7 +158,7 @@ export function Score({ war }: { war: War }) {
     <div className="flex min-h-[48px] items-center gap-2.5 rounded-2xl bg-black/65 px-3 py-1.5 text-left">
       {one(0)}
       <div className="text-center">
-        <span className="font-mono text-sm font-bold tabular-nums">{clock(snap.time)}</span>
+        <span className="font-mono text-sm font-bold tabular-nums">{snap.mode === 'tru' ? `⏳${clock(Math.max(0, Math.ceil(snap.last - snap.time)))}` : clock(snap.time)}</span>
         <span className="mt-0.5 flex justify-center gap-1" role="img" aria-label={`Mỏ vàng: bạn giữ ${snap.mines.filter((c) => c.owner === side).length}, địch giữ ${snap.mines.filter((c) => c.owner === 1 - side).length}`}>
           {snap.mines.map((c, i) => <span key={i} className="h-2 w-2 rounded-full border border-white/60" style={{ backgroundColor: c.owner === null ? 'transparent' : colorOf(c.owner) }} />)}
         </span>

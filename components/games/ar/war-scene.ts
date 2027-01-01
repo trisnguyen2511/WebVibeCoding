@@ -5,11 +5,12 @@ import * as THREE from 'three'
 import type { Frame } from '@/lib/games/ar/engine'
 import { Pace } from '@/lib/games/ar/pace'
 import { multiply } from '@/lib/games/ar/pose'
-import { aimAt, BOLT, FIGHTERS, homeOf, MAX_ARMY, MAX_MINERS, MINES, POWER_KEEP_OFF, POWERS, SPEC, WALL, WIDE, type Age, type Fighter, type Mark, type Side } from '@/lib/games/ar/war'
+import { aimAt, BOLT, BOSS, FIGHTERS, homeOf, MAX_ARMY, MAX_MINERS, MINES, POWER_KEEP_OFF, POWERS, SPEC, WALL, WIDE, type Age, type Fighter, type Mark, type Side } from '@/lib/games/ar/war'
+import type { MapId } from '@/lib/games/ar/war-maps'
 import { colorOf, type Snap, type UnitView } from '@/lib/games/ar/war-room'
 import type { View } from './camera'
 import { aimed, lookThrough } from './view'
-import { arrow, BOARD, bolt, BRICK, castle, cloth, crossbow, FLAG_AT, figures, flag, GATE, ground, JOINTS, MINE, mine, PERCH, plane, pole, rock, shade, SHADE, shell, splinter, type Brick, type Figure, type Joint, type Model } from './war-figures'
+import { arrow, BOARD, bolt, BRICK, castle, cloth, crossbow, FLAG_AT, figures, flag, GATE, ground, JOINTS, MINE, mine, PERCH, plane, pole, rock, shade, SHADE, shell, splinter, terrain, type Brick, type Figure, type Joint, type Model } from './war-figures'
 
 export type Noise = 'clash' | 'fall' | 'shoot' | 'boom' | 'stone' | 'blast' | 'horn' | 'plane' | 'age'
 
@@ -52,13 +53,14 @@ export interface WarView extends View {
 const SIDES = [0, 1] as const
 const KINDS: readonly Figure[] = [...FIGHTERS, 'mo']
 const AGE = [0, 1, 2] as const
-const MANY = MAX_ARMY * 2
+/** Both armies, and whoever a battle of the campaign sends on top. */
+const MANY = MAX_ARMY * 3
 const SPLINTERS = 200
 const SHOTS = 48
 const DYING = 1.3
 
 interface Mover extends UnitView { /** Shown at; on the way from `fx, fz` since `at`. */ px: number; pz: number; fx: number; fz: number; at: number; turn: number; want: number; /** Its last shot went off at. */ shot: number }
-interface Fallen { side: Side; kind: Figure; age: Age; x: number; z: number; turn: number; at: number }
+interface Fallen { side: Side; kind: Figure; age: Age; boss: boolean; x: number; z: number; turn: number; at: number }
 interface Troop { model: Model; meshes: Record<Joint, THREE.InstancedMesh> }
 interface Splinter { x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; left: number; color: THREE.Color }
 
@@ -79,12 +81,9 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
   table.add(field)
   const painted = keep(new THREE.MeshBasicMaterial({ vertexColors: true }))
 
-  const grass = keep(new THREE.CanvasTexture(ground()))
-  grass.colorSpace = THREE.SRGBColorSpace
-  grass.magFilter = THREE.NearestFilter
   const earth = keep(new THREE.MeshBasicMaterial({ color: 0x5b4029 }))
   const earthDark = keep(new THREE.MeshBasicMaterial({ color: 0x46311f }))
-  const top = keep(new THREE.MeshBasicMaterial({ map: grass }))
+  const top = keep(new THREE.MeshBasicMaterial())
   const slab = new THREE.Mesh(keep(new THREE.BoxGeometry(BOARD.long, BOARD.thick, BOARD.wide)), [earthDark, earthDark, top, earthDark, earth, earth])
   slab.position.y = BOARD.thick / 2
   table.add(slab)
@@ -92,6 +91,28 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
   const under = new THREE.Mesh(keep(new THREE.PlaneGeometry(BOARD.long + SHADE * 2, BOARD.wide + SHADE * 2)), keep(new THREE.MeshBasicMaterial({ map: shadow, transparent: true, depthWrite: false })))
   under.rotation.x = -Math.PI / 2
   table.add(under)
+  /** The lie of the land: painted anew only when the next battle is fought somewhere else. */
+  let land: { map: MapId; grass: THREE.Texture; things: THREE.Mesh | null } | null = null
+  const lay = (map: MapId) => {
+    if (land?.map === map) return
+    clearLand()
+    const grass = new THREE.CanvasTexture(ground(map))
+    grass.colorSpace = THREE.SRGBColorSpace
+    grass.magFilter = THREE.NearestFilter
+    top.map = grass
+    top.needsUpdate = true
+    const shape = terrain(map)
+    const things = shape && new THREE.Mesh(shape, painted)
+    if (things) field.add(things)
+    land = { map, grass, things }
+  }
+  const clearLand = () => {
+    land?.grass.dispose()
+    land?.things?.geometry.dispose()
+    land?.things?.removeFromParent()
+    land = null
+  }
+  lay('dong')
 
   const instanced = (geometry: THREE.BufferGeometry, material: THREE.Material, count: number, parent: THREE.Object3D = field) => {
     const mesh = keep(new THREE.InstancedMesh(geometry, material, count))
@@ -250,6 +271,7 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
 
   const show = (next: Snap) => {
     const now = performance.now()
+    lay(next.map)
     const fresh = !snap || next.time < snap.time
     // How often pictures come decides how fast to walk from one to the next.
     if (!fresh && now - snapAt < 400) gap += (now - snapAt - gap) * 0.15
@@ -277,9 +299,13 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
       if (here.has(id)) return
       movers.delete(id)
       if (next.stage === 'wait') return
-      fallen.push({ side: u.side, kind: u.kind, age: u.age, x: u.px, z: u.pz, turn: u.turn, at: now })
+      fallen.push({ side: u.side, kind: u.kind, age: u.age, boss: u.boss, x: u.px, z: u.pz, turn: u.turn, at: now })
       const heavy = u.kind === 'lon' || u.kind === 'xe' || u.kind === 'ngua'
       burst(u.px, 0.5, u.pz, colorOf(u.side), heavy ? 14 : 6, heavy ? 2.4 : 1.7)
+      if (u.boss) {
+        burst(u.px, 1.5, u.pz, '#F2C230', 46, 4.6, 0.22)
+        onNoise('blast')
+      }
       onNoise('fall')
     })
     if (!fresh && snap) {
@@ -312,11 +338,11 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
   }
 
   /** One figure: body, legs and arm, each turned on its own joint. `fall` 0..1 tips it over. */
-  const pose = (side: Side, age: Age, kind: Figure, x: number, z: number, turn: number, step: number, swing: number, fall: number, kick = 0) => {
+  const pose = (side: Side, age: Age, kind: Figure, x: number, z: number, turn: number, step: number, swing: number, fall: number, kick = 0, big = 1) => {
     const known = troop(side, age, kind)
     if (!known) return
     const { model, meshes } = known
-    const s = model.size
+    const s = model.size * big
     root.compose(v.set(x, (typeof model.gait === 'number' && model.gait > 0 ? Math.abs(Math.sin(step)) * 0.05 * s : 0) - Math.max(0, fall - 1) * 0.4 * s, z), q.setFromEuler(e.set(0, turn, Math.min(1, fall) * 1.5, 'YXZ')), scale.setScalar(s))
     const i = meshes.body.count
     if (i >= MANY) return
@@ -359,10 +385,11 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
       const swing = model.manner === 'gun' ? 0
         : model.manner === 'lob' ? (since < 0.18 ? -1.25 - (since / 0.18) * 2.1 : -3.35 + Math.min(1, (since - 0.18) / 1.6) * 2.1)
         : u.doing !== 'hit' || !running ? (model.manner === 'thrust' ? 2.5 : 0.15) : model.manner === 'aim' ? 1.5 : model.manner === 'thrust' ? 1.55 : beat < 0.65 ? 0.3 + (beat / 0.65) * 1.9 : 2.2 - ((beat - 0.65) / 0.35) * 2.6
-      pose(u.side, u.age, u.kind, u.px, u.pz, u.turn, u.doing === 'walk' && running ? clock * spec.speed * (model.gait === 'roll' ? 3.4 : 6.5) + u.id : 0, swing, 0, model.manner === 'gun' ? 0.22 * Math.max(0, 1 - since * 3) : model.manner === 'thrust' && u.doing === 'hit' && running ? (u.age === 2 ? 0.2 : -0.35) * Math.max(0, 1 - Math.abs(beat - 0.2) * 6) : 0)
-      if (u.hp < 0.995) {
-        const { tall, size } = model
-        const wide = u.kind === 'lon' ? 1.1 : u.kind === 'xe' || u.kind === 'ngua' ? 0.9 : 0.6
+      pose(u.side, u.age, u.kind, u.px, u.pz, u.turn, u.doing === 'walk' && running ? clock * spec.speed * (model.gait === 'roll' ? 3.4 : 6.5) + u.id : 0, swing, 0, model.manner === 'gun' ? 0.22 * Math.max(0, 1 - since * 3) : model.manner === 'thrust' && u.doing === 'hit' && running ? (u.age === 2 ? 0.2 : -0.35) * Math.max(0, 1 - Math.abs(beat - 0.2) * 6) : 0, u.boss ? BOSS.size : 1)
+      if (u.hp < 0.995 && bars.count < MANY) {
+        const tall = model.tall * (u.boss ? BOSS.size : 1)
+        const { size } = model
+        const wide = u.boss ? 2.2 : u.kind === 'lon' ? 1.1 : u.kind === 'xe' || u.kind === 'ngua' ? 0.9 : 0.6
         v.set(u.px, tall * size + 0.22, u.pz)
         bars.setMatrixAt(bars.count, m.compose(v, facingMe, scale.set(wide + 0.08, 0.16, 1)))
         // Grows from the left edge as seen on screen.
@@ -376,7 +403,7 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
     fallen = fallen.filter((f) => {
       const t = (now - f.at) / 1000
       if (t > DYING) return false
-      pose(f.side, f.age, f.kind, f.x, f.z, f.turn, 0, 0.4, t < 0.35 ? t / 0.35 : 1 + Math.max(0, t - 0.8) * 2)
+      pose(f.side, f.age, f.kind, f.x, f.z, f.turn, 0, 0.4, t < 0.35 ? t / 0.35 : 1 + Math.max(0, t - 0.8) * 2, 0, f.boss ? BOSS.size : 1)
       return true
     })
 
@@ -457,8 +484,9 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
     for (const mesh of [...crowd, ...everyTroop]) {
       mesh.visible = mesh.count > 0
       if (!mesh.count) continue
-      mesh.instanceMatrix.needsUpdate = true
-      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      // Only what is in use goes to the graphics chip: most of these have room for far more.
+      fresh(mesh.instanceMatrix, mesh.count)
+      if (mesh.instanceColor) fresh(mesh.instanceColor, mesh.count)
     }
   }
 
@@ -505,7 +533,7 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
       n++
       mx += u.px
       mz += u.pz
-      const size = 0.5 * swell * (u.kind === 'lon' ? 1.7 : 1)
+      const size = 0.5 * swell * (u.kind === 'lon' ? 1.7 : 1) * (u.boss ? BOSS.size : 1)
       if (picked.count < MANY) picked.setMatrixAt(picked.count++, m.makeScale(size, 1, size).setPosition(u.px, 0.05, u.pz))
     }
     if (!spot || !n) return
@@ -624,10 +652,17 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
       renderer.render(scene, camera)
     },
     dispose: () => {
+      clearLand()
       used.forEach((x) => x.dispose())
       renderer.dispose()
     },
   }
+}
+
+const fresh = (a: THREE.InstancedBufferAttribute, count: number) => {
+  a.clearUpdateRanges()
+  a.addUpdateRange(0, count * a.itemSize)
+  a.needsUpdate = true
 }
 
 /** Is a point within a line drawn around it? (Counts how often one crosses the line going right.) */

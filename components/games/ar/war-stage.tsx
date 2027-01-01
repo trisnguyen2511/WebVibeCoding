@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FOCUS } from '@/components/tool-ui'
 import { AGES, FIGHTERS, known, LIMIT, MAX_ARMY, MAX_MINERS, MAX_QUEUE, MEND, minerCost, POWERS, SINCE, SPEC, UPGRADE_COST, UPGRADES, type Age, type Buy, type Command, type Mark, type Order, type Side } from '@/lib/games/ar/war'
+import { saveStars, starsFor } from '@/lib/games/ar/war-campaign'
 import { LESSONS, loadLearned, saveLearned, teach } from '@/lib/games/ar/war-lesson'
 import type { Snap, War } from '@/lib/games/ar/war-room'
 import { play } from '@/lib/games/ar/war-sound'
@@ -77,13 +78,17 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
   useEffect(() => {
     if (before.current !== 'play' && stage === 'play') play('start')
     if (before.current === 'play' && stage === 'over') {
+      const { mission } = war
+      if (mission) saveStars(mission.id, starsFor(mission, war.snap))
       play(winner === side ? 'win' : 'lose')
       navigator.vibrate?.(winner === side ? [40, 60, 40, 60, 120] : 200)
     }
     before.current = stage
-  }, [side, stage, winner])
+  }, [side, stage, war, winner])
 
   const mine = snap.camps[side]
+  const top = war.mission?.setup.top?.[side] ?? 2
+  const boss = snap.units.find((u) => u.boss && u.side !== side)
   const army = snap.units.reduce((n, u) => n + (u.side === side ? 1 : 0), 0)
   const price = (b: Buy) => (b === 'mo' ? minerCost(mine.miners + mine.queue.filter((q) => q === 'mo').length) : SPEC[mine.age][b].cost)
   const why = (b: Buy): string | null => {
@@ -168,6 +173,11 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
       {playing && !fixing && <Hand view={view} onHold={setHolding} onSend={send} onFire={fire} onMiss={() => setNote('Chạm trong sân để lính đi tới đó')} />}
       {ready && !fixing && (
         <div className="pointer-events-none absolute inset-x-0 top-[max(5.25rem,13%)] flex flex-col items-center gap-2 px-5 text-center [@media(max-height:500px)]:top-[4.25rem]">
+          {boss && playing && (
+            <div className="w-full max-w-xs rounded-full bg-black/65 px-3 py-1.5" role="meter" aria-label={`Trùm ${SPEC[boss.age][boss.kind].name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.ceil(boss.hp * 100)}>
+              <div className="flex items-center gap-2 text-xs font-semibold"><span>{iconOf(boss.kind, boss.age)} Trùm</span><span className="h-2 flex-1 overflow-hidden rounded-full bg-white/20"><span className="block h-full rounded-full bg-white transition-[width]" style={{ width: `${boss.hp * 100}%` }} /></span></div>
+            </div>
+          )}
           {next && !holding && (
             <div className="pointer-events-auto flex max-w-md items-center gap-2 rounded-2xl bg-white py-1.5 pl-4 pr-1.5 text-left text-black shadow-lg" data-testid="lesson">
               <p className="text-sm font-medium"><span className="mr-1.5 font-mono text-xs text-black/60">{LESSONS.findIndex((l) => l.id === next.id) + 1}/{LESSONS.length}</span>{next.text}</p>
@@ -188,7 +198,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
                 <span className="ml-1.5 text-white/85">+{Math.round(mine.income)}/giây · quân {army}/{MAX_ARMY}</span>
               </p>
               <div className="flex gap-2 [@media(max-height:500px)]:flex-1">
-                <AgeButton merit={mine.merit} age={mine.age} glow={next?.glow === 'age'} onEvolve={() => { navigator.vibrate?.([30, 40, 60]); war.do({ c: 'age' }) }} onNo={(text) => { play('no'); setNote(text) }} />
+                <AgeButton merit={mine.merit} age={mine.age} top={top} glow={next?.glow === 'age'} onEvolve={() => { navigator.vibrate?.([30, 40, 60]); war.do({ c: 'age' }) }} onNo={(text) => { play('no'); setNote(text) }} />
                 <button type="button" aria-pressed={shop} onClick={() => { play('tick'); setShop(!shop) }} className={cx('min-h-[44px] shrink-0 rounded-xl border border-white/20 px-3 text-sm font-semibold', FOCUS, shop ? 'bg-white text-black' : 'bg-black/60')}>{shop ? 'Mua lính' : 'Nâng cấp'}</button>
               </div>
               <div className="grid grid-cols-3 gap-1 rounded-xl border border-white/20 bg-black/60 p-1 [@media(max-height:500px)]:w-60 [@media(max-height:500px)]:shrink-0" role="group" aria-label="Lệnh cho cả đội">
@@ -221,7 +231,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
               {(['mo', ...FIGHTERS] as const).map((b) => {
                 const waiting = mine.queue.filter((q) => q === b).length
                 if (!known(b, mine.age) && b !== 'mo') {
-                  return <Item key={b} icon="🔒" name={SPEC[SINCE[b]][b].name} dim label={`${SPEC[SINCE[b]][b].name}, mở ở thời ${AGES[SINCE[b]]}`} onClick={() => { play('no'); setNote(`Lên ${AGES[SINCE[b]]} để mở ${SPEC[SINCE[b]][b].name}`) }} />
+                  return <Item key={b} icon="🔒" name={SPEC[SINCE[b]][b].name} dim label={`${SPEC[SINCE[b]][b].name}, mở ở thời ${AGES[SINCE[b]]}`} onClick={() => { play('no'); setNote(SINCE[b] > top ? `Màn này chưa có ${SPEC[SINCE[b]][b].name}` : `Lên ${AGES[SINCE[b]]} để mở ${SPEC[SINCE[b]][b].name}`) }} />
                 }
                 return (
                   <Item key={b} icon={iconOf(b, mine.age)} name={nameOf(b, mine.age)} price={price(b)} dim={!!why(b)} label={`Mua ${nameOf(b, mine.age)}, ${price(b)} vàng`} done={mine.queue[0] === b ? mine.done : 0} glow={next?.glow === b} onClick={() => buy(b)} {...(b !== 'mo' && { onCarry: (at: Finger) => carry(b, at), onPut: (at: Finger | null) => { setHolding(null); if (at) buy(b, at); else view.current?.place(null) } })}>

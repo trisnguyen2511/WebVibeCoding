@@ -1,7 +1,7 @@
-// Plays AR Chiến Tranh Trên Bàn with the real motion-tracking engine in a pretend room: first against the machine, then
-// (WHO=two) two phones against each other, as two tabs of one browser with a real WebRTC connection between them.
+// Plays AR Chiến Tranh Trên Bàn with the real motion-tracking engine in a pretend room: first against the machine, then a
+// battle of the campaign, then (WHO=two) two phones against each other, as two tabs of one browser with a real WebRTC connection between them.
 //   npx next start -p 3100 &
-//   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-war          # WHO=one or WHO=two for half of it
+//   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-war          # WHO=one, two or campaign for a part of it
 import { mkdirSync, readFileSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
 
@@ -92,7 +92,7 @@ const buy = (page, what) => page.getByRole('button', { name: new RegExp(`^Mua ${
 
 async function alone() {
   const page = await open(await phoneSet(), 'một mình', PAGE)
-  await page.getByRole('button', { name: 'Đấu với máy' }).waitFor()
+  await page.getByRole('button', { name: 'Trận tự do' }).click()
   await noSideScroll(page, 'trang đầu')
   await shot(page, 'home')
   await film(page)
@@ -187,6 +187,44 @@ async function alone() {
   await page.close()
 }
 
+async function campaign() {
+  const page = await open(await phoneSet(), 'chiến dịch', PAGE)
+  check(await page.getByRole('button', { name: /^Màn 2: .*chưa mở/ }).isDisabled(), 'màn 2 khoá khi chưa thắng màn 1')
+  check(/Bãi cỏ đầu tiên/.test(await page.getByTestId('mission').innerText()), 'mở sẵn màn 1')
+  await noSideScroll(page, 'chiến dịch')
+  await page.screenshot({ path: `${SHOTS ?? '/tmp'}/chien-dich.png`, fullPage: true })
+  // The boss and his pass: everything new in one place.
+  await page.evaluate(() => localStorage.setItem('wv-ar-chien-dich', JSON.stringify(Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((i) => [i, 1 + (i % 3)])))))
+  await page.reload()
+  await page.getByRole('button', { name: /^Màn 8: / }).click()
+  await film(page)
+  await page.getByRole('button', { name: 'Vào màn 8' }).click()
+  await scan(page)
+  check(await page.getByText('Màn 8: Vua khổng lồ').isVisible(), 'vào màn thì nói rõ màn gì')
+  await shot(page, 'briefing')
+  await page.getByTestId('gold').waitFor()
+  check(await until(async () => page.getByRole('meter', { name: /^Trùm/ }).isVisible()), 'có thanh máu của trùm')
+  await go(page, [0.35, 0.42, 0.5], [0.3, 0, 0], 5)
+  await shot(page, 'boss')
+  await go(page, [0.62, 0.16, 0.34], [0.38, 0.05, 0], 5)
+  await shot(page, 'boss-near')
+  await page.close()
+  for (const [id, name] of [['3', 'ho'], ['7', 'rung']]) {
+    const other = await open(await phoneSet(), `màn ${id}`, PAGE)
+    await other.evaluate(() => localStorage.setItem('wv-ar-chien-dich', '{"1":3,"2":2,"3":1,"4":1,"5":1,"6":1}'))
+    await other.reload()
+    await other.getByRole('button', { name: new RegExp(`^Màn ${id}: `) }).click()
+    await film(other)
+    await other.getByRole('button', { name: `Vào màn ${id}` }).click()
+    await scan(other)
+    await other.getByTestId('gold').waitFor()
+    await go(other, [0.12, 0.5, 0.5], [0.12, 0, 0], 5)
+    check(true, `màn ${id} vẽ được địa hình`)
+    await shot(other, name)
+    await other.close()
+  }
+}
+
 async function two() {
   const ctx = await phoneSet()
   const host = await open(ctx, 'chủ phòng', PAGE)
@@ -231,8 +269,9 @@ async function two() {
 }
 
 try {
-  if (WHO !== 'two') await alone()
-  if (WHO !== 'one') await two()
+  if (WHO === 'one' || WHO === 'both') await alone()
+  if (WHO === 'campaign' || WHO === 'both') await campaign()
+  if (WHO === 'two' || WHO === 'both') await two()
 } catch (e) {
   problems.push(`dừng giữa chừng: ${e.message.split('\n').slice(0, 3).join(' ')}`)
   for (const [i, p] of phones.entries()) if (!p.isClosed()) {

@@ -5,8 +5,10 @@ import { localSignal, openHub, openLink, supabaseSignal, type HubLink, type Peer
 import { Caller } from './caller'
 import { online, type Seat } from './seat'
 import { PERSON_COLORS, tidyName, type Line, type Person, type Phase } from './site'
-import { Battle, CASTLE_HP, FIGHTERS, MAX_ARMY, MINES, ORDERS, SHOTS, SPEC, STEP, UPGRADES, type Age, type Buy, type Claim, type Command, type Fighter, type Order, type Shot, type Side, type Tally, type Unit, type Upgrade } from './war'
+import { MAPS, type MapId } from './war-maps'
+import { Battle, FIGHTERS, MAX_ARMY, MINES, MODES, ORDERS, SHOTS, SPEC, STEP, UPGRADES, type Age, type Buy, type Claim, type Command, type Fighter, type Mode, type Order, type Shot, type Side, type Tally, type Unit, type Upgrade } from './war'
 import { Bot, LEVELS, SKILLS, type Level } from './war-bot'
+import type { Mission } from './war-campaign'
 
 /** Length of the battlefield in metres. */
 export const LENGTHS = [0.8, 1.35, 2] as const
@@ -21,8 +23,8 @@ const STAGES: readonly Stage[] = ['wait', 'count', 'play', 'over']
 const DOING: readonly Unit['doing'][] = ['walk', 'stand', 'hit']
 const BUYS: readonly Buy[] = ['mo', ...FIGHTERS]
 
-export interface CampView { gold: number; /** Gold a second. */ income: number; merit: number; age: Age; miners: number; /** 0..1 */ hp: number; order: Order; queue: Buy[]; /** 0..1 of the first in the queue. */ done: number; /** Seconds until the crossbow, the great blow and the masons are ready. */ reload: number; rest: number; mending: number; up: Record<Upgrade, number>; tally: Tally }
-export interface UnitView { id: number; side: Side; kind: Fighter; age: Age; x: number; z: number; /** 0..1 */ hp: number; doing: Unit['doing'] }
+export interface CampView { gold: number; /** Gold a second. */ income: number; merit: number; age: Age; miners: number; /** 0..1 */ hp: number; order: Order; queue: Buy[]; /** 0..1 of the first in the queue. */ done: number; /** Seconds until the crossbow, the great blow and the masons are ready. */ reload: number; rest: number; mending: number; up: Record<Upgrade, number>; /** Counts only in the race for the mines. */ points: number; tally: Tally }
+export interface UnitView { id: number; side: Side; kind: Fighter; age: Age; x: number; z: number; /** 0..1 */ hp: number; doing: Unit['doing']; boss: boolean }
 export type ShotView = Pick<Shot, 'id' | 'side' | 'what' | 'age' | 'x0' | 'z0' | 'x1' | 'z1' | 'from' | 'to'>
 export interface Snap {
   n: number
@@ -33,6 +35,10 @@ export interface Snap {
   time: number
   winner: Side | 'draw' | null
   length: Length
+  map: MapId
+  mode: Mode
+  /** How long to hold out, where that is the aim. */
+  last: number
   /** The mines out in the field. */
   mines: Claim[]
   camps: [CampView, CampView]
@@ -46,13 +52,13 @@ type Wire = [n: number, head: number[], a: number[], b: number[], units: number[
 const r2 = (v: number) => Math.round(v * 100)
 
 export function toWire(s: Snap): Wire {
-  const camp = (c: CampView) => [Math.floor(c.gold), c.miners, Math.ceil(c.hp * 1000), ORDERS.indexOf(c.order), r2(c.done), r2(c.reload), Math.floor(c.merit), c.age, r2(c.rest), r2(c.mending), r2(c.income), ...UPGRADES.map((u) => c.up[u]), c.tally.felled, c.tally.lost, c.tally.mines, Math.round(c.tally.aimed), ...c.queue.map((q) => BUYS.indexOf(q))]
+  const camp = (c: CampView) => [Math.floor(c.gold), c.miners, Math.ceil(c.hp * 1000), ORDERS.indexOf(c.order), r2(c.done), r2(c.reload), Math.floor(c.merit), c.age, r2(c.rest), r2(c.mending), r2(c.income), ...UPGRADES.map((u) => c.up[u]), c.tally.felled, c.tally.lost, c.tally.mines, Math.round(c.tally.aimed), Math.floor(c.points), ...c.queue.map((q) => BUYS.indexOf(q))]
   return [
     s.n,
-    [STAGES.indexOf(s.stage), s.held ? 1 : 0, s.count, r2(s.time), s.winner === null ? -1 : s.winner === 'draw' ? 2 : s.winner, LENGTHS.indexOf(s.length), ...s.mines.flatMap((c) => [r2(c.flag), c.owner ?? -1])],
+    [STAGES.indexOf(s.stage), s.held ? 1 : 0, s.count, r2(s.time), s.winner === null ? -1 : s.winner === 'draw' ? 2 : s.winner, LENGTHS.indexOf(s.length), MAPS.indexOf(s.map), MODES.indexOf(s.mode), s.last, ...s.mines.flatMap((c) => [r2(c.flag), c.owner ?? -1])],
     camp(s.camps[0]),
     camp(s.camps[1]),
-    s.units.flatMap((u) => [u.id, u.side + 2 * FIGHTERS.indexOf(u.kind) + 16 * DOING.indexOf(u.doing) + 48 * u.age, r2(u.x), r2(u.z), r2(u.hp)]),
+    s.units.flatMap((u) => [u.id, u.side + 2 * FIGHTERS.indexOf(u.kind) + 16 * DOING.indexOf(u.doing) + 48 * u.age + (u.boss ? 144 : 0), r2(u.x), r2(u.z), r2(u.hp)]),
     s.shots.flatMap((h) => [h.id, h.side + 2 * SHOTS.indexOf(h.what) + 10 * h.age, r2(h.x0), r2(h.z0), r2(h.x1), r2(h.z1), r2(h.from), r2(h.to)]),
   ]
 }
@@ -66,24 +72,26 @@ const asAge = (v: number): Age => (v === 1 || v === 2 ? v : 0)
 export function fromWire(w: unknown): Snap | null {
   if (!Array.isArray(w)) return null
   const [n, head, a, b, us, hs] = w as unknown[]
-  if (typeof n !== 'number' || !numbers(head, 6 + 2 * MINES.length) || !numbers(a, 18) || !numbers(b, 18) || !numbers(us, 0) || !numbers(hs, 0)) return null
+  if (typeof n !== 'number' || !numbers(head, 9 + 2 * MINES.length) || !numbers(a, 19) || !numbers(b, 19) || !numbers(us, 0) || !numbers(hs, 0)) return null
   const stage = STAGES[head[0]]
   const length = LENGTHS[head[5]]
-  const camp = (c: number[]): CampView => ({ gold: c[0], miners: c[1], hp: c[2] / 1000, order: ORDERS[c[3]] ?? 'giu', done: c[4] / 100, reload: c[5] / 100, merit: c[6], age: asAge(c[7]), rest: c[8] / 100, mending: c[9] / 100, income: c[10] / 100, up: { arms: c[11], armour: c[12], bow: c[13] }, tally: { felled: c[14], lost: c[15], mines: c[16], aimed: c[17] }, queue: c.slice(18, 24).flatMap((q) => BUYS[q] ?? []) })
-  if (!stage || !length) return null
+  const map = MAPS[head[6]]
+  const mode = MODES[head[7]]
+  const camp = (c: number[]): CampView => ({ gold: c[0], miners: c[1], hp: c[2] / 1000, order: ORDERS[c[3]] ?? 'giu', done: c[4] / 100, reload: c[5] / 100, merit: c[6], age: asAge(c[7]), rest: c[8] / 100, mending: c[9] / 100, income: c[10] / 100, up: { arms: c[11], armour: c[12], bow: c[13] }, tally: { felled: c[14], lost: c[15], mines: c[16], aimed: c[17] }, points: c[18], queue: c.slice(19, 25).flatMap((q) => BUYS[q] ?? []) })
+  if (!stage || !length || !map || !mode) return null
   const units: UnitView[] = []
   for (let i = 0; i + 4 < us.length; i += 5) {
     const what = us[i + 1]
     const kind = FIGHTERS[Math.floor((what % 16) / 2)]
     const doing = DOING[Math.floor((what % 48) / 16)]
-    if (kind && doing) units.push({ id: us[i], side: what % 2 ? 1 : 0, kind, doing, age: asAge(Math.floor(what / 48)), x: us[i + 2] / 100, z: us[i + 3] / 100, hp: us[i + 4] / 100 })
+    if (kind && doing) units.push({ id: us[i], side: what % 2 ? 1 : 0, kind, doing, age: asAge(Math.floor((what % 144) / 48)), boss: what >= 144, x: us[i + 2] / 100, z: us[i + 3] / 100, hp: us[i + 4] / 100 })
   }
   const shots: ShotView[] = []
   for (let i = 0; i + 7 < hs.length; i += 8) {
     const what = SHOTS[Math.floor((hs[i + 1] % 10) / 2)]
     if (what) shots.push({ id: hs[i], side: hs[i + 1] % 2 ? 1 : 0, what, age: asAge(Math.floor(hs[i + 1] / 10)), x0: hs[i + 2] / 100, z0: hs[i + 3] / 100, x1: hs[i + 4] / 100, z1: hs[i + 5] / 100, from: hs[i + 6] / 100, to: hs[i + 7] / 100 })
   }
-  return { n, stage, held: head[1] === 1, count: head[2], time: head[3] / 100, winner: head[4] === 2 ? 'draw' : asSide(head[4]), length, mines: MINES.map((_, i) => ({ flag: head[6 + 2 * i] / 100, owner: asSide(head[7 + 2 * i]) })), camps: [camp(a), camp(b)], units, shots }
+  return { n, stage, held: head[1] === 1, count: head[2], time: head[3] / 100, winner: head[4] === 2 ? 'draw' : asSide(head[4]), length, map, mode, last: head[8], mines: MINES.map((_, i) => ({ flag: head[9 + 2 * i] / 100, owner: asSide(head[10 + 2 * i]) })), camps: [camp(a), camp(b)], units, shots }
 }
 
 /** A guest's command as it arrived: believed only as far as it makes sense. */
@@ -103,13 +111,15 @@ function asCommand(v: unknown): Command | null {
 // ── What this phone remembers ─────────────────────────────────
 
 const KEY = 'wv-ar-chien-tranh'
-export interface Taste { length: Length; level: Level }
+/** `mode`: the ones two can play. */
+export const DUELS = ['thanh', 'mo'] as const
+export interface Taste { length: Length; level: Level; map: MapId; mode: (typeof DUELS)[number] }
 export function loadTaste(): Taste {
   let raw: Partial<Record<keyof Taste, unknown>> = {}
   try {
     raw = (JSON.parse(localStorage.getItem(KEY) ?? 'null') as typeof raw | null) ?? {}
   } catch { /* broken or blocked: the usual */ }
-  return { length: LENGTHS.find((l) => l === raw.length) ?? 1.35, level: LEVELS.find((l) => l === raw.level) ?? 'de' }
+  return { length: LENGTHS.find((l) => l === raw.length) ?? 1.35, level: LEVELS.find((l) => l === raw.level) ?? 'de', map: MAPS.find((m) => m === raw.map) ?? 'dong', mode: DUELS.find((m) => m === raw.mode) ?? 'thanh' }
 }
 function saveTaste(t: Taste) {
   try {
@@ -120,6 +130,8 @@ function saveTaste(t: Taste) {
 // ── Against the machine ───────────────────────────────────────
 
 const COUNT = 3
+/** Time to read what the battle is about. */
+const BRIEFING = 6
 /** A picture of the field every this many steps. */
 const SNAP_EVERY = 2
 
@@ -133,6 +145,10 @@ export class War {
   side: Side = 0
   level: Level
   length: Length
+  map: MapId
+  mode: Taste['mode']
+  /** A battle of the campaign instead of a free one. Only alone. */
+  mission: Mission | null = null
   snap: Snap
   protected phase: Phase = 'away'
   private battle: Battle
@@ -151,7 +167,9 @@ export class War {
   constructor(taste: Taste) {
     this.level = taste.level
     this.length = taste.length
-    this.battle = new Battle()
+    this.map = taste.map
+    this.mode = taste.mode
+    this.battle = new Battle(Math.random, { map: taste.map, mode: taste.mode })
     this.snap = this.picture()
   }
 
@@ -176,17 +194,28 @@ export class War {
   pause(on: boolean) { this.paused = on }
 
   setTaste(t: Partial<Taste>) {
+    const other = (t.map && t.map !== this.map) || (t.mode && t.mode !== this.mode) || (t.level && t.level !== this.level)
     if (t.length) this.length = t.length
     if (t.level) this.level = t.level
-    saveTaste({ length: this.length, level: this.level })
-    this.publish(true)
+    if (t.map) this.map = t.map
+    if (t.mode) this.mode = t.mode
+    saveTaste({ length: this.length, level: this.level, map: this.map, mode: this.mode })
+    // Longer or shorter on the table, it is still the same battle.
+    if (other) this.reset()
+    else this.publish(true)
+  }
+
+  /** Null: back to free play. Starts from the beginning, whatever was going on. */
+  choose(mission: Mission | null) {
+    this.mission = mission
+    this.again()
   }
 
   /** A new battle. */
   again() {
     this.battle = this.fresh()
     this.stage = this.held() ? 'wait' : 'count'
-    this.count = COUNT
+    this.count = this.mission ? BRIEFING : COUNT
     this.publish(true)
   }
 
@@ -201,8 +230,10 @@ export class War {
   }
 
   protected fresh(): Battle {
-    this.bot = new Bot(this.level, 1)
-    return new Battle(Math.random, [1, SKILLS[this.level].pay])
+    const { mission } = this
+    const level = mission?.level ?? this.level
+    this.bot = new Bot(level, 1, Math.random, mission?.habits)
+    return new Battle(Math.random, { map: this.map, mode: this.mode, pay: [1, SKILLS[level].pay], ...mission?.setup, ...(mission && !mission.setup.map && { map: 'dong' }), ...(mission && !mission.setup.mode && { mode: 'thanh' }) })
   }
 
   /** Somebody is missing. */
@@ -211,7 +242,7 @@ export class War {
   /** The first battle, or one for a new opponent: nothing of the old one counts. */
   protected reset() {
     this.stage = 'wait'
-    this.battle = new Battle()
+    this.battle = this.fresh()
     this.publish(true)
   }
 
@@ -241,7 +272,7 @@ export class War {
     if (this.stage === 'wait') {
       this.battle = this.fresh()
       this.stage = 'count'
-      this.count = COUNT
+      this.count = this.mission ? BRIEFING : COUNT
     } else if (this.stage === 'count') {
       this.count -= STEP
       if (this.count <= 0) this.stage = 'play'
@@ -269,7 +300,7 @@ export class War {
       const c = b.camps[side]
       const first = c.queue[0]
       const whole = first ? (first.what === 'mo' ? 3 : SPEC[c.age][first.what].train) : 1
-      return { gold: Math.floor(c.gold), miners: c.miners, hp: Math.max(0, c.hp / CASTLE_HP), order: c.order, queue: c.queue.map((q) => q.what), done: first ? 1 - Math.max(0, first.left) / whole : 0, reload: c.reload, income: b.income(side), merit: Math.floor(c.merit), age: c.age, rest: c.rest, mending: c.mending, up: { ...c.up }, tally: { ...c.tally } }
+      return { gold: Math.floor(c.gold), miners: c.miners, hp: Math.max(0, c.hp / b.whole[side]), order: c.order, queue: c.queue.map((q) => q.what), done: first ? 1 - Math.max(0, first.left) / whole : 0, reload: c.reload, income: b.income(side), merit: Math.floor(c.merit), age: c.age, rest: c.rest, mending: c.mending, up: { ...c.up }, points: Math.floor(c.points), tally: { ...c.tally } }
     }
     return {
       n: ++this.n,
@@ -279,9 +310,12 @@ export class War {
       time: b.time,
       winner: b.winner,
       length: this.length,
+      map: b.setup.map,
+      mode: b.setup.mode,
+      last: b.setup.last,
       mines: b.mines.map((c) => ({ ...c })),
       camps: [camp(0), camp(1)],
-      units: b.units.map(({ id, side, kind, age, x, z, hp, doing }) => ({ id, side, kind, age, x, z, doing, hp: hp / SPEC[age][kind].hp })),
+      units: b.units.map(({ id, side, kind, age, x, z, hp, full, boss, doing }) => ({ id, side, kind, age, x, z, doing, boss, hp: hp / full })),
       shots: b.shots.map(({ id, side, what, age, x0, z0, x1, z1, from, to }) => ({ id, side, what, age, x0, z0, x1, z1, from, to })),
     }
   }
@@ -352,7 +386,7 @@ export class HostWar extends War {
   }
 
   protected held() { return this.phase !== 'build' || !this.guest || this.guest.lostAt !== null || this.guest.person.phase !== 'build' }
-  protected fresh() { return new Battle() }
+  protected fresh() { return new Battle(Math.random, { map: this.map, mode: this.mode }) }
   protected sent() {
     const { guest } = this
     guest?.link.send({ k: 'snap', s: toWire(this.snap), ack: guest.ack }, { fast: true, key: 'snap' })
@@ -492,6 +526,8 @@ export class GuestWar extends War {
       const news = this.line !== 'live' || snap.stage !== this.snap.stage || snap.held !== this.snap.held
       this.snap = snap
       this.length = snap.length
+      this.map = snap.map
+      this.mode = snap.mode === 'mo' ? 'mo' : 'thanh'
       this.waiting = this.waiting.filter(([n]) => n > m.ack)
       if (this.line !== 'live') {
         this.caller.live()

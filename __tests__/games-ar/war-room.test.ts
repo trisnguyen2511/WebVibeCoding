@@ -5,7 +5,7 @@ import { FakeNet } from '../helpers/fake-hub'
 
 jest.useFakeTimers()
 const wait = (ms: number) => jest.advanceTimersByTime(ms)
-const TASTE: Taste = { length: 1.35, level: 'vua' }
+const TASTE: Taste = { length: 1.35, level: 'vua', map: 'dong', mode: 'thanh' }
 const open: War[] = []
 afterEach(() => { open.splice(0).forEach((w) => w.close()); wait(200) })
 
@@ -14,7 +14,7 @@ function room() {
   const host = new HostWar(TASTE, { id: 'h', name: 'Tí', code: 'ABCDE' }, net.hub())
   const lines: ReturnType<typeof net.dial>[] = []
   const guest = (id = 'g', name = 'Sửu') => {
-    const g = new GuestWar({ length: 0.8, level: 'de' }, { id, name, code: 'ABCDE' }, () => { const l = net.dial(); lines.push(l); return l })
+    const g = new GuestWar({ ...TASTE, length: 0.8, level: 'de' }, { id, name, code: 'ABCDE' }, () => { const l = net.dial(); lines.push(l); return l })
     open.push(g)
     return g
   }
