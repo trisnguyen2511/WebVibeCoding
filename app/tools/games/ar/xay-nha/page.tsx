@@ -96,7 +96,7 @@ export default function XayNhaPage() {
             </div>
           </Panel>}
 
-          {!guest && !invited && <Panel title="Nhà của bạn"><Shelf site={site} /></Panel>}
+          {!guest && !invited && <Panel title="Nhà của bạn"><Shelf key={String(playing)} site={site} /></Panel>}
           {!invited && friends}
           <StepsPanel steps={STEPS} />
           <Credits sent="Khi xây chung, các máy chỉ gửi nhau tên, khối và chỗ đứng." />

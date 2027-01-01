@@ -12,7 +12,7 @@ export const LADDER: readonly Rung[] = [
   { id: 'g7', name: 'Đại hội', text: 'Bốn con trên một tờ giấy', foes: ['gau', 'ech', 'rong'], level: 0.55 },
   { id: 'g8', name: 'Thỏ thần', text: 'Ra đòn rất nhanh. Né rồi đánh trả', foes: ['tho'], level: 1.1 },
   { id: 'g9', name: 'Song gấu', text: 'Hai con gấu rất rành đường', foes: ['gau', 'gau'], level: 0.9 },
-  { id: 'g10', name: 'Rồng vua', text: 'Trận cuối. Ai đứng giữa người đó thắng', foes: ['rong'], level: 1.6 },
+  { id: 'g10', name: 'Rồng vua', text: 'Trận cuối. Ai đứng giữa người đó thắng', foes: ['rong'], level: 1.45 },
 ]
 
 const KEY = 'wv-ar-dau-giay-sao'

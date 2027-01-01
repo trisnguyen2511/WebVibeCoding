@@ -254,10 +254,14 @@ function SweepButton({ label, disabled, onBegin, onEnd, className, children }: {
 /** Where the phone is and which way it points (three.js cameras look along their own -Z). */
 const lookFrom = ({ p, R }: NonNullable<Frame['eye']>, place: readonly [number, number, number] | null): Look => ({ p, d: [-R[2], -R[5], -R[8]], cell: place && keyOf([...place]) })
 
+let pictures: string[] | null = null
+/** Painted once, not once for every button. */
+const pictureOf = (type: number) => (pictures ??= blockSkins().map((s) => s.side.toDataURL()))[type]
+
 function BlockButton({ type, name, on, onPick }: { type: number; name: string; on: boolean; onPick: () => void }) {
-  const [url] = useState(() => blockSkins()[type].side.toDataURL())
+  const [url] = useState(() => pictureOf(type))
   return (
-    <button type="button" aria-pressed={on} onClick={onPick} className={cx('w-16 shrink-0 rounded-xl border-2 bg-black/60 p-1.5 text-center', FOCUS, on ? 'border-white' : 'border-transparent')}>
+    <button type="button" aria-pressed={on} onClick={onPick} className={cx('w-[4.5rem] shrink-0 rounded-xl border-2 bg-black/60 p-1.5 text-center', FOCUS, on ? 'border-white' : 'border-transparent')}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={url} alt="" className="mx-auto h-9 w-9 rounded-md" style={{ imageRendering: 'pixelated' }} draggable={false} />
       <span className="mt-1 block truncate text-xs">{name}</span>
