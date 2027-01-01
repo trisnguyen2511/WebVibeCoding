@@ -205,7 +205,7 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
                     : <HoldButton label="Đặt khối" disabled={!can.place} onAct={() => act('place')} className="h-20 w-20 bg-accent text-lg">Đặt</HoldButton>}
                 </>
               )}
-              <button type="button" onClick={undo} disabled={!past.current.length} className={cx('h-16 w-16 rounded-full border border-white/25 bg-black/60 text-sm font-semibold disabled:opacity-40', FOCUS)}>Hoàn tác</button>
+              <button type="button" onClick={undo} disabled={!past.current.length} className={cx('h-16 w-16 rounded-full border border-white/25 bg-black/60 text-xs font-semibold disabled:opacity-40', FOCUS)}>Hoàn tác</button>
             </div>
             </div>
           </div>

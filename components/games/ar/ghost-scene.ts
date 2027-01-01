@@ -81,7 +81,7 @@ export function createGhostScene(canvas: HTMLCanvasElement): GhostView {
   for (const m of [goo, gooHalo, chips, ...rings]) { m.frustumCulled = false; m.count = 0; scene.add(m) }
 
   // ── Friends: a phone in the air with a name over it ──
-  const friends = new Map<string, { all: THREE.Group; key: string; drop(): void }>()
+  const friends = new Map<string, { all: THREE.Group; key: string; tag: THREE.Sprite; drop(): void }>()
   const friendOf = (id: string, name: string, color: string) => {
     const key = name + color
     const old = friends.get(id)
@@ -94,7 +94,7 @@ export function createGhostScene(canvas: HTMLCanvasElement): GhostView {
     const all = new THREE.Group()
     all.add(new THREE.Mesh(shape, painted), tag)
     scene.add(all)
-    const f = { all, key, drop: () => { scene.remove(all); shape.dispose(); tag.material.map?.dispose(); tag.material.dispose(); friends.delete(id) } }
+    const f = { all, key, tag, drop: () => { scene.remove(all); shape.dispose(); tag.material.map?.dispose(); tag.material.dispose(); friends.delete(id) } }
     friends.set(id, f)
     return f
   }
@@ -257,6 +257,12 @@ export function createGhostScene(canvas: HTMLCanvasElement): GhostView {
         const fr = friendOf(id, picture.hunters[i]?.hearts ? who.name : `${who.name} 💤`, PERSON_COLORS[who.color])
         fr.all.position.lerp(v.set(...at.p), 1 - Math.exp(-12 * dt))
         fr.all.quaternion.slerp(q.setFromUnitVectors(dir.set(0, 0, -1), to.set(...at.d)), 1 - Math.exp(-12 * dt))
+        // Readable from across the room, small from nearby; right next to me they would hide the ghosts.
+        const far = fr.all.position.distanceTo(v.set(...(f.eye?.p ?? at.p)))
+        const tall = Math.min(0.14, Math.max(0.035, far * 0.045))
+        fr.tag.scale.set(tall * 4, tall, 1)
+        fr.tag.position.y = 0.11 + tall / 2
+        fr.all.visible = far > 0.55
       })
       friends.forEach((o, id) => { if (!around.has(id)) o.drop() })
 

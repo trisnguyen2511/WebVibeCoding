@@ -104,12 +104,12 @@ async function hunt(page, seconds, name) {
   }
   if (down) await page.mouse.up()
 }
-async function enter(page, button) {
+async function enter(page, button, eye = EYE) {
   await film(page)
   await page.bringToFront()
   await page.getByRole('button', { name: button }).click()
   await scan(page)
-  await go(page, EYE, [0, 1.25, -3], 1.6)
+  await go(page, eye, [eye[0], 1.25, -3], 1.6)
   await page.mouse.move(195, 640)
 }
 
@@ -127,7 +127,7 @@ async function one() {
   check(await page.getByText('Bắt sạch ma rồi!').isVisible(), 'bắt hết ma của đêm 1')
   await shot(page, 'won')
   await page.getByRole('button', { name: 'Đêm tiếp' }).click()
-  await page.getByText('Ma nhát gan').waitFor()
+  await page.getByText('Ma nhát gan', { exact: true }).waitFor()
   check(true, 'sang đêm 2')
   await page.waitForTimeout(5000)
   await shot(page, 'night-2')
@@ -168,7 +168,7 @@ async function two() {
   if (SHOTS) await guest.screenshot({ path: `${SHOTS}/phong.png`, fullPage: true })
   await enter(guest, 'Vào đêm')
   // Each stands on their own side of the sheet, and the host looks at the guest.
-  await enter(host, /^Vào đêm/)
+  await enter(host, /^Vào đêm/, [0.3, 1.35, 1.9])
   await guest.getByRole('group', { name: /đợt [1-9]/ }).waitFor()
   await guest.bringToFront()
   await hunt(guest, 60, 'guest-beam')

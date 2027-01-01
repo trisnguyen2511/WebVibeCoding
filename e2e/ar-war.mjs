@@ -261,7 +261,7 @@ async function puzzle() {
   await page.getByRole('button', { name: 'Xếp giúp' }).click()
   await until(async () => (await army()) >= before)
   await page.getByRole('button', { name: 'Đánh!' }).click()
-  await page.waitForTimeout(6500)
+  await page.waitForTimeout(3200)
   await page.getByRole('button', { name: /Tua nhanh/ }).click()
   await page.waitForTimeout(400)
   await shot(page, 'array-fight')
