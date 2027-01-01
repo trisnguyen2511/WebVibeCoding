@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.113.0',
+    date: '2027-01-02',
+    title: 'Tự vẽ sân gôn',
+    changes: [
+      n('Gôn Quanh Phòng: tự vẽ lỗ bằng ngón tay, có tường, nước, cát, băng, dốc, hầm, cối xay'),
+      n('Máy tự đánh thử lỗ bạn vẽ để tính số gậy chuẩn, và báo nếu không có đường vào'),
+      n('Gửi link lỗ tự vẽ để thách bạn bè'),
+    ],
+  },
+  {
     version: '1.112.0',
     date: '2027-01-02',
     title: 'Game AR mới: Gôn Quanh Phòng',

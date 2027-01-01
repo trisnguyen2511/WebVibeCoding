@@ -150,8 +150,13 @@ export function loadBest(): Best {
   try {
     const raw: unknown = JSON.parse(localStorage.getItem(BEST) ?? '{}')
     if (!raw || typeof raw !== 'object') return {}
-    return Object.fromEntries(Object.entries(raw).filter(([id, n]) => HOLES.some((h) => h.id === id) && Number.isInteger(n) && n > 0 && n <= MOST))
+    return Object.fromEntries(Object.entries(raw).filter(([id, n]) => (id.startsWith('own-') || HOLES.some((h) => h.id === id)) && Number.isInteger(n) && n > 0 && n <= MOST))
   } catch { return {} }
+}
+/** A hole of one's own was drawn anew or thrown away. */
+export function forgetBest(id: string) {
+  const { [id]: _, ...rest } = loadBest()
+  try { localStorage.setItem(BEST, JSON.stringify(rest)) } catch { /* private mode */ }
 }
 /** True when it is better than ever before. */
 export function saveBest(id: string, strokes: number): boolean {
@@ -162,7 +167,7 @@ export function saveBest(id: string, strokes: number): boolean {
 }
 export const starsOf = (h: Hole, best: Best) => (best[h.id] ? starsFor(best[h.id], h.par) : 0)
 /** The first hole of every course is open, the others once the one before has been played to the end. */
-export const openHole = (holes: readonly Hole[], i: number, best: Best) => i === 0 || !!best[holes[i - 1].id]
+export const openHole = (holes: readonly Hole[], i: number, best: Best) => i === 0 || holes[i].id.startsWith('own-') || !!best[holes[i - 1].id]
 
 export interface Taste { size: Size; names: string[] }
 const TASTE = 'wv-ar-gon'

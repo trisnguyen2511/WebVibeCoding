@@ -1,7 +1,7 @@
 import { BALL, MOST, placeOf, preview, Roll, starsFor, STEP, type Hole } from '@/lib/games/ar/golf'
 import { COURSES, HOLES } from '@/lib/games/ar/golf-holes'
 import { loadBest, loadTaste, openHole, Round, saveBest, saveTaste, signed, starsOf, verdict } from '@/lib/games/ar/golf-round'
-import { solve } from './golf-solve'
+import { solve } from '@/lib/games/ar/golf-solve'
 
 const UP = -Math.PI / 2
 const lane = (rows: string[], more: Partial<Hole> = {}): Hole => ({ id: 'x', name: 'x', text: 'x', par: 2, rows, ...more })

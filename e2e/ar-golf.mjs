@@ -129,6 +129,67 @@ async function one() {
   check(true, 'thoát về trang đầu')
 }
 
+/** Draws a hole, has the machine try it, plays it, and passes it on. */
+async function own() {
+  const page = await phone()
+  await page.goto(`${BASE}/tools/games/ar/gon`)
+  await page.getByRole('button', { name: /Sân tự vẽ/ }).click()
+  await page.getByRole('button', { name: 'Vẽ lỗ đầu tiên' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Vẽ sân gôn' })
+  await sheet.getByLabel('Tên lỗ').fill('Hồ vuông')
+  const field = await sheet.getByTestId('field').boundingBox()
+  /** The middle of a tile, counted without the wall. */
+  const at = (x, z) => [field.x + ((x + 1.5) / 9) * field.width, field.y + ((z + 1.5) / 13) * field.height]
+  const stroke = async (...tiles) => {
+    await page.mouse.move(...at(...tiles[0]))
+    await page.mouse.down()
+    for (const t of tiles.slice(1)) await page.mouse.move(...at(...t), { steps: 6 })
+    await page.mouse.up()
+  }
+  const use = (name) => sheet.getByRole('button', { name, exact: true }).click()
+  await stroke([0, 5], [6, 5])
+  await use('Đánh thử và lưu')
+  await sheet.getByText(/vẫn chưa vào lỗ/).waitFor({ timeout: 60000 })
+  check(true, 'bịt kín thì máy báo không có đường vào')
+  await shot(page, 'draw-shut')
+  await use('Cỏ')
+  await stroke([0, 5], [1, 5])
+  await use('Nước')
+  await stroke([3, 7], [5, 7])
+  await use('Cát')
+  await stroke([0, 3], [2, 3])
+  await use('Cối xay')
+  await stroke([1, 5])
+  await use('Góc')
+  await stroke([0, 0])
+  await stroke([6, 0])
+  await stroke([6, 0])
+  await shot(page, 'draw')
+  await noSideScroll(page, 'màn vẽ sân')
+  await use('Đánh thử và lưu')
+  await sheet.waitFor({ state: 'detached', timeout: 60000 })
+  check(await page.getByText(/Lỗ 1: Hồ vuông/).isVisible(), 'máy đánh được thì lưu lại')
+  await noSideScroll(page, 'sân tự vẽ')
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/tu-ve.png`, fullPage: true })
+  await page.evaluate(() => { Object.defineProperty(navigator, 'share', { configurable: true, value: (d) => { window.__shared = d.url; return Promise.resolve() } }) })
+  await page.getByRole('button', { name: 'Gửi bạn bè' }).click()
+  const url = await page.evaluate(() => window.__shared)
+  check(/\?san=/.test(url), 'gửi được link')
+  await film(page)
+  await page.getByRole('button', { name: 'Ra sân, lỗ 1' }).click()
+  await scan(page)
+  await go(page, [0, 0.5, 0.42], [0, 0, 0.02], 3)
+  await page.waitForTimeout(800)
+  await shot(page, 'own-hole')
+  await page.evaluate(() => localStorage.clear())
+  await page.goto(url)
+  await page.getByText('Bạn được thách một lỗ gôn').waitFor()
+  await shot(page, 'gift')
+  await page.getByRole('button', { name: 'Nhận lỗ này' }).click()
+  await page.getByText(/Lỗ 1: Hồ vuông/).waitFor()
+  check(!page.url().includes('san='), 'nhận lỗ của bạn bè')
+}
+
 async function two() {
   const host = await phone()
   await host.goto(`${BASE}/tools/games/ar/gon`)
@@ -175,11 +236,12 @@ async function two() {
   check(true, 'chủ phòng đóng phòng thì khách được báo')
 }
 
-// WHO=one or WHO=two plays only that part.
-const WHO = process.env.WHO ?? 'both'
+// WHO=one, own or two plays only that part.
+const WHO = process.env.WHO ?? 'all'
 try {
-  if (WHO !== 'two') await one()
-  if (WHO !== 'one') await two()
+  if (WHO === 'one' || WHO === 'all') await one()
+  if (WHO === 'own' || WHO === 'all') await own()
+  if (WHO === 'two' || WHO === 'all') await two()
 } catch (e) {
   problems.push(`dừng giữa chừng: ${e.message.split('\n').slice(0, 3).join(' ')}`)
   for (const p of phones) await shot(p, 'fail')
