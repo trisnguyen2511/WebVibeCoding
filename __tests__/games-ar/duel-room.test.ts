@@ -5,7 +5,7 @@ import { FakeNet } from '../helpers/fake-hub'
 
 jest.useFakeTimers()
 const wait = (ms: number) => jest.advanceTimersByTime(ms)
-const TASTE: Taste = { animal: 'tho', size: 1, level: 'vua', foes: 2, fill: 0 }
+const TASTE: Taste = { animal: 'tho', size: 1, level: 'vua', foes: 2, fill: 0, sport: 'danh' }
 const open: Ring[] = []
 beforeEach(() => localStorage.clear())
 afterEach(() => { open.splice(0).forEach((r) => r.close()); wait(200) })
@@ -49,6 +49,43 @@ test('alone: counts down once the sheet is scanned, and the menu stops the clock
   const { time } = r.duel
   wait(2000)
   expect(r.duel.time).toBe(time)
+})
+
+test('football: teams share a colour, both phones see the same ball, and a goal reaches the guest', () => {
+  const { host, guest } = room({ sport: 'bong', fill: 2 })
+  const g = guest('g', 'Sửu')
+  wait(300)
+  host.see('build')
+  g.see('build')
+  wait(3600)
+  expect(host.seats.map((s) => s.id)).toEqual(['h', 'g', null, null])
+  expect(host.seats[0].color).toBe(host.seats[2].color)
+  expect(host.seats[1].color).toBe(host.seats[3].color)
+  expect(host.seats[0].color).not.toBe(host.seats[1].color)
+  expect(g.duel.sport).toBe('bong')
+  host.duel.ball = { x: 0, z: 13, vx: 0, vz: 40 }
+  wait(500)
+  expect(host.duel.score).toEqual([0, 1])
+  expect(g.duel.score).toEqual([0, 1])
+  expect(g.events.some((e) => e.what === 'goal')).toBe(true)
+  host.duel.score = [0, 4]
+  host.duel.ball = { x: 0, z: 13, vx: 0, vz: 40 }
+  host.duel.pause = 0
+  wait(500)
+  expect(g.stage).toBe('over')
+  expect(host.seats.map((s) => s.wins)).toEqual([0, 1, 0, 0])
+})
+test('football alone: one on one, or two on two; never on the ladder; a room waits for a friend', () => {
+  const r = new Ring({ ...TASTE, sport: 'bong', foes: 1 })
+  open.push(r)
+  expect(r.seats).toHaveLength(2)
+  r.setTaste({ foes: 3 })
+  r.again()
+  expect(r.seats).toHaveLength(4)
+  r.choose(LADDER[0])
+  expect(r.duel.sport).toBe('danh')
+  const { host } = room({ sport: 'bong' })
+  expect(host.seats).toHaveLength(1)
 })
 
 test('a fight of the ladder brings its own animals', () => {

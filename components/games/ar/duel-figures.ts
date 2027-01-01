@@ -131,3 +131,52 @@ export const card = (icon: string) => canvas(128, 128, (g) => {
   g.fillStyle = '#08080E'
   g.fillText(icon, 64, 70)
 })
+
+/** A sheet crumpled up: dents all over, each side its own shade. Radius 1. */
+export function crumpled(): THREE.BufferGeometry {
+  const g = new THREE.IcosahedronGeometry(1, 2)
+  const at = g.getAttribute('position')
+  const colors: number[] = []
+  // The same corner belongs to several sides and has to move the same way for all of them.
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)]
+    const k = 0.93 + 0.1 * wave(Math.round(x * 40) * 7 + Math.round(y * 40) * 13 + Math.round(z * 40) * 29)
+    at.setXYZ(i, x * k, y * k, z * k)
+  }
+  for (let i = 0; i < at.count; i += 3) {
+    const shade = 0.8 + 0.2 * Math.abs(wave(i * 3 + 5))
+    for (let j = 0; j < 3; j++) colors.push(shade, shade * 0.99, shade * 0.94)
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
+  return g
+}
+
+/** Pencils laid along the sheet, with a gap for each goal. */
+export function fence(x: number, z: number, goal: number): THREE.BufferGeometry {
+  const [long, short] = [z, x - goal]
+  const out: Parameters<typeof boxes>[0] = []
+  for (const side of [1, -1]) {
+    const a = side * (x + 0.45)
+    for (const half of [1, -1]) {
+      out.push([0.7, 0.7, long - 0.9, a, 0.35, half * (long / 2 + 0.1), half > 0 ? '#F4B63C' : '#4C9BE8'], [0.72, 0.72, 0.8, a, 0.36, half * (long - 0.25), '#F29BAA'], [0.5, 0.5, 0.6, a, 0.35, half * 0.35, '#EBCB9B'])
+      const b = side * (z + 0.45)
+      const mid = half * (goal + short / 2 + 0.25)
+      out.push([short - 0.2, 0.7, 0.7, mid, 0.35, b, half > 0 ? '#5DBB63' : '#E5636A'], [0.5, 0.5, 0.5, half * (goal + 0.15), 0.35, b, '#EBCB9B'])
+    }
+  }
+  return boxes(out)
+}
+
+/** Drinking straws and a net, open towards the middle of the sheet; stands at the far end (-z). */
+export function goalFrame(goal: number, color: string): THREE.BufferGeometry {
+  return boxes([[0.35, 3, 0.35, goal, 1.5, 0, color], [0.35, 3, 0.35, -goal, 1.5, 0, color], [goal * 2 + 0.35, 0.35, 0.35, 0, 3, 0, color], [0.2, 0.2, 2.4, goal, 0.1, -1.2, '#FFFFFF'], [0.2, 0.2, 2.4, -goal, 0.1, -1.2, '#FFFFFF'], [goal * 2, 0.2, 0.2, 0, 0.1, -2.4, '#FFFFFF']])
+}
+export const net = () => {
+  const t = canvas(32, 32, (g) => {
+    g.strokeStyle = 'rgba(255,255,255,0.85)'
+    g.lineWidth = 3
+    g.strokeRect(0, 0, 32, 32)
+  })
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  return t
+}

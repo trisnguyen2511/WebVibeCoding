@@ -1,6 +1,6 @@
 // Đấu Trên Giấy — the machine as an opponent. It steers with the same stick and buttons as a person; what sets the levels
 // apart is how quickly it reacts, how often it dodges, and how well it minds the edge.
-import { BODY, KINDS, type Duel, type Fighter, type Input } from './duel'
+import { aimOf, BALL, BODY, KINDS, SHEET, teamOf, type Ball, type Duel, type Fighter, type Input } from './duel'
 
 export const LEVELS = ['de', 'vua', 'kho'] as const
 export type Level = (typeof LEVELS)[number]
@@ -43,6 +43,7 @@ export class DuelBot {
   }
 
   private think(d: Duel, me: Fighter): Input {
+    if (d.ball) return this.football(d, me, d.ball)
     const { skill, rnd } = this
     const near = (o: Fighter) => Math.hypot(o.x - me.x, o.z - me.z)
     const foes = d.fighters.filter((o) => o !== me && o.doing !== 'fall' && o.doing !== 'gone')
@@ -100,6 +101,57 @@ export class DuelBot {
     // From the middle side, so that a blow sends the other one outwards.
     const [tx, tz] = [foe.x * 0.82 - me.x, foe.z * 0.82 - me.z]
     return go(tx + (rnd() - 0.5) * skill.miss * 3, tz + (rnd() - 0.5) * skill.miss * 3, false, far > 8 && me.dashRest <= 0 && rnd() < 0.25)
+  }
+
+  /** Gets behind the ball and sends it up the sheet; with two in a team, the one further away guards the goal. */
+  private football(d: Duel, me: Fighter, ball: Ball): Input {
+    const { skill, rnd } = this
+    const way = aimOf(me.id)
+    const go = (x: number, z: number, hit = false, dash = false): Input => {
+      const n = Math.max(1, Math.hypot(x, z))
+      return { x: x / n, z: z / n, hit, dash }
+    }
+    if (d.pause > 0) return go(0, 0)
+    // Where it will be by the time one gets there.
+    const ahead = Math.min(0.5, Math.hypot(ball.x - me.x, ball.z - me.z) / 20)
+    const [bx, bz] = [ball.x + ball.vx * ahead, ball.z + ball.vz * ahead]
+    const far = Math.hypot(bx - me.x, bz - me.z)
+    const mate = d.fighters.find((o) => o !== me && teamOf(o.id) === teamOf(me.id))
+    const guard = mate && Math.hypot(ball.x - mate.x, ball.z - mate.z) < far - 1 && !(way * (ball.z - me.z) < 5 && far < 5)
+    if (guard) {
+      const home = -way * (SHEET.z - 3.5)
+      return go(bx * 0.35 - me.x, home + (bz - home) * 0.25 - me.z)
+    }
+    // To one side of the goal now and then, away from whoever stands in it.
+    const keeper = d.fighters.find((o) => teamOf(o.id) !== teamOf(me.id) && way * o.z > SHEET.z - 6)
+    const goal = { x: keeper ? -Math.sign(keeper.x || 1) * (BALL.goal - 1.6) : 0, z: way * SHEET.z }
+    const shot = Math.atan2(goal.z - bz, goal.x - bx) + (rnd() * 2 - 1) * skill.miss * 0.5
+    const reach = 2.9 * KINDS[me.animal].reach * (me.has === 'but' ? 1.55 : 1) + BALL.size * 0.7
+    const off = Math.abs(Math.atan2(Math.sin(Math.atan2(bz - me.z, bx - me.x) - shot), Math.cos(Math.atan2(bz - me.z, bx - me.x) - shot)))
+    if (me.charge > 0 || (far < reach && off < 0.75)) {
+      if (me.charge > 0 && far > reach + 2) this.hold = 0
+      else if (me.charge <= 0) {
+        if (rnd() > skill.eager) return go(Math.cos(shot), Math.sin(shot))
+        // Time for a real shot, or just away with it.
+        const free = d.fighters.every((o) => teamOf(o.id) === teamOf(me.id) || Math.hypot(o.x - ball.x, o.z - ball.z) > 5)
+        this.hold = free && rnd() < skill.strong * 1.4 ? 0.7 : 0.08
+      }
+      return go(Math.cos(shot), Math.sin(shot), this.hold > 0)
+    }
+    // The ball is out of reach, but somebody in the way is not.
+    const foe = d.fighters.find((o) => teamOf(o.id) !== teamOf(me.id) && o.safe <= 0 && Math.hypot(o.x - me.x, o.z - me.z) < reach - 0.6)
+    if (foe && rnd() < skill.eager * 0.35) {
+      this.hold = 0.08
+      return go(foe.x - me.x, foe.z - me.z, true)
+    }
+    const thing = d.things.find((t) => Math.hypot(t.x - me.x, t.z - me.z) < Math.min(5, far) && d.time - t.at > 0.5)
+    if (thing && rnd() < skill.greed * 0.6) return go(thing.x - me.x, thing.z - me.z)
+    // Around the ball to its own side of it, not through it.
+    const [tx, tz] = [bx - Math.cos(shot) * 2.5, bz - Math.sin(shot) * 2.5]
+    const wrong = way * (me.z - bz) > -0.8 && far < 5
+    const side = Math.sign(me.x - bx || rnd() - 0.5) * (Math.abs(bx) > SHEET.x - 3.5 ? Math.sign(-bx * (me.x - bx)) || 1 : 1)
+    const aim = wrong ? [bx + side * 3.4 - me.x, tz - me.z - way * 1.5] : [tx - me.x, tz - me.z]
+    return go(aim[0] + (rnd() - 0.5) * skill.miss * 2, aim[1] + (rnd() - 0.5) * skill.miss * 2, false, far > 7 && me.dashRest <= 0 && rnd() < skill.eager * 0.35)
   }
 
   private circle(me: Fighter, foe: Fighter, go: (x: number, z: number) => Input): Input {

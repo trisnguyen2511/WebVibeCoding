@@ -160,6 +160,8 @@ trước 5 ngày. Cần quyền camera và cảm biến chuyển động; trên 
 - [x] Leo thang 10 trận có sao (số mạng còn lại), đấu tự do với 1–3 máy, 3 mức
 - [x] Phòng 2–4 người, thêm máy cho vui; máy chơi thay người rời phòng
 - [x] Ba cỡ sân: như tờ giấy, gấp rưỡi, trải ra sàn
+- [x] Bóng giấy: hai gôn ở hai đầu tờ giấy, 1 đấu 1 hoặc 2 đấu 2, 5 bàn hoặc 2 phút, hoà thì đá tới khi có bàn (tối đa 3 phút)
+- [x] Nút bên trái cho người thuận tay trái (`wv-ar-dau-giay-tay`)
 
 | File | Việc |
 |---|---|
@@ -170,3 +172,6 @@ trước 5 ngày. Cần quyền camera và cảm biến chuyển động; trên 
 | `duel-scene.ts`, `duel-figures.ts` | Cảnh vẽ |
 
 **Cân bằng đo được** (40 trận mỗi cặp, máy mức Vừa): mỗi con thắng con khác 14–28 trên 40; Khó thắng Vừa 39/40, Vừa thắng Dễ 37/40; trận hai người dài 25–50 giây ở mức Vừa, khoảng chín phần mười số lần rơi là do bị đánh.
+
+**Bóng giấy** dùng chung `duel.ts` với `sport: 'bong'`: số chẵn một đội, số lẻ một đội, không ai rơi, không xé giấy, mỗi con có lực sút riêng (`kick`).
+Đo 20 trận mỗi cặp, mỗi bên sân, máy Vừa: thỏ thắng 62/120, ếch 69, rồng 55, gấu 54. Khó thắng Vừa 26/30, Vừa thắng Dễ 29/30. Trận 1 đấu 1 dài khoảng 1 phút, 2 đấu 2 gần 2 phút.

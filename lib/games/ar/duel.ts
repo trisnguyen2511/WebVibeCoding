@@ -9,12 +9,12 @@ export const MAX_FIGHTERS = 4
 
 export const ANIMALS = ['tho', 'gau', 'ech', 'rong'] as const
 export type Animal = (typeof ANIMALS)[number]
-export interface Kind { name: string; icon: string; text: string; /** 1 is usual, for all of these. */ speed: number; power: number; weight: number; reach: number; dash: number }
+export interface Kind { name: string; icon: string; text: string; /** 1 is usual, for all of these. */ speed: number; power: number; weight: number; reach: number; dash: number; /** With a ball only. */ kick: number }
 export const KINDS: Record<Animal, Kind> = {
-  tho: { name: 'Thỏ', icon: '🐰', text: 'Chạy nhanh nhất, đòn nhẹ', speed: 1.17, power: 0.98, weight: 1, reach: 1, dash: 1.05 },
-  gau: { name: 'Gấu', icon: '🐻', text: 'Chậm nhưng khó đẩy, đòn nặng', speed: 0.86, power: 1.06, weight: 1.08, reach: 1, dash: 0.9 },
-  ech: { name: 'Ếch', icon: '🐸', text: 'Lướt xa, né giỏi', speed: 1.05, power: 1.05, weight: 1.02, reach: 1, dash: 1.35 },
-  rong: { name: 'Rồng', icon: '🐲', text: 'Tay dài, đánh trước', speed: 0.96, power: 0.97, weight: 0.98, reach: 1.13, dash: 1 },
+  tho: { name: 'Thỏ', icon: '🐰', text: 'Chạy nhanh nhất, đòn nhẹ', speed: 1.17, power: 0.98, weight: 1, reach: 1, dash: 1.05, kick: 0.93 },
+  gau: { name: 'Gấu', icon: '🐻', text: 'Chậm nhưng khó đẩy, đòn nặng', speed: 0.86, power: 1.06, weight: 1.08, reach: 1, dash: 0.9, kick: 1.22 },
+  ech: { name: 'Ếch', icon: '🐸', text: 'Lướt xa, né giỏi', speed: 1.05, power: 1.05, weight: 1.02, reach: 1, dash: 1.35, kick: 0.92 },
+  rong: { name: 'Rồng', icon: '🐲', text: 'Tay dài, đánh trước', speed: 0.96, power: 0.97, weight: 0.98, reach: 1.13, dash: 1, kick: 1.08 },
 }
 
 export const ITEMS = ['tay', 'keo', 'but', 'bang', 'quat'] as const
@@ -46,6 +46,17 @@ const BACK = { safe: 1.6 }
 export const TEAR = { first: 35, every: 11, warn: 3, x: 1.45, z: 2.05, leastX: 3.4, leastZ: 4.8 }
 const DROP = { first: 6, every: 7, most: 2, stays: 14, near: 1.7 }
 
+/** Paper football: no edge to fall over, a ball, and a goal at either end of the sheet. */
+export const SPORTS = ['danh', 'bong'] as const
+export type Sport = (typeof SPORTS)[number]
+export const BALL = { size: 1.25, /** Half a goal, along x. */ goal: 3.9, kick: 21, charge: 0.95, slow: 11, bounce: 0.7, /** A ball by the fence rolls back in. */ fence: 2.2, back: 17 }
+export const GAME = { goals: 5, lasts: 120, /** A draw goes on until somebody scores, but not for ever. */ most: 180, pause: 1.8 }
+export interface Ball { x: number; z: number; vx: number; vz: number }
+/** Those with an even number play from the near end, the others from the far one. */
+export const teamOf = (id: number): 0 | 1 => (id % 2 ? 1 : 0)
+/** Which way a team scores: -1 is up the page. */
+export const aimOf = (id: number) => (teamOf(id) ? 1 : -1)
+
 export interface Input { x: number; z: number; hit: boolean; dash: boolean }
 export const IDLE: Input = { x: 0, z: 0, hit: false, dash: false }
 
@@ -76,10 +87,10 @@ export interface Fighter {
   place: number
 }
 export interface Thing { id: number; what: Item; x: number; z: number; at: number }
-export type Happening = 'blow' | 'strong' | 'swing' | 'out' | 'pick' | 'tear' | 'gust' | 'dash' | 'back'
+export type Happening = 'blow' | 'strong' | 'swing' | 'out' | 'pick' | 'tear' | 'gust' | 'dash' | 'back' | 'kick' | 'goal'
 export interface Event { id: number; what: Happening; at: number; x: number; z: number; who: number }
 
-export interface Saved { time: number; tears: number; winner: number | 'draw' | null; fighters: Fighter[]; things: Thing[]; events: Event[]; before: Input[] }
+export interface Saved { time: number; tears: number; winner: number | 'draw' | null; fighters: Fighter[]; things: Thing[]; events: Event[]; before: Input[]; ball: Ball | null; score: [number, number]; /** Seconds until the next kick-off. */ pause: number }
 
 export const seeded = (seed: number) => () => {
   seed = (seed + 0x6d2b79f5) | 0
@@ -101,12 +112,16 @@ export class Duel {
   /** How often the sheet has been torn. */
   tears = 0
   winner: number | 'draw' | null = null
+  ball: Ball | null
+  score: [number, number] = [0, 0]
+  pause = 0
   private nr = 0
   private before: Input[] = []
   private nextThing = DROP.first
 
   /** `rnd` null: a copy of a fight that runs elsewhere. Nothing new falls from the sky here. */
-  constructor(animals: readonly Animal[], private rnd: (() => number) | null = Math.random) {
+  constructor(animals: readonly Animal[], private rnd: (() => number) | null = Math.random, readonly sport: Sport = 'danh') {
+    this.ball = sport === 'bong' ? { x: 0, z: 0, vx: 0, vz: 0 } : null
     this.fighters = animals.map((animal, id) => {
       const at = this.corner(id, animals.length)
       return { id, animal, ...at, vx: 0, vz: 0, face: Math.atan2(-at.z, -at.x), hurt: 0, lives: LIVES, doing: 'free', since: 0, charge: 0, held: 0, rest: 0, dashRest: 0, safe: 0, has: null, left: 0, by: null, byAt: 0, out: 0, place: 0 }
@@ -115,18 +130,22 @@ export class Duel {
 
   /** Two face each other down the page, more stand in the corners. */
   private corner(id: number, n: number) {
+    if (this.sport === 'bong') return { x: id < 2 ? 0 : aimOf(id) * 4, z: -aimOf(id) * (id < 2 ? 6 : 11) }
     if (n <= 2) return { x: 0, z: id ? -7 : 7 }
     return { x: id === 0 || id === 2 ? -5.5 : 5.5, z: id === 0 || id === 3 ? 7 : -7 }
   }
 
   half(tears = this.tears) { return { x: Math.max(TEAR.leastX, SHEET.x - TEAR.x * tears), z: Math.max(TEAR.leastZ, SHEET.z - TEAR.z * tears) } }
   /** Seconds until the next strip is torn off. */
-  get nextTear() { return TEAR.first + TEAR.every * this.tears - this.time }
+  get nextTear() { return this.ball ? Infinity : TEAR.first + TEAR.every * this.tears - this.time }
+
+  /** Whether this one has won, alone or with the team. */
+  wins(id: number) { return typeof this.winner === 'number' && (this.ball ? teamOf(this.winner) === teamOf(id) : this.winner === id) }
 
   /** Everything that matters for going on from here. */
-  save(): Saved { return { time: this.time, tears: this.tears, winner: this.winner, fighters: this.fighters, things: this.things, events: this.events, before: this.before } }
+  save(): Saved { return { time: this.time, tears: this.tears, winner: this.winner, fighters: this.fighters, things: this.things, events: this.events, before: this.before, ball: this.ball, score: this.score, pause: this.pause } }
   load(s: Saved) {
-    Object.assign(this, { ...s, fighters: s.fighters.map((f) => ({ ...f })), before: s.before.map((i) => ({ ...i })) })
+    Object.assign(this, { ...s, fighters: s.fighters.map((f) => ({ ...f })), before: s.before.map((i) => ({ ...i })), ball: s.ball && { ...s.ball }, score: [...s.score] })
   }
   /** What everybody did in the last step. */
   get inputs(): readonly Input[] { return this.before }
@@ -137,6 +156,7 @@ export class Duel {
     if (this.winner !== null) return
     this.time += STEP
     this.events = this.events.filter((e) => this.time - e.at < 1)
+    if (this.pause > 0 && (this.pause -= STEP) <= 0) this.kickOff()
     if (this.nextTear <= 0) {
       const { x, z } = this.half()
       this.tears++
@@ -147,6 +167,7 @@ export class Duel {
     for (const f of this.fighters) this.act(f, inputs[f.id] ?? IDLE)
     this.before = this.fighters.map((f) => inputs[f.id] ?? IDLE)
     this.bump()
+    if (this.ball) return this.play(this.ball)
     const { x, z } = this.half()
     for (const f of this.fighters) {
       if (f.doing === 'fall' || f.doing === 'gone') continue
@@ -166,6 +187,65 @@ export class Duel {
       } else this.pick(f)
     }
     this.judge()
+  }
+
+  // ── Football ──
+
+  private play(ball: Ball) {
+    const { x, z } = SHEET
+    for (const f of this.fighters) {
+      // A fence all around: whoever is knocked against it bounces off.
+      if (Math.abs(f.x) > x) { f.x = Math.sign(f.x) * x; f.vx *= -0.35 }
+      if (Math.abs(f.z) > z) { f.z = Math.sign(f.z) * z; f.vz *= -0.35 }
+      this.pick(f)
+      const [dx, dz] = [ball.x - f.x, ball.z - f.z]
+      const d = Math.hypot(dx, dz)
+      const over = BODY + BALL.size - d
+      if (over <= 0) continue
+      const [nx, nz] = d > 0.001 ? [dx / d, dz / d] : [0, aimOf(f.id)]
+      ball.x += nx * over
+      ball.z += nz * over
+      const into = (f.vx - ball.vx) * nx + (f.vz - ball.vz) * nz
+      if (into <= 0) continue
+      ball.vx += nx * into * 1.25
+      ball.vz += nz * into * 1.25
+    }
+    const v = Math.hypot(ball.vx, ball.vz)
+    const k = v ? Math.max(0, v - BALL.slow * STEP) / v : 0
+    ball.vx *= k
+    ball.vz *= k
+    ball.x += ball.vx * STEP
+    ball.z += ball.vz * STEP
+    const mouth = Math.abs(ball.x) < BALL.goal - BALL.size * 0.4
+    const [fx, fz] = [x - BALL.size, z - BALL.size]
+    if (Math.abs(ball.x) > fx) { ball.x = Math.sign(ball.x) * fx; ball.vx *= -BALL.bounce }
+    if (Math.abs(ball.z) > fz && !mouth && Math.abs(ball.z) < z) { ball.z = Math.sign(ball.z) * fz; ball.vz *= -BALL.bounce }
+    if (Math.abs(ball.x) > fx - BALL.fence) ball.vx -= Math.sign(ball.x) * BALL.back * STEP
+    if (Math.abs(ball.z) > fz - BALL.fence && !mouth) ball.vz -= Math.sign(ball.z) * BALL.back * STEP
+    if (Math.abs(ball.z) > z) {
+      // In the net, and it stays there until the next kick-off.
+      ball.x = Math.max(-BALL.goal + BALL.size, Math.min(BALL.goal - BALL.size, ball.x))
+      ball.z = Math.sign(ball.z) * Math.min(z + 1.6, Math.abs(ball.z))
+      if (this.pause <= 0) {
+        const team = ball.z < 0 ? 0 : 1
+        this.score[team]++
+        this.pause = GAME.pause
+        this.tell('goal', ball.x, ball.z, team)
+      }
+    }
+    const [a, b] = this.score
+    if (Math.max(a, b) >= GAME.goals || (a !== b && this.time >= GAME.lasts)) this.winner = a > b ? 0 : 1
+    else if (this.time >= GAME.most) this.winner = 'draw'
+  }
+
+  private kickOff() {
+    this.pause = 0
+    if (this.ball) this.ball = { x: 0, z: 0, vx: 0, vz: 0 }
+    for (const f of this.fighters) {
+      const at = this.corner(f.id, this.fighters.length)
+      Object.assign(f, { ...at, vx: 0, vz: 0, hurt: 0, charge: 0, held: 0, rest: 0, dashRest: 0, safe: 0, face: Math.atan2(-at.z, -at.x) })
+      this.turn(f, 'free')
+    }
   }
 
   private act(f: Fighter, input: Input) {
@@ -199,7 +279,8 @@ export class Duel {
       if (f.since >= DASH.lasts) { this.turn(f, 'free'); f.vx *= 0.4; f.vz *= 0.4 }
     } else {
       if (wish > 0.15) f.face += around(Math.atan2(wz, wx) - f.face) * Math.min(1, STEP * (f.charge > 0 ? 7 : 16))
-      const pace = WALK * kind.speed * (f.charge > 0 ? CHARGE.slow : f.doing === 'blow' ? 0.5 : 1)
+      // Running is worth far more with a ball to get to, so there it counts for less.
+      const pace = WALK * (this.ball ? 1 + (kind.speed - 1) * 0.3 : kind.speed) * (f.charge > 0 ? CHARGE.slow : f.doing === 'blow' ? 0.5 : 1)
       const [dx, dz] = [wx * pace - f.vx, wz * pace - f.vz]
       const d = Math.hypot(dx, dz)
       const k = d > 0 ? Math.min(1, (GRIP * STEP) / d) : 0
@@ -238,9 +319,24 @@ export class Duel {
 
   private blow(f: Fighter) {
     const strong = f.has === 'tay'
+    const { ball } = this
     const reach = BLOW.reach * KINDS[f.animal].reach * (f.has === 'but' ? 1.55 : 1) + f.charge * 0.5
+    if (ball) {
+      const [dx, dz] = [ball.x - f.x, ball.z - f.z]
+      const d = Math.hypot(dx, dz)
+      const off = around(Math.atan2(dz, dx) - f.face)
+      if (d <= reach + BALL.size * 0.8 && Math.abs(off) < BLOW.arc * 1.2) {
+        // Mostly where he looks: that is how one aims.
+        const a = f.face + off * 0.35
+        const speed = BALL.kick * (1 + BALL.charge * f.charge) * KINDS[f.animal].kick * (strong ? 1.5 : 1)
+        ball.vx = Math.cos(a) * speed
+        ball.vz = Math.sin(a) * speed
+        this.tell('kick', ball.x, ball.z, f.id)
+        if (strong) f.has = null
+      }
+    }
     for (const o of this.fighters) {
-      if (o === f || o.safe > 0 || o.doing === 'fall' || o.doing === 'gone') continue
+      if (o === f || o.safe > 0 || o.doing === 'fall' || o.doing === 'gone' || (ball && teamOf(o.id) === teamOf(f.id))) continue
       const [dx, dz] = [o.x - f.x, o.z - f.z]
       const d = Math.hypot(dx, dz)
       if (d > reach + BODY * 0.5 || (d > BODY && Math.abs(around(Math.atan2(dz, dx) - f.face)) > BLOW.arc)) continue
@@ -288,8 +384,11 @@ export class Duel {
     this.nextThing = this.time + DROP.every * (0.8 + rnd() * 0.4)
     if (this.things.length >= DROP.most) return
     const { x, z } = this.half(this.tears + 1)
-    this.things.push({ id: ++this.nr, what: ITEMS[Math.floor(rnd() * ITEMS.length)], x: (rnd() * 2 - 1) * (x - 1.5), z: (rnd() * 2 - 1) * (z - 1.5), at: this.time })
+    this.things.push({ id: ++this.nr, what: this.goods[Math.floor(rnd() * this.goods.length)], x: (rnd() * 2 - 1) * (x - 1.5), z: (rnd() * 2 - 1) * (z - 1.5), at: this.time })
   }
+
+  /** Nobody is hurt for long in a football match. */
+  private get goods() { return this.ball ? ITEMS.filter((i) => i !== 'bang') : ITEMS }
 
   private pick(f: Fighter) {
     // It has to land first.
@@ -300,9 +399,15 @@ export class Duel {
     if (t.what === 'bang') f.hurt = Math.max(0, f.hurt - 40)
     else if (t.what === 'quat') {
       this.tell('gust', f.x, f.z, f.id)
+      const { ball } = this
+      if (ball) {
+        const [dx, dz] = [ball.x - f.x, ball.z - f.z]
+        const d = Math.hypot(dx, dz)
+        if (d > 0.01 && d < GUST.near) { ball.vx = (dx / d) * GUST.push; ball.vz = (dz / d) * GUST.push }
+      }
       for (const o of this.fighters) {
         const d = Math.hypot(o.x - f.x, o.z - f.z)
-        if (o === f || o.safe > 0 || o.doing === 'fall' || o.doing === 'gone' || d > GUST.near) continue
+        if (o === f || (ball && teamOf(o.id) === teamOf(f.id)) || o.safe > 0 || o.doing === 'fall' || o.doing === 'gone' || d > GUST.near) continue
         o.hurt += GUST.hurt
         this.shove(o, Math.atan2(o.z - f.z, o.x - f.x), ((GUST.push + o.hurt * 0.1) * (1 - (d / GUST.near) * 0.5)) / KINDS[o.animal].weight, f.id)
       }

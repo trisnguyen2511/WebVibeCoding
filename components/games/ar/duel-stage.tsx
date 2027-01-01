@@ -1,7 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { FOCUS, PRIMARY, SECONDARY } from '@/components/tool-ui'
-import { GOODS, IDLE, KINDS, LIVES, type Event, type Input } from '@/lib/games/ar/duel'
+import { GAME, GOODS, IDLE, KINDS, LIVES, teamOf, type Event, type Input } from '@/lib/games/ar/duel'
 import { LADDER, loadRungs, saveRung } from '@/lib/games/ar/duel-ladder'
 import type { Ring } from '@/lib/games/ar/duel-room'
 import { play, setSound, soundOn } from '@/lib/games/ar/war-sound'
@@ -12,17 +12,22 @@ import { useSite } from './use-site'
 
 /** For the very first fight, one after the other, each until it has been done. */
 const LESSONS = [
-  ['go', 'Đặt ngón trái lên màn hình rồi kéo để đi'],
+  ['go', 'Đặt ngón lên nửa màn hình bên kia nút Đánh rồi kéo để đi'],
   ['hit', 'Áp sát rồi bấm Đánh'],
   ['charge', 'Giữ nút Đánh cho đầy rồi thả: cú này bay rất xa'],
   ['dash', 'Bấm Lướt để né, hoặc để áp sát thật nhanh'],
 ] as const
+
+/** Buttons under the left thumb, the stick under the right one. */
+const HAND = 'wv-ar-dau-giay-tay'
+const leftHanded = () => { try { return localStorage.getItem(HAND) === 'trai' } catch { return false } }
 
 export function DuelStage({ ring, onExit, onRung }: { ring: Ring; onExit: () => void; /** The next fight of the ladder. */ onRung: () => void }) {
   useSite(ring)
   const [menu, setMenu] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [sound, setLoud] = useState(soundOn)
+  const [left, setLeft] = useState(leftHanded)
   const stick = useRef({ x: 0, up: 0 })
   const buttons = useRef({ hit: false, dash: false })
 
@@ -35,6 +40,8 @@ export function DuelStage({ ring, onExit, onRung }: { ring: Ring; onExit: () => 
     else if (e.what === 'swing') { if (mine) play('tick') }
     else if (e.what === 'out') play('blast')
     else if (e.what === 'pick') play('buy')
+    else if (e.what === 'kick') play('clash')
+    else if (e.what === 'goal') { play('win'); navigator.vibrate?.([60, 40, 60]) }
     else if (e.what === 'tear' || e.what === 'gust') play('stone')
     if (!mine) return
     if (e.what === 'blow') navigator.vibrate?.(25)
@@ -70,7 +77,11 @@ export function DuelStage({ ring, onExit, onRung }: { ring: Ring; onExit: () => 
 
   const { stage, duel, seats, me, line, rung } = ring
   const mine = duel.fighters[me]
-  const won = stage === 'over' && duel.winner === me
+  const won = stage === 'over' && me >= 0 && duel.wins(me)
+  const ball = duel.sport === 'bong'
+  const team = teamOf(Math.max(0, me))
+  const [ours, theirs] = [duel.score[team], duel.score[1 - team]]
+  const clock = Math.ceil(GAME.lasts - duel.time)
   const before = useRef(stage)
   const counted = Math.ceil(ring.count)
   useEffect(() => { if (stage === 'count') play('tick') }, [stage, counted])
@@ -101,7 +112,17 @@ export function DuelStage({ ring, onExit, onRung }: { ring: Ring; onExit: () => 
       onExit={onExit}
       onMenu={() => setMenu(true)}
       urgent={line === 'over' ? 'Chủ phòng đã đóng phòng' : line === 'full' ? 'Phòng đã đủ bốn người' : line !== 'live' && 'Mất kết nối, đang nối lại'}
-      status={ready && stage !== 'wait' ? (
+      status={ready && stage !== 'wait' ? ball ? (
+        <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-1 text-center" role="group" aria-label={`Tỉ số ${duel.score[0]} – ${duel.score[1]}`}>
+          {[0, 1].map((t) => (
+            <div key={t} className={cx('min-w-0 rounded-xl border-b-4 bg-black/65 px-2 py-1', t === 1 && 'order-last')} style={{ borderColor: seats[t]?.color }}>
+              <p className="truncate text-xs font-medium">{seats.filter((_, i) => teamOf(i) === t).map((s) => `${KINDS[s.animal].icon} ${s === seats[me] ? 'Bạn' : s.name}`).join(' ')}</p>
+              <p className="font-mono text-2xl font-bold leading-7">{duel.score[t]}</p>
+            </div>
+          ))}
+          <p className={cx('flex items-center rounded-xl bg-black/65 px-2 font-mono text-sm', clock <= 10 && 'text-[#FCA5A5]')}>{clock > 0 ? `${Math.floor(clock / 60)}:${String(clock % 60).padStart(2, '0')}` : 'Thêm giờ'}</p>
+        </div>
+      ) : (
         <ul className="grid auto-cols-fr grid-flow-col gap-1" aria-label="Người đấu">
           {seats.map((s, i) => {
             const f = duel.fighters[i]
@@ -125,10 +146,11 @@ export function DuelStage({ ring, onExit, onRung }: { ring: Ring; onExit: () => 
           ) : stage === 'count' ? (
             <>
               <p className="font-display text-6xl font-bold" style={{ textShadow: '0 2px 12px rgba(0,0,0,0.8)' }}>{Math.max(1, counted)}</p>
-              <Pill>{rung ? rung.text : 'Đẩy mọi người ra khỏi tờ giấy. Càng bị thương càng bay xa'}</Pill>
+              <Pill>{ball ? `Húc bóng vào gôn ${seats[1 - team]?.name ?? 'đối thủ'}. Ai được ${GAME.goals} bàn trước thì thắng` : rung ? rung.text : 'Đẩy mọi người ra khỏi tờ giấy. Càng bị thương càng bay xa'}</Pill>
             </>
           ) : me < 0 && stage === 'play' ? <Pill>Bạn vào đấu từ ván sau</Pill>
             : stage === 'play' && duel.nextTear < 3 && duel.half(duel.tears + 1).x < duel.half().x ? <Pill alert>Sắp xé mép giấy, vào giữa mau!</Pill>
+            : duel.pause > 0 && stage === 'play' ? <p className="font-display text-5xl font-bold" style={{ textShadow: '0 2px 12px rgba(0,0,0,0.8)' }}>VÀO!</p>
             : mine?.doing === 'gone' && stage === 'play' ? <Pill>Bạn hết mạng rồi, xem nốt nhé</Pill>
             : lesson ? <Pill alert>{lesson}</Pill>
             : note && <Pill>{note}</Pill>}
@@ -137,10 +159,10 @@ export function DuelStage({ ring, onExit, onRung }: { ring: Ring; onExit: () => 
 
       {fighting && !menu && !photo && (
         <>
-          <Stick onMove={(x, up) => { stick.current = { x, up }; if (x || up) learn('go') }} />
-          <div className="absolute bottom-0 right-0 flex items-end gap-3 p-4" style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))', paddingRight: 'max(1rem, env(safe-area-inset-right))' }}>
+          <Stick right={left} onMove={(x, up) => { stick.current = { x, up }; if (x || up) learn('go') }} />
+          <div className={cx('absolute bottom-0 flex items-end gap-3 p-4', left ? 'left-0 flex-row-reverse' : 'right-0')} style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))', [left ? 'paddingLeft' : 'paddingRight']: `max(1rem, env(safe-area-inset-${left ? 'left' : 'right'}))` }}>
             <Press label="Lướt" rest={mine ? mine.dashRest / 1.1 : 0} onHold={(on) => { buttons.current.dash = on; if (on) learn('dash') }} className="mb-1 h-16 w-16 bg-black/60 text-sm" />
-            <Press label="Đánh" hint="giữ để tụ lực" fill={mine?.charge} onHold={(on) => { buttons.current.hit = on; if (on) learn('hit') }} className="h-24 w-24 bg-accent text-lg" />
+            <Press label={ball ? 'Sút' : 'Đánh'} hint={ball ? 'giữ để sút mạnh' : 'giữ để tụ lực'} fill={mine?.charge} onHold={(on) => { buttons.current.hit = on; if (on) learn('hit') }} className="h-24 w-24 bg-accent text-lg" />
           </div>
         </>
       )}
@@ -148,9 +170,10 @@ export function DuelStage({ ring, onExit, onRung }: { ring: Ring; onExit: () => 
       {ready && stage === 'over' && !photo && !menu && (
         <div className="absolute inset-x-0 bottom-0 p-4" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}>
           <div className="mx-auto max-w-md rounded-2xl bg-black/80 p-5 text-center" role="alert">
-            <p className="font-display text-2xl font-bold">{duel.winner === 'draw' ? 'Hoà!' : won ? 'Bạn thắng!' : `${seats[duel.winner as number]?.name ?? 'Máy'} thắng`}</p>
+            <p className="font-display text-2xl font-bold">{duel.winner === 'draw' ? 'Hoà!' : won ? (ball && seats.length > 2 ? 'Đội bạn thắng!' : 'Bạn thắng!') : `${ball && seats.length > 2 ? 'Đội ' : ''}${seats[duel.winner as number]?.name ?? 'Máy'} thắng`}</p>
+            {ball && <p className="mt-1 font-mono text-3xl font-bold">{ours} – {theirs}</p>}
             {rung && <p className="mt-1 text-2xl" aria-label={won && mine ? `${mine.lives} trên ${LIVES} sao` : 'Chưa có sao'}>{[1, 2, 3].map((n) => <span key={n} aria-hidden className={won && mine && mine.lives >= n ? '' : 'opacity-30 grayscale'}>⭐</span>)}</p>}
-            <p className="mt-1 text-sm text-white/80">{rung ? (won ? 'Mỗi mạng còn lại được một sao' : 'Lướt để né lúc nó vung tay, rồi đánh trả') : mine ? `Bạn đánh rơi ${mine.out} lần, trận dài ${Math.round(duel.time)} giây` : ''}</p>
+            <p className="mt-1 text-sm text-white/80">{rung ? (won ? 'Mỗi mạng còn lại được một sao' : 'Lướt để né lúc nó vung tay, rồi đánh trả') : ball ? `Trận dài ${Math.round(duel.time)} giây` : mine ? `Bạn đánh rơi ${mine.out} lần, trận dài ${Math.round(duel.time)} giây` : ''}</p>
             {ring.code && <p className="mt-2 font-mono text-sm">{seats.filter((s) => s.id).map((s) => `${s.name} ${s.wins}`).join(' · ')}</p>}
             <div className="mt-4 flex justify-center gap-2">
               <button type="button" onClick={onExit} className={SECONDARY}>Thoát</button>
@@ -170,6 +193,7 @@ export function DuelStage({ ring, onExit, onRung }: { ring: Ring; onExit: () => 
           {ring.code && <Invite code={ring.code} game="dau-giay" title="Đấu Trên Giấy" text={`Vào phòng ${ring.code} đấu với mình`} />}
           <div className="flex flex-wrap gap-2">
             <button type="button" className={SECONDARY} aria-pressed={sound} onClick={() => { setSound(!sound); setLoud(!sound) }}>Âm thanh: {sound ? 'bật' : 'tắt'}</button>
+            <button type="button" className={SECONDARY} aria-pressed={left} onClick={() => { setLeft(!left); try { localStorage.setItem(HAND, left ? 'phai' : 'trai') } catch { /* Then only for now. */ } }}>Nút Đánh: bên {left ? 'trái' : 'phải'}</button>
             <button type="button" className={SECONDARY} onClick={() => { session?.rescan(); setMenu(false) }}>Quét lại tờ giấy</button>
             {!ring.code && <button type="button" className={SECONDARY} onClick={() => { ring.again(); setMenu(false) }}>Đấu lại từ đầu</button>}
           </div>
@@ -182,7 +206,7 @@ export function DuelStage({ ring, onExit, onRung }: { ring: Ring; onExit: () => 
 
 /** Put the thumb down anywhere on the left: the stick comes to the thumb. */
 const REACH = 52
-function Stick({ onMove }: { onMove: (x: number, up: number) => void }) {
+function Stick({ right, onMove }: { right: boolean; onMove: (x: number, up: number) => void }) {
   const [at, setAt] = useState<{ x: number; y: number } | null>(null)
   const knob = useRef<HTMLSpanElement>(null)
   const from = useRef<{ id: number; x: number; y: number } | null>(null)
@@ -209,7 +233,7 @@ function Stick({ onMove }: { onMove: (x: number, up: number) => void }) {
   return (
     <div
       data-testid="stick"
-      className="absolute bottom-0 left-0 top-1/4 w-1/2"
+      className={cx('absolute bottom-0 top-1/4 w-1/2', right ? 'right-0' : 'left-0')}
       style={{ touchAction: 'none' }}
       onPointerDown={(e) => {
         if (from.current) return
@@ -223,7 +247,7 @@ function Stick({ onMove }: { onMove: (x: number, up: number) => void }) {
       onPointerCancel={end}
       onLostPointerCapture={end}
     >
-      <span aria-hidden className={cx('absolute flex h-28 w-28 items-center justify-center rounded-full border-2 border-white/40 bg-black/30', !at && 'bottom-6 left-5')} style={at ? { left: at.x - 56, top: at.y - 56 } : undefined}>
+      <span aria-hidden className={cx('absolute flex h-28 w-28 items-center justify-center rounded-full border-2 border-white/40 bg-black/30', !at && (right ? 'bottom-6 right-5' : 'bottom-6 left-5'))} style={at ? { left: at.x - 56, top: at.y - 56 } : undefined}>
         <span ref={knob} key={at ? 'on' : 'off'} className="h-12 w-12 rounded-full bg-white/85" />
       </span>
     </div>

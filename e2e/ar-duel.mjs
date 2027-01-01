@@ -1,7 +1,7 @@
-// Plays AR Đấu Trên Giấy with the real motion-tracking engine in a pretend room: the first fight of the ladder alone, then
-// (WHO=two) two phones against each other, as two tabs of one browser with a real WebRTC connection between them.
+// Plays AR Đấu Trên Giấy with the real motion-tracking engine in a pretend room: the first fight of the ladder alone, a
+// football match, then (WHO=two) two phones against each other, as two tabs of one browser with a real WebRTC connection between them.
 //   npx next start -p 3100 &
-//   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-duel        # WHO=one or two for a part of it
+//   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-duel        # WHO=one, ball or two for a part of it
 import { mkdirSync, readFileSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
 
@@ -141,6 +141,50 @@ async function alone() {
   await ctx.close()
 }
 
+async function ball() {
+  const ctx = await phoneSet()
+  const page = await open(ctx, 'bóng giấy', PAGE)
+  await page.getByRole('button', { name: 'Bóng giấy' }).click()
+  await page.getByRole('button', { name: 'Dễ', exact: true }).click()
+  await page.getByRole('button', { name: '2 con' }).click()
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/trang-bong.png`, fullPage: true })
+  await noSideScroll(page, 'trang chọn bóng giấy')
+  await film(page)
+  await page.getByRole('button', { name: 'Đá với máy' }).click()
+  await scan(page)
+  await shot(page, 'ball-count')
+  await page.getByTestId('stick').waitFor()
+  await go(page, [0, 0.42, 0.34], [0, 0, 0.02], 3)
+  const score = async () => (await page.getByRole('group', { name: /Tỉ số/ }).getAttribute('aria-label')).match(/\d+/g).map(Number)
+  check((await score()).length === 2, 'có tỉ số và đồng hồ')
+  const touch = await fingers(page)
+  const kick = await middle(page, /^Sút/)
+  await touch([90, 700])
+  for (let i = 1; i <= 5; i++) await touch([90, 700 - i * 10])
+  await page.waitForTimeout(700)
+  await touch([90, 650], kick)
+  await page.waitForTimeout(400)
+  await shot(page, 'ball-kick')
+  await touch([90, 650])
+  for (let k = 0; k < 300 && !(await score()).some(Boolean); k++) {
+    await touch([90 + Math.cos(k * 0.7) * 20, 665])
+    await page.waitForTimeout(150)
+    if (k % 3 === 0) { await touch([90, 655], kick); await page.waitForTimeout(90); await touch([90, 655]) }
+  }
+  await shot(page, 'ball-goal')
+  check((await score()).some(Boolean), `có bàn thắng (${(await score()).join(' – ')})`)
+  await touch()
+  await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
+  await page.getByRole('button', { name: 'Nút Đánh: bên phải' }).click()
+  await page.getByRole('button', { name: 'Đóng' }).click()
+  await page.waitForTimeout(400)
+  check((await middle(page, /^Sút/))[0] < 195 && (await page.getByTestId('stick').boundingBox()).x >= 190, 'đổi được nút sang tay trái')
+  await shot(page, 'ball-left')
+  await page.getByRole('button', { name: 'Thoát' }).first().click()
+  await page.getByRole('button', { name: 'Đá với máy' }).waitFor()
+  await ctx.close()
+}
+
 async function two() {
   const ctx = await phoneSet()
   const host = await open(ctx, 'chủ phòng', PAGE)
@@ -199,6 +243,7 @@ async function two() {
 
 try {
   if (WHO === 'one' || WHO === 'both') await alone()
+  if (WHO === 'ball' || WHO === 'both') await ball()
   if (WHO === 'two' || WHO === 'both') await two()
 } catch (e) {
   problems.push(`dừng giữa chừng: ${e.message.split('\n').slice(0, 3).join(' ')}`)

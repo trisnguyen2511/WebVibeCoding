@@ -3,12 +3,13 @@
 import * as THREE from 'three'
 import type { Frame } from '@/lib/games/ar/engine'
 import { Pace } from '@/lib/games/ar/pace'
-import { GOODS, ITEMS, type Animal, type Event, type Fighter, type Input, type Item } from '@/lib/games/ar/duel'
+import { BALL, GOODS, ITEMS, SHEET, type Animal, type Event, type Fighter, type Input, type Item } from '@/lib/games/ar/duel'
 import type { Fighting, Ring } from '@/lib/games/ar/duel-room'
 import { splinter } from './war-figures'
-import { animal, card, FLOAT, ink, paper, rim, squares, TRAY } from './duel-figures'
+import { animal, card, crumpled, fence, FLOAT, goalFrame, ink, net, paper, rim, squares, TRAY } from './duel-figures'
 import type { View } from './camera'
 import { lookThrough, nameTag } from './view'
+import { PERSON_COLORS } from '@/lib/games/ar/site'
 
 export interface DuelView extends View {
   show(ring: Ring): void
@@ -114,6 +115,49 @@ export function createDuelScene(canvas: HTMLCanvasElement, onEvent: (e: Event, m
     return { s, shadow }
   })
 
+  // Football: the ball, pencils around the sheet, a goal at either end.
+  const pitch = new THREE.Group()
+  const ball = new THREE.Mesh(keep(crumpled()), painted)
+  ball.scale.setScalar(BALL.size)
+  const under = new THREE.Mesh(disc, shadowPaint)
+  under.scale.setScalar(BALL.size)
+  const mesh = keep(net())
+  mesh.repeat.set(10, 4)
+  const netPaint = keep(new THREE.MeshBasicMaterial({ map: mesh, transparent: true, side: THREE.DoubleSide, depthWrite: false }))
+  const netting = keep(new THREE.PlaneGeometry(BALL.goal * 2, Math.hypot(3, 2.4)))
+  pitch.add(ball, under, new THREE.Mesh(keep(fence(SHEET.x, SHEET.z, BALL.goal)), painted))
+  for (const end of [0, 1]) {
+    // The far goal belongs to those who play from the far end.
+    const goal = new THREE.Group()
+    const back = new THREE.Mesh(netting, netPaint)
+    back.position.set(0, 1.5, -1.2)
+    back.rotation.x = Math.atan2(2.4, 3)
+    goal.add(new THREE.Mesh(keep(goalFrame(BALL.goal, PERSON_COLORS[end ? 0 : 1])), painted), back)
+    goal.position.z = end ? SHEET.z + 0.3 : -SHEET.z - 0.3
+    goal.rotation.y = end ? Math.PI : 0
+    pitch.add(goal)
+  }
+  pitch.visible = false
+  field.add(pitch)
+  const at = { x: 0, z: 0 }
+  const roll = new THREE.Quaternion()
+  const axis = new THREE.Vector3()
+  const rolling = (r: Ring, dt: number) => {
+    const { ball: real } = r.duel
+    pitch.visible = !!real
+    if (!real) return
+    const moving = r.stage === 'play' && !r.halted
+    if (moving) { at.x += real.vx * dt; at.z += real.vz * dt }
+    const far = Math.hypot(real.x - at.x, real.z - at.z)
+    const k = far > 6 ? 1 : ease(20, dt)
+    at.x += (real.x - at.x) * k
+    at.z += (real.z - at.z) * k
+    const speed = Math.hypot(real.vx, real.vz)
+    if (moving && speed > 0.1) ball.quaternion.premultiply(roll.setFromAxisAngle(axis.set(real.vz / speed, 0, -real.vx / speed), (speed * dt) / BALL.size))
+    ball.position.set(at.x, BALL.size * 0.95, at.z)
+    under.position.set(at.x, 0.035, at.z)
+  }
+
   let bodies: Body[] = []
   const clear = () => {
     bodies.forEach((b) => { b.group.removeFromParent(); b.made.forEach((x) => x.dispose()) })
@@ -189,11 +233,17 @@ export function createDuelScene(canvas: HTMLCanvasElement, onEvent: (e: Event, m
       else if (e.what === 'pick') burst(e.x, 1, e.z, 8, 6, '#A78BFA')
       else if (e.what === 'dash') burst(e.x, 0.2, e.z, 5, 4, '#E8E2D2')
       else if (e.what === 'back' && b) b.pop = 1
+      else if (e.what === 'kick') burst(e.x, 0.6, e.z, 6, 6, '#E8E2D2')
+      else if (e.what === 'goal') {
+        for (let i = 0; i < 5; i++) burst(e.x + (i - 2) * 1.6, 2, e.z, 14, 13, PERSON_COLORS[e.who] ?? '#FFFFFF')
+        waves.push({ mesh: gusts, x: e.x, z: e.z, at: now, big: 6, long: 0.6 })
+      }
     }
   }
 
   const pose = (b: Body, f: Fighter, r: Ring, now: number, dt: number) => {
-    const won = r.stage === 'over' && r.duel.winner === f.id
+    const scored = r.duel.pause > 0 && r.events.some((e) => e.what === 'goal' && e.who === f.id % 2)
+    const won = (r.stage === 'over' && r.duel.wins(f.id)) || scored
     const moving = r.stage === 'play' && !r.halted
     if (moving) { b.x += f.vx * dt; b.z += f.vz * dt }
     const far = Math.hypot(f.x - b.x, f.z - b.z)
@@ -290,7 +340,7 @@ export function createDuelScene(canvas: HTMLCanvasElement, onEvent: (e: Event, m
       lookThrough(camera, f.eye, f.lens)
       table.scale.setScalar(0.01 * r.size)
       const { duel, seats } = r
-      const next = [r.round, r.me, ...seats.map((o) => `${o.id}${o.animal}${o.name}`), duel.fighters.length].join()
+      const next = [r.round, r.me, ...seats.map((o) => `${o.id}${o.animal}${o.name}${o.color}`), duel.fighters.length].join()
       if (next !== key && seats.length === duel.fighters.length) {
         key = next
         clear()
@@ -301,6 +351,7 @@ export function createDuelScene(canvas: HTMLCanvasElement, onEvent: (e: Event, m
       }
       if (tears !== duel.tears) cut(r, now)
       hear(r, now)
+      rolling(r, dt)
       bodies.forEach((b, i) => { if (duel.fighters[i]) pose(b, duel.fighters[i], r, now, dt) })
 
       if (!calm) inkMap.offset.set(Math.sin(now * 0.3) * 0.02, now * 0.006 % 1)

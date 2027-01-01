@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.111.0',
+    date: '2027-01-02',
+    title: 'Đấu Trên Giấy: thêm chế độ Bóng giấy',
+    changes: [
+      n('Bóng giấy: húc quả bóng giấy vào gôn hai đầu tờ A4, được 5 bàn trước là thắng'),
+      n('Đá với máy một đấu một hoặc hai đấu hai, hoặc mời bạn vào phòng đá chung'),
+      n('Người thuận tay trái đổi được nút Đánh sang bên trái trong Tuỳ chọn'),
+    ],
+  },
+  {
     version: '1.110.0',
     date: '2027-01-02',
     title: 'Xây Nhà Quanh Mình: xây nhanh, thú nuôi và ban đêm',

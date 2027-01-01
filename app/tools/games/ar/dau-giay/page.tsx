@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { Panel, PRIMARY, Switch } from '@/components/tool-ui'
 import { Credits, PaperPanel, PhonePanel, prepare, RoomPanel, StepsPanel, TogetherPanel, useLobby } from '@/components/games/ar/lobby'
-import { ANIMALS, GOODS, ITEMS, KINDS, LIVES } from '@/lib/games/ar/duel'
+import { ANIMALS, GAME, GOODS, ITEMS, KINDS, LIVES } from '@/lib/games/ar/duel'
 import { LEVELS, type Level } from '@/lib/games/ar/duel-bot'
 import { LADDER, loadRungs, nextRung, openRung, type Rungs } from '@/lib/games/ar/duel-ladder'
 import { enterRing, loadTaste, Ring, SIZES, type Size } from '@/lib/games/ar/duel-room'
@@ -24,6 +24,7 @@ const STEPS = [
   'Ngón trái đặt đâu cũng được ở nửa trái màn hình để di chuyển. Bấm Đánh để đấm, giữ lâu để tụ lực rồi thả',
   'Bị đánh càng nhiều thì phần trăm càng cao, và cú sau càng bay xa. Rơi khỏi giấy là mất một mạng',
   'Lướt để né đòn hoặc thoát khỏi mép giấy. Lúc đang lướt thì không ai đánh trúng',
+  'Bóng giấy: húc bóng vào gôn đối phương, một đấu một hoặc hai đấu hai. Ở đây không ai rơi khỏi giấy',
   'Chạy vào món đồ rơi xuống để nhặt. Sau 35 giây, mép giấy bị xé dần nên đừng đứng ngoài rìa',
 ]
 const alone = () => new Ring(loadTaste())
@@ -33,7 +34,7 @@ export default function DauGiayPage() {
   const lobby = useLobby('dau-giay', alone, together)
   const { play: ring, seat, invited } = lobby
   const [playing, setPlaying] = useState(false)
-  const [way, setWay] = useState<'thang' | 'tu-do'>('thang')
+  const [way, setWay] = useState<'thang' | 'tu-do' | 'bong'>('thang')
   const [stars, setStars] = useState<Rungs>({})
   const [chosen, setChosen] = useState<string | null>(null)
   const look = useCallback(() => setStars(loadRungs()), [])
@@ -41,6 +42,11 @@ export default function DauGiayPage() {
   const rung = LADDER.find((r) => r.id === chosen) ?? nextRung(stars)
   const ladder = !seat && way === 'thang'
   const guest = !!seat && !seat.host
+  const ball = seat ? ring?.taste.sport === 'bong' : way === 'bong'
+  const turnTo = (next: typeof way) => {
+    setWay(next)
+    if (next !== 'thang') ring?.setTaste({ sport: next === 'bong' ? 'bong' : 'danh' })
+  }
   const inside = ring?.line === 'live' || ring?.line === 'lost'
 
   const start = async () => {
@@ -78,7 +84,9 @@ export default function DauGiayPage() {
           {!invited && (
             <Panel title={guest ? '3. Vào đấu' : '3. Trận đấu'}>
               <div className="space-y-4">
-                {!seat && <Switch label="Chơi kiểu gì" value={way} options={[['thang', 'Leo thang'], ['tu-do', 'Tự do']] as const} onChange={setWay} />}
+                {!seat && <Switch label="Chơi kiểu gì" value={way} options={[['thang', 'Leo thang'], ['tu-do', 'Tự do'], ['bong', 'Bóng giấy']] as const} onChange={turnTo} />}
+                {seat && !guest && <Switch label="Luật chơi" value={ring.taste.sport} options={[['danh', 'Đẩy khỏi giấy'], ['bong', 'Bóng giấy']] as const} onChange={(sport) => ring.setTaste({ sport })} />}
+                {ball && !guest && <p className="text-sm text-fg/80">Hai đầu tờ giấy là hai gôn. Chạy vào bóng để dắt, bấm Đánh để sút, giữ lâu thì sút mạnh. Được {GAME.goals} bàn trước là thắng, hết 2 phút ai hơn thì thắng.</p>}
                 {!guest && (
                   <div>
                     <p className="mb-1.5 text-sm text-fg/80">Cỡ sân</p>
@@ -89,12 +97,14 @@ export default function DauGiayPage() {
                 {!guest && !ladder && (
                   <>
                     <div>
-                      <p className="mb-1.5 text-sm text-fg/80">{seat ? 'Thêm máy cho vui' : 'Số đối thủ'}</p>
-                      {seat
+                      <p className="mb-1.5 text-sm text-fg/80">{ball ? 'Mỗi đội' : seat ? 'Thêm máy cho vui' : 'Số đối thủ'}</p>
+                      {ball
+                        ? <Switch label="Mỗi đội" value={seat ? (ring.taste.fill === 2 ? '2' : '1') : ring.taste.foes > 1 ? '2' : '1'} options={[['1', '1 con'], ['2', '2 con']] as const} onChange={(v) => ring.setTaste(seat ? { fill: v === '2' ? 2 : 0 } : { foes: v === '2' ? 3 : 1 })} />
+                        : seat
                         ? <Switch label="Thêm máy" value={String(ring.taste.fill)} options={[['0', 'Không'], ['1', '1 máy'], ['2', '2 máy']] as const} onChange={(v) => ring.setTaste({ fill: Number(v) as 0 | 1 | 2 })} />
                         : <Switch label="Số đối thủ" value={String(ring.taste.foes)} options={[['1', '1'], ['2', '2'], ['3', '3']] as const} onChange={(v) => ring.setTaste({ foes: Number(v) as 1 | 2 | 3 })} />}
                     </div>
-                    {(!seat || ring.taste.fill > 0) && (
+                    {(!seat || ring.taste.fill > 0 || ball) && (
                       <div>
                         <p className="mb-1.5 text-sm text-fg/80">Máy chơi</p>
                         <Switch label="Máy chơi" value={ring.taste.level} options={LEVELS.map((l) => [l, LEVEL[l]] as const)} onChange={(level) => ring.setTaste({ level })} />
@@ -122,7 +132,7 @@ export default function DauGiayPage() {
                     </div>
                   </>
                 )}
-                <button type="button" disabled={!!seat && !inside} onClick={() => void start()} className={`${PRIMARY} min-h-[52px] w-full text-base`}>{seat ? 'Vào đấu' : ladder ? `Vào trận ${LADDER.indexOf(rung) + 1}` : 'Đấu với máy'}</button>
+                <button type="button" disabled={!!seat && !inside} onClick={() => void start()} className={`${PRIMARY} min-h-[52px] w-full text-base`}>{seat ? 'Vào đấu' : ladder ? `Vào trận ${LADDER.indexOf(rung) + 1}` : ball ? 'Đá với máy' : 'Đấu với máy'}</button>
               </div>
             </Panel>
           )}
