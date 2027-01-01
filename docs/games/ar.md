@@ -256,4 +256,4 @@ Không có thắng thua: đồ chơi để quay video và gửi cho nhau.
 - [x] Màn trình diễn khoảng 40 giây (`showOf`), đặt trước mặt người xem, lời chúc nổ lần lượt từng nhóm chữ
 - [x] Gửi màn bằng link (`?loi=`), lời chúc sửa được ngay trong game
 - [x] Mỗi tia lửa bay theo công thức trên chip đồ hoạ: mỗi lần nổ chỉ ghi một lần, máy yếu vẫn mượt
-- [ ] Nhiều người cùng bắn trong một phòng
+- [x] Nhiều người cùng bắn trong một phòng (`fireworks-room.ts`): máy nào bắn thì báo cho cả phòng, cỡ pháo theo chủ phòng

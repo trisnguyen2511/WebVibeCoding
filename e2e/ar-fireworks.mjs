@@ -138,8 +138,61 @@ async function one() {
   check((await page.getByLabel('Nở thành chữ trên trời').inputValue()) === 'Bình an', 'lời chúc sửa trong game được giữ lại')
   check(await page.getByText(/\d+ quả đã bắn/).isVisible(), 'đếm số quả đã bắn')
 }
+async function two() {
+  const host = await phone()
+  await host.goto(`${BASE}/tools/games/ar/phao-hoa`)
+  await host.evaluate(() => localStorage.clear())
+  await host.reload()
+  await host.getByRole('button', { name: 'Trên bàn' }).click()
+  await host.getByLabel('Tên của bạn').fill('Tí')
+  await host.getByRole('button', { name: 'Tạo phòng pháo hoa' }).click()
+  const code = (await host.getByTestId('room-code').innerText()).trim()
+  const guest = await phone()
+  await guest.goto(`${BASE}/tools/games/ar/phao-hoa?phong=${code}`)
+  await guest.getByLabel('Tên của bạn').fill('Sửu')
+  await guest.getByRole('button', { name: 'Vào phòng' }).click()
+  await host.getByRole('list', { name: 'Người trong phòng' }).getByText('Sửu').waitFor()
+  await guest.getByText('Chủ phòng chọn: Trên bàn').waitFor()
+  check(true, 'khách thấy cỡ pháo chủ phòng chọn')
+  await noSideScroll(guest, 'phòng pháo hoa')
+  if (SHOTS) { await guest.screenshot({ path: `${SHOTS}/phong-khach.png`, fullPage: true }); await host.screenshot({ path: `${SHOTS}/phong-chu.png`, fullPage: true }) }
+  for (const p of [host, guest]) {
+    await p.bringToFront()
+    await film(p)
+    await p.getByRole('button', { name: 'Vào bắn chung' }).click()
+    await scan(p)
+    await go(p, [0, 0.6, 1.1], [0, 0.45, 0], 1.5)
+    await p.waitForTimeout(1800)
+  }
+  await guest.getByRole('button', { name: 'Trái tim' }).click()
+  // The host's page is the one in front: that is the one that draws.
+  await guest.mouse.click(195, 380)
+  await host.bringToFront()
+  await host.waitForTimeout(1700)
+  await shot(host, 'friend-heart')
+  await host.waitForTimeout(1500)
+  check((await burst(host)) === 1, 'khách bắn, chủ thấy nổ')
+  await host.mouse.click(150, 300)
+  await host.mouse.click(250, 420)
+  await host.waitForTimeout(300)
+  await guest.bringToFront()
+  await guest.waitForTimeout(3000)
+  check((await burst(guest)) === 3, `chủ bắn, khách thấy nổ (${await burst(guest)})`)
+  await guest.getByText('2 người · đã nổ').waitFor()
+  await host.bringToFront()
+  await host.getByRole('button', { name: 'Thoát' }).click()
+  check(/^2 quả/.test(await host.getByText(/quả đã bắn/).innerText()), 'chỉ đếm quả tự tay mình bắn')
+  await host.getByRole('button', { name: 'Đóng phòng' }).click()
+  await guest.bringToFront()
+  await guest.getByText('Chủ phòng đã đóng phòng').first().waitFor()
+  check(true, 'chủ đóng phòng thì khách được báo')
+}
+
+// WHO=one or two plays only that part.
+const WHO = process.env.WHO ?? 'all'
 try {
-  await one()
+  if (WHO !== 'two') await one()
+  if (WHO !== 'one') await two()
 } catch (e) {
   problems.push(`dừng giữa chừng: ${e.message.split('\n').slice(0, 3).join(' ')}`)
   for (const p of phones) await shot(p, 'fail')

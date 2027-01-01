@@ -17,15 +17,16 @@ export type Kind = (typeof KINDS)[number]['id']
 export const COLORS = ['#FF5A5F', '#FFB020', '#FFE66D', '#4ADE80', '#38BDF8', '#A78BFA', '#F472B6', '#F8FAFC'] as const
 /** Seconds from the ground to the burst. */
 export const RISE = 1.05
-/** In the air at once; more would only be noise. */
+/** In the air at once, of one's own and of everybody's; more would only be noise. */
 export const MOST_UP = 14
+export const MOST_ALL = 26
 /** From the middle to the outermost spark. */
 export const REACH = 0.3
 export const MESSAGE_MAX = 40
 /** Longest word that is still easy to read up there. */
 const LINE = 8
 
-export interface Rocket { id: number; kind: Kind; x: number; z: number; /** Height of its burst. */ y: number; color: number; second: number; at: number; word?: string }
+export interface Rocket { id: number; kind: Kind; x: number; z: number; /** Height of its burst. */ y: number; color: number; second: number; at: number; word?: string; /** A friend's. */ theirs?: boolean }
 export type Flash = { what: 'up' | 'burst'; rocket: Rocket }
 
 /** A spark: which way and how far it goes (1 = REACH), seconds it glows, how long after the burst it starts, colour. */
@@ -132,8 +133,11 @@ export function showOf(message: string, seed = 1): Cue[] {
 export class Sky {
   time = 0
   up: Rocket[] = []
-  /** Burst so far. */
+  /** Burst so far, and how many of them were one's own. */
   count = 0
+  mine = 0
+  /** Told of every rocket of one's own. */
+  onLaunch: ((r: Rocket) => void) | null = null
   /** Seconds into the show. */
   show: number | null = null
   private cues: Cue[] = []
@@ -148,18 +152,33 @@ export class Sky {
     this.ears.add(f)
     return () => { this.ears.delete(f) }
   }
+  /** An empty sky, as one comes in. */
+  clear() {
+    this.up = []
+    this.done = []
+    this.count = 0
+    this.play(false)
+  }
   private changed() { this.ears.forEach((f) => f()) }
 
   /** False: too many in the air already. */
   launch(kind: Kind, x: number, z: number, o: { y?: number; word?: string } = {}): boolean {
-    if (this.up.length >= MOST_UP) return false
+    if (this.up.length >= MOST_ALL || this.up.filter((r) => !r.theirs).length >= MOST_UP) return false
     const color = Math.floor(this.rnd() * COLORS.length)
     const words = kind === 'chu' && o.word === undefined ? wordsOf(this.message) : []
     const word = kind === 'chu' ? o.word ?? words[this.nextWord++ % Math.max(1, words.length)] ?? '2027' : undefined
     const rocket: Rocket = { id: ++this.ids, kind, x, z, y: o.y ?? 0.88 + this.rnd() * 0.26, color, second: (color + 1 + Math.floor(this.rnd() * (COLORS.length - 1))) % COLORS.length, at: this.time, word }
     this.up.push(rocket)
     this.done.push({ what: 'up', rocket })
+    this.onLaunch?.(rocket)
     return true
+  }
+  /** One that a friend has launched. */
+  join(r: Omit<Rocket, 'id' | 'at' | 'theirs'>) {
+    if (this.up.length >= MOST_ALL) return
+    const rocket: Rocket = { ...r, id: ++this.ids, at: this.time, theirs: true }
+    this.up.push(rocket)
+    this.done.push({ what: 'up', rocket })
   }
   /** Plays the show from its beginning, or ends it. It stands at `from`, its far side where `yaw` looks (0: away from the
    * bottom edge of the sheet). */
@@ -182,7 +201,7 @@ export class Sky {
     const burst = this.up.filter((r) => this.time - r.at >= RISE)
     if (burst.length) {
       this.up = this.up.filter((r) => !burst.includes(r))
-      for (const rocket of burst) { this.count++; this.done.push({ what: 'burst', rocket }) }
+      for (const rocket of burst) { this.count++; if (!rocket.theirs) this.mine++; this.done.push({ what: 'burst', rocket }) }
       this.changed()
     }
     return this.done.splice(0)

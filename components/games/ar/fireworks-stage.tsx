@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState, type MutableRefObject, type PointerEvent } from 'react'
 import { FIELD, FOCUS, SECONDARY } from '@/components/tool-ui'
 import { mark } from '@/lib/games/ar/daily'
-import { addCount, KINDS, MESSAGE_MAX, saveMessage, tidyMessage, type Kind, type Size, type Sky } from '@/lib/games/ar/fireworks'
+import { addCount, KINDS, MESSAGE_MAX, saveMessage, tidyMessage, type Kind, type Size } from '@/lib/games/ar/fireworks'
+import type { Party } from '@/lib/games/ar/fireworks-room'
 import { heard } from '@/lib/games/ar/fireworks-sound'
 import { setSound, soundOn } from '@/lib/games/ar/war-sound'
 import { CameraScreen, cx, MenuSheet, Pill, PlaceButton, returnNote, SessionPanel, useCamera } from './camera'
@@ -15,8 +16,10 @@ const AGAIN = 0.42
 /** The show stands this far in front of the player, in heights of a burst. */
 const AHEAD: Record<Size, number> = { ban: 1.5, phong: 1.9, troi: 1.7 }
 
-export function FireworksStage({ sky, size, show, onExit }: { sky: Sky; size: Size; /** Starts with the show. */ show: boolean; onExit: () => void }) {
+export function FireworksStage({ party, size, show, onExit }: { party: Party; size: Size; /** Starts with the show. */ show: boolean; onExit: () => void }) {
+  const { sky, line } = party
   useSite(sky)
+  useSite(party)
   const [menu, setMenu] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [sound, setLoud] = useState(soundOn)
@@ -28,7 +31,7 @@ export function FireworksStage({ sky, size, show, onExit }: { sky: Sky; size: Si
   const last = useRef(0)
   const still = useRef(false)
   const due = useRef(show)
-  const counted = useRef(0)
+  const counted = useRef(sky.mine)
   const shown = useRef<{ kind: Kind; size: Size }>({ kind, size })
   shown.current = { kind, size }
   const begin = useCallback((view: FireworksView) => {
@@ -64,22 +67,26 @@ export function FireworksStage({ sky, size, show, onExit }: { sky: Sky; size: Si
         }
       }
       view.render(f)
+      party.see(f.eye ? 'build' : 'scan')
     },
     onReturn: (r) => { if (r.metres > 0.03) setNote(returnNote(r)) },
-    onEnd: () => { finger.current = null },
+    onEnd: () => {
+      finger.current = null
+      party.see('away')
+    },
   })
   const { ready, session, startedAt, covered, view } = camera
   still.current = menu || covered
 
-  const { count } = sky
+  const { count, mine } = sky
   const tell = useCallback(() => {
-    const n = sky.count - counted.current
-    counted.current = sky.count
+    const n = sky.mine - counted.current
+    counted.current = sky.mine
     addCount(n)
     mark('ban-phao', n)
   }, [sky])
   // Ten at a time, and when one leaves: no need to write every one of them down.
-  useEffect(() => { if (count - counted.current >= 10) tell() }, [count, tell])
+  useEffect(() => { if (mine - counted.current >= 10) tell() }, [mine, tell])
   useEffect(() => tell, [tell])
   useEffect(() => {
     if (!note) return
@@ -88,6 +95,7 @@ export function FireworksStage({ sky, size, show, onExit }: { sky: Sky; size: Si
   }, [note])
 
   const playing = sky.show !== null
+  const friends = party.people.filter((p) => p.phase === 'build').length
   // A film of the show ends with the show.
   const { filming, roll } = camera
   const [whole, setWhole] = useState(false)
@@ -114,7 +122,9 @@ export function FireworksStage({ sky, size, show, onExit }: { sky: Sky; size: Si
       camera={camera}
       onExit={onExit}
       onMenu={() => setMenu(true)}
-      status={ready && !playing ? <div className="mx-auto w-fit rounded-2xl bg-black/65 px-4 py-1.5 leading-tight"><span className="block text-[11px] text-white/75">Đã nổ</span><span className="font-mono text-base font-bold">{count}</span></div> : null}
+      friends={!!party.code}
+      urgent={line === 'lost' ? 'Mất kết nối với phòng, đang nối lại…' : line === 'over' ? 'Chủ phòng đã đóng phòng. Bạn vẫn bắn tiếp được' : null}
+      status={ready && !playing ? <div className="mx-auto w-fit rounded-2xl bg-black/65 px-4 py-1.5 leading-tight"><span className="block text-[11px] text-white/75">{friends > 1 ? `${friends} người · đã nổ` : 'Đã nổ'}</span><span className="font-mono text-base font-bold">{count}</span></div> : null}
     >
       {ready && !menu && !covered && <Finger finger={finger} onDown={() => setTried(true)} onLift={lift} />}
       {ready && !menu && !covered && (

@@ -34,6 +34,7 @@ export const RELEASES: Release[] = [
     date: '2027-01-02',
     title: 'Có cuộc gọi cũng không mất ván',
     changes: [
+      n('Pháo hoa: tạo phòng tới sáu người, ai bắn quả nào cả phòng đều thấy nổ đúng chỗ đó'),
       n('Pháo hoa: nút "Quay cả màn", một chạm là có video trọn màn để gửi bạn bè'),
       f('Camera bị cuộc gọi hay app khác lấy mất: game báo và mở lại được, ván đang chơi còn nguyên'),
       f('Chuyển sang app khác rồi quay lại thì tiếng có lại'),
