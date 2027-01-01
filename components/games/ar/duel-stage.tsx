@@ -5,7 +5,7 @@ import { GAME, GOODS, IDLE, KINDS, LIVES, teamOf, type Event, type Input } from 
 import { LADDER, loadRungs, saveRung } from '@/lib/games/ar/duel-ladder'
 import type { Ring } from '@/lib/games/ar/duel-room'
 import { play, setSound, soundOn } from '@/lib/games/ar/war-sound'
-import { CameraScreen, cx, MenuSheet, Pill, returnNote, SessionPanel, useCamera } from './camera'
+import { CameraScreen, cx, MenuSheet, Pill, PlaceButton, returnNote, SessionPanel, useCamera } from './camera'
 import { createDuelScene, type DuelView } from './duel-scene'
 import { Invite } from './invite'
 import { useSite } from './use-site'
@@ -63,12 +63,12 @@ export function DuelStage({ ring, onExit, onRung }: { ring: Ring; onExit: () => 
     onReturn: (r) => { if (r.metres > 0.03) setNote(returnNote(r)) },
     onEnd: () => { ring.steer(IDLE); ring.see('away') },
   })
-  const { ready, session, startedAt, photo } = camera
+  const { ready, session, startedAt, covered } = camera
 
   useEffect(() => {
-    ring.pause(menu || !!photo)
+    ring.pause(menu || covered)
     return () => ring.pause(false)
-  }, [menu, photo, ring])
+  }, [menu, covered, ring])
   useEffect(() => {
     if (!note) return
     const timer = setTimeout(() => setNote(null), 3500)
@@ -111,6 +111,7 @@ export function DuelStage({ ring, onExit, onRung }: { ring: Ring; onExit: () => 
       camera={camera}
       onExit={onExit}
       onMenu={() => setMenu(true)}
+      friends={!!ring.code}
       urgent={line === 'over' ? 'Chủ phòng đã đóng phòng' : line === 'full' ? 'Phòng đã đủ bốn người' : line !== 'live' && 'Mất kết nối, đang nối lại'}
       status={ready && stage !== 'wait' ? ball ? (
         <div className="grid grid-cols-[1fr_auto_1fr] items-stretch gap-1 text-center" role="group" aria-label={`Tỉ số ${duel.score[0]} – ${duel.score[1]}`}>
@@ -141,7 +142,7 @@ export function DuelStage({ ring, onExit, onRung }: { ring: Ring; onExit: () => 
     >
       {ready && (
         <div className="pointer-events-none absolute inset-x-0 top-[max(6.5rem,15%)] z-[1] flex flex-col items-center gap-2 px-5 text-center [@media(max-height:500px)]:top-[5.5rem]" role="status">
-          {waiting && !menu && !photo ? (
+          {waiting && !menu && !covered ? (
             <Pill>{ring.code && ring.people.length < 2 && seats.length < 2 ? <>Đang chờ bạn vào phòng <span className="font-mono">{ring.code}</span></> : away.length ? `Chờ ${away.map((p) => p.name).join(', ')} quét tờ giấy` : 'Chờ một chút…'}</Pill>
           ) : stage === 'count' ? (
             <>
@@ -157,7 +158,7 @@ export function DuelStage({ ring, onExit, onRung }: { ring: Ring; onExit: () => 
         </div>
       )}
 
-      {fighting && !menu && !photo && (
+      {fighting && !menu && !covered && (
         <>
           <Stick right={left} onMove={(x, up) => { stick.current = { x, up }; if (x || up) learn('go') }} />
           <div className={cx('absolute bottom-0 flex items-end gap-3 p-4', left ? 'left-0 flex-row-reverse' : 'right-0')} style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))', [left ? 'paddingLeft' : 'paddingRight']: `max(1rem, env(safe-area-inset-${left ? 'left' : 'right'}))` }}>
@@ -167,7 +168,7 @@ export function DuelStage({ ring, onExit, onRung }: { ring: Ring; onExit: () => 
         </>
       )}
 
-      {ready && stage === 'over' && !photo && !menu && (
+      {ready && stage === 'over' && !covered && !menu && (
         <div className="absolute inset-x-0 bottom-0 p-4" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}>
           <div className="mx-auto max-w-md rounded-2xl bg-black/80 p-5 text-center" role="alert">
             <p className="font-display text-2xl font-bold">{duel.winner === 'draw' ? 'Hoà!' : won ? (ball && seats.length > 2 ? 'Đội bạn thắng!' : 'Bạn thắng!') : `${ball && seats.length > 2 ? 'Đội ' : ''}${seats[duel.winner as number]?.name ?? 'Máy'} thắng`}</p>
@@ -194,7 +195,7 @@ export function DuelStage({ ring, onExit, onRung }: { ring: Ring; onExit: () => 
           <div className="flex flex-wrap gap-2">
             <button type="button" className={SECONDARY} aria-pressed={sound} onClick={() => { setSound(!sound); setLoud(!sound) }}>Âm thanh: {sound ? 'bật' : 'tắt'}</button>
             <button type="button" className={SECONDARY} aria-pressed={left} onClick={() => { setLeft(!left); try { localStorage.setItem(HAND, left ? 'phai' : 'trai') } catch { /* Then only for now. */ } }}>Nút Đánh: bên {left ? 'trái' : 'phải'}</button>
-            <button type="button" className={SECONDARY} onClick={() => { session?.rescan(); setMenu(false) }}>Quét lại tờ giấy</button>
+            <PlaceButton camera={camera} onDone={() => setMenu(false)} />
             {!ring.code && <button type="button" className={SECONDARY} onClick={() => { ring.again(); setMenu(false) }}>Đấu lại từ đầu</button>}
           </div>
           {session && <SessionPanel session={session} startedAt={startedAt} game="Đấu Trên Giấy" played={`ván ${ring.round}`} />}

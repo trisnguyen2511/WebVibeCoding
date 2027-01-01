@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.116.0',
+    date: '2027-01-02',
+    title: 'Chơi AR không cần in giấy',
+    changes: [
+      n('Cả năm game AR: không có tờ giấy thì nhắm vào mặt bàn hay sàn nhà rồi bấm Đặt ở đây'),
+      n('Đặt xong chỉnh được to nhỏ, cao thấp, xoay. Game đứng chờ trong lúc bạn chỉnh'),
+      i('Tờ giấy vẫn giúp đứng yên hơn, và vẫn cần khi bạn bè chơi chung một phòng ngoài đời'),
+    ],
+  },
+  {
     version: '1.115.0',
     date: '2027-01-02',
     title: 'Game AR mới: Săn Ma Quanh Phòng',

@@ -165,7 +165,7 @@ export function Fixing({ adjust: { lift, turn }, onChange, onDone }: { adjust: A
   )
 }
 
-export function Menu({ war, layout, onLayout, session, startedAt, onFix, onRescan, onClose }: { war: War; layout: Layout; onLayout: (l: Layout) => void; session: Session; startedAt: number; onFix: () => void; onRescan: () => void; onClose: () => void }) {
+export function Menu({ war, layout, onLayout, session, startedAt, onFix, place, onClose }: { war: War; layout: Layout; onLayout: (l: Layout) => void; session: Session; startedAt: number; onFix: () => void; place: ReactNode; onClose: () => void }) {
   const [loud, setLoud] = useState(soundOn)
   const { code, snap } = war
   return (
@@ -173,7 +173,7 @@ export function Menu({ war, layout, onLayout, session, startedAt, onFix, onResca
       {code ? <Invite code={code} game="chien-tranh" title="Chiến Tranh Trên Bàn" text={`Vào phòng ${code} đánh với mình một trận`} /> : <p className="text-sm text-fg/70">Trận đang tạm dừng.</p>}
       <div className="grid grid-cols-2 gap-2">
         <button type="button" aria-pressed={loud} className={SECONDARY} onClick={() => { setSound(!loud); setLoud(!loud) }}>Âm thanh: {loud ? 'bật' : 'tắt'}</button>
-        <button type="button" className={SECONDARY} onClick={onRescan}>Quét lại tờ giấy</button>
+        {place}
         <button type="button" className={cx(SECONDARY, 'col-span-2')} onClick={onFix}>Chỉnh sân: nâng, hạ, xoay</button>
         <button type="button" aria-pressed={layout.lean} className={SECONDARY} onClick={() => onLayout({ ...layout, lean: !layout.lean })}>Nút mua: {layout.lean ? 'gọn' : 'đầy đủ'}</button>
         <button type="button" aria-pressed={layout.left} className={SECONDARY} onClick={() => onLayout({ ...layout, left: !layout.left })}>Nút Bắn: bên {layout.left ? 'trái' : 'phải'}</button>

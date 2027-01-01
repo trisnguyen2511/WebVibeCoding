@@ -7,7 +7,7 @@ import { award, count as tallied, loadRecord, saveCounts, type Medal } from '@/l
 import { LESSONS, loadLearned, saveLearned, teach } from '@/lib/games/ar/war-lesson'
 import type { Snap, War } from '@/lib/games/ar/war-room'
 import { play } from '@/lib/games/ar/war-sound'
-import { CameraScreen, Crosshair, cx, Pill, returnNote, useCamera } from './camera'
+import { CameraScreen, Crosshair, cx, Pill, PlaceButton, returnNote, useCamera } from './camera'
 import { useSite } from './use-site'
 import { ArrayBar, ArrayHand, firstBrush } from './war-array'
 import { Hand } from './war-hand'
@@ -64,12 +64,12 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
     onReturn: (r) => { if (r.metres > 0.03) setNote(returnNote(r)) },
     onEnd: () => war.see('away'),
   })
-  const { ready, view, session, photo } = camera
+  const { ready, view, session, covered } = camera
 
   useEffect(() => {
-    war.pause(menu || fixing || !!photo)
+    war.pause(menu || fixing || covered)
     return () => war.pause(false)
-  }, [menu, fixing, photo, war])
+  }, [menu, fixing, covered, war])
   useEffect(() => {
     view.current?.adjust(adjust)
     saveAdjust(adjust)
@@ -181,6 +181,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
       camera={camera}
       onExit={onExit}
       onMenu={() => setMenu(true)}
+      friends={!!war.code}
       urgent={line === 'over' ? 'Chủ phòng đã đóng phòng' : line === 'full' ? 'Phòng đã đủ hai người' : line !== 'live' && 'Mất kết nối, đang nối lại. Trận đang chờ bạn'}
       status={ready ? <Score war={war} /> : null}
     >
@@ -263,7 +264,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
 
       {ready && !menu && !fixing && <Notice war={war} snap={snap} side={side} record={record} medals={medals} onExit={onExit} />}
 
-      {menu && session && <Menu war={war} layout={layout} onLayout={(l) => { setLayout(l); saveLayout(l) }} session={session} startedAt={camera.startedAt} onFix={() => { setFixing(true); setMenu(false) }} onRescan={() => { session.rescan(); setMenu(false) }} onClose={() => setMenu(false)} />}
+      {menu && session && <Menu war={war} layout={layout} onLayout={(l) => { setLayout(l); saveLayout(l) }} session={session} startedAt={camera.startedAt} onFix={() => { setFixing(true); setMenu(false) }} place={<PlaceButton camera={camera} onDone={() => setMenu(false)} />} onClose={() => setMenu(false)} />}
     </CameraScreen>
   )
 }

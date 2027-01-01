@@ -6,6 +6,7 @@ import { Portal } from '@/components/portal'
 import { FOCUS, PRIMARY, SECONDARY } from '@/components/tool-ui'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import type { Return } from '@/lib/games/ar/anchor'
+import type { Tweak } from '@/lib/games/ar/free'
 import { loadEngine, reason, startSession, type Frame, type Session, type Trouble } from '@/lib/games/ar/engine'
 import { cameraChoices, loadRates, saveRates, type CameraRate, type GameRate, type Rates } from '@/lib/games/ar/rates'
 import { useWakeLock } from '@/lib/use-wake-lock'
@@ -31,8 +32,8 @@ export interface View {
   dispose(): void
 }
 type Phase = 'loading' | 'scan' | 'build'
-interface Hud { phase: Phase; scan: number; steady: boolean; sheetSeen: boolean }
-const START: Hud = { phase: 'loading', scan: 0, steady: true, sheetSeen: false }
+interface Hud { phase: Phase; scan: number; steady: boolean; sheetSeen: boolean; free: Frame['free'] }
+const START: Hud = { phase: 'loading', scan: 0, steady: true, sheetSeen: false, free: 'no' }
 
 interface Wishes<V> {
   /** Of the game, for its photos. */
@@ -72,6 +73,10 @@ export interface Camera<V> {
   photo: Blob | null
   shoot(): void
   putAway(): void
+  /** Something lies over the game: a photo, or the board is being fitted. Alone, the game stands still meanwhile. */
+  covered: boolean
+  fitting: boolean
+  setFitting(on: boolean): void
 }
 
 /** One camera session per attempt, from opening the screen to leaving it. */
@@ -140,7 +145,7 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
         const picture = compose([canvas, top], latest.current.name, latest.current.dim)
         if (picture) void toBlob(picture).then((b) => { if (!gone) setPhoto(b) })
       }
-      const next: Hud = { phase: f.eye ? 'build' : 'scan', scan: Math.round(f.scan * 20) / 20, steady: f.steady, sheetSeen: f.sheetSeen }
+      const next: Hud = { phase: f.eye ? 'build' : 'scan', scan: Math.round(f.scan * 20) / 20, steady: f.steady, sheetSeen: f.sheetSeen, free: f.free }
       // Sixty frames a second, but what is written on screen only changes now and then.
       if ((Object.keys(next) as (keyof Hud)[]).some((k) => next[k] !== shown[k])) {
         shown = next
@@ -173,20 +178,23 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
 
   const retry = useCallback(() => setAttempt((n) => n + 1), [])
   const shoot = useCallback(() => { wanted.current = true }, [])
+  const [fitting, setFitting] = useState(false)
   const putAway = useCallback(() => setPhoto(null), [])
-  return { where: wishes.where, dim: wishes.dim ?? 0, torch: !!wishes.torch, feed, overlay, hud, trouble, ready: hud.phase === 'build' && !trouble, session, startedAt: startedAt.current, attempt, view, retry, name: wishes.name, photo, shoot, putAway }
+  return { where: wishes.where, dim: wishes.dim ?? 0, torch: !!wishes.torch, feed, overlay, hud, trouble, ready: hud.phase === 'build' && !trouble, session, startedAt: startedAt.current, attempt, view, retry, name: wishes.name, photo, shoot, putAway, covered: !!photo || fitting, fitting, setFitting }
 }
 
 /** `status`: what the game has to say, if the camera has nothing more urgent. */
-export function CameraScreen<V>({ camera, urgent, status, onExit, onMenu, children }: {
+export function CameraScreen<V>({ camera, urgent, status, onExit, onMenu, friends, children }: {
   camera: Camera<V>
+  /** In a room: only phones that read the same sheet see the same thing in the same place. */
+  friends?: boolean
   urgent?: ReactNode
   status?: ReactNode
   onExit: () => void
   onMenu: () => void
   children: ReactNode
 }) {
-  const { where, dim, torch, feed, overlay, hud, trouble, ready, retry, name, photo, shoot, putAway } = camera
+  const { where, dim, torch, feed, overlay, hud, trouble, ready, retry, name, photo, shoot, putAway, session, fitting, setFitting } = camera
   return (
     <Portal>
       <div className="fixed inset-0 z-50 select-none overflow-hidden bg-black text-white" style={{ touchAction: 'none', WebkitTouchCallout: 'none' }} data-phase={trouble ? 'trouble' : hud.phase}>
@@ -210,6 +218,15 @@ export function CameraScreen<V>({ camera, urgent, status, onExit, onMenu, childr
                   <p className="font-display text-lg font-semibold">Đang mở camera…</p>
                   <p className="mt-1 text-sm text-white/75">Lần đầu cần tải khoảng 6,5 MB. Nếu máy hỏi, chọn Cho phép.</p>
                 </>
+              ) : hud.free !== 'no' ? (
+                <>
+                  <p className="font-display text-lg font-semibold">{hud.free === 'ground' ? 'Thấy rồi, đặt ở vòng tròn nhé?' : `Nhắm vòng tròn vào ${where === 'bàn' ? 'giữa mặt bàn' : 'sàn nhà trước mặt'}`}</p>
+                  <p className="mt-1 text-sm text-white/75">{hud.free === 'ground' ? 'Đặt xong vẫn chỉnh được to nhỏ, cao thấp.' : 'Đưa máy qua lại chậm chậm. Mặt trơn một màu thì để vài món đồ nhỏ lên cho máy dễ thấy.'}</p>
+                  <div className="mt-4 flex gap-2">
+                    <button type="button" onClick={() => session?.aimFree(false)} className={SECONDARY}>Dùng tờ giấy</button>
+                    <button type="button" disabled={hud.free !== 'ground'} onClick={() => { if (session?.place()) { navigator.vibrate?.(25); setFitting(true) } }} className={`${PRIMARY} flex-1`}>Đặt ở đây</button>
+                  </div>
+                </>
               ) : (
                 <>
                   <p className="font-display text-lg font-semibold">{hud.sheetSeen ? 'Thấy tờ giấy rồi, đi chậm sang hai bên' : `Hướng camera xuống tờ giấy trên ${where}`}</p>
@@ -217,6 +234,7 @@ export function CameraScreen<V>({ camera, urgent, status, onExit, onMenu, childr
                   <div className="mt-4 h-2 overflow-hidden rounded-full bg-white/20" role="progressbar" aria-label="Tiến độ quét" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(hud.scan * 100)}>
                     <div className="h-full rounded-full bg-accent-soft transition-[width]" style={{ width: `${hud.scan * 100}%` }} />
                   </div>
+                  {!hud.sheetSeen && <button type="button" onClick={() => session?.aimFree(true)} className={cx('mt-4 min-h-[44px] w-full rounded-xl border border-white/30 px-3 text-sm font-semibold', FOCUS)}>{friends ? 'Không có tờ giấy? Chỉ hợp khi ở xa nhau' : 'Không có tờ giấy? Chơi luôn'}</button>}
                 </>
               )}
             </div>
@@ -237,12 +255,50 @@ export function CameraScreen<V>({ camera, urgent, status, onExit, onMenu, childr
           </div>
         )}
 
+        {!ready && !trouble && (hud.free === 'aim' || hud.free === 'ground') && (
+          <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+            <div className={cx('h-24 w-40 rounded-[50%] border-4 transition-colors', hud.free === 'ground' ? 'border-accent-soft bg-accent/25' : 'border-dashed border-white/70')} />
+            <div className="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white" />
+          </div>
+        )}
         {children}
-        {ready && !photo && <button type="button" aria-label="Chụp ảnh" onClick={() => { navigator.vibrate?.(15); shoot() }} className={cx('absolute right-3 top-[max(13rem,30%)] z-[1] h-11 w-11 rounded-full border border-white/25 bg-black/50 text-lg [@media(max-height:500px)]:top-[4.75rem]', FOCUS)} style={{ right: 'max(0.75rem, env(safe-area-inset-right))' }}>📷</button>}
+        {ready && fitting && session && <Fitting session={session} where={where} onDone={() => setFitting(false)} />}
+        {ready && !photo && !fitting && <button type="button" aria-label="Chụp ảnh" onClick={() => { navigator.vibrate?.(15); shoot() }} className={cx('absolute right-3 top-[max(13rem,30%)] z-[1] h-11 w-11 rounded-full border border-white/25 bg-black/50 text-lg [@media(max-height:500px)]:top-[4.75rem]', FOCUS)} style={{ right: 'max(0.75rem, env(safe-area-inset-right))' }}>📷</button>}
         {photo && <PhotoSheet photo={photo} name={name} onClose={putAway} />}
       </div>
     </Portal>
   )
+}
+
+/** For a board put down without the sheet: its size is a guess, and the table may be a little higher or lower. */
+function Fitting({ session, where, onDone }: { session: Session; where: 'sàn' | 'bàn'; onDone: () => void }) {
+  const step = (label: string, sign: string, t: Tweak) => <HoldButton label={label} disabled={false} every={90} onAct={() => session.tweak(t)} className="h-12 w-12 bg-white/15 text-xl">{sign}</HoldButton>
+  const rows: [string, ReactNode, ReactNode][] = [
+    ['Cỡ', step('Nhỏ lại', '−', { size: 1 / 1.03 }), step('To ra', '+', { size: 1.03 })],
+    ['Cao', step('Hạ xuống', '↓', { up: -0.004 }), step('Nâng lên', '↑', { up: 0.004 })],
+    ['Xoay', step('Xoay trái', '↺', { turn: 0.04 }), step('Xoay phải', '↻', { turn: -0.04 })],
+  ]
+  return (
+    <div className="absolute inset-0 z-20 flex items-end p-4" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}>
+      <div role="dialog" aria-label="Chỉnh sân cho vừa" className="mx-auto w-full max-w-md rounded-2xl bg-black/80 p-4">
+        <p className="text-center text-sm font-medium">Chỉnh cho vừa trên {where}</p>
+        <div className="mt-3 grid grid-cols-3 gap-2">
+          {rows.map(([name, a, b]) => <div key={name} className="text-center"><p className="mb-1 text-xs text-white/75">{name}</p><div className="flex justify-center gap-1.5">{a}{b}</div></div>)}
+        </div>
+        <div className="mt-4 flex gap-2">
+          <button type="button" onClick={() => { onDone(); session.rescan() }} className={SECONDARY}>Đặt chỗ khác</button>
+          <button type="button" onClick={onDone} className={`${PRIMARY} flex-1`}>Chơi thôi</button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** In every menu. `onDone` closes it. */
+export function PlaceButton({ camera: { session, hud, setFitting }, onDone }: { camera: Pick<Camera<unknown>, 'session' | 'hud' | 'setFitting'>; onDone: () => void }) {
+  return hud.free === 'placed'
+    ? <button type="button" className={SECONDARY} onClick={() => { setFitting(true); onDone() }}>Chỉnh chỗ đặt</button>
+    : <button type="button" className={SECONDARY} onClick={() => { session?.rescan(); onDone() }}>Quét lại tờ giấy</button>
 }
 
 export const Pill = ({ alert, children }: { alert?: boolean; children: ReactNode }) => (

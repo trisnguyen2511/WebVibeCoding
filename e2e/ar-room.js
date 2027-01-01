@@ -49,13 +49,16 @@ export async function install(sheetUrl) {
   wall(0, 1.4, h, 0, Math.PI, SIDE, 2.8, '#bbaa99')
   wall(-h, 1.4, 0, 0, Math.PI / 2, SIDE, 2.8, '#99bb99')
   wall(h, 1.4, 0, 0, -Math.PI / 2, SIDE, 2.8, '#bbbb88')
-  const sheet = await new THREE.TextureLoader().loadAsync(sheetUrl)
-  sheet.colorSpace = THREE.SRGBColorSpace
-  sheet.anisotropy = 8
-  const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.297), new THREE.MeshBasicMaterial({ map: sheet }))
-  paper.rotation.x = -Math.PI / 2
-  paper.position.y = 0.004
-  scene.add(paper)
+  /** `null`: a room without the sheet. */
+  if (sheetUrl) {
+    const sheet = await new THREE.TextureLoader().loadAsync(sheetUrl)
+    sheet.colorSpace = THREE.SRGBColorSpace
+    sheet.anisotropy = 8
+    const paper = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.297), new THREE.MeshBasicMaterial({ map: sheet }))
+    paper.rotation.x = -Math.PI / 2
+    paper.position.y = 0.004
+    scene.add(paper)
+  }
 
   const focal = LONG / 2 / Math.tan((LONG_FOV * Math.PI) / 360)
   const camera = new THREE.PerspectiveCamera(LONG_FOV, SHORT / LONG, 0.02, 50)

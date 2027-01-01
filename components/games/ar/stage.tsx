@@ -1,12 +1,12 @@
 'use client'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { FOCUS, SECONDARY } from '@/components/tool-ui'
 import type { Frame, Session } from '@/lib/games/ar/engine'
 import { difference, NONE, undone, type Change, type Look, type Person, type Site } from '@/lib/games/ar/site'
 import { clearing, filling, STAMPS, type Tool } from '@/lib/games/ar/build'
 import { MOST_PETS, PET, PETS, savePets, type PetKind } from '@/lib/games/ar/pets'
 import { BLOCKS, keyOf, MAX_BLOCKS, roofless, SIZES, type Size } from '@/lib/games/ar/world'
-import { CameraScreen, Crosshair, cx, HoldButton, MenuSheet, Pill, returnNote, SessionPanel, useCamera } from './camera'
+import { CameraScreen, Crosshair, cx, HoldButton, MenuSheet, Pill, PlaceButton, returnNote, SessionPanel, useCamera } from './camera'
 import { Invite } from './invite'
 import { FriendTags } from './people'
 import { createScene, type SceneView } from './scene'
@@ -149,6 +149,7 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
       camera={camera}
       onExit={onExit}
       onMenu={() => setMenu(true)}
+      friends={!!site.code}
       urgent={line === 'over' ? 'Chủ phòng đã đóng phòng. Nhà chung nằm trên máy chủ phòng' : line === 'full' ? 'Phòng đã đủ người' : line !== 'live' && 'Mất kết nối với phòng, đang nối lại. Bạn vẫn xây tiếp được'}
       status={swept ? <Pill>{swept}</Pill> : note ? <Pill>{note}</Pill> : building && hud.sheetSeen && <Pill>Đang thấy tờ giấy</Pill>}
     >
@@ -213,7 +214,7 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
             onNight={() => { setNight(!night); setMenu(false) }}
             onHouse={() => { change(difference(world, roofless())); setMenu(false) }}
             onClear={() => { change(difference(world, new Map())); setMenu(false) }}
-            onRescan={() => { session.rescan(); setMenu(false) }}
+            place={<PlaceButton camera={camera} onDone={() => setMenu(false)} />}
             onClose={() => setMenu(false)}
           />
         )}
@@ -269,7 +270,7 @@ function BlockButton({ type, name, on, onPick }: { type: number; name: string; o
   )
 }
 
-function Menu({ session, startedAt, site, pets, onPets, night, onNight, onHouse, onClear, onRescan, onClose }: {
+function Menu({ session, startedAt, site, pets, onPets, night, onNight, onHouse, onClear, place, onClose }: {
   session: Session
   startedAt: number
   site: Site
@@ -279,7 +280,7 @@ function Menu({ session, startedAt, site, pets, onPets, night, onNight, onHouse,
   onNight: () => void
   onHouse: () => void
   onClear: () => void
-  onRescan: () => void
+  place: ReactNode
   onClose: () => void
 }) {
   const { size, boss, code, people } = site
@@ -300,7 +301,7 @@ function Menu({ session, startedAt, site, pets, onPets, night, onNight, onHouse,
           {boss && <button type="button" className={SECONDARY} onClick={() => (count && sure !== 'house' ? setSure('house') : onHouse())}>{sure === 'house' ? 'Thay công trình cũ?' : 'Nhà mẫu chưa nóc'}</button>}
           {boss && <button type="button" className={SECONDARY} disabled={!count} onClick={() => (sure !== 'clear' ? setSure('clear') : onClear())}>{sure === 'clear' ? `Xoá ${count} khối?` : 'Xoá hết'}</button>}
           <button type="button" className={SECONDARY} aria-pressed={night} onClick={onNight}>{night ? 'Trở lại ban ngày' : 'Ban đêm'}</button>
-          <button type="button" className={SECONDARY} onClick={onRescan}>Quét lại tờ giấy</button>
+          {place}
           {pets > 0 && <button type="button" className={cx(SECONDARY, 'col-span-2')} onClick={onPets}>Cho {pets} con thú về</button>}
         </div>
         {boss && <Shelf site={site} onOpen={onClose} />}

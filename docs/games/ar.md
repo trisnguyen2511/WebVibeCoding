@@ -134,6 +134,12 @@ thẳng đứng hơn khi chơi trên sàn (`ON_FLOOR`, vì nhà cao mấy mét),
 Hệ toạ độ chung: mét, gốc ở tâm tờ giấy, X sang phải và Z xuống dưới theo trang giấy, Y lên trời. Nhiều máy quét cùng một tờ
 giấy thì cùng hệ này, nên khi xây chung chỉ cần gửi ô khối.
 
+### Không có tờ giấy (`free.ts`)
+Ở màn quét, bấm "Không có tờ giấy?": máy hỏi engine các điểm nó thấy quanh vòng tròn (`hitTest`, 25 chỗ, 4 lần/giây), lấy độ cao của
+số đông làm mặt bàn, rồi đặt sân ở chỗ vòng tròn chỉ. Engine không biết kích thước thật, nên lấy khoảng cách cầm máy thường gặp
+(bàn 65 cm, sàn 1,3 m) và cho người chơi chỉnh cỡ, độ cao, hướng. Không có gì để sửa lệch về sau, nên đi xa vẫn kém tờ giấy.
+Chơi cùng phòng ngoài đời vẫn cần giấy, vì chỉ nó cho hai máy biết đang nhìn cùng một chỗ. Ở xa nhau thì không cần.
+
 ## XR Engine
 `public/noprecache/xr8/` là `@8thwall/engine-binary` 1.0.0 (`xr.js`, `xr-slam.js`), giữ nguyên bản, mã đóng, miễn phí, của
 Niantic Spatial. Giấy phép đi kèm buộc ghi nguồn (cuối trang game), cấm sửa hoặc dịch ngược, và hãng được chấm dứt sau khi báo

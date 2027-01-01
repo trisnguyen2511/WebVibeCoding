@@ -53,7 +53,7 @@ async function pull(page, dx, dy, { cancel = false, name } = {}) {
 const settle = (page) => page.waitForFunction(() => document.querySelector('[data-testid="pull"]') || document.querySelector('[data-testid="card"]'), null, { timeout: 60000 })
 
 /** The pretend room, with this page's own sheet on the floor. */
-async function film(page) {
+async function film(page, bare = false) {
   const svg = await page.getByRole('img', { name: 'Tờ giấy định vị' }).evaluate((el) => {
     const copy = el.cloneNode(true)
     copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
@@ -61,7 +61,7 @@ async function film(page) {
     copy.setAttribute('height', '1188')
     return `data:image/svg+xml,${encodeURIComponent(copy.outerHTML)}`
   })
-  await page.addScriptTag({ type: 'module', content: `import { install } from '/__fake/room.js'; await install(${JSON.stringify(svg)}); window.__ready = true` })
+  await page.addScriptTag({ type: 'module', content: `import { install } from '/__fake/room.js'; await install(${JSON.stringify(bare ? null : svg)}); window.__ready = true` })
   await page.waitForFunction(() => window.__ready)
 }
 /** Strokes until the hole is done. */
@@ -191,6 +191,45 @@ async function own() {
   check(!page.url().includes('san='), 'nhận lỗ của bạn bè')
 }
 
+/** No sheet anywhere: aim at the floor and say "here". */
+async function free() {
+  const page = await phone()
+  await page.goto(`${BASE}/tools/games/ar/gon`)
+  await page.getByRole('button', { name: /^Ra sân, lỗ/ }).waitFor()
+  await film(page, true)
+  await page.getByRole('button', { name: /^Ra sân, lỗ/ }).click()
+  await page.getByRole('button', { name: 'Không có tờ giấy? Chơi luôn' }).click()
+  const here = page.getByRole('button', { name: 'Đặt ở đây' })
+  await go(page, [0.15, 0.6, 0.5], [0, 0, 0], 2)
+  await page.waitForTimeout(2200)
+  await go(page, [0, 0.55, 0.42], [0, 0, 0], 2)
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => b.textContent === 'Đặt ở đây' && !b.disabled))
+  check(true, 'thấy mặt sàn mà không cần tờ giấy')
+  await shot(page, 'free-aim')
+  await here.click()
+  await page.getByRole('dialog', { name: 'Chỉnh sân cho vừa' }).waitFor()
+  await shot(page, 'free-fit')
+  await page.getByRole('button', { name: 'To ra' }).click()
+  await page.getByRole('button', { name: 'Chơi thôi' }).click()
+  // All around it and back: it has to stay where it was put.
+  for (const [i, [eye, seconds]] of [[[0.55, 0.5, 0.2], 3], [[0.35, 0.6, -0.5], 3], [[-0.5, 0.45, -0.1], 3], [[0, 0.55, 0.42], 3]].entries()) {
+    await go(page, eye, [0, 0, 0], seconds)
+    await page.waitForTimeout(600)
+    await shot(page, `free-${i}`)
+  }
+  await pull(page, 0, 60)
+  await settle(page)
+  check((await strokes(page)) === 1 || (await page.getByTestId('card').count()) === 1, 'không có giấy vẫn đánh được')
+  await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
+  await page.getByRole('button', { name: 'Chỉnh chỗ đặt' }).click()
+  await page.getByRole('button', { name: 'Đặt chỗ khác' }).click()
+  await here.waitFor()
+  await page.getByRole('button', { name: 'Dùng tờ giấy' }).click()
+  await page.getByText('Hướng camera xuống tờ giấy').waitFor()
+  check(true, 'đổi lại sang dùng tờ giấy được')
+  await page.close()
+}
+
 async function two() {
   const host = await phone()
   await host.goto(`${BASE}/tools/games/ar/gon`)
@@ -237,11 +276,12 @@ async function two() {
   check(true, 'chủ phòng đóng phòng thì khách được báo')
 }
 
-// WHO=one, own or two plays only that part.
+// WHO=one, own, free or two plays only that part.
 const WHO = process.env.WHO ?? 'all'
 try {
   if (WHO === 'one' || WHO === 'all') await one()
   if (WHO === 'own' || WHO === 'all') await own()
+  if (WHO === 'free' || WHO === 'all') await free()
   if (WHO === 'two' || WHO === 'all') await two()
 } catch (e) {
   problems.push(`dừng giữa chừng: ${e.message.split('\n').slice(0, 3).join(' ')}`)

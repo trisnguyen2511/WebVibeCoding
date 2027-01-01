@@ -4,7 +4,8 @@
 // public/noprecache/xr8 under the licence next to it. It works in Safari on iPhone, which has no WebXR.
 // This file is the only one that knows it; everything above sees `Frame`s in world space.
 
-import { Anchoring, Bridge, ON_FLOOR, ON_TABLE, eyeFromQuaternion, eyeFromSheet, toWorld, type Eye, type Return } from './anchor'
+import { Anchoring, Bridge, ON_FLOOR, ON_TABLE, eyeFromQuaternion, eyeFromSheet, toWorld, type Anchor, type Eye, type Return, type Vec3 } from './anchor'
+import { placeAt, PROBES, tweak, type Tweak } from './free'
 import { Filming } from './pace'
 import { loadRates, type Rates } from './rates'
 import { Steady } from './steady'
@@ -51,6 +52,8 @@ interface Xr8 {
   CameraPixelArray: { pipelineModule(o: { luminance: boolean; maxDimension: number }): PipelineModule }
   XrController: {
     pipelineModule(): object
+    /** Shares of the screen from its upper left corner. */
+    hitTest(x: number, y: number, types: readonly 'FEATURE_POINT'[]): readonly { position: { x: number; y: number; z: number } }[]
     configure(o: { disableWorldTracking: boolean; scale: 'responsive' | 'absolute' }): void
     updateCameraProjectionMatrix(o: {
       cam: { pixelRectWidth: number; pixelRectHeight: number; nearClipPlane: number; farClipPlane: number }
@@ -112,6 +115,8 @@ export interface Frame {
   sheetSeen: boolean
   /** 0..1, the first scan. */
   scan: number
+  /** Playing without the sheet: still choosing where (`ground`: here is good), or done. */
+  free: 'no' | 'aim' | 'ground' | 'placed'
   dtMs: number
 }
 
@@ -120,6 +125,10 @@ export interface Stats { fps: number; /** New camera positions a second. */ pose
 export interface Session {
   stats(): Stats
   rescan(): void
+  /** To play without the sheet: aim first, then `place` where the crosshair is. */
+  aimFree(on: boolean): void
+  place(): boolean
+  tweak(t: Tweak): void
   /** False when the camera refuses. */
   setRates(rates: Rates): Promise<boolean>
   stop(): void
@@ -141,6 +150,8 @@ const READ_SIZE = 640
  * sparingly: often while scanning and until everything fits, then only to see that it still does, or that the sheet is back.
  */
 const READ_EVERY = { scan: 60, seen: 150, fits: 380, build: 400 }
+/** Looking for the table takes some work as well. */
+const PROBE_EVERY = 250
 /** Drawn no further than this from the sheet (metres), it fits. */
 const FITS = 0.004
 /** The camera picture has no more detail than this many pixels per CSS pixel. */
@@ -192,6 +203,22 @@ export function startSession(xr: Xr8, { canvas, where, onFrame, onTrouble, onRet
   const filming = new Filming()
   const info = { readMs: 0, markers: 0, focal: 0 }
   const returns: Return[] = []
+  /** Without the sheet: looking for a place, and where it would be now. */
+  let aiming = false
+  let spot: Anchor | null = null
+  let lastProbe = 0
+  const probe = (raw: Eye, slam: Eye, k: ArrayLike<number>) => {
+    const spots = PROBES.flatMap(([x, y]) => {
+      const at = xr.XrController.hitTest(x, y, ['FEATURE_POINT'])[0]?.position
+      // The engine speaks of its own world; ours has its leaps taken out.
+      return at ? [[at.x - raw.p[0] + slam.p[0], at.y - raw.p[1] + slam.p[1], at.z - raw.p[2] + slam.p[2]] as Vec3] : []
+    })
+    const { R } = slam
+    const a = [k[8] / k[0], k[9] / k[5], -1]
+    const n = Math.hypot(...a)
+    const way = [0, 1, 2].map((i) => (R[i * 3] * a[0] + R[i * 3 + 1] * a[1] + R[i * 3 + 2] * a[2]) / n) as Vec3
+    return placeAt(slam, way, spots, where)
+  }
 
   anchoring.onReturn = (r) => {
     returns.push(r)
@@ -261,6 +288,7 @@ export function startSession(xr: Xr8, { canvas, where, onFrame, onTrouble, onRet
       shown = false
       return collect?.(a)
     }
+    if (aiming || anchoring.pinned) return undefined
     const every = !anchoring.current ? READ_EVERY.scan : now - lastSeen < 1000 ? (anchoring.miss < FITS && anchoring.settled ? READ_EVERY.fits : READ_EVERY.seen) : READ_EVERY.build
     if (busy || stopped || now - lastRead < every) return undefined
     lastRead = now
@@ -316,13 +344,18 @@ export function startSession(xr: Xr8, { canvas, where, onFrame, onTrouble, onRet
       if (rates.camera === 'auto' && rates.game !== 30 && filming.add(dtMs, !anchoring.current)) void film()
       const steady = trackingStatus === 'NORMAL'
       if (!steady && anchoring.current) lost += dtMs / 1000
-      const slam = bridge.pass(eyeFromQuaternion(position, rotation), now, steady, anchoring.current?.scale ?? null)
+      const raw = eyeFromQuaternion(position, rotation)
+      const slam = bridge.pass(raw, now, steady, anchoring.current?.scale ?? null)
       const anchor = anchoring.glide(dtMs)
       if (!lastPose || slam.p.some((v, i) => v !== lastPose?.p[i]) || slam.R.some((v, i) => v !== lastPose?.R[i])) {
         poses += (1000 / Math.max(1, now - newAt) - poses) * 0.05
         eye = anchor && steadied.pass(toWorld(anchor, slam), Math.min(250, now - newAt))
         newAt = now
         lastPose = slam
+      }
+      if (aiming && now - lastProbe > PROBE_EVERY) {
+        lastProbe = now
+        spot = steady ? probe(raw, slam, k) : null
       }
       const own = result.sheet
       if (own && steady && waiting.has(own.id)) waiting.set(own.id, { slam, at: now })
@@ -340,6 +373,7 @@ export function startSession(xr: Xr8, { canvas, where, onFrame, onTrouble, onRet
         steady,
         sheetSeen: now - lastSeen < 600,
         scan: anchoring.progress,
+        free: anchoring.pinned ? 'placed' : !aiming ? 'no' : spot ? 'ground' : 'aim',
         dtMs,
       }
     },
@@ -393,10 +427,25 @@ export function startSession(xr: Xr8, { canvas, where, onFrame, onTrouble, onRet
       ...info, tilt: anchoring.tilt, scale: anchoring.current?.scale ?? 0, returns: [...returns], lostSeconds: lost, leaps: bridge.leaps, video: `${video.w}x${video.h}`,
     }),
     rescan: () => {
+      // Without the sheet, this is choosing another place.
+      aiming = anchoring.pinned
+      spot = null
       anchoring.reset()
       steadied.reset()
       eye = null
     },
+    aimFree: (on) => {
+      aiming = on
+      spot = null
+    },
+    place: () => {
+      if (!spot) return false
+      anchoring.pin(spot)
+      aiming = false
+      spot = null
+      return true
+    },
+    tweak: (t) => { if (anchoring.pinned && anchoring.goal) anchoring.pin(tweak(anchoring.goal, t)) },
     stop: () => {
       if (stopped) return
       stopped = true

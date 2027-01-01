@@ -6,7 +6,7 @@ import { solveSoftly } from '@/lib/games/ar/golf-solve'
 import { saveBest, signed, verdict, type Round, type Size } from '@/lib/games/ar/golf-round'
 import { play, setSound, soundOn } from '@/lib/games/ar/war-sound'
 import type { Club } from '@/lib/games/ar/golf-room'
-import { CameraScreen, cx, MenuSheet, Pill, returnNote, SessionPanel, useCamera } from './camera'
+import { CameraScreen, cx, MenuSheet, Pill, PlaceButton, returnNote, SessionPanel, useCamera } from './camera'
 import { createGolfScene, type GolfView } from './golf-scene'
 import { useSite } from './use-site'
 
@@ -49,8 +49,8 @@ export function GolfStage({ round, size, club, onExit, onAgain }: { round: Round
     onReturn: (r) => { if (r.metres > 0.03) setNote(returnNote(r)) },
     onEnd: () => { pull.current = null; club?.see('away') },
   })
-  const { ready, session, startedAt, photo, view } = camera
-  still.current = menu || !!photo
+  const { ready, session, startedAt, covered, view } = camera
+  still.current = menu || covered
 
   useEffect(() => {
     if (!note) return
@@ -92,12 +92,13 @@ export function GolfStage({ round, size, club, onExit, onAgain }: { round: Round
   }
   const teach = !together && !waiting && <button type="button" disabled={thinking} className={SECONDARY} onClick={() => void show()}>{thinking ? 'Máy đang tính…' : 'Xem máy đánh mẫu'}</button>
   const stars = round.made ? starsFor(strokes, hole.par) : 0
-  const pulling = ready && !gone && stage === 'aim' && !menu && !photo
+  const pulling = ready && !gone && stage === 'aim' && !menu && !covered
   return (
     <CameraScreen
       camera={camera}
       onExit={onExit}
       onMenu={() => setMenu(true)}
+      friends={!!club}
       status={ready && stage !== 'end' ? (
         <div className="mx-auto flex w-fit items-center gap-3 rounded-2xl bg-black/65 px-4 py-1.5 text-center" role="group" aria-label={`Lỗ ${at + 1}, chuẩn ${hole.par}, đã đánh ${strokes} gậy`}>
           {together && <span className="max-w-[5.5rem] truncate text-sm font-semibold" style={{ color: player.color }}>{player.name}</span>}
@@ -118,8 +119,8 @@ export function GolfStage({ round, size, club, onExit, onAgain }: { round: Round
       )}
       {pulling && <Pull key={`${at}-${round.turn}-${strokes}`} onPull={(p) => { pull.current = p }} onShoot={shoot} />}
 
-      {ready && stage === 'demo' && !menu && !photo && <div className="absolute inset-x-0 bottom-0 z-[2] p-5 text-center" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}><button type="button" onClick={() => round.stopDemo()} className={SECONDARY}>Để tôi đánh</button></div>}
-      {ready && stage === 'pass' && !menu && !photo && (
+      {ready && stage === 'demo' && !menu && !covered && <div className="absolute inset-x-0 bottom-0 z-[2] p-5 text-center" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}><button type="button" onClick={() => round.stopDemo()} className={SECONDARY}>Để tôi đánh</button></div>}
+      {ready && stage === 'pass' && !menu && !covered && (
         <Card>
           <p className="text-sm text-white/80">Lỗ {at + 1}: {hole.name}, chuẩn {hole.par}</p>
           <p className="mt-1 font-display text-2xl font-bold">Tới lượt <span style={{ color: player.color }}>{player.name}</span></p>
@@ -132,7 +133,7 @@ export function GolfStage({ round, size, club, onExit, onAgain }: { round: Round
           <button type="button" onClick={onExit} className={`${PRIMARY} mt-4 w-full`}>Thoát</button>
         </Card>
       )}
-      {ready && !gone && stage === 'done' && !menu && !photo && (
+      {ready && !gone && stage === 'done' && !menu && !covered && (
         <Card alert>
           <p className="font-display text-2xl font-bold">{verdict(strokes, hole.par, round.made)}</p>
           {!together && <p className="mt-1 text-2xl" aria-label={`${stars} trên 3 sao`}>{[1, 2, 3].map((n) => <span key={n} aria-hidden className={stars >= n ? '' : 'opacity-30 grayscale'}>⭐</span>)}</p>}
@@ -145,7 +146,7 @@ export function GolfStage({ round, size, club, onExit, onAgain }: { round: Round
           </div>
         </Card>
       )}
-      {ready && !gone && stage === 'end' && !menu && !photo && (
+      {ready && !gone && stage === 'end' && !menu && !covered && (
         <Card alert>
           <p className="font-display text-2xl font-bold">{many ? (round.total(round.table[0]) === round.total(round.table[1]) ? 'Hoà nhau!' : `${round.table[0].name} thắng!`) : 'Xong cả sân!'}</p>
           <Scores round={round} />
@@ -163,7 +164,7 @@ export function GolfStage({ round, size, club, onExit, onAgain }: { round: Round
             {(stage === 'aim' || stage === 'roll') && !together && !waiting && <button type="button" className={SECONDARY} onClick={() => { round.again(); setMenu(false) }}>Đánh lại lỗ này</button>}
             {(stage === 'aim' || stage === 'roll') && teach}
             <button type="button" className={SECONDARY} aria-pressed={sound} onClick={() => { setSound(!sound); setLoud(!sound) }}>Âm thanh: {sound ? 'bật' : 'tắt'}</button>
-            <button type="button" className={SECONDARY} onClick={() => { session?.rescan(); setMenu(false) }}>Quét lại tờ giấy</button>
+            <PlaceButton camera={camera} onDone={() => setMenu(false)} />
           </div>
           {session && <SessionPanel session={session} startedAt={startedAt} game="Gôn Quanh Phòng" played={`lỗ ${at + 1}`} />}
         </MenuSheet>

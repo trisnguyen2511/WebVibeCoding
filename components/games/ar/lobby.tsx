@@ -191,6 +191,7 @@ export function PaperPanel({ title, text, where }: { title: string; text: string
         <Paper className="w-24 shrink-0 rounded-md border border-border" />
         <div className="min-w-0 flex-1 space-y-3">
           <p className="text-sm text-fg/80">{text}</p>
+          <p className="text-sm text-fg/80"><b className="font-semibold text-fg">Chưa có tờ giấy?</b> Cứ vào chơi rồi bấm &quot;Không có tờ giấy&quot;. Giấy giúp đứng yên hơn, và cần khi chơi cùng bạn bè một phòng.</p>
           <button type="button" onClick={() => void savePaper()} className={SECONDARY}>Tải PDF để in</button>
           <button type="button" onClick={() => setOpen(true)} className="block min-h-[44px] text-left text-sm text-accent-soft underline underline-offset-4">Không có máy in? Hiện trên máy khác</button>
         </div>

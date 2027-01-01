@@ -331,6 +331,9 @@ export class Anchoring {
   private slip = { since: 0, times: 0 }
   /** The anchor as it was when the sheet came back into view, until the drift has been reported. */
   private before: { anchor: Anchor; away: number } | null = null
+  pinned = false
+  /** Where it is gliding to. */
+  get goal(): Anchor | null { return this.target }
   /** Degrees between the sheet and level ground, as of the last fit. */
   tilt = 0
   /** Focal length over the picture's long side; the corners mean nothing without it. */
@@ -352,6 +355,7 @@ export class Anchoring {
 
   /** `settled` false: the camera's zoom just changed, older sightings were measured with a wrong ruler. */
   add(s: Sighting, settled = true) {
+    if (this.pinned) return
     const last = this.last
     const gap = last ? s.at - last.at : Infinity
     this.last = s
@@ -422,6 +426,13 @@ export class Anchoring {
     this.current ??= found.anchor
   }
 
+  /** Put there by hand: whatever is read from a sheet no longer counts. */
+  pin(a: Anchor) {
+    this.target = a
+    this.current ??= a
+    this.pinned = true
+  }
+
   /** Once per drawn frame. */
   glide(dtMs: number): Anchor | null {
     if (this.current && this.target) {
@@ -433,6 +444,7 @@ export class Anchoring {
   }
 
   reset() {
+    this.pinned = false
     this.current = null
     this.target = null
     this.before = null

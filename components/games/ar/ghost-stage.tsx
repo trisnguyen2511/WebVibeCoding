@@ -7,7 +7,7 @@ import { ENDLESS, nameOf, type Haunt } from '@/lib/games/ar/ghost-room'
 import { haunt as noise, Hum } from '@/lib/games/ar/ghost-sound'
 import { PERSON_COLORS } from '@/lib/games/ar/site'
 import { play, setSound, soundOn } from '@/lib/games/ar/war-sound'
-import { CameraScreen, cx, MenuSheet, Pill, returnNote, SessionPanel, useCamera } from './camera'
+import { CameraScreen, cx, MenuSheet, Pill, PlaceButton, returnNote, SessionPanel, useCamera } from './camera'
 import { createGhostScene, type GhostView } from './ghost-scene'
 import { useSite } from './use-site'
 
@@ -116,11 +116,11 @@ export function GhostStage({ haunt, onExit }: { haunt: Haunt; onExit: () => void
     onReturn: (r) => { if (r.metres > 0.05) setNote(returnNote(r)) },
     onEnd: () => { holding.current.clear(); haunt.see('away') },
   })
-  const { ready, session, startedAt, photo } = camera
+  const { ready, session, startedAt, covered } = camera
   const { stage, picture, hunter, waves, people, seats, waiting, line } = haunt
   const gone = line === 'over' || line === 'full'
   const endless = haunt.night === ENDLESS
-  const still = menu || !!photo
+  const still = menu || covered
 
   useEffect(() => { haunt.pause(still); if (still) holding.current.clear() }, [haunt, still])
   useEffect(() => { const h = hum.current; return () => h.stop() }, [])
@@ -167,6 +167,7 @@ export function GhostStage({ haunt, onExit }: { haunt: Haunt; onExit: () => void
       camera={camera}
       onExit={onExit}
       onMenu={() => setMenu(true)}
+      friends={!!haunt.code}
       status={ready && hunter && stage !== 'over' ? (
         <div className="mx-auto flex w-fit items-center gap-3 rounded-2xl bg-black/65 px-4 py-1.5 text-center" role="group" aria-label={`Còn ${hunter.hearts} tim, ${score} điểm, đợt ${picture.wave}`}>
           <span aria-hidden className="text-lg tracking-tight">{Array.from({ length: HEARTS }, (_, i) => <span key={i} className={i < hunter.hearts ? '' : 'opacity-30 grayscale'}>❤️</span>)}</span>
@@ -258,7 +259,7 @@ export function GhostStage({ haunt, onExit }: { haunt: Haunt; onExit: () => void
             {haunt.boss && stage !== 'over' && <button type="button" className={SECONDARY} onClick={() => { haunt.again(); setMenu(false) }}>Chơi lại đêm này</button>}
             <button type="button" className={SECONDARY} aria-pressed={dark} onClick={() => { saveDark(!dark); setDark(!dark) }}>Phòng tối: {dark ? 'bật' : 'tắt'}</button>
             <button type="button" className={SECONDARY} aria-pressed={sound} onClick={() => { setSound(!sound); setLoud(!sound) }}>Âm thanh: {sound ? 'bật' : 'tắt'}</button>
-            <button type="button" className={SECONDARY} onClick={() => { session?.rescan(); setMenu(false) }}>Quét lại tờ giấy</button>
+            <PlaceButton camera={camera} onDone={() => setMenu(false)} />
           </div>
           {session && <SessionPanel session={session} startedAt={startedAt} game="Săn Ma Quanh Phòng" played={`${nameOf(haunt.night)}, đợt ${picture.wave}`} />}
         </MenuSheet>
