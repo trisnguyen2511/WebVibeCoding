@@ -76,7 +76,7 @@ async function playHole(page) {
 async function one() {
   const page = await phone()
   await page.goto(`${BASE}/tools/games/ar`)
-  await page.getByRole('link', { name: /Gôn Quanh Phòng/ }).click()
+  await page.getByRole('link', { name: /Gôn Quanh Phòng/ }).last().click()
   await page.getByRole('button', { name: 'Ra sân, lỗ 1' }).waitFor()
   await noSideScroll(page, 'trang đầu')
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/trang.png`, fullPage: true })

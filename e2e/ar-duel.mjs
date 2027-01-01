@@ -81,7 +81,7 @@ const begun = (page) => page.getByTestId('stick').waitFor().then(() => until(asy
 async function alone() {
   const ctx = await phoneSet()
   const page = await open(ctx, 'một mình', `${BASE}/tools/games/ar`)
-  await page.getByRole('link', { name: /Đấu Trên Giấy/ }).click()
+  await page.getByRole('link', { name: /Đấu Trên Giấy/ }).last().click()
   await page.getByRole('button', { name: /^Gấu/ }).click()
   await noSideScroll(page, 'trang đầu')
   await page.getByRole('button', { name: 'Vào trận 1' }).waitFor()
