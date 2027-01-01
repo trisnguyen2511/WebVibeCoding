@@ -319,6 +319,17 @@ describe('tự tay cầm một người lính', () => {
     steer(b, 0, 0, 0.2)
     expect(b.shots.filter((x) => x.what === 'arrow')).toHaveLength(1)
   })
+  it('dẫn tới thành địch thì đánh được thành, ra đòn cũng trúng', () => {
+    const b = field()
+    const u = put(b, 0, 'kiem', 10)
+    b.command(0, { c: 'lead', id: u.id })
+    steer(b, 1, 0, 3)
+    steer(b, 0, 0, 2)
+    const { hp } = b.camps[1]
+    expect(hp).toBeLessThan(b.whole[1])
+    expect(b.command(0, { c: 'slash' })).toBe(true)
+    expect(b.camps[1].hp).toBeLessThan(hp)
+  })
   it('ngã rồi thì không còn cầm ai; trận xếp quân thì không được cầm', () => {
     const b = field()
     const u = put(b, 0, 'kiem', -4)
