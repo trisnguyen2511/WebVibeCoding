@@ -22,7 +22,10 @@ describe('ngắm khối', () => {
     expect(aim(new Map(), [0, 1.5, 0], [0.3, 1, 0], 30)).toBeNull()
     expect(aim(new Map(), [0, 1.5, 0], [1, -0.01, 0], 30)).toBeNull()
   })
-  it('ở trong lòng khối thì chỉ phá được', () => {
+  it('ở trong lòng khối thì ngắm xuyên qua nó; phía sau trống thì phá chính khối đó', () => {
+    expect(aim(worldOf([0, 1, 0], [0, 1, -1], [0, 1, -4]), [0, 1.5, 0], [0, 0, -1], 30)).toEqual({ hit: [0, 1, -4], place: [0, 1, -3] })
+    expect(aim(worldOf([0, 1, 0]), [0, 1.5, 0], [0, -1, -0.8], 30)).toEqual({ hit: null, place: [0, 0, -1] })
+    expect(aim(worldOf([0, 0, 0]), [0, 0.5, 0], [0, -1, 0], 30)).toEqual({ hit: [0, 0, 0], place: null })
     expect(aim(worldOf([0, 1, 0]), [0, 1.5, 0], [0, 0, -1], 30)).toEqual({ hit: [0, 1, 0], place: null })
   })
   it('hết đất xây thì không cho đặt', () => {

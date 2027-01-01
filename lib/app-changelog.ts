@@ -30,7 +30,7 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
-    version: '1.97.0',
+    version: '1.98.0',
     date: '2027-01-01',
     title: 'AR: xây nhà khối ngay trong phòng bạn (bản thử)',
     changes: [
@@ -38,6 +38,17 @@ export const RELEASES: Release[] = [
       n('Xây Nhà Quanh Mình: quét tờ giấy đặt giữa sàn một lần, xây nhà khối rồi đi vòng quanh nhà'),
       n('12 loại khối, cạnh từ 10 cm đến 1 m, có nhà mẫu chưa nóc; công trình tự lưu trên máy'),
       n('Nhìn lại tờ giấy thì game báo nhà đã lệch bao nhiêu rồi tự chỉnh về đúng chỗ'),
+    ],
+  },
+  {
+    version: '1.97.0',
+    date: '2027-01-01',
+    title: 'Chộp Màu: thêm máy phụ lên bàn',
+    changes: [
+      n('Chộp Màu: ai có máy dư thì cho vào làm máy phụ, không có màu, chỉ thêm chỗ cho màu nhảy tới'),
+      n('Mở link phòng trên máy dư rồi bấm Làm máy phụ, không cần nhập tên; tối đa 8 máy phụ mỗi phòng'),
+      n('Trong phòng chờ, đổi qua lại giữa người chơi và máy phụ được; chủ phòng bỏ được máy phụ khỏi bàn'),
+      i('Máy phụ không có trong bảng xếp hạng; ván vẫn cần ít nhất 2 người chơi'),
     ],
   },
   {

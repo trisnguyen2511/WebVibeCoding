@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { Anchoring, drift, eyeFromQuaternion, eyeFromSheet, fitAnchor, mix, toWorld, type Anchor, type Eye, type Return, type Vec3 } from '@/lib/games/ar/anchor'
+import { Anchoring, Bridge, drift, eyeFromQuaternion, eyeFromSheet, fitAnchor, mix, toWorld, type Anchor, type Eye, type Return, type Vec3 } from '@/lib/games/ar/anchor'
 import { lookAt } from '../helpers/ar-camera'
 
 const turn = (yaw: number, [x, y, z]: Vec3): Vec3 => [Math.cos(yaw) * x + Math.sin(yaw) * z, y, -Math.sin(yaw) * x + Math.cos(yaw) * z]
@@ -59,10 +59,10 @@ describe('ghép thế giới SLAM với tờ giấy', () => {
 
   it('đứng yên một chỗ thì chưa quét xong, đi qua lại mới xong', () => {
     const a = new Anchoring()
-    for (let i = 0; i < 40; i++) a.add(sight(REAL, 3, i * 50, 0.002))
+    for (let i = 0; i < 40; i++) a.add(sight(REAL, 3, i * 100, 0.002))
     expect(a.current).toBeNull()
     expect(a.progress).toBeLessThan(0.3)
-    for (let i = 0; i < 20; i++) a.add(sight(REAL, i, 2000 + i * 50))
+    for (let i = 0; i < 20; i++) a.add(sight(REAL, i, 4000 + i * 100))
     expect(a.progress).toBe(1)
     expect(a.current!.scale).toBeCloseTo(REAL.scale, 1)
   })
@@ -71,19 +71,51 @@ describe('ghép thế giới SLAM với tờ giấy', () => {
     const a = new Anchoring()
     const seen: Return[] = []
     a.onReturn = (r) => seen.push(r)
-    for (let i = 0; i < 20; i++) a.add(sight(REAL, i, i * 50))
-    for (let i = 0; i < 6; i++) a.add(sight(REAL, i, 2500 + i * 50))
+    for (let i = 0; i < 20; i++) a.add(sight(REAL, i, i * 100))
+    for (let i = 0; i < 6; i++) a.add(sight(REAL, i, 3500 + i * 100))
     expect(seen).toHaveLength(0)
 
     // Half a minute later the engine's world has slipped: 12 cm and 3 degrees.
     const slipped: Anchor = { yaw: REAL.yaw + (3 * Math.PI) / 180, scale: REAL.scale, t: [REAL.t[0] + 0.12 * REAL.scale, REAL.t[1], REAL.t[2]] }
-    for (let i = 0; i < 6; i++) a.add(sight(slipped, i, 32750 + i * 50))
+    for (let i = 0; i < 2; i++) a.add(sight(slipped, i, 32000 + i * 100))
+    // The engine loses its footing for a moment, then finds it again.
+    for (let i = 0; i < 8; i++) a.add(sight(slipped, i, 34000 + i * 100))
     expect(seen).toHaveLength(1)
-    expect(seen[0].awaySeconds).toBeCloseTo(30, 0)
+    expect(seen[0].awaySeconds).toBeCloseTo(28, 0)
     expect(seen[0].metres).toBeCloseTo(0.12, 2)
     expect(seen[0].degrees).toBeCloseTo(3, 1)
     for (let i = 0; i < 80; i++) a.glide(33)
     near(a.current!.t, slipped.t, 3)
+  })
+
+  it('quay máy nhanh khỏi tờ giấy, engine trễ nhịp: tỉ lệ và chỗ đứng của nhà không đổi', () => {
+    const a = new Anchoring()
+    for (let i = 0; i < 20; i++) a.add(sight(REAL, i, i * 100))
+    const before = { ...a.current! }
+    // One metre a second towards the door, while the engine reports where the camera was 300 ms ago.
+    for (let i = 1; i <= 8; i++) {
+      const eye = (k: number) => eyeFromSheet(lookAt([18 + k * 15, 35 + k * 10, 45]))
+      a.add({ sheet: eye(i), slam: toSlam(REAL, eye(Math.max(0, i - 2))), at: 2000 + i * 150 })
+    }
+    for (let i = 0; i < 60; i++) a.glide(33)
+    expect(a.current!.scale / before.scale).toBeCloseTo(1, 2)
+    expect(drift(before, a.current!).metres).toBeLessThan(0.02)
+  })
+
+  it('engine tự nhảy đi mấy mét thì nhà vẫn đứng yên; đi bộ thật và lúc nó tìm lại chỗ thì giữ nguyên', () => {
+    const b = new Bridge()
+    const R = [1, 0, 0, 0, 1, 0, 0, 0, 1]
+    const at = (x: number, ms: number, steady = true) => b.pass({ p: [x, 0, 0], R }, ms, steady, 2).p[0]
+    at(0, 0)
+    expect(at(0.5, 100)).toBeCloseTo(0.5) // 25 cm in 100 ms: a quick hand
+    expect(at(13, 200)).toBeCloseTo(0.5) // 6 m in 100 ms: not a person
+    expect(at(13.4, 300)).toBeCloseTo(0.9) // and on from there
+    expect(at(0.9, 400)).toBeCloseTo(0.9) // leaping back undoes it
+    expect(at(1.3, 500)).toBeCloseTo(1.3)
+    expect(b.leaps).toBe(2)
+    at(1.3, 600, false)
+    expect(at(9, 700)).toBeCloseTo(9)
+    expect(b.leaps).toBe(2)
   })
 
   it('mix quay theo đường ngắn khi góc vượt qua 180 độ', () => {

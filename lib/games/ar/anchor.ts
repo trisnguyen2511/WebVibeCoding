@@ -132,6 +132,35 @@ export function mix(from: Anchor, to: Anchor, k: number): Anchor {
   }
 }
 
+/** Nobody carries a phone faster than this (metres per second); the slack covers a jerk of the hand. */
+const TOP_SPEED = 4
+const SLACK = 0.35
+
+/**
+ * Now and then the engine puts the camera metres away from one picture to the next, and goes on as if nothing happened.
+ * The house would fly off with it, so such a leap is taken out of everything the engine says from then on. Turning is
+ * left alone: that comes from the gyroscope. Leaps while it says it is lost are kept: that is it finding its place again.
+ */
+export class Bridge {
+  private last: { p: Vec3; at: number; steady: boolean } | null = null
+  private off: Vec3 = [0, 0, 0]
+  leaps = 0
+
+  /** `scale`: units of the SLAM world per metre, unknown until the sheet has been scanned. */
+  pass(eye: Eye, at: number, steady: boolean, scale: number | null): Eye {
+    const { last } = this
+    this.last = { p: eye.p, at, steady }
+    if (last?.steady && steady && scale) {
+      const step = eye.p.map((v, i) => v - last.p[i])
+      if (Math.hypot(...step) / scale > SLACK + (TOP_SPEED * (at - last.at)) / 1000) {
+        this.off = [this.off[0] + step[0], this.off[1] + step[1], this.off[2] + step[2]]
+        this.leaps++
+      }
+    }
+    return { p: [eye.p[0] - this.off[0], eye.p[1] - this.off[1], eye.p[2] - this.off[2]], R: eye.R }
+  }
+}
+
 /** The camera has to travel this far around the sheet before the scale of the SLAM world can be trusted. */
 export const SCAN_METRES = 0.25
 const SCAN_COUNT = 14
@@ -139,7 +168,17 @@ const SCAN_COUNT = 14
 const VISIT_GAP = 1000
 /** Away for longer than this makes the next correction worth reporting. */
 const AWAY = 3000
+/** Sightings of a new visit before the drift is called measured: the first ones may catch the engine still finding its feet. */
+const REPORT_AFTER = 6
 const KEEP = 90
+/** Faster than this (metres per second) the picture smears and the engine lags behind: what it says then is not evidence. */
+const TOO_FAST = 0.6
+/** The place is taken from the last moments only; the scale, which hardly changes, from the whole visit. */
+const RECENT = 2500
+/** A scale is believed when the sightings agree with it to this part of the distance walked. */
+const AGREE = 0.05
+/** Scanning and still no agreement after this many ms: better a rough start than none. */
+const PATIENCE = 20000
 
 export interface Return { awaySeconds: number; metres: number; degrees: number }
 
@@ -149,9 +188,11 @@ export class Anchoring {
   current: Anchor | null = null
   private target: Anchor | null = null
   private visit: Sighting[] = []
-  private lastAt = -Infinity
-  private away = 0
-  private reported = true
+  private count = 0
+  private startedAt = 0
+  private last: Sighting | null = null
+  /** The anchor as it was when the sheet came back into view, until the drift has been reported. */
+  private before: { anchor: Anchor; away: number } | null = null
   /** Degrees between the sheet and level ground, as of the last fit. */
   tilt = 0
   onReturn: (r: Return) => void = () => undefined
@@ -163,35 +204,52 @@ export class Anchoring {
 
   /** `settled` false: the camera's zoom just changed, older sightings were measured with a wrong ruler. */
   add(s: Sighting, settled = true) {
-    if (s.at - this.lastAt > VISIT_GAP || !settled) {
+    const last = this.last
+    const gap = last ? s.at - last.at : Infinity
+    this.last = s
+    if (!settled) this.visit = []
+    if (gap > VISIT_GAP) {
       // While scanning, looking away for a moment costs nothing: the SLAM world has hardly drifted yet.
-      if (this.target || !settled) this.visit = []
-      if (this.target && settled) {
-        this.away = s.at - this.lastAt
-        this.reported = this.away < AWAY
+      if (this.target) {
+        this.visit = []
+        // A report still owed stays owed: the engine often stumbles just as the sheet comes back.
+        if (gap > AWAY) this.before ??= { anchor: this.target, away: gap }
       }
+      this.count = 0
     }
-    this.lastAt = s.at
-    const last = this.visit[this.visit.length - 1]
+    if (last && gap < 500 && apart(last, s) > Math.max(0.03, (TOO_FAST * gap) / 1000)) return
+    this.count++
+    if (!this.visit.length) this.startedAt = s.at
     // Standing still, the newest picture replaces the last one: a hundred copies of one place would outvote the rest.
-    const moved = !last || Math.hypot(...[0, 1, 2].map((i) => last.sheet.p[i] - s.sheet.p[i])) > 0.012
-    if (moved) this.visit.push(s)
-    else if (this.visit.length > 3) this.visit[this.visit.length - 1] = s
+    const newest = this.visit[this.visit.length - 1]
+    if (newest && this.visit.length > 3 && apart(newest, s) < 0.012) this.visit[this.visit.length - 1] = s
     else this.visit.push(s)
     if (this.visit.length > KEEP) this.visit.splice(1, 1)
-    this.fit()
+    this.fit(s)
   }
 
-  private fit() {
-    const wide = spread(this.visit) >= SCAN_METRES && this.visit.length >= SCAN_COUNT
-    if (!this.target && !wide) return
-    if (this.visit.length < 4) return
-    const found = fitAnchor(this.visit, wide ? undefined : this.target?.scale)
+  private fit(newest: Sighting) {
+    const walked = spread(this.visit)
+    const wide = walked >= SCAN_METRES && this.visit.length >= SCAN_COUNT
+    const whole = wide ? fitAnchor(this.visit) : null
+    const agrees = !!whole && (whole.error < walked * AGREE || (!this.target && newest.at - this.startedAt > PATIENCE))
+    let found = agrees ? whole : null
+    if (this.target) {
+      const recent = this.visit.filter((s) => newest.at - s.at < RECENT)
+      if (this.count < 4 || !recent.length) return
+      found = fitAnchor(recent, found?.anchor.scale ?? this.target.scale)
+    }
     if (!found) return
     this.tilt = found.tilt
-    if (this.target && !this.reported) {
-      this.reported = true
-      this.onReturn({ awaySeconds: this.away / 1000, ...drift(this.target, found.anchor) })
+    if (this.before && this.count >= REPORT_AFTER) {
+      const { anchor, away } = this.before
+      this.before = null
+      this.onReturn({ awaySeconds: away / 1000, ...drift(anchor, found.anchor) })
+    }
+    if (this.target && this.target.scale === found.anchor.scale) {
+      // From standing height the sheet is read to a few centimetres: do not pass that tremble on to the house.
+      const off = drift(this.target, found.anchor)
+      if (off.metres < 0.008 + 0.012 * Math.hypot(...newest.sheet.p) && off.degrees < 0.6) return
     }
     this.target = found.anchor
     this.current ??= found.anchor
@@ -206,8 +264,11 @@ export class Anchoring {
   reset() {
     this.current = null
     this.target = null
+    this.before = null
+    this.last = null
     this.visit = []
-    this.lastAt = -Infinity
-    this.reported = true
+    this.count = 0
   }
 }
+
+const apart = (a: Sighting, b: Sighting) => Math.hypot(...[0, 1, 2].map((i) => a.sheet.p[i] - b.sheet.p[i]))

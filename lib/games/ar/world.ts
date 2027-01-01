@@ -58,22 +58,26 @@ export function aim(world: World, from: [number, number, number], dir: [number, 
   const next = d.map((v, i) => (v ? (v > 0 ? cell[i] + 1 - o[i] : o[i] - cell[i]) * per[i] : Infinity))
   const room = (c: Cell): Cell | null => (inside(c) && !world.has(keyOf(c)) ? c : null)
   let axis = -1
+  // Inside a block (walked into a wall, or the house is a little off) one sees straight through it, so the aim goes
+  // through as well; with nothing behind it, the block itself can still be broken.
+  const around: Aim | null = inside(cell) && world.has(keyOf(cell)) ? { hit: [...cell], place: null } : null
+  let leaving = !!around
   for (let t = 0; t <= reach; ) {
-    if (inside(cell) && world.has(keyOf(cell))) {
-      // Standing inside a block: it can be broken, but there is no side to build on.
-      if (axis < 0) return { hit: [...cell], place: null }
+    const solid = inside(cell) && world.has(keyOf(cell))
+    if (!solid) leaving = false
+    if (solid && !leaving) {
       const side: Cell = [...cell]
       side[axis] -= step[axis]
       return { hit: [...cell], place: room(side) }
     }
     axis = next[0] < next[1] ? (next[0] < next[2] ? 0 : 2) : next[1] < next[2] ? 1 : 2
-    if (axis === 1 && step[1] < 0 && cell[1] === 0) return next[1] <= reach ? { hit: null, place: room([...cell]) } : null
+    if (axis === 1 && step[1] < 0 && cell[1] === 0) return next[1] <= reach && !leaving ? { hit: null, place: room([...cell]) } : around
     t = next[axis]
     next[axis] += per[axis]
     cell[axis] += step[axis]
-    if (cell[1] < 0 || (cell[1] >= HEIGHT && step[1] > 0)) return null
+    if (cell[1] < 0 || (cell[1] >= HEIGHT && step[1] > 0)) return around
   }
-  return null
+  return around
 }
 
 /** Four walls around the sheet with a door and windows, and no roof: looking up and finishing it is the point of the test. */

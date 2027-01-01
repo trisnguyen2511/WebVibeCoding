@@ -11,6 +11,8 @@ Game phản xạ cho 2–8 người, mỗi người một điện thoại. Tất
 
 Ô nhiễu xám chỉ hiện trên từng máy để đánh lừa mắt, chạm vào không được gì.
 
+**Máy phụ**: ai có máy dư thì mở link phòng trên máy đó và bấm Làm máy phụ (không cần tên). Máy phụ nằm trong `extras` của phòng, không có màu và không có trong bảng xếp hạng, nhưng vào `seats` của ván nên màu nhảy tới được. Tối đa 8 máy phụ (`MAX_EXTRAS`), ván vẫn cần ít nhất 2 người chơi. Giữa hai ván, một máy đổi qua lại giữa người chơi và máy phụ được (`join`); chủ phòng luôn là người chơi.
+
 Vào trễ thì ngồi xem tới ván sau. Tải lại trang vẫn giữ chỗ. Chủ phòng đóng tab thì phòng đóng. Máy nào im lặng quá 3,5 giây thì không nhận màu nữa, màu đang kẹt trên máy đó được các máy khác kéo về.
 
 ## Code
@@ -35,7 +37,7 @@ Mỗi máy tự chạy đồng hồ của mình từ lúc nhận tin "còn bao n
 ```bash
 npx jest __tests__/chop-mau
 npx next start -p 3100 &
-PLAYERS=4 SHOTS=./e2e-shots npm run e2e:chop-mau   # PLAYERS=2..8, THEME=light
+PLAYERS=4 EXTRAS=2 SHOTS=./e2e-shots npm run e2e:chop-mau   # PLAYERS=2..8, EXTRAS=0..8 máy phụ, THEME=light
 ```
 
 Không có `NEXT_PUBLIC_SUPABASE_*` thì các máy chỉ là các tab của cùng một trình duyệt. Mỗi tab là một người chơi.

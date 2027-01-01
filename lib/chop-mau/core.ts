@@ -13,6 +13,8 @@
 
 export const MAX_PLAYERS = 8
 export const MIN_PLAYERS = 2
+/** Spare phones: no colour, no player, just more table for the colours to jump to. */
+export const MAX_EXTRAS = 8
 export const NAME_MAX = 14
 export const DURATIONS = [30, 45, 60, 90] as const
 export type Seconds = (typeof DURATIONS)[number]
@@ -75,6 +77,13 @@ export interface Player {
   wins: number
 }
 
+/** A spare phone someone put on the table. It shows colours like any other, and scores for nobody. */
+export interface Extra {
+  id: string
+  /** Whose it is, if they said. May be empty. */
+  name: string
+}
+
 export interface Settings {
   seconds: Seconds
   /** Grey static that shows up to distract. Worth nothing. */
@@ -86,6 +95,7 @@ export interface Settings {
 export interface RoomState {
   host: string
   players: Player[]
+  extras: Extra[]
   settings: Settings
   phase: Phase
   round: number
@@ -104,6 +114,7 @@ export const emptyBoard = (): Board => COLORS.map(() => null)
 export const newRoom = (host: string, name: string): RoomState => ({
   host,
   players: [{ id: host, name: cleanName(name), color: 0, wins: 0 }],
+  extras: [],
   settings: { ...DEFAULT_SETTINGS },
   phase: 'lobby',
   round: 0,
@@ -112,7 +123,9 @@ export const newRoom = (host: string, name: string): RoomState => ({
   board: emptyBoard(),
 })
 
-export const cleanName = (name: string) => name.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX) || 'Bạn'
+/** A name as typed, tidied. Empty stays empty. */
+export const tidyName = (name: string) => name.replace(/\s+/g, ' ').trim().slice(0, NAME_MAX)
+export const cleanName = (name: string) => tidyName(name) || 'Bạn'
 
 // ── Merging ───────────────────────────────────────────────────
 
@@ -238,35 +251,72 @@ export function addPlayer(room: RoomState, id: string, name: string): RoomState 
   return { ...room, players: [...room.players, { id, name: clean, color, wins: 0 }] }
 }
 
-export function removePlayer(room: RoomState, id: string): RoomState {
-  if (id === room.host || !room.players.some((p) => p.id === id)) return room
-  return { ...room, players: room.players.filter((p) => p.id !== id) }
+const midRound = (room: RoomState) => room.phase === 'countdown' || room.phase === 'play'
+
+/** A spare phone said hello. Returns the same room when nothing changes. */
+export function addExtra(room: RoomState, id: string, name: string): RoomState {
+  const clean = tidyName(name)
+  const known = room.extras.find((x) => x.id === id)
+  if (known) return known.name === clean ? room : { ...room, extras: room.extras.map((x) => (x.id === id ? { ...x, name: clean } : x)) }
+  if (room.extras.length >= MAX_EXTRAS) return room
+  return { ...room, extras: [...room.extras, { id, name: clean }] }
+}
+
+/**
+ * A phone said hello, as a player or as a spare phone. It can change its mind between rounds: a player hands its
+ * colour back, a spare phone takes a free one. Mid-round everyone stays what they are. The host always plays.
+ */
+export function join(room: RoomState, id: string, name: string, extra: boolean): RoomState {
+  const isPlayer = room.players.some((p) => p.id === id)
+  const isExtra = room.extras.some((x) => x.id === id)
+  if (id === room.host) return addPlayer(room, id, name)
+  if (isPlayer && (!extra || midRound(room) || room.extras.length >= MAX_EXTRAS)) return addPlayer(room, id, name)
+  if (isExtra && (extra || midRound(room) || room.players.length >= MAX_PLAYERS)) return addExtra(room, id, name)
+  if (isPlayer) return addExtra({ ...room, players: room.players.filter((p) => p.id !== id) }, id, name)
+  if (isExtra) return addPlayer({ ...room, extras: room.extras.filter((x) => x.id !== id) }, id, name)
+  return extra ? addExtra(room, id, name) : addPlayer(room, id, name)
+}
+
+export const isMember = (room: RoomState, id: string) => room.players.some((p) => p.id === id) || room.extras.some((x) => x.id === id)
+
+/** A player or a spare phone leaves the room. The host never does. */
+export function removeMember(room: RoomState, id: string): RoomState {
+  if (id === room.host || !isMember(room, id)) return room
+  return { ...room, players: room.players.filter((p) => p.id !== id), extras: room.extras.filter((x) => x.id !== id) }
+}
+
+/** "Máy phụ 2 · của Tí" */
+export function extraLabel(room: RoomState, id: string): string {
+  const i = room.extras.findIndex((x) => x.id === id)
+  if (i < 0) return 'Máy phụ'
+  return `Máy phụ ${i + 1}${room.extras[i].name ? ` · của ${room.extras[i].name}` : ''}`
 }
 
 /** Colours can be swapped only between rounds, and only for one nobody holds. */
 export function setColor(room: RoomState, id: string, color: number): RoomState {
-  if (room.phase === 'countdown' || room.phase === 'play') return room
+  if (midRound(room)) return room
   if (!Number.isInteger(color) || color < 0 || color >= COLORS.length) return room
   if (room.players.some((p) => p.color === color) || !room.players.some((p) => p.id === id)) return room
   return { ...room, players: room.players.map((p) => (p.id === id ? { ...p, color } : p)) }
 }
 
 export function setSettings(room: RoomState, patch: Partial<Settings>): RoomState {
-  if (room.phase === 'countdown' || room.phase === 'play') return room
+  if (midRound(room)) return room
   return { ...room, settings: { ...room.settings, ...patch } }
 }
 
-/** `present` = the phones heard from just now; the others sit this round out. */
+/** `present` = the phones heard from just now; the others sit this round out. Spare phones are table, not players. */
 export function startRound(room: RoomState, present: readonly string[], rnd: () => number): RoomState {
-  const seats = room.players.filter((p) => present.includes(p.id))
-  if (seats.length < MIN_PLAYERS) return room
+  const playing = room.players.filter((p) => present.includes(p.id))
+  if (playing.length < MIN_PLAYERS) return room
+  const seats = [...playing.map((p) => p.id), ...room.extras.filter((x) => present.includes(x.id)).map((x) => x.id)]
   return {
     ...room,
     phase: 'countdown',
     round: room.round + 1,
     msLeft: COUNTDOWN_MS,
-    seats: seats.map((p) => p.id),
-    board: deal(seats.map((p) => p.color), seats.map((p) => p.id), rnd),
+    seats,
+    board: deal(playing.map((p) => p.color), seats, rnd),
   }
 }
 
@@ -311,6 +361,11 @@ function parsePlayer(v: unknown): Player | null {
   return { id: v.id, name: cleanName(v.name), color: v.color, wins: v.wins }
 }
 
+function parseExtra(v: unknown): Extra | null {
+  if (!isObj(v) || !isId(v.id) || typeof v.name !== 'string') return null
+  return { id: v.id, name: tidyName(v.name) }
+}
+
 export function parseSettings(v: unknown): Settings | null {
   if (!isObj(v) || typeof v.noise !== 'boolean' || typeof v.x2 !== 'boolean') return null
   const seconds = DURATIONS.find((d) => d === v.seconds)
@@ -328,12 +383,17 @@ export function parseRoom(v: unknown): RoomState | null {
   const list = players.filter((p): p is Player => !!p)
   if (new Set(list.map((p) => p.id)).size !== list.length || new Set(list.map((p) => p.color)).size !== list.length) return null
   if (!list.some((p) => p.id === v.host) || !v.seats.every(isId)) return null
-  return { host: v.host, players: list, settings, phase, round: v.round, msLeft: v.msLeft, seats: v.seats.filter(isId), board }
+  // A host on an older version of the page sends no spare phones at all.
+  const rawExtras: unknown[] = Array.isArray(v.extras) ? v.extras : []
+  const extras = rawExtras.map(parseExtra).filter((x): x is Extra => !!x)
+  if (extras.length !== rawExtras.length || extras.length > MAX_EXTRAS) return null
+  if (new Set([...list.map((p) => p.id), ...extras.map((x) => x.id)]).size !== list.length + extras.length) return null
+  return { host: v.host, players: list, extras, settings, phase, round: v.round, msLeft: v.msLeft, seats: v.seats.filter(isId), board }
 }
 
 export type Msg =
   /** "I am here." Every phone, once a second; carries its copy of the board while playing. */
-  | { t: 'beat'; from: string; name: string; r: number; board: Board | null }
+  | { t: 'beat'; from: string; name: string; extra: boolean; r: number; board: Board | null }
   /** The host's word on the room, once a second and at every change. */
   | { t: 'room'; from: string; room: RoomState }
   /** A colour moved on (tap or timeout). */
@@ -349,7 +409,7 @@ export function parseMsg(v: unknown): Msg | null {
   switch (v.t) {
     case 'beat': {
       if (typeof v.name !== 'string' || !whole(v.r, 1e6)) return null
-      return { t: 'beat', from, name: v.name, r: v.r, board: v.board == null ? null : parseBoard(v.board) }
+      return { t: 'beat', from, name: v.name, extra: v.extra === true, r: v.r, board: v.board == null ? null : parseBoard(v.board) }
     }
     case 'room': {
       const room = parseRoom(v.room)

@@ -9,6 +9,8 @@ const KEY = 'wv-chop-mau'
 export interface Seat {
   code: string
   host: boolean
+  /** This phone sits in the room as a spare phone, not as a player. */
+  extra?: boolean
 }
 
 export interface Profile {
@@ -53,7 +55,7 @@ export const saveProfile = (patch: Partial<Profile>) => put(localStorage, KEY, {
 export function loadTab(): Tab {
   const raw = json(sessionStorage, KEY)
   if (isObj(raw) && typeof raw.id === 'string' && /^[a-z0-9]{6,16}$/.test(raw.id)) {
-    const seat = isObj(raw.seat) && typeof raw.seat.code === 'string' && isCode(raw.seat.code) ? { code: raw.seat.code, host: raw.seat.host === true } : null
+    const seat = isObj(raw.seat) && typeof raw.seat.code === 'string' && isCode(raw.seat.code) ? { code: raw.seat.code, host: raw.seat.host === true, extra: raw.seat.host !== true && raw.seat.extra === true } : null
     return { id: raw.id, seat, room: seat?.host ? parseRoom(raw.room) : null }
   }
   const fresh: Tab = { id: makeId(), seat: null, room: null }

@@ -4,7 +4,7 @@
 // public/noprecache/xr8 under the licence next to it. It works in Safari on iPhone, which has no WebXR.
 // This file is the only one that knows it; everything above sees `Frame`s in world space.
 
-import { Anchoring, eyeFromQuaternion, eyeFromSheet, toWorld, type Eye, type Return } from './anchor'
+import { Anchoring, Bridge, eyeFromQuaternion, eyeFromSheet, toWorld, type Eye, type Return } from './anchor'
 import type { Answer, Job } from './tracker.worker'
 
 // ── The part of the engine used here ──────────────────────────
@@ -103,7 +103,7 @@ export interface Frame {
   dtMs: number
 }
 
-export interface Stats { fps: number; readMs: number; markers: number; focal: number; tilt: number; scale: number; returns: Return[]; lostSeconds: number; video: string }
+export interface Stats { fps: number; readMs: number; markers: number; focal: number; tilt: number; scale: number; returns: Return[]; lostSeconds: number; leaps: number; video: string }
 
 export interface Session {
   stats(): Stats
@@ -135,6 +135,7 @@ export const reason = (e: unknown): string => {
 
 export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: Options): Session {
   const anchoring = new Anchoring()
+  const bridge = new Bridge()
   const worker = new Worker(new URL('./tracker.worker.ts', import.meta.url))
   /** Camera of the SLAM world for the pictures now being read, by picture number. */
   const waiting = new Map<number, { slam: Eye; at: number } | null>()
@@ -226,7 +227,7 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
       fps += (1000 / Math.max(1, dtMs) - fps) * 0.05
       const steady = trackingStatus === 'NORMAL'
       if (!steady && anchoring.current) lost += dtMs / 1000
-      const slam = eyeFromQuaternion(position, rotation)
+      const slam = bridge.pass(eyeFromQuaternion(position, rotation), now, steady, anchoring.current?.scale ?? null)
       const own = result.sheet
       if (own && steady && waiting.has(own.id)) waiting.set(own.id, { slam, at: now })
       const anchor = anchoring.glide(dtMs)
@@ -262,7 +263,7 @@ export function startSession(xr: Xr8, { canvas, onFrame, onTrouble, onReturn }: 
   xr.run({ canvas, allowedDevices: xr.XrConfig.device().ANY })
 
   return {
-    stats: () => ({ fps, ...info, tilt: anchoring.tilt, scale: anchoring.current?.scale ?? 0, returns: [...returns], lostSeconds: lost, video: `${video.w}x${video.h}` }),
+    stats: () => ({ fps, ...info, tilt: anchoring.tilt, scale: anchoring.current?.scale ?? 0, returns: [...returns], lostSeconds: lost, leaps: bridge.leaps, video: `${video.w}x${video.h}` }),
     rescan: () => anchoring.reset(),
     stop: () => {
       if (stopped) return

@@ -27,7 +27,7 @@ Câu hỏi bản này phải trả lời: **quét giấy một lần, đi vòng 
 | `mat.ts` | Tờ giấy: 6 mã, vị trí, PDF. **Đổi gì ở đây là mọi tờ đã in thành vô dụng** |
 | `detect.ts`, `pose.ts`, `tracker.ts` | Ảnh xám → mã → máy đang ở đâu so với tờ giấy; tự học tiêu cự. Chạy trong `tracker.worker.ts` |
 | `engine.ts` | Nơi duy nhất biết tới 8th Wall XR Engine (SLAM). Trả ra `Frame` trong hệ toạ độ của tờ giấy |
-| `anchor.ts` | Ghép thế giới SLAM (gốc, hướng, tỉ lệ bất kỳ, trôi dần) vào thế giới tờ giấy; đo và sửa độ lệch |
+| `anchor.ts` | Ghép thế giới SLAM (gốc, hướng, tỉ lệ bất kỳ, trôi dần) vào thế giới tờ giấy; đo và sửa độ lệch; `Bridge` chặn những cú engine tự nhảy mấy mét |
 | `world.ts` | Khối, ngắm khối, nhà mẫu, lưu máy (`wv-ar-xay-nha`) |
 | `scene.ts`, `textures.ts` | Vẽ khối đè lên hình camera bằng three.js |
 
@@ -41,5 +41,5 @@ trước 5 ngày. Cần quyền camera và cảm biến chuyển động; trên 
 
 ## Kiểm thử
 - `npx jest __tests__/games-ar`: camera giả nhìn tờ giấy từ chỗ biết trước, ghép toạ độ, ngắm khối.
-- `npm run e2e:ar`: chơi thật bằng engine thật trong phòng giả (`e2e/ar-room.js`). Máy không có GPU chỉ được khoảng 7 hình/giây
-  nên độ lệch đo được xấu hơn điện thoại; đặt `SLOW=4` để đi chậm lại.
+- `npm run e2e:ar`: chơi thật bằng engine thật trong phòng giả (`e2e/ar-room.js`). Máy không có GPU chỉ được khoảng 7 hình/giây,
+  engine hụt khi camera đi nhanh, nên mặc định đi chậm 2 lần (`SLOW=2`); số độ lệch in ra để tham khảo, không phải số của điện thoại.

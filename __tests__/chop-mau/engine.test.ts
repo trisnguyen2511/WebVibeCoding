@@ -242,6 +242,65 @@ describe('a room of phones', () => {
     expect(t.view(2).room!.settings).toEqual({ seconds: 90, noise: false, x2: true })
   })
 
+  it('puts spare phones on the table: colours land on them, they score for nobody', () => {
+    const net = air()
+    const t = table(3, net)
+    const spares = [0, 1].map((i) => new Engine({ code: '1234', me: `spare${i}00`, name: i ? 'Tí' : '', host: false, extra: true, wire: net.wire(), now: () => Date.now(), rnd: dice(20 + i) }))
+    jest.advanceTimersByTime(4000)
+    expect(t.view(0).room!.players).toHaveLength(3)
+    expect(t.view(1).room!.extras.map((x) => x.name)).toEqual(['', 'Tí'])
+    expect(t.view(0).online).toHaveLength(5)
+    t.host.settings({ seconds: 30 })
+    expect(t.host.start()).toBe(true)
+    jest.advanceTimersByTime(COUNTDOWN_MS + 300)
+    expect(t.view(0).room!.seats).toHaveLength(5)
+    expect(spares[0].getView().phase).toBe('play')
+    const all = [...t.phones, ...spares]
+    const landed = new Set<string>()
+    let made = 0
+    for (let ms = 0; ms < 29000; ms += 250) {
+      for (const x of t.view(0).board) if (x) landed.add(x.at)
+      made += tapAll(all)
+      jest.advanceTimersByTime(250)
+    }
+    expect(landed.has('spare000') && landed.has('spare100')).toBe(true)
+    jest.advanceTimersByTime(1500 + SETTLE_MS)
+    const rows = ranking(spares[1].getView().board, spares[1].getView().room!.players)
+    expect(rows).toHaveLength(3)
+    expect(rows.reduce((sum, r) => sum + r.score, 0)).toBe(made)
+    expect(spares[1].getView().board).toEqual(t.view(2).board)
+  })
+
+  it('lets a phone switch between playing and being a spare phone while waiting', () => {
+    const t = table(3)
+    jest.advanceTimersByTime(4000)
+    t.phones[2].setExtra(true)
+    jest.advanceTimersByTime(1500)
+    expect(t.view(1).room!.players.map((p) => p.name)).toEqual(['P1', 'P2'])
+    expect(t.view(1).room!.extras).toEqual([{ id: id(2), name: 'P3' }])
+    t.phones[2].setExtra(false)
+    jest.advanceTimersByTime(1500)
+    expect(t.view(0).room!.players.map((p) => p.name)).toEqual(['P1', 'P2', 'P3'])
+    expect(t.view(0).room!.extras).toHaveLength(0)
+    // The host always plays.
+    t.host.setExtra(true)
+    jest.advanceTimersByTime(1500)
+    expect(t.view(1).room!.players[0].name).toBe('P1')
+  })
+
+  it('lets the host take a spare phone off the table, and turns a ninth one away', () => {
+    const net = air()
+    const t = table(2, net)
+    const spares = Array.from({ length: 9 }, (_, i) => new Engine({ code: '1234', me: `spare${i}00`, name: '', host: false, extra: true, wire: net.wire(), now: () => Date.now() }))
+    jest.advanceTimersByTime(5000)
+    expect(t.view(0).room!.extras).toHaveLength(8)
+    expect(spares.filter((e) => e.getView().gone === 'full')).toHaveLength(1)
+    t.host.kick('spare300')
+    jest.advanceTimersByTime(1500)
+    expect(spares[3].getView().gone).toBe('kick')
+    expect(t.view(1).room!.extras.map((x) => x.id)).not.toContain('spare300')
+  })
+
   it('gives the host back its room after a reload', () => {
     const net = air()
     let saved = null as View['room']

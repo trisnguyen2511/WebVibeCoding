@@ -329,7 +329,7 @@ function Menu({ session, startedAt, size, count, onSize, onHouse, onClear, onRes
     `Máy: ${navigator.userAgent}`,
     `Chơi ${minutes} phút, ${count} khối ${sizeLabel(size)}`,
     `${Math.round(stats.fps)} hình/giây, đọc giấy ${stats.readMs.toFixed(0)} ms, video ${stats.video}, tiêu cự ${stats.focal.toFixed(3)}, giấy nghiêng ${stats.tilt.toFixed(1)}°`,
-    `Mất bám tổng cộng ${stats.lostSeconds.toFixed(0)} giây`,
+    `Mất bám tổng cộng ${stats.lostSeconds.toFixed(0)} giây, định vị nhảy ${stats.leaps} lần`,
     ...(stats.returns.length ? stats.returns.map((r, i) => `Lần ${i + 1}: rời giấy ${r.awaySeconds.toFixed(0)} giây, lệch ${(r.metres * 100).toFixed(1)} cm, xoay ${r.degrees.toFixed(1)}°`) : ['Chưa nhìn lại tờ giấy lần nào']),
   ].join('\n')
 
