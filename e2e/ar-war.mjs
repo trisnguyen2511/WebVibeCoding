@@ -208,6 +208,13 @@ async function campaign() {
   await shot(page, 'boss')
   await go(page, [0.62, 0.16, 0.34], [0.38, 0.05, 0], 5)
   await shot(page, 'boss-near')
+  await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
+  await page.getByRole('button', { name: /^Nút mua/ }).click()
+  await page.getByRole('button', { name: /^Nút Bắn/ }).click()
+  await page.getByRole('button', { name: 'Đóng' }).click()
+  const [fire, buy] = [await page.getByRole('button', { name: 'Bắn nỏ' }).boundingBox(), await page.getByRole('button', { name: /^Mua Thợ mỏ/ }).boundingBox()]
+  check(fire.x < 60 && buy.width >= 40 && buy.width < 48, `nút Bắn sang trái, nút mua gọn thành một hàng (${Math.round(buy.width)} px)`)
+  await shot(page, 'lean')
   await page.close()
   for (const [id, name] of [['3', 'ho'], ['7', 'rung']]) {
     const other = await open(await phoneSet(), `màn ${id}`, PAGE)
@@ -305,6 +312,8 @@ async function waves() {
   await shot(page, 'wave-over')
   await page.getByRole('button', { name: 'Chọn màn' }).click()
   check(await until(async () => page.getByText(/Kỷ lục: đợt \d+/).isVisible()), 'trang đầu nhớ kỷ lục')
+  await page.getByText('Huy chương', { exact: true }).scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `${SHOTS ?? '/tmp'}/huy-chuong.png`, fullPage: true })
   await page.close()
 }
 

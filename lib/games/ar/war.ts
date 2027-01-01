@@ -234,7 +234,7 @@ export interface Camp {
   tally: Tally
 }
 /** What a side has done so far: soldiers felled and lost, mines taken, harm done by the crossbow and the great blows. */
-export interface Tally { felled: number; lost: number; mines: number; aimed: number }
+export interface Tally { felled: number; lost: number; mines: number; aimed: number; bosses: number }
 
 const SIGHT = 4.5
 /** How far from his post a soldier goes after somebody while holding a line. */
@@ -281,7 +281,7 @@ export class Battle {
     this.setup = { ...PLAIN, ...setup }
     const { walls, gold, age, troops } = this.setup
     this.whole = [CASTLE_HP * walls[0], CASTLE_HP * walls[1]]
-    const camp = (side: Side): Camp => ({ gold: gold[side], merit: 0, age: age[side], miners: 0, hp: this.whole[side], points: 0, order: 'giu', queue: [], reload: 0, rest: 0, mending: 0, up: { arms: 0, armour: 0, bow: 0 }, tally: { felled: 0, lost: 0, mines: 0, aimed: 0 } })
+    const camp = (side: Side): Camp => ({ gold: gold[side], merit: 0, age: age[side], miners: 0, hp: this.whole[side], points: 0, order: 'giu', queue: [], reload: 0, rest: 0, mending: 0, up: { arms: 0, armour: 0, bow: 0 }, tally: { felled: 0, lost: 0, mines: 0, aimed: 0, bosses: 0 } })
     this.camps = [camp(0), camp(1)]
     this.later = [...troops]
     this.arrive()
@@ -488,7 +488,8 @@ export class Battle {
       this.camps[u.side].merit += cost * MERIT.loss * this.setup.merit[u.side]
       this.camps[other].merit += cost * MERIT.kill * this.setup.merit[other]
       this.camps[u.side].tally.lost++
-      this.camps[u.side === 0 ? 1 : 0].tally.felled++
+      this.camps[other].tally.felled++
+      if (u.boss) this.camps[other].tally.bosses++
       return false
     })
     if (array) return this.judge()

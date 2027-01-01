@@ -10,6 +10,7 @@ import type { Seat } from '@/lib/games/ar/seat'
 import { AGES, BEATS, FIGHTERS, SINCE, SPEC } from '@/lib/games/ar/war'
 import { LEVELS, type Level } from '@/lib/games/ar/war-bot'
 import { CHAPTERS, dailyOf, dayOf, loadBest, loadStars, MISSIONS, PUZZLE_SETS, PUZZLES, streakOf, SURVIVAL, type Stars } from '@/lib/games/ar/war-campaign'
+import { award, loadRecord, MEDALS, type Career } from '@/lib/games/ar/war-medals'
 import { LANDS, MAPS } from '@/lib/games/ar/war-maps'
 import { BUDGETS, DUELS, enterWar, LENGTHS, loadTaste, War, type Length } from '@/lib/games/ar/war-room'
 import { wake } from '@/lib/games/ar/war-sound'
@@ -60,11 +61,16 @@ export default function ChienTranhPage() {
   const [stars, setStars] = useState<Stars>({})
   const [chosen, setChosen] = useState<string | null>(null)
   const [best, setBest] = useState(0)
+  const [career, setCareer] = useState<Career | null>(null)
+  const [medals, setMedals] = useState<ReadonlySet<string>>(new Set())
   const [today, setToday] = useState('')
   const look = () => {
     setStars(loadStars())
     setBest(loadBest())
     setToday(dayOf())
+    const now = loadRecord()
+    setCareer(now)
+    setMedals(award(now).all)
   }
   useEffect(look, [])
   const list = way === 'tu-do' ? null : LISTS[way]
@@ -163,6 +169,21 @@ export default function ChienTranhPage() {
 
           {!invited && friends}
           <StepsPanel steps={STEPS} />
+          <Panel title="Huy chương" aside={<span className="font-mono text-sm text-fg/80">{medals.size}/{MEDALS.length}</span>}>
+            <ul className="grid grid-cols-2 gap-1.5">
+              {MEDALS.map((m) => {
+                const has = medals.has(m.id)
+                const now = career ? Math.min(m.goal, m.have(career)) : 0
+                return (
+                  <li key={m.id} className={`rounded-xl border p-3 ${has ? 'border-accent bg-accent/15' : 'border-border bg-background'}`}>
+                    <p className="flex items-center gap-2 text-sm font-semibold"><span aria-hidden className={has ? 'text-xl' : 'text-xl opacity-40 grayscale'}>{m.icon}</span>{m.name}{has && <span className="sr-only">, đã có</span>}</p>
+                    <p className="mt-1 text-xs text-fg/70">{m.text}</p>
+                    {!has && m.goal > 1 && <p className="mt-1 font-mono text-xs text-fg/80">{now}/{m.goal}</p>}
+                  </li>
+                )
+              })}
+            </ul>
+          </Panel>
           <Panel title="Sổ quân">
             <ul className="divide-y divide-border">
               {FIGHTERS.map((k) => {

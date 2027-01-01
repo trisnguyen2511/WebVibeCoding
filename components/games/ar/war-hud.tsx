@@ -23,7 +23,7 @@ const OUT = 26
  * One thing to buy. `done` 0..1 fills it from below. With `onCarry` it can also be dragged out onto the field: told where
  * the finger is, then `onPut` when it lets go (null: changed their mind).
  */
-export function Item({ icon, name, price, label, dim, tall, glow, on, done = 0, onClick, onCarry, onPut, children }: { icon: string; name: string; price?: number; label: string; dim: boolean; tall?: boolean; glow?: boolean; /** One of several, and this is the one. */ on?: boolean; done?: number; onClick: () => void; onCarry?: (at: Finger) => void; onPut?: (at: Finger | null) => void; children?: ReactNode }) {
+export function Item({ icon, name, price, label, dim, tall, lean, glow, on, done = 0, onClick, onCarry, onPut, children }: { icon: string; name: string; price?: number; label: string; dim: boolean; tall?: boolean; /** One of eight in a row: no name, the price below. */ lean?: boolean; glow?: boolean; /** One of several, and this is the one. */ on?: boolean; done?: number; onClick: () => void; onCarry?: (at: Finger) => void; onPut?: (at: Finger | null) => void; children?: ReactNode }) {
   const from = useRef<{ y: number; out: boolean } | null>(null)
   /** A finger that carried something out has not pressed the button, whatever the browser says afterwards. */
   const carried = useRef(false)
@@ -64,11 +64,11 @@ export function Item({ icon, name, price, label, dim, tall, glow, on, done = 0, 
       style={{ touchAction: 'none' }}
     >
       {done > 0 && <span aria-hidden className="absolute inset-x-0 bottom-0 bg-white/20" style={{ height: `${done * 100}%` }} />}
-      <span className="relative flex items-center justify-center gap-1">
+      <span className={cx('relative flex items-center justify-center gap-x-1', lean && 'flex-col')}>
         <span aria-hidden className={cx('text-lg leading-6', dim && 'opacity-60')}>{icon}</span>
-        {price !== undefined && <span className="font-mono text-sm font-bold">{price}</span>}
+        {price !== undefined && <span className={cx('font-mono font-bold', lean ? 'text-xs' : 'text-sm')}>{price}</span>}
       </span>
-      <span className="relative block truncate text-xs">{name}</span>
+      {!lean && <span className="relative block truncate text-xs">{name}</span>}
       {children}
     </button>
   )

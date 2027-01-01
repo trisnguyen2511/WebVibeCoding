@@ -5,6 +5,7 @@ import { PRIMARY, SECONDARY } from '@/components/tool-ui'
 import type { Session } from '@/lib/games/ar/engine'
 import type { Side } from '@/lib/games/ar/war'
 import { aimOf, callOf, goalText, loadBest, met, nextOf, starsFor, won as wonOf } from '@/lib/games/ar/war-campaign'
+import type { Medal } from '@/lib/games/ar/war-medals'
 import { SKILLS } from '@/lib/games/ar/war-bot'
 import { colorOf, type Snap, type War } from '@/lib/games/ar/war-room'
 import { setSound, soundOn } from '@/lib/games/ar/war-sound'
@@ -28,8 +29,21 @@ export function saveAdjust(a: Adjust) {
   try { localStorage.setItem(ADJUST_KEY, JSON.stringify(a)) } catch { /* Then only for now. */ }
 }
 
+/** Where the buttons are: soldiers in one row without names, and the big ones under the left thumb. */
+export interface Layout { lean: boolean; left: boolean }
+const LAYOUT_KEY = 'wv-ar-chien-tranh-nut'
+export function loadLayout(): Layout {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LAYOUT_KEY) ?? '{}') as Partial<Layout> | null
+    return { lean: raw?.lean === true, left: raw?.left === true }
+  } catch { return { lean: false, left: false } }
+}
+export function saveLayout(l: Layout) {
+  try { localStorage.setItem(LAYOUT_KEY, JSON.stringify(l)) } catch { /* Then only for now. */ }
+}
+
 /** Whatever keeps the battle from going on, and how it ended. */
-export function Notice({ war, snap, side, record, onExit }: { war: War; snap: Snap; side: Side; /** Further than ever before. */ record: boolean; onExit: () => void }) {
+export function Notice({ war, snap, side, record, medals, onExit }: { war: War; snap: Snap; side: Side; /** Further than ever before. */ record: boolean; /** Medals this battle brought. */ medals: readonly Medal[]; onExit: () => void }) {
   const { stage, held, count, winner, time } = snap
   const { people, code, line } = war
   const other = people.find((p) => p.color !== people[side]?.color)
@@ -55,6 +69,7 @@ export function Notice({ war, snap, side, record, onExit }: { war: War; snap: Sn
             ))}
           </ul>
           <p className="mt-3 text-sm text-white/80">{how} sau <span className="font-mono">{clock(time)}</span>. Hạ {snap.camps[side].tally.felled}, mất {snap.camps[side].tally.lost} lính{array && <>. Dùng <span className="font-mono">{(mission.setup.gold?.[side] ?? 0) - snap.camps[side].gold}</span> vàng</>}</p>
+          <Fresh medals={medals} />
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <button type="button" onClick={onExit} className={SECONDARY}>Chọn màn</button>
             <button type="button" onClick={() => war.again()} className={next ? SECONDARY : PRIMARY}>{array ? 'Xếp lại' : 'Đánh lại'}</button>
@@ -80,6 +95,7 @@ export function Notice({ war, snap, side, record, onExit }: { war: War; snap: Sn
             </Fragment>
           ))}
         </dl>
+        <Fresh medals={medals} />
         <div className="mt-5 flex justify-center gap-2">
           <button type="button" onClick={onExit} className={SECONDARY}>Nghỉ</button>
           <button type="button" onClick={() => war.again()} className={PRIMARY}>Đánh trận nữa</button>
@@ -105,6 +121,17 @@ export function Notice({ war, snap, side, record, onExit }: { war: War; snap: Sn
   )
   return null
 }
+
+const Fresh = ({ medals }: { medals: readonly Medal[] }) => medals.length ? (
+  <ul className="mt-4 space-y-1.5" aria-label="Huy chương mới">
+    {medals.map((m) => (
+      <li key={m.id} className="flex items-center gap-3 rounded-xl bg-accent/35 px-3 py-2 text-left">
+        <span aria-hidden className="text-2xl">{m.icon}</span>
+        <span className="text-sm"><b className="block">Huy chương mới: {m.name}</b><span className="text-white/80">{m.text}</span></span>
+      </li>
+    ))}
+  </ul>
+) : null
 
 const Card = ({ children }: { children: ReactNode }) => (
   <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
@@ -138,7 +165,7 @@ export function Fixing({ adjust: { lift, turn }, onChange, onDone }: { adjust: A
   )
 }
 
-export function Menu({ war, session, startedAt, onFix, onRescan, onClose }: { war: War; session: Session; startedAt: number; onFix: () => void; onRescan: () => void; onClose: () => void }) {
+export function Menu({ war, layout, onLayout, session, startedAt, onFix, onRescan, onClose }: { war: War; layout: Layout; onLayout: (l: Layout) => void; session: Session; startedAt: number; onFix: () => void; onRescan: () => void; onClose: () => void }) {
   const [loud, setLoud] = useState(soundOn)
   const { code, snap } = war
   return (
@@ -148,6 +175,8 @@ export function Menu({ war, session, startedAt, onFix, onRescan, onClose }: { wa
         <button type="button" aria-pressed={loud} className={SECONDARY} onClick={() => { setSound(!loud); setLoud(!loud) }}>Âm thanh: {loud ? 'bật' : 'tắt'}</button>
         <button type="button" className={SECONDARY} onClick={onRescan}>Quét lại tờ giấy</button>
         <button type="button" className={cx(SECONDARY, 'col-span-2')} onClick={onFix}>Chỉnh sân: nâng, hạ, xoay</button>
+        <button type="button" aria-pressed={layout.lean} className={SECONDARY} onClick={() => onLayout({ ...layout, lean: !layout.lean })}>Nút mua: {layout.lean ? 'gọn' : 'đầy đủ'}</button>
+        <button type="button" aria-pressed={layout.left} className={SECONDARY} onClick={() => onLayout({ ...layout, left: !layout.left })}>Nút Bắn: bên {layout.left ? 'trái' : 'phải'}</button>
         {war.boss && snap.stage === 'play' && <button type="button" className={cx(SECONDARY, 'col-span-2')} onClick={() => { war.again(); onClose() }}>Bỏ trận này, đánh lại từ đầu</button>}
       </div>
       <SessionPanel session={session} startedAt={startedAt} game="Chiến Tranh Trên Bàn" played={`${snap.units.length} lính, sân ${snap.length} m${code ? ', hai người' : `, máy thu vàng ${SKILLS[war.level].pay}`}`} />

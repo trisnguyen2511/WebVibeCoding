@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.108.0',
+    date: '2027-01-02',
+    title: 'Chiến Tranh Trên Bàn: huy chương và nút bấm theo ý bạn',
+    changes: [
+      n('12 huy chương: hạ trùm, thắng không mất lính nào, trụ tới đợt 20, giải câu đố 7 ngày liền'),
+      n('Trong Tuỳ chọn: nút mua lính gọn thành một hàng để thấy sân rộng hơn'),
+      n('Trong Tuỳ chọn: chuyển nút Bắn sang bên trái cho người thuận tay trái'),
+    ],
+  },
+  {
     version: '1.107.0',
     date: '2027-01-02',
     title: 'Chiến Tranh Trên Bàn: Sinh tồn và câu đố mỗi ngày',

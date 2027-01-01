@@ -49,6 +49,8 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 - [x] Kéo lính bằng ngón tay (cùng loại, hoặc giữ yên để lấy cả nhóm)
 - [x] 4 mỏ vàng ngoài sân: 2 ở giữa, mỗi bên 1 mỏ gần hơn
 - [x] Chỉnh sân bằng tay: nâng, hạ, xoay
+- [x] 12 huy chương, đếm trên máy qua mọi trận
+- [x] Nút bấm gọn một hàng, nút Bắn bên trái
 - [x] Chụp ảnh: hình camera và hình game ghép lại, chỉ nằm trên máy cho tới khi người chơi gửi đi
 - [x] Sinh tồn: từng đợt không dứt, trùm mỗi 7 đợt, kỷ lục trên máy
 - [x] Câu đố hôm nay: sinh từ ngày, ai cũng giống nhau, chuỗi ngày giải liên tiếp
@@ -86,6 +88,7 @@ màn, khó nhất là màn 12 (3/12) và màn 7, 10 (4–5/12); người giỏi 
 | `war-stage.tsx` | Ghép màn chơi. `war-hand.tsx`: ngón tay trên sân; `war-hud.tsx`: các nút; `war-panels.tsx`: thẻ chờ, kết quả, menu, chỉnh sân |
 | `war-lesson.ts` | Hướng dẫn trận đầu: mỗi lúc một câu, chỉ hiện khi làm được, làm rồi thì thôi |
 | `war-array.tsx` | Xếp quân: đặt lính bằng ngón tay, nút chọn lính. Luật nằm trong `war.ts` (mode `quan`), câu đố trong `war-campaign.ts` |
+| `war-medals.ts` | Đếm qua các trận (`wv-ar-huy-chuong`) và huy chương suy ra từ đó; đã có thì giữ luôn |
 | `war-maps.ts` | Địa hình: vật cản hình tròn và rừng, đối xứng tâm cho công bằng; đường đi vòng (`way`) |
 | `war-campaign.ts`, `war-missions.tsx` | 12 màn: mỗi màn là một `Setup` của `Battle` cộng hai mục tiêu lấy sao; lưu ở `wv-ar-chien-dich` |
 | `war-names.ts` | Hình và mô tả ngắn của từng loại quân, dùng cho nút bấm và Sổ quân |

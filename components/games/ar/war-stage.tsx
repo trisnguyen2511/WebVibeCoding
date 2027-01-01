@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { FOCUS } from '@/components/tool-ui'
 import { AGES, FIGHTERS, known, LIMIT, MAX_ARMY, MAX_MINERS, MAX_QUEUE, MEND, minerCost, POWERS, SINCE, SPEC, UPGRADE_COST, UPGRADES, WAVES, type Age, type Buy, type Command, type Mark, type Order, type Side } from '@/lib/games/ar/war'
 import { saveBest, saveStars, starsFor, won } from '@/lib/games/ar/war-campaign'
+import { award, count as tallied, loadRecord, saveCounts, type Medal } from '@/lib/games/ar/war-medals'
 import { LESSONS, loadLearned, saveLearned, teach } from '@/lib/games/ar/war-lesson'
 import type { Snap, War } from '@/lib/games/ar/war-room'
 import { play } from '@/lib/games/ar/war-sound'
@@ -12,7 +13,7 @@ import { ArrayBar, ArrayHand, firstBrush } from './war-array'
 import { Hand } from './war-hand'
 import { AgeButton, FireButton, Item, PowerButton, Score, type Finger } from './war-hud'
 import { iconOf, UPGRADE } from './war-names'
-import { Fixing, loadAdjust, Menu, Notice, saveAdjust } from './war-panels'
+import { Fixing, loadAdjust, loadLayout, Menu, Notice, saveAdjust, saveLayout } from './war-panels'
 import { createWarScene, type WarView } from './war-scene'
 
 const nameOf = (b: Buy, age: Age) => (b === 'mo' ? 'Thợ mỏ' : SPEC[age][b].name)
@@ -35,6 +36,8 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
   /** Lessons for the first battles, against the machine only. */
   const [learned, setLearned] = useState(loadLearned)
   const [record, setRecord] = useState(false)
+  const [medals, setMedals] = useState<readonly Medal[]>([])
+  const [layout, setLayout] = useState(loadLayout)
   const [brush, setBrush] = useState(() => firstBrush(war))
   const did = useRef(new Set<string>())
   const shown = useRef(-1)
@@ -86,6 +89,8 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
       const { mission } = war
       if (mission) saveStars(mission.id, starsFor(mission, war.snap))
       setRecord(war.snap.wave > 0 && saveBest(war.snap.wave))
+      saveCounts(tallied(loadRecord().counts, war.snap, side, { mission, level: war.level, online: !!war.code }))
+      setMedals(award(loadRecord()).fresh)
       const good = mission ? won(mission, war.snap, side) : winner === side
       play(good ? 'win' : 'lose')
       navigator.vibrate?.(good ? [40, 60, 40, 60, 120] : 200)
@@ -203,7 +208,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
       {ready && fixing && <Fixing adjust={adjust} onChange={setAdjust} onDone={() => setFixing(false)} />}
 
       {ready && !fixing && !array && (stage === 'play' || stage === 'count') && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-2 bg-gradient-to-t from-black/75 to-transparent pt-6 [&_button]:pointer-events-auto" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', paddingLeft: 'max(0.75rem, env(safe-area-inset-left))', paddingRight: 'max(0.75rem, env(safe-area-inset-right))' }}>
+        <div className={cx('pointer-events-none absolute inset-x-0 bottom-0 grid gap-x-3 gap-y-2 bg-gradient-to-t from-black/75 to-transparent pt-6 [&_button]:pointer-events-auto', layout.left ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)_auto]')} style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', paddingLeft: 'max(0.75rem, env(safe-area-inset-left))', paddingRight: 'max(0.75rem, env(safe-area-inset-right))' }}>
             <div className="min-w-0 space-y-2 self-end [@media(max-height:500px)]:flex [@media(max-height:500px)]:items-end [@media(max-height:500px)]:gap-2 [@media(max-height:500px)]:space-y-0">
               <p className="shrink-0 font-mono text-sm" style={{ textShadow: '0 1px 4px rgba(0,0,0,0.9)' }}>
                 <span className="text-lg font-bold" data-testid="gold">🪙 {mine.gold}</span>
@@ -219,7 +224,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
                 ))}
               </div>
             </div>
-            <div className="flex flex-col items-center gap-2 self-end [@media(max-height:500px)]:row-span-2">
+            <div className={cx('flex flex-col items-center gap-2 self-end [@media(max-height:500px)]:row-span-2', layout.left && 'order-first')}>
               <PowerButton age={mine.age} merit={mine.merit} rest={mine.rest} onAim={aimPower} onStrike={strike} onNo={(text) => { play('no'); setNote(text) }} />
               <FireButton reload={mine.reload} onFire={() => fire()} />
             </div>
@@ -239,14 +244,14 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
               </Item>
             </div>
           ) : (
-            <div className="col-span-2 grid grid-cols-4 gap-1.5 [@media(max-height:500px)]:col-span-1 [@media(max-height:500px)]:grid-cols-8">
+            <div className={cx('col-span-2 grid gap-1.5 [@media(max-height:500px)]:col-span-1 [@media(max-height:500px)]:grid-cols-8', layout.lean ? 'grid-cols-8' : 'grid-cols-4')}>
               {(['mo', ...FIGHTERS] as const).map((b) => {
                 const waiting = mine.queue.filter((q) => q === b).length
                 if (!known(b, mine.age) && b !== 'mo') {
-                  return <Item key={b} icon="🔒" name={SPEC[SINCE[b]][b].name} dim label={`${SPEC[SINCE[b]][b].name}, mở ở thời ${AGES[SINCE[b]]}`} onClick={() => { play('no'); setNote(SINCE[b] > top ? `Màn này chưa có ${SPEC[SINCE[b]][b].name}` : `Lên ${AGES[SINCE[b]]} để mở ${SPEC[SINCE[b]][b].name}`) }} />
+                  return <Item key={b} lean={layout.lean} icon="🔒" name={SPEC[SINCE[b]][b].name} dim label={`${SPEC[SINCE[b]][b].name}, mở ở thời ${AGES[SINCE[b]]}`} onClick={() => { play('no'); setNote(SINCE[b] > top ? `Màn này chưa có ${SPEC[SINCE[b]][b].name}` : `Lên ${AGES[SINCE[b]]} để mở ${SPEC[SINCE[b]][b].name}`) }} />
                 }
                 return (
-                  <Item key={b} icon={iconOf(b, mine.age)} name={nameOf(b, mine.age)} price={price(b)} dim={!!why(b)} label={`Mua ${nameOf(b, mine.age)}, ${price(b)} vàng`} done={mine.queue[0] === b ? mine.done : 0} glow={next?.glow === b} onClick={() => buy(b)} {...(b !== 'mo' && { onCarry: (at: Finger) => carry(b, at), onPut: (at: Finger | null) => { setHolding(null); if (at) buy(b, at); else view.current?.place(null) } })}>
+                  <Item key={b} lean={layout.lean} icon={iconOf(b, mine.age)} name={nameOf(b, mine.age)} price={price(b)} dim={!!why(b)} label={`Mua ${nameOf(b, mine.age)}, ${price(b)} vàng`} done={mine.queue[0] === b ? mine.done : 0} glow={next?.glow === b} onClick={() => buy(b)} {...(b !== 'mo' && { onCarry: (at: Finger) => carry(b, at), onPut: (at: Finger | null) => { setHolding(null); if (at) buy(b, at); else view.current?.place(null) } })}>
                     {waiting > 0 && <span className="absolute right-0.5 top-0.5 rounded-full bg-accent px-1.5 font-mono text-xs font-bold">{waiting}</span>}
                   </Item>
                 )
@@ -256,9 +261,9 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
         </div>
       )}
 
-      {ready && !menu && !fixing && <Notice war={war} snap={snap} side={side} record={record} onExit={onExit} />}
+      {ready && !menu && !fixing && <Notice war={war} snap={snap} side={side} record={record} medals={medals} onExit={onExit} />}
 
-      {menu && session && <Menu war={war} session={session} startedAt={camera.startedAt} onFix={() => { setFixing(true); setMenu(false) }} onRescan={() => { session.rescan(); setMenu(false) }} onClose={() => setMenu(false)} />}
+      {menu && session && <Menu war={war} layout={layout} onLayout={(l) => { setLayout(l); saveLayout(l) }} session={session} startedAt={camera.startedAt} onFix={() => { setFixing(true); setMenu(false) }} onRescan={() => { session.rescan(); setMenu(false) }} onClose={() => setMenu(false)} />}
     </CameraScreen>
   )
 }
