@@ -1,6 +1,6 @@
 // AR games — three little jobs a day, each in another game, the same for everybody. The games only say what has happened
 // (`mark`); what it is good for is decided here.
-export type Deed = 'khoi' | 'thang-tran' | 'ha-linh' | 'thang-dau' | 'xong-lo' | 'lo-dep' | 'bat-ma' | 'qua-dem' | 'do-quan' | 'rung-chuong'
+export type Deed = 'khoi' | 'thang-tran' | 'ha-linh' | 'thang-dau' | 'xong-lo' | 'lo-dep' | 'bat-ma' | 'qua-dem' | 'do-quan' | 'rung-chuong' | 'ban-phao'
 export interface Job { id: string; slug: string; deed: Deed; text: string; need: number }
 
 export const JOBS: readonly Job[] = [
@@ -16,6 +16,7 @@ export const JOBS: readonly Job[] = [
   { id: 'dem', slug: 'san-ma', deed: 'qua-dem', text: 'Qua được một đêm', need: 1 },
   { id: 'do', slug: 'domino', deed: 'do-quan', text: 'Cho đổ tất cả 80 quân', need: 80 },
   { id: 'chuong', slug: 'domino', deed: 'rung-chuong', text: 'Rung hết chuông ở một thử thách', need: 1 },
+  { id: 'phao', slug: 'phao-hoa', deed: 'ban-phao', text: 'Bắn 30 quả pháo hoa', need: 30 },
 ]
 const A_DAY = 3
 /** Each day with all three done is worth as much as a full mark elsewhere. */

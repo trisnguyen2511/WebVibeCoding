@@ -3,6 +3,7 @@ import { DAY_STARS, today } from './daily'
 import { loadFell, loadStars as loadDominoes } from './domino-keep'
 import { LEVELS } from './domino-levels'
 import { LIVES } from './duel'
+import { loadCount } from './fireworks'
 import { loadRecord, loadStars as loadNights, NIGHTS } from './ghost-nights'
 import { LADDER, loadRungs, nextRung } from './duel-ladder'
 import { HOLES } from './golf-holes'
@@ -50,6 +51,10 @@ export function progressOf(slug: string, now = new Date()): Progress | null {
     const open = NIGHTS.find((n) => !stars[n.id])
     const record = loadRecord()
     return have ? { have, of: all, text: `${have}/${all} sao`, next: open ? `Đêm kế: ${open.name}` : record ? `Kỷ lục ${record} điểm` : 'Đêm không ngủ đang chờ' } : null
+  }
+  if (slug === 'phao-hoa') {
+    const have = loadCount()
+    return have ? { have, text: `Đã bắn ${have} quả` } : null
   }
   if (slug === 'domino') {
     const stars = loadDominoes()

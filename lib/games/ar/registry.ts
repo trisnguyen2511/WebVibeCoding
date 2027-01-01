@@ -17,4 +17,5 @@ export const arGames: ArGame[] = [
   { name: 'Gôn Quanh Phòng', slug: 'gon', icon: '⛳', description: 'Sân gôn mini 18 lỗ hiện trên bàn hoặc giữa sàn nhà. Một mình hoặc tới 6 người cùng chơi' },
   { name: 'Săn Ma Quanh Phòng', slug: 'san-ma', icon: '👻', description: 'Phòng tối đi, ma bay quanh bốn phía. Lia máy tìm rồi hút chúng vào. Tới 4 người săn chung' },
   { name: 'Domino Quanh Phòng', slug: 'domino', icon: '🎲', description: 'Vuốt tới đâu domino mọc tới đó, đẩy một cái đổ cả hàng theo điệu nhạc. 10 thử thách rung chuông, hoặc tới 6 người cùng xếp' },
+  { name: 'Pháo Hoa Quanh Phòng', slug: 'phao-hoa', icon: '🎆', description: 'Chạm là pháo hoa nổ ngay trong phòng, lời chúc của bạn nở thành chữ. Quay video hoặc gửi cả màn cho bạn bè' },
 ]

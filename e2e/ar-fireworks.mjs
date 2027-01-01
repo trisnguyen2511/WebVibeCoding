@@ -1,0 +1,135 @@
+// Plays AR Pháo Hoa Quanh Phòng with the real motion-tracking engine in a pretend room: a show sent by a friend, with its
+// message in the sky, then rockets by hand, and a film of it.
+//   npx next start -p 3100 &
+//   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-fireworks
+import { mkdirSync, readFileSync } from 'node:fs'
+import { chromium, devices } from 'playwright'
+
+const BASE = process.env.BASE ?? 'http://localhost:3100'
+const SHOTS = process.env.SHOTS
+if (SHOTS) mkdirSync(SHOTS, { recursive: true })
+const problems = []
+const check = (ok, what) => { if (!ok) problems.push(what); console.log(ok ? '  ok ' : '  FAIL', what) }
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+const ctx = await browser.newContext({ ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'vi-VN', serviceWorkers: 'block' })
+const file = (path, type) => ({ contentType: type, body: readFileSync(new URL(path, import.meta.url)) })
+const phones = []
+async function phone() {
+  const page = await ctx.newPage()
+  phones.push(page)
+  page.setDefaultTimeout(30000)
+  page.on('pageerror', (e) => problems.push(e.message))
+  page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404|503|supabase/i.test(m.text())) problems.push(`console: ${m.text().slice(0, 300)}`) })
+  await page.route('**/__fake/room.js', (r) => r.fulfill(file('./ar-room.js', 'text/javascript')))
+  await page.route('**/__fake/three.*.js', (r) => r.fulfill(file(`../node_modules/three/build/${r.request().url().split('/').pop()}`, 'text/javascript')))
+  return page
+}
+let n = 0
+const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${String(++n).padStart(2, '0')}-${name}.png` }) }
+const noSideScroll = async (page, where) => check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${where}: không tràn ngang`)
+const go = (page, eye, at, seconds) => page.evaluate(([e, a, s]) => window.__go(e, a, s), [eye, at, seconds])
+async function scan(page) {
+  await page.locator('[data-phase="scan"]').waitFor()
+  await page.getByText('Thấy tờ giấy rồi').waitFor()
+  for (let i = 0; i < 5 && !(await page.locator('[data-phase="build"]').count()); i++) {
+    await go(page, [0.3, 0.8, 0.55], [0, 0, 0], 6)
+    await go(page, [-0.3, 0.75, 0.6], [0, 0, 0], 6)
+  }
+  await page.locator('[data-phase="build"]').waitFor()
+}
+/** The pretend room, with this page's own sheet on the floor. */
+async function film(page) {
+  const svg = await page.getByRole('img', { name: 'Tờ giấy định vị' }).evaluate((el) => {
+    const copy = el.cloneNode(true)
+    copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+    copy.setAttribute('width', '840')
+    copy.setAttribute('height', '1188')
+    return `data:image/svg+xml,${encodeURIComponent(copy.outerHTML)}`
+  })
+  await page.addScriptTag({ type: 'module', content: `import { install } from '/__fake/room.js'; await install(${JSON.stringify(svg)}); window.__ready = true` })
+  await page.waitForFunction(() => window.__ready)
+}
+
+
+/** How much light there is in the picture of the game alone, and whether it is spread from left to right as a word is. */
+const light = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
+  const all = document.querySelectorAll('canvas')
+  const c = document.createElement('canvas')
+  Object.assign(c, { width: 78, height: 168 })
+  const g = c.getContext('2d')
+  g.drawImage(all[1], 0, 0, 78, 168)
+  const d = g.getImageData(0, 0, 78, 168).data
+  let n = 0
+  for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++
+  done(n)
+}))))
+const burst = async (page) => Number(await page.locator('[data-phase]').getByText(/^\d+$/).first().innerText())
+
+async function one() {
+  const page = await phone()
+  // Kept to be looked at: what is drawn is gone by the time the test asks.
+  await page.addInitScript(() => {
+    const before = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (kind, o) { return before.call(this, kind, /webgl/.test(kind) ? { ...o, preserveDrawingBuffer: true } : o) }
+  })
+  await page.goto(`${BASE}/tools/games/ar/phao-hoa?loi=${encodeURIComponent('Nhớ bạn')}`)
+  await page.getByText('Có người gửi bạn một màn pháo hoa').waitFor()
+  await noSideScroll(page, 'trang đầu')
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/trang.png`, fullPage: true })
+  await film(page)
+  await page.getByRole('button', { name: 'Xem pháo hoa' }).click()
+  await scan(page)
+  await page.getByRole('button', { name: 'Dừng trình diễn' }).waitFor()
+  check(true, 'quét xong là màn của bạn bè bắt đầu')
+  // From where the show began, as it stands in front of the player.
+  await go(page, [-0.3, 1.2, 0.9], [0.4, 1.6, -2], 1.5)
+  let most = 0
+  for (const end = Date.now() + 45000; Date.now() < end && await page.getByRole('button', { name: 'Dừng trình diễn' }).count();) {
+    const now = await light(page)
+    if (now > most) { most = now; await shot(page, `show-${now}`) }
+    await page.waitForTimeout(700)
+  }
+  check(most > 150, `thấy pháo hoa trong màn trình diễn (sáng nhất ${most})`)
+  if (await page.getByRole('button', { name: 'Dừng trình diễn' }).count()) await page.getByRole('button', { name: 'Dừng trình diễn' }).click()
+  await page.waitForTimeout(2500)
+  const before = await burst(page)
+  await page.mouse.click(195, 330)
+  await page.waitForTimeout(600)
+  await shot(page, 'rising')
+  await page.waitForTimeout(1500)
+  check((await burst(page)) === before + 1, 'chạm một cái nổ một quả')
+  await shot(page, 'one')
+  await page.getByRole('button', { name: 'Lời chúc' }).click()
+  await page.mouse.click(195, 300)
+  await page.waitForTimeout(2600)
+  await shot(page, 'word')
+  await page.getByRole('button', { name: 'Trái tim' }).click()
+  await page.mouse.move(120, 250)
+  await page.mouse.down()
+  for (let i = 0; i < 8; i++) { await page.mouse.move(120 + i * 20, 250 + (i % 2) * 120, { steps: 2 }); await page.waitForTimeout(420) }
+  await shot(page, 'many')
+  await page.mouse.up()
+  await page.waitForTimeout(1500)
+  check((await burst(page)) >= before + 5, `giữ ngón tay thì bắn liên tục (${before} → ${await burst(page)})`)
+  await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
+  await page.getByLabel('Lời chúc nở trên trời').fill('Bình an')
+  await shot(page, 'menu')
+  await page.getByRole('button', { name: 'Đóng' }).click()
+  await page.getByRole('button', { name: 'Thoát' }).click()
+  check((await page.getByLabel('Nở thành chữ trên trời').inputValue()) === 'Bình an', 'lời chúc sửa trong game được giữ lại')
+  check(await page.getByText(/\d+ quả đã bắn/).isVisible(), 'đếm số quả đã bắn')
+}
+try {
+  await one()
+} catch (e) {
+  problems.push(`dừng giữa chừng: ${e.message.split('\n').slice(0, 3).join(' ')}`)
+  for (const p of phones) await shot(p, 'fail')
+} finally {
+  await browser.close()
+}
+if (problems.length) {
+  console.log(`\n${problems.length} lỗi:`)
+  for (const p of problems) console.log(' -', p)
+  process.exit(1)
+}
+console.log('\nỔn hết.')

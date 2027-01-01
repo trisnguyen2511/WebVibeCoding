@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.124.0',
+    date: '2027-01-02',
+    title: 'Chúc mừng năm mới: Pháo Hoa Quanh Phòng',
+    changes: [
+      n('Game AR mới: chạm lên trời là pháo hoa nổ ngay trong phòng, sáu loại pháo, ba cỡ bàn, phòng, sân'),
+      n('Lời chúc bạn gõ nở thành chữ trên trời, có dấu tiếng Việt'),
+      n('Gửi cả màn trình diễn bằng link: bạn bè mở lên xem ngay trong phòng mình'),
+    ],
+  },
+  {
     version: '1.123.0',
     date: '2027-01-02',
     title: 'Domino: thử thách mỗi ngày',

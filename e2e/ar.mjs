@@ -31,7 +31,7 @@ const blocks = async () => page.evaluate(() => JSON.parse(localStorage.getItem('
 
 try {
   await page.goto(`${BASE}/tools/games/ar`)
-  check((await page.locator('a[href^="/tools/games/ar/"]').count()) === 9, 'mục AR: sáu game chơi được, ba nhiệm vụ hôm nay')
+  check((await page.locator('a[href^="/tools/games/ar/"]').count()) === 10, 'mục AR: bảy game chơi được, ba nhiệm vụ hôm nay')
   await noSideScroll('mục AR')
   await shot('hub')
   await page.getByRole('link', { name: /Xây Nhà Quanh Mình/ }).last().click()

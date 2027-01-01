@@ -41,7 +41,7 @@ export default function ArGamesPage() {
           )
         })}
       </div>
-      <div className="mt-4"><PaperPanel title="Một tờ giấy cho cả sáu game" where="bàn" text="In một lần ở khổ A4, tỉ lệ 100%, rồi dùng chung cho mọi game ở đây." /></div>
+      <div className="mt-4"><PaperPanel title="Một tờ giấy cho cả bảy game" where="bàn" text="In một lần ở khổ A4, tỉ lệ 100%, rồi dùng chung cho mọi game ở đây." /></div>
     </ToolShell>
   )
 }

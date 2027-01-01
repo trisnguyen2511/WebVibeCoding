@@ -246,3 +246,14 @@ người quen tay đợt 13, người giỏi đợt 26.
 - [x] Nhạc: mỗi quân đổ là một nốt, các bài đều đã hết hạn bản quyền
 - [x] Xếp tự do tới 400 quân, lưu trên máy, gửi bằng link (6 ký tự mỗi quân)
 - [x] Tới 6 người cùng rải trong một phòng, mỗi người một màu: sàn của chủ phòng là sàn thật, mỗi giây so mã kiểm tra để bù tin bị mất, ai đẩy thì hàng đổ trên mọi máy
+
+## Pháo Hoa Quanh Phòng (`phao-hoa`)
+**Một câu:** chạm là pháo hoa nổ ngay trong phòng, lời chúc của bạn nở thành chữ trên trời.
+
+Không có thắng thua: đồ chơi để quay video và gửi cho nhau.
+
+- [x] Sáu loại pháo; chạm lên trời thì nổ ở đó, chạm xuống sàn thì bay lên từ đó, giữ ngón tay thì bắn liên tục
+- [x] Màn trình diễn khoảng 40 giây (`showOf`), đặt trước mặt người xem, lời chúc nổ lần lượt từng nhóm chữ
+- [x] Gửi màn bằng link (`?loi=`), lời chúc sửa được ngay trong game
+- [x] Mỗi tia lửa bay theo công thức trên chip đồ hoạ: mỗi lần nổ chỉ ghi một lần, máy yếu vẫn mượt
+- [ ] Nhiều người cùng bắn trong một phòng
