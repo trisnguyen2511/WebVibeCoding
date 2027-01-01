@@ -25,6 +25,11 @@ export type Tool = 'rai' | 'xoa' | Exclude<Kind, 'quan'> | ShapeId
 export type Stage = 'build' | 'run' | 'done'
 export interface Result { fell: number; left: number; rung: number; bells: number; broken: number; /** Puzzles only: 0..3. */ stars: number; seconds: number }
 
+/** Friends building on the same floor: a push is for everybody. */
+export interface Mates { push(): void; again(): void }
+/** An id says whose piece it is (seat) and when it came, so that all phones have them in the same order. */
+export const SEATS = 8
+
 const wrap = (i: number) => ((i % COLORS.length) + COLORS.length) % COLORS.length
 
 export class Yard {
@@ -41,6 +46,8 @@ export class Yard {
   hinting = false
   /** The machine has laid it: no stars for that. */
   shownHow = false
+  mates: Mates | null = null
+  seat = 0
   private ids = 0
   private steps: Piece[][] = []
   private pen: Pen | null = null
@@ -52,10 +59,11 @@ export class Yard {
   constructor(readonly level: Level | null = null, before: readonly Omit<Piece, 'id'>[] = []) {
     if (level) {
       const [x, z, yaw] = level.start
-      this.pieces.push({ id: ++this.ids, kind: 'quan', x, z, yaw, color: 0, fixed: true })
-      level.things.forEach((t) => this.pieces.push({ id: ++this.ids, ...t, yaw: 0, color: 0, fixed: true }))
-    } else this.pieces = before.slice(0, MOST).map((p) => ({ ...p, id: ++this.ids }))
+      this.pieces.push({ id: this.nextId(), kind: 'quan', x, z, yaw, color: 0, fixed: true })
+      level.things.forEach((t) => this.pieces.push({ id: this.nextId(), ...t, yaw: 0, color: 0, fixed: true }))
+    } else this.pieces = before.slice(0, MOST).map((p) => ({ ...p, id: this.nextId() }))
   }
+  private nextId() { return ++this.ids * SEATS + this.seat }
 
   subscribe(f: () => void) {
     this.ears.add(f)
@@ -81,7 +89,7 @@ export class Yard {
     if (Math.abs(x) > FAR || Math.abs(z) > FAR || inWall(this.walls, x, z, kind === 'quan' ? 0.12 : 0.3)) return null
     if (this.pieces.length >= MOST || (kind === 'quan' && this.used >= this.stock)) { this.full = true; return null }
     if (!free(this.pieces, x, z, kind)) return null
-    const p: Piece = { id: ++this.ids, kind, x, z, yaw, color: kind === 'quan' ? (this.color === RAINBOW ? 1 + (this.dominoes % (COLORS.length - 1)) : wrap(this.color)) : 0 }
+    const p: Piece = { id: this.nextId(), kind, x, z, yaw, color: kind === 'quan' ? (this.color === RAINBOW ? 1 + (this.dominoes % (COLORS.length - 1)) : wrap(this.color)) : 0 }
     this.pieces.push(p)
     return p
   }
@@ -181,14 +189,36 @@ export class Yard {
     const { first } = this
     if (this.stage !== 'build' || !first) return false
     this.pen = null
-    this.run = new Run(this.pieces, this.walls)
-    this.run.push(first.id, [Math.sin(first.yaw), Math.cos(first.yaw)])
-    this.stage = 'run'
-    this.changed()
+    if (this.mates) this.mates.push()
+    else this.start()
     return true
   }
   /** Everything back on its feet. */
   again() {
+    if (this.mates && this.stage !== 'build') this.mates.again()
+    else this.stand()
+  }
+  /** The push itself, on this phone. */
+  start() {
+    const { first } = this
+    if (!first) return
+    this.pen = null
+    this.result = null
+    this.run = new Run(this.pieces, this.walls)
+    this.run.push(first.id, [Math.sin(first.yaw), Math.cos(first.yaw)])
+    this.stage = 'run'
+    this.changed()
+  }
+  /** What friends have put down, turned (the same id again) or taken away. */
+  merge(add: readonly Piece[], gone: readonly number[], all = false) {
+    const out = new Set([...gone, ...add.map((p) => p.id)])
+    this.pieces = [...(all ? [] : this.pieces.filter((p) => !out.has(p.id))), ...add].sort((a, b) => a.id - b.id)
+    for (const p of add) this.ids = Math.max(this.ids, Math.floor(p.id / SEATS))
+    this.changed()
+  }
+  /** Is a line being drawn or rubbed out right now? */
+  get busy(): boolean { return !!this.pen || this.rubbed.length > 0 }
+  stand() {
     this.run = null
     this.result = null
     this.stage = 'build'

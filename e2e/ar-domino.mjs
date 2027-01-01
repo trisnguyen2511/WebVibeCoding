@@ -171,8 +171,71 @@ async function one() {
   check(true, 'mở link thấy hàng của bạn')
   await shot(page, 'gift')
 }
+async function two() {
+  const host = await phone()
+  await host.goto(`${BASE}/tools/games/ar/domino`)
+  await host.evaluate(() => localStorage.clear())
+  await host.reload()
+  await host.getByLabel('Tên của bạn').fill('Tí')
+  await host.getByRole('button', { name: 'Tạo phòng domino' }).click()
+  const code = (await host.getByTestId('room-code').innerText()).trim()
+  const guest = await phone()
+  await guest.goto(`${BASE}/tools/games/ar/domino?phong=${code}`)
+  await guest.getByLabel('Tên của bạn').fill('Sửu')
+  await guest.getByRole('button', { name: 'Vào phòng' }).click()
+  await host.getByRole('list', { name: 'Người trong phòng' }).getByText('Sửu').waitFor()
+  await noSideScroll(guest, 'phòng domino')
+  if (SHOTS) { await guest.screenshot({ path: `${SHOTS}/phong-khach.png`, fullPage: true }); await host.screenshot({ path: `${SHOTS}/phong-chu.png`, fullPage: true }) }
+  const high = [0.02, 0.85, 0.5]
+  for (const p of [host, guest]) {
+    await p.bringToFront()
+    await film(p)
+    await p.getByRole('button', { name: 'Vào xếp chung' }).click()
+    await scan(p)
+    await go(p, high, AT, 2)
+    await p.waitForTimeout(2600)
+  }
+  const pieces = async (p) => Number(/(\d+)\/400/.exec(await p.getByText(/\d+\/400/).innerText())?.[1])
+  await host.bringToFront()
+  await stroke(host, high, AT, [[-3.5, 0], [-1, 0], [0, 0]])
+  const n = await pieces(host)
+  await guest.bringToFront()
+  check(await until(async () => (await pieces(guest)) === n && n > 5), `khách thấy hàng của chủ (${n} quân)`)
+  // Going on from the host's last one, the finger still down for the picture.
+  await guest.mouse.move(...seen(high, AT, [0, 0]))
+  await guest.mouse.down()
+  await guest.waitForTimeout(400)
+  for (const p of [[1.5, 0.8], [3, 2]]) { await guest.mouse.move(...seen(high, AT, p), { steps: 8 }); await guest.waitForTimeout(300) }
+  await host.bringToFront()
+  check(await until(async () => (await pieces(host)) > n + 3), `chủ thấy khách nối tiếp (${await pieces(host)} quân)`)
+  await host.waitForTimeout(600)
+  await shot(host, 'friend-draws')
+  await guest.bringToFront()
+  await guest.mouse.up()
+  await guest.waitForTimeout(600)
+  await guest.getByRole('button', { name: 'Đẩy!' }).click()
+  await card(guest).waitFor()
+  await shot(guest, 'guest-pushed')
+  await host.bringToFront()
+  await card(host).waitFor()
+  const [a, b] = [await card(guest).innerText(), await card(host).innerText()]
+  check(/Đổ sạch/.test(a) && a.split('\n')[0] === b.split('\n')[0], `khách đẩy, hai máy cùng đổ: ${b.replace(/\n+/g, ' / ')}`)
+  await card(host).getByRole('button', { name: 'Dựng lại' }).click()
+  await guest.bringToFront()
+  check(await until(async () => !(await card(guest).count())), 'chủ dựng lại thì máy khách cũng dựng lại')
+  await host.bringToFront()
+  await host.getByRole('button', { name: 'Thoát' }).click()
+  await host.getByRole('button', { name: 'Đóng phòng' }).click()
+  await guest.bringToFront()
+  await guest.getByText('Chủ phòng đã đóng phòng').first().waitFor()
+  check((await pieces(guest)) > n, 'chủ đóng phòng, khách được báo và vẫn còn hàng domino')
+}
+
+// WHO=one or two plays only that part.
+const WHO = process.env.WHO ?? 'all'
 try {
-  await one()
+  if (WHO !== 'two') await one()
+  if (WHO !== 'one') await two()
 } catch (e) {
   problems.push(`dừng giữa chừng: ${e.message.split('\n').slice(0, 3).join(' ')}`)
   for (const p of phones) await shot(p, 'fail')

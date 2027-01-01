@@ -54,7 +54,7 @@ test('taking back: a line, something rubbed out, everything', () => {
   expect(y.push()).toBe(false)
   y.undo()
   expect(y.dominoes).toBe(n)
-  expect(y.first?.id).toBe(1)
+  expect(y.first?.id).toBe(Math.min(...y.pieces.map((p) => p.id)))
   y.undo()
   expect(y.canUndo).toBe(false)
   expect(y.dominoes).toBe(0)

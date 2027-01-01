@@ -30,6 +30,15 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.120.0',
+    date: '2027-01-02',
+    title: 'Xếp domino cùng bạn bè',
+    changes: [
+      n('Phòng domino tới sáu người: rải cùng lúc, mỗi người một màu, thấy ngón tay của nhau'),
+      n('Ai bấm Đẩy thì hàng đổ trên mọi máy, kèm bảng ai xếp bao nhiêu quân'),
+    ],
+  },
+  {
     version: '1.119.0',
     date: '2027-01-02',
     title: 'Game AR mới: Domino Quanh Phòng',

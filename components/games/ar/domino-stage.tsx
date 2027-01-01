@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject, type P
 import { FOCUS, PRIMARY, SECONDARY } from '@/components/tool-ui'
 import { COLORS, MOST } from '@/lib/games/ar/domino'
 import { saveFell, saveStars } from '@/lib/games/ar/domino-keep'
+import type { Floor } from '@/lib/games/ar/domino-room'
 import { clack, set, struck } from '@/lib/games/ar/domino-sound'
 import { Melody, TUNES, type Tune } from '@/lib/games/ar/domino-tunes'
 import { PACE, RAINBOW, SHAPES, type Size, type Tool, type Yard } from '@/lib/games/ar/domino-yard'
@@ -25,8 +26,9 @@ const HOW: Partial<Record<Tool, string>> = {
   binh: 'Chạm xuống sàn để đặt bình hoa dễ vỡ',
 }
 
-export function DominoStage({ yard, size, tune: first, onExit, onNext }: { yard: Yard; size: Size; tune: Tune; onExit: () => void; /** To the puzzle after this one. */ onNext: (() => void) | null }) {
+export function DominoStage({ yard, floor, size, tune: first, onExit, onNext }: { yard: Yard; /** In a room. */ floor?: Floor; size: Size; tune: Tune; onExit: () => void; /** To the puzzle after this one. */ onNext: (() => void) | null }) {
   useSite(yard)
+  useSite(floor ?? null)
   const [menu, setMenu] = useState(false)
   const [note, setNote] = useState<string | null>(null)
   const [sound, setLoud] = useState(soundOn)
@@ -64,10 +66,15 @@ export function DominoStage({ yard, size, tune: first, onExit, onNext }: { yard:
       }
       count.current = yard.pieces.length
       view.touch(at, yard.tool === 'xoa')
+      if (floor) {
+        floor.see(f.eye ? 'build' : 'scan')
+        floor.point(yard.stage === 'build' ? at : null)
+        view.hands(floor.hands)
+      }
       view.render(f)
     },
     onReturn: (r) => { if (r.metres > 0.03) setNote(returnNote(r)) },
-    onEnd: () => { finger.current = null },
+    onEnd: () => { finger.current = null; floor?.point(null); floor?.see('away') },
   })
   const { ready, session, startedAt, covered } = camera
   still.current = menu || covered
@@ -81,6 +88,8 @@ export function DominoStage({ yard, size, tune: first, onExit, onNext }: { yard:
   const { stage, result, level, tool } = yard
   const before = useRef(stage)
   useEffect(() => {
+    // A friend may have given the push.
+    if (before.current !== 'run' && stage === 'run') { melody.current = new Melody(tune); setNote(null) }
     if (before.current !== 'done' && stage === 'done' && result) {
       if (level) {
         saveStars(level.id, result.stars)
@@ -94,7 +103,12 @@ export function DominoStage({ yard, size, tune: first, onExit, onNext }: { yard:
       navigator.vibrate?.(result.left ? 60 : [40, 60, 120])
     }
     before.current = stage
-  }, [stage, result, level])
+  }, [stage, result, level, tune])
+  const line = floor?.line
+  useEffect(() => {
+    if (line === 'over') setNote('Chủ phòng đã đóng phòng. Bạn chơi tiếp một mình được')
+    else if (line === 'lost') setNote('Mất kết nối với phòng, đang nối lại…')
+  }, [line])
 
   const { view } = camera
   const lift = useCallback(() => {
@@ -109,7 +123,6 @@ export function DominoStage({ yard, size, tune: first, onExit, onNext }: { yard:
   const pick = (t: Tool) => { yard.tool = t; yard.told(); setNote(HOW[t] ?? 'Chạm vào chỗ trống trên sàn để xếp cả hình') }
   const push = () => {
     lift()
-    melody.current = new Melody(tune)
     if (yard.push()) { setNote(null); navigator.vibrate?.(30) } else setNote('Rải vài quân đã nhé')
   }
   const building = ready && stage === 'build' && !covered
@@ -119,6 +132,7 @@ export function DominoStage({ yard, size, tune: first, onExit, onNext }: { yard:
     <CameraScreen
       camera={camera}
       onExit={onExit}
+      friends={!!floor}
       onMenu={() => setMenu(true)}
       status={ready ? (
         <div className="mx-auto flex w-fit items-center gap-3 rounded-2xl bg-black/65 px-4 py-1.5 text-center">
@@ -170,6 +184,7 @@ export function DominoStage({ yard, size, tune: first, onExit, onNext }: { yard:
             <p className="font-display text-2xl font-bold">{level ? verdict(yard) : result.left ? `Đổ ${result.fell} quân` : result.fell > 1 ? `Đổ sạch ${result.fell} quân!` : 'Một quân thôi à?'}</p>
             {level && !yard.shownHow && <p className="mt-1 text-2xl" aria-label={`${result.stars} trên 3 sao`}>{[1, 2, 3].map((n) => <span key={n} aria-hidden className={result.stars >= n ? '' : 'opacity-30 grayscale'}>⭐</span>)}</p>}
             <p className="mt-1 text-sm text-white/80">{told(yard)}{news?.record ? '. Kỷ lục mới của bạn!' : ''}</p>
+            {floor && floor.people.length > 1 && <p className="mt-1 text-sm text-white/80">{floor.shares.map((s) => `${s.name} ${s.count}`).join(' · ')} quân</p>}
             <div className="mt-4 flex flex-wrap justify-center gap-2">
               {level && !result.stars && !yard.shownHow && <button type="button" onClick={() => yard.showWay()} className={SECONDARY}>Xem cách làm</button>}
               <button type="button" onClick={() => { if (yard.shownHow) yard.clear(); else yard.again() }} className={level && result.stars && onNext ? SECONDARY : PRIMARY}>{yard.shownHow ? 'Tự làm' : 'Dựng lại'}</button>

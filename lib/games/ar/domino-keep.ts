@@ -1,4 +1,5 @@
 // Domino Quanh Phòng — what stays on this phone, and how a layout travels in a link.
+import { SIZES, type Size } from './domino-yard'
 import { COLORS, KINDS, MOST, type Piece } from './domino'
 import { LEVELS, type Level } from './domino-levels'
 import { FAR } from './domino-yard'
@@ -61,3 +62,12 @@ export function loadLayout(): Omit<Piece, 'id'>[] {
 export function saveLayout(pieces: readonly Piece[]) {
   try { if (pieces.length) localStorage.setItem(LAYOUT, toCode(pieces)); else localStorage.removeItem(LAYOUT) } catch { /* private mode */ }
 }
+
+const SIZE_KEY = 'wv-ar-domino-co'
+export function loadSize(): Size {
+  try {
+    const s = localStorage.getItem(SIZE_KEY)
+    return s && s in SIZES ? (s as Size) : 'ban'
+  } catch { return 'ban' }
+}
+export function saveSize(s: Size) { try { localStorage.setItem(SIZE_KEY, s) } catch { /* only until the page is closed */ } }

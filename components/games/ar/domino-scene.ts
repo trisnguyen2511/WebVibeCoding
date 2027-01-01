@@ -1,13 +1,14 @@
 // Domino Quanh Phòng — the pieces drawn over the camera picture.
 import * as THREE from 'three'
 import { COLORS, MOST, ROUND, THICK, WIDE, type Hit, type Kind, type Piece } from '@/lib/games/ar/domino'
+import type { Hand } from '@/lib/games/ar/domino-room'
 import { FAR, SIZES, type Size, type Yard } from '@/lib/games/ar/domino-yard'
 import type { Frame } from '@/lib/games/ar/engine'
 import { Pace } from '@/lib/games/ar/pace'
 import type { View } from './camera'
 import { ball, bell, cannon, domino, vase, wall } from './domino-figures'
 import { ripples } from './golf-figures'
-import { aimed, lookThrough } from './view'
+import { aimed, lookThrough, nameTag } from './view'
 import { splinter } from './war-figures'
 
 export interface DominoView extends View {
@@ -16,6 +17,8 @@ export interface DominoView extends View {
   spot(x: number, y: number): { x: number; z: number } | null
   /** The finger is down here. */
   touch(at: { x: number; z: number } | null, wide: boolean): void
+  /** Friends' fingers on the floor. */
+  hands(list: readonly Hand[]): void
   happened(hit: Hit): void
 }
 
@@ -67,6 +70,7 @@ export function createDominoScene(canvas: HTMLCanvasElement): DominoView {
   floor.add(pen, needle, path)
   pen.visible = false
 
+  const friends = new Map<string, { hoop: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; tag: THREE.Sprite }>()
   const colors = COLORS.map((c) => new THREE.Color(c))
   let yard: Yard | null = null
   let size: Size = 'ban'
@@ -227,6 +231,31 @@ export function createDominoScene(canvas: HTMLCanvasElement): DominoView {
       if (at) pen.position.set(at.x, 0.03, at.z)
       pen.scale.setScalar(wide ? 0.5 : 0.3)
     },
+    hands: (list) => {
+      friends.forEach((f, key) => {
+        if (list.some((h) => h.id + h.name === key)) return
+        floor.remove(f.hoop, f.tag)
+        f.hoop.material.dispose()
+        f.tag.material.map?.dispose()
+        f.tag.material.dispose()
+        friends.delete(key)
+      })
+      for (const h of list) {
+        let f = friends.get(h.id + h.name)
+        if (!f) {
+          f = { hoop: new THREE.Mesh(hoop, new THREE.MeshBasicMaterial({ color: h.color, transparent: true, depthWrite: false })), tag: nameTag(h.name, h.color) }
+          f.hoop.scale.setScalar(0.4)
+          f.hoop.position.set(h.x, 0.035, h.z)
+          f.tag.scale.set(2.4, 0.6, 1)
+          floor.add(f.hoop, f.tag)
+          friends.set(h.id + h.name, f)
+        }
+        // Seven messages a second, smoothed.
+        f.hoop.position.x += (h.x - f.hoop.position.x) * 0.25
+        f.hoop.position.z += (h.z - f.hoop.position.z) * 0.25
+        f.tag.position.set(f.hoop.position.x, 1.9, f.hoop.position.z)
+      }
+    },
     happened: (hit) => {
       if (hit.kind === 'phao') burst(hit.x, 0.6, hit.z, 110, 3, 9, ['#7C3AED', '#F59E0B', '#22C55E', '#38BDF8', '#EC4899', '#FFFFFF'])
       else if (hit.kind === 'chuong') burst(hit.x, 0.5, hit.z, 12, 2, 4, ['#FFE08A', '#F5B82E'])
@@ -292,6 +321,7 @@ export function createDominoScene(canvas: HTMLCanvasElement): DominoView {
     dispose: () => {
       made.forEach((g) => g.dispose())
       used.forEach((x) => x.dispose())
+      friends.forEach((f) => { f.hoop.material.dispose(); f.tag.material.map?.dispose(); f.tag.material.dispose() })
       sun.dispose()
       renderer.dispose()
     },
