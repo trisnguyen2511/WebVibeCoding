@@ -3,8 +3,6 @@ export interface ArGame {
   slug: string
   icon: string
   description: string
-  /** Not built yet: listed so people know what is coming, but not openable. */
-  soon?: boolean
 }
 
 export const arGames: ArGame[] = [

@@ -1,0 +1,40 @@
+// AR games — how far one has come in each of them, for the page that lists them.
+import { LIVES } from './duel'
+import { LADDER, loadRungs, nextRung } from './duel-ladder'
+import { HOLES } from './golf-holes'
+import { loadBest, starsOf } from './golf-round'
+import { dayOf, loadStars, MISSIONS } from './war-campaign'
+import { load } from './world'
+
+/** `of`: a bar can be drawn. `next`: what waits there. */
+export interface Progress { have: number; of?: number; text: string; next?: string }
+
+const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0)
+
+export function progressOf(slug: string, now = new Date()): Progress | null {
+  if (slug === 'xay-nha') {
+    const { size } = load().blocks
+    return size ? { have: size, text: `Nhà của bạn: ${size} khối` } : null
+  }
+  if (slug === 'chien-tranh') {
+    const stars = loadStars()
+    const have = sum(MISSIONS.map((m) => stars[m.id] ?? 0))
+    const today = stars[`ngay-${dayOf(now)}`]
+    const open = MISSIONS.find((m) => !stars[m.id])
+    if (!Object.keys(stars).length) return null
+    return { have, of: MISSIONS.length * 3, text: `Chiến dịch ${have}/${MISSIONS.length * 3} sao`, next: today ? open && `Màn kế: ${open.name}` : 'Câu đố hôm nay chưa giải' }
+  }
+  if (slug === 'dau-giay') {
+    const stars = loadRungs()
+    const have = sum(Object.values(stars))
+    const all = LADDER.length * LIVES
+    return have ? { have, of: all, text: `Leo thang ${have}/${all} sao`, next: LADDER.every((r) => stars[r.id]) ? undefined : `Trận kế: ${nextRung(stars).name}` } : null
+  }
+  if (slug === 'gon') {
+    const best = loadBest()
+    const have = sum(HOLES.map((h) => starsOf(h, best)))
+    const open = HOLES.find((h) => !best[h.id])
+    return Object.keys(best).length ? { have, of: HOLES.length * 3, text: `${have}/${HOLES.length * 3} sao`, next: open && `Lỗ kế: ${open.name}` } : null
+  }
+  return null
+}
