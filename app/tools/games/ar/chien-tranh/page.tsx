@@ -37,17 +37,13 @@ const LISTS = {
 }
 
 const STEPS = [
-  'Đặt tờ giấy nằm phẳng giữa bàn, dọc theo chỗ bạn đứng. Sân trải sang hai bên trái và phải của tờ giấy',
-  'Bấm vào trận, hướng máy vào tờ giấy rồi đưa máy qua lại cho đầy thanh quét',
-  'Mua thợ mỏ để có nhiều vàng hơn, mua lính khắc với lính địch. Xem Sổ quân bên dưới để biết ai thắng ai',
-  'Chạm vào lính rồi chạm chỗ muốn đến, hoặc kéo thẳng tới đó: lính cùng loại ở gần sẽ đi theo. Chạm thêm lần nữa để chọn hết loại đó, khoanh một vòng để chọn cả nhóm',
-  'Kéo nút mua lính ra sân thì lính vừa ra lò chạy thẳng tới chỗ bạn thả',
-  'Kéo lính tới bốn mỏ vàng ngoài sân để chiếm. Mỗi mỏ cho thêm vàng và chiến công cho tới khi bị cướp lại',
-  'Ba nút Thủ, Giữ, Tấn công ra lệnh cho cả đội, kể cả lính bạn đã kéo',
-  'Đánh nhau và giữ mỏ thì có chiến công ⭐. Dùng để lên đời cho quân mạnh hơn, hoặc tung tuyệt chiêu: kéo nút ra chỗ muốn đánh rồi thả tay',
-  'Chạm vào lính địch để bắn nỏ, hoặc ngắm vòng tròn rồi giữ nút Bắn. Nút Nâng cấp dùng vàng để tăng vũ khí, giáp, nỏ và vá thành',
-  'Có ba cách thắng tuỳ trận: phá sập thành địch, giữ mỏ để được 200 điểm trước, hoặc đứng vững tới hết giờ. Khi đánh phá thành, sau 6 phút rưỡi cả hai thành tự sập dần, bên giữ nhiều mỏ vàng hơn thì sập chậm hơn',
-  'Xếp quân là kiểu chơi khác: chọn loại lính rồi chạm hoặc quét ngón tay trên nửa sân của bạn. Kéo lính để đổi chỗ, chạm vào lính để lấy lại vàng, xong bấm Đánh và xem',
+  'Đặt tờ giấy nằm phẳng giữa bàn, dọc theo chỗ bạn đứng. Bấm vào trận rồi hướng máy vào tờ giấy, đưa qua lại cho đầy thanh quét',
+  'Mua thợ mỏ để có vàng, mua lính khắc với lính địch. Kéo nút mua ra sân thì lính ra lò chạy thẳng tới đó',
+  'Chạm vào lính rồi chạm chỗ muốn đến, hoặc kéo thẳng tới. Chạm hai lần để chọn hết loại đó, khoanh một vòng để chọn cả nhóm',
+  'Giữ các mỏ vàng ngoài sân để có thêm vàng và chiến công ⭐. Chiến công dùng để lên đời hoặc tung tuyệt chiêu',
+  'Chạm vào lính địch để bắn nỏ. Nút Nâng cấp dùng vàng để tăng vũ khí, giáp, nỏ và vá thành',
+  'Xếp quân là kiểu chơi khác: chọn loại lính rồi chạm hoặc quét trên nửa sân của bạn, chạm vào lính để lấy lại vàng, xong thì bấm Đánh',
+  'Trận phá thành kéo quá 6 phút rưỡi thì cả hai thành tự sập dần. Bên giữ nhiều mỏ hơn sập chậm hơn',
 ]
 
 const alone = () => new War(loadTaste())
