@@ -8,20 +8,21 @@ import { Caller } from './caller'
 import { ANIMALS, Duel, IDLE, ITEMS, KINDS, LIVES, MAX_FIGHTERS, SPORTS, STEP, teamOf, type Animal, type Doing, type Event, type Fighter, type Happening, type Input, type Saved, type Sport } from './duel'
 import { DuelBot, LEVELS, type Level } from './duel-bot'
 import type { Rung } from './duel-ladder'
+import { asHat, type Hat } from './hats'
 import { online, type Seat } from './seat'
 import { PERSON_COLORS, tidyName, type Line, type Person, type Phase } from './site'
 
 /** How many times as large as the printed sheet. */
 export const SIZES = [1, 1.6, 2.6] as const
 export type Size = (typeof SIZES)[number]
-export interface Taste { animal: Animal; size: Size; level: Level; /** Machine players: alone, and to fill up a room. */ foes: 1 | 2 | 3; fill: 0 | 1 | 2; sport: Sport }
+export interface Taste { animal: Animal; size: Size; level: Level; /** Machine players: alone, and to fill up a room. */ foes: 1 | 2 | 3; fill: 0 | 1 | 2; sport: Sport; hat: Hat }
 export type Stage = 'wait' | 'count' | 'play' | 'over'
-export interface Fighting { /** Null: the machine. */ id: string | null; name: string; color: string; animal: Animal; wins: number }
+export interface Fighting { /** Null: the machine. */ id: string | null; name: string; color: string; animal: Animal; wins: number; hat?: Hat }
 
 const KEY = 'wv-ar-dau-giay'
-const FIRST: Taste = { animal: 'tho', size: 1, level: 'vua', foes: 1, fill: 0, sport: 'danh' }
+const FIRST: Taste = { animal: 'tho', size: 1, level: 'vua', foes: 1, fill: 0, sport: 'danh', hat: 'khong' }
 const one = <T>(list: readonly T[], v: unknown, or: T): T => list.find((x) => x === v) ?? or
-const asTaste = (t: Partial<Taste>): Taste => ({ animal: one(ANIMALS, t.animal, FIRST.animal), size: one(SIZES, t.size, FIRST.size), level: one(LEVELS, t.level, FIRST.level), foes: one([1, 2, 3] as const, t.foes, FIRST.foes), fill: one([0, 1, 2] as const, t.fill, FIRST.fill), sport: one(SPORTS, t.sport, FIRST.sport) })
+const asTaste = (t: Partial<Taste>): Taste => ({ animal: one(ANIMALS, t.animal, FIRST.animal), size: one(SIZES, t.size, FIRST.size), level: one(LEVELS, t.level, FIRST.level), foes: one([1, 2, 3] as const, t.foes, FIRST.foes), fill: one([0, 1, 2] as const, t.fill, FIRST.fill), sport: one(SPORTS, t.sport, FIRST.sport), hat: asHat(t.hat) })
 export function loadTaste(): Taste {
   try { return asTaste((JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Taste> | null) ?? {}) } catch { return FIRST }
 }
@@ -135,8 +136,8 @@ export class Ring {
 
   protected seated(): Fighting[] {
     const { rung, taste } = this
-    const foes = rung ? rung.foes.map((animal) => ({ id: null, name: KINDS[animal].name, color: '', animal, wins: 0 })) : this.machines(this.sport === 'bong' ? (taste.foes > 1 ? 3 : 1) : taste.foes, [taste.animal])
-    return this.coloured([{ id: 'me', name: 'Bạn', animal: taste.animal, wins: 0 }, ...foes])
+    const foes = rung ? rung.foes.map((animal, i) => ({ id: null, name: KINDS[animal].name, color: '', animal, wins: 0, hat: rung.hats?.[i] })) : this.machines(this.sport === 'bong' ? (taste.foes > 1 ? 3 : 1) : taste.foes, [taste.animal])
+    return this.coloured([{ id: 'me', name: 'Bạn', animal: taste.animal, wins: 0, hat: taste.hat }, ...foes])
   }
 
   /** Two in a team wear the same colour. */
@@ -199,9 +200,9 @@ type Num = number
 export interface Wire { t: Num; r: Num; w: Num; f: Num[][]; g: Num[][]; e: Num[][]; b: Num[][]; /** Football: the ball, the score, and the wait for the next kick-off. */ k?: Num[] }
 export type DuelMsg =
   // guest → host
-  | { k: 'join'; id: string; name: string; animal: Animal }
+  | { k: 'join'; id: string; name: string; animal: Animal; hat?: Hat }
   | { k: 'phase'; phase: Phase }
-  | { k: 'animal'; animal: Animal }
+  | { k: 'animal'; animal: Animal; hat?: Hat }
   /** The last few steps of the stick, so that one lost packet does no harm. `n`: number of the last one. */
   | { k: 'in'; n: number; i: number[][] }
   | { k: 'again'; round: number }
@@ -260,7 +261,7 @@ export function fromWire(w: Wire | undefined): Saved | null {
   }
 }
 
-interface Guest { person: Person; animal: Animal; link: HubLink<DuelMsg>; queue: [number, Input][]; last: Input; ack: number; lostAt: number | null }
+interface Guest { person: Person; animal: Animal; hat: Hat; link: HubLink<DuelMsg>; queue: [number, Input][]; last: Input; ack: number; lostAt: number | null }
 
 export class HostRing extends Ring {
   readonly code: string
@@ -318,7 +319,7 @@ export class HostRing extends Ring {
   protected seated(): Fighting[] {
     // Called once from the constructor above, before there is anybody.
     if (!this.self) return []
-    const people = [{ person: this.self, animal: this.taste.animal }, ...this.guests].map(({ person, animal }) => ({ id: person.id, name: person.name, animal, wins: this.wins.get(person.id) ?? 0 }))
+    const people = [{ person: this.self, animal: this.taste.animal, hat: this.taste.hat }, ...this.guests].map(({ person, animal, hat }) => ({ id: person.id, name: person.name, animal, hat, wins: this.wins.get(person.id) ?? 0 }))
     // Football needs two even teams; with somebody alone in the room it waits for a friend.
     const fill = this.sport === 'bong' ? (people.length > 1 ? people.length % 2 || (people.length === 2 && this.taste.fill === 2 ? 2 : 0) : this.taste.fill ? 1 : 0) : Math.min(this.taste.fill, MAX_FIGHTERS - people.length)
     return this.coloured([...people, ...this.machines(fill, people.map((p) => p.animal))])
@@ -379,8 +380,9 @@ export class HostRing extends Ring {
       this.list()
     } else if (m.k === 'animal') {
       const animal = ANIMALS.find((a) => a === m.animal)
-      if (!animal || animal === guest.animal) return
-      guest.animal = animal
+      const hat = asHat(m.hat)
+      if (!animal || (animal === guest.animal && hat === guest.hat)) return
+      Object.assign(guest, { animal, hat })
       this.list()
     } else if (m.k === 'in') {
       if (!Array.isArray(m.i) || typeof m.n !== 'number' || this.stage !== 'play') return
@@ -394,7 +396,7 @@ export class HostRing extends Ring {
     } else if (m.k === 'again' && this.stage === 'over' && m.round === this.round) this.again()
   }
 
-  private join(link: HubLink<DuelMsg>, m: { id: string; name: string; animal: Animal }) {
+  private join(link: HubLink<DuelMsg>, m: { id: string; name: string; animal: Animal; hat?: Hat }) {
     if (typeof m.id !== 'string' || !m.id || m.id === this.self.id) return
     const known = this.guests.find((g) => g.person.id === m.id)
     if (known) {
@@ -404,7 +406,7 @@ export class HostRing extends Ring {
     } else {
       if (this.guests.length >= MAX_FIGHTERS - 1) return link.send({ k: 'full' })
       const color = [1, 2, 3].find((c) => this.guests.every((g) => g.person.color !== c)) ?? 1
-      this.guests.push({ person: { id: m.id, name: tidyName(m.name) || 'Khách', color, phase: 'away' }, animal: one(ANIMALS, m.animal, 'tho'), link, queue: [], last: IDLE, ack: 0, lostAt: null })
+      this.guests.push({ person: { id: m.id, name: tidyName(m.name) || 'Khách', color, phase: 'away' }, animal: one(ANIMALS, m.animal, 'tho'), hat: asHat(m.hat), link, queue: [], last: IDLE, ack: 0, lostAt: null })
       // Alone until now: a fight against the machine makes way for the friend.
       if (this.guests.length === 1 && !this.seats.some((s, i) => i && s.id)) this.again()
     }
@@ -466,7 +468,7 @@ export class GuestRing extends Ring {
     this.self = { id: me.id, name: tidyName(me.name) }
     this.seats = []
     this.caller = new Caller(open, {
-      hello: () => ({ k: 'join', ...this.self, animal: this.taste.animal }),
+      hello: () => ({ k: 'join', ...this.self, animal: this.taste.animal, hat: this.taste.hat }),
       hear: (m) => this.hear(m),
       turned: () => {
         this.line = this.caller.line
@@ -488,7 +490,7 @@ export class GuestRing extends Ring {
     const { size } = this
     super.setTaste(t)
     this.size = size
-    if (t.animal) this.caller.send({ k: 'animal', animal: this.taste.animal })
+    if (t.animal || t.hat) this.caller.send({ k: 'animal', animal: this.taste.animal, hat: this.taste.hat })
   }
   again() { this.caller?.send({ k: 'again', round: this.round }) }
 
@@ -517,7 +519,7 @@ export class GuestRing extends Ring {
     if (m.k === 'who') {
       if (!Array.isArray(m.people) || !Array.isArray(m.seats) || !Number.isInteger(m.round)) return
       this.people = m.people.slice(0, MAX_FIGHTERS).flatMap((p) => (p && typeof p.id === 'string' && !!PERSON_COLORS[p.color] && isPhase(p.phase) ? [{ id: p.id, name: tidyName(p.name), color: p.color, phase: p.phase }] : []))
-      this.seats = m.seats.slice(0, MAX_FIGHTERS).filter(isFighting).map((s) => ({ ...s, name: typeof s.name === 'string' ? s.name.slice(0, 24) : '' }))
+      this.seats = m.seats.slice(0, MAX_FIGHTERS).filter(isFighting).map((s) => ({ ...s, hat: asHat(s.hat), name: typeof s.name === 'string' ? s.name.slice(0, 24) : '' }))
       if (m.round !== this.round) this.waiting = []
       this.round = m.round
       this.me = this.seats.findIndex((s) => s.id === this.self.id)

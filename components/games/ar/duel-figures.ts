@@ -1,7 +1,9 @@
 // Đấu Trên Giấy — the animals, the sheet and the ink around it. Centimetres; animals look along +x.
 import * as THREE from 'three'
 import { type Animal, SHEET } from '@/lib/games/ar/duel'
+import type { Hat } from '@/lib/games/ar/hats'
 import { boxes, type Box } from './boxes'
+import { hatBoxes } from './hat-figures'
 
 const CREAM = '#FFF4DE'
 const INK = '#1B1B2A'
@@ -39,10 +41,10 @@ const HEADS: Record<Animal, (color: string) => Box[]> = {
 const WIDTH: Record<Animal, number> = { tho: 1.2, gau: 1.6, ech: 1.35, rong: 1.25 }
 
 /** Body, a foot and a fist; the last two are drawn twice. */
-export function animal(kind: Animal, color: string) {
+export function animal(kind: Animal, color: string, hat: Hat = 'khong') {
   const w = WIDTH[kind]
   return {
-    body: boxes([[1.1, 1.3, w, 0, 1, 0, color], [0.12, 0.9, w * 0.62, 0.55, 0.95, 0, CREAM], ...HEADS[kind](color)]),
+    body: boxes([[1.1, 1.3, w, 0, 1, 0, color], [0.12, 0.9, w * 0.62, 0.55, 0.95, 0, CREAM], ...HEADS[kind](color), ...hatBoxes(kind, hat)]),
     foot: boxes([[0.75, 0.38, 0.5, 0.12, 0, 0, color]]),
     fist: boxes([[0.62, 0.62, 0.62, 0, 0, 0, CREAM], [0.2, 0.66, 0.66, -0.3, 0, 0, color]]),
     wide: w,

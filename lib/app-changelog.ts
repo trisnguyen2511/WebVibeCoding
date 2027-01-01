@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.117.0',
+    date: '2027-01-02',
+    title: 'Mũ cho thú giấy',
+    changes: [
+      n('Đấu Trên Giấy: 8 chiếc mũ cho thú, từ nón lá tới vương miện, bạn cùng phòng cũng nhìn thấy'),
+      n('Mũ mở dần theo tổng số sao bạn có ở mọi game AR'),
+      i('Các trận khó của Leo thang: đối thủ cũng đội mũ riêng'),
+    ],
+  },
+  {
     version: '1.116.0',
     date: '2027-01-02',
     title: 'Chơi AR không cần in giấy',

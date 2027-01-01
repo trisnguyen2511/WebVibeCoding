@@ -166,7 +166,7 @@ export function createDuelScene(canvas: HTMLCanvasElement, onEvent: (e: Event, m
   const build = (seat: Fighting, kind: Animal, mine: boolean, named: boolean, f: Fighter): Body => {
     const made: { dispose(): void }[] = []
     const own = <T extends { dispose(): void }>(x: T) => { made.push(x); return x }
-    const shape = animal(kind, seat.color)
+    const shape = animal(kind, seat.color, seat.hat)
     own(shape.body); own(shape.foot); own(shape.fist)
     const paint = own(new THREE.MeshBasicMaterial({ vertexColors: true }))
     const group = new THREE.Group()
@@ -332,7 +332,7 @@ export function createDuelScene(canvas: HTMLCanvasElement, onEvent: (e: Event, m
       lookThrough(camera, f.eye, f.lens)
       table.scale.setScalar(0.01 * r.size)
       const { duel, seats } = r
-      const next = [r.round, r.me, ...seats.map((o) => `${o.id}${o.animal}${o.name}${o.color}`), duel.fighters.length].join()
+      const next = [r.round, r.me, ...seats.map((o) => `${o.id}${o.animal}${o.hat}${o.name}${o.color}`), duel.fighters.length].join()
       if (next !== key && seats.length === duel.fighters.length) {
         key = next
         clear()

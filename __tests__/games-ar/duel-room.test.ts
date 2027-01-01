@@ -5,7 +5,7 @@ import { FakeNet } from '../helpers/fake-hub'
 
 jest.useFakeTimers()
 const wait = (ms: number) => jest.advanceTimersByTime(ms)
-const TASTE: Taste = { animal: 'tho', size: 1, level: 'vua', foes: 2, fill: 0, sport: 'danh' }
+const TASTE: Taste = { animal: 'tho', size: 1, level: 'vua', foes: 2, fill: 0, sport: 'danh', hat: 'khong' }
 const open: Ring[] = []
 beforeEach(() => localStorage.clear())
 afterEach(() => { open.splice(0).forEach((r) => r.close()); wait(200) })
@@ -177,6 +177,10 @@ test('a guest chooses an animal in the lobby', () => {
   wait(300)
   expect(host.seats[1].animal).toBe('rong')
   expect(loadTaste().animal).toBe('rong')
+  g.setTaste({ hat: 'vuong-mien' })
+  wait(300)
+  expect(host.seats[1]).toMatchObject({ animal: 'rong', hat: 'vuong-mien' })
+  expect(g.seats[1].hat).toBe('vuong-mien')
 })
 
 test('pictures travel intact, rubbish is left out, and nobody runs faster by lying', () => {

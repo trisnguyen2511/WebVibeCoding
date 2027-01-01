@@ -8,6 +8,8 @@ import { ANIMALS, GAME, GOODS, ITEMS, KINDS, LIVES } from '@/lib/games/ar/duel'
 import { LEVELS, type Level } from '@/lib/games/ar/duel-bot'
 import { LADDER, loadRungs, nextRung, openRung, type Rungs } from '@/lib/games/ar/duel-ladder'
 import { enterRing, loadTaste, Ring, SIZES, type Size } from '@/lib/games/ar/duel-room'
+import { HATS, nextHat } from '@/lib/games/ar/hats'
+import { allStars } from '@/lib/games/ar/progress'
 import type { Seat } from '@/lib/games/ar/seat'
 import { wake } from '@/lib/games/ar/war-sound'
 
@@ -37,7 +39,8 @@ export default function DauGiayPage() {
   const [way, setWay] = useState<'thang' | 'tu-do' | 'bong'>('thang')
   const [stars, setStars] = useState<Rungs>({})
   const [chosen, setChosen] = useState<string | null>(null)
-  const look = useCallback(() => setStars(loadRungs()), [])
+  const [total, setTotal] = useState(0)
+  const look = useCallback(() => { setStars(loadRungs()); setTotal(allStars()) }, [])
   useEffect(look, [look])
   const rung = LADDER.find((r) => r.id === chosen) ?? nextRung(stars)
   const ladder = !seat && way === 'thang'
@@ -47,6 +50,7 @@ export default function DauGiayPage() {
     setWay(next)
     if (next !== 'thang') ring?.setTaste({ sport: next === 'bong' ? 'bong' : 'danh' })
   }
+  const hat = nextHat(total)
   const inside = ring?.line === 'live' || ring?.line === 'lost'
 
   const start = async () => {
@@ -78,6 +82,22 @@ export default function DauGiayPage() {
                   </button>
                 )
               })}
+            </div>
+            <div className="mt-4">
+              <p className="mb-1.5 flex justify-between gap-3 text-sm text-fg/80"><span>Mũ cho thú</span><span className="font-mono">{total} ★</span></p>
+              <div className="grid grid-cols-3 gap-2" role="group" aria-label="Chọn mũ">
+                {HATS.map((h) => {
+                  const open = total >= h.stars
+                  const on = ring.taste.hat === h.id
+                  return (
+                    <button key={h.id} type="button" disabled={!open} aria-pressed={on} aria-label={open ? h.name : `${h.name}, cần ${h.stars} sao`} onClick={() => ring.setTaste({ hat: h.id })} className={`flex min-h-[64px] flex-col items-center justify-center rounded-xl border px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${on ? 'border-accent bg-accent/15' : 'border-border bg-background'} ${open ? '' : 'opacity-50'}`}>
+                      <span aria-hidden className="text-xl leading-7">{h.icon}</span>
+                      <span aria-hidden className="text-xs">{open ? h.name : <span className="font-mono">{h.stars} ★</span>}</span>
+                    </button>
+                  )
+                })}
+              </div>
+              <p className="mt-2 text-sm text-fg/80">{hat ? `Thêm ${hat.stars - total} sao nữa là có ${hat.name}. ` : ''}Sao ở mọi game AR đều tính.</p>
             </div>
           </Panel>
 

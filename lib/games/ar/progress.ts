@@ -12,6 +12,9 @@ export interface Progress { have: number; of?: number; text: string; next?: stri
 
 const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0)
 
+/** Of every AR game together; they open hats for the paper animals. */
+export const allStars = (): number => sum(['chien-tranh', 'dau-giay', 'gon', 'san-ma'].map((slug) => progressOf(slug)?.have ?? 0))
+
 export function progressOf(slug: string, now = new Date()): Progress | null {
   if (slug === 'xay-nha') {
     const { size } = load().blocks
