@@ -305,6 +305,11 @@ describe('tự tay cầm một người lính', () => {
     const foes = [-1, 0, 1].map((z) => put(b, 1, 'giao', -3.3, z))
     expect(b.command(0, { c: 'slash' })).toBe(true)
     for (const f of foes) expect(f.hp).toBeLessThan(f.full)
+    // Ai ngã vì đòn này thì tính là tự tay hạ; ngã vì người khác thì không.
+    foes[0].hp = 0
+    Object.assign(foes[1], { hp: 0, duel: false })
+    b.step()
+    expect(b.camps[0].tally).toMatchObject({ felled: 2, hero: 1 })
     expect(b.command(0, { c: 'slash' })).toBe(false)
     run(b, LEAD.every + 0.1)
     expect(b.camps[0].slash).toBe(0)

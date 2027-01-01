@@ -5,7 +5,7 @@ import type { Level } from './war-bot'
 import type { Snap } from './war-room'
 
 /** Kept from battle to battle. */
-const COUNTS = ['battles', 'wins', 'felled', 'bosses', 'clean', 'hard', 'friends'] as const
+const COUNTS = ['battles', 'wins', 'felled', 'bosses', 'clean', 'hard', 'friends', 'hero', 'brave'] as const
 export type Counts = Record<(typeof COUNTS)[number], number>
 export interface Career { counts: Counts; stars: Stars; best: number; streak: number }
 
@@ -18,6 +18,8 @@ export interface Medal {
   have: (r: Career) => number
 }
 const solved = (list: readonly Mission[], r: Career) => list.filter((m) => r.stars[m.id]).length
+/** So many by one's own hand in one battle. */
+const BRAVE = 10
 export const MEDALS: readonly Medal[] = [
   { id: 'thang', icon: '🎖️', name: 'Tân binh', text: 'Thắng trận đầu tiên', goal: 1, have: (r) => r.counts.wins },
   { id: 'ha-100', icon: '⚔️', name: 'Chiến binh', text: 'Hạ 100 lính địch', goal: 100, have: (r) => r.counts.felled },
@@ -31,6 +33,8 @@ export const MEDALS: readonly Medal[] = [
   { id: 'cau-do', icon: '🧩', name: 'Quân sư', text: `Giải hết ${PUZZLES.length} câu đố xếp quân`, goal: PUZZLES.length, have: (r) => solved(PUZZLES, r) },
   { id: 'chuoi-7', icon: '📅', name: 'Chăm chỉ', text: 'Giải câu đố hôm nay 7 ngày liền', goal: 7, have: (r) => r.streak },
   { id: 'ban-be', icon: '🤝', name: 'Chiến hữu', text: 'Đánh xong một trận với bạn', goal: 1, have: (r) => r.counts.friends },
+  { id: 'tay-30', icon: '🎮', name: 'Dũng tướng', text: 'Tự tay cầm quân hạ 30 lính', goal: 30, have: (r) => r.counts.hero },
+  { id: 'tay-10', icon: '🦁', name: 'Một mình một trận', text: `Tự tay hạ ${BRAVE} lính trong một trận`, goal: 1, have: (r) => r.counts.brave },
 ]
 export const earned = (m: Medal, r: Career) => m.have(r) >= m.goal
 
@@ -46,6 +50,8 @@ export function count(c: Counts, s: Snap, side: Side, o: { mission: Mission | nu
     clean: c.clean + (good && !tally.lost && tally.felled > 0 ? 1 : 0),
     hard: c.hard + (good && !o.mission && !o.online && o.level === 'kho' ? 1 : 0),
     friends: c.friends + (o.online ? 1 : 0),
+    hero: c.hero + tally.hero,
+    brave: c.brave + (tally.hero >= BRAVE ? 1 : 0),
   }
 }
 

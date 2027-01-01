@@ -3,8 +3,8 @@ import { MISSIONS, PUZZLES, SURVIVAL } from '@/lib/games/ar/war-campaign'
 import { award, count, earned, loadRecord, MEDALS, saveCounts, type Career, type Counts } from '@/lib/games/ar/war-medals'
 import type { Snap } from '@/lib/games/ar/war-room'
 
-const NONE: Counts = { battles: 0, wins: 0, felled: 0, bosses: 0, clean: 0, hard: 0, friends: 0 }
-const over = (winner: 0 | 1, tally: Partial<Snap['camps'][0]['tally']> = {}, wave = -1) => ({ winner, wave, camps: [0, 1].map(() => ({ tally: { felled: 0, lost: 0, mines: 0, aimed: 0, bosses: 0, ...tally } })) }) as unknown as Snap
+const NONE: Counts = { battles: 0, wins: 0, felled: 0, bosses: 0, clean: 0, hard: 0, friends: 0, hero: 0, brave: 0 }
+const over = (winner: 0 | 1, tally: Partial<Snap['camps'][0]['tally']> = {}, wave = -1) => ({ winner, wave, camps: [0, 1].map(() => ({ tally: { felled: 0, lost: 0, mines: 0, aimed: 0, bosses: 0, hero: 0, ...tally } })) }) as unknown as Snap
 const plain = { mission: null, level: 'vua', online: false } as const
 beforeEach(() => localStorage.clear())
 
@@ -36,6 +36,12 @@ describe('counting battles', () => {
     for (let t = 0; t < 200 && !b.camps[0].tally.bosses; t++) b.step()
     expect(b.camps.map((c) => c.tally.bosses)).toEqual([1, 0])
   })
+})
+
+it('lính tự tay hạ: cộng dồn, và có huy chương riêng khi hạ mười trong một trận', () => {
+  const nine = count(NONE, over(0, { felled: 20, hero: 9 }), 0, plain)
+  expect(nine).toMatchObject({ hero: 9, brave: 0 })
+  expect(count(nine, over(1, { felled: 20, hero: 10 }), 0, plain)).toMatchObject({ hero: 19, brave: 1 })
 })
 
 describe('medals', () => {

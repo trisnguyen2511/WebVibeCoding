@@ -13,12 +13,14 @@ const FAR = 52
 /** Said again this often (ms) while the finger is down: the phone may turn meanwhile, and a word is only good for a second. */
 const SAY_MS = 110
 
-export function Lead({ view, unit, slash, gold, left, onDo, onSlash, children }: {
+export function Lead({ view, unit, slash, gold, felled, left, onDo, onSlash, children }: {
   view: RefObject<WarView>
   unit: UnitView
   /** Seconds until the next great blow. */
   slash: number
   gold: number
+  /** So far in this battle, by hand. */
+  felled: number
   /** For the other hand: the stick on the right. */
   left: boolean
   onDo: (c: Command) => void
@@ -91,7 +93,8 @@ export function Lead({ view, unit, slash, gold, left, onDo, onSlash, children }:
         <span className="flex items-center gap-2 rounded-full bg-black/65 px-3 py-1.5 text-xs font-semibold" role="meter" aria-label={`Máu của ${SPEC[unit.age][unit.kind].name} bạn đang cầm`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.ceil(unit.hp * 100)}>
           <span className="font-mono">🪙 {gold}</span>
           <span>{iconOf(unit.kind, unit.age)} {SPEC[unit.age][unit.kind].name}</span>
-          <span className="h-2 w-20 overflow-hidden rounded-full bg-white/20"><span className="block h-full rounded-full bg-white transition-[width]" style={{ width: `${unit.hp * 100}%` }} /></span>
+          <span className="font-mono" aria-label={`Đã tự tay hạ ${felled}`}>⚔️ {felled}</span>
+          <span className="h-2 w-16 overflow-hidden rounded-full bg-white/20"><span className="block h-full rounded-full bg-white transition-[width]" style={{ width: `${unit.hp * 100}%` }} /></span>
         </span>
       </p>
     </div>

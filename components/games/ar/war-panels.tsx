@@ -87,7 +87,7 @@ export function Notice({ war, snap, side, record, medals, onExit }: { war: War; 
           <dd className="truncate text-right font-semibold" style={{ color: colorOf(side) }}>{war.names[side]}</dd>
           <span />
           <dd className="truncate text-left font-semibold" style={{ color: colorOf((1 - side) as Side) }}>{war.names[1 - side]}</dd>
-          {([['Hạ', 'felled'], ['Lần chiếm mỏ', 'mines'], ['Nỏ và tuyệt chiêu', 'aimed']] as const).slice(0, array ? 1 : 3).map(([name, k]) => (
+          {([['Hạ', 'felled'], ['Tự tay hạ', 'hero'], ['Lần chiếm mỏ', 'mines'], ['Nỏ và tuyệt chiêu', 'aimed']] as const).slice(0, array ? 1 : 4).map(([name, k]) => (
             <Fragment key={k}>
               <dd className="text-right font-mono text-base font-bold">{snap.camps[side].tally[k]}</dd>
               <dt className="text-xs text-white/70">{name}</dt>

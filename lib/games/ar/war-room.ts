@@ -56,7 +56,7 @@ type Wire = [n: number, head: number[], a: number[], b: number[], units: number[
 const r2 = (v: number) => Math.round(v * 100)
 
 export function toWire(s: Snap): Wire {
-  const camp = (c: CampView) => [Math.floor(c.gold), c.miners, Math.ceil(c.hp * 1000), ORDERS.indexOf(c.order), r2(c.done), r2(c.reload), Math.floor(c.merit), c.age, r2(c.rest), r2(c.mending), r2(c.income), ...UPGRADES.map((u) => c.up[u]), c.tally.felled, c.tally.lost, c.tally.mines, Math.round(c.tally.aimed), Math.floor(c.points), c.ready ? 1 : 0, c.tally.bosses, c.lead, r2(c.slash), ...c.queue.map((q) => BUYS.indexOf(q))]
+  const camp = (c: CampView) => [Math.floor(c.gold), c.miners, Math.ceil(c.hp * 1000), ORDERS.indexOf(c.order), r2(c.done), r2(c.reload), Math.floor(c.merit), c.age, r2(c.rest), r2(c.mending), r2(c.income), ...UPGRADES.map((u) => c.up[u]), c.tally.felled, c.tally.lost, c.tally.mines, Math.round(c.tally.aimed), Math.floor(c.points), c.ready ? 1 : 0, c.tally.bosses, c.lead, r2(c.slash), c.tally.hero, ...c.queue.map((q) => BUYS.indexOf(q))]
   return [
     s.n,
     [STAGES.indexOf(s.stage), s.held ? 1 : 0, s.count, r2(s.time), s.winner === null ? -1 : s.winner === 'draw' ? 2 : s.winner, LENGTHS.indexOf(s.length), MAPS.indexOf(s.map), MODES.indexOf(s.mode), s.last, s.wave, ...s.mines.flatMap((c) => [r2(c.flag), c.owner ?? -1])],
@@ -76,12 +76,12 @@ const asAge = (v: number): Age => (v === 1 || v === 2 ? v : 0)
 export function fromWire(w: unknown): Snap | null {
   if (!Array.isArray(w)) return null
   const [n, head, a, b, us, hs] = w as unknown[]
-  if (typeof n !== 'number' || !numbers(head, 10 + 2 * MINES.length) || !numbers(a, 23) || !numbers(b, 23) || !numbers(us, 0) || !numbers(hs, 0)) return null
+  if (typeof n !== 'number' || !numbers(head, 10 + 2 * MINES.length) || !numbers(a, 24) || !numbers(b, 24) || !numbers(us, 0) || !numbers(hs, 0)) return null
   const stage = STAGES[head[0]]
   const length = LENGTHS[head[5]]
   const map = MAPS[head[6]]
   const mode = MODES[head[7]]
-  const camp = (c: number[]): CampView => ({ gold: c[0], miners: c[1], hp: c[2] / 1000, order: ORDERS[c[3]] ?? 'giu', done: c[4] / 100, reload: c[5] / 100, merit: c[6], age: asAge(c[7]), rest: c[8] / 100, mending: c[9] / 100, income: c[10] / 100, up: { arms: c[11], armour: c[12], bow: c[13] }, tally: { felled: c[14], lost: c[15], mines: c[16], aimed: c[17], bosses: c[20] }, points: c[18], ready: c[19] === 1, lead: c[21], slash: c[22] / 100, queue: c.slice(23, 29).flatMap((q) => BUYS[q] ?? []) })
+  const camp = (c: number[]): CampView => ({ gold: c[0], miners: c[1], hp: c[2] / 1000, order: ORDERS[c[3]] ?? 'giu', done: c[4] / 100, reload: c[5] / 100, merit: c[6], age: asAge(c[7]), rest: c[8] / 100, mending: c[9] / 100, income: c[10] / 100, up: { arms: c[11], armour: c[12], bow: c[13] }, tally: { felled: c[14], lost: c[15], mines: c[16], aimed: c[17], bosses: c[20], hero: c[23] }, points: c[18], ready: c[19] === 1, lead: c[21], slash: c[22] / 100, queue: c.slice(24, 30).flatMap((q) => BUYS[q] ?? []) })
   if (!stage || !length || !map || !mode) return null
   const units: UnitView[] = []
   for (let i = 0; i + 4 < us.length; i += 5) {

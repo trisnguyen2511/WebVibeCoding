@@ -270,7 +270,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
       )}
       {ready && fixing && <Fixing adjust={adjust} onChange={setAdjust} onDone={() => setFixing(false)} />}
 
-      {playing && !fixing && led && <Lead view={view} unit={led} slash={mine.slash} left={layout.left} gold={mine.gold} onDo={act} onSlash={slash}>{buying(true)}</Lead>}
+      {playing && !fixing && led && <Lead view={view} unit={led} slash={mine.slash} left={layout.left} gold={mine.gold} felled={mine.tally.hero} onDo={act} onSlash={slash}>{buying(true)}</Lead>}
       {ready && !fixing && !array && !led && (stage === 'play' || stage === 'count') && (
         <div className={cx('pointer-events-none absolute inset-x-0 bottom-0 grid gap-x-3 gap-y-2 bg-gradient-to-t from-black/75 to-transparent pt-6 [&_button]:pointer-events-auto', layout.left ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)_auto]')} style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', paddingLeft: 'max(0.75rem, env(safe-area-inset-left))', paddingRight: 'max(0.75rem, env(safe-area-inset-right))' }}>
             <div className="min-w-0 space-y-2 self-end [@media(max-height:500px)]:flex [@media(max-height:500px)]:items-end [@media(max-height:500px)]:gap-2 [@media(max-height:500px)]:space-y-0">

@@ -226,11 +226,13 @@ export interface Unit {
   /** Seconds on the move without a stop. */
   run: number
   doing: 'walk' | 'stand' | 'hit'
+  /** The last blow he took came from the soldier the other player leads by hand. */
+  duel: boolean
 }
 /** arrow: of a soldier; bolt: of the player's crossbow; stone: of an engine; rain: of a great blow; plane: harmless, only to be seen. */
 export const SHOTS = ['arrow', 'bolt', 'stone', 'rain', 'plane'] as const
 export type ShotKind = (typeof SHOTS)[number]
-export interface Shot { id: number; side: Side; what: ShotKind; age: Age; x0: number; z0: number; x1: number; z1: number; /** Battle time; may still be to come. */ from: number; to: number; /** A soldier, 0 for the ground, -1 for the castle. */ target: number; hit: number; splash: number }
+export interface Shot { id: number; side: Side; what: ShotKind; age: Age; x0: number; z0: number; x1: number; z1: number; /** Battle time; may still be to come. */ from: number; to: number; /** A soldier, 0 for the ground, -1 for the castle. */ target: number; hit: number; splash: number; /** From a soldier led by hand. */ led?: boolean }
 export interface Camp {
   gold: number
   merit: number
@@ -252,7 +254,7 @@ export interface Camp {
   tally: Tally
 }
 /** What a side has done so far: soldiers felled and lost, mines taken, harm done by the crossbow and the great blows. */
-export interface Tally { felled: number; lost: number; mines: number; aimed: number; bosses: number }
+export interface Tally { felled: number; lost: number; mines: number; aimed: number; bosses: number; /** By the soldier led by hand. */ hero: number }
 
 const SIGHT = 4.5
 /** How far from his post a soldier goes after somebody while holding a line. */
@@ -299,7 +301,7 @@ export class Battle {
     this.setup = { ...PLAIN, ...setup }
     const { walls, gold, age, troops } = this.setup
     this.whole = [CASTLE_HP * walls[0], CASTLE_HP * walls[1]]
-    const camp = (side: Side): Camp => ({ gold: gold[side], merit: 0, age: age[side], miners: 0, hp: this.whole[side], points: 0, order: 'giu', queue: [], reload: 0, rest: 0, mending: 0, lead: null, slash: 0, up: { arms: 0, armour: 0, bow: 0 }, tally: { felled: 0, lost: 0, mines: 0, aimed: 0, bosses: 0 } })
+    const camp = (side: Side): Camp => ({ gold: gold[side], merit: 0, age: age[side], miners: 0, hp: this.whole[side], points: 0, order: 'giu', queue: [], reload: 0, rest: 0, mending: 0, lead: null, slash: 0, up: { arms: 0, armour: 0, bow: 0 }, tally: { felled: 0, lost: 0, mines: 0, aimed: 0, bosses: 0, hero: 0 } })
     this.camps = [camp(0), camp(1)]
     this.later = [...troops]
     this.arrive()
@@ -308,7 +310,7 @@ export class Battle {
   /** Puts somebody on the field. */
   add(side: Side, kind: Fighter, x: number, z: number, { age = this.camps[side].age, boss = false, wild = false, stays = false, to = null }: { age?: Age; boss?: boolean; wild?: boolean; stays?: boolean; to?: { x: number; z: number } | null } = {}): Unit {
     const full = SPEC[age][kind].hp * (boss ? BOSS.hp : 1)
-    const u: Unit = { id: this.next++, side, kind, age, x, z, hp: full, full, boss, wild, stays, lane: z, post: stays ? { x, z } : to, march: to ? marchOf({ x, z, kind }, to) : 0, wait: 0.3, run: 0, doing: 'walk' }
+    const u: Unit = { id: this.next++, side, kind, age, x, z, hp: full, full, boss, wild, stays, lane: z, post: stays ? { x, z } : to, march: to ? marchOf({ x, z, kind }, to) : 0, wait: 0.3, run: 0, doing: 'walk', duel: false }
     this.units.push(u)
     return u
   }
@@ -506,7 +508,7 @@ export class Battle {
     if (far && foes.length) {
       const near = (o: Unit) => Math.hypot(o.x - u.x, o.z - u.z)
       this.shoot(u, foes.reduce((a, b) => (near(b) < near(a) ? b : a)), hit, Math.max(spec.splash, 0.8))
-    } else if (foes.length) foes.forEach((o) => this.hurt(o, hit * edge(u.kind, o.kind)))
+    } else if (foes.length) foes.forEach((o) => this.hurt(o, hit * edge(u.kind, o.kind), false, true))
     else this.camps[other].hp -= hit * spec.siege
     return true
   }
@@ -572,6 +574,7 @@ export class Battle {
       this.camps[u.side].tally.lost++
       this.camps[other].tally.felled++
       if (u.boss) this.camps[other].tally.bosses++
+      if (u.duel) this.camps[other].tally.hero++
       if (this.led(u)) this.camps[u.side].lead = null
       return false
     })
@@ -756,8 +759,9 @@ export class Battle {
     u.z += ((to.z - u.z) / d) * go
   }
 
-  /** `aimed`: by the other player's own hand. */
-  private hurt(o: Unit, hit: number, aimed = false) {
+  /** `aimed`: by the other player's own hand; `led`: by the soldier he leads. */
+  private hurt(o: Unit, hit: number, aimed = false, led = false) {
+    o.duel = led
     const harm = (hit * (this.led(o) ? gain(o.kind).harm : 1)) / (1 + WORTH.armour * this.camps[o.side].up.armour)
     if (aimed) this.camps[o.side === 0 ? 1 : 0].tally.aimed += Math.min(harm, Math.max(0, o.hp))
     o.hp -= harm
@@ -770,7 +774,7 @@ export class Battle {
   private shoot(u: Unit, foe: Unit | null, hit: number, splash: number) {
     const [x1, z1] = foe ? [foe.x, foe.z] : [homeOf(u.side === 0 ? 1 : 0), u.z]
     const lob = u.kind === 'xe'
-    this.shots.push({ id: this.next++, side: u.side, what: lob ? 'stone' : 'arrow', age: u.age, x0: u.x, z0: u.z, x1, z1, from: this.time, to: this.time + (lob ? 0.5 : 0.2) + Math.hypot(x1 - u.x, z1 - u.z) * 0.07, target: foe ? (lob ? 0 : foe.id) : -1, hit, splash })
+    this.shots.push({ id: this.next++, side: u.side, what: lob ? 'stone' : 'arrow', age: u.age, x0: u.x, z0: u.z, x1, z1, from: this.time, to: this.time + (lob ? 0.5 : 0.2) + Math.hypot(x1 - u.x, z1 - u.z) * 0.07, target: foe ? (lob ? 0 : foe.id) : -1, hit, splash, led: this.led(u) })
   }
 
   /** `foe` null: the castle. */
@@ -787,7 +791,7 @@ export class Battle {
       return
     }
     for (const o of this.units) {
-      if (o === foe || (spec.splash && o.side === other && Math.hypot(o.x - foe.x, o.z - foe.z) < spec.splash)) this.hurt(o, hit * edge(u.kind, o.kind))
+      if (o === foe || (spec.splash && o.side === other && Math.hypot(o.x - foe.x, o.z - foe.z) < spec.splash)) this.hurt(o, hit * edge(u.kind, o.kind), false, this.led(u))
     }
   }
 
@@ -802,8 +806,8 @@ export class Battle {
       const by = s.what === 'stone' ? 'xe' : 'cung'
       if (s.target < 0) this.camps[s.side === 0 ? 1 : 0].hp -= s.hit * ROLES[by].siege
       else if (s.splash) {
-        for (const o of this.units) if (o.side !== s.side && Math.hypot(o.x - s.x1, o.z - s.z1) < s.splash + bodyOf(o)) this.hurt(o, s.hit * (s.what === 'stone' ? edge('xe', o.kind) : s.what === 'arrow' ? edge('cung', o.kind) * this.cover(o) : s.what === 'bolt' ? this.cover(o) : 1), s.what === 'bolt' || s.what === 'rain')
-      } else if (foe) this.hurt(foe, s.hit * edge(by, foe.kind) * this.cover(foe))
+        for (const o of this.units) if (o.side !== s.side && Math.hypot(o.x - s.x1, o.z - s.z1) < s.splash + bodyOf(o)) this.hurt(o, s.hit * (s.what === 'stone' ? edge('xe', o.kind) : s.what === 'arrow' ? edge('cung', o.kind) * this.cover(o) : s.what === 'bolt' ? this.cover(o) : 1), s.what === 'bolt' || s.what === 'rain', s.led)
+      } else if (foe) this.hurt(foe, s.hit * edge(by, foe.kind) * this.cover(foe), false, s.led)
       return false
     })
   }

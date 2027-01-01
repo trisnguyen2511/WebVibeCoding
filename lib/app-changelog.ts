@@ -36,6 +36,7 @@ export const RELEASES: Release[] = [
     changes: [
       n('Chiến Tranh Trên Bàn: chạm một lính, bấm Cầm quân rồi dùng cần gạt tự chạy, tự đánh'),
       n('Nút Ra đòn: chém trúng mọi kẻ địch đứng quanh, cung và xe thì bắn một phát thật mạnh'),
+      n('Đếm số địch tự tay hạ, thêm hai huy chương, lính ngã thì cầm tiếp ngay lính gần nhất'),
       i('Trang AR ghi rõ mỗi game chơi được mấy người, chơi trên bàn hay quanh cả phòng'),
       n('Đấu với bạn cũng cầm được, lính do người chơi cầm có vòng sáng và mũi tên trên đầu'),
     ],
