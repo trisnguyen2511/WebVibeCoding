@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.97.0',
+    date: '2027-01-01',
+    title: 'Chộp Màu: thêm máy phụ lên bàn',
+    changes: [
+      n('Chộp Màu: ai có máy dư thì cho vào làm máy phụ, không có màu, chỉ thêm chỗ cho màu nhảy tới'),
+      n('Mở link phòng trên máy dư rồi bấm Làm máy phụ, không cần nhập tên; tối đa 8 máy phụ mỗi phòng'),
+      n('Trong phòng chờ, đổi qua lại giữa người chơi và máy phụ được; chủ phòng bỏ được máy phụ khỏi bàn'),
+      i('Máy phụ không có trong bảng xếp hạng; ván vẫn cần ít nhất 2 người chơi'),
+    ],
+  },
+  {
     version: '1.96.0',
     date: '2026-12-31',
     title: 'Chộp Màu: cả nhóm đặt điện thoại lên bàn',

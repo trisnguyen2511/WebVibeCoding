@@ -1,12 +1,13 @@
 // Plays a round of Chộp Màu in real browsers: N phones lying on one table.
 // Without Supabase the phones talk over a BroadcastChannel, so they are N tabs of ONE browser (each tab is a player).
 //   npx next start -p 3100 &
-//   BASE=http://localhost:3100 PLAYERS=4 SHOTS=./e2e-shots npm run e2e:chop-mau     # PLAYERS=2..8, THEME=light
+//   BASE=http://localhost:3100 PLAYERS=4 SHOTS=./e2e-shots npm run e2e:chop-mau     # PLAYERS=2..8, EXTRAS=0..8 spare phones, THEME=light
 import { mkdirSync } from 'node:fs'
 import { chromium } from 'playwright'
 
 const BASE = process.env.BASE ?? 'http://localhost:3100'
 const PLAYERS = Math.min(8, Math.max(2, Number(process.env.PLAYERS ?? 4)))
+const EXTRAS = Math.min(8, Math.max(0, Number(process.env.EXTRAS ?? 0)))
 const SHOTS = process.env.SHOTS
 const THEME = process.env.THEME ?? 'dark'
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
@@ -42,7 +43,7 @@ const startTapping = (page) => page.evaluate(() => {
 const stopTapping = (page) => page.evaluate(() => clearInterval(window.__taps))
 
 try {
-  console.log(`\nChộp Màu, ${PLAYERS} máy, ${THEME}`)
+  console.log(`\nChộp Màu, ${PLAYERS} người${EXTRAS ? ` + ${EXTRAS} máy phụ` : ''}, ${THEME}`)
   const host = await open('host')
   await host.goto(`${BASE}/tools/chop-mau`)
   await noSideScroll(host, 'trang đầu')
@@ -61,8 +62,23 @@ try {
     await p.getByRole('button', { name: 'Vào phòng' }).click()
     await p.getByTestId('room-code').waitFor()
   }
-  await host.getByRole('button', { name: `Bắt đầu · ${PLAYERS} người` }).waitFor()
-  const colors = await each((p) => p.getByTestId('my-color').innerText())
+  const players = [...phones]
+  // Spare phones: no name, no colour, straight onto the table.
+  for (let i = 0; i < EXTRAS; i++) {
+    const p = await open(`máy phụ ${i + 1}`)
+    await p.goto(`${BASE}/tools/chop-mau?code=${code}`)
+    await p.getByRole('button', { name: /Làm máy phụ/ }).click()
+    await p.getByTestId('my-role').filter({ hasText: `Máy phụ ${i + 1}` }).waitFor()
+  }
+  const spares = phones.slice(PLAYERS)
+  await host.getByRole('button', { name: `Bắt đầu · ${PLAYERS} người${EXTRAS ? ` + ${EXTRAS} máy phụ` : ''}` }).waitFor()
+  if (EXTRAS) {
+    check((await spares[0].getByTestId('my-color').count()) === 0, 'máy phụ không có màu')
+    await noSideScroll(spares[0], 'phòng chờ máy phụ')
+    await shot(spares[0], 'lobby-spare')
+    await shot(host, 'lobby-host-with-spares')
+  }
+  const colors = await Promise.all(players.map((p) => p.getByTestId('my-color').innerText()))
   check(new Set(colors).size === PLAYERS, `mỗi máy một màu riêng (${colors.join(', ')})`)
   await each((p, i) => noSideScroll(p, `phòng chờ máy ${i + 1}`))
   await shot(host, 'lobby-host')
@@ -85,6 +101,7 @@ try {
   check(true, 'mọi máy cùng đếm ngược')
   await host.waitForTimeout(600)
   await shot(phones[1], 'countdown')
+  if (EXTRAS) await shot(spares[0], 'countdown-spare')
   await each((p) => p.locator('[data-phase="play"]').waitFor({ timeout: 9000 }))
   const tiles = await each((p) => p.locator('[data-phase="play"] button:not([aria-label="Ô nhiễu"])').count())
   check(tiles.reduce((a, b) => a + b, 0) === PLAYERS, `lúc bắt đầu có đúng ${PLAYERS} ô màu trên bàn (${tiles.join('+')})`)
@@ -97,6 +114,12 @@ try {
   await shot(phones[PLAYERS - 1], 'play-mid-2')
   const seen = await each((p) => p.locator('[data-phase="play"] button:not([aria-label="Ô nhiễu"])').count())
   check(seen.reduce((a, b) => a + b, 0) === PLAYERS, `giữa ván vẫn đủ ${PLAYERS} ô màu (${seen.join('+')})`)
+  if (EXTRAS) {
+    // Sooner or later a colour lands on every spare phone.
+    await Promise.all(spares.map((p) => p.locator('[data-phase="play"] button:not([aria-label="Ô nhiễu"])').first().waitFor({ timeout: 15000 })))
+    check(true, 'màu nhảy tới cả máy phụ')
+    await shot(spares[0], 'play-spare')
+  }
 
   await each((p) => p.getByTestId('winner').waitFor({ timeout: 40000 }))
   await each(stopTapping)
@@ -106,6 +129,8 @@ try {
   check(boards.every((b) => b === boards[0]), `mọi máy ra cùng một bảng điểm (${boards[0]})`)
   const total = boards[0].split(' ').reduce((sum, x) => sum + Number(x.split('=')[1]), 0)
   check(total > PLAYERS * 5, `có điểm thật (${total} điểm cả bàn)`)
+  check(boards[0].split(' ').length === PLAYERS, `bảng điểm chỉ có ${PLAYERS} người chơi, không có máy phụ`)
+  if (EXTRAS) await shot(spares[0], 'result-spare')
   await each((p, i) => noSideScroll(p, `kết quả máy ${i + 1}`))
   await shot(phones[0], 'result-host')
   await shot(phones[1], 'result-guest')
@@ -122,6 +147,20 @@ try {
   await guest.reload()
   await guest.getByTestId('room-code').waitFor()
   check((await guest.getByTestId('my-color').innerText()) === guestColor, 'tải lại trang vẫn giữ chỗ và màu')
+  if (EXTRAS) {
+    // A player hands the colour back and becomes a spare phone; the host takes a spare phone off the table.
+    await guest.getByRole('button', { name: /Chuyển máy này thành máy phụ/ }).click()
+    await guest.getByTestId('my-role').waitFor()
+    await host.getByText(`${PLAYERS - 1}/8`).waitFor()
+    check(true, 'người chơi chuyển máy mình thành máy phụ')
+    await guest.getByRole('button', { name: /vào chơi với một màu/ }).click()
+    await guest.getByTestId('my-color').waitFor()
+    await host.getByText(`${PLAYERS}/8`).waitFor()
+    check(true, 'máy phụ đổi ý vào chơi lại, có màu')
+    await host.getByRole('button', { name: /^Bỏ Máy phụ 1/ }).click()
+    await spares[0].getByText('Chủ phòng đã mời bạn ra khỏi phòng.').waitFor()
+    check(true, 'chủ phòng bỏ được một máy phụ')
+  }
   if (PLAYERS > 2) {
     await phones[PLAYERS - 1].getByRole('button', { name: 'Rời phòng' }).click()
     await host.getByText(`${PLAYERS - 1}/8`).waitFor()

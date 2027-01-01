@@ -49,6 +49,10 @@ export function Result({ engine, view, final, sound, onLeave }: { engine: Engine
         </p>
       )}
 
+      {!mine && room.extras.some((x) => x.id === engine.me) && (
+        <p className="text-center text-sm text-fg/70" role="status">Máy này là máy phụ nên không có điểm riêng.</p>
+      )}
+
       <ol className="space-y-2" aria-label="Bảng xếp hạng">
         {rows.map((r) => (
           <li key={r.id} className={cx('flex min-h-[56px] items-center gap-3 rounded-xl border bg-surface px-3 py-2', r.id === engine.me ? 'border-accent' : 'border-border')}>

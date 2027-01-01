@@ -1,6 +1,6 @@
 import {
-  addPlayer, COLORS, deal, destination, emptyBoard, finishRound, hit, makeCode, MAX_PLAYERS, mergeBoard, newer, newRoom, parseMsg, parseRoom,
-  ranking, removePlayer, seat, setColor, setSettings, skip, SLOTS, startRound, toLobby, type Board, type RoomState, type Tile,
+  addExtra, addPlayer, COLORS, deal, destination, emptyBoard, extraLabel, finishRound, hit, isMember, join, makeCode, MAX_EXTRAS, MAX_PLAYERS, mergeBoard,
+  newer, newRoom, parseMsg, parseRoom, ranking, removeMember, seat, setColor, setSettings, skip, SLOTS, startRound, toLobby, type Board, type RoomState, type Tile,
 } from '@/lib/chop-mau/core'
 
 /** A repeatable "random": the same numbers every run. */
@@ -183,8 +183,8 @@ describe('the room', () => {
   })
   it('never removes the host', () => {
     const room = roomOf(2)
-    expect(removePlayer(room, room.host)).toBe(room)
-    expect(removePlayer(room, room.players[1].id).players).toHaveLength(1)
+    expect(removeMember(room, room.host)).toBe(room)
+    expect(removeMember(room, room.players[1].id).players).toHaveLength(1)
   })
   it('starts only with two phones present, and leaves the absent ones out of the round', () => {
     const room = roomOf(3)
@@ -200,6 +200,88 @@ describe('the room', () => {
   })
 })
 
+describe('spare phones', () => {
+  const spare = (i: number) => `spare${i}00`
+  it('join the table without a colour, with or without a name', () => {
+    let room = roomOf(2)
+    room = join(room, spare(1), '', true)
+    room = join(room, spare(2), '  Tí ', true)
+    expect(room.players).toHaveLength(2)
+    expect(room.extras).toEqual([{ id: spare(1), name: '' }, { id: spare(2), name: 'Tí' }])
+    expect(extraLabel(room, spare(1))).toBe('Máy phụ 1')
+    expect(extraLabel(room, spare(2))).toBe('Máy phụ 2 · của Tí')
+    expect(join(room, spare(2), 'Tí', true)).toBe(room)
+    expect(isMember(room, spare(1))).toBe(true)
+  })
+  it('are part of the table when a round starts, but only players get a colour and a rank', () => {
+    let room = roomOf(2)
+    room = join(join(room, spare(1), '', true), spare(2), '', true)
+    const present = [...ids(2), spare(1)]
+    const round = startRound(room, present, dice(3))
+    expect(round.seats).toEqual([...ids(2), spare(1)])
+    expect(round.board.filter(Boolean)).toHaveLength(2)
+    const rnd = dice(9)
+    const board = round.board
+    const visited = new Set<string>()
+    for (let i = 0; i < 200; i++) {
+      const c = i % 2
+      board[c] = hit(board, c, round.seats, board[c]!.at, rnd, false)
+      visited.add(board[c]!.at)
+    }
+    expect(visited).toEqual(new Set(round.seats))
+    expect(ranking(board, round.players).map((r) => r.id).sort()).toEqual(ids(2))
+    expect(finishRound(round, board).extras).toHaveLength(2)
+  })
+  it('do not count towards the two players a round needs', () => {
+    const room = join(join(newRoom(ids(1)[0], 'P1'), spare(1), '', true), spare(2), '', true)
+    expect(startRound(room, [ids(1)[0], spare(1), spare(2)], dice())).toBe(room)
+  })
+  it('can become a player between rounds, and a player can become a spare phone', () => {
+    let room = join(roomOf(2), spare(1), 'Na', true)
+    room = join(room, spare(1), 'Na', false)
+    expect(room.extras).toHaveLength(0)
+    expect(room.players.map((p) => p.name)).toEqual(['P1', 'P2', 'Na'])
+    expect(room.players[2].color).toBe(2)
+    room = join(room, ids(2)[1], 'P2', true)
+    expect(room.players.map((p) => p.name)).toEqual(['P1', 'Na'])
+    expect(room.extras).toEqual([{ id: ids(2)[1], name: 'P2' }])
+  })
+  it('stay what they are in the middle of a round', () => {
+    const room = startRound(join(roomOf(2), spare(1), '', true), [...ids(2), spare(1)], dice())
+    expect(join(room, spare(1), '', false)).toBe(room)
+    expect(join(room, ids(2)[1], 'P2', true)).toBe(room)
+    // Someone new can still walk in and wait.
+    expect(join(room, spare(2), '', true).extras).toHaveLength(2)
+  })
+  it('never turn the host into one, and stop at eight', () => {
+    let room = roomOf(2)
+    expect(join(room, room.host, 'P1', true)).toBe(room)
+    for (let i = 1; i <= MAX_EXTRAS; i++) room = addExtra(room, spare(i), '')
+    expect(room.extras).toHaveLength(MAX_EXTRAS)
+    expect(join(room, spare(9), '', true)).toBe(room)
+    // With no place left among the spare phones, a player who asks to be one stays a player.
+    expect(join(room, ids(2)[1], 'P2', true)).toBe(room)
+  })
+  it('keep their place when the table is full of players and one asks for a colour', () => {
+    const room = join(roomOf(8), spare(1), '', true)
+    expect(join(room, spare(1), 'Na', false).players).toHaveLength(8)
+    expect(join(room, spare(1), 'Na', false).extras[0].name).toBe('Na')
+  })
+  it('leave like anyone else', () => {
+    const room = join(roomOf(2), spare(1), '', true)
+    expect(removeMember(room, spare(1)).extras).toHaveLength(0)
+    expect(removeMember(room, 'nobody0000')).toBe(room)
+  })
+  it('survive the wire, and a room from an older host simply has none', () => {
+    const room = join(roomOf(2), spare(1), 'Tí', true)
+    expect(parseRoom(JSON.parse(JSON.stringify(room)))).toEqual(room)
+    const { extras: _, ...old } = room
+    expect(parseRoom(old)?.extras).toEqual([])
+    expect(parseRoom({ ...room, extras: [{ id: room.host, name: '' }] })).toBeNull()
+    expect(parseRoom({ ...room, extras: [{ id: spare(1) }] })).toBeNull()
+  })
+})
+
 describe('what comes off the wire', () => {
   const room = startRound(roomOf(3), ids(3), dice())
   it('reads back what the game itself sends', () => {
@@ -207,7 +289,9 @@ describe('what comes off the wire', () => {
     expect(parseMsg(wire)).toEqual({ t: 'room', from: room.host, room })
     const t = room.board[0]!
     expect(parseMsg({ t: 'hit', from: room.host, r: 1, c: 0, tile: t })).toEqual({ t: 'hit', from: room.host, r: 1, c: 0, tile: t })
-    expect(parseMsg({ t: 'beat', from: room.host, name: 'P1', r: 0, board: null })).toEqual({ t: 'beat', from: room.host, name: 'P1', r: 0, board: null })
+    expect(parseMsg({ t: 'beat', from: room.host, name: 'P1', extra: true, r: 0, board: null })).toEqual({ t: 'beat', from: room.host, name: 'P1', extra: true, r: 0, board: null })
+    // An older version of the page says nothing about spare phones: it is a player.
+    expect(parseMsg({ t: 'beat', from: room.host, name: 'P1', r: 0, board: null })).toEqual({ t: 'beat', from: room.host, name: 'P1', extra: false, r: 0, board: null })
   })
   it('throws away anything of the wrong shape', () => {
     expect(parseMsg(null)).toBeNull()

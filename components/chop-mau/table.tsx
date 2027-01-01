@@ -38,7 +38,7 @@ function useLockedPage() {
   }, [])
 }
 
-function Countdown({ engine, view, me, sound, onCancel }: { engine: Engine; view: View; me: Player | undefined; sound: boolean; onCancel?: () => void }) {
+function Countdown({ engine, view, me, spare, sound, onCancel }: { engine: Engine; view: View; me: Player | undefined; spare: boolean; sound: boolean; onCancel?: () => void }) {
   const now = useClock(engine, 100)
   const left = Math.max(1, Math.ceil((view.startAt - now) / 1000))
   const said = useRef(0)
@@ -55,6 +55,12 @@ function Countdown({ engine, view, me, sound, onCancel }: { engine: Engine; view
           <p className="font-display text-lg font-semibold opacity-80">{me.name}, bạn là</p>
           <ColorIcon color={me.color} className="h-[26vmin] w-[26vmin]" />
           <p className="font-display text-3xl font-bold">{colorLabel(me.color)}</p>
+        </>
+      ) : spare ? (
+        <>
+          <span aria-hidden className="flex h-[26vmin] w-[26vmin] items-center justify-center rounded-3xl border-4 border-dashed border-white/50 text-[13vmin]">📱</span>
+          <p className="font-display text-3xl font-bold">Máy phụ</p>
+          <p className="text-sm text-white/70">Không có màu riêng. Màu của mọi người sẽ nhảy tới máy này.</p>
         </>
       ) : (
         <p className="font-display text-2xl font-bold">Ván sắp bắt đầu</p>
@@ -190,6 +196,7 @@ export function Table({ engine, view, sound }: { engine: Engine; view: View; sou
   const room = view.room
   const me = room?.players.find((p) => p.id === engine.me)
   const seated = room?.seats.includes(engine.me) ?? false
+  const spare = room?.extras.some((x) => x.id === engine.me) ?? false
   const phase = view.phase
   const was = useRef(phase)
   useEffect(() => {
@@ -203,7 +210,7 @@ export function Table({ engine, view, sound }: { engine: Engine; view: View; sou
   return (
     <Portal>
       <div className="no-callout fixed inset-0 z-[80] touch-none select-none overflow-hidden bg-[#08080E] text-[#FAFAFA]" data-phase={phase}>
-        {phase === 'countdown' && <Countdown engine={engine} view={view} me={seated ? me : undefined} sound={sound} onCancel={engine.host ? () => engine.toLobby() : undefined} />}
+        {phase === 'countdown' && <Countdown engine={engine} view={view} me={seated ? me : undefined} spare={seated && spare} sound={sound} onCancel={engine.host ? () => engine.toLobby() : undefined} />}
         {phase === 'play' && seated && (
           <>
             <TimeBar engine={engine} view={view} sound={sound} />
@@ -214,7 +221,7 @@ export function Table({ engine, view, sound }: { engine: Engine; view: View; sou
           <div className="flex h-full flex-col items-center justify-center gap-3 px-8 text-center">
             <TimeBar engine={engine} view={view} sound={false} />
             <p className="font-display text-2xl font-bold">Ván đang chơi</p>
-            <p className="text-sm text-white/70">Bạn vào sau nên ngồi xem ván này. Ván kế tiếp sẽ có màu của bạn.</p>
+            <p className="text-sm text-white/70">{spare ? 'Máy này vào sau nên chưa có màu nhảy tới. Từ ván kế tiếp nó là một phần của bàn chơi.' : 'Bạn vào sau nên ngồi xem ván này. Ván kế tiếp sẽ có màu của bạn.'}</p>
           </div>
         )}
         {phase === 'over' && (

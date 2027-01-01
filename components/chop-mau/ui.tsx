@@ -36,17 +36,19 @@ export function useEngine(seat: Seat | null, me: string, name: string): { engine
   const [engine, setEngine] = useState<Engine | null>(null)
   const code = seat?.code ?? ''
   const host = seat?.host ?? false
+  const extra = seat?.extra ?? false
   useEffect(() => {
     if (!code || !me) return
-    const made = new Engine({ code, me, name, host, wire: openWire(code), saved: host ? loadTab().room : null, onSave: saveRoom })
+    const made = new Engine({ code, me, name, host, extra, wire: openWire(code), saved: host ? loadTab().room : null, onSave: saveRoom })
     setEngine(made)
     return () => {
       made.dispose()
       setEngine(null)
     }
-    // The name is settled before a seat is taken.
+    // The name is settled before a seat is taken; switching between player and spare phone keeps the same link.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [code, host, me])
+  useEffect(() => engine?.setExtra(extra), [engine, extra])
   const view = useSyncExternalStore(engine?.subscribe ?? never, engine?.getView ?? nothing, nothing)
   return { engine, view }
 }

@@ -7,14 +7,14 @@ import { Result } from '@/components/chop-mau/result'
 import { Table } from '@/components/chop-mau/table'
 import { ColorChip, cx, useEngine } from '@/components/chop-mau/ui'
 import { loadProfile, loadTab, saveProfile, saveSeat, type Seat } from '@/lib/chop-mau/client'
-import { cleanName, COLORS, isCode, makeCode, NAME_MAX } from '@/lib/chop-mau/core'
+import { COLORS, isCode, makeCode, NAME_MAX, tidyName } from '@/lib/chop-mau/core'
 import type { Gone } from '@/lib/chop-mau/engine'
 import { unlockSound } from '@/lib/chop-mau/sound'
 import { useWakeLock } from '@/lib/use-wake-lock'
 
 const WHY: Record<Exclude<Gone, 'taken'>, string> = {
   kick: 'Chủ phòng đã mời bạn ra khỏi phòng.',
-  full: 'Phòng đã đủ 8 người, không còn màu trống.',
+  full: 'Phòng đã đủ chỗ: 8 người chơi, hoặc 8 máy phụ.',
   closed: 'Chủ phòng đã đóng phòng.',
 }
 
@@ -41,7 +41,7 @@ export default function ChopMauPage() {
     setSound(profile.sound)
     const fromLink = new URLSearchParams(window.location.search).get('code') ?? ''
     // A reload lands back in the same seat; a link to another room wins over the old seat.
-    if (tab.seat && profile.name && (!isCode(fromLink) || fromLink === tab.seat.code)) {
+    if (tab.seat && (profile.name || tab.seat.extra) && (!isCode(fromLink) || fromLink === tab.seat.code)) {
       setSeat(tab.seat)
       setUrlCode(tab.seat.code)
     } else if (isCode(fromLink)) {
@@ -57,8 +57,9 @@ export default function ChopMauPage() {
   }, [])
 
   const enter = useCallback((next: Seat) => {
-    saveProfile({ name: cleanName(name) })
-    setName(cleanName(name))
+    // A spare phone may come in without a name.
+    if (tidyName(name)) saveProfile({ name: tidyName(name) })
+    setName(tidyName(name))
     saveSeat(next)
     setSeat(next)
     setUrlCode(next.code)
@@ -96,6 +97,22 @@ export default function ChopMauPage() {
   const leave = () => {
     engine?.leave()
     exit(null)
+  }
+  /** This phone switches between playing and being a spare phone. The host moves it on the next heartbeat. */
+  const changeRole = (extra: boolean) => {
+    if (!seat || seat.host) return
+    if (!extra && !tidyName(name)) {
+      // A player needs a name: back to the door of the same room to type one.
+      const room = seat.code
+      leave()
+      setCode(room)
+      setInvited(true)
+      setUrlCode(room)
+      return
+    }
+    const next = { ...seat, extra }
+    saveSeat(next)
+    setSeat(next)
   }
 
   const onTable = !!engine && !!view?.room && (phase === 'countdown' || phase === 'play' || (phase === 'over' && !stale))
@@ -140,6 +157,10 @@ export default function ChopMauPage() {
                 />
                 <button type="submit" disabled={!named || !isCode(code)} className={cx(invited ? PRIMARY : SECONDARY, 'shrink-0')}>Vào phòng</button>
               </form>
+              <button type="button" disabled={!isCode(code)} onClick={() => enter({ code, host: false, extra: true })} className={cx(SECONDARY, 'w-full')}>
+                📱 Làm máy phụ, không cần tên
+              </button>
+              <p className="text-xs text-fg/60">Máy phụ là máy dư đặt thêm lên bàn: không ai chơi bằng nó, nó chỉ thêm chỗ cho màu nhảy tới.</p>
               {invited && (
                 <button type="button" onClick={() => { setInvited(false); setCode(''); setUrlCode(null) }} className="min-h-[40px] text-xs text-fg/70 hover:text-fg">
                   Không, tôi muốn tạo phòng riêng
@@ -165,7 +186,7 @@ export default function ChopMauPage() {
           <button type="button" onClick={leave} className={SECONDARY}>Quay lại</button>
         </div>
       ) : phase === 'lobby' ? (
-        <Lobby engine={engine} view={view} sound={sound} onSound={changeSound} onLeave={leave} />
+        <Lobby engine={engine} view={view} sound={sound} onSound={changeSound} onLeave={leave} onRole={changeRole} />
       ) : onTable ? null : (
         <Result engine={engine} view={view} final={phase === 'result'} sound={sound} onLeave={leave} />
       )}

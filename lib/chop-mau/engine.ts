@@ -4,7 +4,7 @@
 
 import {
   addPlayer, ALIVE_MS, BEAT_MS, COLORS, COUNTDOWN_MS, emptyBoard, finishRound, hit, HOP_TIMEOUT_MS, mergeBoard, newer, newRoom, parseMsg,
-  removePlayer, RESCUE_AFTER_MS, sameTile, setColor, setSettings, SETTLE_MS, skip, startRound, toLobby,
+  isMember, join, removeMember, RESCUE_AFTER_MS, sameTile, setColor, setSettings, SETTLE_MS, skip, startRound, toLobby,
   type Board, type Msg, type RoomState, type Settings, type Tile,
 } from './core'
 import type { Wire } from './net'
@@ -35,6 +35,8 @@ export interface EngineOptions {
   me: string
   name: string
   host: boolean
+  /** A spare phone: on the table, with no colour of its own. */
+  extra?: boolean
   wire: Wire
   /** The host's room from before a reload. */
   saved?: RoomState | null
@@ -55,6 +57,7 @@ export class Engine {
   readonly code: string
   readonly now: () => number
   private name: string
+  private extra: boolean
   private wire: Wire
   private rnd: () => number
   private onSave: (room: RoomState) => void
@@ -87,6 +90,7 @@ export class Engine {
     this.host = o.host
     this.code = o.code
     this.name = o.name
+    this.extra = !o.host && o.extra === true
     this.wire = o.wire
     this.now = o.now ?? (() => performance.now())
     this.rnd = o.rnd ?? Math.random
@@ -129,6 +133,13 @@ export class Engine {
     return next.s - t.s
   }
 
+  /** This phone changes its mind: a player's phone, or a spare one. The host decides when it hears of it. */
+  setExtra(extra: boolean) {
+    if (this.host || this.extra === extra) return
+    this.extra = extra
+    this.beat()
+  }
+
   start(): boolean {
     if (!this.host || !this.room || this.now() < this.claimUntil) return false
     const t = this.now()
@@ -154,7 +165,7 @@ export class Engine {
   /** Phones that said goodbye mid-round leave the list once their colour is off the table. */
   private withoutLeavers(room: RoomState): RoomState {
     let next = room
-    this.leaving.forEach((id) => { next = removePlayer(next, id) })
+    this.leaving.forEach((id) => { next = removeMember(next, id) })
     this.leaving.clear()
     return next
   }
@@ -176,7 +187,7 @@ export class Engine {
   kick(id: string) {
     if (!this.host || !this.room || id === this.me) return
     this.banned.add(id)
-    this.room = removePlayer(this.room, id)
+    this.room = removeMember(this.room, id)
     this.send({ t: 'kick', from: this.me, to: id, why: 'kick' })
     this.push()
   }
@@ -215,7 +226,7 @@ export class Engine {
   }
 
   private alive = (id: string) => id === this.me || this.now() - (this.seen.get(id) ?? -Infinity) < ALIVE_MS
-  private online = () => (this.room?.players ?? []).map((p) => p.id).filter(this.alive)
+  private online = () => [...(this.room?.players ?? []), ...(this.room?.extras ?? [])].map((m) => m.id).filter(this.alive)
   /** Phones a colour can jump to right now. */
   private phones = () => (this.room?.seats ?? []).filter(this.alive)
 
@@ -276,7 +287,7 @@ export class Engine {
       return
     }
     const playing = this.phase() === 'play' || this.phase() === 'over'
-    this.send({ t: 'beat', from: this.me, name: this.name, r: Math.max(0, this.armed), board: playing ? this.board : null })
+    this.send({ t: 'beat', from: this.me, name: this.name, extra: this.extra, r: Math.max(0, this.armed), board: playing ? this.board : null })
   }
 
   /** The host changed the room: save it, say it now, show it. */
@@ -328,11 +339,11 @@ export class Engine {
       if (msg.board && inRound(msg.r)) this.merge(msg.board)
       if (this.host && this.room && t >= this.claimUntil && !this.banned.has(msg.from)) {
         this.leaving.delete(msg.from)
-        const next = addPlayer(this.room, msg.from, msg.name)
+        const next = join(this.room, msg.from, msg.name, msg.extra)
         if (next !== this.room) {
           this.room = next
           this.push()
-        } else if (!next.players.some((p) => p.id === msg.from)) this.send({ t: 'kick', from: this.me, to: msg.from, why: 'full' })
+        } else if (!isMember(next, msg.from)) this.send({ t: 'kick', from: this.me, to: msg.from, why: 'full' })
       }
       return
     }
@@ -363,7 +374,7 @@ export class Engine {
         // Mid-round its colour is still on the table; it goes when the round is over.
         if (this.room.phase === 'countdown' || this.room.phase === 'play') this.leaving.add(msg.from)
         else {
-          this.room = removePlayer(this.room, msg.from)
+          this.room = removeMember(this.room, msg.from)
           this.push()
         }
       }

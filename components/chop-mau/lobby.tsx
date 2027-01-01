@@ -3,7 +3,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { useEffect, useState } from 'react'
 import { FOCUS, Panel, PRIMARY, QUIET, SECONDARY } from '@/components/tool-ui'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
-import { COLORS, DURATIONS, MAX_PLAYERS, MIN_PLAYERS, type Seconds } from '@/lib/chop-mau/core'
+import { COLORS, DURATIONS, extraLabel, MAX_EXTRAS, MAX_PLAYERS, MIN_PLAYERS, type Seconds } from '@/lib/chop-mau/core'
 import type { Engine, View } from '@/lib/chop-mau/engine'
 import { hasRealtime } from '@/lib/chop-mau/net'
 import { ColorChip, ColorIcon, colorLabel, cx } from './ui'
@@ -15,6 +15,7 @@ export const STEPS: readonly (readonly [string, string])[] = [
   ['🔀', 'Chạm xong màu nhảy ngay sang máy khác. Để lâu quá nó cũng tự nhảy'],
   ['✨', 'Ô có chữ ×2 được 2 điểm. Ô nhiễu xám chỉ để gây rối, chạm không được gì'],
   ['🏆', 'Hết giờ, ai nhiều điểm nhất thì thắng. Chạm nhầm màu người khác là tặng điểm cho họ'],
+  ['➕', 'Ai có máy dư thì cho vào làm máy phụ: không có màu, chỉ thêm chỗ cho màu nhảy tới'],
 ]
 
 /** One of a few exclusive choices, as one full-width switch. */
@@ -73,11 +74,13 @@ function Invite({ code }: { code: string }) {
   )
 }
 
-export function Lobby({ engine, view, sound, onSound, onLeave }: { engine: Engine; view: View; sound: boolean; onSound: (on: boolean) => void; onLeave: () => void }) {
+export function Lobby({ engine, view, sound, onSound, onLeave, onRole }: { engine: Engine; view: View; sound: boolean; onSound: (on: boolean) => void; onLeave: () => void; onRole: (extra: boolean) => void }) {
   const room = view.room
   if (!room) return null
   const me = room.players.find((p) => p.id === engine.me)
   const here = room.players.filter((p) => view.online.includes(p.id)).length
+  const spare = room.extras.filter((x) => view.online.includes(x.id)).length
+  const amExtra = room.extras.some((x) => x.id === engine.me)
   const host = engine.host
   const canStart = here >= MIN_PLAYERS
   const hostName = room.players.find((p) => p.id === room.host)?.name ?? 'chủ phòng'
@@ -86,6 +89,7 @@ export function Lobby({ engine, view, sound, onSound, onLeave }: { engine: Engin
     <div className="space-y-4">
       <Panel title="Mời bạn bè" aside={<span className="font-mono text-xs text-fg/60">{room.players.length}/{MAX_PLAYERS}</span>}>
         <Invite code={engine.code} />
+        <p className="mt-3 text-xs text-fg/60">Có máy dư? Mở link này trên máy đó rồi chọn <span className="font-medium text-fg/80">Làm máy phụ</span>: thêm máy trên bàn thì màu có thêm chỗ để nhảy.</p>
         {!hasRealtime && <p className="mt-3 rounded-lg border border-border bg-background px-3 py-2 text-xs text-fg/70">Bản chạy thử chưa nối mạng: chỉ các tab trong cùng trình duyệt này thấy nhau.</p>}
       </Panel>
 
@@ -120,7 +124,26 @@ export function Lobby({ engine, view, sound, onSound, onLeave }: { engine: Engin
                 )
               })}
             </div>
+            {!host && room.extras.length < MAX_EXTRAS && (
+              <button type="button" onClick={() => onRole(true)} className={cx(QUIET, '-ml-3 mt-2')}>Chuyển máy này thành máy phụ (không có màu)</button>
+            )}
           </div>
+        </section>
+      )}
+
+      {amExtra && (
+        <section className="rounded-2xl border border-border bg-surface p-4" aria-label="Máy phụ">
+          <div className="flex items-center gap-4">
+            <span aria-hidden className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-fg/40 text-3xl">📱</span>
+            <div className="min-w-0">
+              <p className="text-xs text-fg/60">Máy này là</p>
+              <p className="font-display text-2xl font-bold text-fg" data-testid="my-role">{extraLabel(room, engine.me)}</p>
+            </div>
+          </div>
+          <p className="mt-3 text-sm text-fg/70">Không có màu riêng và không tính điểm. Cứ đặt lên bàn cùng các máy khác, màu của mọi người sẽ nhảy tới đây.</p>
+          {room.players.length < MAX_PLAYERS && (
+            <button type="button" onClick={() => onRole(false)} className={cx(QUIET, '-ml-3 mt-1')}>Đổi ý: vào chơi với một màu</button>
+          )}
         </section>
       )}
 
@@ -149,6 +172,30 @@ export function Lobby({ engine, view, sound, onSound, onLeave }: { engine: Engin
             )
           })}
         </ul>
+        {room.extras.length > 0 && (
+          <>
+            <p className="mb-1 mt-4 text-xs text-fg/60">Máy phụ trên bàn <span className="font-mono">{room.extras.length}/{MAX_EXTRAS}</span></p>
+            <ul className="space-y-2" aria-label="Máy phụ">
+              {room.extras.map((x) => {
+                const away = !view.online.includes(x.id)
+                return (
+                  <li key={x.id} className={cx('flex min-h-[48px] items-center gap-3', away && 'opacity-50')}>
+                    <span aria-hidden className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-fg/40 text-lg">📱</span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-medium text-fg">{extraLabel(room, x.id)}{x.id === engine.me && ' (máy này)'}</span>
+                      <span className="block text-xs text-fg/60">Không có màu{away && ' · mất kết nối'}</span>
+                    </span>
+                    {host && (
+                      <button type="button" onClick={() => engine.kick(x.id)} aria-label={`Bỏ ${extraLabel(room, x.id)} khỏi phòng`} className="flex h-10 w-10 items-center justify-center rounded-lg text-fg/60 hover:bg-overlay/[0.06] hover:text-fg">
+                        ✕
+                      </button>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+          </>
+        )}
       </Panel>
 
       <Panel title="Luật ván này">
@@ -183,7 +230,7 @@ export function Lobby({ engine, view, sound, onSound, onLeave }: { engine: Engin
       <div className="sticky bottom-0 -mx-4 border-t border-border bg-background/95 px-4 py-3 backdrop-blur" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
         {host ? (
           <button type="button" onClick={() => engine.start()} disabled={!canStart} className={cx(PRIMARY, 'w-full min-h-[52px] text-base')}>
-            {canStart ? `Bắt đầu · ${here} người` : `Cần ít nhất ${MIN_PLAYERS} người`}
+            {canStart ? `Bắt đầu · ${here} người${spare ? ` + ${spare} máy phụ` : ''}` : `Cần ít nhất ${MIN_PLAYERS} người`}
           </button>
         ) : (
           <p className="rounded-xl border border-border bg-surface px-4 py-3 text-center text-sm text-fg/80" role="status">
