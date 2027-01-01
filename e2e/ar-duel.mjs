@@ -215,18 +215,17 @@ async function two() {
   await guest.bringToFront()
   await guest.waitForTimeout(1500)
   await shot(guest, 'guest')
-  // Both phones look along the sheet, or the two would walk past each other: straight up the screen, they meet in the middle.
-  const [a, b] = [await fingers(host), await fingers(guest)]
+  // The host stands still and the guest walks straight up the screen to them: two that both walk may slip past each other.
+  const b = await fingers(guest)
   const hit = await middle(guest, /^Đánh/)
-  await Promise.all([a([90, 700]), b([90, 700])])
-  await Promise.all([a([90, 650]), b([90, 650])])
+  await b([90, 700])
+  await b([90, 650])
   for (let i = 0; i < 40 && !(await fighter(host, 0)).hurt; i++) {
     await b([90, 650], hit)
     await guest.waitForTimeout(80)
     await b([90, 650])
     await guest.waitForTimeout(200)
   }
-  await a()
   await b()
   const [onHost, onGuest] = [await fighter(host, 0), await fighter(guest, 0)]
   check(onHost.hurt > 0 || onHost.lives < 3, `khách đánh trúng chủ phòng (${onHost.hurt}%)`)
