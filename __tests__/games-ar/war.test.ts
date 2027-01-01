@@ -42,11 +42,11 @@ describe('luật trận đấu', () => {
       const toward = side ? -1 : 1
       b.command(side, { c: 'order', to: 'thu' })
       run(b, 10)
-      expect(Math.abs(u.x - toward * -6.6)).toBeLessThan(0.4)
+      expect(Math.abs(u.x - toward * -(WALL - 2.4))).toBeLessThan(0.4)
       expect(u.doing).toBe('stand')
       b.command(side, { c: 'order', to: 'giu' })
       run(b, 10)
-      expect(Math.abs(u.x - toward * -1.6)).toBeLessThan(0.4)
+      expect(Math.abs(u.x - toward * -4)).toBeLessThan(0.4)
       b.command(side, { c: 'order', to: 'cong' })
       run(b, 15)
       expect(b.camps[1 - side].hp).toBeLessThan(CASTLE_HP)
@@ -63,7 +63,7 @@ describe('luật trận đấu', () => {
     run(b, 1.2)
     expect(u.hp).toBe(SPEC[0].kiem.hp - BOLT.hit)
     run(b, BOLT.every)
-    expect(b.command(0, { c: 'fire', x: 8, z: 0 })).toBe(false)
+    expect(b.command(0, { c: 'fire', x: WALL - 1, z: 0 })).toBe(false)
   })
 
   it('không ai ra khỏi sân, không ai đứng chồng lên nhau', () => {
@@ -113,7 +113,7 @@ describe('chiều sâu', () => {
       for (let i = 0; i < 6; i++) put(b, 1, 'kiem', 2 + (i % 3) * 0.6, i < 3 ? -0.4 : 0.4, age)
       b.command(1, { c: 'order', to: 'giu' })
       const before = b.units.reduce((n, u) => n + u.hp, 0)
-      expect(b.command(0, { c: 'power', x: 8, z: 0 })).toBe(false)
+      expect(b.command(0, { c: 'power', x: WALL - 1, z: 0 })).toBe(false)
       expect(b.command(0, { c: 'power', x: 2.4, z: 0 })).toBe(true)
       expect(b.command(0, { c: 'power', x: 2.4, z: 0 })).toBe(false)
       expect(b.camps[0].merit).toBe(1000 - POWERS[age].cost)
@@ -160,6 +160,14 @@ describe('chiều sâu', () => {
     for (const at of MINES) expect(MINES.some((o) => Math.abs(o.x + at.x) < 1e-9 && Math.abs(o.z + at.z) < 1e-9)).toBe(true)
   })
 
+  it('thành tự sập: bên giữ nhiều mỏ hơn thì sập chậm hơn và thắng', () => {
+    const b = new Battle(rng(2))
+    b.mines[1].owner = 1
+    b.time = 900
+    run(b, 120)
+    expect(b.winner).toBe(1)
+  })
+
   it('kéo lính: đi tới đúng chỗ rồi giữ ở đó, lệnh mới thì nghe theo lệnh; không kéo được lính địch', () => {
     const b = new Battle(rng(2))
     const mine = [put(b, 0, 'kiem', -6, 0), put(b, 0, 'kiem', -6, 0.8)]
@@ -173,7 +181,7 @@ describe('chiều sâu', () => {
     for (const u of mine) expect(Math.hypot(u.x - 1, u.z + 2)).toBeLessThan(1)
     b.command(0, { c: 'order', to: 'thu' })
     run(b, 10)
-    for (const u of mine) expect(u.x).toBeLessThan(-6)
+    for (const u of mine) expect(u.x).toBeLessThan(-WALL + 3)
   })
 
   it('kéo về phía sau thì rút được khỏi chỗ đang đánh nhau; kéo sát thành địch thì phá thành', () => {

@@ -182,7 +182,8 @@ async function two() {
   await guest.getByRole('button', { name: 'Tấn công' }).click()
   check(await until(async () => (await guest.getByRole('button', { name: 'Tấn công' }).getAttribute('aria-pressed')) === 'true'), 'lệnh của khách được chủ phòng nhận')
   await Promise.all([go(host, [-0.5, 0.45, 0.45], [0, 0, 0], 5), go(guest, [0.5, 0.45, -0.45], [0, 0, 0], 5)])
-  check(/thả/.test(await drag(guest, [0.5, 0.42])), 'khách kéo được lính của mình')
+  // He may still be running into the picture.
+  check(await until(async () => /thả/.test(await drag(guest, [0.5, 0.42]))), 'khách kéo được lính của mình')
   await shot(host, 'host')
   await shot(guest, 'guest')
   await guest.getByRole('button', { name: 'Thoát' }).click()

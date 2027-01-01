@@ -36,13 +36,14 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 > "Cải thiện cân bằng game nữa cho tôi nha, nên làm chiều rộng rộng ra nữa nha, nên thêm lình khác nhau nữa nha, để cân bằng game"
 > "Thêm tính năng kéo lính trên màn hình đến nơi mình muốn để lính đi đến đó theo chiến lược của người chơi"
 > "Làm nhiều mỏ vàng xa xa để người chơi cạnh tranh nhau mỏ vàng nữa"
+> "Cho map dài hơn đi tôi thấy gần nhau quá"
 
 **Một câu:** mặt bàn thành chiến trường, bạn nuôi quân, lên đời, kéo lính đi tranh mỏ và tự ngắm nỏ để phá thành địch.
 
 **Vòng chơi:** đào vàng và chiếm mỏ → mua quân khắc quân địch → kéo lính tới chỗ cần → chiến công ⭐: để dành lên đời hay tung tuyệt chiêu?
-**Thắng:** thành địch sập. Sau 6 phút rưỡi cả hai thành tự sập dần, nên trận nào cũng xong trong khoảng 8 phút.
+**Thắng:** thành địch sập. Sau 6 phút rưỡi cả hai thành tự sập dần, bên giữ nhiều mỏ hơn sập chậm hơn, nên trận nào cũng xong trong khoảng 9 phút.
 
-- [x] Sân trên bàn (60 cm, 1 m, 1,5 m), thành vỡ dần theo máu, thợ mỏ, 3 lệnh, nỏ tự ngắm, máy 3 mức, phòng 2 người
+- [x] Sân trên bàn (80 cm, 1,35 m, 2 m), thành vỡ dần theo máu, thợ mỏ, 3 lệnh, nỏ tự ngắm, máy 3 mức, phòng 2 người
 - [x] 3 thời đại, mỗi thời có hình dáng, tuyệt chiêu và quân mới
 - [x] 7 loại quân. Vòng chính: cận chiến > bắn xa > giáo > khổng lồ > cận chiến. Kỵ binh > bắn xa và công thành, giáo > kỵ binh
 - [x] Kéo lính bằng ngón tay (cùng loại, hoặc giữ yên để lấy cả nhóm)
@@ -52,14 +53,14 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 **Để sau:** Đại Chiến Mô Phỏng dùng lại lính và sân này, thêm thời Tương lai, nhiều bản đồ.
 **Câu hỏi bản này phải trả lời:** kéo lính trên màn hình nhỏ có chính xác không, màn hình có quá nhiều nút không, lên đời có đủ "đã" không?
 
-**Cân bằng** (máy tự đấu, 16 trận mỗi cách chơi): người mới thắng Dễ 15/16; người chơi bình thường thắng Vừa 14/16, Khó 3/16; người giỏi thắng
-Khó 13/16. Không lên đời thì chỉ thắng Vừa 2/16. Người giỏi bỏ hẳn bất kỳ loại quân nào vẫn thắng Khó 9–16/16, nên không có loại bắt buộc. Chỉ mua
-một loại quân thì thắng Khó nhiều nhất 2/16; trên mức Vừa, chỉ mua cung vẫn thắng 16/16. Lên Trung cổ khoảng phút thứ 1, Hiện đại khoảng phút 2,5.
+**Cân bằng** (máy tự đấu, 16 trận mỗi cách chơi): người mới thắng Dễ 14/16; người chơi bình thường thắng Vừa 14/16, Khó 2/16; người giỏi thắng
+Khó 12/16. Không lên đời thì chỉ thắng Vừa 4/16. Người giỏi bỏ hẳn bất kỳ loại quân nào vẫn thắng Khó 8–16/16, nên không có loại bắt buộc. Chỉ mua
+một loại quân thì thắng Khó nhiều nhất 5/16; trên mức Vừa, chỉ mua cung (16/16) hoặc chỉ mua giáo (15/16) vẫn thắng gần hết.
 
 | File | Việc |
 |---|---|
 | `war-names.ts` | Hình và mô tả ngắn của từng loại quân, dùng cho nút bấm và Sổ quân |
-| `war.ts` | Luật, số liệu quân (`ROLES`, `EDGE`, `STRONGER`, `MINES`, `POWERS`), ngắm nỏ. Thuần logic, 20 bước mỗi giây, đơn vị là "bước" (sân dài 20 bước) |
+| `war.ts` | Luật, số liệu quân (`ROLES`, `EDGE`, `STRONGER`, `MINES`, `POWERS`), ngắm nỏ. Thuần logic, 20 bước mỗi giây, đơn vị là "bước" (hai thành cách nhau 26 bước) |
 | `war-bot.ts` | Máy chơi: dùng đúng các lệnh của người chơi, khác nhau ở độ nhanh, độ chuẩn và tiền thu về |
 | `war-room.ts` | `War` (đấu máy), `HostWar`, `GuestWar`. Trận chạy trên máy chủ phòng, khách nhận ảnh chụp cả sân 10 lần mỗi giây nên mất gói không sao |
 | `war-scene.ts`, `war-figures.ts`, `war-sound.ts` | Vẽ sân, lính, thành, mảnh vỡ; tiếng tự tạo |

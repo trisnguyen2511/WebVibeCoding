@@ -5,7 +5,7 @@ import { FakeNet } from '../helpers/fake-hub'
 
 jest.useFakeTimers()
 const wait = (ms: number) => jest.advanceTimersByTime(ms)
-const TASTE: Taste = { length: 1, level: 'vua' }
+const TASTE: Taste = { length: 1.35, level: 'vua' }
 const open: War[] = []
 afterEach(() => { open.splice(0).forEach((w) => w.close()); wait(200) })
 
@@ -14,7 +14,7 @@ function room() {
   const host = new HostWar(TASTE, { id: 'h', name: 'Tí', code: 'ABCDE' }, net.hub())
   const lines: ReturnType<typeof net.dial>[] = []
   const guest = (id = 'g', name = 'Sửu') => {
-    const g = new GuestWar({ length: 0.6, level: 'de' }, { id, name, code: 'ABCDE' }, () => { const l = net.dial(); lines.push(l); return l })
+    const g = new GuestWar({ length: 0.8, level: 'de' }, { id, name, code: 'ABCDE' }, () => { const l = net.dial(); lines.push(l); return l })
     open.push(g)
     return g
   }
@@ -63,7 +63,7 @@ it('gói dữ liệu đi về nguyên vẹn, rác thì bị bỏ', () => {
   wait(3000)
   const s = host.snap
   const back = fromWire(JSON.parse(JSON.stringify(toWire(s))))
-  expect(back).toMatchObject({ n: s.n, stage: 'play', held: false, length: 1, winner: null })
+  expect(back).toMatchObject({ n: s.n, stage: 'play', held: false, length: 1.35, winner: null })
   expect(back?.units).toHaveLength(s.units.length)
   expect(back?.units[0].x).toBeCloseTo(s.units[0].x, 1)
   expect(back?.camps[0]).toMatchObject({ age: 0, up: { arms: 0, armour: 0, bow: 0 }, queue: s.camps[0].queue })
@@ -77,7 +77,7 @@ it('hai máy: cả hai sẵn sàng mới đánh, lệnh của khách tới nơi,
   wait(300)
   expect(g.line).toBe('live')
   expect(g.people.map((p) => p.name)).toEqual(['Tí', 'Sửu'])
-  expect(g.length).toBe(1)
+  expect(g.length).toBe(1.35)
   host.see('build')
   wait(4000)
   expect(host.snap.stage).toBe('wait')

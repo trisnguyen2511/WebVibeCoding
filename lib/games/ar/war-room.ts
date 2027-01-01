@@ -9,7 +9,7 @@ import { Battle, CASTLE_HP, FIGHTERS, MAX_ARMY, MINES, ORDERS, SHOTS, SPEC, STEP
 import { Bot, LEVELS, SKILLS, type Level } from './war-bot'
 
 /** Length of the battlefield in metres. */
-export const LENGTHS = [0.6, 1, 1.5] as const
+export const LENGTHS = [0.8, 1.35, 2] as const
 export type Length = (typeof LENGTHS)[number]
 /** Indices into PERSON_COLORS: orange against blue can be told apart by everybody. */
 export const SIDE_COLORS = [0, 2] as const
@@ -109,7 +109,7 @@ export function loadTaste(): Taste {
   try {
     raw = (JSON.parse(localStorage.getItem(KEY) ?? 'null') as typeof raw | null) ?? {}
   } catch { /* broken or blocked: the usual */ }
-  return { length: LENGTHS.find((l) => l === raw.length) ?? 1, level: LEVELS.find((l) => l === raw.level) ?? 'de' }
+  return { length: LENGTHS.find((l) => l === raw.length) ?? 1.35, level: LEVELS.find((l) => l === raw.level) ?? 'de' }
 }
 function saveTaste(t: Taste) {
   try {

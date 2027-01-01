@@ -14,9 +14,9 @@ import { wake } from '@/lib/games/ar/war-sound'
 const Stage = dynamic(() => import('@/components/games/ar/war-stage').then((m) => m.WarStage), { ssr: false })
 
 const LENGTH: Record<Length, [string, string]> = {
-  0.6: ['60 cm', 'Vừa bàn học, lính cao khoảng 2,5 cm'],
-  1: ['1 m', 'Vừa bàn ăn, lính cao khoảng 4 cm'],
-  1.5: ['1,5 m', 'Bàn lớn hoặc trải ra sàn, lính cao khoảng 6 cm'],
+  0.8: ['80 cm', 'Vừa bàn học, lính cao khoảng 2,5 cm'],
+  1.35: ['1,35 m', 'Vừa bàn ăn, lính cao khoảng 4 cm'],
+  2: ['2 m', 'Trải ra sàn cho thoải mái đi lại, lính cao khoảng 6 cm'],
 }
 const LEVEL: Record<Level, [string, string]> = {
   de: ['Dễ', 'Máy nghĩ chậm và kiếm ít vàng hơn bạn'],
@@ -33,7 +33,7 @@ const STEPS = [
   'Ba nút Thủ, Giữ, Tấn công ra lệnh cho cả đội, kể cả lính bạn đã kéo',
   'Đánh nhau và giữ mỏ thì có chiến công ⭐. Dùng để lên đời cho quân mạnh hơn, hoặc tung tuyệt chiêu: nhấn giữ nút, ngắm rồi thả tay',
   'Ngắm vòng tròn vào lính địch rồi giữ Bắn để bắn nỏ. Nút Nâng cấp dùng vàng để tăng vũ khí, giáp, nỏ và vá thành',
-  'Phá sập thành địch là thắng. Sau 6 phút rưỡi cả hai thành tự sập dần, nên đừng thủ mãi',
+  'Phá sập thành địch là thắng. Sau 6 phút rưỡi cả hai thành tự sập dần, bên giữ nhiều mỏ vàng hơn thì sập chậm hơn',
 ]
 
 const alone = () => new War(loadTaste())

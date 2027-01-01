@@ -278,7 +278,7 @@ export const mine = () => boxes([
 // ── The field ─────────────────────────────────────────────────
 
 /** Whole board in steps. Its length is what the player picks in metres. */
-export const BOARD = { long: 24, wide: 9.4, thick: 0.25 }
+export const BOARD = { long: 32, wide: 9.4, thick: 0.25 }
 
 export function ground(): HTMLCanvasElement {
   const c = document.createElement('canvas')

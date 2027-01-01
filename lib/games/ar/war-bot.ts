@@ -1,6 +1,6 @@
 // Chiến Tranh Trên Bàn — the machine as an opponent. It gives the same commands a player has and sees the same field;
 // what sets the levels apart is how fast it thinks, how well it picks, and (below "Khó") how much its mines give.
-import { AGE_COST, BEATS, BOLT, CASTLE_HP, CLAIM, FIGHTERS, homeOf, known, MEND, MINES, POWER_KEEP_OFF, POWERS, SPEC, STEP, UPGRADE_COST, UPGRADES, WALL, type Age, type Battle, type Fighter, type Side } from './war'
+import { AGE_COST, BEATS, BOLT, CASTLE_HP, CLAIM, FIGHTERS, homeOf, known, MAX_ARMY, MEND, MINES, POWER_KEEP_OFF, POWERS, SPEC, STEP, UPGRADE_COST, UPGRADES, WALL, type Age, type Battle, type Fighter, type Side } from './war'
 
 export const LEVELS = ['de', 'vua', 'kho'] as const
 export type Level = (typeof LEVELS)[number]
@@ -28,9 +28,9 @@ interface Skill {
   greed: number
 }
 export const SKILLS: Record<Level, Skill> = {
-  de: { pay: 0.66, think: 2.8, miners: 2, wise: 0.2, shoot: 8, miss: 1.4, dare: 1.1, late: 30, crowd: 4, invest: 0.02, greed: 0.15 },
-  vua: { pay: 0.78, think: 2, miners: 3, wise: 0.65, shoot: 6, miss: 0.9, dare: 1.25, late: 12, crowd: 3, invest: 0.06, greed: 0.35 },
-  kho: { pay: 0.86, think: 1.4, miners: 4, wise: 0.82, shoot: 4, miss: 0.6, dare: 1.3, late: 2, crowd: 3, invest: 0.1, greed: 0.6 },
+  de: { pay: 0.54, think: 2.8, miners: 2, wise: 0.2, shoot: 8, miss: 1.4, dare: 1.6, late: 30, crowd: 4, invest: 0.02, greed: 0.15 },
+  vua: { pay: 0.74, think: 2, miners: 3, wise: 0.65, shoot: 6, miss: 0.9, dare: 1.25, late: 12, crowd: 3, invest: 0.06, greed: 0.35 },
+  kho: { pay: 0.82, think: 1.4, miners: 4, wise: 0.82, shoot: 4, miss: 0.6, dare: 1.3, late: 2, crowd: 3, invest: 0.1, greed: 0.6 },
 }
 /** What it buys when it has no better idea, out of 1. */
 const TASTE: readonly [Fighter, number][] = [['kiem', 0.28], ['cung', 0.2], ['giao', 0.16], ['lon', 0.12], ['ngua', 0.12], ['xe', 0.07], ['y', 0.05]]
@@ -42,6 +42,8 @@ export class Bot {
   private steady = 0
   private wish: Fighter | null = null
   private ripe = 0
+  /** Attacks no matter what until then. */
+  private rush = 0
   private skill: Skill
 
   constructor(level: Level, private side: Side, private rnd: () => number = Math.random) {
@@ -97,7 +99,7 @@ export class Bot {
       b.command(side, { c: 'buy', what: 'mo' })
       return
     }
-    if (!pressed && b.time > 50 && this.rnd() < skill.invest) {
+    if (!pressed && b.time > 50 && (this.rnd() < skill.invest || camp.gold > 350)) {
       const what = UPGRADES[Math.floor(this.rnd() * UPGRADES.length)]
       if (camp.gold >= (UPGRADE_COST[camp.up[what]] ?? Infinity) && b.command(side, { c: 'up', what })) return
     }
@@ -135,7 +137,10 @@ export class Bot {
     const theirs = this.worth(b, (1 - side) as Side)
     const camp = b.camps[side]
     const close = b.units.some((u) => u.side !== side && Math.abs(u.x - homeOf(side)) < 4)
-    const to = mine > 180 && mine > theirs * skill.dare + 60 ? 'cong' : close || mine < theirs * 0.6 ? 'thu' : camp.order === 'cong' && mine > theirs * 0.8 ? 'cong' : 'giu'
+    // Nothing gets better by waiting once there is no room for more.
+    const full = b.army(side) >= MAX_ARMY - 2
+    if (full) this.rush = b.time + 25
+    const to = b.time < this.rush ? 'cong' : mine > 180 && mine > theirs * skill.dare + 60 ? 'cong' : close || mine < theirs * 0.6 ? 'thu' : camp.order === 'cong' && mine > theirs * 0.8 ? 'cong' : 'giu'
     if (to === camp.order) return
     b.command(side, { c: 'order', to })
     this.steady = skill.think * 2.5

@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.103.0',
+    date: '2027-01-01',
+    title: 'Chiến Tranh Trên Bàn: sân dài hơn',
+    changes: [
+      i('Hai thành cách nhau xa hơn gần một nửa, lính vẫn to như cũ. Sân dài 80 cm, 1,35 m hoặc 2 m'),
+      i('Lúc Giữ, hai đội đứng ngoài tầm cung của nhau. Chưa gặp địch thì lính chạy nhanh hơn'),
+      n('Khi thành tự sập, bên giữ nhiều mỏ vàng hơn sẽ sập chậm hơn'),
+      f('Máy không còn đứng yên khi đã đầy quân, hết cảnh hai bên nhìn nhau tới hoà'),
+    ],
+  },
+  {
     version: '1.102.0',
     date: '2027-01-01',
     title: 'Chiến Tranh Trên Bàn: lên đời, kéo lính, tranh mỏ vàng',
