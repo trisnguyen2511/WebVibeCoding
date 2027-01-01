@@ -5,7 +5,7 @@ import { BALL, CUP, placeOf, preview, slopeOf, type Hole, type Happening } from 
 import { SIZES, type Other, type Round, type Size } from '@/lib/games/ar/golf-round'
 import { Pace } from '@/lib/games/ar/pace'
 import type { View } from './camera'
-import { arrows, cloth, crate, golfBall, ground, peg, pole, ripples, sail } from './golf-figures'
+import { arrows, cloth, crate, golfBall, ground, peg, pole, RIM, ripples, sail } from './golf-figures'
 import { lookThrough, nameTag, turned } from './view'
 import { splinter } from './war-figures'
 
@@ -68,7 +68,7 @@ export function createGolfScene(canvas: HTMLCanvasElement): GolfView {
     place.add(new THREE.Mesh(own(ground(hole)), twoSided))
     const under = new THREE.Mesh(flat, shadowPaint)
     under.position.set(0.25, -SLAB + 0.005, 0.25)
-    under.scale.set(rows[0].length, 1, rows.length)
+    under.scale.set(rows[0].length - 2 * (1 - RIM), 1, rows.length - 2 * (1 - RIM))
     place.add(under)
     const cells = (test: (c: string) => boolean) => rows.flatMap((row, z) => Array.from(row).flatMap((c, x): { c: string; x: number; z: number }[] => (test(c) ? [{ c, x: x + 0.5 - mid[0], z: z + 0.5 - mid[1] }] : [])))
     const sheets = (list: { c: string; x: number; z: number }[], paint: THREE.Material, y: number) => {

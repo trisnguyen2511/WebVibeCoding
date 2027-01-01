@@ -177,7 +177,7 @@ const Fact = ({ name, value }: { name: string; value: string | number }) => (
 )
 const Card = ({ alert, children }: { alert?: boolean; children: ReactNode }) => (
   <div className="absolute inset-x-0 bottom-0 z-[2] p-4" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}>
-    <div className="mx-auto max-w-md rounded-2xl bg-black/80 p-5 text-center" role={alert ? 'alert' : undefined}>{children}</div>
+    <div className="mx-auto max-w-md rounded-2xl bg-black/80 p-5 text-center" data-testid="card" role={alert ? 'alert' : undefined}>{children}</div>
   </div>
 )
 

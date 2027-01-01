@@ -6,6 +6,8 @@ import { boxes, type Box } from './boxes'
 
 export const WALL = 0.42
 const DEEP = 0.3
+/** How much of an outer wall tile is wood. */
+export const RIM = 0.4
 const wave = (n: number) => { const s = Math.sin(n * 127.1 + 11.7) * 43758.5453; return s - Math.floor(s) }
 const mix = (a: string, k: number) => `#${new THREE.Color(a).multiplyScalar(k).getHexString()}`
 
@@ -37,7 +39,12 @@ export function ground({ rows }: Hole): THREE.BufferGeometry {
     if (c === ' ') return
     if (c === '#') {
       const wood = ['#C98F55', '#BF8449', '#D09A61'][Math.floor(wave(i * 7 + j * 13) * 3)]
-      list.push([1, DEEP + WALL, 1, x, (WALL - DEEP) / 2, z, wood])
+      // Thin where nothing lies behind it: the picture belongs to the green.
+      const gone = (di: number, dj: number) => (rows[j + dj]?.[i + di] ?? ' ') === ' '
+      const [l, r, t, b] = [gone(-1, 0), gone(1, 0), gone(0, -1), gone(0, 1)]
+      const [x0, x1] = l === r ? [0, 1] : [l ? 1 - RIM : 0, r ? RIM : 1]
+      const [z0, z1] = t === b ? [0, 1] : [t ? 1 - RIM : 0, b ? RIM : 1]
+      list.push([x1 - x0, DEEP + WALL, z1 - z0, ox + i + (x0 + x1) / 2, (WALL - DEEP) / 2, oz + j + (z0 + z1) / 2, wood])
       return
     }
     if (c === 't') {

@@ -50,7 +50,7 @@ async function pull(page, dx, dy, { cancel = false, name } = {}) {
   await page.mouse.up()
 }
 /** Until it lies still or the hole is done. */
-const settle = (page) => page.waitForFunction(() => document.querySelector('[data-testid="pull"]') || document.querySelector('[role="alert"]'), null, { timeout: 60000 })
+const settle = (page) => page.waitForFunction(() => document.querySelector('[data-testid="pull"]') || document.querySelector('[data-testid="card"]'), null, { timeout: 60000 })
 
 /** The pretend room, with this page's own sheet on the floor. */
 async function film(page) {
@@ -66,7 +66,7 @@ async function film(page) {
 }
 /** Strokes until the hole is done. */
 async function playHole(page) {
-  for (let i = 0; i < 12 && !(await page.getByRole('alert').count()); i++) {
+  for (let i = 0; i < 12 && !(await page.getByTestId('card').count()); i++) {
     await pull(page, 0, 52 + (i % 4) * 9)
     await settle(page)
     await page.waitForTimeout(300)
@@ -95,7 +95,7 @@ async function one() {
   await settle(page)
   await shot(page, 'rolled')
   await playHole(page)
-  check(await page.getByRole('alert').isVisible(), `xong lỗ 1: ${(await page.getByRole('alert').innerText()).split('\n')[0]}`)
+  check(await page.getByTestId('card').isVisible(), `xong lỗ 1: ${(await page.getByTestId('card').innerText()).split('\n')[0]}`)
   await page.waitForTimeout(500)
   await shot(page, 'done')
   await page.getByRole('button', { name: 'Lỗ tiếp' }).click()
