@@ -127,6 +127,15 @@ describe('ghost hunt', () => {
     expect(h.over).toBeNull()
   })
 
+  test('a friend who walked out with hearts left does not keep the night going', () => {
+    const h = new Hunt(night(['chua']), 2, 6)
+    h.step([still()])
+    expect(h.over).toBeNull()
+    h.hunters[0].hearts = 0
+    h.step([still()])
+    expect(h.over).toBe('lose')
+  })
+
   test('the same night with the same hunter goes the same way', () => {
     const go = () => { const { h } = playNight(NIGHTS[6], SKILLS.quen, 9); return [h.time, h.score, h.hunters[0].hearts] }
     expect(go()).toEqual(go())

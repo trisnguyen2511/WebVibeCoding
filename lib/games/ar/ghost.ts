@@ -118,7 +118,8 @@ export class Hunt {
     for (const s of this.slimes) this.slimeStep(s, inputs, alive)
     this.ghosts = this.ghosts.filter((g) => g.doing !== 'gone')
     this.slimes = this.slimes.filter((s) => s.left > 0)
-    if (this.hunters.every((h) => h.hearts <= 0)) this.end('lose')
+    // Who walked out with hearts left does not keep the night going.
+    if (this.hunters.every((h, i) => h.hearts <= 0 || !inputs[i]) && this.hunters.some((h) => h.hearts <= 0)) this.end('lose')
   }
 
   private end(how: 'win' | 'lose') {
