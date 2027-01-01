@@ -1,6 +1,6 @@
 import { BEAM, GHOSTS, HEARTS, Hunt, KINDS, off, starsOf, STEP, type Ghost, type Input, type Night } from '@/lib/games/ar/ghost'
 import { loadBook, loadRecord, loadStars, nextNight, NIGHTS, noteDown, openNight, saveRecord, saveStars } from '@/lib/games/ar/ghost-nights'
-import { playNight, SKILLS } from './ghost-player'
+import { playNight, SKILLS } from '../helpers/ghost-player'
 
 const night = (...waves: Night['waves'][number][]): Night => ({ id: 'x', name: '', text: '', waves, spread: 60, calm: 1 })
 const still = (on = false): Input => ({ p: [0, 1.4, 0], d: [0, 0, -1], on })

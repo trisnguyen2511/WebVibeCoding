@@ -223,6 +223,6 @@ Game này hợp với ý "nhìn tờ giấy một lần thôi, sau đó nhìn l�
 - [x] Tới 4 người một phòng: máy chủ phòng giữ bầy ma, khách chỉ gửi chỗ đứng, hướng máy và có đang hút không
 - [x] Phòng tối, tắt được cho ai đang ngồi trong tối
 
-**Cân bằng** (`__tests__/games-ar/ghost-player.ts` là người chơi giả lập với tay quay chậm, phản xạ trễ, tay run), 20 ván mỗi đêm:
+**Cân bằng** (`__tests__/helpers/ghost-player.ts` là người chơi giả lập với tay quay chậm, phản xạ trễ, tay run), 20 ván mỗi đêm:
 người mới thắng hết 5 đêm đầu, 14/20 ở đêm 9, 8/20 ở đêm 10; người quen tay thắng từ 19/20. Đêm không ngủ: người mới tới đợt 9,
 người quen tay đợt 13, người giỏi đợt 26.
