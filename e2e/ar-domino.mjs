@@ -161,7 +161,7 @@ async function one() {
   await shot(page, 'flower-down')
   check(Number(/(\d+) quân/.exec(await card(page).innerText())?.[1]) > 30, `đổ: ${(await card(page).innerText()).split('\n')[0]}`)
   await page.getByRole('button', { name: /^Dừng quay/ }).click()
-  const video = page.locator('video')
+  const video = page.locator('video[aria-label]')
   await video.waitFor()
   await page.waitForTimeout(1500)
   const clip = await video.evaluate(async (v) => {
