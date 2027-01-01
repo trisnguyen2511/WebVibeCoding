@@ -10,7 +10,7 @@ export const KINDS = [
   { id: 'lieu', icon: '🌴', name: 'Liễu rủ' },
   { id: 'vong', icon: '🪐', name: 'Sao Thổ' },
   { id: 'tim', icon: '💜', name: 'Trái tim' },
-  { id: 'no', icon: '✨', name: 'Nổ lách tách' },
+  { id: 'no', icon: '✨', name: 'Lách tách' },
   { id: 'chu', icon: '🔤', name: 'Lời chúc' },
 ] as const
 export type Kind = (typeof KINDS)[number]['id']

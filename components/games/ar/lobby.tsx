@@ -8,6 +8,7 @@ import { askMotion, loadEngine } from '@/lib/games/ar/engine'
 import { loadName, loadSeat, newSeat, saveName, saveSeat, type Seat } from '@/lib/games/ar/seat'
 import { NAME_MAX, tidyName, type Line, type Person } from '@/lib/games/ar/site'
 import { normalizeRoomCode } from '@/lib/games/p2p'
+import { playedBefore } from '@/lib/games/ar/played'
 import { useWakeLock } from '@/lib/use-wake-lock'
 import { Invite } from './invite'
 import { Paper, savePaper } from './paper'
@@ -185,6 +186,18 @@ export function PhonePanel() {
 
 export function PaperPanel({ title, text, where }: { title: string; text: string; where: 'sàn' | 'bàn' }) {
   const [open, setOpen] = useState(false)
+  // Who has played before knows what it is for: one line, and the way to the game is shorter.
+  const [small, setSmall] = useState(false)
+  useEffect(() => setSmall(playedBefore()), [])
+  if (small) {
+    return (
+      <button type="button" aria-expanded={false} onClick={() => setSmall(false)} className="flex min-h-[60px] w-full items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-2 text-left transition-colors hover:border-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
+        <Paper className="w-8 shrink-0 rounded border border-border" />
+        <span className="min-w-0 flex-1 text-sm font-semibold text-fg">{title}</span>
+        <span className="shrink-0 text-sm text-fg/80">In lại, cách dùng ▾</span>
+      </button>
+    )
+  }
   return (
     <Panel title={title}>
       <div className="flex items-start gap-4">

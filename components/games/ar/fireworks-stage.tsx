@@ -32,10 +32,11 @@ export function FireworksStage({ sky, size, show, onExit }: { sky: Sky; size: Si
   shown.current = { kind, size }
   const begin = useCallback((view: FireworksView) => {
     const s = view.stand()
-    if (!s) return
+    if (!s) return false
     const far = AHEAD[shown.current.size]
     sky.play(true, { x: s.x + Math.sin(s.yaw) * far, z: s.z - Math.cos(s.yaw) * far, yaw: s.yaw })
     if (s.up < -0.3) setNote('Ngước máy lên nào!')
+    return true
   }, [sky])
   const camera = useCamera<FireworksView>({
     name: 'Pháo Hoa Quanh Phòng',
@@ -48,7 +49,7 @@ export function FireworksStage({ sky, size, show, onExit }: { sky: Sky; size: Si
       last.current = now
       view.size(shown.current.size)
       if (f.eye && !still.current) {
-        if (due.current) { due.current = false; begin(view) }
+        if (due.current && begin(view)) due.current = false
         const o = finger.current
         if (o && now >= o.next) {
           o.next = now + AGAIN * 1000

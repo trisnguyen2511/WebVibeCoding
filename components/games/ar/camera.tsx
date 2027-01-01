@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObjec
 import { Portal } from '@/components/portal'
 import { FOCUS, PRIMARY, SECONDARY } from '@/components/tool-ui'
 import { onJob } from '@/lib/games/ar/daily'
+import { played } from '@/lib/games/ar/played'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import type { Return } from '@/lib/games/ar/anchor'
 import type { Tweak } from '@/lib/games/ar/free'
@@ -156,6 +157,7 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
       const next: Hud = { phase: f.eye ? 'build' : 'scan', scan: Math.round(f.scan * 20) / 20, steady: f.steady, sheetSeen: f.sheetSeen, free: f.free }
       // Sixty frames a second, but what is written on screen only changes now and then.
       if ((Object.keys(next) as (keyof Hud)[]).some((k) => next[k] !== shown[k])) {
+        if (next.phase === 'build' && shown.phase !== 'build') played()
         shown = next
         setHud(next)
       }
