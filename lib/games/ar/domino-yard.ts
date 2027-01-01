@@ -17,8 +17,8 @@ export const SHAPES = [
   { id: 'xoan', icon: '🌀', name: 'Xoắn ốc', points: ring(240, (t) => { const [a, r] = [t * 3 * 2 * Math.PI, 4.4 - t * 3.3]; return [Math.cos(a) * r, Math.sin(a) * r] as const }) },
   // The sharp end at the bottom is left out: round it goes, or nothing falls past it.
   { id: 'tim', icon: '❤️', name: 'Trái tim', points: ring(160, (t) => 0.45 + t * (2 * Math.PI - 0.9)).filter((a) => Math.abs(a - Math.PI) > 0.5).map((a) => [3.2 * Math.sin(a) ** 3, -0.2 * (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a))] as const) },
-  { id: 'song', icon: '🌊', name: 'Con sóng', points: ring(160, (t) => [t * 12 - 6, Math.sin(t * 4 * Math.PI) * 1.5] as const) },
-  { id: 'hoa', icon: '🌸', name: 'Bông hoa', points: ring(240, (t) => { const [a, r] = [t * 2 * Math.PI * 0.97, 3.6 + 0.9 * Math.cos(t * 2 * Math.PI * 5)]; return [Math.cos(a) * r, Math.sin(a) * r] as const }) },
+  { id: 'song', icon: '🌊', name: 'Sóng', points: ring(160, (t) => [t * 12 - 6, Math.sin(t * 4 * Math.PI) * 1.5] as const) },
+  { id: 'hoa', icon: '🌸', name: 'Hoa', points: ring(240, (t) => { const [a, r] = [t * 2 * Math.PI * 0.97, 3.6 + 0.9 * Math.cos(t * 2 * Math.PI * 5)]; return [Math.cos(a) * r, Math.sin(a) * r] as const }) },
 ] as const
 export type ShapeId = (typeof SHAPES)[number]['id']
 export type Tool = 'rai' | 'xoa' | Exclude<Kind, 'quan'> | ShapeId

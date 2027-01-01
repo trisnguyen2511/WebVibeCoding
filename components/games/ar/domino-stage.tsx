@@ -96,10 +96,16 @@ export function DominoStage({ yard, size, tune: first, onExit, onNext }: { yard:
     before.current = stage
   }, [stage, result, level])
 
+  const { view } = camera
   const lift = useCallback(() => {
-    if (finger.current?.down) { const said = yard.up(); if (said) setNote(said) }
+    const o = finger.current
     finger.current = null
-  }, [yard])
+    if (!o) return
+    // Gone again before the next picture: a tap all the same.
+    const at = o.down ? null : view.current?.spot(o.x, o.y)
+    const said = at ? yard.down(at.x, at.z) ?? yard.up() : o.down ? yard.up() : null
+    if (said) { play('no'); setNote(said) }
+  }, [yard, view])
   const pick = (t: Tool) => { yard.tool = t; yard.told(); setNote(HOW[t] ?? 'Chạm vào chỗ trống trên sàn để xếp cả hình') }
   const push = () => {
     lift()
@@ -202,6 +208,7 @@ const told = (y: Yard) => {
   const r = y.result
   if (!r) return ''
   if (y.level && r.stars > 0) return r.stars === 3 ? `Dùng ${y.used} quân` : `Dùng ${y.used} quân. ${r.stars === 2 ? `Ba sao cần ≤ ${y.level.par[0]}` : `Hai sao cần ≤ ${y.level.par[1]}`}`
+  if (y.level && !r.left) return r.broken ? 'Thử đi vòng xa hơn một chút' : 'Hàng chưa tới chuông. Dựng lại rồi nối thêm nhé'
   return r.left ? `Còn ${r.left} quân đứng. Dựng lại rồi nối chỗ hở nhé` : `Trong ${r.seconds.toFixed(1).replace('.', ',')} giây`
 }
 

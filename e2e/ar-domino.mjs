@@ -116,7 +116,7 @@ async function one() {
   check(/[1-3] trên 3 sao/.test(await card(page).innerHTML()) && await card(page).getByText(/Tuyệt vời|Rung hết/).isVisible(), 'tự tay rải rồi rung được chuông')
   await shot(page, 'won')
   await page.getByRole('button', { name: 'Thử thách tiếp' }).click()
-  await page.getByText('Vòng qua tường').waitFor()
+  await page.locator('[data-phase]').getByText('Vòng qua tường').waitFor()
   check(await page.locator('[data-phase="build"]').count() === 1, 'sang thử thách sau không phải quét lại')
   await page.waitForTimeout(700)
   await shot(page, 'second')
@@ -130,7 +130,7 @@ async function one() {
   const high = [0.02, 0.85, 0.5]
   await go(page, high, AT, 2)
   await page.waitForTimeout(2600)
-  await page.getByRole('button', { name: 'Bông hoa' }).click()
+  await page.getByRole('button', { name: 'Hoa', exact: true }).click()
   await page.mouse.click(...seen(high, AT, [0, 0]))
   const pieces = async () => Number(/(\d+)\/400/.exec(await page.getByText(/\d+\/400/).innerText())?.[1])
   check(await until(async () => (await pieces()) > 30), `chạm một cái có cả bông hoa (${await pieces()} quân)`)
