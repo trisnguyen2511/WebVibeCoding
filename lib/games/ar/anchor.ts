@@ -305,6 +305,8 @@ const AGREE = 0.05
 const PATIENCE = 20000
 /** Older sightings of a visit fade (ms): the SLAM world may have slipped since. */
 const FADE = 2500
+/** A fit that leaves the newest picture this far off (metres), so many times in a row, holds on to a world that has slipped. */
+const SLIP = { off: 0.008, times: 3 }
 /** With nothing but one's own movement to go by, the scale of a first scan is this sure. */
 const FIRST_SCALE = 0.05
 const LATER_SCALE = 0.01
@@ -325,6 +327,8 @@ export class Anchoring {
   private count = 0
   private startedAt = 0
   private last: Sighting | null = null
+  /** Since when the fits and the newest pictures disagree, and how often in a row. */
+  private slip = { since: 0, times: 0 }
   /** The anchor as it was when the sheet came back into view, until the drift has been reported. */
   private before: { anchor: Anchor; away: number } | null = null
   /** Degrees between the sheet and level ground, as of the last fit. */
@@ -372,7 +376,7 @@ export class Anchoring {
     this.fit(s)
   }
 
-  private fit(newest: Sighting) {
+  private fit(newest: Sighting): void {
     const walked = spread(this.visit)
     const wide = walked >= SCAN_METRES && this.visit.length >= SCAN_COUNT
     const whole = wide ? fitAnchor(this.visit) : null
@@ -388,6 +392,18 @@ export class Anchoring {
       const old = this.target
       // Anything the old pin knew about the tilt is still true, unless the sheet was moved.
       const anchor = polish(found.anchor, this.visit, this.focal, { tilt: this.ground.tilt, scale: old ? LATER_SCALE : FIRST_SCALE }, (s) => Math.exp((s.at - newest.at) / FADE))
+      const off = newest.corners ? missed(anchor, newest, this.focal) : 0
+      if (off < SLIP.off) this.slip.times = 0
+      else if (!this.slip.times++) this.slip.since = newest.at
+      if (old && this.slip.times >= SLIP.times) {
+        // What was seen before the slip would only keep dragging the board back.
+        this.slip.times = 0
+        const since = this.visit.filter((s) => s.at >= this.slip.since)
+        if (since.length < this.visit.length) {
+          this.visit = since
+          return this.fit(newest)
+        }
+      }
       found = { ...found, anchor, tilt: newest.corners ? tiltOf(anchor) : found.tilt }
       if (this.current) this.miss += (missed(this.current, newest, this.focal) - this.miss) * 0.2
     }
@@ -409,9 +425,9 @@ export class Anchoring {
   /** Once per drawn frame. */
   glide(dtMs: number): Anchor | null {
     if (this.current && this.target) {
-      // A few centimetres are put right so slowly that nobody sees it happen; a house in the wrong place comes back at once.
-      const far = shift(this.current, this.target) > 0.2
-      this.current = mix(this.current, this.target, 1 - Math.exp(-dtMs / (far ? 180 : 700)))
+      // A few millimetres are put right so slowly that nobody sees it happen; centimetres off the sheet, it hurries.
+      const far = Math.min(1, Math.max(0, shift(this.current, this.target) - 0.01) / 0.05)
+      this.current = mix(this.current, this.target, 1 - Math.exp(-dtMs / (700 - 450 * far)))
     }
     return this.current
   }
@@ -423,6 +439,7 @@ export class Anchoring {
     this.last = null
     this.visit = []
     this.count = 0
+    this.slip = { since: 0, times: 0 }
   }
 }
 

@@ -2,15 +2,17 @@
 // sensor readings that go with that movement. Everything is computed from one path, so picture and sensors agree.
 import * as THREE from '/__fake/three.module.js'
 
-const W = 480
-const H = 640
+const SHORT = 480
+const LONG = 640
+/** Held sideways: the camera picture turns with the screen, the sensors stay with the phone. */
+const sideways = () => window.innerWidth > window.innerHeight
 const LONG_FOV = 64
 const SIDE = 7
 
 export async function install(sheetUrl) {
   const canvas = document.createElement('canvas')
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: true })
-  renderer.setSize(W, H, false)
+  renderer.setSize(SHORT, LONG, false)
   const scene = new THREE.Scene()
   let seed = 7
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
@@ -55,8 +57,16 @@ export async function install(sheetUrl) {
   paper.position.y = 0.004
   scene.add(paper)
 
-  const focal = W > H ? 0 : H / 2 / Math.tan((LONG_FOV * Math.PI) / 360)
-  const camera = new THREE.PerspectiveCamera((Math.atan(H / 2 / focal) * 360) / Math.PI, W / H, 0.02, 50)
+  const focal = LONG / 2 / Math.tan((LONG_FOV * Math.PI) / 360)
+  const camera = new THREE.PerspectiveCamera(LONG_FOV, SHORT / LONG, 0.02, 50)
+  const hold = () => {
+    const [w, h] = sideways() ? [LONG, SHORT] : [SHORT, LONG]
+    renderer.setSize(w, h, false)
+    camera.aspect = w / h
+    camera.fov = (Math.atan(h / 2 / focal) * 360) / Math.PI
+    camera.updateProjectionMatrix()
+  }
+  window.addEventListener('resize', hold)
   const t0 = performance.now()
   const now = () => (performance.now() - t0) / 1000
 
@@ -106,7 +116,7 @@ export async function install(sheetUrl) {
     g.putImageData(d, 0, 0)
     const t = new THREE.CanvasTexture(c)
     t.wrapS = t.wrapT = THREE.RepeatWrapping
-    t.repeat.set(W / 256, H / 256)
+    t.repeat.set(SHORT / 256, LONG / 256)
     t.magFilter = THREE.NearestFilter
     const film = new THREE.Scene()
     film.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthTest: false })))
@@ -119,7 +129,7 @@ export async function install(sheetUrl) {
   const track = stream.getVideoTracks()[0]
   let rate = 30
   track.getCapabilities = () => ({ frameRate: { min: 1, max: 60 } })
-  track.getSettings = () => ({ width: W, height: H, frameRate: rate })
+  track.getSettings = () => ({ width: sideways() ? LONG : SHORT, height: sideways() ? SHORT : LONG, frameRate: rate })
   track.applyConstraints = async (c) => { window.__filmed = c; rate = c.frameRate.ideal }
   Object.defineProperty(navigator, 'mediaDevices', {
     configurable: true,
@@ -136,12 +146,19 @@ export async function install(sheetUrl) {
 
   const DEG = 180 / Math.PI
   const upright = new THREE.Quaternion(-Math.SQRT1_2, 0, 0, Math.SQRT1_2).invert()
+  // Turned to the left: the top of the phone points to the left of the picture.
+  const quarter = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2)
+  const phone = (t) => {
+    const at = look(t)
+    if (sideways()) at.q.multiply(quarter)
+    return at
+  }
   setInterval(() => {
     const t = now()
     const d = 0.02
-    const a = look(t - d)
-    const b = look(t)
-    const c = look(t + d)
+    const a = phone(t - d)
+    const b = phone(t)
+    const c = phone(t + d)
     const back = b.q.clone().invert()
     const acc = a.p.clone().add(c.p).addScaledVector(b.p, -2).divideScalar(d * d)
     const own = acc.clone().applyQuaternion(back)

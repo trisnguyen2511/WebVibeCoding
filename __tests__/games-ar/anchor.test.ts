@@ -145,6 +145,22 @@ describe('ghép thế giới SLAM với tờ giấy', () => {
     expect(shift(a.current!, tilted)).toBeLessThan(0.006)
   })
 
+  it('đang nhìn giấy mà engine trượt mấy phân: chưa tới hai giây là sân về đúng chỗ', () => {
+    const a = new Anchoring(ON_TABLE)
+    a.focal = 0.8
+    const slipped: Anchor = { ...REAL, t: [REAL.t[0] + 0.05 * REAL.scale, REAL.t[1] + 0.02 * REAL.scale, REAL.t[2]] }
+    const see = (world: Anchor, i: number, at: number) => {
+      const pose = lookAt([-20 + i, 35, 40 + Math.sin(i) * 3])
+      const corners = Array.from({ length: 6 }, (_, id) => markerCorners(id)).flat().map(([x, y]) => { const p = project(pose, 0.8, x, y); return { x, y, u: p.u + rnd() * 0.0015, v: p.v + rnd() * 0.0015 } })
+      a.add({ sheet: eyeFromSheet(pose), slam: toSlam(world, eyeFromSheet(pose)), at, corners })
+      for (let k = 0; k < 5; k++) a.glide(30)
+    }
+    for (let i = 0; i < 40; i++) see(REAL, i, i * 150)
+    expect(shift(a.current!, REAL)).toBeLessThan(0.006)
+    for (let i = 0; i < 13; i++) see(slipped, 40 + i * 0.3, 6000 + i * 150)
+    expect(shift(a.current!, slipped)).toBeLessThan(0.008)
+  })
+
   it('sàn nhà thì tin phương thẳng đứng hơn tờ giấy bị cong', () => {
     const seen = Array.from({ length: 20 }, (_, i) => {
       const pose = lookAt([-20 + i * 2, 35, 40])
