@@ -4,7 +4,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Portal } from '@/components/portal'
 import { Field, FIELD, Panel, PRIMARY, QUIET, SECONDARY } from '@/components/tool-ui'
-import { askMotion, loadEngine } from '@/lib/games/ar/engine'
+import { askMotion, fetchAhead, loadEngine } from '@/lib/games/ar/engine'
 import { loadName, loadSeat, newSeat, saveName, saveSeat, type Seat } from '@/lib/games/ar/seat'
 import { NAME_MAX, tidyName, type Line, type Person } from '@/lib/games/ar/site'
 import { normalizeRoomCode } from '@/lib/games/p2p'
@@ -169,10 +169,13 @@ export function RoomPanel<T extends Playable>({ lobby, title, game, gameName, ca
   )
 }
 
-/** On a computer: take it to a phone. */
+/** On a computer: take it to a phone. On a phone: nothing to see, but the engine is on its way. */
 export function PhonePanel() {
   const [here, setHere] = useState('')
-  useEffect(() => { if (!window.matchMedia('(pointer: coarse)').matches) setHere(window.location.href) }, [])
+  useEffect(() => {
+    if (window.matchMedia('(pointer: coarse)').matches) return fetchAhead()
+    setHere(window.location.href)
+  }, [])
   if (!here) return null
   return (
     <Panel title="Mở trên điện thoại để chơi">

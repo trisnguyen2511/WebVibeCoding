@@ -48,6 +48,15 @@ const withPWA = require('next-pwa')({
       },
     },
     {
+      // The AR engine, 6.5 MB: kept apart from the other scripts, which would push it out within a day.
+      urlPattern: ({ url }) => url.origin === self.origin && url.pathname.startsWith('/noprecache/xr8/'),
+      handler: 'StaleWhileRevalidate',
+      options: {
+        cacheName: 'ar-engine',
+        expiration: { maxEntries: 4, maxAgeSeconds: 60 * 24 * 60 * 60 },
+      },
+    },
+    {
       urlPattern: /\.(?:jpg|jpeg|gif|png|svg|ico|webp)$/i,
       handler: 'StaleWhileRevalidate',
       options: {

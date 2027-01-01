@@ -91,6 +91,20 @@ export function loadEngine(): Promise<Xr8> {
   return loading
 }
 
+/** Has the browser put the engine by while the player is still reading the page. Not on a slow or a counted line. */
+export function fetchAhead(): () => void {
+  const line = (navigator as Navigator & { connection?: { saveData?: boolean; effectiveType?: string } }).connection
+  if (window.XR8 || line?.saveData || /2g|3g/.test(line?.effectiveType ?? '')) return () => undefined
+  const stop = new AbortController()
+  const timer = setTimeout(async () => {
+    for (const file of [SCRIPT, SCRIPT.replace('xr.js', 'xr-slam.js')]) {
+      // To the end, or it is not kept.
+      await fetch(file, { signal: stop.signal, priority: 'low' } as RequestInit).then((r) => r.arrayBuffer()).catch(() => undefined)
+    }
+  }, 1500)
+  return () => { clearTimeout(timer); stop.abort() }
+}
+
 type AskMotion = { requestPermission?: () => Promise<string> }
 
 /** iPhones only answer this from inside a tap, so call it first thing in the click handler. */
@@ -158,8 +172,8 @@ const PROBE_EVERY = 250
 const FITS = 0.004
 /** The camera picture has no more detail than this many pixels per CSS pixel. */
 const FEED_SHARPNESS = 1.2
-/** The same picture for this long (ms, while the game is being looked at): there will be no other one. */
-const FROZEN = 7000
+/** Nothing new from the camera for this long (ms, while the game is being looked at): there will be nothing more. */
+const FROZEN = 4000
 /** Pictures a second: what phones film at by themselves, and what is asked of them unless told otherwise. */
 const CALM = 30
 const FAST = 60
@@ -332,7 +346,9 @@ export function startSession(xr: Xr8, { canvas, where, onFrame, onTrouble, onRet
     },
     onProcessGpu: ({ frameStartResult }) => {
       const now = performance.now()
-      if (now - asked > 1000 || !frameStartResult?.repeatFrame) fresh = now
+      // The engine goes on with the last picture of a camera that is gone, so the camera itself is asked as well.
+      const silent = track && (track.readyState === 'ended' || track.muted)
+      if (now - asked > 1500 || !(silent || frameStartResult?.repeatFrame)) fresh = now
       asked = now
       if (now - fresh > FROZEN) cut(`no picture for ${FROZEN / 1000} s`)
       return undefined

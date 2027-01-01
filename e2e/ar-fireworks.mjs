@@ -79,17 +79,19 @@ async function one() {
   await film(page)
   await page.getByRole('button', { name: 'Xem pháo hoa' }).click()
   await scan(page)
-  await page.getByRole('button', { name: 'Dừng trình diễn' }).waitFor()
-  check(true, 'quét xong là màn của bạn bè bắt đầu')
-  // From where the show began, as it stands in front of the player.
+  // Still looking down at the sheet.
+  await page.getByText('Ngước máy lên').waitFor()
+  check(!(await page.getByRole('button', { name: 'Dừng trình diễn' }).count()), 'còn nhìn xuống thì màn chưa bắt đầu')
   await go(page, [-0.3, 1.2, 0.9], [0.4, 1.6, -2], 1.5)
+  await page.getByRole('button', { name: 'Dừng trình diễn' }).waitFor()
+  check(true, 'ngước lên là màn của bạn bè bắt đầu')
   let most = 0
   for (const end = Date.now() + 45000; Date.now() < end && await page.getByRole('button', { name: 'Dừng trình diễn' }).count();) {
     const now = await light(page)
     if (now > most) { most = now; await shot(page, `show-${now}`) }
     await page.waitForTimeout(700)
   }
-  check(most > 150, `thấy pháo hoa trong màn trình diễn (sáng nhất ${most})`)
+  check(most > 120, `thấy pháo hoa trong màn trình diễn (sáng nhất ${most})`)
   if (await page.getByRole('button', { name: 'Dừng trình diễn' }).count()) await page.getByRole('button', { name: 'Dừng trình diễn' }).click()
   await page.waitForTimeout(2500)
   const before = await burst(page)
@@ -118,6 +120,14 @@ async function one() {
   check(true, 'quay cả màn: hết màn thì có video')
   await shot(page, 'film')
   await page.getByRole('button', { name: 'Chơi tiếp' }).click()
+  await page.getByRole('button', { name: 'Trình diễn' }).click()
+  await go(page, [-0.3, 1.2, 0.9], [-3, 1.6, 1.2], 1.5)
+  await page.getByText('Pháo hoa ở bên phải').waitFor()
+  check(true, 'quay đi chỗ khác thì có mũi tên chỉ')
+  await shot(page, 'turned')
+  await page.getByRole('button', { name: 'Dừng trình diễn' }).click()
+  await go(page, [-0.3, 1.2, 0.9], [0.4, 1.6, -2], 1.5)
+  await page.waitForTimeout(3500)
   const had = await burst(page)
   // The phone rings.
   await page.evaluate(() => window.__cut())

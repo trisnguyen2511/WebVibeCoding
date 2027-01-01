@@ -14,6 +14,8 @@ import { useSite } from './use-site'
 /** Seconds between rockets while the finger stays down. */
 const AGAIN = 0.42
 /** The show stands this far in front of the player, in heights of a burst. */
+/** Looking further down than this, the show waits: it would begin behind the player's back. On a table it is below anyway. */
+const DOWN = -0.35
 const AHEAD: Record<Size, number> = { ban: 1.5, phong: 1.9, troi: 1.7 }
 
 export function FireworksStage({ party, size, show, onExit }: { party: Party; size: Size; /** Starts with the show. */ show: boolean; onExit: () => void }) {
@@ -30,18 +32,23 @@ export function FireworksStage({ party, size, show, onExit }: { party: Party; si
   const finger = useRef<{ id: number; x: number; y: number; next: number } | null>(null)
   const last = useRef(0)
   const still = useRef(false)
-  const due = useRef(show)
+  /** Waiting for the player to look up. */
+  const due = useRef<'show' | 'film' | null>(show ? 'show' : null)
+  const stage = useRef({ x: 0, z: 0 })
+  const [turn, setTurn] = useState<'up' | 'trái' | 'phải' | null>(null)
   const counted = useRef(sky.mine)
   const shown = useRef<{ kind: Kind; size: Size }>({ kind, size })
   shown.current = { kind, size }
   const begin = useCallback((view: FireworksView) => {
     const s = view.stand()
-    if (!s) return false
+    if (!s || (s.up < DOWN && shown.current.size !== 'ban')) return false
     const far = AHEAD[shown.current.size]
-    sky.play(true, { x: s.x + Math.sin(s.yaw) * far, z: s.z - Math.cos(s.yaw) * far, yaw: s.yaw })
-    if (s.up < -0.3) setNote('Ngước máy lên nào!')
+    stage.current = { x: s.x + Math.sin(s.yaw) * far, z: s.z - Math.cos(s.yaw) * far }
+    sky.play(true, { ...stage.current, yaw: s.yaw })
     return true
   }, [sky])
+  const [whole, setWhole] = useState(false)
+  const roll = useRef<() => void>(() => undefined)
   const camera = useCamera<FireworksView>({
     name: 'Pháo Hoa Quanh Phòng',
     where: size === 'ban' ? 'bàn' : 'sàn',
@@ -53,7 +60,12 @@ export function FireworksStage({ party, size, show, onExit }: { party: Party; si
       last.current = now
       view.size(shown.current.size)
       if (f.eye && !still.current) {
-        if (due.current && begin(view)) due.current = false
+        if (due.current && begin(view)) {
+          if (due.current === 'film') { setWhole(true); roll.current() }
+          due.current = null
+        }
+        // React only hears of it when it is another one.
+        setTurn(due.current ? 'up' : sky.show !== null ? view.turn(stage.current) : null)
         const o = finger.current
         if (o && now >= o.next) {
           o.next = now + AGAIN * 1000
@@ -77,6 +89,7 @@ export function FireworksStage({ party, size, show, onExit }: { party: Party; si
   })
   const { ready, session, startedAt, covered, view } = camera
   still.current = menu || covered
+  roll.current = camera.roll
 
   const { count, mine } = sky
   const tell = useCallback(() => {
@@ -97,13 +110,12 @@ export function FireworksStage({ party, size, show, onExit }: { party: Party; si
   const playing = sky.show !== null
   const friends = party.people.filter((p) => p.phase === 'build').length
   // A film of the show ends with the show.
-  const { filming, roll } = camera
-  const [whole, setWhole] = useState(false)
+  const { filming } = camera
   useEffect(() => {
     if (!whole || playing) return
     setWhole(false)
-    if (filming) roll()
-  }, [whole, playing, filming, roll])
+    if (filming) roll.current()
+  }, [whole, playing, filming])
   const lift = () => {
     const o = finger.current
     finger.current = null
@@ -129,7 +141,7 @@ export function FireworksStage({ party, size, show, onExit }: { party: Party; si
       {ready && !menu && !covered && <Finger finger={finger} onDown={() => setTried(true)} onLift={lift} />}
       {ready && !menu && !covered && (
         <div className="pointer-events-none absolute inset-x-0 top-[max(5.25rem,13%)] flex justify-center px-5 text-center [@media(max-height:500px)]:top-[4.25rem]" role="status">
-          {note ? <Pill>{note}</Pill> : !tried && !playing && !count && <Pill>Chạm lên trời để bắn, giữ ngón tay để bắn liên tục</Pill>}
+          {turn ? <Pill>{turn === 'up' ? '⬆ Ngước máy lên, pháo hoa nổ trước mặt bạn' : turn === 'trái' ? '⬅ Pháo hoa ở bên trái' : 'Pháo hoa ở bên phải ➡'}</Pill> : note ? <Pill>{note}</Pill> : !tried && !playing && !count && <Pill>Chạm lên trời để bắn, giữ ngón tay để bắn liên tục</Pill>}
         </div>
       )}
       {ready && !menu && !covered && (playing
@@ -148,8 +160,8 @@ export function FireworksStage({ party, size, show, onExit }: { party: Party; si
               ))}
             </div>
             <div className="flex shrink-0 items-center justify-center gap-3 px-4">
-              <button type="button" onClick={() => { if (view.current) begin(view.current) }} className={cx('h-16 rounded-full border border-white/25 bg-accent px-8 font-display text-xl font-semibold', FOCUS)}>Trình diễn</button>
-              {canFilm() && !filming && <button type="button" onClick={() => { if (view.current && begin(view.current)) { setWhole(true); roll() } }} className={cx('h-16 rounded-full border border-white/25 bg-black/60 px-5 text-sm font-semibold', FOCUS)}><span aria-hidden>🎬</span> Quay cả màn</button>}
+              <button type="button" onClick={() => { due.current = 'show' }} className={cx('h-16 rounded-full border border-white/25 bg-accent px-8 font-display text-xl font-semibold', FOCUS)}>Trình diễn</button>
+              {canFilm() && !filming && <button type="button" onClick={() => { due.current = 'film' }} className={cx('h-16 rounded-full border border-white/25 bg-black/60 px-5 text-sm font-semibold', FOCUS)}><span aria-hidden>🎬</span> Quay cả màn</button>}
             </div>
           </div>
         ))}

@@ -13,6 +13,8 @@ export interface FireworksView extends View {
   spot(x: number, y: number): { x: number; z: number; y?: number } | null
   /** Where the player stands and looks: `yaw` as in Sky.play; `up`: how steeply, -1..1. */
   stand(): { x: number; z: number; yaw: number; up: number } | null
+  /** Which way to turn to see what stands here, or null if it can be seen. */
+  turn(at: { x: number; z: number }): 'trái' | 'phải' | null
   happened(flash: Flash): void
 }
 
@@ -212,6 +214,15 @@ export function createFireworksScene(canvas: HTMLCanvasElement): FireworksView {
       // Straight down there is no "ahead": then what is up on the screen.
       const [fx, fz] = Math.hypot(d[0], d[2]) > 0.3 ? [d[0], d[2]] : [frame.eye.R[1], frame.eye.R[7]]
       return { x: frame.eye.p[0] / s, z: frame.eye.p[2] / s, yaw: Math.atan2(fx, -fz), up: d[1] }
+    },
+    turn: (at) => {
+      if (!frame?.eye) return null
+      const { p, R } = frame.eye
+      const s = SIZES[size]
+      const d = [at.x * s - p[0], s - p[1], at.z * s - p[2]]
+      const [right, back] = [0, 2].map((c) => d[0] * R[c] + d[1] * R[3 + c] + d[2] * R[6 + c])
+      if (back < 0 && Math.abs(right * frame.lens.x) < -back * 1.05) return null
+      return right < 0 ? 'trái' : 'phải'
     },
     happened: ({ what, rocket }) => (what === 'up' ? rise(rocket) : burst(rocket)),
     render: (f) => {

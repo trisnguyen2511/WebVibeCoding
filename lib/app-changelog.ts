@@ -38,6 +38,7 @@ export const RELEASES: Release[] = [
       n('Pháo hoa: nút "Quay cả màn", một chạm là có video trọn màn để gửi bạn bè'),
       f('Camera bị cuộc gọi hay app khác lấy mất: game báo và mở lại được, ván đang chơi còn nguyên'),
       f('Chuyển sang app khác rồi quay lại thì tiếng có lại'),
+      i('Vào game nhanh hơn: bộ bám không gian tải sẵn lúc bạn còn đang xem trang, và giữ lại lâu hơn'),
       i('Trang game gọn hơn: chơi rồi thì phần hướng dẫn in giấy thu thành một dòng'),
     ],
   },
