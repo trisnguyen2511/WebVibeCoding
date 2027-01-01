@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { PRIMARY, SECONDARY } from '@/components/tool-ui'
+import { mark } from '@/lib/games/ar/daily'
 import { MOST, starsFor } from '@/lib/games/ar/golf'
 import { solveSoftly } from '@/lib/games/ar/golf-solve'
 import { saveBest, signed, verdict, type Round, type Size } from '@/lib/games/ar/golf-round'
@@ -67,6 +68,8 @@ export function GolfStage({ round, size, club, onExit, onAgain }: { round: Round
       const better = round.made && !together && saveBest(hole.id, strokes)
       setRecord(better && strokes < MOST)
       if (!round.made) play('lose')
+      else mark('xong-lo')
+      if (round.made && strokes <= hole.par) mark('lo-dep')
     }
     before.current = stage
   }, [stage, round, hole, strokes, together])

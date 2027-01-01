@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FOCUS } from '@/components/tool-ui'
+import { mark } from '@/lib/games/ar/daily'
 import { AGES, FIGHTERS, known, LIMIT, MAX_ARMY, MAX_MINERS, MAX_QUEUE, MEND, minerCost, POWERS, SINCE, SPEC, UPGRADE_COST, UPGRADES, WAVES, type Age, type Buy, type Command, type Mark, type Order, type Side } from '@/lib/games/ar/war'
 import { saveBest, saveStars, starsFor, won } from '@/lib/games/ar/war-campaign'
 import { award, count as tallied, loadRecord, saveCounts, type Medal } from '@/lib/games/ar/war-medals'
@@ -93,6 +94,8 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
       saveCounts(tallied(loadRecord().counts, war.snap, side, { mission, level: war.level, online: !!war.code }))
       setMedals(award(loadRecord()).fresh)
       const good = mission ? won(mission, war.snap, side) : winner === side
+      mark('ha-linh', war.snap.camps[side].tally.felled)
+      if (good) mark('thang-tran')
       play(good ? 'win' : 'lose')
       navigator.vibrate?.(good ? [40, 60, 40, 60, 120] : 200)
     }

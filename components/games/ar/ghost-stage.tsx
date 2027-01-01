@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { PRIMARY, SECONDARY } from '@/components/tool-ui'
+import { mark } from '@/lib/games/ar/daily'
 import { HEARTS, KINDS, type Event, type GhostKind } from '@/lib/games/ar/ghost'
 import { loadBook, loadDark, loadRecord, noteDown, saveDark, saveRecord, saveStars } from '@/lib/games/ar/ghost-nights'
 import { ENDLESS, nameOf, type Haunt } from '@/lib/games/ar/ghost-room'
@@ -135,7 +136,11 @@ export function GhostStage({ haunt, onExit }: { haunt: Haunt; onExit: () => void
     return () => clearTimeout(timer)
   }, [gain])
   // Kept the moment it is over, and when one walks out.
-  const keep = useCallback(() => noteDown(caught.current.splice(0)), [])
+  const keep = useCallback(() => {
+    const list = caught.current.splice(0)
+    noteDown(list)
+    mark('bat-ma', list.length)
+  }, [])
   useEffect(() => keep, [keep])
   const score = picture.hunters.reduce((n, h) => n + h.score, 0)
   const before = useRef(stage)
@@ -143,7 +148,7 @@ export function GhostStage({ haunt, onExit }: { haunt: Haunt; onExit: () => void
     if (stage === 'over' && before.current !== 'over') {
       keep()
       if (endless) setRecord(saveRecord(score))
-      else if (picture.stars) saveStars(haunt.night, picture.stars)
+      else if (picture.stars) { saveStars(haunt.night, picture.stars); mark('qua-dem') }
     }
     before.current = stage
   }, [stage, keep, endless, score, picture, haunt])

@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, type MutableRefObject, type PointerEvent, type ReactNode } from 'react'
 import { FOCUS, PRIMARY, SECONDARY } from '@/components/tool-ui'
+import { mark } from '@/lib/games/ar/daily'
 import { COLORS, MOST } from '@/lib/games/ar/domino'
 import { saveFell, saveStars } from '@/lib/games/ar/domino-keep'
 import type { Floor } from '@/lib/games/ar/domino-room'
@@ -91,6 +92,8 @@ export function DominoStage({ yard, floor, size, tune: first, onExit, onNext }: 
     // A friend may have given the push.
     if (before.current !== 'run' && stage === 'run') { melody.current = new Melody(tune); setNote(null) }
     if (before.current !== 'done' && stage === 'done' && result) {
+      mark('do-quan', result.fell)
+      if (result.stars) mark('rung-chuong')
       if (level) {
         saveStars(level.id, result.stars)
         play(result.stars ? 'win' : 'lose')

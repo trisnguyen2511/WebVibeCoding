@@ -2,6 +2,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
+import { DailyPanel } from '@/components/games/ar/daily-panel'
 import { PaperPanel } from '@/components/games/ar/lobby'
 import { ToolShell } from '@/components/tool-shell'
 import type { Progress } from '@/lib/games/ar/progress'
@@ -17,6 +18,7 @@ export default function ArGamesPage() {
   }, [])
   return (
     <ToolShell name="AR" icon="📱" description="Game chơi ngay trong phòng bạn, nhìn qua camera điện thoại">
+      <DailyPanel />
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {arGames.map((game, i) => {
           const p = known[game.slug]
@@ -39,7 +41,7 @@ export default function ArGamesPage() {
           )
         })}
       </div>
-      <div className="mt-4"><PaperPanel title="Một tờ giấy cho cả năm game" where="bàn" text="In một lần ở khổ A4, tỉ lệ 100%, rồi dùng chung cho mọi game ở đây." /></div>
+      <div className="mt-4"><PaperPanel title="Một tờ giấy cho cả sáu game" where="bàn" text="In một lần ở khổ A4, tỉ lệ 100%, rồi dùng chung cho mọi game ở đây." /></div>
     </ToolShell>
   )
 }

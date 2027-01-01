@@ -9,7 +9,7 @@ Slug: `ar` · Code: `lib/games/ar/`, `components/games/ar/`, `app/tools/games/ar
 >
 > Phải thấy được cảnh vật thực tế và xây trên sàn nhà.
 
-Danh sách game nằm ở `lib/games/ar/registry.ts`. Game nào chưa làm thì `soon: true`.
+Danh sách game nằm ở `lib/games/ar/registry.ts`. Nhiệm vụ mỗi ngày: `daily.ts`, game chỉ gọi `mark(việc)`. Game nào chưa làm thì `soon: true`.
 
 ## Xây Nhà Quanh Mình (`xay-nha`), bản thử
 Câu hỏi bản này phải trả lời: **quét giấy một lần, đi vòng quanh và nhìn lên nhìn xuống vài phút, nhà còn đứng đúng chỗ không?**

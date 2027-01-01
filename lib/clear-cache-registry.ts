@@ -28,6 +28,7 @@ export const CLEARABLE_CACHES: CacheEntry[] = [
   { slug: 'ar-dau-giay', label: 'AR Đấu Trên Giấy — sao leo thang, thú đã chọn & cỡ sân', keys: ['wv-ar-dau-giay', 'wv-ar-dau-giay-sao', 'wv-ar-dau-giay-tay'] },
   { slug: 'ar-gon', label: 'AR Gôn Quanh Phòng — kỷ lục, sân tự vẽ, cỡ sân & tên người chơi', keys: ['wv-ar-gon', 'wv-ar-gon-gay', 'wv-ar-gon-san'] },
   { slug: 'ar-san-ma', label: 'AR Săn Ma Quanh Phòng — sao từng đêm, kỷ lục & sổ tay săn ma', keys: ['wv-ar-san-ma-sao', 'wv-ar-san-ma-dai', 'wv-ar-san-ma-so', 'wv-ar-san-ma-sang'] },
+  { slug: 'ar-ngay', label: 'AR — nhiệm vụ hôm nay & chuỗi ngày', keys: ['wv-ar-ngay'] },
   { slug: 'ar-domino', label: 'AR Domino Quanh Phòng — sao thử thách, kỷ lục & hàng domino đang xếp', keys: ['wv-ar-domino', 'wv-ar-domino-sao', 'wv-ar-domino-dai', 'wv-ar-domino-co'] },
   { slug: 'password', label: 'Mật Khẩu — tùy chọn', keys: ['wv-password-options'] },
   { slug: 'cron', label: 'Cron — biểu thức & múi giờ lần trước', keys: ['wv-cron'] },

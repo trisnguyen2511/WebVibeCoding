@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { FOCUS, SECONDARY } from '@/components/tool-ui'
+import { mark } from '@/lib/games/ar/daily'
 import { Shrink } from '@/lib/games/ar/mini'
 import type { Frame, Session } from '@/lib/games/ar/engine'
 import { difference, NONE, undone, type Change, type Look, type Person, type Site } from '@/lib/games/ar/site'
@@ -91,6 +92,7 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
   const change = useCallback((changes: Change[]) => {
     const done = site.edit(changes)
     if (done.length) past.current = [...past.current.slice(-49), done]
+    mark('khoi', done.filter((c) => c.to !== NONE).length)
     return done.length > 0
   }, [site])
 

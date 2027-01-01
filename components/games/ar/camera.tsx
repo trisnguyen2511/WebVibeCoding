@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { Portal } from '@/components/portal'
 import { FOCUS, PRIMARY, SECONDARY } from '@/components/tool-ui'
+import { onJob } from '@/lib/games/ar/daily'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import type { Return } from '@/lib/games/ar/anchor'
 import type { Tweak } from '@/lib/games/ar/free'
@@ -194,6 +195,13 @@ export function CameraScreen<V>({ camera, urgent, status, onExit, onMenu, friend
   onMenu: () => void
   children: ReactNode
 }) {
+  const [job, setJob] = useState<string | null>(null)
+  useEffect(() => onJob(setJob), [])
+  useEffect(() => {
+    if (!job) return
+    const timer = setTimeout(() => setJob(null), 5000)
+    return () => clearTimeout(timer)
+  }, [job])
   const { where, dim, torch, feed, overlay, hud, trouble, ready, retry, name, photo, shoot, putAway, session, fitting, setFitting } = camera
   return (
     <Portal>
@@ -209,6 +217,8 @@ export function CameraScreen<V>({ camera, urgent, status, onExit, onMenu, friend
           </div>
           {ready ? <RoundButton label="Tuỳ chọn" onClick={onMenu}>⋯</RoundButton> : <span className="w-12" />}
         </div>
+
+        {job && <div role="status" className="pointer-events-none absolute inset-x-0 top-[32%] z-20 flex justify-center px-5 text-center"><Pill>📅 {job}</Pill></div>}
 
         {!ready && !trouble && (
           <div className="absolute inset-x-0 bottom-0 p-4" style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>

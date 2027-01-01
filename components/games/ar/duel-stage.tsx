@@ -1,6 +1,7 @@
 'use client'
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { FOCUS, PRIMARY, SECONDARY } from '@/components/tool-ui'
+import { mark } from '@/lib/games/ar/daily'
 import { GAME, GOODS, IDLE, KINDS, LIVES, teamOf, type Event, type Input } from '@/lib/games/ar/duel'
 import { LADDER, loadRungs, saveRung } from '@/lib/games/ar/duel-ladder'
 import type { Ring } from '@/lib/games/ar/duel-room'
@@ -89,6 +90,7 @@ export function DuelStage({ ring, onExit, onRung }: { ring: Ring; onExit: () => 
     if (before.current === 'count' && stage === 'play') play('start')
     if (before.current === 'play' && stage === 'over') {
       if (won && rung && mine) saveRung(rung.id, mine.lives)
+      if (won) mark('thang-dau')
       play(won ? 'win' : 'lose')
       navigator.vibrate?.(won ? [40, 60, 40, 60, 120] : 200)
     }

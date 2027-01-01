@@ -1,4 +1,5 @@
 // AR games — how far one has come in each of them, for the page that lists them.
+import { DAY_STARS, today } from './daily'
 import { loadFell, loadStars as loadDominoes } from './domino-keep'
 import { LEVELS } from './domino-levels'
 import { LIVES } from './duel'
@@ -14,8 +15,8 @@ export interface Progress { have: number; of?: number; text: string; next?: stri
 
 const sum = (list: readonly number[]) => list.reduce((a, b) => a + b, 0)
 
-/** Of every AR game together; they open hats for the paper animals. */
-export const allStars = (): number => sum(['chien-tranh', 'dau-giay', 'gon', 'san-ma', 'domino'].map((slug) => progressOf(slug)?.have ?? 0))
+/** Of every AR game together, and of the daily jobs; they open hats for the paper animals. */
+export const allStars = (): number => sum(['chien-tranh', 'dau-giay', 'gon', 'san-ma', 'domino'].map((slug) => progressOf(slug)?.have ?? 0)) + today().days * DAY_STARS
 
 export function progressOf(slug: string, now = new Date()): Progress | null {
   if (slug === 'xay-nha') {

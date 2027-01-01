@@ -30,6 +30,15 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.121.0',
+    date: '2027-01-02',
+    title: 'Nhiệm vụ AR mỗi ngày',
+    changes: [
+      n('Trang AR có ba nhiệm vụ nhỏ mỗi ngày, mỗi cái ở một game, xong cả ba được 3 sao mở mũ'),
+      n('Đếm số ngày liền làm xong; xong nhiệm vụ nào thì báo ngay trong game'),
+    ],
+  },
+  {
     version: '1.120.0',
     date: '2027-01-02',
     title: 'Xếp domino cùng bạn bè',
