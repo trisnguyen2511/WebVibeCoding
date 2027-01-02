@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.129.0',
+    date: '2027-01-02',
+    title: 'Xây Nhà: ban ngày xây, ban đêm giữ lửa',
+    changes: [
+      n('Xây Nhà, nút Canh đêm: quái bò ra từ bóng tối, chạm vào chúng để giữ đống lửa không tắt'),
+      n('Tường nhà bạn chặn chúng thật: chúng đi vòng tìm cửa, hoặc gặm tường, đá thì gặm lâu hơn gỗ'),
+      n('Thắp đèn ngoài tường thì chúng chậm và yếu dần, nuôi chó thì chó cắn giúp'),
+      n('Đêm sau đông hơn đêm trước; nhà của bạn không mất khối nào'),
+    ],
+  },
+  {
     version: '1.128.0',
     date: '2027-01-02',
     title: 'Sinh tồn có thẻ thưởng, và hai người cùng giữ một thành',

@@ -29,6 +29,10 @@ quá lớn. Người nhận bấm Nhận nhà, căn đang xây được cất v�
 
 **Nhà tự mọc** (`grow.ts`): từng lớp từ dưới lên, mỗi lớp đi một vòng quanh giữa nhà, 3 đến 14 giây tuỳ số khối để vừa một video 30 giây.
 Chỉ thấy trên máy mình; ai trong phòng xây tiếp thì nhà hiện đủ ngay.
+**Canh đêm** (`watch.ts`): đống lửa ở ô trống gần tờ giấy nhất, quái mọc lên ở rìa cách khoảng 4,5 m rồi tìm đường ngắn nhất tới lửa, tính
+cả thời gian gặm tường (đá 12 giây, gỗ 6, lá 3). Khối không bao giờ mất. Ánh sáng ném xuyên được tường nhà mình: thứ đã xây chỉ có lợi.
+Người giả, nhà trống / nhà mẫu / thêm 6 đèn: người mới qua đêm 3 / 4 / 9, người quen 5 / 6 / 11, người giỏi 10 / 11 / 14. Mỗi máy canh đêm riêng.
+
 Thú nuôi (`pets.ts`) chỉ có trên máy của người thả, không gửi cho bạn cùng phòng. Khối mới luôn thêm vào **cuối** danh sách `BLOCKS`.
 
 ### Xây chung (2–6 người)

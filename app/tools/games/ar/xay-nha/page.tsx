@@ -29,6 +29,7 @@ const STEPS = [
   'Xong thì rời mắt khỏi giấy: ngắm vòng tròn giữa màn hình vào sàn hoặc vào khối, bấm Đặt. Giữ nút để xây liên tục',
   'Nút Tường và Sàn dựng cả mảng một lần: giữ Đặt ở góc đầu, lia máy tới góc cuối rồi thả. Nút Đồ sẵn có cây, cầu thang, bàn ghế, cả căn nhà nhỏ',
   'Đi vòng quanh nhà, nhìn lên xây nóc, rồi quay lại nhìn tờ giấy để xem nhà lệch bao nhiêu',
+  'Bấm Canh đêm để thử nhà: quái bò tới dập đống lửa giữa nhà. Chạm vào chúng để xua, tường và đèn bạn dựng sẽ giữ giúp',
   'Xây chung: mọi người quét cùng một tờ giấy, đừng dời giấy khi đang chơi. Mỗi người có một màu, tên nổi trên máy của họ. Thấy nhà lệch nhau thì từng người nhìn lại tờ giấy',
 ]
 
