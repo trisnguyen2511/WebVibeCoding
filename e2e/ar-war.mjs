@@ -1,7 +1,7 @@
 // Plays AR Chiến Tranh Trên Bàn with the real motion-tracking engine in a pretend room: first against the machine, then a
 // battle of the campaign, then (WHO=two) two phones against each other, as two tabs of one browser with a real WebRTC connection between them.
 //   npx next start -p 3100 &
-//   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-war          # WHO=one, two, campaign, puzzle or waves for a part of it
+//   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-war          # WHO=one, two, duo, campaign, puzzle, waves or maps for a part of it
 import { mkdirSync, readFileSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
 
@@ -428,6 +428,28 @@ async function two() {
   await ctx.close()
 }
 
+/** The maps that no battle of the campaign is fought on. */
+async function maps() {
+  for (const [name, id] of [['Đồi tuyết', 'tuyet'], ['Sa mạc', 'cat']]) {
+    const page = await open(await phoneSet(), name, PAGE)
+    await page.getByRole('button', { name: 'Trận tự do' }).click()
+    await page.getByRole('button', { name: new RegExp(name) }).click()
+    await noSideScroll(page, `chọn bản đồ ${name}`)
+    await film(page)
+    await page.getByRole('button', { name: 'Đấu với máy' }).click()
+    await scan(page)
+    await page.getByTestId('gold').waitFor()
+    await until(async () => (await gold(page)) > 120)
+    await buy(page, 'Chuỳ gỗ')
+    check(await until(async () => (await army(page)) >= 1), `${name}: vào trận, lính ra sân`)
+    await go(page, [-0.1, 0.62, 0.5], [0, 0, 0], 4)
+    await shot(page, `map-${id}`)
+    await go(page, [-0.35, 0.22, 0.4], [-0.05, 0.02, 0], 4)
+    await shot(page, `map-${id}-near`)
+    await page.close()
+  }
+}
+
 /** Two in one castle against the waves. */
 async function duo() {
   const ctx = await phoneSet()
@@ -487,6 +509,7 @@ try {
   if (WHO === 'campaign' || WHO === 'both') await campaign()
   if (WHO === 'puzzle' || WHO === 'both') await puzzle()
   if (WHO === 'waves' || WHO === 'both') await waves()
+  if (WHO === 'maps' || WHO === 'both') await maps()
   if (WHO === 'duo' || WHO === 'both') await duo()
   if (WHO === 'two' || WHO === 'both') await two()
 } catch (e) {
