@@ -110,7 +110,8 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
     wake()
     setMenu(false)
     setNote(null)
-    scene.current?.grow(true, calm.current)
+    // The film goes on for a moment over the finished house.
+    scene.current?.grow(true, calm.current, film ? 1.8 : 0)
     if (scene.current?.grown() === null) return
     tune.current = { melody: new Melody(TUNES[1]), down: 0, next: 0 }
     setGrowing({ film })
@@ -118,8 +119,7 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
   }
   const show = useRef(grow)
   show.current = grow
-  const stand = () => scene.current?.grow(false, false)
-  // The film goes on for a moment over the finished house.
+  const stand = () => scene.current?.grow(false)
   const latest = useRef(camera)
   latest.current = camera
   const filmed = useRef(false)
@@ -127,8 +127,7 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
     if (growing) { filmed.current = growing.film; return }
     if (!filmed.current) return
     filmed.current = false
-    const timer = setTimeout(() => { if (latest.current.filming) latest.current.roll() }, 1800)
-    return () => clearTimeout(timer)
+    if (latest.current.filming) latest.current.roll()
   }, [growing])
 
   const change = useCallback((changes: Change[]) => {

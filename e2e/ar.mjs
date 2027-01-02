@@ -31,6 +31,7 @@ const blocks = async () => page.evaluate(() => JSON.parse(localStorage.getItem('
 
 try {
   await page.goto(`${BASE}/tools/games/ar`)
+  await page.getByText('Nhiệm vụ hôm nay').waitFor()
   check((await page.locator('a[href^="/tools/games/ar/"]').count()) === 10, 'mục AR: bảy game chơi được, ba nhiệm vụ hôm nay')
   await noSideScroll('mục AR')
   await shot('hub')

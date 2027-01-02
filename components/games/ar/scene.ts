@@ -41,8 +41,8 @@ export interface SceneView {
   night(on: boolean): void
   /** The house as a model, this many times smaller: one reaches further, and the sheet looks larger next to it. */
   toy(times: number): void
-  /** The house builds itself again from nothing (`still`: no falling), or stands there at once. */
-  grow(on: boolean, still: boolean): void
+  /** The house builds itself again from nothing (`still`: no falling; `rest`: seconds to look at it afterwards), or stands there at once. */
+  grow(on: boolean, still?: boolean, rest?: number): void
   /** Blocks lying so far while it does; null: it does not. */
   grown(): number | null
   /** Animals walking about. */
@@ -414,12 +414,12 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       return cells
     },
     stampAt: () => (stamp && pointed?.place && turn >= 0 ? placed(stamp, turn, pointed.place) : null),
-    grow: (on, still) => {
+    grow: (on, still = false, rest = 0) => {
       if (!on) { if (show) settle(); return }
       const g = growth(world)
       if (!g.at.size) return
       going = null
-      show = { since: performance.now(), still, total: g.total, spots: laid.map((keys) => keys.map(cellOf)), at: laid.map((keys) => keys.map((key) => g.at.get(key) ?? 0)), down: 0, turn: 0 }
+      show = { since: performance.now(), still, total: g.total + rest, spots: laid.map((keys) => keys.map(cellOf)), at: laid.map((keys) => keys.map((key) => g.at.get(key) ?? 0)), down: 0, turn: 0 }
     },
     grown: () => show && show.down,
     night: (on) => {
