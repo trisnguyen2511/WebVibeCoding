@@ -39,15 +39,18 @@ try {
   await noSideScroll('trang đầu')
   await shot('home')
 
-  const svg = await page.getByRole('img', { name: 'Tờ giấy định vị' }).evaluate((el) => {
-    const copy = el.cloneNode(true)
-    copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
-    copy.setAttribute('width', '840')
-    copy.setAttribute('height', '1188')
-    return `data:image/svg+xml,${encodeURIComponent(copy.outerHTML)}`
-  })
-  await page.addScriptTag({ type: 'module', content: `import { install } from '/__fake/room.js'; await install(${JSON.stringify(svg)}); window.__ready = true` })
-  await page.waitForFunction(() => window.__ready)
+  const film = async () => {
+    const svg = await page.getByRole('img', { name: 'Tờ giấy định vị' }).evaluate((el) => {
+      const copy = el.cloneNode(true)
+      copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
+      copy.setAttribute('width', '840')
+      copy.setAttribute('height', '1188')
+      return `data:image/svg+xml,${encodeURIComponent(copy.outerHTML)}`
+    })
+    await page.addScriptTag({ type: 'module', content: `import { install } from '/__fake/room.js'; await install(${JSON.stringify(svg)}); window.__ready = true` })
+    await page.waitForFunction(() => window.__ready)
+  }
+  await film()
 
   await page.getByRole('button', { name: '50 cm' }).click()
   await page.getByRole('button', { name: 'Bắt đầu với nhà mẫu chưa nóc' }).click()
@@ -56,11 +59,14 @@ try {
   await page.getByText('Thấy tờ giấy rồi').waitFor()
   check(true, 'engine thật đã chạy và đọc được tờ giấy')
   await shot('scan')
-  for (let i = 0; i < 4 && !(await page.locator('[data-phase="build"]').count()); i++) {
-    await go([0.3, 0.8, 0.55], [0, 0, 0], 3.5)
-    await go([-0.3, 0.75, 0.6], [0, 0, 0], 3.5)
+  const round = async () => {
+    for (let i = 0; i < 4 && !(await page.locator('[data-phase="build"]').count()); i++) {
+      await go([0.3, 0.8, 0.55], [0, 0, 0], 3.5)
+      await go([-0.3, 0.75, 0.6], [0, 0, 0], 3.5)
+    }
+    await page.locator('[data-phase="build"]').waitFor()
   }
-  await page.locator('[data-phase="build"]').waitFor()
+  await round()
   check(true, 'quét xong, vào màn xây')
   await page.waitForTimeout(500)
   await shot('build-start')
@@ -191,6 +197,14 @@ try {
   await page.getByRole('button', { name: 'Nhận nhà' }).click()
   check(await page.getByRole('button', { name: 'Xây tiếp (26 khối)' }).isVisible() && await page.getByText('Nhà đang xây dở').isVisible(), 'nhận nhà bạn gửi, nhà cũ vào kho')
   await shot('received')
+  await film()
+  await page.getByRole('button', { name: 'Xây tiếp (26 khối)' }).click()
+  await page.getByText('Thấy tờ giấy rồi').waitFor()
+  await round()
+  check(await page.getByRole('button', { name: 'Dựng xong luôn' }).isVisible(), 'nhà bạn gửi tự mọc lên khi mở lần đầu')
+  await page.waitForTimeout(700)
+  await shot('gift-grows')
+  await page.getByRole('button', { name: 'Đặt khối' }).waitFor()
 } catch (e) {
   problems.push(`dừng giữa chừng: ${e.message.split('\n')[0]}`)
   await shot('fail')

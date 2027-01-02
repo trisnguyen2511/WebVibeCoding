@@ -30,7 +30,7 @@ const HOW: Record<Tool, string> = {
 }
 const NIGHT = 0.62
 
-export function Stage({ site, me, onExit }: { site: Site; /** My id in the room. */ me: string | null; onExit: () => void }) {
+export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in the room. */ me: string | null; /** A house just given: it builds itself the first time it is seen. */ rises: boolean; onExit: () => void }) {
   useSite(site)
   const { world, size, line } = site
   const [can, setCan] = useState({ place: false, take: false })
@@ -116,6 +116,8 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
     setGrowing({ film })
     if (film && !camera.filming) camera.roll()
   }
+  const show = useRef(grow)
+  show.current = grow
   const stand = () => scene.current?.grow(false, false)
   // The film goes on for a moment over the finished house.
   const latest = useRef(camera)
@@ -194,6 +196,12 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
   const friends = people.filter((p) => p.id !== me)
 
   const building = camera.ready
+  const due = useRef(rises)
+  useEffect(() => {
+    if (!building || !due.current) return
+    due.current = false
+    show.current(false)
+  }, [building])
   return (
     <CameraScreen
       camera={camera}

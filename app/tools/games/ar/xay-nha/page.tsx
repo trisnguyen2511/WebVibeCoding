@@ -10,6 +10,7 @@ import { MOST_HOUSES, storeHouse } from '@/lib/games/ar/build'
 import { houseFrom, type Gift } from '@/lib/games/ar/house-link'
 import { enter, type Seat } from '@/lib/games/ar/seat'
 import { difference, MAX_PEOPLE, Site } from '@/lib/games/ar/site'
+import { wake } from '@/lib/games/ar/war-sound'
 import { load, roofless, SIZES, type Size } from '@/lib/games/ar/world'
 
 const Stage = dynamic(() => import('@/components/games/ar/stage').then((m) => m.Stage), { ssr: false })
@@ -41,6 +42,8 @@ export default function XayNhaPage() {
   /** A house a friend sent in a link. */
   const [gift, setGift] = useState<Gift | null>(null)
   const [full, setFull] = useState(false)
+  /** It has not been seen standing yet. */
+  const [fresh, setFresh] = useState(false)
   useEffect(() => setGift(houseFrom(new URLSearchParams(window.location.search).get('nha'))), [])
   const noGift = () => {
     setGift(null)
@@ -52,10 +55,13 @@ export default function XayNhaPage() {
     if (site.world.size && !storeHouse('Nhà đang xây dở', site.size, site.world)) return setFull(true)
     site.edit(difference(site.world, gift.blocks))
     site.setSize(gift.size)
+    setFresh(true)
     noGift()
   }
 
   const start = async (withHouse: boolean) => {
+    // Sound only works from a tap on.
+    wake()
     await prepare()
     if (withHouse && site) site.edit(difference(site.world, roofless()))
     setPlaying(true)
@@ -88,7 +94,7 @@ export default function XayNhaPage() {
                   <button type="button" className={`${SECONDARY} w-full`} onClick={noGift}>Để sau</button>
                 </div>
               </div>
-              <p className="mt-3 text-sm text-fg/80" role="status">{full ? `Kho đã đủ ${MOST_HOUSES} nhà, xoá bớt một nhà rồi nhận lại` : count ? 'Nhà bạn đang xây sẽ được cất vào kho trước' : 'Nhận rồi bấm Xây tiếp để dựng nó ngay trong phòng bạn'}</p>
+              <p className="mt-3 text-sm text-fg/80" role="status">{full ? `Kho đã đủ ${MOST_HOUSES} nhà, xoá bớt một nhà rồi nhận lại` : count ? 'Nhà bạn đang xây sẽ được cất vào kho trước' : 'Nhận rồi bấm Xây tiếp, nó tự mọc lên ngay trong phòng bạn'}</p>
             </Panel>
           )}
           <RoomPanel
@@ -135,7 +141,7 @@ export default function XayNhaPage() {
           <Credits sent="Khi xây chung, các máy chỉ gửi nhau tên, khối và chỗ đứng." />
         </div>
       )}
-      {playing && site && <Stage site={site} me={seat?.id ?? null} onExit={() => setPlaying(false)} />}
+      {playing && site && <Stage site={site} me={seat?.id ?? null} rises={fresh} onExit={() => { setPlaying(false); setFresh(false) }} />}
     </ToolShell>
   )
 }
