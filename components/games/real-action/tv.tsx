@@ -205,7 +205,7 @@ function Picture({ mode, sound, onSwitch }: { mode: Mode; sound: Sound; onSwitch
           <p style={{ fontSize: 'max(14px, 2.8vmin)', marginTop: '1vmin' }}>Quét mã bằng điện thoại để lấy tay cầm</p>
           <div className={`inline-block ${tall ? '' : LOW} rounded-[28px_22px_30px_20px] border-4 border-[#1F1A20] bg-white text-center`} style={{ padding: '1.6vmin', marginTop: '2vmin' }}>
             <div style={tall ? { width: '56vmin', height: '56vmin', maxWidth: '26vh', maxHeight: '26vh', margin: '0 auto' } : { width: '34vmin', height: '34vmin', margin: '0 auto', flexShrink: 0 }}>{link && <QRCodeSVG value={link} style={{ width: '100%', height: '100%' }} bgColor="#FFFFFF" fgColor="#08080E" />}</div>
-            <div>
+            <div className={tall ? '' : '[@media(max-height:480px)]:ml-3'}>
               <p style={{ fontSize: 'max(14px, 2.6vmin)', marginTop: '1vmin' }}>
                 Mã phòng <span className="font-mono font-bold" style={{ fontSize: 'max(26px, 6vmin)', letterSpacing: '0.12em', marginLeft: '0.6vw' }} data-testid="room-code">{code}</span>
               </p>
