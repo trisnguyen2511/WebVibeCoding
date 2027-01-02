@@ -96,7 +96,7 @@ try {
   await shot('over')
   const said = await over.innerText()
   check(/Lửa tắt/.test(said), 'bỏ mặc thì lửa tắt')
-  const felled = Number(/xua được (\d+)/.exec(said)?.[1])
+  const felled = Number(/xua được (\d+)/.exec(await page.getByText(/^Bạn xua được/).innerText())?.[1])
   check(felled > 0, `ném trúng thì xua được: ${felled} con`)
   await page.getByRole('button', { name: 'Canh lại' }).click()
   check(await page.getByTestId('foes').isVisible() && (await foes()) === 13, 'canh lại thì đủ mười ba con từ đầu')
