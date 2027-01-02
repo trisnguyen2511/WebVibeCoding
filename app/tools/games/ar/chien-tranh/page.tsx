@@ -9,7 +9,7 @@ import { iconOf, losesTo, MAP_ICON, MODE, ROLE } from '@/components/games/ar/war
 import type { Seat } from '@/lib/games/ar/seat'
 import { AGES, BEATS, FIGHTERS, SINCE, SPEC } from '@/lib/games/ar/war'
 import { LEVELS, type Level } from '@/lib/games/ar/war-bot'
-import { CHAPTERS, dailyOf, dayOf, loadBest, loadStars, MISSIONS, PUZZLE_SETS, PUZZLES, streakOf, SURVIVAL, type Stars } from '@/lib/games/ar/war-campaign'
+import { battleOf, CHAPTERS, dailyOf, dayOf, loadBest, loadStars, MISSIONS, PUZZLE_SETS, PUZZLES, streakOf, SURVIVAL, type Stars } from '@/lib/games/ar/war-campaign'
 import { award, loadRecord, MEDALS, type Career } from '@/lib/games/ar/war-medals'
 import { LANDS, MAPS } from '@/lib/games/ar/war-maps'
 import { BUDGETS, DUELS, enterWar, LENGTHS, loadTaste, TOGETHER, War, type Length } from '@/lib/games/ar/war-room'
@@ -78,8 +78,10 @@ export default function ChienTranhPage() {
   useEffect(look, [])
   const list = way === 'tu-do' ? null : LISTS[way]
   const daily = useMemo(() => (today ? dailyOf(today) : null), [today])
+  const battle = useMemo(() => (today ? battleOf(today) : null), [today])
   const streak = streakOf(stars)
-  const extra: MissionSet[] = way === 'chien-dich' ? [{ name: 'Sinh tồn', missions: [SURVIVAL], aside: best ? `Kỷ lục: đợt ${best}` : 'Đợt này nối đợt kia, trụ được bao lâu?' }]
+  const fought = streakOf(stars, undefined, 'tran')
+  const extra: MissionSet[] = way === 'chien-dich' ? [...(battle ? [{ name: `Trận hôm nay: ${battle.name}`, missions: [battle], aside: fought ? `Đã thắng ${fought} ngày liền` : 'Mỗi ngày một luật lạ, ai cũng giống nhau' }] : []), { name: 'Sinh tồn', missions: [SURVIVAL], aside: best ? `Kỷ lục: đợt ${best}` : 'Đợt này nối đợt kia, trụ được bao lâu?' }]
     : way === 'xep-quan' && daily ? [{ name: 'Câu đố hôm nay', missions: [daily], aside: streak ? `Đã giải ${streak} ngày liền` : 'Mỗi ngày một câu mới, ai cũng giống nhau' }] : []
   const mission = list && ([...list.all, ...extra.flatMap((s) => s.missions)].find((m) => m.id === chosen) ?? upNext(list.all, stars))
 

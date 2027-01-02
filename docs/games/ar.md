@@ -81,6 +81,7 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 - [x] Sinh tồn: từng đợt không dứt, trùm mỗi 7 đợt, kỷ lục trên máy
 - [x] Thẻ thưởng khi sinh tồn (`war-cards.ts`): đợt 1 rồi cứ hai đợt chọn một trong ba thẻ, trùng thì mạnh thêm, tối đa 3
 - [x] Cùng giữ thành: hai người trong phòng chung một thành và túi vàng, thay phiên chọn thẻ, mỗi lúc một người cầm quân, kỷ lục riêng
+- [x] Trận hôm nay (`battleOf`): mỗi ngày một trong 10 luật lạ, áp cho cả hai bên, trên một bản đồ bất kỳ; mười ngày không lặp luật, đếm ngày thắng liền
 - [x] Câu đố hôm nay: sinh từ ngày, ai cũng giống nhau, chuỗi ngày giải liên tiếp
 - [x] Xếp quân: 8 câu đố có sao, đấu máy, đấu bạn (cùng số vàng, tự xếp đội hình rồi hai đạo quân đánh nhau tới người cuối)
 - [x] Cảnh ăn mừng khi thắng
@@ -100,6 +101,8 @@ Khó 12/16. Không lên đời thì chỉ thắng Vừa 4/16. Người giỏi b�
 một loại quân thì thắng Khó nhiều nhất 5/16.
 
 **Sinh tồn có thẻ** (người giả, 10 trận): chọn thẻ bừa thì bình thường trụ 21–30 đợt, giỏi 23–37; không lấy thẻ 16–23. Chỉ lấy một loại thẻ: 21–25 đợt, không thẻ nào áp đảo. Từ đợt 7 địch dai thêm 4,5% mỗi đợt. Mốc sao 6, 14, 22 đợt.
+
+**Trận hôm nay** (người giả, 12 trận mỗi luật, rải trên 6 bản đồ): người mới thắng 0–8, người chơi bình thường 7–12, người giỏi 12/12. Mốc giờ và số lính mất lấy theo mức giữa của người giỏi.
 
 **Câu đố xếp quân**: mốc 3 sao lấy từ máy dò 50 giây mỗi câu, tìm đội quân rẻ nhất vẫn thắng. Rẻ nhất tìm được: 240, 240, 240, 600, 420, 770, 840, 1865 vàng;
 mốc 3 sao là 240, 240, 270, 630, 460, 820, 880, 1950. Ném hết vàng ra sân ngẫu nhiên (60 lần) thắng 33, 6, 30, 2, 48, 4, 0, 4 lần.
