@@ -18,7 +18,7 @@ export function tuneOf(show: Show, now: number): Tune | null {
   if (show.phase !== 'play') return null
   // Gõ Trống has its own, booked with the buns (`sound.ts`).
   if (show.game === 'den-do') return show.light.light === 'do' ? null : QUICK
-  if (show.game === 'quan-giay' || show.game === 'cau-ca' || show.game === 'hung-qua' || show.game === 'bung-pho' || show.game === 'di-day') return QUICK
+  if (show.game === 'quan-giay' || show.game === 'cau-ca' || show.game === 'hung-qua' || show.game === 'nem-vong' || show.game === 'huc-vang' || show.game === 'bung-pho' || show.game === 'di-day') return QUICK
   // At Mochi Bảo one has to hear the orders.
   return show.game === 'dem-chim' || show.game === 'rot-tra' || show.game === 'mochi-bao' || show.game === 'bom-bong' ? SOFT : null
 }

@@ -30,7 +30,7 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
-    version: '1.160.0',
+    version: '1.161.0',
     date: '2027-01-02',
     title: 'Săn Ma: thêm 5 đêm, 3 loại ma',
     changes: [
@@ -41,7 +41,7 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '1.159.0',
+    version: '1.160.0',
     date: '2027-01-02',
     title: 'Xây Nhà: xây theo bản vẽ',
     changes: [
@@ -51,7 +51,7 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '1.158.0',
+    version: '1.159.0',
     date: '2027-01-02',
     title: 'Gôn: sân hôm nay',
     changes: [
@@ -60,7 +60,7 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '1.157.0',
+    version: '1.158.0',
     date: '2027-01-02',
     title: 'Pháo Hoa: đếm ngược đón Tết',
     changes: [
@@ -68,6 +68,19 @@ export const RELEASES: Release[] = [
       n('Hẹn đếm ngược đúng 0 giờ trong Tuỳ chọn, để máy mở là tự chạy'),
       n('5 loại pháo mới: hoa mai, ngôi sao, mặt cười, cá chép, cầu vồng'),
       f('Domino: gõ chữ xong chạm ra ngoài thì bàn phím tự cất'),
+    ],
+  },
+  {
+    version: '1.157.0',
+    date: '2027-01-02',
+    title: 'Real Action: Húc Văng, Ném Vòng, Nhớ Điệu',
+    changes: [
+      n('Húc Văng: đứng trên quả bóng, nghiêng máy bốn phía để lăn, húc bạn khác văng khỏi sân'),
+      n('Ném Vòng: nghiêng máy để ngắm, vung tay ném vòng vào cổ vịt đang bơi ngang hồ'),
+      n('Nhớ Điệu: Mochi múa mẫu, bạn nhớ rồi làm lại đúng thứ tự; mỗi lượt dài thêm một động tác'),
+      n('Giải đấu có giải dài 7 game, và không còn xếp hai game mạnh tay liền nhau'),
+      n('Màn kết quả có nút "Game khác bất kỳ" để chơi nối tiếp luôn'),
+      f('Mochi Bảo: đặt máy nằm phẳng được nhận nhanh gấp đôi'),
     ],
   },
   {

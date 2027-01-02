@@ -1,6 +1,8 @@
 // Real Action — the phone's motion sensor, or a finger on the screen where there is none.
 import { FingerSpin, Spin } from './spin'
 import { isApple, Roll } from './fruit'
+import { Aim } from './ring'
+import { calmed, Pitch } from './sumo'
 import { loadHand, saveHand } from './room'
 import { Flick, SOFT_PUSH, Stride, Taps } from './stride'
 import { Buttons, type Held } from './orders'
@@ -22,11 +24,19 @@ export class Motion {
   private tilt = new Tilt()
   readonly press = new Press()
   private flat = new Flat()
+  /** The same for orders and dances, where nobody walks: it has to be quick. */
+  private quick = new Flat(0.15)
   private shaking = new Shaky()
   readonly buttons = new Buttons()
   private roll = new Roll(loadHand().flipped ?? (typeof navigator !== 'undefined' && isApple(navigator.userAgent, navigator.maxTouchPoints)))
+  private aim = new Aim()
+  /** Where the hand pointed just before the latest swing, −1 left … 1 right. */
+  aimed = 0
+  private pitch = new Pitch()
   /** Where a finger holds the basket. */
   slide = 0
+  /** And the same up and down, −1 up … 1 down. */
+  slideY = 0
   swings = 0
   /** Date.now() of the last one. */
   swungAt = 0
@@ -66,8 +76,11 @@ export class Motion {
     this.soft.push(v, t)
     this.tilt.push(v, t)
     this.roll.push(v, t)
+    this.aim.push(this.roll.lean, t)
     this.flat.push(v, t)
-    if (this.flick.push(v, t) && !this.byFinger) this.swing()
+    this.quick.push(v, t)
+    this.pitch.push(v, t)
+    if (this.flick.push(v, t) && !this.byFinger) this.swing(this.aim.before(t) ?? 0)
     const up = this.feet.push(v, t)
     if (up !== null && !this.byFinger) this.hop(up)
   }
@@ -75,7 +88,8 @@ export class Motion {
   /** `ago`: the feet left the floor so many ms before now. */
   hop(ago = 0, finger = false) { this.hops++; this.hoppedAt = Date.now() - ago; this.tapped = finger }
 
-  swing() {
+  swing(aimed = this.slide) {
+    this.aimed = aimed
     this.swings++
     this.swungAt = Date.now()
   }
@@ -97,7 +111,7 @@ export class Motion {
   /** Degrees away from lying flat. */
   get slope() { return this.byFinger ? this.shaking.degrees(performance.now()) : this.flat.degrees }
   /** Mochi Bảo: everything at once. */
-  get held(): Held { return this.byFinger ? this.buttons.held(performance.now()) : { lean: this.lean, slope: this.slope, swings: this.swings } }
+  get held(): Held { return this.byFinger ? this.buttons.held(performance.now()) : { lean: this.lean, slope: this.quick.degrees, swings: this.swings } }
   /** A step with a finger. */
   step() { const t = performance.now(); this.taps.tap(t); this.shaking.tap(t) }
   /** For a phone that has left and right the other way round after all. */
@@ -106,8 +120,10 @@ export class Motion {
   use(finger: boolean) { this.byFinger = finger; saveHand({ finger }); this.reset() }
   /** To the side, −1 left … 1 right. */
   get lean() { return this.byFinger ? this.slide : this.roll.lean }
+  /** Húc Văng: to the sides, and away or towards oneself. */
+  get steer() { return this.byFinger ? { x: this.slide, y: this.slideY } : { x: calmed(this.lean), y: calmed(this.pitch.tilt) } }
   /** The way it is held now counts as upright. */
-  level() { this.tilt.level() }
+  level() { this.tilt.level(); this.pitch.level() }
   reset() {
     this.swings = this.buttons.swings = this.hops = 0
     this.stride.reset()

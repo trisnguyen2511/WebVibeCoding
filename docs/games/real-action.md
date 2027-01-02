@@ -78,6 +78,7 @@ After the MVP:
 - [x] Toàn bộ hình là Mochi vẽ sáp màu: TV, điện thoại, trang giới thiệu. Hình 2D và 3D cũ đã xoá (xem lại trong git trước bản 1.138.0)
 - [x] Bạn máy (`bots.ts`): tối đa 3, TV tự chơi, sức tự chỉnh theo người chơi (`trained`). Nhường chỗ khi có người vào, không giữ kỷ lục
 - [x] Giải đấu: bốc thăm 4 game (`CUP_GAMES`), ưu tiên game chưa chơi, điểm riêng (`Player.cup`), tự sang game sau 14 giây, trao cúp ở cuối. Một mình thì có 2 bạn máy
+- [x] Giải dài 7 game (`LONG_CUP_GAMES`); `drawCup` không xếp hai game Mạnh tay liền nhau khi còn game khác để xen vào.
 - [x] Đã thử động tác của game nào thì cả buổi không phải thử lại (`Player.knows`), trừ khi có người mới
 - [x] Đập Niêu học lực tay ở bước thử (`Flick.learn`): trẻ em vung nhẹ vẫn nhận, người lớn vung mạnh không bị nhận nhầm
 - [x] Câu Cá (`fishing.ts`): cá cắn thì máy rung, giật cần trong lúc phao chìm, rồi xoay tay kéo cá lên. Đủ 3, 4 hoặc 5 con trước thì thắng. Mọi người gặp cùng một dãy cá (cùng `seed`), điện thoại tự xét
@@ -95,6 +96,10 @@ After the MVP:
 - [x] Bơm Bóng (`pump.ts`): 3/4/5 quả; mỗi cái lắc thêm 2,6 cm; mỗi quả nổ ở một cỡ khác nhau và run lên trước đó; ngừng tay 2,2 giây (hoặc bấm nút) là buộc. Điểm là số cm còn thiếu, nổ tính 60 cm. Một cỡ cố định luôn thua người biết nhìn bóng run.
 - [x] Chuyền Bom (`bomb.ts`): 4/5/6 quả, mỗi quả cháy 8–15 giây; TV giữ quả bom vì mọi người phải thấy nó ở cùng một chỗ. Lắc 6/9/12 cái là văng sang người khác, từ ba người trở lên thì không bị ném trả ngay. Không nổ giữa không trung. Một mình thì có hai bạn máy vào chơi cùng. Ai dính ít nhất thắng.
 - [x] Gõ Trống (`drum.ts`): bánh bao lăn theo điệu nhạc riêng của mình, chạm vòng tròn thì vung một cái (chuẩn: sớm 105 ms, muộn 150 ms), ổ bánh mì dài thì lắc liên tục. Hai cái gõ luôn cách nhau ít nhất hai bước (560 ms trở lên). Gõ bừa bị trừ điểm; tay đưa lên lại sau cú đánh thì không tính. Điểm là phần trăm đúng.
+- [x] Nhớ Điệu (`dance.ts`): Mochi múa 3 đến 7 động tác (trái, phải, phẳng, vung), mỗi động tác một nốt nhạc, rồi mọi người làm lại từ trí nhớ; mỗi lượt dài thêm một. Sai cộng 2,5 giây; động tác chỉ lướt qua trên đường đi (dưới 420 ms) thì không tính sai. Nhân vật trên TV không múa theo để khỏi lộ bài. Sau cú vung, 350 ms không xét nghiêng vì tay đang giật về; nằm phẳng dùng bộ lọc nhanh (`Flat(0.15)`) chung với Mochi Bảo.
+- [x] Ném Vòng (`ring.ts`): vịt bơi ngang hồ từ hai phía, giống nhau cho mọi người; mỗi con mỗi người quàng được một lần. Vòng bay 520 ms nên phải đón đầu; 850 ms mới có vòng mới. Hướng ngắm là độ nghiêng ngay trước cú vung (`Aim`, trung vị của 420–130 ms trước), vì vung tay làm độ nghiêng sai hẳn. Ngón tay: chạm chỗ nào trên thanh thì ném tới chỗ đó.
+- [x] Húc Văng (`sumo.ts`): sân tròn trên mây, mỗi người đứng trên một quả bóng; nghiêng trái phải (`Roll`) và tới lui (`Pitch`, so với lúc bắt đầu) để lăn. TV giữ toàn bộ vật lý như Chuyền Bom (`Arena`, bước 10 ms). Văng thì 1,5 giây sau quay lại, được che 1,6 giây. Ai chạm trong 2,5 giây trước đó được tính "húc". Xếp theo số lần văng, rồi số lần húc văng người khác. Bé nặng hơn 1,7 lần. Một mình thì có 2 bạn máy.
+- [x] Màn kết quả có "Game khác bất kỳ": sang thẳng một game tối nay chưa chơi, cùng cỡ.
 - [x] Lắc và chạy (`Stride`): mỗi lượt đi hoặc về là một cái, tối đa 6 cái mỗi giây; cái tới sớm được dồn sang sau chứ không bị bỏ, nên nhanh hơn không bao giờ được ít hơn.
 - [x] Danh sách game chia loại (Mạnh tay, Khéo tay, Nhanh mắt), game mới có nhãn "Mới", "Chọn đại" ưu tiên game tối nay chưa chơi.
 - [x] "Thử tay cầm" (`feel.tsx`) ở phòng chờ: điện thoại hiện đúng những gì nó cảm nhận; đổi lại từ ngón tay sang cảm biến cũng ở đây

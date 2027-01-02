@@ -1,5 +1,7 @@
+import { dice } from '@/lib/games/real-action/birds'
 import { Drummer, DRUM_LEAD_MS, DRUM_STEP, isLoaf, missedOf, packBlow, readBlow, songEnd, songOf, worth, type Bun } from '@/lib/games/real-action/drum'
-import { anyGame, GAMES, KINDS, scoreText, type Size } from '@/lib/games/real-action/games'
+import { anyGame, CUP_GAMES, drawCup, GAMES, LONG_CUP_GAMES, KINDS, scoreText, type Size } from '@/lib/games/real-action/games'
+import { Show } from '@/lib/games/real-action/show'
 
 const SIZES: readonly Size[] = [0, 1, 2]
 /** Plays the whole song: blows at these times, and shakes so many a second during the loaves. */
@@ -74,5 +76,21 @@ describe('the list of games', () => {
     expect(anyGame(['quan-giay', 'dem-chim', 'den-do'], ['quan-giay', 'den-do'], 0.99)).toBe('dem-chim')
     for (const at of [0, 0.5, 0.99, 1]) expect(anyGame(['quan-giay', 'dem-chim'], ['dem-chim', 'quan-giay'], at)).toBe('dem-chim')
     expect(anyGame(['quan-giay'], ['quan-giay'], 0.5)).toBe('quan-giay')
+  })
+  it('a cup is all different, prefers what was not played, and lets the arms rest', () => {
+    const strong = (id: string) => GAMES.find((g) => g.id === id)?.kind === 'manh'
+    for (const many of [CUP_GAMES, LONG_CUP_GAMES]) for (let seed = 0; seed < 200; seed++) {
+      const cup = drawCup(many, {}, dice(seed)), arms = cup.filter(strong).length
+      expect(new Set(cup).size).toBe(many)
+      if (arms <= Math.ceil(many / 2)) cup.forEach((id, i) => expect(i > 0 && strong(id) && strong(cup[i - 1])).toBe(false))
+    }
+    const played = Object.fromEntries(GAMES.slice(0, 9).map((g) => [g.id, 1]))
+    expect(drawCup(LONG_CUP_GAMES, played, dice(3)).some((id) => id in played)).toBe(false)
+  })
+  it('the long cup really has seven', () => {
+    const show = new Show(0, 3)
+    const say = (n: number) => show.hear({ t: 'phone', id: 'an', name: 'an', step: show.step, ready: false, turns: 0, shaky: false, count: 0, ms: null, wish: n ? { n, what: { k: 'cup', size: 0, long: true } } : null }, 0)
+    say(0); say(1)
+    expect(show.cup?.games).toHaveLength(LONG_CUP_GAMES)
   })
 })
