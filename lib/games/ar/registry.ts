@@ -14,7 +14,7 @@ export const arGames: ArGame[] = [
     name: 'Xây Nhà Quanh Mình',
     slug: 'xay-nha',
     icon: '🏠',
-    description: 'Quét tờ giấy một lần rồi xây nhà khối ngay trong phòng, một mình hoặc tới 6 người',
+    description: 'Xây nhà khối ngay trong phòng, tối đến thì canh lửa cho quái khỏi vào. Một mình hoặc tới 6 người',
     players: 6,
     room: 'cả phòng',
   },

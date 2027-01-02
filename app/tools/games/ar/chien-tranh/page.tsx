@@ -43,6 +43,7 @@ const STEPS = [
   'Giữ các mỏ vàng ngoài sân để có thêm vàng và chiến công ⭐. Chiến công dùng để lên đời hoặc tung tuyệt chiêu',
   'Chạm vào lính địch để bắn nỏ. Nút Nâng cấp dùng vàng để tăng vũ khí, giáp, nỏ và vá thành',
   'Xếp quân là kiểu chơi khác: chọn loại lính rồi chạm hoặc quét trên nửa sân của bạn, chạm vào lính để lấy lại vàng, xong thì bấm Đánh',
+  'Sinh tồn: cứ hai đợt được chọn một trong ba thẻ thưởng. Chơi với bạn thì chọn Cùng giữ thành trong phòng, hai người chung một thành',
   'Trận phá thành kéo quá 6 phút rưỡi thì cả hai thành tự sập dần. Bên giữ nhiều mỏ hơn sập chậm hơn',
 ]
 

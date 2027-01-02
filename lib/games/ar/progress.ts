@@ -9,6 +9,7 @@ import { LADDER, loadRungs, nextRung } from './duel-ladder'
 import { HOLES } from './golf-holes'
 import { loadBest, starsOf } from './golf-round'
 import { dayOf, loadStars, MISSIONS } from './war-campaign'
+import { loadNights as loadFires } from './watch'
 import { load } from './world'
 
 /** `of`: a bar can be drawn. `next`: what waits there. */
@@ -22,7 +23,8 @@ export const allStars = (): number => sum(['chien-tranh', 'dau-giay', 'gon', 'sa
 export function progressOf(slug: string, now = new Date()): Progress | null {
   if (slug === 'xay-nha') {
     const { size } = load().blocks
-    return size ? { have: size, text: `Nhà của bạn: ${size} khối` } : null
+    const nights = loadFires()
+    return size ? { have: size, text: `Nhà của bạn: ${size} khối`, next: nights ? `Đêm kế phải canh: đêm ${nights + 1}` : 'Chưa canh đêm nào' } : null
   }
   if (slug === 'chien-tranh') {
     const stars = loadStars()

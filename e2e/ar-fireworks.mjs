@@ -26,6 +26,10 @@ async function phone() {
 }
 let n = 0
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${String(++n).padStart(2, '0')}-${name}.png` }) }
+const until = async (fn, ms) => {
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 250))) if (await fn().catch(() => false)) return true
+  return false
+}
 const noSideScroll = async (page, where) => check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${where}: không tràn ngang`)
 const go = (page, eye, at, seconds) => page.evaluate(([e, a, s]) => window.__go(e, a, s), [eye, at, seconds])
 async function scan(page) {
@@ -183,14 +187,16 @@ async function two() {
   await host.bringToFront()
   await host.waitForTimeout(1700)
   await shot(host, 'friend-heart')
-  await host.waitForTimeout(1500)
+  await until(async () => (await burst(host)) >= 1, 15000)
   check((await burst(host)) === 1, 'khách bắn, chủ thấy nổ')
   // A phone that is not looked at takes no rockets, so the friend's is the one in front.
   await guest.bringToFront()
   await guest.waitForTimeout(1000)
   await host.mouse.click(150, 300)
   await host.mouse.click(250, 420)
-  await guest.waitForTimeout(3300)
+  // Two pages at once are slow here: as long as it takes, and no more of them than were sent.
+  await until(async () => (await burst(guest)) >= 3, 15000)
+  await guest.waitForTimeout(1500)
   check((await burst(guest)) === 3, `chủ bắn, khách thấy nổ (${await burst(guest)})`)
   await guest.getByText('2 người · đã nổ').waitFor()
   await host.bringToFront()
