@@ -18,6 +18,7 @@ import { duckAt, ducksOf, FLY_MS, pondEnd, reachOf, RELOAD_MS, type Duck } from 
 import { Arena, botTilt, packTilt, readTilt, sumoMs, sumoScore } from './sumo'
 import { missedOf, songEnd, songOf, worth, type Bun } from './drum'
 import { KID } from './kid'
+import { feelOf, LULL_GOAL, LULL_LIMIT_MS, lullMost, readLull, TRY_LULL, TRY_WANT, wantAt, wishes } from './lull'
 import { flowers, Raft, river, riverEnd, starsOf } from './raft'
 import { readTray, TRAY_LIMIT_MS, TRAY_STEPS } from './tray'
 import { cueOf, hanging, judge, POT_MS, POT_ROUNDS, type Blow, type Cue } from './pots'
@@ -41,7 +42,7 @@ const NEXT_MS = 1700
 const LATE_MS = 700
 /** Nobody lands a fish faster, not even a cheat. */
 const FISH_MS = 1500
-const TRIES: Record<GameId, number> = { 'quan-giay': TRY_TURNS, 'dem-chim': TRY_TURNS, 'den-do': TRY_STEPS, 'dap-nieu': TRY_SWINGS, 'cau-ca': TRY_FISH, 'rot-tra': TRY_POUR, 'keo-co': TRY_SWINGS, 'hung-qua': TRY_LEANS, 'bung-pho': TRY_STEPS, 'mochi-bao': TRY_ORDERS, 'nhay-day': TRY_HOPS, 'di-day': TRY_LEANS, 'bom-bong': TRY_PUMPS, 'chuyen-bom': TRY_PUMPS, 'go-trong': TRY_SWINGS, 'nho-dieu': TRY_ORDERS, 'nem-vong': TRY_SWINGS, 'huc-vang': TRY_ROLLS, 'cheo-thuyen': TRY_LEANS }
+const TRIES: Record<GameId, number> = { 'quan-giay': TRY_TURNS, 'dem-chim': TRY_TURNS, 'den-do': TRY_STEPS, 'dap-nieu': TRY_SWINGS, 'cau-ca': TRY_FISH, 'rot-tra': TRY_POUR, 'keo-co': TRY_SWINGS, 'hung-qua': TRY_LEANS, 'bung-pho': TRY_STEPS, 'mochi-bao': TRY_ORDERS, 'nhay-day': TRY_HOPS, 'di-day': TRY_LEANS, 'bom-bong': TRY_PUMPS, 'chuyen-bom': TRY_PUMPS, 'go-trong': TRY_SWINGS, 'nho-dieu': TRY_ORDERS, 'nem-vong': TRY_SWINGS, 'huc-vang': TRY_ROLLS, 'cheo-thuyen': TRY_LEANS, 'ru-ngu': TRY_LULL }
 const PAPER_SHOW_MS = 8200
 const RUN_SHOW_MS = 3600
 const POT_SHOW_MS = 2400
@@ -146,6 +147,8 @@ export class Show {
   bomb: Bomb | null = null
   /** Húc Văng. */
   raft: Raft | null = null
+  /** Ru Ngủ: what the babies like, one after the other. */
+  babies: number[] = []
   arena: Arena | null = null
   get bombs() { return BOMBS[this.size] }
   private get hands() { return this.racers.map((p) => ({ id: p.id, here: this.here(p), kid: p.kid })) }
@@ -176,9 +179,9 @@ export class Show {
     for (const k of kept?.people.slice(0, MAX_PLAYERS) ?? []) this.players.push({ ...fresh(k.id, k.name, k.face, now), points: k.points })
   }
 
-  get goal() { return this.game === 'keo-co' ? ROPE_GOAL : this.game === 'cau-ca' ? FISH_GOAL[this.size] : this.game === 'den-do' ? RUN_STEPS[this.size] : this.game === 'bung-pho' ? TRAY_STEPS[this.size] : this.game === 'di-day' ? WIRE_M[this.size] : PAPER_TURNS[this.size] }
+  get goal() { return this.game === 'keo-co' ? ROPE_GOAL : this.game === 'cau-ca' ? FISH_GOAL[this.size] : this.game === 'den-do' ? RUN_STEPS[this.size] : this.game === 'bung-pho' ? TRAY_STEPS[this.size] : this.game === 'di-day' ? WIRE_M[this.size] : this.game === 'ru-ngu' ? LULL_GOAL : PAPER_TURNS[this.size] }
   /** One long race to the end, or several rounds? */
-  get race() { return this.game === 'quan-giay' || this.game === 'den-do' || this.game === 'cau-ca' || this.game === 'bung-pho' || this.game === 'di-day' }
+  get race() { return this.game === 'quan-giay' || this.game === 'den-do' || this.game === 'cau-ca' || this.game === 'bung-pho' || this.game === 'di-day' || this.game === 'ru-ngu' }
   /** Kéo Co: −1 the left side has won … 1 the right one. */
   get rope() { return ropeAt(this.racers) }
   /** Ms since the start of the round. */
@@ -193,6 +196,8 @@ export class Show {
   here(p: Player) { return this.at - p.heardAt < AWAY_MS }
   /** Whoever was given the choice, or the first of those present. */
   get captain() { const there = this.players.filter((p) => !p.bot && this.here(p)); return there.find((p) => p.id === this.leader) ?? there[0] ?? null }
+  /** Ru Ngủ: what is right for this player now. */
+  wantOf(p: Player) { if (this.phase === 'try') return TRY_WANT; const w = wantAt(this.babies.length ? this.babies : [1], this.size, this.at - this.startAt); return { ...w, room: w.room * (p.kid ? KID.hush : 1) } }
   /** Chèo Thuyền: how well it went, one to three. */
   get stars() { return this.raft ? starsOf(this.raft.bad + this.raft.left, flowers(this.raft.all)) : 1 }
   get humans() { return this.players.filter((p) => !p.bot) }
@@ -271,7 +276,7 @@ export class Show {
     }
     if (this.game === 'huc-vang') { p.count = Math.min(9898, Math.floor(number(m.count))); return }
     const before = p.count
-    p.count = Math.min(this.game === 'hung-qua' || this.game === 'cheo-thuyen' || this.game === 'nem-vong' || this.game === 'bung-pho' || this.game === 'mochi-bao' || this.game === 'nhay-day' || this.game === 'di-day' || this.game === 'go-trong' ? 9999 : 99, Math.floor(number(m.count)))
+    p.count = Math.min(this.game === 'hung-qua' || this.game === 'ru-ngu' || this.game === 'cheo-thuyen' || this.game === 'nem-vong' || this.game === 'bung-pho' || this.game === 'mochi-bao' || this.game === 'nhay-day' || this.game === 'di-day' || this.game === 'go-trong' ? 9999 : 99, Math.floor(number(m.count)))
     if (this.game === 'quan-giay') p.turns = Math.max(p.turns, Math.min(number(m.turns), this.goal, (passed / 1000) * MAX_SPEED + 1))
     if (this.game === 'hung-qua') {
       const turns = Math.max(p.turns, Math.floor(number(m.turns))), down = Math.min(this.fruit.length, readDown(p.count))
@@ -327,6 +332,11 @@ export class Show {
       // A wild blow costs something, so the points may also fall.
       p.turns = Math.min(number(m.turns), worth(this.song.filter((b) => b.at < passed + 700)))
       if (p.count !== before) p.caughtAt = now
+    }
+    if (this.game === 'ru-ngu') {
+      // A cry costs some of the sleep, so it may also get less.
+      p.turns = Math.min(number(m.turns), lullMost(this.size, passed))
+      if (feelOf(readLull(p.count).pace, this.wantOf(p)) === 'cry' && now - p.caughtAt > 300) p.caughtAt = now
     }
     if (this.game === 'di-day') {
       p.turns = Math.max(p.turns, Math.min(number(m.turns), this.goal, (passed / 1000) * WIRE_FAST + 1))
@@ -446,6 +456,7 @@ export class Show {
     this.song = this.game === 'go-trong' ? songOf(this.luck, this.size) : []
     this.bomb = this.game === 'chuyen-bom' ? new Bomb(this.luck, this.size) : null
     this.arena = this.game === 'huc-vang' ? new Arena(this.luck, this.size) : null
+    this.babies = this.game === 'ru-ngu' ? wishes(this.luck, this.size) : []
     this.raft = this.game === 'cheo-thuyen' ? new Raft(river(this.luck, this.size)) : null
     // It takes two to pull a rope, and three are more fun around a bomb.
     if ((this.game === 'chuyen-bom' || this.game === 'huc-vang') && this.players.filter((p) => this.here(p)).length < 2) { this.setBots(2, now); this.lent = true }
@@ -500,7 +511,7 @@ export class Show {
       if (!waiting.length && racers.some((p) => p.ready && !p.bot) && now - this.since > 1200) this.startRound(0, COUNT_MS, now)
     } else if (this.phase === 'count' && now >= this.startAt) {
       this.go('play', this.startAt)
-      this.endAt = this.startAt + (this.game === 'quan-giay' ? PAPER_LIMIT_MS : this.game === 'den-do' ? RUN_LIMIT_MS : this.game === 'bung-pho' ? TRAY_LIMIT_MS : this.game === 'di-day' ? WIRE_LIMIT_MS : this.game === 'bom-bong' ? PUMP_LIMIT_MS + 600 : this.game === 'cau-ca' ? FISH_LIMIT_MS : this.game === 'dap-nieu' ? this.cue.pot + POT_MS : this.game === 'rot-tra' ? TEA_LIMIT_MS + 600 : this.game === 'keo-co' ? ROPE_LIMIT_MS : this.game === 'hung-qua' ? fruitEnd(this.fruit) + 900 : this.game === 'nem-vong' ? pondEnd(this.ducks) + 900 : this.game === 'mochi-bao' ? ordersEnd(this.orders) + 900 : this.game === 'nhay-day' ? skipEnd(this.turning) + 900 : this.game === 'chuyen-bom' ? 240000 : this.game === 'huc-vang' ? sumoMs(this.size) : this.raft ? riverEnd(this.raft.all) : this.game === 'go-trong' ? songEnd(this.song) + 900 : this.game === 'nho-dieu' ? this.dance.till + 300 : roundLimit(this.birds))
+      this.endAt = this.startAt + (this.game === 'quan-giay' ? PAPER_LIMIT_MS : this.game === 'den-do' ? RUN_LIMIT_MS : this.game === 'bung-pho' ? TRAY_LIMIT_MS : this.game === 'di-day' ? WIRE_LIMIT_MS : this.game === 'ru-ngu' ? LULL_LIMIT_MS : this.game === 'bom-bong' ? PUMP_LIMIT_MS + 600 : this.game === 'cau-ca' ? FISH_LIMIT_MS : this.game === 'dap-nieu' ? this.cue.pot + POT_MS : this.game === 'rot-tra' ? TEA_LIMIT_MS + 600 : this.game === 'keo-co' ? ROPE_LIMIT_MS : this.game === 'hung-qua' ? fruitEnd(this.fruit) + 900 : this.game === 'nem-vong' ? pondEnd(this.ducks) + 900 : this.game === 'mochi-bao' ? ordersEnd(this.orders) + 900 : this.game === 'nhay-day' ? skipEnd(this.turning) + 900 : this.game === 'chuyen-bom' ? 240000 : this.game === 'huc-vang' ? sumoMs(this.size) : this.raft ? riverEnd(this.raft.all) : this.game === 'go-trong' ? songEnd(this.song) + 900 : this.game === 'nho-dieu' ? this.dance.till + 300 : roundLimit(this.birds))
     } else if (this.phase === 'play') {
       if (this.game === 'keo-co') {
         if (Math.abs(this.rope) >= 1) this.endAt = now
@@ -544,7 +555,7 @@ export class Show {
 
   /** How long the TV takes to call one bird. */
   get callMs() { return Math.min(340, 3200 / Math.max(1, this.birds)) }
-  get revealMs() { return this.game === 'quan-giay' ? PAPER_SHOW_MS : this.game === 'den-do' || this.game === 'cau-ca' || this.game === 'keo-co' || this.game === 'hung-qua' || this.game === 'nem-vong' || this.game === 'huc-vang' || this.game === 'cheo-thuyen' || this.game === 'bung-pho' || this.game === 'mochi-bao' || this.game === 'nhay-day' || this.game === 'di-day' || this.game === 'chuyen-bom' || this.game === 'go-trong' ? RUN_SHOW_MS : this.game === 'dap-nieu' ? POT_SHOW_MS : this.game === 'rot-tra' || this.game === 'bom-bong' || this.game === 'nho-dieu' ? TEA_SHOW_MS : 500 + this.birds * this.callMs + 2000 }
+  get revealMs() { return this.game === 'quan-giay' ? PAPER_SHOW_MS : this.game === 'den-do' || this.game === 'cau-ca' || this.game === 'keo-co' || this.game === 'hung-qua' || this.game === 'nem-vong' || this.game === 'huc-vang' || this.game === 'cheo-thuyen' || this.game === 'ru-ngu' || this.game === 'bung-pho' || this.game === 'mochi-bao' || this.game === 'nhay-day' || this.game === 'di-day' || this.game === 'chuyen-bom' || this.game === 'go-trong' ? RUN_SHOW_MS : this.game === 'dap-nieu' ? POT_SHOW_MS : this.game === 'rot-tra' || this.game === 'bom-bong' || this.game === 'nho-dieu' ? TEA_SHOW_MS : 500 + this.birds * this.callMs + 2000 }
 
   private finish(now: number) {
     const racers = this.racers

@@ -708,6 +708,32 @@ try {
     check(await a.getByTestId('total').innerText() === await b.getByTestId('total').innerText(), 'cả đội cùng một kết quả')
     await shot(tv, 'tv-thuyen-xong')
     await a.getByRole('button', { name: 'Đổi game' }).click()
+
+    console.log('Ru Ngủ')
+    await pick('Ru Ngủ', 'Bé dễ ngủ')
+    await a.getByText('Đung đưa máy qua lại').waitFor()
+    await shot(a, 'dt-thu-ru')
+    // An steadily; the pace follows what the phone says.
+    await a.evaluate(() => {
+      let turn = 0, hz = 0.6
+      window.__rock = setInterval(() => {
+        const words = document.querySelector('[role=status]')?.textContent ?? ''
+        hz = Math.min(1.4, Math.max(0.15, hz + (/Mạnh thêm|Đung đưa/.test(words) ? 0.006 : /Nhẹ/.test(words) ? -0.02 : 0)))
+        turn += hz * 0.02 * 2 * Math.PI
+        window.__lean = 20 * Math.sin(turn)
+      }, 20)
+    })
+    await a.getByText('Chuẩn rồi!').waitFor({ timeout: 20000 })
+    await shot(tv, 'tv-thu-ru')
+    await a.getByRole('button', { name: /Bắt đầu luôn|Chơi luôn/ }).click({ timeout: 20000 })
+    await a.getByText('Đúng rồi, giữ nhịp!').waitFor({ timeout: 20000 })
+    await tv.waitForTimeout(5000)
+    await shot(tv, 'tv-ru')
+    await shot(a, 'dt-ru')
+    await a.getByText('Bạn thắng!').waitFor({ timeout: 90000 })
+    await a.evaluate(() => { clearInterval(window.__rock); window.__lean = 0 })
+    await shot(tv, 'tv-ru-xong')
+    await a.getByRole('button', { name: 'Đổi game' }).click()
   }
   if (PART === '3') {
     console.log('Cả một Giải đấu, chia đội')

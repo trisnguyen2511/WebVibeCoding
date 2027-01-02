@@ -8,6 +8,7 @@ import { packSkip, ropeTurns, skipEnd } from './skip'
 import { packTray } from './tray'
 import { HANG_MS, packWalk, WIRE_FAST } from './balance'
 import { danceOf } from './dance'
+import { botLull, packLull } from './lull'
 import { ducksOf, duckX, FLY_MS, pondEnd, RELOAD_MS } from './ring'
 import { isLoaf, packBlow, songEnd, songOf, type Blown } from './drum'
 import { AIR_FROM, PUFF_CM, rubberOf, TIE_MS } from './pump'
@@ -65,6 +66,10 @@ export function botMove(scene: Scene, skill: number, luck: number, passed: numbe
       if (slip) trips++
     }
     return { turns: trips, count: packSkip({ n, jumps }), ms: passed >= skipEnd(all) ? skipEnd(all) : null }
+  }
+  if (scene.game === 'ru-ngu') {
+    const { sleep, ms, pace, lean } = botLull(scene.luck, scene.size, skill, luck, passed)
+    return { turns: sleep, count: packLull(pace, lean), ms }
   }
   if (scene.game === 'di-day') {
     // Every few seconds the wind may win.

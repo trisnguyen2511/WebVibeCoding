@@ -140,7 +140,7 @@ export const measured = (show: Show, now: number) => ease(((now - show.since) / 
 
 export type Mood = 'calm' | 'busy' | 'happy' | 'sad'
 export function moodOf(p: Player, show: Show, now: number): Mood {
-  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'huc-vang' || show.game === 'cheo-thuyen' || show.game === 'nem-vong' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
+  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'huc-vang' || show.game === 'cheo-thuyen' || show.game === 'ru-ngu' || show.game === 'nem-vong' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
   if (known) return p.rank === 1 ? 'happy' : 'sad'
   return show.phase === 'play' && p.speed > 1.2 ? 'busy' : 'calm'
 }
@@ -325,6 +325,14 @@ export function stand(view: View) {
 export function stream(n: number, view: View) {
   const { w, h } = view, tall = isTall(view), half = tall ? w * 0.44 : Math.min(w * 0.38, 760), mid = w / 2, range = half * 0.8, reach = REACH * range, seat = Math.min(150, (reach * 1.75) / Math.max(1, n))
   return { mid, half, range, reach, boat: h * (tall ? 0.7 : 0.74), top: -80, seat, k: Math.min(reach / 330, (seat * 1.5) / 250), hull: reach / 200, x: (x: number) => mid + x * range }
+}
+
+// ── Ru Ngủ ────────────────────────────────────────────────────
+
+/** Everybody behind a cradle, the gauge above. */
+export function nursery(n: number, view: View) {
+  const { w, h } = view, tall = isTall(view), wide = w / n, scale = Math.min(1, wide / (tall ? 400 : 440), h / 1150), ground = h * (tall ? 0.74 : 0.84)
+  return { wide, scale, ground, gauge: { y: ground - 560 * scale, w: Math.min(wide - 50, 400 * scale + 20), h: 46 * Math.max(0.7, scale) }, lane: (i: number) => wide * (i + 0.5) }
 }
 
 // ── Đếm Chim ──────────────────────────────────────────────────

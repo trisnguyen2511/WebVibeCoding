@@ -545,3 +545,40 @@ export const hull = (pen: Crayon, k: number, front: boolean) => pen.spot(`hull${
   pen.line([[-half * 0.96, -10], [-half * 0.5, 4], [half * 0.5, 4], [half * 0.96, -10]], 8, '#FFD15C', 1)
   pen.line([[-half * 1.1, 46], [-half * 0.6, 56], [-half * 0.2, 46], [half * 0.2, 56], [half * 0.6, 46], [half * 1.1, 54]], 8, '#DFF4FF', 2)
 })
+
+// ── Ru Ngủ ────────────────────────────────────────────────────
+/** A wall at night: moon, stars, a window, and the floor from `ground` on. */
+export function bedroom(pen: Crayon, w: number, h: number, ground: number) {
+  const { c } = pen, tall = h > w
+  pen.sky(w, h, '#E6E0F6')
+  pen.shape(oval(w * (tall ? 0.84 : 0.9), 130, 62, 62, 0, 24), '#FFD97A', 8, 3)
+  for (const [x, y, r] of [[0.08, 90, 26], [0.2, 200, 18], [0.34, 70, 16], [0.66, 84, 18], [0.76, 210, 24], [0.96, 300, 16], [0.04, 320, 18]] as const) twinkle(pen, w * x, y, r)
+  c.fillStyle = patch('#D9C3A5', 31, 260, true); c.fillRect(0, ground - 46, w, h - ground + 46)
+  pen.line([[-20, ground - 46], [w * 0.5, ground - 42], [w + 20, ground - 46]], 9, '#8A5A2E', 2)
+}
+export type Baby = 'awake' | 'drowsy' | 'asleep' | 'cry'
+/** A baby tucked up in its cradle, which turns around (0, 0), where it stands on the floor. */
+export const cradleOf = (pen: Crayon, k: number, fill: string, baby: Baby) => pen.spot(`cradle${fill}${baby}`, k, [-196, -262, 196, 26], () => {
+  const { c } = pen
+  // The far side, the pillow, the head, and the blanket up to the chin.
+  pen.shape([[-160, -150], [-120, -196], [120, -196], [160, -150], [140, -90], [-140, -90]], '#C98F52', 8, 3)
+  pen.shape(oval(0, -164, 104, 42, 0, 24), '#FFFFFF', 7, 2)
+  pen.shape(oval(0, -178, 62, 54, 0, 26), '#FFE0C4', 8, 3)
+  pen.shape([[-58, -200], [-34, -238], [14, -246], [60, -226], [86, -196], [62, -206], [30, -216], [-20, -214]], fill, 7, 2)
+  pen.shape(oval(90, -190, 11, 11, 0, 10), '#FFFFFF', 5, 1)
+  for (const s of [-1, 1]) {
+    dot(c, s * 40, -166, 10, 'rgba(255,90,80,0.42)')
+    if (baby === 'awake') { dot(c, s * 23, -182, 8, INK); dot(c, s * 23 + 2, -185, 3, '#FFFFFF') }
+    else if (baby === 'drowsy') { pen.line([[s * 23 - 10, -184], [s * 23 + 10, -184]], 6, INK, 1); dot(c, s * 23, -178, 5, INK) }
+    else if (baby === 'asleep') pen.line([[s * 23 - 10, -182], [s * 23, -176], [s * 23 + 10, -182]], 6, INK, 1)
+    else { pen.line([[s * 32, -192], [s * 16, -183], [s * 32, -176]], 6, INK, 1); pen.shape([[s * 46, -172], [s * 52, -154], [s * 40, -154]], '#8FD3F5', 4, 1) }
+  }
+  if (baby === 'cry') pen.shape(oval(0, -155, 17, 14, 0, 14), '#E5483F', 5, 2)
+  else if (baby === 'asleep') pen.line([[-7, -160], [0, -156], [7, -160]], 5, INK, 1)
+  else pen.shape(oval(0, -158, 9, 8, 0, 10), '#FFC53D', 5, 1)
+  // The runner it rocks on, and the near side.
+  for (const s of [-1, 1]) pen.line([[s * 104, -44], [s * 112, -10]], 17, '#8A5A2E', 1)
+  pen.line([[-172, -24], [-90, -6], [0, 0], [90, -6], [172, -24]], 15, '#8A5A2E', 1)
+  pen.shape([[-176, -148], [-60, -138], [60, -138], [176, -148], [142, -34], [-142, -34]], '#E3A766', 9, 3)
+  for (const x of [-84, 0, 84]) pen.shape(oval(x, -88, 20, 20, 0, 14), fill, 6, 2)
+})

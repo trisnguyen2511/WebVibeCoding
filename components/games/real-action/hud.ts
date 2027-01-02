@@ -14,11 +14,12 @@ import { isLoaf, readBlow, type Blown } from '@/lib/games/real-action/drum'
 import { readOrder, SPOKEN, type Answer } from '@/lib/games/real-action/orders'
 import { KID } from '@/lib/games/real-action/kid'
 import { sumoMs } from '@/lib/games/real-action/sumo'
+import { GAUGE, LULL_LIMIT_MS, PACE_NAMES, readLull, feelOf } from '@/lib/games/real-action/lull'
 import { flowers } from '@/lib/games/real-action/raft'
 import { readTray, TRAY_LIMIT_MS } from '@/lib/games/real-action/tray'
 import { TEA_LIMIT_MS } from '@/lib/games/real-action/tea'
 import { hand, title as titleFont } from './fonts'
-import { band, danceStep, duckPond, stand, bombers, amountOf, answerKnown, called, calmly, clamp, court, orderOf, yard, wires, pumps, FACES, fair, field, fishOn, groundOf, isTall, lineOf, measured, MOCHI, oops, orchard, panels, pond, pop, road, row, RUN_KNOWN_MS, skyBox, teaTable, tier, WHISTLE, type Box, type View } from './look'
+import { band, danceStep, duckPond, nursery, stand, bombers, amountOf, answerKnown, called, calmly, clamp, court, orderOf, yard, wires, pumps, FACES, fair, field, fishOn, groundOf, isTall, lineOf, measured, MOCHI, oops, orchard, panels, pond, pop, road, row, RUN_KNOWN_MS, skyBox, teaTable, tier, WHISTLE, type Box, type View } from './look'
 import { box, deep, hash, INK, mix, oval, vivid, wax, type Crayon } from './mochi/crayon'
 import { icon } from './mochi/friends'
 import { crown, fish, sign, twinkle } from './mochi/things'
@@ -414,6 +415,45 @@ function sumoHud(pen: Crayon, show: Show, now: number, view: View) {
   if (left > 0 && left < 99 && ms > 900) shout(pen, String(left), view.w - 90, 100, { size: 100, mono: true, colour: left <= 10 ? BAD : GREY })
 }
 
+/** The needle has to stay in the green; further right is harder. */
+function lullGauge(pen: Crayon, x: number, y: number, w: number, h: number, pace: number, { mid, room }: { mid: number; room: number }, good: boolean) {
+  const { c } = pen, at = (v: number) => x - w / 2 + clamp(v / GAUGE) * w
+  plate(pen, x - w / 2 - 8, y - h / 2 - 8, w + 16, h + 16)
+  c.fillStyle = '#F4D9D4'; c.fillRect(x - w / 2, y - h / 2, w, h)
+  c.fillStyle = good ? '#3FBF5B' : '#9ADBA4'; c.fillRect(at(mid - room), y - h / 2, at(mid + room) - at(mid - room), h)
+  const n = at(pace)
+  c.fillStyle = c.strokeStyle = INK; c.lineWidth = 9; c.lineCap = c.lineJoin = 'round'
+  c.beginPath(); c.moveTo(n, y - h / 2 - 2); c.lineTo(n, y + h / 2 + 2); c.stroke()
+  c.beginPath(); c.moveTo(n, y - h / 2 + 2); c.lineTo(n - 15, y - h / 2 - 24); c.lineTo(n + 15, y - h / 2 - 24); c.closePath(); c.fill(); c.stroke()
+}
+function lullHud(pen: Crayon, show: Show, now: number, view: View) {
+  const racers = show.racers, tall = isTall(view), g = nursery(racers.length, view), trying = show.phase === 'try', playing = show.phase === 'play', known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
+  const mid = view.w / 2, size = clamp(44 * g.scale, 30, 42), high = tall ? 190 : 84
+  racers.forEach((p, i) => {
+    const x = g.lane(i), { pace } = readLull(p.count), want = show.wantOf(p), feel = feelOf(pace, want), done = p.ms !== null || (trying && p.ready)
+    const note = !show.here(p) ? 'mất kết nối' : trying ? (p.ready ? 'xong!' : `${Math.floor((p.turns / 2) * 100)}%`) : show.phase === 'count' ? '' : p.ms !== null ? 'bé ngủ rồi' : `ngủ ${Math.floor(p.turns)}%`
+    label(pen, note ? `${named(p)} · ${note}` : named(p), x, Math.min(view.h - size, g.ground + 62 * g.scale + size * 1.1), size, done ? DONE : '#FFFFFF', undefined, g.wide - 12)
+    if (known) { if (racers.length > 1) shout(pen, `Hạng ${p.rank}`, x, g.gauge.y - 60 * g.scale, { size: clamp(100 * g.scale, 46, 84), colour: p.rank === 1 ? GOLD : GREY, scale: pop((now - show.since - RUN_KNOWN_MS) / 350), max: g.wide - 16 }); return }
+    if ((!playing && !trying) || done) return
+    lullGauge(pen, x, g.gauge.y, g.gauge.w, g.gauge.h, pace, want, feel === 'good')
+    const words = feel === 'cry' ? 'Oa oa! Nhẹ thôi!' : feel === 'hard' ? 'Nhẹ tay lại' : feel === 'soft' ? (pace < 0.25 ? 'Đung đưa đi!' : 'Mạnh thêm chút') : `Đúng rồi, ${PACE_NAMES[want.pace]}`
+    text(pen, words, x, g.gauge.y + g.gauge.h / 2 + 46, { size: clamp(44 * g.scale, 30, 42), edge: true, colour: feel === 'cry' ? BAD : INK, max: g.wide - 20 })
+  })
+  if (trying) {
+    shout(pen, 'Đung đưa máy qua lại như đưa nôi', mid, high, { size: 78, colour: CORAL, max: view.w - 60 })
+    text(pen, 'Giữ kim trong vùng xanh. Mạnh tay quá là bé khóc', mid, high + 76, { size: 42, edge: true, max: view.w - 60 })
+    return
+  }
+  if (show.phase === 'reveal') {
+    const first = racers.filter((p) => p.rank === 1)
+    shout(pen, racers.every((p) => p.ms === null) ? 'Hết giờ, bé chưa chịu ngủ!' : first.length === 1 ? `${first[0].name} ru mát tay nhất!` : 'Ru giỏi như nhau!', mid, high, { size: 104, colour: GOLD, scale: pop((now - show.since) / 300), max: view.w - 80 })
+    return
+  }
+  if (show.phase === 'count' || now - show.startAt < 900) countdown(pen, show, now, { x: mid, y: tall ? 260 : 140 }, 0.8, view.w - 40)
+  const left = playing ? Math.ceil((LULL_LIMIT_MS - (now - show.startAt)) / 1000) : 99
+  if (left <= 10) shout(pen, String(left), view.w - 90, 96, { size: 100, mono: true, colour: BAD })
+}
+
 /** What the whole crew has done. */
 export const crewText = (show: Show) => { const { raft } = show; return raft ? `Hái ${raft.got}/${flowers(raft.all)} bông sen, ${raft.bumps ? `đụng đá ${raft.bumps} lần` : 'không đụng đá lần nào'}` : '' }
 function raftHud(pen: Crayon, show: Show, now: number, view: View) {
@@ -771,7 +811,7 @@ function birdHud(pen: Crayon, show: Show, now: number, view: View) {
   })
 }
 
-const scoreOf = (p: Player, show: Show) => (show.game === 'quan-giay' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${thickness(p.turns, show.goal).toFixed(1)} mm`) : show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'di-day' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${Math.floor((p.turns / show.goal) * 100)}% đường`) : show.game === 'cau-ca' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${Math.floor(p.turns)}/${show.goal} con`) : show.game === 'keo-co' ? (p.ms !== null ? `thắng sau ${seconds(p.ms)} giây` : p.rank === 1 ? 'hoà' : 'ngã xuống bùn') : scoreText(show.game, total(p)))
+const scoreOf = (p: Player, show: Show) => (show.game === 'quan-giay' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${thickness(p.turns, show.goal).toFixed(1)} mm`) : show.game === 'ru-ngu' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `ngủ được ${Math.floor(p.turns)}%`) : show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'di-day' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${Math.floor((p.turns / show.goal) * 100)}% đường`) : show.game === 'cau-ca' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${Math.floor(p.turns)}/${show.goal} con`) : show.game === 'keo-co' ? (p.ms !== null ? `thắng sau ${seconds(p.ms)} giây` : p.rank === 1 ? 'hoà' : 'ngã xuống bùn') : scoreText(show.game, total(p)))
 /** What else there is to say about it. */
 const noteOf = (p: Player, show: Show) => (show.game === 'dem-chim' ? (p.wrong ? `sai ${p.wrong} câu` : 'đúng hết') : show.game === 'dap-nieu' ? (p.slips ? `hụt ${p.slips} lần` : 'không hụt lần nào') : show.game === 'den-do' ? (p.count ? `bị bắt ${p.count} lần` : 'không bị bắt') : show.game === 'di-day' ? (readWalk(p.count).falls ? `rơi ${readWalk(p.count).falls} lần` : 'không rơi lần nào') : show.game === 'nho-dieu' ? (p.slips ? `sai ${p.slips} động tác` : 'không sai động tác nào') : show.game === 'bom-bong' ? (p.slips ? `nổ ${p.slips} quả` : 'không nổ quả nào') : show.game === 'bung-pho' ? (readTray(p.count).spills ? `đổ ${readTray(p.count).spills} tô` : 'không đổ giọt nào') : '')
 
@@ -845,6 +885,7 @@ export function drawHud(pen: Crayon, show: Show, now: number, view: View) {
   else if (show.game === 'nem-vong') ringHud(pen, show, now, view)
   else if (show.game === 'huc-vang') sumoHud(pen, show, now, view)
   else if (show.game === 'cheo-thuyen') raftHud(pen, show, now, view)
+  else if (show.game === 'ru-ngu') lullHud(pen, show, now, view)
   else if (show.game === 'mochi-bao') orderHud(pen, show, now, view)
   else if (show.game === 'hung-qua') fruitHud(pen, show, now, view)
   else if (show.game === 'keo-co') tugHud(pen, show, now, view)

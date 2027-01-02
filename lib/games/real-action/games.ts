@@ -1,14 +1,14 @@
 // Real Action — the games of the section and how long each size of them is.
 import { readSumo } from './sumo'
 
-export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra' | 'keo-co' | 'hung-qua' | 'bung-pho' | 'mochi-bao' | 'nhay-day' | 'di-day' | 'bom-bong' | 'chuyen-bom' | 'go-trong' | 'nho-dieu' | 'nem-vong' | 'huc-vang' | 'cheo-thuyen'
+export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra' | 'keo-co' | 'hung-qua' | 'bung-pho' | 'mochi-bao' | 'nhay-day' | 'di-day' | 'bom-bong' | 'chuyen-bom' | 'go-trong' | 'nho-dieu' | 'nem-vong' | 'huc-vang' | 'cheo-thuyen' | 'ru-ngu'
 export type Size = 0 | 1 | 2
 
 /** What a game asks of people, to find one in a long list. */
 export const KINDS = [{ id: 'manh', name: 'Mạnh tay' }, { id: 'kheo', name: 'Khéo tay' }, { id: 'nhanh', name: 'Nhanh mắt' }] as const
 export type Kind = (typeof KINDS)[number]['id']
 /** The latest ones, marked in the list. */
-export const NEWEST: readonly GameId[] = ['go-trong', 'nho-dieu', 'nem-vong', 'huc-vang', 'cheo-thuyen']
+export const NEWEST: readonly GameId[] = ['go-trong', 'nho-dieu', 'nem-vong', 'huc-vang', 'cheo-thuyen', 'ru-ngu']
 /** Played with each other: one result for all, nobody comes first. Not in a cup. */
 export const TOGETHER: readonly GameId[] = ['cheo-thuyen']
 
@@ -46,6 +46,7 @@ export const GAMES: readonly GameInfo[] = [
   { id: 'nem-vong', kind: 'kheo', title: 'Vua hội chợ', name: 'Ném Vòng', icon: '🦆', text: 'Vịt bơi ngang hồ. Nghiêng máy để ngắm đón đầu, rồi vung tay ném vòng vào cổ vịt. Lọt ít vịt nhất thì thắng', go: 'NÉM!', sizes: ['Vịt thong thả', 'Vịt bơi nhanh', 'Vịt vội'] },
   { id: 'huc-vang', kind: 'kheo', title: 'Trụ vững như núi', name: 'Húc Văng', icon: '🔮', text: 'Ai cũng đứng trên quả bóng. Nghiêng máy để lăn, húc bạn khác văng khỏi sân. Văng ít lần nhất thì thắng', go: 'HÚC!', sizes: ['Sân rộng', 'Sân co lại', 'Sân tí hon'] },
   { id: 'cheo-thuyen', kind: 'kheo', title: 'Thuyền trưởng nhí', name: 'Chèo Thuyền', icon: '🛶', text: 'Cả nhà chung một đội, ngồi chung một thuyền. Cùng nghiêng máy để lái: nhặt hoa sen, né đá. Thuyền đi theo số đông', go: 'CHÈO!', sizes: ['Sông êm', 'Sông uốn lượn', 'Thác ghềnh'] },
+  { id: 'ru-ngu', kind: 'kheo', title: 'Bảo mẫu mát tay', name: 'Ru Ngủ', icon: '😴', text: 'Đung đưa máy qua lại để ru bé. Giữ kim trong vùng xanh, mạnh tay quá là bé khóc. Bé của ai ngủ trước thì thắng', go: 'RU NÀO!', sizes: ['Bé dễ ngủ', 'Bé khó chiều', 'Bé thính ngủ'] },
 ]
 
 /** After a cup everybody gets a title: from the game they were best at, and no two the same. Only for games they played. `ranks`: of each player, by game. */

@@ -9,6 +9,7 @@ import { DROP_MS, FLY_MS } from '@/lib/games/real-action/bomb'
 import { isLoaf, readBlow } from '@/lib/games/real-action/drum'
 import { AIR_FROM, strain } from '@/lib/games/real-action/pump'
 import { DAZED_MS, driftMs } from '@/lib/games/real-action/raft'
+import { feelOf, readLull } from '@/lib/games/real-action/lull'
 import { DOWN_MS, readTilt } from '@/lib/games/real-action/sumo'
 import { KID } from '@/lib/games/real-action/kid'
 import { readTray } from '@/lib/games/real-action/tray'
@@ -17,10 +18,10 @@ import { flow, HIDDEN_FROM, POUR_FROM } from '@/lib/games/real-action/tea'
 import type { Player, Show } from '@/lib/games/real-action/show'
 import { fetchFonts } from '../fonts'
 import { drawHud, fullness } from '../hud'
-import { AIR, band, danceStep, duckPond, stand, stream, ringOf, bombers, amountOf, armAngle, blowOf, calmly, clamp, bossOf, court, orderOf, turnersOf, yard, wires, pumps, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
+import { AIR, band, danceStep, duckPond, stand, stream, nursery, ringOf, bombers, amountOf, armAngle, blowOf, calmly, clamp, bossOf, court, orderOf, turnersOf, yard, wires, pumps, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
 import { INK, box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, vivid, wax, type Ctx, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
-import { boulder, hull, lotus, riverside, disc, heights, rollBall, duckery, duckling, hoop, balloon, BALLOONS, bombOf, bunOf, drumOf, loafOf, pole, pumpOf, valley, basket, crown, hall, longRope, playground, spilt, street, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, tray, trophy, twinkle } from './things'
+import { bedroom, cradleOf, boulder, hull, lotus, riverside, disc, heights, rollBall, duckery, duckling, hoop, balloon, BALLOONS, bombOf, bunOf, drumOf, loafOf, pole, pumpOf, valley, basket, crown, hall, longRope, playground, spilt, street, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, tray, trophy, twinkle } from './things'
 
 interface Camera { x: number; y: number; zoom: number; shot: Shot }
 
@@ -111,6 +112,7 @@ export class MochiStage implements Stage {
     else if (show.game === 'nem-vong') this.rings(show, now)
     else if (show.game === 'huc-vang') this.sumo(show, now)
     else if (show.game === 'cheo-thuyen') this.boat(show, now)
+    else if (show.game === 'ru-ngu') this.babies(show, now)
     else this.sky(show, now)
     drawHud(pen, show, now, this.view)
   }
@@ -843,6 +845,29 @@ export class MochiStage implements Stage {
     for (const d of all) if (d.y > g.boat) swim(d)
     if (playing && raft && ms - raft.gotAt < 380) for (const s of [-1, 1]) twinkle(pen, x + s * g.reach * 0.8, g.boat - 150 * g.k - (ms - raft.gotAt) * 0.12, 30)
     if (known) confetti(pen, view.w, view.h, (now - show.since - RUN_KNOWN_MS) / 1000, show.stars === 3 ? 60 : 24)
+  }
+
+  // ── Ru Ngủ ──────────────────────────────────────────────────
+  private swayed = new Map<string, number>()
+  private babies(show: Show, now: number) {
+    const { ctx, pen, view } = this, racers = show.racers, t = now / 1000, g = nursery(racers.length, view), k = g.scale
+    pen.still('bedroom', () => bedroom(pen, view.w, view.h, g.ground))
+    const playing = show.phase === 'play', moving = playing || show.phase === 'try', known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
+    racers.forEach((p, i) => {
+      const x = g.lane(i), { pace, lean } = readLull(p.count), over = show.phase === 'reveal', asleep = (playing || over) && (p.ms !== null || p.turns >= show.goal), feel = feelOf(pace, show.wantOf(p))
+      // News of the hand comes some ten times a second: the cradle follows softly.
+      const was = this.swayed.get(p.id) ?? 0, sway = was + ((moving && !asleep ? lean : 0) - was) * 0.22
+      this.swayed.set(p.id, sway)
+      const cry = playing && !asleep && feel === 'cry', baby = asleep ? 'asleep' : cry ? 'cry' : playing && p.turns > 55 ? 'drowsy' : 'awake'
+      const pose: Pose = known ? idle(t, p.face, moodOf(p, show, now)) : { mood: asleep ? 'happy' : cry ? 'sad' : 'calm', lean: sway * 0.1, look: sway, arms: asleep ? [0.1, 0.1] : [0.5, 0.5] }
+      this.friend(p, show, x, g.ground - 118 * k, k * 1.02, t, pose)
+      ctx.save(); ctx.translate(x + sway * 26 * k, g.ground + 50 * k); ctx.rotate(sway * 0.13); cradleOf(pen, k * 1.02, ringOf(p.face), baby); ctx.restore()
+      if (asleep) for (const n of [0, 1, 2]) {
+        const q = calmly() ? (n + 0.5) / 3 : (t * 0.35 + n / 3) % 1
+        ctx.save(); ctx.globalAlpha = Math.sin(q * Math.PI); ctx.translate(x + (90 + q * 70) * k, g.ground - (190 + q * 170) * k); ctx.rotate(-0.15); ctx.scale(k * (0.7 + q * 0.7), k * (0.7 + q * 0.7))
+        pen.line([[-20, -22], [20, -22], [-20, 22], [20, 22]], 11, '#6C5CC7', 1); ctx.restore()
+      }
+    })
   }
 
   // ── Ném Vòng ────────────────────────────────────────────────

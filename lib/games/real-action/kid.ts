@@ -13,6 +13,8 @@ export const KID = {
   slip: 1.35,
   /** Đi Dây: the wind and every lean are so much gentler. */
   sway: 0.65,
+  /** Ru Ngủ: the baby is so much less particular. */
+  hush: 1.4,
   /** Chèo Thuyền: with a child on board the boat reaches further. */
   reach: 1.25,
   /** Húc Văng: so much harder to push about. */
