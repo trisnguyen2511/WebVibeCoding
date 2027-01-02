@@ -7,6 +7,7 @@ import { cellsOf, facing, lit, placed, sweep, sweepTo, type Stamp, type Sweep, t
 import { falling, growth } from '@/lib/games/ar/grow'
 import { loadPets, PETS, Pets, type PetKind } from '@/lib/games/ar/pets'
 import { FAR } from '@/lib/games/ar/mini'
+import { smooth } from '@/lib/games/ar/graphics'
 import { Pace } from '@/lib/games/ar/pace'
 import { blockSkins } from './textures'
 import { aimed, lookThrough, nameTag, same } from './view'
@@ -79,7 +80,7 @@ function litBox(): THREE.BoxGeometry {
 }
 
 export function createScene(canvas: HTMLCanvasElement): SceneView {
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: smooth(), powerPreference: 'high-performance' })
   renderer.setClearColor(0, 0)
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = THREE.PCFShadowMap

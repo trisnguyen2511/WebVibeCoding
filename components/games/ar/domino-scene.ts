@@ -4,12 +4,13 @@ import { COLORS, MOST, ROUND, THICK, WIDE, type Hit, type Kind, type Piece } fro
 import type { Hand } from '@/lib/games/ar/domino-room'
 import { FAR, SIZES, type Size, type Yard } from '@/lib/games/ar/domino-yard'
 import type { Frame } from '@/lib/games/ar/engine'
+import { smooth } from '@/lib/games/ar/graphics'
 import { Pace } from '@/lib/games/ar/pace'
+import { splinter } from './boxes'
 import type { View } from './camera'
 import { ball, bell, cannon, domino, vase, wall } from './domino-figures'
 import { ripples } from './golf-figures'
 import { aimed, lookThrough, nameTag, warm } from './view'
-import { splinter } from './war-figures'
 
 export interface DominoView extends View {
   show(yard: Yard, size: Size): void
@@ -28,7 +29,7 @@ const GROW = 0.2
 const DOTS = 120
 
 export function createDominoScene(canvas: HTMLCanvasElement): DominoView {
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: smooth(), powerPreference: 'high-performance' })
   renderer.setClearColor(0, 0)
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera()

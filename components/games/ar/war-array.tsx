@@ -7,8 +7,7 @@ import { AGES, ARRAY, arrayCost, FIGHTERS, SINCE, SPEC, WALL, type Age, type Com
 import type { War } from '@/lib/games/ar/war-room'
 import { play } from '@/lib/games/ar/war-sound'
 import { cx } from './camera'
-import { fingerOf, Item, type Finger } from './war-hud'
-import { iconOf } from './war-names'
+import { fingerOf, Item, Portrait, SHEET, type Finger } from './war-hud'
 import type { WarView } from './war-scene'
 
 const STILL = 12
@@ -117,7 +116,7 @@ export function ArrayBar({ war, brush, onBrush, onNote }: { war: War; brush: Bru
   const act = (cmd: Command) => { play('tick'); war.do(cmd) }
   const foe = snap.units.filter((u) => u.side !== side).length
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 space-y-2 bg-gradient-to-t from-black/75 to-transparent pt-6 [&_button]:pointer-events-auto" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', paddingLeft: 'max(0.75rem, env(safe-area-inset-left))', paddingRight: 'max(0.75rem, env(safe-area-inset-right))' }}>
+    <div className={cx('pointer-events-none absolute inset-x-0 bottom-0 space-y-2 pt-3 [&_button]:pointer-events-auto', SHEET)} style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', paddingLeft: 'max(0.75rem, env(safe-area-inset-left))', paddingRight: 'max(0.75rem, env(safe-area-inset-right))' }}>
       <div className="flex items-end justify-between gap-2">
         <p className="font-mono text-sm" style={{ textShadow: '0 1px 4px rgba(0,0,0,0.9)' }}>
           <span className="text-lg font-bold" data-testid="gold">🪙 {mine.gold}</span>
@@ -131,20 +130,20 @@ export function ArrayBar({ war, brush, onBrush, onNote }: { war: War; brush: Bru
         <>
           <div className="flex gap-2">
             {top > 0 && (
-              <div className="grid flex-1 auto-cols-fr grid-flow-col gap-1 rounded-xl border border-white/20 bg-black/60 p-1" role="group" aria-label="Lính thời nào">
+              <div className="grid flex-1 auto-cols-fr grid-flow-col gap-1 rounded-2xl border border-white/15 bg-white/10 p-1" role="group" aria-label="Lính thời nào">
                 {AGES.slice(0, top + 1).map((name, age) => (
                   <button key={name} type="button" aria-pressed={brush.age === age} onClick={() => { play('tick'); onBrush({ age: age as Age, what: SINCE[brush.what] > age ? (FIGHTERS.find((k) => SINCE[k] <= age && (only?.includes(k) ?? true)) ?? 'kiem') : brush.what }) }} className={cx('min-h-[44px] truncate rounded-lg px-1 text-xs font-semibold', FOCUS, brush.age === age ? 'bg-white text-black' : 'text-white/85')}>{name}</button>
                 ))}
               </div>
             )}
-            <button type="button" onClick={() => act({ c: 'auto' })} className={cx('min-h-[44px] rounded-xl border border-white/20 bg-black/60 px-3 text-sm font-semibold', FOCUS, !top && 'flex-1')}>Xếp giúp</button>
-            <button type="button" disabled={!army} onBlur={() => setSure(false)} onClick={() => { if (sure) act({ c: 'lift' }); setSure(!sure) }} className={cx('min-h-[44px] rounded-xl border border-white/20 px-3 text-sm font-semibold disabled:opacity-50', FOCUS, sure ? 'bg-white text-black' : 'bg-black/60', !top && 'flex-1')}>{sure ? 'Xoá hết?' : 'Xoá'}</button>
+            <button type="button" onClick={() => act({ c: 'auto' })} className={cx('min-h-[44px] rounded-2xl border border-white/15 bg-white/10 px-3 text-sm font-semibold', FOCUS, !top && 'flex-1')}>Xếp giúp</button>
+            <button type="button" disabled={!army} onBlur={() => setSure(false)} onClick={() => { if (sure) act({ c: 'lift' }); setSure(!sure) }} className={cx('min-h-[44px] rounded-xl border border-white/20 px-3 text-sm font-semibold disabled:opacity-50', FOCUS, sure ? 'bg-white text-black' : 'bg-white/10', !top && 'flex-1')}>{sure ? 'Xoá hết?' : 'Xoá'}</button>
           </div>
           <div className="grid grid-cols-4 gap-1.5 [@media(max-height:500px)]:grid-cols-7">
             {FIGHTERS.filter((k) => SINCE[k] <= brush.age && (only?.includes(k) ?? true)).map((k) => {
               const cost = arrayCost(k, brush.age)
               const { name } = SPEC[brush.age][k]
-              return <Item key={k} icon={iconOf(k, brush.age)} name={name} price={cost} dim={mine.gold < cost} glow={false} on={k === brush.what} label={`Chọn ${name}, ${cost} vàng`} onClick={() => { play('tick'); onBrush({ ...brush, what: k }); if (mine.gold < cost) onNote(`Thiếu ${cost - mine.gold} vàng`) }} />
+              return <Item key={k} icon={<Portrait who={k} age={brush.age} side={side} dim={mine.gold < cost} />} name={name} price={cost} dim={mine.gold < cost} glow={false} on={k === brush.what} label={`Chọn ${name}, ${cost} vàng`} onClick={() => { play('tick'); onBrush({ ...brush, what: k }); if (mine.gold < cost) onNote(`Thiếu ${cost - mine.gold} vàng`) }} />
             })}
           </div>
         </>

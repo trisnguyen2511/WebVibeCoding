@@ -65,6 +65,7 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 
 - [x] Sân trên bàn (80 cm, 1,35 m, 2 m), thành vỡ dần theo máu, thợ mỏ, 3 lệnh, nỏ tự ngắm, máy 3 mức, phòng 2 người
 - [x] 3 thời đại, mỗi thời có hình dáng, tuyệt chiêu và quân mới
+- [x] Hình kiểu truyện tranh góc cạnh, viền đen; mỗi thời một bộ lính, thành, mặt đất, chân trời (khi Tắt nền)
 - [x] 7 loại quân. Vòng chính: cận chiến > bắn xa > giáo > khổng lồ > cận chiến. Kỵ binh > bắn xa và công thành, giáo > kỵ binh
 - [x] Kéo lính bằng ngón tay (cùng loại, hoặc giữ yên để lấy cả nhóm)
 - [x] 4 mỏ vàng ngoài sân: 2 ở giữa, mỗi bên 1 mỏ gần hơn
@@ -121,7 +122,15 @@ Màn 13–16 (người giả, 12 trận): người chơi bình thường 12, 9, 
 | `war.ts` | Luật, số liệu quân (`ROLES`, `EDGE`, `STRONGER`, `MINES`, `POWERS`), ngắm nỏ. Thuần logic, 20 bước mỗi giây, đơn vị là "bước" (hai thành cách nhau 26 bước) |
 | `war-bot.ts` | Máy chơi: dùng đúng các lệnh của người chơi, khác nhau ở độ nhanh, độ chuẩn và tiền thu về |
 | `war-room.ts` | `War` (đấu máy), `HostWar`, `GuestWar`. Trận chạy trên máy chủ phòng, khách nhận ảnh chụp cả sân 10 lần mỗi giây nên mất gói không sao |
-| `war-scene.ts`, `war-figures.ts`, `war-sound.ts` | Vẽ sân, lính, thành, mảnh vỡ; tiếng tự tạo |
+| `war-scene.ts`, `war-sound.ts` | Vẽ trận: lính, đạn, khói lửa, cảnh lên đời; tiếng tự tạo |
+| `facets.ts` | Bộ đồ nghề hình góc cạnh. Viền đen là chính hình đó lộn trong ra ngoài, phồng thêm chút, nằm chung một lưới nên không tốn thêm lượt vẽ. `Comic` là chất liệu duy nhất: ba nấc sáng, ba ngọn đèn lửa, sáng ngày (thấy phòng) hoặc đêm (Tắt nền). `LINE` là bề dày viền |
+| `war-troops.ts`, `war-forts.ts`, `war-things.ts` | Lính ba thời; thành ghép từ từng mảnh, mảnh nào `stays` cao thì rơi trước; đạn, cờ, mỏ, lửa |
+| `war-land.ts` | Mỗi nửa sân theo thời đại của bên đó; vật cản từng bản đồ; cảnh phía xa ban đêm |
+
+**Viền và răng cưa.** Viền đủ dày để che bớt răng cưa khi người chơi chọn đồ hoạ Nhẹ. `public/games/ar/linh-*.webp` là ảnh chụp chính các hình lính (8 cột: thợ mỏ rồi `FIGHTERS`; 3 hàng: thời đại): đổi hình lính thì chụp lại.
+
+Ý người chơi: "chi tiết hơn và góc cạnh hơn ở chỗ cần có, thấy rõ sự lên đời"; "kết hợp truyện tranh góc cạnh và đêm công thành, có viền đen nhẹ"; "kết hợp thêm thành trì khổng lồ"; "viền đậm hơn chút nữa để che răng cưa"; "phải bật khử răng cưa lên thôi, cho user setting ingame đồ hoạ game".
+
 
 Hai bên phải cùng ở trong màn chơi và quét xong thì trận mới chạy; một người ra ngoài, quét lại hoặc rớt mạng thì trận chờ. Chỉnh số liệu
 quân xong thì chạy `npx jest games-ar/war`: bài test giữ vòng khắc chế và thứ tự ba mức máy.
@@ -138,6 +147,7 @@ quân xong thì chạy `npx jest games-ar/war`: bài test giữ vòng khắc ch�
 | `scene.ts`, `textures.ts` | Vẽ khối đè lên hình camera bằng three.js |
 | `site.ts` | Một công trình và các thay đổi; màn chơi chỉ biết cái này, nên xây một mình và xây chung là một game |
 | `room.ts`, `seat.ts`, `caller.ts` | `HostSite` / `GuestSite` nói chuyện qua `lib/games/p2p.ts`; tên, mã phòng, vào lại sau khi tải trang; `Caller` là đường dây của khách, tự gọi lại khi đứt |
+| `graphics.ts` | Đồ hoạ Nhẹ / Đẹp / Nét nhất, chung cho mọi game: khử răng cưa và số điểm ảnh. Bật tắt khử răng cưa phải thay canvas, nên `useCamera` dựng lại `View` mà không đụng tới phiên camera |
 | `sky.ts`, `backdrop.ts` | Tắt nền: một lớp trời đêm (shader) nằm giữa hình camera và game, có trong Tuỳ chọn của mọi game; quét giấy thì ẩn, mất bám thì mờ đi; ảnh và video lấy lớp này thay hình camera |
 | `camera.tsx`, `view.ts`, `lobby.tsx` | Phần mọi game AR dùng chung: màn camera và quét giấy, nhìn qua ống kính điện thoại, trang chờ và phòng |
 | `steady.ts` | Chống rung: gần như đứng yên thì lấy trung bình dài, đang di chuyển thì thả ra để nhà không bị kéo lê |

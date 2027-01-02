@@ -15,7 +15,7 @@ import { Offer } from './war-offer'
 import { ArrayBar, ArrayHand, firstBrush } from './war-array'
 import { Hand } from './war-hand'
 import { Lead } from './war-lead'
-import { AgeButton, FireButton, Item, PowerButton, Score, type Finger } from './war-hud'
+import { AgeButton, AgeTrack, Dawn, FireButton, GLASS, Item, Portrait, PowerButton, Score, SHEET, type Finger } from './war-hud'
 import { iconOf, UPGRADE } from './war-names'
 import { Fixing, loadAdjust, loadLayout, Menu, Notice, saveAdjust, saveLayout } from './war-panels'
 import { createWarScene, type WarView } from './war-scene'
@@ -188,6 +188,9 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
     war.do({ c: 'move', ...go })
   }, [war])
 
+  // Another view knows nothing of who was picked.
+  useEffect(() => setChief(null), [camera.attempt])
+
   // One soldier led by hand. His buttons take the place of the others until he falls or is let go of.
   const theirs = snap.rider !== undefined && snap.rider !== seat
   const led = theirs ? undefined : snap.units.find((u) => u.id === mine.lead)
@@ -234,6 +237,20 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
     war.do({ c: 'slash' })
   }
 
+  // A new age is announced across the whole screen.
+  const [dawn, setDawn] = useState<Age | null>(null)
+  const aged = useRef<{ age: Age; time: number } | null>(null)
+  useEffect(() => {
+    const was = aged.current
+    aged.current = { age: mine.age, time: snap.time }
+    if (was && stage === 'play' && mine.age > was.age && snap.time >= was.time && snap.time > 0) setDawn(mine.age)
+  }, [mine.age, snap.time, stage])
+  useEffect(() => {
+    if (dawn === null) return
+    const timer = setTimeout(() => setDawn(null), 2200)
+    return () => clearTimeout(timer)
+  }, [dawn])
+
   const array = snap.mode === 'quan'
   const playing = ready && stage === 'play' && !array
   const placing = ready && stage === 'place' && !fixing
@@ -254,7 +271,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
       return <Item key={b} lean={lean} icon="🔒" name={SPEC[SINCE[b]][b].name} dim label={`${SPEC[SINCE[b]][b].name}, mở ở thời ${AGES[SINCE[b]]}`} onClick={() => { play('no'); setNote(SINCE[b] > top ? `Màn này chưa có ${SPEC[SINCE[b]][b].name}` : `Lên ${AGES[SINCE[b]]} để mở ${SPEC[SINCE[b]][b].name}`) }} />
     }
     return (
-      <Item key={b} lean={lean} icon={iconOf(b, mine.age)} name={nameOf(b, mine.age)} price={price(b)} dim={!!why(b)} label={`Mua ${nameOf(b, mine.age)}, ${price(b)} vàng`} done={mine.queue[0] === b ? mine.done : 0} glow={next?.glow === b} onClick={() => buy(b)} {...(b !== 'mo' && { onCarry: (at: Finger) => carry(b, at), onPut: (at: Finger | null) => { carrying.current = false; setHolding(null); if (at) buy(b, at); else view.current?.place(null) } })}>
+      <Item key={b} lean={lean} icon={<Portrait who={b} age={mine.age} side={side} dim={!!why(b)} className={lean ? 'h-9 w-9' : 'h-10 w-10'} />} name={nameOf(b, mine.age)} price={price(b)} dim={!!why(b)} label={`Mua ${nameOf(b, mine.age)}, ${price(b)} vàng`} done={mine.queue[0] === b ? mine.done : 0} glow={next?.glow === b} onClick={() => buy(b)} {...(b !== 'mo' && { onCarry: (at: Finger) => carry(b, at), onPut: (at: Finger | null) => { carrying.current = false; setHolding(null); if (at) buy(b, at); else view.current?.place(null) } })}>
         {waiting > 0 && <span className="absolute right-0.5 top-0.5 rounded-full bg-accent px-1.5 font-mono text-xs font-bold">{waiting}</span>}
       </Item>
     )
@@ -275,7 +292,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
         <div className="pointer-events-none absolute inset-x-0 top-[max(5.25rem,13%)] flex flex-col items-center gap-2 px-5 text-center [@media(max-height:500px)]:top-[4.25rem]">
           {placing && !holding && !note && !army && <div data-testid="how"><Pill>{war.mission ? war.mission.text : 'Chọn loại lính, rồi chạm hoặc quét ngón tay trên nửa sân của bạn'}</Pill></div>}
           {boss && (playing || placing || (array && stage === 'play')) && (
-            <div className="w-full max-w-xs rounded-full bg-black/65 px-3 py-1.5" role="meter" aria-label={`Trùm ${SPEC[boss.age][boss.kind].name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.ceil(boss.hp * 100)}>
+            <div className={cx('w-full max-w-xs rounded-full px-3 py-1.5', GLASS)} role="meter" aria-label={`Trùm ${SPEC[boss.age][boss.kind].name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.ceil(boss.hp * 100)}>
               <div className="flex items-center gap-2 text-xs font-semibold"><span>{iconOf(boss.kind, boss.age)} Trùm</span><span className="h-2 flex-1 overflow-hidden rounded-full bg-white/20"><span className="block h-full rounded-full bg-white transition-[width]" style={{ width: `${boss.hp * 100}%` }} /></span></div>
             </div>
           )}
@@ -291,6 +308,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
         </div>
       )}
       {playing && !fixing && !led && <Crosshair on />}
+      {dawn !== null && playing && !menu && <Dawn key={dawn} age={dawn} />}
       {array && stage === 'play' && !war.code && !fixing && !menu && !covered && (
         <div className="absolute inset-x-0 bottom-0 flex justify-center" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}>
           <button type="button" aria-pressed={fast} onClick={() => quicken(!fast)} className={cx('min-h-[48px] rounded-full border border-white/25 px-5 text-sm font-semibold', FOCUS, fast ? 'bg-accent' : 'bg-black/60')}>{fast ? '⏩ Đang tua ×2' : '⏩ Tua nhanh ×2'}</button>
@@ -300,7 +318,8 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
 
       {playing && !fixing && led && <Lead view={view} unit={led} slash={mine.slash} left={layout.left} gold={mine.gold} felled={mine.tally.hero} onDo={act} onSlash={slash}>{buying(true)}</Lead>}
       {ready && !fixing && !array && !led && (stage === 'play' || stage === 'count') && (
-        <div className={cx('pointer-events-none absolute inset-x-0 bottom-0 grid gap-x-3 gap-y-2 bg-gradient-to-t from-black/75 to-transparent pt-6 [&_button]:pointer-events-auto', layout.left ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)_auto]')} style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', paddingLeft: 'max(0.75rem, env(safe-area-inset-left))', paddingRight: 'max(0.75rem, env(safe-area-inset-right))' }}>
+        <div className={cx('pointer-events-none absolute inset-x-0 bottom-0 grid gap-x-3 gap-y-2 pt-3 [&_button]:pointer-events-auto', SHEET, layout.left ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)_auto]')} style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', paddingLeft: 'max(0.75rem, env(safe-area-inset-left))', paddingRight: 'max(0.75rem, env(safe-area-inset-right))' }}>
+            <div className={cx('col-span-2 [@media(max-height:500px)]:hidden', layout.left && 'order-first')}><AgeTrack age={mine.age} merit={mine.merit} top={top} /></div>
             <div className="min-w-0 space-y-2 self-end [@media(max-height:500px)]:flex [@media(max-height:500px)]:items-end [@media(max-height:500px)]:gap-2 [@media(max-height:500px)]:space-y-0">
               <p className="shrink-0 font-mono text-sm" style={{ textShadow: '0 1px 4px rgba(0,0,0,0.9)' }}>
                 <span className="text-lg font-bold" data-testid="gold">🪙 {mine.gold}</span>
@@ -308,11 +327,11 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
               </p>
               <div className="flex gap-2 [@media(max-height:500px)]:flex-1">
                 <AgeButton merit={mine.merit} age={mine.age} top={top} glow={next?.glow === 'age'} onEvolve={() => { navigator.vibrate?.([30, 40, 60]); war.do({ c: 'age' }) }} onNo={(text) => { play('no'); setNote(text) }} />
-                <button type="button" aria-pressed={shop} onClick={() => { play('tick'); setShop(!shop) }} className={cx('min-h-[44px] shrink-0 rounded-xl border border-white/20 px-3 text-sm font-semibold', FOCUS, shop ? 'bg-white text-black' : 'bg-black/60')}>{shop ? 'Mua lính' : 'Nâng cấp'}</button>
+                <button type="button" aria-pressed={shop} onClick={() => { play('tick'); setShop(!shop) }} className={cx('min-h-[44px] shrink-0 rounded-2xl border border-white/15 px-3 text-sm font-semibold', FOCUS, shop ? 'bg-white text-black' : 'bg-white/10')}>{shop ? 'Mua lính' : 'Nâng cấp'}</button>
               </div>
-              <div className="grid grid-cols-3 gap-1 rounded-xl border border-white/20 bg-black/60 p-1 [@media(max-height:500px)]:w-60 [@media(max-height:500px)]:shrink-0" role="group" aria-label="Lệnh cho cả đội">
+              <div className="grid grid-cols-3 gap-1 rounded-2xl border border-white/15 bg-white/10 p-1 [@media(max-height:500px)]:w-60 [@media(max-height:500px)]:shrink-0" role="group" aria-label="Lệnh cho cả đội">
                 {ORDER.map(([id, text]) => (
-                  <button key={id} type="button" aria-pressed={mine.order === id} onClick={() => { play('tick'); war.do({ c: 'order', to: id }) }} className={cx('min-h-[44px] rounded-lg text-sm font-semibold', FOCUS, mine.order === id ? 'bg-white text-black' : 'text-white/85', next?.glow === id && 'animate-pulse bg-accent motion-reduce:animate-none')}>{text}</button>
+                  <button key={id} type="button" aria-pressed={mine.order === id} onClick={() => { play('tick'); war.do({ c: 'order', to: id }) }} className={cx('min-h-[44px] rounded-xl text-sm font-semibold', FOCUS, mine.order === id ? 'bg-white text-black' : 'text-white/85', next?.glow === id && 'animate-pulse bg-accent motion-reduce:animate-none')}>{text}</button>
                 ))}
               </div>
             </div>

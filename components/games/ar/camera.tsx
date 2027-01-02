@@ -6,6 +6,7 @@ import { Portal } from '@/components/portal'
 import { FOCUS, PRIMARY, SECONDARY } from '@/components/tool-ui'
 import { backdrop, onBackdrop, setBackdrop } from '@/lib/games/ar/backdrop'
 import { onJob } from '@/lib/games/ar/daily'
+import { graphics, GRAPHICS, onGraphics, setGraphics, smooth } from '@/lib/games/ar/graphics'
 import { played } from '@/lib/games/ar/played'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import type { Return } from '@/lib/games/ar/anchor'
@@ -74,6 +75,8 @@ export interface Camera<V> {
   startedAt: number
   /** Changes with every new `view`. */
   attempt: number
+  /** Edges smoothed: another canvas than without. */
+  soft: boolean
   view: RefObject<V>
   retry(): void
   name: string
@@ -100,6 +103,10 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
   const [session, setSession] = useState<Session | null>(null)
   const view = useRef<V | null>(null)
   const [attempt, setAttempt] = useState(0)
+  /** Counts the views. */
+  const [drawn, setDrawn] = useState(0)
+  const fine = useSyncExternalStore(onGraphics, graphics, () => 'dep' as const)
+  const soft = fine !== 'nhe'
   const [trouble, setTrouble] = useState<Camera<V>['trouble']>(null)
   const [hud, setHud] = useState<Hud>(START)
   const [photo, setPhoto] = useState<Blob | null>(null)
@@ -128,24 +135,39 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
     }
   }, [])
 
+  // The view, apart from the session: smoothing edges or not takes another canvas, and the game goes on meanwhile.
   useEffect(() => {
     const canvas = feed.current
     const top = overlay.current
     if (!canvas || !top) return
+    const mine = latest.current.create(top)
+    view.current = mine
+    layers.current[0] ??= canvas
+    layers.current[1] = top
+    setDrawn((n) => n + 1)
+    const resize = new ResizeObserver(() => mine.resize())
+    resize.observe(top)
+    return () => {
+      resize.disconnect()
+      mine.dispose()
+      view.current = null
+    }
+  }, [attempt, soft])
+  useEffect(() => view.current?.resize(), [fine])
+
+  useEffect(() => {
+    const canvas = feed.current
+    if (!canvas) return
     let gone = false
     setTrouble(null)
     setFitting(false)
     setHud(START)
     let shown = START
     let running: Session | null = null
-    layers.current = [canvas, top]
+    layers.current[0] = canvas
     /** How dark the picture at the back is drawn: the night is dark enough by itself, but a torch stays a torch. */
     let shade = 0
     let patience: ReturnType<typeof setTimeout>
-    const mine = latest.current.create(top)
-    view.current = mine
-    const resize = new ResizeObserver(() => mine.resize())
-    resize.observe(top)
     const halt = () => {
       clearTimeout(patience)
       film.current?.stop()
@@ -161,6 +183,8 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
     }
     const onFrame = (f: Frame) => {
       clearTimeout(patience)
+      const mine = view.current
+      if (!mine) return
       const frame = wanted.current || film.current ? { ...f, kept: true } : f
       const { dim = 0, torch, where } = latest.current
       let back = canvas
@@ -204,11 +228,8 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
     return () => {
       gone = true
       halt()
-      resize.disconnect()
-      mine.dispose()
       night.current?.dispose()
       night.current = null
-      view.current = null
     }
   }, [attempt])
 
@@ -226,7 +247,7 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
     setFilming(!!film.current)
   }, [])
   const putAway = useCallback(() => setPhoto(null), [])
-  return { where: wishes.where, dim: wishes.dim ?? 0, torch: !!wishes.torch, feed, sky, overlay, hud, trouble, ready: hud.phase === 'build' && !trouble, session, startedAt: startedAt.current, attempt, view, retry, name: wishes.name, photo, shoot, filming, roll, putAway, covered: !!photo || fitting, fitting, setFitting }
+  return { where: wishes.where, dim: wishes.dim ?? 0, torch: !!wishes.torch, feed, sky, overlay, hud, trouble, ready: hud.phase === 'build' && !trouble, session, startedAt: startedAt.current, attempt: drawn, soft, view, retry, name: wishes.name, photo, shoot, filming, roll, putAway, covered: !!photo || fitting, fitting, setFitting }
 }
 
 /** `status`: what the game has to say, if the camera has nothing more urgent. */
@@ -248,7 +269,7 @@ export function CameraScreen<V>({ camera, urgent, status, onExit, onMenu, friend
     return () => clearTimeout(timer)
   }, [job])
   const back = useSyncExternalStore(onBackdrop, backdrop, () => 'phong' as const)
-  const { where, dim, torch, feed, sky, overlay, hud, trouble, ready, retry, name, photo, shoot, filming, roll, putAway, session, fitting, setFitting } = camera
+  const { where, dim, torch, feed, sky, overlay, soft, hud, trouble, ready, retry, name, photo, shoot, filming, roll, putAway, session, fitting, setFitting } = camera
   return (
     <Portal>
       <div className="fixed inset-0 z-50 select-none overflow-hidden bg-black text-white" style={{ touchAction: 'none', WebkitTouchCallout: 'none' }} data-phase={trouble ? 'trouble' : hud.phase}>
@@ -256,7 +277,7 @@ export function CameraScreen<V>({ camera, urgent, status, onExit, onMenu, friend
         {/* Whoever looks for the sheet, or for something the phone can hold on to, has to see the room. */}
         <canvas ref={sky} aria-hidden data-testid="sky" className={cx('pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-500 motion-reduce:transition-none', !(ready && back === 'dem') ? 'opacity-0' : !hud.steady && 'opacity-40')} />
         {ready && dim > 0 && (back === 'phong' || torch) && <div aria-hidden className="absolute inset-0" style={{ background: torch ? TORCH : `rgba(4,6,24,${dim})` }} />}
-        <canvas ref={overlay} className="pointer-events-none absolute inset-0 h-full w-full" />
+        <canvas key={String(soft)} ref={overlay} className="pointer-events-none absolute inset-0 h-full w-full" />
 
         <div className="absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 p-3" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>
           <RoundButton label="Thoát" onClick={onExit}>✕</RoundButton>
@@ -463,6 +484,22 @@ function BackdropSwitch() {
   )
 }
 
+const LOOK = {
+  nhe: 'Không khử răng cưa, ít điểm ảnh nhất: mượt và mát máy.',
+  dep: 'Có khử răng cưa. Hợp với hầu hết máy.',
+  net: 'Khử răng cưa và nhiều điểm ảnh nhất. Máy nóng hay giật thì chọn Đẹp.',
+}
+/** In every menu too. */
+function GraphicsChoice() {
+  const value = useSyncExternalStore(onGraphics, graphics, () => 'dep' as const)
+  return (
+    <div>
+      <Choices label="Đồ hoạ game" group="Đồ hoạ game" now={smooth() ? 'khử răng cưa: bật' : 'khử răng cưa: tắt'} value={value} options={GRAPHICS} onPick={setGraphics} />
+      <p className="mt-1.5 text-sm text-fg/70">{LOOK[value]}</p>
+    </div>
+  )
+}
+
 /** A sheet from below (a card in the middle on wide screens). */
 export function MenuSheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   return (
@@ -473,6 +510,7 @@ export function MenuSheet({ onClose, children }: { onClose: () => void; children
           <button type="button" onClick={onClose} className={SECONDARY}>Đóng</button>
         </div>
         <BackdropSwitch />
+        <GraphicsChoice />
         {children}
       </div>
     </div>
@@ -534,14 +572,14 @@ export function SessionPanel({ session, startedAt, game, played }: { session: Se
   )
 }
 
-function Choices<T extends string | number>({ label, now, value, options, onPick }: { label: string; now: string; value: T; options: readonly (readonly [T, string])[]; onPick: (v: T) => void }) {
+function Choices<T extends string | number>({ label, group = `${label}, hình mỗi giây`, now, value, options, onPick }: { label: string; /** What is read out. */ group?: string; now: string; value: T; options: readonly (readonly [T, string])[]; onPick: (v: T) => void }) {
   return (
     <div>
       <div className="mb-1.5 flex items-baseline justify-between gap-3">
         <p className="text-sm text-fg/80">{label}</p>
         <p className="font-mono text-xs text-fg/70">{now}</p>
       </div>
-      <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl border border-border bg-background p-1" role="group" aria-label={`${label}, hình mỗi giây`}>
+      <div className="grid auto-cols-fr grid-flow-col gap-1 rounded-xl border border-border bg-background p-1" role="group" aria-label={group}>
         {options.map(([v, name]) => (
           <button key={v} type="button" aria-pressed={value === v} onClick={() => onPick(v)} className={cx('min-h-[44px] rounded-lg text-sm transition-colors', FOCUS, value === v ? 'bg-accent text-white' : 'text-fg/80 hover:text-fg')}>{name}</button>
         ))}
