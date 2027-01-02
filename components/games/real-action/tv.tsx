@@ -84,7 +84,7 @@ export function Tv() {
   return (
     <div className={`fixed left-0 top-0 h-full w-full overflow-auto text-[#1F1A20] ${hand.className} font-medium`} style={{ backgroundColor: PAGE, backgroundImage: DOTS, backgroundSize: '26px 26px' }} onKeyDown={arrows}>
       <div className="text-center" style={{ padding: '7vmin 6vw' }}>
-        <h1 className={`${title.className} text-[#E8664F]`} style={{ fontSize: 'max(32px, 9vmin)', lineHeight: 1.1 }}>Real Action</h1>
+        <h1 className={`${title.className} text-[#E23D28]`} style={{ fontSize: 'max(32px, 9vmin)', lineHeight: 1.1 }}>Real Action</h1>
         <p style={{ fontSize: 'max(16px, 3.4vmin)', marginTop: '2vmin' }}>Màn hình này là sân khấu, điện thoại là tay cầm. Máy này thuộc loại nào?</p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:gap-8" style={{ marginTop: '5vmin' }}>
           {sorted.map((m) => (
@@ -199,20 +199,20 @@ function Picture({ mode, sound, onSwitch }: { mode: Mode; sound: Sound; onSwitch
     <div ref={host} className={`fixed left-0 top-0 h-full w-full overflow-hidden bg-white ${hand.className}`} data-testid="tv" data-mode={mode}>
       {lobby.on && (
         <div className={`absolute left-0 top-0 z-10 overflow-auto font-bold text-[#1F1A20] ${tall ? 'h-[64%] w-full text-center' : 'h-full w-[42%]'}`} style={{ padding: tall ? '5vmin 5vw 0' : '4vmin 2vw 2vmin 4vw' }} onKeyDown={arrows}>
-          <h1 className={`${title.className} text-[#E8664F]`} style={{ fontSize: 'max(22px, 6vmin)', lineHeight: 1.1 }}>Real Action</h1>
+          <h1 className={`${title.className} text-[#E23D28]`} style={{ fontSize: 'max(22px, 6vmin)', lineHeight: 1.1 }}>Real Action</h1>
           <p style={{ fontSize: 'max(14px, 2.8vmin)', marginTop: '1vmin' }}>Quét mã bằng điện thoại để lấy tay cầm</p>
           <div className="inline-block rounded-[28px_22px_30px_20px] border-4 border-[#1F1A20] bg-white" style={{ padding: '1.6vmin', marginTop: '2vmin' }}>
-            <div style={tall ? { width: '56vmin', height: '56vmin', maxWidth: '28vh', maxHeight: '28vh' } : { width: '36vmin', height: '36vmin' }}>{link && <QRCodeSVG value={link} style={{ width: '100%', height: '100%' }} bgColor="#FFFFFF" fgColor="#08080E" />}</div>
+            <div style={tall ? { width: '56vmin', height: '56vmin', maxWidth: '26vh', maxHeight: '26vh', margin: '0 auto' } : { width: '34vmin', height: '34vmin' }}>{link && <QRCodeSVG value={link} style={{ width: '100%', height: '100%' }} bgColor="#FFFFFF" fgColor="#08080E" />}</div>
+            <p style={{ fontSize: 'max(14px, 2.6vmin)', marginTop: '1vmin' }}>
+              Mã phòng <span className="font-mono font-bold" style={{ fontSize: 'max(26px, 6vmin)', letterSpacing: '0.12em', marginLeft: '0.6vw' }} data-testid="room-code">{code}</span>
+            </p>
+            <p role="status" style={{ fontSize: 'max(13px, 2.5vmin)', marginTop: '0.2vmin', maxWidth: '44vmin' }}>
+              {lobby.reachable === false ? 'Không nối được mạng. Kiểm tra Wi-Fi rồi tải lại trang.'
+                : !online ? 'Bản chạy thử: chỉ thấy tab cùng trình duyệt này.'
+                : lobby.people === 0 ? 'Đang chờ người chơi đầu tiên…'
+                : lobby.people < MAX_PLAYERS ? `Còn ${MAX_PLAYERS - lobby.people} chỗ trống` : 'Đủ 4 người rồi'}
+            </p>
           </div>
-          <p style={{ fontSize: 'max(14px, 2.6vmin)', marginTop: '1.4vmin' }}>
-            Mã phòng <span className="font-mono font-bold" style={{ fontSize: 'max(26px, 6vmin)', letterSpacing: '0.12em', marginLeft: '0.6vw' }} data-testid="room-code">{code}</span>
-          </p>
-          <p role="status" style={{ fontSize: 'max(13px, 2.5vmin)', marginTop: '0.6vmin' }}>
-            {lobby.reachable === false ? 'Không nối được mạng. Kiểm tra Wi-Fi rồi tải lại trang.'
-              : !online ? 'Bản chạy thử: chỉ thấy tab cùng trình duyệt này.'
-              : lobby.people === 0 ? 'Đang chờ người chơi đầu tiên…'
-              : lobby.people < MAX_PLAYERS ? `Còn ${MAX_PLAYERS - lobby.people} chỗ trống` : 'Đủ 4 người rồi'}
-          </p>
           <div style={{ fontSize: 'max(13px, 2.3vmin)', marginTop: '0.6vmin' }}>
             {!full && canFill() && <button type="button" autoFocus className={SMALL} onClick={() => { sound.unlock(); fullScreen() }}>Phóng to</button>}
             <button type="button" className={SMALL} onClick={() => { sound.unlock(); sound.on = !sound.on; setLoud(sound.on) }}>{loud ? 'Tắt tiếng' : 'Bật tiếng'}</button>
