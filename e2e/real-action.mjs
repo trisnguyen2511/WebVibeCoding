@@ -257,10 +257,10 @@ try {
       await b.getByText('Giữ nút để rót').waitFor({ timeout: 20000 })
       await pot.hover()
       await b.mouse.down()
-      await b.waitForTimeout(700)
+      await b.waitForTimeout(1500)
       if (n === 1) { await shot(a, 'dt-rot'); await shot(b, 'dt-rot-cham'); await shot(tv, 'tv-rot') }
       await b.mouse.up()
-      await a.getByText('Xong ly này!').waitFor()
+      await a.getByText('Nhìn lên TV!').waitFor()
       await tv.waitForTimeout(1500)
       if (n === 1) await shot(tv, 'tv-lech')
     }
