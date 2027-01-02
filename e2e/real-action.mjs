@@ -2,7 +2,7 @@
 // they find each other); their motion sensor is replaced by an arm that goes round as fast as the test says.
 //   npx next start -p 3100 &
 //   BASE=http://localhost:3100 SHOTS=./e2e-shots MODE=nhe npm run e2e:real-action     (MODE=manh: the finer picture)
-// Takes a few minutes. PART=1 and PART=2 may run side by side: the first four games, and all the rest. PART=4 and PART=5: the newest ones. Only PART=3 plays a whole cup
+// Takes a few minutes. PART=1 and PART=2 may run side by side: the first four games, and all the rest. PART=4 and PART=5: newer ones, PART=6 and PART=7: the team games. Only PART=3 plays a whole cup
 // of two teams up to the certificate (four to six minutes).
 import { mkdirSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
@@ -740,7 +740,7 @@ try {
     await shot(tv, 'tv-ru-xong')
     await a.getByRole('button', { name: 'Đổi game' }).click()
   }
-  if (part(6)) {
+  if (part(6) || part(7)) {
     console.log('Chơi đồng đội')
     await a.getByRole('button', { name: 'Chơi đồng đội' }).click()
     check(await a.getByRole('region').count() >= 6 && !(await a.getByRole('region', { name: 'Quấn Giấy' }).count()), 'lọc ra các game đồng đội')
@@ -774,6 +774,7 @@ try {
     const rest = async () => { for (const p of [a, b]) await p.evaluate(() => { clearInterval(window.__obey); window.__lean = 0 }) }
     const num = async (page) => Number.parseInt(await page.getByTestId('got').innerText(), 10)
 
+    if (part(6)) {
     console.log('Tâng Bóng')
     await pick('Tâng Bóng', 'Một bóng')
     await a.getByText('Vung tay thử 2 cái').waitFor()
@@ -894,6 +895,8 @@ try {
     await rest()
     await a.getByRole('button', { name: 'Đổi game' }).click()
 
+    }
+    if (part(7)) {
     console.log('Nghiêng Mâm')
     await pick('Nghiêng Mâm', 'Mâm đứng yên')
     for (const p of [a, b]) {
@@ -1034,6 +1037,7 @@ try {
     await a.getByRole('button', { name: 'Dừng hành trình' }).click()
     await a.getByText('Bạn chọn game nhé').waitFor()
     check(true, 'Hành trình cộng sao sau mỗi game')
+    }
   }
   if (PART === '3') {
     console.log('Cả một Giải đấu, chia đội')
