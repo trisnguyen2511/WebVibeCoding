@@ -104,6 +104,12 @@ try {
   await shot('admire')
   check(await page.getByRole('button', { name: 'Đặt khối' }).isVisible(), 'xong thì xây tự do tiếp')
   check(await page.evaluate(() => JSON.parse(localStorage.getItem('wv-ar-xay-nha')).blocks.length / 2) === 32, 'khối nằm trong nhà như khối tự đặt')
+  await page.getByRole('button', { name: 'Thoát' }).first().click()
+  await page.goto(`${PAGE}?ngay`)
+  await enter('Vào xây bản vẽ hôm nay')
+  await page.getByRole('progressbar', { name: 'Đã xây' }).waitFor()
+  check((await left()) > 30, 'vào bản vẽ hôm nay là nó hiện ra ngay')
+  await shot('today')
   const trouble = page.getByTestId('trouble')
   if (await trouble.count()) problems.push(`màn lỗi: ${await trouble.innerText()}`)
 } catch (e) {

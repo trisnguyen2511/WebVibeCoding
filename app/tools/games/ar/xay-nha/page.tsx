@@ -6,14 +6,15 @@ import { ToolShell } from '@/components/tool-shell'
 import { Panel, PRIMARY, SECONDARY } from '@/components/tool-ui'
 import { HousePicture } from '@/components/games/ar/house-picture'
 import { Shelf } from '@/components/games/ar/shelf'
+import { useNewDay } from '@/components/games/ar/use-new-day'
 import { Credits, PaperPanel, PhonePanel, prepare, RoomPanel, StepsPanel, TogetherPanel, useLobby } from '@/components/games/ar/lobby'
-import { keepPlan } from '@/lib/games/ar/blueprint'
+import { cellsOfPlan, clockOf, keepPlan, modelOfDay, timeOfDay, type Model } from '@/lib/games/ar/blueprint'
 import { MOST_HOUSES, storeHouse } from '@/lib/games/ar/build'
 import { houseFrom, type Gift } from '@/lib/games/ar/house-link'
 import { enter, type Seat } from '@/lib/games/ar/seat'
 import { difference, MAX_PEOPLE, Site } from '@/lib/games/ar/site'
 import { wake } from '@/lib/games/ar/war-sound'
-import { load, roofless, SIZES, type Size } from '@/lib/games/ar/world'
+import { load, roofless, SIZES, type Size, type World } from '@/lib/games/ar/world'
 
 const Stage = dynamic(() => import('@/components/games/ar/stage').then((m) => m.Stage), { ssr: false })
 
@@ -46,6 +47,14 @@ export default function XayNhaPage() {
   /** A house a friend sent in a link. */
   const [gift, setGift] = useState<Gift | null>(null)
   const [full, setFull] = useState(false)
+  const [today, setToday] = useState<{ model: Model; blocks: World; time: number | null } | null>(null)
+  const [daily, setDaily] = useState(false)
+  const look = () => {
+    const model = modelOfDay()
+    setToday((old) => ({ model, blocks: old?.model === model ? old.blocks : cellsOfPlan({ id: model.id, turn: 0, at: [0, 0, 0] }), time: timeOfDay() }))
+  }
+  useEffect(look, [playing])
+  useNewDay(!playing, look)
   /** It has not been seen standing yet. */
   const [fresh, setFresh] = useState(false)
   useEffect(() => setGift(houseFrom(new URLSearchParams(window.location.search).get('nha'))), [])
@@ -68,7 +77,8 @@ export default function XayNhaPage() {
     noGift()
   }
 
-  const start = async (withHouse: boolean) => {
+  const start = async (withHouse: boolean, ofDay = false) => {
+    setDaily(ofDay)
     // Sound only works from a tap on.
     wake()
     await prepare()
@@ -118,6 +128,18 @@ export default function XayNhaPage() {
             />
             <PaperPanel title="1. Tờ giấy định vị" text={seat ? 'Cả phòng dùng chung một tờ đang nằm trên sàn. Chưa có thì một người in khổ A4, tỉ lệ 100%.' : 'In khổ A4, tỉ lệ 100%, đặt giữa sàn. Chỉ cần nhìn kỹ một lần lúc đầu.'} />
 
+            {!seat && !invited && today && (
+              <Panel title="Bản vẽ hôm nay" aside={<span className="font-mono text-sm text-fg">{today.time ? `✓ ${clockOf(today.time)}` : ''}</span>}>
+                <div className="flex items-center gap-4">
+                  <HousePicture key={today.model.id} blocks={today.blocks} className="h-28 w-28 shrink-0" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <p className="font-semibold">{today.model.name}</p>
+                    <p className="text-sm text-fg/80">{today.model.blocks.length} khối. Ai cũng cùng mẫu này, thi xem ai xây nhanh hơn.</p>
+                    <button type="button" className={`${SECONDARY} w-full`} onClick={() => void start(false, true)}>{today.time ? 'Xây lại cho nhanh hơn' : 'Vào xây bản vẽ hôm nay'}</button>
+                  </div>
+                </div>
+              </Panel>
+            )}
             {!guest && !invited && (
               <Panel title="2. Cỡ khối">
                 <div className="grid grid-cols-4 gap-1 rounded-xl border border-border bg-background p-1" role="group" aria-label="Cạnh một khối">
@@ -150,7 +172,7 @@ export default function XayNhaPage() {
             <Credits sent="Khi xây chung, các máy chỉ gửi nhau tên, khối và chỗ đứng." />
           </div>
         )}
-        {playing && site && <Stage site={site} me={seat?.id ?? null} rises={fresh} onExit={() => { setPlaying(false); setFresh(false) }} />}
+        {playing && site && <Stage site={site} me={seat?.id ?? null} rises={fresh} daily={daily} onExit={() => { setPlaying(false); setFresh(false) }} />}
       </ToolShell>
     </Clay>
   )

@@ -1,7 +1,7 @@
 'use client'
 import { useState } from 'react'
 import { FOCUS, PRIMARY, SECONDARY } from '@/components/tool-ui'
-import { cellsOfPlan, clockOf, loadPlans, MODELS, type Model, type Todo } from '@/lib/games/ar/blueprint'
+import { cellsOfPlan, clockOf, loadPlans, modelOfDay, MODELS, type Model, type Todo } from '@/lib/games/ar/blueprint'
 import { cx, HoldButton } from './camera'
 import { HousePicture } from './house-picture'
 
@@ -17,6 +17,7 @@ const pictureOf = (m: Model) => {
 /** Which one to build. */
 export function PlanSheet({ onPick, onClose }: { onPick: (m: Model) => void; onClose: () => void }) {
   const [{ best }] = useState(loadPlans)
+  const [today] = useState(() => modelOfDay().id)
   return (
     <div className="absolute inset-0 z-20 flex items-end bg-black/50 sm:items-center sm:justify-center" onClick={onClose}>
       <div role="dialog" aria-label="Chọn bản vẽ" className="max-h-[85dvh] w-full space-y-4 overflow-y-auto rounded-t-3xl border border-border bg-surface p-5 text-fg sm:max-w-md sm:rounded-3xl" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))', touchAction: 'pan-y' }} onClick={(e) => e.stopPropagation()}>
@@ -26,10 +27,10 @@ export function PlanSheet({ onPick, onClose }: { onPick: (m: Model) => void; onC
         </div>
         <p className="text-sm text-fg/80">Bản vẽ hiện mờ giữa phòng. Đi quanh nó, ngắm vào chỗ còn thiếu rồi giữ nút Xây. Khỏi chọn khối, bản vẽ tự chọn.</p>
         <div className="grid grid-cols-2 gap-2.5">
-          {MODELS.map((m) => (
+          {[...MODELS].sort((a, b) => Number(b.id === today) - Number(a.id === today)).map((m) => (
             <button key={m.id} type="button" onClick={() => onPick(m)} className={cx('rounded-2xl border border-border bg-background p-2.5 text-center', FOCUS)}>
               <HousePicture blocks={pictureOf(m)} className="mx-auto h-24 w-24" />
-              <span className="mt-1.5 block text-sm font-semibold">{m.name}</span>
+              <span className="mt-1.5 block text-sm font-semibold">{m.id === today && <><span aria-hidden>📅 </span><span className="sr-only">Bản vẽ hôm nay: </span></>}{m.name}</span>
               <span className="block font-mono text-xs text-fg/75">{m.blocks.length} khối{best[m.id] ? ` · ✓ ${clockOf(best[m.id])}` : ''}</span>
             </button>
           ))}

@@ -1,6 +1,7 @@
 // Xây Nhà Quanh Mình — building after a plan: the thing stands in the room as a ghost, and layer by layer one walks around
 // it and fills it in. The plan chooses the kind of block, the player only has to get there. Pure but for the storage.
 import { placed, type Stamp } from './build'
+import { dayOf } from './daily'
 import { aim, cellOf, inside, keyOf, kind, type Aim, type BlockId, type Cell, type World } from './world'
 
 type Put = (id: BlockId, x: number | [number, number], y: number | [number, number], z: number | [number, number]) => void
@@ -203,6 +204,11 @@ export const MODELS: readonly Model[] = [
 /** What stands in the room: which one, turned how, where. */
 export interface Plan { id: string; turn: number; at: Cell }
 export const modelOf = (id: string) => MODELS.find((m) => m.id === id) ?? null
+/** One a day, the same for everybody; none comes again before all the others have been. */
+export function modelOfDay(day = dayOf()): Model {
+  const [y, m, d] = day.split('-').map(Number)
+  return MODELS[(Math.round(Date.UTC(y, m - 1, d) / 86400000) * 4) % MODELS.length]
+}
 export const cellsOfPlan = ({ id, turn, at }: Plan): World => new Map((modelOf(id)?.blocks.length ? placed(modelOf(id) as Model, turn, at) : []).filter(([c]) => inside(c)).map(([c, type]) => [keyOf(c), type]))
 
 /** The free place nearest to the sheet, with a way all around; null: too much stands there. */
@@ -284,11 +290,21 @@ export function loadPlans(): Kept {
 }
 const keep = (k: Kept) => { try { localStorage.setItem(KEY, JSON.stringify(k)) } catch { /* only for now, then */ } }
 export const keepPlan = (now: Kept['now']) => keep({ ...loadPlans(), now })
+const TODAY = 'wv-ar-xay-nha-hom-nay'
+/** The best time for the one of the day, null: not built yet. Only today's is kept. */
+export function timeOfDay(day = dayOf()): number | null {
+  try {
+    const [on, s] = (localStorage.getItem(TODAY) ?? '').split(' ')
+    return on === day && Number(s) > 0 ? Number(s) : null
+  } catch { return null }
+}
 /** True: never as fast before (or never at all). */
 export function planDone(id: string, seconds: number): boolean {
   const { best, now } = loadPlans()
   const better = !best[id] || seconds < best[id]
-  keep({ best: better ? { ...best, [id]: Math.max(1, Math.round(seconds)) } : best, now })
+  const [day, whole] = [dayOf(), Math.max(1, Math.round(seconds))]
+  if (id === modelOfDay(day).id && whole < (timeOfDay(day) ?? Infinity)) try { localStorage.setItem(TODAY, `${day} ${whole}`) } catch { /* only for now, then */ }
+  keep({ best: better ? { ...best, [id]: whole } : best, now })
   return better
 }
 export const clockOf = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`

@@ -144,7 +144,7 @@ Hai bên phải cùng ở trong màn chơi và quét xong thì trận mới ch�
 quân xong thì chạy `npx jest games-ar/war`: bài test giữ vòng khắc chế và thứ tự ba mức máy.
 
 ## Mới hôm nay (trang AR)
-`today.ts` gom năm thứ đổi theo ngày: trận hôm nay, đêm hôm nay, sân gôn hôm nay, chuông domino hôm nay, câu đố xếp quân. Mỗi thứ mở thẳng bằng `?ngay`
+`today.ts` gom sáu thứ đổi theo ngày: bản vẽ hôm nay (`modelOfDay`, tính giờ), trận hôm nay, đêm hôm nay, sân gôn hôm nay, chuông domino hôm nay, câu đố xếp quân. Mỗi thứ mở thẳng bằng `?ngay`
 (Chiến Tranh: `?ngay=tran` hoặc `?ngay=cau-do`). Game nào có thêm bài theo ngày thì thêm một dòng vào `newToday`. Chơi được ít nhất một bài thì khoe được cả ngày (`boastOf`).
 
 ## Cách hoạt động

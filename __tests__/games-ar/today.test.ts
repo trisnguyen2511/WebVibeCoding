@@ -9,18 +9,19 @@ import { playNight, SKILLS } from '../helpers/ghost-player'
 const now = new Date(2027, 0, 2, 9)
 beforeEach(() => localStorage.clear())
 
-test('five new things a day; each says what has come of it', () => {
-  expect(newToday(now).map((n) => n.done)).toEqual([null, null, null, null, null])
+test('six new things a day; each says what has come of it', () => {
+  expect(newToday(now).map((n) => n.done)).toEqual([null, null, null, null, null, null])
   saveWar(battleOf('2027-01-02').id, 2)
   saveWar(dailyOf('2027-01-02').id, 1)
   saveStars(dayId(now), 3)
   saveDomino('ngay-2027-01-02', 1)
+  localStorage.setItem('wv-ar-xay-nha-hom-nay', '2027-01-02 95')
   saveBest('ngay-2027-01-02-1', 3)
-  expect(newToday(now).map((n) => n.done)).toEqual(['★★', '★★★', '1/3 lỗ', '★', '★'])
+  expect(newToday(now).map((n) => n.done)).toEqual(['★★', '★★★', '1/3 lỗ', '1:35', '★', '★'])
   saveBest('ngay-2027-01-02-2', 2)
   saveBest('ngay-2027-01-02-3', 4)
   expect(newToday(now)[2].done).toBe('9 gậy')
-  expect(boastOf(newToday(now)).split('\n')).toHaveLength(7)
+  expect(boastOf(newToday(now)).split('\n')).toHaveLength(8)
   expect(boastOf(newToday(now))).toContain('⛳ Ba lỗ hôm nay: 9 gậy')
   expect(boastOf(newToday(new Date(2027, 0, 3, 9)))).not.toContain('null')
   // Tomorrow everything starts again.

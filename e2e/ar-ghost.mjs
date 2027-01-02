@@ -99,7 +99,7 @@ async function hunt(page, seconds, name, enough) {
   while (Date.now() < until && !(await page.getByTestId('card').count()) && !(enough && (await enough.count()))) {
     const off = await steer(page, EYE)
     // Too hot: let go, as the game says.
-    const want = off !== null && off < 13 && !(await page.getByText('Máy nóng quá').count())
+    const want = off !== null && off < 13 && !(await page.getByText('thả tay cho nguội').count())
     if (want !== down) { await (want ? page.mouse.down() : page.mouse.up()); down = want }
     if (want && !took && name) { await page.waitForTimeout(400); await shot(page, name); took = true }
     await page.waitForTimeout(130)
@@ -145,7 +145,7 @@ async function one() {
   // Too long on the button: too hot.
   await page.mouse.move(195, 640)
   await page.mouse.down()
-  await page.getByText('Máy nóng quá').waitFor()
+  await page.getByText('thả tay cho nguội').waitFor()
   await page.mouse.up()
   check(true, 'giữ lâu quá thì máy nóng')
   await page.getByRole('button', { name: 'Thoát' }).first().click()
