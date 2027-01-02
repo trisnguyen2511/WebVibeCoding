@@ -302,8 +302,9 @@ người quen tay đợt 17, người giỏi đợt 24, dài 2–12 phút. Áo m
 
 Không có thắng thua: đồ chơi để quay video và gửi cho nhau.
 
-- [x] Sáu loại pháo; chạm lên trời thì nổ ở đó, chạm xuống sàn thì bay lên từ đó, giữ ngón tay thì bắn liên tục
+- [x] 11 loại pháo (hoa mai, ngôi sao, mặt cười, cá chép, cầu vồng vẽ bằng một nét, luôn quay về người xem); chạm lên trời thì nổ ở đó, chạm xuống sàn thì bay lên từ đó, giữ ngón tay thì bắn liên tục
 - [x] Màn trình diễn khoảng 40 giây (`showOf`), đặt trước mặt người xem, lời chúc nổ lần lượt từng nhóm chữ
+- [x] Đếm ngược 10…1 bằng số trên trời rồi nổ cả loạt, sau đó tới lời chúc. Hẹn được lúc 0 giờ theo đồng hồ của máy: số 10 bay lên 11,05 giây trước nửa đêm để đúng 0 giờ thì nổ
 - [x] Gửi màn bằng link (`?loi=`), lời chúc sửa được ngay trong game
 - [x] Mỗi tia lửa bay theo công thức trên chip đồ hoạ: mỗi lần nổ chỉ ghi một lần, máy yếu vẫn mượt
 - [x] Nhiều người cùng bắn trong một phòng (`fireworks-room.ts`): máy nào bắn thì báo cho cả phòng, cỡ pháo theo chủ phòng

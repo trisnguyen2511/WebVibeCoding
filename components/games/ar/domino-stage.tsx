@@ -285,6 +285,8 @@ function Finger({ finger, onLift }: { finger: MutableRefObject<{ id: number; x: 
       style={{ touchAction: 'none' }}
       onPointerDown={(e) => {
         if (finger.current) return
+        // While somebody types, the first touch only puts the keyboard away: it has pushed everything out of place.
+        if (document.activeElement instanceof HTMLInputElement) return document.activeElement.blur()
         e.currentTarget.setPointerCapture(e.pointerId)
         finger.current = { id: e.pointerId, ...at(e), down: false }
       }}

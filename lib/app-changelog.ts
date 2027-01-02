@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.157.0',
+    date: '2027-01-02',
+    title: 'Pháo Hoa: đếm ngược đón Tết',
+    changes: [
+      n('Nút 3·2·1: số từ 10 đếm ngược trên trời rồi cả trời cùng nổ, tiếp theo là lời chúc của bạn'),
+      n('Hẹn đếm ngược đúng 0 giờ trong Tuỳ chọn, để máy mở là tự chạy'),
+      n('5 loại pháo mới: hoa mai, ngôi sao, mặt cười, cá chép, cầu vồng'),
+      f('Domino: gõ chữ xong chạm ra ngoài thì bàn phím tự cất'),
+    ],
+  },
+  {
     version: '1.156.0',
     date: '2027-01-02',
     title: 'Domino: viết chữ và xếp tranh',
