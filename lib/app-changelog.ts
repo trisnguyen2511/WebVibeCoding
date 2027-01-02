@@ -32,10 +32,11 @@ export const RELEASES: Release[] = [
   {
     version: '1.149.0',
     date: '2027-01-02',
-    title: 'Real Action: đấu đội 2 chọi 2',
+    title: 'Real Action: đấu đội 2 chọi 2 và giấy khen',
     changes: [
       n('Giải đấu chia được 2 đội: bốc thăm 2 người một đội, thiếu người thì bạn máy vào'),
       n('Ván cuối của Giải đấu nhân đôi điểm, thua xa vẫn lật được'),
+      n('Hết Giải đấu, bấm "Nhận giấy khen" để lưu hay gửi ảnh có nhân vật, danh hiệu và điểm của bạn'),
       i('Sau mỗi ván, điện thoại cho biết mình đang hạng mấy hay đội mình được bao nhiêu điểm'),
     ],
   },

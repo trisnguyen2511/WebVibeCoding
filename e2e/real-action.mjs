@@ -2,7 +2,8 @@
 // they find each other); their motion sensor is replaced by an arm that goes round as fast as the test says.
 //   npx next start -p 3100 &
 //   BASE=http://localhost:3100 SHOTS=./e2e-shots MODE=nhe npm run e2e:real-action     (MODE=manh: the finer picture)
-// Takes a few minutes. PART=1 and PART=2 may run side by side: the first four games, and all the rest.
+// Takes a few minutes. PART=1 and PART=2 may run side by side: the first four games, and all the rest. Only PART=3 plays a whole cup
+// of two teams up to the certificate (four to six minutes).
 import { mkdirSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
 
@@ -84,7 +85,7 @@ try {
     await card.getByRole('button', { name: size }).click()
   }
   const swing = async (page) => { await page.evaluate(() => { window.__hit = performance.now() }); await page.waitForTimeout(800) }
-  if (PART !== '2') {
+  if (PART !== '2' && PART !== '3') {
     console.log('Quấn Giấy')
     await pick('Quấn Giấy', 'Cuộn nhỏ')
     await a.getByText('Xoay tay thử 3 vòng').waitFor()
@@ -199,7 +200,7 @@ try {
     await a.getByRole('button', { name: 'Đổi game' }).click()
     await a.evaluate(() => clearInterval(window.__legs))
   }
-  if (PART !== '1') {
+  if (PART !== '1' && PART !== '3') {
     console.log('Câu Cá')
     await pick('Câu Cá', '3 con')
     await a.getByText('Giật cần thử một cái').waitFor()
@@ -436,6 +437,36 @@ try {
     await a.getByRole('button', { name: 'Chọn đại một game' }).click()
     await a.getByRole('button', { name: 'Giữ để dừng' }).waitFor()
     check(true, 'chọn đại thì game bắt đầu')
+  }
+  if (PART === '3') {
+    console.log('Cả một Giải đấu, chia đội')
+    await a.getByRole('region', { name: 'Giải đấu' }).getByRole('button', { name: 'Giải đấu' }).click()
+    await a.getByRole('checkbox', { name: /Chia 2 đội/ }).check()
+    await pick('Giải đấu', 'Dễ')
+    await a.getByText(/^cùng đội/).waitFor()
+    // Both move a little of everything, and wait for what comes.
+    for (const page of [a, b]) await page.evaluate(() => { let k = 0; setInterval(() => { k++; window.__lean = 30 * Math.sin(k / 6); if (k % 14 === 0) window.__hit = performance.now() }, 100) })
+    const played = []
+    for (let i = 1; i <= 4; i++) {
+      const board = a.getByText(`Giải đấu, game ${i}/4`), anyway = a.getByRole('button', { name: 'Bắt đầu luôn, không chờ nữa' })
+      for (let s = 0; s < 150 && !(await board.count()); s++) { if (await anyway.count()) await anyway.click({ timeout: 1000 }).catch(() => undefined); await a.waitForTimeout(1000) }
+      await a.getByTestId('standing').waitFor()
+      played.push(await a.getByTestId('standing').innerText())
+      await shot(tv, `tv-giai-${i}`)
+      await shot(a, `dt-giai-${i}`)
+      await a.getByRole('button', { name: i < 4 ? 'Game tiếp theo' : 'Xem ai vô địch' }).click()
+    }
+    check(played.length === 4, `điểm đội sau từng game: ${played.join(' | ')}`)
+    await a.getByText('Giải đấu kết thúc').waitFor()
+    await tv.waitForTimeout(1200)
+    await shot(tv, 'tv-vo-dich')
+    await shot(b, 'dt-vo-dich')
+    await b.getByRole('button', { name: 'Nhận giấy khen' }).click()
+    await b.getByRole('img', { name: /^Giấy khen của Sửu/ }).waitFor()
+    await b.waitForTimeout(300)
+    await shot(b, 'dt-giay-khen')
+    const [saved] = await Promise.all([b.waitForEvent('download'), b.getByRole('button', { name: 'Gửi hoặc lưu ảnh' }).click()])
+    check(saved.suggestedFilename() === 'giay-khen-real-action.png', 'giấy khen lưu được thành ảnh')
   }
 } catch (e) {
   problems.push(String(e).slice(0, 600))

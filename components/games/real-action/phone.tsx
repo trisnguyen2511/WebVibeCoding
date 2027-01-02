@@ -18,6 +18,7 @@ import { dialRoom, loadFace, loadKid, loadName, myId, PhoneLine, saveMe } from '
 import { MAX_PLAYERS, NAME_MAX, tidyName, type Seat, type TvSays } from '@/lib/games/real-action/wire'
 import { useWakeLock } from '@/lib/use-wake-lock'
 import { hand, title } from './fonts'
+import { Award } from './award'
 import { Gesture } from './gesture'
 import { FACES } from './look'
 import { Bun, Portrait } from './portrait'
@@ -203,6 +204,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
         {!tv.cup?.final && tv.game === 'cau-ca' && <p className="font-mono text-xl">{pad.ms !== null ? `${seconds(pad.ms)} giây` : `${Math.floor(pad.turns)}/${tv.goal} con cá`}</p>}
         {!tv.cup?.final && (tv.rounds > 1 || tv.game === 'hung-qua' || tv.game === 'mochi-bao') && typeof me.total === 'number' && <p className="font-mono text-xl" data-testid="total">{scoreText(tv.game, me.total)}</p>}
         <p className="text-lg">{me.points} điểm cả buổi</p>
+        {tv.cup?.final && <Award merit={{ name: me.name, face: me.face, honour: me.title, points: me.cup, rank: me.rank, mate: mate?.name ?? null }} look={GLASS} />}
       </Middle>
       {pad.captain ? (
         <div className="space-y-3">
