@@ -249,3 +249,22 @@ it('what an arm shows in one game does not count in another', async () => {
   expect([a.pad.tv?.game, a.motion.needs]).toEqual(['cau-ca', 13])
   e.end()
 })
+it('a phone that lies still does not roll off in the sky, nor one that has just been reloaded', async () => {
+  const e = evening(['An', 'Bi']), [a] = e.phones
+  await e.run(4000)
+  a.pad.ask({ k: 'play', game: 'huc-vang', size: 0 })
+  await e.run(500)
+  a.pad.ask({ k: 'now' })
+  for (let i = 0; i < 400 && e.show.phase !== 'play'; i++) await e.run(50)
+  const way: number[] = [], look = () => { const b = e.show.arena?.ball(a.pad.id); if (b) way.push(Math.hypot(b.vx, b.vy)) }
+  await e.run(3000, look)
+  a.sleep()
+  await e.run(4500)
+  const b = again(e, a)
+  await e.run(4000, look)
+  expect(way.length).toBeGreaterThan(60)
+  expect(Math.max(...way)).toBeLessThan(0.02)
+  expect(e.show.arena?.ball(a.pad.id)?.falls).toBe(0)
+  b.stop()
+  e.end()
+})

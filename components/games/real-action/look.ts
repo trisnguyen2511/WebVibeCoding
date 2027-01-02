@@ -315,7 +315,7 @@ export function duckPond(n: number, view: View) {
 /** A round floor above the clouds, seen from the front and a good deal from above. `r`: its radius at the start. */
 export function stand(view: View) {
   const { w, h } = view, tall = isTall(view), r = Math.min(w * (tall ? 0.45 : 0.36), h * 0.62), flat = tall ? 0.72 : 0.5, cx = w / 2, cy = h * (tall ? 0.47 : 0.58)
-  return { cx, cy, r, flat, ball: BALL * r, at: (x: number, y: number) => ({ x: cx + x * r, y: cy + y * r * flat }) }
+  return { cx, cy, r, flat, ball: BALL * r, at: (x: number, y: number) => ({ x: cx + x * r, y: cy + y * r * flat }), /** In a row at the end, each with so much room. */ line: (i: number, n: number) => { const room = Math.min(w / n, r * 1.9 / Math.max(3, n)); return { x: cx + (i - (n - 1) / 2) * room, y: cy + 0.4 * r * flat, room, k: Math.min(1.25 * BALL * r / 100, room / 290) } } }
 }
 
 // ── Đếm Chim ──────────────────────────────────────────────────

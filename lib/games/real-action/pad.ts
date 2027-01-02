@@ -164,7 +164,7 @@ export class Pad {
       // The result stays on the phone while the TV reads it out.
       if (racing || tv?.phase === 'try') {
         this.base = this.turns = base
-        this.count = tv?.game === 'hung-qua' || tv?.game === 'nem-vong' ? packX(0) : was?.count ?? 0
+        this.count = tv?.game === 'hung-qua' || tv?.game === 'nem-vong' ? packX(0) : tv?.game === 'huc-vang' ? packTilt(0, 0) : was?.count ?? 0
         const kid = !!me?.kid
         this.arm = kid ? KID.arm : 1
         this.leaned = 0

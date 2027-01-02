@@ -395,7 +395,7 @@ function sumoHud(pen: Crayon, show: Show, now: number, view: View) {
     const b = arena?.ball(p.id)
     const note = !show.here(p) ? 'mất kết nối' : trying ? (p.ready ? 'xong!' : `${Math.floor(p.turns)}/${TRY_ROLLS}`) : show.phase === 'count' ? '' : tall ? `văng ${b?.falls ?? 0}` : `văng ${b?.falls ?? 0} · húc ${b?.knocks ?? 0}`
     label(pen, note ? `${named(p)} · ${note}` : named(p), wide * (i + 0.5), view.h - size * 1.1, size, trying && p.ready ? DONE : '#FFFFFF', undefined, wide - 12)
-    if (known && racers.length > 1) { const s = g.at((i - (racers.length - 1) / 2) * (1.5 / Math.max(3, racers.length)), 0.1); shout(pen, `Hạng ${p.rank}`, s.x, s.y - g.ball * 4.6, { size: tall ? 54 : 74, colour: p.rank === 1 ? GOLD : GREY, scale: pop((now - show.since - RUN_KNOWN_MS) / 350), max: g.r * 0.5 }) }
+    if (known && racers.length > 1) { const s = g.line(i, racers.length); shout(pen, `Hạng ${p.rank}`, s.x, s.y - 375 * s.k, { size: tall ? 54 : 74, colour: p.rank === 1 ? GOLD : GREY, scale: pop((now - show.since - RUN_KNOWN_MS) / 350), max: s.room - 16 }) }
     if (playing && b && b.out !== null && ms - b.out < 1100) { const s = g.at(b.x, b.y), by = racers.find((q) => q.id === b.by && b.out !== null && b.out - b.byAt < 2500); shout(pen, by ? `${by.name} húc văng ${p.name}!` : 'Văng!', clamp(s.x, 300, view.w - 300), clamp(s.y - g.ball, 220, view.h - 200), { size: 64, colour: BAD, scale: pop((ms - b.out) / 200), max: 560 }) }
   })
   if (trying) {

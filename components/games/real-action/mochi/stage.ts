@@ -798,7 +798,7 @@ export class MochiStage implements Stage {
     ctx.save(); ctx.translate(g.cx, g.cy); disc(pen, g.r, g.flat, edge); ctx.restore()
     for (const b of body) if (!(b.down >= 0 && b.y < 0)) one(b)
     if (playing) for (const { b, x, y } of body) if (b && b.hitAt > 0 && ms - b.hitAt < 240 && b.by) { const o = body.find((c) => c.p.id === b.by); if (o && o.p.id > b.id) { const m = g.at((x + o.x) / 2, (y + o.y) / 2), q = (ms - b.hitAt) / 240; for (const s of [0, 1, 2, 3]) twinkle(pen, m.x + Math.cos(s * 1.57 + 0.6) * (30 + q * 70), m.y - g.ball + Math.sin(s * 1.57 + 0.6) * (24 + q * 50), 24 * (1 - q * 0.6)) } }
-    if (known) racers.forEach((p, i) => { const s = g.at((i - (racers.length - 1) / 2) * (1.5 / Math.max(3, racers.length)), 0.1); this.friend(p, show, s.x, s.y, size * 1.25, t, idle(t, p.face, moodOf(p, show, now))) })
+    if (known) racers.forEach((p, i) => { const s = g.line(i, racers.length); this.friend(p, show, s.x, s.y, s.k, t, idle(t, p.face, moodOf(p, show, now))) })
   }
 
   // ── Ném Vòng ────────────────────────────────────────────────
