@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.160.0',
+    date: '2027-01-02',
+    title: 'Săn Ma: thêm 5 đêm, 3 loại ma',
+    changes: [
+      n('Ma kẹo dẻo: hút được thì nó tách làm hai ma con, phải hút tiếp cả hai'),
+      n('Ma ninja: bạn nhìn là nó lẻn ra sau lưng, quay nhanh hơn nó mới bắt được'),
+      n('Đêm 11 tới 15, đêm cuối có ma chúa dẫn cả nhà tới'),
+      i('Hàng nút Pháo Hoa gọn lại, không còn xuống dòng'),
+    ],
+  },
+  {
     version: '1.159.0',
     date: '2027-01-02',
     title: 'Xây Nhà: xây theo bản vẽ',

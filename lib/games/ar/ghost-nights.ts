@@ -1,4 +1,4 @@
-// Săn Ma Quanh Phòng — ten nights, and what this phone remembers of them.
+// Săn Ma Quanh Phòng — fifteen nights, and what this phone remembers of them.
 import { GHOSTS, type GhostKind, type Night } from './ghost'
 
 const waves = (...list: string[]): GhostKind[][] => list.map((w) => w.split(' ') as GhostKind[])
@@ -13,6 +13,11 @@ export const NIGHTS: readonly Night[] = [
   { id: 'd8', name: 'Hội ma', text: 'Chúng rủ nhau tới đông nghịt', spread: 360, calm: 2.6, waves: waves('thuong thuong thuong', 'nhanh nhanh nhat nhat', 'giap tang thuong thuong', 'nhanh tang giap nhat thuong') },
   { id: 'd9', name: 'Hai bóng lớn', text: 'Hai ma chúa, lần lượt từng con', spread: 360, calm: 2.5, waves: waves('chua', 'nhat nhanh tang', 'chua thuong thuong', 'vang vang') },
   { id: 'd10', name: 'Đêm cuối', text: 'Tất cả cùng về. Bắt hết là căn phòng của bạn yên', spread: 360, calm: 2.1, waves: waves('thuong nhanh nhat tang', 'giap giap nhanh', 'tang tang nhat nhanh thuong', 'chua giap', 'chua nhanh tang') },
+  { id: 'd11', name: 'Kẹo dẻo', text: 'Hút được một con, nó tách làm hai. Giữ nút hút tiếp luôn', spread: 360, calm: 3.4, waves: waves('deo', 'deo thuong', 'deo nhat vang', 'deo deo thuong') },
+  { id: 'd12', name: 'Sau lưng bạn', text: 'Ma ninja không chịu để bạn nhìn. Nghe tiếng, xem mũi tên rồi quay thật nhanh', spread: 360, calm: 3, waves: waves('ninja', 'ninja thuong', 'ninja ninja', 'ninja nhanh nhat thuong') },
+  { id: 'd13', name: 'Bếp nổi loạn', text: 'Nồi niêu và kẹo dẻo cùng bay', spread: 360, calm: 2.7, waves: waves('giap deo', 'giap giap thuong', 'deo nhanh nhanh', 'giap deo ninja') },
+  { id: 'd14', name: 'Mất điện', text: 'Một nửa bọn chúng không hiện hình, nửa kia ở sau lưng', spread: 360, calm: 2.5, waves: waves('tang ninja', 'tang tang nhat', 'ninja ninja thuong', 'tang deo ninja vang') },
+  { id: 'd15', name: 'Cả gia đình ma', text: 'Ma chúa dẫn cả nhà tới. Qua đêm nay là bạn thành thợ săn thứ thiệt', spread: 360, calm: 2.2, waves: waves('deo deo nhanh', 'chua ninja', 'giap tang ninja nhat', 'chua deo thuong') },
 ]
 
 const STARS = 'wv-ar-san-ma-sao'

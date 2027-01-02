@@ -183,9 +183,9 @@ export function FireworksStage({ party, size, show, onExit }: { party: Party; si
               ))}
             </div>
             <div className="flex shrink-0 items-center justify-center gap-3 px-4">
-              <button type="button" onClick={() => { due.current = 'show' }} className={cx('h-16 rounded-full border border-white/25 bg-accent px-8 font-display text-xl font-semibold', FOCUS)}>Trình diễn</button>
-              {canFilm() && !filming && <button type="button" onClick={() => { due.current = 'film' }} className={cx('h-16 rounded-full border border-white/25 bg-black/60 px-5 text-sm font-semibold', FOCUS)}><span aria-hidden>🎬</span> Quay cả màn</button>}
-              <button type="button" aria-label="Đếm ngược" onClick={() => { due.current = 'count' }} className={cx('grid h-16 w-16 place-items-center rounded-full border border-white/25 bg-black/60 font-mono text-lg font-bold', FOCUS)}><span aria-hidden className="leading-none">3·2·1</span></button>
+              <button type="button" onClick={() => { due.current = 'show' }} className={cx('h-16 rounded-full border border-white/25 whitespace-nowrap bg-accent px-7 font-display text-lg font-semibold', FOCUS)}>Trình diễn</button>
+              {canFilm() && !filming && <button type="button" aria-label="Quay cả màn" onClick={() => { due.current = 'film' }} className={cx('h-16 whitespace-nowrap rounded-full border border-white/25 bg-black/60 px-4 text-sm font-semibold', FOCUS)}><span aria-hidden>🎬</span> Quay</button>}
+              <button type="button" aria-label="Đếm ngược" onClick={() => { due.current = 'count' }} className={cx('grid h-16 w-16 shrink-0 place-items-center rounded-full border border-white/25 bg-black/60 font-mono text-sm font-bold', FOCUS)}><span aria-hidden className="leading-none">3·2·1</span></button>
             </div>
           </div>
         ))}

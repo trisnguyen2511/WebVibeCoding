@@ -54,7 +54,7 @@ export function PlanBar({ model, todo, place, take, onPlace, onTake, onStop }: {
       <div className="flex items-center justify-center gap-5">
         <HoldButton label="Phá khối" disabled={!take} onAct={onTake} className="h-16 w-16 bg-black/60 text-sm">Phá</HoldButton>
         <HoldButton label="Xây theo bản vẽ" disabled={!place} onAct={onPlace} every={110} className="h-24 w-24 bg-accent text-xl">Xây</HoldButton>
-        <button type="button" onClick={onStop} className={cx('h-16 w-16 rounded-full border border-white/25 bg-black/60 text-xs font-semibold', FOCUS)}>Cất bản vẽ</button>
+        <button type="button" onClick={onStop} aria-label="Cất bản vẽ" className={cx('h-16 w-16 rounded-full border border-white/25 bg-black/60 text-sm font-semibold', FOCUS)}>Cất</button>
       </div>
     </div>
   )

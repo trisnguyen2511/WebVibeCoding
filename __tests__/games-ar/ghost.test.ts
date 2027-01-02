@@ -1,7 +1,7 @@
 import { BEAM, GHOSTS, HEARTS, Hunt, KINDS, off, starsOf, STEP, type Ghost, type Input, type Night } from '@/lib/games/ar/ghost'
 import { DEAL, deal, GEARS, mostOf } from '@/lib/games/ar/ghost-gear'
 import { loadBook, loadRecord, loadStars, nextNight, NIGHTS, noteDown, openNight, saveRecord, saveStars } from '@/lib/games/ar/ghost-nights'
-import { playNight, SKILLS } from '../helpers/ghost-player'
+import { Player, playNight, seeded, SKILLS } from '../helpers/ghost-player'
 
 const night = (...waves: Night['waves'][number][]): Night => ({ id: 'x', name: '', text: '', waves, spread: 60, calm: 1 })
 const still = (on = false): Input => ({ p: [0, 1.4, 0], d: [0, 0, -1], on })
@@ -142,8 +142,37 @@ describe('ghost hunt', () => {
     expect(go()).toEqual(go())
   })
 
+  test('a gummy one comes apart in two, and the night waits for both', () => {
+    const h = new Hunt(night(['deo']), 1, 3)
+    const caught: string[] = []
+    let most = 0
+    const p = new Player(SKILLS.gioi, seeded(4))
+    for (let t = 0; t < 90 && !h.over; t += STEP) {
+      h.step([p.act(h)])
+      most = Math.max(most, h.left)
+      for (const e of h.events.splice(0)) if (e.what === 'caught') caught.push(e.kind ?? '')
+    }
+    expect(most).toBe(2)
+    expect(caught).toEqual(['deo', 'con', 'con'])
+    expect(h.over).toBe('win')
+  })
+  test('a ninja goes round to the back of whoever looks at it, but not as fast as one can turn', () => {
+    const h = new Hunt(night(['ninja']), 1, 8)
+    const look: Input = { p: [0, 1.4, 0], d: [0, 0, -1], on: false }
+    let seen = 0
+    for (let t = 0; t < 20; t += STEP) {
+      h.step([look])
+      const [g] = h.ghosts
+      if (t > 8 && g && off(look, g.x, g.y, g.z) < 0.7) seen += STEP
+    }
+    expect(seen).toBeLessThan(1)
+    // Following it with the phone at the pace of an arm.
+    const p = new Player(SKILLS.moi, seeded(2))
+    for (let t = 0; t < 60 && !h.over; t += STEP) h.step([p.act(h)])
+    expect(h.over).toBe('win')
+  })
   test('every kind is met before the last night, and every kind can be told from its numbers', () => {
-    expect(new Set(NIGHTS.slice(0, 9).flatMap((n) => n.waves.flat()))).toEqual(new Set(GHOSTS))
+    expect(new Set([...NIGHTS.slice(0, 14).flatMap((n) => n.waves.flat()), 'con'])).toEqual(new Set(GHOSTS))
     for (const k of GHOSTS) expect(KINDS[k].hp * 1).toBeLessThan(BEAM.heat * 4)
   })
 

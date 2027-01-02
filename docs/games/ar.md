@@ -273,15 +273,15 @@ Game này hợp với ý "nhìn tờ giấy một lần thôi, sau đó nhìn l�
 **Vòng chơi:** tìm ma (mũi tên, tiếng cười bên trái hay bên phải) → giữ ma trong vòng tròn mà hút → thả tay trước khi máy nóng → né hoặc hút cục nhầy.
 **Thắng:** hút hết các đợt của đêm. **Thua:** hết 3 tim (chơi chung: cả nhóm hết tim).
 
-- [x] 7 loại ma, mỗi loại một cách đối phó; ma đỏ lên 1,3 giây rồi mới ném nhầy
-- [x] 10 đêm có sao (số tim còn lại), Đêm không ngủ có kỷ lục
+- [x] 10 loại ma, mỗi loại một cách đối phó (ma kẹo dẻo tách làm hai, ma ninja lẻn ra sau lưng khi bị nhìn); ma đỏ lên 1,3 giây rồi mới ném nhầy
+- [x] 15 đêm có sao (số tim còn lại), Đêm không ngủ có kỷ lục
 - [x] Đêm không ngủ: cứ 3 đợt có ba món đồ lơ lửng hiện ra, hút món nào thì cả nhóm giữ món đó tới hết đêm (`ghost-gear.ts`, 9 món)
 - [x] Sổ tay săn ma, ghi loại ma đã bắt
 - [x] Tới 4 người một phòng: máy chủ phòng giữ bầy ma, khách chỉ gửi chỗ đứng, hướng máy và có đang hút không
 - [x] Phòng tối, tắt được cho ai đang ngồi trong tối
 
 **Cân bằng** (`__tests__/helpers/ghost-player.ts` là người chơi giả lập với tay quay chậm, phản xạ trễ, tay run), 20 ván mỗi đêm:
-người mới thắng hết 5 đêm đầu, 14/20 ở đêm 9, 8/20 ở đêm 10; người quen tay thắng từ 19/20. Đêm không ngủ (có đồ, ma lì thêm 14% mỗi đợt từ đợt 7): người mới tới đợt 9,
+người mới thắng hết 5 đêm đầu, 14/20 ở đêm 9, 8/20 ở đêm 10; người quen tay thắng từ 19/20. Đêm 11–15: người mới 20, 20, 17, 17, 9/20; người quen tay 18/20 ở đêm 15. Đêm không ngủ (có đồ, ma lì thêm 14% mỗi đợt từ đợt 7): người mới tới đợt 9,
 người quen tay đợt 17, người giỏi đợt 24, dài 2–12 phút. Áo mưa chỉ giữ được một cái: hai cái thì gần như không bao giờ trúng nhầy. Nó đỡ một cục mỗi hai đợt (một mình nó: trung bình đợt 15,4, hai cái của món khác: 12–14).
 
 ## Domino Quanh Phòng (`domino`)

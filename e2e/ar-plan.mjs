@@ -34,8 +34,10 @@ try {
   await page.goto(PAGE)
   await page.getByRole('button', { name: 'Tải PDF để in' }).waitFor()
   await page.getByRole('button', { name: '25 cm' }).click()
+  let svg = null
   const film = async () => {
-    const svg = await page.getByRole('img', { name: 'Tờ giấy định vị' }).evaluate((el) => {
+    // The sheet is folded away once it has been scanned.
+    svg ??= await page.getByRole('img', { name: 'Tờ giấy định vị' }).evaluate((el) => {
       const copy = el.cloneNode(true)
       copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg')
       copy.setAttribute('width', '840')
@@ -85,7 +87,7 @@ try {
   await shot('half')
   await page.getByRole('button', { name: 'Thoát' }).click()
   await page.reload()
-  await page.getByRole('button', { name: 'Tải PDF để in' }).waitFor()
+  await page.getByRole('button', { name: /Xây tiếp/ }).waitFor()
   await enter(/Xây tiếp/)
   check((await left()) === half, `vào lại thì bản vẽ dở vẫn còn (${await left()})`)
   await build(0)
@@ -100,6 +102,9 @@ try {
   check(await page.evaluate(() => JSON.parse(localStorage.getItem('wv-ar-xay-nha')).blocks.length / 2) === 32, 'khối nằm trong nhà như khối tự đặt')
   const trouble = page.getByTestId('trouble')
   if (await trouble.count()) problems.push(`màn lỗi: ${await trouble.innerText()}`)
+} catch (e) {
+  problems.push(`dừng giữa chừng: ${e.message.slice(0, 300)}`)
+  await shot('fail')
 } finally {
   await browser.close()
 }
