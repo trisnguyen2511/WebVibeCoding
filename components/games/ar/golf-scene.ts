@@ -3,11 +3,12 @@ import * as THREE from 'three'
 import type { Frame } from '@/lib/games/ar/engine'
 import { BALL, CUP, placeOf, preview, slopeOf, type Hole, type Happening } from '@/lib/games/ar/golf'
 import { SIZES, type Other, type Round, type Size } from '@/lib/games/ar/golf-round'
+import { smooth } from '@/lib/games/ar/graphics'
 import { Pace } from '@/lib/games/ar/pace'
+import { splinter } from './boxes'
 import type { View } from './camera'
 import { arrows, cloth, crate, golfBall, ground, lawn, peg, pole, RIM, ripples, sail } from './golf-figures'
 import { lookThrough, nameTag, turned, warm } from './view'
-import { splinter } from './war-figures'
 
 export interface GolfView extends View {
   show(round: Round, size: Size): void
@@ -23,7 +24,7 @@ const DOTS = 24
 const CHIPS = 120
 
 export function createGolfScene(canvas: HTMLCanvasElement): GolfView {
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: smooth(), powerPreference: 'high-performance' })
   renderer.setClearColor(0, 0)
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera()

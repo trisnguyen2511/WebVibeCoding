@@ -2,10 +2,11 @@
 // the rules do not know: how an animal looks while it strikes, falls or waits.
 import * as THREE from 'three'
 import type { Frame } from '@/lib/games/ar/engine'
+import { smooth } from '@/lib/games/ar/graphics'
 import { Pace } from '@/lib/games/ar/pace'
 import { BALL, GOODS, ITEMS, SHEET, type Animal, type Event, type Fighter, type Input, type Item } from '@/lib/games/ar/duel'
 import type { Fighting, Ring } from '@/lib/games/ar/duel-room'
-import { splinter } from './war-figures'
+import { splinter } from './boxes'
 import { animal, card, crumpled, fence, FLOAT, goalFrame, ink, net, paper, rim, squares, TRAY } from './duel-figures'
 import type { View } from './camera'
 import { lookThrough, nameTag, turned, warm } from './view'
@@ -24,7 +25,7 @@ const ease = (rate: number, dt: number) => 1 - Math.exp(-rate * dt)
 const near = (a: number) => Math.atan2(Math.sin(a), Math.cos(a))
 
 export function createDuelScene(canvas: HTMLCanvasElement, onEvent: (e: Event, mine: boolean) => void): DuelView {
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: smooth(), powerPreference: 'high-performance' })
   renderer.setClearColor(0, 0)
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera()

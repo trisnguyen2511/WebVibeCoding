@@ -1,4 +1,5 @@
 // Xây Khối AR — trading sharpness for smoothness on phones that cannot keep up.
+import { finer } from './graphics'
 
 /** Canvas pixels per CSS pixel, sharpest first. */
 export const SHARPNESS = [1.5, 1.2, 1, 0.75]
@@ -15,7 +16,7 @@ export class Pace {
   private before = 0
   private done = false
 
-  get sharpness() { return SHARPNESS[this.level] }
+  get sharpness() { return SHARPNESS[this.level] * finer() }
 
   /** Once per frame; true when `sharpness` has changed. */
   add(dtMs: number): boolean {

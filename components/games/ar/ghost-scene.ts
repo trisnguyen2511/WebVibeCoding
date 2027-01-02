@@ -4,12 +4,13 @@ import type { Vec3 } from '@/lib/games/ar/anchor'
 import type { Frame } from '@/lib/games/ar/engine'
 import { CHARGE, GHOSTS, KINDS, TORCH, type Event, type GhostKind } from '@/lib/games/ar/ghost'
 import type { Haunt, Spook } from '@/lib/games/ar/ghost-room'
+import { smooth } from '@/lib/games/ar/graphics'
 import { Pace } from '@/lib/games/ar/pace'
 import { PERSON_COLORS } from '@/lib/games/ar/site'
+import { splinter } from './boxes'
 import type { View } from './camera'
 import { ghost, glow, haloOf, phone } from './ghost-figures'
 import { aimed, lookThrough, nameTag, warm } from './view'
-import { splinter } from './war-figures'
 
 /** Something one cannot see: which way to turn the phone (0 is right, turning clockwise on the screen), and whether it hurts. */
 export interface Pointer { angle: number; danger: boolean; gold: boolean }
@@ -33,7 +34,7 @@ interface Body { kind: GhostKind; group: THREE.Group; paint: THREE.MeshBasicMate
 interface Leaving { body: Body; left: number; who: number }
 
 export function createGhostScene(canvas: HTMLCanvasElement): GhostView {
-  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
+  const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: smooth(), powerPreference: 'high-performance' })
   renderer.setClearColor(0, 0)
   const scene = new THREE.Scene()
   const camera = new THREE.PerspectiveCamera()

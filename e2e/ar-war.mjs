@@ -495,6 +495,24 @@ async function sky() {
   await shot(page, 'sky-low')
   await go(page, [0, 1.1, 0.35], [0, 0, 0], 4)
   await shot(page, 'sky-above')
+  // Smoothed edges or not, in the middle of a battle: another canvas, the same battle, and no new scan.
+  const look = () => page.locator('[data-phase] > canvas').last().evaluate((c) => c.getContext('webgl2').getContextAttributes().antialias)
+  const pick = async (name) => {
+    await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
+    await page.getByRole('group', { name: 'Đồ hoạ game' }).getByRole('button', { name }).click()
+    if (name === 'Nhẹ') await shot(page, 'graphics-menu')
+    await page.getByRole('button', { name: 'Đóng' }).click()
+    await page.waitForTimeout(1200)
+    return look()
+  }
+  const first = await look()
+  const light = await pick('Nhẹ')
+  await shot(page, 'graphics-light')
+  const fine = await pick('Nét nhất')
+  await shot(page, 'graphics-fine')
+  check(first && !light && fine, `đổi đồ hoạ giữa trận: khử răng cưa đổi theo (${[first, light, fine].join(' → ')})`)
+  check(await page.locator('[data-phase="build"]').count() === 1 && /^\d+:\d\d$/.test(await page.getByText(/^\d+:\d\d$/).first().innerText()), 'đổi đồ hoạ xong trận vẫn đi tiếp, không phải quét lại')
+  await pick('Đẹp')
   // Kept for the next battle, but the sheet is looked for in the room as it is.
   await page.reload()
   await page.getByRole('button', { name: 'Trận tự do' }).click()

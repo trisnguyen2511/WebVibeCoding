@@ -90,7 +90,7 @@ export function Lead({ view, unit, slash, gold, felled, left, onDo, onSlash, chi
         </HoldButton>
       </div>
       <p className="absolute inset-x-0 bottom-full flex justify-center">
-        <span className="flex items-center gap-2 rounded-full bg-black/65 px-3 py-1.5 text-xs font-semibold" role="meter" aria-label={`Máu của ${SPEC[unit.age][unit.kind].name} bạn đang cầm`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.ceil(unit.hp * 100)}>
+        <span className="flex items-center gap-2 rounded-full border border-white/15 bg-[#0F0F1A]/80 px-3 py-1.5 text-xs font-semibold" role="meter" aria-label={`Máu của ${SPEC[unit.age][unit.kind].name} bạn đang cầm`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.ceil(unit.hp * 100)}>
           <span className="font-mono">🪙 {gold}</span>
           <span>{iconOf(unit.kind, unit.age)} {SPEC[unit.age][unit.kind].name}</span>
           <span className="font-mono" aria-label={`Đã tự tay hạ ${felled}`}>⚔️ {felled}</span>

@@ -20,3 +20,6 @@ export function boxes(list: Box[]): THREE.BufferGeometry {
   parts.forEach((g) => g.dispose())
   return all
 }
+
+/** Anything small and hard, in whatever colour: splinters, chips. */
+export const splinter = () => boxes([[1, 1, 1, 0, 0, 0, '#FFFFFF']])

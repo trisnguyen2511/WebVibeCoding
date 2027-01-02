@@ -2,10 +2,49 @@
 // Chiến Tranh Trên Bàn — everything to press and to read while a battle is on.
 import { useEffect, useRef, useState, type PointerEvent as Press, type ReactNode } from 'react'
 import { FOCUS } from '@/components/tool-ui'
-import { AGE_COST, AGES, POINTS, POWERS, WAVES, type Age, type Side } from '@/lib/games/ar/war'
+import { AGE_COST, AGES, FIGHTERS, POINTS, POWERS, WAVES, type Age, type Buy, type Side } from '@/lib/games/ar/war'
 import { colorOf, type War } from '@/lib/games/ar/war-room'
 import { cx, HoldButton } from './camera'
 import { AGE_ICON, POWER_ICON } from './war-names'
+
+/** Dark glass: what everything to press lies on. */
+export const GLASS = 'border border-white/15 bg-[#0F0F1A]/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+/** The same as the bottom of the screen: a sheet with round shoulders. */
+export const SHEET = 'rounded-t-[28px] border-t border-white/15 bg-[#0F0F1A]/80 shadow-[inset_0_1px_0_rgba(255,255,255,0.12)]'
+
+const FACES = ['mo', ...FIGHTERS] as const
+/** The soldier himself, as he looks in this age and in the colours of this side. */
+export function Portrait({ who, age, side, dim, className = 'h-10 w-10' }: { who: Buy; age: Age; side: Side; dim?: boolean; className?: string }) {
+  return <span aria-hidden className={cx('block shrink-0 bg-no-repeat', className, dim && 'opacity-60')} style={{ backgroundImage: `url(/games/ar/linh-${side ? 'xanh' : 'do'}.webp)`, backgroundSize: '800% 300%', backgroundPosition: `${(FACES.indexOf(who) / 7) * 100}% ${age * 50}%` }} />
+}
+
+/** From the stone age to the modern one: where one is, and how far it is to the next. */
+export function AgeTrack({ age, merit, top }: { age: Age; merit: number; top: Age }) {
+  const part = (i: number) => (age > i ? 1 : age === i && i < top ? Math.min(1, merit / (AGE_COST[i] ?? 1)) : 0)
+  return (
+    <ol className="flex items-center gap-1.5 text-xs [@media(max-height:500px)]:hidden" aria-label="Các thời đại" data-testid="ages">
+      {AGES.map((name, i) => (
+        <li key={name} className={cx('flex items-center gap-1.5', i < 2 && 'flex-1')} aria-current={i === age ? 'step' : undefined}>
+          <span className={cx('flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 font-semibold', i === age ? 'bg-accent text-white' : i < age ? 'text-accent-soft' : 'text-white/60')}><span aria-hidden>{AGE_ICON[i]}</span>{name}</span>
+          {i < 2 && <span aria-hidden className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/15"><span className="block h-full rounded-full bg-accent-soft transition-[width]" style={{ width: `${part(i) * 100}%` }} /></span>}
+        </li>
+      ))}
+    </ol>
+  )
+}
+
+/** Across the whole screen for a moment: this is a new age. */
+export function Dawn({ age }: { age: Age }) {
+  return (
+    <div className="pointer-events-none absolute inset-x-0 top-[24%] z-[2] flex justify-center motion-safe:animate-[dawn_2.2s_ease-out_both]" data-testid="dawn" aria-hidden>
+      <style>{'@keyframes dawn{0%{opacity:0;transform:scale(1.7) rotate(-3deg)}12%{opacity:1;transform:scale(.94) rotate(-3deg)}20%,78%{opacity:1;transform:scale(1) rotate(-3deg)}100%{opacity:0;transform:scale(1.06) rotate(-3deg)}}'}</style>
+      <p className="text-center font-display font-bold uppercase leading-none text-white" style={{ textShadow: '0 0 2px #15122B, 3px 3px 0 #15122B, -2px -2px 0 #15122B, 2px -2px 0 #15122B, -2px 2px 0 #15122B, 0 6px 24px rgba(255,160,60,0.8)' }}>
+        <span className="block text-lg tracking-[0.3em] text-[#FFD65A]">Lên đời</span>
+        <span className="block text-5xl">{AGES[age]}</span>
+      </p>
+    </div>
+  )
+}
 
 /** A spot on the screen: -1..1, up is +. */
 export type Finger = readonly [number, number]
@@ -23,7 +62,7 @@ const OUT = 26
  * One thing to buy. `done` 0..1 fills it from below. With `onCarry` it can also be dragged out onto the field: told where
  * the finger is, then `onPut` when it lets go (null: changed their mind).
  */
-export function Item({ icon, name, price, label, dim, tall, lean, glow, on, done = 0, onClick, onCarry, onPut, children }: { icon: string; name: string; price?: number; label: string; dim: boolean; tall?: boolean; /** One of eight in a row: no name, the price below. */ lean?: boolean; glow?: boolean; /** One of several, and this is the one. */ on?: boolean; done?: number; onClick: () => void; onCarry?: (at: Finger) => void; onPut?: (at: Finger | null) => void; children?: ReactNode }) {
+export function Item({ icon, name, price, label, dim, tall, lean, glow, on, done = 0, onClick, onCarry, onPut, children }: { icon: ReactNode; name: string; price?: number; label: string; dim: boolean; tall?: boolean; /** One of eight in a row: no name, the price below. */ lean?: boolean; glow?: boolean; /** One of several, and this is the one. */ on?: boolean; done?: number; onClick: () => void; onCarry?: (at: Finger) => void; onPut?: (at: Finger | null) => void; children?: ReactNode }) {
   const from = useRef<{ y: number; out: boolean } | null>(null)
   /** A finger that carried something out has not pressed the button, whatever the browser says afterwards. */
   const carried = useRef(false)
@@ -60,12 +99,12 @@ export function Item({ icon, name, price, label, dim, tall, lean, glow, on, done
       }}
       onPointerUp={(e) => end(e, true)}
       onPointerCancel={(e) => end(e, false)}
-      className={cx('relative overflow-hidden rounded-xl border px-1 py-1 text-center transition-transform active:scale-95 motion-reduce:transition-none', FOCUS, on ? 'border-white bg-accent' : 'bg-black/60', out ? 'scale-95 border-white' : !on && 'border-white/20', tall ? 'min-h-[110px] [@media(max-height:500px)]:min-h-[52px]' : 'min-h-[52px]', dim && 'text-white/60', glow && GLOW)}
+      className={cx('relative overflow-hidden rounded-2xl border px-1 py-1 text-center transition-transform active:scale-95 motion-reduce:transition-none', FOCUS, on ? 'border-white bg-accent' : 'bg-white/10', out ? 'scale-95 border-white' : !on && 'border-white/15', tall ? 'min-h-[110px] [@media(max-height:500px)]:min-h-[52px]' : 'min-h-[52px]', dim && 'text-white/60', glow && GLOW)}
       style={{ touchAction: 'none' }}
     >
       {done > 0 && <span aria-hidden className="absolute inset-x-0 bottom-0 bg-white/20" style={{ height: `${done * 100}%` }} />}
       <span className={cx('relative flex items-center justify-center gap-x-1', lean && 'flex-col')}>
-        <span aria-hidden className={cx('text-lg leading-6', dim && 'opacity-60')}>{icon}</span>
+        {typeof icon === 'string' ? <span aria-hidden className={cx('text-lg leading-6', dim && 'opacity-60')}>{icon}</span> : icon}
         {price !== undefined && <span className={cx('font-mono font-bold', lean ? 'text-xs' : 'text-sm')}>{price}</span>}
       </span>
       {!lean && <span className="relative block truncate text-xs">{name}</span>}
@@ -84,7 +123,7 @@ export function AgeButton({ merit, age, top, glow, onEvolve, onNo }: { merit: nu
       data-testid="age"
       aria-label={next ? `Lên ${next}, cần ${cost} chiến công, đang có ${merit}` : `Đã ở thời ${AGES[age]}, đang có ${merit} chiến công`}
       onClick={() => (ripe ? onEvolve() : onNo(cost !== undefined ? `Cần thêm ${cost - merit} chiến công: đánh địch và giữ mỏ` : age < 2 ? 'Màn này chỉ tới đây, dùng chiến công cho tuyệt chiêu' : 'Đã ở thời cao nhất, dùng chiến công cho tuyệt chiêu'))}
-      className={cx('relative min-h-[44px] min-w-[104px] flex-1 overflow-hidden rounded-xl border px-2 text-left', FOCUS, ripe ? 'animate-pulse border-white bg-accent motion-reduce:animate-none' : 'border-white/20 bg-black/60', glow && GLOW)}
+      className={cx('relative min-h-[44px] min-w-[104px] flex-1 overflow-hidden rounded-2xl border px-3 text-left', FOCUS, ripe ? 'animate-pulse border-white bg-accent motion-reduce:animate-none' : 'border-white/15 bg-white/10', glow && GLOW)}
     >
       {!ripe && cost !== undefined && <span aria-hidden className="absolute inset-y-0 left-0 bg-accent/50" style={{ width: `${(merit / cost) * 100}%` }} />}
       <span className="relative block font-mono text-xs font-bold">⭐ {merit}{cost !== undefined && `/${cost}`}</span>
@@ -139,7 +178,7 @@ export function PowerButton({ age, merit, rest, onAim, onStrike, onNo }: { age: 
       }}
       onPointerCancel={end}
       onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (ready) onStrike(null); else no() } }}
-      className={cx('min-h-[52px] w-[84px] rounded-2xl border px-1 text-center', FOCUS, aiming ? 'border-white bg-white text-black' : ready ? 'border-white bg-black/70' : 'border-white/20 bg-black/60 text-white/60')}
+      className={cx('min-h-[52px] w-[84px] rounded-2xl border px-1 text-center', FOCUS, aiming ? 'border-white bg-white text-black' : ready ? 'border-white bg-white/20' : 'border-white/15 bg-white/10 text-white/60')}
       style={{ touchAction: 'none' }}
     >
       <span className="flex items-center justify-center gap-1"><span aria-hidden className={cx('text-lg leading-6', !ready && 'opacity-60')}>{POWER_ICON[age]}</span><span className="font-mono text-xs font-bold">{rest > 0.05 ? `${Math.ceil(rest)}s` : `⭐${cost}`}</span></span>
@@ -165,7 +204,7 @@ export function Score({ war }: { war: War }) {
     </div>
   )
   return (
-    <div className="flex min-h-[48px] items-center gap-2.5 rounded-2xl bg-black/65 px-3 py-1.5 text-left">
+    <div className={cx('flex min-h-[48px] items-center gap-2.5 rounded-2xl px-3 py-1.5 text-left', GLASS)}>
       {one(0)}
       <div className="text-center">
         <span className="font-mono text-sm font-bold tabular-nums">{snap.wave >= 0 ? clock(snap.time) : snap.mode === 'quan' && snap.stage === 'place' && war.code ? `⏳${snap.count}` : snap.mode === 'tru' ? `⏳${clock(Math.max(0, Math.ceil(snap.last - snap.time)))}` : clock(snap.time)}</span>

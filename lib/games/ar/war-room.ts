@@ -14,9 +14,10 @@ import { SURVIVAL, type Mission } from './war-campaign'
 /** Length of the battlefield in metres. */
 export const LENGTHS = [0.8, 1.35, 2] as const
 export type Length = (typeof LENGTHS)[number]
-/** Indices into PERSON_COLORS: orange against blue can be told apart by everybody. */
+/** Indices into PERSON_COLORS, as everybody is known in the room. */
 export const SIDE_COLORS = [0, 2] as const
-export const colorOf = (side: Side) => PERSON_COLORS[SIDE_COLORS[side]]
+/** On the field: red against blue, which can be told apart by everybody and by night as well. */
+export const colorOf = (side: Side) => (side ? '#3F8AF5' : '#EE4631')
 
 /** wait: not everybody is here yet; place: setting up armies; count: three, two, one. */
 export type Stage = 'wait' | 'place' | 'count' | 'play' | 'over'

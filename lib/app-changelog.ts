@@ -30,6 +30,22 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.134.0',
+    date: '2027-01-02',
+    title: 'Chiến Tranh Trên Bàn: thành trì khổng lồ',
+    changes: [
+      n('Toàn bộ lính, thành và sân được vẽ lại kiểu truyện tranh góc cạnh, có viền đen'),
+      n('Ba thành trì khổng lồ: núi đá cổng đầu lâu, lâu đài tháp nhọn, pháo đài có đài chỉ huy'),
+      n('Lên đời: thành mới trồi lên trong cột sáng, mặt đất bên bạn đổi theo thời đại'),
+      n('Tắt nền thì sau trận là núi lửa, núi tuyết hoặc thành phố lên đèn, tuỳ thời đại của bạn'),
+      n('Mưa đá rực lửa, mưa tên cháy, bom nổ khói; thành sắp sập thì bốc cháy'),
+      n('Tuỳ chọn của mọi game AR có Đồ hoạ game: Nhẹ, Đẹp (có khử răng cưa), Nét nhất'),
+      i('Thành của bạn tự mờ đi khi đứng chắn giữa mắt bạn và trận đánh'),
+      i('Nút mua lính có hình đúng người lính; thanh thời đại cho biết sắp lên đời chưa'),
+      i('Hai đội đổi sang đỏ và xanh tươi hơn cho dễ phân biệt'),
+    ],
+  },
+  {
     version: '1.133.0',
     date: '2027-01-02',
     title: 'Game AR: tắt nền, chơi giữa trời đêm',

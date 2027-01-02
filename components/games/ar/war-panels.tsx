@@ -117,7 +117,7 @@ export function Notice({ war, snap, side, record, medals, onExit }: { war: War; 
           <p className="mt-1 text-sm text-white/85">{war.mission.text}</p>
         </div>
       )}
-      <p className="mt-2 rounded-full bg-black/65 px-4 py-2 text-sm">Bạn ở thành <b style={{ color: colorOf(side) }}>{side ? 'xanh' : 'cam'}</b></p>
+      <p className="mt-2 rounded-full bg-black/65 px-4 py-2 text-sm">Bạn ở thành <b style={{ color: colorOf(side) }}>{side ? 'xanh' : 'đỏ'}</b></p>
     </div>
   )
   return null
@@ -136,7 +136,7 @@ const Fresh = ({ medals }: { medals: readonly Medal[] }) => medals.length ? (
 
 const Card = ({ children }: { children: ReactNode }) => (
   <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-    <div className="pointer-events-auto max-h-full w-full max-w-sm overflow-y-auto rounded-3xl bg-black/80 p-6 text-center" role="status">{children}</div>
+    <div className="pointer-events-auto max-h-full w-full max-w-sm overflow-y-auto rounded-3xl border border-white/15 bg-[#0F0F1A]/90 p-6 text-center" role="status">{children}</div>
   </div>
 )
 
