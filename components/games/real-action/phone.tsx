@@ -247,7 +247,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
   if (tv.game === 'go-trong') return body(<Drum pad={pad} motion={motion} />)
   if (tv.game === 'hung-qua' || tv.game === 'cheo-thuyen') return body(<Fruit pad={pad} motion={motion} />)
   if (tv.game === 'me-cung') return pad.live && tv.crew?.maze && tv.crew.maze.driver !== pad.id ? <Screen colour={colour} top={head}><MazeMap pad={pad} /></Screen> : body(<Roller pad={pad} motion={motion} />)
-  if (tv.game === 'hop-y') return body(pad.live && tv.crew?.mind ? <MindCards pad={pad} motion={motion} /> : <Roller pad={pad} motion={motion} />)
+  if (tv.game === 'hop-y') return body(pad.live ? <MindCards pad={pad} motion={motion} /> : <Roller pad={pad} motion={motion} />)
   if (tv.game === 'nghieng-mam' || tv.game === 'bat-ma' || tv.game === 'but-chung') return body(<Roller pad={pad} motion={motion} />)
   if (tv.game === 'dien-xem') { const m = pad.mime; return <Screen colour={m?.shown && !m.mine && m.chosen !== null ? (m.chosen === m.answer ? '#7FDD8A' : '#FF7F70') : m?.mine ? '#FFD84A' : colour} top={head}><Mime pad={pad} /></Screen> }
   if (isCrew(tv.game) && tv.game !== 'keo-co') return <Screen colour={pad.myMove ? (tv.crew?.act === 'trai' || tv.crew?.act === 'phai' ? '#FFB184' : '#7FDD8A') : colour} top={head}><Crew pad={pad} motion={motion} /></Screen>
@@ -760,7 +760,7 @@ function MindCards({ pad, motion }: { pad: Pad; motion: Motion }) {
   useEffect(() => { motion.slide = motion.slideY = 0 }, [key, motion])
   // A card that was pressed is for this game only: the next one is played with the arm again.
   useEffect(() => { const sensors = !motion.byFinger; return () => { motion.slide = motion.slideY = 0; if (sensors && motion.byFinger && motion.hasSensor) motion.use(false) } }, [motion])
-  if (!mind) return null
+  if (!mind) return <Middle><p className={WORDS} role="status">Nhìn TV, câu hỏi tới kìa!</p></Middle>
   const take = (to: number) => { if (!motion.byFinger) turnTo(true); const at = leanTo(to); motion.slide = at.x; motion.slideY = at.y; pad.tick() }
   const on = !mind.shown && mind.left.includes(way) ? way : -1
   const words = mind.shown ? (mind.same ? 'Trùng ý rồi!' : 'Nhìn TV nào') : on >= 0 ? 'Suỵt, giữ yên!' : mind.again ? 'Chọn lại nào' : mind.ask
