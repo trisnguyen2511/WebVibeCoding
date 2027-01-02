@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react'
 import { isAnimal, MAX_PLAYERS } from '@/lib/games/real-action/wire'
 import { loadRoom, loadTv, online, saveRoom, saveTv, TvRoom } from '@/lib/games/real-action/room'
 import { Show, type Best, type Kept } from '@/lib/games/real-action/show'
+import { tipsOf } from '@/lib/games/real-action/tips'
 import { Sound } from '@/lib/games/real-action/sound'
 import { useWakeLock } from '@/lib/use-wake-lock'
 import { hand, title } from './fonts'
@@ -108,6 +109,7 @@ function Picture({ mode, sound, onSwitch }: { mode: Mode; sound: Sound; onSwitch
   const [loud, setLoud] = useState(sound.on)
   const [tune, setTune] = useState(sound.music)
   const [full, setFull] = useState(false)
+  const [tip, setTip] = useState('')
   const [tall, setTall] = useState(false)
   const evening = useRef<{ show: Show; work: () => number } | null>(null)
   useWakeLock(true)
@@ -147,6 +149,15 @@ function Picture({ mode, sound, onSwitch }: { mode: Mode; sound: Sound; onSwitch
       room.close()
     }
   }, [])
+
+  useEffect(() => {
+    if (!lobby.on) return
+    let n = 0
+    const next = () => { const tips = tipsOf(evening.current?.show.best ?? {}); setTip(tips[n++ % tips.length]) }
+    next()
+    const timer = setInterval(next, 7000)
+    return () => clearInterval(timer)
+  }, [lobby.on])
 
   useEffect(() => {
     const el = host.current
@@ -208,6 +219,7 @@ function Picture({ mode, sound, onSwitch }: { mode: Mode; sound: Sound; onSwitch
             {loud && <button type="button" className={SMALL} onClick={() => { sound.unlock(); sound.music = !sound.music; setTune(sound.music); saveTv({ ...loadTv(), music: sound.music }) }}>{tune ? 'Tắt nhạc' : 'Bật nhạc'}</button>}
             <button type="button" className={SMALL} onClick={onSwitch}>Sang {mode === 'nhe' ? 'máy mạnh' : 'máy nhẹ'}</button>
           </div>
+          {!tall && tip && <p data-testid="tip" className="hidden [@media(min-height:600px)]:inline-block rounded-[20px_16px_22px_14px] border-4 border-[#4A3B47] bg-white" style={{ fontSize: 'max(13px, 2.4vmin)', marginTop: '2vmin', padding: '1vmin 2vmin' }}>{tip}</p>}
         </div>
       )}
     </div>
