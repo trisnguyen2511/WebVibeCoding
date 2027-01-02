@@ -8,6 +8,9 @@ import { battleOf, dailyOf, loadStars } from './war-campaign'
 
 export interface New { id: string; icon: string; name: string; /** The game it belongs to. */ game: string; href: string; /** What has come of it, in a word or two; null: not played yet. */ done: string | null }
 
+/** The whole day in a few lines, to send to friends: what is not done yet is left out. */
+export const boastOf = (list: readonly New[]) => ['AR hôm nay của mình:', ...list.filter((n) => n.done).map((n) => `${n.icon} ${n.name}: ${n.done}`), 'Bạn cũng gặp đúng những bài này, thử xem'].join('\n')
+
 const starred = (n: number) => (n ? '★'.repeat(n) : null)
 export function newToday(now = new Date()): New[] {
   const day = dayOf(now)

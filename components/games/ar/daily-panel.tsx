@@ -1,7 +1,8 @@
 'use client'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { Panel } from '@/components/tool-ui'
+import { Panel, SECONDARY } from '@/components/tool-ui'
+import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { DAY_STARS, today, type Today } from '@/lib/games/ar/daily'
 import { arGames } from '@/lib/games/ar/registry'
 import type { New } from '@/lib/games/ar/today'
@@ -47,6 +48,7 @@ export function DailyPanel() {
 /** What is new today in every game: a strip to push sideways, each opening right there. */
 export function NewPanel() {
   const [list, setList] = useState<New[] | null>(null)
+  const { copied, copy } = useCopyToClipboard()
   useEffect(() => {
     let here = true
     // Reading it needs the rules of five games, so the page does not wait for it.
@@ -56,10 +58,17 @@ export function NewPanel() {
     return () => { here = false; document.removeEventListener('visibilitychange', look) }
   }, [])
   const done = list?.filter((n) => n.done).length ?? 0
+  const boast = async () => {
+    if (!list) return
+    const text = (await import('@/lib/games/ar/today')).boastOf(list)
+    const url = `${window.location.origin}/tools/games/ar`
+    if (navigator.share) await navigator.share({ title: 'AR hôm nay', text, url }).catch(() => undefined)
+    else copy(`${text}\n${url}`)
+  }
   return (
     <div className="mb-4">
       <Panel title="Mới hôm nay" aside={<span className="font-mono text-sm text-fg">{list ? `${done}/${list.length}` : ''}</span>}>
-        <ul className="-mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-2 [scrollbar-width:none]">
+        <ul className="-mx-4 flex snap-x gap-2.5 overflow-x-auto px-4 pb-6 [scrollbar-width:none]">
           {(list ?? [null, null, null]).map((n, i) => (
             <li key={n?.id ?? i} className="w-36 shrink-0 snap-start scroll-ml-4">
               {!n ? <div className="h-[132px] animate-pulse rounded-xl bg-background motion-reduce:animate-none" /> : (
@@ -73,7 +82,8 @@ export function NewPanel() {
             </li>
           ))}
         </ul>
-        <p className="mt-2 text-sm text-fg/80">Ai cũng gặp đúng những bài này. Mai có bài khác.</p>
+        <p className="-mt-1 text-sm text-fg/80">Ai cũng gặp đúng những bài này. Mai có bài khác.</p>
+        {done > 0 && <button type="button" onClick={() => void boast()} className={`${SECONDARY} mt-3 w-full`}>{copied ? 'Đã chép, dán gửi bạn bè' : 'Khoe kết quả hôm nay'}</button>}
       </Panel>
     </div>
   )

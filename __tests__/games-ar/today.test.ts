@@ -1,7 +1,7 @@
 import { KINDS } from '@/lib/games/ar/ghost'
 import { dayId, loadStars, nightOf, saveStars, starsOfDay } from '@/lib/games/ar/ghost-nights'
 import { saveBest } from '@/lib/games/ar/golf-round'
-import { newToday } from '@/lib/games/ar/today'
+import { boastOf, newToday } from '@/lib/games/ar/today'
 import { saveStars as saveDomino } from '@/lib/games/ar/domino-keep'
 import { battleOf, dailyOf, saveStars as saveWar } from '@/lib/games/ar/war-campaign'
 import { playNight, SKILLS } from '../helpers/ghost-player'
@@ -20,6 +20,9 @@ test('five new things a day; each says what has come of it', () => {
   saveBest('ngay-2027-01-02-2', 2)
   saveBest('ngay-2027-01-02-3', 4)
   expect(newToday(now)[2].done).toBe('9 gậy')
+  expect(boastOf(newToday(now)).split('\n')).toHaveLength(7)
+  expect(boastOf(newToday(now))).toContain('⛳ Ba lỗ hôm nay: 9 gậy')
+  expect(boastOf(newToday(new Date(2027, 0, 3, 9)))).not.toContain('null')
   // Tomorrow everything starts again.
   expect(newToday(new Date(2027, 0, 3, 9)).every((n) => n.done === null)).toBe(true)
 })

@@ -62,7 +62,7 @@ try {
   await go([0.3, 1.5, 1.7], [0, 0.3, 0], 3)
   await shot('start')
   await page.getByRole('button', { name: 'Bản vẽ' }).click()
-  check((await page.getByRole('dialog', { name: 'Chọn bản vẽ' }).getByRole('button', { name: /khối/ }).count()) === 10, 'có 10 bản vẽ để chọn')
+  check((await page.getByRole('dialog', { name: 'Chọn bản vẽ' }).getByRole('button', { name: /khối/ }).count()) === 15, 'có 15 bản vẽ để chọn')
   await noSideScroll('chọn bản vẽ')
   await shot('choose')
   await page.getByRole('button', { name: /Cây nấm/ }).click()

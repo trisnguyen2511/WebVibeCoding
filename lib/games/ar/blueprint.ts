@@ -45,6 +45,18 @@ export const MODELS: readonly Model[] = [
     put('red', [-1, 1], 8, [-1, 1])
     put('red', 0, [9, 10], 0)
   }) },
+  { id: 'vit', name: 'Vịt vàng', icon: '🦆', text: 'Bơi trong cái ao giữa nhà', blocks: drawn((put, hollow) => {
+    put('water', [-4, 4], 0, [-4, 4])
+    hollow('sand', [-4, 4], 0, [-4, 4])
+    put('yellow', [-1, 1], 1, [-3, 1])
+    put('yellow', [-2, 2], 2, [-3, 1])
+    put('yellow', [-1, 1], 3, [-4, 1])
+    for (const s of mirror) put('white', s * 2, 3, [-2, 0])
+    put('yellow', 0, 4, -4)
+    put('yellow', [-1, 1], [4, 6], [0, 2])
+    put('red', [-1, 1], 4, 3)
+    for (const s of mirror) { put('black', s, 5, 2); put('flowers', s * 4, 1, 4); put('mushroom', s * 4, 1, -3) }
+  }) },
   { id: 'thuyen', name: 'Thuyền buồm', icon: '⛵', text: 'Giong buồm ra giữa phòng khách', blocks: drawn((put, hollow) => {
     put('log', [-3, 3], 0, [-1, 1])
     hollow('planks', [-4, 4], 1, [-1, 1])
@@ -64,6 +76,23 @@ export const MODELS: readonly Model[] = [
     for (const x of [-1, 1]) for (const z of [-1, 1]) { put('candle', x, 7, z); put('candle', x * 3, 3, z * 3) }
     put('star', 0, 7, 0)
   }) },
+  { id: 'ro-bot', name: 'Rô-bốt', icon: '🤖', text: 'Cao bằng người lớn, ngực có pha lê', blocks: drawn((put) => {
+    for (const s of mirror) {
+      put('black', [s, s * 2].sort((a, b) => a - b) as [number, number], 0, [-1, 1])
+      put('stone', s, [1, 2], 0)
+      put('blue', s * 3, [4, 6], 0)
+      put('stone', s * 3, 3, 0)
+      put('yellow', s * 3, 7, 0)
+    }
+    put('blue', [-2, 2], [3, 6], [-1, 1])
+    put('stone', [-1, 1], [4, 5], 1)
+    put('crystal', 0, 5, 1)
+    put('stone', 0, 7, 0)
+    put('white', [-1, 1], [8, 10], [-1, 1])
+    for (const s of mirror) put('lamp', s, 9, 1)
+    put('black', 0, 9, 1)
+    put('red', 0, 11, 0)
+  }) },
   { id: 'meo', name: 'Mèo ngồi', icon: '🐱', text: 'Ngồi canh cửa, mắt sáng ban đêm', blocks: drawn((put) => {
     put('sand', [-2, 2], [0, 3], [-2, 1])
     put('white', [-1, 1], [0, 2], 1)
@@ -74,6 +103,30 @@ export const MODELS: readonly Model[] = [
     put('red', 0, 4, 2)
     put('sand', 3, 0, [-2, 1])
     put('black', 3, 0, 1)
+  }) },
+  { id: 'nha-san', name: 'Nhà sàn', icon: '🛖', text: 'Ở trên cao, dưới sàn để bếp lửa', blocks: drawn((put, hollow) => {
+    for (const x of [-4, 0, 4]) for (const z of [-2, 2]) put('log', x, [0, 2], z)
+    put('lantern', -2, 0, 0)
+    put('planks', [-4, 4], 3, [-2, 3])
+    hollow('planks', [-4, 4], [4, 5], [-2, 2])
+    for (const x of [-2, 2]) put('glass', x, 5, 2)
+    put('log', 0, [4, 5], 2)
+    for (let i = 0; i < 4; i++) put('log', 0, i, 7 - i)
+    for (let i = 0; i < 4; i++) put('sand', [-5, 5], 6 + i, [i - 3, 3 - i])
+    for (const s of mirror) put('gold', s * 5, 10, 0)
+  }) },
+  { id: 'coi-xay', name: 'Cối xay gió', icon: '🌷', text: 'Bốn cánh dài, quanh chân đầy hoa', blocks: drawn((put, hollow) => {
+    put('grass', [-4, 4], 0, [-4, 4])
+    for (const [x, z] of [[-4, 4], [-3, 2], [3, 3], [4, -1], [-4, -2], [2, 4]] as const) put('flowers', x, 1, z)
+    hollow('brick', [-2, 2], [1, 3], [-2, 2])
+    put('log', 0, [1, 2], 2)
+    hollow('white', [-1, 1], [4, 8], [-1, 1])
+    put('glass', 0, 5, 1)
+    put('roof', [-2, 2], 9, [-2, 2])
+    put('roof', [-1, 1], 10, [-1, 1])
+    put('log', 0, 8, 2)
+    for (let i = 1; i <= 3; i++) for (const s of mirror) { put(i > 1 ? 'white' : 'planks', s * i, 8 + s * i, 3); put(i > 1 ? 'white' : 'planks', s * i, 8 - s * i, 3) }
+    put('gold', 0, 8, 3)
   }) },
   { id: 'chua', name: 'Chùa Một Cột', icon: '🛕', text: 'Ngôi chùa trên một cột đá giữa hồ sen', blocks: drawn((put, hollow) => {
     put('water', [-4, 4], 0, [-4, 4])
@@ -103,6 +156,18 @@ export const MODELS: readonly Model[] = [
     put('lamp', 0, 8, 1)
     put('roof', [-2, 2], 10, [-1, 1])
     put('roof', [-1, 1], 11, 0)
+    put('gold', 0, 12, 0)
+  }) },
+  { id: 'khue-van-cac', name: 'Khuê Văn Các', icon: '📜', text: 'Gác đẹp của Văn Miếu, cửa sổ tròn như sao', blocks: drawn((put, hollow) => {
+    put('brick', [-3, 3], 0, [-3, 3])
+    for (const x of mirror) for (const z of mirror) put('white', x * 2, [1, 4], z * 2)
+    put('red', [-3, 3], 5, [-3, 3])
+    hollow('red', [-2, 2], [6, 8], [-2, 2])
+    for (const s of mirror) { put('yellow', [-1, 1], 7, s * 2); put('yellow', s * 2, 7, [-1, 1]); put('yellow', 0, [6, 8], s * 2); put('yellow', s * 2, [6, 8], 0); put('star', 0, 7, s * 2); put('star', s * 2, 7, 0) }
+    put('roof', [-3, 3], 9, [-3, 3])
+    put('roof', [-2, 2], 10, [-2, 2])
+    put('roof', [-1, 1], 11, [-1, 1])
+    for (const x of mirror) for (const z of mirror) put('gold', x * 3, 10, z * 3)
     put('gold', 0, 12, 0)
   }) },
   { id: 'xe', name: 'Xe buýt', icon: '🚌', text: 'Chuyến cuối ngày, còn nguyên ghế trống', blocks: drawn((put, hollow) => {

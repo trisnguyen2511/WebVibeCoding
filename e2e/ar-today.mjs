@@ -36,6 +36,16 @@ try {
       check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}px, ${id}: không tràn ngang`)
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/${id}-${width}.png`, fullPage: true })
     }
+    // Something done: it says so, and can be told.
+    await page.evaluate(() => {
+      const d = new Date()
+      const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      localStorage.setItem('wv-ar-san-ma-ngay', `dem-${day} 2`)
+    })
+    await page.goto(`${BASE}/tools/games/ar`)
+    await strip.getByText('★★').waitFor()
+    check(await strip.getByRole('button', { name: 'Khoe kết quả hôm nay' }).isVisible(), `${width}px: xong một bài thì khoe được`)
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/xong-${width}.png` })
     await ctx.close()
   }
 } catch (e) {
