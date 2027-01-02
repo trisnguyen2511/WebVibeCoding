@@ -14,6 +14,8 @@ const WALL = 0.78
 /** Across a corner it loses next to nothing, so that it comes out straight down the next lane. */
 const BEND = 0.99
 const PEG = { size: 0.34, bounce: 1.15 }
+/** Between many pegs it would get faster and faster, until it went through a wall. */
+const FASTEST = HARDEST * 1.2
 /** Faster than this it jumps over the cup. */
 const DROP = 6.8
 const LONGEST = 14
@@ -110,6 +112,8 @@ export class Roll {
     b.z += b.vz * STEP
     this.movers(true)
     this.walls()
+    const fast = Math.hypot(b.vx, b.vz)
+    if (fast > FASTEST) { b.vx *= FASTEST / fast; b.vz *= FASTEST / fast }
 
     const [cx, cz] = [this.cup[0] - b.x, this.cup[1] - b.z]
     const far = Math.hypot(cx, cz)

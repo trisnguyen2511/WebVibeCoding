@@ -93,3 +93,20 @@ test('whatever a hole is called, it travels there and back unchanged', () => {
     expect(unpack(pack)?.pack).toEqual(pack)
   }
 })
+
+test('a field full of rubber pegs does not shoot the ball through the wall', () => {
+  for (let s = 0; s < 60; s++) {
+    let a = s * 7919 + 1
+    const rnd = () => { a = (a * 16807) % 2147483647; return a / 2147483647 }
+    const dense = 0.15 + rnd() * 0.7
+    const r = new Roll(toHole(own(Array.from(EMPTY).map((c) => (c !== 'T' && c !== 'H' && rnd() < dense ? 'o' : c)).join(''))))
+    for (let k = 0; k < 4; k++) {
+      r.hit(rnd() * 6.28, 1)
+      for (let i = 0; i < 60 * 120 && r.moving; i++) {
+        r.step()
+        if (r.ball.x < 0.9 || r.ball.z < 0.9 || r.ball.x > WIDE + 1.1 || r.ball.z > LONG + 1.1) throw new Error(`out at ${r.ball.x}, ${r.ball.z}`)
+      }
+      expect(r.moving).toBe(false)
+    }
+  }
+})
