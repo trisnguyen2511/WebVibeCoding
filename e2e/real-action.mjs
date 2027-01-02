@@ -81,6 +81,17 @@ try {
   await shot(a, 'dt-chon-game')
   for (const [page, who] of [[a, 'điện thoại'], [tv, 'TV']]) check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${who}: không tràn ngang`)
 
+  if (PART !== '2' && PART !== '3') {
+    const feel = a.getByRole('region', { name: 'Thử tay cầm' })
+    await feel.getByRole('button').click()
+    await a.evaluate(() => { window.__lean = 40; window.__jump = performance.now() })
+    await feel.getByText('Đang nghiêng trái').waitFor()
+    await feel.scrollIntoViewIfNeeded()
+    await shot(a, 'dt-thu-tay-cam')
+    check(/1\s*Nhảy/.test(await feel.innerText()), 'thử tay cầm thấy cú nhảy')
+    await a.evaluate(() => { window.__lean = 0 })
+    await feel.getByRole('button').click()
+  }
   const pick = async (game, size) => {
     const card = a.getByRole('region', { name: game }), head = card.getByRole('button', { name: game })
     if (await head.getAttribute('aria-expanded') !== 'true') await head.click()

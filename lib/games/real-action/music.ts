@@ -10,14 +10,14 @@ const QUICK: Tune = { step: 215, full: 3 }
 /** After the fanfare. */
 const REST_MS = 2600
 
-/** What belongs to this moment; null is silence. On a red light the music stops, and at the rope only the beat counts. */
+/** What belongs to this moment; null is silence. On a red light the music stops, and at the two ropes only the beat counts. */
 export function tuneOf(show: Show, now: number): Tune | null {
   if (show.phase === 'lobby') return CALM
   if (show.phase === 'try') return SOFT
   if (show.phase === 'board') return now - show.since > REST_MS ? CALM : null
   if (show.phase !== 'play') return null
   if (show.game === 'den-do') return show.light.light === 'do' ? null : QUICK
-  if (show.game === 'quan-giay' || show.game === 'cau-ca' || show.game === 'hung-qua' || show.game === 'bung-pho' || show.game === 'mochi-bao' || show.game === 'nhay-day') return QUICK
+  if (show.game === 'quan-giay' || show.game === 'cau-ca' || show.game === 'hung-qua' || show.game === 'bung-pho' || show.game === 'mochi-bao') return QUICK
   return show.game === 'dem-chim' || show.game === 'rot-tra' ? SOFT : null
 }
 

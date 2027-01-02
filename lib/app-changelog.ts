@@ -35,6 +35,7 @@ export const RELEASES: Release[] = [
     title: 'Real Action: Nhảy Dây, đấu đội và giấy khen',
     changes: [
       n('Game mới Nhảy Dây: cả nhà nhảy thật qua một sợi dây dài, dây quay nhanh dần và biết lừa'),
+      n('Mục "Thử tay cầm" ở phòng chờ: xem máy có nhận ra bạn nghiêng, vung, nhảy, bước không'),
       n('Giải đấu chia được 2 đội: bốc thăm 2 người một đội, thiếu người thì bạn máy vào'),
       n('Ván cuối của Giải đấu nhân đôi điểm, thua xa vẫn lật được'),
       n('Hết Giải đấu, bấm "Nhận giấy khen" để lưu hay gửi ảnh có nhân vật, danh hiệu và điểm của bạn'),

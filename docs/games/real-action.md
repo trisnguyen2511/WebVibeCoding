@@ -86,6 +86,7 @@ After the MVP:
 - [x] Bưng Phở (`tray.ts`): máy nằm phẳng (`Flat`, góc so với mặt phẳng ngang, lọc 0,3 giây để bước chân không làm rung), đếm bước như Đèn Xanh Đèn Đỏ. Nghiêng quá 27/22/17° là đổ, đứng yên ít nhất 1,2 giây chờ tô khác. Ngưỡng này chưa thử trên máy thật
 - [x] Mochi Bảo (`orders.ts`): lệnh trái, phải, phẳng, vung trong 36 giây; không có chữ "Mochi bảo" là bẫy. Điểm là tổng thời gian phản xạ, chậm hoặc bị lừa cộng 3 giây. Hai lệnh đầu luôn thật, không quá 4 lệnh thật liên tiếp, không 3 bẫy liên tiếp. Người ra lệnh là con vật không ai chọn
 - [x] Nhảy Dây (`skip.ts`): cú nhảy là lúc cảm biến gần như mất trọng lực (dưới 5 m/s² trong 65 ms), tính từ lúc rời đất. Được nhảy sớm 360 ms tới trễ 110 ms so với lúc dây chạm đất, hai cú cách nhau ít nhất 570 ms để nhảy bừa không qua được. Điểm là số lần vấp. Ngưỡng chưa thử trên máy thật
+- [x] "Thử tay cầm" (`feel.tsx`) ở phòng chờ: điện thoại hiện đúng những gì nó cảm nhận; đổi lại từ ngón tay sang cảm biến cũng ở đây
 - [x] Giải đấu chia 2 đội (`teamsOf`, `Show.cup.teams`): đủ 4 người, thiếu thì thêm bạn máy; bé và bạn máy chia đều. Điểm đội là tổng điểm từng người, Kéo Co đứng theo đội. Ván cuối của mọi giải nhân đôi điểm (`Show.double`)
 - [x] Giấy khen (`award.tsx`): hết Giải đấu, mỗi điện thoại tự vẽ một ảnh 1080×1350 để gửi hoặc lưu, không gửi lên đâu cả
 - [x] `gesture.tsx`: hình điện thoại cử động lúc thử; `titlesOf`: danh hiệu sau Giải đấu; nút "Chọn đại một game" (cỡ vừa, không trùng game vừa chơi)

@@ -19,6 +19,7 @@ import { MAX_PLAYERS, NAME_MAX, tidyName, type Seat, type TvSays } from '@/lib/g
 import { useWakeLock } from '@/lib/use-wake-lock'
 import { hand, title } from './fonts'
 import { Award } from './award'
+import { Feel } from './feel'
 import { Gesture } from './gesture'
 import { FACES } from './look'
 import { Bun, Portrait } from './portrait'
@@ -179,7 +180,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
   const lead = tv.people.find((p) => p.id === tv.captain)
 
   if (tv.phase === 'lobby' || (tv.phase === 'board' && !me.playing)) {
-    if (!pad.captain) return body(<Middle><button type="button" aria-label="Cho nhân vật nhảy" onClick={() => pad.hop()} className={`${RING} rounded-[40px] transition-transform active:-translate-y-4`}><Portrait who={me.face} mood="happy" size={130} /></button><p className={WORDS}>Vào rồi!</p><p className="text-lg">Chờ {lead?.name ?? 'bạn'} chọn game</p><p className="mt-4 text-sm">Trong lúc chờ: lắc máy hay chạm vào nhân vật là nó nhảy trên TV</p>{animals}<Kid pad={pad} /></Middle>)
+    if (!pad.captain) return body(<Middle><button type="button" aria-label="Cho nhân vật nhảy" onClick={() => pad.hop()} className={`${RING} rounded-[40px] transition-transform active:-translate-y-4`}><Portrait who={me.face} mood="happy" size={130} /></button><p className={WORDS}>Vào rồi!</p><p className="text-lg">Chờ {lead?.name ?? 'bạn'} chọn game</p><p className="mt-4 text-sm">Trong lúc chờ: lắc máy hay chạm vào nhân vật là nó nhảy trên TV</p>{animals}<Kid pad={pad} /><Feel motion={motion} card={CARD} /></Middle>)
     return body(
       <div className="space-y-2.5">
         <p className={`${title.className} text-2xl`}>Bạn chọn game nhé</p>
@@ -187,6 +188,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
         <Kid pad={pad} />
         <Bots pad={pad} />
         <Menu pad={pad} alone={tv.people.length < 2} last={tv.game} />
+        <Feel motion={motion} card={CARD} />
       </div>
     )
   }
