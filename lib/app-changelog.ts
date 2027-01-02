@@ -30,6 +30,14 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.148.3',
+    date: '2027-01-02',
+    title: 'Game AR: tờ giấy trên máy khác không tự tắt',
+    changes: [
+      f('Hiện tờ giấy trên máy khác: màn hình luôn sáng; máy nào không cho thì có lời nhắc'),
+    ],
+  },
+  {
     version: '1.148.2',
     date: '2027-01-02',
     title: 'Real Action: điện thoại làm TV gọn hơn',
