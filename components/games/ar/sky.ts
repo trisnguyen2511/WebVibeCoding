@@ -45,38 +45,44 @@ float stars(vec3 d, float many, float rare) {
   float off = length(p - cell - spot);
   return smoothstep(0.17, 0.0, off) * (0.35 + 0.65 * chance(cell + 3.3));
 }
-float line(vec2 at) {
-  vec2 wide = max(fwidth(at), 1e-5);
+float line(vec2 at, vec2 wide) {
   vec2 near = abs(fract(at - 0.5) - 0.5) / wide;
   // Far away the lines would run into each other: there they fade instead.
   return (1.0 - min(min(near.x, near.y), 1.0)) * (1.0 - smoothstep(0.12, 0.5, max(wide.x, wide.y)));
 }
 
-void main() {
-  vec3 d = normalize(way);
-  float round_ = atan(d.x, -d.z);
-  float hills = 0.036 + 0.018 * sin(round_ * 3.0 + 1.0) + 0.011 * sin(round_ * 7.0 + 2.2) + 0.005 * sin(round_ * 19.0);
-  float glow = exp(-abs(d.y) * 9.0);
-
-  vec3 sky = mix(LOW, TOP, smoothstep(0.0, 0.55, d.y)) + GLOW * glow * 0.85;
-  sky += vec3(0.90, 0.88, 1.0) * (1.2 * stars(d, 42.0, 0.80) + 0.7 * stars(d, 90.0, 0.84)) * smoothstep(0.03, 0.30, d.y);
+vec3 above(vec3 d) {
+  float side = atan(d.x, -d.z);
+  float hills = 0.036 + 0.018 * sin(side * 3.0 + 1.0) + 0.011 * sin(side * 7.0 + 2.2) + 0.005 * sin(side * 19.0);
+  vec3 sky = mix(LOW, TOP, smoothstep(0.0, 0.55, d.y)) + GLOW * exp(-abs(d.y) * 9.0) * 0.85;
+  if (d.y > 0.03) sky += vec3(0.90, 0.88, 1.0) * (1.2 * stars(d, 42.0, 0.80) + 0.7 * stars(d, 90.0, 0.84)) * smoothstep(0.03, 0.30, d.y);
   float moon = dot(d, MOON);
-  sky += vec3(0.55, 0.50, 0.85) * (0.30 * pow(max(moon, 0.0), 260.0) + 0.10 * pow(max(moon, 0.0), 24.0));
-  sky = mix(sky, vec3(0.93, 0.92, 1.0) * (0.93 + 0.07 * sin(d.x * 90.0) * sin(d.y * 110.0)), smoothstep(0.99905, 0.99925, moon));
-  float ridge = smoothstep(-0.0025, 0.0025, d.y - hills);
-  sky = mix(HILL + GLOW * 0.20 * exp(-max(d.y, 0.0) * 40.0), sky, ridge);
+  if (moon > 0.6) {
+    sky += vec3(0.55, 0.50, 0.85) * (0.30 * pow(moon, 260.0) + 0.10 * pow(moon, 24.0));
+    sky = mix(sky, vec3(0.93, 0.92, 1.0) * (0.93 + 0.07 * sin(d.x * 90.0) * sin(d.y * 110.0)), smoothstep(0.99905, 0.99925, moon));
+  }
+  return mix(HILL + GLOW * 0.20 * exp(-max(d.y, 0.0) * 40.0), sky, smoothstep(-0.0025, 0.0025, d.y - hills));
+}
 
-  // The floor is where the sheet lies, and is brightest around it.
-  float down = max(-d.y, 1e-4);
-  float high = max(eye.y, 0.05);
-  vec2 at = eye.xz + d.xz / down * high;
-  float far = length(d.xz) / down;
+/** The floor is where the sheet lies, and is brightest around it. */
+vec3 below(vec2 at, vec2 thin, float far) {
   float wide = 0.5 + lines * 2.4;
   float lit = exp(-dot(at, at) / (wide * wide));
-  vec3 ground = FLOOR * (0.42 + 1.35 * lit) + GLOW * line(at / lines) * (0.11 + 0.24 * lit);
-  ground = mix(ground, HILL + GLOW * 0.20, 1.0 - exp(-far * 0.11));
+  vec3 ground = FLOOR * (0.42 + 1.35 * lit) + GLOW * line(at / lines, thin) * (0.11 + 0.24 * lit);
+  return mix(ground, HILL + GLOW * 0.20, 1.0 - exp(-far * 0.11));
+}
 
-  vec3 c = mix(ground, sky, smoothstep(-0.0015, 0.0015, d.y));
+void main() {
+  vec3 d = normalize(way);
+  float down = max(-d.y, 1e-4);
+  vec2 at = eye.xz + d.xz / down * max(eye.y, 0.05);
+  // Asked for here, for every pixel: only then does it mean anything.
+  vec2 thin = max(fwidth(at / lines), 1e-5);
+  // One or the other, and both only where they meet: most pixels have half the work.
+  float up = smoothstep(-0.0015, 0.0015, d.y);
+  vec3 c = vec3(0.0);
+  if (up > 0.0) c += up * above(d);
+  if (up < 1.0) c += (1.0 - up) * below(at, thin, length(d.xz) / down);
   // A hair of noise, or the dark would show in bands.
   c += (chance(vec3(gl_FragCoord.xy, 1.0)) - 0.5) / 255.0;
   color = vec4(c, 1.0);
