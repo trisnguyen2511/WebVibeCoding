@@ -30,6 +30,19 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.138.0',
+    date: '2027-01-02',
+    title: 'Real Action: thế giới Mochi vẽ sáp màu, game mới Đập Niêu',
+    changes: [
+      n('Toàn bộ Real Action vẽ lại kiểu sáp màu: 8 bạn Mochi, sân chơi, tay cầm và trang giới thiệu'),
+      n('Game mới Đập Niêu: niêu đất hiện ra thì vung tay đập thật nhanh, ai phản xạ nhanh hơn thì thắng'),
+      n('Mức khó của Đập Niêu có tổ ong để lừa: đập nhầm hoặc đập sớm là bị phạt'),
+      n('Bảng điểm là bục bánh kem, ai thắng đứng tầng cao nhất'),
+      i('Máy nhẹ và máy mạnh giờ cùng một hình; máy mạnh nét hơn và nét vẽ rung nhẹ như phim vẽ tay'),
+      i('Máy không nhận cảm biến vẫn chơi được Đập Niêu bằng cách chạm màn hình'),
+    ],
+  },
+  {
     version: '1.137.0',
     date: '2027-01-02',
     title: 'Chiến Tranh Trên Bàn: thành trì khổng lồ',
