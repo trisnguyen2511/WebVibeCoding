@@ -1,6 +1,7 @@
 // Real Action — the picture on the TV: everything the Mochi do, with crayons on a plain canvas.
 import { place } from '@/lib/games/real-action/birds'
 import { fallMs, land } from '@/lib/games/real-action/fruit'
+import { duckX, FLY_MS as RING_MS, RELOAD_MS } from '@/lib/games/real-action/ring'
 import { readOrder } from '@/lib/games/real-action/orders'
 import { ropeAt } from '@/lib/games/real-action/skip'
 import { readWalk } from '@/lib/games/real-action/balance'
@@ -14,10 +15,10 @@ import { flow, HIDDEN_FROM, POUR_FROM } from '@/lib/games/real-action/tea'
 import type { Player, Show } from '@/lib/games/real-action/show'
 import { fetchFonts } from '../fonts'
 import { drawHud, fullness } from '../hud'
-import { AIR, band, danceStep, bombers, amountOf, armAngle, blowOf, calmly, clamp, bossOf, court, orderOf, turnersOf, yard, wires, pumps, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
+import { AIR, band, danceStep, duckPond, ringOf, bombers, amountOf, armAngle, blowOf, calmly, clamp, bossOf, court, orderOf, turnersOf, yard, wires, pumps, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
 import { INK, box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, vivid, wax, type Ctx, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
-import { balloon, BALLOONS, bombOf, bunOf, drumOf, loafOf, pole, pumpOf, valley, basket, crown, hall, longRope, playground, spilt, street, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, tray, trophy, twinkle } from './things'
+import { duckery, duckling, hoop, balloon, BALLOONS, bombOf, bunOf, drumOf, loafOf, pole, pumpOf, valley, basket, crown, hall, longRope, playground, spilt, street, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, tray, trophy, twinkle } from './things'
 
 interface Camera { x: number; y: number; zoom: number; shot: Shot }
 
@@ -105,6 +106,7 @@ export class MochiStage implements Stage {
     else if (show.game === 'chuyen-bom') this.bombs(show, now)
     else if (show.game === 'go-trong') this.drums(show, now)
     else if (show.game === 'nho-dieu') this.court(show, now)
+    else if (show.game === 'nem-vong') this.rings(show, now)
     else this.sky(show, now)
     drawHud(pen, show, now, this.view)
   }
@@ -759,6 +761,46 @@ export class MochiStage implements Stage {
   private slid = new Map<string, number>()
   /** Where the basket was one picture ago. */
   private before(p: Player) { const was = this.slid.get(p.id) ?? p.slide; this.slid.set(p.id, p.slide); return was }
+
+  // ── Ném Vòng ────────────────────────────────────────────────
+  private rings(show: Show, now: number) {
+    const { ctx, pen, view } = this, racers = show.racers, t = now / 1000, g = duckPond(racers.length, view), k = g.scale * MOCHI, still = calmly()
+    pen.still('rings', () => duckery(pen, view.w, view.h, g.top, g.bottom))
+    const playing = show.phase === 'play', trying = show.phase === 'try', known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS, ms = now - show.startAt
+    const paste = (x: number, y: number, draw: () => void, flip = 1) => { ctx.save(); ctx.translate(x, y); if (flip < 0) ctx.scale(-1, 1); draw(); ctx.restore() }
+    /** Where a duck swims now, and on which of the two lanes. */
+    const swims = (i: number) => { const d = show.ducks[i], x = duckX(d, ms); return x === null ? null : { x: g.x(x), y: g.water + d.side * 52 + (still ? 0 : Math.sin(t * 3 + i * 2) * 5), to: -d.side } }
+    const around = (p: Player, n: number, { x, y, to }: { x: number; y: number; to: number }) => paste(x + to * 36 * g.duck, y - (54 + n * 15) * g.duck, () => hoop(pen, g.duck * 0.9, ringOf(p.face), true))
+    if (trying) for (const s of [-1, 1]) paste(g.x(s * 0.5), g.water + s * 52 + (still ? 0 : Math.sin(t * 3 + s) * 5), () => duckling(pen, g.duck, false), -s)
+    if (playing) for (const side of [-1, 1]) show.ducks.forEach((d, i) => {
+      const at = d.side === side ? swims(i) : null
+      if (!at) return
+      // On its neck as soon as it has come down, whatever the line still has to say.
+      const has = racers.filter((p) => p.ringed.includes(i) || (p.thrown.duck === i && p.thrownAt > 0 && now - p.thrownAt >= RING_MS && now - p.thrownAt < RING_MS + 300))
+      paste(at.x, at.y, () => duckling(pen, g.duck, has.length > 0), at.to)
+      has.forEach((p, n) => around(p, n, at))
+    })
+    racers.forEach((p, i) => {
+      const x = g.lane(i), since = p.thrownAt ? now - p.thrownAt : Infinity, flying = playing && since < RING_MS, colour = ringOf(p.face), hand = { x: x + 95 * k, y: g.ground - 190 * k }
+      const ready = (playing && since > RELOAD_MS) || (trying && !p.ready) || show.phase === 'count', aim = g.x(p.slide)
+      if ((playing && ready) || trying) {
+        // A ghost of the ring where it would come down, and whose it is.
+        ctx.save(); ctx.globalAlpha = 0.75; ctx.strokeStyle = edgeOf(colour); ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.setLineDash([2, 20])
+        ctx.beginPath(); ctx.moveTo(hand.x, hand.y - 20); ctx.quadraticCurveTo((hand.x + aim) / 2, g.water - 60, aim, g.water); ctx.stroke(); ctx.restore()
+        ctx.globalAlpha = 0.6; paste(aim, g.water, () => hoop(pen, g.duck * 1.1, colour)); ctx.globalAlpha = 1
+      }
+      const swing = clamp(1 - since / 260), mood = moodOf(p, show, now)
+      const pose: Pose = known ? idle(t, p.face, mood) : { mood: swing ? 'busy' : playing && p.caughtAt && now - p.caughtAt < 700 ? 'happy' : 'calm', look: clamp((p.slide + 1) / 2) * 2 - 1, hop: swing * 24, arms: [0.3, ready ? 0.85 : swing ? 1.1 : 0.35] }
+      this.friend(p, show, x, g.ground, k, t, pose)
+      if (ready) paste(hand.x, hand.y, () => hoop(pen, k * 0.8, colour))
+      if (flying) {
+        const q = since / RING_MS, duck = p.thrown.duck >= 0 ? swims(p.thrown.duck) : null, to = duck ? { x: duck.x + duck.to * 36 * g.duck, y: duck.y - 54 * g.duck } : { x: g.x(p.thrown.x), y: g.water }
+        ctx.save(); ctx.translate(hand.x + (to.x - hand.x) * q, hand.y + (to.y - hand.y) * q - Math.sin(q * Math.PI) * 190); if (!still) ctx.rotate(Math.sin(q * 14) * 0.25)
+        hoop(pen, k * 0.8 + (g.duck * 0.9 - k * 0.8) * q, colour); ctx.restore()
+      } else if (playing && p.thrown.duck < 0 && since < RING_MS + 600) ripple(pen, g.x(p.thrown.x), g.water, 30 + (since - RING_MS) * 0.09, 1 - (since - RING_MS) / 600)
+      if (playing && p.caughtAt && now - p.caughtAt < 420) for (const s of [-1, 1]) twinkle(pen, x + s * 120 * k, g.ground - 220 * k, 26 * k)
+    })
+  }
 
   // ── Đếm Chim ────────────────────────────────────────────────
   private sky(show: Show, now: number) {

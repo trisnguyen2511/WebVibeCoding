@@ -8,6 +8,7 @@ import { packSkip, ropeTurns, skipEnd } from './skip'
 import { packTray } from './tray'
 import { HANG_MS, packWalk, WIRE_FAST } from './balance'
 import { danceOf } from './dance'
+import { ducksOf, duckX, FLY_MS, pondEnd, RELOAD_MS } from './ring'
 import { isLoaf, packBlow, songEnd, songOf, type Blown } from './drum'
 import { AIR_FROM, PUFF_CM, rubberOf, TIE_MS } from './pump'
 import type { GameId, Size } from './games'
@@ -172,6 +173,23 @@ export function botMove(scene: Scene, skill: number, luck: number, passed: numbe
     const level = Math.max(8, scene.line + err), from = 400 + rnd() * 500, pouring = (level / (16 + skill * 8)) * 1000
     const q = Math.min(1, Math.max(0, (passed - from) / pouring))
     return { turns: level * q, count: q > 0 && q < 1 ? 60 : 0, ms: passed >= from + pouring + STOP_MS ? from + pouring + STOP_MS : null }
+  }
+  if (scene.game === 'nem-vong') {
+    const all = ducksOf(scene.luck, scene.size), end = pondEnd(all)
+    let hits = 0, throws = 0, free = 500, from = 0, since = 0
+    for (const d of all) {
+      // Lets it come, then throws ahead of it; no time left: that one swims by.
+      const at = Math.max(free, d.at + d.cross * (0.3 + rnd() * 0.2)), good = rnd() < 0.42 + skill * 0.5, off = (rnd() < 0.5 ? -1 : 1) * 0.4
+      if (at > d.at + d.cross * 0.8) continue
+      const to = Math.min(1, Math.max(-1, (duckX(d, at + FLY_MS) ?? 0) + (good ? 0 : off)))
+      if (passed < at) { const q = Math.min(1, Math.max(0, (passed - since) / Math.max(1, (at - since) * 0.8))); from += (to - from) * q * q * (3 - 2 * q); break }
+      throws++
+      if (good && passed >= at + FLY_MS) hits++
+      from = to
+      since = at + FLY_MS
+      free = at + RELOAD_MS + 250
+    }
+    return { turns: hits, count: packX(from, throws), ms: passed >= end ? end : null }
   }
   if (scene.game === 'hung-qua') {
     const all = drops(scene.luck, scene.size)

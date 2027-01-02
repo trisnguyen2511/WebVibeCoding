@@ -454,3 +454,35 @@ export function hive(pen: Crayon, t: number, broken: number) {
   c.restore()
   if (broken < 0) for (let i = 0; i < 4; i++) bee(pen, Math.cos(t * 4 + i * 1.6) * 112, Math.sin(t * 5 + i * 2) * 66, t + i)
 }
+
+// ── Ném Vòng ──────────────────────────────────────────────────
+/** A pond right across, between `top` and `bottom`, with reeds at its far bank. */
+export function duckery(pen: Crayon, w: number, h: number, top: number, bottom: number) {
+  meadow(pen, w, h, top - 70, '#FFE3C2')
+  bunting(pen, w, 0)
+  for (let i = 0; i < 9; i++) {
+    const x = ((i + 0.3 + hash(i) * 0.5) * w) / 9, high = 60 + hash(i * 7) * 46
+    pen.line([[x, top + 14], [x + 5, top - high]], 7, '#5FAE62', 1)
+    pen.shape(oval(x + 6, top - high - 16, 9, 24, 0, 10), '#B98555', 5, 1)
+  }
+  pen.shape([[-60, top + 20], [w * 0.22, top - 4], [w * 0.5, top + 14], [w * 0.78, top - 6], [w + 60, top + 16], [w + 60, bottom - 6], [w * 0.72, bottom + 14], [w * 0.4, bottom - 6], [-60, bottom + 12]], '#A4DAF2', 9, 3, true)
+  for (let i = 0; i < 18; i++) { const x = hash(i * 3 + 1) * w, y = top + 50 + hash(i * 5 + 2) * (bottom - top - 80); pen.line([[x - 34, y], [x - 12, y - 9], [x + 10, y], [x + 32, y - 8]], 6, '#DFF4FF', 2) }
+}
+/** Swims to the right, the water at 0. */
+export const duckling = (pen: Crayon, k: number, glad: boolean) => pen.spot(`duck${glad}`, k, [-122, -156, 126, 34], () => {
+  const { c } = pen
+  pen.shape([[-88, -26], [-106, -66], [-70, -54], [-20, -56], [30, -62], [74, -48], [84, -22], [62, 4], [0, 14], [-62, 4]], '#FFD35E', 8, 3)
+  pen.shape([[-48, -40], [-8, -44], [14, -28], [-6, -8], [-40, -8], [-62, -22]], '#FFE7A3', 6, 2)
+  pen.shape(oval(38, -98, 44, 40), '#FFD35E', 8, 3)
+  pen.shape([[72, -108], [110, -98], [106, -86], [74, -82]], '#FF9A4D', 6, 2)
+  if (glad) pen.line([[40, -104], [50, -114], [60, -104]], 7, INK, 1)
+  else { dot(c, 50, -106, 7, INK); dot(c, 52, -109, 2.6, '#FFFFFF') }
+  dot(c, 36, -88, 9, 'rgba(255,90,80,0.45)')
+  pen.line([[-96, 14], [-60, 20], [-24, 12], [14, 20], [52, 12], [90, 18]], 8, '#DFF4FF', 2)
+})
+/** A ring to throw, seen from a little above. `front`: only the half that one sees of it around a neck. */
+export const hoop = (pen: Crayon, k: number, fill: string, front = false) => pen.spot(`hoop${fill}${front}`, k, [-76, -34, 76, 38], () => {
+  const all = oval(0, 0, 60, 21, 0, 24), pts: readonly Pt[] = front ? Array.from({ length: 13 }, (_, i): Pt => [Math.cos((i / 12) * Math.PI) * 60, Math.sin((i / 12) * Math.PI) * 21]) : [...all, all[0], all[1]]
+  pen.line(pts, 19, edgeOf(fill), 1)
+  pen.line(pts, 10, vivid(fill), 1)
+})

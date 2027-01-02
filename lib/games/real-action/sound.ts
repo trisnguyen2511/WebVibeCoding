@@ -135,7 +135,7 @@ export class Sound {
       if (show.phase === 'play') this.tone(880, 0.5, { to: 1180, type: 'square', loud: 0.25 })
       if (show.phase === 'reveal' && show.game === 'quan-giay') this.whistle()
       if (show.phase === 'try') this.tone(440, 0.25, { to: 660 })
-      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra' || show.game === 'bom-bong' || show.game === 'nho-dieu')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
+      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra' || show.game === 'bom-bong' || show.game === 'nho-dieu')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'nem-vong' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
     }
     for (const p of show.players) {
       if (p.hopAt > (this.hopped.get(p.id) ?? 0)) { this.hopped.set(p.id, p.hopAt); this.tone(280 + p.face * 36, 0.24, { to: 640 + p.face * 50, type: 'sine', loud: 0.4 }) }
@@ -250,6 +250,12 @@ export class Sound {
         if (n > last) this.rustle(0.07, 500 + p.face * 90, 0.45)
         if (n !== last) this.turned.set(p.id, n)
         if (p.count > (this.falls.get(p.id) ?? 0)) { this.falls.set(p.id, p.count); this.tone(520, 0.45, { to: 140, type: 'square', loud: 0.2 }) }
+      }
+    } else if (show.phase === 'play' && show.game === 'nem-vong') {
+      for (const p of show.racers) {
+        const high = 1 + p.face * 0.05
+        if (p.thrownAt > (this.turned.get(p.id) ?? 0)) { this.turned.set(p.id, p.thrownAt); this.rustle(0.16, 900 * high, 0.35) }
+        if (p.ringed.length > (this.falls.get(p.id) ?? 0)) { this.falls.set(p.id, p.ringed.length); this.tone(620 * high, 0.1, { to: 940 * high, loud: 0.24 }); this.tone(930 * high, 0.18, { at: 0.09, loud: 0.2 }) }
       }
     } else if (show.phase === 'play' && show.game === 'hung-qua') {
       // When the phone has said what became of it.

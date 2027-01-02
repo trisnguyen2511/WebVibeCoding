@@ -138,7 +138,7 @@ export const measured = (show: Show, now: number) => ease(((now - show.since) / 
 
 export type Mood = 'calm' | 'busy' | 'happy' | 'sad'
 export function moodOf(p: Player, show: Show, now: number): Mood {
-  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
+  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'nem-vong' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
   if (known) return p.rank === 1 ? 'happy' : 'sad'
   return show.phase === 'play' && p.speed > 1.2 ? 'busy' : 'calm'
 }
@@ -297,6 +297,16 @@ export function orchard(n: number, view: View) {
   const range = Math.min(430, wide / 2 - 105 * scale), basket = Math.max(62 * scale, CATCH * range + 8)
   // The basket sits on the head.
   return { ground, scale, wide, range, top: 120, y: ground - 332 * scale - basket * 0.88, basket, lane: (i: number) => wide * (i + 0.5) }
+}
+
+// ── Ném Vòng ──────────────────────────────────────────────────
+
+/** The ring of each: strong, for it is small. */
+export const ringOf = (face: number) => (face === 5 ? '#5E6480' : FACES[face].main)
+/** A pond all across, everybody on the near bank. */
+export function duckPond(n: number, view: View) {
+  const { w, h } = view, tall = isTall(view), ground = h * (tall ? 0.86 : 0.93), scale = Math.min(0.72, w / n / 480, h / 1400)
+  return { ground, scale, wide: w / n, top: h * (tall ? 0.24 : 0.2), bottom: h * (tall ? 0.56 : 0.56), water: h * (tall ? 0.42 : 0.41), duck: tall ? 0.95 : 1.15, lane: (i: number) => (w / n) * (i + 0.5), x: (x: number) => w / 2 + x * (w / 2 - 90) }
 }
 
 // ── Đếm Chim ──────────────────────────────────────────────────

@@ -8,6 +8,11 @@ const TIPS = [
   'Giải đấu chia được 2 đội, thiếu người thì bạn máy vào',
   'Ván cuối của Giải đấu nhân đôi điểm, thua xa vẫn lật được',
   'Lắc điện thoại là nhân vật nhảy',
+  'Ném Vòng: vòng bay một chút mới tới, ngắm phía trước con vịt',
+  'Bơm Bóng: bóng run lên là sắp nổ, ngừng tay cho nó tự buộc',
+  'Nhớ Điệu: mỗi động tác có một nốt nhạc riêng, nhớ theo điệu cho dễ',
+  'Đi Dây: người nghiêng bên nào thì nghiêng máy sang bên kia',
+  'Chỉ muốn vận động? Chọn loại "Mạnh tay" trong danh sách game',
 ] as const
 
 /** Taking turns: a tip, a record, a tip… */

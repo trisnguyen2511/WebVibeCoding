@@ -2,7 +2,7 @@ import { bestKey, GAMES } from '@/lib/games/real-action/games'
 import { tipsOf } from '@/lib/games/real-action/tips'
 
 it('the waiting room has something to tell before and after the first record', () => {
-  expect(tipsOf({})).toHaveLength(6)
+  expect(tipsOf({})).toHaveLength(11)
   const tips = tipsOf({ [bestKey('quan-giay', 0)]: { ms: 12300, name: 'Tí' } })
   expect(tips).toHaveLength(12)
   expect(tips[1]).toMatch(/^Kỷ lục Quấn Giấy, cuộn nhỏ: 12.3.* giây, Tí$/)

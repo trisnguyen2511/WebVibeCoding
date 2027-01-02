@@ -1,6 +1,7 @@
 // Real Action — the phone's motion sensor, or a finger on the screen where there is none.
 import { FingerSpin, Spin } from './spin'
 import { isApple, Roll } from './fruit'
+import { Aim } from './ring'
 import { loadHand, saveHand } from './room'
 import { Flick, SOFT_PUSH, Stride, Taps } from './stride'
 import { Buttons, type Held } from './orders'
@@ -25,6 +26,9 @@ export class Motion {
   private shaking = new Shaky()
   readonly buttons = new Buttons()
   private roll = new Roll(loadHand().flipped ?? (typeof navigator !== 'undefined' && isApple(navigator.userAgent, navigator.maxTouchPoints)))
+  private aim = new Aim()
+  /** Where the hand pointed just before the latest swing, −1 left … 1 right. */
+  aimed = 0
   /** Where a finger holds the basket. */
   slide = 0
   swings = 0
@@ -66,8 +70,9 @@ export class Motion {
     this.soft.push(v, t)
     this.tilt.push(v, t)
     this.roll.push(v, t)
+    this.aim.push(this.roll.lean, t)
     this.flat.push(v, t)
-    if (this.flick.push(v, t) && !this.byFinger) this.swing()
+    if (this.flick.push(v, t) && !this.byFinger) this.swing(this.aim.before(t) ?? 0)
     const up = this.feet.push(v, t)
     if (up !== null && !this.byFinger) this.hop(up)
   }
@@ -75,7 +80,8 @@ export class Motion {
   /** `ago`: the feet left the floor so many ms before now. */
   hop(ago = 0, finger = false) { this.hops++; this.hoppedAt = Date.now() - ago; this.tapped = finger }
 
-  swing() {
+  swing(aimed = this.slide) {
+    this.aimed = aimed
     this.swings++
     this.swungAt = Date.now()
   }

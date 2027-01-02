@@ -30,6 +30,15 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.152.0',
+    date: '2027-01-02',
+    title: 'Real Action: hội chợ Ném Vòng',
+    changes: [
+      n('Ném Vòng: nghiêng máy để ngắm, vung tay ném vòng vào cổ vịt đang bơi ngang hồ'),
+      i('Chữ hướng dẫn trên điện thoại xuống dòng đều hơn, TV có thêm mẹo cho game mới'),
+    ],
+  },
+  {
     version: '1.151.0',
     date: '2027-01-02',
     title: 'Real Action: game trí nhớ Nhớ Điệu',
