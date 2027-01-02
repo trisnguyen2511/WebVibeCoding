@@ -34,7 +34,7 @@ Chọn sau khi đọc bản này: làm trước "2 game trong clip"; lên TV b�
 
 "Cập nhật tất cả thành bản mochi luôn đi xoá hết bản cũ đi" / "Lưu ý là tất cả trong game trong real action nha"
 
-"Cập nhật lại nét vẽ giống thế này cho tôi đưa tôi lại demo" (kèm hai hình chanh dây và cà rốt: sáp dày, viền cùng màu, tô chéo hở giấy, nền giấy trắng chấm bi) / "Thử cho màu sắc tương phản cao hơn thử đi" / "Nét tô màu kiểu giả và "sắt" quá thử làm cho mềm hơn cho tôi" (không vẽ vệt trắng nhọn, thẳng; lớp sáp phải cong, mép mờ, chỗ đậm chỗ nhạt) / "Hiện tôi thấy kiểu tô nét trừ trên phải quyệt xuống tôi muốn quệt theo trái kiểu đan xen X với nhau ấy, cập nhật thử cho tôi xem demo" (hai lớp sáp chéo nhau, chỗ giao đậm hơn)
+"Cập nhật lại nét vẽ giống thế này cho tôi đưa tôi lại demo" (kèm hai hình chanh dây và cà rốt: sáp dày, viền cùng màu, tô chéo hở giấy, nền giấy trắng chấm bi) / "Thử cho màu sắc tương phản cao hơn thử đi" / "Nét tô màu kiểu giả và "sắt" quá thử làm cho mềm hơn cho tôi" (không vẽ vệt trắng nhọn, thẳng; lớp sáp phải cong, mép mờ, chỗ đậm chỗ nhạt) / "Hiện tôi thấy kiểu tô nét trừ trên phải quyệt xuống tôi muốn quệt theo trái kiểu đan xen X với nhau ấy, cập nhật thử cho tôi xem demo" (hai lớp sáp chéo nhau, chỗ giao đậm hơn) / "Ok cập nhật lại bản vẽ giống bản demo gần nhất đi" (đã duyệt nét này)
 
 "Cải thiện game real action liên tục đi / Làm đến 15h chiueef nay"
 
