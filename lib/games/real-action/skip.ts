@@ -5,34 +5,43 @@ import type { Vec } from './spin'
 import type { Size } from './games'
 import { KID } from './kid'
 
-/** m/s². In the air the sensor shows next to nothing. */
-const FALLING = 5
-const LANDED = 7.5
-/** So long, or it was only a wave of the hand. */
-const FALL_MS = 65
-/** Knees that bend quickly feel like a fall too, but a shorter one than any jump. */
-const KNEES_MS = 150
+/** m/s². What the phone weighs at rest, and the noise around it. */
+const REST = 9.81
+const QUIET = 1
+/** The feet push off: together at least so many m/s, and once so hard (m/s²). */
+const PUSH = 0.55
+const PEAK = 13.5
+/** Then the phone grows light, soon after. A springy arm never falls quite freely, so this is far from 0. */
+const LIGHT = 6
+const SOON_MS = 190
 
-/** Finds jumps in the readings. */
+/** Finds jumps in the readings: a push, and right after it the phone weighs next to nothing. */
 export class Hop {
-  private since: number | null = null
-  private told = false
-  private long = 0
-  /** The fall before the one that was told last was only a bend of the knees. */
-  knees = false
-  private short = false
+  private at: number | null = null
+  private power = 0
+  private peak = 0
+  /** When the last push was over, while nobody knows yet what it was. */
+  private left: number | null = null
   /** Ms since the feet left the floor, at the moment that is certain; else null. */
   push(a: Vec, t: number): number | null {
-    const g = Math.hypot(a.x, a.y, a.z)
-    if (g > FALLING && this.told && !this.long) { this.long = t - (this.since ?? t); this.short = this.long < KNEES_MS }
-    if (g > LANDED) { this.since = null; this.told = false; return null }
-    if (g > FALLING) { if (!this.told) this.since = null; return null }
-    this.since ??= t
-    if (this.told || t - this.since < FALL_MS) return null
-    this.told = true
-    this.long = 0
-    this.knees = this.short
-    return t - this.since
+    const more = Math.hypot(a.x, a.y, a.z) - REST, dt = this.at === null ? 0 : t - this.at
+    this.at = t
+    if (dt <= 0 || dt > 250) { this.power = this.peak = 0; this.left = null; return null }
+    if (more > QUIET) {
+      this.power += (more * dt) / 1000
+      this.peak = Math.max(this.peak, more + REST)
+      this.left = null
+      return null
+    }
+    if (this.power) {
+      if (this.power >= PUSH && this.peak >= PEAK) this.left = t - dt / 2
+      this.power = this.peak = 0
+    }
+    if (this.left === null) return null
+    const ago = t - this.left
+    if (more + REST < LIGHT) { this.left = null; return ago }
+    if (ago > SOON_MS) this.left = null
+    return null
   }
 }
 
@@ -64,12 +73,16 @@ export function ropeAt(all: readonly number[], ms: number): number {
 
 /** Feet off the floor for so long after they left it. */
 const AIR_MS = 360
-/** The picture and the jump are both a little late. */
-const LATE_MS = 110
+/** The picture on a TV and the jump are both a little late. */
+const LATE_MS = 150
+/** A finger is quicker than feet. */
+const TAP_LATE_MS = 110
 /** From one tap to the next: more than the two above, so that hammering the button blindly does not do. */
 const TAP_MS = 570
-/** The same for feet. They cannot go faster, and a small hop after the landing must not spoil the next jump. */
-const HOP_MS = 550
+/** Two jumps of real feet are at least so far apart. Anything sooner is one and the same jump: the knees, or the landing. */
+const HOP_MS = 500
+/** So many in one second are no feet but a hand that shakes the phone. */
+const SHAKEN = 5
 /** The sensor knows of a jump so much later, and the phone asks it only now and then. */
 const KNOWN_MS = 140
 export const skipEnd = (all: readonly number[]) => (all[all.length - 1] ?? 0) + 700
@@ -85,6 +98,7 @@ export class Jumper {
   ms: number | null = null
   private last: number[] = []
   private seen = 0
+  private lately: number[] = []
   constructor(private all: readonly number[], private ease = 1, was?: { trips: number; n: number; from: number }) {
     if (!was) return
     this.trips = was.trips
@@ -92,15 +106,17 @@ export class Jumper {
     // What turned while the phone was being reloaded, nobody jumped over.
     while (this.n < all.length && all[this.n] <= was.from) { this.n++; this.trips++ }
   }
-  /** `hops` only grows; the latest left the floor at `at`. `by`: with the button, or after a mere bend of the knees.
+  /** `hops` only grows; the latest left the floor at `at`. `finger`: with the button.
    *  True: tripped just now. */
-  tick(ms: number, hops: number, at: number, by: 'finger' | 'knees' | null = null): boolean {
-    const air = AIR_MS * this.ease, late = LATE_MS * this.ease, over = (t: number, turn: number) => t >= turn - air && t <= turn + late
+  tick(ms: number, hops: number, at: number, finger = false): boolean {
+    const air = AIR_MS * this.ease, late = (finger ? TAP_LATE_MS : LATE_MS) * this.ease, over = (t: number, turn: number) => t >= turn - air && t <= turn + late
     if (hops > this.seen) {
       const [first = -Infinity, before = -Infinity] = this.last
-      if (at >= before + (by === 'finger' ? Math.max(TAP_MS, air + late + 40) : HOP_MS)) { this.last = [before, at]; this.jumps++ }
-      // The knees were taken for a jump: now comes the real one, unless the rope has gone by already.
-      else if (by === 'knees' && !this.all.some((turn) => turn <= at && over(before, turn))) this.last = [first, at]
+      this.lately = [...this.lately, at].filter((t) => t > at - 1000)
+      if (!finger && this.lately.length >= SHAKEN) { /* not a jump */ }
+      else if (at >= before + (finger ? Math.max(TAP_MS, air + late + 40) : HOP_MS)) { this.last = [before, at]; this.jumps++ }
+      // The later one of the two counts, unless the rope has gone by under the first already.
+      else if (!finger && !this.all.some((turn) => turn <= at && over(before, turn))) this.last = [first, at]
     }
     this.seen = hops
     let trip = false

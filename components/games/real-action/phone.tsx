@@ -415,10 +415,11 @@ function Skip({ pad, motion }: { pad: Pad; motion: Motion }) {
         <p className={WORDS} role="status">{pad.ms !== null ? 'Hết dây rồi!' : trying ? (pad.ready ? 'Chuẩn rồi!' : finger ? 'Bấm nhảy thử 2 cái' : 'Nhảy thử 2 cái') : !pad.live ? 'Nhìn dây trên TV…' : pad.down ? 'Vấp rồi!' : 'Nhìn dây mà nhảy!'}</p>
         {trying && busy && !finger && <Gesture how="jump" />}
         {pad.live && <p className="text-xl">{pad.turns ? `vấp ${pad.turns} lần` : 'chưa vấp lần nào'}</p>}
-        {busy && <p className="text-base">{finger ? 'Dây sắp quét sát đất thì bấm' : 'Cầm chắc máy bằng hai tay, nhảy nhỏ thôi cũng được'}</p>}
+        {busy && <p className="text-base">{finger ? 'Dây sắp quét sát đất thì bấm' : trying ? 'Cầm chắc máy bằng hai tay, nhảy nhỏ thôi cũng được' : 'Nhảy nhỏ thôi. Máy không nhận thì bấm nút'}</p>}
       </Middle>
-      {finger && busy && (
-        <button type="button" style={{ touchAction: 'none' }} onPointerDown={() => { motion.hop(); pad.tick() }} className={`${RING} ${title.className} relative mb-3 h-[38vh] w-full text-5xl transition-transform active:scale-95`}>
+      {/* With the sensor too: nobody stands there helplessly for a whole round. */}
+      {busy && (finger || !trying) && (
+        <button type="button" style={{ touchAction: 'none' }} onPointerDown={() => { motion.hop(0, true); pad.tick() }} className={`${RING} ${title.className} relative mb-3 ${finger ? 'h-[38vh]' : 'h-[24vh]'} w-full text-5xl transition-transform active:scale-95`}>
           <Bun who={pad.me?.face ?? 0} glad={!pad.down} /><span className="relative">NHẢY!</span>
         </button>
       )}

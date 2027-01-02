@@ -29,7 +29,7 @@ async function open(who, url, size) {
   await page.goto(url)
   return page
 }
-/** `window.__arm` turns a second, upright circles of 12 cm, and gravity; one hard push from `window.__hit` on; `window.__lean` degrees to the side; `window.__flat` lying in the hand, so many degrees off; in the air for 300 ms from `window.__jump` on. */
+/** `window.__arm` turns a second, upright circles of 12 cm, and gravity; one hard push from `window.__hit` on; `window.__lean` degrees to the side; `window.__flat` lying in the hand, so many degrees off; pushing off from `window.__jump` on, then in the air. */
 const arm = () => {
   window.__arm = 0
   window.__hit = -1e9
@@ -41,7 +41,8 @@ const arm = () => {
     a += (w * (now - last)) / 1000
     last = now
     const pull = 0.12 * w * w, u = (now - window.__hit) / 260, hit = u > 0 && u < 1 ? 34 * Math.sin(u * Math.PI) : 0
-    if (now - window.__jump < 300) { window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 0.4, y: 1.1, z: 0.6 }, interval: 16 })); return }
+    const up = now - window.__jump
+    if (up < 430) { window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 0.4, y: up < 170 ? 20 : 1.1, z: 0.6 }, interval: 16 })); return }
     if (window.__flat !== undefined) {
       const q = (window.__flat * Math.PI) / 180
       window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 9.8 * Math.sin(q), y: 0.1, z: 9.8 * Math.cos(q) + pull * Math.sin(a) }, interval: 16 }))

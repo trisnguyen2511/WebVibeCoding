@@ -30,6 +30,15 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.148.3',
+    date: '2027-01-02',
+    title: 'Real Action: sửa Nhảy Dây',
+    changes: [
+      f('Nhảy Dây nhận cả cú nhảy nhỏ và tay cầm mềm, không còn tính vấp oan sau khi tiếp đất'),
+      n('Nhảy Dây luôn có nút NHẢY! trong lúc chơi, phòng khi máy không nhận cảm biến'),
+    ],
+  },
+  {
     version: '1.148.2',
     date: '2027-01-02',
     title: 'Real Action: điện thoại làm TV gọn hơn',
