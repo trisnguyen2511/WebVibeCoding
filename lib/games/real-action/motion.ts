@@ -34,8 +34,8 @@ export class Motion {
   /** Jumps, and Date.now() of when the last one left the floor. */
   hops = 0
   hoppedAt = 0
-  /** What the last jump was: see `Jumper`. */
-  get hopBy() { return this.byFinger ? 'finger' as const : this.feet.knees ? 'knees' as const : null }
+  /** The last one was the button. */
+  tapped = false
   private heard = false
   private listening = false
 
@@ -73,7 +73,7 @@ export class Motion {
   }
 
   /** `ago`: the feet left the floor so many ms before now. */
-  hop(ago = 0) { this.hops++; this.hoppedAt = Date.now() - ago }
+  hop(ago = 0, finger = false) { this.hops++; this.hoppedAt = Date.now() - ago; this.tapped = finger }
 
   swing() {
     this.swings++

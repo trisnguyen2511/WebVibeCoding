@@ -36,6 +36,8 @@ Chọn sau khi đọc bản này: làm trước "2 game trong clip"; lên TV b�
 
 "Cập nhật lại nét vẽ giống thế này cho tôi đưa tôi lại demo" (kèm hai hình chanh dây và cà rốt: sáp dày, viền cùng màu, tô chéo hở giấy, nền giấy trắng chấm bi) / "Thử cho màu sắc tương phản cao hơn thử đi" / "Nét tô màu kiểu giả và "sắt" quá thử làm cho mềm hơn cho tôi" (không vẽ vệt trắng nhọn, thẳng; lớp sáp phải cong, mép mờ, chỗ đậm chỗ nhạt) / "Hiện tôi thấy kiểu tô nét trừ trên phải quyệt xuống tôi muốn quệt theo trái kiểu đan xen X với nhau ấy, cập nhật thử cho tôi xem demo" (hai lớp sáp chéo nhau, chỗ giao đậm hơn) / "Ok cập nhật lại bản vẽ giống bản demo gần nhất đi" (đã duyệt nét này)
 
+"Real action hãy caie thiện và cập nhật thêm game cho tôi, cải thiện cho đến 18h ngày hôm nay / Game nhảy dây tôi không nhảy được bị lỗi gì rồi đó"
+
 "Cải thiện game real action liên tục đi / Làm đến 15h chiueef nay"
 
 ## Pitch
@@ -88,7 +90,7 @@ After the MVP:
 - [x] Bưng Phở (`tray.ts`): máy nằm phẳng (`Flat`, góc so với mặt phẳng ngang, lọc 0,3 giây để bước chân không làm rung), đếm bước như Đèn Xanh Đèn Đỏ. Nghiêng quá 27/22/17° là đổ, đứng yên ít nhất 1,2 giây chờ tô khác. Ngưỡng này chưa thử trên máy thật
 - [x] Mochi Bảo (`orders.ts`): lệnh trái, phải, phẳng, vung trong 36 giây; không có chữ "Mochi bảo" là bẫy. Điểm là tổng thời gian phản xạ, chậm hoặc bị lừa cộng 3 giây. Hai lệnh đầu luôn thật, không quá 4 lệnh thật liên tiếp, không 3 bẫy liên tiếp. Người ra lệnh là con vật không ai chọn
 - [x] Mochi Bảo đọc lệnh bằng giọng của máy (`voice.ts`, Web Speech): chỉ khi có giọng tiếng Việt, tắt theo nút "Tắt tiếng"
-- [x] Nhảy Dây (`skip.ts`): cú nhảy là lúc cảm biến gần như mất trọng lực (dưới 5 m/s² trong 65 ms), tính từ lúc rời đất. Được nhảy sớm 360 ms tới trễ 110 ms so với lúc dây chạm đất, hai cú cách nhau ít nhất 570 ms để nhảy bừa không qua được. Điểm là số lần vấp. Ngưỡng chưa thử trên máy thật
+- [x] Nhảy Dây (`skip.ts`): cú nhảy là một cú đạp (đẩy máy lên ít nhất 0,55 m/s, đỉnh 13,5 m/s²) rồi máy nhẹ hẫng (dưới 6 m/s²) trong 190 ms; lúc rời đất là lúc hết đạp. Được sớm 360 ms tới trễ 150 ms (nút bấm: 110 ms). Hai dấu hiệu cách nhau dưới 500 ms là một cú nhảy, cú sau thay cú trước nếu dây chưa qua. Từ 5 lần trong một giây là lắc máy, không tính. Lúc chơi luôn có nút NHẢY!. Điểm là số lần vấp. Đã mô phỏng tay cầm cứng tới mềm, chưa thử trên máy thật
 - [x] "Thử tay cầm" (`feel.tsx`) ở phòng chờ: điện thoại hiện đúng những gì nó cảm nhận; đổi lại từ ngón tay sang cảm biến cũng ở đây
 - [x] Giải đấu chia 2 đội (`teamsOf`, `Show.cup.teams`): đủ 4 người, thiếu thì thêm bạn máy; bé và bạn máy chia đều. Điểm đội là tổng điểm từng người, Kéo Co đứng theo đội. Ván cuối của mọi giải nhân đôi điểm (`Show.double`)
 - [x] Giấy khen (`award.tsx`): hết Giải đấu, mỗi điện thoại tự vẽ một ảnh 1080×1350 để gửi hoặc lưu, không gửi lên đâu cả

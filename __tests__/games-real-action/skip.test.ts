@@ -6,9 +6,9 @@ import type { PhoneSays } from '@/lib/games/real-action/wire'
 
 const SIZES: readonly Size[] = [0, 1, 2]
 /** Jumps at the moments of `when`. */
-function play(all: readonly number[], when: readonly number[], kid = false, { by = () => null, late = 0 }: { by?: (n: number) => 'finger' | 'knees' | null; late?: number } = {}) {
+function play(all: readonly number[], when: readonly number[], kid = false, { finger = false, late = 0 } = {}) {
   const j = jumperOf(all, kid)
-  for (let ms = 0; ms <= skipEnd(all) + 20; ms += 16) { const done = when.filter((t) => t + late <= ms); j.tick(ms, done.length, done[done.length - 1] ?? 0, by(done.length)) }
+  for (let ms = 0; ms <= skipEnd(all) + 20; ms += 16) { const done = when.filter((t) => t + late <= ms); j.tick(ms, done.length, done[done.length - 1] ?? 0, finger) }
   return j
 }
 /** Standing, off the floor at `up` for `air` ms, and a hard landing. */
@@ -23,10 +23,39 @@ function jumps(h: Hop, ups: readonly number[], air: number) {
   return { n, late }
 }
 
+/** What a phone feels in a hand that hangs on the jumping body like on a spring (`f` Hz, the higher the stiffer). The body
+ *  bends its knees, pushes off, flies `height` metres high and lands, which bends the knees once more. */
+function inHand(ups: readonly number[], height: number, f: number, end: number) {
+  const fly = (2000 * Math.sqrt(2 * 9.81 * height)) / 9.81, bump = (s: number, from: number, long: number, hard: number) => (s > from && s < from + long ? hard * Math.sin((Math.PI * (s - from)) / long) : 0)
+  // Each push as hard as the speed that it makes or takes needs.
+  const need = (fly * 9.81) / 2000, dip = 5, dipped = (dip * 0.2 * 2) / Math.PI, w = 2 * Math.PI * f, all: [number, number][] = []
+  const body = (t: number) => ups.reduce((sum, up) => {
+    const s = t - up
+    return sum + bump(s, -420, 200, -dip) + bump(s, -220, 220, ((need + dipped) * Math.PI) / 0.44) + (s >= 0 && s < fly ? -9.81 : 0) + bump(s, fly, 160, ((need + dipped) * Math.PI) / 0.32) + bump(s, fly + 160, 200, -dip)
+  }, 0)
+  let x = 0, v = 0
+  for (let t = 0; t < end; t++) {
+    const a = body(t), own = -a - w * w * x - w * v
+    v += own / 1000
+    x += v / 1000
+    if (t % 16 === 0) all.push([t, 9.81 + a + own])
+  }
+  return all
+}
+
 describe('Nhảy Dây', () => {
-  it('a bend of the knees is known from a jump by how short it is', () => {
-    const fall = (long: number) => { const h = new Hop(); for (let t = 0; t < 1500; t += 10) h.push({ x: 0, y: t >= 300 && t < 300 + long ? 2 : t >= 800 && t < 1050 ? 1 : 9.8, z: 0 }, t); return h.knees }
-    expect([fall(90), fall(110), fall(160), fall(250)]).toEqual([true, true, false, false])
+  it('real jumps with a phone in a soft or a stiff hand clear the rope, low ones too', () => {
+    for (const size of SIZES) for (const height of [0.03, 0.06, 0.12]) for (const f of [1.6, 2.2, 3, 4, 5, 8]) {
+      // Not always at the same moment.
+      const all = ropeTurns(7, size), ups = all.map((t, i) => t - 90 + 60 * Math.sin(i * 2.4)), h = new Hop(), j = jumperOf(all, false)
+      let hops = 0, at = 0
+      for (const [t, g] of inHand(ups, height, f, skipEnd(all) + 50)) {
+        const ago = h.push({ x: 1, y: g, z: 0.5 }, t)
+        if (ago !== null) { hops++; at = t - ago }
+        if (t % 64 === 0) j.tick(t, hops, at)
+      }
+      expect({ size, height, f, many: j.trips > 1 }).toEqual({ size, height, f, many: false })
+    }
   })
   it('a phone feels every jump once, small ones too, and not a waving hand', () => {
     expect(jumps(new Hop(), [1000, 2000, 3000], 300)).toMatchObject({ n: 3 })
@@ -58,10 +87,10 @@ describe('Nhảy Dây', () => {
     }
   })
   it('hammering the button without looking is no way through, for a child neither', () => {
-    for (const size of SIZES) for (const every of [100, 170, 300]) for (const kid of [false, true]) { const all = ropeTurns(7, size); expect(play(all, Array.from({ length: 40000 / every }, (_, i) => i * every), kid, { by: () => 'finger' }).trips).toBeGreaterThan(1) }
+    for (const size of SIZES) for (const every of [100, 170, 300]) for (const kid of [false, true]) { const all = ropeTurns(7, size); expect(play(all, Array.from({ length: 40000 / every }, (_, i) => i * every), kid, { finger: true }).trips).toBeGreaterThan(1) }
   })
-  it('hopping on and on without looking at the rope trips too', () => {
-    for (const size of SIZES) for (const every of [420, 480, 600]) { const all = ropeTurns(7, size); expect(play(all, Array.from({ length: 40000 / every }, (_, i) => i * every), false, { late: 70 }).trips).toBeGreaterThan(all.length * 0.1) }
+  it('a hand that only shakes the phone is no way through', () => {
+    for (const size of SIZES) for (const every of [150, 200, 240]) { const all = ropeTurns(7, size); expect(play(all, Array.from({ length: 40000 / every }, (_, i) => i * every)).trips).toBeGreaterThan(all.length * 0.8) }
   })
   it('the sensor needs a moment to tell, and that is nobody\'s fault', () => {
     for (const size of SIZES) { const all = ropeTurns(7, size); expect(play(all, all.map((t) => t + 100), false, { late: 130 }).trips).toBe(0) }
@@ -69,8 +98,8 @@ describe('Nhảy Dây', () => {
   it('bending the knees first, or hopping once more after it, does not spoil the jump', () => {
     for (const size of SIZES) {
       const all = ropeTurns(7, size)
-      for (const dip of [420, 300]) expect(play(all, all.flatMap((t) => [t - 150 - dip, t - 150]), false, { late: 70, by: (n) => (n % 2 ? null : 'knees') }).trips).toBe(0)
-      if (size === 0) for (const again of [300, 500, 620]) expect(play(all, all.flatMap((t) => [t - 200, t - 200 + again]), false, { late: 70, by: (n) => (n % 2 ? 'knees' : null) }).trips).toBe(0)
+      for (const dip of [420, 300]) expect(play(all, all.flatMap((t) => [t - 150 - dip, t - 150]), false, { late: 70 }).trips).toBe(0)
+      if (size === 0) for (const again of [300, 500, 620]) expect(play(all, all.flatMap((t) => [t - 200, t - 200 + again]), false, { late: 70 }).trips).toBe(0)
     }
   })
   it('a child may be a little further off', () => {
