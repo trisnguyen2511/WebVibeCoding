@@ -13,7 +13,7 @@ import { Pad } from '@/lib/games/real-action/pad'
 import type { Line } from '@/lib/games/real-action/fishing'
 import { distance, FALL_STEPS } from '@/lib/games/real-action/lights'
 import { TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from '@/lib/games/real-action/pace'
-import { dialRoom, loadFace, loadName, myId, PhoneLine, saveMe } from '@/lib/games/real-action/room'
+import { dialRoom, loadFace, loadKid, loadName, myId, PhoneLine, saveMe } from '@/lib/games/real-action/room'
 import { MAX_PLAYERS, NAME_MAX, tidyName } from '@/lib/games/real-action/wire'
 import { useWakeLock } from '@/lib/use-wake-lock'
 import { hand, title } from './fonts'
@@ -92,7 +92,7 @@ export function Phone() {
 
   useEffect(() => {
     if (!joined) return
-    const made = new Pad(myId(), joined.name, new PhoneLine(dialRoom(joined.code), () => undefined), motion, loadFace())
+    const made = new Pad(myId(), joined.name, new PhoneLine(dialRoom(joined.code), () => undefined), motion, loadFace(), loadKid())
     setPad(made)
     const timer = setInterval(() => { made.tick(); redraw(made.look) }, 66)
     return () => {
@@ -176,11 +176,12 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
   const lead = tv.people.find((p) => p.id === tv.captain)
 
   if (tv.phase === 'lobby' || (tv.phase === 'board' && !me.playing)) {
-    if (!pad.captain) return body(<Middle><button type="button" aria-label="Cho nhân vật nhảy" onClick={() => pad.hop()} className={`${RING} rounded-[40px] transition-transform active:-translate-y-4`}><Portrait who={me.face} mood="happy" size={130} /></button><p className={WORDS}>Vào rồi!</p><p className="text-lg">Chờ {lead?.name ?? 'bạn'} chọn game</p><p className="mt-4 text-sm">Trong lúc chờ: lắc máy hay chạm vào nhân vật là nó nhảy trên TV</p>{animals}</Middle>)
+    if (!pad.captain) return body(<Middle><button type="button" aria-label="Cho nhân vật nhảy" onClick={() => pad.hop()} className={`${RING} rounded-[40px] transition-transform active:-translate-y-4`}><Portrait who={me.face} mood="happy" size={130} /></button><p className={WORDS}>Vào rồi!</p><p className="text-lg">Chờ {lead?.name ?? 'bạn'} chọn game</p><p className="mt-4 text-sm">Trong lúc chờ: lắc máy hay chạm vào nhân vật là nó nhảy trên TV</p>{animals}<Kid pad={pad} /></Middle>)
     return body(
       <div className="space-y-2.5">
         <p className={`${title.className} text-2xl`}>Bạn chọn game nhé</p>
         <Dress who={me.face}>{animals}</Dress>
+        <Kid pad={pad} />
         <Bots pad={pad} />
         <Menu pad={pad} alone={tv.people.length < 2} last={tv.game} />
       </div>
@@ -275,6 +276,17 @@ function Bots({ pad }: { pad: Pad }) {
       <p className="w-7 text-center font-mono text-2xl font-bold" aria-live="polite">{n}</p>
       {step(1, '+', 'Thêm bạn máy', n >= most)}
     </div>
+  )
+}
+
+/** For small hands: the same games with a kinder measure, for this player only. */
+function Kid({ pad }: { pad: Pad }) {
+  return (
+    <button type="button" role="switch" aria-checked={pad.kid} onClick={() => { pad.beKid(!pad.kid); saveMe({ kid: pad.kid }) }} className={`${CARD} ${RING} flex min-h-[64px] w-full items-center gap-3 bg-white px-4 py-2 text-left`}>
+      <span aria-hidden className="text-3xl">🐣</span>
+      <span className="flex-1"><b className="block">Chế độ bé</b><span className="block text-xs">Nới tay cho bé chơi ngang người lớn, không tính kỷ lục</span></span>
+      <span aria-hidden className={`relative h-8 w-14 shrink-0 rounded-full border-[3px] border-[#4A3B47] transition-colors ${pad.kid ? 'bg-[#8FD08A]' : 'bg-[#E8E2EA]'}`}><span className={`absolute left-0.5 top-0.5 h-[22px] w-[22px] rounded-full border-[3px] border-[#4A3B47] bg-white transition-transform ${pad.kid ? 'translate-x-6' : ''}`} /></span>
+    </button>
   )
 }
 

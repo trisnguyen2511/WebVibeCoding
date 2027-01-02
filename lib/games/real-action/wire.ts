@@ -39,6 +39,8 @@ export interface PhoneSays {
   ms: number | null
   /** The captain's latest wish. `n` grows each time, also over a reload, so that it is granted once. */
   wish: { n: number; what: Wish } | null
+  /** "Chế độ bé" (`kid.ts`). */
+  kid?: boolean
   /** Grows by one each time the animal should jump, just for fun. */
   hops?: number
   bye?: true
@@ -59,6 +61,7 @@ export interface Seat {
   /** Games with rounds, once all are over: what they add up to (`scoreText`). */
   total: number | null
   bot: boolean
+  kid: boolean
   /** After a cup: "Mắt đại bàng"; else empty. */
   title: string
   /** Kéo Co: 0 left, 1 right. */

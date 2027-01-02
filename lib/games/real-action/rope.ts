@@ -32,11 +32,11 @@ export function beatAt(size: Size, ms: number): { n: number; left: number; gap: 
 export const PULLS = ['none', 'miss', 'soft', 'clean'] as const
 export type Pull = (typeof PULLS)[number]
 export const WORTH: Record<Pull, number> = { none: 0, miss: 0, soft: 0.6, clean: 1 }
-export function judgePull(size: Size, ms: number): { n: number; pull: Pull } {
+export function judgePull(size: Size, ms: number, wide = 1): { n: number; pull: Pull } {
   const all = beats(size)
   let n = 0
   for (let i = 1; i < all.length; i++) if (Math.abs(all[i] - ms) < Math.abs(all[n] - ms)) n = i
-  const off = ms - all[n], within = ([early, late]: readonly [number, number]) => off >= -early && off <= late
+  const off = ms - all[n], within = ([early, late]: readonly [number, number]) => off >= -early * wide && off <= late * wide
   return { n, pull: within(CLEAN) ? 'clean' : within(SOFT) ? 'soft' : 'miss' }
 }
 
@@ -47,12 +47,12 @@ export class Puller {
   pulls = 0
   private used = -1
   private seen = 0
-  constructor(private size: Size, power = 0) { this.power = power }
+  constructor(private size: Size, power = 0, private wide = 1) { this.power = power }
   /** `swings` only grows; `ms`: when the latest one was. True: that was a pull. */
   tick(swings: number, ms: number): boolean {
     if (swings <= this.seen) return false
     this.seen = swings
-    const { n, pull } = judgePull(this.size, ms)
+    const { n, pull } = judgePull(this.size, ms, this.wide)
     if (n <= this.used) return false
     this.used = n
     this.pulls++

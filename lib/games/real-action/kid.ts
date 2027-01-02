@@ -1,0 +1,19 @@
+// Real Action — "Chế độ bé": a small child and a grown-up in the same game, both with a chance. Everybody gets the same
+// fruit, beats and bowls; only the measure is kinder.
+export const KID = {
+  /** One turn or step counts for so many. */
+  arm: 1.35,
+  /** A fish hangs on so much longer. */
+  bite: 1.5,
+  /** So much further from the beat. */
+  beat: 1.45,
+  /** A wider basket. Worms are no easier to dodge, and no harder. */
+  basket: 1.4,
+  /** The tray may lean so much further. */
+  slip: 1.35,
+  /** Of the time a blow took, and of the ml that are wrong, this much counts. */
+  time: 0.7,
+  ml: 0.6,
+  /** Miscounted by so many birds is still right. */
+  birds: 1,
+} as const

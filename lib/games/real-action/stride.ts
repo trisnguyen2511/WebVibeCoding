@@ -7,6 +7,8 @@ const CALM = 0.13
 const WATCH = 0.5
 /** m/s²: a step is a push this hard the other way than the last one. */
 const PUSH = 3.4
+/** Whoever carries something walks softly. */
+export const SOFT_PUSH = 1.7
 /** A hand that is held still trembles far less than this. */
 const STILL = 1.7
 const MIN_STEP_MS = 165
@@ -21,6 +23,7 @@ export class Stride {
   private way = [0, 0, 0]
   private main = 0
   private stepped = -Infinity
+  constructor(private hard = PUSH) {}
 
   /** `t` in milliseconds, gravity included. */
   push(a: Vec, t: number) {
@@ -38,7 +41,7 @@ export class Stride {
     const top = this.swing.indexOf(Math.max(...this.swing))
     if (this.swing[top] > this.swing[this.main] * 1.6) this.main = top
     d.forEach((v, i) => {
-      if (Math.abs(v) < PUSH || Math.sign(v) === this.way[i]) return
+      if (Math.abs(v) < this.hard || Math.sign(v) === this.way[i]) return
       this.way[i] = Math.sign(v)
       if (i !== this.main || t - this.stepped < MIN_STEP_MS) return
       this.stepped = t

@@ -6,6 +6,7 @@ import { cueOf, judge, POT_MS, type Blow } from './pots'
 import { Basket, drops, packX, type Landed } from './fruit'
 import { beatAt, Puller, type Pull } from './rope'
 import { Pour } from './tea'
+import { KID } from './kid'
 import { packTray, Waiter } from './tray'
 import { TRY_FISH, TRY_LEANS, TRY_POUR, TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from './pace'
 import { loadArms, PhoneLine, saveArms } from './room'
@@ -13,7 +14,7 @@ import { SWING } from './stride'
 import type { GameId } from './games'
 import type { PhoneSays, TvSays, Wish } from './wire'
 
-type Sensor = Pick<Motion, 'turns' | 'shaky' | 'steps' | 'moving' | 'swings' | 'swungAt' | 'reset' | 'learn' | 'degrees' | 'level' | 'lean' | 'needs' | 'slope'>
+type Sensor = Pick<Motion, 'turns' | 'shaky' | 'steps' | 'moving' | 'swings' | 'swungAt' | 'reset' | 'learn' | 'degrees' | 'level' | 'lean' | 'needs' | 'slope' | 'softSteps'>
 
 export class Pad {
   turns = 0
@@ -56,13 +57,18 @@ export class Pad {
   /** Reloaded in the middle of a round: waiting for the TV to say how far we were, and then that. */
   private adrift = false
   private base = 0
+  /** What a turn or a step is worth. */
+  private arm = 1
   /** How far the pot leaned at most while trying. */
   private leaned = 0
   /** When trying began. */
   private triedAt = 0
   private rank = 0
 
-  constructor(readonly id: string, readonly name: string, readonly line: PhoneLine, private motion: Sensor, private face: number | null = null) {}
+  constructor(readonly id: string, readonly name: string, readonly line: PhoneLine, private motion: Sensor, private face: number | null = null, public kid = false) {}
+
+  /** "Chế độ bé", from the next game on. */
+  beKid(on: boolean) { this.kid = on; this.tick() }
 
   /** Another animal, if nobody has it. */
   be(face: number) {
@@ -130,6 +136,8 @@ export class Pad {
       if (racing || tv?.phase === 'try') {
         this.base = this.turns = base
         this.count = tv?.game === 'hung-qua' ? packX(0) : 0
+        const kid = !!me?.kid
+        this.arm = kid ? KID.arm : 1
         this.leaned = 0
         this.triedAt = now
         this.ms = null
@@ -140,14 +148,14 @@ export class Pad {
         this.caughtAt = -Infinity
         this.heldBack = this.seen = 0
         this.lamps = tv?.game === 'den-do' ? lights(tv.seed, tv.size) : []
-        this.angler = tv?.game === 'cau-ca' && racing ? new Angler(tv.seed, tv.size, Math.floor(base), late) : null
+        this.angler = tv?.game === 'cau-ca' && racing ? new Angler(tv.seed, tv.size, Math.floor(base), late, kid ? KID.bite : 1) : null
         this.felt = 'wait'
         this.struckAt = -1
         this.pour = tv?.game === 'rot-tra' && racing ? new Pour(tv.size, base, late) : null
-        this.puller = tv?.game === 'keo-co' && racing ? new Puller(tv.size, base) : null
+        this.puller = tv?.game === 'keo-co' && racing ? new Puller(tv.size, base, kid ? KID.beat : 1) : null
         this.heard = 0
-        this.waiter = tv?.game === 'bung-pho' ? new Waiter(tv.size, base) : null
-        this.basket = tv?.game === 'hung-qua' && racing ? new Basket(drops(tv.seed, tv.size), base, late) : null
+        this.waiter = tv?.game === 'bung-pho' ? new Waiter(tv.size, base, kid ? KID.slip : 1) : null
+        this.basket = tv?.game === 'hung-qua' && racing ? new Basket(drops(tv.seed, tv.size), base, late, kid ? KID.basket : 1) : null
         this.landed = null
         this.motion.level()
         this.motion.reset()
@@ -163,7 +171,7 @@ export class Pad {
       }
       if (tv.game === 'quan-giay' && (tv.phase === 'try' || this.live)) {
         this.shaky = this.motion.shaky
-        if (this.ms === null) this.turns = Math.min(this.base + this.motion.turns, racing ? tv.goal : TRY_TURNS)
+        if (this.ms === null) this.turns = Math.min(this.base + this.motion.turns * this.arm, racing ? tv.goal : TRY_TURNS)
         if (tv.phase === 'try' && !this.ready && this.turns >= TRY_TURNS) { this.ready = true; buzz(60) }
         if (this.live && this.ms === null && this.turns >= tv.goal) { this.ms = now - this.line.goAt; buzz([80, 40, 80, 40, 200]) }
       } else this.shaky = false
@@ -204,7 +212,7 @@ export class Pad {
   private run(now: number) {
     const { tv } = this
     if (!tv || this.ms !== null) return
-    const steps = this.motion.steps
+    const steps = this.motion.steps * this.arm
     if (tv.phase === 'try') {
       this.turns = Math.min(steps, TRY_STEPS)
       if (!this.ready && this.turns >= TRY_STEPS) { this.ready = true; buzz(60) }
@@ -260,7 +268,7 @@ export class Pad {
       return
     }
     if (!angler) return
-    angler.tick(now - this.line.goAt, motion.swings, motion.turns)
+    angler.tick(now - this.line.goAt, motion.swings, motion.turns * this.arm)
     this.turns = angler.done
     this.count = LINES.indexOf(angler.line)
     this.ms = angler.ms
@@ -313,7 +321,7 @@ export class Pad {
     const { tv, motion, waiter } = this
     if (!tv || !waiter || this.ms !== null) return
     const trying = tv.phase === 'try', ms = trying ? now - this.triedAt : now - this.line.goAt
-    if (waiter.tick(ms, motion.steps, motion.slope)) { this.caughtAt = now; buzz([200, 60, 200]) }
+    if (waiter.tick(ms, motion.softSteps * this.arm, motion.slope)) { this.caughtAt = now; buzz([200, 60, 200]) }
     this.count = packTray(waiter)
     this.turns = trying ? Math.min(waiter.steps, TRY_STEPS) : waiter.steps
     if (trying) { if (!this.ready && this.turns >= TRY_STEPS) { this.ready = true; buzz(60) } return }
@@ -343,13 +351,13 @@ export class Pad {
   get says(): PhoneSays {
     return {
       t: 'phone', id: this.id, name: this.name, face: this.face, step: this.adrift ? '' : this.tv?.step ?? '', ready: this.ready, turns: Math.round(this.turns * 100) / 100,
-      shaky: this.shaky, count: this.count, ms: this.ms === null ? null : Math.round(this.ms), wish: this.wish, hops: this.hops,
+      shaky: this.shaky, count: this.count, ms: this.ms === null ? null : Math.round(this.ms), wish: this.wish, hops: this.hops, kid: this.kid,
     }
   }
 
   /** All that the screen shows, as one string: redraw when it changes. */
   get look() {
-    return JSON.stringify([this.line.state, this.line.slow, { ...this.tv, startsIn: 0 }, this.count, this.ms, this.ready, this.live, this.light, Date.now() - this.caughtAt < 900, this.shaky, Math.round(this.turns * 20), this.got, this.landed])
+    return JSON.stringify([this.line.state, this.line.slow, { ...this.tv, startsIn: 0 }, this.count, this.ms, this.ready, this.live, this.light, Date.now() - this.caughtAt < 900, this.shaky, Math.round(this.turns * 20), this.got, this.landed, this.kid])
   }
 
   leave() { this.line.close(this.says) }

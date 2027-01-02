@@ -1,6 +1,7 @@
 // Real Action — the picture on the TV: everything the Mochi do, with crayons on a plain canvas.
 import { place } from '@/lib/games/real-action/birds'
 import { fallMs, land } from '@/lib/games/real-action/fruit'
+import { KID } from '@/lib/games/real-action/kid'
 import { readTray } from '@/lib/games/real-action/tray'
 import { beatAt, pullOf } from '@/lib/games/real-action/rope'
 import { flow, HIDDEN_FROM, POUR_FROM } from '@/lib/games/real-action/tea'
@@ -542,7 +543,7 @@ export class MochiStage implements Stage {
           if (q < 0 || after > 900) return
           // In the basket, or the worm is in it: gone. A dodged worm falls like a lost fruit. Until the phone has said so,
           // what it looks like from here.
-          const near = land(d, p.slide), into = n < p.down ? p.missed.includes(n) === d.worm : near === 'caught' || near === 'worm'
+          const near = land(d, p.slide, p.kid ? KID.basket : 1), into = n < p.down ? p.missed.includes(n) === d.worm : near === 'caught' || near === 'worm'
           if (after >= 0 && into) return
           const speed = (y - top) / fall, fy = Math.min(ground - 8, top + (y - top) * q), flat = top + speed * (after + fall) > ground
           ctx.save()
@@ -560,7 +561,7 @@ export class MochiStage implements Stage {
       if (known) return
       ctx.save()
       ctx.translate(x, y + (ouch && !calmly() ? Math.sin(since / 30) * 6 * k : 0))
-      basket(pen, half / 98, Math.min(3, Math.floor((p.down - p.missed.length) / 3)))
+      basket(pen, (half / 98) * (p.kid ? KID.basket : 1), Math.min(3, Math.floor((p.down - p.missed.length) / 3)))
       ctx.restore()
     })
   }

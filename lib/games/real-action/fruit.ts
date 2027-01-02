@@ -39,9 +39,9 @@ export const fruitEnd = (all: readonly Drop[]) => (all.length ? all[all.length -
 export const allLost = (all: readonly Drop[]) => all.filter((d) => !d.worm).length
 
 export type Landed = 'caught' | 'lost' | 'worm' | 'dodged'
-export function land(d: Drop, x: number): Landed {
+export function land(d: Drop, x: number, reach = 1): Landed {
   const off = Math.abs(d.x - x)
-  return d.worm ? (off < WORM ? 'worm' : 'dodged') : off < CATCH ? 'caught' : 'lost'
+  return d.worm ? (off < WORM ? 'worm' : 'dodged') : off < CATCH * reach ? 'caught' : 'lost'
 }
 
 /** One person's basket. */
@@ -52,7 +52,7 @@ export class Basket {
   ms: number | null = null
   private next = 0
   /** `lost` and `from`: what this player had lost already, and up to when, if the phone was reloaded on the way. */
-  constructor(private all: readonly Drop[], lost = 0, from = -Infinity) {
+  constructor(private all: readonly Drop[], lost = 0, from = -Infinity, private reach = 1) {
     this.lost = lost
     while (this.next < all.length && all[this.next].at <= from) this.next++
   }
@@ -62,7 +62,7 @@ export class Basket {
   tick(ms: number, x: number): Landed[] {
     const out: Landed[] = []
     for (; this.next < this.all.length && this.all[this.next].at <= ms; this.next++) {
-      const what = land(this.all[this.next], x)
+      const what = land(this.all[this.next], x, this.reach)
       if (what === 'lost') this.lost++
       if (what === 'worm') this.lost += WORM_COST
       if (what === 'caught') this.got++

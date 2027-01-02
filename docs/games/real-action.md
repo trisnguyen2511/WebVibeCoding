@@ -85,6 +85,7 @@ After the MVP:
 - [x] Tải lại trang giữa trận: điện thoại báo `step` rỗng, TV gửi `Seat.turns`, `Pad` chơi tiếp từ đó; lực vung nhớ theo từng game trong `sessionStorage`
 - [x] Bưng Phở (`tray.ts`): máy nằm phẳng (`Flat`, góc so với mặt phẳng ngang, lọc 0,3 giây để bước chân không làm rung), đếm bước như Đèn Xanh Đèn Đỏ. Nghiêng quá 27/22/17° là đổ, đứng yên ít nhất 1,2 giây chờ tô khác. Ngưỡng này chưa thử trên máy thật
 - [x] `gesture.tsx`: hình điện thoại cử động lúc thử; `titlesOf`: danh hiệu sau Giải đấu; nút "Chọn đại một game" (cỡ vừa, không trùng game vừa chơi)
+- [x] Chế độ bé (`kid.ts`): bật theo từng điện thoại, chỉ đổi lúc không có ván. Điện thoại nới cho rổ, cá, nhịp, khay, bước; TV nới cho giờ đập, ml, số chim. Không lập kỷ lục
 
 ## Out of scope / later phases
 - Thêm game cùng bộ khung: Gõ Trống (vung theo nhịp)

@@ -205,7 +205,8 @@ export function loadFace(): number | null {
   const { face } = read(() => localStorage, ME)
   return isAnimal(face) ? face : null
 }
-export const saveMe = (me: { name?: string; face?: number }) => write(() => localStorage, ME, { ...read(() => localStorage, ME), ...me })
+export const loadKid = () => read(() => localStorage, ME).kid === true
+export const saveMe = (me: { name?: string; face?: number; kid?: boolean }) => write(() => localStorage, ME, { ...read(() => localStorage, ME), ...me })
 
 export function myId(): string {
   const { id } = read(() => sessionStorage, SEAT)

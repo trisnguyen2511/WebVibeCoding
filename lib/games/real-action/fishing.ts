@@ -57,8 +57,8 @@ export class Angler {
   private from = 0
   private part = 0
 
-  /** `caught`: fish from before the phone was reloaded, at `since`. */
-  constructor(private seed: number, private size: Size, caught = 0, since = 0) { this.caught = caught; this.since = since }
+  /** `caught`: fish from before the phone was reloaded, at `since`. `patience`: how much longer a fish hangs on. */
+  constructor(private seed: number, private size: Size, caught = 0, since = 0, private patience = 1) { this.caught = caught; this.since = since }
 
   get goal() { return FISH_GOAL[this.size] }
   /** Fish in the bucket, and how much of the next one. */
@@ -88,7 +88,7 @@ export class Angler {
         else this.tries++
         return go(float === 'bite' ? 'reel' : 'early')
       }
-      if (t > cast.bite + windowOf(this.size)) { this.tries++; return go('gone') }
+      if (t > cast.bite + windowOf(this.size) * this.patience) { this.tries++; return go('gone') }
       this.line = float
     }
   }

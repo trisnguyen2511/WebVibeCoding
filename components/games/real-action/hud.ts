@@ -515,7 +515,7 @@ function lobbyHud(pen: Crayon, show: Show, view: View) {
   for (const { p, x, y, scale } of row(show, view)) {
     label(pen, p.name, x, y + 52, 42, '#FFFFFF', undefined, 320 * scale)
     const note = p.bot ? 'bạn máy' : !show.here(p) ? 'mất kết nối' : p === show.captain ? 'đang chọn game' : p.points ? `${p.points} điểm` : 'sẵn sàng'
-    text(pen, note, x, y + 112, { size: 32, edge: true, max: 320 * scale })
+    text(pen, p.kid ? `bé, ${note}` : note, x, y + 112, { size: 32, edge: true, max: 320 * scale })
   }
 }
 

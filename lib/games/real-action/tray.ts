@@ -30,13 +30,13 @@ export class Waiter {
   private tipping = 0
   private calm = 0
   private spiltAt = 0
-  constructor(private size: Size, steps = 0) { this.steps = steps }
+  constructor(private size: Size, steps = 0, private slip = 1) { this.steps = steps }
   /** `steps` only grows; `slope` in degrees. True: it has just been spilt. */
   tick(ms: number, steps: number, slope: number): boolean {
     const dt = Math.min(200, Math.max(0, ms - this.at)), made = Math.max(0, steps - this.seen)
     this.at = ms
     this.seen = steps
-    this.lean = slope / SLIP[this.size]
+    this.lean = slope / (SLIP[this.size] * this.slip)
     if (this.waiting) {
       this.calm = this.lean < 0.75 ? this.calm + dt : 0
       if (ms - this.spiltAt >= NEXT_BOWL_MS && this.calm >= CALM_MS) this.waiting = false

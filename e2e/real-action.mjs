@@ -218,7 +218,7 @@ try {
     for (let i = 0; i <= 80; i++) { const at = (i / 20) * 2 * Math.PI, x = wheel.x + 150 + Math.cos(at) * 100, y = wheel.y + 150 + Math.sin(at) * 100; await b.mouse.move(x, y); if (!i) await b.mouse.down() }
     await b.mouse.up()
     // An strikes when the phone says so and winds while there is a fish; Bi strikes at once and frightens them.
-    await a.evaluate(() => { let bit = false; setInterval(() => {
+    await a.evaluate(() => { let bit = false; window.__fish = setInterval(() => {
       const words = document.querySelector('[role=status]')?.textContent ?? '', bite = words === 'GIẬT!'
       if (bite && !bit) window.__hit = performance.now() + 200
       bit = bite
@@ -239,6 +239,7 @@ try {
     await a.getByText('Bạn thắng!').waitFor()
 
     console.log('Rót Trà')
+    await a.evaluate(() => clearInterval(window.__fish))
     await a.getByRole('button', { name: 'Đổi game' }).click()
     await pick('Rót Trà', '3 ly')
     await a.getByText('Nghiêng máy rót thử').waitFor()
@@ -378,6 +379,11 @@ try {
     await tv.waitForTimeout(150)
     await shot(tv, 'tv-nhay')
     check(true, 'giữ nút thì dừng được giải')
+    await b.getByRole('switch', { name: /Chế độ bé/ }).click()
+    await b.getByRole('switch', { name: /Chế độ bé/, checked: true }).waitFor()
+    await shot(b, 'dt-che-do-be')
+    await tv.waitForTimeout(400)
+    await shot(tv, 'tv-che-do-be')
     const rope = a.getByRole('region', { name: 'Kéo Co' })
     await rope.getByRole('button', { name: 'Kéo Co' }).click()
     await rope.getByText(/\d giây/).first().waitFor()

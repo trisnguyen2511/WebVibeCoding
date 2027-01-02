@@ -1,7 +1,7 @@
 // Real Action — the phone's motion sensor, or a finger on the screen where there is none.
 import { FingerSpin, Spin } from './spin'
 import { isApple, Roll } from './fruit'
-import { Flick, Stride, Taps } from './stride'
+import { Flick, SOFT_PUSH, Stride, Taps } from './stride'
 import { Press, Tilt } from './tea'
 import { Flat, Shaky } from './tray'
 
@@ -14,6 +14,7 @@ export class Motion {
   readonly taps = new Taps()
   private spin = new Spin()
   private stride = new Stride()
+  private soft = new Stride(SOFT_PUSH)
   private flick = new Flick()
   private tilt = new Tilt()
   readonly press = new Press()
@@ -52,6 +53,7 @@ export class Motion {
     const t = e.timeStamp || performance.now(), v = { x: a.x, y: a.y, z: a.z }
     this.spin.push(v, t)
     this.stride.push(v, t)
+    this.soft.push(v, t)
     this.tilt.push(v, t)
     this.roll.push(v, t)
     this.flat.push(v, t)
@@ -73,6 +75,8 @@ export class Motion {
   get turns() { return this.byFinger ? this.finger.turns : this.spin.turns }
   get shaky() { return !this.byFinger && this.spin.shaky }
   get steps() { return this.byFinger ? this.taps.steps : this.stride.steps }
+  /** The same while carrying a tray. */
+  get softSteps() { return this.byFinger ? this.taps.steps : this.soft.steps }
   get moving() { return this.byFinger ? this.taps.moving(performance.now()) : this.stride.moving }
   get degrees() { return this.byFinger ? this.press.degrees(performance.now()) : this.tilt.degrees }
   /** Degrees away from lying flat. */
@@ -88,6 +92,7 @@ export class Motion {
   reset() {
     this.swings = 0
     this.stride.reset()
+    this.soft.reset()
     this.taps.reset()
     this.spin.reset()
     this.finger.reset()

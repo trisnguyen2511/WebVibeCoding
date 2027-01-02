@@ -8,6 +8,7 @@ import { allLost, drops, fruitEnd, packX, readDown, readX, WORM_COST, type Drop 
 import { distance, lightAt, lights, MAX_STEPS, RUN_LIMIT_MS, RUN_STEPS, type Change } from './lights'
 import { lineOf, offBy, TEA_LIMIT_MS, TEA_ROUNDS } from './tea'
 import { beats, ROPE_GOAL, ROPE_LIMIT_MS, ropeAt, sidesOf } from './rope'
+import { KID } from './kid'
 import { readTray, TRAY_LIMIT_MS, TRAY_STEPS } from './tray'
 import { cueOf, hanging, judge, POT_MS, POT_ROUNDS, type Blow, type Cue } from './pots'
 import { MAX_SPEED, TRY_FISH, TRY_LEANS, TRY_POUR, TRY_STEPS, TRY_SWINGS, TRY_TURNS } from './pace'
@@ -80,6 +81,8 @@ export interface Player {
   /** In the games of this cup, and what came of it (`titlesOf`). */
   ranks: Partial<Record<GameId, number>>
   title: string
+  /** "Chế độ bé". */
+  kid: boolean
   /** Hứng Quả: so many pieces have been judged, and which of them cost something. */
   down: number
   missed: number[]
@@ -175,6 +178,7 @@ export class Show {
     p.name = tidyName(m.name) || p.name
     // No two alike, and nobody changes in the middle of a game.
     if (isAnimal(m.face) && m.face !== p.face && this.idle && this.free(m.face)) p.face = m.face
+    if (this.idle) p.kid = m.kid === true
     const asked = m.wish?.n ?? 0
     // A phone this TV has not met yet may still be repeating something from before.
     if (p.wish === null) p.wish = asked
@@ -206,7 +210,7 @@ export class Show {
       return
     }
     if (this.phase !== 'play' || p.ms !== null) return
-    const passed = now - this.startAt
+    const passed = now - this.startAt, legs = MAX_STEPS * (p.kid ? KID.arm : 1)
     p.shaky = m.shaky === true
     const before = p.count
     p.count = Math.min(this.game === 'hung-qua' || this.game === 'bung-pho' ? 9999 : 99, Math.floor(number(m.count)))
@@ -237,11 +241,11 @@ export class Show {
       if (Math.floor(p.turns) > fish) p.caughtAt = now
     }
     if (this.game === 'bung-pho') {
-      p.turns = Math.max(p.turns, Math.min(number(m.turns), this.goal, (passed / 1000) * MAX_STEPS + 1))
+      p.turns = Math.max(p.turns, Math.min(number(m.turns), this.goal, (passed / 1000) * legs + 1))
       if (readTray(p.count).spills > readTray(before).spills) p.caughtAt = now
     }
     if (this.game === 'den-do') {
-      p.turns = Math.min(this.goal, distance(Math.min(number(m.turns), (passed / 1000) * MAX_STEPS + 1), p.count))
+      p.turns = Math.min(this.goal, distance(Math.min(number(m.turns), (passed / 1000) * legs + 1), p.count))
       if (p.count > before) p.caughtAt = now
     }
     // The phone's clock knows better when it happened; it may be a message's travel ahead of ours, not more.
@@ -415,7 +419,7 @@ export class Show {
       this.settle(racers, ranks, (p) => p.ms)
     } else {
       const limit = roundLimit(this.birds)
-      const off = racers.map((p) => offBy(p.turns, this.line))
+      const miss = (p: Player) => Math.round(offBy(p.turns, this.line) * (p.kid ? KID.ml : 1)), off = racers.map(miss)
       for (const p of racers) {
         if (this.game === 'hung-qua') {
           // Nobody knows what became of the last ones: on the ground.
@@ -423,7 +427,7 @@ export class Show {
           continue
         }
         if (this.game === 'rot-tra') {
-          const mine = offBy(p.turns, this.line)
+          const mine = miss(p)
           p.times.push(mine)
           // The best of this glass.
           p.right = mine === Math.min(...off)
@@ -433,11 +437,11 @@ export class Show {
           const { blow, time } = judge(p.ms, this.cue)
           p.blow = blow
           p.right = blow === 'hit'
-          p.times.push(time)
+          p.times.push(p.kid && p.right ? Math.round(time * KID.time) : time)
           if (!p.right) p.slips++
           continue
         }
-        p.right = p.ms !== null && p.count === this.birds
+        p.right = p.ms !== null && Math.abs(p.count - this.birds) <= (p.kid ? KID.birds : 0)
         // A wrong answer is never quicker than counting would have been, or guessing would pay when the sky is full.
         p.times.push(Math.min(Math.max(p.ms ?? limit, p.right ? 0 : countingMs(this.birds)), limit))
         if (!p.right) p.wrong++
@@ -457,8 +461,8 @@ export class Show {
     })
     const best = (bot: boolean) => Math.min(Infinity, ...racers.filter((p) => p.bot === bot).map((p) => p.rank))
     if (best(true) !== best(false) && racers.some((p) => p.bot)) this.skill = trained(this.skill, best(false) < best(true))
-    // Records are for people.
-    const first = racers.find((p) => !p.bot && p.rank === best(false))
+    // Records are for people, and measured alike.
+    const first = racers.filter((p) => !p.bot && !p.kid).sort((a, b) => a.rank - b.rank)[0]
     const ms = first ? score(first) : null
     const key = bestKey(this.game, this.size)
     const old = this.best[key]
@@ -478,7 +482,7 @@ export class Show {
       cup: this.cup && { at: this.cup.at, of: this.cup.games.length, final: this.cup.final },
       people: this.players.map((p) => ({
         id: p.id, name: p.name, face: p.face, here: this.here(p), points: this.phase === 'reveal' && !known ? p.points - p.won : p.points,
-        playing: p.playing, ready: p.ready, rank: known ? p.rank : 0, total: this.phase === 'board' && p.times.length ? total(p) : null, bot: p.bot, side: p.side, title: this.cup?.final ? p.title : '', turns: p.adrift && this.phase === 'play' ? p.turns : null,
+        playing: p.playing, ready: p.ready, rank: known ? p.rank : 0, total: this.phase === 'board' && p.times.length ? total(p) : null, bot: p.bot, kid: p.kid, side: p.side, title: this.cup?.final ? p.title : '', turns: p.adrift && this.phase === 'play' ? p.turns : null,
       })),
     }
   }
@@ -487,5 +491,5 @@ export class Show {
 const clean = () => ({ ready: false, turns: 0, shown: 0, slide: 0, speed: 0, shaky: false, count: 0, caughtAt: 0, blow: null as Blow | null, ms: null as number | null, down: 0, missed: [] as number[] })
 
 const fresh = (id: string, name: string, face: number, now: number): Player => ({
-  id, name, face, points: 0, heardAt: now, playing: false, times: [], wrong: 0, slips: 0, right: false, rank: 0, won: 0, wish: null, hops: null, hopAt: 0, bot: false, side: 0, adrift: false, ranks: {}, title: '', cup: 0, knows: [], ...clean(),
+  id, name, face, points: 0, heardAt: now, playing: false, times: [], wrong: 0, slips: 0, right: false, rank: 0, won: 0, wish: null, hops: null, hopAt: 0, bot: false, side: 0, adrift: false, ranks: {}, title: '', kid: false, cup: 0, knows: [], ...clean(),
 })
