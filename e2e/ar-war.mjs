@@ -1,7 +1,7 @@
 // Plays AR Chiến Tranh Trên Bàn with the real motion-tracking engine in a pretend room: first against the machine, then a
 // battle of the campaign, then (WHO=two) two phones against each other, as two tabs of one browser with a real WebRTC connection between them.
 //   npx next start -p 3100 &
-//   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-war          # WHO=one, two, duo, campaign, puzzle, waves or maps for a part of it
+//   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-war          # WHO=one, two, duo, campaign, puzzle, waves, maps or sky for a part of it
 import { mkdirSync, readFileSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
 
@@ -450,6 +450,67 @@ async function maps() {
   }
 }
 
+/** The room switched off: a night sky behind the board, in the photo too, and still there the next time. */
+async function sky() {
+  const ctx = await phoneSet()
+  const page = await open(ctx, 'tắt nền', PAGE)
+  await page.getByRole('button', { name: 'Trận tự do' }).click()
+  await film(page)
+  await page.getByRole('button', { name: 'Đấu với máy' }).click()
+  await scan(page)
+  await page.getByTestId('gold').waitFor()
+  const dark = async (png) => page.evaluate(async (url) => {
+    const image = await createImageBitmap(await (await fetch(url)).blob())
+    const c = new OffscreenCanvas(image.width, image.height)
+    const g = c.getContext('2d')
+    g.drawImage(image, 0, 0)
+    // A strip near the top, between the buttons and the board: room or sky.
+    const { data } = g.getImageData(image.width * 0.05, image.height * 0.2, image.width * 0.7, image.height * 0.06)
+    let sum = 0
+    for (let i = 0; i < data.length; i += 4) sum += data[i] + data[i + 1] + data[i + 2]
+    return sum / (data.length / 4) / 3
+  }, png)
+  const seen = async () => dark(`data:image/png;base64,${(await page.screenshot()).toString('base64')}`)
+  await page.getByRole('button', { name: 'Bỏ qua' }).click()
+  await go(page, [0.1, 0.4, 0.75], [0, 0.05, 0], 4)
+  const room = await seen()
+  await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
+  const toggle = page.getByRole('switch', { name: /Tắt nền camera/ })
+  check((await toggle.getAttribute('aria-checked')) === 'false', 'bảng tuỳ chọn có nút tắt nền, lúc đầu đang tắt')
+  await shot(page, 'sky-menu')
+  await toggle.click()
+  await noSideScroll(page, 'bảng tuỳ chọn có nút tắt nền')
+  await page.getByRole('button', { name: 'Đóng' }).click()
+  await page.waitForTimeout(1500)
+  await shot(page, 'sky')
+  const night = await seen()
+  check(room > 90 && night < 60, `tắt nền thì căn phòng biến mất (độ sáng ${Math.round(room)} → ${Math.round(night)})`)
+  await page.getByRole('button', { name: 'Chụp ảnh' }).click()
+  const photo = page.getByRole('img', { name: 'Ảnh vừa chụp' })
+  await photo.waitFor()
+  check((await dark(await photo.getAttribute('src'))) < 60, 'ảnh chụp cũng là trời đêm')
+  await shot(page, 'sky-photo')
+  await page.getByRole('button', { name: 'Chơi tiếp' }).click()
+  await go(page, [-0.35, 0.16, 0.5], [0.1, 0.06, 0], 4)
+  await shot(page, 'sky-low')
+  await go(page, [0, 1.1, 0.35], [0, 0, 0], 4)
+  await shot(page, 'sky-above')
+  // Kept for the next battle, but the sheet is looked for in the room as it is.
+  await page.reload()
+  await page.getByRole('button', { name: 'Trận tự do' }).click()
+  await film(page)
+  await page.getByRole('button', { name: 'Đấu với máy' }).click()
+  await page.getByText('Thấy tờ giấy rồi').waitFor()
+  check((await page.getByTestId('sky').evaluate((el) => getComputedStyle(el).opacity)) === '0', 'lúc quét giấy vẫn thấy căn phòng')
+  await scan(page)
+  check(await until(async () => (await page.getByTestId('sky').evaluate((el) => getComputedStyle(el).opacity)) === '1'), 'quét xong thì trời đêm hiện lại, không phải chọn lần nữa')
+  await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
+  await page.getByRole('switch', { name: /Tắt nền camera/ }).click()
+  await page.getByRole('button', { name: 'Đóng' }).click()
+  check(await until(async () => (await seen()) > 90), 'bật nền lại thì thấy căn phòng')
+  await page.close()
+}
+
 /** Two in one castle against the waves. */
 async function duo() {
   const ctx = await phoneSet()
@@ -510,6 +571,7 @@ try {
   if (WHO === 'puzzle' || WHO === 'both') await puzzle()
   if (WHO === 'waves' || WHO === 'both') await waves()
   if (WHO === 'maps' || WHO === 'both') await maps()
+  if (WHO === 'sky' || WHO === 'both') await sky()
   if (WHO === 'duo' || WHO === 'both') await duo()
   if (WHO === 'two' || WHO === 'both') await two()
 } catch (e) {

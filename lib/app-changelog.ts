@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.133.0',
+    date: '2027-01-02',
+    title: 'Game AR: tắt nền, chơi giữa trời đêm',
+    changes: [
+      n('Tuỳ chọn của mọi game AR có nút Tắt nền camera: chỉ còn sân chơi giữa trời đêm'),
+      n('Trời có sao, trăng, dãy núi ở chân trời, xoay theo đúng hướng máy; ảnh và video cũng vậy'),
+      n('Máy nhớ lựa chọn cho lần sau; lúc quét tờ giấy thì vẫn thấy căn phòng'),
+    ],
+  },
+  {
     version: '1.132.0',
     date: '2027-01-02',
     title: 'Chiến Tranh Trên Bàn: vùng đất mới',
