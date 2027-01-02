@@ -66,36 +66,25 @@ const sheetFor = (thick: Field) => {
   g.putImageData(d, 0, 0)
   return e
 }
-const sheets: { line?: HTMLCanvasElement; tight?: HTMLCanvasElement; loose?: HTMLCanvasElement; over?: HTMLCanvasElement } = {}
+const sheets = new Map<string, HTMLCanvasElement>()
+const once = (id: string, make: () => HTMLCanvasElement) => { const e = sheets.get(id) ?? make(); sheets.set(id, e); return e }
 /** How wax takes to paper under a line: solid, a little worn here and there. */
-function grain(): HTMLCanvasElement {
-  if (sheets.line) return sheets.line
+const grain = () => once('line', () => {
   const tooth = noise(210, 210, 3), worn = noise(38, 38, 9)
-  return (sheets.line = sheetFor((x, y) => 1 - 0.8 * step(0.52, 0.95, tooth(x, y) * 0.5 + worn(x, y) * 0.6)))
-}
-/** An area rubbed in by hand: long strokes, a little bent, pressed now more, now less, thin where they do not meet. */
-function rubbed(loose: boolean): HTMLCanvasElement {
-  const was = loose ? sheets.loose : sheets.tight
-  if (was) return was
-  const tooth = noise(190, 190, 5), crumb = noise(84, 84, 6), hair = noise(4, 76, 17), stroke = noise(2, loose ? 24 : 28, 23), press = noise(4, 5, 31), turn = (Math.PI * 2) / TILE
-  const open = loose ? 0.1 : 0
-  const e = sheetFor((x, y) => {
-    const v = y + Math.sin(x * turn + 1) * 9 + Math.sin(x * turn * 2 + y * turn) * 4
-    const lies = 0.92 - open + (stroke(x, v) - 0.5) * 0.72 + (hair(x, v) - 0.5) * 0.72 + (press(x, y) - 0.5) * 0.16 + (tooth(x, y) - 0.5) * 0.3 + (crumb(x, y) - 0.5) * 0.34
-    return (0.1 + 0.9 * step(0.2, 0.96, lies)) * (1 - tooth(x, y) * 0.2)
+  return sheetFor((x, y) => 1 - 0.8 * step(0.52, 0.95, tooth(x, y) * 0.5 + worn(x, y) * 0.6))
+})
+/** An area rubbed in by hand in one direction, 1 is / and -1 is \\: long strokes, a little bent, pressed now more, now less,
+ *  thin where they do not meet. Two of them make the X of somebody who goes over it again the other way. */
+const rubbed = (way: 1 | -1, loose: boolean) => once(`${way}${loose}`, () => {
+  const k = way * 7 + 50, tooth = noise(190, 190, k), hair = noise(5, 92, k + 1), stroke = noise(3, loose ? 29 : 33, k + 2), press = noise(4, 4, k + 3), turn = (Math.PI * 2) / TILE
+  const open = loose ? 0.06 : 0
+  return sheetFor((x, y) => {
+    // Whole slopes only, or the tiles would not meet.
+    const v = y + way * x + Math.sin(x * turn + k) * 8 + Math.sin(x * turn * 2 + y * turn * 2 + k) * 4
+    const lies = 0.68 - open + (stroke(x, v) - 0.5) * 1.05 + (hair(x, v) - 0.5) * 0.7 + (press(x, y) - 0.5) * 0.2 + (tooth(x, y) - 0.5) * 0.42
+    return 0.68 * step(0.24, 0.8, lies) * (1 - tooth(x, y) * 0.16)
   })
-  if (loose) sheets.loose = e; else sheets.tight = e
-  return e
-}
-/** Where the hand went over it a second time. */
-function twice(): HTMLCanvasElement {
-  if (sheets.over) return sheets.over
-  const tooth = noise(150, 150, 41), hair = noise(4, 66, 43), stroke = noise(2, 15, 47), turn = (Math.PI * 2) / TILE
-  return (sheets.over = sheetFor((x, y) => {
-    const v = y + Math.sin(x * turn + 2.4) * 11 + Math.sin(x * turn * 2 - y * turn) * 4
-    return 0.5 * step(0.46, 0.9, stroke(x, v) * 0.55 + hair(x, v) * 0.4 + tooth(x, y) * 0.24 - 0.08)
-  }))
-}
+})
 const repeat = (g: Ctx, e: HTMLCanvasElement): CanvasPattern => { const p = g.createPattern(e, 'repeat'); if (!p) throw new Error('no pattern'); return p }
 /** A crayon of this colour. */
 export const wax = remember((colour) => {
@@ -117,16 +106,20 @@ const coloured = remember((id) => {
     g.drawImage(f, 0, 0)
   }
   // The paper between the strokes has a breath of the colour too.
-  g.fillStyle = mix(colour, PAPER_WHITE, loose ? 0.8 : 0.6)
+  g.fillStyle = mix(colour, PAPER_WHITE, loose ? 0.72 : 0.55)
   g.fillRect(0, 0, TILE, TILE)
-  lay(rubbed(!!loose), colour)
-  lay(twice(), deep(colour))
+  // Once is paler, and where both lie it is strong: that shows the X.
+  const strong = mix(colour, deep(colour), 0.3)
+  lay(rubbed(1, !!loose), strong)
+  lay(rubbed(-1, !!loose), strong)
   return repeat(g, e)
 })
 /** An area coloured in with this crayon; the strokes are in it already, so a moving shape costs one fill. */
 export function patch(colour: string, seed = 1, size = 190, loose = false): CanvasPattern {
   const p = coloured(loose ? `${colour} loose` : colour)
-  p.setTransform(new DOMMatrix().translateSelf(hash(seed) * TILE, hash(seed + 1) * TILE).rotateSelf(-62 + (hash(seed + 2) - 0.5) * 22).scaleSelf(clamp(size / 210, 0.3, loose ? 1.35 : 0.95)))
+  const k = clamp(size / 210, 0.34, loose ? 1.35 : 0.95)
+  // Taller than wide: an X as a hand makes it, not a net.
+  p.setTransform(new DOMMatrix().translateSelf(hash(seed) * TILE, hash(seed + 1) * TILE).rotateSelf((hash(seed + 2) - 0.5) * 20).scaleSelf(k * 0.84, k * 1.22))
   return p
 }
 

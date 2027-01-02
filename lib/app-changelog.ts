@@ -34,7 +34,7 @@ export const RELEASES: Release[] = [
     date: '2027-01-02',
     title: 'Real Action: nét sáp mới, 2 game mới, đấu đội',
     changes: [
-      i('Hình vẽ lại bằng nét sáp đậm trên giấy chấm: viền dày, tô tay mềm, màu rõ hơn hẳn trên TV'),
+      i('Hình vẽ lại bằng nét sáp đậm trên giấy chấm: viền dày, tô đan chéo, màu rõ hơn trên TV'),
       n('Game mới Nhảy Dây: cả nhà nhảy thật qua một sợi dây dài, dây quay nhanh dần và biết lừa'),
       n('Game mới Mochi Bảo: TV ra lệnh, làm theo thật nhanh; lệnh thiếu chữ "Mochi bảo" là bẫy'),
       n('Mochi Bảo đọc lệnh thành tiếng khi TV có giọng tiếng Việt, bé chưa biết chữ cũng chơi được'),

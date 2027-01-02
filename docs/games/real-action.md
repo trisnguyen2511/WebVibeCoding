@@ -34,7 +34,7 @@ Chọn sau khi đọc bản này: làm trước "2 game trong clip"; lên TV b�
 
 "Cập nhật tất cả thành bản mochi luôn đi xoá hết bản cũ đi" / "Lưu ý là tất cả trong game trong real action nha"
 
-"Cập nhật lại nét vẽ giống thế này cho tôi đưa tôi lại demo" (kèm hai hình chanh dây và cà rốt: sáp dày, viền cùng màu, tô chéo hở giấy, nền giấy trắng chấm bi) / "Thử cho màu sắc tương phản cao hơn thử đi" / "Nét tô màu kiểu giả và "sắt" quá thử làm cho mềm hơn cho tôi" (không vẽ vệt trắng nhọn, thẳng; lớp sáp phải cong, mép mờ, chỗ đậm chỗ nhạt)
+"Cập nhật lại nét vẽ giống thế này cho tôi đưa tôi lại demo" (kèm hai hình chanh dây và cà rốt: sáp dày, viền cùng màu, tô chéo hở giấy, nền giấy trắng chấm bi) / "Thử cho màu sắc tương phản cao hơn thử đi" / "Nét tô màu kiểu giả và "sắt" quá thử làm cho mềm hơn cho tôi" (không vẽ vệt trắng nhọn, thẳng; lớp sáp phải cong, mép mờ, chỗ đậm chỗ nhạt) / "Hiện tôi thấy kiểu tô nét trừ trên phải quyệt xuống tôi muốn quệt theo trái kiểu đan xen X với nhau ấy, cập nhật thử cho tôi xem demo" (hai lớp sáp chéo nhau, chỗ giao đậm hơn)
 
 "Cải thiện game real action liên tục đi / Làm đến 15h chiueef nay"
 
@@ -126,7 +126,7 @@ TV cũ: trình duyệt Chrome 79, không có WebRTC, vẫn phải chạy đượ
 `p2p.ts` đi thẳng đường vòng qua Supabase khi máy không có WebRTC. Trong phần 2D đừng dùng CSS mới (`gap` của flex, `inset`, `dvh`).
 
 Hình sáp màu phải nhẹ: cái gì chuyển động thì vẽ một lần cho mỗi dáng rồi chỉ dán lại (`baked`, `spot`), phông nền vẽ một lần (`still`).
-Chất sáp là ba tấm độ dày tính sẵn từ nhiễu kéo dài (`rubbed`, `twice`, `grain` trong `crayon.ts`), nhuộm theo màu một lần rồi dùng lại. Nền là giấy trắng chấm bi (`sky`, `PAGE`/`DOTS`). Màu đi qua `vivid`, viền qua `deep`.
+Chất sáp là các tấm độ dày tính sẵn từ nhiễu kéo dài (`rubbed` cho chiều / và \\, `grain` cho viền, trong `crayon.ts`), nhuộm theo màu một lần rồi dùng lại. Nền là giấy trắng chấm bi (`sky`, `PAGE`/`DOTS`). Màu đi qua `vivid`, viền qua `deep`.
 Hạt sáp nằm trong từng hình; đừng phủ một lớp hạt lên cả khung, người dùng đã chê là xấu.
 
 Điện thoại cũng làm TV được, dọc hay ngang (`isTall` trong `look.ts`). Hai điện thoại thường không nối thẳng với nhau được: sau 5 giây
