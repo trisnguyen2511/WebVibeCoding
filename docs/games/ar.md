@@ -143,6 +143,10 @@ Màn 13–16 (người giả, 12 trận): người chơi bình thường 12, 9, 
 Hai bên phải cùng ở trong màn chơi và quét xong thì trận mới chạy; một người ra ngoài, quét lại hoặc rớt mạng thì trận chờ. Chỉnh số liệu
 quân xong thì chạy `npx jest games-ar/war`: bài test giữ vòng khắc chế và thứ tự ba mức máy.
 
+## Mới hôm nay (trang AR)
+`today.ts` gom năm thứ đổi theo ngày: trận hôm nay, đêm hôm nay, sân gôn hôm nay, chuông domino hôm nay, câu đố xếp quân. Mỗi thứ mở thẳng bằng `?ngay`
+(Chiến Tranh: `?ngay=tran` hoặc `?ngay=cau-do`). Game nào có thêm bài theo ngày thì thêm một dòng vào `newToday`.
+
 ## Cách hoạt động
 | File | Việc |
 |---|---|
@@ -277,6 +281,7 @@ Game này hợp với ý "nhìn tờ giấy một lần thôi, sau đó nhìn l�
 **Thắng:** hút hết các đợt của đêm. **Thua:** hết 3 tim (chơi chung: cả nhóm hết tim).
 
 - [x] 10 loại ma, mỗi loại một cách đối phó (ma kẹo dẻo tách làm hai, ma ninja lẻn ra sau lưng khi bị nhìn); ma đỏ lên 1,3 giây rồi mới ném nhầy
+- [x] Đêm hôm nay (`dayNight` trong `ghost-nights.ts`): mỗi ngày một loại ma có mặt ở mọi đợt, sao chỉ giữ của hôm nay (`wv-ar-san-ma-ngay`)
 - [x] 15 đêm có sao (số tim còn lại), Đêm không ngủ có kỷ lục
 - [x] Đêm không ngủ: cứ 3 đợt có ba món đồ lơ lửng hiện ra, hút món nào thì cả nhóm giữ món đó tới hết đêm (`ghost-gear.ts`, 9 món)
 - [x] Sổ tay săn ma, ghi loại ma đã bắt

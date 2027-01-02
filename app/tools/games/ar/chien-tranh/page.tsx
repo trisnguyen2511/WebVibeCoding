@@ -76,6 +76,13 @@ export default function ChienTranhPage() {
     setMedals(award(now).all)
   }
   useEffect(look, [])
+  // From the page with everything there is today.
+  useEffect(() => {
+    const asked = new URLSearchParams(window.location.search).get('ngay')
+    if (asked === null) return
+    setWay(asked === 'cau-do' ? 'xep-quan' : 'chien-dich')
+    setChosen((asked === 'cau-do' ? dailyOf : battleOf)(dayOf()).id)
+  }, [])
   const list = way === 'tu-do' ? null : LISTS[way]
   const daily = useMemo(() => (today ? dailyOf(today) : null), [today])
   const battle = useMemo(() => (today ? battleOf(today) : null), [today])

@@ -2,7 +2,7 @@
 import Image from 'next/image'
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { DailyPanel } from '@/components/games/ar/daily-panel'
+import { DailyPanel, NewPanel } from '@/components/games/ar/daily-panel'
 import { PaperPanel } from '@/components/games/ar/lobby'
 import { PaperScreen } from '@/components/games/ar/paper'
 import { Clay } from '@/components/games/ar/clay'
@@ -24,6 +24,7 @@ export default function ArGamesPage() {
   return (
     <Clay>
       <ToolShell name="AR" icon="📱" description="Game chơi ngay trong phòng bạn, nhìn qua camera điện thoại">
+        <NewPanel />
         <DailyPanel />
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           {arGames.map((game, i) => {

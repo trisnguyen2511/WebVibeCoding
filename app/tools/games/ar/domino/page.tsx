@@ -56,8 +56,11 @@ export default function DominoPage() {
   useEffect(() => {
     look()
     setSize(loadSize())
-    setToday(dailyPuzzle(dayOf()))
-    setGift(fromCode(new URLSearchParams(window.location.search).get('hang')))
+    const asked = new URLSearchParams(window.location.search)
+    const puzzle = dailyPuzzle(dayOf())
+    setToday(puzzle)
+    if (asked.has('ngay')) setLevel(puzzle)
+    setGift(fromCode(asked.get('hang')))
   }, [look])
 
   // What friends build on the host's floor is the host's to keep.
