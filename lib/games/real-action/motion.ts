@@ -1,6 +1,7 @@
 // Real Action — the phone's motion sensor, or a finger on the screen where there is none.
 import { FingerSpin, Spin } from './spin'
 import { isApple, Roll } from './fruit'
+import { loadHand, saveHand } from './room'
 import { Flick, SOFT_PUSH, Stride, Taps } from './stride'
 import { Press, Tilt } from './tea'
 import { Flat, Shaky } from './tray'
@@ -20,7 +21,7 @@ export class Motion {
   readonly press = new Press()
   private flat = new Flat()
   private shaking = new Shaky()
-  private roll = new Roll(typeof navigator !== 'undefined' && isApple(navigator.userAgent, navigator.maxTouchPoints))
+  private roll = new Roll(loadHand().flipped ?? (typeof navigator !== 'undefined' && isApple(navigator.userAgent, navigator.maxTouchPoints)))
   /** Where a finger holds the basket. */
   slide = 0
   swings = 0
@@ -38,7 +39,7 @@ export class Motion {
     this.listening = true
     window.addEventListener('devicemotion', this.read)
     await new Promise((r) => setTimeout(r, 1200))
-    if (!this.heard) this.byFinger = true
+    if (!this.heard || loadHand().finger) this.byFinger = true
   }
 
   stop() {
@@ -84,7 +85,9 @@ export class Motion {
   /** A step with a finger. */
   step() { const t = performance.now(); this.taps.tap(t); this.shaking.tap(t) }
   /** For a phone that has left and right the other way round after all. */
-  turnRound() { this.roll.flipped = !this.roll.flipped }
+  turnRound() { this.roll.flipped = !this.roll.flipped; saveHand({ flipped: this.roll.flipped }) }
+  /** Finger or sensor, as somebody chose; a reloaded page remembers. */
+  use(finger: boolean) { this.byFinger = finger; saveHand({ finger }); this.reset() }
   /** To the side, −1 left … 1 right. */
   get lean() { return this.byFinger ? this.slide : this.roll.lean }
   /** The way it is held now counts as upright. */

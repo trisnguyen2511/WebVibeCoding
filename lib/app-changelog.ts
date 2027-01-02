@@ -35,6 +35,7 @@ export const RELEASES: Release[] = [
     title: 'Real Action: phòng chờ kể kỷ lục',
     changes: [
       n('Phòng chờ trên TV lần lượt kể kỷ lục từng game và vài mẹo hay bị bỏ quên'),
+      i('Tải lại trang giữa trận vẫn nhớ số lần bị bắt, số tô đã đổ và cách chơi bằng ngón tay'),
     ],
   },
   {

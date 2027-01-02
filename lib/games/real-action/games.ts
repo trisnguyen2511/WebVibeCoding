@@ -28,9 +28,9 @@ export const GAMES: readonly GameInfo[] = [
   { id: 'bung-pho', title: 'Bồi bàn siêu sao', name: 'Bưng Phở', icon: '🍜', text: 'Đặt máy nằm phẳng như khay, bước tại chỗ thật nhanh mà đừng nghiêng. Đổ là phải đứng lại chờ tô khác', go: 'BƯNG!', sizes: ['Tô vơi', 'Tô vừa', 'Tô đầy ắp'] },
 ]
 
-/** After a cup everybody gets a title: from the game they were best at, and no two the same. `ranks`: of each player, by game. */
+/** After a cup everybody gets a title: from the game they were best at, and no two the same. Only for games they played. `ranks`: of each player, by game. */
 export function titlesOf(games: readonly GameId[], ranks: readonly Partial<Record<GameId, number>>[]): string[] {
-  const all = ranks.flatMap((r, who) => games.map((id) => ({ who, id, rank: r[id] ?? 9 }))).sort((a, b) => a.rank - b.rank)
+  const all = ranks.flatMap((r, who) => games.flatMap((id) => { const rank = r[id]; return rank ? [{ who, id, rank }] : [] })).sort((a, b) => a.rank - b.rank)
   const titles = ranks.map(() => ''), given: GameId[] = []
   for (const { who, id } of all) if (!titles[who] && !given.includes(id)) { titles[who] = gameInfo(id).title; given.push(id) }
   return titles

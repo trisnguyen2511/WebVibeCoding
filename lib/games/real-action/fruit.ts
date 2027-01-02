@@ -51,10 +51,11 @@ export class Basket {
   got = 0
   ms: number | null = null
   private next = 0
-  /** `lost` and `from`: what this player had lost already, and up to when, if the phone was reloaded on the way. */
-  constructor(private all: readonly Drop[], lost = 0, from = -Infinity, private reach = 1) {
-    this.lost = lost
+  /** For a phone that comes in the middle, `from` ms after the start: `lost` among the first `down`; what fell since then is on the ground. */
+  constructor(private all: readonly Drop[], private reach = 1, { lost, down, from } = { lost: 0, down: 0, from: -Infinity }) {
+    this.next = down
     while (this.next < all.length && all[this.next].at <= from) this.next++
+    this.lost = lost + allLost(all.slice(down, this.next))
   }
   /** So many have come down. */
   get down() { return this.next }

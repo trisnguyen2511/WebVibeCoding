@@ -37,6 +37,10 @@ describe('Hứng Quả', () => {
     expect(lazy.lost).toBeGreaterThan(allLost(all) / 2)
     expect(good.ms).not.toBeNull()
   })
+  it('what falls while a phone is being reloaded is on the ground', () => {
+    const all = drops(5, 0), from = all[9].at + 10, b = new Basket(all, 1, { lost: 2, down: 4, from })
+    expect([b.lost, b.down]).toEqual([2 + 6, 10])
+  })
   it('a worm in the basket costs three', () => {
     const b = new Basket([{ at: 10, x: 0, kind: 0, worm: true }, { at: 20, x: 0.5, kind: 0, worm: false }])
     expect(b.tick(30, 0)).toEqual(['worm', 'lost'])

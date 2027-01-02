@@ -36,9 +36,11 @@ describe('Bưng Phở', () => {
     expect(spills).toEqual([0, 0, 1])
   })
   it('goes on from where a reloaded phone was', () => {
-    const w = new Waiter(0, 12)
-    w.tick(9000, 0, 3); w.tick(9300, 2, 3)
-    expect(w.steps).toBe(14)
+    const w = new Waiter(0, 1, 12, 2, 9000)
+    // Still held upright, to read it.
+    for (let ms = 9050; ms < 9600; ms += 50) w.tick(ms, 0, 60)
+    w.tick(9650, 2, 3)
+    expect([w.steps, w.spills, w.waiting]).toEqual([14, 2, false])
   })
   it('the tray survives the journey', () => {
     for (const waiting of [false, true]) for (const spills of [0, 3]) for (const lean of [0, 0.5, 1.5]) {

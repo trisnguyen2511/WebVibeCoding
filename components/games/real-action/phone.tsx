@@ -339,7 +339,7 @@ function useFinger(motion: Motion): [boolean, (on: boolean) => void] {
   const [finger, setFinger] = useState(motion.byFinger)
   const auto = motion.byFinger
   useEffect(() => { if (auto) setFinger(true) }, [auto])
-  return [finger, (on) => { motion.byFinger = on; motion.reset(); setFinger(on) }]
+  return [finger, (on) => { motion.use(on); setFinger(on) }]
 }
 function Swap({ finger, motion, turnTo, words }: { finger: boolean; motion: Motion; turnTo: (on: boolean) => void; words: string }) {
   if (finger) return motion.hasSensor ? <button type="button" className={GLASS} onClick={() => turnTo(false)}>Chơi bằng cảm biến</button> : null

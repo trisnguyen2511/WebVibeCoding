@@ -1,13 +1,13 @@
 // Real Action — what a phone knows and says while it is a controller. The screen in `phone.tsx` only shows this.
 import { buzz, Motion } from './motion'
-import { distance, GRACE_MS, lightAt, lights, type Change, type Light } from './lights'
+import { distance, FALL_STEPS, GRACE_MS, lightAt, lights, type Change, type Light } from './lights'
 import { Angler, LINES, type Line } from './fishing'
 import { cueOf, judge, POT_MS, type Blow } from './pots'
 import { Basket, drops, packX, type Landed } from './fruit'
 import { beatAt, Puller, type Pull } from './rope'
 import { Pour } from './tea'
 import { KID } from './kid'
-import { packTray, Waiter } from './tray'
+import { packTray, readTray, Waiter } from './tray'
 import { TRY_FISH, TRY_LEANS, TRY_POUR, TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from './pace'
 import { loadArms, PhoneLine, saveArms } from './room'
 import { SWING } from './stride'
@@ -123,9 +123,10 @@ export class Pad {
     const { tv } = this
     const racing = tv?.phase === 'count' || tv?.phase === 'play'
     const { me } = this
-    this.adrift = this.part === '' && tv?.phase === 'play' && !!me?.playing && me.turns === null
+    this.adrift = this.part === '' && tv?.phase === 'play' && !!me?.playing && me.was === null
     if (this.adrift) return this.line.tick(this.says, now)
-    const base = this.part === '' && tv?.phase === 'play' ? me?.turns ?? 0 : 0
+    const was = this.part === '' && tv?.phase === 'play' && me?.playing ? me.was : null, falls = tv?.game === 'den-do' ? was?.count ?? 0 : 0
+    const base = (was?.turns ?? 0) + falls * FALL_STEPS
     const part = tv ? `${tv.step}:${racing ? 'go' : tv.phase}` : ''
     if (part !== this.part) {
       this.part = part
@@ -135,15 +136,15 @@ export class Pad {
       // The result stays on the phone while the TV reads it out.
       if (racing || tv?.phase === 'try') {
         this.base = this.turns = base
-        this.count = tv?.game === 'hung-qua' ? packX(0) : 0
+        this.count = tv?.game === 'hung-qua' ? packX(0) : was?.count ?? 0
         const kid = !!me?.kid
         this.arm = kid ? KID.arm : 1
         this.leaned = 0
         this.triedAt = now
-        this.ms = null
+        this.ms = was?.ms ?? null
         this.ready = this.live = false
         this.light = 'xanh'
-        this.blow = null
+        this.blow = tv?.game === 'dap-nieu' && was?.ms ? judge(was.ms, cueOf(tv.seed, tv.size, tv.round)).blow : null
         this.caughtIn = -1
         this.caughtAt = -Infinity
         this.heldBack = this.seen = 0
@@ -154,8 +155,8 @@ export class Pad {
         this.pour = tv?.game === 'rot-tra' && racing ? new Pour(tv.size, base, late) : null
         this.puller = tv?.game === 'keo-co' && racing ? new Puller(tv.size, base, kid ? KID.beat : 1) : null
         this.heard = 0
-        this.waiter = tv?.game === 'bung-pho' ? new Waiter(tv.size, base, kid ? KID.slip : 1) : null
-        this.basket = tv?.game === 'hung-qua' && racing ? new Basket(drops(tv.seed, tv.size), base, late, kid ? KID.basket : 1) : null
+        this.waiter = tv?.game === 'bung-pho' ? new Waiter(tv.size, kid ? KID.slip : 1, base, readTray(was?.count ?? 0).spills, late) : null
+        this.basket = tv?.game === 'hung-qua' && racing ? new Basket(drops(tv.seed, tv.size), kid ? KID.basket : 1, { lost: base, down: was?.down ?? 0, from: late }) : null
         this.landed = null
         this.motion.level()
         this.motion.reset()

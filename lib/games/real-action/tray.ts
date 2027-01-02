@@ -30,7 +30,8 @@ export class Waiter {
   private tipping = 0
   private calm = 0
   private spiltAt = 0
-  constructor(private size: Size, steps = 0, private slip = 1) { this.steps = steps }
+  /** `steps` and `spills` from before the phone was reloaded, and when it came back. */
+  constructor(private size: Size, private slip = 1, steps = 0, spills = 0, private from = 0) { this.steps = steps; this.spills = spills; this.at = from }
   /** `steps` only grows; `slope` in degrees. True: it has just been spilt. */
   tick(ms: number, steps: number, slope: number): boolean {
     const dt = Math.min(200, Math.max(0, ms - this.at)), made = Math.max(0, steps - this.seen)
@@ -43,7 +44,7 @@ export class Waiter {
       return false
     }
     this.steps += made
-    this.tipping = this.lean > 1 && ms > START_MS ? this.tipping + dt : 0
+    this.tipping = this.lean > 1 && ms - this.from > START_MS ? this.tipping + dt : 0
     if (this.tipping < SLIP_MS) return false
     this.tipping = this.calm = 0
     this.waiting = true

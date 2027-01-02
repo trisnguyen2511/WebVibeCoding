@@ -113,7 +113,8 @@ describe('the cup', () => {
     const games = ['dem-chim', 'rot-tra', 'cau-ca', 'keo-co'] as const
     expect(titlesOf(games, [{ 'dem-chim': 1, 'rot-tra': 1, 'cau-ca': 1, 'keo-co': 1 }, { 'dem-chim': 3, 'rot-tra': 2, 'cau-ca': 3, 'keo-co': 2 }, { 'dem-chim': 2, 'rot-tra': 3, 'cau-ca': 2, 'keo-co': 3 }]))
       .toEqual(['Mắt đại bàng', 'Nghệ nhân trà', 'Cần thủ số một'])
-    expect(titlesOf(games, [{}])).toEqual(['Mắt đại bàng'])
+    // Came for the last game, and somebody else was better at that.
+    expect(titlesOf(games, [{ 'keo-co': 1 }, { 'keo-co': 2 }])).toEqual(['Lực sĩ kéo co', ''])
   })
   it('draws some games, goes on by itself, and names a winner by the points of the cup', () => {
     const e = alone('an', 'bi')

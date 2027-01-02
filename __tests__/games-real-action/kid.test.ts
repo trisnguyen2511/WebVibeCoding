@@ -59,7 +59,7 @@ describe('Chế độ bé', () => {
     const late = castOf(4, 0, 0, 0).bite + windowOf(0) + 200
     expect([1, KID.bite].map((more) => { const a = new Angler(4, 0, 0, 0, more); for (let t = 0; t <= late; t += 20) a.tick(t, 0, 0); return a.line })).toEqual(['gone', 'bite'])
     expect([1, KID.beat].map((wide) => judgePull(0, beats(0)[2] + 230, wide).pull)).toEqual(['soft', 'clean'])
-    expect([1, KID.slip].map((slip) => { const w = new Waiter(2, 0, slip); for (let t = 0; t < 2000; t += 50) w.tick(t, 0, 20); return w.spills })).toEqual([1, 0])
+    expect([1, KID.slip].map((slip) => { const w = new Waiter(2, slip); for (let t = 0; t < 2000; t += 50) w.tick(t, 0, 20); return w.spills })).toEqual([1, 0])
   })
 })
 

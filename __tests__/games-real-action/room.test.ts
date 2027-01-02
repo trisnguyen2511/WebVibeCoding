@@ -213,6 +213,27 @@ it('a line that is gone for a while costs the fruit of that while, not all of it
   expect(lost).toBeLessThanOrEqual(left)
   e.end()
 })
+it('a page that is reloaded while fruit falls pays for what it missed', async () => {
+  const e = evening(['An']), [a] = e.phones
+  await e.run(4000)
+  a.pad.ask({ k: 'play', game: 'hung-qua', size: 0 })
+  await e.run(500)
+  a.motion.lean = -1; await e.run(300)
+  a.motion.lean = 1; await e.run(300)
+  const hold = () => { const t = Date.now() - e.show.startAt, d = e.show.fruit.find((f) => f.at > t - 150); a.motion.lean = d ? d.x : 0 }
+  for (let i = 0; i < 800 && !(e.show.phase === 'play' && e.show.passed > 12000); i++) await e.run(50, hold)
+  a.sleep()
+  const before = e.show.players[0].down
+  await e.run(8000)
+  const b = again(e, a)
+  await e.run(4000, hold)
+  const [an] = e.show.players, fell = e.show.fruit.filter((d, i) => i >= before && d.at < 20000).length
+  expect(fell).toBeGreaterThan(4)
+  expect(an.turns).toBeGreaterThanOrEqual(fell - 1)
+  expect(b.pad.got).toBeGreaterThan(0)
+  b.stop()
+  e.end()
+})
 it('what an arm shows in one game does not count in another', async () => {
   const e = evening(['An']), [a] = e.phones
   a.motion.learn = (on: boolean) => { if (!on) a.motion.needs = 20 }

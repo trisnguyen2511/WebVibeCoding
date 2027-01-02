@@ -203,10 +203,11 @@ export class Show {
   private input(p: Player, m: PhoneSays, now: number) {
     const number = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, n) : 0)
     if (this.phase === 'try') {
-      p.turns = Math.max(p.turns, Math.min(number(m.turns), TRIES[this.game]))
+      // A phone that was reloaded starts again: what its arm had shown is gone.
+      p.turns = Math.min(number(m.turns), TRIES[this.game])
       p.count = number(m.count)
       p.shaky = m.shaky === true
-      p.ready ||= m.ready === true
+      p.ready = m.ready === true
       return
     }
     if (this.phase !== 'play' || p.ms !== null) return
@@ -482,7 +483,7 @@ export class Show {
       cup: this.cup && { at: this.cup.at, of: this.cup.games.length, final: this.cup.final },
       people: this.players.map((p) => ({
         id: p.id, name: p.name, face: p.face, here: this.here(p), points: this.phase === 'reveal' && !known ? p.points - p.won : p.points,
-        playing: p.playing, ready: p.ready, rank: known ? p.rank : 0, total: this.phase === 'board' && p.times.length ? total(p) : null, bot: p.bot, kid: p.kid, side: p.side, title: this.cup?.final ? p.title : '', turns: p.adrift && this.phase === 'play' ? p.turns : null,
+        playing: p.playing, ready: p.ready, rank: known ? p.rank : 0, total: this.phase === 'board' && p.times.length ? total(p) : null, bot: p.bot, kid: p.kid, side: p.side, title: this.cup?.final ? p.title : '', was: p.adrift && this.phase === 'play' ? { turns: p.turns, count: p.count, ms: p.ms, down: p.down } : null,
       })),
     }
   }

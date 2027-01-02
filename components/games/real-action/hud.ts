@@ -7,6 +7,7 @@ import { TRY_STEPS, TRY_SWINGS, TRY_TURNS } from '@/lib/games/real-action/pace'
 import { total, type Player, type Show } from '@/lib/games/real-action/show'
 import { fruitEnd } from '@/lib/games/real-action/fruit'
 import { beatAt, pullOf, ROPE_LIMIT_MS, type Pull } from '@/lib/games/real-action/rope'
+import { KID } from '@/lib/games/real-action/kid'
 import { readTray, TRAY_LIMIT_MS } from '@/lib/games/real-action/tray'
 import { TEA_LIMIT_MS } from '@/lib/games/real-action/tea'
 import { hand, title as titleFont } from './fonts'
@@ -265,7 +266,7 @@ function potHud(pen: Crayon, show: Show, now: number, view: View) {
     label(pen, note ? `${p.name} · ${note}` : p.name, x, under, size, p.ready && trying ? DONE : '#FFFFFF', undefined, view.w / racers.length - 12)
     if (!p.blow || trying || show.phase === 'count') return
     const since = now - (p.ms === null ? show.since : show.startAt + p.ms)
-    const said = { hit: p.ms === null ? '' : `${seconds(p.ms - show.cue.pot)}s`, early: 'Sớm quá!', bee: 'Ui da, ong!', asleep: 'Ngủ quên!' }[p.blow]
+    const said = { hit: p.ms === null ? '' : `${seconds((p.ms - show.cue.pot) * (p.kid ? KID.time : 1))}s`, early: 'Sớm quá!', bee: 'Ui da, ong!', asleep: 'Ngủ quên!' }[p.blow]
     if (said) shout(pen, said, x + 30 * scale, y - 610 * scale, { size: clamp(104 * scale, 50, 104), colour: p.blow === 'hit' ? GOOD : BAD, mono: p.blow === 'hit', scale: pop(since / 260), max: view.w / racers.length - 16 })
   })
   if (trying) {

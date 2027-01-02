@@ -66,8 +66,8 @@ export interface Seat {
   title: string
   /** Kéo Co: 0 left, 1 right. */
   side: 0 | 1
-  /** `PhoneSays.turns` as the TV has it, for a phone that was reloaded and is not in the round yet; else null. */
-  turns: number | null
+  /** What the TV has of this player, for a phone that was reloaded and is not in the round yet; else null. `down`: Hứng Quả. */
+  was: { turns: number; count: number; ms: number | null; down: number } | null
 }
 
 export interface TvSays {

@@ -223,6 +223,11 @@ export const loadArms = (): Record<string, number> => {
 }
 export const saveArms = (arms: Record<string, number>) => write(() => sessionStorage, SEAT, { ...read(() => sessionStorage, SEAT), arms })
 
+/** Finger instead of sensor, left and right the other way round: asked for once, while trying. */
+export interface Hand { finger?: boolean; flipped?: boolean }
+export const loadHand = (): Hand => { const { finger, flipped } = read(() => sessionStorage, SEAT); return { finger: finger === true, flipped: typeof flipped === 'boolean' ? flipped : undefined } }
+export const saveHand = (hand: Hand) => write(() => sessionStorage, SEAT, { ...read(() => sessionStorage, SEAT), ...hand })
+
 export interface TvKept { best: Record<string, unknown>; mode: string; music: boolean }
 export const loadTv = (): TvKept => {
   const { best, mode, music } = read(() => localStorage, TV)
