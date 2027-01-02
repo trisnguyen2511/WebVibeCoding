@@ -14,6 +14,7 @@ import { dough, lightOn, tone } from './dough'
 import { blockSkins, hue } from './textures'
 import { aimed, lookThrough, nameTag, same } from './view'
 import { heart, petShape } from './pet-figures'
+import { thingOf, thingShape } from './small-things'
 import { WatchScene } from './watch-scene'
 import type { Watch, WatchEvent } from '@/lib/games/ar/watch'
 
@@ -165,7 +166,11 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   const box = clayBox()
   const plainBox = new THREE.BoxGeometry(1, 1, 1)
   const textures: THREE.Texture[] = []
+  // The small things bring their own shape, and their colours are in it.
+  const things = new Map(Array.from(thingOf, ([type, list]) => [type, thingShape(list)]))
+  const shapeOf = (type: number) => things.get(type) ?? box
   const materials = blockSkins().map((skin, type) => {
+    if (things.has(type)) return [new THREE.MeshBasicMaterial({ vertexColors: true })]
     const clear = type === kind('glass') || type === kind('water')
     const make = (image: HTMLCanvasElement) => {
       const map = new THREE.CanvasTexture(image)
@@ -181,7 +186,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   const meshes: (THREE.InstancedMesh | null)[] = BLOCKS.map(() => null)
   const place = new THREE.Matrix4()
 
-  const ghost = new THREE.Mesh(box, materials[0].map((m) => ghostly(m)))
+  const ghost = new THREE.Mesh(shapeOf(0), materials[0].map((m) => ghostly(m)))
   const edges = new THREE.EdgesGeometry(plainBox)
   const outline = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xffffff }))
   const target = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x08080e }))
@@ -260,7 +265,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
     placed(stamp, turn).forEach(([c, type]) => cells[type].push(c))
     cells.forEach((list, type) => {
       if (!list.length) return
-      const mesh = new THREE.InstancedMesh(box, materials[type].map((x) => ghostly(x)), list.length)
+      const mesh = new THREE.InstancedMesh(shapeOf(type), materials[type].map((x) => ghostly(x)), list.length)
       mesh.frustumCulled = false
       list.forEach(([x, y, z], i) => mesh.setMatrixAt(i, place.makeTranslation(x, y + 0.5, z)))
       model.add(mesh)
@@ -516,7 +521,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
         mesh = null
       }
       if (!mesh && keys.length) {
-        mesh = new THREE.InstancedMesh(box, materials[type], Math.max(64, keys.length * 2))
+        mesh = new THREE.InstancedMesh(shapeOf(type), materials[type], Math.max(64, keys.length * 2))
         mesh.frustumCulled = false
         mesh.castShadow = type !== kind('glass') && type !== kind('water')
         yard.add(mesh)
@@ -610,6 +615,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
     },
     setBrush: (type) => {
       for (const m of ghost.material) m.dispose()
+      ghost.geometry = shapeOf(type)
       ghost.material = materials[type].map((m) => ghostly(m))
       stale = true
     },
@@ -739,6 +745,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       pools.dispose()
       for (const mesh of meshes) mesh?.dispose()
       for (const m of [...materials.flat(), ...ghost.material]) m.dispose()
+      things.forEach((g) => g.dispose())
       for (const t of textures) t.dispose()
       for (const o of [floor, sheet, outline, target]) o.material.dispose()
       for (const g of [box, plainBox, crumbs.geometry, edges, floor.geometry, sheet.geometry]) g.dispose()

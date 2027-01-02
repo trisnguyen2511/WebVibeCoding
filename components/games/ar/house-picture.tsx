@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useRef } from 'react'
-import { cellOf, keyOf, kind, type World } from '@/lib/games/ar/world'
+import { cellOf, isSmall, keyOf, kind, type World } from '@/lib/games/ar/world'
+import { paintThing, thingOf } from './small-things'
 import { blockSkins } from './textures'
 
 /** The building seen from its front corner, drawn with the same skins as in the game. */
@@ -36,7 +37,13 @@ export function HousePicture({ blocks, className }: { blocks: World; className?:
       }
       const open = (a: number, c: number, d: number) => {
         const other = blocks.get(keyOf([a, c, d]))
-        return other === undefined || (other !== type && SEEN.has(other))
+        return other === undefined || (other !== type && (SEEN.has(other) || isSmall(other)))
+      }
+      const list = thingOf.get(type)
+      if (list) {
+        g.setTransform(1, 0, 0, 1, 0, 0)
+        paintThing(g, list, ([a, b2, c]) => { const [px, py] = flat([x + 0.5 + a, y + b2, z + 0.5 + c]); return [width / 2 + (px - (l + r) / 2) * k, height / 2 + (py - (t + b) / 2) * k] }, k)
+        continue
       }
       const skin = skins[type]
       const clear = SEEN.has(type)

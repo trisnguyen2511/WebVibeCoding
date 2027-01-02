@@ -24,11 +24,25 @@ export const BLOCKS = [
   { id: 'lantern', name: 'Đèn lồng' },
   { id: 'crystal', name: 'Pha lê' },
   { id: 'star', name: 'Đá sao' },
+  // From here on not blocks but small things standing in a block's place.
+  { id: 'table', name: 'Bàn tròn', small: true },
+  { id: 'stool', name: 'Ghế đôn', small: true },
+  { id: 'flowers', name: 'Chậu hoa', small: true },
+  { id: 'mai', name: 'Chậu mai', small: true },
+  { id: 'dao', name: 'Chậu đào', small: true },
+  { id: 'gift', name: 'Hộp quà', small: true },
+  { id: 'cake', name: 'Bánh kem', small: true },
+  { id: 'candle', name: 'Nến', small: true },
+  { id: 'mushroom', name: 'Nấm', small: true },
+  { id: 'pillar', name: 'Cột tròn', small: true },
+  { id: 'slab', name: 'Nửa khối', small: true },
 ] as const
 export type BlockId = (typeof BLOCKS)[number]['id']
+/** Does not fill its place: what is behind it shows. */
+export const isSmall = (type: number) => { const b = BLOCKS[type]; return !!b && 'small' in b }
 export const kind = (id: BlockId) => BLOCKS.findIndex((b) => b.id === id)
 /** Gives light at night. */
-const SHINING = (['lamp', 'lantern', 'crystal', 'star'] as const).map(kind)
+const SHINING = (['lamp', 'lantern', 'crystal', 'star', 'candle'] as const).map(kind)
 export const shines = (type: number) => SHINING.includes(type)
 
 /** Block edge in metres. */

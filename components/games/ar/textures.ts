@@ -1,7 +1,8 @@
 // The faces of the blocks, modelled in clay when the game opens: nothing to download. Every dab goes round the edge, so
 // blocks of one kind next to each other look like one piece.
-import { BLOCKS, type BlockId } from '@/lib/games/ar/world'
+import { BLOCKS, isSmall, type BlockId } from '@/lib/games/ar/world'
 import { tone } from './dough'
+import { paintThing, thingOf } from './small-things'
 
 const N = 128
 type G = CanvasRenderingContext2D
@@ -226,7 +227,20 @@ const FACES: Record<BlockId, readonly [Paint, Paint, Paint, string]> = {
   crystal: all(crystal, '#C6A4FA'),
   star: all(star, '#FFD95E'),
   lamp: all(lamp, '#FFDF8C'),
+  table: thing('#E9B268'),
+  stool: thing('#EE6A62'),
+  flowers: thing('#F6A6C0'),
+  mai: thing('#FFD24A'),
+  dao: thing('#F79AB4'),
+  gift: thing('#E5484D'),
+  cake: thing('#F7A8BE'),
+  candle: thing('#FFF3DC'),
+  mushroom: thing('#EE6A62'),
+  pillar: thing('#FBF2E4'),
+  slab: thing('#F0BE70'),
 }
+/** Has a shape of its own (see `small-things.ts`): only its crumbs need a colour. */
+function thing(color: string) { return all(plain(color), color) }
 function all(p: Paint, color: string) { return [p, p, p, color] as const }
 /** What crumbs of it look like. */
 export const hue = (type: number) => FACES[BLOCKS[type].id][3]
@@ -246,10 +260,21 @@ function draw(paint: Paint, seed: number): HTMLCanvasElement {
 
 export interface Skin { side: HTMLCanvasElement; top: HTMLCanvasElement; bottom: HTMLCanvasElement }
 
+/** The thing on nothing, as it stands in the picture of a house. */
+function pictureOfThing(type: number): HTMLCanvasElement {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = N
+  const g = canvas.getContext('2d')
+  const k = N / 2.3
+  if (g) paintThing(g, thingOf.get(type) ?? [], ([x, y, z]) => [N / 2 + (x - z) * k, N * 0.5 + ((x + z) / 2 - (y - 0.5) * 1.15) * k], k)
+  return canvas
+}
+
 let skins: Skin[] | null = null
 export const blockSkins = (): Skin[] => {
   skins ??= BLOCKS.map(({ id }, i) => {
     const [side, top, bottom] = FACES[id]
+    if (isSmall(i)) { const own = pictureOfThing(i); return { side: own, top: own, bottom: own } }
     const first = draw(side, i * 3 + 1)
     return { side: first, top: top === side ? first : draw(top, i * 3 + 2), bottom: bottom === side ? first : draw(bottom, i * 3 + 3) }
   })
