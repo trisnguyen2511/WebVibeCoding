@@ -35,6 +35,7 @@ export const RELEASES: Release[] = [
     title: 'Xây Nhà: bản vẽ hôm nay',
     changes: [
       n('Mỗi ngày một bản vẽ, ai cũng cùng mẫu, thi xem ai xây nhanh. Có trong mục Mới hôm nay'),
+      i('Trang Xây Nhà hiện ra nhanh hơn: phần 3D tải sau, trang không phải chờ'),
       f('Chiến Tranh: giá lính ba chữ số không còn bị cắt trên máy nhỏ cầm ngang'),
     ],
   },

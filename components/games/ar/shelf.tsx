@@ -5,7 +5,7 @@ import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { dropHouse, loadHouses, MOST_HOUSES, storeHouse, type House } from '@/lib/games/ar/build'
 import { houseCode } from '@/lib/games/ar/house-link'
 import { difference, type Change, type Site } from '@/lib/games/ar/site'
-import { HousePicture } from './house-picture'
+import { HousePicture } from './house-picture-later'
 
 /** Sends a house to a friend, who opens it on their own phone. */
 export async function sendHouse(h: Pick<House, 'name' | 'size' | 'blocks'>, copy: (s: string) => void): Promise<string> {
