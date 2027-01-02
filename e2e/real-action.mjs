@@ -913,6 +913,36 @@ try {
     await rest()
     await a.getByRole('button', { name: 'Đổi game' }).click()
 
+    console.log('Mê Cung Tối')
+    await pick('Mê Cung Tối', 'Mê cung nhỏ')
+    for (const p of [a, b]) {
+      await p.getByText(/^(Nghiêng đủ|Kéo bi đủ) 4 phía$/).waitFor()
+      const finger = p.getByRole('button', { name: 'Không nhận? Dùng ngón tay' })
+      if (await finger.count()) await finger.click()
+      const pan = await p.getByTestId('pan').boundingBox(), at = (x, y) => [pan.x + pan.width * x, pan.y + pan.height * y]
+      await p.mouse.move(...at(0.5, 0.5)); await p.mouse.down()
+      for (const [x, y] of [[0.05, 0.5], [0.95, 0.5], [0.5, 0.05], [0.5, 0.95]]) { await p.mouse.move(...at(x, y), { steps: 4 }); await p.waitForTimeout(150) }
+      await p.mouse.up()
+      if (p === a) { await shot(tv, 'tv-thu-me-cung'); await shot(a, 'dt-thu-me-cung') }
+    }
+    // One of them has the lamp, the other one the map.
+    await a.getByText(/^(Bạn cầm đèn! Nghe đồng đội|Chỉ đường cho .+!)$/).waitFor({ timeout: 20000 })
+    const lamp = await a.getByText('Bạn cầm đèn! Nghe đồng đội').count() ? a : b, guide = lamp === a ? b : a
+    await guide.getByTestId('map').waitFor()
+    check(await lamp.getByTestId('map').count() === 0, 'người cầm đèn không thấy bản đồ')
+    const walker = guide.getByTestId('map').locator('circle').last(), place = async () => `${await walker.getAttribute('cx')},${await walker.getAttribute('cy')}`, began = await place()
+    const pad = await lamp.getByTestId('pan').boundingBox()
+    await lamp.mouse.move(pad.x + pad.width / 2, pad.y + pad.height / 2); await lamp.mouse.down()
+    let moved = false
+    for (const [x, y] of [[0.95, 0.5], [0.5, 0.95], [0.5, 0.05], [0.95, 0.5]]) { await lamp.mouse.move(pad.x + pad.width * x, pad.y + pad.height * y, { steps: 3 }); await lamp.waitForTimeout(700); moved ||= await place() !== began }
+    check(moved, 'bản đồ cho thấy người cầm đèn đi tới đâu')
+    await shot(tv, 'tv-me-cung'); await shot(guide, 'dt-me-cung-ban-do'); await shot(lamp, 'dt-me-cung-den')
+    await lamp.mouse.up()
+    await a.getByText('Cả đội ra khỏi mê cung!').waitFor({ timeout: 100000 })
+    await shot(tv, 'tv-me-cung-xong')
+    await rest()
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+
     console.log('Bóng Chuyền Bãi Biển')
     await pick('Bóng Chuyền Bãi Biển', 'Chạm 4 điểm')
     await warm('ĐÁNH!')

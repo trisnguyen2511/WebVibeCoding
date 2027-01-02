@@ -318,6 +318,10 @@ export class Sound {
         this.falls.set('news', last.at)
         if (last.what === 'done') { this.tone(523, 0.1, { to: 1047, loud: 0.28 }); this.rustle(0.25, 900, 0.3) } else this.tone(200, 0.35, { to: 90, type: 'sawtooth', loud: 0.26 })
       }
+    } else if (show.phase === 'play' && show.maze) {
+      const { found, falls } = show.maze, said = (k: string) => this.falls.get(k) ?? 0
+      if (found > said('got')) { this.falls.set('got', found); [659, 784, 988, 1319].forEach((f, i) => this.tone(f, 0.16, { at: i * 0.1, loud: 0.26 })) }
+      if (falls > said('falls')) { this.falls.set('falls', falls); this.tone(700, 0.5, { to: 130, type: 'sine', loud: 0.34 }) }
     } else if (show.phase === 'play' && show.platter) {
       const { got, falls } = show.platter, said = (k: string) => this.falls.get(k) ?? 0
       if (got > said('got')) { this.falls.set('got', got); const up = 1 + (got % 5) * 0.12; this.tone(660 * up, 0.1, { to: 990 * up, loud: 0.26 }) }

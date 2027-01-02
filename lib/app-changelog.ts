@@ -32,8 +32,9 @@ export const RELEASES: Release[] = [
   {
     version: '1.170.0',
     date: '2027-01-02',
-    title: 'Real Action: Bóng Chuyền Bãi Biển',
+    title: 'Real Action: Mê Cung Tối và Bóng Chuyền Bãi Biển',
     changes: [
+      n('Mê Cung Tối: TV tối om, bản đồ nằm trên điện thoại đồng đội, chỉ đường cho người cầm đèn'),
       n('Bóng Chuyền Bãi Biển: hai đội qua lưới, người này đỡ, đồng đội đập, đúng lúc thì bóng càng nhanh'),
     ],
   },

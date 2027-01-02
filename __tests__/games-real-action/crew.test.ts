@@ -11,6 +11,7 @@ import { JAM_MS, Ship, type Order } from '@/lib/games/real-action/ship'
 import { Show } from '@/lib/games/real-action/show'
 import { PERFECT, Tower } from '@/lib/games/real-action/tower'
 import { packTilt } from '@/lib/games/real-action/sumo'
+import { BODY, Maze, PEEP_MS, planOf, stepsTo } from '@/lib/games/real-action/maze'
 import { Volley, VOLLEY_LIMIT_MS } from '@/lib/games/real-action/volley'
 import { WORDS } from '@/lib/games/real-action/words'
 import type { PhoneSays } from '@/lib/games/real-action/wire'
@@ -34,7 +35,7 @@ describe('what the crews share', () => {
     expect(lag.ms).toBe(240)
   })
   it('four games for everybody, two for two sides', () => {
-    expect([TOGETHER.length, SIDED.length]).toEqual([8, 3])
+    expect([TOGETHER.length, SIDED.length]).toEqual([9, 3])
     expect([isCrew('tang-bong'), isCrew('keo-co'), isCrew('dem-chim')]).toEqual([true, true, false])
     expect([scoreText('tang-bong', -12), scoreText('xep-banh', -7), scoreText('danh-quai', 31200), scoreText('danh-quai', BEAST_LIMIT_MS + 3000)]).toEqual(['12 điểm', 'cao 7 tầng', 'hạ quái sau 31.2 giây', 'quái chạy thoát'])
   })
@@ -372,6 +373,73 @@ describe('Phi Thuyền Hô Hào', () => {
     expect(ship.orders.filter((o) => o.to === 'b' || o.from === 'b')).toEqual([])
     run(ship, hands, 1740, 2700)
     expect(ship.orders.map((o) => [o.to, o.from])).toEqual([['a', null]])
+  })
+})
+
+describe('Mê Cung Tối', () => {
+  it('every maze has a way out around the pits, from every cell a way, and the same seed is the same maze', () => {
+    for (const size of SIZES) for (let seed = 0; seed < 120; seed++) {
+      const p = planOf(seed, size), far = stepsTo(p, p.exit)
+      expect(far[p.from]).toBeGreaterThan(3)
+      expect(far[p.from]).toBeLessThan(99)
+      expect(p.pits.includes(p.exit) || p.pits.includes(p.from)).toBe(false)
+      expect(far.every((n, c) => n < 99 || p.pits.includes(c) || p.pits.length > 0)).toBe(true)
+      expect(planOf(seed, size)).toEqual(p)
+    }
+  })
+  it('nobody walks through a wall, however they steer', () => {
+    for (let seed = 0; seed < 12; seed++) {
+      const m = new Maze(seed, 0), hands = [hand('an', { x: 0, y: 0 }), hand('bi', { x: 0, y: 0 })]
+      let { x, y, n } = m
+      for (let ms = 0; ms < 20000; ms += 16) {
+        const a = Math.sin(ms * 0.0007 * (seed + 1)) * 9
+        for (const h of hands) { h.x = Math.cos(a); h.y = Math.sin(a) }
+        const { open, w } = m.plan
+        m.tick(ms, hands)
+        if (m.n === n) {
+          const from = Math.floor(x) + Math.floor(y) * w, dx = Math.floor(m.x) - Math.floor(x), dy = Math.floor(m.y) - Math.floor(y)
+          if (dx) expect(open[from] & (dx > 0 ? 1 : 4)).toBeTruthy()
+          if (dy) expect(open[from] & (dy > 0 ? 2 : 8)).toBeTruthy()
+        }
+        ({ x, y, n } = m)
+        expect(Math.min(x, y)).toBeGreaterThanOrEqual(BODY * 0.39)
+      }
+    }
+  })
+  it('only the one with the lamp steers, and the lamp goes round', () => {
+    const m = new Maze(3, 0), hands = [hand('an'), hand('bi')]
+    m.tick(0, hands)
+    expect(m.driver).toBe('an')
+    hands[1].x = hands[1].y = 1
+    const { x, y } = m
+    run(m, hands, 16, 3000)
+    expect([m.x, m.y]).toEqual([x, y])
+    hands[1].x = hands[1].y = 0
+    const drive = (until: number) => { for (let ms = 3000; ms < until && m.found < 1; ms += 16) { Object.assign(hands[0], { x: m.bot('an', 1).x, y: m.bot('an', 1).y }); m.tick(ms, hands) } }
+    drive(60000)
+    expect(m.found).toBe(1)
+    run(m, hands, (m.foundAt ?? 0) + 16, (m.foundAt ?? 0) + 2000)
+    expect([m.driver, m.n]).toEqual(['bi', 1])
+  })
+  it('the map goes to the phones when there is somebody to tell the way, and alone one sees it first', () => {
+    const two = new Maze(3, 1), one = new Maze(3, 1)
+    two.tick(1000, [hand('an'), hand('bi')])
+    one.tick(1000, [hand('an'), hand('bot-0')])
+    expect([two.says().maze?.driver, two.lit(1000), one.says().maze, one.lit(1000), one.lit(PEEP_MS + 2000), one.driver]).toEqual(['an', false, null, true, false, 'an'])
+  })
+  it('a pit sends back to the start', () => {
+    const seed = Array.from({ length: 200 }, (_, n) => n).find((n) => { const p = planOf(n, 2); return p.pits.some((c) => stepsTo({ ...p, pits: [] }, c)[p.from] < 99) }) as number
+    const m = new Maze(seed, 2), hands = [hand('an'), hand('bi')]
+    m.tick(0, hands)
+    const pit = m.plan.pits[0], home = [m.x, m.y]
+    m.x = (pit % m.plan.w) + 0.5; m.y = Math.floor(pit / m.plan.w) + 0.5
+    run(m, hands, 1000, 1100)
+    expect(m.falls).toBe(1)
+    run(m, hands, 1100, 2300)
+    expect([m.x, m.y, m.falls]).toEqual([...home, 1])
+  })
+  it('standing still is one star', () => {
+    for (const size of SIZES) { const m = new Maze(8, size); run(m, [hand('an'), hand('bi')], 0, 130000); expect([m.over, m.stars, m.found]).toEqual([true, 1, 0]) }
   })
 })
 

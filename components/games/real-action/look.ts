@@ -380,6 +380,11 @@ export function table(n: number, view: View) {
     spot: (i: number) => (tall ? { x: (w / n) * (i + 0.5), y: h * 0.86 } : n === 1 ? { x: cx - r - (w / 2 - r) * 0.45, y: h * 0.84 } : { x: cx + (i % 2 ? 1 : -1) * (r + (w / 2 - r) * (i < 2 ? (n > 2 ? 0.3 : 0.45) : 0.7)), y: h * (i < 2 ? 0.88 : 0.64) }),
   }
 }
+/** Mê Cung Tối: the maze in the middle, everybody beside it. `cell` in picture units. */
+export function cave(n: number, cols: number, rows: number, view: View) {
+  const { w, h } = view, tall = isTall(view), cell = tall ? Math.min((w * 0.92) / cols, (h * 0.42) / rows) : Math.min((w * 0.56) / cols, (h * 0.74) / rows), cx = w / 2, cy = h * (tall ? 0.42 : 0.53), side = w * 0.2, k = tall ? Math.min(0.68, w / n / 390) : 0.62
+  return { cell, k, x: cx - (cols * cell) / 2, y: cy - (rows * cell) / 2, wide: tall ? w / n : side, spot: (i: number) => (tall ? { x: (w / n) * (i + 0.5), y: h * 0.86 } : { x: i % 2 ? w - side * 0.52 : side * 0.52, y: n > 2 ? h * (i < 2 ? 0.48 : 0.9) : h * 0.7 }) }
+}
 /** Đua Thuyền Rồng: one boat above the other, both going to the right. `metre` in picture units. */
 export function canal(crews: readonly number[], view: View) {
   const { w, h } = view, tall = isTall(view), most = Math.max(1, ...crews), bank = h * (tall ? 0.32 : 0.34), k = Math.min(tall ? 1.1 : 0.98, (w * 0.62) / (most * 190 + 400)), seat = 190 * k

@@ -3,10 +3,11 @@ import { leadOf, type Beast, type Done } from '@/lib/games/real-action/beast'
 import type { Ball } from '@/lib/games/real-action/keep'
 import { readX } from '@/lib/games/real-action/fruit'
 import { DROP_MS } from '@/lib/games/real-action/tower'
+import { planOf, type Plan } from '@/lib/games/real-action/maze'
 import { BEAD, GONE_MS, HOLE, SWEET } from '@/lib/games/real-action/platter'
 import { readTilt } from '@/lib/games/real-action/sumo'
 import type { Player, Show } from '@/lib/games/real-action/show'
-import { beach, bossOf, cabin, calmly, canal, clamp, den, ease, FACES, moodOf, MOCHI, RUN_KNOWN_MS, site, squad, table, theatre, yardOf, type View } from '../look'
+import { beach, bossOf, cabin, calmly, canal, cave, clamp, den, ease, FACES, moodOf, MOCHI, RUN_KNOWN_MS, site, squad, table, theatre, yardOf, type View } from '../look'
 import { box, INK, oval, type Crayon, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
 import { balloon, BALLOONS, bush, cloud, confetti, meadow, puff, sun, twinkle } from './things'
@@ -269,6 +270,59 @@ export function platterScene(s: Scene) {
     // Who leans where: the crew has to agree.
     const far = Math.hypot(tilt.x, tilt.y)
     if (!done && far > 0.2) { c.save(); c.translate(x, y - (tall ? 365 : 355) * g.k); c.rotate(Math.atan2(tilt.y, tilt.x)); c.fillStyle = FACES[p.face].main; c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.moveTo(26 + far * 46, 0); c.lineTo(8 + far * 20, -22); c.lineTo(8 + far * 20, 22); c.closePath(); c.fill(); c.stroke(); c.restore() }
+  })
+  party(s)
+}
+
+// ── Mê Cung Tối ───────────────────────────────────────────────
+const CELL = 200
+/** The walls of a maze, each once. */
+export function wallsOf({ w, h, open }: Plan): Pt[][] {
+  const walls: Pt[][] = [[[0, 0], [w, 0]], [[0, 0], [0, h]]]
+  open.forEach((bits, c) => { const x = c % w, y = Math.floor(c / w); if (!(bits & 1)) walls.push([[x + 1, y], [x + 1, y + 1]]); if (!(bits & 2)) walls.push([[x, y + 1], [x + 1, y + 1]]) })
+  return walls
+}
+function mazePicture(pen: Crayon, plan: Plan) {
+  const { w, h, pits, exit } = plan, mid = (c: number) => [((c % w) + 0.5) * CELL, (Math.floor(c / w) + 0.5) * CELL] as const
+  // Far over the edge: a crayon rounds its corners.
+  pen.shape([[-900, -900], [w * CELL + 900, -900], [w * CELL + 900, h * CELL + 900], [-900, h * CELL + 900]], '#FFF0C2', 0, 3, true)
+  for (const c of pits) { const [x, y] = mid(c); pen.shape(oval(x, y, 54, 50, 0, 20), '#5E4A6B', 8, 2); pen.shape(oval(x, y + 7, 38, 30, 0, 16), '#3A2C45', 0) }
+  const [x, y] = mid(exit)
+  pen.shape([[x - 42, y + 62], [x - 42, y - 20], [x - 24, y - 54], [x + 24, y - 54], [x + 42, y - 20], [x + 42, y + 62]], '#7FDD8A', 9, 2)
+  pen.shape(oval(x + 20, y + 10, 7, 7, 0, 10), '#FFD84A', 4)
+  for (const line of wallsOf(plan)) pen.line(line.map(([a, b]) => [a * CELL, b * CELL] as Pt), 22, '#8A6BC9', 2)
+}
+export function mazeScene(s: Scene) {
+  const { pen, view, show, now } = s, { c } = pen, { racers, maze } = show
+  if (!maze) return
+  const { plan } = maze, g = cave(racers.length, plan.w, plan.h, view), t = now / 1000, ms = now - show.startAt, playing = show.phase === 'play', still = calmly(), done = known(s), k = g.cell / CELL, across = plan.w * g.cell, down = plan.h * g.cell
+  pen.still('cave', () => { pen.sky(view.w, view.h, '#DAD3F5'); for (const [x, y, r] of [[0.06, 0.16, 20], [0.94, 0.12, 24], [0.9, 0.3, 14]] as const) twinkle(pen, view.w * x, view.h * y, r * 1.6, '#FFD15C') })
+  const px = g.x + maze.x * g.cell, py = g.y + maze.y * g.cell, lit = !playing || maze.lit(ms), lamp = maze.lamp * g.cell * (still ? 1 : 1 + Math.sin(t * 7) * 0.015)
+  // Before it starts: some other maze, so as not to give this one away.
+  const waits = show.phase === 'try' || show.phase === 'count'
+  const picture = () => paste(pen, g.x, g.y, () => pen.spot(waits ? `maze${show.size}` : `maze${maze.key}`, k, [-14, -14, plan.w * CELL + 14, plan.h * CELL + 14], () => mazePicture(pen, waits ? planOf(7, show.size) : plan)))
+  const frame = () => { c.beginPath(); c.rect(g.x - 12, g.y - 12, across + 24, down + 24) }
+  if (lit) { c.save(); frame(); c.clip(); picture(); if (!playing) { frame(); c.fillStyle = 'rgba(255,255,255,0.62)'; c.fill() } c.restore() }
+  else {
+    c.fillStyle = '#2E2745'; frame(); c.fill()
+    c.save()
+    frame(); c.clip()
+    c.beginPath(); c.arc(px, py, lamp, 0, 7); c.clip()
+    picture()
+    const edge = c.createRadialGradient(px, py, lamp * 0.6, px, py, lamp * 0.97)
+    edge.addColorStop(0, 'rgba(46,39,69,0)'); edge.addColorStop(1, 'rgba(46,39,69,1)')
+    c.fillStyle = edge; c.fillRect(px - lamp, py - lamp, lamp * 2, lamp * 2)
+    c.restore()
+    // The rim of the cut, or it shimmers.
+    c.save(); frame(); c.clip(); c.beginPath(); c.arc(px, py, lamp, 0, 7); c.lineWidth = 6; c.strokeStyle = '#2E2745'; c.stroke(); c.restore()
+  }
+  c.strokeStyle = INK; c.lineWidth = 9; frame(); c.stroke()
+  const driver = racers.find((p) => p.id === maze.driver), fell = maze.fellAt !== null ? clamp((ms - maze.fellAt) / 420) : 0
+  if (playing && driver && fell < 1) s.friend(driver, px, py + g.cell * 0.27, k * 0.42 * (1 - fell), maze.foundAt !== null ? idle(t, driver.face, 'happy') : { mood: fell ? 'sad' : 'calm', arms: [0.5, 0.5], lean: still ? 0 : readTilt(driver.count).x * 0.16, look: readTilt(driver.count).x })
+  if (playing && maze.foundAt !== null && ms > maze.foundAt) { const f = clamp((ms - maze.foundAt) / 700); for (let n = 0; n < 8; n++) twinkle(pen, px + Math.cos(n * 0.79) * (30 + f * 130), py + Math.sin(n * 0.79) * (30 + f * 130), 34 * (1 - f)) }
+  racers.forEach((p, i) => {
+    const { x, y } = g.spot(i), tilt = readTilt(p.count), leads = playing && p === driver
+    s.friend(p, x, y, g.k * 1.3, done ? idle(t, p.face, 'happy') : { mood: maze.foundAt !== null ? 'happy' : fell ? 'sad' : 'calm', lean: still || (playing && !leads) ? 0 : tilt.x * 0.2, squash: still || (playing && !leads) ? 0 : tilt.y * 0.05, look: clamp((view.w / 2 - x) / 300, -1, 1), arms: leads ? [0.6, 0.6] : [0.3, 0.7] })
   })
   party(s)
 }
