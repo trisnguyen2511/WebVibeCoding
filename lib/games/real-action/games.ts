@@ -1,13 +1,13 @@
 // Real Action — the games of the section and how long each size of them is.
 
-export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra' | 'keo-co' | 'hung-qua' | 'bung-pho' | 'mochi-bao' | 'nhay-day' | 'di-day' | 'bom-bong' | 'chuyen-bom' | 'go-trong'
+export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra' | 'keo-co' | 'hung-qua' | 'bung-pho' | 'mochi-bao' | 'nhay-day' | 'di-day' | 'bom-bong' | 'chuyen-bom' | 'go-trong' | 'nho-dieu'
 export type Size = 0 | 1 | 2
 
 /** What a game asks of people, to find one in a long list. */
 export const KINDS = [{ id: 'manh', name: 'Mạnh tay' }, { id: 'kheo', name: 'Khéo tay' }, { id: 'nhanh', name: 'Nhanh mắt' }] as const
 export type Kind = (typeof KINDS)[number]['id']
 /** The latest ones, marked in the list. */
-export const NEWEST: readonly GameId[] = ['di-day', 'bom-bong', 'chuyen-bom', 'go-trong']
+export const NEWEST: readonly GameId[] = ['di-day', 'bom-bong', 'chuyen-bom', 'go-trong', 'nho-dieu']
 
 export interface GameInfo {
   id: GameId
@@ -39,6 +39,7 @@ export const GAMES: readonly GameInfo[] = [
   { id: 'bom-bong', kind: 'manh', title: 'Phổi thép', name: 'Bơm Bóng', icon: '🎈', text: 'Lắc máy lên xuống để bơm bóng thật to rồi dừng tay trước khi nổ. Bóng run là sắp nổ. To sát ngưỡng nhất thì thắng', go: 'BƠM!', sizes: ['3 quả', '4 quả', '5 quả mỏng'] },
   { id: 'chuyen-bom', kind: 'manh', title: 'Tay không dính bom', name: 'Chuyền Bom', icon: '💣', text: 'Bom rơi trúng ai thì người đó lắc máy thật nhanh cho bom văng sang người khác. Nổ trên tay ai thì người đó thua', go: 'COI CHỪNG!', sizes: ['4 quả', '5 quả', '6 quả, dính chặt'] },
   { id: 'go-trong', kind: 'nhanh', title: 'Tay trống làng', name: 'Gõ Trống', icon: '🥁', text: 'Bánh lăn theo điệu nhạc: chạm vòng tròn thì vung tay gõ một cái. Gặp ổ bánh mì dài thì lắc liên tục. Vung bừa là bị trừ điểm', go: 'NGHE NHẠC!', sizes: ['Chậm rãi', 'Rộn ràng', 'Dồn dập'] },
+  { id: 'nho-dieu', kind: 'nhanh', title: 'Trí nhớ siêu phàm', name: 'Nhớ Điệu', icon: '🧠', text: 'Mochi múa mẫu vài động tác, bạn nhớ rồi làm lại đúng thứ tự. Mỗi lượt dài thêm một động tác, sai thì cộng 2,5 giây', go: 'NHÌN KỸ!', sizes: ['3 lượt', '4 lượt', '4 lượt, múa nhanh'] },
 ]
 
 /** After a cup everybody gets a title: from the game they were best at, and no two the same. Only for games they played. `ranks`: of each player, by game. */

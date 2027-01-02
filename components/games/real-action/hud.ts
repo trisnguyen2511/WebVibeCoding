@@ -15,7 +15,7 @@ import { KID } from '@/lib/games/real-action/kid'
 import { readTray, TRAY_LIMIT_MS } from '@/lib/games/real-action/tray'
 import { TEA_LIMIT_MS } from '@/lib/games/real-action/tea'
 import { hand, title as titleFont } from './fonts'
-import { band, bombers, amountOf, answerKnown, called, calmly, clamp, court, orderOf, yard, wires, pumps, FACES, fair, field, fishOn, groundOf, isTall, lineOf, measured, MOCHI, oops, orchard, panels, pond, pop, road, row, RUN_KNOWN_MS, skyBox, teaTable, tier, WHISTLE, type Box, type View } from './look'
+import { band, danceStep, bombers, amountOf, answerKnown, called, calmly, clamp, court, orderOf, yard, wires, pumps, FACES, fair, field, fishOn, groundOf, isTall, lineOf, measured, MOCHI, oops, orchard, panels, pond, pop, road, row, RUN_KNOWN_MS, skyBox, teaTable, tier, WHISTLE, type Box, type View } from './look'
 import { box, deep, hash, INK, mix, oval, vivid, wax, type Crayon } from './mochi/crayon'
 import { icon } from './mochi/friends'
 import { crown, fish, sign } from './mochi/things'
@@ -569,6 +569,42 @@ function orderHud(pen: Crayon, show: Show, now: number, view: View) {
   } else if (show.phase === 'count' || now - show.startAt < 900) countdown(pen, show, now, mid, tall ? 0.8 : 0.9, words.w)
 }
 
+function danceHud(pen: Crayon, show: Show, now: number, view: View) {
+  const racers = show.racers, tall = isTall(view), { ground, scale, wide, lane, words } = court(racers.length, view), trying = show.phase === 'try', playing = show.phase === 'play', shown = show.phase === 'reveal', { c } = pen
+  const mid = { x: words.x + words.w / 2, y: words.y + words.h / 2 }, { moves, from, till } = show.dance, step = danceStep(show), ms = now - show.startAt, turn = playing && ms >= from
+  racers.forEach((p, i) => {
+    const x = lane(i), size = clamp(60 * scale, 28, 42), head = ground - 300 * scale * MOCHI
+    const note = !show.here(p) ? 'mất kết nối' : trying ? (p.ready ? 'xong!' : SPOKEN[(['trai', 'phai', 'phang', 'dap'] as const)[Math.min(3, Math.floor(p.turns))]].toLowerCase()) : show.phase === 'reveal' ? `${seconds(p.times[show.round] ?? 0)} giây` : turn ? `${Math.floor(p.turns)}/${moves.length}` : ''
+    label(pen, note ? `${named(p)} · ${note}` : named(p), x, ground + size * 1.5, size, (p.ready && trying) || (turn && p.ms !== null) ? DONE : '#FFFFFF', undefined, wide - 12)
+    const fresh = now - p.caughtAt
+    if (shown) { shout(pen, p.right ? 'Nhớ đúng hết!' : p.count ? `sai ${p.count}` : 'Chưa kịp', x, head, { size: clamp(100 * scale, 38, 66), colour: p.right ? GOOD : GREY, scale: pop((now - show.since) / 300), max: wide - 16 }); return }
+    if (turn && p.ms !== null) shout(pen, 'Xong!', x, head, { size: clamp(110 * scale, 40, 76), colour: GOOD, max: wide - 16 })
+    else if (turn && p.caughtAt && fresh < 800) shout(pen, p.right ? 'Đúng!' : 'Sai rồi!', x, head, { size: clamp(110 * scale, 40, 76), colour: p.right ? GOOD : BAD, scale: pop(fresh / 200), max: wide - 16 })
+  })
+  if (trying) {
+    shout(pen, 'Thử: trái, phải, phẳng, vung', mid.x, mid.y - 30, { size: 76, colour: CORAL, max: words.w })
+    text(pen, 'Mochi múa trước, bạn nhớ rồi làm lại đúng thứ tự', mid.x, mid.y + 54, { size: 42, edge: true, max: words.w })
+    return
+  }
+  if (show.phase === 'count' || ms < 750) { countdown(pen, show, now, mid, tall ? 0.8 : 0.9, words.w); return }
+  plate(pen, words.x, words.y, words.w, words.h)
+  // One place for each move: filled while it is shown, and again when all is over.
+  const room = (words.w - 60) / moves.length, big = Math.min(1, room / 190)
+  const place = (i: number, y: number, k: number) => { c.save(); c.translate(words.x + 30 + room * (i + 0.5), y); sign(pen, moves[i], k); c.restore() }
+  if (shown) { text(pen, 'Điệu vừa rồi', mid.x, words.y + 62, { size: 46 }); moves.forEach((_, i) => place(i, mid.y + 36, big)); return }
+  if (turn) {
+    shout(pen, 'Tới lượt bạn!', mid.x, mid.y - 34, { size: 118, colour: GOLD, max: words.w - 60, scale: pop((ms - from) / 220) })
+    text(pen, `Làm lại ${moves.length} động tác theo thứ tự`, mid.x, mid.y + 62, { size: 44, max: words.w - 60 })
+    c.fillStyle = '#FFD97A'; c.fillRect(words.x + 24, words.y + words.h - 30, (words.w - 48) * clamp((till - ms) / (till - from)), 12)
+    return
+  }
+  moves.forEach((_, i) => { c.beginPath(); c.arc(words.x + 30 + room * (i + 0.5), words.y + words.h - 44, 15, 0, 7); c.fillStyle = step && i <= step.i ? CORAL : '#FFFFFF'; c.fill(); c.lineWidth = 6; c.strokeStyle = INK; c.stroke() })
+  if (!step) { text(pen, 'Nhớ nhé…', mid.x, mid.y - 20, { size: 74 }); return }
+  const near = calmly() ? 1 : pop(step.age / 160)
+  c.save(); c.translate(words.x + 150, mid.y - 20); c.scale(near, near); sign(pen, step.move, 1.1); c.restore()
+  shout(pen, SPOKEN[step.move], words.x + 250 + (words.w - 280) / 2, mid.y - 20, { size: 124, colour: '#FFC94D', max: words.w - 290, scale: near })
+}
+
 const PULLED: Record<Pull, readonly [string, string]> = { none: ['', GREY], miss: ['Lệch nhịp!', BAD], soft: ['Được!', GOLD], clean: ['Chuẩn!', GOOD] }
 function tugHud(pen: Crayon, show: Show, now: number, view: View) {
   const tall = isTall(view), { ground, scale, spot } = field(show, view), trying = show.phase === 'try', playing = show.phase === 'play', { c } = pen
@@ -654,7 +690,7 @@ function birdHud(pen: Crayon, show: Show, now: number, view: View) {
 
 const scoreOf = (p: Player, show: Show) => (show.game === 'quan-giay' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${thickness(p.turns, show.goal).toFixed(1)} mm`) : show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'di-day' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${Math.floor((p.turns / show.goal) * 100)}% đường`) : show.game === 'cau-ca' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${Math.floor(p.turns)}/${show.goal} con`) : show.game === 'keo-co' ? (p.ms !== null ? `thắng sau ${seconds(p.ms)} giây` : p.rank === 1 ? 'hoà' : 'ngã xuống bùn') : scoreText(show.game, total(p)))
 /** What else there is to say about it. */
-const noteOf = (p: Player, show: Show) => (show.game === 'dem-chim' ? (p.wrong ? `sai ${p.wrong} câu` : 'đúng hết') : show.game === 'dap-nieu' ? (p.slips ? `hụt ${p.slips} lần` : 'không hụt lần nào') : show.game === 'den-do' ? (p.count ? `bị bắt ${p.count} lần` : 'không bị bắt') : show.game === 'di-day' ? (readWalk(p.count).falls ? `rơi ${readWalk(p.count).falls} lần` : 'không rơi lần nào') : show.game === 'bom-bong' ? (p.slips ? `nổ ${p.slips} quả` : 'không nổ quả nào') : show.game === 'bung-pho' ? (readTray(p.count).spills ? `đổ ${readTray(p.count).spills} tô` : 'không đổ giọt nào') : '')
+const noteOf = (p: Player, show: Show) => (show.game === 'dem-chim' ? (p.wrong ? `sai ${p.wrong} câu` : 'đúng hết') : show.game === 'dap-nieu' ? (p.slips ? `hụt ${p.slips} lần` : 'không hụt lần nào') : show.game === 'den-do' ? (p.count ? `bị bắt ${p.count} lần` : 'không bị bắt') : show.game === 'di-day' ? (readWalk(p.count).falls ? `rơi ${readWalk(p.count).falls} lần` : 'không rơi lần nào') : show.game === 'nho-dieu' ? (p.slips ? `sai ${p.slips} động tác` : 'không sai động tác nào') : show.game === 'bom-bong' ? (p.slips ? `nổ ${p.slips} quả` : 'không nổ quả nào') : show.game === 'bung-pho' ? (readTray(p.count).spills ? `đổ ${readTray(p.count).spills} tô` : 'không đổ giọt nào') : '')
 
 function boardHud(pen: Crayon, show: Show, now: number, view: View) {
   const t = (now - show.since) / 1000
@@ -721,6 +757,7 @@ export function drawHud(pen: Crayon, show: Show, now: number, view: View) {
   else if (show.game === 'bom-bong') pumpHud(pen, show, now, view)
   else if (show.game === 'chuyen-bom') bombHud(pen, show, now, view)
   else if (show.game === 'go-trong') drumHud(pen, show, now, view)
+  else if (show.game === 'nho-dieu') danceHud(pen, show, now, view)
   else if (show.game === 'mochi-bao') orderHud(pen, show, now, view)
   else if (show.game === 'hung-qua') fruitHud(pen, show, now, view)
   else if (show.game === 'keo-co') tugHud(pen, show, now, view)

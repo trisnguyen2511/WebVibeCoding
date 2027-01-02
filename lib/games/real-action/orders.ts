@@ -48,6 +48,23 @@ const doing = (m: Move, { lean, slope }: Held, was: boolean) => (m === 'trai' ? 
 export const ANSWERS = ['held', 'done', 'late', 'fooled'] as const
 export type Answer = (typeof ANSWERS)[number]
 
+/** Tells which moves have just begun; each counts again only after the phone has come back. */
+export class Hands {
+  private now: Record<Move, boolean> = { trai: false, phai: false, dap: false, phang: false }
+  private seen = 0
+  private slope = 90
+  began(held: Held): Move[] {
+    const fresh = MOVES.filter((m) => {
+      const was = this.now[m], is = m === 'dap' ? swung(held, this.seen, this.slope) : doing(m, held, was)
+      this.now[m] = m === 'dap' ? false : is
+      return is && !was
+    })
+    this.seen = held.swings
+    this.slope = held.slope
+    return fresh
+  }
+}
+
 /** One person's ear and hand. */
 export class Listener {
   /** Ms all in all, penalties included. */
@@ -58,21 +75,12 @@ export class Listener {
   /** Ms of the latest one that was done. */
   took = 0
   ms: number | null = null
-  private now: Record<Move, boolean> = { trai: false, phai: false, dap: false, phang: false }
-  private seen = 0
-  private slope = 90
+  private hands = new Hands()
   constructor(private all: readonly Order[], private kid = false, was?: { total: number; n: number }) {
     if (was) { this.total = was.total; this.n = was.n }
   }
   tick(ms: number, held: Held): Answer | null {
-    // What has just begun.
-    const began = MOVES.filter((m) => {
-      const was = this.now[m], is = m === 'dap' ? swung(held, this.seen, this.slope) : doing(m, held, was)
-      this.now[m] = m === 'dap' ? false : is
-      return is && !was
-    })
-    this.seen = held.swings
-    this.slope = held.slope
+    const began = this.hands.began(held)
     if (this.ms !== null) return null
     if (ms >= ordersEnd(this.all)) this.ms = ms
     const i = orderAt(this.all, ms), order = this.all[this.n]

@@ -30,6 +30,15 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.151.0',
+    date: '2027-01-02',
+    title: 'Real Action: game trí nhớ Nhớ Điệu',
+    changes: [
+      n('Nhớ Điệu: Mochi múa mẫu, bạn nhớ rồi làm lại đúng thứ tự; mỗi lượt dài thêm một động tác'),
+      n('Màn kết quả có nút "Game khác bất kỳ" để chơi nối tiếp luôn'),
+    ],
+  },
+  {
     version: '1.150.0',
     date: '2027-01-02',
     title: 'Real Action: Gõ Trống và danh sách game gọn hơn',

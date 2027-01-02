@@ -580,7 +580,36 @@ try {
     await tv.waitForTimeout(1500)
     await shot(tv, 'tv-trong-xong')
     check(/đúng 0%/.test(await b.getByTestId('total').innerText()), 'không gõ thì đúng 0%')
+    await shot(a, 'dt-trong-xong')
     await a.getByRole('button', { name: 'Đổi game' }).click()
+
+    console.log('Nhớ Điệu')
+    await pick('Nhớ Điệu', '3 lượt')
+    for (const [words, set] of [['Thử: nghiêng trái', { lean: 40 }], ['Thử: nghiêng phải', { lean: -40 }], ['Thử: nằm phẳng', { lean: 0, flat: 4 }], ['Thử: vung tay', { lean: 0, hit: true }]]) {
+      await a.getByText(words).waitFor()
+      if (set.hit) { await a.evaluate(() => { window.__flat = undefined; window.__lean = 0 }); await a.waitForTimeout(900); await swing(a) }
+      else await a.evaluate(({ lean, flat }) => { window.__lean = lean; window.__flat = flat }, set)
+    }
+    await a.getByText('Chuẩn rồi!').waitFor()
+    const four = ['Nghiêng trái', 'Nghiêng phải', 'Nằm phẳng', 'Vung tay'], press = async (name) => { await b.getByRole('button', { name, exact: true }).dispatchEvent('pointerdown', { button: 0 }); await b.waitForTimeout(700) }
+    for (const name of four) await press(name)
+    await b.getByText('Nhìn và nhớ!').waitFor({ timeout: 15000 })
+    await tv.waitForTimeout(1800)
+    await shot(tv, 'tv-dieu')
+    // Bi tries all the buttons in turn until it fits; An has forgotten everything.
+    await b.getByText('Tới bạn!').waitFor({ timeout: 15000 })
+    await shot(b, 'dt-dieu')
+    for (let i = 0; i < 20 && !(await b.getByText('Xong, nhớ giỏi quá!').count()); i++) await press(four[i % 4]).catch(() => undefined)
+    check(await b.getByText('Xong, nhớ giỏi quá!').count() === 1, 'làm đủ động tác thì xong lượt')
+    await a.getByText('Nhìn lên TV!').waitFor({ timeout: 30000 })
+    await tv.waitForTimeout(1000)
+    await shot(tv, 'tv-dieu-xong')
+    await b.getByText('Bạn thắng!').waitFor({ timeout: 90000 })
+    await a.getByRole('button', { name: 'Game khác bất kỳ' }).click()
+    await a.getByText('Bạn thắng!').waitFor({ state: 'hidden' })
+    await a.getByRole('button', { name: 'Giữ để dừng' }).click({ delay: 1300 })
+    await a.getByText('Bạn chọn game nhé').waitFor()
+    check(true, 'một nút là sang game khác')
   }
   if (PART === '3') {
     console.log('Cả một Giải đấu, chia đội')

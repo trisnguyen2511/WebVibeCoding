@@ -7,6 +7,7 @@ import { MISS_MS, orders, ordersEnd, packOrder, type Answer } from './orders'
 import { packSkip, ropeTurns, skipEnd } from './skip'
 import { packTray } from './tray'
 import { HANG_MS, packWalk, WIRE_FAST } from './balance'
+import { danceOf } from './dance'
 import { isLoaf, packBlow, songEnd, songOf, type Blown } from './drum'
 import { AIR_FROM, PUFF_CM, rubberOf, TIE_MS } from './pump'
 import type { GameId, Size } from './games'
@@ -75,6 +76,17 @@ export function botMove(scene: Scene, skill: number, luck: number, passed: numbe
       metres += ((here - Math.min(HANG_MS, Math.max(0, here - slip))) / 1000) * speed
     }
     return { turns: Math.min(goal, metres), count: packWalk({ falls, hangs, tilt: (0.25 + (1 - skill) * 0.4) * Math.sin(passed / 640 + luck) }), ms: metres >= goal ? passed : null }
+  }
+  if (scene.game === 'nho-dieu') {
+    const { moves, from } = danceOf(scene.luck, scene.size, scene.round ?? 0)
+    let at = from + 300, n = 0, slips = 0
+    for (const _ of moves) {
+      at += (1150 - skill * 550) * form * (0.8 + rnd() * 0.4)
+      if (rnd() < (1 - skill) * 0.22) { if (passed >= at) slips++; at += 900 }
+      if (passed < at) break
+      n++
+    }
+    return { turns: n, count: slips, ms: n >= moves.length ? at : null }
   }
   if (scene.game === 'go-trong') {
     const song = songOf(scene.luck, scene.size), end = songEnd(song)

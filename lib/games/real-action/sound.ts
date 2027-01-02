@@ -1,5 +1,6 @@
 // Real Action — everything the TV plays, made on the spot. `follow` watches the show and plays what belongs to it.
-import { orderAt, readOrder } from './orders'
+import { orderAt, readOrder, SPOKEN, type Move } from './orders'
+import { shownAt } from './dance'
 import { aloud, hush, say } from './voice'
 import { readWalk } from './balance'
 import { strain } from './pump'
@@ -13,6 +14,8 @@ import type { Show } from './show'
 
 /** Seconds after the whistle at which the thickness runs up, and is known (see WHISTLE in look.ts). */
 interface Moments { number: number; known: number; result: number }
+/** Nhớ Điệu: a note for every move. */
+const NOTE: Record<Move, number> = { phang: 330, trai: 392, phai: 494, dap: 659 }
 
 export class Sound {
   on = true
@@ -132,7 +135,7 @@ export class Sound {
       if (show.phase === 'play') this.tone(880, 0.5, { to: 1180, type: 'square', loud: 0.25 })
       if (show.phase === 'reveal' && show.game === 'quan-giay') this.whistle()
       if (show.phase === 'try') this.tone(440, 0.25, { to: 660 })
-      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra' || show.game === 'bom-bong')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
+      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra' || show.game === 'bom-bong' || show.game === 'nho-dieu')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
     }
     for (const p of show.players) {
       if (p.hopAt > (this.hopped.get(p.id) ?? 0)) { this.hopped.set(p.id, p.hopAt); this.tone(280 + p.face * 36, 0.24, { to: 640 + p.face * 50, type: 'sine', loud: 0.4 }) }
@@ -175,6 +178,17 @@ export class Sound {
         const n = Math.floor(p.shown * 1.6), { falls } = readWalk(p.count)
         if (n > (this.turned.get(p.id) ?? 0)) { this.turned.set(p.id, n); this.tone(300 + p.face * 24 + (n % 2) * 60, 0.05, { type: 'triangle', loud: 0.12 }) }
         if (falls > (this.falls.get(p.id) ?? 0)) { this.falls.set(p.id, falls); this.tone(700 + p.face * 40, 0.4, { to: 220, type: 'sine', loud: 0.3 }); this.tone(130, 0.5, { at: 0.16, to: 190, type: 'triangle', loud: 0.3 }) }
+      }
+    } else if (show.phase === 'play' && show.game === 'nho-dieu') {
+      // Every move has its note, so that one may also remember the tune.
+      const i = shownAt(show.dance, now - show.startAt), { moves, from } = show.dance
+      if (i >= 0 && i >= this.marks) { this.marks = i + 1; this.tone(NOTE[moves[i]], 0.42, { loud: 0.5 }); if (this.on && this.ready) say(SPOKEN[moves[i]]) }
+      if (!this.beat && now - show.startAt >= from) { this.beat = 1; this.tone(880, 0.3, { to: 1180, type: 'square', loud: 0.22 }) }
+      for (const p of show.racers) {
+        if (p.caughtAt <= (this.turned.get(p.id) ?? 0)) continue
+        this.turned.set(p.id, p.caughtAt)
+        if (p.right) this.tone(NOTE[moves[Math.max(0, Math.floor(p.turns) - 1)]], 0.2, { type: 'sine', loud: 0.3 })
+        else this.tone(190, 0.35, { to: 110, type: 'sawtooth', loud: 0.16 })
       }
     } else if (show.phase === 'play' && show.game === 'go-trong') {
       // The tune belongs to the game, so it is there even when the music is off; each note is booked a moment ahead.

@@ -13,6 +13,7 @@ import { readSkip, ropeTurns, skipEnd } from './skip'
 import { readWalk, WIRE_FAST, WIRE_LIMIT_MS, WIRE_M } from './balance'
 import { AIR_FROM, PUMP_LIMIT_MS, PUMP_ROUNDS, rubberOf, shortBy } from './pump'
 import { Bomb, BOMBS, readShakes } from './bomb'
+import { DANCES, danceOf, danceTime, type Dance } from './dance'
 import { missedOf, songEnd, songOf, worth, type Bun } from './drum'
 import { KID } from './kid'
 import { readTray, TRAY_LIMIT_MS, TRAY_STEPS } from './tray'
@@ -37,7 +38,7 @@ const NEXT_MS = 1700
 const LATE_MS = 700
 /** Nobody lands a fish faster, not even a cheat. */
 const FISH_MS = 1500
-const TRIES: Record<GameId, number> = { 'quan-giay': TRY_TURNS, 'dem-chim': TRY_TURNS, 'den-do': TRY_STEPS, 'dap-nieu': TRY_SWINGS, 'cau-ca': TRY_FISH, 'rot-tra': TRY_POUR, 'keo-co': TRY_SWINGS, 'hung-qua': TRY_LEANS, 'bung-pho': TRY_STEPS, 'mochi-bao': TRY_ORDERS, 'nhay-day': TRY_HOPS, 'di-day': TRY_LEANS, 'bom-bong': TRY_PUMPS, 'chuyen-bom': TRY_PUMPS, 'go-trong': TRY_SWINGS }
+const TRIES: Record<GameId, number> = { 'quan-giay': TRY_TURNS, 'dem-chim': TRY_TURNS, 'den-do': TRY_STEPS, 'dap-nieu': TRY_SWINGS, 'cau-ca': TRY_FISH, 'rot-tra': TRY_POUR, 'keo-co': TRY_SWINGS, 'hung-qua': TRY_LEANS, 'bung-pho': TRY_STEPS, 'mochi-bao': TRY_ORDERS, 'nhay-day': TRY_HOPS, 'di-day': TRY_LEANS, 'bom-bong': TRY_PUMPS, 'chuyen-bom': TRY_PUMPS, 'go-trong': TRY_SWINGS, 'nho-dieu': TRY_ORDERS }
 const PAPER_SHOW_MS = 8200
 const RUN_SHOW_MS = 3600
 const POT_SHOW_MS = 2400
@@ -124,6 +125,8 @@ export class Show {
   orders: Order[] = []
   /** Nhảy Dây: when the rope is on the floor. */
   turning: number[] = []
+  /** Nhớ Điệu. */
+  dance: Dance = danceOf(0, 0, 0)
   /** Gõ Trống. */
   song: Bun[] = []
   /** Chuyền Bom. */
@@ -166,7 +169,7 @@ export class Show {
   get light() { return lightAt(this.lamps, this.at - this.startAt) }
   /** Makes skies and lights. */
   get luck() { return this.seed + this.run }
-  get rounds() { return this.game === 'dem-chim' ? roundsOf(this.size) : this.game === 'dap-nieu' ? POT_ROUNDS : this.game === 'rot-tra' ? TEA_ROUNDS[this.size] : this.game === 'bom-bong' ? PUMP_ROUNDS[this.size] : 1 }
+  get rounds() { return this.game === 'dem-chim' ? roundsOf(this.size) : this.game === 'dap-nieu' ? POT_ROUNDS : this.game === 'rot-tra' ? TEA_ROUNDS[this.size] : this.game === 'bom-bong' ? PUMP_ROUNDS[this.size] : this.game === 'nho-dieu' ? DANCES[this.size].length : 1 }
   get step() { return `${this.run}:${this.phase === 'try' ? 'try' : this.round}` }
   get racers() { return this.players.filter((p) => p.playing) }
   here(p: Player) { return this.at - p.heardAt < AWAY_MS }
@@ -275,6 +278,13 @@ export class Show {
       p.turns = Math.max(p.turns, Math.min(number(m.turns), beats(this.size).filter((b) => b <= passed + 400).length))
       if (p.count !== before) p.caughtAt = now
       return
+    }
+    if (this.game === 'nho-dieu') {
+      const right = Math.max(p.turns, Math.min(Math.floor(number(m.turns)), passed < this.dance.from - 400 ? 0 : this.dance.moves.length))
+      p.count = Math.max(before, p.count)
+      if (right > p.turns) { p.caughtAt = now; p.right = true }
+      if (p.count > before) { p.caughtAt = now; p.right = false }
+      p.turns = right
     }
     if (this.game === 'go-trong') {
       // A wild blow costs something, so the points may also fall.
@@ -419,6 +429,7 @@ export class Show {
       this.birds = countBirds(this.flyers)
     }
     this.cue = cueOf(this.luck, this.size, round)
+    this.dance = danceOf(this.luck, this.size, round)
     this.line = lineOf(this.luck, this.size, round)
     this.go('count', now)
   }
@@ -447,7 +458,7 @@ export class Show {
       if (!waiting.length && racers.some((p) => p.ready && !p.bot) && now - this.since > 1200) this.startRound(0, COUNT_MS, now)
     } else if (this.phase === 'count' && now >= this.startAt) {
       this.go('play', this.startAt)
-      this.endAt = this.startAt + (this.game === 'quan-giay' ? PAPER_LIMIT_MS : this.game === 'den-do' ? RUN_LIMIT_MS : this.game === 'bung-pho' ? TRAY_LIMIT_MS : this.game === 'di-day' ? WIRE_LIMIT_MS : this.game === 'bom-bong' ? PUMP_LIMIT_MS + 600 : this.game === 'cau-ca' ? FISH_LIMIT_MS : this.game === 'dap-nieu' ? this.cue.pot + POT_MS : this.game === 'rot-tra' ? TEA_LIMIT_MS + 600 : this.game === 'keo-co' ? ROPE_LIMIT_MS : this.game === 'hung-qua' ? fruitEnd(this.fruit) + 900 : this.game === 'mochi-bao' ? ordersEnd(this.orders) + 900 : this.game === 'nhay-day' ? skipEnd(this.turning) + 900 : this.game === 'chuyen-bom' ? 240000 : this.game === 'go-trong' ? songEnd(this.song) + 900 : roundLimit(this.birds))
+      this.endAt = this.startAt + (this.game === 'quan-giay' ? PAPER_LIMIT_MS : this.game === 'den-do' ? RUN_LIMIT_MS : this.game === 'bung-pho' ? TRAY_LIMIT_MS : this.game === 'di-day' ? WIRE_LIMIT_MS : this.game === 'bom-bong' ? PUMP_LIMIT_MS + 600 : this.game === 'cau-ca' ? FISH_LIMIT_MS : this.game === 'dap-nieu' ? this.cue.pot + POT_MS : this.game === 'rot-tra' ? TEA_LIMIT_MS + 600 : this.game === 'keo-co' ? ROPE_LIMIT_MS : this.game === 'hung-qua' ? fruitEnd(this.fruit) + 900 : this.game === 'mochi-bao' ? ordersEnd(this.orders) + 900 : this.game === 'nhay-day' ? skipEnd(this.turning) + 900 : this.game === 'chuyen-bom' ? 240000 : this.game === 'go-trong' ? songEnd(this.song) + 900 : this.game === 'nho-dieu' ? this.dance.till + 300 : roundLimit(this.birds))
     } else if (this.phase === 'play') {
       if (this.game === 'keo-co') {
         if (Math.abs(this.rope) >= 1) this.endAt = now
@@ -483,7 +494,7 @@ export class Show {
 
   /** How long the TV takes to call one bird. */
   get callMs() { return Math.min(340, 3200 / Math.max(1, this.birds)) }
-  get revealMs() { return this.game === 'quan-giay' ? PAPER_SHOW_MS : this.game === 'den-do' || this.game === 'cau-ca' || this.game === 'keo-co' || this.game === 'hung-qua' || this.game === 'bung-pho' || this.game === 'mochi-bao' || this.game === 'nhay-day' || this.game === 'di-day' || this.game === 'chuyen-bom' || this.game === 'go-trong' ? RUN_SHOW_MS : this.game === 'dap-nieu' ? POT_SHOW_MS : this.game === 'rot-tra' || this.game === 'bom-bong' ? TEA_SHOW_MS : 500 + this.birds * this.callMs + 2000 }
+  get revealMs() { return this.game === 'quan-giay' ? PAPER_SHOW_MS : this.game === 'den-do' || this.game === 'cau-ca' || this.game === 'keo-co' || this.game === 'hung-qua' || this.game === 'bung-pho' || this.game === 'mochi-bao' || this.game === 'nhay-day' || this.game === 'di-day' || this.game === 'chuyen-bom' || this.game === 'go-trong' ? RUN_SHOW_MS : this.game === 'dap-nieu' ? POT_SHOW_MS : this.game === 'rot-tra' || this.game === 'bom-bong' || this.game === 'nho-dieu' ? TEA_SHOW_MS : 500 + this.birds * this.callMs + 2000 }
 
   private finish(now: number) {
     const racers = this.racers
@@ -502,6 +513,12 @@ export class Show {
         if (this.game === 'hung-qua') {
           // Nobody knows what became of the last ones: on the ground.
           p.times.push(p.turns + (p.ms === null ? allLost(this.fruit.slice(p.down)) : 0))
+          continue
+        }
+        if (this.game === 'nho-dieu') {
+          p.times.push(Math.round(danceTime(this.dance, { ms: p.ms, n: p.turns, slips: p.count }) * (p.kid ? KID.time : 1)))
+          p.right = p.ms !== null && !p.count
+          p.slips += p.count
           continue
         }
         if (this.game === 'go-trong') { p.times.push(this.song.length ? missedOf(p.turns, this.song) : 1000); continue }

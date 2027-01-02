@@ -4,6 +4,7 @@ import { fishOf, LINES } from '@/lib/games/real-action/fishing'
 import { ropeAt } from '@/lib/games/real-action/rope'
 import { CATCH } from '@/lib/games/real-action/fruit'
 import { orderAt } from '@/lib/games/real-action/orders'
+import { shownAt } from '@/lib/games/real-action/dance'
 import { hanging } from '@/lib/games/real-action/pots'
 import { SKY_H, SKY_W } from '@/lib/games/real-action/birds'
 import type { Player, Show } from '@/lib/games/real-action/show'
@@ -241,6 +242,8 @@ export function court(n: number, view: View) {
 }
 /** Mochi is whichever animal nobody plays. */
 export const bossOf = (show: Show) => { for (let f = FACES.length - 1; f > 0; f--) if (!show.players.some((p) => p.face === f)) return f; return 0 }
+/** Nhớ Điệu: the move Mochi shows right now, and how long already. */
+export const danceStep = (show: Show) => { const i = show.phase === 'play' ? shownAt(show.dance, show.passed) : -1; return i < 0 ? null : { i, move: show.dance.moves[i], age: show.passed - show.dance.at[i], time: show.dance.shown } }
 export const orderOf = (show: Show) => { const n = show.phase === 'play' ? orderAt(show.orders, show.passed) : -1; return n < 0 ? null : { ...show.orders[n], n, age: show.passed - show.orders[n].at } }
 
 // ── Nhảy Dây ──────────────────────────────────────────────────
