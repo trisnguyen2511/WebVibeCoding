@@ -39,6 +39,8 @@ export interface PhoneSays {
   ms: number | null
   /** The captain's latest wish. `n` grows by one each time, so that it is granted once. */
   wish: { n: number; what: Wish } | null
+  /** Grows by one each time the animal should jump, just for fun. */
+  hops?: number
   bye?: true
 }
 

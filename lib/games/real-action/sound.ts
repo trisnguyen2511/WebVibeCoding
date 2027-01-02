@@ -1,4 +1,5 @@
 // Real Action — everything the TV plays, made on the spot. `follow` watches the show and plays what belongs to it.
+import { notesAt, shakes, tuneOf, type Tune } from './music'
 import { LINES } from './fishing'
 import { beatAt } from './rope'
 import { POUR_FROM } from './tea'
@@ -9,6 +10,8 @@ interface Moments { number: number; known: number; result: number }
 
 export class Sound {
   on = true
+  /** The tune underneath; the rest stays when it is off. */
+  music = true
   private ctx: AudioContext | null = null
   private out: GainNode | null = null
   private hiss: AudioBuffer | null = null
@@ -21,6 +24,7 @@ export class Sound {
   private lamp = ''
   private falls = new Map<string, number>()
   private lines = new Map<string, string>()
+  private hopped = new Map<string, number>()
 
   constructor(private when: Moments) {}
 
@@ -81,10 +85,32 @@ export class Sound {
     ;[523, 659, 784, 1047].forEach((f, i) => this.tone(f, i === 3 ? 0.7 : 0.16, { at: i * 0.13, type: 'square', loud: 0.22 }))
     ;[523, 659, 784].forEach((f) => this.tone(f, 0.8, { at: 0.4, loud: 0.22 }))
   }
+  private tune: Tune | null = null
+  private bar = 0
+  private due = 0
+  /** Books the notes of the next moment; more would still be heard after the light has turned red. */
+  private play(show: Show, now: number) {
+    const { ctx } = this
+    if (!ctx || ctx.state !== 'running') return
+    const tune = this.music ? tuneOf(show, now) : null
+    // A new tune begins at its beginning; after a red light it goes on where it stopped.
+    if (tune && tune !== this.tune && this.tune) this.bar = 0
+    if (tune) this.tune = tune
+    if (!tune || this.due < ctx.currentTime) this.due = ctx.currentTime + 0.03
+    if (!tune) return
+    for (; this.due < ctx.currentTime + 0.13; this.due += tune.step / 1000) {
+      const at = this.due - ctx.currentTime
+      for (const { freq, length, loud, type } of notesAt(this.bar, tune.full)) this.tone(freq, length, { at, type, loud })
+      if (shakes(this.bar, tune.full)) this.rustle(0.05, 5200, 0.1, at)
+      this.bar++
+    }
+  }
+
   private whistle() { this.tone(2100, 0.55, { to: 1900, type: 'square', loud: 0.14 }); this.tone(2160, 0.55, { type: 'square', loud: 0.1 }) }
 
   /** Every frame. */
   follow(show: Show, now: number) {
+    this.play(show, now)
     const key = `${show.run}:${show.round}:${show.phase}${show.cup?.final ? 'cup' : ''}`
     const fresh = key !== this.seen
     if (fresh) {
@@ -101,6 +127,7 @@ export class Sound {
       if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'cau-ca' || show.game === 'keo-co')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
     }
     for (const p of show.players) {
+      if (p.hopAt > (this.hopped.get(p.id) ?? 0)) { this.hopped.set(p.id, p.hopAt); this.tone(280 + p.face * 36, 0.24, { to: 640 + p.face * 50, type: 'sine', loud: 0.4 }) }
       const finished = show.phase === 'try' ? p.ready : show.phase === 'play' && p.ms !== null
       if (finished && !this.done.has(p.id)) {
         this.done.add(p.id)

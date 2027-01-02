@@ -64,6 +64,15 @@ export class Pad {
 
   private get counting() { return this.tv?.game === 'dem-chim' && !!this.me?.playing && (this.tv.phase === 'try' ? !this.ready : this.live && this.ms === null) }
 
+  private hops = 0
+  private shaken = 0
+  /** The animal on the TV jumps. */
+  hop(now = Date.now()) {
+    this.hops++
+    buzz(25)
+    this.line.tick(this.says, now)
+  }
+
   plus() {
     if (!this.counting || this.count >= 99) return
     this.count++
@@ -132,6 +141,11 @@ export class Pad {
       if (tv.game === 'cau-ca' && (tv.phase === 'try' || this.live)) this.fish(now)
       if (tv.game === 'rot-tra' && (tv.phase === 'try' || this.live)) this.tea(now)
       if (tv.game === 'keo-co') { if (tv.phase === 'try') this.hit(); else if (this.live) this.tug(now) }
+    }
+    // Between games a swing of the arm is a jump.
+    if (this.motion.swings !== this.shaken) {
+      if (this.motion.swings > this.shaken && tv && (tv.phase === 'lobby' || tv.phase === 'board')) this.hop(now)
+      this.shaken = this.motion.swings
     }
     // Somebody was quicker: do not keep waiting for that animal.
     if (tv && this.me && tv.people.some((p) => p.id !== this.id && p.face === this.face)) this.face = this.me.face
@@ -248,7 +262,7 @@ export class Pad {
   get says(): PhoneSays {
     return {
       t: 'phone', id: this.id, name: this.name, face: this.face, step: this.tv?.step ?? '', ready: this.ready, turns: Math.round(this.turns * 100) / 100,
-      shaky: this.shaky, count: this.count, ms: this.ms === null ? null : Math.round(this.ms), wish: this.wish,
+      shaky: this.shaky, count: this.count, ms: this.ms === null ? null : Math.round(this.ms), wish: this.wish, hops: this.hops,
     }
   }
 

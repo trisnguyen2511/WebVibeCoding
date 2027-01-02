@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.144.0',
+    date: '2027-01-02',
+    title: 'Real Action: nhạc nền, dừng ván giữa chừng',
+    changes: [
+      n('Người chọn game dừng được ván đang chơi: giữ nút "Giữ để dừng" một giây'),
+      n('TV có nhạc nền tự soạn, riêng Đèn Xanh Đèn Đỏ thì nhạc tắt đúng lúc đèn đỏ. Có nút Tắt nhạc'),
+      n('Ở phòng chờ và bảng điểm, lắc điện thoại hoặc chạm vào nhân vật là nó nhảy lên trên TV'),
+    ],
+  },
+  {
     version: '1.143.0',
     date: '2027-01-02',
     title: 'Real Action: giải đấu gọn hơn, thấy kỷ lục',

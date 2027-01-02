@@ -5,7 +5,7 @@ import { flow, HIDDEN_FROM, POUR_FROM } from '@/lib/games/real-action/tea'
 import type { Player, Show } from '@/lib/games/real-action/show'
 import { fetchFonts } from '../fonts'
 import { drawHud, fullness } from '../hud'
-import { AIR, amountOf, armAngle, blowOf, calmly, clamp, ease, FACES, fair, field, fillOf, GLASS, groundOf, isTall, fishOn, laneOf, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
+import { AIR, amountOf, armAngle, blowOf, calmly, clamp, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
 import { box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, type Ctx, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
 import { bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, thing, trophy, twinkle } from './things'
@@ -120,8 +120,8 @@ export class MochiStage implements Stage {
     })
     if (!board) for (let i = 0; i < 2; i++) cloud(pen, isTall(view) ? ((i * 0.55 + now / 300000) % 1.3 - 0.15) * w : w * (0.58 + i * 0.22 + Math.sin(now / 40000 + i * 2) * 0.07), isTall(view) ? 90 + i * 60 : 190 + i * 90, 0.9 - i * 0.2)
     for (const { p, x, y, scale } of spots) {
-      const mood = moodOf(p, show, now)
-      this.friend(p, show, x, board ? y - tier(p, scale) : y, scale * MOCHI, t, idle(t, p.face, mood === 'sad' && p.rank < 4 ? 'calm' : mood))
+      const mood = moodOf(p, show, now), up = hopOf(p, now), pose = idle(t, p.face, up ? 'happy' : mood === 'sad' && p.rank < 4 ? 'calm' : mood)
+      this.friend(p, show, x, board ? y - tier(p, scale) : y, scale * MOCHI, t, up ? { ...pose, hop: (pose.hop ?? 0) + up * 70, arms: [0.9, 0.9] } : pose)
     }
     // Whoever has won the cup has it in front of them, where the number of the rank would be.
     if (board && show.cup?.final) for (const { p, x, y, scale } of spots) if (p.rank === 1) { const { ctx } = this; ctx.save(); ctx.translate(x, y - 10 * scale); ctx.scale(scale, scale); trophy(pen); ctx.restore() }

@@ -64,6 +64,9 @@ export interface Player {
   /** Points won by the last game. */
   won: number
   wish: number | null
+  /** Jumps asked for, and when the last one was. */
+  hops: number | null
+  hopAt: number
   /** No phone: the TV plays. */
   bot: boolean
   /** Kéo Co: 0 left, 1 right. */
@@ -165,6 +168,10 @@ export class Show {
     else if (asked > p.wish && m.wish) {
       p.wish = asked
       if (this.captain === p) this.grant(m.wish.what, now)
+    }
+    if (typeof m.hops === 'number') {
+      if (p.hops !== null && m.hops > p.hops && this.idle) p.hopAt = now
+      p.hops = m.hops
     }
     if (m.step === this.step && p.playing) this.input(p, m, now)
     return true
@@ -439,5 +446,5 @@ export class Show {
 const clean = () => ({ ready: false, turns: 0, shown: 0, speed: 0, shaky: false, count: 0, caughtAt: 0, blow: null as Blow | null, ms: null as number | null })
 
 const fresh = (id: string, name: string, face: number, now: number): Player => ({
-  id, name, face, points: 0, heardAt: now, playing: false, times: [], wrong: 0, slips: 0, right: false, rank: 0, won: 0, wish: null, bot: false, side: 0, cup: 0, knows: [], ...clean(),
+  id, name, face, points: 0, heardAt: now, playing: false, times: [], wrong: 0, slips: 0, right: false, rank: 0, won: 0, wish: null, hops: null, hopAt: 0, bot: false, side: 0, cup: 0, knows: [], ...clean(),
 })

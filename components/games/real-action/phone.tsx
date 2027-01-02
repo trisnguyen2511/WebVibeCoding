@@ -163,9 +163,9 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
   )
   const head = (
     <div className="flex items-center gap-2 px-4 pt-3">
-      <Portrait who={me.face} size={44} />
+      {tv.phase === 'lobby' || tv.phase === 'board' ? <button type="button" aria-label="Nhảy trên TV" onClick={() => pad.hop()} className={`${RING} rounded-full transition-transform active:-translate-y-2`}><Portrait who={me.face} size={44} /></button> : <Portrait who={me.face} size={44} />}
       <p className="min-w-0 flex-1 truncate text-lg font-semibold">{me.name}</p>
-      {line.state === 'lost' ? <p role="status" className="rounded-lg bg-white px-3 py-2 text-sm font-bold">Mất kết nối, đang nối lại…</p> : (tv.phase === 'lobby' || tv.phase === 'board' || !me.playing) && exit}
+      {line.state === 'lost' ? <p role="status" className="rounded-lg bg-white px-3 py-2 text-sm font-bold">Mất kết nối, đang nối lại…</p> : tv.phase === 'lobby' || tv.phase === 'board' || !me.playing ? exit : pad.captain && <Stop onStop={() => pad.ask({ k: 'menu' })} />}
     </div>
   )
   const others = tv.people.filter((p) => p.id !== pad.id)
@@ -174,7 +174,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
   const lead = tv.people.find((p) => p.id === tv.captain)
 
   if (tv.phase === 'lobby' || (tv.phase === 'board' && !me.playing)) {
-    if (!pad.captain) return body(<Middle><Portrait who={me.face} mood="happy" size={130} /><p className={WORDS}>Vào rồi!</p><p className="text-lg">Chờ {lead?.name ?? 'bạn'} chọn game</p><p className="mt-4 text-sm">Trong lúc chờ, đổi nhân vật cũng được</p>{animals}</Middle>)
+    if (!pad.captain) return body(<Middle><button type="button" aria-label="Cho nhân vật nhảy" onClick={() => pad.hop()} className={`${RING} rounded-[40px] transition-transform active:-translate-y-4`}><Portrait who={me.face} mood="happy" size={130} /></button><p className={WORDS}>Vào rồi!</p><p className="text-lg">Chờ {lead?.name ?? 'bạn'} chọn game</p><p className="mt-4 text-sm">Trong lúc chờ: lắc máy hay chạm vào nhân vật là nó nhảy trên TV</p>{animals}</Middle>)
     return body(
       <div className="space-y-2.5">
         <p className={`${title.className} text-2xl`}>Bạn chọn game nhé</p>
@@ -285,6 +285,27 @@ function Dress({ who, children }: { who: number; children: ReactNode }) {
 }
 
 /** The captain need not wait forever for somebody who went to the kitchen. */
+/** Ends the game for everybody. Has to be held: a thumb gets there by accident when the arm swings. */
+const HOLD_MS = 1000
+function Stop({ onStop }: { onStop: () => void }) {
+  const [held, setHeld] = useState(false)
+  const stop = useRef(onStop)
+  useEffect(() => { stop.current = onStop })
+  useEffect(() => {
+    if (!held) return
+    const t = setTimeout(() => { setHeld(false); stop.current() }, HOLD_MS)
+    return () => clearTimeout(t)
+  }, [held])
+  const off = () => setHeld(false)
+  return (
+    <button type="button" style={{ touchAction: 'none' }} onPointerDown={() => setHeld(true)} onPointerUp={off} onPointerLeave={off} onPointerCancel={off} onClick={(e) => { if (e.detail === 0) onStop() }}
+      className={`${RING} relative min-h-[44px] overflow-hidden rounded-xl border-2 border-[#4A3B47]/40 bg-white/60 px-3 text-sm font-bold`}>
+      <span aria-hidden className="absolute inset-y-0 left-0 bg-[#FF9C8C]" style={{ width: held ? '100%' : 0, transition: held ? `width ${HOLD_MS}ms linear` : 'none' }} />
+      <span className="relative">Giữ để dừng</span>
+    </button>
+  )
+}
+
 function StartAnyway({ pad }: { pad: Pad }) {
   const [late, setLate] = useState(false)
   useEffect(() => { const t = setTimeout(() => setLate(true), 8000); return () => clearTimeout(t) }, [])

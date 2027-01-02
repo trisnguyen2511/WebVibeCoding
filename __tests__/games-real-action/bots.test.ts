@@ -79,6 +79,35 @@ describe('bots', () => {
   })
 })
 
+describe('for fun and out', () => {
+  it('an animal jumps once per wish between games, not during one, and not for what was before', () => {
+    const e = alone('an'), an = e.show.players[0]
+    e.say('an', { hops: 0 })
+    expect(an.hopAt).toBe(0)
+    e.say('an', { hops: 1 })
+    const first = an.hopAt
+    expect(first).toBeGreaterThan(0)
+    e.run(300)
+    e.say('an', { hops: 1 })
+    expect(an.hopAt).toBe(first)
+    e.wish({ k: 'play', game: 'den-do', size: 0 })
+    e.say('an', { hops: 2 })
+    expect(an.hopAt).toBe(first)
+    const late = alone('an')
+    late.say('bi', { hops: 7 })
+    expect(late.show.players[1].hopAt).toBe(0)
+  })
+  it('the captain can stop a game in the middle', () => {
+    const e = alone('an', 'bi')
+    e.wish({ k: 'play', game: 'den-do', size: 2 })
+    e.until('play')
+    e.run(2000)
+    e.wish({ k: 'menu' })
+    expect(e.show.phase).toBe('lobby')
+    expect(e.show.players.map((p) => p.points)).toEqual([0, 0])
+  })
+})
+
 describe('the cup', () => {
   it('draws some games, goes on by itself, and names a winner by the points of the cup', () => {
     const e = alone('an', 'bi')

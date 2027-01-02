@@ -281,6 +281,8 @@ try {
     // An pulls whenever the phone hums the beat; Bi only holds on.
     await a.evaluate(() => { Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (p) => { if (p === 30) window.__hit = performance.now(); return true } }) })
     await a.getByText(/^Bạn kéo về bên/).waitFor({ timeout: 15000 })
+    // A touch does not stop the game, holding would.
+    await a.getByRole('button', { name: 'Giữ để dừng' }).click()
     await a.getByText('Chuẩn!', { exact: true }).waitFor({ timeout: 15000 })
     await shot(a, 'dt-keo')
     await shot(b, 'dt-keo-cham')
@@ -312,6 +314,12 @@ try {
     await a.getByText('Bạn chọn game nhé').waitFor({ state: 'hidden' })
     await tv.waitForTimeout(1500)
     await shot(tv, 'tv-giai-dau')
+    await a.getByRole('button', { name: 'Giữ để dừng' }).click({ delay: 1300 })
+    await a.getByText('Bạn chọn game nhé').waitFor()
+    await a.getByRole('button', { name: 'Nhảy trên TV' }).click()
+    await tv.waitForTimeout(150)
+    await shot(tv, 'tv-nhay')
+    check(true, 'giữ nút thì dừng được giải')
   }
 } catch (e) {
   problems.push(String(e).slice(0, 600))

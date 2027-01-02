@@ -136,6 +136,10 @@ export function moodOf(p: Player, show: Show, now: number): Mood {
   return show.phase === 'play' && p.speed > 1.2 ? 'busy' : 'calm'
 }
 
+/** 0…1…0 while somebody jumps for fun. */
+const HOP_MS = 520
+export const hopOf = (p: Player, now: number) => (p.hopAt && now - p.hopAt < HOP_MS ? Math.sin(((now - p.hopAt) / HOP_MS) * Math.PI) : 0)
+
 // ── Đèn Xanh Đèn Đỏ ───────────────────────────────────────────
 
 /** After the end, until the ranks are shown. */

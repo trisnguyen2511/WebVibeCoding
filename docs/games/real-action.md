@@ -79,6 +79,8 @@ After the MVP:
 - [x] Câu Cá (`fishing.ts`): cá cắn thì máy rung, giật cần trong lúc phao chìm, rồi xoay tay kéo cá lên. Đủ 3, 4 hoặc 5 con trước thì thắng. Mọi người gặp cùng một dãy cá (cùng `seed`), điện thoại tự xét
 - [x] Rót Trà (`tea.ts`): điện thoại là bình trà, nghiêng máy để rót, nghiêng nhiều chảy nhanh, dựng thẳng 1 giây là xong ly. Lệch vạch ít ml nhất thì thắng, tràn bị cộng 60 ml. Cỡ khó có khăn che ly
 - [x] Kéo Co (`rope.ts`): hai đội, giật tay đúng nhịp "hò… dô!" mới kéo được dây, lắc loạn không ăn thua. Hơn 3 cú chuẩn mỗi đầu người thì thắng, 45 giây chưa xong thì bên đang hơn thắng. Đội đổi sau mỗi ván, 3 người thì một mình chống hai, chơi một mình thì TV thêm một bạn máy
+- [x] Người chọn game giữ nút một giây để dừng ván đang chơi; phòng chờ lắc máy hay chạm thì nhân vật nhảy trên TV (`hops`)
+- [x] Nhạc nền tự soạn (`music.ts`): im lúc đèn đỏ, ở Đập Niêu và Kéo Co; tắt nhạc riêng với tắt tiếng
 
 ## Out of scope / later phases
 - Thêm game cùng bộ khung: Gõ Trống (vung theo nhịp)

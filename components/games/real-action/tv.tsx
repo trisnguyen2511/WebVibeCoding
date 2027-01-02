@@ -67,6 +67,7 @@ export function Tv() {
     const before = loadTv().mode
     setHint(before === 'nhe' || before === 'manh' ? before : guess())
     const made = sound.current = new Sound(WHISTLE)
+    made.music = loadTv().music
     return () => made.close()
   }, [])
 
@@ -105,6 +106,7 @@ function Picture({ mode, sound, onSwitch }: { mode: Mode; sound: Sound; onSwitch
   const [code, setCode] = useState('')
   const [lobby, setLobby] = useState({ on: true, people: 0, reachable: null as boolean | null })
   const [loud, setLoud] = useState(sound.on)
+  const [tune, setTune] = useState(sound.music)
   const [full, setFull] = useState(false)
   const [tall, setTall] = useState(false)
   const evening = useRef<{ show: Show; work: () => number } | null>(null)
@@ -203,6 +205,7 @@ function Picture({ mode, sound, onSwitch }: { mode: Mode; sound: Sound; onSwitch
           <div style={{ fontSize: 'max(13px, 2.3vmin)', marginTop: '0.6vmin' }}>
             {!full && canFill() && <button type="button" autoFocus className={SMALL} onClick={() => { sound.unlock(); fullScreen() }}>Phóng to</button>}
             <button type="button" className={SMALL} onClick={() => { sound.unlock(); sound.on = !sound.on; setLoud(sound.on) }}>{loud ? 'Tắt tiếng' : 'Bật tiếng'}</button>
+            {loud && <button type="button" className={SMALL} onClick={() => { sound.unlock(); sound.music = !sound.music; setTune(sound.music); saveTv({ ...loadTv(), music: sound.music }) }}>{tune ? 'Tắt nhạc' : 'Bật nhạc'}</button>}
             <button type="button" className={SMALL} onClick={onSwitch}>Sang {mode === 'nhe' ? 'máy mạnh' : 'máy nhẹ'}</button>
           </div>
         </div>
