@@ -65,9 +65,9 @@ async function film(page, bare = false) {
   await page.waitForFunction(() => window.__ready)
 }
 /** Strokes until the hole is done. */
-async function playHole(page) {
+async function playHole(page, aside = () => 0) {
   for (let i = 0; i < 12 && !(await page.getByTestId('card').count()); i++) {
-    await pull(page, 0, 52 + (i % 4) * 9)
+    await pull(page, aside(i), 52 + (i % 4) * 9)
     await settle(page)
     await page.waitForTimeout(300)
   }
@@ -250,10 +250,20 @@ async function day() {
   await page.waitForTimeout(600)
   await shot(page, 'day-tee')
   check(/Lỗ\s*1\/3/.test((await page.locator('body').innerText()).replace(/\n/g, ' ')), 'sân hôm nay có 3 lỗ')
+  // The hole is another one every day: a few goes to get it in, a little to one side and then to the other.
+  const inCup = async () => !(await page.getByLabel('0 trên 3 sao').count())
   await playHole(page)
+  for (let n = 0; n < 2 && !(await inCup()); n++) {
+    await page.getByRole('button', { name: 'Đánh lại' }).click()
+    await settle(page)
+    await playHole(page, (i) => ((i % 5) - 2) * (n ? -14 : 14))
+  }
+  const made = await inCup()
   await page.getByRole('button', { name: 'Thoát' }).first().click()
-  check(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('wv-ar-gon-gay') ?? '{}')).some((k) => /^ngay-.*-1$/.test(k))), 'nhớ số gậy của hôm nay')
-  await page.evaluate(() => { const b = JSON.parse(localStorage.getItem('wv-ar-gon-gay')); const k = Object.keys(b)[0].slice(0, -1); localStorage.setItem('wv-ar-gon-gay', JSON.stringify({ ...b, [`${k}2`]: 3, [`${k}3`]: 4 })) })
+  const kept = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('wv-ar-gon-gay') ?? '{}')).find((k) => /^ngay-.*-1$/.test(k)))
+  check(!!kept === made, made ? 'nhớ số gậy của hôm nay' : 'không vào lỗ thì không ghi số gậy')
+  const day = new Date().toLocaleDateString('sv')
+  await page.evaluate((k) => { const b = JSON.parse(localStorage.getItem('wv-ar-gon-gay') ?? '{}'); b[`${k}1`] ??= 5; localStorage.setItem('wv-ar-gon-gay', JSON.stringify({ ...b, [`${k}2`]: 3, [`${k}3`]: 4 })) }, `ngay-${day}-`)
   await page.reload()
   check(await page.getByRole('button', { name: 'Khoe kết quả hôm nay' }).isVisible(), 'đủ ba lỗ thì khoe được')
   await page.close()
