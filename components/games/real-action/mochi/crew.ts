@@ -3,12 +3,13 @@ import { leadOf, type Beast, type Done } from '@/lib/games/real-action/beast'
 import type { Ball } from '@/lib/games/real-action/keep'
 import { readX } from '@/lib/games/real-action/fruit'
 import { DROP_MS } from '@/lib/games/real-action/tower'
+import { BAND_LEAD_MS } from '@/lib/games/real-action/band'
 import { BEAM, ROOM, type Ghosts } from '@/lib/games/real-action/ghosts'
 import { planOf, type Plan } from '@/lib/games/real-action/maze'
 import { BEAD, GONE_MS, HOLE, SWEET } from '@/lib/games/real-action/platter'
 import { readTilt } from '@/lib/games/real-action/sumo'
 import type { Player, Show } from '@/lib/games/real-action/show'
-import { attic, beach, bossOf, cabin, calmly, canal, cave, clamp, den, ease, FACES, moodOf, MOCHI, RUN_KNOWN_MS, site, squad, table, theatre, yardOf, type View } from '../look'
+import { attic, beach, bossOf, cabin, calmly, canal, cave, clamp, den, ease, FACES, moodOf, MOCHI, RUN_KNOWN_MS, site, gig, squad, table, theatre, yardOf, type View } from '../look'
 import { box, INK, oval, type Crayon, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
 import { balloon, BALLOONS, bush, cloud, confetti, meadow, puff, sun, twinkle } from './things'
@@ -272,6 +273,58 @@ export function platterScene(s: Scene) {
     const far = Math.hypot(tilt.x, tilt.y)
     if (!done && far > 0.2) { c.save(); c.translate(x, y - (tall ? 365 : 355) * g.k); c.rotate(Math.atan2(tilt.y, tilt.x)); c.fillStyle = FACES[p.face].main; c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.moveTo(26 + far * 46, 0); c.lineTo(8 + far * 20, -22); c.lineTo(8 + far * 20, 22); c.closePath(); c.fill(); c.stroke(); c.restore() }
   })
+  party(s)
+}
+
+// ── Ban Nhạc Mochi ────────────────────────────────────────────
+const noteShape = (pen: Crayon, k: number, fill: string) => pen.spot(`note${fill}`, k, [-70, -130, 90, 60], () => { pen.line([[32, 0], [32, -104]], 13); pen.shape([[32, -104], [74, -78], [70, -40], [54, -62], [32, -70]], fill, 7, 1); pen.shape(oval(0, 8, 44, 34, -0.35, 20), fill, 10, 2) })
+/** A white one would be lost on white paper. */
+const tint = (face: number) => (/^#F[0-9A-F]F[0-9A-F]F[0-9A-F]$/i.test(FACES[face].main) ? '#5AA9E6' : FACES[face].main)
+/** Four things to make music with, held in front. */
+const PLAYS: readonly ((pen: Crayon) => void)[] = [
+  // A trumpet,
+  (pen) => { pen.line([[-70, 0], [50, 0]], 20, '#FFC53D', 1); pen.shape([[40, -14], [96, -46], [96, 46], [40, 14]], '#FFD84A', 8, 2); pen.shape(oval(-14, 14, 32, 22, 0, 16), '#FFE08E', 8, 1); for (const x of [-30, -12, 6]) pen.line([[x, -8], [x, -20]], 9) },
+  // a drum,
+  (pen) => { pen.shape([[-62, -26], [62, -26], [56, 48], [-56, 48]], '#F0575F', 9, 2); pen.shape(oval(0, -26, 64, 20, 0, 22), '#FFFFFF', 9, 1); pen.line([[-58, 10], [-20, 40], [0, 6], [20, 40], [58, 10]], 6, '#FFE08E') },
+  // a guitar,
+  (pen) => { pen.line([[10, -6], [104, -62]], 16, '#8B5E3C', 1); pen.shape(oval(-30, 16, 50, 40, -0.5, 20), '#E8924A', 9, 2); pen.shape(oval(-26, 14, 14, 12, 0, 12), '#5E4A6B', 5) },
+  // and bells in a row.
+  (pen) => { ['#F0575F', '#FFC53D', '#4DB868', '#5AA9E6'].forEach((f, i) => pen.shape(box(-78 + i * 40, -34 + i * 7, 34, 72 - i * 14, 8), f, 7, 1)) },
+]
+export function bandScene(s: Scene) {
+  const { pen, view, show, now } = s, { c } = pen, { racers, band } = show
+  if (!band) return
+  const g = gig(racers.length, view), t = now / 1000, ms = now - show.startAt, playing = show.phase === 'play', still = calmly(), done = known(s), small = Math.max(0.62, Math.min(1, g.k * 1.15))
+  pen.still('band', () => {
+    pen.sky(view.w, view.h, '#FFE0EC')
+    pen.shape([[-400, g.ground - 40], [view.w + 400, g.ground - 40], [view.w + 400, view.h + 400], [-400, view.h + 400]], '#E8A566', 9, 3, true)
+    // Little flags over the stage.
+    const from = view.h * (view.h > view.w ? 0.18 : 0.178), flags = Math.round(view.w / 130)
+    pen.line([[-20, from - 14], [view.w / 2, from + 16], [view.w + 20, from - 14]], 6)
+    for (let i = 0; i < flags; i++) { const x = ((i + 0.5) / flags) * view.w, y = from + 14 - ((x / view.w - 0.5) ** 2) * 110; pen.shape([[x - 24, y], [x + 24, y], [x, y + 44]], ['#FFB4C8', '#FFD84A', '#A9D6F2', '#A6DB98'][i % 4], 6, 1) }
+  })
+  const beat = playing && !still ? ((ms - 3000) / band.beat) % 1 : 0, bob = Math.max(0, Math.sin(beat * Math.PI * 2)) * 8
+  racers.forEach((p, i) => {
+    const { x, y } = g.spot(i), colour = tint(p.face)
+    if (!done) {
+      c.globalAlpha = 0.35; c.strokeStyle = colour; c.lineWidth = 10; c.lineCap = 'round'; c.beginPath(); c.moveTo(x, g.top); c.lineTo(x, g.ring - 62 * small); c.stroke(); c.globalAlpha = 1
+      const near = playing && band.notes.some((q) => q.who.includes(p.id) && !q.got[p.id] && Math.abs(q.due - ms) < 200)
+      c.beginPath(); c.arc(x, g.ring, 60 * small, 0, 7); c.fillStyle = near ? '#FFF6C9' : '#FFFFFF'; c.fill(); c.lineWidth = near ? 15 : 9; c.strokeStyle = near ? '#4DB868' : INK; c.stroke()
+    }
+    const heard = playing ? band.heard.slice().reverse().find((q) => q.id === p.id) : undefined, hit = heard ? clamp((ms - heard.at) / 320) : 1, miss = playing ? band.missed.slice().reverse().find((q) => q.id === p.id) : undefined, sad = miss && ms - miss.at < 600, q = show.phase === 'try' ? 0 : hit < 1 ? Math.sin(hit * Math.PI) : 0
+    s.friend(p, x, y, g.k * MOCHI, done ? idle(t, p.face, 'happy') : { mood: sad ? 'sad' : hit < 1 ? 'happy' : 'calm', hop: still ? 0 : q * 34 + bob, lean: still ? 0 : Math.sin(t * 2.2 + i) * 0.03, arms: [0.45, 0.45 + q * 0.4] })
+    if (!done) paste(pen, x + 6 * g.k, y - (84 + (still ? 0 : q * 34 + bob)) * g.k, () => { c.scale(g.k * 1.12, g.k * 1.12); pen.spot(`plays${i % 4}`, 1, [-110, -90, 130, 80], () => PLAYS[i % 4](pen)) }, still ? 0 : q * -0.14)
+    if (heard && hit < 1) for (let n = 0; n < (heard.fine ? 7 : 4); n++) twinkle(pen, x + Math.cos(n * 0.9) * (40 + hit * 100) * small, g.ring + Math.sin(n * 0.9) * (40 + hit * 100) * small, 34 * (1 - hit), heard.fine ? '#FFD84A' : '#FFFFFF')
+  })
+  if (playing) for (const q of band.notes) for (const id of q.who) {
+    if (q.got[id]) continue
+    const i = racers.findIndex((p) => p.id === id), f = (ms - (q.due - BAND_LEAD_MS)) / BAND_LEAD_MS
+    if (i < 0 || f < 0 || f > 1.3) continue
+    const all = q.who.length > 1, k = small * (all ? 0.92 : 0.7)
+    c.globalAlpha = f > 1 ? clamp((1.3 - f) / 0.3) : clamp(f * 6)
+    paste(pen, g.spot(i).x - 4, g.top + (g.ring - g.top) * f + 14 * k, () => noteShape(pen, k, all ? '#FFC53D' : tint(racers[i].face)))
+    c.globalAlpha = 1
+  }
   party(s)
 }
 

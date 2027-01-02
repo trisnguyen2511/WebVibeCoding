@@ -32,8 +32,9 @@ export const RELEASES: Release[] = [
   {
     version: '1.171.0',
     date: '2027-01-02',
-    title: 'Real Action: Bắt Ma',
+    title: 'Real Action: Ban Nhạc Mochi và Bắt Ma',
     changes: [
+      n('Ban Nhạc Mochi: mỗi người một nhạc cụ, chơi chung một bài, ai lỡ nhịp thì bài thủng một nốt'),
       n('Bắt Ma: mỗi người một đèn pin rọi gác mái tối, hai đèn chụm lại thì bắt nhanh gấp ba'),
     ],
   },

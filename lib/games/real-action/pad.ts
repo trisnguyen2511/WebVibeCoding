@@ -236,7 +236,7 @@ export class Pad {
       if ((tv.game === 'huc-vang' || tv.game === 'nghieng-mam' || tv.game === 'me-cung' || tv.game === 'bat-ma') && (tv.phase === 'try' || this.live)) this.roll()
       if (tv.game === 'nho-dieu') { if (tv.phase === 'try') this.obey(now); else if (this.live) this.dancing(now) }
       if (tv.game === 'go-trong') { if (tv.phase === 'try') this.hit(); else if (this.live) this.drum(now) }
-      if ((tv.game === 'tang-bong' || tv.game === 'danh-quai' || tv.game === 'xep-banh' || tv.game === 'keo-cua' || tv.game === 'phi-thuyen' || tv.game === 'thuyen-rong' || tv.game === 'bong-chuyen') && (tv.phase === 'try' || this.live)) this.join()
+      if ((tv.game === 'tang-bong' || tv.game === 'danh-quai' || tv.game === 'xep-banh' || tv.game === 'keo-cua' || tv.game === 'phi-thuyen' || tv.game === 'thuyen-rong' || tv.game === 'bong-chuyen' || tv.game === 'ban-nhac') && (tv.phase === 'try' || this.live)) this.join()
       if (tv.game === 'keo-co') { if (tv.phase === 'try') this.hit(); else if (this.live) this.tug(now) }
     }
     // Between games a swing of the arm is a jump.

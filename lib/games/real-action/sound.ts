@@ -318,6 +318,20 @@ export class Sound {
         this.falls.set('news', last.at)
         if (last.what === 'done') { this.tone(523, 0.1, { to: 1047, loud: 0.28 }); this.rustle(0.25, 900, 0.3) } else this.tone(200, 0.35, { to: 90, type: 'sawtooth', loud: 0.26 })
       }
+    } else if (show.phase === 'play' && show.band) {
+      const { heard, missed, beat } = show.band, said = (k: string) => this.falls.get(k) ?? 0, ms = now - show.startAt
+      const VOICES: OscillatorType[] = ['square', 'triangle', 'sawtooth', 'sine'], LOUD = [0.1, 0.3, 0.09, 0.3]
+      for (const q of heard) if (q.n > said('heard')) {
+        this.falls.set('heard', q.n)
+        const i = q.id === null ? -1 : show.racers.findIndex((p) => p.id === q.id), f = 261.63 * 2 ** (q.pitch / 12) * (i === 0 || i === 3 ? 2 : 1), long = Math.min(1.4, (q.beats * beat * 0.95) / 1000)
+        this.tone(f, long, { type: i < 0 ? 'sine' : VOICES[i % 4], loud: i < 0 ? 0.16 : LOUD[i % 4] })
+        if (q.fine) this.tone(f * 2, long * 0.5, { type: 'sine', loud: 0.1 })
+      }
+      const miss = missed[missed.length - 1]
+      if (miss && miss.at > said('missed')) { this.falls.set('missed', miss.at); this.tone(92, 0.12, { to: 60, loud: 0.3 }) }
+      // A bass and a brush keep the beat.
+      const b = Math.floor((ms - 3000) / beat)
+      if (b >= -3 && b > said('beat') - 10 && ms < show.band.end - 900) { this.falls.set('beat', b + 10); if (b % 2 === 0) this.tone(b % 4 ? 98 : 65.4, 0.22, { loud: 0.3 }); else this.rustle(0.06, 5200, 0.12) }
     } else if (show.phase === 'play' && show.ghosts) {
       const { caught, frights, ghosts } = show.ghosts, said = (k: string) => this.falls.get(k) ?? 0
       if (caught && caught.at > said('got')) { this.falls.set('got', caught.at); const low = caught.kind === 'to' ? 0.6 : 1; this.tone(1100 * low, 0.28, { to: 300 * low, type: 'sine', loud: 0.3 }); this.tone(1319, 0.1, { at: 0.26, loud: 0.24 }) }

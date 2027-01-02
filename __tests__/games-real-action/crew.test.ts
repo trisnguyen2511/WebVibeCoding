@@ -11,6 +11,7 @@ import { JAM_MS, Ship, type Order } from '@/lib/games/real-action/ship'
 import { Show } from '@/lib/games/real-action/show'
 import { PERFECT, Tower } from '@/lib/games/real-action/tower'
 import { packTilt } from '@/lib/games/real-action/sumo'
+import { Band, TUNES } from '@/lib/games/real-action/band'
 import { BEAM, DARK_MS, GHOST_MS, Ghosts, ROOM } from '@/lib/games/real-action/ghosts'
 import { BODY, Maze, PEEP_MS, planOf, stepsTo } from '@/lib/games/real-action/maze'
 import { Volley, VOLLEY_LIMIT_MS } from '@/lib/games/real-action/volley'
@@ -36,7 +37,7 @@ describe('what the crews share', () => {
     expect(lag.ms).toBe(240)
   })
   it('four games for everybody, two for two sides', () => {
-    expect([TOGETHER.length, SIDED.length]).toEqual([10, 3])
+    expect([TOGETHER.length, SIDED.length]).toEqual([11, 3])
     expect([isCrew('tang-bong'), isCrew('keo-co'), isCrew('dem-chim')]).toEqual([true, true, false])
     expect([scoreText('tang-bong', -12), scoreText('xep-banh', -7), scoreText('danh-quai', 31200), scoreText('danh-quai', BEAST_LIMIT_MS + 3000)]).toEqual(['12 điểm', 'cao 7 tầng', 'hạ quái sau 31.2 giây', 'quái chạy thoát'])
   })
@@ -374,6 +375,52 @@ describe('Phi Thuyền Hô Hào', () => {
     expect(ship.orders.filter((o) => o.to === 'b' || o.from === 'b')).toEqual([])
     run(ship, hands, 1740, 2700)
     expect(ship.orders.map((o) => [o.to, o.from])).toEqual([['a', null]])
+  })
+})
+
+describe('Ban Nhạc Mochi', () => {
+  /** Everybody plays their notes, `late` after the right moment; `null`: lets it pass. */
+  const concert = (b: Band, hands: Hand[], late: (id: string, n: number) => number | null, each?: (ms: number) => void) => {
+    for (let ms = 0; !b.over; ms += 16) {
+      for (const h of hands) { const q = b.notes.find((a) => a.who.includes(h.id) && !a.got[h.id] && !a.done), off = q ? late(h.id, q.n) : null; if (q && off !== null && ms >= q.due + off && h.at < q.due + off) h.at = q.due + off }
+      b.tick(ms, hands)
+      each?.(ms)
+    }
+    return b
+  }
+  it('every tune ends on a whole bar, and the two of an evening are not the same', () => {
+    for (const t of TUNES) expect([t.name, t.notes.reduce((s, [, n]) => s + n, 0) % 4]).toEqual([t.name, 0])
+    for (let seed = 0; seed < 40; seed++) { const { tunes } = new Band(seed, 1); expect(tunes[0]).not.toBe(tunes[1]) }
+  })
+  it('nobody gets two notes too close, all get about as many, and none is lost', () => {
+    for (const size of SIZES) for (const n of [1, 2, 3, 4]) {
+      const b = new Band(7, size), hands = Array.from({ length: n }, (_, i) => hand(`p${i}`)), mine: Record<string, number[]> = {}, seen = new Set<number>()
+      concert(b, hands, () => 60, () => { for (const q of b.notes) if (!seen.has(q.n)) { seen.add(q.n); for (const id of q.who) (mine[id] ??= []).push(q.due) } })
+      const counts = Object.values(mine).map((a) => a.length)
+      expect(Object.keys(mine)).toHaveLength(n)
+      expect(Math.max(...counts) - Math.min(...counts)).toBeLessThanOrEqual(4)
+      for (const dues of Object.values(mine)) dues.slice(1).forEach((d, i) => expect(d - dues[i]).toBeGreaterThanOrEqual(700))
+      expect(seen.size).toBe(b.tunes.reduce((s, t) => s + TUNES[t].notes.length, 0))
+      expect([b.stars, b.strays]).toEqual([3, 0])
+    }
+  })
+  it('a long note is for everybody', () => { const b = new Band(3, 0), hands = [hand('a'), hand('b')]; let all = 0; concert(b, hands, () => 60, () => { all = Math.max(all, ...b.notes.map((q) => q.who.length)) }); expect(all).toBe(2) })
+  it('a TV that is always late is no fault of the band, one who sleeps leaves holes', () => {
+    expect(concert(new Band(5, 1), [hand('a'), hand('b')], () => 190).stars).toBe(3)
+    const half = concert(new Band(5, 1), [hand('a'), hand('b')], (id) => (id === 'a' ? 60 : null))
+    expect([half.missed.every((m) => m.id === 'b'), half.score > 0.35, half.score < 0.65]).toEqual([true, true, true])
+  })
+  it('sleeping and waving all the time are one star', () => {
+    for (const size of SIZES) {
+      const wild = new Band(5, size), two = [hand('a'), hand('b')]
+      for (let ms = 0; !wild.over; ms += 16) { two.forEach((h, i) => { if (ms - h.at > 350 + i * 20) h.at = ms }); wild.tick(ms, two) }
+      expect([wild.stars, concert(new Band(5, size), [hand('a')], () => null).cost === 0]).toEqual([1, true])
+    }
+  })
+  it('somebody leaves: the others get the notes', () => {
+    const b = new Band(5, 0), hands = [hand('a'), hand('b')]
+    concert(b, hands, () => 60, (ms) => { if (ms > 12000) hands[1].here = false; if (ms > 17000) expect(b.notes.every((q) => !q.who.includes('b'))).toBe(true) })
+    expect(b.stars).toBeGreaterThan(1)
   })
 })
 

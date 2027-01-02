@@ -19,7 +19,7 @@ export function tuneOf(show: Show, now: number): Tune | null {
   // A lullaby.
   if (show.game === 'ru-ngu') return CALM
   // The saw has its own beat.
-  if (show.saw) return null
+  if (show.saw || (show.band && show.phase === 'play')) return null
   if (show.crew || show.dragon || show.volley) return QUICK
   // Gõ Trống has its own, booked with the buns (`sound.ts`).
   if (show.game === 'den-do') return show.light.light === 'do' ? null : QUICK
