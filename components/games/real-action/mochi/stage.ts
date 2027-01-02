@@ -2,6 +2,7 @@
 import { place } from '@/lib/games/real-action/birds'
 import { fallMs, land } from '@/lib/games/real-action/fruit'
 import { readOrder } from '@/lib/games/real-action/orders'
+import { ropeAt } from '@/lib/games/real-action/skip'
 import { KID } from '@/lib/games/real-action/kid'
 import { readTray } from '@/lib/games/real-action/tray'
 import { beatAt, pullOf } from '@/lib/games/real-action/rope'
@@ -9,10 +10,10 @@ import { flow, HIDDEN_FROM, POUR_FROM } from '@/lib/games/real-action/tea'
 import type { Player, Show } from '@/lib/games/real-action/show'
 import { fetchFonts } from '../fonts'
 import { drawHud, fullness } from '../hud'
-import { AIR, amountOf, armAngle, blowOf, calmly, clamp, bossOf, court, orderOf, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
+import { AIR, amountOf, armAngle, blowOf, calmly, clamp, bossOf, court, orderOf, turnersOf, yard, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
 import { box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, type Ctx, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
-import { basket, crown, hall, spilt, street, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, tray, trophy, twinkle } from './things'
+import { basket, crown, hall, longRope, playground, spilt, street, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, tray, trophy, twinkle } from './things'
 
 interface Camera { x: number; y: number; zoom: number; shot: Shot }
 
@@ -94,6 +95,7 @@ export class MochiStage implements Stage {
     else if (show.game === 'hung-qua') this.orchard(show, now)
     else if (show.game === 'bung-pho') this.street(show, now)
     else if (show.game === 'mochi-bao') this.court(show, now)
+    else if (show.game === 'nhay-day') this.yard(show, now)
     else this.sky(show, now)
     drawHud(pen, show, now, this.view)
   }
@@ -347,6 +349,27 @@ export class MochiStage implements Stage {
       this.friend(p, show, x + (sorry && !calmly() ? Math.sin(t * 50) * 5 : 0), y, k, t, pose)
       if (mood === 'happy') twinkle(pen, x + 130 * k, y - 210 * k, 26 * k)
     })
+  }
+
+  // ── Nhảy Dây ────────────────────────────────────────────────
+  private yard(show: Show, now: number) {
+    const { pen, view } = this, racers = show.racers, t = now / 1000, { ground, scale, from, to, lane, turner, above } = yard(racers.length, view), k = scale * MOCHI
+    pen.still('yard', () => playground(pen, view.w, view.h, ground))
+    const playing = show.phase === 'play', known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
+    // While trying and counting it swings a little, low over the floor.
+    const u = playing ? ropeAt(show.turning, show.passed) : 0, round = Math.cos(u * Math.PI * 2), side = Math.sin(t * 2.2)
+    const hand = ground - 112 * turner * MOCHI - round * -16, mid = playing ? hand + (round > 0 ? (ground + 16 - hand) * round : (hand - (ground - above)) * round) : ground - 6 - Math.abs(side) * 14
+    const rope = () => longRope(pen, from + 52 * turner * MOCHI, to - 52 * turner * MOCHI, hand, mid, Math.max(0.62, turner))
+    turnersOf(show).forEach((f, i) => friend(pen, f, i ? to : from, ground, turner * MOCHI, t, { mood: known ? 'happy' : 'busy', look: i ? -1 : 1, arms: i ? [0.45 - round * 0.35, 0.05] : [0.05, 0.45 - round * 0.35], lean: (i ? -1 : 1) * 0.05 }, this.lively))
+    // Down in front of them, up behind them.
+    if (u < 0.5) rope()
+    racers.forEach((p, i) => {
+      const since = now - p.hopAt, down = now - p.caughtAt, tripped = playing && p.caughtAt > 0 && down < 620, up = show.phase !== 'count' && p.hopAt > 0 && since < 420
+      const pose: Pose = known ? idle(t, p.face, moodOf(p, show, now)) : tripped ? { mood: 'sad', arms: [0.7, 0.7], lean: calmly() ? 0.16 : Math.sin(clamp(down / 620) * Math.PI) * 0.32 }
+        : up ? { mood: 'happy', hop: Math.sin(clamp(since / 420) * Math.PI) * 95, arms: [0.85, 0.85] } : { ...idle(t, p.face, 'calm'), squash: playing && u > 0.72 ? (u - 0.72) * 0.28 : 0 }
+      this.friend(p, show, lane(i), ground, k, t, pose)
+    })
+    if (u >= 0.5) rope()
   }
 
   // ── Mochi Bảo ───────────────────────────────────────────────

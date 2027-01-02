@@ -1,6 +1,6 @@
 // Real Action — the games of the section and how long each size of them is.
 
-export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra' | 'keo-co' | 'hung-qua' | 'bung-pho' | 'mochi-bao'
+export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra' | 'keo-co' | 'hung-qua' | 'bung-pho' | 'mochi-bao' | 'nhay-day'
 export type Size = 0 | 1 | 2
 
 export interface GameInfo {
@@ -27,6 +27,7 @@ export const GAMES: readonly GameInfo[] = [
   { id: 'hung-qua', title: 'Chiếc rổ vàng', name: 'Hứng Quả', icon: '🧺', text: 'Nghiêng máy sang trái, sang phải để chạy theo quả rơi. Rớt ít nhất thì thắng, hứng nhầm sâu tính như rớt 3 quả', go: 'HỨNG!', sizes: ['Thong thả', 'Nhanh tay', 'Mưa quả'] },
   { id: 'bung-pho', title: 'Bồi bàn siêu sao', name: 'Bưng Phở', icon: '🍜', text: 'Đặt máy nằm phẳng như khay, bước tại chỗ thật nhanh mà đừng nghiêng. Đổ là phải đứng lại chờ tô khác', go: 'BƯNG!', sizes: ['Tô vơi', 'Tô vừa', 'Tô đầy ắp'] },
   { id: 'mochi-bao', title: 'Phản xạ vàng', name: 'Mochi Bảo', icon: '👑', text: 'TV ra lệnh nghiêng, vung tay hay nằm phẳng thì làm theo thật nhanh. Lệnh không có chữ "Mochi bảo" là bẫy, phải đứng yên', go: 'NGHE ĐÂY!', sizes: ['Từ từ', 'Nhanh', 'Lắm bẫy'] },
+  { id: 'nhay-day', title: 'Lò xo tí hon', name: 'Nhảy Dây', icon: '🪢', text: 'Cầm chắc máy rồi nhảy thật mỗi khi dây quét sát đất. Dây quay nhanh dần, có lúc chậm lại để lừa', go: 'NHẢY!', sizes: ['24 vòng', '30 vòng', '36 vòng'] },
 ]
 
 /** After a cup everybody gets a title: from the game they were best at, and no two the same. Only for games they played. `ranks`: of each player, by game. */
@@ -84,4 +85,4 @@ export function rankAll<T>(list: readonly T[], better: (a: T, b: T) => number): 
 
 export const seconds = (ms: number) => (ms / 1000).toFixed(2)
 /** What somebody has done in all: time nearly everywhere, ml at the tea table, fruit in the orchard. Less is better. */
-export const scoreText = (game: GameId, n: number) => (game === 'rot-tra' ? `lệch ${n} ml` : game === 'hung-qua' ? (n ? `rớt ${n} quả` : 'không rớt quả nào') : `${seconds(n)} giây`)
+export const scoreText = (game: GameId, n: number) => (game === 'rot-tra' ? `lệch ${n} ml` : game === 'hung-qua' ? (n ? `rớt ${n} quả` : 'không rớt quả nào') : game === 'nhay-day' ? (n ? `vấp ${n} lần` : 'không vấp lần nào') : `${seconds(n)} giây`)

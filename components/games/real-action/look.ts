@@ -133,7 +133,7 @@ export const measured = (show: Show, now: number) => ease(((now - show.since) / 
 
 export type Mood = 'calm' | 'busy' | 'happy' | 'sad'
 export function moodOf(p: Player, show: Show, now: number): Mood {
-  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'mochi-bao' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
+  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
   if (known) return p.rank === 1 ? 'happy' : 'sad'
   return show.phase === 'play' && p.speed > 1.2 ? 'busy' : 'calm'
 }
@@ -238,6 +238,16 @@ export function court(n: number, view: View) {
 /** Mochi is whichever animal nobody plays. */
 export const bossOf = (show: Show) => { for (let f = FACES.length - 1; f > 0; f--) if (!show.players.some((p) => p.face === f)) return f; return 0 }
 export const orderOf = (show: Show) => { const n = show.phase === 'play' ? orderAt(show.orders, show.passed) : -1; return n < 0 ? null : { ...show.orders[n], n, age: show.passed - show.orders[n].at } }
+
+// ── Nhảy Dây ──────────────────────────────────────────────────
+
+/** Two turn the rope at the edges, everybody else is in the middle. */
+export function yard(n: number, view: View) {
+  const { w, h } = view, tall = isTall(view), ground = h * (tall ? 0.72 : 0.83), edge = w * (tall ? 0.1 : 0.085), room = (w - edge * 2 - (tall ? 130 : 250)) / n, scale = Math.min(0.72, room / 330)
+  return { ground, scale, room, from: edge, to: w - edge, lane: (i: number) => w / 2 + (i - (n - 1) / 2) * room, turner: tall ? 0.42 : 0.66, above: Math.min(h * 0.5, 330 * scale * MOCHI + 90) }
+}
+/** Two that nobody plays. */
+export const turnersOf = (show: Show) => FACES.map((_, f) => f).filter((f) => !show.players.some((p) => p.face === f)).slice(-2)
 
 // ── Hứng Quả ──────────────────────────────────────────────────
 

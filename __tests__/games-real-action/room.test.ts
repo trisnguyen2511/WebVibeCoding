@@ -39,7 +39,7 @@ function evening(names: string[], loss = 0) {
   const room = new TvRoom('ABCD', show, net.join())
   const tv = setInterval(() => { show.tick(Date.now()); room.tick() }, 50)
   const phones = names.map((name) => {
-    const motion = { turns: 0, shaky: false, steps: 0, moving: false, swings: 0, swungAt: 0, learn(on: boolean) { void on }, degrees: 0, lean: 0, needs: 13, slope: 0, softSteps: 0, held: { lean: 0, slope: 80, swings: 0 }, level() {}, reset() { this.turns = this.steps = 0 } }
+    const motion = { turns: 0, shaky: false, steps: 0, moving: false, swings: 0, swungAt: 0, learn(on: boolean) { void on }, degrees: 0, lean: 0, needs: 13, slope: 0, softSteps: 0, hops: 0, hoppedAt: 0, held: { lean: 0, slope: 80, swings: 0 }, level() {}, reset() { this.turns = this.steps = 0 } }
     const line = new PhoneLine(() => openLink<Msg>('guest', net.join()), () => undefined)
     const pad = new Pad(`id-${name}`, name, line, motion)
     const timer = setInterval(() => pad.tick(), 66)

@@ -18,7 +18,7 @@ function alone(...names: string[]) {
   const until = (phase: string) => { for (let i = 0; i < 6000 && show.phase !== phase; i++) run(50); expect(show.phase).toBe(phase) }
   who.forEach((id) => say(id))
   run(100)
-  return { show, say, wish, run, until, bots: () => show.players.filter((p) => p.bot) }
+  return { show, say, wish, run, until, who, bots: () => show.players.filter((p) => p.bot) }
 }
 
 describe('bots', () => {
@@ -61,7 +61,7 @@ describe('bots', () => {
         const scene = { game, size: 1 as const, luck, goal: game === 'quan-giay' ? 32 : game === 'cau-ca' ? 4 : 60, lamps: lights(luck, 1), cue: cueOf(luck, 1, 0), birds: 8, line: 60 }
         let ms: number | null = null, turns = 0
         for (let t = 0; t < 90000 && ms === null; t += 50) ({ ms, turns } = botMove(scene, skill, luck, t))
-        sum += game === 'hung-qua' || game === 'mochi-bao' ? turns : game === 'rot-tra' ? offBy(turns, 60) : game === 'dap-nieu' ? judge(ms, scene.cue).time : ms ?? 90000
+        sum += game === 'hung-qua' || game === 'mochi-bao' || game === 'nhay-day' ? turns : game === 'rot-tra' ? offBy(turns, 60) : game === 'dap-nieu' ? judge(ms, scene.cue).time : ms ?? 90000
       }
       return sum / 60
     }
@@ -174,6 +174,27 @@ describe('the cup', () => {
     expect(e.show.cup?.teams).toEqual([0, 0])
     e.wish({ k: 'menu' })
     expect(e.show.players.every((p) => p.team === null)).toBe(true)
+  })
+  it('somebody who leaves a team is replaced, and somebody asleep keeps the place', () => {
+    const e = alone('an', 'bi')
+    e.wish({ k: 'cup', size: 0, teams: true })
+    e.until('board')
+    const bi = e.show.players.find((p) => p.id === 'bi'), team = bi?.team
+    // Bi goes home: the phone says so.
+    e.who.pop()
+    e.say('bi', { bye: true })
+    e.run(CUP_NEXT_MS + 100)
+    expect(e.show.racers).toHaveLength(4)
+    for (const t of [0, 1]) expect(e.show.racers.filter((p) => p.team === t)).toHaveLength(2)
+    expect(e.bots().some((p) => p.team === team)).toBe(true)
+    // One screen is dark when the next one starts.
+    const f = alone('an', 'bi')
+    f.who.pop()
+    f.run(7000)
+    f.wish({ k: 'cup', size: 0, teams: true })
+    expect(f.show.cup?.teams).toEqual([0, 0])
+    expect(f.show.racers).toHaveLength(3)
+    for (const t of [0, 1]) expect(f.show.players.filter((p) => p.team === t)).toHaveLength(2)
   })
   it('whoever only held the other end of the rope goes home afterwards', () => {
     const e = alone('an')

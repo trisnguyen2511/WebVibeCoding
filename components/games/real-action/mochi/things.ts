@@ -227,6 +227,25 @@ export function rope(pen: Crayon, from: number, to: number, y: number, mid: numb
   }))
 }
 
+// ── Nhảy Dây ──────────────────────────────────────────────────
+export function playground(pen: Crayon, w: number, h: number, ground: number) {
+  meadow(pen, w, h, ground - 150, '#D3EEFB')
+  sun(pen, w - 190, 170)
+  cloud(pen, w * 0.2, 230, 1.1); cloud(pen, w * 0.66, 290, 0.8)
+  bush(pen, w * 0.16, ground - 128, 1, '#9FD08B'); bush(pen, w * 0.8, ground - 136, 1.25, '#AEDB96')
+  pen.shape(oval(w / 2, ground + 14, w * 0.43, 62, 0, 26), '#F6DDB0', 7, 3, true)
+}
+/** One long rope from hand to hand; its middle is at `mid`. */
+export function longRope(pen: Crayon, from: number, to: number, hand: number, mid: number, k: number) {
+  const { c } = pen, d = (to - from) * 0.16, low = hand + (mid - hand) * 1.34
+  const draw = (width: number, colour: string) => { c.beginPath(); c.moveTo(from, hand); c.bezierCurveTo(from + d, low, to - d, low, to, hand); c.lineWidth = width * k; c.strokeStyle = colour; c.stroke() }
+  c.save()
+  c.lineCap = 'round'
+  draw(21, '#9A4A3E'); draw(12, '#FF9C88')
+  c.lineCap = 'butt'; c.setLineDash([9 * k, 30 * k]); draw(12, '#FFE08E')
+  c.restore()
+}
+
 // ── Mochi Bảo ─────────────────────────────────────────────────
 /** 90 wide, sits on 0. */
 export const crown = (pen: Crayon, k: number) => pen.spot('crown', k, [-58, -76, 58, 12], () => {

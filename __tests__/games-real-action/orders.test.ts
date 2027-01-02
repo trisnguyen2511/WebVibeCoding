@@ -54,6 +54,16 @@ describe('Mochi Bảo', () => {
     for (let ms = 0; ms < 5000; ms += 20) l.tick(ms, { ...UP, lean: ms > 1400 ? -1 : 0 })
     expect([l.last, l.total]).toEqual(['held', 420])
   })
+  it('a swing may go as far sideways as it likes', () => {
+    const l = new Listener([{ at: 1000, move: 'dap', trap: false, time: 1500 }])
+    for (let ms = 0; ms < 2600; ms += 50) l.tick(ms, { lean: ms < 1500 ? -0.6 : 0.95, slope: 70, swings: ms >= 1500 ? 1 : 0 })
+    expect(l.last).toBe('done')
+  })
+  it('the right button after a wrong one counts', () => {
+    const b = new Buttons(), l = new Listener([{ at: 1000, move: 'dap', trap: false, time: 1500 }])
+    for (let ms = 0; ms < 2600; ms += 20) { if (ms === 1500) b.press('phang', ms); if (ms === 1640) b.press('dap', ms); l.tick(ms, b.held(ms)) }
+    expect(l.last).toBe('done')
+  })
   it('standing the phone up again, late and fast, is not a swing', () => {
     const l = new Listener([{ at: 1000, move: 'phang', trap: false, time: 1500 }, { at: 3000, move: 'dap', trap: true, time: 1500 }])
     // The swing comes with the first jerk, when the phone still seems to lie flat.

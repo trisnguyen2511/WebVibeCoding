@@ -11,6 +11,8 @@ export const KID = {
   basket: 1.4,
   /** The tray may lean so much further. */
   slip: 1.35,
+  /** Nhảy Dây: so much longer in the air. */
+  air: 1.3,
   /** Of the time a blow took, and of the ml that are wrong, this much counts. */
   time: 0.7,
   ml: 0.6,

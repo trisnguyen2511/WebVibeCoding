@@ -29,17 +29,19 @@ async function open(who, url, size) {
   await page.goto(url)
   return page
 }
-/** `window.__arm` turns a second, upright circles of 12 cm, and gravity; one hard push from `window.__hit` on; `window.__lean` degrees to the side; `window.__flat` lying in the hand, so many degrees off. */
+/** `window.__arm` turns a second, upright circles of 12 cm, and gravity; one hard push from `window.__hit` on; `window.__lean` degrees to the side; `window.__flat` lying in the hand, so many degrees off; in the air for 300 ms from `window.__jump` on. */
 const arm = () => {
   window.__arm = 0
   window.__hit = -1e9
   window.__lean = 0
+  window.__jump = -1e9
   let a = 0, last = performance.now()
   setInterval(() => {
     const now = performance.now(), w = window.__arm * 2 * Math.PI
     a += (w * (now - last)) / 1000
     last = now
     const pull = 0.12 * w * w, u = (now - window.__hit) / 260, hit = u > 0 && u < 1 ? 34 * Math.sin(u * Math.PI) : 0
+    if (now - window.__jump < 300) { window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 0.4, y: 1.1, z: 0.6 }, interval: 16 })); return }
     if (window.__flat !== undefined) {
       const q = (window.__flat * Math.PI) / 180
       window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 9.8 * Math.sin(q), y: 0.1, z: 9.8 * Math.cos(q) + pull * Math.sin(a) }, interval: 16 }))
@@ -199,6 +201,29 @@ try {
 
     await a.getByRole('button', { name: 'Đổi game' }).click()
     await a.evaluate(() => clearInterval(window.__legs))
+
+    console.log('Nhảy Dây')
+    await turn(a, 0)
+    await pick('Nhảy Dây', '24 vòng')
+    await a.getByText('Nhảy thử 2 cái').waitFor()
+    await shot(a, 'dt-thu-nhay')
+    await shot(tv, 'tv-thu-nhay')
+    for (let i = 0; i < 2; i++) { await a.evaluate(() => { window.__jump = performance.now() }); await a.waitForTimeout(900) }
+    await a.getByText('Chuẩn rồi!').waitFor()
+    for (let i = 0; i < 2; i++) { await b.getByRole('button', { name: 'NHẢY!' }).dispatchEvent('pointerdown', { button: 0 }); await b.waitForTimeout(250) }
+    await a.getByText('Nhìn dây mà nhảy!').waitFor({ timeout: 15000 })
+    // An jumps on and on, Bi stands there.
+    await a.evaluate(() => { window.__skip = setInterval(() => { window.__jump = performance.now() }, 620) })
+    await b.getByText('Vấp rồi!').waitFor({ timeout: 8000 })
+    await shot(b, 'dt-vap')
+    await shot(tv, 'tv-nhay-day')
+    await tv.waitForTimeout(6300)
+    await shot(tv, 'tv-nhay-day-2')
+    await a.getByText('Bạn thắng!').waitFor({ timeout: 45000 })
+    await a.evaluate(() => clearInterval(window.__skip))
+    check(/vấp 24 lần/.test(await b.getByTestId('total').innerText()), 'đứng yên thì vòng nào cũng vấp')
+    await shot(tv, 'tv-nhay-day-bang')
+    await a.getByRole('button', { name: 'Đổi game' }).click()
   }
   if (PART !== '1' && PART !== '3') {
     console.log('Câu Cá')

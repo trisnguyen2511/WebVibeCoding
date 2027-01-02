@@ -4,6 +4,7 @@ import { countingMs, dice } from './birds'
 import { castOf, fishOf, floatAt, LAND_MS, LINES, LOST_MS, windowOf } from './fishing'
 import { drops, fruitEnd, packX, WORM_COST } from './fruit'
 import { MISS_MS, orders, ordersEnd, packOrder, type Answer } from './orders'
+import { packSkip, ropeTurns, skipEnd } from './skip'
 import { packTray } from './tray'
 import type { GameId, Size } from './games'
 import { beats, PULLS, WORTH, type Pull } from './rope'
@@ -46,6 +47,19 @@ export function botMove(scene: Scene, skill: number, luck: number, passed: numbe
     })
     steps = Math.floor(steps)
     return { turns: steps, count: caught, ms: distance(steps, caught) >= goal ? passed : null }
+  }
+  if (scene.game === 'nhay-day') {
+    const all = ropeTurns(scene.luck, scene.size)
+    let trips = 0, n = 0, jumps = 0
+    for (const at of all) {
+      // Too late, sometimes.
+      const slip = rnd() < (1 - skill) * 0.4, up = at + (slip ? 190 : -210 + rnd() * 120)
+      if (passed >= up) jumps++
+      if (passed < at + 130) break
+      n++
+      if (slip) trips++
+    }
+    return { turns: trips, count: packSkip({ n, jumps }), ms: passed >= skipEnd(all) ? skipEnd(all) : null }
   }
   if (scene.game === 'mochi-bao') {
     const all = orders(scene.luck, scene.size)

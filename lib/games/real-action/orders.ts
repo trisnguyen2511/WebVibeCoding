@@ -35,12 +35,12 @@ export const ordersEnd = (all: readonly Order[]) => (all.length ? all[all.length
 /** The order that is being given. */
 export const orderAt = (all: readonly Order[], ms: number) => { let n = -1; while (n + 1 < all.length && all[n + 1].at <= ms) n++; return n }
 
-/** What the phone is doing right now. `swings` only grows. */
-export interface Held { lean: number; slope: number; swings: number }
+/** What the phone is doing right now. `swings` only grows. `sure`: a button, not a sensor. */
+export interface Held { lean: number; slope: number; swings: number; sure?: boolean }
 const LEAN = 0.62
 const FLAT = 24
-/** Turning the phone over quickly feels like a swing to it, so a swing only counts from a phone that is upright. */
-export const upright = ({ lean, slope }: Held) => Math.abs(lean) < 0.5 && slope > 30
+/** Standing a flat phone up quickly feels like a swing to it: one only counts from a phone that did not lie flat just before (`slope`). Sideways it may go as far as it likes. */
+export const swung = (held: Held, seen: number, slope: number) => held.swings > seen && (held.sure === true || slope > 30)
 /** And it has to come back so far before the same counts again. */
 const doing = (m: Move, { lean, slope }: Held, was: boolean) => (m === 'trai' ? lean < (was ? -0.35 : -LEAN) : m === 'phai' ? lean > (was ? 0.35 : LEAN) : m === 'phang' && slope < (was ? 38 : FLAT))
 
@@ -60,17 +60,19 @@ export class Listener {
   ms: number | null = null
   private now: Record<Move, boolean> = { trai: false, phai: false, dap: false, phang: false }
   private seen = 0
+  private slope = 90
   constructor(private all: readonly Order[], private kid = false, was?: { total: number; n: number }) {
     if (was) { this.total = was.total; this.n = was.n }
   }
   tick(ms: number, held: Held): Answer | null {
     // What has just begun.
     const began = MOVES.filter((m) => {
-      const was = this.now[m], is = m === 'dap' ? held.swings > this.seen && upright(held) : doing(m, held, was)
+      const was = this.now[m], is = m === 'dap' ? swung(held, this.seen, this.slope) : doing(m, held, was)
       this.now[m] = m === 'dap' ? false : is
       return is && !was
     })
     this.seen = held.swings
+    this.slope = held.slope
     if (this.ms !== null) return null
     if (ms >= ordersEnd(this.all)) this.ms = ms
     const i = orderAt(this.all, ms), order = this.all[this.n]
@@ -98,6 +100,6 @@ export class Buttons {
   private move: Move | null = null
   private until = 0
   swings = 0
-  press(move: Move, t: number) { if (move === 'dap') this.swings++; else { this.move = move; this.until = t + 350 } }
-  held(t: number): Held { const m = t < this.until ? this.move : null; return { lean: m === 'trai' ? -1 : m === 'phai' ? 1 : 0, slope: m === 'phang' ? 0 : 80, swings: this.swings } }
+  press(move: Move, t: number) { if (move === 'dap') { this.swings++; this.move = null } else { this.move = move; this.until = t + 350 } }
+  held(t: number): Held { const m = t < this.until ? this.move : null; return { lean: m === 'trai' ? -1 : m === 'phai' ? 1 : 0, slope: m === 'phang' ? 0 : 80, swings: this.swings, sure: true } }
 }

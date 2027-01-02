@@ -1,6 +1,6 @@
 // Real Action — a little phone that shows how to move the real one. Stands still for whoever wants no motion.
 
-export type How = 'run' | 'flat' | 'strike' | 'wind' | 'pour' | 'lean' | 'tug' | 'swing'
+export type How = 'run' | 'flat' | 'strike' | 'wind' | 'pour' | 'lean' | 'tug' | 'swing' | 'jump'
 
 /** Around which point of the 200 × 150 picture, the movement, its length, and what it is for those who cannot see it. */
 const MOVES: Record<How, { at: string; frames: string; time: string; still: string; path: string }> = {
@@ -11,6 +11,7 @@ const MOVES: Record<How, { at: string; frames: string; time: string; still: stri
   pour: { at: '100px 80px', frames: '0%,20%{transform:rotate(0)}45%,65%{transform:rotate(78deg)}85%,100%{transform:rotate(0)}', time: '2.6s ease-in-out', still: 'rotate(50deg)', path: 'M118 10C150 14 172 38 176 70M167 60l9 11 9-11' },
   lean: { at: '100px 80px', frames: '0%,100%{transform:rotate(-26deg)}50%{transform:rotate(26deg)}', time: '1.9s ease-in-out', still: 'rotate(18deg)', path: 'M34 44c-10 16-12 38-6 56M20 90l8 11 10-9M166 44c10 16 12 38 6 56M180 90l-8 11-10-9' },
   tug: { at: '100px 80px', frames: '0%,55%{transform:translateX(30px)}64%,85%{transform:translateX(-26px) rotate(-10deg)}100%{transform:translateX(30px)}', time: '1.3s ease-out', still: 'translateX(-10px)', path: 'M150 14H50M62 4L50 14l12 10' },
+  jump: { at: '100px 75px', frames: '0%,45%,100%{transform:translateY(16px)}68%,76%{transform:translateY(-24px)}', time: '1.1s ease-in-out', still: 'translateY(-8px)', path: 'M36 96V46M24 58l12-13 12 13M164 96V46M152 58l12-13 12 13M50 146h100' },
   swing: { at: '100px 150px', frames: '0%,50%{transform:rotate(-38deg)}60%,80%{transform:rotate(56deg)}100%{transform:rotate(-38deg)}', time: '1.5s ease-in', still: 'rotate(20deg)', path: 'M70 10c50-10 92 14 102 62M162 62l11 12 9-13' },
 }
 

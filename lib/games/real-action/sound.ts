@@ -126,7 +126,7 @@ export class Sound {
       if (show.phase === 'play') this.tone(880, 0.5, { to: 1180, type: 'square', loud: 0.25 })
       if (show.phase === 'reveal' && show.game === 'quan-giay') this.whistle()
       if (show.phase === 'try') this.tone(440, 0.25, { to: 660 })
-      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'mochi-bao' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
+      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
     }
     for (const p of show.players) {
       if (p.hopAt > (this.hopped.get(p.id) ?? 0)) { this.hopped.set(p.id, p.hopAt); this.tone(280 + p.face * 36, 0.24, { to: 640 + p.face * 50, type: 'sine', loud: 0.4 }) }
@@ -153,6 +153,15 @@ export class Sound {
       for (const p of show.racers) {
         const n = Math.floor(p.shown)
         if (n > (this.turned.get(p.id) ?? 0)) { this.turned.set(p.id, n); this.rustle(0.14, 1500 + p.face * 500 + n * 12, 0.5) }
+      }
+    } else if (show.phase === 'play' && show.game === 'nhay-day') {
+      // The rope slaps the floor.
+      const n = show.turning.filter((at) => at <= now - show.startAt).length
+      if (n > this.marks) { this.marks = n; this.tone(210, 0.09, { to: 90, type: 'triangle', loud: 0.5 }); this.tone(1500, 0.03, { type: 'square', loud: 0.08 }) }
+      for (const p of show.racers) {
+        if (p.turns <= (this.turned.get(p.id) ?? 0)) continue
+        this.turned.set(p.id, p.turns)
+        this.tone(260, 0.35, { to: 120, type: 'sawtooth', loud: 0.16 })
       }
     } else if (show.phase === 'play' && show.game === 'mochi-bao') {
       // Two notes for every order, trap or not: one has to read.

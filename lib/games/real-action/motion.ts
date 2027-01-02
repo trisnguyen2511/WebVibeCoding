@@ -4,6 +4,7 @@ import { isApple, Roll } from './fruit'
 import { loadHand, saveHand } from './room'
 import { Flick, SOFT_PUSH, Stride, Taps } from './stride'
 import { Buttons, type Held } from './orders'
+import { Hop } from './skip'
 import { Press, Tilt } from './tea'
 import { Flat, Shaky } from './tray'
 
@@ -29,6 +30,10 @@ export class Motion {
   swings = 0
   /** Date.now() of the last one. */
   swungAt = 0
+  private feet = new Hop()
+  /** Jumps, and Date.now() of when the last one left the floor. */
+  hops = 0
+  hoppedAt = 0
   private heard = false
   private listening = false
 
@@ -61,7 +66,12 @@ export class Motion {
     this.roll.push(v, t)
     this.flat.push(v, t)
     if (this.flick.push(v, t) && !this.byFinger) this.swing()
+    const up = this.feet.push(v, t)
+    if (up !== null && !this.byFinger) this.hop(up)
   }
+
+  /** `ago`: the feet left the floor so many ms before now. */
+  hop(ago = 0) { this.hops++; this.hoppedAt = Date.now() - ago }
 
   swing() {
     this.swings++
@@ -97,7 +107,7 @@ export class Motion {
   /** The way it is held now counts as upright. */
   level() { this.tilt.level() }
   reset() {
-    this.swings = this.buttons.swings = 0
+    this.swings = this.buttons.swings = this.hops = 0
     this.stride.reset()
     this.soft.reset()
     this.taps.reset()
