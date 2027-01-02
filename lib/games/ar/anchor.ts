@@ -310,6 +310,12 @@ const SLIP = { off: 0.008, times: 3 }
 /** With nothing but one's own movement to go by, the scale of a first scan is this sure. */
 const FIRST_SCALE = 0.05
 const LATER_SCALE = 0.01
+/**
+ * Starting at once: held over the sheet for a moment is enough to put the board on it. How big the engine's world is can
+ * only be guessed by then (`guess`), which nobody sees as long as the sheet is in the
+ * picture, for the place is taken anew several times a second; it is put right while the player moves about and plays.
+ */
+const QUICK = { count: 6, ms: 450, /** The engine changes its mind about the size in its first moments: what was seen longer ago than this (ms) says nothing about it. */ fresh: 6000, /** As sure of the scale as the phone has moved little: between these. */ least: 0.02, most: 0.25, /** Enough to be sure of it. */ enough: 10 }
 /** What the pins are used for: a board on a table, or a house on the floor. */
 export const ON_TABLE: Ground = { tilt: 2.5, still: 0.0015, per: 0.002 }
 export const ON_FLOOR: Ground = { tilt: 0.15, still: 0.004, per: 0.005 }
@@ -340,8 +346,14 @@ export class Anchoring {
   focal: number | null = null
   /** Typical distance between where the sheet is drawn and where it is seen, in metres on the table. */
   miss = 0
+  /** The scale has been measured, not guessed. */
+  sure = false
+  /** Units of the SLAM world per metre, if somebody has an idea. */
+  guess: number | null = null
+  /** And it was measured, before the board was taken up again. */
+  known = false
 
-  constructor(private ground: Ground = ON_FLOOR) {}
+  constructor(private ground: Ground = ON_FLOOR, /** Do not wait for the walk past the sheet. */ private quick = false) {}
 
   /** Enough pictures of this visit to believe what the pin says. */
   get settled() { return this.count > 30 }
@@ -350,7 +362,9 @@ export class Anchoring {
 
   /** 0..1 while scanning the sheet for the first time. */
   get progress(): number {
-    return this.target ? 1 : Math.min(0.99, spread(this.visit) / SCAN_METRES, this.visit.length / SCAN_COUNT)
+    if (this.target) return 1
+    if (this.quick && this.guess) return this.visit.length ? Math.min(0.99, this.count / QUICK.count, ((this.last?.at ?? 0) - this.startedAt) / QUICK.ms) : 0
+    return Math.min(0.99, spread(this.visit) / SCAN_METRES, this.visit.length / SCAN_COUNT)
   }
 
   /** `settled` false: the camera's zoom just changed, older sightings were measured with a wrong ruler. */
@@ -362,12 +376,13 @@ export class Anchoring {
     if (!settled) this.visit = []
     if (gap > VISIT_GAP) {
       // While scanning, looking away for a moment costs nothing: the SLAM world has hardly drifted yet.
-      if (this.target) {
+      if (this.target && this.sure) {
         this.visit = []
         // A report still owed stays owed: the engine often stumbles just as the sheet comes back.
         if (gap > AWAY) this.before ??= { anchor: this.target, away: gap }
       }
       this.count = 0
+      if (!this.target) this.startedAt = s.at
     }
     if (last && gap < 500 && apart(last, s) > Math.max(0.03, (TOO_FAST * gap) / 1000)) return
     this.count++
@@ -381,11 +396,15 @@ export class Anchoring {
   }
 
   private fit(newest: Sighting): void {
+    if (this.target && !this.sure) this.visit = this.visit.filter((s) => newest.at - s.at < QUICK.fresh)
     const walked = spread(this.visit)
-    const wide = walked >= SCAN_METRES && this.visit.length >= SCAN_COUNT
+    const wide = walked >= SCAN_METRES && this.visit.length >= (this.quick ? QUICK.enough : SCAN_COUNT)
     const whole = wide ? fitAnchor(this.visit) : null
     const agrees = !!whole && (whole.error < walked * AGREE || (!this.target && newest.at - this.startedAt > PATIENCE))
     let found = agrees ? whole : null
+    const begun = !!this.target
+    if (agrees) this.sure = true
+    else if (!this.target && this.quick) found = this.begin(newest)
     if (this.target) {
       const recent = this.visit.filter((s) => newest.at - s.at < RECENT)
       if (this.count < 4 || !recent.length) return
@@ -395,7 +414,7 @@ export class Anchoring {
     if (this.focal) {
       const old = this.target
       // Anything the old pin knew about the tilt is still true, unless the sheet was moved.
-      const anchor = polish(found.anchor, this.visit, this.focal, { tilt: this.ground.tilt, scale: old ? LATER_SCALE : FIRST_SCALE }, (s) => Math.exp((s.at - newest.at) / FADE))
+      const anchor = polish(found.anchor, this.visit, this.focal, { tilt: this.ground.tilt, scale: !this.sure ? Math.min(QUICK.most, Math.max(QUICK.least, walked)) : begun ? LATER_SCALE : FIRST_SCALE }, (s) => Math.exp((s.at - newest.at) / FADE))
       const off = newest.corners ? missed(anchor, newest, this.focal) : 0
       if (off < SLIP.off) this.slip.times = 0
       else if (!this.slip.times++) this.slip.since = newest.at
@@ -426,11 +445,18 @@ export class Anchoring {
     this.current ??= found.anchor
   }
 
+  /** The first place for the board, before its scale is known for certain. */
+  private begin(newest: Sighting) {
+    if (!this.guess || this.count < QUICK.count || newest.at - this.startedAt < QUICK.ms) return null
+    return fitAnchor(this.visit.filter((s) => newest.at - s.at < RECENT), this.guess)
+  }
+
   /** Put there by hand: whatever is read from a sheet no longer counts. */
   pin(a: Anchor) {
     this.target = a
     this.current ??= a
     this.pinned = true
+    this.sure = false
   }
 
   /** Once per drawn frame. */
@@ -444,6 +470,7 @@ export class Anchoring {
   }
 
   reset() {
+    const scale = this.target?.scale ?? null
     this.pinned = false
     this.current = null
     this.target = null
@@ -452,6 +479,12 @@ export class Anchoring {
     this.visit = []
     this.count = 0
     this.slip = { since: 0, times: 0 }
+    // Of the same world: how big it is does not change with the place of the board.
+    if (this.sure && scale) {
+      this.known = true
+      this.guess = scale
+    }
+    this.sure = false
   }
 }
 

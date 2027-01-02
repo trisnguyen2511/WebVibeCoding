@@ -1,9 +1,10 @@
 // Chiến Tranh Trên Bàn — who plays whom. The screen only knows `War`: against the machine, as a room's host, or as its
 // guest. The battle runs on one phone (the host's); the guest sends commands and gets a picture of the field ten times
 // a second. Every picture is complete, so a lost one does not matter.
-import { localSignal, openHub, openLink, supabaseSignal, type HubLink, type PeerHub, type PeerLink, type SignalChannel } from '../p2p'
+import type { HubLink, PeerHub, PeerLink } from '../p2p'
+import { openLine, openRoom } from '../room-net'
 import { Caller } from './caller'
-import { online, type Seat } from './seat'
+import { loadRoad, socketOf, type Seat } from './seat'
 import { PERSON_COLORS, tidyName, type Line, type Person, type Phase } from './site'
 import { CARDS, turnOf, type Card, type Hand } from './war-cards'
 import { MAPS, type MapId } from './war-maps'
@@ -424,6 +425,8 @@ const DROP_MS = 20000
 const BEAT_MS = 1000
 /** Commands wait this long for an answer before they are sent again. */
 const RETRY_MS = 400
+/** A line that breaks mends itself; only after this long is the whole thing started over. */
+const HEALS_MS = 12000
 
 const namesOf = (mission: Mission | null, host: string, guest: string): [string, string] => (mission ? [`${host} và ${guest}`, 'Quân địch'] : [host, guest])
 
@@ -589,7 +592,7 @@ export class GuestWar extends War {
         this.silent = this.caller.silent
         this.changed()
       },
-    })
+    }, HEALS_MS)
     this.timer = setInterval(() => {
       if (!this.caller.tick()) return
       if (++this.beats % 2 === 0) this.caller.send({ k: 'phase', phase: this.phase })
@@ -660,10 +663,8 @@ export class GuestWar extends War {
   }
 }
 
-const signal = (code: string): SignalChannel => (online ? supabaseSignal(`ar-war-${code}`) : localSignal(`ar-war-${code}`))
-
 export function enterWar(seat: Seat, name: string, taste: Taste): HostWar | GuestWar {
   const me = { id: seat.id, code: seat.code, name }
   // More places than players: a phone coming back before the host has noticed that it left, and one too many gets told so.
-  return seat.host ? new HostWar(taste, me, openHub<WarMsg>(signal(seat.code), { maxPeers: 6 })) : new GuestWar(taste, me, () => openLink<WarMsg>('guest', signal(seat.code)))
+  return seat.host ? new HostWar(taste, me, openRoom<WarMsg>(socketOf(`war-${seat.code}`), { maxPeers: 6, road: loadRoad() })) : new GuestWar(taste, me, () => openLine<WarMsg>(socketOf(`war-${seat.code}`)))
 }

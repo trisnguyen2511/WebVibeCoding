@@ -127,7 +127,8 @@ it('một người quét lại giấy hoặc rớt mạng thì trận chờ, qua
   const held = host.snap.time
   wait(2000)
   expect(host.snap.time).toBe(held)
-  wait(4000)
+  // This line never comes back by itself (a real one does, see games-net): after a while a new one is tried.
+  wait(12_000)
   expect(g.line).toBe('live')
   expect(g.snap.stage).toBe('play')
   expect(g.snap.time).toBeGreaterThan(held)

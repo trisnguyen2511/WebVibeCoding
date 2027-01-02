@@ -53,6 +53,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
   const camera = useCamera<WarView>({
     name: 'Chiến Tranh Trên Bàn',
     where: 'bàn',
+    quick: true,
     create: (canvas) => {
       shown.current = -1
       return createWarScene(canvas, side, play)

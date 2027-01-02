@@ -3,6 +3,8 @@ import { localSignal, makeRoomCode, normalizeRoomCode, openHub, openLink, supaba
 import { GuestSite, HostSite, type Msg } from './room'
 import { MAX_PEOPLE, tidyName } from './site'
 import type { Saved } from './world'
+import { isRoad, type Road } from '../room-net'
+import { roomSocket, supabaseConnect, tabsConnect, type RoomSocket } from '../room-socket'
 
 const ME = 'wv-ar-toi'
 const seatKey = (game: string) => `wv-ar-phong-${game}`
@@ -40,6 +42,17 @@ export function loadSeat(game: string): Seat | null {
 export const saveSeat = (game: string, seat: Seat | null) => write(() => sessionStorage, seatKey(game), seat)
 
 export const newSeat = (code: string | null): Seat => ({ code: code ?? makeRoomCode(), host: !code, id: Math.random().toString(36).slice(2, 12) })
+
+const ROAD = 'wv-ar-duong-noi'
+/** How the rooms of this phone are connected. */
+export function loadRoad(): Road {
+  const { road } = read(() => localStorage, ROAD)
+  return isRoad(road) ? road : 'tu'
+}
+export const saveRoad = (road: Road) => write(() => localStorage, ROAD, { road })
+
+/** `room`: the game and the code. */
+export const socketOf = (room: string): RoomSocket => roomSocket(online ? supabaseConnect(`ar-${room}`, process.env.NEXT_PUBLIC_SUPABASE_URL ?? '', process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '') : tabsConnect(`ar-${room}`))
 
 const signal = (code: string): SignalChannel => (online ? supabaseSignal(`ar-${code}`) : localSignal(`ar-${code}`))
 

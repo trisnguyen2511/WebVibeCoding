@@ -140,6 +140,25 @@ Màn 13–16 (người giả, 12 trận): người chơi bình thường 12, 9, 
 Ý người chơi: "chi tiết hơn và góc cạnh hơn ở chỗ cần có, thấy rõ sự lên đời"; "kết hợp truyện tranh góc cạnh và đêm công thành, có viền đen nhẹ"; "kết hợp thêm thành trì khổng lồ"; "viền đậm hơn chút nữa để che răng cưa"; "phải bật khử răng cưa lên thôi, cho user setting ingame đồ hoạ game".
 
 
+### Kết nối phòng (Chiến Tranh dùng trước, `lib/games/room-net.ts`, `room-socket.ts`)
+
+Mọi máy vào **chung một socket** (kênh Supabase) và chơi được ngay qua đó, chừng nửa giây. Nối thẳng hai máy (WebRTC) là việc
+làm sau lưng: có tin thật sự đi lọt qua đường thẳng thì mới chuyển sang, đứt thì 2 giây sau quay về socket, không báo mất mạng.
+Tin quan trọng có số thứ tự, mất thì gửi lại, nên đổi đường không rơi tin nào. Tin nhanh (hình cả sân) chỉ giữ cái mới nhất.
+
+- Chủ phòng chọn, lưu ở `wv-ar-duong-noi`, đổi được lúc đang đánh: **Tự chọn** (STUN, thử thưa dần), **Cùng Wi-Fi** (không hỏi máy chủ
+  ngoài, cứ 3–6 giây thử lại), **Internet** (chỉ socket). Tìm nhau thì cách nào cũng cần Internet.
+- Socket chết ngầm là chuyện thường trên điện thoại (sang Zalo gửi link, tắt màn hình): quay lại trang thì nối lại ngay, im quá lâu thì nối lại.
+- Máy đứng hình mấy giây (đang mở camera) không tính là mất mạng. Khách gọi đi gọi lại tới khi chủ phòng trả lời, ai mở trước cũng được.
+- Cả phòng gửi thưa dần theo số máy (`pace`) để không vượt 100 tin/giây của Supabase. Các game khác vẫn dùng `p2p.ts`.
+
+### Quét nhanh (`quick`, Chiến Tranh dùng trước)
+
+Giữ tờ giấy trong hình chừng nửa giây là vào trận, không phải đi ngang 25 cm. Cỡ của thế giới SLAM lúc đó mới là đoán: engine luôn bắt đầu với
+máy ở độ cao 2 đơn vị, chia cho độ cao đo được so với tờ giấy là ra (đo trong phòng giả: sai dưới 15%). Còn thấy tờ giấy thì sai cỡ không lộ, vì chỗ
+đặt sân được đo lại liên tục; người chơi nhúc nhích thì cỡ được sửa dần (`Anchoring.sure`), đo xong mới khoá. `scan-guide.tsx` vẽ khung, viền bám vào
+tờ giấy và nói vì sao chưa đọc được (`snagOf`: tối, xa, thiếu một phần).
+
 Hai bên phải cùng ở trong màn chơi và quét xong thì trận mới chạy; một người ra ngoài, quét lại hoặc rớt mạng thì trận chờ. Chỉnh số liệu
 quân xong thì chạy `npx jest games-ar/war`: bài test giữ vòng khắc chế và thứ tự ba mức máy.
 

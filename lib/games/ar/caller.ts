@@ -17,7 +17,7 @@ export class Caller<M> {
   private redial: ReturnType<typeof setTimeout> | undefined
 
   /** `turned` is told whenever `line` or `silent` is different. */
-  constructor(private open: () => PeerLink<M>, private on: { hello: () => M; hear: (m: M) => void; turned: () => void }) { this.dial() }
+  constructor(private open: () => PeerLink<M>, private on: { hello: () => M; hear: (m: M) => void; turned: () => void }, /** Ms a lost line gets to come back by itself. */ private patience = REDIAL_MS) { this.dial() }
 
   send(m: M, o?: SendOptions) { this.link?.send(m, o) }
 
@@ -34,7 +34,7 @@ export class Caller<M> {
   tick(): boolean {
     const now = Date.now()
     if (this.line === 'over' || this.line === 'full') return false
-    if (this.lostAt && now - this.lostAt > REDIAL_MS) {
+    if (this.lostAt && now - this.lostAt > this.patience) {
       this.hangUp()
       return false
     }
@@ -77,7 +77,8 @@ export class Caller<M> {
     link.onMessage((m) => { if (this.link === link) this.on.hear(m) })
     link.onStatus((s) => {
       if (this.link !== link || this.line === 'over' || this.line === 'full') return
-      if (s === 'open' || s === 'relay') this.hello()
+      // Another road to the same host is no reason to introduce oneself again.
+      if (s === 'open' || s === 'relay') { if (this.line !== 'live') this.hello() }
       else if (s === 'lost') {
         this.lostAt = Date.now()
         this.turn('lost')

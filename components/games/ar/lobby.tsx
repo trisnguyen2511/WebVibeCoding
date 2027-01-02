@@ -11,6 +11,7 @@ import { playedBefore } from '@/lib/games/ar/played'
 import { useWakeLock } from '@/lib/use-wake-lock'
 import { Invite } from './invite'
 import { Paper, PaperScreen, savePaper } from './paper'
+import { NetRoad, useNetLook } from './net-road'
 import { PersonRow } from './people'
 import { useSite } from './use-site'
 
@@ -143,6 +144,7 @@ export function RoomPanel<T extends Playable>({ lobby, title, game, gameName, ca
   battle?: boolean
 }) {
   const { play, seat, leave } = lobby
+  const net = useNetLook()
   if (!play || !seat) return null
   const { line } = play
   const ended = line === 'over' || line === 'full'
@@ -152,7 +154,7 @@ export function RoomPanel<T extends Playable>({ lobby, title, game, gameName, ca
         <p className="text-sm text-fg" role="alert">{line === 'over' ? over : full}</p>
       ) : line === 'dialing' ? (
         <p className="text-sm text-fg" role="status">
-          {play.silent ? <>Chưa thấy phòng <span className="font-mono">{seat.code}</span>. Kiểm tra lại mã, và nhớ là máy chủ phòng phải đang mở game. Vẫn đang thử tiếp…</> : <>Đang vào phòng <span className="font-mono">{seat.code}</span>…</>}
+          {net && !net.up ? <>Máy này chưa vào được mạng. Kiểm tra Wi-Fi hoặc 4G, vẫn đang thử tiếp…</> : play.silent ? <>Chưa thấy phòng <span className="font-mono">{seat.code}</span>. Kiểm tra lại mã, và nhớ là máy chủ phòng phải đang mở game và sáng màn hình. Vẫn đang thử tiếp…</> : <>Đang vào phòng <span className="font-mono">{seat.code}</span>…</>}
         </p>
       ) : (
         <>
@@ -161,6 +163,7 @@ export function RoomPanel<T extends Playable>({ lobby, title, game, gameName, ca
           <ul className="mt-4 border-t border-border pt-2" aria-label="Người trong phòng">
             {play.people.map((p) => <PersonRow key={p.id} person={p} me={p.id === seat.id} battle={battle} />)}
           </ul>
+          <NetRoad className="mt-3 border-t border-border pt-3" />
           {seat.host && <p className="mt-2 text-sm text-fg/70">{hostNote}</p>}
         </>
       )}

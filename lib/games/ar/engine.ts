@@ -9,6 +9,7 @@ import { placeAt, PROBES, tweak, type Tweak } from './free'
 import { Filming } from './pace'
 import { loadRates, type Rates } from './rates'
 import { Steady } from './steady'
+import type { Snag, Tracked } from './tracker'
 import type { Answer, Job } from './tracker.worker'
 
 // ── The part of the engine used here ──────────────────────────
@@ -131,6 +132,11 @@ export interface Frame {
   sheetSeen: boolean
   /** 0..1, the first scan. */
   scan: number
+  /** While scanning: the corners of the page as parts of the screen, and what is wrong if it cannot be read. */
+  page: [number, number][] | null
+  snag: Snag | null
+  /** Playing already, but the size of the room is still a guess: it takes a little moving about. */
+  rough: boolean
   /** Playing without the sheet: still choosing where (`ground`: here is good), or done. */
   free: 'no' | 'aim' | 'ground' | 'placed'
   dtMs: number
@@ -159,6 +165,8 @@ interface Options {
   /** `detail` is the technical reason, for a screenshot sent back to the developer. */
   onTrouble: (t: Trouble, detail: string) => void
   onReturn: (r: Return) => void
+  /** Let the player in as soon as the sheet has been seen for a moment; measure the rest while they play. */
+  quick?: boolean
 }
 
 /** Longest side of the picture handed to the sheet reader. */
@@ -191,8 +199,8 @@ export const reason = (e: unknown): string => {
   }
 }
 
-export function startSession(xr: Xr8, { canvas, where, onFrame, onTrouble, onReturn }: Options): Session {
-  const anchoring = new Anchoring(where === 'bàn' ? ON_TABLE : ON_FLOOR)
+export function startSession(xr: Xr8, { canvas, where, onFrame, onTrouble, onReturn, quick }: Options): Session {
+  const anchoring = new Anchoring(where === 'bàn' ? ON_TABLE : ON_FLOOR, quick)
   const bridge = new Bridge()
   const worker = new Worker(new URL('./tracker.worker.ts', import.meta.url))
   /** Camera of the SLAM world for the pictures now being read, by picture number. */
@@ -227,6 +235,10 @@ export function startSession(xr: Xr8, { canvas, where, onFrame, onTrouble, onRet
   let aiming = false
   let spot: Anchor | null = null
   let lastProbe = 0
+  /** The page in the newest picture it was read in, see `Tracked`. */
+  let page: Tracked['page'] | null = null
+  let onScreen: Tracked['page'] | null = null
+  let snag: Snag | null = null
   const probe = (raw: Eye, slam: Eye, k: ArrayLike<number>) => {
     const spots = PROBES.flatMap(([x, y]) => {
       const at = xr.XrController.hitTest(x, y, ['FEATURE_POINT'])[0]?.position
@@ -257,14 +269,19 @@ export function startSession(xr: Xr8, { canvas, where, onFrame, onTrouble, onRet
     const shot = waiting.get(data.id)
     waiting.delete(data.id)
     info.readMs += (data.ms - info.readMs) * 0.1
+    snag = data.snag
     if (!data.found || !shot) return
     const settled = !focal || Math.abs(data.found.focal / focal - 1) < 0.004
     focal = data.found.focal
     info.focal = focal
     info.markers = data.found.markers
     lastSeen = performance.now()
+    page = data.found.page
     anchoring.focal = focal
-    anchoring.add({ sheet: eyeFromSheet(data.found.pose), slam: shot.slam, at: shot.at, corners: data.found.corners }, settled)
+    const sheet = eyeFromSheet(data.found.pose)
+    // The engine begins with the phone 2 over its ground (see fitCanvas), whatever that is in metres: the sheet tells.
+    if (quick && !anchoring.current && !anchoring.known && sheet.p[1] > 0.05) anchoring.guess = shot.slam.p[1] / sheet.p[1]
+    anchoring.add({ sheet, slam: shot.slam, at: shot.at, corners: data.found.corners }, settled)
   }
 
   const most = () => Math.round(track?.getCapabilities?.().frameRate?.max ?? 0)
@@ -408,6 +425,11 @@ export function startSession(xr: Xr8, { canvas, where, onFrame, onTrouble, onRet
         const cover = Math.max(canvas.width / video.w, canvas.height / video.h)
         const guess = (k[0] * canvas.width) / 2 / cover / Math.max(video.w, video.h)
         if (!focal && guess > 0.55 && guess < 1.5) focal = guess
+        if (page) {
+          const long = Math.max(video.w, video.h) * cover
+          onScreen = page.map(([u, v]): [number, number] => [0.5 + (u * long) / canvas.width, 0.5 + (v * long) / canvas.height])
+          page = null
+        }
         // Little by little: the board must not be seen to zoom.
         if (focal) zoom += (Math.min(ZOOM[1], Math.max(ZOOM[0], focal / guess)) - zoom) * (1 - Math.exp(-dtMs / 400))
       }
@@ -417,6 +439,9 @@ export function startSession(xr: Xr8, { canvas, where, onFrame, onTrouble, onRet
         steady,
         sheetSeen: now - lastSeen < 600,
         scan: anchoring.progress,
+        page: anchoring.current || now - lastSeen > 600 ? null : onScreen,
+        snag: anchoring.current ? null : snag,
+        rough: !!quick && !!anchoring.current && !anchoring.sure && !anchoring.pinned,
         free: anchoring.pinned ? 'placed' : !aiming ? 'no' : spot ? 'ground' : 'aim',
         dtMs,
       }

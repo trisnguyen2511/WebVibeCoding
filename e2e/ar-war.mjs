@@ -55,12 +55,10 @@ async function film(page) {
 }
 async function scan(page, side = 1) {
   await page.locator('[data-phase="scan"]').waitFor()
-  await page.getByText('Thấy tờ giấy rồi').waitFor()
-  for (let i = 0; i < 5 && !(await page.locator('[data-phase="build"]').count()); i++) {
-    await go(page, [0.3 * side, 0.8, 0.55 * side], [0, 0, 0], 6)
-    await go(page, [-0.3 * side, 0.75, 0.6 * side], [0, 0, 0], 6)
-  }
+  // Held still over the sheet: that has to be enough.
   await page.locator('[data-phase="build"]').waitFor()
+  await go(page, [0.3 * side, 0.8, 0.55 * side], [0, 0, 0], 5)
+  await go(page, [-0.3 * side, 0.75, 0.6 * side], [0, 0, 0], 6)
 }
 /** Feels its way over the field until a finger finds one of our soldiers. */
 const find = (page) => page.getByTestId('field').evaluate(async (el) => {
@@ -399,6 +397,28 @@ async function waves() {
   await page.close()
 }
 
+/** Every picture of looking for the sheet: nothing there, one corner of it, and the whole of it. */
+async function look() {
+  const page = await open(await phoneSet(), 'quét giấy', PAGE)
+  await page.getByRole('button', { name: 'Trận tự do' }).click()
+  await film(page)
+  await go(page, [-0.25, 0.75, 0.9], [0.6, 1.2, -2], 0.3)
+  await page.getByRole('button', { name: 'Đấu với máy' }).click()
+  await page.getByText('Đưa tờ giấy vào khung').waitFor()
+  await shot(page, 'scan-empty')
+  await fits(page, 'quét giấy', check, (name) => shot(page, name), { aims: false })
+  check(await page.getByText('Vẫn chưa thấy tờ giấy').waitFor({ timeout: 12000 }).then(() => true, () => false), 'lâu không thấy giấy thì nói rõ cần làm gì')
+  await go(page, [-0.1, 0.75, 1.9], [0, 0.4, -0.3], 1)
+  await shot(page, 'scan-far')
+  const from = Date.now()
+  await go(page, [-0.1, 0.75, 0.5], [0, 0, 0], 1.5)
+  for (let i = 0; i < 12 && !(await page.locator('[data-phase="build"]').count()); i++) { await shot(page, `scan-${i}`); await page.waitForTimeout(60) }
+  await page.locator('[data-phase="build"]').waitFor()
+  check(Date.now() - from < 6000, `đưa máy vào giấy rồi giữ yên là vào trận: ${((Date.now() - from) / 1000).toFixed(1)} giây`)
+  await shot(page, 'scan-in')
+  await page.close()
+}
+
 async function two() {
   const ctx = await phoneSet()
   const host = await open(ctx, 'chủ phòng', PAGE)
@@ -408,10 +428,23 @@ async function two() {
   const guest = await open(ctx, 'khách', `${PAGE}?phong=${code}`)
   await guest.getByLabel('Tên của bạn').fill('Sửu')
   await guest.getByRole('button', { name: 'Vào phòng' }).click()
+  const knocked = Date.now()
   await host.getByRole('list', { name: 'Người trong phòng' }).getByText('Sửu').waitFor()
+  check(Date.now() - knocked < 3000, `vào phòng mất ${((Date.now() - knocked) / 1000).toFixed(1)} giây`)
   await guest.getByRole('list', { name: 'Người trong phòng' }).getByText('Tí').waitFor()
   check(true, 'hai máy thấy nhau trong phòng')
   await noSideScroll(host, 'phòng đấu')
+  const road = (page, text) => page.getByTestId('net-road').getByText(text).waitFor({ timeout: 15000 }).then(() => true, () => false)
+  check((await road(host, /nối thẳng hai máy/)) && (await road(guest, /nối thẳng hai máy/)), 'hai máy tự chuyển sang nối thẳng')
+  await shot(host, 'road-direct')
+  await host.getByRole('button', { name: 'Internet' }).click()
+  check((await road(host, /đi qua Internet/)) && (await road(guest, /đi qua Internet/)), 'chủ phòng chọn Internet thì cả hai đi vòng qua máy chủ')
+  await shot(host, 'road-net')
+  await host.reload()
+  await guest.getByText(/Mất kết nối|Đang nối/).first().waitFor({ timeout: 4000 }).catch(() => undefined)
+  check((await road(host, /đi qua Internet/)) && (await until(async () => (await host.getByRole('list', { name: 'Người trong phòng' }).getByRole('listitem').count()) === 2)), 'chủ phòng tải lại trang: lựa chọn còn đó, khách tự quay lại')
+  await host.getByRole('button', { name: 'Cùng Wi-Fi' }).click()
+  check(await road(guest, /nối thẳng hai máy/), 'chọn Cùng Wi-Fi thì nối thẳng lại')
   await shot(guest, 'room')
   await film(host)
   await film(guest)
@@ -429,7 +462,8 @@ async function two() {
   await guest.getByRole('button', { name: 'Tấn công' }).click()
   check(await until(async () => (await guest.getByRole('button', { name: 'Tấn công' }).getAttribute('aria-pressed')) === 'true'), 'lệnh của khách được chủ phòng nhận')
   await Promise.all([go(host, [-0.5, 0.45, 0.45], [0, 0, 0], 5), go(guest, [0.5, 0.45, -0.45], [0, 0, 0], 5)])
-  // He may still be running into the picture.
+  // Or he is out of the picture before a finger gets to him.
+  await guest.getByRole('button', { name: 'Giữ' }).click()
   check(await until(async () => /thả/.test(await drag(guest, [0.5, 0.42]))), 'khách kéo được lính của mình')
   await shot(host, 'host')
   await shot(guest, 'guest')
@@ -532,7 +566,7 @@ async function sky() {
   await page.getByRole('button', { name: 'Trận tự do' }).click()
   await film(page)
   await page.getByRole('button', { name: 'Đấu với máy' }).click()
-  await page.getByText('Thấy tờ giấy rồi').waitFor()
+  await page.locator('[data-phase="scan"]').waitFor()
   check((await page.getByTestId('sky').evaluate((el) => getComputedStyle(el).opacity)) === '0', 'lúc quét giấy vẫn thấy căn phòng')
   await scan(page)
   check(await until(async () => (await page.getByTestId('sky').evaluate((el) => getComputedStyle(el).opacity)) === '1'), 'quét xong thì trời đêm hiện lại, không phải chọn lần nữa')
@@ -604,6 +638,7 @@ try {
   if (WHO === 'waves' || WHO === 'both') await waves()
   if (WHO === 'maps' || WHO === 'both') await maps()
   if (WHO === 'sky' || WHO === 'both') await sky()
+  if (WHO === 'look' || WHO === 'both') await look()
   if (WHO === 'duo' || WHO === 'both') await duo()
   if (WHO === 'two' || WHO === 'both') await two()
 } catch (e) {

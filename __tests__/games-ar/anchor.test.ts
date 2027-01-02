@@ -161,6 +161,60 @@ describe('ghép thế giới SLAM với tờ giấy', () => {
     expect(shift(a.current!, slipped)).toBeLessThan(0.008)
   })
 
+  describe('bắt đầu nhanh: giữ tờ giấy trong hình một chút là vào', () => {
+    const start = (guess: number) => {
+      const a = new Anchoring(ON_TABLE, true)
+      a.focal = 0.8
+      a.guess = guess
+      const see = (i: number, at: number, world = REAL) => {
+        const pose = lookAt([-20 + i, 35, 40 + Math.sin(i) * 2])
+        const corners = Array.from({ length: 6 }, (_, id) => markerCorners(id)).flat().map(([x, y]) => { const p = project(pose, 0.8, x, y); return { x, y, u: p.u + rnd() * 0.0015, v: p.v + rnd() * 0.0015 } })
+        a.add({ sheet: eyeFromSheet(pose), slam: toSlam(world, eyeFromSheet(pose)), at, corners })
+        for (let k = 0; k < 5; k++) a.glide(30)
+      }
+      return { a, see }
+    }
+
+    it('chưa tới một giây đứng yên: sân nằm đúng chỗ, đứng yên tiếp thì không trôi', () => {
+      const { a, see } = start(REAL.scale * 1.15)
+      for (let i = 0; i < 4; i++) see(0, i * 100)
+      expect(a.current).toBeNull()
+      expect(a.progress).toBeGreaterThan(0.3)
+      for (let i = 4; i < 7; i++) see(0, i * 100)
+      expect(a.progress).toBe(1)
+      expect(a.sure).toBe(false)
+      // Seen from where the phone is, nothing is off.
+      expect(Math.hypot(...toWorld(a.current!, toSlam(REAL, walk(0))).p.map((v, i) => v - walk(0).p[i]))).toBeLessThan(0.01)
+      for (let i = 0; i < 100; i++) see(0, 700 + i * 150)
+      expect(Math.abs(a.current!.scale / REAL.scale - 1)).toBeLessThan(0.2)
+    })
+
+    it('đoán sai cỡ căn phòng gấp rưỡi: chơi và nhúc nhích một lúc là tự đúng', () => {
+      const { a, see } = start(REAL.scale * 1.5)
+      for (let i = 0; i < 7; i++) see(0, i * 100)
+      for (let i = 0; i < 40; i++) see(i, 700 + i * 150)
+      expect(a.sure).toBe(true)
+      expect(Math.abs(a.current!.scale / REAL.scale - 1)).toBeLessThan(0.03)
+      expect(shift(a.current!, REAL)).toBeLessThan(0.01)
+    })
+
+    it('chưa chắc cỡ mà quay đi rồi nhìn lại thì cái đã thấy vẫn được tính', () => {
+      const { a, see } = start(REAL.scale * 1.3)
+      for (let i = 0; i < 12; i++) see(i, i * 150)
+      for (let i = 12; i < 40; i++) see(i, 3500 + i * 150)
+      expect(a.sure).toBe(true)
+    })
+
+    it('quét lại tờ giấy trong cùng lần chơi: cỡ đã đo được giữ lại', () => {
+      const { a, see } = start(REAL.scale * 1.5)
+      for (let i = 0; i < 47; i++) see(i, i * 150)
+      a.reset()
+      expect(a.current).toBeNull()
+      expect(a.known).toBe(true)
+      expect(Math.abs(a.guess! / REAL.scale - 1)).toBeLessThan(0.03)
+    })
+  })
+
   it('sàn nhà thì tin phương thẳng đứng hơn tờ giấy bị cong', () => {
     const seen = Array.from({ length: 20 }, (_, i) => {
       const pose = lookAt([-20 + i * 2, 35, 40])

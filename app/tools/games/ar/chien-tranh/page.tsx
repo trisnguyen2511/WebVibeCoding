@@ -38,7 +38,7 @@ const LISTS = {
 }
 
 const STEPS = [
-  'Đặt tờ giấy nằm phẳng giữa bàn, dọc theo chỗ bạn đứng. Bấm vào trận rồi hướng máy vào tờ giấy, đưa qua lại cho đầy thanh quét',
+  'Đặt tờ giấy nằm phẳng giữa bàn, dọc theo chỗ bạn đứng. Bấm vào trận, đưa tờ giấy vào khung và giữ yên một giây là sân hiện ra',
   'Mua thợ mỏ để có vàng, mua lính khắc với lính địch. Kéo nút mua ra sân thì lính ra lò chạy thẳng tới đó',
   'Chạm vào lính rồi chạm chỗ muốn đến, hoặc kéo thẳng tới. Chạm hai lần để chọn hết loại đó, khoanh một vòng để chọn cả nhóm',
   'Giữ các mỏ vàng ngoài sân để có thêm vàng và chiến công ⭐. Chiến công dùng để lên đời hoặc tung tuyệt chiêu',

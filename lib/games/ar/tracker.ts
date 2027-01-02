@@ -3,8 +3,8 @@
 
 import type { Corner } from './anchor'
 import { Detector, type Seen } from './detect'
-import { SHEETS, sheetOf } from './mat'
-import { cameraAt, cost, poseFromMatches, refine, toMatches, type Match, type Pose } from './pose'
+import { PAGE_MM, SHEETS, sheetOf } from './mat'
+import { cameraAt, cost, poseFromMatches, project, refine, toMatches, type Match, type Pose } from './pose'
 
 export interface Tracked {
   pose: Pose
@@ -15,6 +15,24 @@ export interface Tracked {
   error: number
   /** Every corner that was believed. */
   corners: Corner[]
+  /** Where the corners of the page are in the picture, as parts of its longer side from the middle. */
+  page: [number, number][]
+}
+
+/** What keeps the sheet from being read. */
+export type Snag = 'dark' | 'far' | 'part'
+/** Mean grey under which it is too dark, and the side of a marker (pixels) under which the sheet is too far off. */
+const DARK = 42
+const FAR = 20
+export function snagOf(grey: ArrayLike<number>, seen: readonly Seen[], found: boolean): Snag | null {
+  if (found) return null
+  let sum = 0
+  let n = 0
+  for (let i = 0; i < grey.length; i += 37) { sum += grey[i]; n++ }
+  if (n && sum / n < DARK) return 'dark'
+  if (!seen.length) return null
+  const side = Math.max(...seen.map(({ corners: [a, b] }) => Math.hypot(a[0] - b[0], a[1] - b[1])))
+  return side < FAR ? 'far' : 'part'
 }
 
 /** A phone's main camera in video mode, before anything is known. */
@@ -33,6 +51,8 @@ export class Tracker {
   private detector = new Detector()
   private views: View[] = []
   private focal: number
+  /** Markers in the last picture, whether or not they were enough. */
+  seen: Seen[] = []
 
   constructor(focal?: number | null) {
     this.focal = focal && focal >= FOCAL_MIN && focal <= FOCAL_MAX ? focal : FOCAL_GUESS
@@ -45,6 +65,7 @@ export class Tracker {
   track(grey: Uint8Array | Uint8ClampedArray, w: number, h: number): Tracked | null {
     const long = Math.max(w, h)
     const seen = oneSheet(this.detector.detect(grey, w, h))
+    this.seen = seen
     // One marker alone can be read as tilted either way.
     if (seen.length < 2) return null
     let matches = toMatches(seen, w, h)
@@ -64,7 +85,10 @@ export class Tracker {
       f = this.focal * long
       found = refine(found.pose, f, matches)
     }
-    return { pose: found.pose, focal: this.focal, markers: matches.length / 4, error: Math.sqrt(found.cost), corners: matches.map(({ x, y, u, v }) => ({ x, y, u: u / long, v: v / long })) }
+    const size = SHEETS[sheetOf(seen[0].id)].size / 20
+    const { pose } = found
+    const page = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]): [number, number] => { const p = project(pose, this.focal, x * PAGE_MM.w * size, y * PAGE_MM.h * size); return [p.u, p.v] })
+    return { page, pose, focal: this.focal, markers: matches.length / 4, error: Math.sqrt(found.cost), corners: matches.map(({ x, y, u, v }) => ({ x, y, u: u / long, v: v / long })) }
   }
 
   /** Collect views from different sides; the focal length that explains all of them together is the camera's. */

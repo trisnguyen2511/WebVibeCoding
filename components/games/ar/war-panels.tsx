@@ -11,6 +11,7 @@ import { colorOf, type Snap, type War } from '@/lib/games/ar/war-room'
 import { setSound, soundOn } from '@/lib/games/ar/war-sound'
 import { cx, HoldButton, MenuSheet, SessionPanel } from './camera'
 import { Invite } from './invite'
+import { NetRoad } from './net-road'
 import { clock } from './war-hud'
 import { InHand } from './war-offer'
 import { StarRow } from './war-missions'
@@ -172,6 +173,7 @@ export function Menu({ war, fast, onFast, layout, onLayout, session, startedAt, 
   return (
     <MenuSheet onClose={onClose}>
       {code ? <Invite code={code} game="chien-tranh" title="Chiến Tranh Trên Bàn" text={`Vào phòng ${code} đánh với mình một trận`} /> : <p className="text-sm text-fg/70">Trận đang tạm dừng.</p>}
+      {code && <NetRoad />}
       <div className="grid grid-cols-2 gap-2">
         <button type="button" aria-pressed={loud} className={SECONDARY} onClick={() => { setSound(!loud); setLoud(!loud) }}>Âm thanh: {loud ? 'bật' : 'tắt'}</button>
         {place}

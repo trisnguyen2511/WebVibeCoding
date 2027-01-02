@@ -16,6 +16,7 @@ import { cameraChoices, loadRates, saveRates, type CameraRate, type GameRate, ty
 import { useWakeLock } from '@/lib/use-wake-lock'
 import { canFilm, Film, FILM_SECONDS } from './film'
 import { compose, PhotoSheet, toBlob } from './photo'
+import { ScanGuide } from './scan-guide'
 import { Sky } from './sky'
 
 export const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ')
@@ -39,8 +40,8 @@ export interface View {
   dispose(): void
 }
 type Phase = 'loading' | 'scan' | 'build'
-interface Hud { phase: Phase; scan: number; steady: boolean; sheetSeen: boolean; free: Frame['free'] }
-const START: Hud = { phase: 'loading', scan: 0, steady: true, sheetSeen: false, free: 'no' }
+export interface Hud { phase: Phase; scan: number; steady: boolean; sheetSeen: boolean; free: Frame['free']; page: Frame['page']; snag: Frame['snag']; rough: boolean }
+const START: Hud = { phase: 'loading', scan: 0, steady: true, sheetSeen: false, free: 'no', page: null, snag: null, rough: false }
 
 interface Wishes<V> {
   /** Of the game, for its photos. */
@@ -51,6 +52,8 @@ interface Wishes<V> {
   dim?: number
   /** Dark but for a round patch of light in the middle. */
   torch?: boolean
+  /** In as soon as the sheet has been held in the picture for a moment: no walk past it first. */
+  quick?: boolean
   create: (canvas: HTMLCanvasElement) => V
   /** Draws, and whatever else has to happen for every picture. */
   onFrame: (view: V, f: Frame) => void
@@ -69,6 +72,7 @@ export interface Camera<V> {
   /** Scanned, and nothing wrong. */
   ready: boolean
   where: 'sàn' | 'bàn'
+  quick: boolean
   dim: number
   torch: boolean
   session: Session | null
@@ -202,7 +206,7 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
         const picture = compose(layers.current, latest.current.name, shade)
         if (picture) void toBlob(picture).then((b) => { if (!gone) setPhoto(b) })
       }
-      const next: Hud = { phase: f.eye ? 'build' : 'scan', scan: Math.round(f.scan * 20) / 20, steady: f.steady, sheetSeen: f.sheetSeen, free: f.free }
+      const next: Hud = { phase: f.eye ? 'build' : 'scan', scan: Math.round(f.scan * 20) / 20, steady: f.steady, sheetSeen: f.sheetSeen, free: f.free, page: latest.current.quick ? f.page : null, snag: f.snag, rough: f.rough }
       // Sixty frames a second, but what is written on screen only changes now and then.
       if ((Object.keys(next) as (keyof Hud)[]).some((k) => next[k] !== shown[k])) {
         if (next.phase === 'build' && shown.phase !== 'build') played()
@@ -214,7 +218,7 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
       (xr) => {
         if (gone) return
         try {
-          running = startSession(xr, { canvas, where: latest.current.where, onFrame, onTrouble: fail, onReturn: (r) => latest.current.onReturn(r) })
+          running = startSession(xr, { canvas, where: latest.current.where, quick: latest.current.quick, onFrame, onTrouble: fail, onReturn: (r) => latest.current.onReturn(r) })
           setSession(running)
           startedAt.current = Date.now()
           // On a device it does not know, the engine says nothing at all. Long enough to read and answer the camera question.
@@ -247,7 +251,7 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
     setFilming(!!film.current)
   }, [])
   const putAway = useCallback(() => setPhoto(null), [])
-  return { where: wishes.where, dim: wishes.dim ?? 0, torch: !!wishes.torch, feed, sky, overlay, hud, trouble, ready: hud.phase === 'build' && !trouble, session, startedAt: startedAt.current, attempt: drawn, soft, view, retry, name: wishes.name, photo, shoot, filming, roll, putAway, covered: !!photo || fitting, fitting, setFitting }
+  return { where: wishes.where, quick: !!wishes.quick, dim: wishes.dim ?? 0, torch: !!wishes.torch, feed, sky, overlay, hud, trouble, ready: hud.phase === 'build' && !trouble, session, startedAt: startedAt.current, attempt: drawn, soft, view, retry, name: wishes.name, photo, shoot, filming, roll, putAway, covered: !!photo || fitting, fitting, setFitting }
 }
 
 /** `status`: what the game has to say, if the camera has nothing more urgent. */
@@ -269,7 +273,16 @@ export function CameraScreen<V>({ camera, urgent, status, onExit, onMenu, friend
     return () => clearTimeout(timer)
   }, [job])
   const back = useSyncExternalStore(onBackdrop, backdrop, () => 'phong' as const)
-  const { where, dim, torch, feed, sky, overlay, soft, hud, trouble, ready, retry, name, photo, shoot, filming, roll, putAway, session, fitting, setFitting } = camera
+  const { ready: begun, hud: { rough } } = camera
+  /** Said once, and not for long: it is no condition for anything. */
+  const [settle, setSettle] = useState(false)
+  useEffect(() => {
+    setSettle(begun && rough)
+    if (!begun || !rough) return
+    const timer = setTimeout(() => setSettle(false), 6000)
+    return () => clearTimeout(timer)
+  }, [begun, rough])
+  const { where, quick, dim, torch, feed, sky, overlay, soft, hud, trouble, ready, retry, name, photo, shoot, filming, roll, putAway, session, fitting, setFitting } = camera
   return (
     <Portal>
       <div className="fixed inset-0 z-50 select-none overflow-hidden bg-black text-white" style={{ touchAction: 'none', WebkitTouchCallout: 'none' }} data-phase={trouble ? 'trouble' : hud.phase} data-night={(ready && (torch || back === 'dem' || dim > 0.3)) || undefined}>
@@ -289,7 +302,10 @@ export function CameraScreen<V>({ camera, urgent, status, onExit, onMenu, friend
 
         {job && <div role="status" className="pointer-events-none absolute inset-x-0 top-[32%] z-20 flex justify-center px-5 text-center"><Pill>📅 {job}</Pill></div>}
 
-        {!ready && !trouble && (
+        {settle && !job && !fitting && <div role="status" className="pointer-events-none absolute inset-x-0 top-[32%] z-20 flex justify-center px-16 text-center"><Pill>📱 Đưa máy qua lại một chút cho sân bám chắc hơn</Pill></div>}
+
+        {quick && hud.phase === 'scan' && hud.free === 'no' && !trouble && <ScanGuide hud={hud} friends={friends} onFree={() => session?.aimFree(true)} />}
+        {!ready && !trouble && !(quick && hud.phase === 'scan' && hud.free === 'no') && (
           <div className="absolute inset-x-0 bottom-0 p-4" style={{ paddingBottom: 'max(1.5rem, env(safe-area-inset-bottom))' }}>
             <div className="mx-auto max-w-md rounded-2xl bg-black/75 p-5">
               {hud.phase === 'loading' ? (

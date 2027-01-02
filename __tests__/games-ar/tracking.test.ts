@@ -1,8 +1,8 @@
 /** @jest-environment node */
 import { CODE_DISTANCE, CODES, matPdf, matRects, PAGE_MM, SHEETS } from '@/lib/games/ar/mat'
-import { Detector, turn } from '@/lib/games/ar/detect'
+import { Detector, turn, type Seen } from '@/lib/games/ar/detect'
 import { cameraAt, project, type Pose } from '@/lib/games/ar/pose'
-import { Tracker } from '@/lib/games/ar/tracker'
+import { snagOf, Tracker } from '@/lib/games/ar/tracker'
 import { lookAt, photograph } from '../helpers/ar-camera'
 
 const W = 360
@@ -80,6 +80,28 @@ describe('đọc tờ giấy trong ảnh', () => {
     const got = new Tracker(FOCAL).track(shoot(real, { cover: (x, y) => x > -0.3 && y > -4 }), W, H)
     expect(got).not.toBeNull()
     expect(got!.markers).toBeLessThan(6)
+  })
+
+  it('biết bốn góc trang giấy nằm đâu trong hình', () => {
+    const real = lookAt([10, 40, 45])
+    const { page } = new Tracker(FOCAL).track(shoot(real), W, H)!
+    ;[[-10.5, -14.85], [10.5, -14.85], [10.5, 14.85], [-10.5, 14.85]].forEach(([x, y], i) => {
+      const p = project(real, FOCAL, x, y)
+      expect(page[i][0]).toBeCloseTo(p.u, 1)
+      expect(page[i][1]).toBeCloseTo(p.v, 1)
+    })
+  })
+
+  it('không đọc được thì nói vì sao: tối, xa, hay chỉ thấy một góc', () => {
+    const t = new Tracker(FOCAL)
+    const why = (grey: Uint8Array | Uint8ClampedArray) => snagOf(grey, t.seen, !!t.track(grey, W, H))
+    expect(why(new Uint8ClampedArray(W * H).fill(20))).toBe('dark')
+    expect(why(new Uint8ClampedArray(W * H).fill(120))).toBeNull()
+    expect(why(shoot(lookAt([10, 40, 45])))).toBeNull()
+    const marker = (side: number): Seen[] => [{ id: 0, corners: [[0, 0], [side, 0], [side, side], [0, side]] }]
+    const plain = new Uint8Array(1000).fill(120)
+    expect(snagOf(plain, marker(14), false)).toBe('far')
+    expect(snagOf(plain, marker(60), false)).toBe('part')
   })
 
   it('không có giấy thì không bịa ra', () => {
