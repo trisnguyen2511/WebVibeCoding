@@ -104,7 +104,12 @@ async function one() {
   await shot(page, 'hole-2')
   await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
   await shot(page, 'menu')
-  await page.getByRole('button', { name: 'Đóng' }).click()
+  await page.getByRole('button', { name: 'Xem máy đánh mẫu' }).click()
+  await page.getByText('Máy đánh mẫu, không tính gậy').waitFor({ timeout: 90000 })
+  await page.getByText('Máy đánh mẫu, không tính gậy').waitFor({ state: 'detached', timeout: 120000 })
+  await page.waitForTimeout(700)
+  await shot(page, 'after-demo')
+  check((await strokes(page)) === 0, 'máy đánh mẫu xong thì tới lượt mình, chưa tính gậy')
   await page.getByRole('button', { name: 'Thoát' }).first().click()
   check(!(await page.getByRole('button', { name: /^Lỗ 2/ }).isDisabled()), 'lỗ 2 đã mở')
 
