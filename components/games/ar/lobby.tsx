@@ -212,18 +212,28 @@ export function PaperPanel({ title, text, where }: { title: string; text: string
           <button type="button" onClick={() => setOpen(true)} className="block min-h-[44px] text-left text-sm text-accent-soft underline underline-offset-4">Không có máy in? Hiện trên máy khác</button>
         </div>
       </div>
-      {open && (
-        <Portal>
-          <div className="fixed inset-0 z-50 flex flex-col items-center bg-white p-3" data-testid="paper">
-            <Paper className="min-h-0 w-full flex-1" />
-            <div className="flex w-full max-w-md items-center justify-between gap-3 pt-2 text-black">
-              <p className="text-sm">Đặt màn hình nằm ngửa trên {where}, chỉnh sáng vừa. Mọi thứ sẽ to nhỏ theo cỡ hình này.</p>
-              <button type="button" onClick={() => setOpen(false)} className={`${PRIMARY} shrink-0`}>Đóng</button>
-            </div>
-          </div>
-        </Portal>
-      )}
+      {open && <PaperScreen where={where} close={() => setOpen(false)} />}
     </Panel>
+  )
+}
+
+/** The sheet on another device's screen, lying where the paper would: nobody touches it, so it must not fall asleep. */
+function PaperScreen({ where, close }: { where: 'sàn' | 'bàn'; close(): void }) {
+  const [awake, setAwake] = useState(true)
+  useWakeLock(true, setAwake)
+  return (
+    <Portal>
+      <div className="fixed inset-0 z-50 flex flex-col items-center bg-white p-3" data-testid="paper">
+        <Paper className="min-h-0 w-full flex-1" />
+        <div className="flex w-full max-w-md items-center justify-between gap-3 pt-2 text-black">
+          <div className="space-y-1 text-sm">
+            <p>Đặt màn hình nằm ngửa trên {where}, chỉnh sáng vừa. Mọi thứ sẽ to nhỏ theo cỡ hình này.</p>
+            <p role="status" className={awake ? undefined : 'font-semibold'}>{awake ? 'Màn hình luôn sáng khi để trang này mở.' : 'Máy này không cho trang web giữ màn hình sáng. Vào Cài đặt của máy, tắt tự động khoá màn hình và chế độ tiết kiệm pin.'}</p>
+          </div>
+          <button type="button" onClick={close} className={`${PRIMARY} shrink-0`}>Đóng</button>
+        </div>
+      </div>
+    </Portal>
   )
 }
 

@@ -30,12 +30,20 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
-    version: '1.148.3',
+    version: '1.148.4',
     date: '2027-01-02',
     title: 'Real Action: sửa Nhảy Dây',
     changes: [
       f('Nhảy Dây nhận cả cú nhảy nhỏ và tay cầm mềm, không còn tính vấp oan sau khi tiếp đất'),
       n('Nhảy Dây luôn có nút NHẢY! trong lúc chơi, phòng khi máy không nhận cảm biến'),
+    ],
+  },
+  {
+    version: '1.148.3',
+    date: '2027-01-02',
+    title: 'Game AR: tờ giấy trên máy khác không tự tắt',
+    changes: [
+      f('Hiện tờ giấy trên máy khác: màn hình luôn sáng; máy nào không cho thì có lời nhắc'),
     ],
   },
   {
