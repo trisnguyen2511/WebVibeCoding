@@ -1,11 +1,12 @@
 // Real Action — what a phone knows and says while it is a controller. The screen in `phone.tsx` only shows this.
 import { buzz, Motion } from './motion'
 import { distance, GRACE_MS, lightAt, lights, type Change, type Light } from './lights'
-import { TRY_STEPS, TRY_TAPS, TRY_TURNS } from './pace'
+import { cueOf, judge, POT_MS, type Blow } from './pots'
+import { TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from './pace'
 import { PhoneLine } from './room'
 import type { PhoneSays, TvSays, Wish } from './wire'
 
-type Sensor = Pick<Motion, 'turns' | 'shaky' | 'steps' | 'moving' | 'reset'>
+type Sensor = Pick<Motion, 'turns' | 'shaky' | 'steps' | 'moving' | 'swings' | 'swungAt' | 'reset'>
 
 export class Pad {
   turns = 0
@@ -19,6 +20,8 @@ export class Pad {
   light: Light = 'xanh'
   /** When last caught. */
   caughtAt = -Infinity
+  /** Đập Niêu: what came of the swing. */
+  blow: Blow | null = null
   private lamps: Change[] = []
   /** Caught during this red already, and what was counted while nothing should be. */
   private caughtIn = -1
@@ -81,6 +84,7 @@ export class Pad {
         this.ms = null
         this.ready = this.live = false
         this.light = 'xanh'
+        this.blow = null
         this.caughtIn = -1
         this.caughtAt = -Infinity
         this.heldBack = this.seen = 0
@@ -102,6 +106,7 @@ export class Pad {
         if (this.live && this.ms === null && this.turns >= tv.goal) { this.ms = now - this.line.goAt; buzz([80, 40, 80, 40, 200]) }
       } else this.shaky = false
       if (tv.game === 'den-do' && (tv.phase === 'try' || this.live)) this.run(now)
+      if (tv.game === 'dap-nieu' && (tv.phase === 'try' || this.live)) this.hit()
     }
     // Somebody was quicker: do not keep waiting for that animal.
     if (tv && this.me && tv.people.some((p) => p.id !== this.id && p.face === this.face)) this.face = this.me.face
@@ -138,6 +143,23 @@ export class Pad {
     }
     this.turns = steps - this.heldBack
     if (distance(this.turns, this.count) >= tv.goal) { this.ms = ms; buzz([80, 40, 80, 40, 200]) }
+  }
+
+  private hit() {
+    const { tv, motion } = this
+    if (!tv || this.ms !== null) return
+    if (tv.phase === 'try') {
+      const before = this.turns
+      this.turns = Math.min(motion.swings, TRY_SWINGS)
+      if (this.turns > before) buzz(60)
+      if (this.turns >= TRY_SWINGS) this.ready = true
+    } else if (motion.swings) {
+      const cue = cueOf(tv.seed, tv.size, tv.round), ms = Math.max(0, motion.swungAt - this.line.goAt)
+      if (ms > cue.pot + POT_MS) return
+      this.ms = ms
+      this.blow = judge(ms, cue).blow
+      buzz(this.blow === 'hit' ? 140 : [60, 50, 60, 50, 60])
+    }
   }
 
   get says(): PhoneSays {

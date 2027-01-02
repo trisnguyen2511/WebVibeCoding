@@ -93,12 +93,17 @@ export class Sound {
       if (show.phase === 'play') this.tone(880, 0.5, { to: 1180, type: 'square', loud: 0.25 })
       if (show.phase === 'reveal' && show.game === 'quan-giay') this.whistle()
       if (show.phase === 'try') this.tone(440, 0.25, { to: 660 })
-      if ((show.phase === 'board' && show.game === 'dem-chim') || (show.phase === 'reveal' && show.game === 'den-do')) this.fanfare()
+      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu')) || (show.phase === 'reveal' && show.game === 'den-do')) this.fanfare()
     }
     for (const p of show.players) {
       const finished = show.phase === 'try' ? p.ready : show.phase === 'play' && p.ms !== null
       if (finished && !this.done.has(p.id)) {
         this.done.add(p.id)
+        if (show.phase === 'play' && show.game === 'dap-nieu') {
+          if (p.blow === 'hit') { this.rustle(0.3, 2600, 1); this.tone(300, 0.12, { to: 120, type: 'square', loud: 0.25 }) }
+          else this.tone(240, 0.5, { to: 110, type: 'sawtooth', loud: 0.2 })
+          continue
+        }
         this.tone(660 + p.face * 90, 0.12)
         this.tone(990 + p.face * 90, 0.22, { at: 0.09 })
       }
@@ -129,7 +134,14 @@ export class Sound {
         if (n !== last) this.turned.set(p.id, n)
         if (p.count > (this.falls.get(p.id) ?? 0)) { this.falls.set(p.id, p.count); this.tone(520, 0.45, { to: 140, type: 'square', loud: 0.2 }) }
       }
-    } else if (show.phase === 'reveal' && show.game !== 'den-do') {
+    } else if (show.phase === 'play' && show.game === 'dap-nieu') {
+      const it = show.hanging, id = it ? `${it.kind}${it.at}` : ''
+      if (id !== this.lamp) {
+        this.lamp = id
+        if (it?.kind === 'pot') this.tone(880, 0.22, { to: 1320, type: 'square', loud: 0.25 })
+        if (it?.kind === 'bee') [0, 0.14, 0.28, 0.42].forEach((d) => this.tone(210, 0.13, { at: d, to: 250, type: 'sawtooth', loud: 0.18 }))
+      }
+    } else if (show.phase === 'reveal' && (show.game === 'dem-chim' || show.game === 'quan-giay')) {
       const t = (now - show.since) / 1000
       if (show.game === 'quan-giay') {
         const mark = (n: number, at: number, play: () => void) => { if (this.marks < n && t > at) { this.marks = n; play() } }

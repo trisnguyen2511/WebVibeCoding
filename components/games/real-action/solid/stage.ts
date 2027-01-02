@@ -9,6 +9,7 @@ import { clamp, FACES, groundOf, isTall, moodOf, panels, pop, row, sheet, shotOf
 import { Figure, idle } from './figure'
 import { Flock, type Model } from './flock'
 import { PaperSet } from './paper-set'
+import { Fair } from './fair'
 import { Road } from './road'
 
 const HALL = '#5B2BC4'
@@ -46,6 +47,7 @@ export class SolidStage implements Stage {
   private confetti: THREE.InstancedMesh
 
   private road = new Road()
+  private fair = new Fair()
 
   private air = new THREE.Scene()
   private airLens = new THREE.OrthographicCamera(0, 1, 1, 0, 0.1, 100)
@@ -98,6 +100,7 @@ export class SolidStage implements Stage {
 
     const noon = light(this.road.scene, 17, [-7, 20, 13])
     noon.shadow.camera.far = 80
+    light(this.fair.scene, 13, [4, 18, 16]).target.position.set(9, 4, 0)
 
     this.hall.background = new THREE.Color(HALL)
     this.hall.fog = new THREE.Fog(HALL, 34, 75)
@@ -153,6 +156,7 @@ export class SolidStage implements Stage {
     for (const f of Array.from(this.people.values())) f.close()
     this.flock.close()
     this.road.close()
+    this.fair.close()
     for (const o of this.own) o.dispose()
     this.confetti.dispose()
     this.env.dispose()
@@ -180,6 +184,7 @@ export class SolidStage implements Stage {
     if (show.phase === 'lobby' || show.phase === 'board') this.drawHall(show, now)
     else if (show.game === 'quan-giay') this.drawPapers(show, now, Math.min(0.1, frame / 1000))
     else if (show.game === 'den-do') spots = this.road.draw(renderer, show, now, this.view)
+    else if (show.game === 'dap-nieu') this.fair.draw(renderer, show, now, this.view)
     else this.drawAir(show, now)
     this.ctx.setTransform(1, 0, 0, 1, 0, 0)
     this.ctx.clearRect(0, 0, this.hud.width, this.hud.height)

@@ -28,6 +28,10 @@ Chọn sau khi đọc bản này: làm trước "2 game trong clip"; lên TV b�
 
 "Làm thêm phiên bản chikawa cho tôi đi cho tôi xem demo thử" (kèm một ảnh sticker; làm bộ nhân vật riêng cùng không khí, không vẽ lại Chiikawa)
 
+"Nét vẽ mochi thì vẽ thử theo kiểu crayon đi"
+
+"Mình muốn độ hoàn cao sửa lại đi, cảm giác như có lớp phủ ở trên xấu quá" (về bản crayon: hạt sáp phải nằm trong từng hình, không phủ lên cả khung)
+
 ## Pitch
 TV là sân khấu, điện thoại là tay cầm: cả nhà đứng dậy, vung tay thật và cười nhau.
 
@@ -61,9 +65,10 @@ After the MVP:
 
 - [x] Chọn nhân vật: 8 con, không ai trùng ai, đổi được ở phòng chờ và bảng điểm
 - [x] Đèn Xanh Đèn Đỏ: chạy tại chỗ khi đèn xanh, đứng im khi đèn đỏ; bị bắt thì lùi 8 bước. Điện thoại tự xét theo đồng hồ của nó, đèn tính từ cùng một `seed` nên mạng chậm không làm ai oan
+- [x] Đập Niêu: niêu hiện ra thì vung tay đập, tổ ong thì nhịn; 5 hiệp, cộng thời gian phản xạ. Đập sớm hoặc trúng ong tính 2,6 giây, không đập tính 2 giây, nên đoán bừa luôn thiệt hơn
 
 ## Out of scope / later phases
-- Thêm game cùng bộ khung: Gõ Trống (vung theo nhịp), Bưng Nước (giữ máy thăng bằng), Rút Kiếm (phản xạ), Kéo Co, Câu Cá
+- Thêm game cùng bộ khung: Gõ Trống (vung theo nhịp), Bưng Nước (giữ máy thăng bằng), Kéo Co, Câu Cá
 - Dùng camera điện thoại đọc cả người, chơi khác nhà, hơn 4 người
 
 ## Avoid
@@ -101,4 +106,4 @@ Phòng sống lâu hơn bản hình: đổi máy nhẹ/máy mạnh không đư�
 
 ## Open questions
 - Xoay tay thật có đếm đúng vòng trên cả iPhone lẫn Android không? Mới thử bằng cảm biến giả lập.
-- Đếm Chim: ở vòng đông (từ khoảng 15 chim), bấm "Xong" bừa và chịu 6 giây thường nhanh hơn đếm thật. Có nên đổi cách phạt không?
+- Đập Niêu: ngưỡng vung tay (`SWING` trong `stride.ts`) có hợp với tay trẻ em và với nhiều loại điện thoại không?

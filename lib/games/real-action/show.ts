@@ -3,7 +3,8 @@
 import { countBirds, countingMs, roundLimit, roundsOf, sky, type Flyer } from './birds'
 import { award, isGame, PAPER_LIMIT_MS, PAPER_TURNS, rankAll, WRONG_MS, type GameId, type Size } from './games'
 import { distance, lightAt, lights, MAX_STEPS, RUN_LIMIT_MS, RUN_STEPS, type Change } from './lights'
-import { MAX_SPEED, TRY_STEPS, TRY_TURNS } from './pace'
+import { cueOf, hanging, judge, POT_MS, POT_ROUNDS, type Blow, type Cue } from './pots'
+import { MAX_SPEED, TRY_STEPS, TRY_SWINGS, TRY_TURNS } from './pace'
 import { ANIMALS, isAnimal, MAX_PLAYERS, tidyName, type Phase, type PhoneSays, type TvSays, type Wish } from './wire'
 
 /** Silent for this long: shown as away. */
@@ -17,6 +18,7 @@ const NEXT_MS = 1700
 const LATE_MS = 700
 const PAPER_SHOW_MS = 8200
 const RUN_SHOW_MS = 3600
+const POT_SHOW_MS = 2400
 
 export interface Player {
   id: string
@@ -41,6 +43,9 @@ export interface Player {
   /** Đếm Chim: every round's time, penalty not included, and the answers that were wrong. */
   times: number[]
   wrong: number
+  /** Đập Niêu: what came of this round's swing, and how many of them were mistakes. */
+  blow: Blow | null
+  slips: number
   /** Was the last answer right? */
   right: boolean
   rank: number
@@ -69,6 +74,7 @@ export class Show {
   flyers: Flyer[] = []
   lamps: Change[] = []
   birds = 0
+  cue: Cue = { bees: [], pot: 0 }
   best: Record<string, Best> = {}
   /** Who just broke a record. */
   record: Player | null = null
@@ -83,11 +89,14 @@ export class Show {
 
   get goal() { return this.game === 'den-do' ? RUN_STEPS[this.size] : PAPER_TURNS[this.size] }
   /** One long race to the end, or several rounds? */
-  get race() { return this.game !== 'dem-chim' }
+  get race() { return this.game === 'quan-giay' || this.game === 'den-do' }
+  /** Ms since the start of the round. */
+  get passed() { return this.at - this.startAt }
+  get hanging() { return this.phase === 'play' ? hanging(this.cue, this.passed) : null }
   get light() { return lightAt(this.lamps, this.at - this.startAt) }
   /** Makes skies and lights. */
   get luck() { return this.seed + this.run }
-  get rounds() { return this.game === 'dem-chim' ? roundsOf(this.size) : 1 }
+  get rounds() { return this.game === 'dem-chim' ? roundsOf(this.size) : this.game === 'dap-nieu' ? POT_ROUNDS : 1 }
   get step() { return `${this.run}:${this.phase === 'try' ? 'try' : this.round}` }
   get racers() { return this.players.filter((p) => p.playing) }
   here(p: Player) { return this.at - p.heardAt < AWAY_MS }
@@ -130,7 +139,7 @@ export class Show {
   private input(p: Player, m: PhoneSays, now: number) {
     const number = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, n) : 0)
     if (this.phase === 'try') {
-      p.turns = Math.max(p.turns, Math.min(number(m.turns), this.game === 'den-do' ? TRY_STEPS : TRY_TURNS))
+      p.turns = Math.max(p.turns, Math.min(number(m.turns), this.game === 'den-do' ? TRY_STEPS : this.game === 'dap-nieu' ? TRY_SWINGS : TRY_TURNS))
       p.count = number(m.count)
       p.shaky = m.shaky === true
       p.ready ||= m.ready === true
@@ -147,7 +156,8 @@ export class Show {
       if (p.count > before) p.caughtAt = now
     }
     // The phone's clock knows better when it happened; it may be a message's travel ahead of ours, not more.
-    if (m.ms !== null && (this.game === 'dem-chim' || p.turns >= this.goal)) p.ms = Math.min(passed, Math.max(number(m.ms), passed - 1500))
+    if (m.ms !== null && (!this.race || p.turns >= this.goal)) p.ms = Math.min(passed, Math.max(number(m.ms), passed - 1500))
+    if (this.game === 'dap-nieu' && p.ms !== null) p.blow = judge(p.ms, this.cue).blow
   }
 
   private remove(p: Player) { this.players = this.players.filter((q) => q !== p) }
@@ -174,7 +184,7 @@ export class Show {
     this.record = null
     this.flyers = []
     this.lamps = this.game === 'den-do' ? lights(this.luck, this.size) : []
-    for (const p of this.players) Object.assign(p, { playing: this.here(p), times: [], wrong: 0, rank: 0, won: 0, right: false }, clean())
+    for (const p of this.players) Object.assign(p, { playing: this.here(p), times: [], wrong: 0, slips: 0, rank: 0, won: 0, right: false }, clean())
     this.go('try', now)
   }
 
@@ -186,6 +196,7 @@ export class Show {
       this.flyers = sky(this.luck, this.size, round)
       this.birds = countBirds(this.flyers)
     }
+    this.cue = cueOf(this.luck, this.size, round)
     this.go('count', now)
   }
 
@@ -209,7 +220,7 @@ export class Show {
       if (!waiting.length && racers.some((p) => p.ready) && now - this.since > 1200) this.startRound(0, COUNT_MS, now)
     } else if (this.phase === 'count' && now >= this.startAt) {
       this.go('play', this.startAt)
-      this.endAt = this.startAt + (this.game === 'quan-giay' ? PAPER_LIMIT_MS : this.game === 'den-do' ? RUN_LIMIT_MS : roundLimit(this.birds))
+      this.endAt = this.startAt + (this.game === 'quan-giay' ? PAPER_LIMIT_MS : this.game === 'den-do' ? RUN_LIMIT_MS : this.game === 'dap-nieu' ? this.cue.pot + POT_MS : roundLimit(this.birds))
     } else if (this.phase === 'play') {
       if (this.race) {
         if (racers.some((p) => p.ms !== null)) this.endAt = Math.min(this.endAt, now + LATE_MS)
@@ -223,7 +234,7 @@ export class Show {
 
   /** How long the TV takes to call one bird. */
   get callMs() { return Math.min(340, 3200 / Math.max(1, this.birds)) }
-  get revealMs() { return this.game === 'quan-giay' ? PAPER_SHOW_MS : this.game === 'den-do' ? RUN_SHOW_MS : 500 + this.birds * this.callMs + 2000 }
+  get revealMs() { return this.game === 'quan-giay' ? PAPER_SHOW_MS : this.game === 'den-do' ? RUN_SHOW_MS : this.game === 'dap-nieu' ? POT_SHOW_MS : 500 + this.birds * this.callMs + 2000 }
 
   private finish(now: number) {
     const racers = this.racers
@@ -233,6 +244,14 @@ export class Show {
     } else {
       const limit = roundLimit(this.birds)
       for (const p of racers) {
+        if (this.game === 'dap-nieu') {
+          const { blow, time } = judge(p.ms, this.cue)
+          p.blow = blow
+          p.right = blow === 'hit'
+          p.times.push(time)
+          if (!p.right) p.slips++
+          continue
+        }
         p.right = p.ms !== null && p.count === this.birds
         // A wrong answer is never quicker than counting would have been, or guessing would pay when the sky is full.
         p.times.push(Math.min(Math.max(p.ms ?? limit, p.right ? 0 : countingMs(this.birds)), limit))
@@ -273,8 +292,8 @@ export class Show {
   }
 }
 
-const clean = () => ({ ready: false, turns: 0, shown: 0, speed: 0, shaky: false, count: 0, caughtAt: 0, ms: null as number | null })
+const clean = () => ({ ready: false, turns: 0, shown: 0, speed: 0, shaky: false, count: 0, caughtAt: 0, blow: null as Blow | null, ms: null as number | null })
 
 const fresh = (id: string, name: string, face: number, now: number): Player => ({
-  id, name, face, points: 0, heardAt: now, playing: false, times: [], wrong: 0, right: false, rank: 0, won: 0, wish: null, ...clean(),
+  id, name, face, points: 0, heardAt: now, playing: false, times: [], wrong: 0, slips: 0, right: false, rank: 0, won: 0, wish: null, ...clean(),
 })

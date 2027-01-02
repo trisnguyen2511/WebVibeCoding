@@ -2,7 +2,7 @@
 import { place } from '@/lib/games/real-action/birds'
 import type { Player, Show } from '@/lib/games/real-action/show'
 import { drawHud, fullness } from '../hud'
-import { AIR, amountOf, calmly, armAngle, clamp, ease, FACES, groundOf, isTall, layer, moodOf, oops, panels, PAPER, road, row, sheet, shotOf, skyBox, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
+import { AIR, amountOf, blowOf, fair, onRope, calmly, armAngle, clamp, ease, FACES, groundOf, isTall, layer, moodOf, oops, panels, PAPER, road, row, sheet, shotOf, skyBox, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
 import { animal, hand, idle } from './animals'
 import { thing } from './things'
 
@@ -22,6 +22,49 @@ const SHOTS: Record<Shot, Omit<Camera, 'shot'>> = {
   box: { x: 742, y: 320, zoom: 2.1 },
   measure: { x: 468, y: 540, zoom: 1.75 },
   result: { x: 400, y: 530, zoom: 1.05 },
+}
+/** `broken`: ms since it was hit, or less than 0. */
+function pot(ctx: Ctx, broken: number) {
+  ctx.lineJoin = 'round'; ctx.lineWidth = 8; ctx.strokeStyle = '#7A3517'
+  if (broken < 0) {
+    ctx.fillStyle = '#CE6F3E'
+    ctx.beginPath(); ctx.ellipse(0, 18, 84, 72, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+    ctx.fillStyle = '#E58C57'
+    ctx.beginPath(); ctx.ellipse(-26, 2, 22, 30, 0.5, 0, Math.PI * 2); ctx.fill()
+    ctx.fillStyle = '#CE6F3E'
+    ctx.beginPath(); ctx.ellipse(0, -52, 56, 17, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke()
+    ctx.strokeStyle = '#FFE2B0'; ctx.lineWidth = 6
+    ctx.beginPath(); for (let i = 0; i <= 12; i++) ctx.lineTo(-76 + i * 12.7, 34 + (i % 2 ? 11 : -7)); ctx.stroke()
+    return
+  }
+  // Shards, and the sweets that were inside.
+  const t = broken / 1000
+  for (let i = 0; i < 20; i++) {
+    const a = i * 2.4, fast = 190 + ((i * 53) % 210), x = Math.cos(a) * fast * t * 1.5, y = Math.sin(a) * fast * t - 120 * t + 900 * t * t
+    if (y > 460) continue
+    ctx.save(); ctx.translate(x, y); ctx.rotate(t * 7 + i)
+    if (i % 2) { ctx.fillStyle = '#CE6F3E'; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(-22, -14); ctx.lineTo(20, -18); ctx.lineTo(8, 22); ctx.closePath(); ctx.fill(); ctx.stroke() }
+    else { ctx.fillStyle = ['#FF5A7A', '#FFD34D', '#4FB6FF', '#5BD08A'][(i / 2) % 4]; ctx.beginPath(); ctx.arc(0, 0, 13, 0, Math.PI * 2); ctx.fill() }
+    ctx.restore()
+  }
+}
+function bee(ctx: Ctx, x: number, y: number, t: number) {
+  ctx.save(); ctx.translate(x, y); ctx.scale(Math.cos(t * 2) < 0 ? -1 : 1, 1)
+  ctx.fillStyle = 'rgba(255,255,255,0.85)'
+  ctx.beginPath(); ctx.ellipse(-3, -14, 8, 12 * Math.abs(Math.sin(t * 30)) + 3, -0.3, 0, Math.PI * 2); ctx.fill()
+  ctx.fillStyle = '#FFC928'; ctx.beginPath(); ctx.ellipse(0, 0, 17, 12, 0, 0, Math.PI * 2); ctx.fill()
+  ctx.fillStyle = '#1B1B28'; for (const s of [-7, 1]) ctx.fillRect(s, -11, 4, 22)
+  ctx.beginPath(); ctx.arc(12, -2, 2.6, 0, Math.PI * 2); ctx.fill()
+  ctx.restore()
+}
+function hive(ctx: Ctx, t: number, broken: number) {
+  ctx.save()
+  if (broken >= 0) ctx.rotate(Math.sin(broken / 60) * 0.25 * Math.exp(-broken / 500))
+  ctx.lineWidth = 8; ctx.strokeStyle = '#8A5A10'; ctx.fillStyle = '#EDB23C'
+  for (const [y, rx] of [[-46, 42], [44, 48], [-18, 70], [14, 76]]) { ctx.beginPath(); ctx.ellipse(0, y, rx, 27, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke() }
+  ctx.fillStyle = '#4A2D08'; ctx.beginPath(); ctx.ellipse(0, 14, 19, 17, 0, 0, Math.PI * 2); ctx.fill()
+  ctx.restore()
+  if (broken < 0) for (let i = 0; i < 4; i++) bee(ctx, Math.cos(t * 4 + i * 1.6) * 112, Math.sin(t * 5 + i * 2) * 66, t + i)
 }
 const fit = (b: Box) => Math.min(b.w / 900, b.h / 1000)
 
@@ -73,6 +116,7 @@ export class FlatStage implements Stage {
     if (show.phase === 'lobby' || show.phase === 'board') this.people(show, now)
     else if (show.game === 'quan-giay') this.paper(show, now, frame / 1000)
     else if (show.game === 'den-do') this.road(show, now)
+    else if (show.game === 'dap-nieu') this.fair(show, now)
     else this.sky(show, now)
     drawHud(ctx, show, now, this.view)
   }
@@ -346,6 +390,44 @@ export class FlatStage implements Stage {
         })
       }
       ctx.restore()
+    })
+  }
+
+  // ── Đập Niêu ────────────────────────────────────────────────
+  private fair(show: Show, now: number) {
+    const { ctx, view: { w, h } } = this
+    const racers = show.racers, { ground, scale: k, spot } = fair(racers.length, this.view), t = now / 1000
+    const bg = ctx.createLinearGradient(0, 0, 0, ground)
+    bg.addColorStop(0, '#FFD98A'); bg.addColorStop(1, '#FFF4D6')
+    ctx.fillStyle = bg
+    ctx.fillRect(0, 0, w, h)
+    ctx.fillStyle = '#F4C77A'
+    for (const [x, rx, ry] of [[0.15, 0.32, 150], [0.6, 0.4, 210], [0.98, 0.25, 130]]) { ctx.beginPath(); ctx.ellipse(x * w, ground - 40, rx * w, ry, 0, Math.PI, 0); ctx.fill() }
+    ctx.fillStyle = '#8CC46A'
+    ctx.fillRect(0, ground - 50, w, h)
+    // A bamboo pole across.
+    const bar = Math.max(150, ground - 800 * k)
+    const pole = (x: number, y: number, x2: number, y2: number, thick: number) => { for (const [d, c] of [[thick, '#6E8B2E'], [thick * 0.66, '#B4CC5A']] as const) { ctx.lineWidth = d; ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x2, y2); ctx.stroke() } }
+    ctx.lineCap = 'round'
+    pole(34, bar - 30, 34, ground, 26); pole(w - 34, bar - 30, w - 34, ground, 26); pole(0, bar, w, bar, 24)
+    racers.forEach((p, i) => {
+      const { x, y, item } = spot(i), it = onRope(p, show)
+      const sway = it && it.broken < 0 ? Math.sin(t * 3 + i) * 7 * k : 0
+      const drop = it ? item.y - (1 - ease(it.age / 90)) * 200 * k : bar + 60 * k
+      ctx.lineWidth = 6 * k; ctx.strokeStyle = '#7A5A35'
+      ctx.beginPath(); ctx.moveTo(item.x, bar); ctx.lineTo(item.x + sway, drop - 60 * k); ctx.stroke()
+      const hurt = p.blow === 'bee' && (show.phase === 'play' || show.phase === 'reveal')
+      const swing = blowOf(p, show, now), a = -2.5 + swing * 2.35
+      const hand = { x: -70 + swing * 175, y: -400 + Math.sin(swing * Math.PI) * -50 + swing * 40 }
+      const mood = hurt || p.blow === 'early' ? 'sad' : p.blow === 'hit' ? 'happy' : 'calm'
+      ctx.save()
+      ctx.translate(x, y); ctx.scale(k, k)
+      ctx.globalAlpha = show.here(p) ? 1 : 0.4
+      animal(ctx, p.face, { mood, blink: (t * 0.9 + p.face) % 3.3 < 0.12, lean: swing * 0.08, look: { x: 0.8, y: -0.4 }, far: { x: 110, y: -130 }, near: hand })
+      for (const [d, c] of [[22, '#5E4022'], [12, '#B98A4E']] as const) { ctx.lineWidth = d; ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(hand.x - Math.cos(a) * 20, hand.y - Math.sin(a) * 20); ctx.lineTo(hand.x + Math.cos(a) * 165, hand.y + Math.sin(a) * 165); ctx.stroke() }
+      ctx.restore()
+      if (it) { ctx.save(); ctx.translate(item.x + sway, drop); ctx.scale(k, k); if (it.kind === 'pot') pot(ctx, it.broken); else hive(ctx, t, it.broken); ctx.restore() }
+      if (hurt) { ctx.save(); ctx.translate(x, y - 330 * k); ctx.scale(k, k); for (let b = 0; b < 6; b++) bee(ctx, Math.cos(t * 7 + b) * (130 + b * 9), Math.sin(t * 9 + b * 2) * 70, t + b); ctx.restore() }
     })
   }
 

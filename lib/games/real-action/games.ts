@@ -1,6 +1,6 @@
 // Real Action — the games of the section and how long each size of them is.
 
-export type GameId = 'quan-giay' | 'dem-chim' | 'den-do'
+export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu'
 export type Size = 0 | 1 | 2
 
 export interface GameInfo {
@@ -18,6 +18,7 @@ export const GAMES: readonly GameInfo[] = [
   { id: 'quan-giay', name: 'Quấn Giấy', icon: '🧻', text: 'Cầm chắc máy, xoay tròn tay thật nhanh để quấn hết cuộn giấy', go: 'XOAY!', sizes: ['Cuộn nhỏ', 'Cuộn vừa', 'Cuộn khổng lồ'] },
   { id: 'dem-chim', name: 'Đếm Chim', icon: '🐦', text: 'Có bao nhiêu con chim? Mỗi con bấm một lần. Sai thì tính như đếm chậm, cộng thêm 6 giây', go: 'ĐẾM!', sizes: ['Dễ', 'Vừa', 'Khó'] },
   { id: 'den-do', name: 'Đèn Xanh Đèn Đỏ', icon: '🚦', text: 'Đèn xanh thì chạy tại chỗ thật nhanh, đèn đỏ phải đứng im. Nhúc nhích là bị lùi lại', go: 'CHẠY!', sizes: ['Sân ngắn', 'Sân vừa', 'Sân dài'] },
+  { id: 'dap-nieu', name: 'Đập Niêu', icon: '🏺', text: 'Niêu đất hiện ra thì vung tay đập thật nhanh. Gặp tổ ong thì phải nhịn, đập nhầm là bị phạt', go: 'CHỜ NIÊU…', sizes: ['Chỉ có niêu', 'Ít tổ ong', 'Nhiều tổ ong'] },
 ]
 
 export const isGame = (id: unknown): id is GameId => GAMES.some((g) => g.id === id)

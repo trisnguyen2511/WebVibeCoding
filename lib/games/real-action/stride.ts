@@ -63,3 +63,30 @@ export class Taps {
   moving(t: number) { return t - this.last < 120 }
   reset() { this.steps = 0 }
 }
+
+/** One hard swing of the arm. */
+const SWING = 13
+const CALMED = 5
+const SWING_GAP_MS = 380
+export class Flick {
+  private at: number | null = null
+  private steady: Vec = { x: 0, y: 0, z: 0 }
+  private armed = true
+  private last = -Infinity
+
+  /** `t` in milliseconds, gravity included. True at the moment the swing begins. */
+  push(a: Vec, t: number): boolean {
+    const dt = this.at === null ? 0 : (t - this.at) / 1000
+    if (this.at !== null && dt <= 0) return false
+    this.at = t
+    if (dt === 0 || dt > 0.25) { this.steady = a; this.armed = true; return false }
+    const k = 1 - Math.exp(-dt / STEADY), s = this.steady
+    this.steady = { x: s.x + (a.x - s.x) * k, y: s.y + (a.y - s.y) * k, z: s.z + (a.z - s.z) * k }
+    const f = Math.hypot(a.x - this.steady.x, a.y - this.steady.y, a.z - this.steady.z)
+    if (f < CALMED) this.armed = true
+    if (f < SWING || !this.armed || t - this.last < SWING_GAP_MS) return false
+    this.armed = false
+    this.last = t
+    return true
+  }
+}

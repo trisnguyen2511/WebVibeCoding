@@ -1,5 +1,6 @@
 // Real Action — what both versions of the TV picture share: who has which colours, how the screen is divided, and where
 // the camera looks at what moment. Everything is laid out on a screen 1080 units high, as wide as it happens to be.
+import { hanging } from '@/lib/games/real-action/pots'
 import { SKY_H, SKY_W } from '@/lib/games/real-action/birds'
 import type { Player, Show } from '@/lib/games/real-action/show'
 
@@ -150,6 +151,30 @@ export function road(n: number, view: View) {
 /** People who asked their device for less movement get no shaking. */
 let still: boolean | null = null
 export const calmly = () => (still ??= window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
+
+// ── Đập Niêu ──────────────────────────────────────────────────
+
+/** Each player with a rope of their own. Feet on `y`; what hangs there is at `item`. */
+export function fair(n: number, view: View) {
+  const { w, h } = view
+  const scale = Math.min(1, w / n / 440, (h * 0.78) / 760), ground = isTall(view) ? h * 0.72 : h * 0.9
+  return { ground, scale, spot: (i: number) => { const x = (w / n) * (i + 0.5) - 60 * scale; return { x, y: ground, scale, item: { x: x + 175 * scale, y: ground - 470 * scale } } } }
+}
+/** What this player sees on the rope: after the blow nothing new comes. */
+export function onRope(p: Player, show: Show): { kind: 'bee' | 'pot'; age: number; broken: number } | null {
+  const ms = show.phase === 'play' ? show.passed : show.cue.pot + 400
+  if (show.phase === 'try') return { kind: 'pot', age: 999, broken: -1 }
+  if (show.phase !== 'play' && show.phase !== 'reveal') return null
+  const it = hanging(show.cue, p.ms !== null ? Math.min(ms, p.ms) : ms)
+  return it && { kind: it.kind, age: ms - it.at, broken: p.ms !== null && ms >= p.ms && p.blow !== 'early' ? ms - p.ms + (show.phase === 'reveal' ? 1000 : 0) : -1 }
+}
+/** The arm with the stick: 0 held back, 1 all the way through. */
+export const blowOf = (p: Player, show: Show, now: number) => {
+  if (show.phase === 'try') return p.shown % 1 > 0.05 ? p.shown % 1 : 0
+  if (p.ms === null || (show.phase !== 'play' && show.phase !== 'reveal')) return 0
+  const t = (now - show.startAt - p.ms) / 130
+  return t < 1 ? clamp(t) : 1 - ease((t - 4) / 4)
+}
 
 // ── Đếm Chim ──────────────────────────────────────────────────
 

@@ -1,6 +1,6 @@
 // Real Action — the phone's motion sensor, or a finger on the screen where there is none.
 import { FingerSpin, Spin } from './spin'
-import { Stride, Taps } from './stride'
+import { Flick, Stride, Taps } from './stride'
 
 type Asks = { requestPermission?: () => Promise<unknown> }
 
@@ -11,6 +11,10 @@ export class Motion {
   readonly taps = new Taps()
   private spin = new Spin()
   private stride = new Stride()
+  private flick = new Flick()
+  swings = 0
+  /** Date.now() of the last one. */
+  swungAt = 0
   private heard = false
   private listening = false
 
@@ -38,6 +42,12 @@ export class Motion {
     const t = e.timeStamp || performance.now(), v = { x: a.x, y: a.y, z: a.z }
     this.spin.push(v, t)
     this.stride.push(v, t)
+    if (this.flick.push(v, t) && !this.byFinger) this.swing()
+  }
+
+  swing() {
+    this.swings++
+    this.swungAt = Date.now()
   }
 
   get hasSensor() { return this.heard }
@@ -46,6 +56,7 @@ export class Motion {
   get steps() { return this.byFinger ? this.taps.steps : this.stride.steps }
   get moving() { return this.byFinger ? this.taps.moving(performance.now()) : this.stride.moving }
   reset() {
+    this.swings = 0
     this.stride.reset()
     this.taps.reset()
     this.spin.reset()

@@ -2,10 +2,10 @@
 import { place, roll } from '@/lib/games/real-action/birds'
 import { gameInfo, seconds, thickness, WRONG_MS } from '@/lib/games/real-action/games'
 import { FALL_STEPS, RUN_LIMIT_MS } from '@/lib/games/real-action/lights'
-import { TRY_STEPS, TRY_TURNS } from '@/lib/games/real-action/pace'
+import { TRY_STEPS, TRY_SWINGS, TRY_TURNS } from '@/lib/games/real-action/pace'
 import { total, type Player, type Show } from '@/lib/games/real-action/show'
 import { face as drawFace } from './flat/animals'
-import { amountOf, answerKnown, called, clamp, FACES, groundOf, isTall, measured, oops, panels, pop, road, row, RUN_KNOWN_MS, skyBox, type Spot, WHISTLE, type Box, type View } from './look'
+import { amountOf, answerKnown, called, clamp, FACES, fair, groundOf, isTall, measured, oops, panels, pop, road, row, RUN_KNOWN_MS, skyBox, type Spot, WHISTLE, type Box, type View } from './look'
 
 type Ctx = CanvasRenderingContext2D
 const INK = '#14141F'
@@ -217,6 +217,31 @@ function runHud(ctx: Ctx, show: Show, now: number, view: View, spots?: readonly 
   if (left <= 10) text(ctx, String(left), view.w - 90, 96, { size: 100, mono: true, colour: '#FFFFFF', edge: BAD })
 }
 
+function potHud(ctx: Ctx, show: Show, now: number, view: View) {
+  const racers = show.racers, tall = isTall(view), way = fair(racers.length, view), trying = show.phase === 'try'
+  const mid = { x: view.w / 2, y: view.h / 2 }
+  racers.forEach((p, i) => {
+    const { x, y, scale } = way.spot(i)
+    const size = clamp(50 * scale, 30, 46), under = y + size * 1.1
+    const note = !show.here(p) ? 'mất kết nối' : trying ? (p.ready ? 'xong!' : `${Math.floor(p.turns)}/${TRY_SWINGS}`) : ''
+    const words = note ? `${p.name} · ${note}` : p.name
+    ctx.font = font('display', size)
+    const wide = Math.min(ctx.measureText(words).width + 34, view.w / racers.length - 12)
+    plate(ctx, x - wide / 2, under - size * 0.75, wide, size * 1.5, p.ready && trying ? GOOD : tagOf(p))
+    text(ctx, words, x, under + 2, { size, colour: '#FFFFFF', max: wide - 20 })
+    if (!p.blow || trying || show.phase === 'count') return
+    const since = now - (p.ms === null ? show.since : show.startAt + p.ms)
+    const said = { hit: p.ms === null ? '' : `${seconds(p.ms - show.cue.pot)}s`, early: 'Sớm quá!', bee: 'Ui da, ong!', asleep: 'Ngủ quên!' }[p.blow]
+    text(ctx, said, x + 30 * scale, y - 590 * scale, { size: clamp(104 * scale, 50, 104), colour: '#FFFFFF', edge: p.blow === 'hit' ? GOOD : BAD, mono: p.blow === 'hit', scale: pop(since / 260), max: view.w / racers.length - 16 })
+  })
+  if (trying) {
+    ;['Vung tay thử 2 lần', 'Niêu hiện ra thì đập, tổ ong thì nhịn'].forEach((s, i) => text(ctx, s, mid.x, 66 + i * 68, { size: i ? 42 : 64, colour: INK, edge: '#FFFFFF', max: view.w - 60 }))
+    return
+  }
+  text(ctx, `Hiệp ${show.round + 1}/${show.rounds}`, tall ? mid.x : 150, 66, { size: 54, colour: INK, edge: '#FFFFFF' })
+  if (show.phase === 'count' || now - show.startAt < 900) countdown(ctx, show, now, mid, tall ? 0.7 : 0.9)
+}
+
 function birdHud(ctx: Ctx, show: Show, now: number, view: View) {
   const mid = { x: view.w / 2, y: view.h / 2 }
   const tall = isTall(view)
@@ -267,7 +292,7 @@ function birdHud(ctx: Ctx, show: Show, now: number, view: View) {
 
 const scoreOf = (p: Player, show: Show) => (show.game === 'quan-giay' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${thickness(p.turns, show.goal).toFixed(1)} mm`) : show.game === 'den-do' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${Math.floor((p.turns / show.goal) * 100)}% đường`) : `${seconds(total(p))} giây`)
 /** What else there is to say about it. */
-const noteOf = (p: Player, show: Show) => (show.game === 'dem-chim' ? (p.wrong ? `sai ${p.wrong} câu` : 'đúng hết') : show.game === 'den-do' ? (p.count ? `bị bắt ${p.count} lần` : 'không bị bắt') : '')
+const noteOf = (p: Player, show: Show) => (show.game === 'dem-chim' ? (p.wrong ? `sai ${p.wrong} câu` : 'đúng hết') : show.game === 'dap-nieu' ? (p.slips ? `hụt ${p.slips} lần` : 'không hụt lần nào') : show.game === 'den-do' ? (p.count ? `bị bắt ${p.count} lần` : 'không bị bắt') : '')
 
 function boardHud(ctx: Ctx, show: Show, now: number, view: View) {
   const t = (now - show.since) / 1000
@@ -322,6 +347,7 @@ export function drawHud(ctx: Ctx, show: Show, now: number, view: View, spots?: r
   else if (show.phase === 'board') boardHud(ctx, show, now, view)
   else if (show.game === 'quan-giay') paperHud(ctx, show, now, view)
   else if (show.game === 'den-do') runHud(ctx, show, now, view, spots)
+  else if (show.game === 'dap-nieu') potHud(ctx, show, now, view)
   else birdHud(ctx, show, now, view)
 }
 

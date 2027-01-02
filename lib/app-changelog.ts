@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.137.0',
+    date: '2027-01-02',
+    title: 'Real Action: game mới Đập Niêu',
+    changes: [
+      n('Game mới Đập Niêu: niêu đất hiện ra thì vung tay đập thật nhanh, ai phản xạ nhanh hơn thì thắng'),
+      n('Mức khó có tổ ong để lừa: thấy ong thì giữ tay yên, đập nhầm hoặc đập sớm là bị phạt'),
+      n('Máy không nhận cảm biến vẫn chơi được Đập Niêu bằng cách chạm màn hình'),
+    ],
+  },
+  {
     version: '1.136.0',
     date: '2027-01-02',
     title: 'Real Action: chọn nhân vật và game Đèn Xanh Đèn Đỏ',

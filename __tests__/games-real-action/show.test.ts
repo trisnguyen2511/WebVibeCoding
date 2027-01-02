@@ -254,6 +254,31 @@ describe('Đèn Xanh Đèn Đỏ', () => {
   })
 })
 
+describe('Đập Niêu', () => {
+  const POTS: Wish = { k: 'play', game: 'dap-nieu', size: 2 }
+  it('adds up the reactions; a blow too early or at the bees costs more than sleeping', () => {
+    const e = evening('an', 'bi', 'cu')
+    e.start(POTS)
+    for (let r = 0; r < 5; r++) {
+      e.until('play')
+      expect(e.show.round).toBe(r)
+      const { pot, bees } = e.show.cue, step = e.show.step, t0 = e.show.startAt
+      e.until('reveal', () => {
+        const t = e.now() - t0
+        if (t >= pot + 300) e.say('an', { step, ms: pot + 300 })
+        if (t >= (bees[0] ?? 0) + 200) e.say('bi', { step, ms: (bees[0] ?? 0) + 200 })
+      })
+      expect([e.p('an').blow, e.p('bi').blow, e.p('cu').blow]).toEqual(['hit', bees.length ? 'bee' : 'early', 'asleep'])
+      for (const id of ['an', 'bi', 'cu']) e.say(id, { ms: null })
+      if (r < 4) e.until('count')
+    }
+    expect(['an', 'bi', 'cu'].map((n) => total(e.p(n)))).toEqual([1500, 13000, 10000])
+    expect(['an', 'bi', 'cu'].map((n) => e.p(n).rank)).toEqual([1, 3, 2])
+    expect(e.p('bi').slips).toBe(5)
+    e.until('board')
+  })
+})
+
 it('ranks and rewards', () => {
   const ranks = rankAll([30, 10, 30, 20], (a, b) => b - a)
   expect(ranks).toEqual([1, 4, 1, 3])

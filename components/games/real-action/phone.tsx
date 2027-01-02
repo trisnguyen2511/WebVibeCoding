@@ -8,7 +8,7 @@ import { GAMES, seconds, thickness } from '@/lib/games/real-action/games'
 import { Motion } from '@/lib/games/real-action/motion'
 import { Pad } from '@/lib/games/real-action/pad'
 import { distance, FALL_STEPS } from '@/lib/games/real-action/lights'
-import { TRY_STEPS, TRY_TAPS, TRY_TURNS } from '@/lib/games/real-action/pace'
+import { TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from '@/lib/games/real-action/pace'
 import { dialRoom, loadFace, loadName, myId, PhoneLine, saveMe } from '@/lib/games/real-action/room'
 import { NAME_MAX, tidyName } from '@/lib/games/real-action/wire'
 import { useWakeLock } from '@/lib/use-wake-lock'
@@ -205,6 +205,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
   )
   if (tv.phase === 'reveal') return body(<Middle><p className="font-display text-3xl font-bold">Nhìn lên TV!</p></Middle>)
   if (tv.game === 'den-do') return <Screen colour={pad.live ? LIGHTS[pad.light].colour : colour} top={head}><Run pad={pad} motion={motion} /></Screen>
+  if (tv.game === 'dap-nieu') return body(<Pots pad={pad} motion={motion} />)
   return body(tv.game === 'dem-chim' ? <Birds pad={pad} /> : <Paper pad={pad} motion={motion} />)
 }
 
@@ -269,6 +270,30 @@ function Run({ pad, motion }: { pad: Pad; motion: Motion }) {
       {finger && pad.ms === null && !(trying && pad.ready) && (
         <button type="button" style={{ touchAction: 'none' }} onPointerDown={() => { motion.taps.tap(performance.now()); pad.tick() }}
           className="mb-3 min-h-[220px] w-full rounded-3xl bg-white font-display text-4xl font-bold text-black active:bg-white/70 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-black">CHẠM!</button>
+      )}
+      {trying && <div className="space-y-3">{!pad.ready && <Swap finger={finger} motion={motion} turnTo={turnTo} words="Không nhận? Chạm màn hình" />}<StartAnyway pad={pad} /></div>}
+    </>
+  )
+}
+
+const BLOWS = { hit: 'Trúng rồi!', early: 'Sớm quá!', bee: 'Ui da, tổ ong!', asleep: 'Ngủ quên!' } as const
+
+function Pots({ pad, motion }: { pad: Pad; motion: Motion }) {
+  const trying = pad.tv?.phase === 'try'
+  const [finger, turnTo] = useFinger(motion)
+  const words = pad.blow ? BLOWS[pad.blow]
+    : trying ? (pad.ready ? 'Chuẩn rồi!' : finger ? 'Chạm thử 2 cái' : 'Vung tay thử 2 lần')
+    : !pad.live ? `Hiệp ${(pad.tv?.round ?? 0) + 1}, chuẩn bị…` : 'Nhìn TV, chờ niêu'
+  return (
+    <>
+      <Middle>
+        <p className="font-display text-4xl font-bold" role="status">{words}</p>
+        {trying && <p className="font-mono text-6xl font-bold">{Math.floor(pad.turns)}<span className="text-2xl font-medium">/{TRY_SWINGS}</span></p>}
+        {!pad.blow && !(trying && pad.ready) && <p className="text-base">{finger ? 'Niêu hiện ra thì chạm, tổ ong thì đừng' : 'Cầm thật chắc, vung như đập niêu. Tổ ong thì giữ tay yên'}</p>}
+      </Middle>
+      {finger && !pad.blow && !(trying && pad.ready) && (
+        <button type="button" style={{ touchAction: 'none' }} onPointerDown={() => { motion.swing(); pad.tick() }}
+          className="mb-3 min-h-[260px] w-full rounded-3xl bg-white font-display text-5xl font-bold text-black active:bg-white/70 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-black">ĐẬP!</button>
       )}
       {trying && <div className="space-y-3">{!pad.ready && <Swap finger={finger} motion={motion} turnTo={turnTo} words="Không nhận? Chạm màn hình" />}<StartAnyway pad={pad} /></div>}
     </>
