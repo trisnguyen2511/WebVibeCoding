@@ -947,6 +947,34 @@ try {
     await rest()
     await a.getByRole('button', { name: 'Đổi game' }).click()
 
+    console.log('Bắt Ma')
+    await pick('Bắt Ma', 'Ma lững thững')
+    for (const p of [a, b]) {
+      await p.getByText(/^(Nghiêng đủ|Kéo bi đủ) 4 phía$/).waitFor()
+      const finger = p.getByRole('button', { name: 'Không nhận? Dùng ngón tay' })
+      if (await finger.count()) await finger.click()
+      const pan = await p.getByTestId('pan').boundingBox(), at = (x, y) => [pan.x + pan.width * x, pan.y + pan.height * y]
+      await p.mouse.move(...at(0.5, 0.5)); await p.mouse.down()
+      for (const [x, y] of [[0.05, 0.5], [0.95, 0.5], [0.5, 0.05], [0.5, 0.95]]) { await p.mouse.move(...at(x, y), { steps: 4 }); await p.waitForTimeout(150) }
+      await p.mouse.up()
+      if (p === a) { await shot(tv, 'tv-thu-bat-ma'); await shot(a, 'dt-thu-bat-ma') }
+    }
+    await a.getByText('Rọi đèn bắt ma!').waitFor({ timeout: 20000 })
+    // Each sweeps the attic slowly with a finger.
+    const pans = []
+    for (const p of [a, b]) { const q = await p.getByTestId('pan').boundingBox(); pans.push(q); await p.mouse.move(q.x + q.width / 2, q.y + q.height / 2); await p.mouse.down() }
+    for (let i = 0; i < 20; i++) {
+      for (const [k, p] of [a, b].entries()) await p.mouse.move(pans[k].x + pans[k].width * (0.5 + Math.sin(i * 0.35 + k * 2) * 0.36), pans[k].y + pans[k].height * (0.5 + Math.cos(i * 0.8 + k) * 0.3), { steps: 2 })
+      await a.waitForTimeout(350)
+      if (i === 9) { await shot(tv, 'tv-bat-ma'); await shot(a, 'dt-bat-ma') }
+    }
+    for (const p of [a, b]) await p.mouse.up()
+    await a.getByText('Cả đội đi bắt ma!').waitFor({ timeout: 90000 })
+    check(/^\d+ điểm$/.test(await a.getByTestId('total').innerText()), 'bắt ma có điểm')
+    await shot(tv, 'tv-bat-ma-xong')
+    await rest()
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+
     console.log('Bóng Chuyền Bãi Biển')
     await pick('Bóng Chuyền Bãi Biển', 'Chạm 4 điểm')
     await warm('ĐÁNH!')

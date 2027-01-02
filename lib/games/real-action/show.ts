@@ -23,6 +23,7 @@ import type { Crew, Hand } from './crew'
 import { Dragon } from './dragon'
 import { Keep } from './keep'
 import { Mime } from './mime'
+import { Ghosts } from './ghosts'
 import { Maze } from './maze'
 import { Platter } from './platter'
 import { Saw } from './saw'
@@ -55,7 +56,7 @@ const NEXT_MS = 1700
 const LATE_MS = 700
 /** Nobody lands a fish faster, not even a cheat. */
 const FISH_MS = 1500
-const TRIES: Record<GameId, number> = { 'quan-giay': TRY_TURNS, 'dem-chim': TRY_TURNS, 'den-do': TRY_STEPS, 'dap-nieu': TRY_SWINGS, 'cau-ca': TRY_FISH, 'rot-tra': TRY_POUR, 'keo-co': TRY_SWINGS, 'hung-qua': TRY_LEANS, 'bung-pho': TRY_STEPS, 'mochi-bao': TRY_ORDERS, 'nhay-day': TRY_HOPS, 'di-day': TRY_LEANS, 'bom-bong': TRY_PUMPS, 'chuyen-bom': TRY_PUMPS, 'go-trong': TRY_SWINGS, 'nho-dieu': TRY_ORDERS, 'nem-vong': TRY_SWINGS, 'huc-vang': TRY_ROLLS, 'cheo-thuyen': TRY_LEANS, 'ru-ngu': TRY_LULL, 'tang-bong': TRY_SWINGS, 'xep-banh': TRY_SWINGS, 'keo-cua': TRY_SWINGS, 'me-cung': TRY_ROLLS, 'nghieng-mam': TRY_ROLLS, 'phi-thuyen': TRY_BEAST, 'dien-xem': 1, 'thuyen-rong': TRY_SWINGS, 'bong-chuyen': TRY_SWINGS, 'danh-quai': TRY_BEAST }
+const TRIES: Record<GameId, number> = { 'quan-giay': TRY_TURNS, 'dem-chim': TRY_TURNS, 'den-do': TRY_STEPS, 'dap-nieu': TRY_SWINGS, 'cau-ca': TRY_FISH, 'rot-tra': TRY_POUR, 'keo-co': TRY_SWINGS, 'hung-qua': TRY_LEANS, 'bung-pho': TRY_STEPS, 'mochi-bao': TRY_ORDERS, 'nhay-day': TRY_HOPS, 'di-day': TRY_LEANS, 'bom-bong': TRY_PUMPS, 'chuyen-bom': TRY_PUMPS, 'go-trong': TRY_SWINGS, 'nho-dieu': TRY_ORDERS, 'nem-vong': TRY_SWINGS, 'huc-vang': TRY_ROLLS, 'cheo-thuyen': TRY_LEANS, 'ru-ngu': TRY_LULL, 'tang-bong': TRY_SWINGS, 'xep-banh': TRY_SWINGS, 'keo-cua': TRY_SWINGS, 'me-cung': TRY_ROLLS, 'bat-ma': TRY_ROLLS, 'nghieng-mam': TRY_ROLLS, 'phi-thuyen': TRY_BEAST, 'dien-xem': 1, 'thuyen-rong': TRY_SWINGS, 'bong-chuyen': TRY_SWINGS, 'danh-quai': TRY_BEAST }
 const PAPER_SHOW_MS = 8200
 const RUN_SHOW_MS = 3600
 const POT_SHOW_MS = 2400
@@ -169,11 +170,12 @@ export class Show {
   saw: Saw | null = null
   platter: Platter | null = null
   maze: Maze | null = null
+  ghosts: Ghosts | null = null
   /** The phone is tilted both ways. */
-  private get tilts() { return !!this.platter || !!this.maze }
+  private get tilts() { return !!this.platter || !!this.maze || !!this.ghosts }
   ship: Ship | null = null
   mime: Mime | null = null
-  get crew(): Crew | null { return this.keep ?? this.beast ?? this.tower ?? this.saw ?? this.platter ?? this.maze ?? this.ship ?? this.mime }
+  get crew(): Crew | null { return this.keep ?? this.beast ?? this.tower ?? this.saw ?? this.platter ?? this.maze ?? this.ghosts ?? this.ship ?? this.mime }
   /** Đua Thuyền Rồng. */
   dragon: Dragon | null = null
   volley: Volley | null = null
@@ -511,6 +513,7 @@ export class Show {
     this.saw = this.game === 'keo-cua' ? new Saw(this.size) : null
     this.mime = this.game === 'dien-xem' ? new Mime(this.luck, this.size) : null
     this.ship = this.game === 'phi-thuyen' ? new Ship(this.luck, this.size) : null
+    this.ghosts = this.game === 'bat-ma' ? new Ghosts(this.luck, this.size) : null
     this.maze = this.game === 'me-cung' ? new Maze(this.luck, this.size) : null
     this.platter = this.game === 'nghieng-mam' ? new Platter(this.luck, this.size) : null
     this.volley = this.game === 'bong-chuyen' ? new Volley(this.luck, this.size) : null

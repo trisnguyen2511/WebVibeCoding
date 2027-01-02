@@ -17,6 +17,7 @@ const TIPS = [
   'Đánh Quái: cả nhà đập cùng một lúc thì quái đau gấp đôi',
   'Xếp Bánh: thả hai tầng thẳng tắp liền nhau thì bánh to ra lại',
   'Thuyền Rồng: chèo cùng lúc với đồng đội, chèo loạn là đứng im',
+  'Bắt Ma: thấy đôi mắt thì gọi bạn rọi cùng, hai đèn nhanh gấp ba',
   'Mê Cung Tối: chỉ "trái, phải, lên, xuống" theo hình trên TV',
   'Bóng Chuyền: đỡ chuẩn rồi đập chuẩn thì bóng bay nhanh nhất',
   'Diễn Đi, Đoán Nào: bí quá thì bấm "Khó quá, đổi từ khác"',

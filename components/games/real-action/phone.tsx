@@ -245,6 +245,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
   if (tv.game === 'go-trong') return body(<Drum pad={pad} motion={motion} />)
   if (tv.game === 'hung-qua' || tv.game === 'cheo-thuyen') return body(<Fruit pad={pad} motion={motion} />)
   if (tv.game === 'me-cung') return pad.live && tv.crew?.maze && tv.crew.maze.driver !== pad.id ? <Screen colour={colour} top={head}><MazeMap pad={pad} /></Screen> : body(<Roller pad={pad} motion={motion} />)
+  if (tv.game === 'bat-ma') return body(<Roller pad={pad} motion={motion} />)
   if (tv.game === 'dien-xem') { const m = pad.mime; return <Screen colour={m?.shown && !m.mine && m.chosen !== null ? (m.chosen === m.answer ? '#7FDD8A' : '#FF7F70') : m?.mine ? '#FFD84A' : colour} top={head}><Mime pad={pad} /></Screen> }
   if (isCrew(tv.game) && tv.game !== 'keo-co') return <Screen colour={pad.myMove ? (tv.crew?.act === 'trai' || tv.crew?.act === 'phai' ? '#FFB184' : '#7FDD8A') : colour} top={head}><Crew pad={pad} motion={motion} /></Screen>
   if (tv.game === 'huc-vang') return <Screen colour={pad.fallen ? '#FF7F70' : colour} top={head}><Roller pad={pad} motion={motion} /></Screen>
@@ -713,8 +714,8 @@ function Roller({ pad, motion }: { pad: Pad; motion: Motion }) {
   const trying = pad.tv?.phase === 'try'
   const [finger, turnTo] = useFinger(motion)
   const pan = useRef<HTMLDivElement>(null)
-  const { x, y } = readTilt(pad.count), ways = pad.ways, shared = pad.tv?.game === 'nghieng-mam', maze = pad.tv?.game === 'me-cung'
-  const words = trying ? (pad.ready ? 'Chuẩn rồi!' : finger ? 'Kéo bi đủ 4 phía' : 'Nghiêng đủ 4 phía') : !pad.live ? 'Giữ máy thoải mái…' : maze ? (pad.tv?.crew?.maze ? 'Bạn cầm đèn! Nghe đồng đội' : 'Bạn cầm đèn, đi nào!') : shared ? 'Cùng nghiêng nào!' : pad.fallen ? 'Văng rồi! Chờ chút…' : 'Húc đi!'
+  const { x, y } = readTilt(pad.count), ways = pad.ways, shared = pad.tv?.game === 'nghieng-mam', maze = pad.tv?.game === 'me-cung', torch = pad.tv?.game === 'bat-ma'
+  const words = trying ? (pad.ready ? 'Chuẩn rồi!' : finger ? 'Kéo bi đủ 4 phía' : 'Nghiêng đủ 4 phía') : !pad.live ? 'Giữ máy thoải mái…' : torch ? 'Rọi đèn bắt ma!' : maze ? (pad.tv?.crew?.maze ? 'Bạn cầm đèn! Nghe đồng đội' : 'Bạn cầm đèn, đi nào!') : shared ? 'Cùng nghiêng nào!' : pad.fallen ? 'Văng rồi! Chờ chút…' : 'Húc đi!'
   const drag = (e: React.PointerEvent) => {
     const box = pan.current?.getBoundingClientRect()
     if (!box || !finger) return
@@ -722,7 +723,8 @@ function Roller({ pad, motion }: { pad: Pad; motion: Motion }) {
     motion.slide = at(e.clientX, box.left, box.width); motion.slideY = at(e.clientY, box.top, box.height)
     pad.tick()
   }
-  const stop = () => { motion.slide = motion.slideY = 0; pad.tick() }
+  // A torch stays where it was pointed.
+  const stop = () => { if (!torch) motion.slide = motion.slideY = 0; pad.tick() }
   useEffect(() => () => { motion.slide = motion.slideY = 0 }, [motion])
   return (
     <>
@@ -733,8 +735,8 @@ function Roller({ pad, motion }: { pad: Pad; motion: Motion }) {
           <span aria-hidden className="absolute h-14 w-14 rounded-full border-4 border-[#1F1A20] bg-[#C9B6F2]" style={{ left: `${50 + x * 36}%`, top: `${50 + y * 36}%`, transform: 'translate(-50%, -50%)' }} />
         </div>
         {trying && !pad.ready && <p className="font-bold">{WAYS.map((w, i) => <span key={w} className={`mx-1.5 inline-block ${ways[i] ? 'line-through opacity-50' : ''}`}>{w}</span>)}</p>}
-        {(shared || maze) && pad.live && <p className="font-mono text-4xl font-bold" data-testid="got">{pad.tv?.crew?.got ?? 0}<span className="text-xl font-medium">{maze ? ' mê cung' : ' kẹo'}</span></p>}
-        {!pad.ready && <p className="text-base">{finger ? 'Đặt ngón tay vào vòng tròn, kéo về phía muốn lăn' : 'Cầm máy hơi ngửa. Chúi ra trước là lăn lên, ngả về mình là lăn xuống'}</p>}
+        {(shared || maze || torch) && pad.live && <p className="font-mono text-4xl font-bold" data-testid="got">{pad.tv?.crew?.got ?? 0}<span className="text-xl font-medium">{torch ? ' điểm' : maze ? ' mê cung' : ' kẹo'}</span></p>}
+        {!pad.ready && <p className="text-base">{finger ? torch ? 'Kéo ngón tay trong vòng tròn, đèn trên TV rọi theo' : 'Đặt ngón tay vào vòng tròn, kéo về phía muốn lăn' : torch ? 'Cầm máy hơi ngửa. Chúi ra trước là rọi lên, ngả về mình là rọi xuống' : 'Cầm máy hơi ngửa. Chúi ra trước là lăn lên, ngả về mình là lăn xuống'}</p>}
       </Middle>
       {trying && <div className="space-y-3">{!pad.ready && <Swap finger={finger} motion={motion} turnTo={turnTo} words="Không nhận? Dùng ngón tay" />}{!pad.ready && !finger && <button type="button" className={GLASS} onClick={() => motion.turnRound()}>Trái phải bị ngược? Đổi chiều</button>}<StartAnyway pad={pad} /></div>}
     </>

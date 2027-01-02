@@ -318,6 +318,13 @@ export class Sound {
         this.falls.set('news', last.at)
         if (last.what === 'done') { this.tone(523, 0.1, { to: 1047, loud: 0.28 }); this.rustle(0.25, 900, 0.3) } else this.tone(200, 0.35, { to: 90, type: 'sawtooth', loud: 0.26 })
       }
+    } else if (show.phase === 'play' && show.ghosts) {
+      const { caught, frights, ghosts } = show.ghosts, said = (k: string) => this.falls.get(k) ?? 0
+      if (caught && caught.at > said('got')) { this.falls.set('got', caught.at); const low = caught.kind === 'to' ? 0.6 : 1; this.tone(1100 * low, 0.28, { to: 300 * low, type: 'sine', loud: 0.3 }); this.tone(1319, 0.1, { at: 0.26, loud: 0.24 }) }
+      if (frights > said('falls')) { this.falls.set('falls', frights); this.rustle(0.5, 2400, 0.4); this.tone(1800, 0.3, { to: 700, type: 'sawtooth', loud: 0.12 }) }
+      // The torches hum while there is a ghost in them.
+      const now_ = Math.floor((now - show.startAt) / 220)
+      if (ghosts.some((g) => g.lit) && now_ > said('hum')) { this.falls.set('hum', now_); const most = Math.max(...ghosts.map((g) => (g.lit ? g.hold : 0))); this.tone(220 + most * 420, 0.14, { type: 'triangle', loud: 0.12 }) }
     } else if (show.phase === 'play' && show.maze) {
       const { found, falls } = show.maze, said = (k: string) => this.falls.get(k) ?? 0
       if (found > said('got')) { this.falls.set('got', found); [659, 784, 988, 1319].forEach((f, i) => this.tone(f, 0.16, { at: i * 0.1, loud: 0.26 })) }

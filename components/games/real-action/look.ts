@@ -385,6 +385,11 @@ export function cave(n: number, cols: number, rows: number, view: View) {
   const { w, h } = view, tall = isTall(view), cell = tall ? Math.min((w * 0.92) / cols, (h * 0.42) / rows) : Math.min((w * 0.56) / cols, (h * 0.74) / rows), cx = w / 2, cy = h * (tall ? 0.42 : 0.53), side = w * 0.2, k = tall ? Math.min(0.68, w / n / 390) : 0.62
   return { cell, k, x: cx - (cols * cell) / 2, y: cy - (rows * cell) / 2, wide: tall ? w / n : side, spot: (i: number) => (tall ? { x: (w / n) * (i + 0.5), y: h * 0.86 } : { x: i % 2 ? w - side * 0.52 : side * 0.52, y: n > 2 ? h * (i < 2 ? 0.48 : 0.9) : h * 0.7 }) }
 }
+/** Bắt Ma: the attic over the whole picture, those with the torches along the bottom. `m` is one unit of the room. */
+export function attic(n: number, view: View, half: { x: number; y: number }) {
+  const { w, h } = view, tall = isTall(view), wide = Math.min(w / n, tall ? w : 440), m = tall ? Math.min((w * 0.94) / half.x / 2, (h * 0.5) / half.y / 2) : Math.min((w * 0.9) / half.x / 2, (h * 0.6) / half.y / 2), cx = w / 2, cy = h * (tall ? 0.42 : 0.455)
+  return { m, cx, cy, wide, k: tall ? Math.min(0.6, wide / 390) : 0.4, at: (p: { x: number; y: number }) => ({ x: cx + p.x * m, y: cy + p.y * m }), spot: (i: number) => ({ x: w / 2 + (i - (n - 1) / 2) * wide, y: h * (tall ? 0.87 : 0.925) }) }
+}
 /** Đua Thuyền Rồng: one boat above the other, both going to the right. `metre` in picture units. */
 export function canal(crews: readonly number[], view: View) {
   const { w, h } = view, tall = isTall(view), most = Math.max(1, ...crews), bank = h * (tall ? 0.32 : 0.34), k = Math.min(tall ? 1.1 : 0.98, (w * 0.62) / (most * 190 + 400)), seat = 190 * k

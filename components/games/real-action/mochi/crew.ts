@@ -3,11 +3,12 @@ import { leadOf, type Beast, type Done } from '@/lib/games/real-action/beast'
 import type { Ball } from '@/lib/games/real-action/keep'
 import { readX } from '@/lib/games/real-action/fruit'
 import { DROP_MS } from '@/lib/games/real-action/tower'
+import { BEAM, ROOM, type Ghosts } from '@/lib/games/real-action/ghosts'
 import { planOf, type Plan } from '@/lib/games/real-action/maze'
 import { BEAD, GONE_MS, HOLE, SWEET } from '@/lib/games/real-action/platter'
 import { readTilt } from '@/lib/games/real-action/sumo'
 import type { Player, Show } from '@/lib/games/real-action/show'
-import { beach, bossOf, cabin, calmly, canal, cave, clamp, den, ease, FACES, moodOf, MOCHI, RUN_KNOWN_MS, site, squad, table, theatre, yardOf, type View } from '../look'
+import { attic, beach, bossOf, cabin, calmly, canal, cave, clamp, den, ease, FACES, moodOf, MOCHI, RUN_KNOWN_MS, site, squad, table, theatre, yardOf, type View } from '../look'
 import { box, INK, oval, type Crayon, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
 import { balloon, BALLOONS, bush, cloud, confetti, meadow, puff, sun, twinkle } from './things'
@@ -270,6 +271,73 @@ export function platterScene(s: Scene) {
     // Who leans where: the crew has to agree.
     const far = Math.hypot(tilt.x, tilt.y)
     if (!done && far > 0.2) { c.save(); c.translate(x, y - (tall ? 365 : 355) * g.k); c.rotate(Math.atan2(tilt.y, tilt.x)); c.fillStyle = FACES[p.face].main; c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.moveTo(26 + far * 46, 0); c.lineTo(8 + far * 20, -22); c.lineTo(8 + far * 20, 22); c.closePath(); c.fill(); c.stroke(); c.restore() }
+  })
+  party(s)
+}
+
+// ── Bắt Ma ────────────────────────────────────────────────────
+const NIGHT = '#2E2745'
+const ghostShape = (pen: Crayon, big: boolean) => pen.spot(`ghost${big}`, 1, [-120, -130, 120, 130], () => {
+  const fill = big ? '#D9C6F5' : '#FFFFFF'
+  pen.shape([[-82, 96], [-90, -10], [-62, -84], [0, -110], [62, -84], [90, -10], [82, 96], [52, 70], [26, 100], [0, 72], [-26, 100], [-52, 70]], fill, 10, 3)
+  for (const d of [-1, 1]) { pen.c.fillStyle = INK; pen.c.beginPath(); pen.c.ellipse(d * 32, -22, 12, 17, 0, 0, 7); pen.c.fill(); pen.shape(oval(d * 56, 8, 13, 8, 0, 10), '#FFB4C8', 0) }
+  pen.shape(oval(0, 14, big ? 20 : 12, big ? 15 : 14, 0, 12), '#F0575F', 5)
+})
+const batShape = (pen: Crayon) => pen.spot('bat', 1, [-130, -90, 130, 110], () => {
+  for (const d of [-1, 1]) pen.shape([[d * 26, -10], [d * 74, -54], [d * 112, -6], [d * 84, 4], [d * 68, 34], [d * 40, 20]], '#8A6BC9', 8, 2)
+  pen.shape(oval(0, 12, 42, 46, 0, 18), '#A98BE0', 8, 2)
+  for (const d of [-1, 1]) { pen.shape([[d * 12, -28], [d * 32, -60], [d * 38, -18]], '#A98BE0', 7, 2); pen.line([[d * 8, 10], [d * 18, 15], [d * 28, 10]], 7) }
+})
+/** What the torches show, everything in its place; drawn once, seen through each light. */
+function inTheAttic(s: Scene, attic_: Ghosts, g: ReturnType<typeof attic>, ms: number) {
+  const { pen } = s, still = calmly(), t = s.now / 1000
+  for (const b of attic_.bats) if (ms > b.from) { const p = g.at(b); paste(pen, p.x + (b.stir > 0 && !still ? Math.sin(t * 50) * 5 : 0), p.y, () => { pen.c.scale(g.m / 560, g.m / 560); batShape(pen) }) }
+  for (const q of attic_.ghosts) { const p = g.at(q), k = (g.m / (q.kind === 'to' ? 400 : 620)) * (1 - q.hold * 0.25); paste(pen, p.x + (q.lit && !still ? Math.sin(t * 40) * 4 : 0), p.y + (still ? 0 : Math.sin(t * 3 + q.n) * 6), () => { pen.c.scale(k, k); ghostShape(pen, q.kind === 'to') }) }
+}
+export function ghostScene(s: Scene) {
+  const { pen, view, show, now } = s, { c } = pen, { racers, ghosts } = show
+  if (!ghosts) return
+  const g = attic(racers.length, view, ROOM), t = now / 1000, ms = now - show.startAt, playing = show.phase === 'play', still = calmly(), done = known(s), w = ROOM.x * g.m, h = ROOM.y * g.m, x0 = g.cx - w, y0 = g.cy - h
+  pen.still('attic-page', () => { pen.sky(view.w, view.h, '#DAD3F5') })
+  const room = () => paste(pen, g.cx, g.cy, () => pen.spot(`attic${Math.round(g.m)}`, 1, [-w, -h, w, h], () => {
+    pen.shape([[-w - 900, -h - 900], [w + 900, -h - 900], [w + 900, h + 900], [-w - 900, h + 900]], '#F3D9A8', 0, 3, true)
+    for (let i = 1; i < 5; i++) pen.line([[-w - 20, -h + (i * h * 2) / 5], [w + 20, -h + (i * h * 2) / 5 + 6]], 7, '#C98F55', 1)
+    pen.shape(box(-w * 0.86, h * 0.3, w * 0.24, h * 0.6, 14), '#B8703F', 9, 2); pen.line([[-w * 0.86, h * 0.5], [-w * 0.62, h * 0.5]], 8, INK, 1)
+    pen.shape(oval(w * 0.72, -h * 0.5, h * 0.24, h * 0.3, 0, 22), '#CDEBFA', 10, 2); pen.line([[w * 0.72, -h * 0.8], [w * 0.72, -h * 0.2]], 7, INK, 1); pen.line([[w * 0.72 - h * 0.24, -h * 0.5], [w * 0.72 + h * 0.24, -h * 0.5]], 7, INK, 1)
+    pen.shape(box(w * 0.48, h * 0.42, w * 0.2, h * 0.46, 12), '#F0575F', 9, 2); pen.shape(box(w * 0.53, h * 0.18, w * 0.13, h * 0.24, 10), '#8EC9F0', 8, 2)
+  }))
+  const frame = () => { c.beginPath(); c.rect(x0, y0, w * 2, h * 2) }
+  c.save(); frame(); c.clip()
+  if (playing || show.phase === 'try') {
+    c.fillStyle = NIGHT; c.fillRect(x0, y0, w * 2, h * 2)
+    // To try: everybody has their light already.
+    const on = show.phase === 'try' ? racers.map((p) => { const q = readTilt(p.count); return { id: p.id, x: q.x * ROOM.x, y: q.y * ROOM.y } }) : ghosts.dark(ms) ? [] : ghosts.lights
+    for (const l of on) {
+      const p = g.at(l), who = racers.find((q) => q.id === l.id), r = BEAM * g.m * (who?.kid ? 1.35 : 1)
+      c.save(); c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.clip(); room(); if (playing) inTheAttic(s, ghosts, g, ms); c.restore()
+      c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.lineWidth = 9; c.strokeStyle = who ? FACES[who.face].main : '#FFD84A'; c.stroke()
+    }
+    if (playing) {
+      // Eyes in the dark, and the ring that fills while one is held.
+      for (const q of ghosts.ghosts) {
+        const p = g.at(q), big = q.kind === 'to' ? 1.5 : 1, e = g.m / 620
+        if (!q.lit && (t * 0.7 + q.n * 0.37) % 1 < 0.72) for (const d of [-1, 1]) { c.fillStyle = '#FFF6C9'; c.beginPath(); c.ellipse(p.x + d * 30 * e * big, p.y - 22 * e * big, 13 * e * big, 18 * e * big, 0, 0, 7); c.fill() }
+        if (q.hold > 0.03) { c.beginPath(); c.arc(p.x, p.y, BEAM * 0.72 * g.m * big * 0.9, -1.57, -1.57 + q.hold * 6.283); c.lineWidth = 13; c.lineCap = 'round'; c.strokeStyle = q.lit > 1 ? '#FFC53D' : '#4DB868'; c.stroke() }
+      }
+    }
+  } else { room(); c.fillStyle = 'rgba(255,255,255,0.55)'; c.fillRect(x0, y0, w * 2, h * 2) }
+  const { caught } = ghosts
+  if (playing && caught && ms - caught.at < 800) {
+    const f = (ms - caught.at) / 800, p = g.at(caught), home = racers.findIndex((q) => q.id === caught.by[0]), to = g.spot(Math.max(0, home)), e = f * f
+    for (let n = 0; n < 7; n++) twinkle(pen, p.x + Math.cos(n * 0.9) * (30 + f * 120), p.y + Math.sin(n * 0.9) * (30 + f * 120), 34 * (1 - f))
+    paste(pen, p.x + (to.x - p.x) * e, p.y + (to.y - 120 * g.k - p.y) * e, () => { const k = (g.m / 560) * (1 - f * 0.8); c.scale(k, k); ghostShape(pen, caught.kind === 'to') }, still ? 0 : f * 5)
+  }
+  c.restore()
+  c.strokeStyle = INK; c.lineWidth = 9; frame(); c.stroke()
+  const scared = playing && ghosts.dark(ms)
+  racers.forEach((p, i) => {
+    const { x, y } = g.spot(i), tilt = readTilt(p.count), glad = playing && !!caught && ms - caught.at < 600 && caught.by.includes(p.id)
+    s.friend(p, x, y, g.k * 1.3, done ? idle(t, p.face, 'happy') : { mood: scared ? 'sad' : glad ? 'happy' : 'calm', hop: glad && !still ? Math.sin(((ms - caught.at) / 600) * Math.PI) * 40 : 0, lean: still ? (0) : scared ? Math.sin(t * 40) * 0.03 : tilt.x * 0.2, look: clamp(tilt.x * 1.4, -1, 1), arms: scared ? [1, 1] : [0.2, 0.75] })
   })
   party(s)
 }

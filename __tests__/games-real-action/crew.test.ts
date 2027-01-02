@@ -11,6 +11,7 @@ import { JAM_MS, Ship, type Order } from '@/lib/games/real-action/ship'
 import { Show } from '@/lib/games/real-action/show'
 import { PERFECT, Tower } from '@/lib/games/real-action/tower'
 import { packTilt } from '@/lib/games/real-action/sumo'
+import { BEAM, DARK_MS, GHOST_MS, Ghosts, ROOM } from '@/lib/games/real-action/ghosts'
 import { BODY, Maze, PEEP_MS, planOf, stepsTo } from '@/lib/games/real-action/maze'
 import { Volley, VOLLEY_LIMIT_MS } from '@/lib/games/real-action/volley'
 import { WORDS } from '@/lib/games/real-action/words'
@@ -35,7 +36,7 @@ describe('what the crews share', () => {
     expect(lag.ms).toBe(240)
   })
   it('four games for everybody, two for two sides', () => {
-    expect([TOGETHER.length, SIDED.length]).toEqual([9, 3])
+    expect([TOGETHER.length, SIDED.length]).toEqual([10, 3])
     expect([isCrew('tang-bong'), isCrew('keo-co'), isCrew('dem-chim')]).toEqual([true, true, false])
     expect([scoreText('tang-bong', -12), scoreText('xep-banh', -7), scoreText('danh-quai', 31200), scoreText('danh-quai', BEAST_LIMIT_MS + 3000)]).toEqual(['12 điểm', 'cao 7 tầng', 'hạ quái sau 31.2 giây', 'quái chạy thoát'])
   })
@@ -373,6 +374,56 @@ describe('Phi Thuyền Hô Hào', () => {
     expect(ship.orders.filter((o) => o.to === 'b' || o.from === 'b')).toEqual([])
     run(ship, hands, 1740, 2700)
     expect(ship.orders.map((o) => [o.to, o.from])).toEqual([['a', null]])
+  })
+})
+
+describe('Bắt Ma', () => {
+  /** So many torches follow the first ghost of that kind. */
+  const hunt = (g: Ghosts, n: number, until: number, kind?: 'be' | 'to') => {
+    const hands = Array.from({ length: n }, (_, i) => hand(`p${i}`, { x: 0, y: 0 }))
+    for (let ms = 0; ms < until && !g.over; ms += 16) {
+      const q = g.ghosts.find((a) => !kind || a.kind === kind)
+      if (q) for (const h of hands) { h.x = q.x / ROOM.x; h.y = q.y / ROOM.y }
+      g.tick(ms, hands)
+    }
+    return g
+  }
+  const first = (n: number) => { const g = new Ghosts(5, 0), hands = Array.from({ length: n }, (_, i) => hand(`p${i}`, { x: 0, y: 0 })); for (let ms = 0; ms < 20000; ms += 16) { const q = g.ghosts[0]; if (q) for (const h of hands) { h.x = q.x / ROOM.x; h.y = q.y / ROOM.y } g.tick(ms, hands); if (g.caught) return ms } return Infinity }
+  it('two lights on one catch it much quicker', () => {
+    expect(first(1)).toBeLessThan(4500)
+    expect(first(1) - first(2)).toBeGreaterThan(500)
+  })
+  it('the big one is not impressed by one torch, two get it, and it counts three', () => {
+    const catchBig = (n: number) => {
+      const g = new Ghosts(5, 0), hands = [hand('a'), hand('b')]
+      g.tick(0, hands)
+      for (let ms = 0; ms < 2500; ms += 16) g.tick(ms, hands)
+      g.ghosts = [{ n: 99, kind: 'to', x: 0, y: 0, born: 0, hold: 0, lit: 0, turn: 0 }]
+      const before = g.points
+      for (let ms = 2500; ms < 7000 && g.ghosts.some((q) => q.n === 99); ms += 16) { const q = g.ghosts.find((a) => a.n === 99); if (q) hands.forEach((h, i) => { h.x = i < n ? q.x / ROOM.x : Math.sign(-q.x || 1); h.y = i < n ? q.y / ROOM.y : Math.sign(-q.y || 1) }); g.tick(ms, hands) }
+      return g.ghosts.some((q) => q.n === 99) ? 0 : g.points - before
+    }
+    expect([catchBig(1), catchBig(2)]).toEqual([0, 3])
+  })
+  it('alone there are no big ones', () => { const g = new Ghosts(5, 1); let big = 0; const me = [hand('an')]; for (let ms = 0; ms < 30000; ms += 16) { const q = g.ghosts[0]; if (q) { me[0].x = q.x / ROOM.x; me[0].y = q.y / ROOM.y } g.tick(ms, me); big += g.ghosts.filter((a) => a.kind === 'to').length } expect([big, g.points > 5]).toEqual([0, true]) })
+  it('they stay in the attic', () => { const g = new Ghosts(9, 1), hands = [hand('a'), hand('b')]; for (let ms = 0; ms < GHOST_MS; ms += 16) { hands[0].x = Math.sin(ms / 700); hands[1].x = Math.cos(ms / 900); g.tick(ms, hands); for (const q of g.ghosts) expect([Math.abs(q.x) < ROOM.x - 0.1, Math.abs(q.y) < ROOM.y - 0.1]).toEqual([true, true]) } })
+  it('a bat that wakes puts out every torch for a while', () => {
+    const g = new Ghosts(4, 2), hands = [hand('a'), hand('b')]
+    let woke = 0
+    for (let ms = 0; ms < 12000 && !woke; ms += 16) { const b = g.bats[0]; if (b) { hands[0].x = b.x / ROOM.x; hands[0].y = b.y / ROOM.y } g.tick(ms, hands); if (g.frights) woke = ms }
+    expect(woke).toBeGreaterThan(0)
+    expect([g.dark(woke + 100), g.dark(woke + DARK_MS + 50)]).toEqual([true, false])
+    for (let ms = woke + 16; ms < woke + 400; ms += 16) { const q = g.ghosts[0]; hands.forEach((h) => { h.x = q.x / ROOM.x; h.y = q.y / ROOM.y }); g.tick(ms, hands) }
+    expect(g.ghosts.every((q) => !q.lit)).toBe(true)
+  })
+  it('a torch that lies still, or waves about, is one star; hunting is three', () => {
+    for (const size of SIZES) {
+      const lazy = new Ghosts(6, size), wild = new Ghosts(6, size), two = [hand('a'), hand('b')]
+      for (let ms = 0; ms < GHOST_MS + 50; ms += 16) lazy.tick(ms, [hand('a'), hand('b')])
+      for (let ms = 0; ms < GHOST_MS + 50; ms += 16) { two.forEach((h, i) => { h.x = Math.sin(ms / 900 + i); h.y = Math.sin(ms / 400 + i) }); wild.tick(ms, two) }
+      expect([lazy.over, lazy.stars, wild.stars, hunt(new Ghosts(6, size), 2, GHOST_MS + 50).stars]).toEqual([true, 1, 1, 3])
+    }
+    expect(BEAM).toBeLessThan(ROOM.y / 2)
   })
 })
 
