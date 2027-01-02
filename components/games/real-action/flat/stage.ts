@@ -2,7 +2,7 @@
 import { place } from '@/lib/games/real-action/birds'
 import type { Player, Show } from '@/lib/games/real-action/show'
 import { drawHud, fullness } from '../hud'
-import { amountOf, armAngle, clamp, ease, FACES, layer, moodOf, panels, PAPER, row, sheet, shotOf, skyBox, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
+import { amountOf, armAngle, clamp, ease, FACES, groundOf, isTall, layer, moodOf, panels, PAPER, row, sheet, shotOf, skyBox, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
 import { animal, hand, idle } from './animals'
 import { thing } from './things'
 
@@ -65,7 +65,7 @@ export class FlatStage implements Stage {
       this.resize()
     }
     const { width, height } = this.canvas
-    const k = Math.min(height / 1080, width / 1440)
+    const k = unitOf(width, height)
     this.view = { w: width / k, h: height / k }
     const { ctx } = this
     ctx.setTransform(k, 0, 0, k, 0, 0)
@@ -85,7 +85,8 @@ export class FlatStage implements Stage {
     ctx.fillStyle = bg
     ctx.fillRect(0, 0, w, h)
     ctx.fillStyle = 'rgba(8,8,14,0.22)'
-    ctx.fillRect(0, h * 0.72, w, h * 0.28)
+    const far = groundOf(show, this.view) - 86
+    ctx.fillRect(0, far, w, h - far)
     if (show.phase === 'board') this.confetti(now - show.since)
     for (const { p, x, y, scale } of row(show, this.view)) {
       ctx.save()
@@ -314,7 +315,7 @@ export class FlatStage implements Stage {
       for (const [dx, dy, r] of [[0, 0, 60], [66, -22, 76], [140, 2, 58]]) { ctx.beginPath(); ctx.ellipse(x + dx, y + dy, r * 1.25, r * 0.72, 0, 0, 7); ctx.fill() }
     }
     if (show.phase === 'try') {
-      const size = Math.min(260, view.w / 7)
+      const size = isTall(view) ? 220 : Math.min(260, view.w / 7)
       const show3 = [['bird', 0], ['bird', 1], ['bird', 2]] as const
       show3.forEach(([kind, tint], i) => thing(ctx, { kind, tint, side: 1, phase: i }, view.w / 2 + (i - 1) * size * 1.35, view.h / 2 - 40 + Math.sin(now / 500 + i) * 12, size, now / 1000))
       return

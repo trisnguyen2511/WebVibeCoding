@@ -81,6 +81,32 @@ it.each([0, 4])('two phones play Quấn Giấy without WebRTC (every %pth messag
   end()
 })
 
+describe('two phones whose direct connection never comes about', () => {
+  // As between two phones behind a mobile network: WebRTC is there, but only its time-out ends the trying.
+  class Deaf {
+    createDataChannel() { return { readyState: 'connecting' } }
+    createOffer() { return Promise.resolve({ type: 'offer', sdp: 'x' }) }
+    createAnswer() { return Promise.resolve({ type: 'answer', sdp: 'y' }) }
+    setLocalDescription() { return Promise.resolve() }
+    setRemoteDescription() { return Promise.resolve() }
+    addIceCandidate() { return Promise.resolve() }
+    close() { /* never was open */ }
+  }
+  beforeEach(() => Object.assign(globalThis, { RTCPeerConnection: Deaf }))
+  afterEach(() => { Reflect.deleteProperty(globalThis, 'RTCPeerConnection') })
+
+  it('the controller does not hang up just when the detour opens', async () => {
+    const { show, phones: [a], run, end } = evening(['An'])
+    await run(13000)
+    expect(show.players).toHaveLength(1)
+    expect(a.line.state).toBe('live')
+    const seen = new Set<string>()
+    await run(20000, () => seen.add(a.line.state))
+    expect(Array.from(seen)).toEqual(['live'])
+    end()
+  })
+})
+
 it('Đếm Chim: taps count once, only while the birds are there', async () => {
   const { show, phones: [a], run, end } = evening(['An'])
   await run(3000)

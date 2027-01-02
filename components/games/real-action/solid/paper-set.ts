@@ -85,8 +85,9 @@ export class PaperSet {
     this.skin = mesh(keep(new THREE.CylinderGeometry(1, 1, WIDE * 2, 72, 1, true)), keep(new THREE.MeshStandardMaterial({ map: around, roughness: 0.95, side: THREE.DoubleSide })), this.roll)
     this.skin.rotation.x = Math.PI / 2
     const disc = keep(new THREE.CircleGeometry(1, 72))
+    // The first layer lies in front; 24 bits of depth tell them apart easily.
     PAPER.forEach((p, i) => {
-      const m = keep(new THREE.MeshStandardMaterial({ color: p.colour, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -i }))
+      const m = keep(new THREE.MeshStandardMaterial({ color: p.colour, roughness: 0.95 }))
       const d = mesh(disc, m, this.roll)
       d.position.z = WIDE + (PAPER.length - i) * 0.006
       this.layers.push(d)

@@ -13,11 +13,11 @@ export default function RealActionPage() {
   return (
     <ToolShell name="Real Action" icon="🕹️" description="TV là sân khấu, điện thoại là tay cầm, chơi bằng động tác thật">
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        <Panel title="1. Mở trên TV hoặc laptop">
+        <Panel title="1. Chọn máy làm TV">
           <p className="text-sm text-fg/80">
-            Trên TV, mở trình duyệt và gõ <b className="break-all font-mono text-fg">{me?.host ?? '…'}/tv</b>. Laptop cắm HDMI thì bấm nút dưới đây.
+            Trên TV, mở trình duyệt và gõ <b className="break-all font-mono text-fg">{me?.host ?? '…'}/tv</b>. Laptop cắm HDMI, máy tính bảng hay một chiếc điện thoại thì bấm nút dưới đây.
           </p>
-          <p className="mt-2 text-sm text-fg/80">Có 2 bản: máy nhẹ cho trình duyệt trong TV, máy mạnh hình 3D cho laptop.</p>
+          <p className="mt-2 text-sm text-fg/80">Có 2 bản: máy nhẹ cho TV và điện thoại, máy mạnh hình 3D cho laptop.</p>
           <Link href="/tools/games/real-action/tv" className={`${PRIMARY} mt-4 flex w-full items-center justify-center`}>Dùng màn hình này làm TV</Link>
         </Panel>
         <Panel title="2. Lấy điện thoại làm tay cầm">

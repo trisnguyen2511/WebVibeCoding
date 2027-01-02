@@ -5,7 +5,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { place, type Flyer } from '@/lib/games/real-action/birds'
 import type { Player, Show } from '@/lib/games/real-action/show'
 import { drawHud } from '../hud'
-import { clamp, FACES, moodOf, panels, pop, row, sheet, shotOf, skyBox, type Shot, type Stage, type View } from '../look'
+import { clamp, FACES, groundOf, isTall, moodOf, panels, pop, row, sheet, shotOf, skyBox, unitOf, type Shot, type Stage, type View } from '../look'
 import { Figure, idle } from './figure'
 import { Flock, type Model } from './flock'
 import { PaperSet } from './paper-set'
@@ -35,7 +35,7 @@ export class SolidStage implements Stage {
 
   private papers = new THREE.Scene()
   private sun: THREE.DirectionalLight
-  private lens = new THREE.PerspectiveCamera(30, 1, 0.5, 120)
+  private lens = new THREE.PerspectiveCamera(30, 1, 2, 120)
   private sets = new Map<string, PaperSet>()
   private cams = new Map<string, Look & { shot: Shot }>()
 
@@ -163,7 +163,7 @@ export class SolidStage implements Stage {
       this.slow = 0
       this.resize()
     }
-    const k = Math.min(this.hud.height / 1080, this.hud.width / 1440)
+    const k = unitOf(this.hud.width, this.hud.height)
     this.view = { w: this.hud.width / k, h: this.hud.height / k }
     const { renderer } = this
     renderer.setScissorTest(false)
@@ -194,7 +194,7 @@ export class SolidStage implements Stage {
     const { w, h } = this.view
     const spots = row(show, this.view)
     this.cast(this.people, spots.map((s) => s.p), (f, p) => f.who === p.face, (p) => { const f = new Figure(p.face); this.hall.add(f.group); return f }, (f) => this.hall.remove(f.group))
-    const ground = (h * 0.2) / 100
+    const ground = (h - groundOf(show, this.view)) / 100
     for (const { p, x, scale } of spots) {
       const f = this.people.get(p.id)
       if (!f) continue
@@ -210,9 +210,9 @@ export class SolidStage implements Stage {
       const t = (now - show.since) / 1000
       for (let i = 0; i < 160; i++) {
         const r = (Math.sin(i * 127.1) * 43758.5) % 1, s = Math.abs(r)
-        const fall = (t * (1.3 + s) + s * 12) % 13
+        const fall = (t * (1.3 + s) + s * 12) % (h / 100 + 2.2)
         e.set(t * (2 + s * 3) + i, t * 2 + i, 0)
-        m.compose(new THREE.Vector3((((i * 0.618) % 1) * w) / 100 + Math.sin(t * 2 + i) * 0.3, 11.5 - fall, -3 + (i % 7)), q.setFromEuler(e), one)
+        m.compose(new THREE.Vector3((((i * 0.618) % 1) * w) / 100 + Math.sin(t * 2 + i) * 0.3, h / 100 + 0.7 - fall, -3 + (i % 7)), q.setFromEuler(e), one)
         this.confetti.setMatrixAt(i, m)
       }
       this.confetti.instanceMatrix.needsUpdate = true
@@ -220,7 +220,9 @@ export class SolidStage implements Stage {
     // Chosen so that the plane z = 0 is exactly the screen of the flat picture.
     const lens = this.hallLens
     lens.aspect = w / h
-    lens.position.set(w / 200, h / 200, h / 200 / Math.tan(THREE.MathUtils.degToRad(lens.fov / 2)))
+    const away = h / 200 / Math.tan(THREE.MathUtils.degToRad(lens.fov / 2))
+    lens.position.set(w / 200, h / 200, away)
+    this.hall.fog = new THREE.Fog(HALL, away + 6, away + 47)
     lens.lookAt(w / 200, h / 200, 0)
     lens.updateProjectionMatrix()
     this.renderer.render(this.hall, lens)
@@ -291,9 +293,9 @@ export class SolidStage implements Stage {
     this.models.forEach(({ f, m }, i) => {
       m.group.visible = show.phase !== 'count'
       const at = place(f, t)
-      const spot = trying ? { x: w / 2 + (i - 1) * 360, y: h / 2 - 40 + Math.sin(now / 500 + i) * 12 } : box.at(at.x, at.y)
+      const spot = trying ? { x: w / 2 + (i - 1) * (isTall(this.view) ? 300 : 360), y: h / 2 - 40 + Math.sin(now / 500 + i) * 12 } : box.at(at.x, at.y)
       m.group.position.set(spot.x / 100, (h - spot.y) / 100, -i * 0.5)
-      m.group.scale.setScalar(((trying ? 270 : f.size * box.unit) / 100) * (trying ? 1 : pop(t * 4)))
+      m.group.scale.setScalar(((trying ? (isTall(this.view) ? 220 : 270) : f.size * box.unit) / 100) * (trying ? 1 : pop(t * 4)))
       // Turned a little towards us; those that look left are turned right round.
       if (f.kind === 'bird' || f.kind === 'plane') m.group.rotation.set(f.kind === 'plane' ? 0.5 : 0.32, f.side === 1 ? -0.42 : Math.PI + 0.42, 0)
       else m.group.rotation.set(0.15, Math.sin(now / 900 + f.phase) * 0.4, f.side * 0.1)

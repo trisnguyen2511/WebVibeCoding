@@ -4,7 +4,7 @@ import { gameInfo, seconds, thickness, WRONG_MS } from '@/lib/games/real-action/
 import { TRY_TURNS } from '@/lib/games/real-action/pace'
 import { total, type Player, type Show } from '@/lib/games/real-action/show'
 import { face as drawFace } from './flat/animals'
-import { amountOf, answerKnown, called, clamp, FACES, measured, panels, pop, row, skyBox, WHISTLE, type Box, type View } from './look'
+import { amountOf, answerKnown, called, clamp, FACES, groundOf, isTall, measured, panels, pop, row, skyBox, WHISTLE, type Box, type View } from './look'
 
 type Ctx = CanvasRenderingContext2D
 const INK = '#14141F'
@@ -148,7 +148,9 @@ function paperHud(ctx: Ctx, show: Show, now: number, view: View) {
   })
   // Lines between the players.
   ctx.fillStyle = '#FFFFFF'
-  if (racers.length === 2 || racers.length === 3) for (let i = 1; i < racers.length; i++) ctx.fillRect((view.w / racers.length) * i - 4, 0, 8, view.h)
+  const cut = racers.length === 2 || racers.length === 3
+  if (cut && isTall(view)) for (let i = 1; i < racers.length; i++) ctx.fillRect(0, (view.h / racers.length) * i - 4, view.w, 8)
+  else if (cut) for (let i = 1; i < racers.length; i++) ctx.fillRect((view.w / racers.length) * i - 4, 0, 8, view.h)
   if (racers.length === 4) { ctx.fillRect(view.w / 2 - 4, 0, 8, view.h); ctx.fillRect(0, view.h / 2 - 4, view.w, 8) }
   const left = show.phase === 'play' ? Math.ceil((60000 - (now - show.startAt)) / 1000) : 99
   if (left <= 10) text(ctx, String(left), view.w / 2, 80, { size: 110, mono: true, colour: '#FFFFFF', edge: BAD })
@@ -156,10 +158,12 @@ function paperHud(ctx: Ctx, show: Show, now: number, view: View) {
 
 function birdHud(ctx: Ctx, show: Show, now: number, view: View) {
   const mid = { x: view.w / 2, y: view.h / 2 }
+  const tall = isTall(view)
   const trying = show.phase === 'try'
   const between = show.phase === 'count' && show.round > 0
-  text(ctx, trying ? 'Bấm nút +1 ba lần, rồi bấm Xong' : 'Có bao nhiêu con chim?', mid.x, 74, { size: 64, colour: INK, edge: '#FFFFFF' })
-  if (trying) text(ctx, 'Chim màu gì cũng là chim. Táo, bướm, máy bay giấy thì không đếm.', mid.x, mid.y + 250, { size: 42, colour: INK, edge: '#FFFFFF', max: view.w - 80 })
+  text(ctx, trying ? 'Bấm nút +1 ba lần, rồi bấm Xong' : 'Có bao nhiêu con chim?', mid.x, 74, { size: 64, colour: INK, edge: '#FFFFFF', max: view.w - 60 })
+  const rule = ['Chim màu gì cũng là chim.', 'Táo, bướm, máy bay giấy thì không đếm.']
+  if (trying) (tall ? rule : [rule.join(' ')]).forEach((s, i) => text(ctx, s, mid.x, mid.y + 250 + i * 60, { size: 42, colour: INK, edge: '#FFFFFF', max: view.w - 80 }))
   if (show.phase === 'count' && !between && show.startAt - now > 3000) text(ctx, 'Chuẩn bị…', mid.x, mid.y, { size: 120, colour: '#FFFFFF', edge: INK })
   if (between) text(ctx, `Câu ${show.round + 1}/${show.rounds}`, mid.x, mid.y, { size: 170, colour: '#FFFFFF', edge: INK, scale: pop((now - show.since) / 260) })
   else countdown(ctx, show, now, show.phase === 'play' ? { x: mid.x, y: -200 } : mid, 1)
@@ -174,14 +178,17 @@ function birdHud(ctx: Ctx, show: Show, now: number, view: View) {
       const size = Math.max(40, f.size * box.unit * 0.5)
       text(ctx, String(i + 1), x, y - f.size * box.unit * 0.1, { size, mono: true, colour: '#FFFFFF', edge: INK, scale: i === n - 1 ? pop((now - show.since - 500 - i * show.callMs) / 160) : 1 })
     })
-    if (n) text(ctx, String(n), mid.x, 190, { size: 150, mono: true, colour: '#FFFFFF', edge: answerKnown(show, now) ? GOOD : INK })
+    if (n) text(ctx, String(n), mid.x, tall ? 200 : 190, { size: 150, mono: true, colour: '#FFFFFF', edge: answerKnown(show, now) ? GOOD : INK })
   }
 
   const racers = show.racers
-  const gap = 24, w = Math.min(430, (view.w - gap * (racers.length + 1)) / racers.length), h = 150
-  const x0 = mid.x - (w * racers.length + gap * (racers.length - 1)) / 2
+  // Upright there is room for two next to each other.
+  const across = tall ? Math.min(2, racers.length) : racers.length
+  const gap = 24, w = Math.min(430, (view.w - gap * (across + 1)) / across), h = 150
+  const x0 = mid.x - (w * across + gap * (across - 1)) / 2
+  const lines = Math.ceil(racers.length / across)
   racers.forEach((p, i) => {
-    const x = x0 + i * (w + gap), y = view.h - h - 26
+    const x = x0 + (i % across) * (w + gap), y = view.h - 26 - (h + gap) * (lines - Math.floor(i / across)) + gap
     const done = trying ? p.ready : p.ms !== null || show.phase === 'reveal'
     plate(ctx, x, y, w, h, done ? FACES[p.face].main : '#FFFFFF', FACES[p.face].dark)
     drawFace(ctx, p.face, x + 74, y + 66, 44)
@@ -197,21 +204,40 @@ function birdHud(ctx: Ctx, show: Show, now: number, view: View) {
   })
 }
 
+const scoreOf = (p: Player, show: Show) => (show.game === 'quan-giay' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${thickness(p.turns, show.goal).toFixed(1)} mm`) : `${seconds(total(p))} giây`)
+
 function boardHud(ctx: Ctx, show: Show, now: number, view: View) {
   const t = (now - show.since) / 1000
   const game = gameInfo(show.game)
   const alone = show.racers.length === 1
+  const tall = isTall(view)
   text(ctx, `${game.name} · ${game.sizes[show.size]}`, view.w / 2, 70, { size: 46, colour: '#FFFFFF', alpha: 0.85 })
   const winners = show.racers.filter((p) => p.rank === 1)
   const title = show.record ? `Kỷ lục mới của ${show.record.name}!` : alone ? 'Xong rồi!' : winners.length === 1 ? `${winners[0].name} thắng!` : 'Hoà nhau!'
   text(ctx, title, view.w / 2, 170, { size: 120, colour: '#FFFFFF', edge: '#4C1D95', scale: pop(t * 3), max: view.w - 100 })
   for (const { p, x, y, scale } of row(show, view)) {
-    const score = show.game === 'quan-giay' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${thickness(p.turns, show.goal).toFixed(1)} mm`) : `${seconds(total(p))} giây`
+    const score = scoreOf(p, show)
     if (!alone) text(ctx, `Hạng ${p.rank}`, x, y - 500 * scale, { size: 62 * scale, colour: '#FFFFFF', edge: p.rank === 1 ? GOOD : '#3F3F55' })
+    if (tall) continue
     const more = show.game === 'dem-chim' ? (p.wrong ? `, sai ${p.wrong} câu` : ', đúng hết') : ''
     text(ctx, p.name, x, y + 38, { size: 44, colour: '#FFFFFF', max: 300 * scale })
     text(ctx, score + more, x, y + 84, { size: 34, colour: '#FFFFFF', max: 330 * scale })
     if (!alone) text(ctx, `${p.points} điểm${p.won ? `  (+${p.won})` : ''}`, x, y + 126, { size: 34, colour: '#FFFFFF', alpha: 0.9, max: 320 * scale })
+  }
+  // Upright the animals stand too close for so much text: a list below them.
+  if (tall) {
+    const top = groundOf(show, view) + 40, step = Math.min(150, (view.h - top - 90) / show.racers.length)
+    show.racers.slice().sort((a, b) => a.rank - b.rank).forEach((p, i) => {
+      const y = top + i * step, h = step - 16, at = y + h / 2
+      plate(ctx, 40, y, view.w - 80, h, FACES[p.face].dark)
+      drawFace(ctx, p.face, 110, at, Math.min(44, h * 0.36))
+      text(ctx, p.name, 175, at, { size: 46, colour: '#FFFFFF', align: 'left', max: 300 })
+      const score = scoreOf(p, show)
+      const note = show.game === 'dem-chim' ? (p.wrong ? `sai ${p.wrong} câu` : 'đúng hết') : ''
+      text(ctx, score, alone ? view.w - 75 : 680, note ? at - 20 : at, { size: 42, colour: '#FFFFFF', align: 'right', max: 260 })
+      if (note) text(ctx, note, alone ? view.w - 75 : 680, at + 26, { size: 30, colour: '#FFFFFF', align: 'right', max: 260 })
+      if (!alone) text(ctx, `${p.points} điểm${p.won ? ` (+${p.won})` : ''}`, view.w - 75, at, { size: 38, colour: '#FFFFFF', align: 'right', max: 230 })
+    })
   }
   const best = show.best[`${show.game}-${show.size}`]
   if (best && !show.record) text(ctx, `Kỷ lục: ${seconds(best.ms)} giây, ${best.name}`, view.w / 2, 262, { size: 34, colour: '#FFFFFF', alpha: 0.85 })

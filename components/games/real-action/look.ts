@@ -43,25 +43,46 @@ export const ease = (x: number) => { const t = clamp(x); return t * t * (3 - 2 *
 /** Shoots a little past the end and comes back. */
 export const pop = (x: number) => { const t = clamp(x) - 1; return 1 + 2.7 * t * t * t + 1.7 * t * t }
 
-export function panels(n: number, { w, h }: View): Box[] {
+/** A phone held upright as the TV. */
+export const isTall = ({ w, h }: View) => h > w * 1.15
+/** Pixels per drawing unit for a screen of this size. */
+export const unitOf = (w: number, h: number) => (isTall({ w, h }) ? w / 1000 : Math.min(h / 1080, w / 1440))
+
+export function panels(n: number, view: View): Box[] {
+  const { w, h } = view
+  if (n <= 3 && isTall(view)) return Array.from({ length: n }, (_, i) => ({ x: 0, y: (h / n) * i, w, h: h / n }))
   if (n <= 3) return Array.from({ length: n }, (_, i) => ({ x: (w / n) * i, y: 0, w: w / n, h }))
   return Array.from({ length: n }, (_, i) => ({ x: (w / 2) * (i % 2), y: (h / 2) * Math.floor(i / 2), w: w / 2, h: h / 2 }))
 }
 
 /** Where everybody stands while waiting, and when the points are read out. */
-export function row(show: Show, { w, h }: View): { p: Player; x: number; y: number; scale: number }[] {
+export function row(show: Show, view: View): { p: Player; x: number; y: number; scale: number }[] {
+  const { w, h } = view
+  const tall = isTall(view)
   const people = show.phase === 'board' ? show.racers : show.players
   const lobby = show.phase === 'lobby'
-  const left = lobby ? w * 0.43 : w * 0.06
-  const wide = (lobby ? w * 0.97 : w * 0.94) - left
+  const left = lobby && !tall ? w * 0.43 : w * 0.06
+  const wide = (lobby && !tall ? w * 0.97 : w * 0.94) - left
   const room = wide / Math.max(people.length, lobby ? 2 : 1)
-  const scale = Math.min(lobby ? 0.95 : 1.1, room / 330)
+  // Upright: in the lobby below the code, at the end between the title and the list.
+  const scale = Math.min(lobby ? 0.95 : 1.1, room / 330, tall ? (lobby ? h * 0.36 - 150 : h * 0.5 - 330) / 560 : 9)
   const shift = (wide - room * people.length) / 2
-  return people.map((p, i) => ({ p, x: left + shift + room * (i + 0.5), y: h * 0.8, scale }))
+  return people.map((p, i) => ({ p, x: left + shift + room * (i + 0.5), y: groundOf(show, view), scale }))
 }
 
+/** The height on the screen at which everybody stands. */
+export const groundOf = (show: Show, view: View) => (!isTall(view) ? view.h * 0.8 : show.phase === 'lobby' ? view.h - 140 : view.h * 0.5)
+
 /** From the sky of `birds.ts` to the screen. */
-export function skyBox({ w, h }: View) {
+export function skyBox(view: View) {
+  const { w, h } = view
+  // Upright the same sky lies on its side: just as much room for every bird.
+  if (isTall(view)) {
+    const top = 260, bottom = 400
+    const unit = Math.min((w - 40) / SKY_H, (h - top - bottom) / SKY_W)
+    const x0 = (w - unit * SKY_H) / 2, y0 = top + (h - top - bottom - unit * SKY_W) / 2
+    return { unit, at: (x: number, y: number) => ({ x: x0 + y * unit, y: y0 + x * unit }) }
+  }
   const top = 150, bottom = 200
   const unit = Math.min((w - 60) / SKY_W, (h - top - bottom) / SKY_H)
   const x0 = (w - unit * SKY_W) / 2, y0 = top + (h - top - bottom - unit * SKY_H) / 2

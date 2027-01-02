@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.135.0',
+    date: '2027-01-02',
+    title: 'Real Action: điện thoại cũng làm TV được',
+    changes: [
+      f('Tay cầm không còn kẹt ở "Chưa thấy TV" khi TV đã hiện nhân vật, và nối nhanh hơn'),
+      n('Dùng điện thoại hay máy tính bảng làm TV, cầm dọc hay ngang đều vừa màn hình'),
+      f('Đổi giữa Máy nhẹ và Máy mạnh không còn làm rớt phòng'),
+      f('Bản 3D: nhìn từ xa vẫn thấy rõ các lớp giấy trên cuộn'),
+    ],
+  },
+  {
     version: '1.134.0',
     date: '2027-01-02',
     title: 'Game mới: Real Action, TV là sân khấu, điện thoại là tay cầm',

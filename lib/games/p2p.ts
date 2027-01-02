@@ -166,6 +166,8 @@ export interface LinkOptions {
   peerId?: string
   /** The hub flushes this link's relay outbox itself (one broadcast for every guest). */
   hubRelay?: boolean
+  /** How long to try for a direct connection before taking the relay. */
+  connectMs?: number
 }
 
 /** A hub's link to one guest. */
@@ -321,7 +323,7 @@ function makeLink<T>(role: LinkRole, signal: SignalChannel, opts: LinkOptions): 
       setupChannel(e.channel)
     }
     if (connectTimer) clearTimeout(connectTimer)
-    connectTimer = setTimeout(goRelay, CONNECT_TIMEOUT_MS)
+    connectTimer = setTimeout(goRelay, opts.connectMs ?? CONNECT_TIMEOUT_MS)
     return conn
   }
 

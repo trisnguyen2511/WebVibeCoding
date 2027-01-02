@@ -71,7 +71,8 @@ export class TvRoom {
 
 export type PhoneState = 'dialing' | 'live' | 'lost' | 'full'
 
-/** A connection that has to take the detour through the server needs about ten seconds to find that out. */
+/** Two phones often cannot reach each other directly: then the detour through the server, and not after an age. */
+const DIRECT_MS = 5000
 const DIAL_MS = 15000
 const SILENT_MS = 5000
 
@@ -84,6 +85,8 @@ export class PhoneLine {
   goAt = Infinity
   private link: PeerLink<Msg> | null = null
   private dialedAt = 0
+  /** Since when this line carries messages. */
+  private throughAt: number | null = null
   private heardAt = 0
   private firstDial = Date.now()
   private saidAt = 0
@@ -100,6 +103,7 @@ export class PhoneLine {
     const link = this.open()
     this.link = link
     this.dialedAt = Date.now()
+    this.throughAt = null
     link.onMessage((m) => { if (this.link === link) this.hear(m) })
   }
 
@@ -136,8 +140,11 @@ export class PhoneLine {
     const status = this.link?.status
     const through = status === 'open' || status === 'relay'
     if (through) {
+      this.throughAt ??= now
       const text = JSON.stringify(say)
-      if (text !== this.said || now - this.saidAt > REPEAT_MS) {
+      // On the detour everybody gets everything: the more there are, the less each may say.
+      const pause = status === 'relay' ? 70 * (this.tv?.people.length ?? 1) : 0
+      if ((text !== this.said && now - this.saidAt > pause) || now - this.saidAt > REPEAT_MS) {
         this.said = text
         this.saidAt = now
         this.link?.send(say, { fast: true, key: 'me' })
@@ -148,8 +155,9 @@ export class PhoneLine {
       this.slow = true
       this.changed()
     }
-    const quiet = now - Math.max(this.heardAt, this.dialedAt)
-    if (this.link && (status === 'closed' || quiet > (through || this.heardAt > this.dialedAt ? SILENT_MS + 1000 : DIAL_MS))) this.hangUp()
+    // The TV gets its time to answer from the moment the line is through, however long the dialling took.
+    const quiet = now - Math.max(this.heardAt, this.throughAt ?? this.dialedAt)
+    if (this.link && (status === 'closed' || quiet > (this.throughAt !== null ? SILENT_MS + 1000 : DIAL_MS))) this.hangUp()
   }
 
   private hangUp() {
@@ -158,7 +166,7 @@ export class PhoneLine {
     old?.close()
     clearTimeout(this.redial)
     // The old channel needs a moment to go away.
-    this.redial = setTimeout(() => this.dial(), 800)
+    this.redial = setTimeout(() => this.dial(), 1200)
   }
 
   /** Says goodbye, so that the seat is free at once. */
@@ -170,7 +178,7 @@ export class PhoneLine {
   }
 }
 
-export const dialRoom = (code: string) => () => openLink<Msg>('guest', roomSignal(code))
+export const dialRoom = (code: string) => () => openLink<Msg>('guest', roomSignal(code), { connectMs: DIRECT_MS })
 
 // ── What is remembered ────────────────────────────────────────
 

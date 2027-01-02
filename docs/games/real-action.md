@@ -17,6 +17,9 @@ Chọn sau khi đọc bản này: làm trước "2 game trong clip"; lên TV b�
 
 > Trên TV có 2 bản bản máy nhẹ bản máy mạnh nha nếu bản máy mạnh kiểu như laptop có thể xử lý đồ hoạ tốt, rồi tôi sẽ tự cắm hdmi
 
+> Tôi dùng điện thoại làm TV, tôi muốn điện thoại cũng xài được, khi tôi connect thì tôi thấy trên màn hình TV(điện thoại) có nhân vật
+> nhưng điện thoại chơi game cứ hiển thị là Chưa thấy TV
+
 ## Pitch
 TV là sân khấu, điện thoại là tay cầm: cả nhà đứng dậy, vung tay thật và cười nhau.
 
@@ -70,6 +73,10 @@ Mỗi lượt có hạng 1–4. Không ai bị loại giữa chừng. Chơi mộ
 
 TV cũ: trình duyệt Chrome 79, không có WebRTC, vẫn phải chạy được bản nhẹ. Vì vậy `next.config.js` dịch lại thư viện Supabase, còn
 `p2p.ts` đi thẳng đường vòng qua Supabase khi máy không có WebRTC. Trong phần 2D đừng dùng CSS mới (`gap` của flex, `inset`, `dvh`).
+
+Điện thoại cũng làm TV được, dọc hay ngang (`isTall` trong `look.ts`). Hai điện thoại thường không nối thẳng với nhau được: sau 5 giây
+thì đi đường vòng qua Supabase. Tay cầm chỉ cúp máy khi đường đã thông mà TV im 6 giây, đừng tính từ lúc bắt đầu gọi.
+Phòng sống lâu hơn bản hình: đổi máy nhẹ/máy mạnh không được mở lại phòng, vì Supabase trả lại đúng kênh đang đóng.
 
 ## How to test
 - `npx jest __tests__/games-real-action`
