@@ -9,6 +9,7 @@ import { Pace } from '@/lib/games/ar/pace'
 import { PERSON_COLORS } from '@/lib/games/ar/site'
 import { splinter } from './boxes'
 import type { View } from './camera'
+import { dough } from './dough'
 import { ghost, glow, haloOf, phone } from './ghost-figures'
 import { aimed, lookThrough, nameTag, warm } from './view'
 
@@ -57,7 +58,7 @@ export function createGhostScene(canvas: HTMLCanvasElement): GhostView {
   const bodyOf = (g: Spook): Body => {
     const old = bodies.get(g.id)
     if (old) return old
-    const paint = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true })
+    const paint = dough({ vertexColors: true, transparent: true })
     const mesh = new THREE.Mesh(shapeOf(g.kind), paint)
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: light, color: haloOf(g.kind), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))
     halo.scale.setScalar(2.6)
@@ -78,12 +79,12 @@ export function createGhostScene(canvas: HTMLCanvasElement): GhostView {
   // One ghost that is never seen: with the last one gone, all it takes to draw them would be thrown away and made again for the next.
   const still = new THREE.Group()
   still.visible = false
-  still.add(new THREE.Mesh(shapeOf(GHOSTS[0]), keep(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true }))), new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: light, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))))
+  still.add(new THREE.Mesh(shapeOf(GHOSTS[0]), keep(dough({ vertexColors: true, transparent: true }))), new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: light, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))))
   scene.add(still)
 
-  const painted = keep(new THREE.MeshBasicMaterial({ vertexColors: true }))
-  const goo = keep(new THREE.InstancedMesh(keep(new THREE.IcosahedronGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ color: 0x8be04e })), SLIMES))
-  const gooHalo = keep(new THREE.InstancedMesh(keep(new THREE.IcosahedronGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ color: 0x6fdc3a, transparent: true, opacity: 0.22, depthWrite: false })), SLIMES))
+  const painted = keep(dough({ vertexColors: true }))
+  const goo = keep(new THREE.InstancedMesh(keep(new THREE.IcosahedronGeometry(1, 3)), keep(dough({ color: 0x9fdc6a }, 3)), SLIMES))
+  const gooHalo = keep(new THREE.InstancedMesh(keep(new THREE.IcosahedronGeometry(1, 3)), keep(new THREE.MeshBasicMaterial({ color: 0x6fdc3a, transparent: true, opacity: 0.22, depthWrite: false })), SLIMES))
   const chips = keep(new THREE.InstancedMesh(keep(splinter()), painted, CHIPS))
   const hoop = keep(new THREE.TorusGeometry(1, 0.09, 5, 18))
   const rings = [0, 1, 2, 3].map(() => keep(new THREE.InstancedMesh(hoop, keep(new THREE.MeshBasicMaterial({ color: MINE, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending })), RINGS)))

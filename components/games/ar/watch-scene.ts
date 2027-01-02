@@ -2,15 +2,16 @@
 // Everything in blocks, inside the yard.
 import * as THREE from 'three'
 import { FLAMES, FOE_KINDS, FOES, NIGHT, type FoeKind, type Watch, type WatchEvent } from '@/lib/games/ar/watch'
-import { boxes, type Box } from './boxes'
+import { boxes, splinter, type Box } from './boxes'
+import { dough } from './dough'
 
 const GLOW = '#FFE14D'
-const face = (x: number, y: number, z: number, s: number): Box[] => [[0.03, s, s, x, y, z, GLOW], [0.03, s, s, x, y, -z, GLOW], [0.035, s * 0.5, s * 3.2, x, y - s * 1.9, 0, '#1B0B33']]
+const face = (x: number, y: number, z: number, s: number): Box[] => [[0.09, s * 1.25, s * 1.15, x, y, z, GLOW, 'cau'], [0.09, s * 1.25, s * 1.15, x, y, -z, GLOW, 'cau'], [0.08, s * 0.6, s * 3.2, x, y - s * 1.9, 0, '#1B0B33', 'cau']]
 /** Looking along +x, standing on the ground, as wide as `bulk` says. */
 const SHAPE: Record<FoeKind, Box[]> = {
-  bun: [[0.72, 0.5, 0.72, 0, 0.25, 0, '#3E7D4A'], [0.5, 0.2, 0.5, 0, 0.58, 0, '#55A563'], [0.14, 0.12, 0.14, -0.1, 0.72, 0.1, '#7ACB86'], ...face(0.37, 0.34, 0.17, 0.12)],
-  chay: [[0.5, 0.34, 0.34, 0, 0.3, 0, '#4B3A8C'], [0.24, 0.3, 0.3, 0.24, 0.42, 0, '#6A55BD'], [0.3, 0.1, 0.1, -0.36, 0.38, 0, '#6A55BD'], [0.08, 0.16, 0.08, 0.2, 0.62, 0.1, '#4B3A8C'], [0.08, 0.16, 0.08, 0.2, 0.62, -0.1, '#4B3A8C'], [0.08, 0.16, 0.3, 0.14, 0.08, 0, '#352868'], [0.08, 0.16, 0.3, -0.16, 0.08, 0, '#352868'], ...face(0.365, 0.45, 0.08, 0.07)],
-  to: [[1.1, 0.8, 1.1, 0, 0.4, 0, '#7A3B2E'], [0.84, 0.42, 0.84, 0, 1.0, 0, '#9C5140'], [0.18, 0.34, 0.18, -0.1, 1.36, 0.24, '#4A7F3F'], [0.16, 0.24, 0.16, 0.06, 1.3, -0.22, '#4A7F3F'], [0.3, 0.3, 0.24, 0.4, 0.4, 0.58, '#5E2C22'], [0.3, 0.3, 0.24, 0.4, 0.4, -0.58, '#5E2C22'], ...face(0.56, 0.6, 0.25, 0.18)],
+  bun: [[0.72, 0.5, 0.72, 0, 0.25, 0, '#5DB06C'], [0.5, 0.2, 0.5, 0, 0.58, 0, '#78C886'], [0.14, 0.12, 0.14, -0.1, 0.72, 0.1, '#7ACB86'], ...face(0.37, 0.34, 0.17, 0.12)],
+  chay: [[0.5, 0.34, 0.34, 0, 0.3, 0, '#7A66C4'], [0.24, 0.3, 0.3, 0.24, 0.42, 0, '#9480DC'], [0.3, 0.1, 0.1, -0.36, 0.38, 0, '#9480DC'], [0.08, 0.16, 0.08, 0.2, 0.62, 0.1, '#7A66C4'], [0.08, 0.16, 0.08, 0.2, 0.62, -0.1, '#7A66C4'], [0.08, 0.16, 0.3, 0.14, 0.08, 0, '#5A48A0'], [0.08, 0.16, 0.3, -0.16, 0.08, 0, '#5A48A0'], ...face(0.365, 0.45, 0.08, 0.07)],
+  to: [[1.1, 0.8, 1.1, 0, 0.4, 0, '#C0705C'], [0.84, 0.42, 0.84, 0, 1.0, 0, '#D98B76'], [0.18, 0.34, 0.18, -0.1, 1.36, 0.24, '#6FB05F'], [0.16, 0.24, 0.16, 0.06, 1.3, -0.22, '#6FB05F'], [0.3, 0.3, 0.24, 0.4, 0.4, 0.58, '#A05646'], [0.3, 0.3, 0.24, 0.4, 0.4, -0.58, '#A05646'], ...face(0.56, 0.6, 0.25, 0.18)],
   // The wings are what beats: along z.
   doi: [[0.34, 0.26, 0.26, 0, 0.34, 0, '#6E5FA8'], [0.2, 0.2, 0.22, 0.2, 0.44, 0, '#8C7BD0'], [0.06, 0.12, 0.06, 0.18, 0.6, 0.08, '#6E5FA8'], [0.06, 0.12, 0.06, 0.18, 0.6, -0.08, '#6E5FA8'], [0.24, 0.05, 0.34, -0.02, 0.42, 0.28, '#A695E8'], [0.24, 0.05, 0.34, -0.02, 0.42, -0.28, '#A695E8'], [0.16, 0.05, 0.24, -0.06, 0.46, 0.56, '#D3C6FF'], [0.16, 0.05, 0.24, -0.06, 0.46, -0.56, '#D3C6FF'], ...face(0.305, 0.47, 0.06, 0.06)],
 }
@@ -28,13 +29,13 @@ interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: n
 export class WatchScene {
   private watch: Watch | null = null
   private all = new THREE.Group()
-  private fur = new THREE.MeshBasicMaterial({ vertexColors: true })
+  private fur = dough({ vertexColors: true })
   /** The same through a wall: dim, so that one knows who is behind it. */
-  private seen = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.38, depthFunc: THREE.GreaterDepth, depthWrite: false })
-  private shapes = Object.fromEntries(FOE_KINDS.map((k) => [k, boxes(SHAPE[k])])) as Record<FoeKind, THREE.BufferGeometry>
+  private seen = dough({ vertexColors: true, opacity: 0.38, depthFunc: THREE.GreaterDepth, depthWrite: false, blending: THREE.CustomBlending, blendSrcAlpha: THREE.OneFactor })
+  private shapes = Object.fromEntries(FOE_KINDS.map((k) => [k, boxes(SHAPE[k], 0.2, 3)])) as Record<FoeKind, THREE.BufferGeometry>
   private bodies = new Map<number, Body>()
-  private logs = new THREE.Mesh(boxes(LOGS), new THREE.MeshBasicMaterial({ vertexColors: true }))
-  private cube = new THREE.BoxGeometry(1, 1, 1)
+  private logs = new THREE.Mesh(boxes(LOGS, 0.06, 2), dough({ vertexColors: true }))
+  private cube = splinter()
   private flames = new THREE.InstancedMesh(this.cube, new THREE.MeshBasicMaterial(), FLAMELETS)
   private halo: THREE.Sprite
   private bolt = new THREE.Mesh(this.cube, new THREE.MeshBasicMaterial({ color: '#FFF6C8' }))
@@ -114,7 +115,11 @@ export class WatchScene {
       let b = this.bodies.get(f.id)
       if (!b) {
         const all = new THREE.Group()
-        all.add(new THREE.Mesh(this.shapes[f.kind], this.fur), new THREE.Mesh(this.shapes[f.kind], this.seen))
+        // After the walls, but before itself: nobody is seen through their own belly.
+        const [body, shade] = [this.fur, this.seen].map((paint) => new THREE.Mesh(this.shapes[f.kind], paint))
+        shade.renderOrder = 1
+        body.renderOrder = 2
+        all.add(body, shade)
         b = { all, x: f.x, y: f.y, z: f.z, kind: f.kind, hurt: 0, born: now }
         this.all.add(all)
         this.bodies.set(f.id, b)

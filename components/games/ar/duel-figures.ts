@@ -13,29 +13,29 @@ const PINK = '#F7A8B8'
 export const FLOAT = 0.8
 export const TRAY = { x: SHEET.x + 2.6, z: SHEET.z + 2.6 }
 
-const eyes = (x: number, y: number, z: number, size = 0.24): Box[] => [1, -1].flatMap((s): Box[] => [[0.06, size * 1.5, size, x, y, z * s, INK], [0.07, size * 0.5, size * 0.45, x + 0.01, y + size * 0.4, z * s - size * 0.15, '#FFFFFF']])
+const eyes = (x: number, y: number, z: number, size = 0.24): Box[] => [1, -1].flatMap((s): Box[] => [[0.16, size * 1.6, size * 1.15, x - 0.02, y, z * s, INK, 'cau'], [0.1, size * 0.55, size * 0.5, x + 0.05, y + size * 0.4, z * s - size * 0.15, '#FFFFFF', 'cau']])
 
 const HEADS: Record<Animal, (color: string) => Box[]> = {
   tho: (c) => [
-    [1.35, 1.2, 1.5, 0.05, 2.15, 0, c], [0.5, 0.55, 0.9, 0.62, 1.9, 0, CREAM], [0.1, 0.16, 0.24, 0.9, 2.08, 0, PINK],
-    [0.3, 1.5, 0.42, -0.2, 3.4, 0.42, c], [0.3, 1.5, 0.42, -0.2, 3.4, -0.42, c], [0.08, 1.1, 0.22, -0.02, 3.4, 0.42, PINK], [0.08, 1.1, 0.22, -0.02, 3.4, -0.42, PINK],
-    [0.5, 0.5, 0.5, -0.95, 0.9, 0, CREAM], ...eyes(0.74, 2.36, 0.42),
+    [1.35, 1.2, 1.5, 0.05, 2.15, 0, c], [0.66, 0.66, 1.05, 0.58, 1.9, 0, CREAM, 'cau'], [0.2, 0.2, 0.3, 0.88, 2.08, 0, PINK, 'cau'],
+    [0.38, 1.7, 0.52, -0.2, 3.4, 0.42, c, 'cau'], [0.38, 1.7, 0.52, -0.2, 3.4, -0.42, c, 'cau'], [0.16, 1.2, 0.28, -0.06, 3.4, 0.42, PINK, 'cau'], [0.16, 1.2, 0.28, -0.06, 3.4, -0.42, PINK, 'cau'],
+    [0.5, 0.5, 0.5, -0.95, 0.9, 0, CREAM, 'cau'], ...eyes(0.74, 2.36, 0.42),
   ],
   gau: (c) => [
-    [1.5, 1.35, 1.8, 0.05, 2.2, 0, c], [0.55, 0.6, 0.95, 0.75, 1.95, 0, CREAM], [0.14, 0.24, 0.4, 1.04, 2.14, 0, INK],
-    [0.36, 0.55, 0.55, -0.05, 2.98, 0.72, c], [0.36, 0.55, 0.55, -0.05, 2.98, -0.72, c], [0.08, 0.3, 0.3, 0.15, 2.98, 0.72, CREAM], [0.08, 0.3, 0.3, 0.15, 2.98, -0.72, CREAM],
+    [1.5, 1.35, 1.8, 0.05, 2.2, 0, c], [0.72, 0.74, 1.15, 0.68, 1.95, 0, CREAM, 'cau'], [0.26, 0.28, 0.42, 1.0, 2.14, 0, INK, 'cau'],
+    [0.36, 0.55, 0.55, -0.05, 2.98, 0.72, c, 'cau'], [0.36, 0.55, 0.55, -0.05, 2.98, -0.72, c, 'cau'], [0.16, 0.32, 0.32, 0.1, 2.98, 0.72, CREAM, 'cau'], [0.16, 0.32, 0.32, 0.1, 2.98, -0.72, CREAM, 'cau'],
     ...eyes(0.82, 2.48, 0.52),
   ],
   ech: (c) => [
-    [1.5, 0.95, 1.9, 0.05, 2, 0, c], [1.2, 0.22, 1.7, 0.26, 1.64, 0, CREAM], [0.08, 0.08, 1.3, 0.84, 1.8, 0, INK],
-    [0.6, 0.6, 0.6, 0.3, 2.7, 0.55, c], [0.6, 0.6, 0.6, 0.3, 2.7, -0.55, c], [0.08, 0.44, 0.44, 0.6, 2.72, 0.55, '#FFFFFF'], [0.08, 0.44, 0.44, 0.6, 2.72, -0.55, '#FFFFFF'],
+    [1.5, 0.95, 1.9, 0.05, 2, 0, c], [1.3, 0.5, 1.66, 0.2, 1.66, 0, CREAM, 'cau'], [0.14, 0.09, 1.1, 0.78, 1.86, 0, INK],
+    [0.6, 0.6, 0.6, 0.3, 2.7, 0.55, c, 'cau'], [0.6, 0.6, 0.6, 0.3, 2.7, -0.55, c, 'cau'], [0.2, 0.46, 0.46, 0.52, 2.72, 0.55, '#FFFFFF', 'cau'], [0.2, 0.46, 0.46, 0.52, 2.72, -0.55, '#FFFFFF', 'cau'],
     ...eyes(0.64, 2.7, 0.55, 0.2),
   ],
   rong: (c) => [
-    [1.3, 1.15, 1.4, 0, 2.2, 0, c], [0.8, 0.6, 1, 0.85, 1.98, 0, c], [0.1, 0.12, 0.14, 1.26, 2.12, 0.28, INK], [0.1, 0.12, 0.14, 1.26, 2.12, -0.28, INK],
-    [0.26, 0.8, 0.26, -0.3, 3.05, 0.42, CREAM], [0.26, 0.8, 0.26, -0.3, 3.05, -0.42, CREAM],
-    [0.3, 0.42, 0.24, -0.72, 2.5, 0, CREAM], [0.3, 0.42, 0.24, -0.78, 1.8, 0, CREAM], [0.9, 0.36, 0.4, -1, 0.6, 0, c], [0.6, 0.26, 0.3, -1.6, 0.8, 0, c],
-    [0.12, 0.8, 1, -0.7, 1.7, 0.95, CREAM], [0.12, 0.8, 1, -0.7, 1.7, -0.95, CREAM], ...eyes(0.68, 2.5, 0.42),
+    [1.3, 1.15, 1.4, 0, 2.2, 0, c], [0.8, 0.6, 1, 0.85, 1.98, 0, c], [0.1, 0.12, 0.14, 1.26, 2.12, 0.28, INK, 'cau'], [0.1, 0.12, 0.14, 1.26, 2.12, -0.28, INK, 'cau'],
+    [0.26, 0.8, 0.26, -0.3, 3.05, 0.42, CREAM, 'cau'], [0.26, 0.8, 0.26, -0.3, 3.05, -0.42, CREAM, 'cau'],
+    [0.3, 0.42, 0.24, -0.72, 2.5, 0, CREAM, 'cau'], [0.3, 0.42, 0.24, -0.78, 1.8, 0, CREAM, 'cau'], [0.9, 0.36, 0.4, -1, 0.6, 0, c, 'cau'], [0.6, 0.26, 0.3, -1.6, 0.8, 0, c, 'cau'],
+    [0.9, 1.1, 0.3, -0.75, 1.75, 0.85, CREAM, 'cau'], [0.9, 1.1, 0.3, -0.75, 1.75, -0.85, CREAM, 'cau'], ...eyes(0.68, 2.5, 0.42),
   ],
 }
 const WIDTH: Record<Animal, number> = { tho: 1.2, gau: 1.6, ech: 1.35, rong: 1.25 }
@@ -44,9 +44,9 @@ const WIDTH: Record<Animal, number> = { tho: 1.2, gau: 1.6, ech: 1.35, rong: 1.2
 export function animal(kind: Animal, color: string, hat: Hat = 'khong') {
   const w = WIDTH[kind]
   return {
-    body: boxes([[1.1, 1.3, w, 0, 1, 0, color], [0.12, 0.9, w * 0.62, 0.55, 0.95, 0, CREAM], ...HEADS[kind](color), ...hatBoxes(kind, hat)]),
-    foot: boxes([[0.75, 0.38, 0.5, 0.12, 0, 0, color]]),
-    fist: boxes([[0.62, 0.62, 0.62, 0, 0, 0, CREAM], [0.2, 0.66, 0.66, -0.3, 0, 0, color]]),
+    body: boxes([[1.1, 1.3, w, 0, 1, 0, color], [0.34, 1.0, w * 0.7, 0.52, 0.95, 0, CREAM, 'cau'], ...HEADS[kind](color), ...hatBoxes(kind, hat)], 0.5, 3),
+    foot: boxes([[0.8, 0.44, 0.56, 0.12, 0, 0, color]], 0.3, 3),
+    fist: boxes([[0.74, 0.74, 0.74, 0, 0, 0, CREAM, 'cau'], [0.46, 0.66, 0.66, -0.3, 0, 0, color, 'cau']], 0.3, 3),
     wide: w,
   }
 }
@@ -86,12 +86,12 @@ const canvas = (w: number, h: number, paint: (g: CanvasRenderingContext2D) => vo
 /** A square of a school exercise book, two centimetres wide: one tile of the sheet. */
 export function squares(): THREE.Texture {
   const t = canvas(128, 128, (g) => {
-    g.fillStyle = '#FBF8F0'
+    g.fillStyle = '#FFF7E8'
     g.fillRect(0, 0, 128, 128)
-    g.strokeStyle = 'rgba(90,140,210,0.28)'
+    g.strokeStyle = 'rgba(150,170,215,0.3)'
     g.lineWidth = 1.5
     for (let i = 1; i < 4; i++) { g.strokeRect(i * 32, -4, 200, 200); g.strokeRect(-4, i * 32, 200, 200) }
-    g.strokeStyle = 'rgba(90,120,210,0.75)'
+    g.strokeStyle = 'rgba(150,150,215,0.7)'
     g.lineWidth = 3
     g.strokeRect(0, 0, 128, 128)
   })
@@ -102,10 +102,10 @@ export function squares(): THREE.Texture {
 }
 
 export const ink = () => canvas(256, 256, (g) => {
-  g.fillStyle = '#1A2A6C'
+  g.fillStyle = '#5B86C9'
   g.fillRect(0, 0, 256, 256)
   for (let i = 0; i < 46; i++) {
-    g.fillStyle = i % 3 ? 'rgba(70,104,200,0.25)' : 'rgba(10,16,52,0.3)'
+    g.fillStyle = i % 3 ? 'rgba(170,205,240,0.3)' : 'rgba(58,80,150,0.22)'
     g.beginPath()
     g.ellipse(Math.abs(wave(i)) * 256, Math.abs(wave(i + 77)) * 256, 12 + Math.abs(wave(i + 9)) * 30, 4 + Math.abs(wave(i + 31)) * 7, 0.2, 0, 7)
     g.fill()
@@ -114,9 +114,9 @@ export const ink = () => canvas(256, 256, (g) => {
 
 /** The rim of the tray the ink stands in. */
 export const rim = () => boxes([
-  [TRAY.x * 2 + 1, 0.75, 0.5, 0, 0.37, TRAY.z + 0.25, '#B98A56'], [TRAY.x * 2 + 1, 0.75, 0.5, 0, 0.37, -TRAY.z - 0.25, '#B98A56'],
-  [0.5, 0.75, TRAY.z * 2, TRAY.x + 0.25, 0.37, 0, '#A87A48'], [0.5, 0.75, TRAY.z * 2, -TRAY.x - 0.25, 0.37, 0, '#A87A48'],
-])
+  [TRAY.x * 2 + 1, 0.75, 0.5, 0, 0.37, TRAY.z + 0.25, '#F4D2A8'], [TRAY.x * 2 + 1, 0.75, 0.5, 0, 0.37, -TRAY.z - 0.25, '#F4D2A8'],
+  [0.5, 0.75, TRAY.z * 2, TRAY.x + 0.25, 0.37, 0, '#EFC79A'], [0.5, 0.75, TRAY.z * 2, -TRAY.x - 0.25, 0.37, 0, '#EFC79A'],
+], 0.22, 3)
 
 /** An emoji on a round white card. */
 export const card = (icon: string) => canvas(128, 128, (g) => {
@@ -137,6 +137,7 @@ export const card = (icon: string) => canvas(128, 128, (g) => {
 /** A sheet crumpled up: dents all over, each side its own shade. Radius 1. */
 export function crumpled(): THREE.BufferGeometry {
   const g = new THREE.IcosahedronGeometry(1, 2)
+  g.deleteAttribute('uv')
   const at = g.getAttribute('position')
   const colors: number[] = []
   // The same corner belongs to several sides and has to move the same way for all of them.
@@ -146,8 +147,8 @@ export function crumpled(): THREE.BufferGeometry {
     at.setXYZ(i, x * k, y * k, z * k)
   }
   for (let i = 0; i < at.count; i += 3) {
-    const shade = 0.8 + 0.2 * Math.abs(wave(i * 3 + 5))
-    for (let j = 0; j < 3; j++) colors.push(shade, shade * 0.99, shade * 0.94)
+    const shade = 0.88 + 0.12 * Math.abs(wave(i * 3 + 5))
+    for (let j = 0; j < 3; j++) colors.push(shade, shade * 0.97, shade * 0.9)
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3))
   return g
@@ -156,7 +157,7 @@ export function crumpled(): THREE.BufferGeometry {
 /** Pencils laid along the sheet, with a gap for each goal. */
 export function fence(x: number, z: number, goal: number): THREE.BufferGeometry {
   const [long, short] = [z, x - goal]
-  const out: Parameters<typeof boxes>[0] = []
+  const out: Box[] = []
   for (const side of [1, -1]) {
     const a = side * (x + 0.45)
     for (const half of [1, -1]) {
@@ -166,12 +167,12 @@ export function fence(x: number, z: number, goal: number): THREE.BufferGeometry 
       out.push([short - 0.2, 0.7, 0.7, mid, 0.35, b, half > 0 ? '#5DBB63' : '#E5636A'], [0.5, 0.5, 0.5, half * (goal + 0.15), 0.35, b, '#EBCB9B'])
     }
   }
-  return boxes(out)
+  return boxes(out, 0.34, 3)
 }
 
 /** Drinking straws and a net, open towards the middle of the sheet; stands at the far end (-z). */
 export function goalFrame(goal: number, color: string): THREE.BufferGeometry {
-  return boxes([[0.35, 3, 0.35, goal, 1.5, 0, color], [0.35, 3, 0.35, -goal, 1.5, 0, color], [goal * 2 + 0.35, 0.35, 0.35, 0, 3, 0, color], [0.2, 0.2, 2.4, goal, 0.1, -1.2, '#FFFFFF'], [0.2, 0.2, 2.4, -goal, 0.1, -1.2, '#FFFFFF'], [goal * 2, 0.2, 0.2, 0, 0.1, -2.4, '#FFFFFF']])
+  return boxes([[0.35, 3, 0.35, goal, 1.5, 0, color], [0.35, 3, 0.35, -goal, 1.5, 0, color], [goal * 2 + 0.35, 0.35, 0.35, 0, 3, 0, color], [0.2, 0.2, 2.4, goal, 0.1, -1.2, '#FFFFFF'], [0.2, 0.2, 2.4, -goal, 0.1, -1.2, '#FFFFFF'], [goal * 2, 0.2, 0.2, 0, 0.1, -2.4, '#FFFFFF']], 0.18, 3)
 }
 export const net = () => {
   const t = canvas(32, 32, (g) => {

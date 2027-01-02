@@ -20,7 +20,7 @@ export function HousePicture({ blocks, className }: { blocks: World; className?:
     const skins = blockSkins()
     g.setTransform(1, 0, 0, 1, 0, 0)
     g.clearRect(0, 0, width, height)
-    g.imageSmoothingEnabled = false
+    const wide = skins[0].side.width - 1
     cells.sort((p, q) => p.at[0] + p.at[1] + p.at[2] - q.at[0] - q.at[1] - q.at[2])
     for (const { at: [x, y, z], type } of cells) {
       const side = (corner: readonly number[], u: readonly number[], v: readonly number[], skin: HTMLCanvasElement, dark: number) => {
@@ -28,11 +28,11 @@ export function HousePicture({ blocks, className }: { blocks: World; className?:
         const [ux, uy] = flat(u)
         const [vx, vy] = flat(v)
         // A hair more than its place, or the background shines through the joints.
-        g.setTransform((ux * k) / 15.5, (uy * k) / 15.5, (vx * k) / 15.5, (vy * k) / 15.5, width / 2 + (ox - (l + r) / 2) * k, height / 2 + (oy - (t + b) / 2) * k)
+        g.setTransform((ux * k) / wide, (uy * k) / wide, (vx * k) / wide, (vy * k) / wide, width / 2 + (ox - (l + r) / 2) * k, height / 2 + (oy - (t + b) / 2) * k)
         g.drawImage(skin, 0, 0)
         if (!dark) return
-        g.fillStyle = `rgb(8 8 14 / ${dark})`
-        g.fillRect(0, 0, 16, 16)
+        g.fillStyle = `rgb(74 38 52 / ${dark})`
+        g.fillRect(0, 0, wide + 1, wide + 1)
       }
       const open = (a: number, c: number, d: number) => {
         const other = blocks.get(keyOf([a, c, d]))
