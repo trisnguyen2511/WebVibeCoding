@@ -1,4 +1,4 @@
-// Đấu Trên Giấy — the ladder: fifteen fights against the machine, one after the other. Stars are the lives left.
+// Đấu Trên Giấy — the ladder: twenty fights against the machine, one after the other. Stars are the lives left.
 import { LIVES, type Animal, type Ground } from './duel'
 import type { Hat } from './hats'
 
@@ -20,6 +20,11 @@ export const LADDER: readonly Rung[] = [
   { id: 'g13', name: 'Mưa đồ', text: 'Đồ rơi khắp nơi. Nhặt trước khi chúng nhặt', foes: ['gau', 'ech', 'tho'], hats: ['sinh-nhat', 'sinh-nhat', 'sinh-nhat'], level: 0.7, ground: 'mua' },
   { id: 'g14', name: 'Gấu trượt băng', text: 'Hai con gấu trên giấy dầu. Né một cái là chúng tự trượt', foes: ['gau', 'gau'], hats: ['dau-bep', 'dau-bep'], level: 0.8, ground: 'dau' },
   { id: 'g15', name: 'Rồng bão', text: 'Rồng vua trở lại, mang theo cả gió', foes: ['rong'], hats: ['vuong-mien'], level: 1.5, ground: 'gio' },
+  { id: 'g16', name: 'Mèo rình', text: 'Nó tụ lực nhanh lắm. Thấy nó đứng lại là lướt đi', foes: ['meo'], level: 1.15 },
+  { id: 'g17', name: 'Voi ì ạch', text: 'Đẩy mãi mới nhúc nhích. Đánh cho phần trăm lên cao đã', foes: ['voi'], level: 1.25 },
+  { id: 'g18', name: 'Mèo và chuột… à, thỏ', text: 'Chúng đuổi nhau chạy khắp giấy, gió lại còn đổi chiều', foes: ['meo', 'tho'], level: 0.8, ground: 'gio' },
+  { id: 'g19', name: 'Rạp xiếc', text: 'Ba con đội mũ, đồ rơi như mưa', foes: ['voi', 'meo', 'gau'], hats: ['sinh-nhat', 'phu-thuy', 'dau-bep'], level: 0.75, ground: 'mua' },
+  { id: 'g20', name: 'Hai vị vua', text: 'Rồng vua và voi chúa trên giấy dầu. Để chúng đánh nhau trước', foes: ['rong', 'voi'], hats: ['vuong-mien', 'vuong-mien'], level: 1.15, ground: 'dau' },
 ]
 
 const KEY = 'wv-ar-dau-giay-sao'

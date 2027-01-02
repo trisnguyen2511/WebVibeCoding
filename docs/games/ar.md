@@ -213,9 +213,9 @@ trước 5 ngày. Cần quyền camera và cảm biến chuyển động; trên 
 **Vòng chơi:** áp sát → đánh cho phần trăm tăng → tụ lực hất khỏi mép → nhặt đồ, tránh mép giấy sắp bị xé.
 **Thắng:** còn lại cuối cùng, mỗi con 3 mạng. Từ giây 35 mép giấy bị xé dần nên trận nào cũng xong trong khoảng một phút.
 
-- [x] 4 con thú (nhanh, nặng, lướt xa, tay dài), 5 món đồ, giấy xé dần
+- [x] 6 con thú (nhanh, nặng, lướt xa, tay dài, tụ lực nhanh, nặng nhất), 5 món đồ, giấy xé dần
 - [x] 4 mặt sân: giấy trắng, giấy dầu (trơn), quạt thổi (gió đổi chiều mỗi 9 giây), mưa đồ. Chỉ ở luật đẩy nhau, bóng giấy luôn là giấy trắng
-- [x] Leo thang 15 trận có sao (số mạng còn lại), 5 trận cuối mỗi trận một mặt sân, đấu tự do với 1–3 máy, 3 mức
+- [x] Leo thang 20 trận có sao (số mạng còn lại), trận 11–15 mỗi trận một mặt sân, 16–20 gặp mèo và voi, đấu tự do với 1–3 máy, 3 mức
 - [x] Phòng 2–4 người, thêm máy cho vui; máy chơi thay người rời phòng
 - [x] Ba cỡ sân: như tờ giấy, gấp rưỡi, trải ra sàn
 - [x] Bóng giấy: hai gôn ở hai đầu tờ giấy, 1 đấu 1 hoặc 2 đấu 2, 5 bàn hoặc 2 phút, hoà thì đá tới khi có bàn (tối đa 3 phút)
@@ -225,13 +225,13 @@ trước 5 ngày. Cần quyền camera và cảm biến chuyển động; trên 
 |---|---|
 | `duel.ts` | Luật, chạy 60 bước mỗi giây, không hình không mạng |
 | `duel-bot.ts` | Máy chơi, lái bằng cùng cần và nút như người |
-| `duel-ladder.ts` | 10 trận leo thang và sao (`wv-ar-dau-giay-sao`) |
+| `duel-ladder.ts` | 20 trận leo thang và sao (`wv-ar-dau-giay-sao`) |
 | `duel-room.ts` | Đồng hồ và phòng. Máy chủ phòng chạy trận; máy khách chạy trước bản sao với cần của mình, mỗi hình từ chủ phòng chỉnh lại rồi chạy lại phần chưa được xác nhận |
 | `duel-scene.ts`, `duel-figures.ts` | Cảnh vẽ |
 
-**Cân bằng đo được** (40 trận mỗi cặp, máy mức Vừa): mỗi con thắng con khác 14–28 trên 40; Khó thắng Vừa 39/40, Vừa thắng Dễ 37/40; trận hai người dài 25–50 giây ở mức Vừa, khoảng chín phần mười số lần rơi là do bị đánh.
+**Cân bằng đo được** (40 trận mỗi cặp, máy mức Vừa): mỗi con thắng con khác 14–28 trên 40; Khó thắng Vừa 39/40, Vừa thắng Dễ 37/40; 6 con (2.400 trận, máy Vừa): thắng từ 48% (mèo, voi, thỏ) tới 55% (gấu); trận hai người dài 25–50 giây ở mức Vừa, khoảng chín phần mười số lần rơi là do bị đánh.
 
-**Mặt sân** (48 lượt thắng chia cho 4 con, máy Vừa): giấy trắng 22–26, quạt thổi 22–26, mưa đồ 18–30, giấy dầu 15–32 (thỏ nhẹ nên thiệt, rồng tay dài nên lợi).
+**Mặt sân** (48 lượt thắng chia cho 4 con, máy Vừa): giấy trắng 22–26, quạt thổi 22–26, mưa đồ 18–30, giấy dầu 15–32 (thỏ nhẹ nên thiệt, rồng tay dài nên lợi). Với 6 con: giấy dầu 41–61%, quạt 46–51%, mưa đồ 45–57%, bóng giấy 41–61%.
 
 **Bóng giấy** dùng chung `duel.ts` với `sport: 'bong'`: số chẵn một đội, số lẻ một đội, không ai rơi, không xé giấy, mỗi con có lực sút riêng (`kick`).
 Đo 20 trận mỗi cặp, mỗi bên sân, máy Vừa: thỏ thắng 62/120, ếch 69, rồng 55, gấu 54. Khó thắng Vừa 26/30, Vừa thắng Dễ 29/30. Trận 1 đấu 1 dài khoảng 1 phút, 2 đấu 2 gần 2 phút.

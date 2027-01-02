@@ -7,14 +7,16 @@ export const STEP = 1 / 60
 export const SHEET = { x: 10.5, z: 14.85 }
 export const MAX_FIGHTERS = 4
 
-export const ANIMALS = ['tho', 'gau', 'ech', 'rong'] as const
+export const ANIMALS = ['tho', 'gau', 'ech', 'rong', 'meo', 'voi'] as const
 export type Animal = (typeof ANIMALS)[number]
-export interface Kind { name: string; icon: string; text: string; /** 1 is usual, for all of these. */ speed: number; power: number; weight: number; reach: number; dash: number; /** With a ball only. */ kick: number }
+export interface Kind { name: string; icon: string; text: string; /** 1 is usual, for all of these. */ speed: number; power: number; weight: number; reach: number; dash: number; /** With a ball only. */ kick: number; /** How quickly it gathers strength. */ gather?: number }
 export const KINDS: Record<Animal, Kind> = {
   tho: { name: 'Thỏ', icon: '🐰', text: 'Chạy nhanh nhất, đòn nhẹ', speed: 1.17, power: 0.98, weight: 1, reach: 1, dash: 1.05, kick: 0.93 },
   gau: { name: 'Gấu', icon: '🐻', text: 'Chậm nhưng khó đẩy, đòn nặng', speed: 0.86, power: 1.06, weight: 1.08, reach: 1, dash: 0.9, kick: 1.22 },
   ech: { name: 'Ếch', icon: '🐸', text: 'Lướt xa, né giỏi', speed: 1.05, power: 1.05, weight: 1.02, reach: 1, dash: 1.35, kick: 0.92 },
   rong: { name: 'Rồng', icon: '🐲', text: 'Tay dài, đánh trước', speed: 0.96, power: 0.97, weight: 0.98, reach: 1.13, dash: 1, kick: 1.08 },
+  meo: { name: 'Mèo', icon: '🐱', text: 'Tụ lực nhanh gần gấp đôi, mình nhẹ', speed: 1.1, power: 1.02, weight: 0.97, reach: 1, dash: 1.1, kick: 0.96, gather: 1.85 },
+  voi: { name: 'Voi', icon: '🐘', text: 'Nặng nhất, vòi dài, đi chậm', speed: 0.77, power: 0.95, weight: 1.11, reach: 1.08, dash: 0.8, kick: 1.15 },
 }
 
 export const ITEMS = ['tay', 'keo', 'but', 'bang', 'quat'] as const
@@ -330,7 +332,7 @@ export class Duel {
           this.tell('dash', f.x, f.z, f.id)
         } else if (input.hit && f.rest <= 0) {
           f.held += STEP
-          f.charge = Math.min(1, Math.max(0, (f.held - CHARGE.from) / (CHARGE.full - CHARGE.from)))
+          f.charge = Math.min(1, Math.max(0, ((f.held - CHARGE.from) * (kind.gather ?? 1)) / (CHARGE.full - CHARGE.from)))
         } else if (f.held > 0) {
           this.turn(f, 'blow')
           f.held = 0
