@@ -8,7 +8,7 @@ import { Pace } from '@/lib/games/ar/pace'
 import type { View } from './camera'
 import { ball, bell, cannon, domino, vase, wall } from './domino-figures'
 import { ripples } from './golf-figures'
-import { aimed, lookThrough, nameTag } from './view'
+import { aimed, lookThrough, nameTag, warm } from './view'
 import { splinter } from './war-figures'
 
 export interface DominoView extends View {
@@ -209,6 +209,7 @@ export function createDominoScene(canvas: HTMLCanvasElement): DominoView {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)
   }
   resize()
+  warm(renderer, scene, camera, [row, chips])
 
   return {
     show: (y, next) => {
@@ -233,12 +234,8 @@ export function createDominoScene(canvas: HTMLCanvasElement): DominoView {
     },
     hands: (list) => {
       friends.forEach((f, key) => {
-        if (list.some((h) => h.id + h.name === key)) return
-        floor.remove(f.hoop, f.tag)
-        f.hoop.material.dispose()
-        f.tag.material.map?.dispose()
-        f.tag.material.dispose()
-        friends.delete(key)
+        // Only hidden: the finger will be back for the next piece.
+        if (!list.some((h) => h.id + h.name === key)) f.hoop.visible = f.tag.visible = false
       })
       for (const h of list) {
         let f = friends.get(h.id + h.name)
@@ -249,6 +246,9 @@ export function createDominoScene(canvas: HTMLCanvasElement): DominoView {
           f.tag.scale.set(2.4, 0.6, 1)
           floor.add(f.hoop, f.tag)
           friends.set(h.id + h.name, f)
+        } else if (!f.hoop.visible) {
+          f.hoop.position.set(h.x, 0.035, h.z)
+          f.hoop.visible = f.tag.visible = true
         }
         // Seven messages a second, smoothed.
         f.hoop.position.x += (h.x - f.hoop.position.x) * 0.25

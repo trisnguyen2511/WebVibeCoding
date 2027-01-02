@@ -1,7 +1,7 @@
 'use client'
 // Chiến Tranh Trên Bàn, Xếp quân — setting up an army: pick a soldier, tap or stroke the field to put him there.
 //   drag one of mine: move him; tap one of mine: take him back for his full price
-import { useRef, useState, type RefObject } from 'react'
+import { useEffect, useRef, useState, type RefObject } from 'react'
 import { FOCUS } from '@/components/tool-ui'
 import { AGES, ARRAY, arrayCost, FIGHTERS, SINCE, SPEC, WALL, type Age, type Command, type Fighter, type Side } from '@/lib/games/ar/war'
 import type { War } from '@/lib/games/ar/war-room'
@@ -58,6 +58,12 @@ export function ArrayHand({ view, war, brush, onNote }: { view: RefObject<WarVie
     view.current?.place(null)
     view.current?.letGo()
   }
+  // Time may run out with a finger still on the field.
+  useEffect(() => () => {
+    if (!finger.current) return
+    view.current?.place(null)
+    view.current?.letGo()
+  }, [view])
   return (
     <div
       data-testid="array-field"

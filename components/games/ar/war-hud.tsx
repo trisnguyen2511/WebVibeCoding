@@ -1,6 +1,6 @@
 'use client'
 // Chiến Tranh Trên Bàn — everything to press and to read while a battle is on.
-import { useRef, useState, type PointerEvent as Press, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type PointerEvent as Press, type ReactNode } from 'react'
 import { FOCUS } from '@/components/tool-ui'
 import { AGE_COST, AGES, POINTS, POWERS, WAVES, type Age, type Side } from '@/lib/games/ar/war'
 import { colorOf, type War } from '@/lib/games/ar/war-room'
@@ -108,6 +108,10 @@ export function PowerButton({ age, merit, rest, onAim, onStrike, onNo }: { age: 
     setAiming(false)
     onAim(false)
   }
+  const tell = useRef(onAim)
+  tell.current = onAim
+  // The battle may end with the finger still on it.
+  useEffect(() => () => { if (from.current) tell.current(false) }, [])
   return (
     <button
       type="button"

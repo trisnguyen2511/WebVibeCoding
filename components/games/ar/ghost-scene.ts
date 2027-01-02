@@ -2,13 +2,13 @@
 import * as THREE from 'three'
 import type { Vec3 } from '@/lib/games/ar/anchor'
 import type { Frame } from '@/lib/games/ar/engine'
-import { CHARGE, KINDS, TORCH, type Event, type GhostKind } from '@/lib/games/ar/ghost'
+import { CHARGE, GHOSTS, KINDS, TORCH, type Event, type GhostKind } from '@/lib/games/ar/ghost'
 import type { Haunt, Spook } from '@/lib/games/ar/ghost-room'
 import { Pace } from '@/lib/games/ar/pace'
 import { PERSON_COLORS } from '@/lib/games/ar/site'
 import type { View } from './camera'
 import { ghost, glow, haloOf, phone } from './ghost-figures'
-import { aimed, lookThrough, nameTag } from './view'
+import { aimed, lookThrough, nameTag, warm } from './view'
 import { splinter } from './war-figures'
 
 /** Something one cannot see: which way to turn the phone (0 is right, turning clockwise on the screen), and whether it hurts. */
@@ -25,6 +25,8 @@ export interface GhostView extends View {
 
 const CHIPS = 140
 const RINGS = 12
+/** My own beam; those of friends have their colour. */
+const MINE = '#A78BFA'
 const SLIMES = 40
 const IN = 0.35
 interface Body { kind: GhostKind; group: THREE.Group; paint: THREE.MeshBasicMaterial; mesh: THREE.Mesh; halo: THREE.Sprite; x: number; y: number; z: number; shown: number; phase: number }
@@ -72,12 +74,18 @@ export function createGhostScene(canvas: HTMLCanvasElement): GhostView {
     b.halo.material.dispose()
   }
 
+  // One ghost that is never seen: with the last one gone, all it takes to draw them would be thrown away and made again for the next.
+  const still = new THREE.Group()
+  still.visible = false
+  still.add(new THREE.Mesh(shapeOf(GHOSTS[0]), keep(new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true }))), new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: light, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))))
+  scene.add(still)
+
   const painted = keep(new THREE.MeshBasicMaterial({ vertexColors: true }))
   const goo = keep(new THREE.InstancedMesh(keep(new THREE.IcosahedronGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ color: 0x8be04e })), SLIMES))
   const gooHalo = keep(new THREE.InstancedMesh(keep(new THREE.IcosahedronGeometry(1, 1)), keep(new THREE.MeshBasicMaterial({ color: 0x6fdc3a, transparent: true, opacity: 0.22, depthWrite: false })), SLIMES))
   const chips = keep(new THREE.InstancedMesh(keep(splinter()), painted, CHIPS))
   const hoop = keep(new THREE.TorusGeometry(1, 0.09, 5, 18))
-  const rings = [0, 1, 2, 3].map((i) => keep(new THREE.InstancedMesh(hoop, keep(new THREE.MeshBasicMaterial({ color: i ? PERSON_COLORS[i] : 0xa78bfa, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending })), RINGS)))
+  const rings = [0, 1, 2, 3].map(() => keep(new THREE.InstancedMesh(hoop, keep(new THREE.MeshBasicMaterial({ color: MINE, transparent: true, opacity: 0.4, depthWrite: false, blending: THREE.AdditiveBlending })), RINGS)))
   for (const m of [goo, gooHalo, chips, ...rings]) { m.frustumCulled = false; m.count = 0; scene.add(m) }
 
   // ── Friends: a phone in the air with a name over it ──
@@ -145,6 +153,7 @@ export function createGhostScene(canvas: HTMLCanvasElement): GhostView {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)
   }
   resize()
+  warm(renderer, scene, camera, [chips])
 
   return {
     show: (next) => { haunt = next },
@@ -245,7 +254,10 @@ export function createGhostScene(canvas: HTMLCanvasElement): GhostView {
         const at = mine ? here : aims[i]
         if (!at || !h.on) return
         const target = picture.ghosts.find((g) => g.by === i)
-        beam(rings[mine ? 0 : Math.max(1, i)], at.p, at.d, mine ? 0.11 : 0.02, target ? bodies.get(target.id) ?? null : null, t)
+        const mesh = rings[i]
+        if (!mesh) return
+        ;(mesh.material as THREE.MeshBasicMaterial).color.set(mine ? MINE : PERSON_COLORS[people.find((o) => o.id === seats[i])?.color ?? 0])
+        beam(mesh, at.p, at.d, mine ? 0.11 : 0.02, target ? bodies.get(target.id) ?? null : null, t)
       })
       rings.forEach((r) => { r.visible = r.count > 0 })
       const around = new Set<string>()

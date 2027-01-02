@@ -5,7 +5,7 @@ import type { Frame } from '@/lib/games/ar/engine'
 import { COLORS, dice, REACH, RISE, SIZES, sparksOf, type Flash, type Rocket, type Size } from '@/lib/games/ar/fireworks'
 import { Pace } from '@/lib/games/ar/pace'
 import type { View } from './camera'
-import { aimed, lookThrough } from './view'
+import { aimed, lookThrough, warm } from './view'
 
 export interface FireworksView extends View {
   size(next: Size): void
@@ -190,6 +190,7 @@ export function createFireworksScene(canvas: HTMLCanvasElement): FireworksView {
     paint.uniforms.uPixels.value = canvas.height / 2
   }
   resize()
+  warm(renderer, scene, camera)
 
   return {
     size: (s) => { size = s },

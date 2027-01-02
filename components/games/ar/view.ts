@@ -31,6 +31,16 @@ export function turned(eye: Frame['eye'], x: number, up: number): { x: number; z
   return { x: fx * up - fz * x, z: fz * up + fx * x }
 }
 
+/**
+ * Gets everything in the scene ready to be drawn, hidden things too. Otherwise the game halts for a moment the first time
+ * something appears. `coloured`: what will give each of its pieces a colour of its own, which makes it another program.
+ */
+export function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, coloured: readonly THREE.InstancedMesh[] = []) {
+  const white = new THREE.Color(1, 1, 1)
+  for (const mesh of coloured) if (!mesh.instanceColor) mesh.setColorAt(0, white)
+  renderer.compile(scene, camera)
+}
+
 /** A name that shows through walls: finding each other matters more than hiding. */
 export function nameTag(name: string, color: string): THREE.Sprite {
   const image = document.createElement('canvas')

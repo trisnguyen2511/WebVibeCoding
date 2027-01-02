@@ -150,6 +150,8 @@ export function GhostStage({ haunt, onExit }: { haunt: Haunt; onExit: () => void
   useEffect(() => {
     if (before.current === 'play' && stage !== 'over' && stage !== 'play' && sofar.current) saveRecord(sofar.current)
     if (stage === 'over' && before.current !== 'over') {
+      // The button is gone from under the finger, and with it the word that it was lifted.
+      holding.current.clear()
       keep()
       if (endless) setRecord(saveRecord(score))
       else if (picture.stars) { saveStars(haunt.night, picture.stars); mark('qua-dem') }

@@ -9,7 +9,7 @@ import { aimAt, ARRAY, BOLT, BOSS, canLead, FIGHTERS, homeOf, MAX_ARMY, MAX_MINE
 import type { MapId } from '@/lib/games/ar/war-maps'
 import { colorOf, type Snap, type UnitView } from '@/lib/games/ar/war-room'
 import type { View } from './camera'
-import { aimed, lookThrough, turned } from './view'
+import { aimed, lookThrough, turned, warm } from './view'
 import { arrow, BOARD, bolt, BRICK, castle, cloth, crossbow, FLAG_AT, figures, flag, GATE, ground, JOINTS, MINE, mine, PERCH, plane, pole, rock, shade, SHADE, shell, splinter, terrain, type Brick, type Figure, type Joint, type Model } from './war-figures'
 
 export type Noise = 'clash' | 'fall' | 'shoot' | 'boom' | 'stone' | 'blast' | 'horn' | 'plane' | 'age'
@@ -659,6 +659,7 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)
   }
   resize()
+  warm(renderer, scene, camera, [fills, chips])
 
   return {
     show,

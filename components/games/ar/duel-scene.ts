@@ -8,7 +8,7 @@ import type { Fighting, Ring } from '@/lib/games/ar/duel-room'
 import { splinter } from './war-figures'
 import { animal, card, crumpled, fence, FLOAT, goalFrame, ink, net, paper, rim, squares, TRAY } from './duel-figures'
 import type { View } from './camera'
-import { lookThrough, nameTag, turned } from './view'
+import { lookThrough, nameTag, turned, warm } from './view'
 import { PERSON_COLORS } from '@/lib/games/ar/site'
 
 export interface DuelView extends View {
@@ -317,6 +317,7 @@ export function createDuelScene(canvas: HTMLCanvasElement, onEvent: (e: Event, m
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)
   }
   resize()
+  warm(renderer, scene, camera, [chips])
 
   return {
     show: (r) => { ring = r },

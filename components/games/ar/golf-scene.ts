@@ -6,7 +6,7 @@ import { SIZES, type Other, type Round, type Size } from '@/lib/games/ar/golf-ro
 import { Pace } from '@/lib/games/ar/pace'
 import type { View } from './camera'
 import { arrows, cloth, crate, golfBall, ground, lawn, peg, pole, RIM, ripples, sail } from './golf-figures'
-import { lookThrough, nameTag, turned } from './view'
+import { lookThrough, nameTag, turned, warm } from './view'
 import { splinter } from './war-figures'
 
 export interface GolfView extends View {
@@ -213,6 +213,7 @@ export function createGolfScene(canvas: HTMLCanvasElement): GolfView {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false)
   }
   resize()
+  warm(renderer, scene, camera, [chips])
 
   return {
     show: (r, next) => { round = r; size = next },
@@ -261,7 +262,8 @@ export function createGolfScene(canvas: HTMLCanvasElement): GolfView {
       if (speed > 0.02) ball.quaternion.premultiply(roll.setFromAxisAngle(axis.set(b.vz / speed, 0, -b.vx / speed), (speed * dt) / BALL))
       const key = `${r.hole.id}${r.turn}${r.stage === 'done'}`
       if (key !== shown) { shown = key; sunk = 0 }
-      if (r.made) sunk = Math.min(1, sunk + dt * 4)
+      // Shown by the machine, the ball comes back out.
+      sunk = r.made ? Math.min(1, sunk + dt * 4) : 0
       ball.scale.setScalar(BALL)
       ball.position.set(x, BALL - sunk * 0.6, z)
       ball.visible = sunk < 1
