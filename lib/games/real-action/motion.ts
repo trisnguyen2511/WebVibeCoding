@@ -1,5 +1,6 @@
 // Real Action — the phone's motion sensor, or a finger on the screen where there is none.
 import { FingerSpin, Spin } from './spin'
+import { Roll } from './fruit'
 import { Flick, Stride, Taps } from './stride'
 import { Press, Tilt } from './tea'
 
@@ -15,6 +16,10 @@ export class Motion {
   private flick = new Flick()
   private tilt = new Tilt()
   readonly press = new Press()
+  /** Only iPhones have to ask, and only they count gravity the other way round. */
+  private roll = new Roll(typeof DeviceMotionEvent !== 'undefined' && !!(DeviceMotionEvent as unknown as Asks).requestPermission)
+  /** Where a finger holds the basket. */
+  slide = 0
   swings = 0
   /** Date.now() of the last one. */
   swungAt = 0
@@ -46,6 +51,7 @@ export class Motion {
     this.spin.push(v, t)
     this.stride.push(v, t)
     this.tilt.push(v, t)
+    this.roll.push(v, t)
     if (this.flick.push(v, t) && !this.byFinger) this.swing()
   }
 
@@ -63,6 +69,8 @@ export class Motion {
   get steps() { return this.byFinger ? this.taps.steps : this.stride.steps }
   get moving() { return this.byFinger ? this.taps.moving(performance.now()) : this.stride.moving }
   get degrees() { return this.byFinger ? this.press.degrees(performance.now()) : this.tilt.degrees }
+  /** To the side, −1 left … 1 right. */
+  get lean() { return this.byFinger ? this.slide : this.roll.lean }
   /** The way it is held now counts as upright. */
   level() { this.tilt.level() }
   reset() {

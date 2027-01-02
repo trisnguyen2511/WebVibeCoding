@@ -17,7 +17,7 @@ export function tuneOf(show: Show, now: number): Tune | null {
   if (show.phase === 'board') return now - show.since > REST_MS ? CALM : null
   if (show.phase !== 'play') return null
   if (show.game === 'den-do') return show.light.light === 'do' ? null : QUICK
-  if (show.game === 'quan-giay' || show.game === 'cau-ca') return QUICK
+  if (show.game === 'quan-giay' || show.game === 'cau-ca' || show.game === 'hung-qua') return QUICK
   return show.game === 'dem-chim' || show.game === 'rot-tra' ? SOFT : null
 }
 

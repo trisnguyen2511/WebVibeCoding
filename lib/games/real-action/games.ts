@@ -1,6 +1,6 @@
 // Real Action — the games of the section and how long each size of them is.
 
-export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra' | 'keo-co'
+export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra' | 'keo-co' | 'hung-qua'
 export type Size = 0 | 1 | 2
 
 export interface GameInfo {
@@ -22,6 +22,7 @@ export const GAMES: readonly GameInfo[] = [
   { id: 'cau-ca', name: 'Câu Cá', icon: '🎣', text: 'Cá cắn thì máy rung: giật cần thật nhanh, rồi xoay tay quay dây kéo cá lên. Đủ cá trước thì thắng', go: 'THẢ CÂU!', sizes: ['3 con', '4 con', '5 con'] },
   { id: 'rot-tra', name: 'Rót Trà', icon: '🍵', text: 'Điện thoại là bình trà: nghiêng máy để rót, tới vạch thì dựng thẳng lại. Ai rót lệch ít nhất thì thắng', go: 'RÓT!', sizes: ['3 ly', '4 ly', '5 ly, che mắt'] },
   { id: 'keo-co', name: 'Kéo Co', icon: '🪢', text: 'Chia hai đội kéo dây. Nghe "hò… dô!" thì giật tay đúng chữ "dô", lệch nhịp là dây không nhúc nhích', go: 'KÉO!', sizes: ['Nhịp chậm', 'Nhịp vừa', 'Nhịp nhanh'] },
+  { id: 'hung-qua', name: 'Hứng Quả', icon: '🧺', text: 'Nghiêng máy sang trái, sang phải để chạy theo quả rơi. Rớt ít nhất thì thắng, hứng nhầm sâu tính như rớt 3 quả', go: 'HỨNG!', sizes: ['Thong thả', 'Nhanh tay', 'Mưa quả'] },
 ]
 
 export const isGame = (id: unknown): id is GameId => GAMES.some((g) => g.id === id)
@@ -61,5 +62,5 @@ export function rankAll<T>(list: readonly T[], better: (a: T, b: T) => number): 
 }
 
 export const seconds = (ms: number) => (ms / 1000).toFixed(2)
-/** What somebody has done in all: time nearly everywhere, ml at the tea table. Less is better. */
-export const scoreText = (game: GameId, n: number) => (game === 'rot-tra' ? `lệch ${n} ml` : `${seconds(n)} giây`)
+/** What somebody has done in all: time nearly everywhere, ml at the tea table, fruit in the orchard. Less is better. */
+export const scoreText = (game: GameId, n: number) => (game === 'rot-tra' ? `lệch ${n} ml` : game === 'hung-qua' ? (n ? `rớt ${n} quả` : 'không rớt quả nào') : `${seconds(n)} giây`)

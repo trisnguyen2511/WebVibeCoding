@@ -124,7 +124,7 @@ export class Sound {
       if (show.phase === 'play') this.tone(880, 0.5, { to: 1180, type: 'square', loud: 0.25 })
       if (show.phase === 'reveal' && show.game === 'quan-giay') this.whistle()
       if (show.phase === 'try') this.tone(440, 0.25, { to: 660 })
-      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'cau-ca' || show.game === 'keo-co')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
+      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
     }
     for (const p of show.players) {
       if (p.hopAt > (this.hopped.get(p.id) ?? 0)) { this.hopped.set(p.id, p.hopAt); this.tone(280 + p.face * 36, 0.24, { to: 640 + p.face * 50, type: 'sine', loud: 0.4 }) }
@@ -165,6 +165,18 @@ export class Sound {
         if (n > last) this.rustle(0.07, 500 + p.face * 90, 0.45)
         if (n !== last) this.turned.set(p.id, n)
         if (p.count > (this.falls.get(p.id) ?? 0)) { this.falls.set(p.id, p.count); this.tone(520, 0.45, { to: 140, type: 'square', loud: 0.2 }) }
+      }
+    } else if (show.phase === 'play' && show.game === 'hung-qua') {
+      // A little after each has come down, when the phones have said what became of it.
+      const passed = now - show.startAt, d = show.fruit[this.marks]
+      if (d && passed > d.at + 150) {
+        this.marks++
+        for (const p of show.racers) {
+          const before = this.turned.get(p.id) ?? 0, high = 1 + p.face * 0.05
+          this.turned.set(p.id, p.turns)
+          if (p.turns > before) d.worm ? this.tone(260, 0.4, { to: 120, type: 'sawtooth', loud: 0.16 }) : this.tone(200 * high, 0.14, { to: 110, loud: 0.3 })
+          else if (!d.worm) this.tone(700 * high, 0.1, { to: 1050 * high, loud: 0.2 })
+        }
       }
     } else if (show.phase === 'play' && show.game === 'keo-co') {
       // Booked a moment ahead, so that the drum is on the beat and not on the frame after it.

@@ -1,14 +1,15 @@
 // Real Action — the picture on the TV: everything the Mochi do, with crayons on a plain canvas.
 import { place } from '@/lib/games/real-action/birds'
+import { fallMs } from '@/lib/games/real-action/fruit'
 import { beatAt, pullOf } from '@/lib/games/real-action/rope'
 import { flow, HIDDEN_FROM, POUR_FROM } from '@/lib/games/real-action/tea'
 import type { Player, Show } from '@/lib/games/real-action/show'
 import { fetchFonts } from '../fonts'
 import { drawHud, fullness } from '../hud'
-import { AIR, amountOf, armAngle, blowOf, calmly, clamp, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
+import { AIR, amountOf, armAngle, blowOf, calmly, clamp, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
 import { box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, type Ctx, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
-import { bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, thing, trophy, twinkle } from './things'
+import { basket, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, trophy, twinkle } from './things'
 
 interface Camera { x: number; y: number; zoom: number; shot: Shot }
 
@@ -87,6 +88,7 @@ export class MochiStage implements Stage {
     else if (show.game === 'cau-ca') this.pond(show, now)
     else if (show.game === 'rot-tra') this.tea(show, now)
     else if (show.game === 'keo-co') this.tug(show, now)
+    else if (show.game === 'hung-qua') this.orchard(show, now)
     else this.sky(show, now)
     drawHud(pen, show, now, this.view)
   }
@@ -484,6 +486,56 @@ export class MochiStage implements Stage {
     }
     if (!known) rope(pen, left, right, y - jolt * 7 * k, mid + shift, k, playing ? 0 : 30 * k)
   }
+
+  // ── Hứng Quả ────────────────────────────────────────────────
+  /** Of every player: how much was lost when we last looked, how many pieces had come down, and which of them were lost. */
+  private fell = new Map<string, { turns: number; down: number; lost: Set<number> }>()
+  private orchard(show: Show, now: number) {
+    const { ctx, pen, view } = this, racers = show.racers, { ground, scale: k, range, top, y, basket: half, lane } = orchard(racers.length, view), t = now / 1000
+    pen.still(`orchard${racers.length}`, () => garden(pen, view.w, view.h, ground, racers.length))
+    const playing = show.phase === 'play', passed = now - show.startAt, fall = fallMs(show.size), known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
+    if (!playing) this.fell.clear()
+    racers.forEach((p, i) => {
+      const c = lane(i), x = c + p.slide * range, fruitK = Math.min(0.95, half / 62)
+      if (playing) {
+        let mine = this.fell.get(p.id)
+        if (!mine) this.fell.set(p.id, mine = { turns: p.turns, down: 0, lost: new Set() })
+        // The news of a fruit takes a moment from the phone to here: until then it just goes on falling.
+        while (show.fruit[mine.down] && passed > show.fruit[mine.down].at + 150) {
+          if (p.turns > mine.turns) mine.lost.add(mine.down)
+          mine.turns = p.turns
+          mine.down++
+        }
+        show.fruit.forEach((d, n) => {
+          const q = (passed - d.at + fall) / fall, after = passed - d.at
+          if (q < 0 || after > 900 || !mine) return
+          const landed = n < mine.down, hit = mine.lost.has(n)
+          // In the basket, or the worm is in it: gone. A dodged worm falls like a lost fruit.
+          if (landed && d.worm === hit) return
+          const speed = (y - top) / fall, fy = Math.min(ground - 8, top + (y - top) * q), flat = top + speed * (after + fall) > ground
+          ctx.save()
+          ctx.globalAlpha = flat ? clamp((900 - after) / 250) : Math.min(1, q * 8)
+          ctx.translate(c + d.x * range, fy)
+          if (flat && !d.worm) ctx.scale(1.25, 0.55)
+          else ctx.rotate(Math.sin(t * 3 + n) * 0.25)
+          if (d.worm) worm(pen, fruitK); else fruit(pen, d.kind, fruitK)
+          ctx.restore()
+        })
+      }
+      const since = now - p.caughtAt, ouch = playing && p.caughtAt > 0 && since < 600, mood = moodOf(p, show, now)
+      const pose: Pose = known ? idle(t, p.face, mood) : { mood: ouch ? 'sad' : 'calm', look: clamp(p.slide * 0.5 + 0.5) * 2 - 1, arms: [0.95, 0.95], step: Math.abs(p.slide - this.before(p)) > 0.004 ? t * 16 : null }
+      this.friend(p, show, x, ground, k * MOCHI, t, pose)
+      if (known) return
+      const got = this.fell.get(p.id)
+      ctx.save()
+      ctx.translate(x, y + (ouch && !calmly() ? Math.sin(since / 30) * 6 * k : 0))
+      basket(pen, half / 98, got ? Math.min(3, Math.floor((got.down - got.lost.size) / 3)) : 0)
+      ctx.restore()
+    })
+  }
+  private slid = new Map<string, number>()
+  /** Where the basket was one picture ago. */
+  private before(p: Player) { const was = this.slid.get(p.id) ?? p.slide; this.slid.set(p.id, p.slide); return was }
 
   // ── Đếm Chim ────────────────────────────────────────────────
   private sky(show: Show, now: number) {

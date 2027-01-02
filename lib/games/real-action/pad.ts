@@ -3,13 +3,14 @@ import { buzz, Motion } from './motion'
 import { distance, GRACE_MS, lightAt, lights, type Change, type Light } from './lights'
 import { Angler, LINES, type Line } from './fishing'
 import { cueOf, judge, POT_MS, type Blow } from './pots'
+import { Basket, drops, packX, type Landed } from './fruit'
 import { beatAt, Puller, type Pull } from './rope'
 import { Pour } from './tea'
-import { TRY_FISH, TRY_POUR, TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from './pace'
+import { TRY_FISH, TRY_LEANS, TRY_POUR, TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from './pace'
 import { PhoneLine } from './room'
 import type { PhoneSays, TvSays, Wish } from './wire'
 
-type Sensor = Pick<Motion, 'turns' | 'shaky' | 'steps' | 'moving' | 'swings' | 'swungAt' | 'reset' | 'learn' | 'degrees' | 'level'>
+type Sensor = Pick<Motion, 'turns' | 'shaky' | 'steps' | 'moving' | 'swings' | 'swungAt' | 'reset' | 'learn' | 'degrees' | 'level' | 'lean'>
 
 export class Pad {
   turns = 0
@@ -29,6 +30,10 @@ export class Pad {
   angler: Angler | null = null
   private pour: Pour | null = null
   private puller: Puller | null = null
+  private basket: Basket | null = null
+  /** Hứng Quả: what came down last, and when. */
+  landed: Landed | null = null
+  private landedAt = 0
   /** Kéo Co: beats felt so far. */
   private heard = 0
   private felt: Line = 'wait'
@@ -116,6 +121,8 @@ export class Pad {
         this.pour = tv?.game === 'rot-tra' && racing ? new Pour(tv.size) : null
         this.puller = tv?.game === 'keo-co' && racing ? new Puller(tv.size) : null
         this.heard = 0
+        this.basket = tv?.game === 'hung-qua' && racing ? new Basket(drops(tv.seed, tv.size)) : null
+        this.landed = null
         this.motion.level()
         this.motion.reset()
         if (tv?.game === 'dap-nieu' || tv?.game === 'keo-co') { if (tv.phase === 'try') this.motion.learn(true); else if (this.learning) this.motion.learn(false) }
@@ -140,6 +147,7 @@ export class Pad {
       if (tv.game === 'dap-nieu' && (tv.phase === 'try' || this.live)) this.hit()
       if (tv.game === 'cau-ca' && (tv.phase === 'try' || this.live)) this.fish(now)
       if (tv.game === 'rot-tra' && (tv.phase === 'try' || this.live)) this.tea(now)
+      if (tv.game === 'hung-qua' && (tv.phase === 'try' || this.live)) this.gather(now)
       if (tv.game === 'keo-co') { if (tv.phase === 'try') this.hit(); else if (this.live) this.tug(now) }
     }
     // Between games a swing of the arm is a jump.
@@ -239,6 +247,29 @@ export class Pad {
     this.turns = puller.power
     this.count = puller.code
     if (puller.last === 'clean') buzz(90)
+  }
+
+  /** Hứng Quả: fruit in the basket. */
+  get got() { return this.basket?.got ?? 0 }
+  private gather(now: number) {
+    const { tv, motion, basket } = this, x = motion.lean
+    if (!tv || this.ms !== null) return
+    this.count = packX(x)
+    if (tv.phase === 'try') {
+      if (this.turns < 1 && x < -0.6) { this.turns = 1; buzz(60) }
+      if (this.turns === 1 && x > 0.6) { this.turns = TRY_LEANS; this.ready = true; buzz(60) }
+      return
+    }
+    if (!basket) return
+    for (const what of basket.tick(now - this.line.goAt, x)) {
+      if (what === 'dodged') continue
+      this.landed = what
+      this.landedAt = now
+      buzz(what === 'caught' ? 30 : what === 'lost' ? [50, 40, 50] : [200, 60, 200])
+    }
+    if (now - this.landedAt > 700) this.landed = null
+    this.turns = basket.lost
+    this.ms = basket.ms
   }
 
   private tea(now: number) {

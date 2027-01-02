@@ -226,6 +226,41 @@ export function rope(pen: Crayon, from: number, to: number, y: number, mid: numb
   }))
 }
 
+// ── Hứng Quả ──────────────────────────────────────────────────
+const LEAF = '#7CC47B'
+const leaf = (pen: Crayon, x: number, y: number) => { pen.line([[x, y], [x + 2, y - 16]], 6, '#7A5A3C', 1); pen.shape([[x + 2, y - 12], [x + 20, y - 26], [x + 30, y - 14], [x + 16, y - 6]], LEAF, 4, 1) }
+/** About 70 across. */
+export const fruit = (pen: Crayon, kind: number, k: number) => pen.spot(`fruit${kind % 4}`, k, [-46, -60, 46, 46], () => {
+  const shine = (x: number, y: number) => pen.line([[x, y], [x + 8, y - 8]], 6, '#FFFFFF', 1)
+  if (kind % 4 === 0) { pen.shape([[0, -24], [22, -30], [36, -6], [26, 26], [0, 32], [-26, 26], [-36, -6], [-22, -30]], '#F2645A', 7, 2); leaf(pen, 0, -24); shine(-20, -8) }
+  else if (kind % 4 === 1) { pen.shape(oval(0, 0, 33, 32), '#FFA64D', 7, 2); leaf(pen, 0, -30); shine(-18, -8) }
+  else if (kind % 4 === 2) { pen.shape([[-8, -32], [18, -26], [32, 4], [16, 30], [-12, 32], [-32, 10], [-28, -16]], '#FFD24D', 7, 2); leaf(pen, -4, -30); shine(-18, 0) }
+  else { pen.shape([[0, -34], [14, -22], [18, -4], [34, 12], [24, 32], [0, 34], [-24, 32], [-34, 12], [-18, -4], [-14, -22]], '#A9D66B', 7, 2); leaf(pen, 0, -32); shine(-18, 10) }
+})
+export const worm = (pen: Crayon, k: number) => pen.spot('worm', k, [-56, -50, 56, 40], () => {
+  const { c } = pen
+  for (const [x, y] of [[40, 8], [20, -6], [0, 4]]) pen.shape(oval(x, y, 18, 18, 0, 10), '#9AD36A', 5, 1)
+  for (const s of [-1, 1]) pen.line([[-26 + s * 8, -24], [-28 + s * 14, -42]], 5, INK, 1)
+  pen.shape(oval(-26, -4, 24, 23, 0, 12), '#B7E37C', 6, 2)
+  dot(c, -35, -7, 5, INK); dot(c, -19, -7, 5, INK); pen.line([[-33, 6], [-27, 3], [-21, 6]], 4, INK, 1)
+})
+/** 200 wide, the rim at 0. The fruit in it peeps over the rim. */
+export const basket = (pen: Crayon, k: number, full: number) => pen.spot(`basket${full}`, k, [-118, -50, 118, 96], () => {
+  for (let i = 0; i < full; i++) pen.shape(oval([-44, 38, -4][i], [-8, -10, -18][i], 30, 28, 0, 10), ['#F2645A', '#FFA64D', '#FFD24D'][i], 5, 2)
+  pen.shape([[-98, 0], [98, 0], [84, 56], [62, 84], [-62, 84], [-84, 56]], '#D9A066', 8, 3)
+  for (const y of [28, 54]) pen.line([[-88 + y * 0.2, y], [0, y + 5], [88 - y * 0.2, y]], 5, '#B27C44', 2)
+  for (const x of [-50, -16, 18, 52]) pen.line([[x, 10], [x * 0.86, 78]], 5, '#B27C44', 2)
+  pen.shape(box(-106, -13, 212, 27, 12), '#EBBF8A', 7, 2)
+})
+export function garden(pen: Crayon, w: number, h: number, ground: number, n: number) {
+  meadow(pen, w, h, ground - 120, '#D5F0FA')
+  for (let x = w / n; x < w - 10; x += w / n) for (let y = 190; y < ground + 40; y += 56) pen.line([[x, y], [x + 1, y + 24]], 7, '#FFFFFF', 1)
+  for (let i = 0, x = -40; x < w + 120; x += 150, i++) {
+    pen.shape(oval(x, 20 + hash(i + 4) * 26, 125, 96 + hash(i) * 26), i % 2 ? '#8FD08A' : LEAF, 8, 3)
+    pen.shape(oval(x + 30 - hash(i * 3) * 70, 74, 15, 15, 0, 8), ['#F2645A', '#FFA64D', '#FFD24D'][i % 3], 5, 1)
+  }
+}
+
 // ── Đập Niêu ──────────────────────────────────────────────────
 /** `broken`: ms since it was hit, or less than 0. */
 export function pot(pen: Crayon, broken: number) {

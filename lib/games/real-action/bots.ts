@@ -2,6 +2,7 @@
 // each time it is asked.
 import { countingMs, dice } from './birds'
 import { castOf, fishOf, floatAt, LAND_MS, LINES, LOST_MS, windowOf } from './fishing'
+import { drops, fruitEnd, packX, WORM_COST } from './fruit'
 import type { GameId, Size } from './games'
 import { beats, PULLS, WORTH, type Pull } from './rope'
 import { HIDDEN_FROM, STOP_MS } from './tea'
@@ -81,6 +82,23 @@ export function botMove(scene: Scene, skill: number, luck: number, passed: numbe
     const level = Math.max(8, scene.line + err), from = 400 + rnd() * 500, pouring = (level / (16 + skill * 8)) * 1000
     const q = Math.min(1, Math.max(0, (passed - from) / pouring))
     return { turns: level * q, count: q > 0 && q < 1 ? 60 : 0, ms: passed >= from + pouring + STOP_MS ? from + pouring + STOP_MS : null }
+  }
+  if (scene.game === 'hung-qua') {
+    const all = drops(scene.luck, scene.size)
+    let lost = 0, from = 0, since = 0
+    for (const d of all) {
+      const slip = rnd() < (1 - skill) * (d.worm ? 0.3 : 0.26), side = d.x > 0 ? -1 : 1
+      const to = d.worm === slip ? d.x : Math.min(1, Math.max(-1, d.x + side * 0.45))
+      if (passed < d.at) {
+        // There a little before the fruit is.
+        const q = Math.min(1, Math.max(0, (passed - since) / Math.max(1, (d.at - since) * 0.7)))
+        return { turns: lost, count: packX(from + (to - from) * q * q * (3 - 2 * q)), ms: null }
+      }
+      if (slip) lost += d.worm ? WORM_COST : 1
+      from = to
+      since = d.at
+    }
+    return { turns: lost, count: packX(from), ms: passed >= fruitEnd(all) ? fruitEnd(all) : null }
   }
   if (scene.game === 'keo-co') {
     let power = 0, pulls = 0, last: Pull = 'none'
