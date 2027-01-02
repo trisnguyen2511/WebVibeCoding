@@ -10,7 +10,7 @@ export const WORDS: readonly (readonly Word[])[] = [
     ['🐢', 'Con rùa', 'Rụt cổ, bò thật chậm'], ['🦋', 'Con bướm', 'Dang tay bay nhè nhẹ, đậu xuống rồi bay tiếp'], ['🐧', 'Chim cánh cụt', 'Khép tay sát người, lắc lư từng bước ngắn'],
   ),
   set(
-    ['🪥', 'Đánh răng', 'Tay đưa qua đưa lại trước miệng, rồi súc miệng'], ['🚿', 'Tắm gội', 'Xoa đầu, kỳ lưng dưới vòi nước'], ['🧹', 'Quét nhà', 'Hai tay cầm cán dài, đưa từng nhát xuống sàn'],
+    ['🦷', 'Đánh răng', 'Tay đưa qua đưa lại trước miệng, rồi súc miệng'], ['🚿', 'Tắm gội', 'Xoa đầu, kỳ lưng dưới vòi nước'], ['🧹', 'Quét nhà', 'Hai tay cầm cán dài, đưa từng nhát xuống sàn'],
     ['👕', 'Phơi đồ', 'Giũ mạnh một cái rồi treo lên cao'], ['🍳', 'Chiên trứng', 'Đập một cái vào thành chảo, lắc chảo rồi lật'], ['😴', 'Đi ngủ', 'Ngáp, áp hai tay lên má, nhắm mắt'],
     ['🍜', 'Ăn phở', 'Gắp lên cao, thổi phù phù rồi húp'], ['🌱', 'Tưới cây', 'Cầm bình nghiêng nghiêng, đi dọc từng chậu'], ['👶', 'Ru em bé', 'Ôm trong tay, đung đưa, suỵt khẽ'],
     ['🍽️', 'Rửa chén', 'Tay cầm đĩa, tay kia xoa tròn rồi úp lên kệ'], ['💇', 'Sấy tóc', 'Một tay cầm máy chĩa lên đầu, tay kia rũ tóc'], ['🛒', 'Đi siêu thị', 'Đẩy xe, với tay lấy đồ bỏ vào'],

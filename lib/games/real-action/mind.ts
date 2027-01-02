@@ -11,15 +11,15 @@ const q = (ask: string, ...of: string[]): Ask => ({ ask, of: of.map((s) => { con
 export const ASKS: readonly (readonly Ask[])[] = [
   [
     q('Trời nóng thì ăn gì?', '🍦 Kem', '🍲 Lẩu', '🍠 Khoai nướng', '🍵 Trà nóng'), q('Con gì kêu meo meo?', '🐱 Mèo', '🐶 Chó', '🐔 Gà', '🦆 Vịt'),
-    q('Tết thì phải có gì?', '🧧 Lì xì', '🎃 Bí ngô', '🎄 Cây thông', '🥮 Bánh nướng'), q('Trời mưa thì cầm gì?', '☂️ Ô', '🕶️ Kính râm', '🪁 Diều', '🏓 Vợt'),
+    q('Tết thì phải có gì?', '🧧 Lì xì', '🎃 Bí ngô', '🎄 Cây thông', '🥮 Bánh nướng'), q('Trời mưa thì cầm gì?', '☂️ Ô', '🕶️ Kính râm', '🎈 Bóng bay', '🏓 Vợt'),
     q('Sinh nhật thì ăn gì?', '🎂 Bánh kem', '🥖 Bánh mì', '🍚 Cơm trắng', '🥬 Rau luộc'), q('Con gì to nhất?', '🐘 Voi', '🐭 Chuột', '🐸 Ếch', '🐝 Ong'),
     q('Đi biển thì chơi gì?', '🏖️ Xây lâu đài cát', '⛄ Đắp người tuyết', '🎳 Ném bóng ki', '♟️ Đánh cờ'), q('Món nào là của Việt Nam?', '🍜 Phở', '🍣 Sushi', '🍕 Pizza', '🌮 Taco'),
     q('Ai kể chuyện trước giờ ngủ?', '👵 Bà', '🤖 Người máy', '🐟 Con cá', '🗿 Tượng đá'), q('Đêm nhìn lên trời thấy gì?', '🌙 Mặt trăng', '🌈 Cầu vồng', '🌻 Hoa', '🐳 Cá voi'),
   ],
   [
     q('Sáng nay ăn gì?', '🍜 Phở', '🥖 Bánh mì', '🍚 Xôi', '🥣 Cháo'), q('Cuối tuần cả nhà đi đâu?', '🏖️ Biển', '⛰️ Núi', '🛍️ Siêu thị', '🏡 Ở nhà'),
-    q('Nuôi con nào?', '🐶 Chó', '🐱 Mèo', '🐰 Thỏ', '🐠 Cá'), q('Uống gì bây giờ?', '🧋 Trà sữa', '🥤 Nước mía', '🥥 Nước dừa', '🥛 Sữa'),
-    q('Có một điều ước, ước gì?', '💰 Nhiều tiền', '🪽 Biết bay', '⏰ Ngược thời gian', '🫥 Tàng hình'), q('Trái cây nào ngon nhất?', '🥭 Xoài', '🍉 Dưa hấu', '🍓 Dâu', '🍌 Chuối'),
+    q('Nuôi con nào?', '🐶 Chó', '🐱 Mèo', '🐰 Thỏ', '🐠 Cá'), q('Uống gì bây giờ?', '🍹 Trà sữa', '🥤 Nước mía', '🥥 Nước dừa', '🥛 Sữa'),
+    q('Có một điều ước, ước gì?', '💰 Nhiều tiền', '🕊️ Biết bay', '⏰ Ngược thời gian', '👻 Tàng hình'), q('Trái cây nào ngon nhất?', '🥭 Xoài', '🍉 Dưa hấu', '🍓 Dâu', '🍌 Chuối'),
     q('Ăn lẩu thì gắp gì trước?', '🥩 Thịt bò', '🦐 Tôm', '🍄 Nấm', '🥬 Rau'), q('Chơi gì ở công viên?', '🎢 Tàu lượn', '🎡 Đu quay', '🎠 Ngựa gỗ', '🚗 Xe đụng'),
     q('Tối nay ai rửa chén?', '👨 Ba', '👩 Mẹ', '🧒 Con', '🤖 Máy rửa'), q('Đi chơi xa bằng gì?', '✈️ Máy bay', '🚗 Ô tô', '🚂 Tàu hoả', '🏍️ Xe máy'),
     q('Nhạc cụ nào oai nhất?', '🎸 Đàn ghi ta', '🥁 Trống', '🎹 Đàn piano', '🎺 Kèn'), q('Siêu anh hùng thì cần gì?', '🧣 Áo choàng', '🎭 Mặt nạ', '🥾 Giày bay', '🛡️ Khiên'),
@@ -28,9 +28,9 @@ export const ASKS: readonly (readonly Ask[])[] = [
     q('Chọn một số', '7️⃣ Bảy', '3️⃣ Ba', '5️⃣ Năm', '8️⃣ Tám'), q('Chọn một mùa', '🌸 Xuân', '🍂 Thu', '☀️ Hạ', '❄️ Đông'),
     q('Chọn một màu', '❤️ Đỏ', '💙 Xanh dương', '💚 Xanh lá', '💛 Vàng'), q('Mochi trốn ở đâu?', '🚪 Sau cửa', '🛏️ Gầm giường', '📦 Trong thùng', '🌳 Sau cây'),
     q('Chọn một hướng', '⬆️ Bắc', '➡️ Đông', '⬇️ Nam', '⬅️ Tây'), q('Chọn một lá bài', '♥️ Cơ', '♠️ Bích', '♦️ Rô', '♣️ Chuồn'),
-    q('Tiếng nào vui nhất?', '😆 Ha ha', '🤭 Hi hi', '😄 Hô hô', '😝 Hê hê'), q('Mochi tên gì nào?', '🍡 Bông', '🍪 Bánh', '🫘 Đậu', '🌰 Hạt'),
-    q('Chọn một giờ', '🕛 Mười hai giờ', '🕕 Sáu giờ', '🕒 Ba giờ', '🕘 Chín giờ'), q('Chọn một hành tinh', '🌍 Trái Đất', '🪐 Sao Thổ', '🔴 Sao Hoả', '🟠 Sao Mộc'),
-    q('Rương nào có kho báu?', '🟥 Rương đỏ', '🟦 Rương xanh', '🟨 Rương vàng', '🟫 Rương gỗ'), q('Chọn một chữ cái', '🅰️ A', '🅱️ B', '🇨 C', '🇩 D'),
+    q('Tiếng nào vui nhất?', '😆 Ha ha', '🤭 Hi hi', '😄 Hô hô', '😝 Hê hê'), q('Mochi tên gì nào?', '🍡 Bông', '🍪 Bánh', '🥜 Đậu', '🌰 Hạt'),
+    q('Chọn một giờ', '🕛 Mười hai giờ', '🕕 Sáu giờ', '🕒 Ba giờ', '🕘 Chín giờ'), q('Chọn một hành tinh', '🌍 Trái Đất', '💫 Sao Thổ', '🔴 Sao Hoả', '⭐ Sao Mộc'),
+    q('Rương nào có kho báu?', '📕 Rương đỏ', '📘 Rương xanh', '📒 Rương vàng', '📦 Rương gỗ'), q('Chọn một nốt nhạc', '🎵 Đồ', '🎶 Rê', '🎼 Mi', '🎹 Son'),
   ],
 ]
 const LEVELS: readonly { pick: number; three: number; two: number }[] = [

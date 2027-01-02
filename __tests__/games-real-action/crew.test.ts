@@ -795,6 +795,8 @@ describe('on the TV', () => {
         expect(all.length).toBeGreaterThanOrEqual(ASKS_EACH + 2)
         for (const { ask, of } of all) expect([ask, of.length, new Set(of.map((t) => t.name)).size, of.every((t) => t.icon && t.name && t.name.length <= 19), ask.length < 32]).toEqual([ask, 4, 4, true, true])
       }
+      // A TV of 2019 has no pictures for the newest signs, only an empty box.
+      expect(ASKS.flat().flatMap((a) => a.of.map((t) => t.icon)).concat(WORDS.flat().map((w) => w.icon)).filter((icon) => { const c = icon.codePointAt(0) ?? 0; return c >= 0x1fa70 || (c >= 0x1f7e0 && c <= 0x1f7eb) || (c >= 0x1f9c3 && c <= 0x1f9cf) })).toEqual([])
       expect(new Set(ASKS.flat().map((a) => a.ask)).size).toBe(ASKS.flat().length)
     })
   })
