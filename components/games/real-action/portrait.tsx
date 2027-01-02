@@ -12,7 +12,7 @@ export function Portrait({ who, mood = 'calm', size, wide }: { who: number; mood
     if (!ctx) return
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     ctx.clearRect(0, 0, size * 2, size * 2)
-    const k = (size * 2) / 296
+    const k = (size * 2) / 330
     ctx.setTransform(k, 0, 0, k, size, size * 2 - 14 * k)
     dumpling(new Crayon(ctx), who, { mood, look: 0, arms: mood === 'happy' ? [0.8, 0.8] : [0.05, 0.05], step: null })
   }, [who, mood, size])
