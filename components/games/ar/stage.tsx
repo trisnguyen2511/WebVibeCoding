@@ -405,7 +405,7 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
           </button>
         )}
         {building && !growing && !plan && !camera.covered && !menu && (
-          <button type="button" onClick={() => setChoosing(true)} className={cx('absolute left-3 top-[calc(max(13rem,30%)+6.5rem)] z-[1] flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/25 bg-black/50 px-3.5 text-sm font-semibold [@media(max-height:500px)]:left-44 [@media(max-height:500px)]:top-[4.75rem]', FOCUS)} style={{ left: undefined }}>
+          <button type="button" onClick={() => setChoosing(true)} className={cx('absolute left-3 top-[calc(max(13rem,30%)+6.5rem)] z-[1] flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/25 bg-black/50 px-3.5 text-sm font-semibold [@media(min-height:501px)_and_(max-height:640px)]:left-44 [@media(min-height:501px)_and_(max-height:640px)]:top-[max(13rem,30%)] [@media(max-height:500px)]:top-[4.75rem]', FOCUS)}>
             <span aria-hidden>📐</span>Bản vẽ
           </button>
         )}
@@ -427,7 +427,8 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
             onNight={() => { setNight(!night); setMenu(false) }}
             onEdit={change}
             onGrow={grow}
-            onHouse={() => { change(difference(world, roofless())); setMenu(false) }}
+            onHouse={() => { change(difference(world, roofless())); if (plan) putAway(null); setMenu(false) }}
+            onShelf={() => { if (plan) putAway(null); setMenu(false) }}
             onClear={() => { change(difference(world, new Map())); setMenu(false) }}
             place={<PlaceButton camera={camera} onDone={() => setMenu(false)} />}
             onClose={() => setMenu(false)}
@@ -486,7 +487,7 @@ function BlockButton({ type, name, on, locked, onPick }: { type: number; name: s
   )
 }
 
-function Menu({ session, startedAt, site, pets, onPets, guarding, night, onNight, onEdit, onGrow, onHouse, onClear, place, onClose }: {
+function Menu({ session, startedAt, site, pets, onPets, guarding, night, onNight, onEdit, onGrow, onHouse, onShelf, onClear, place, onClose }: {
   session: Session
   startedAt: number
   site: Site
@@ -499,6 +500,8 @@ function Menu({ session, startedAt, site, pets, onPets, guarding, night, onNight
   onEdit: (c: Change[]) => void
   onGrow: (film: boolean) => void
   onHouse: () => void
+  /** A house from the shelf stands there now. */
+  onShelf: () => void
   onClear: () => void
   place: ReactNode
   onClose: () => void
@@ -528,7 +531,7 @@ function Menu({ session, startedAt, site, pets, onPets, guarding, night, onNight
           {!guarding && count > 0 && canFilm() && <button type="button" className={SECONDARY} onClick={() => onGrow(true)}><span aria-hidden>🎬</span> Quay nhà tự mọc</button>}
           {!guarding && pets > 0 && <button type="button" className={cx(SECONDARY, 'col-span-2')} onClick={onPets}>Cho {pets} con thú về</button>}
         </div>
-        {!guarding && boss && <Shelf site={site} edit={onEdit} onOpen={onClose} />}
+        {!guarding && boss && <Shelf site={site} edit={onEdit} onOpen={onShelf} />}
         <SessionPanel session={session} startedAt={startedAt} game="Xây Nhà" played={`${count} khối ${sizeLabel(size)}${people.length > 1 ? `, ${people.length} người` : ''}`} />
     </MenuSheet>
   )

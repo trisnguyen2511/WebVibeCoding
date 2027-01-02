@@ -221,9 +221,9 @@ const keep = (k: Kept) => { try { localStorage.setItem(KEY, JSON.stringify(k)) }
 export const keepPlan = (now: Kept['now']) => keep({ ...loadPlans(), now })
 /** True: never as fast before (or never at all). */
 export function planDone(id: string, seconds: number): boolean {
-  const { best } = loadPlans()
+  const { best, now } = loadPlans()
   const better = !best[id] || seconds < best[id]
-  keep({ best: better ? { ...best, [id]: Math.max(1, Math.round(seconds)) } : best, now: null })
+  keep({ best: better ? { ...best, [id]: Math.max(1, Math.round(seconds)) } : best, now })
   return better
 }
 export const clockOf = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`

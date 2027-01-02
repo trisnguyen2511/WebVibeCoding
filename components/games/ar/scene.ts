@@ -261,13 +261,21 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   let gaze: readonly number[] = [0, 0, -1]
   let times = 1
   const reachOf = () => (times > 1.5 ? FAR : Math.min(REACH_BLOCKS, REACH_METRES / size))
-  const emptyModel = (group = model) => {
+  /** `skins`: those of its own; what is missing from a plan shares a few that stay, or every block placed would cost a new shader. */
+  const emptyModel = (group = model, skins = true) => {
     group.children.slice().forEach((o) => {
       group.remove(o)
       const mesh = o as THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial[]>
-      mesh.material.forEach((x) => x.dispose())
+      if (skins) mesh.material.forEach((x) => x.dispose())
       mesh.dispose()
     })
+  }
+  const hints = new Map<string, THREE.MeshBasicMaterial[]>()
+  const hintOf = (type: number, faint: boolean) => {
+    const key = `${type}${faint ? '-' : '+'}`
+    const skins = hints.get(key) ?? materials[type].map((x) => { const m = ghostly(x); m.opacity = faint ? 0.1 : 0.5; return m })
+    hints.set(key, skins)
+    return skins
   }
   const showModel = () => {
     emptyModel()
@@ -285,7 +293,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
 
   /** The layer being built clearly, what comes on top of it as a mere hint. */
   const showPlan = () => {
-    emptyModel(missing)
+    emptyModel(missing, false)
     todo = plan && todoOf(plan, world)
     if (!todo) return
     for (const [list, faint] of [[todo.later, true], [todo.now, false]] as const) {
@@ -293,7 +301,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       list.forEach(([c, type]) => cells[type].push(c))
       cells.forEach((of, type) => {
         if (!of.length) return
-        const mesh = new THREE.InstancedMesh(shapeOf(type), materials[type].map((x) => { const m = ghostly(x); m.opacity = faint ? 0.1 : 0.5; return m }), of.length)
+        const mesh = new THREE.InstancedMesh(shapeOf(type), hintOf(type, faint), of.length)
         mesh.frustumCulled = false
         mesh.renderOrder = faint ? 1 : 2
         of.forEach(([x, y, z], i) => mesh.setMatrixAt(i, place.makeScale(0.94, 0.94, 0.94).setPosition(x, y + 0.5, z)))
@@ -788,7 +796,8 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       crumbs.material.dispose()
       crumbs.dispose()
       emptyModel()
-      emptyModel(missing)
+      emptyModel(missing, false)
+      hints.forEach((skins) => skins.forEach((m) => m.dispose()))
       watching.dispose()
       fur.dispose()
       love.dispose()

@@ -36,6 +36,9 @@ export const RELEASES: Release[] = [
     changes: [
       n('Trang AR có mục Mới hôm nay: trận lạ, đêm ma, ba lỗ gôn, chuông domino, câu đố, bấm là vào thẳng'),
       n('Săn Ma có đêm hôm nay: mỗi ngày một loại ma làm chủ, ai cũng gặp cùng một bầy'),
+      i('Xây theo bản vẽ mượt hơn khi giữ nút Xây, và không che tâm ngắm khi cầm máy ngang'),
+      f('Xây Nhà: bản vẽ dở không còn mất khi xây xong ở phòng bạn, không đè lên nhà mới mở'),
+      f('Pháo Hoa: về trễ sau 0 giờ thì không đếm ngược nữa; Gôn, Domino tự đổi bài khi sang ngày mới'),
     ],
   },
   {

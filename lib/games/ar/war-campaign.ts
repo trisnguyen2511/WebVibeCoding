@@ -153,7 +153,7 @@ export const TWISTS: readonly Twist[] = [
   { icon: '⚡', name: 'Lên đời thần tốc', text: 'Chiến công nhân ba. Chớp mắt đã tới thời hiện đại', setup: { merit: [3, 3] }, long: 260, lost: 23 },
   { icon: '🏚️', name: 'Thành đất sét', text: 'Thành hai bên chỉ còn một nửa sức. Một lần sơ hở là hết trận', setup: { walls: [0.5, 0.5] }, long: 200, lost: 17 },
   { icon: '🚁', name: 'Thẳng vào hiện đại', text: 'Trận đánh bắt đầu ngay ở thời hiện đại', setup: { age: [2, 2], gold: [300, 300] }, long: 185, lost: 16 },
-  { icon: '👹', name: 'Hai vị tướng', text: 'Mỗi bên có một con ma mút chúa giữ cửa. Đừng để tướng của bạn đi một mình', setup: { troops: pair('lon', 0, 9, 0, { boss: true, stays: true }) }, long: 210, lost: 29 },
+  { icon: '👹', name: 'Hai vị tướng', text: 'Mỗi bên có một con ma mút chúa giữ cửa. Tướng đứng yên một chỗ, nhớ để lính đứng cùng', setup: { troops: pair('lon', 0, 9, 0, { boss: true, stays: true }) }, long: 210, lost: 29 },
   { icon: '🐎', name: 'Ngày của vó ngựa', text: 'Chỉ có kỵ binh, cung và cận chiến. Sân rộng mà chạy', setup: { age: [1, 1], only: [['ngua', 'cung', 'kiem'], ['ngua', 'cung', 'kiem']] }, long: 160, lost: 18 },
   { icon: '🪨', name: 'Mãi mãi đồ đá', text: 'Không ai lên đời được. Để dành chiến công cho mưa thiên thạch', setup: { top: [0, 0] }, long: 250, lost: 35 },
   { icon: '📯', name: 'Viện binh', text: 'Cứ 40 giây mỗi bên lại có thêm ba lính tới giúp', setup: { troops: Array.from({ length: 9 }, (_, n) => (['kiem', 'cung', 'giao'] as const).flatMap((kind, i) => pair(kind, n > 4 ? 1 : 0, 12, (i - 1) * 1.1, { at: 40 * (n + 1) }))).flat() }, long: 195, lost: 28 },

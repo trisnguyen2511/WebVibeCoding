@@ -5,6 +5,7 @@ import { ToolShell } from '@/components/tool-shell'
 import { Chip, Panel, PRIMARY, Switch } from '@/components/tool-ui'
 import { Credits, PaperPanel, PhonePanel, prepare, RoomPanel, StepsPanel, TogetherPanel, useLobby } from '@/components/games/ar/lobby'
 import { Missions, upNext, type MissionSet } from '@/components/games/ar/war-missions'
+import { useNewDay } from '@/components/games/ar/use-new-day'
 import { iconOf, losesTo, MAP_ICON, MODE, ROLE } from '@/components/games/ar/war-names'
 import type { Seat } from '@/lib/games/ar/seat'
 import { AGES, BEATS, FIGHTERS, SINCE, SPEC } from '@/lib/games/ar/war'
@@ -76,6 +77,7 @@ export default function ChienTranhPage() {
     setMedals(award(now).all)
   }
   useEffect(look, [])
+  useNewDay(!playing, look)
   // From the page with everything there is today.
   useEffect(() => {
     const asked = new URLSearchParams(window.location.search).get('ngay')

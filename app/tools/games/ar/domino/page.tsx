@@ -6,6 +6,7 @@ import { ToolShell } from '@/components/tool-shell'
 import { Panel, PRIMARY, SECONDARY } from '@/components/tool-ui'
 import { DominoMap } from '@/components/games/ar/domino-map'
 import { Credits, PaperPanel, PhonePanel, prepare, RoomPanel, StepsPanel, TogetherPanel, useLobby } from '@/components/games/ar/lobby'
+import { useNewDay } from '@/components/games/ar/use-new-day'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { useWakeLock } from '@/lib/use-wake-lock'
 import { dayOf } from '@/lib/games/ar/daily'
@@ -62,6 +63,12 @@ export default function DominoPage() {
     if (asked.has('ngay')) setLevel(puzzle)
     setGift(fromCode(asked.get('hang')))
   }, [look])
+
+  useNewDay(!yard, () => {
+    const puzzle = dailyPuzzle(dayOf())
+    if (level && level === today) setLevel(puzzle)
+    setToday(puzzle)
+  })
 
   // What friends build on the host's floor is the host's to keep.
   const keep = useCallback((y: Yard | null) => { if (y && !y.level && !guest) saveLayout(y.pieces) }, [guest])

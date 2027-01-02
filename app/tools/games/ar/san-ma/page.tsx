@@ -5,6 +5,7 @@ import { Clay } from '@/components/games/ar/clay'
 import { ToolShell } from '@/components/tool-shell'
 import { Panel, PRIMARY } from '@/components/tool-ui'
 import { Credits, PaperPanel, PhonePanel, prepare, RoomPanel, StepsPanel, TogetherPanel, useLobby } from '@/components/games/ar/lobby'
+import { useNewDay } from '@/components/games/ar/use-new-day'
 import { GHOSTS, KINDS } from '@/lib/games/ar/ghost'
 import { dayId, loadBook, loadRecord, loadStars, nextNight, nightOf, NIGHTS, openNight, starsOfDay, type Book, type Stars } from '@/lib/games/ar/ghost-nights'
 import { alone, ENDLESS, enterHaunt, nameOf, type Haunt } from '@/lib/games/ar/ghost-room'
@@ -33,6 +34,10 @@ export default function GhostPage() {
   useEffect(look, [look])
   // From the page with everything there is today.
   useEffect(() => { if (haunt && !haunt.code && new URLSearchParams(window.location.search).has('ngay')) haunt.choose(dayId()) }, [haunt])
+  useNewDay(!playing, () => {
+    if (haunt && !haunt.code && haunt.night === known?.day) haunt.choose(dayId())
+    look()
+  })
   const exit = useCallback(() => {
     setPlaying(false)
     look()
