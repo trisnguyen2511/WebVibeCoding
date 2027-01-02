@@ -2,7 +2,7 @@
 // the time always comes from outside.
 import { BOT_NAMES, botId, botMove, START_SKILL, trained } from './bots'
 import { countBirds, countingMs, dice, roundLimit, roundsOf, sky, type Flyer } from './birds'
-import { award, bestKey, CUP_GAMES, drawCup, isGame, LONG_CUP_GAMES, PAPER_LIMIT_MS, PAPER_TURNS, rankAll, SIDED, teamsOf, titlesOf, TOGETHER, TRIP_GAMES, tripTitle, WRONG_MS, type GameId, type Size, type Team } from './games'
+import { award, bestKey, CUP_GAMES, drawCup, isGame, LONG_CUP_GAMES, LONG_TRIP_GAMES, PAPER_LIMIT_MS, PAPER_TURNS, rankAll, SIDED, teamsOf, titlesOf, TOGETHER, TRIP_GAMES, tripTitle, WRONG_MS, type GameId, type Size, type Team } from './games'
 import { FISH_GOAL, FISH_LIMIT_MS, LINES } from './fishing'
 import { allLost, drops, fruitEnd, packX, readDown, readX, WORM_COST, type Drop } from './fruit'
 import { distance, lightAt, lights, MAX_STEPS, RUN_LIMIT_MS, RUN_STEPS, type Change } from './lights'
@@ -447,7 +447,7 @@ export class Show {
     // Alone there is nobody to beat.
     if (!trip && this.players.filter((p) => this.here(p)).length < 2) this.setBots(2, now)
     const rnd = dice(this.luck * 31 + 7)
-    const games = trip ? TOGETHER.map((id) => ({ id, at: (this.played[id] ?? 0) + rnd() })).sort((a, b) => a.at - b.at).slice(0, TRIP_GAMES).map((g) => g.id) : drawCup(long ? LONG_CUP_GAMES : CUP_GAMES, this.played, rnd)
+    const games = trip ? TOGETHER.map((id) => ({ id, at: (this.played[id] ?? 0) + rnd() })).sort((a, b) => a.at - b.at).slice(0, long ? LONG_TRIP_GAMES : TRIP_GAMES).map((g) => g.id) : drawCup(long ? LONG_CUP_GAMES : CUP_GAMES, this.played, rnd)
     // Whoever sleeps right now keeps the place, and plays from the next game on.
     const four = this.players
     this.cup = { games, at: 0, final: false, teams: teams && !trip && four.length === MAX_PLAYERS ? [0, 0] : null, trip: trip ? 0 : null }

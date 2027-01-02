@@ -22,6 +22,7 @@ export const SIDE_NAMES = ['Thuyền Cam', 'Thuyền Xanh'] as const
 export const crewTitle = (id: GameId, cost: number) => (id === 'ban-nhac' ? 'Cả đội hoà nhạc!' : id === 'bat-ma' ? 'Cả đội đi bắt ma!' : id === 'me-cung' ? 'Cả đội ra khỏi mê cung!' : id === 'dien-xem' ? 'Cả đội lên sân khấu!' : id === 'phi-thuyen' ? 'Cả đội phi hành!' : id === 'keo-cua' ? 'Cả đội xẻ gỗ!' : id === 'nghieng-mam' ? 'Cả đội bưng mâm!' : id === 'tang-bong' ? 'Cả đội giữ bóng!' : id === 'danh-quai' ? (cost < BEAST_LIMIT_MS ? 'Cả đội hạ quái!' : 'Quái chạy thoát!') : id === 'xep-banh' ? 'Cả đội xây tháp!' : 'Cả đội cập bến!')
 /** Hành trình đồng đội: so many games, and three stars in every game at most. What the crew is called after it. */
 export const TRIP_GAMES = 4
+export const LONG_TRIP_GAMES = 8
 export const TRIP_TITLES = ['Đội vui vẻ', 'Đội ăn ý', 'Đội huyền thoại'] as const
 export const tripTitle = (stars: number, games: number) => TRIP_TITLES[stars >= games * 2.7 ? 2 : stars >= games * 1.9 ? 1 : 0]
 export const isCrew = (id: GameId) => TOGETHER.includes(id) || SIDED.includes(id)

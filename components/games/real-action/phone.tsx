@@ -8,7 +8,7 @@ import { SKIP } from '@/lib/games/real-action/mime'
 import { KNOBS } from '@/lib/games/real-action/ship'
 import { readTilt } from '@/lib/games/real-action/sumo'
 import { readLull, TRY_LULL } from '@/lib/games/real-action/lull'
-import { anyGame, KINDS, LONG_CUP_GAMES, LISTED, TOGETHER, NEWEST, isCrew, TRIP_GAMES, SIDED, SIDE_NAMES, TEAM_NAMES, crewTitle, type Kind, bestKey, CUP_GAMES, GAMES, seconds, scoreText, thickness, TEAMS, type GameId, type Size } from '@/lib/games/real-action/games'
+import { anyGame, KINDS, LONG_CUP_GAMES, LISTED, TOGETHER, NEWEST, isCrew, LONG_TRIP_GAMES, TRIP_GAMES, SIDED, SIDE_NAMES, TEAM_NAMES, crewTitle, type Kind, bestKey, CUP_GAMES, GAMES, seconds, scoreText, thickness, TEAMS, type GameId, type Size } from '@/lib/games/real-action/games'
 import { readX, type Landed } from '@/lib/games/real-action/fruit'
 import { SPOKEN, type Answer } from '@/lib/games/real-action/orders'
 import type { Pull } from '@/lib/games/real-action/rope'
@@ -279,11 +279,12 @@ function Menu({ pad, alone, last }: { pad: Pad; alone: boolean; last: GameId }) 
   const [open, setOpen] = useState<GameId | 'cup' | 'trip' | null>(last)
   const [teams, setTeams] = useState(false)
   const [long, setLong] = useState(false)
+  const [far, setFar] = useState(false)
   const [kind, setKind] = useState<Kind | 'doi' | null>(null)
   const shown = LISTED.filter((g) => !kind || (kind === 'doi' ? isCrew(g.id) : g.kind === kind))
   const list: { id: GameId | 'cup' | 'trip'; icon: string; name: string; text: string; sizes: readonly [string, string, string]; pick: (size: Size) => void }[] = [
     { id: 'cup', icon: '🏆', name: 'Giải đấu', text: `Bốc thăm ${long ? LONG_CUP_GAMES : CUP_GAMES} game chơi liền nhau, ai nhiều điểm nhất thì nâng cúp${alone ? '. Chơi một mình thì có 2 bạn máy vào đấu cùng' : ''}`, sizes: CUP_SIZES, pick: (size) => pad.ask({ k: 'cup', size, teams, long }) },
-    { id: 'trip', icon: '🗺️', name: 'Hành trình đồng đội', text: `Cả nhà một đội, chơi liền ${TRIP_GAMES} game chung, xem gom được bao nhiêu trên ${TRIP_GAMES * 3} sao. Một mình cũng đi được`, sizes: CUP_SIZES, pick: (size) => pad.ask({ k: 'cup', size, trip: true }) },
+    { id: 'trip', icon: '🗺️', name: 'Hành trình đồng đội', text: `Cả nhà một đội, chơi liền ${far ? LONG_TRIP_GAMES : TRIP_GAMES} game chung, xem gom được bao nhiêu trên ${(far ? LONG_TRIP_GAMES : TRIP_GAMES) * 3} sao. Một mình cũng đi được`, sizes: CUP_SIZES, pick: (size) => pad.ask({ k: 'cup', size, trip: true, long: far }) },
     ...shown.map((g) => ({ ...g, pick: (size: Size) => pad.ask({ k: 'play', game: g.id, size }) })),
   ]
   // In the size that suits everybody.
@@ -307,7 +308,7 @@ function Menu({ pad, alone, last }: { pad: Pad; alone: boolean; last: GameId }) 
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden className={`transition-transform ${open === id ? 'rotate-180' : ''}`}><path d="M5 9l7 7 7-7" fill="none" stroke="#1F1A20" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>
           </h2>
-          {open === id && <div className="px-4 pb-4"><p className="text-sm">{text}</p>{id === 'cup' && <><Tick on={teams} turn={setTeams} name="Chia 2 đội" text="Bốc thăm 2 người một đội, thiếu người thì bạn máy vào" /><Tick on={long} turn={setLong} name={`Giải dài ${LONG_CUP_GAMES} game`} text="Khoảng 12 phút, thay vì khoảng 6 phút" /></>}<Sizes names={sizes} onPick={pick} best={id === 'cup' || id === 'trip' ? undefined : ([0, 1, 2] as const).map((size) => pad.tv?.best?.[bestKey(id, size)]).map((b) => b && { score: scoreText(id, b.ms), name: b.name })} /></div>}
+          {open === id && <div className="px-4 pb-4"><p className="text-sm">{text}</p>{id === 'cup' && <><Tick on={teams} turn={setTeams} name="Chia 2 đội" text="Bốc thăm 2 người một đội, thiếu người thì bạn máy vào" /><Tick on={long} turn={setLong} name={`Giải dài ${LONG_CUP_GAMES} game`} text="Khoảng 12 phút, thay vì khoảng 6 phút" /></>}{id === 'trip' && <Tick on={far} turn={setFar} name={`Đi xa ${LONG_TRIP_GAMES} game`} text="Khoảng 12 phút, thay vì khoảng 6 phút" />}<Sizes names={sizes} onPick={pick} best={id === 'cup' || id === 'trip' ? undefined : ([0, 1, 2] as const).map((size) => pad.tv?.best?.[bestKey(id, size)]).map((b) => b && { score: scoreText(id, b.ms), name: b.name })} /></div>}
         </section>
       ))}
     </div>

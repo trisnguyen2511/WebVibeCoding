@@ -35,6 +35,7 @@ export const RELEASES: Release[] = [
     title: 'Real Action: Ban Nhạc Mochi và Bắt Ma',
     changes: [
       n('Ban Nhạc Mochi: mỗi người một nhạc cụ, chơi chung một bài, ai lỡ nhịp thì bài thủng một nốt'),
+      i('Hành trình đồng đội có thêm chuyến đi xa 8 game, không game nào lặp lại'),
       n('Bắt Ma: mỗi người một đèn pin rọi gác mái tối, hai đèn chụm lại thì bắt nhanh gấp ba'),
     ],
   },

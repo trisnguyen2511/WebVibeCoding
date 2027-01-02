@@ -2,7 +2,7 @@ import { Beast, BEAST_LIMIT_MS, turnsOf, type Turn } from '@/lib/games/real-acti
 import { Lag, Swings, type Crew, type Hand } from '@/lib/games/real-action/crew'
 import { Dragon, DRAGON_LIMIT_MS, type Rower } from '@/lib/games/real-action/dragon'
 import { packX } from '@/lib/games/real-action/fruit'
-import { isCrew, scoreText, SIDED, TOGETHER, TRIP_GAMES, tripTitle, type GameId, type Size } from '@/lib/games/real-action/games'
+import { isCrew, LONG_TRIP_GAMES, scoreText, SIDED, TOGETHER, TRIP_GAMES, tripTitle, type GameId, type Size } from '@/lib/games/real-action/games'
 import { Keep } from '@/lib/games/real-action/keep'
 import { LOOK_MS, Mime, packPick, readPick, SKIP } from '@/lib/games/real-action/mime'
 import { BEAD, GONE_MS, HOLE, Platter } from '@/lib/games/real-action/platter'
@@ -677,6 +677,12 @@ describe('on the TV', () => {
       expect([show.cup?.final, show.cup?.trip]).toEqual([false, 0])
     }
     expect([tripTitle(12, 4), tripTitle(8, 4), tripTitle(4, 4)]).toEqual(['Đội huyền thoại', 'Đội ăn ý', 'Đội vui vẻ'])
+  })
+  it('the long trip has more games, no game twice, and once more is as long again', () => {
+    const show = new Show(0, 9), say = (wish: unknown, n: number) => show.hear({ t: 'phone', id: 'an', name: 'an', step: show.step, ready: false, turns: 0, shaky: false, count: 0, ms: null, wish: { n, what: wish } } as never, 0)
+    show.hear({ t: 'phone', id: 'an', name: 'an', step: show.step, ready: false, turns: 0, shaky: false, count: 0, ms: null, wish: null }, 0)
+    say({ k: 'cup', size: 0, trip: true, long: true }, 1)
+    expect([show.cup?.games.length, new Set(show.cup?.games).size, show.cup?.trip]).toEqual([LONG_TRIP_GAMES, LONG_TRIP_GAMES, 0])
   })
   it('the boats: a friend comes along for who is alone, and the quicker boat wins', () => {
     const show = play('thuyen-rong', 0), me = show.racers.find((p) => p.id === 'an')
