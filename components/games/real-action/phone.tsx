@@ -767,8 +767,8 @@ function Lull({ pad, motion }: { pad: Pad; motion: Motion }) {
   const trying = pad.tv?.phase === 'try', busy = pad.ms === null && !(trying && pad.ready)
   const [finger, turnTo] = useFinger(motion)
   const rail = useRef<HTMLDivElement>(null)
-  const { lean } = readLull(pad.count)
-  const words = pad.ms !== null ? 'Suỵt… bé ngủ rồi!' : trying ? (pad.ready ? 'Chuẩn rồi!' : finger ? 'Kéo nôi qua lại' : 'Đung đưa máy qua lại') : !pad.live ? 'Chuẩn bị…' : HUSH[pad.hush].words
+  const { lean, pace } = readLull(pad.count)
+  const words = pad.ms !== null ? 'Suỵt… bé ngủ rồi!' : trying ? (pad.ready ? 'Chuẩn rồi!' : pace > 0.35 ? HUSH[pad.hush].words : finger ? 'Kéo nôi qua lại' : 'Đung đưa máy qua lại') : !pad.live ? 'Chuẩn bị…' : HUSH[pad.hush].words
   const drag = (at: number) => {
     const box = rail.current?.getBoundingClientRect()
     if (!box || !finger) return

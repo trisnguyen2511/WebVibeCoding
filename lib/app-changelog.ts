@@ -38,7 +38,7 @@ export const RELEASES: Release[] = [
       n('Ru Ngủ: đung đưa máy qua lại đúng nhịp cho bé ngủ, mạnh tay quá là bé khóc'),
       n('Ai cũng xin chơi được game mình thích: TV và người chọn game thấy ngay, bấm là chơi'),
       n('Người đang chọn game có thể nhường quyền chọn cho bạn khác'),
-      i('Danh sách game đưa game mới lên đầu, game chơi chung đội có nhãn riêng'),
+      i('Điện thoại chọn game gọn hơn: cài đặt gom thành một hàng, game mới nằm trên đầu'),
       f('Màn kết quả: dòng kỷ lục không còn đè lên nhân vật đang nhảy'),
     ],
   },
