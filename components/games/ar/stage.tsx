@@ -86,7 +86,7 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
         tell()
       }
       // With friends there it does not wait for one's menu.
-      if (w && f.eye && (site.code || (!menu && !camera.covered))) {
+      if (w && f.eye && (site.people.length > 1 || (!menu && !camera.covered))) {
         const events = w.step(site.world, Math.min(0.1, real.dtMs / 1000), view.pets.list.filter((p) => p.kind === 'cho'))
         if (events.length) heard(view, events)
       }

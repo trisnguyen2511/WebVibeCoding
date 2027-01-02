@@ -192,7 +192,7 @@ export class Watch {
   follow(w: readonly number[]) {
     const old = this.foes
     const first = this.later === null
-    const [hp, over] = [this.hp, this.over]
+    const { hp, over, felled } = this
     ;[this.mark, this.time] = [w[9], w[10] / 100]
     ;[this.hp, this.later, this.felled] = [w[5], w[6], w[7]]
     this.over = ENDS[w[8]] ?? null
@@ -208,7 +208,9 @@ export class Watch {
       else if (f.hp < was.hp) this.news.push({ e: 'hurt', x, y, z, kind })
       else if (f.gnaw && !was.gnaw) this.news.push({ e: 'gnaw', x, y, z, kind })
     }
-    for (const o of old) if (!this.foes.some((f) => f.id === o.id) && Math.hypot(o.x - this.fire[0], o.z - this.fire[2]) > 1.2) this.news.push({ e: 'gone', x: o.x, y: o.y, z: o.z, kind: o.kind })
+    // Who is no longer there was felled or has got to the fire: as many as were felled, those furthest from it first.
+    const far = (o: Foe) => Math.hypot(o.x - this.fire[0], o.y, o.z - this.fire[2])
+    old.filter((o) => !this.foes.some((f) => f.id === o.id)).sort((a, b) => far(b) - far(a)).slice(0, Math.max(0, this.felled - felled)).forEach((o) => this.news.push({ e: 'gone', x: o.x, y: o.y, z: o.z, kind: o.kind }))
     if (this.hp < hp) this.news.push({ e: 'bite', x: this.fire[0], y: 0, z: this.fire[2], kind: 'bun' })
     if (this.over && !over) this.news.push({ e: this.over })
     // Just come in: what has been is no news.

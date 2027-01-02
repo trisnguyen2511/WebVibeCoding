@@ -190,9 +190,11 @@ it('dơi bay qua tường, chỉ mái trên đống lửa mới chặn được,
   expect(under.events.map((e) => e.e)).toEqual(expect.arrayContaining(['gnaw', 'bite']))
   expect(bat(of('stone', roof.slice(1))).took).toBeLessThan(open.took + 1.5)
 
-  // The ready-made one does it too, put down in front of the sheet.
-  const made = new Map(placed(STAMPS.find((s) => s.id === 'mai-che')!, 0, [0, 0, 2]).map(([c, t]) => [keyOf(c), t] as const))
-  expect(bat(made).took).toBeGreaterThan(open.took + 8)
+  // The ready-made one does it too, put down right where the sheet lies, from any side.
+  for (const turn of [0, 1, 2, 3]) {
+    const made = new Map(placed(STAMPS.find((s) => s.id === 'mai-che')!, turn).map(([c, t]) => [keyOf(c), t] as const))
+    expect(bat(made).took).toBeGreaterThan(open.took + 8)
+  }
 
   const world: World = new Map()
   const w = watch(world)
@@ -202,4 +204,21 @@ it('dơi bay qua tường, chỉ mái trên đống lửa mới chặn được,
   const up = f.y + FOES.doi.bulk - 1.5
   expect(pictured(w.wire(), null)?.foes[0]).toMatchObject({ kind: 'doi', y: 4 })
   expect(w.shoot([0, 1.5, 0], [f.x, up, f.z])?.events[0]).toMatchObject({ e: 'gone', y: 4 })
+})
+
+it('dơi đang gặm mái mà bị ném trúng thì máy khách cũng thấy nó rơi, không tưởng là nó đã cắn lửa', () => {
+  const roof: Cell[] = []
+  for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) roof.push([x, 3, z])
+  const world = of('stone', roof)
+  const w = watch(world)
+  while (!w.foes.length) w.step(world, 0.05)
+  const [f] = w.foes
+  Object.assign(f, { kind: 'doi', hp: 1, y: 4 })
+  while (f.gnaw <= 0) w.step(world, 0.05)
+  w.foes = [f]
+  const guest = pictured(w.wire(), null)!
+  guest.step(world, 0.05)
+  w.strike(f.id)
+  pictured(w.wire(), guest)
+  expect(guest.step(world, 0.05)).toEqual([expect.objectContaining({ e: 'gone', kind: 'doi' })])
 })
