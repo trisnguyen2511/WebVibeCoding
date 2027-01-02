@@ -13,7 +13,9 @@ const SHAPE: Record<FoeKind, Box[]> = {
   to: [[1.1, 0.8, 1.1, 0, 0.4, 0, '#7A3B2E'], [0.84, 0.42, 0.84, 0, 1.0, 0, '#9C5140'], [0.18, 0.34, 0.18, -0.1, 1.36, 0.24, '#4A7F3F'], [0.16, 0.24, 0.16, 0.06, 1.3, -0.22, '#4A7F3F'], [0.3, 0.3, 0.24, 0.4, 0.4, 0.58, '#5E2C22'], [0.3, 0.3, 0.24, 0.4, 0.4, -0.58, '#5E2C22'], ...face(0.56, 0.6, 0.25, 0.18)],
 }
 const LOGS: Box[] = [[0.7, 0.13, 0.13, 0, 0.07, 0.12, '#6B4526'], [0.7, 0.13, 0.13, 0, 0.07, -0.12, '#5A3A20'], [0.13, 0.13, 0.7, 0.08, 0.19, 0, '#7A5230'], [0.16, 0.1, 0.16, 0.36, 0.05, 0.3, '#8A8A96'], [0.16, 0.1, 0.16, -0.36, 0.05, 0.3, '#77778A'], [0.16, 0.1, 0.16, 0.36, 0.05, -0.3, '#77778A'], [0.16, 0.1, 0.16, -0.36, 0.05, -0.3, '#8A8A96']]
-const FLAME = [['#F2622E', 0.42, 0], ['#F9A02E', 0.28, 0.1], ['#FFE98A', 0.15, 0.16]] as const
+/** Little cubes going up, from light to red, each over and over. */
+const FLAMELETS = 26
+const HEAT = ['#FFF0A8', '#FFD04A', '#F9982E', '#EE5A2A', '#A8321E'].map((c) => new THREE.Color(c))
 const SPARKS = 90
 /** A bolt of light is on its way for this long. */
 const FLIGHT = 110
@@ -31,7 +33,7 @@ export class WatchScene {
   private bodies = new Map<number, Body>()
   private logs = new THREE.Mesh(boxes(LOGS), new THREE.MeshBasicMaterial({ vertexColors: true }))
   private cube = new THREE.BoxGeometry(1, 1, 1)
-  private flames = FLAME.map(([color]) => new THREE.Mesh(this.cube, new THREE.MeshBasicMaterial({ color })))
+  private flames = new THREE.InstancedMesh(this.cube, new THREE.MeshBasicMaterial(), FLAMELETS)
   private halo: THREE.Sprite
   private bolt = new THREE.Mesh(this.cube, new THREE.MeshBasicMaterial({ color: '#FFF6C8' }))
   private glow: THREE.Sprite
@@ -46,12 +48,14 @@ export class WatchScene {
     const shine = () => new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }))
     this.halo = shine()
     this.glow = shine()
+    this.halo.material.opacity = 0.55
+    this.flames.frustumCulled = false
     this.glow.scale.setScalar(0.9)
     this.dust.frustumCulled = false
     this.dust.count = 0
     for (let i = 0; i < SPARKS; i++) this.dust.setColorAt(i, new THREE.Color('#FFFFFF'))
     this.all.visible = false
-    this.all.add(this.logs, ...this.flames, this.halo, this.bolt, this.glow, this.dust)
+    this.all.add(this.logs, this.flames, this.halo, this.bolt, this.glow, this.dust)
     yard.add(this.all)
   }
 
@@ -131,18 +135,22 @@ export class WatchScene {
     const [x, y, z] = watch.fire
     const strong = watch.over === 'lost' ? 0 : 0.45 + (0.55 * watch.hp) / FLAMES
     const hit = Math.max(0, 1 - (now - this.flare) / 350)
-    this.flames.forEach((mesh, i) => {
-      const [, wide, up] = FLAME[i]
-      const dance = this.calm ? 0 : Math.sin(now / (90 + i * 23) + i) * 0.16
-      const s = strong * (1 - hit * 0.6)
-      mesh.visible = s > 0
-      mesh.scale.set(wide * s, (wide * 2.1 + dance) * s, wide * s)
-      mesh.position.set(x + (i - 1) * 0.03, y + 0.24 + up + (wide + dance / 2) * s, z)
-      mesh.rotation.y = now / 700 + i
-    })
+    const s = strong * (1 - hit * 0.6)
+    this.flames.visible = s > 0
+    for (let i = 0; i < FLAMELETS; i++) {
+      // Golden angle: never two in the same place. Standing still for who would rather have it so.
+      const age = ((this.calm ? 0 : now / 900) + i * 0.618) % 1
+      const turn = i * 2.4 + (this.calm ? 0 : Math.sin(now / 300 + i) * 0.3)
+      const out = 0.2 * (1 - age) * Math.sqrt((i % 7) / 6) * s
+      const k = 0.17 * (1 - age * 0.85) * (0.5 + s / 2)
+      this.flames.setMatrixAt(i, this.m.makeScale(k, k * 1.3, k).setPosition(x + Math.cos(turn) * out, y + 0.24 + age * 0.85 * s, z + Math.sin(turn) * out))
+      this.flames.setColorAt(i, HEAT[Math.min(HEAT.length - 1, Math.floor((age + ((i % 7) / 6) * 0.25) * HEAT.length))])
+    }
+    this.flames.instanceMatrix.needsUpdate = true
+    if (this.flames.instanceColor) this.flames.instanceColor.needsUpdate = true
     this.halo.visible = strong > 0
     this.halo.position.set(x, y + 0.7, z)
-    this.halo.scale.setScalar(4.2 * strong * (1 + (this.calm ? 0 : Math.sin(now / 130) * 0.05)))
+    this.halo.scale.setScalar(3 * strong * (1 + (this.calm ? 0 : Math.sin(now / 130) * 0.05)))
 
     const fly = this.shot && (now - this.shot.at) / FLIGHT
     this.bolt.visible = this.glow.visible = fly !== null && fly < 1
@@ -194,10 +202,11 @@ export class WatchScene {
     this.set(null)
     this.yard.remove(this.all)
     for (const g of [...Object.values(this.shapes), this.cube, this.logs.geometry]) g.dispose()
-    for (const o of [this.logs, ...this.flames, this.bolt, this.dust]) (o.material as THREE.Material).dispose()
+    for (const o of [this.logs, this.flames, this.bolt, this.dust]) (o.material as THREE.Material).dispose()
     for (const o of [this.halo, this.glow]) o.material.dispose()
     this.fur.dispose()
     this.seen.dispose()
     this.dust.dispose()
+    this.flames.dispose()
   }
 }

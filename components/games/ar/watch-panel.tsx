@@ -78,10 +78,10 @@ export function WatchPanel({ vigil, arrows, boss, onShoot, onStop, onAgain, onBu
         </div>
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 bg-gradient-to-t from-black/70 to-transparent px-6 pt-8 text-center [&_button]:pointer-events-auto" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
-        <p className="text-sm font-medium" style={{ textShadow: '0 1px 6px rgba(0,0,0,0.9)' }}>Chạm thẳng vào chúng, hoặc ngắm rồi giữ nút Ném sáng</p>
+        <p className="text-sm font-medium" style={{ textShadow: '0 1px 6px rgba(0,0,0,0.9)' }}>Chạm thẳng vào chúng, hoặc ngắm rồi giữ nút Ném</p>
         <div className="flex items-center gap-5">
           {!boss ? <span aria-hidden className="w-16" /> : <button type="button" onClick={onStop} className={cx('h-16 w-16 rounded-full border border-white/25 bg-black/60 text-xs font-semibold', FOCUS)}>Thôi canh</button>}
-          <HoldButton label="Ném sáng" disabled={false} every={310} onAct={() => onShoot(null)} className="h-20 w-20 bg-accent text-base">Ném sáng</HoldButton>
+          <HoldButton label="Ném sáng" disabled={false} every={310} onAct={() => onShoot(null)} className="h-20 w-20 bg-accent text-lg">Ném</HoldButton>
           <span aria-hidden className="w-16" />
         </div>
       </div>

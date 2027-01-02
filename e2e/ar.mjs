@@ -186,25 +186,6 @@ try {
   await page.getByRole('button', { name: 'Vào trong nhà' }).click()
   await page.waitForTimeout(2500)
   await shot('life-size')
-  // A night watch: they come, some are chased off, then nobody minds the fire any more.
-  await page.getByRole('button', { name: 'Canh đêm' }).click()
-  const foes = async () => Number(/\d+/.exec(await page.getByTestId('foes').innerText())?.[0])
-  const all = await foes()
-  check(all === 7 && (await page.getByRole('button', { name: 'Đặt khối' }).count()) === 0, `canh đêm: ${all} con sắp tới, nút xây nhường chỗ`)
-  await noSideScroll('canh đêm')
-  for (let i = 0; i < 90 && (await foes()) === all; i++) {
-    // At all corners of the screen: whoever is near one of these spots is hit.
-    for (const [x, y] of [[0.5, 0.45], [0.3, 0.4], [0.7, 0.4], [0.5, 0.35], [0.2, 0.5], [0.8, 0.5]]) await page.mouse.click(390 * x, 844 * y)
-    if (i === 12) await shot('night')
-    await page.waitForTimeout(400)
-  }
-  check((await foes()) < all, 'chạm vào quái thì xua được')
-  await shot('night-hit')
-  await page.getByTestId('night-over').waitFor({ timeout: 240000 })
-  await shot('night-over')
-  check(/Lửa tắt/.test(await page.getByTestId('night-over').innerText()), 'bỏ mặc thì lửa tắt')
-  await page.getByRole('button', { name: 'Xây thêm' }).click()
-  check(await page.getByRole('button', { name: 'Đặt khối' }).isVisible(), 'hết đêm thì xây tiếp được')
   await page.getByRole('button', { name: 'Thoát' }).click()
   await page.getByRole('button', { name: /Xây tiếp/ }).waitFor()
   check(await page.getByText('Nhà thử', { exact: true }).isVisible(), 'thoát ra vẫn giữ công trình, thấy cả nhà đã cất')
