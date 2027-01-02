@@ -1,6 +1,6 @@
 'use client'
 // How the phones of a room are connected: what the host may choose, and how it is going.
-import { useSyncExternalStore } from 'react'
+import { useEffect, useState, useSyncExternalStore } from 'react'
 import { Switch } from '@/components/tool-ui'
 import { saveRoad } from '@/lib/games/ar/seat'
 import { netLook, onNetLook, type NetLook, type Road } from '@/lib/games/room-net'
@@ -14,6 +14,20 @@ const ABOUT: Record<Road, string> = {
 
 export const useNetLook = (): NetLook | null => useSyncExternalStore(onNetLook, netLook, () => null)
 
+/** This phone has not got through to the server for a while. */
+export function useOffline(): boolean {
+  const net = useNetLook()
+  const out = !!net && !net.up && !net.lines.some((l) => l.road === 'direct' && !l.lost)
+  const [long, setLong] = useState(false)
+  useEffect(() => {
+    setLong(false)
+    if (!out) return
+    const timer = setTimeout(() => setLong(true), 4000)
+    return () => clearTimeout(timer)
+  }, [out])
+  return out && long
+}
+
 /** One short line: where the messages go and how long they take. */
 export function roadText({ up, lines, choice }: NetLook): { text: string; good: boolean; tip?: string } {
   const here = lines.filter((l) => !l.lost)
@@ -21,7 +35,7 @@ export function roadText({ up, lines, choice }: NetLook): { text: string; good: 
   const took = ms ? `, ${ms} ms` : ''
   const direct = here.length > 0 && here.every((l) => l.road === 'direct')
   if (direct) return { text: `Đang nối thẳng hai máy${took}`, good: true }
-  if (!up) return { text: 'Chưa vào được mạng, đang thử lại…', good: false }
+  if (!up) return { text: 'Đang vào mạng…', good: false }
   if (lines.length && !here.length) return { text: 'Máy kia đang mất mạng hoặc tắt màn hình, đang chờ…', good: false }
   if (!here.length) return { text: 'Phòng đang mở, chờ bạn vào', good: true }
   return { text: `Đang đi qua Internet${took}`, good: true, tip: choice === 'wifi' ? 'Chưa nối thẳng được: xem hai máy có chung một Wi-Fi không, tắt VPN, đừng dùng Wi-Fi khách. Trong lúc đó vẫn chơi được.' : undefined }

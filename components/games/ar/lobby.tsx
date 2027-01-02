@@ -11,7 +11,7 @@ import { playedBefore } from '@/lib/games/ar/played'
 import { useWakeLock } from '@/lib/use-wake-lock'
 import { Invite } from './invite'
 import { Paper, PaperScreen, savePaper } from './paper'
-import { NetRoad, useNetLook } from './net-road'
+import { NetRoad, useOffline } from './net-road'
 import { PersonRow } from './people'
 import { useSite } from './use-site'
 
@@ -144,7 +144,7 @@ export function RoomPanel<T extends Playable>({ lobby, title, game, gameName, ca
   battle?: boolean
 }) {
   const { play, seat, leave } = lobby
-  const net = useNetLook()
+  const offline = useOffline()
   if (!play || !seat) return null
   const { line } = play
   const ended = line === 'over' || line === 'full'
@@ -154,7 +154,7 @@ export function RoomPanel<T extends Playable>({ lobby, title, game, gameName, ca
         <p className="text-sm text-fg" role="alert">{line === 'over' ? over : full}</p>
       ) : line === 'dialing' ? (
         <p className="text-sm text-fg" role="status">
-          {net && !net.up ? <>Máy này chưa vào được mạng. Kiểm tra Wi-Fi hoặc 4G, vẫn đang thử tiếp…</> : play.silent ? <>Chưa thấy phòng <span className="font-mono">{seat.code}</span>. Kiểm tra lại mã, và nhớ là máy chủ phòng phải đang mở game và sáng màn hình. Vẫn đang thử tiếp…</> : <>Đang vào phòng <span className="font-mono">{seat.code}</span>…</>}
+          {offline ? <>Máy này chưa vào được mạng. Kiểm tra Wi-Fi hoặc 4G, vẫn đang thử tiếp…</> : play.silent ? <>Chưa thấy phòng <span className="font-mono">{seat.code}</span>. Kiểm tra lại mã, và nhớ là máy chủ phòng phải đang mở game và sáng màn hình. Vẫn đang thử tiếp…</> : <>Đang vào phòng <span className="font-mono">{seat.code}</span>…</>}
         </p>
       ) : (
         <>
