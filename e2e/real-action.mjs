@@ -401,7 +401,8 @@ try {
     check(heard.includes('Nhanh lắm!'), 'làm đúng lệnh được tính')
     await tv.waitForTimeout(1600)
     await shot(tv, 'tv-bao-xong')
-    await a.getByText('Bạn thắng!').waitFor()
+    // Falling for every trap costs as much as sleeping: either of them may win.
+    await a.getByText(/^(Bạn thắng!|Hoà nhau!|Hạng 2)$/).waitFor()
 
     console.log('Kéo Co')
     await a.getByRole('button', { name: 'Đổi game' }).click()
