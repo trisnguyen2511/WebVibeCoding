@@ -34,12 +34,11 @@ export const RELEASES: Release[] = [
     date: '2027-01-02',
     title: 'Chiến Tranh Trên Bàn: vào phòng nhanh, quét giấy dễ',
     changes: [
-      i('Vào phòng chơi với bạn gần như ngay lập tức, không còn kẹt ở chữ đang vào phòng'),
-      i('Sang app khác gửi link hay tắt màn hình rồi quay lại thì tự nối lại, mạng chập chờn không mất lệnh nào'),
-      n('Chủ phòng chọn kiểu kết nối: Tự chọn, Cùng Wi-Fi hoặc Internet, đổi được cả lúc đang đánh'),
-      n('Trong phòng thấy ngay hai máy đang nối kiểu gì và nhanh chậm ra sao'),
-      i('Quét giấy như quét mã QR: đưa tờ giấy vào khung, giữ yên một giây là vào trận, không phải đi qua đi lại'),
-      n('Quét mãi chưa được thì máy nói rõ vì sao: tối quá, xa quá hay chưa thấy đủ tờ giấy'),
+      i('Vào phòng chơi với bạn gần như ngay lập tức, hết kẹt ở chữ đang vào phòng'),
+      i('Sang app khác hay tắt màn hình rồi quay lại thì tự nối lại'),
+      n('Chọn kết nối Tự chọn, Cùng Wi-Fi hoặc Internet, và thấy ngay nhanh chậm ra sao'),
+      i('Quét giấy như quét mã QR: giữ yên một giây là vào trận, không phải đi qua đi lại'),
+      n('Quét chưa được thì nói rõ vì sao: tối, xa hay thiếu tờ giấy'),
     ],
   },
   {
