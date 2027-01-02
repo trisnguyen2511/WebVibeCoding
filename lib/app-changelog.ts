@@ -43,6 +43,11 @@ export const RELEASES: Release[] = [
       f('Mở nhà từ kho rồi vẫn bấm Hoàn tác để lấy lại nhà cũ được'),
       f('Thú nuôi thả xa tờ giấy cũng biết đi'),
       f('Mạng chập chờn lúc vào game: có thông báo thử lại thay vì đứng mãi ở 0%'),
+      f('Săn Ma: chủ phòng tải lại trang thì bạn bè không còn bị đứng hình'),
+      f('Gôn: rớt mạng rồi vào lại vẫn giữ điểm các lỗ đã đánh'),
+      f('Đấu Trên Giấy: ai bỏ ra ngoài quá 15 giây thì máy đánh thay tới khi họ vào lại'),
+      f('Sinh tồn và Đêm không ngủ: thoát giữa chừng vẫn lưu kỷ lục'),
+      f('Xếp quân: sang câu đố tiếp theo luôn chọn sẵn đúng loại lính được dùng'),
     ],
   },
   {

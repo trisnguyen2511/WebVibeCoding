@@ -85,6 +85,8 @@ export class Hunt {
   slimes: Slime[] = []
   hunters: Hunter[]
   events: Event[] = []
+  /** Who has been out here at all. */
+  came = new Set<number>()
   over: 'win' | 'lose' | null = null
   private rnd: () => number
   private ids = 0
@@ -111,6 +113,7 @@ export class Hunt {
   step(inputs: readonly Input[]) {
     if (this.over) return
     this.time += STEP
+    inputs.forEach((o, i) => { if (o) this.came.add(i) })
     const alive = this.hunters.flatMap((h, i) => (h.hearts > 0 && inputs[i] ? [i] : []))
     this.waveStep(inputs, alive)
     this.hunters.forEach((h, i) => this.hunterStep(h, inputs[i]))
@@ -339,4 +342,4 @@ export class Hunt {
 }
 
 /** One star for getting through, one more for every heart lost less than two. */
-export const starsOf = (h: Hunt) => (h.over === 'win' ? Math.max(1, Math.min(3, Math.max(...h.hunters.map((o) => o.hearts)))) : 0)
+export const starsOf = (h: Hunt) => (h.over === 'win' ? Math.max(1, Math.min(3, Math.max(...h.hunters.map((o, i) => (h.came.has(i) ? o.hearts : 0))))) : 0)

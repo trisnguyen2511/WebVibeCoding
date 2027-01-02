@@ -1,4 +1,4 @@
-import { BRUSHES, EMPTY, fromCode, LONG, loadOwn, MILLS, MOST_OWN, paint, parOf, saveOwn, toCode, toHole, wellMade, WIDE, type Own } from '@/lib/games/ar/golf-own'
+import { BRUSHES, EMPTY, fromCode, LONG, loadOwn, MILLS, MOST_OWN, ownCourse, paint, parOf, saveOwn, toCode, toHole, unpack, wellMade, WIDE, type Own } from '@/lib/games/ar/golf-own'
 import { Roll } from '@/lib/games/ar/golf'
 import { solve } from '@/lib/games/ar/golf-solve'
 
@@ -85,4 +85,11 @@ test('kept on the phone, and what is not a hole is thrown out', () => {
   expect(loadOwn()).toHaveLength(MOST_OWN)
   localStorage.setItem('wv-ar-gon-san', JSON.stringify([null, 3, { id: 'v1', cells: EMPTY }, { id: 'own-a', cells: 'x' }, { id: 'own-b', cells: EMPTY, par: 99 }]))
   expect(loadOwn()).toEqual([{ id: 'own-b', name: 'Lỗ của tôi', cells: EMPTY, par: 5 }])
+})
+
+test('whatever a hole is called, it travels there and back unchanged', () => {
+  for (const name of ['Lỗ ~ 1', 'Lỗ~', '~', 'a'.repeat(17) + ' bcdefghijklmnop', 'abcdefghijklmnopqrst uvw xyz 12345']) {
+    const pack = ownCourse([{ id: 'own-1', name, cells: EMPTY, par: 3 }]).pack
+    expect(unpack(pack)?.pack).toEqual(pack)
+  }
 })

@@ -107,8 +107,8 @@ export class Haunt {
     this.ears.clear()
   }
 
-  /** People who are out here but have not read the sheet yet. */
-  get waiting(): string[] { return this.people.filter((p) => p.phase === 'scan' && this.seats.includes(p.id)).map((p) => p.name) }
+  /** People who are out here but have not read the sheet yet; without the one whose phone runs the night nothing moves at all. */
+  get waiting(): string[] { return this.people.filter((p, i) => (p.phase === 'scan' || (!i && p.phase === 'away')) && this.seats.includes(p.id)).map((p) => p.name) }
   protected inputOf(i: number): Input | undefined { return i === this.me ? this.mine : undefined }
   protected held() { return this.phase !== 'build' || this.paused || this.waiting.length > 0 }
   protected after() { /* the host passes it on */ }
@@ -378,13 +378,15 @@ export class GuestHaunt extends Haunt {
         this.caller.live()
         this.line = 'live'
         this.silent = false
+        // The host may have loaded the page again and count from the start.
+        this.heard = 0
+        this.serial = -1
         this.caller.send({ k: 'phase', phase: this.phase })
       }
       this.changed()
     } else if (m.k === 'snap') {
       const next = fromWire(m.w)
       if (!next || typeof m.n !== 'number' || m.n <= this.heard || !['wait', 'count', 'play', 'over'].includes(m.stage) || !Number.isFinite(m.count)) return
-      // After coming back the numbers of the host may have begun anew only with a new room, which is a new me as well.
       this.heard = m.n
       const before = `${this.brief()}${Math.ceil(this.count)}`
       Object.assign(this, { picture: next, stage: m.stage, count: m.count })
@@ -392,8 +394,8 @@ export class GuestHaunt extends Haunt {
       const list = Array.isArray(m.e) ? m.e.slice(-SAID) : []
       for (const [n, e] of list) {
         if (typeof n !== 'number' || n <= this.serial || !good(e, 7) || !WHATS[e[0]]) continue
-        // What was before I came is no news.
-        if (this.serial >= 0) this.news.push({ what: WHATS[e[0]], x: e[1], y: e[2], z: e[3], who: e[4], n: e[5], kind: GHOSTS[e[6]] })
+        // What was before I came, or while I was not looking, is no news.
+        if (this.serial >= 0 && this.phase !== 'away') this.news.push({ what: WHATS[e[0]], x: e[1], y: e[2], z: e[3], who: e[4], n: e[5], kind: GHOSTS[e[6]] })
       }
       this.serial = Math.max(this.serial, 0, ...list.map(([n]) => (typeof n === 'number' ? n : 0)))
       if (`${this.brief()}${Math.ceil(this.count)}` !== before) this.changed()

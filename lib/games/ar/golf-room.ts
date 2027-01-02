@@ -257,7 +257,10 @@ export class HostClub extends Club {
     const guest = this.guests.find((g) => g.link === link)
     if (!guest) return
     guest.lostAt = null
-    if (m.k === 'bye') this.left(guest)
+    if (m.k === 'bye') {
+      delete this.scores[guest.person.id]
+      this.left(guest)
+    }
     else if (m.k === 'phase') {
       if (!isPhase(m.phase) || m.phase === guest.person.phase) return
       guest.person = { ...guest.person, phase: m.phase }
@@ -282,10 +285,10 @@ export class HostClub extends Club {
     this.list()
   }
 
+  /** Somebody whose line was cut (a phone call) may come back, and finds the holes already played. */
   private left(guest: Guest) {
     this.guests = this.guests.filter((g) => g !== guest)
     this.balls.delete(guest.person.id)
-    delete this.scores[guest.person.id]
     this.list()
   }
 

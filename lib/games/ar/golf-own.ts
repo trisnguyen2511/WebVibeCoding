@@ -78,7 +78,7 @@ export function toHole({ id, name, cells, par }: Own): Hole {
 
 /** `lên-dốc~A5B2…` */
 export const toCode = ({ name, cells }: Pick<Own, 'name' | 'cells'>) =>
-  `${encodeURIComponent(name.replace(/~/g, ' '))}~${cells.replace(/(.)\1*/g, (run, c: string) => LETTERS[TILES.indexOf(c)] + (run.length > 1 ? run.length : ''))}`
+  `${encodeURIComponent(holeName(name.replace(/~/g, ' ')))}~${cells.replace(/(.)\1*/g, (run, c: string) => LETTERS[TILES.indexOf(c)] + (run.length > 1 ? run.length : ''))}`
 
 export function fromCode(code: string | null): Pick<Own, 'name' | 'cells'> | null {
   const [name, packed, more] = (code ?? '').split('~')
@@ -88,7 +88,7 @@ export function fromCode(code: string | null): Pick<Own, 'name' | 'cells'> | nul
   try { plain = decodeURIComponent(name) } catch { /* came decoded already */ }
   return wellMade(cells) ? { name: holeName(plain), cells } : null
 }
-export const holeName = (raw: string) => Array.from(raw.replace(/\s+/g, ' ').trim()).slice(0, NAME_MAX + 6).join('') || 'Lỗ của tôi'
+export const holeName = (raw: string) => Array.from(raw.replace(/\s+/g, ' ').trim()).slice(0, NAME_MAX + 6).join('').trim() || 'Lỗ của tôi'
 
 export const OWN = 'tu-ve'
 /** What one drew oneself, as a course. `pack` is how it travels to friends' phones. */

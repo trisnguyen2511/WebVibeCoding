@@ -201,8 +201,10 @@ try {
   await film()
   await page.getByRole('button', { name: 'Xây tiếp (26 khối)' }).click()
   await page.getByText('Thấy tờ giấy rồi').waitFor()
+  // A small hut is up in no time, so the button is watched for while the sheet is still being read.
+  const rose = page.getByRole('button', { name: 'Dựng xong luôn' }).waitFor({ timeout: 90000 }).then(() => true, () => false)
   await round()
-  check(await page.getByRole('button', { name: 'Dựng xong luôn' }).isVisible(), 'nhà bạn gửi tự mọc lên khi mở lần đầu')
+  check(await rose, 'nhà bạn gửi tự mọc lên khi mở lần đầu')
   await page.waitForTimeout(700)
   await shot('gift-grows')
   await page.getByRole('button', { name: 'Đặt khối' }).waitFor()

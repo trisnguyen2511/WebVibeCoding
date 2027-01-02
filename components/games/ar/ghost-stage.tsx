@@ -115,7 +115,7 @@ export function GhostStage({ haunt, onExit }: { haunt: Haunt; onExit: () => void
       })
     },
     onReturn: (r) => { if (r.metres > 0.05) setNote(returnNote(r)) },
-    onEnd: () => { holding.current.clear(); haunt.see('away') },
+    onEnd: () => { holding.current.clear(); hum.current.stop(); haunt.see('away') },
   })
   const { ready, session, startedAt, covered } = camera
   const { stage, picture, hunter, waves, people, seats, waiting, line } = haunt
@@ -144,13 +144,18 @@ export function GhostStage({ haunt, onExit }: { haunt: Haunt; onExit: () => void
   useEffect(() => keep, [keep])
   const score = picture.hunters.reduce((n, h) => n + h.score, 0)
   const before = useRef(stage)
+  /** What an endless night has come to, for when one walks out of it or starts again. */
+  const sofar = useRef(0)
+  useEffect(() => () => { if (sofar.current) saveRecord(sofar.current) }, [])
   useEffect(() => {
+    if (before.current === 'play' && stage !== 'over' && stage !== 'play' && sofar.current) saveRecord(sofar.current)
     if (stage === 'over' && before.current !== 'over') {
       keep()
       if (endless) setRecord(saveRecord(score))
       else if (picture.stars) { saveStars(haunt.night, picture.stars); mark('qua-dem') }
     }
     before.current = stage
+    sofar.current = endless ? score : 0
   }, [stage, keep, endless, score, picture, haunt])
   useEffect(() => {
     const key = (down: boolean) => (e: KeyboardEvent) => {

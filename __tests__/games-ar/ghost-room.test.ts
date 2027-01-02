@@ -145,3 +145,28 @@ test('nonsense over the line is left out', () => {
   expect(fromWire({ ...w, t: [1] })).toBeNull()
   expect(fromWire(null as never)).toBeNull()
 })
+
+test('the host loads the page again: the friend goes on seeing what happens', () => {
+  const { net, host, g } = outside()
+  wait(40000)
+  // No goodbye: the page is just gone.
+  net.lose = () => true
+  host.close()
+  wait(100)
+  net.lose = () => false
+  const again = new HostHaunt({ id: 'h', name: 'Tí', code: 'ABCDE' }, net.hub(), 'd1', () => 7)
+  open.push(again)
+  again.see('build')
+  wait(12000)
+  expect(again.stage).toBe('play')
+  expect(Math.abs(g.picture.time - again.picture.time)).toBeLessThan(0.5)
+})
+
+test('guests are told that the night waits for the host', () => {
+  const { host, g } = outside()
+  wait(4000)
+  expect(g.waiting).toEqual([])
+  host.see('away')
+  wait(300)
+  expect(g.waiting).toEqual(['Tí'])
+})

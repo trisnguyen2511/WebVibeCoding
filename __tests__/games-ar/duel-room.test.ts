@@ -206,3 +206,16 @@ test('the ladder opens rung by rung and keeps the best stars', () => {
   expect(openRung(1, loadRungs())).toBe(true)
   expect(nextRung(loadRungs())).toBe(LADDER[1])
 })
+
+test('somebody who walks out of a fight is waited for a while, then the machine stands in until they are back', () => {
+  const { host, g } = playing()
+  expect(host.stage).toBe('play')
+  g.see('away')
+  wait(5000)
+  const { time } = host.duel
+  wait(5000)
+  expect(host.duel.time).toBe(time)
+  wait(7000)
+  expect(host.duel.time).toBeGreaterThan(time)
+  expect(host.seats[1].id).toBe('g')
+})

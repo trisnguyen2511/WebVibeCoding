@@ -200,6 +200,7 @@ export function createDuelScene(canvas: HTMLCanvasElement, onEvent: (e: Event, m
   let ring: Ring | null = null
   let key = ''
   let heard = 0
+  let clock = 0
   let eye: NonNullable<Frame['eye']> | null = null
   let last = 0
   const m = new THREE.Matrix4()
@@ -341,6 +342,9 @@ export function createDuelScene(canvas: HTMLCanvasElement, onEvent: (e: Event, m
         heard = r.events.reduce((n, e) => Math.max(n, e.id), 0)
         if (duel.time < 1) heard = 0
       }
+      // A new fight counts its events from the start; with friends it may arrive after the new round has.
+      if (duel.time < clock - 1) heard = 0
+      clock = duel.time
       if (tears !== duel.tears) cut(r, now)
       hear(r, now)
       rolling(r, dt)

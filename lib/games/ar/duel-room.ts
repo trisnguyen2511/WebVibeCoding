@@ -34,6 +34,8 @@ const SEND_EVERY = 2
 const BEAT_MS = 1000
 /** A phone gone this long has left, and the machine takes over its animal. */
 const DROP_MS = 20000
+/** Somebody who walked out of a fight is waited for this long; then the machine stands in until they are back. */
+const AWAY_MS = 15000
 /** Steps of a guest waiting at the host: more than this and it is catching up. */
 const QUEUE = { most: 8, keep: 2 }
 const isPhase = (p: unknown): p is Phase => p === 'away' || p === 'scan' || p === 'build'
@@ -261,7 +263,7 @@ export function fromWire(w: Wire | undefined): Saved | null {
   }
 }
 
-interface Guest { person: Person; animal: Animal; hat: Hat; link: HubLink<DuelMsg>; queue: [number, Input][]; last: Input; ack: number; lostAt: number | null }
+interface Guest { person: Person; animal: Animal; hat: Hat; link: HubLink<DuelMsg>; queue: [number, Input][]; last: Input; ack: number; lostAt: number | null; /** Since when the board has not been on their screen. */ outAt: number }
 
 export class HostRing extends Ring {
   readonly code: string
@@ -325,9 +327,11 @@ export class HostRing extends Ring {
     return this.coloured([...people, ...this.machines(fill, people.map((p) => p.animal))])
   }
 
+  private longGone(g: Guest) { return g.lostAt === null && g.person.phase !== 'build' && Date.now() - g.outAt > AWAY_MS }
+
   protected held() {
     if (this.phase !== 'build') return true
-    const fighting = this.stage === 'wait' ? this.guests : this.guests.filter((g) => this.seats.some((s) => s.id === g.person.id))
+    const fighting = this.stage === 'wait' ? this.guests : this.guests.filter((g) => this.seats.some((s) => s.id === g.person.id) && !this.longGone(g))
     return fighting.some((g) => g.lostAt !== null || g.person.phase !== 'build') || (this.stage === 'wait' && 1 + this.guests.length + this.taste.fill < 2)
   }
 
@@ -341,6 +345,12 @@ export class HostRing extends Ring {
   protected input(i: number): Input {
     const guest = this.guests.find((g) => g.person.id === this.seats[i].id)
     if (!guest) return super.input(i)
+    if (this.longGone(guest)) {
+      this.bots[i] ??= new DuelBot(i, this.taste.level)
+      guest.queue = []
+      guest.last = IDLE
+      return super.input(i)
+    }
     const { queue } = guest
     if (queue.length > QUEUE.most) {
       const gone = queue.splice(0, queue.length - QUEUE.keep)
@@ -376,6 +386,7 @@ export class HostRing extends Ring {
     if (m.k === 'bye') this.left(guest)
     else if (m.k === 'phase') {
       if (!isPhase(m.phase) || m.phase === guest.person.phase) return
+      if (guest.person.phase === 'build') guest.outAt = Date.now()
       guest.person = { ...guest.person, phase: m.phase }
       this.list()
     } else if (m.k === 'animal') {
@@ -406,7 +417,7 @@ export class HostRing extends Ring {
     } else {
       if (this.guests.length >= MAX_FIGHTERS - 1) return link.send({ k: 'full' })
       const color = [1, 2, 3].find((c) => this.guests.every((g) => g.person.color !== c)) ?? 1
-      this.guests.push({ person: { id: m.id, name: tidyName(m.name) || 'Khách', color, phase: 'away' }, animal: one(ANIMALS, m.animal, 'tho'), hat: asHat(m.hat), link, queue: [], last: IDLE, ack: 0, lostAt: null })
+      this.guests.push({ person: { id: m.id, name: tidyName(m.name) || 'Khách', color, phase: 'away' }, animal: one(ANIMALS, m.animal, 'tho'), hat: asHat(m.hat), link, queue: [], last: IDLE, ack: 0, lostAt: null, outAt: Date.now() })
       // Alone until now: a fight against the machine makes way for the friend.
       if (this.guests.length === 1 && !this.seats.some((s, i) => i && s.id)) this.again()
     }

@@ -79,11 +79,13 @@ export function GolfStage({ round, size, club, onExit, onAgain }: { round: Round
   useEffect(() => { here.current = true; return () => { here.current = false } }, [])
   const show = async () => {
     setThinking(true)
+    const was = [round.stage, round.strokes].join()
     const way = await solveSoftly(hole, 6, () => !here.current || round.hole !== hole)
     if (!here.current) return
     setThinking(false)
     setMenu(false)
-    if (way && round.hole === hole) round.demo(way)
+    // Whoever has gone on playing meanwhile no longer wants to be shown.
+    if (way && round.hole === hole && [round.stage, round.strokes].join() === was) round.demo(way)
   }
   const shoot = () => {
     const p = pull.current

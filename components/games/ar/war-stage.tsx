@@ -89,9 +89,16 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
 
   const { stage, count, winner } = snap
   useEffect(() => { if (stage === 'count') play('tick') }, [stage, count])
+  // The next puzzle may not have what was in hand for this one.
+  const { mission } = war
+  useEffect(() => setBrush(firstBrush(war)), [war, mission])
   const before = useRef(stage)
+  /** How far a survival has come, for when one walks out of it or starts again. */
+  const waves = useRef(0)
+  useEffect(() => () => { if (waves.current) saveBest(waves.current) }, [])
   useEffect(() => {
     if (before.current !== 'play' && stage === 'play') play('start')
+    if (before.current === 'play' && stage !== 'play' && stage !== 'over' && waves.current) saveBest(waves.current)
     if (before.current === 'play' && stage === 'over') {
       const { mission } = war
       if (mission) saveStars(mission.id, starsFor(mission, war.snap))
@@ -107,6 +114,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
     }
     before.current = stage
   }, [side, stage, war, winner])
+  useEffect(() => { waves.current = snap.wave }, [snap.wave])
 
   const mine = snap.camps[side]
   const top = war.mission?.setup.top?.[side] ?? 2
