@@ -11,6 +11,7 @@ import { jumperOf, packSkip, readSkip, ropeTurns, type Jumper } from './skip'
 import { packWalk, readWalk, Walker } from './balance'
 import { Balloon, rubberOf } from './pump'
 import { packShakes } from './bomb'
+import { Drummer, songEnd, songOf, type Blown } from './drum'
 import { KID } from './kid'
 import { packTray, readTray, Waiter } from './tray'
 import { TRY_FISH, TRY_HOPS, TRY_LEANS, TRY_ORDERS, TRY_POUR, TRY_PUMPS, TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from './pace'
@@ -39,6 +40,9 @@ export class Pad {
   angler: Angler | null = null
   private pour: Pour | null = null
   private puller: Puller | null = null
+  /** Gõ Trống. */
+  private drummer: Drummer | null = null
+  private songEnd = 0
   /** Bưng Phở. */
   waiter: Waiter | null = null
   /** Mochi Bảo, and when it last answered. */
@@ -177,6 +181,9 @@ export class Pad {
         this.basket = tv?.game === 'hung-qua' && racing ? new Basket(drops(tv.seed, tv.size), kid ? KID.basket : 1, { lost: base, down: was?.down ?? 0, from: late }) : null
         this.walker = tv?.game === 'di-day' && racing ? new Walker(tv.seed, tv.size, kid ? KID.sway : 1, base, readWalk(was?.count ?? 0).falls, late) : null
         this.balloon = tv?.game === 'bom-bong' && racing ? new Balloon(rubberOf(tv.seed, tv.size, tv.round), base, late) : null
+        const song = tv?.game === 'go-trong' && racing ? songOf(tv.seed, tv.size) : null
+        this.drummer = song ? new Drummer(song, kid ? KID.beat : 1, base, late) : null
+        this.songEnd = song ? songEnd(song) : 0
         this.landed = null
         this.motion.level()
         this.motion.reset()
@@ -207,6 +214,7 @@ export class Pad {
       if (tv.game === 'di-day' && (tv.phase === 'try' || this.live)) this.balance(now)
       if (tv.game === 'bom-bong' && (tv.phase === 'try' || this.live)) this.pump(now)
       if (tv.game === 'chuyen-bom' && (tv.phase === 'try' || this.live)) this.throwing(now)
+      if (tv.game === 'go-trong') { if (tv.phase === 'try') this.hit(); else if (this.live) this.drum(now) }
       if (tv.game === 'keo-co') { if (tv.phase === 'try') this.hit(); else if (this.live) this.tug(now) }
     }
     // Between games a swing of the arm is a jump.
@@ -230,7 +238,7 @@ export class Pad {
       this.motion.learn(false)
       if (this.ready) saveArms(this.arms = { ...this.arms, [this.learning]: this.motion.needs })
     }
-    this.learning = tv?.phase === 'try' && (tv.game === 'dap-nieu' || tv.game === 'keo-co') ? tv.game : null
+    this.learning = tv?.phase === 'try' && (tv.game === 'dap-nieu' || tv.game === 'keo-co' || tv.game === 'go-trong') ? tv.game : null
     if (this.learning) this.motion.learn(true)
     // Mochi Bảo never asks for more than usual, and for no more while playing than while trying.
     else if (tv?.game === 'mochi-bao') this.motion.needs = Math.min(SWING, this.arms['dap-nieu'] ?? SWING)
@@ -319,6 +327,18 @@ export class Pad {
     this.turns = puller.power
     this.count = puller.code
     if (puller.last === 'clean') buzz(90)
+  }
+
+  /** Gõ Trống: how the latest blow was, and how many good ones in a row. */
+  get blown(): Blown { return this.drummer?.last ?? 'none' }
+  get streak() { return this.drummer?.streak ?? 0 }
+  private drum(now: number) {
+    const { motion, drummer } = this, { goAt } = this.line
+    if (!drummer || this.ms !== null) return
+    if (drummer.tick(now - goAt, motion.swings, motion.swungAt - goAt, motion.steps) && drummer.last !== 'miss') buzz(drummer.last === 'great' ? 70 : 25)
+    this.turns = drummer.points
+    this.count = drummer.code
+    if (now - goAt >= this.songEnd) { this.ms = this.songEnd; buzz([80, 40, 200]) }
   }
 
   /** Hứng Quả: fruit in the basket. */
@@ -494,7 +514,7 @@ export class Pad {
 
   /** All that the screen shows, as one string: redraw when it changes. */
   get look() {
-    return JSON.stringify([this.line.state, this.line.slow, { ...this.tv, startsIn: 0 }, this.count, this.ms, this.ready, this.live, this.light, Date.now() - this.caughtAt < 900, this.shaky, Math.round(this.turns * 20), this.got, this.landed, this.answer, this.down, this.hangs, this.bombed, this.loose, this.kid])
+    return JSON.stringify([this.line.state, this.line.slow, { ...this.tv, startsIn: 0 }, this.count, this.ms, this.ready, this.live, this.light, Date.now() - this.caughtAt < 900, this.shaky, Math.round(this.turns * 20), this.got, this.landed, this.answer, this.down, this.hangs, this.bombed, this.loose, this.blown, this.streak, this.kid])
   }
 
   leave() { this.line.close(this.says) }

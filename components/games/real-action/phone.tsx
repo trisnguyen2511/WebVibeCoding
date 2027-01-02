@@ -4,10 +4,11 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { Field, FIELD, Panel, PRIMARY, QUIET } from '@/components/tool-ui'
 import { normalizeRoomCode } from '@/lib/games/p2p'
-import { bestKey, CUP_GAMES, GAMES, seconds, scoreText, thickness, TEAMS, type GameId, type Size } from '@/lib/games/real-action/games'
+import { anyGame, KINDS, NEWEST, type Kind, bestKey, CUP_GAMES, GAMES, seconds, scoreText, thickness, TEAMS, type GameId, type Size } from '@/lib/games/real-action/games'
 import { readX, type Landed } from '@/lib/games/real-action/fruit'
 import { SPOKEN, type Answer } from '@/lib/games/real-action/orders'
 import type { Pull } from '@/lib/games/real-action/rope'
+import type { Blown } from '@/lib/games/real-action/drum'
 import { POUR_FROM } from '@/lib/games/real-action/tea'
 import { Motion, unlockBeeps, vibrates } from '@/lib/games/real-action/motion'
 import { Pad } from '@/lib/games/real-action/pad'
@@ -212,7 +213,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
         {!tv.cup?.final && tv.game === 'bung-pho' && <p className="text-xl">{pad.ms !== null && <span className="font-mono">{seconds(pad.ms)} giây, </span>}{pad.waiter?.spills ? `đổ ${pad.waiter.spills} tô` : 'không đổ giọt nào'}</p>}
         {!tv.cup?.final && tv.game === 'di-day' && <p className="text-xl">{pad.ms !== null && <span className="font-mono">{seconds(pad.ms)} giây, </span>}{pad.walker?.falls ? `rơi ${pad.walker.falls} lần` : 'không rơi lần nào'}</p>}
         {!tv.cup?.final && tv.game === 'cau-ca' && <p className="font-mono text-xl">{pad.ms !== null ? `${seconds(pad.ms)} giây` : `${Math.floor(pad.turns)}/${tv.goal} con cá`}</p>}
-        {!tv.cup?.final && (tv.rounds > 1 || tv.game === 'hung-qua' || tv.game === 'mochi-bao' || tv.game === 'nhay-day' || tv.game === 'chuyen-bom') && typeof me.total === 'number' && <p className="font-mono text-xl" data-testid="total">{scoreText(tv.game, me.total)}</p>}
+        {!tv.cup?.final && (tv.rounds > 1 || tv.game === 'hung-qua' || tv.game === 'mochi-bao' || tv.game === 'nhay-day' || tv.game === 'chuyen-bom' || tv.game === 'go-trong') && typeof me.total === 'number' && <p className="font-mono text-xl" data-testid="total">{scoreText(tv.game, me.total)}</p>}
         <p className="text-lg">{me.points} điểm cả buổi</p>
         {tv.cup?.final && award}
       </Middle>
@@ -233,6 +234,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
   if (tv.game === 'di-day') return <Screen colour={pad.hangs ? '#FF7F70' : colour} top={head}><Balance pad={pad} motion={motion} /></Screen>
   if (tv.game === 'bom-bong') return <Screen colour={pad.count === 2 ? '#FF7F70' : colour} top={head}><Pump pad={pad} motion={motion} /></Screen>
   if (tv.game === 'chuyen-bom') return <Screen colour={pad.bombed ? '#FF7F70' : colour} top={head}><Shake pad={pad} motion={motion} /></Screen>
+  if (tv.game === 'go-trong') return body(<Drum pad={pad} motion={motion} />)
   if (tv.game === 'hung-qua') return body(<Fruit pad={pad} motion={motion} />)
   if (tv.game === 'keo-co') return body(<Tug pad={pad} motion={motion} />)
   if (tv.game === 'rot-tra') return body(<Tea pad={pad} motion={motion} />)
@@ -254,24 +256,34 @@ function Standing({ cup, me, people }: { cup: NonNullable<TvSays['cup']>; me: Se
 }
 
 const CUP_SIZES = ['Dễ', 'Vừa', 'Khó'] as const
+/** What this phone has seen tonight, in order. */
+const tonight: GameId[] = []
 /** All there is to play, one line each; the one that is open shows its rule and its sizes. */
 function Menu({ pad, alone, last }: { pad: Pad; alone: boolean; last: GameId }) {
   const [open, setOpen] = useState<GameId | 'cup' | null>(last)
   const [teams, setTeams] = useState(false)
+  const [kind, setKind] = useState<Kind | null>(null)
+  const shown = GAMES.filter((g) => !kind || g.kind === kind)
   const list: { id: GameId | 'cup'; icon: string; name: string; text: string; sizes: readonly [string, string, string]; pick: (size: Size) => void }[] = [
     { id: 'cup', icon: '🏆', name: 'Giải đấu', text: `Bốc thăm ${CUP_GAMES} game chơi liền nhau, ai nhiều điểm nhất thì nâng cúp${alone ? '. Chơi một mình thì có 2 bạn máy vào đấu cùng' : ''}`, sizes: CUP_SIZES, pick: (size) => pad.ask({ k: 'cup', size, teams }) },
-    ...GAMES.map((g) => ({ ...g, pick: (size: Size) => pad.ask({ k: 'play', game: g.id, size }) })),
+    ...shown.map((g) => ({ ...g, pick: (size: Size) => pad.ask({ k: 'play', game: g.id, size }) })),
   ]
-  // Never the same twice, and in the size that suits everybody.
-  const any = () => { const others = GAMES.filter((g) => g.id !== last); pad.ask({ k: 'play', game: others[Math.floor(Math.random() * others.length)].id, size: 1 }) }
+  // In the size that suits everybody.
+  const any = () => { tonight.push(last); pad.ask({ k: 'play', game: anyGame(shown.map((g) => g.id), tonight, Math.random()), size: 1 }) }
   return (
     <div className="space-y-2.5">
       <button type="button" className={LIGHT} onClick={any}><span aria-hidden>🎲 </span>Chọn đại một game</button>
+      <div role="group" aria-label="Loại game" className="grid grid-cols-4 gap-1.5">
+        {[{ id: null, name: 'Tất cả' }, ...KINDS].map((k) => (
+          <button key={k.name} type="button" aria-pressed={kind === k.id} onClick={() => setKind(k.id)}
+            className={`${RING} min-h-[44px] rounded-[18px_14px_20px_12px] border-[3px] border-[#1F1A20] px-0.5 text-[13px] font-bold leading-tight text-[#1F1A20] ${kind === k.id ? 'bg-[#FFD84A]' : 'bg-white'}`}>{k.name}</button>
+        ))}
+      </div>
       {list.map(({ id, icon, name, text, sizes, pick }) => (
         <section key={id} className={`${CARD} ${id === 'cup' ? 'bg-[#FFF2BF]' : 'bg-white'}`} aria-label={name}>
           <h2>
             <button type="button" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)} className={`${title.className} ${RING} flex min-h-[56px] w-full items-center gap-2 rounded-[24px] px-4 text-left text-xl`}>
-              <span aria-hidden>{icon}</span><span className="flex-1">{name}</span>
+              <span aria-hidden>{icon}</span><span className="flex-1">{name}{id !== 'cup' && NEWEST.includes(id) && <span className="ml-2 inline-block -rotate-3 rounded-lg bg-[#B3264F] px-2 py-0.5 align-middle font-sans text-xs font-bold text-white">Mới</span>}</span>
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden className={`transition-transform ${open === id ? 'rotate-180' : ''}`}><path d="M5 9l7 7 7-7" fill="none" stroke="#1F1A20" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>
           </h2>
@@ -658,6 +670,29 @@ function Shake({ pad, motion }: { pad: Pad; motion: Motion }) {
       {finger && busy && (
         <button type="button" style={{ touchAction: 'none' }} onPointerDown={() => { motion.taps.tap(performance.now()); pad.tick() }}
           className={`${title.className} ${RING} relative mb-3 min-h-[260px] w-full rounded-[90px] pb-16 text-5xl transition-transform active:scale-95`}><Bun who={pad.me?.face ?? 0} /><span className="relative">LẮC!</span></button>
+      )}
+      {trying && <div className="space-y-3">{!pad.ready && <Swap finger={finger} motion={motion} turnTo={turnTo} words="Không nhận? Chạm màn hình" />}<StartAnyway pad={pad} /></div>}
+    </>
+  )
+}
+
+const STRUCK: Record<Blown, string> = { none: 'Chờ bánh tới…', miss: 'Hụt!', fair: 'Được!', great: 'Chuẩn!', roll: 'Lắc! Lắc!' }
+function Drum({ pad, motion }: { pad: Pad; motion: Motion }) {
+  const trying = pad.tv?.phase === 'try', busy = !(trying && pad.ready) && pad.ms === null
+  const [finger, turnTo] = useFinger(motion)
+  const words = trying ? (pad.ready ? 'Chuẩn rồi!' : finger ? 'Chạm thử 2 cái' : 'Vung tay gõ thử 2 cái') : pad.ms !== null ? 'Hết bài rồi!' : !pad.live ? 'Nhìn lên TV…' : STRUCK[pad.blown]
+  return (
+    <>
+      <Middle>
+        <p className={WORDS} role="status">{words}</p>
+        {trying && busy && !finger && <Gesture how="strike" />}
+        {trying && <p className="font-mono text-6xl font-bold">{Math.floor(pad.turns)}<span className="text-2xl font-medium">/{TRY_SWINGS}</span></p>}
+        {pad.live && pad.streak > 1 && <p className="text-2xl font-bold">Liền {pad.streak} cái</p>}
+        {busy && <p className="text-base">{finger ? 'Bánh chạm vòng tròn thì chạm một cái. Ổ bánh mì dài thì chạm liên tục' : 'Bánh chạm vòng tròn thì vung một cái. Ổ bánh mì dài thì lắc liên tục'}</p>}
+      </Middle>
+      {finger && busy && (
+        <button type="button" style={{ touchAction: 'none' }} onPointerDown={() => { motion.taps.tap(performance.now()); motion.swing(); pad.tick() }}
+          className={`${title.className} ${RING} relative mb-3 min-h-[260px] w-full rounded-[90px] pb-16 text-5xl transition-transform active:scale-95`}><Bun who={pad.me?.face ?? 0} /><span className="relative">TÙNG!</span></button>
       )}
       {trying && <div className="space-y-3">{!pad.ready && <Swap finger={finger} motion={motion} turnTo={turnTo} words="Không nhận? Chạm màn hình" />}<StartAnyway pad={pad} /></div>}
     </>

@@ -557,6 +557,31 @@ try {
     check(/nổ 4 lần/.test(await b.getByTestId('total').innerText()), 'không lắc thì cả bốn quả nổ trên tay')
     check(/không dính quả nào/.test(await a.getByTestId('total').innerText()), 'lắc nhanh thì bom văng đi hết')
     await a.getByRole('button', { name: 'Đổi game' }).click()
+
+    console.log('Gõ Trống')
+    await a.getByRole('button', { name: 'Khéo tay' }).click()
+    check(!(await a.getByRole('region', { name: 'Gõ Trống' }).count()) && await a.getByRole('region', { name: 'Rót Trà' }).count() === 1, 'lọc được game theo loại')
+    await shot(a, 'dt-loai-game')
+    await a.getByRole('button', { name: 'Tất cả' }).click()
+    await pick('Gõ Trống', 'Chậm rãi')
+    await a.getByText('Vung tay gõ thử 2 cái').waitFor()
+    await shot(a, 'dt-thu-trong')
+    await swing(a)
+    await swing(a)
+    await a.getByText('Chuẩn rồi!').waitFor()
+    for (let i = 0; i < 2; i++) { await b.getByRole('button', { name: 'TÙNG!' }).dispatchEvent('pointerdown', { button: 0 }); await b.waitForTimeout(500) }
+    await a.getByText('Nhìn lên TV…').waitFor()
+    // An waves every other beat of a slow song, Bi touches nothing.
+    await a.evaluate(() => { window.__wave = setInterval(() => { window.__hit = performance.now() }, 1440) })
+    await tv.waitForTimeout(9000)
+    await shot(a, 'dt-trong')
+    await shot(tv, 'tv-trong')
+    await a.getByText('Nhìn lên TV!').waitFor({ timeout: 60000 })
+    await a.evaluate(() => clearInterval(window.__wave))
+    await tv.waitForTimeout(1500)
+    await shot(tv, 'tv-trong-xong')
+    check(/đúng 0%/.test(await b.getByTestId('total').innerText()), 'không gõ thì đúng 0%')
+    await a.getByRole('button', { name: 'Đổi game' }).click()
   }
   if (PART === '3') {
     console.log('Cả một Giải đấu, chia đội')
