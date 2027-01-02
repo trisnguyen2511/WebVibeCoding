@@ -25,6 +25,8 @@ export type Side4 = 'trái' | 'phải' | 'trên' | 'dưới'
 export interface WarView extends View {
   /** The newest picture of the field. */
   show(snap: Snap): void
+  /** Whose castle is mine, and which of two I am who share one. */
+  seat(side: Side, place: Side): void
   /** Where my crossbow would hit, as of the last frame. */
   mark(): Mark | null
   /** Put right by hand: metres up, and quarter turns. */
@@ -72,7 +74,7 @@ interface Fallen { side: Side; kind: Figure; age: Age; boss: boolean; x: number;
 interface Troop { model: Model; meshes: Record<Joint, THREE.InstancedMesh> }
 interface Splinter { x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; left: number; color: THREE.Color }
 
-export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise: (n: Noise) => void): WarView {
+export function createWarScene(canvas: HTMLCanvasElement, home: Side, onNoise: (n: Noise) => void): WarView {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'high-performance' })
   renderer.setClearColor(0, 0)
   const scene = new THREE.Scene()
@@ -220,22 +222,33 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
 
   // Whom a player leads by hand: a ring, and an arrow over his head.
   const leaders = SIDES.map((side) => {
-    const color = keep(new THREE.MeshBasicMaterial({ color: side === mySide ? '#F2C230' : colorOf(side), transparent: true, opacity: 0.95, depthTest: false }))
+    const color = keep(new THREE.MeshBasicMaterial({ color: colorOf(side), transparent: true, opacity: 0.95, depthTest: false }))
     const under = new THREE.Mesh(hoop, color)
     const over = new THREE.Mesh(keep(new THREE.ConeGeometry(0.2, 0.34, 4).rotateX(Math.PI)), color)
     under.renderOrder = over.renderOrder = 6
     const both = new THREE.Group().add(under, over)
     both.visible = false
     field.add(both)
-    return { both, under, over }
+    return { both, under, over, color }
   })
 
   // Setting up an army: how far forward one may go.
-  const front = new THREE.Mesh(keep(new THREE.PlaneGeometry(0.1, WIDE * 2 + 1).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ color: colorOf(mySide), transparent: true, opacity: 0.9, depthTest: false })))
-  front.position.set(homeOf(mySide) < 0 ? -ARRAY.apart : ARRAY.apart, 0.03, 0)
+  const front = new THREE.Mesh(keep(new THREE.PlaneGeometry(0.1, WIDE * 2 + 1).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.9, depthTest: false })))
   front.renderOrder = 5
   front.visible = false
   field.add(front)
+
+  let mySide = home
+  let mySeat = home
+  const seat = (side: Side, place: Side) => {
+    mySide = side
+    mySeat = place
+    front.material.color.set(colorOf(side))
+    front.position.set(homeOf(side) < 0 ? -ARRAY.apart : ARRAY.apart, 0.03, 0)
+  }
+  seat(home, home)
+  /** The soldier I lead by hand; 0 for none, or when the friend in my castle has one. */
+  const myLead = (s: Snap) => (s.rider === undefined || s.rider === mySeat ? s.camps[mySide].lead : 0)
 
   // Where the crossbow will hit.
   const ring = new THREE.Mesh(keep(new THREE.RingGeometry(0.78, 1, 28).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ transparent: true, depthTest: false, opacity: 0.9 })))
@@ -410,7 +423,7 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
   const crowd = [shadows, bars, fills, arrows, bolts, rocks, shells, warnings, picked, trail, ...planes, chips]
   const draw = (dt: number, now: number) => {
     if (!snap) return
-    const running = snap.stage === 'play' && !snap.held
+    const running = snap.stage === 'play' && !snap.held && !snap.offer
     const clock = snap.time + (running ? Math.min(0.25, (now - snapAt) / 1000) * (snap.rate ?? 1) : 0)
     for (const mesh of everyTroop) mesh.count = 0
     shadows.count = bars.count = fills.count = arrows.count = bolts.count = rocks.count = shells.count = warnings.count = planes[0].count = planes[1].count = 0
@@ -570,10 +583,11 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
   }
 
   const hand = (now: number) => {
-    leaders.forEach(({ both, under, over }, side) => {
+    leaders.forEach(({ both, under, over, color }, side) => {
       const u = snap?.stage === 'play' ? movers.get(snap.camps[side].lead) : undefined
       both.visible = !!u
       if (!u) return
+      color.color.set(side !== mySide ? colorOf(side as Side) : snap && myLead(snap) ? '#F2C230' : '#FFFFFF')
       const big = (u.kind === 'lon' ? 1.7 : u.kind === 'ngua' || u.kind === 'xe' ? 1.4 : 1) * (u.boss ? BOSS.size : 1)
       both.position.set(u.px, 0, u.pz)
       under.position.y = 0.06
@@ -637,7 +651,7 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
   const point = (frame: Frame) => {
     mark = null
     if (frame.eye && snap && snap.stage !== 'over') mark = aimAt(eye, aimed(frame.eye, frame.lens), Array.from(movers.values()).filter((u) => u.side !== mySide).map((u) => ({ id: u.id, kind: u.kind, x: u.px, z: u.pz })), mySide)
-    ring.visible = !!mark && snap?.stage === 'play' && snap.mode !== 'quan' && !placing && !snap.camps[mySide].lead
+    ring.visible = !!mark && snap?.stage === 'play' && snap.mode !== 'quan' && !placing && !myLead(snap)
     if (!mark || !snap) return
     const foe = mark.id === undefined ? undefined : movers.get(mark.id)
     ring.position.set(mark.x, 0.04, mark.z)
@@ -699,8 +713,9 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
       const u = held?.ids.has(first) ? movers.get(first) : undefined
       return u && canLead(u) ? { id: u.id, kind: u.kind, age: u.age } : null
     },
+    seat,
     strayed: () => {
-      const u = snap && movers.get(snap.camps[mySide].lead)
+      const u = snap && movers.get(myLead(snap))
       if (!u) return null
       v.set(u.px, 0.5, u.pz).applyMatrix4(field.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
       const aside = v.x < 0 ? 'trái' : 'phải'

@@ -179,15 +179,16 @@ export const isOpen = (id: string, stars: Stars) => {
 
 const BEST = 'wv-ar-sinh-ton'
 /** The furthest wave on this phone. */
-export function loadBest(): number {
+/** `duo`: two in one castle have a record of their own. */
+export function loadBest(duo = false): number {
   try {
-    const n = Number(localStorage.getItem(BEST))
+    const n = Number(localStorage.getItem(duo ? `${BEST}-doi` : BEST))
     return Number.isInteger(n) && n > 0 ? n : 0
   } catch { return 0 }
 }
 /** True for a new record. */
-export function saveBest(wave: number): boolean {
-  if (wave <= loadBest()) return false
-  try { localStorage.setItem(BEST, String(wave)) } catch { /* private mode */ }
+export function saveBest(wave: number, duo = false): boolean {
+  if (wave <= loadBest(duo)) return false
+  try { localStorage.setItem(duo ? `${BEST}-doi` : BEST, String(wave)) } catch { /* private mode */ }
   return true
 }

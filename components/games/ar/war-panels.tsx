@@ -46,14 +46,13 @@ export function saveLayout(l: Layout) {
 /** Whatever keeps the battle from going on, and how it ended. */
 export function Notice({ war, snap, side, record, medals, onExit }: { war: War; snap: Snap; side: Side; /** Further than ever before. */ record: boolean; /** Medals this battle brought. */ medals: readonly Medal[]; onExit: () => void }) {
   const { stage, held, count, winner, time } = snap
-  const { people, code, line } = war
-  const other = people.find((p) => p.color !== people[side]?.color)
+  const { people, code, line, mission } = war
+  const other = people.find((p) => p.color !== people[war.seat]?.color)
   if (line !== 'live') return null
   if (stage === 'over') {
     const won = winner === side
     const array = snap.mode === 'quan'
     const how = array ? (won ? 'Quân địch đã tan' : 'Quân của bạn đã tan') : snap.mode === 'mo' && snap.camps.every((c) => c.hp > 0) ? (won ? 'Bạn đủ điểm trước' : 'Địch đủ điểm trước') : snap.mode === 'tru' && won && snap.camps[1 - side].hp > 0 ? 'Thành vẫn đứng vững' : won ? 'Thành địch đã sập' : 'Thành của bạn đã sập'
-    const { mission } = war
     if (mission) {
       const won = wonOf(mission, snap, side)
       const { endless } = mission.setup
@@ -62,7 +61,7 @@ export function Notice({ war, snap, side, record, medals, onExit }: { war: War; 
         <Card>
           <p className="text-sm text-white/80">{callOf(mission)}: {mission.name}</p>
           <p className="mt-1 font-display text-3xl font-bold" data-testid="result">{endless ? `Đợt ${snap.wave}` : won ? 'Thắng rồi!' : 'Thua rồi'}</p>
-          {endless && <p className="mt-1 text-sm font-semibold text-accent-soft">{record ? 'Kỷ lục mới!' : `Kỷ lục: đợt ${loadBest()}`}</p>}
+          {endless && <p className="mt-1 text-sm font-semibold text-accent-soft">{record ? 'Kỷ lục mới!' : `Kỷ lục: đợt ${loadBest(!!code)}`}</p>}
           <StarRow n={starsFor(mission, snap)} className="mt-1 block text-5xl" />
           <ul className="mx-auto mt-3 w-fit space-y-1 text-left text-sm">
             {[[aimOf(mission), won] as const, ...mission.goals.map((g) => [goalText(g), won && met(g, snap, mission, side)] as const)].map(([text, ok]) => (
@@ -73,7 +72,7 @@ export function Notice({ war, snap, side, record, medals, onExit }: { war: War; 
           {endless && <InHand hand={snap.hand ?? {}} className="mt-3" />}
           <Fresh medals={medals} />
           <div className="mt-5 flex flex-wrap justify-center gap-2">
-            <button type="button" onClick={onExit} className={SECONDARY}>Chọn màn</button>
+            <button type="button" onClick={onExit} className={SECONDARY}>{code ? 'Nghỉ' : 'Chọn màn'}</button>
             <button type="button" onClick={() => war.again()} className={next ? SECONDARY : PRIMARY}>{array ? 'Xếp lại' : 'Đánh lại'}</button>
             {next && <button type="button" onClick={() => war.choose(next)} className={PRIMARY}>{callOf(next)}</button>}
           </div>
@@ -106,7 +105,7 @@ export function Notice({ war, snap, side, record, medals, onExit }: { war: War; 
     )
   }
   if (code && held) {
-    if (!other) return <Card><p className="font-display text-lg font-semibold">Chờ đối thủ vào phòng</p><p className="mt-2 font-mono text-3xl font-bold tracking-widest">{code}</p><p className="mt-2 text-sm text-white/80">Gửi mã này, hoặc mở ⋯ để lấy QR và link.</p></Card>
+    if (!other) return <Card><p className="font-display text-lg font-semibold">{mission ? 'Chờ bạn của bạn vào phòng' : 'Chờ đối thủ vào phòng'}</p><p className="mt-2 font-mono text-3xl font-bold tracking-widest">{code}</p><p className="mt-2 text-sm text-white/80">Gửi mã này, hoặc mở ⋯ để lấy QR và link.</p></Card>
     return <Card><p className="font-display text-lg font-semibold">{other.phase === 'scan' ? `${other.name} đang quét tờ giấy` : other.phase === 'away' ? `${other.name} chưa vào trận` : `Đang chờ ${other.name}`}</p><p className="mt-1 text-sm text-white/80">Trận {stage === 'play' ? 'tạm dừng' : 'bắt đầu'} {stage === 'play' ? 'cho tới khi đủ hai người.' : 'khi cả hai đã sẵn sàng.'}</p></Card>
   }
   if (stage === 'count') return (

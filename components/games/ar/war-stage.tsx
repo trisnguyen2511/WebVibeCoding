@@ -8,6 +8,7 @@ import { award, count as tallied, loadRecord, saveCounts, type Medal } from '@/l
 import { LESSONS, loadLearned, saveLearned, teach } from '@/lib/games/ar/war-lesson'
 import type { Snap, UnitView, War } from '@/lib/games/ar/war-room'
 import { play } from '@/lib/games/ar/war-sound'
+import { turnOf } from '@/lib/games/ar/war-cards'
 import { CameraScreen, Crosshair, cx, Pill, PlaceButton, returnNote, useCamera } from './camera'
 import { useSite } from './use-site'
 import { Offer } from './war-offer'
@@ -26,7 +27,7 @@ const RECRUIT_RING = 0.9
 
 export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
   useSite(war)
-  const { snap, side, line } = war
+  const { snap, side, seat, line } = war
   const [note, setNote] = useState<string | null>(null)
   const [menu, setMenu] = useState(false)
   /** Putting the board right by hand. */
@@ -56,6 +57,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
       return createWarScene(canvas, side, play)
     },
     onFrame: (view, f) => {
+      view.seat(side, seat)
       if (war.snap.n !== shown.current) {
         shown.current = war.snap.n
         // What a friend is setting up stays a secret until both are done.
@@ -96,14 +98,15 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
   const before = useRef(stage)
   /** How far a survival has come, for when one walks out of it or starts again. */
   const waves = useRef(0)
-  useEffect(() => () => { if (waves.current) saveBest(waves.current) }, [])
+  const duo = useRef(!!war.code)
+  useEffect(() => () => { if (waves.current) saveBest(waves.current, duo.current) }, [])
   useEffect(() => {
     if (before.current !== 'play' && stage === 'play') play('start')
-    if (before.current === 'play' && stage !== 'play' && stage !== 'over' && waves.current) saveBest(waves.current)
+    if (before.current === 'play' && stage !== 'play' && stage !== 'over' && waves.current) saveBest(waves.current, duo.current)
     if (before.current === 'play' && stage === 'over') {
       const { mission } = war
-      if (mission) saveStars(mission.id, starsFor(mission, war.snap))
-      setRecord(war.snap.wave > 0 && saveBest(war.snap.wave))
+      if (mission && !war.code) saveStars(mission.id, starsFor(mission, war.snap))
+      setRecord(war.snap.wave > 0 && saveBest(war.snap.wave, !!war.code))
       saveCounts(tallied(loadRecord().counts, war.snap, side, { mission, level: war.level, online: !!war.code }))
       setMedals(award(loadRecord()).fresh)
       const good = mission ? won(mission, war.snap, side) : winner === side
@@ -118,6 +121,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
   useEffect(() => { waves.current = snap.wave }, [snap.wave])
 
   const mine = snap.camps[side]
+  const friend = war.people[1 - seat]?.name ?? 'Bạn của bạn'
   const top = war.mission?.setup.top?.[side] ?? 2
   const boss = snap.units.find((u) => u.boss && u.side !== side)
   const army = snap.units.reduce((n, u) => n + (u.side === side ? 1 : 0), 0)
@@ -184,10 +188,12 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
   }, [war])
 
   // One soldier led by hand. His buttons take the place of the others until he falls or is let go of.
-  const led = snap.units.find((u) => u.id === mine.lead)
+  const theirs = snap.rider !== undefined && snap.rider !== seat
+  const led = theirs ? undefined : snap.units.find((u) => u.id === mine.lead)
   const act = useCallback((c: Command) => war.do(c), [war])
   const take = () => {
     if (!chief) return
+    if (theirs && mine.lead) { play('no'); return setNote(`${friend} đang cầm một lính rồi`) }
     did.current.add('lead')
     play('horn')
     navigator.vibrate?.([20, 30, 20])
@@ -336,7 +342,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
 
       {ready && !menu && !fixing && <Notice war={war} snap={snap} side={side} record={record} medals={medals} onExit={onExit} />}
 
-      {ready && !menu && !fixing && !covered && stage === 'play' && snap.offer && <Offer key={snap.wave} cards={snap.offer} hand={snap.hand ?? {}} wave={snap.wave} onPick={(card) => war.do({ c: 'pick', card })} />}
+      {ready && !menu && !fixing && !covered && stage === 'play' && snap.offer && !(war.code && snap.held) && <Offer key={snap.wave} cards={snap.offer} hand={snap.hand ?? {}} wave={snap.wave} waits={war.code && turnOf(snap.hand ?? {}) !== seat ? friend : null} onPick={(card) => war.do({ c: 'pick', card })} />}
 
       {menu && session && <Menu war={war} layout={layout} onLayout={(l) => { setLayout(l); saveLayout(l) }} session={session} startedAt={camera.startedAt} onFix={() => { setFixing(true); setMenu(false) }} place={<PlaceButton camera={camera} onDone={() => setMenu(false)} />} onClose={() => setMenu(false)} />}
     </CameraScreen>

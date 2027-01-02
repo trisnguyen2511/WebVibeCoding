@@ -12,7 +12,7 @@ import { LEVELS, type Level } from '@/lib/games/ar/war-bot'
 import { CHAPTERS, dailyOf, dayOf, loadBest, loadStars, MISSIONS, PUZZLE_SETS, PUZZLES, streakOf, SURVIVAL, type Stars } from '@/lib/games/ar/war-campaign'
 import { award, loadRecord, MEDALS, type Career } from '@/lib/games/ar/war-medals'
 import { LANDS, MAPS } from '@/lib/games/ar/war-maps'
-import { BUDGETS, DUELS, enterWar, LENGTHS, loadTaste, War, type Length } from '@/lib/games/ar/war-room'
+import { BUDGETS, DUELS, enterWar, LENGTHS, loadTaste, TOGETHER, War, type Length } from '@/lib/games/ar/war-room'
 import { wake } from '@/lib/games/ar/war-sound'
 
 const Stage = dynamic(() => import('@/components/games/ar/war-stage').then((m) => m.WarStage), { ssr: false })
@@ -46,7 +46,11 @@ const STEPS = [
   'Trận phá thành kéo quá 6 phút rưỡi thì cả hai thành tự sập dần. Bên giữ nhiều mỏ hơn sập chậm hơn',
 ]
 
-const alone = () => new War(loadTaste())
+/** Two in one castle is for rooms. */
+const alone = () => {
+  const taste = loadTaste()
+  return new War({ ...taste, mode: taste.mode === 'tru' ? 'thanh' : taste.mode })
+}
 const together = (seat: Seat, name: string): War => enterWar(seat, name, loadTaste())
 
 export default function ChienTranhPage() {
@@ -57,12 +61,14 @@ export default function ChienTranhPage() {
   const [stars, setStars] = useState<Stars>({})
   const [chosen, setChosen] = useState<string | null>(null)
   const [best, setBest] = useState(0)
+  const [bestTogether, setBestTogether] = useState(0)
   const [career, setCareer] = useState<Career | null>(null)
   const [medals, setMedals] = useState<ReadonlySet<string>>(new Set())
   const [today, setToday] = useState('')
   const look = () => {
     setStars(loadStars())
     setBest(loadBest())
+    setBestTogether(loadBest(true))
     setToday(dayOf())
     const now = loadRecord()
     setCareer(now)
@@ -86,7 +92,7 @@ export default function ChienTranhPage() {
   const guest = !!seat && !seat.host
   const inside = war?.line === 'live' || war?.line === 'lost'
   const friends = !seat && (
-    <TogetherPanel lobby={lobby} title="Đấu với bạn" text="Hai người, hai điện thoại, cùng quét một tờ giấy trên bàn. Chủ phòng ở thành cam, khách ở thành xanh." create="Tạo phòng đấu" alone="Không, tôi muốn đấu với máy" />
+    <TogetherPanel lobby={lobby} title="Chơi với bạn" text="Hai người, hai điện thoại, cùng quét một tờ giấy trên bàn. Đấu với nhau, hoặc cùng giữ một thành qua từng đợt quân." create="Tạo phòng đấu" alone="Không, tôi muốn đấu với máy" />
   )
 
   return (
@@ -125,8 +131,12 @@ export default function ChienTranhPage() {
                     </div>
                     <div>
                       <p className="mb-1.5 text-sm text-fg/80">Cách thắng</p>
-                      <Switch label="Cách thắng" value={war.mode} options={DUELS.map((m) => [m, MODE[m][0]] as const)} onChange={(mode) => war.setTaste({ mode })} />
-                      <p className="mt-2 text-sm text-fg/80">{MODE[war.mode][1]}</p>
+                      {seat ? (
+                        <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Cách thắng">
+                          {TOGETHER.map((m) => <Chip key={m} on={war.mode === m} onClick={() => war.setTaste({ mode: m })}>{m === 'tru' ? 'Cùng giữ thành' : MODE[m][0]}</Chip>)}
+                        </div>
+                      ) : <Switch label="Cách thắng" value={war.mode} options={TOGETHER.slice(0, DUELS.length).map((m) => [m, MODE[m][0]] as const)} onChange={(mode) => war.setTaste({ mode })} />}
+                      <p className="mt-2 text-sm text-fg/80">{war.mode === 'tru' ? `Hai bạn chung một thành và một túi vàng, chống từng đợt quân kéo tới, thay phiên nhau chọn thẻ thưởng.${bestTogether ? ` Kỷ lục: đợt ${bestTogether}.` : ''}` : MODE[war.mode][1]}</p>
                     </div>
                     {war.mode === 'quan' && (
                       <div>

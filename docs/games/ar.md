@@ -66,6 +66,7 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 - [x] Chụp ảnh: hình camera và hình game ghép lại, chỉ nằm trên máy cho tới khi người chơi gửi đi
 - [x] Sinh tồn: từng đợt không dứt, trùm mỗi 7 đợt, kỷ lục trên máy
 - [x] Thẻ thưởng khi sinh tồn (`war-cards.ts`): đợt 1 rồi cứ hai đợt chọn một trong ba thẻ, trùng thì mạnh thêm, tối đa 3
+- [x] Cùng giữ thành: hai người trong phòng chung một thành và túi vàng, thay phiên chọn thẻ, mỗi lúc một người cầm quân, kỷ lục riêng
 - [x] Câu đố hôm nay: sinh từ ngày, ai cũng giống nhau, chuỗi ngày giải liên tiếp
 - [x] Xếp quân: 8 câu đố có sao, đấu máy, đấu bạn (cùng số vàng, tự xếp đội hình rồi hai đạo quân đánh nhau tới người cuối)
 - [x] Cảnh ăn mừng khi thắng

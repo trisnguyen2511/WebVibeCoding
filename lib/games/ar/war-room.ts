@@ -5,11 +5,11 @@ import { localSignal, openHub, openLink, supabaseSignal, type HubLink, type Peer
 import { Caller } from './caller'
 import { online, type Seat } from './seat'
 import { PERSON_COLORS, tidyName, type Line, type Person, type Phase } from './site'
-import type { Card, Hand } from './war-cards'
+import { CARDS, turnOf, type Card, type Hand } from './war-cards'
 import { MAPS, type MapId } from './war-maps'
 import { Battle, FIGHTERS, MAX_ARMY, MINES, MODES, ORDERS, SHOTS, SPEC, STEP, UPGRADES, type Age, type Buy, type Claim, type Command, seeded, type Fighter, type Mode, type Order, type Setup, type Shot, type Side, type Tally, type Unit, type Upgrade } from './war'
 import { Bot, LEVELS, SKILLS, type Level } from './war-bot'
-import type { Mission } from './war-campaign'
+import { SURVIVAL, type Mission } from './war-campaign'
 
 /** Length of the battlefield in metres. */
 export const LENGTHS = [0.8, 1.35, 2] as const
@@ -44,9 +44,11 @@ export interface Snap {
   last: number
   /** Which wave, where they never end; 0 before the first, -1 elsewhere. */
   wave: number
-  /** Cards held out now, and the ones in hand. Only alone, so they never travel. */
+  /** Where the waves never end: cards held out now, and the ones in hand. */
   offer?: readonly Card[] | null
   hand?: Hand
+  /** Two in one castle: who leads the soldier that is led by hand. */
+  rider?: Side
   /** The mines out in the field. */
   mines: Claim[]
   camps: [CampView, CampView]
@@ -63,7 +65,7 @@ export function toWire(s: Snap): Wire {
   const camp = (c: CampView) => [Math.floor(c.gold), c.miners, Math.ceil(c.hp * 1000), ORDERS.indexOf(c.order), r2(c.done), r2(c.reload), Math.floor(c.merit), c.age, r2(c.rest), r2(c.mending), r2(c.income), ...UPGRADES.map((u) => c.up[u]), c.tally.felled, c.tally.lost, c.tally.mines, Math.round(c.tally.aimed), Math.floor(c.points), c.ready ? 1 : 0, c.tally.bosses, c.lead, r2(c.slash), c.tally.hero, ...c.queue.map((q) => BUYS.indexOf(q))]
   return [
     s.n,
-    [STAGES.indexOf(s.stage), s.held ? 1 : 0, s.count, r2(s.time), s.winner === null ? -1 : s.winner === 'draw' ? 2 : s.winner, LENGTHS.indexOf(s.length), MAPS.indexOf(s.map), MODES.indexOf(s.mode), s.last, s.wave, ...s.mines.flatMap((c) => [r2(c.flag), c.owner ?? -1])],
+    [STAGES.indexOf(s.stage), s.held ? 1 : 0, s.count, r2(s.time), s.winner === null ? -1 : s.winner === 'draw' ? 2 : s.winner, LENGTHS.indexOf(s.length), MAPS.indexOf(s.map), MODES.indexOf(s.mode), s.last, s.wave, ...s.mines.flatMap((c) => [r2(c.flag), c.owner ?? -1]), ...(s.hand ? [s.rider ?? 0, ...CARDS.map((c) => s.hand?.[c] ?? 0), ...(s.offer ?? []).map((c) => CARDS.indexOf(c))] : [])],
     camp(s.camps[0]),
     camp(s.camps[1]),
     s.units.flatMap((u) => [u.id, u.side + 2 * FIGHTERS.indexOf(u.kind) + 16 * DOING.indexOf(u.doing) + 48 * u.age + (u.boss ? 144 : 0), r2(u.x), r2(u.z), r2(u.hp)]),
@@ -99,18 +101,22 @@ export function fromWire(w: unknown): Snap | null {
     const what = SHOTS[Math.floor((hs[i + 1] % 10) / 2)]
     if (what) shots.push({ id: hs[i], side: hs[i + 1] % 2 ? 1 : 0, what, age: asAge(Math.floor(hs[i + 1] / 10)), x0: hs[i + 2] / 100, z0: hs[i + 3] / 100, x1: hs[i + 4] / 100, z1: hs[i + 5] / 100, from: hs[i + 6] / 100, to: hs[i + 7] / 100 })
   }
-  return { n, stage, held: head[1] === 1, count: head[2], time: head[3] / 100, winner: head[4] === 2 ? 'draw' : asSide(head[4]), length, map, mode, last: head[8], wave: head[9], mines: MINES.map((_, i) => ({ flag: head[10 + 2 * i] / 100, owner: asSide(head[11 + 2 * i]) })), camps: [camp(a), camp(b)], units, shots }
+  const cards = head.slice(10 + 2 * MINES.length)
+  const offer = cards.slice(1 + CARDS.length).flatMap((i) => CARDS[i] ?? [])
+  const duo = cards.length > CARDS.length && { rider: asSide(cards[0]) ?? 0, hand: Object.fromEntries(CARDS.flatMap((c, i) => (cards[1 + i] ? [[c, cards[1 + i]]] : []))) as Hand, offer: offer.length ? offer : null }
+  return { ...duo, n, stage, held: head[1] === 1, count: head[2], time: head[3] / 100, winner: head[4] === 2 ? 'draw' : asSide(head[4]), length, map, mode, last: head[8], wave: head[9], mines: MINES.map((_, i) => ({ flag: head[10 + 2 * i] / 100, owner: asSide(head[11 + 2 * i]) })), camps: [camp(a), camp(b)], units, shots }
 }
 
 /** A guest's command as it arrived: believed only as far as it makes sense. */
 function asCommand(v: unknown): Command | null {
   if (!v || typeof v !== 'object') return null
-  const { c, what, to, x, z, id, ids, age, dx, dz } = v as Record<string, unknown>
+  const { c, what, to, x, z, id, ids, age, dx, dz, card } = v as Record<string, unknown>
   const who = Array.isArray(ids) ? ids.slice(0, MAX_ARMY * 2).filter((i): i is number => typeof i === 'number') : null
   if (c === 'buy') return BUYS.includes(what as Buy) ? { c, what: what as Buy, ...(Number.isFinite(x) && Number.isFinite(z) ? { x: x as number, z: z as number } : {}) } : null
   if (c === 'order') return ORDERS.includes(to as Order) ? { c, to: to as Order } : null
   if (c === 'age' || c === 'mend' || c === 'auto' || c === 'ready') return { c }
   if (c === 'slash') return { c }
+  if (c === 'pick') return CARDS.includes(card as Card) ? { c, card: card as Card } : null
   if (c === 'lead') return id === null || Number.isSafeInteger(id) ? { c, id: id as number | null } : null
   if (c === 'steer') return Number.isFinite(dx) && Number.isFinite(dz) ? { c, dx: dx as number, dz: dz as number } : null
   if (c === 'lift') return { c, ...(who && { ids: who }) }
@@ -125,20 +131,21 @@ function asCommand(v: unknown): Command | null {
 // ── What this phone remembers ─────────────────────────────────
 
 const KEY = 'wv-ar-chien-tranh'
-/** `mode`: the ones two can play. */
 export const DUELS = ['thanh', 'mo', 'quan'] as const
+/** What two in a room can play: against each other, or in one castle against the waves. */
+export const TOGETHER = [...DUELS, 'tru'] as const
 /** Gold for an army. */
 export const BUDGETS = [600, 1200, 2000] as const
 export type Budget = (typeof BUDGETS)[number]
 /** The machine's army has this much more or less gold: one sees it before setting up one's own. */
 const EDGE: Record<Level, number> = { de: 0.75, vua: 1.05, kho: 1.35 }
-export interface Taste { length: Length; level: Level; map: MapId; mode: (typeof DUELS)[number]; budget: Budget }
+export interface Taste { length: Length; level: Level; map: MapId; mode: (typeof TOGETHER)[number]; budget: Budget }
 export function loadTaste(): Taste {
   let raw: Partial<Record<keyof Taste, unknown>> = {}
   try {
     raw = (JSON.parse(localStorage.getItem(KEY) ?? 'null') as typeof raw | null) ?? {}
   } catch { /* broken or blocked: the usual */ }
-  return { length: LENGTHS.find((l) => l === raw.length) ?? 1.35, level: LEVELS.find((l) => l === raw.level) ?? 'de', map: MAPS.find((m) => m === raw.map) ?? 'dong', mode: DUELS.find((m) => m === raw.mode) ?? 'thanh', budget: BUDGETS.find((b) => b === raw.budget) ?? 1200 }
+  return { length: LENGTHS.find((l) => l === raw.length) ?? 1.35, level: LEVELS.find((l) => l === raw.level) ?? 'de', map: MAPS.find((m) => m === raw.map) ?? 'dong', mode: TOGETHER.find((m) => m === raw.mode) ?? 'thanh', budget: BUDGETS.find((b) => b === raw.budget) ?? 1200 }
 }
 function saveTaste(t: Taste) {
   try {
@@ -164,18 +171,21 @@ export class War {
   line: Line = 'live'
   silent = false
   people: Person[] = []
+  /** Which castle is mine, and, where two share one, which of the two I am. */
   side: Side = 0
+  readonly seat: Side = 0
   level: Level
   length: Length
   map: MapId
   mode: Taste['mode']
   budget: Budget
-  /** A battle of the campaign instead of a free one. Only alone. */
+  /** A battle of the campaign instead of a free one. In a room only the waves without end. */
   mission: Mission | null = null
   snap: Snap
   protected phase: Phase = 'away'
   private battle: Battle
-  private bot: Bot | null = null
+  protected bot: Bot | null = null
+  protected rider: Side = 0
   private stage: Stage = 'wait'
   private count = COUNT
   private n = Date.now()
@@ -287,7 +297,7 @@ export class War {
     const level = mission?.level ?? this.level
     this.bot = new Bot(level, 1, Math.random, mission?.habits)
     // A puzzle is the same every time: what won once wins again.
-    if (mission) return new Battle(mission.setup.mode === 'quan' ? seeded(PUZZLE_SEED) : Math.random, { pay: [1, SKILLS[level].pay], ...mission.setup })
+    if (mission) return new Battle(mission.setup.mode === 'quan' ? seeded(PUZZLE_SEED) : Math.random, { pay: [1, SKILLS[level].pay], ...mission.setup, ...(this.code && { map: this.map }) })
     const b = new Battle(Math.random, { ...this.plain(), pay: [1, SKILLS[level].pay], ...(this.mode === 'quan' && { gold: [this.budget, Math.round(this.budget * EDGE[level])] as [number, number] }) })
     b.command(1, { c: 'auto' })
     return b
@@ -370,8 +380,8 @@ export class War {
     return {
       n: ++this.n,
       stage: this.stage,
-      held: this.held() || !!b.offer,
-      ...(b.setup.endless && { offer: b.offer, hand: b.camps[0].hand }),
+      held: this.held(),
+      ...(b.setup.endless && { offer: b.offer, hand: { ...b.camps[0].hand }, ...(this.code && { rider: this.rider }) }),
       ...(this.rate() > 1 && { rate: this.rate() }),
       count: Math.max(1, Math.ceil(this.count)),
       time: b.time,
@@ -411,6 +421,8 @@ const BEAT_MS = 1000
 /** Commands wait this long for an answer before they are sent again. */
 const RETRY_MS = 400
 
+const namesOf = (mission: Mission | null, host: string, guest: string): [string, string] => (mission ? [`${host} và ${guest}`, 'Quân địch'] : [host, guest])
+
 export class HostWar extends War {
   readonly code: string
   private me: Person
@@ -422,6 +434,8 @@ export class HostWar extends War {
     this.code = me.code
     this.me = { id: me.id, name: tidyName(me.name) || 'Chủ phòng', color: SIDE_COLORS[0], phase: 'away' }
     this.people = [this.me]
+    this.mission = taste.mode === 'tru' ? SURVIVAL : null
+    this.reset()
     hub.onPeer((link) => {
       link.onMessage((m) => this.hear(link, m))
       link.onStatus((s) => {
@@ -434,7 +448,25 @@ export class HostWar extends War {
     this.beatTimer = setInterval(() => this.beat(), BEAT_MS)
   }
 
-  get names(): [string, string] { return [this.me.name, this.guest?.person.name ?? 'Chưa có ai'] }
+  get names(): [string, string] { return namesOf(this.mission, this.me.name, this.guest?.person.name ?? 'Chưa có ai') }
+
+  setTaste(t: Partial<Taste>) {
+    if (t.mode) this.mission = t.mode === 'tru' ? SURVIVAL : null
+    super.setTaste(t)
+  }
+
+  do(cmd: Command) { if (this.may(0, cmd)) super.do(cmd) }
+
+  /** Two in one castle: cards are picked in turns, and only one of them leads a soldier by hand. */
+  private may(seat: Side, cmd: Command): boolean {
+    if (!this.mission) return true
+    if (cmd.c === 'pick') return turnOf(this.snap.hand ?? {}) === seat
+    if (cmd.c === 'steer' || cmd.c === 'slash') return this.rider === seat
+    if (cmd.c !== 'lead') return true
+    if (this.snap.camps[0].lead && this.rider !== seat) return false
+    this.rider = seat
+    return true
+  }
 
   see(phase: Phase) {
     if (phase !== this.phase) {
@@ -454,7 +486,11 @@ export class HostWar extends War {
   }
 
   protected held() { return this.phase !== 'build' || !this.guest || this.guest.lostAt !== null || this.guest.person.phase !== 'build' }
-  protected fresh() { return new Battle(Math.random, { map: this.map, mode: this.mode, ...(this.mode === 'quan' && { gold: [this.budget, this.budget] as [number, number] }) }) }
+  protected fresh() {
+    if (this.mission) return super.fresh()
+    this.bot = null
+    return new Battle(Math.random, { map: this.map, mode: this.mode, ...(this.mode === 'quan' && { gold: [this.budget, this.budget] as [number, number] }) })
+  }
   protected sent() {
     const { guest } = this
     guest?.link.send({ k: 'snap', s: toWire(this.snap), ack: guest.ack }, { fast: true, key: 'snap' })
@@ -475,7 +511,7 @@ export class HostWar extends War {
         if (typeof n !== 'number' || n <= guest.ack) continue
         guest.ack = n
         const cmd = asCommand(raw)
-        if (cmd) this.command(1, cmd)
+        if (cmd && this.may(1, cmd)) this.command(this.mission ? 0 : 1, cmd)
       }
       // While the host scans or waits no pictures go out by themselves.
       this.publish()
@@ -526,6 +562,7 @@ export class GuestWar extends War {
   readonly boss = false
   line: Line = 'dialing'
   side: Side = 1
+  readonly seat: Side = 1
   private me: { id: string; name: string }
   private caller: Caller<WarMsg>
   private waiting: [number, Command][] = []
@@ -556,10 +593,10 @@ export class GuestWar extends War {
     }, 500)
   }
 
-  get names(): [string, string] { return [this.people[0]?.name ?? 'Chủ phòng', this.me.name] }
+  get names(): [string, string] { return namesOf(this.mission, this.people[0]?.name ?? 'Chủ phòng', this.me.name) }
 
   do(cmd: Command) {
-    if ((this.snap.stage !== 'play' && this.snap.stage !== 'place') || this.snap.held) return
+    if ((this.snap.stage !== 'play' && this.snap.stage !== 'place') || this.snap.held || (this.snap.offer && cmd.c !== 'pick')) return
     // Only the latest word on where to run is worth anything.
     if (cmd.c === 'steer') this.waiting = this.waiting.filter(([, w]) => w.c !== 'steer')
     this.waiting.push([++this.nr, cmd])
@@ -593,11 +630,13 @@ export class GuestWar extends War {
     if (m.k === 'snap') {
       const snap = fromWire(m.s)
       if (!snap || (this.line === 'live' && snap.n <= this.snap.n)) return
-      const news = this.line !== 'live' || snap.stage !== this.snap.stage || snap.held !== this.snap.held
+      const news = this.line !== 'live' || snap.stage !== this.snap.stage || snap.held !== this.snap.held || !snap.offer !== !this.snap.offer
       this.snap = snap
       this.length = snap.length
       this.map = snap.map
-      this.mode = DUELS.find((m) => m === snap.mode) ?? 'thanh'
+      this.mode = snap.mode
+      this.mission = snap.mode === 'tru' ? SURVIVAL : null
+      this.side = this.mission ? 0 : 1
       this.waiting = this.waiting.filter(([n]) => n > m.ack)
       if (this.line !== 'live') {
         this.caller.live()

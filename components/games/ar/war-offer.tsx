@@ -23,7 +23,7 @@ export function InHand({ hand, className }: { hand: Hand; className?: string }) 
   )
 }
 
-export function Offer({ cards, hand, wave, onPick }: { cards: readonly Card[]; hand: Hand; wave: number; onPick: (c: Card) => void }) {
+export function Offer({ cards, hand, wave, waits, onPick }: { cards: readonly Card[]; hand: Hand; wave: number; /** It is this friend's turn. */ waits: string | null; onPick: (c: Card) => void }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -34,9 +34,9 @@ export function Offer({ cards, hand, wave, onPick }: { cards: readonly Card[]; h
   }, [])
   return (
     <div className="absolute inset-0 z-[3] flex items-center justify-center bg-black/45 p-4">
-      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Đợt ${wave}: chọn một thẻ`} className="max-h-full w-full max-w-sm space-y-2.5 overflow-y-auto rounded-3xl bg-black/80 p-4 text-center outline-none [@media(max-height:500px)]:max-w-3xl">
-        <p className="font-display text-xl font-bold">Chọn một thẻ</p>
-        <p className="text-sm text-white/80">Trận đang chờ bạn. Lấy lại thẻ cũ thì mạnh thêm.</p>
+      <div ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Đợt ${wave}: ${waits ? `${waits} đang chọn thẻ` : 'chọn một thẻ'}`} className="max-h-full w-full max-w-sm space-y-2.5 overflow-y-auto rounded-3xl bg-black/80 p-4 text-center outline-none [@media(max-height:500px)]:max-w-3xl">
+        <p className="font-display text-xl font-bold">{waits ? `${waits} đang chọn thẻ` : 'Chọn một thẻ'}</p>
+        <p className="text-sm text-white/80">{waits ? 'Hai bạn thay phiên nhau. Lần sau tới lượt bạn.' : 'Trận đang chờ bạn. Lấy lại thẻ cũ thì mạnh thêm.'}</p>
         <div className="grid gap-2 [@media(max-height:500px)]:grid-cols-3">
           {cards.map((c) => {
             const { icon, name, text } = CARD[c]
@@ -45,9 +45,9 @@ export function Offer({ cards, hand, wave, onPick }: { cards: readonly Card[]; h
               <button
                 key={c}
                 type="button"
-                disabled={!open}
+                disabled={!open || !!waits}
                 onClick={() => { play('age'); navigator.vibrate?.([20, 30, 40]); onPick(c) }}
-                className={cx('flex min-h-[84px] w-full items-center gap-3 rounded-2xl border border-white/25 bg-white/10 px-4 py-3 text-left transition-opacity motion-reduce:transition-none', FOCUS, open ? 'active:bg-accent' : 'opacity-60')}
+                className={cx('flex min-h-[84px] w-full items-center gap-3 rounded-2xl border border-white/25 bg-white/10 px-4 py-3 text-left transition-opacity motion-reduce:transition-none', FOCUS, waits ? '' : open ? 'active:bg-accent' : 'opacity-60')}
               >
                 <span aria-hidden className="w-10 shrink-0 text-center text-3xl">{icon}</span>
                 <span className="min-w-0 flex-1">

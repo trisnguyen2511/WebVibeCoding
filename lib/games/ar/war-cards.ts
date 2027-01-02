@@ -55,6 +55,8 @@ export function deal(hand: Hand, rnd: () => number): Card[] {
   while (out.length < DEAL.show && left.length) out.push(...left.splice(Math.floor(rnd() * left.length), 1))
   return out
 }
+/** Two in one castle take turns: 0 is the host. */
+export const turnOf = (hand: Hand): 0 | 1 => (CARDS.reduce((n, c) => n + (hand[c] ?? 0), 0) % 2 ? 1 : 0)
 export const dealsAt = (wave: number) => (wave - 1) % DEAL.every === 0
 /** How much harder his blows are with these cards. */
 export const harder = (hand: Hand, kind: Fighter) => (Object.keys(WHO) as (keyof typeof WHO)[]).reduce((n, c) => n + (WHO[c].includes(kind) ? GIFT.hit[c] * (hand[c] ?? 0) : 0), 1)
