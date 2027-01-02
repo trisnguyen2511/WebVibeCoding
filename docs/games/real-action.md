@@ -108,6 +108,8 @@ After the MVP:
 - [x] Bốn game đồng đội, chung một khung (`crew.ts`): điện thoại chỉ gửi độ nghiêng và lúc vung tay gần nhất (`turns` là giây tính từ lúc bắt đầu, không phải số đếm), TV quyết định tất cả, chờ tin tới muộn tối đa 420 ms. Kết quả chung 1 đến 3 sao như Chèo Thuyền.
   - Tâng Bóng (`keep.ts`): bóng bay rơi xuống đầu ai thì người đó vung tay tâng cho bạn khác. Vung sớm thì mỏi tay nửa giây, vẫy liên tục không bao giờ trúng. Cỡ 3 có hai bóng.
   - Đánh Quái (`beast.ts`): cả nhà đập cùng lúc (lệch dưới 240 ms) đau gấp đôi; quái phun kẹo thì nghiêng né, dính thì choáng, cú đập sau không tính. Máu tính theo tỉ lệ người đánh trúng nên mấy người cũng khó như nhau.
+  - Kéo Cưa Lừa Xẻ (`saw.ts`): hai bên thay phiên giật tay theo nhịp bài đồng dao, càng lúc càng nhanh; kéo trật là kẹt cưa. Một mình thì Mochi ngồi đầu kia
+  - Nghiêng Mâm (`platter.ts`): mâm nghiêng theo trung bình mọi người, lăn bi ăn kẹo, tránh lỗ; cấp khó lỗ chạy, rồi mâm không vành
   - Xếp Bánh (`tower.ts`): lần lượt thả bánh, lệch bị cắt bớt, thẳng tắp hai lần liền thì to lại. TV tự học xem từng người hay thả trễ bao nhiêu (`Lag`) để bù độ trễ của màn hình.
   - Đua Thuyền Rồng (`dragon.ts`): hai đội (`SIDED`, chia như Kéo Co). Đồng đội vung cùng lúc (lệch dưới 190 ms) thuyền mới lướt; ngồi một mình thì phải đều như đồng hồ; vung loạn không nhanh hơn. Có trong Giải đấu.
 - [x] Hành trình đồng đội: một Giải đấu không ai thua (`Show.cup.trip`): chơi liền các game chung theo thứ tự bốc thăm, cộng sao của cả đội, hết thì cả đội có danh hiệu (`tripTitle`) và giấy khen. Đi một mình được, không thêm bạn máy.

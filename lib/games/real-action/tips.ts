@@ -17,6 +17,8 @@ const TIPS = [
   'Đánh Quái: cả nhà đập cùng một lúc thì quái đau gấp đôi',
   'Xếp Bánh: thả hai tầng thẳng tắp liền nhau thì bánh to ra lại',
   'Thuyền Rồng: chèo cùng lúc với đồng đội, chèo loạn là đứng im',
+  'Kéo Cưa: thuộc bài "Kéo cưa lừa xẻ" là kéo đúng nhịp ngay',
+  'Nghiêng Mâm: mâm nghiêng theo cả nhà, hô nhau một phía nhé',
   'Tâng Bóng: chờ vòng tròn khép lại trên đầu rồi mới vung tay',
   'Ru Ngủ: bé khóc thì dừng hẳn tay một nhịp rồi ru lại',
   'Chỉ muốn vận động? Chọn loại "Mạnh tay" trong danh sách game',

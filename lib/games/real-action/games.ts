@@ -2,23 +2,24 @@
 import { BEAST_LIMIT_MS } from './beast'
 import { readSumo } from './sumo'
 
-export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra' | 'keo-co' | 'hung-qua' | 'bung-pho' | 'mochi-bao' | 'nhay-day' | 'di-day' | 'bom-bong' | 'chuyen-bom' | 'go-trong' | 'nho-dieu' | 'nem-vong' | 'huc-vang' | 'cheo-thuyen' | 'ru-ngu' | 'tang-bong' | 'danh-quai' | 'xep-banh' | 'thuyen-rong'
+export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra' | 'keo-co' | 'hung-qua' | 'bung-pho' | 'mochi-bao' | 'nhay-day' | 'di-day' | 'bom-bong' | 'chuyen-bom' | 'go-trong' | 'nho-dieu' | 'nem-vong' | 'huc-vang' | 'cheo-thuyen' | 'ru-ngu' | 'tang-bong' | 'danh-quai' | 'xep-banh' | 'thuyen-rong' | 'keo-cua' | 'nghieng-mam'
 export type Size = 0 | 1 | 2
 
 /** What a game asks of people, to find one in a long list. */
 export const KINDS = [{ id: 'manh', name: 'Mạnh tay' }, { id: 'kheo', name: 'Khéo tay' }, { id: 'nhanh', name: 'Nhanh mắt' }] as const
 export type Kind = (typeof KINDS)[number]['id']
 /** The latest ones, marked in the list. */
-export const NEWEST: readonly GameId[] = ['huc-vang', 'cheo-thuyen', 'ru-ngu', 'thuyen-rong', 'xep-banh', 'danh-quai', 'tang-bong']
+export const NEWEST: readonly GameId[] = ['huc-vang', 'cheo-thuyen', 'ru-ngu', 'thuyen-rong', 'xep-banh', 'danh-quai', 'tang-bong', 'nghieng-mam', 'keo-cua']
 /** Played with each other: one result for all, nobody comes first. Not in a cup. */
-export const TOGETHER: readonly GameId[] = ['cheo-thuyen', 'xep-banh', 'danh-quai', 'tang-bong']
+export const TOGETHER: readonly GameId[] = ['cheo-thuyen', 'xep-banh', 'danh-quai', 'tang-bong', 'nghieng-mam', 'keo-cua']
 /** And those in which two sides play against each other. */
 export const SIDED: readonly GameId[] = ['keo-co', 'thuyen-rong']
 /** The two boats. */
 export const SIDE_NAMES = ['Thuyền Cam', 'Thuyền Xanh'] as const
 /** What is called out at the end of a game for everybody. */
-export const crewTitle = (id: GameId, cost: number) => (id === 'tang-bong' ? 'Cả đội giữ bóng!' : id === 'danh-quai' ? (cost < BEAST_LIMIT_MS ? 'Cả đội hạ quái!' : 'Quái chạy thoát!') : id === 'xep-banh' ? 'Cả đội xây tháp!' : 'Cả đội cập bến!')
-/** Hành trình đồng đội: three stars in every game at most. What the crew is called after it. */
+export const crewTitle = (id: GameId, cost: number) => (id === 'keo-cua' ? 'Cả đội xẻ gỗ!' : id === 'nghieng-mam' ? 'Cả đội bưng mâm!' : id === 'tang-bong' ? 'Cả đội giữ bóng!' : id === 'danh-quai' ? (cost < BEAST_LIMIT_MS ? 'Cả đội hạ quái!' : 'Quái chạy thoát!') : id === 'xep-banh' ? 'Cả đội xây tháp!' : 'Cả đội cập bến!')
+/** Hành trình đồng đội: so many games, and three stars in every game at most. What the crew is called after it. */
+export const TRIP_GAMES = 4
 export const TRIP_TITLES = ['Đội vui vẻ', 'Đội ăn ý', 'Đội huyền thoại'] as const
 export const tripTitle = (stars: number, games: number) => TRIP_TITLES[stars >= games * 2.7 ? 2 : stars >= games * 1.9 ? 1 : 0]
 export const isCrew = (id: GameId) => TOGETHER.includes(id) || SIDED.includes(id)
@@ -58,6 +59,8 @@ export const GAMES: readonly GameInfo[] = [
   { id: 'huc-vang', kind: 'kheo', title: 'Trụ vững như núi', name: 'Húc Văng', icon: '🔮', text: 'Ai cũng đứng trên quả bóng. Nghiêng máy để lăn, húc bạn khác văng khỏi sân. Văng ít lần nhất thì thắng', go: 'HÚC!', sizes: ['Sân rộng', 'Sân co lại', 'Sân tí hon'] },
   { id: 'cheo-thuyen', kind: 'kheo', title: 'Thuyền trưởng nhí', name: 'Chèo Thuyền', icon: '🛶', text: 'Cả nhà chung một đội, ngồi chung một thuyền. Cùng nghiêng máy để lái: nhặt hoa sen, né đá. Thuyền đi theo số đông', go: 'CHÈO!', sizes: ['Sông êm', 'Sông uốn lượn', 'Thác ghềnh'] },
   { id: 'ru-ngu', kind: 'kheo', title: 'Bảo mẫu mát tay', name: 'Ru Ngủ', icon: '😴', text: 'Đung đưa máy qua lại để ru bé. Giữ kim trong vùng xanh, mạnh tay quá là bé khóc. Bé của ai ngủ trước thì thắng', go: 'RU NÀO!', sizes: ['Bé dễ ngủ', 'Bé khó chiều', 'Bé thính ngủ'] },
+  { id: 'keo-cua', kind: 'manh', title: 'Ông thợ nào khoẻ', name: 'Kéo Cưa Lừa Xẻ', icon: '🪚', text: 'Hai bên chung một cái cưa. Bên này kéo rồi tới bên kia, mỗi lúc một nhanh. Kéo trật nhịp là cưa kẹt', go: 'KÉO CƯA!', sizes: ['Ông thợ tập sự', 'Ông thợ nào khoẻ', 'Về ăn cơm vua'] },
+  { id: 'nghieng-mam', kind: 'kheo', title: 'Đôi tay bưng mâm', name: 'Nghiêng Mâm', icon: '🍡', text: 'Cả nhà bưng chung một cái mâm. Cùng nghiêng máy cho viên bi lăn tới ăn kẹo, đừng để nó lọt xuống lỗ', go: 'NGHIÊNG!', sizes: ['Mâm đứng yên', 'Lỗ biết chạy', 'Mâm không vành'] },
   { id: 'thuyen-rong', kind: 'manh', title: 'Tay chèo thuyền rồng', name: 'Đua Thuyền Rồng', icon: '🐉', text: 'Hai đội đua thuyền. Vung tay là chèo một nhịp, nhưng phải đều tay với đồng đội thì thuyền mới lướt. Lắc loạn là thuyền đứng im', go: 'CHÈO!', sizes: ['Khúc sông ngắn', 'Khúc sông vừa', 'Khúc sông dài'] },
   { id: 'xep-banh', kind: 'kheo', title: 'Thợ xếp bánh', name: 'Xếp Bánh', icon: '🍰', text: 'Cả nhà xây chung một tháp bánh, mỗi người thả một tầng. Bánh đung đưa tới ngay giữa tháp thì vung tay thả. Lệch là bị cắt bớt', go: 'XẾP!', sizes: ['Đung đưa chậm', 'Đung đưa vừa', 'Đung đưa nhanh'] },
   { id: 'danh-quai', kind: 'nhanh', title: 'Dũng sĩ diệt quái', name: 'Đánh Quái', icon: '👾', text: 'Cả nhà chung sức đánh quái kẹo dẻo. Vòng tròn khép lại thì cùng vung tay một lúc, đánh đồng loạt đau gấp đôi. Quái quét tay thì nghiêng né', go: 'XUNG PHONG!', sizes: ['Quái con', 'Quái bự', 'Quái khổng lồ'] },
@@ -144,4 +147,4 @@ export function rankAll<T>(list: readonly T[], better: (a: T, b: T) => number): 
 const sumoText = (n: number) => { const { falls, knocks } = readSumo(n); return `${falls ? `văng ${falls} lần` : 'không văng lần nào'}${knocks ? `, húc văng ${knocks}` : ''}` }
 export const seconds = (ms: number) => (ms / 1000).toFixed(2)
 /** What somebody has done in all: time nearly everywhere, ml at the tea table, fruit in the orchard. Less is better. */
-export const scoreText = (game: GameId, n: number) => (game === 'rot-tra' ? `lệch ${n} ml` : game === 'bom-bong' ? `thiếu ${n} cm` : game === 'chuyen-bom' ? (n ? `nổ ${n} lần` : 'không dính quả nào') : game === 'go-trong' ? `đúng ${Math.round((1000 - n) / 10)}%` : game === 'hung-qua' ? (n ? `rớt ${n} quả` : 'không rớt quả nào') : game === 'nem-vong' ? (n ? `lọt ${n} vịt` : 'không lọt con nào') : game === 'huc-vang' ? sumoText(n) : game === 'cheo-thuyen' ? (n ? `hụt ${n} bông` : 'không hụt bông nào')  : game === 'tang-bong' ? `${Math.abs(n)} điểm` : game === 'xep-banh' ? (n ? `cao ${Math.abs(n)} tầng` : 'chưa xếp được tầng nào') : game === 'danh-quai' ? (n < BEAST_LIMIT_MS ? `hạ quái sau ${(n / 1000).toFixed(1)} giây` : 'quái chạy thoát') : game === 'nhay-day' ? (n ? `vấp ${n} lần` : 'không vấp lần nào') : `${seconds(n)} giây`)
+export const scoreText = (game: GameId, n: number) => (game === 'rot-tra' ? `lệch ${n} ml` : game === 'bom-bong' ? `thiếu ${n} cm` : game === 'chuyen-bom' ? (n ? `nổ ${n} lần` : 'không dính quả nào') : game === 'go-trong' ? `đúng ${Math.round((1000 - n) / 10)}%` : game === 'hung-qua' ? (n ? `rớt ${n} quả` : 'không rớt quả nào') : game === 'nem-vong' ? (n ? `lọt ${n} vịt` : 'không lọt con nào') : game === 'huc-vang' ? sumoText(n) : game === 'cheo-thuyen' ? (n ? `hụt ${n} bông` : 'không hụt bông nào')  : game === 'nghieng-mam' ? `${Math.abs(n)} điểm` : game === 'keo-cua' ? `cưa được ${(Math.abs(n) / 10).toFixed(1)} khúc gỗ` : game === 'tang-bong' ? `${Math.abs(n)} điểm` : game === 'xep-banh' ? (n ? `cao ${Math.abs(n)} tầng` : 'chưa xếp được tầng nào') : game === 'danh-quai' ? (n < BEAST_LIMIT_MS ? `hạ quái sau ${(n / 1000).toFixed(1)} giây` : 'quái chạy thoát') : game === 'nhay-day' ? (n ? `vấp ${n} lần` : 'không vấp lần nào') : `${seconds(n)} giây`)

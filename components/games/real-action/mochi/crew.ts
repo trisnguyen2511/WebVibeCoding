@@ -3,10 +3,12 @@ import { leadOf, type Beast, type Done } from '@/lib/games/real-action/beast'
 import type { Ball } from '@/lib/games/real-action/keep'
 import { readX } from '@/lib/games/real-action/fruit'
 import { DROP_MS } from '@/lib/games/real-action/tower'
+import { BEAD, GONE_MS, HOLE, SWEET } from '@/lib/games/real-action/platter'
+import { readTilt } from '@/lib/games/real-action/sumo'
 import type { Player, Show } from '@/lib/games/real-action/show'
-import { calmly, canal, clamp, den, ease, moodOf, MOCHI, RUN_KNOWN_MS, site, squad, type View } from '../look'
+import { bossOf, calmly, canal, clamp, den, ease, FACES, moodOf, MOCHI, RUN_KNOWN_MS, site, squad, table, yardOf, type View } from '../look'
 import { box, INK, oval, type Crayon, type Pt } from './crayon'
-import { idle, type Pose } from './friends'
+import { friend, idle, type Pose } from './friends'
 import { balloon, BALLOONS, bush, cloud, confetti, meadow, puff, sun, twinkle } from './things'
 
 /** What a scene gets from the stage. */
@@ -179,6 +181,94 @@ export function towerScene(s: Scene) {
     if (cam > 20) { c.globalAlpha = clamp(cam / 160); cloud(pen, x, y + 26 * k, k * 1.9); c.globalAlpha = 1 }
     s.friend(p, x, y, k * MOCHI, done ? idle(t, p.face, 'happy') : mine_ && since > DROP_MS ? { mood: last.w > 0 ? 'happy' : 'sad', arms: last.w > 0 ? [0.9, 0.9] : [0.1, 0.1] }
       : q < 1 ? { mood: 'busy', arms: [1, 1], hop: still ? 0 : Math.sin(q * Math.PI) * 50 } : mine ? { mood: 'calm', arms: [0.8, 0.8], look: clamp((g.x - x) / 300, -1, 1), squash: 0.03 } : { ...idle(t, p.face, 'calm'), look: clamp((g.x - x) / 300, -1, 1) })
+  })
+  party(s)
+}
+
+// ── Kéo Cưa ───────────────────────────────────────────────────
+/** On its trestle, the cut end towards us: 260 across. The blade goes in behind the slice in front. */
+function logOf(pen: Crayon, k: number, back: boolean) {
+  pen.spot(back ? 'log' : 'slice', k, [-190, -320, 190, 40], () => {
+    if (back) {
+      for (const s of [-1, 1]) { pen.line([[s * 90 - 64, 20], [s * 90 + 40, -110]], 20, '#9A6A45', 2); pen.line([[s * 90 + 64, 20], [s * 90 - 40, -110]], 20, '#B98555', 2) }
+      return pen.shape(oval(20, -186, 126, 122, 0, 26), '#B87D50', 10, 3)
+    }
+    pen.shape(oval(0, -180, 130, 126, 0, 28), '#C98F5E', 10, 3)
+    pen.shape(oval(0, -180, 108, 104, 0, 26), '#F2C79B', 0, 3)
+    for (const r of [78, 48, 18]) { const ring = oval(0, -180, r, r * 0.96, 0.3, 18); pen.line([...ring, ring[0]], 7, '#C98F5E', 1) }
+  })
+}
+const sawOf = (pen: Crayon, long: number, k: number) => pen.spot(`saw${Math.round(long)}`, k, [-long - 60, -60, long + 60, 50], () => {
+  const teeth: Pt[] = []
+  for (let x = long; x >= -long; x -= 22) teeth.push([x, 14], [x - 11, 34])
+  pen.shape([[-long, -22], [0, -34], [long, -22], ...teeth, [-long, 14]], '#D5DCE6', 7, 1)
+  for (const s of [-1, 1]) pen.shape(box(s * (long + 16) - 15, -52, 30, 88, 13), '#F0575F', 7, 2)
+})
+export function sawScene(s: Scene) {
+  const { pen, view, show, now } = s, { racers, saw } = show, g = yardOf(racers.length, view), t = now / 1000, ms = now - show.startAt, playing = show.phase === 'play', still = calmly(), done = known(s), tall = view.h > view.w
+  pen.still('saw', () => { meadow(pen, view.w, view.h, g.ground - 70, ''); sun(pen, view.w * 0.9, 150); cloud(pen, view.w * 0.16, view.h * 0.2, 1); cloud(pen, view.w * 0.72, view.h * 0.15, 0.9); for (const [x, k] of [[0.03, 1.3], [0.14, 0.9], [0.97, 1.2]] as const) bush(pen, view.w * x, g.ground - 50, k, '#7CC47E') })
+  // What is done lies behind.
+  const logs = Math.floor(saw?.logs ?? 0), part = (saw?.logs ?? 0) - logs, fell = saw ? ms - saw.fell : Infinity
+  for (let i = 0, n = Math.min(tall ? 12 : 16, logs); i < n; i++) paste(pen, g.x + (tall ? ((i % 6) - (Math.min(6, n) - 1) / 2) * 130 : i * 78 - (n - 1) * 39) * g.k, g.ground + (tall ? 660 + Math.floor(i / 6) * 120 : 112) * g.k, () => pen.spot('stump', g.k, [-46, -46, 46, 46], () => { pen.shape(oval(0, 0, 37, 36, 0, 16), '#F2C79B', 9, 2); pen.line(oval(0, 0, 19, 18, 0, 12).concat([[19, 0]]), 5, '#C98F5E', 1) }))
+  // The blade goes to whoever pulls, and is there on the beat.
+  const pull = saw && playing ? saw.now : null, from = pull ? (pull.side ? -1 : 1) : 0, q = pull ? ease(1 - (pull.at - ms) / (pull.gap * 0.72)) : 0, jam = saw?.last && saw.last.share === 0 && ms - saw.last.seen < 420 && playing ? 1 - (ms - saw.last.seen) / 420 : 0
+  const at = pull ? from + (-from * 2) * q : 0, shift = at * 62 * g.k * (1 - jam) + (still ? 0 : Math.sin(ms / 14) * 8 * jam), y = g.ground - (296 - clamp(playing || done ? part : 0) * 190) * g.k
+  const people = racers.map((p, i) => { const side = saw && show.phase !== 'try' && show.phase !== 'count' ? saw.sideOf(p.id) : ((i % 2) as 0 | 1); return { p, side } }), crews = ([0, 1] as const).map((side) => people.filter((q) => q.side === side).map((q) => q.p))
+  for (const side of [0, 1] as const) {
+    const mine = pull?.side === side, heave = mine ? q : pull ? 1 - q : 0, out = side ? 1 : -1, hands = (): Pose => ({ mood: jam ? 'sad' : mine && q > 0.5 ? 'busy' : 'calm', look: -out * 0.7, lean: still ? 0 : out * (heave - 0.35) * 0.26, arms: [0.5, 0.5] })
+    for (let i = crews[side].length - 1; i >= 0; i--) { const spot = g.spot(side, i), p = crews[side][i]; s.friend(p, spot.x + shift, spot.y, g.k * 0.98, done ? idle(t, p.face, 'happy') : hands()) }
+    // Nobody there: a Mochi that nobody plays.
+    if (!crews[side].length) { const spot = g.spot(side, 0); friend(pen, bossOf(show), spot.x + shift, spot.y, g.k * 0.98, t, done ? idle(t, bossOf(show), 'happy') : hands(), false) }
+  }
+  paste(pen, g.x, g.ground, () => logOf(pen, g.k, true))
+  paste(pen, g.x + shift, y, () => sawOf(pen, (g.half - 20 * g.k) / g.k, g.k))
+  paste(pen, g.x, g.ground, () => logOf(pen, g.k, false))
+  // How far it has come, for who sits far away.
+  if (playing && part > 0.02) { const wide = Math.sqrt(Math.max(0, 1 - ((296 - part * 190 - 180) / 126) ** 2)) * 118 * g.k; pen.c.save(); pen.c.strokeStyle = '#5A3A28'; pen.c.lineWidth = 9 * g.k; pen.c.setLineDash([16, 13]); pen.c.beginPath(); pen.c.moveTo(g.x - wide, y); pen.c.lineTo(g.x + wide, y); pen.c.stroke(); pen.c.restore() }
+  // The slice that came off rolls away.
+  if (fell < 800 && playing) { const f = fell / 800; pen.c.save(); pen.c.globalAlpha = 1 - f * f; pen.c.translate(g.x, g.ground - 180 * g.k + f * f * 420 * g.k); pen.c.rotate(still ? 0 : f * 2); pen.c.translate(0, 180 * g.k); logOf(pen, g.k, false); pen.c.restore() }
+  if (playing && saw?.last && saw.last.share > 0 && ms - saw.last.seen < 420) { const f = (ms - saw.last.seen) / 420; for (let n = 0; n < 7; n++) paste(pen, g.x + Math.cos(n * 0.9) * 90 * f * g.k, y + (20 + f * 90 + (n % 3) * 16) * g.k, () => pen.spot('dust', (1 - f) * g.k, [-16, -16, 16, 16], () => pen.shape(oval(0, 0, 10, 9, 0, 8), '#FFE08E', 4, 1))) }
+  if (fell < 700) for (let n = 0; n < 8; n++) twinkle(pen, g.x + Math.cos(n * 0.785) * (120 + fell * 0.22) * g.k, g.ground - 170 * g.k + Math.sin(n * 0.785) * (90 + fell * 0.16) * g.k, 40 * (1 - fell / 700))
+  party(s)
+}
+
+// ── Nghiêng Mâm ───────────────────────────────────────────────
+const CANDY = ['#FF7F8C', '#FFC53D', '#62C46C', '#9B7BEA'] as const
+export function platterScene(s: Scene) {
+  const { pen, view, show, now } = s, { c } = pen, { racers, platter } = show, g = table(racers.length, view), t = now / 1000, ms = now - show.startAt, playing = show.phase === 'play', still = calmly(), done = known(s), tall = view.h > view.w
+  pen.still('platter', () => { meadow(pen, view.w, view.h, view.h * (tall ? 0.66 : 0.72), '#FFE9A3'); cloud(pen, view.w * 0.1, view.h * 0.16, 1); cloud(pen, view.w * 0.9, view.h * 0.2, 1.1) })
+  const mean = (f: (p: Player) => number) => (racers.length ? racers.reduce((sum, p) => sum + f(p), 0) / racers.length : 0)
+  const lean = playing && platter ? platter.tilt : { x: mean((p) => readTilt(p.count).x), y: mean((p) => readTilt(p.count).y) }
+  c.save()
+  c.translate(g.cx, g.cy)
+  // It dips where everybody leans.
+  if (!still && !done) { c.rotate(lean.x * 0.05); c.scale(1, 1 - lean.y * 0.05) }
+  const rim = platter?.rim ?? true, r = g.r
+  pen.spot(`tray${Math.round(r)}${g.flat}${rim}`, 1, [-r * 1.14, -r * g.flat * 1.14, r * 1.14, r * g.flat * 1.14 + 70], () => {
+    pen.shape(oval(0, 34, r * 1.04, r * g.flat * 1.04, 0, 40), '#B8703F', 9, 3)
+    pen.shape(oval(0, 0, r * 1.07, r * g.flat * 1.07, 0, 40), rim ? '#F0575F' : '#F2C79B', 10, 3)
+    pen.shape(oval(0, 0, r * (rim ? 0.99 : 1.02), r * g.flat * (rim ? 0.99 : 1.02), 0, 40), '#FFE9B8', 8, 3, true)
+    const ring = oval(0, 0, r * 0.3, r * g.flat * 0.3, 0, 24); pen.line([...ring, ring[0]], 8, '#FFC46B', 1)
+  })
+  const at = (x: number, y: number) => ({ x: x * r, y: y * r * g.flat })
+  if (platter && show.phase !== 'try') {
+    for (const h of platter.holes) { const p = at(h.x, h.y); paste(pen, p.x, p.y, () => pen.spot('hole', (HOLE * r) / 100, [-116, -110, 116, 110], () => { pen.shape(oval(0, 0, 100, 100 * g.flat, 0, 22), '#5E4A6B', 9, 2); pen.shape(oval(0, 14, 74, 62 * g.flat, 0, 18), '#3A2C45', 0) })) }
+    if (!done) for (const q of platter.sweets) { const p = at(q.x, q.y), big = clamp((ms - q.at) / 260), fill = CANDY[q.n % 4]; paste(pen, p.x, p.y - 10 - (still ? 0 : Math.sin(t * 3 + q.n) * 5), () => pen.spot(`candy${fill}`, ((SWEET * r) / 48) * big, [-80, -50, 80, 50], () => { for (const d of [-1, 1]) pen.shape([[d * 34, 0], [d * 70, -30], [d * 62, 0], [d * 70, 30]], fill, 6, 2); pen.shape(oval(0, 0, 42, 40, 0, 16), fill, 8, 2); pen.line([[-16, -20], [4, -26]], 8, '#FFFFFF', 1) })) }
+    const { bead, gone, ate } = platter, p = at(bead.x, bead.y), q = gone === null ? 0 : clamp((ms - gone) / 380), k = (BEAD * r) / 100
+    if (!done && q < 1) {
+      c.fillStyle = 'rgba(31,26,32,0.16)'; c.beginPath(); c.ellipse(p.x + 5, p.y + BEAD * r * 0.5, BEAD * r, BEAD * r * 0.6, 0, 0, 7); c.fill()
+      paste(pen, p.x, p.y - BEAD * r * 0.5 + q * 40, () => pen.spot('bead', k * 1.25 * (1 - q), [-116, -116, 116, 116], () => { pen.shape(oval(0, 0, 100, 100, 0, 26), '#7FC4F0', 11, 3); pen.shape(oval(-34, -40, 20, 16, -0.6, 10), '#FFFFFF', 0); for (const d of [-1, 1]) { pen.c.fillStyle = INK; pen.c.beginPath(); pen.c.ellipse(d * 32, 4, 9, 13, 0, 0, 7); pen.c.fill() } pen.line([[-16, 28], [0, 38], [16, 28]], 8) }))
+    }
+    if (ate && ms - ate.at < 420) { const f = (ms - ate.at) / 420, o = at(ate.x, ate.y); for (let n = 0; n < 6; n++) twinkle(pen, o.x + Math.cos(n * 1.05) * (30 + f * 90), o.y + Math.sin(n * 1.05) * (24 + f * 70), 28 * (1 - f)) }
+    if (gone !== null && ms - gone < GONE_MS && q < 1) puff(pen, p.x, p.y, 30 * (1 - q))
+  }
+  c.restore()
+  racers.forEach((p, i) => {
+    const { x, y } = g.spot(i), tilt = readTilt(p.count), sad = playing && platter?.gone !== null && platter?.gone !== undefined, glad = playing && !!platter?.ate && ms - platter.ate.at < 420
+    s.friend(p, x, y, g.k * (tall ? 1.3 : 1.35), done ? idle(t, p.face, 'happy') : { mood: sad ? 'sad' : glad ? 'happy' : 'calm', lean: still ? 0 : tilt.x * 0.24, squash: still ? 0 : tilt.y * 0.05, look: clamp((g.cx - x) / 300, -1, 1), arms: [0.6, 0.6] })
+    // Who leans where: the crew has to agree.
+    const far = Math.hypot(tilt.x, tilt.y)
+    if (!done && far > 0.2) { c.save(); c.translate(x, y - (tall ? 365 : 355) * g.k); c.rotate(Math.atan2(tilt.y, tilt.x)); c.fillStyle = FACES[p.face].main; c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.moveTo(26 + far * 46, 0); c.lineTo(8 + far * 20, -22); c.lineTo(8 + far * 20, 22); c.closePath(); c.fill(); c.stroke(); c.restore() }
   })
   party(s)
 }

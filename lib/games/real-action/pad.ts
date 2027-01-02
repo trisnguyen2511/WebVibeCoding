@@ -167,7 +167,7 @@ export class Pad {
       // The result stays on the phone while the TV reads it out.
       if (racing || tv?.phase === 'try') {
         this.base = this.turns = base
-        this.count = tv?.game === 'hung-qua' || tv?.game === 'nem-vong' || (tv && (TOGETHER.includes(tv.game) || tv.game === 'thuyen-rong')) ? packX(0) : tv?.game === 'huc-vang' ? packTilt(0, 0) : was?.count ?? 0
+        this.count = tv?.game === 'nghieng-mam' ? packTilt(0, 0) : tv?.game === 'hung-qua' || tv?.game === 'nem-vong' || (tv && (TOGETHER.includes(tv.game) || tv.game === 'thuyen-rong')) ? packX(0) : tv?.game === 'huc-vang' ? packTilt(0, 0) : was?.count ?? 0
         const kid = !!me?.kid
         this.arm = kid ? KID.arm : 1
         this.leaned = 0
@@ -232,10 +232,10 @@ export class Pad {
       if (tv.game === 'bom-bong' && (tv.phase === 'try' || this.live)) this.pump(now)
       if (tv.game === 'chuyen-bom' && (tv.phase === 'try' || this.live)) this.throwing(now)
       if (tv.game === 'nem-vong' && (tv.phase === 'try' || this.live)) this.toss(now)
-      if (tv.game === 'huc-vang' && (tv.phase === 'try' || this.live)) this.roll()
+      if ((tv.game === 'huc-vang' || tv.game === 'nghieng-mam') && (tv.phase === 'try' || this.live)) this.roll()
       if (tv.game === 'nho-dieu') { if (tv.phase === 'try') this.obey(now); else if (this.live) this.dancing(now) }
       if (tv.game === 'go-trong') { if (tv.phase === 'try') this.hit(); else if (this.live) this.drum(now) }
-      if ((tv.game === 'tang-bong' || tv.game === 'danh-quai' || tv.game === 'xep-banh' || tv.game === 'thuyen-rong') && (tv.phase === 'try' || this.live)) this.join()
+      if ((tv.game === 'tang-bong' || tv.game === 'danh-quai' || tv.game === 'xep-banh' || tv.game === 'keo-cua' || tv.game === 'thuyen-rong') && (tv.phase === 'try' || this.live)) this.join()
       if (tv.game === 'keo-co') { if (tv.phase === 'try') this.hit(); else if (this.live) this.tug(now) }
     }
     // Between games a swing of the arm is a jump.
@@ -259,7 +259,7 @@ export class Pad {
       this.motion.learn(false)
       if (this.ready) saveArms(this.arms = { ...this.arms, [this.learning]: this.motion.needs })
     }
-    this.learning = tv?.phase === 'try' && (tv.game === 'dap-nieu' || SIDED.includes(tv.game) || tv.game === 'tang-bong' || tv.game === 'xep-banh' || tv.game === 'go-trong' || tv.game === 'nem-vong') ? tv.game : null
+    this.learning = tv?.phase === 'try' && (tv.game === 'dap-nieu' || SIDED.includes(tv.game) || tv.game === 'tang-bong' || tv.game === 'xep-banh' || tv.game === 'keo-cua' || tv.game === 'go-trong' || tv.game === 'nem-vong') ? tv.game : null
     if (this.learning) this.motion.learn(true)
     // Mochi Bảo never asks for more than usual, and for no more while playing than while trying.
     else if (tv?.game === 'mochi-bao' || tv?.game === 'nho-dieu' || tv?.game === 'danh-quai') this.motion.needs = Math.min(SWING, this.arms['dap-nieu'] ?? SWING)
@@ -387,7 +387,7 @@ export class Pad {
     if (tv.phase === 'try') {
       if (this.ready) return
       // All four ways, in any order; one bit for each.
-      if (!this.turns) this.rolled = 0
+      if (!this.turns) { this.rolled = 0; this.told = { move: '', got: 0, bad: 0 } }
       this.rolled |= (x < -0.55 ? 1 : 0) | (x > 0.55 ? 2 : 0) | (y < -0.55 ? 4 : 0) | (y > 0.55 ? 8 : 0)
       const ways = [1, 2, 4, 8].filter((w) => this.rolled & w).length
       if (ways > this.turns) buzz(60)
@@ -395,6 +395,8 @@ export class Pad {
       if (ways >= TRY_ROLLS) this.ready = true
       return
     }
+    // Nghiêng Mâm: what the ball has met.
+    if (tv.crew) { const { got, bad } = tv.crew; if (bad > this.told.bad) buzz([220, 60, 220]); else if (got > this.told.got) buzz(45); this.told = { move: '', got, bad }; return }
     const mine = tv.arena?.find((a) => a.id === this.id)
     if (!mine) { this.bumps = 0; this.wasOut = false; return }
     if (mine.out && !this.wasOut) buzz([220, 60, 220])

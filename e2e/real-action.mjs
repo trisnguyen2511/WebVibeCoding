@@ -748,7 +748,7 @@ try {
     // Both show the move: An with the arm, Bi with the finger.
     const tap = (name) => b.getByRole('button', { name, exact: true }).dispatchEvent('pointerdown', { button: 0 })
     const warm = async (go) => {
-      await a.getByText('Vung tay thử 2 cái').waitFor()
+      await a.getByText(/^(Vung|Giật) tay thử 2 cái$/).waitFor()
       for (let i = 0; i < 2; i++) { await swing(a); await a.waitForTimeout(500) }
       await a.getByText('Chuẩn rồi!').waitFor()
       const touch = b.getByRole('button', { name: 'Không nhận? Chạm màn hình' })
@@ -823,6 +823,42 @@ try {
     await a.getByText('Cả đội xây tháp!').waitFor({ timeout: 100000 })
     check(/^cao \d+ tầng$/.test(await a.getByTestId('total').innerText()), 'tháp có tầng')
     await shot(tv, 'tv-banh-xong')
+    await rest()
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+
+    console.log('Kéo Cưa Lừa Xẻ')
+    await pick('Kéo Cưa Lừa Xẻ', 'Ông thợ tập sự')
+    await warm('KÉO!')
+    await obey(a, 'KÉO!', 300, 'hit'); await obey(b, 'KÉO!', 300, 'KÉO!')
+    await a.getByText('Bên kia kéo…').waitFor({ timeout: 20000 })
+    await tv.waitForTimeout(9000)
+    await shot(tv, 'tv-cua')
+    await shot(b, 'dt-cua')
+    await a.getByText('Cả đội xẻ gỗ!').waitFor({ timeout: 100000 })
+    const wood = Number((/^cưa được ([\d.]+) khúc gỗ$/.exec(await a.getByTestId('total').innerText()) ?? [])[1])
+    check(wood > 0, `cưa được gỗ: ${wood}`)
+    await shot(tv, 'tv-cua-xong')
+    await rest()
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+
+    console.log('Nghiêng Mâm')
+    await pick('Nghiêng Mâm', 'Mâm đứng yên')
+    for (const p of [a, b]) {
+      await p.getByRole('button', { name: 'Không nhận? Dùng ngón tay' }).click({ timeout: 20000 })
+      const pan = await p.getByTestId('pan').boundingBox(), at = (x, y) => [pan.x + pan.width * x, pan.y + pan.height * y]
+      await p.mouse.move(...at(0.5, 0.5)); await p.mouse.down()
+      for (const [x, y] of [[0.05, 0.5], [0.95, 0.5], [0.5, 0.05], [0.5, 0.95]]) { await p.mouse.move(...at(x, y), { steps: 4 }); await p.waitForTimeout(150) }
+      await p.mouse.up()
+      if (p === a) { await shot(tv, 'tv-thu-mam'); await shot(a, 'dt-thu-mam') }
+    }
+    await a.getByText('Cùng nghiêng nào!').waitFor({ timeout: 20000 })
+    const held = await a.getByTestId('pan').boundingBox()
+    await a.mouse.move(held.x + held.width / 2, held.y + held.height / 2); await a.mouse.down()
+    for (let i = 0; i < 24; i++) { await a.mouse.move(held.x + held.width * (0.5 + Math.cos(i / 2) * 0.35), held.y + held.height * (0.5 + Math.sin(i / 2) * 0.35), { steps: 3 }); await a.waitForTimeout(300); if (i === 12) { await shot(tv, 'tv-mam'); await shot(a, 'dt-mam') } }
+    await a.mouse.up()
+    await a.getByText('Cả đội bưng mâm!').waitFor({ timeout: 90000 })
+    check(/^\d+ điểm$/.test(await a.getByTestId('total').innerText()), 'mâm có điểm')
+    await shot(tv, 'tv-mam-xong')
     await rest()
     await a.getByRole('button', { name: 'Đổi game' }).click()
 

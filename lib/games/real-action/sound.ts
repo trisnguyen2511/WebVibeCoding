@@ -293,6 +293,23 @@ export class Sound {
         if (last.w <= 0) this.tone(330, 0.5, { at, to: 80, type: 'sawtooth', loud: 0.18 })
         else { this.tone(170, 0.14, { at, to: 90, loud: 0.5 }); if (last.perfect) [660, 990].forEach((f, i) => this.tone(f * up, 0.16, { at: at + i * 0.07, loud: 0.24 })) }
       }
+    } else if (show.phase === 'play' && show.saw) {
+      const { now: pull, last } = show.saw, said = (k: string) => this.falls.get(k) ?? 0
+      // The beat, a moment ahead; the two sides have a note each.
+      if (pull.at > said('pull') && pull.at - (now - show.startAt) < pull.gap * 0.6) {
+        this.falls.set('pull', pull.at)
+        const at = Math.max(0, pull.at - (now - show.startAt)) / 1000
+        this.tone(pull.side ? 392 : 523, 0.2, { at, loud: 0.34 }); this.tone(pull.side ? 98 : 131, 0.2, { at, to: 70, type: 'sine', loud: 0.6 })
+      }
+      if (last && last.seen > said('saw')) {
+        this.falls.set('saw', last.seen)
+        if (last.share > 0) this.rustle(0.3, last.side ? 1700 : 2300, last.tight ? 0.8 : 0.5); else this.tone(190, 0.3, { to: 120, type: 'sawtooth', loud: 0.24 })
+      }
+      if (show.saw.fell > said('fell')) { this.falls.set('fell', show.saw.fell); this.tone(150, 0.25, { to: 60, loud: 0.6 }); [660, 880].forEach((f, i) => this.tone(f, 0.14, { at: 0.08 + i * 0.07, loud: 0.24 })) }
+    } else if (show.phase === 'play' && show.platter) {
+      const { got, falls } = show.platter, said = (k: string) => this.falls.get(k) ?? 0
+      if (got > said('got')) { this.falls.set('got', got); const up = 1 + (got % 5) * 0.12; this.tone(660 * up, 0.1, { to: 990 * up, loud: 0.26 }) }
+      if (falls > said('falls')) { this.falls.set('falls', falls); this.tone(700, 0.5, { to: 130, type: 'sine', loud: 0.34 }) }
     } else if (show.phase === 'play' && show.dragon) {
       show.dragon.boats.forEach((b, i) => {
         if (b.goodAt > (this.falls.get(`good${i}`) ?? 0)) { this.falls.set(`good${i}`, b.goodAt); this.tone(i ? 150 : 185, 0.24, { to: i ? 62 : 78, type: 'sine', loud: 0.8 }); this.rustle(0.14, i ? 1100 : 1500, 0.4) }

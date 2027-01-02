@@ -347,6 +347,19 @@ export function site(n: number, view: View) {
     spot: (i: number) => (tall ? { x: (w / n) * (i + 0.5), y: h * 0.88, k } : { x: x + (i % 2 ? 1 : -1) * (unit * 0.6 + ((w / 2 - unit * 0.6) * (Math.floor(i / 2) + (n > 2 ? 0.5 : 0.8))) / 2), y: h * 0.885, k }),
   }
 }
+/** Kéo Cưa: the log in the middle, a crew on either side, its own people one behind the other. */
+export function yardOf(n: number, view: View) {
+  const { w, h } = view, tall = isTall(view), x = w / 2, ground = h * (tall ? 0.66 : 0.84), k = tall ? w / 1280 : 1.12, log = 130 * k
+  return { x, ground, k, log, /** Half of the saw. */ half: log + 130 * k, wide: w / Math.max(2, n), spot: (side: 0 | 1, nth: number) => { const out = side ? 1 : -1; return { out, x: x + out * (log + (255 + nth * (tall ? -60 : 250)) * k), y: ground + nth * (tall ? 330 : 24) * k } } }
+}
+/** Nghiêng Mâm: the tray in the middle, its bearers around it. */
+export function table(n: number, view: View) {
+  const { w, h } = view, tall = isTall(view), flat = tall ? 0.9 : 0.72, r = tall ? w * 0.44 : Math.min(w * 0.25, (h * 0.35) / flat), cx = w / 2, cy = h * (tall ? 0.42 : 0.56), k = tall ? Math.min(0.68, w / n / 390) : 0.74
+  return {
+    r, flat, cx, cy, k, wide: tall ? w / n : (w / 2 - r) / (n > 2 ? 2 : 1), at: (x: number, y: number) => ({ x: cx + x * r, y: cy + y * r * flat }),
+    spot: (i: number) => (tall ? { x: (w / n) * (i + 0.5), y: h * 0.86 } : n === 1 ? { x: cx - r - (w / 2 - r) * 0.45, y: h * 0.84 } : { x: cx + (i % 2 ? 1 : -1) * (r + (w / 2 - r) * (i < 2 ? (n > 2 ? 0.3 : 0.45) : 0.7)), y: h * (i < 2 ? 0.88 : 0.64) }),
+  }
+}
 /** Đua Thuyền Rồng: one boat above the other, both going to the right. `metre` in picture units. */
 export function canal(crews: readonly number[], view: View) {
   const { w, h } = view, tall = isTall(view), most = Math.max(1, ...crews), bank = h * (tall ? 0.32 : 0.34), k = Math.min(tall ? 1.1 : 0.98, (w * 0.62) / (most * 190 + 400)), seat = 190 * k
