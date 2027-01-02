@@ -31,6 +31,7 @@ export const CLEARABLE_CACHES: CacheEntry[] = [
   { slug: 'ar-phao-hoa', label: 'AR Pháo Hoa — lời chúc & số quả đã bắn', keys: ['wv-ar-phao-hoa', 'wv-ar-phao-hoa-loi'] },
   { slug: 'ar-ngay', label: 'AR — nhiệm vụ hôm nay, chuỗi ngày & đã chơi lần nào chưa', keys: ['wv-ar-ngay', 'wv-ar-da-choi'] },
   { slug: 'ar-domino', label: 'AR Domino Quanh Phòng — sao thử thách, kỷ lục & hàng domino đang xếp', keys: ['wv-ar-domino', 'wv-ar-domino-sao', 'wv-ar-domino-dai', 'wv-ar-domino-co'] },
+  { slug: 'real-action', label: 'Real Action — tên của bạn, kỷ lục & bản hình của TV', keys: ['wv-real-action-me', 'wv-real-action-tv'] },
   { slug: 'password', label: 'Mật Khẩu — tùy chọn', keys: ['wv-password-options'] },
   { slug: 'cron', label: 'Cron — biểu thức & múi giờ lần trước', keys: ['wv-cron'] },
   { slug: 'regex-tester', label: 'Regex Tester — mẫu & văn bản thử lần trước', keys: ['wv-regex-state'] },

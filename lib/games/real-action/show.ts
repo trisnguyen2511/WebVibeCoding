@@ -1,0 +1,258 @@
+// Real Action — the evening as the TV runs it: who is here, what is being played, who won. No drawing, no network, and
+// the time always comes from outside.
+import { countBirds, roundLimit, roundsOf, sky, type Flyer } from './birds'
+import { award, PAPER_LIMIT_MS, PAPER_TURNS, rankAll, WRONG_MS, type GameId, type Size } from './games'
+import { MAX_SPEED, TRY_TURNS } from './pace'
+import { MAX_PLAYERS, tidyName, type Phase, type PhoneSays, type TvSays, type Wish } from './wire'
+
+/** Silent for this long: shown as away. */
+const AWAY_MS = 5000
+/** Silent for this long outside a game: the seat is free again. */
+const GONE_MS = 30000
+const COUNT_MS = 3600
+/** Between two skies. */
+const NEXT_MS = 1700
+/** After the first roll is finished, for news of others that is still on its way. */
+const LATE_MS = 700
+const PAPER_SHOW_MS = 8200
+
+export interface Player {
+  id: string
+  name: string
+  face: number
+  points: number
+  heardAt: number
+  playing: boolean
+  ready: boolean
+  turns: number
+  /** Follows `turns` smoothly, for drawing. */
+  shown: number
+  /** Turns per second as drawn. */
+  speed: number
+  shaky: boolean
+  count: number
+  /** When finished with this step, ms after the start. */
+  ms: number | null
+  /** Đếm Chim: every round's time, penalty not included, and the answers that were wrong. */
+  times: number[]
+  wrong: number
+  /** Was the last answer right? */
+  right: boolean
+  rank: number
+  /** Points won by the last game. */
+  won: number
+  wish: number | null
+}
+
+export interface Best { ms: number; name: string }
+/** What outlives a reload of the TV. */
+export interface Kept { people: { id: string; name: string; face: number; points: number }[] }
+
+export const total = (p: Player) => p.times.reduce((a, b) => a + b, 0) + p.wrong * WRONG_MS
+export const bestKey = (game: GameId, size: Size) => `${game}-${size}`
+
+export class Show {
+  phase: Phase = 'lobby'
+  /** When the phase began; for `count` and `play` see also `startAt`. */
+  since = 0
+  startAt = 0
+  game: GameId = 'quan-giay'
+  size: Size = 1
+  run = 0
+  round = 0
+  players: Player[] = []
+  flyers: Flyer[] = []
+  birds = 0
+  best: Record<string, Best> = {}
+  /** Who just broke a record. */
+  record: Player | null = null
+  private endAt = 0
+  private at = 0
+
+  /** `seed` makes the skies; give a number to get the same ones again. */
+  constructor(now: number, private seed = Math.floor(Math.random() * 1e6), kept?: Kept) {
+    this.since = this.at = now
+    for (const k of kept?.people.slice(0, MAX_PLAYERS) ?? []) this.players.push({ ...fresh(k.id, k.name, k.face, now), points: k.points })
+  }
+
+  get goal() { return PAPER_TURNS[this.size] }
+  get rounds() { return this.game === 'dem-chim' ? roundsOf(this.size) : 1 }
+  get step() { return `${this.run}:${this.phase === 'try' ? 'try' : this.round}` }
+  get racers() { return this.players.filter((p) => p.playing) }
+  here(p: Player) { return this.at - p.heardAt < AWAY_MS }
+  /** The first of those present. */
+  get captain() { return this.players.find((p) => this.here(p)) ?? null }
+  get kept(): Kept { return { people: this.players.map(({ id, name, face, points }) => ({ id, name, face, points })) } }
+
+  /** False: there is no seat left for this phone. */
+  hear(m: PhoneSays, now: number): boolean {
+    this.at = Math.max(this.at, now)
+    let p = this.players.find((q) => q.id === m.id)
+    if (m.bye) {
+      if (p) this.remove(p)
+      return true
+    }
+    if (!p) {
+      if (this.players.length >= MAX_PLAYERS) return false
+      const face = [0, 1, 2, 3].find((f) => !this.players.some((q) => q.face === f)) ?? 0
+      p = fresh(m.id, tidyName(m.name) || `Bạn ${face + 1}`, face, now)
+      this.players.push(p)
+    }
+    p.heardAt = now
+    p.name = tidyName(m.name) || p.name
+    const asked = m.wish?.n ?? 0
+    // A phone this TV has not met yet may still be repeating something from before.
+    if (p.wish === null) p.wish = asked
+    else if (asked > p.wish && m.wish) {
+      p.wish = asked
+      if (this.captain === p) this.grant(m.wish.what, now)
+    }
+    if (m.step === this.step && p.playing) this.input(p, m, now)
+    return true
+  }
+
+  private input(p: Player, m: PhoneSays, now: number) {
+    const number = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, n) : 0)
+    if (this.phase === 'try') {
+      p.turns = Math.max(p.turns, Math.min(number(m.turns), TRY_TURNS))
+      p.count = number(m.count)
+      p.shaky = m.shaky === true
+      p.ready ||= m.ready === true
+      return
+    }
+    if (this.phase !== 'play' || p.ms !== null) return
+    const passed = now - this.startAt
+    p.shaky = m.shaky === true
+    p.count = Math.min(99, Math.floor(number(m.count)))
+    if (this.game === 'quan-giay') p.turns = Math.max(p.turns, Math.min(number(m.turns), this.goal, (passed / 1000) * MAX_SPEED + 1))
+    // The phone's clock knows better when it happened; it may be a message's travel ahead of ours, not more.
+    if (m.ms !== null && (this.game === 'dem-chim' || p.turns >= this.goal)) p.ms = Math.min(passed, Math.max(number(m.ms), passed - 1500))
+  }
+
+  private remove(p: Player) { this.players = this.players.filter((q) => q !== p) }
+
+  private grant(w: Wish, now: number) {
+    const idle = this.phase === 'lobby' || this.phase === 'board'
+    if (w.k === 'play' && idle) {
+      this.game = w.game === 'dem-chim' ? 'dem-chim' : 'quan-giay'
+      this.size = w.size === 0 || w.size === 2 ? w.size : 1
+      this.begin(now)
+    } else if (w.k === 'again' && this.phase === 'board') this.begin(now)
+    else if (w.k === 'now' && this.phase === 'try') this.startRound(0, COUNT_MS, now)
+    else if (w.k === 'menu') this.go('lobby', now)
+  }
+
+  private go(phase: Phase, now: number) {
+    this.phase = phase
+    this.since = now
+    if (phase === 'lobby') for (const p of this.players) p.playing = false
+  }
+
+  private begin(now: number) {
+    this.run++
+    this.round = 0
+    this.record = null
+    this.flyers = []
+    for (const p of this.players) Object.assign(p, { playing: this.here(p), times: [], wrong: 0, rank: 0, won: 0, right: false }, clean())
+    this.go('try', now)
+  }
+
+  private startRound(round: number, wait: number, now: number) {
+    this.round = round
+    this.startAt = now + wait
+    for (const p of this.players) Object.assign(p, clean())
+    if (this.game === 'dem-chim') {
+      this.flyers = sky(this.seed + this.run, this.size, round)
+      this.birds = countBirds(this.flyers)
+    }
+    this.go('count', now)
+  }
+
+  /** Every frame, or at least a few times a second. */
+  tick(now: number) {
+    const dt = Math.min(0.1, Math.max(0, (now - this.at) / 1000))
+    this.at = now
+    for (const p of this.players) {
+      const before = p.shown
+      p.shown += (p.turns - p.shown) * (1 - Math.exp(-dt * 11))
+      if (dt > 0) p.speed += ((p.shown - before) / dt - p.speed) * (1 - Math.exp(-dt * 8))
+    }
+    const busy = this.phase !== 'lobby' && this.phase !== 'board'
+    if (!busy) for (const p of this.players) if (now - p.heardAt > GONE_MS) this.remove(p)
+    const racers = this.racers
+    // Everybody left: back to the start, for whoever comes next.
+    if (busy && !racers.some((p) => now - p.heardAt < GONE_MS)) return this.go('lobby', now)
+
+    if (this.phase === 'try') {
+      const waiting = racers.filter((p) => this.here(p) && !p.ready)
+      if (!waiting.length && racers.some((p) => p.ready) && now - this.since > 1200) this.startRound(0, COUNT_MS, now)
+    } else if (this.phase === 'count' && now >= this.startAt) {
+      this.go('play', this.startAt)
+      this.endAt = this.startAt + (this.game === 'quan-giay' ? PAPER_LIMIT_MS : roundLimit(this.birds))
+    } else if (this.phase === 'play') {
+      if (this.game === 'quan-giay') {
+        if (racers.some((p) => p.ms !== null)) this.endAt = Math.min(this.endAt, now + LATE_MS)
+      } else if (!racers.some((p) => p.ms === null && this.here(p))) this.endAt = Math.min(this.endAt, now)
+      if (now >= this.endAt) this.finish(now)
+    } else if (this.phase === 'reveal' && now - this.since > this.revealMs) {
+      if (this.round + 1 < this.rounds) this.startRound(this.round + 1, NEXT_MS, now)
+      else this.go('board', now)
+    }
+  }
+
+  /** How long the TV takes to call one bird. */
+  get callMs() { return Math.min(340, 3200 / Math.max(1, this.birds)) }
+  get revealMs() { return this.game === 'quan-giay' ? PAPER_SHOW_MS : 500 + this.birds * this.callMs + 2000 }
+
+  private finish(now: number) {
+    const racers = this.racers
+    if (this.game === 'quan-giay') {
+      const ranks = rankAll(racers, (a, b) => b.turns - a.turns || (a.ms ?? Infinity) - (b.ms ?? Infinity) || 0)
+      this.settle(racers, ranks, (p) => p.ms)
+    } else {
+      const limit = roundLimit(this.birds)
+      for (const p of racers) {
+        p.right = p.ms !== null && p.count === this.birds
+        p.times.push(Math.min(p.ms ?? limit, limit))
+        if (!p.right) p.wrong++
+      }
+      if (this.round + 1 === this.rounds) this.settle(racers, rankAll(racers, (a, b) => Math.round(total(a) - total(b))), total)
+    }
+    this.go('reveal', now)
+  }
+
+  private settle(racers: Player[], ranks: number[], score: (p: Player) => number | null) {
+    racers.forEach((p, i) => {
+      p.rank = ranks[i]
+      p.won = award(ranks[i], ranks)
+      p.points += p.won
+    })
+    const first = racers[ranks.indexOf(1)]
+    const ms = first ? score(first) : null
+    const key = bestKey(this.game, this.size)
+    const old = this.best[key]
+    if (first && ms !== null && (!old || ms < old.ms)) {
+      this.best = { ...this.best, [key]: { ms, name: first.name } }
+      // The first result ever is no feat.
+      if (old) this.record = first
+    }
+  }
+
+  says(now: number): TvSays {
+    const known = this.phase === 'board' || (this.phase === 'reveal' && this.round + 1 === this.rounds && now - this.since > this.revealMs - 2500)
+    return {
+      t: 'tv', phase: this.phase, step: this.step, game: this.game, size: this.size, round: this.round, rounds: this.rounds, goal: this.goal,
+      startsIn: Math.round(this.startAt - now), captain: this.captain?.id ?? '',
+      people: this.players.map((p) => ({
+        id: p.id, name: p.name, face: p.face, here: this.here(p), points: this.phase === 'reveal' && !known ? p.points - p.won : p.points,
+        playing: p.playing, ready: p.ready, rank: known ? p.rank : 0,
+      })),
+    }
+  }
+}
+
+const clean = () => ({ ready: false, turns: 0, shown: 0, speed: 0, shaky: false, count: 0, ms: null as number | null })
+
+const fresh = (id: string, name: string, face: number, now: number): Player => ({
+  id, name, face, points: 0, heardAt: now, playing: false, times: [], wrong: 0, right: false, rank: 0, won: 0, wish: null, ...clean(),
+})

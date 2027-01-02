@@ -114,6 +114,10 @@ const withPWA = require('next-pwa')({
 })
 
 const nextConfig = {
+  // Ships newer syntax than the browsers inside TVs up to about 2021 can read, and Real Action meets them through it.
+  transpilePackages: ['@supabase/supabase-js', '@supabase/realtime-js', '@supabase/phoenix', '@supabase/auth-js', '@supabase/postgrest-js', '@supabase/storage-js', '@supabase/functions-js', 'iceberg-js'],
+  // Typed letter by letter with a TV remote: keep it short.
+  redirects: async () => [{ source: '/tv', destination: '/tools/games/real-action/tv', permanent: false }],
   env: {
     // Short commit of the running build, shown in Settings → Phiên bản.
     NEXT_PUBLIC_BUILD_ID: (process.env.VERCEL_GIT_COMMIT_SHA || 'local').slice(0, 7),
