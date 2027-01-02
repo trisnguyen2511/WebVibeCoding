@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.148.0',
+    date: '2027-01-02',
+    title: 'Real Action: Mochi Bảo',
+    changes: [
+      n('Game mới Mochi Bảo: TV ra lệnh nghiêng, vung tay hay nằm phẳng, làm theo thật nhanh'),
+      n('Lệnh không có chữ "Mochi bảo" là bẫy: ai làm theo là bị lừa, cộng 3 giây'),
+      n('Ba mức Từ từ, Nhanh, Lắm bẫy; có trong Giải đấu, chơi với bạn máy và Chế độ bé'),
+    ],
+  },
+  {
     version: '1.147.0',
     date: '2027-01-02',
     title: 'Real Action: Hứng Quả, Bưng Phở và Chế độ bé',

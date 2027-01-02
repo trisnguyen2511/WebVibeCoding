@@ -84,6 +84,7 @@ After the MVP:
 - [x] Hứng Quả (`fruit.ts`): nghiêng máy trái phải (`Roll`), rổ chạy theo, 38 giây quả rơi giống nhau cho mọi người. Rớt ít nhất thì thắng, hứng sâu tính 3 quả. iPhone tính chiều trọng lực ngược lại nên đảo dấu
 - [x] Tải lại trang giữa trận: điện thoại báo `step` rỗng, TV gửi `Seat.turns`, `Pad` chơi tiếp từ đó; lực vung nhớ theo từng game trong `sessionStorage`
 - [x] Bưng Phở (`tray.ts`): máy nằm phẳng (`Flat`, góc so với mặt phẳng ngang, lọc 0,3 giây để bước chân không làm rung), đếm bước như Đèn Xanh Đèn Đỏ. Nghiêng quá 27/22/17° là đổ, đứng yên ít nhất 1,2 giây chờ tô khác. Ngưỡng này chưa thử trên máy thật
+- [x] Mochi Bảo (`orders.ts`): lệnh trái, phải, phẳng, vung trong 36 giây; không có chữ "Mochi bảo" là bẫy. Điểm là tổng thời gian phản xạ, chậm hoặc bị lừa cộng 3 giây. Hai lệnh đầu luôn thật, không quá 4 lệnh thật liên tiếp, không 3 bẫy liên tiếp. Người ra lệnh là con vật không ai chọn
 - [x] `gesture.tsx`: hình điện thoại cử động lúc thử; `titlesOf`: danh hiệu sau Giải đấu; nút "Chọn đại một game" (cỡ vừa, không trùng game vừa chơi)
 - [x] Chế độ bé (`kid.ts`): bật theo từng điện thoại, chỉ đổi lúc không có ván. Điện thoại nới cho rổ, cá, nhịp, khay, bước; TV nới cho giờ đập, ml, số chim. Không lập kỷ lục
 - [x] `tips.ts`: phòng chờ trên TV đổi dòng mỗi 7 giây, mẹo xen kẽ kỷ lục; màn hình thấp hơn 600px thì ẩn

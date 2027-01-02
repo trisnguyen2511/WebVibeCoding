@@ -1,4 +1,5 @@
 // Real Action — what stands, flies and hangs around the Mochi.
+import type { Move } from '@/lib/games/real-action/orders'
 import type { Flyer } from '@/lib/games/real-action/birds'
 import { box, edgeOf, hash, INK, oval, patch, type Crayon, type Ctx, type Pt } from './crayon'
 
@@ -224,6 +225,30 @@ export function rope(pen: Crayon, from: number, to: number, y: number, mid: numb
     pen.shape([[-10, 8], [-26, 78], [-8, 66], [0, 84], [10, 66], [26, 78], [10, 8]], '#F2645A', 6, 2)
     pen.shape(oval(0, 0, 21, 19), '#FF8F7C', 6, 2)
   }))
+}
+
+// ── Mochi Bảo ─────────────────────────────────────────────────
+/** 90 wide, sits on 0. */
+export const crown = (pen: Crayon, k: number) => pen.spot('crown', k, [-58, -76, 58, 12], () => {
+  pen.shape([[-44, 0], [-50, -50], [-24, -28], [0, -64], [24, -28], [50, -50], [44, 0]], '#FFD35E', 7, 2)
+  for (const [x, f] of [[-24, '#F2857A'], [0, '#7FB4E8'], [24, '#F2857A']] as const) pen.shape(oval(x, -12, 6, 6, 0, 8), f, 3, 1)
+})
+/** Which way, for those who cannot read yet. About 150 across. */
+export const sign = (pen: Crayon, move: Move, k: number) => pen.spot(`sign${move}`, k, [-96, -84, 96, 84], () => {
+  const fill = '#FF8F7C'
+  if (move === 'phang') { pen.shape(box(-78, -14, 156, 30, 13), fill, 8, 2); for (const s of [-1, 1]) pen.line([[s * 40, -62], [s * 40, -34]], 9, INK, 1), pen.line([[s * 40 - 13, -46], [s * 40, -32], [s * 40 + 13, -46]], 9, INK, 1); return }
+  if (move === 'dap') { pen.line([[-62, 52], [-58, -6], [-20, -50], [34, -44], [58, 6]], 26, INK, 1); pen.line([[-62, 52], [-58, -6], [-20, -50], [34, -44], [58, 6]], 13, fill, 1); pen.shape([[24, 4], [90, -4], [66, 62]], fill, 8, 2); return }
+  const s = move === 'trai' ? -1 : 1
+  pen.shape([[s * -78, -24], [s * 6, -24], [s * 6, -62], [s * 82, 0], [s * 6, 62], [s * 6, 24], [s * -78, 24]], fill, 8, 2)
+})
+/** Curtains, and a red carpet up to the box. */
+export function hall(pen: Crayon, w: number, h: number, ground: number, boss: { x: number; y: number; k: number }) {
+  pen.sky(w, h, '#E9DFFA')
+  pen.shape([[-60, ground - 130], [w + 60, ground - 130], [w + 60, h + 60], [-60, h + 60]], '#FFE3B8', 7, 3, true)
+  for (let i = 0, wide = 92; i * wide < w + 60; i++) pen.shape(oval(i * wide + 20, 0, 58, 62, 0, 12), i % 2 ? '#F2A099' : '#FFC1B5', 7, 2)
+  const { x, y, k } = boss
+  pen.shape(box(x - 150 * k, y - 8, 300 * k, 88 * k, 12), '#C9B6F2', 8, 3)
+  pen.shape(box(x - 170 * k, y - 18, 340 * k, 34 * k, 12), '#FFE08E', 7, 2)
 }
 
 // ── Bưng Phở ──────────────────────────────────────────────────

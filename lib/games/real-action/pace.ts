@@ -12,6 +12,8 @@ export const TRY_FISH = 1 + TRY_TURNS
 export const TRY_POUR = 2
 /** All the way to the left, then to the right. */
 export const TRY_LEANS = 2
+/** Left, right, flat, and one swing. */
+export const TRY_ORDERS = 4
 /** And taps on +1, before "Xong". */
 export const TRY_TAPS = 3
 /** Turns per second the TV believes. */

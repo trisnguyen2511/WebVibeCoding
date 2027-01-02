@@ -1,6 +1,6 @@
 // Real Action — the games of the section and how long each size of them is.
 
-export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra' | 'keo-co' | 'hung-qua' | 'bung-pho'
+export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra' | 'keo-co' | 'hung-qua' | 'bung-pho' | 'mochi-bao'
 export type Size = 0 | 1 | 2
 
 export interface GameInfo {
@@ -26,6 +26,7 @@ export const GAMES: readonly GameInfo[] = [
   { id: 'keo-co', title: 'Lực sĩ kéo co', name: 'Kéo Co', icon: '🪢', text: 'Chia hai đội kéo dây. Nghe "hò… dô!" thì giật tay đúng chữ "dô", lệch nhịp là dây không nhúc nhích', go: 'KÉO!', sizes: ['Nhịp chậm', 'Nhịp vừa', 'Nhịp nhanh'] },
   { id: 'hung-qua', title: 'Chiếc rổ vàng', name: 'Hứng Quả', icon: '🧺', text: 'Nghiêng máy sang trái, sang phải để chạy theo quả rơi. Rớt ít nhất thì thắng, hứng nhầm sâu tính như rớt 3 quả', go: 'HỨNG!', sizes: ['Thong thả', 'Nhanh tay', 'Mưa quả'] },
   { id: 'bung-pho', title: 'Bồi bàn siêu sao', name: 'Bưng Phở', icon: '🍜', text: 'Đặt máy nằm phẳng như khay, bước tại chỗ thật nhanh mà đừng nghiêng. Đổ là phải đứng lại chờ tô khác', go: 'BƯNG!', sizes: ['Tô vơi', 'Tô vừa', 'Tô đầy ắp'] },
+  { id: 'mochi-bao', title: 'Phản xạ vàng', name: 'Mochi Bảo', icon: '👑', text: 'TV ra lệnh nghiêng, vung tay hay nằm phẳng thì làm theo thật nhanh. Lệnh không có chữ "Mochi bảo" là bẫy, phải đứng yên', go: 'NGHE ĐÂY!', sizes: ['Từ từ', 'Nhanh', 'Lắm bẫy'] },
 ]
 
 /** After a cup everybody gets a title: from the game they were best at, and no two the same. Only for games they played. `ranks`: of each player, by game. */

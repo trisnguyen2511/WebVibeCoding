@@ -1,4 +1,5 @@
 // Real Action — everything the TV plays, made on the spot. `follow` watches the show and plays what belongs to it.
+import { orderAt, readOrder } from './orders'
 import { readTray } from './tray'
 import { notesAt, shakes, tuneOf, type Tune } from './music'
 import { LINES } from './fishing'
@@ -125,7 +126,7 @@ export class Sound {
       if (show.phase === 'play') this.tone(880, 0.5, { to: 1180, type: 'square', loud: 0.25 })
       if (show.phase === 'reveal' && show.game === 'quan-giay') this.whistle()
       if (show.phase === 'try') this.tone(440, 0.25, { to: 660 })
-      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
+      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'mochi-bao' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
     }
     for (const p of show.players) {
       if (p.hopAt > (this.hopped.get(p.id) ?? 0)) { this.hopped.set(p.id, p.hopAt); this.tone(280 + p.face * 36, 0.24, { to: 640 + p.face * 50, type: 'sine', loud: 0.4 }) }
@@ -152,6 +153,17 @@ export class Sound {
       for (const p of show.racers) {
         const n = Math.floor(p.shown)
         if (n > (this.turned.get(p.id) ?? 0)) { this.turned.set(p.id, n); this.rustle(0.14, 1500 + p.face * 500 + n * 12, 0.5) }
+      }
+    } else if (show.phase === 'play' && show.game === 'mochi-bao') {
+      // Two notes for every order, trap or not: one has to read.
+      const n = orderAt(show.orders, now - show.startAt) + 1
+      if (n > this.marks) { this.marks = n; this.tone(520, 0.1, { type: 'square', loud: 0.2 }); this.tone(780, 0.16, { at: 0.09, type: 'square', loud: 0.2 }) }
+      for (const p of show.racers) {
+        const { n: said, last } = readOrder(p.count)
+        if (said <= (this.turned.get(p.id) ?? 0)) continue
+        this.turned.set(p.id, said)
+        if (last === 'done') this.tone(880 + p.face * 60, 0.12, { to: 1320 + p.face * 60, loud: 0.25 })
+        else if (last !== 'held') this.tone(230, 0.4, { to: 120, type: 'sawtooth', loud: 0.16 })
       }
     } else if (show.phase === 'play' && show.game === 'bung-pho') {
       for (const p of show.racers) {

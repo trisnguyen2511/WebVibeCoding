@@ -3,6 +3,7 @@ import { FingerSpin, Spin } from './spin'
 import { isApple, Roll } from './fruit'
 import { loadHand, saveHand } from './room'
 import { Flick, SOFT_PUSH, Stride, Taps } from './stride'
+import { Buttons, type Held } from './orders'
 import { Press, Tilt } from './tea'
 import { Flat, Shaky } from './tray'
 
@@ -21,6 +22,7 @@ export class Motion {
   readonly press = new Press()
   private flat = new Flat()
   private shaking = new Shaky()
+  readonly buttons = new Buttons()
   private roll = new Roll(loadHand().flipped ?? (typeof navigator !== 'undefined' && isApple(navigator.userAgent, navigator.maxTouchPoints)))
   /** Where a finger holds the basket. */
   slide = 0
@@ -82,6 +84,8 @@ export class Motion {
   get degrees() { return this.byFinger ? this.press.degrees(performance.now()) : this.tilt.degrees }
   /** Degrees away from lying flat. */
   get slope() { return this.byFinger ? this.shaking.degrees(performance.now()) : this.flat.degrees }
+  /** Mochi Bảo: everything at once. */
+  get held(): Held { return this.byFinger ? this.buttons.held(performance.now()) : { lean: this.lean, slope: this.slope, swings: this.swings } }
   /** A step with a finger. */
   step() { const t = performance.now(); this.taps.tap(t); this.shaking.tap(t) }
   /** For a phone that has left and right the other way round after all. */
@@ -93,7 +97,7 @@ export class Motion {
   /** The way it is held now counts as upright. */
   level() { this.tilt.level() }
   reset() {
-    this.swings = 0
+    this.swings = this.buttons.swings = 0
     this.stride.reset()
     this.soft.reset()
     this.taps.reset()

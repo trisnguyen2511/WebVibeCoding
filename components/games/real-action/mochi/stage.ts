@@ -1,6 +1,7 @@
 // Real Action — the picture on the TV: everything the Mochi do, with crayons on a plain canvas.
 import { place } from '@/lib/games/real-action/birds'
 import { fallMs, land } from '@/lib/games/real-action/fruit'
+import { readOrder } from '@/lib/games/real-action/orders'
 import { KID } from '@/lib/games/real-action/kid'
 import { readTray } from '@/lib/games/real-action/tray'
 import { beatAt, pullOf } from '@/lib/games/real-action/rope'
@@ -8,10 +9,10 @@ import { flow, HIDDEN_FROM, POUR_FROM } from '@/lib/games/real-action/tea'
 import type { Player, Show } from '@/lib/games/real-action/show'
 import { fetchFonts } from '../fonts'
 import { drawHud, fullness } from '../hud'
-import { AIR, amountOf, armAngle, blowOf, calmly, clamp, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
+import { AIR, amountOf, armAngle, blowOf, calmly, clamp, bossOf, court, orderOf, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
 import { box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, type Ctx, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
-import { basket, spilt, street, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, tray, trophy, twinkle } from './things'
+import { basket, crown, hall, spilt, street, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, tray, trophy, twinkle } from './things'
 
 interface Camera { x: number; y: number; zoom: number; shot: Shot }
 
@@ -92,6 +93,7 @@ export class MochiStage implements Stage {
     else if (show.game === 'keo-co') this.tug(show, now)
     else if (show.game === 'hung-qua') this.orchard(show, now)
     else if (show.game === 'bung-pho') this.street(show, now)
+    else if (show.game === 'mochi-bao') this.court(show, now)
     else this.sky(show, now)
     drawHud(pen, show, now, this.view)
   }
@@ -344,6 +346,28 @@ export class MochiStage implements Stage {
         : { mood, look: 0.8, arms: sorry ? [0.75, 0.75] as const : [0.25, 0.5] as const }
       this.friend(p, show, x + (sorry && !calmly() ? Math.sin(t * 50) * 5 : 0), y, k, t, pose)
       if (mood === 'happy') twinkle(pen, x + 130 * k, y - 210 * k, 26 * k)
+    })
+  }
+
+  // ── Mochi Bảo ───────────────────────────────────────────────
+  private court(show: Show, now: number) {
+    const { ctx, pen, view } = this, racers = show.racers, t = now / 1000, { ground, scale, lane, boss } = court(racers.length, view), face = bossOf(show)
+    pen.still(`court${racers.length}`, () => hall(pen, view.w, view.h, ground, boss))
+    const order = orderOf(show), known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
+    // Mochi shows what it wants, whether it means it or not.
+    const fresh = order && order.age < order.time ? clamp(order.age / 160) : 0, k = boss.k * MOCHI
+    const moved: Pose = !order || !fresh ? idle(t, face, 'calm')
+      : order.move === 'trai' ? { mood: 'busy', lean: -0.3 * fresh, arms: [0.9, 0.2], look: -1 } : order.move === 'phai' ? { mood: 'busy', lean: 0.3 * fresh, arms: [0.2, 0.9], look: 1 }
+      : order.move === 'phang' ? { mood: 'busy', squash: 0.24 * fresh, arms: [0.5, 0.5] } : { mood: 'busy', hop: Math.sin(clamp(order.age / 420) * Math.PI) * 40, arms: [0.95, 0.95] }
+    friend(pen, face, boss.x, boss.y - 14, k, t, moved, this.lively)
+    if (!order || (moved.lean ?? 0) === 0) { ctx.save(); ctx.translate(boss.x, boss.y - 14 - ((moved.hop ?? 0) + 208 * (1 - (moved.squash ?? 0))) * k); crown(pen, k * 0.8); ctx.restore() }
+    racers.forEach((p, i) => {
+      const since = now - p.caughtAt, { last, n } = readOrder(p.count), said = show.phase === 'play' && p.caughtAt > 0 && since < 800 ? last : null, was = said && show.orders[n - 1]
+      const pose: Pose = known ? idle(t, p.face, moodOf(p, show, now)) : said === 'fooled' || said === 'late' ? { mood: 'sad', arms: [0.6, 0.6] }
+        : said === 'done' && was ? { mood: 'happy', hop: Math.sin(clamp(since / 400) * Math.PI) * 50, lean: was.move === 'trai' ? -0.2 : was.move === 'phai' ? 0.2 : 0, arms: [0.9, 0.9] }
+        : { ...idle(t, p.face, 'calm'), look: clamp((boss.x - lane(i)) / 900 + 0.5) * 2 - 1 }
+      this.friend(p, show, lane(i) + (said === 'fooled' && !calmly() ? Math.sin(t * 50) * 6 : 0), ground, scale * MOCHI, t, pose)
+      if (said === 'done') twinkle(pen, lane(i) + 120 * scale * MOCHI, ground - 210 * scale * MOCHI, 30 * scale * MOCHI)
     })
   }
 

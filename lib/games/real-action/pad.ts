@@ -6,15 +6,16 @@ import { cueOf, judge, POT_MS, type Blow } from './pots'
 import { Basket, drops, packX, type Landed } from './fruit'
 import { beatAt, Puller, type Pull } from './rope'
 import { Pour } from './tea'
+import { Listener, orders, packOrder, readOrder, type Move } from './orders'
 import { KID } from './kid'
 import { packTray, readTray, Waiter } from './tray'
-import { TRY_FISH, TRY_LEANS, TRY_POUR, TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from './pace'
+import { TRY_FISH, TRY_LEANS, TRY_ORDERS, TRY_POUR, TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from './pace'
 import { loadArms, PhoneLine, saveArms } from './room'
 import { SWING } from './stride'
 import type { GameId } from './games'
 import type { PhoneSays, TvSays, Wish } from './wire'
 
-type Sensor = Pick<Motion, 'turns' | 'shaky' | 'steps' | 'moving' | 'swings' | 'swungAt' | 'reset' | 'learn' | 'degrees' | 'level' | 'lean' | 'needs' | 'slope' | 'softSteps'>
+type Sensor = Pick<Motion, 'turns' | 'shaky' | 'steps' | 'moving' | 'swings' | 'swungAt' | 'reset' | 'learn' | 'degrees' | 'level' | 'lean' | 'needs' | 'slope' | 'softSteps' | 'held'>
 
 export class Pad {
   turns = 0
@@ -36,6 +37,9 @@ export class Pad {
   private puller: Puller | null = null
   /** Bưng Phở. */
   waiter: Waiter | null = null
+  /** Mochi Bảo, and when it last answered. */
+  listener: Listener | null = null
+  private answeredAt = -Infinity
   private basket: Basket | null = null
   /** Hứng Quả: what came down last, and when. */
   landed: Landed | null = null
@@ -155,6 +159,7 @@ export class Pad {
         this.pour = tv?.game === 'rot-tra' && racing ? new Pour(tv.size, base, late) : null
         this.puller = tv?.game === 'keo-co' && racing ? new Puller(tv.size, base, kid ? KID.beat : 1) : null
         this.heard = 0
+        this.listener = tv?.game === 'mochi-bao' && racing ? new Listener(orders(tv.seed, tv.size), kid, was ? { total: was.turns, n: readOrder(was.count).n } : undefined) : null
         this.waiter = tv?.game === 'bung-pho' ? new Waiter(tv.size, kid ? KID.slip : 1, base, readTray(was?.count ?? 0).spills, late) : null
         this.basket = tv?.game === 'hung-qua' && racing ? new Basket(drops(tv.seed, tv.size), kid ? KID.basket : 1, { lost: base, down: was?.down ?? 0, from: late }) : null
         this.landed = null
@@ -182,6 +187,7 @@ export class Pad {
       if (tv.game === 'rot-tra' && (tv.phase === 'try' || this.live)) this.tea(now)
       if (tv.game === 'hung-qua' && (tv.phase === 'try' || this.live)) this.gather(now)
       if (tv.game === 'bung-pho' && (tv.phase === 'try' || this.live)) this.carry(now)
+      if (tv.game === 'mochi-bao' && (tv.phase === 'try' || this.live)) this.obey(now)
       if (tv.game === 'keo-co') { if (tv.phase === 'try') this.hit(); else if (this.live) this.tug(now) }
     }
     // Between games a swing of the arm is a jump.
@@ -207,7 +213,7 @@ export class Pad {
     }
     this.learning = tv?.phase === 'try' && (tv.game === 'dap-nieu' || tv.game === 'keo-co') ? tv.game : null
     if (this.learning) this.motion.learn(true)
-    else this.motion.needs = (tv && (tv.phase === 'count' || tv.phase === 'play') && this.arms[tv.game]) || SWING
+    else this.motion.needs = (tv && (tv.phase === 'count' || tv.phase === 'play') && (this.arms[tv.game] ?? (tv.game === 'mochi-bao' ? this.arms['dap-nieu'] : undefined))) || SWING
   }
 
   private run(now: number) {
@@ -318,6 +324,32 @@ export class Pad {
     this.ms = basket.ms
   }
 
+  /** What to show next while trying. */
+  get wanted(): Move { return (['trai', 'phai', 'phang', 'dap'] as const)[Math.min(3, Math.floor(this.turns))] }
+  /** The latest answer, for a moment. */
+  get answer() { return Date.now() - this.answeredAt < 1100 ? this.listener?.last ?? null : null }
+  private obey(now: number) {
+    const { tv, motion, listener } = this, { held } = motion
+    if (!tv || this.ms !== null) return
+    if (tv.phase === 'try') {
+      const m = this.wanted, ok = m === 'trai' ? held.lean < -0.62 : m === 'phai' ? held.lean > 0.62 : m === 'phang' ? held.slope < 24 : held.swings > this.seen
+      this.seen = held.swings
+      if (!ok || this.ready) return
+      this.turns++
+      buzz(60)
+      if (this.turns >= TRY_ORDERS) this.ready = true
+      return
+    }
+    if (!listener) return
+    const answer = listener.tick(now - this.line.goAt, held)
+    this.turns = listener.total
+    this.count = packOrder(listener)
+    this.ms = listener.ms
+    if (!answer) return
+    this.answeredAt = now
+    if (answer !== 'held') buzz(answer === 'done' ? 50 : [150, 60, 150])
+  }
+
   private carry(now: number) {
     const { tv, motion, waiter } = this
     if (!tv || !waiter || this.ms !== null) return
@@ -358,7 +390,7 @@ export class Pad {
 
   /** All that the screen shows, as one string: redraw when it changes. */
   get look() {
-    return JSON.stringify([this.line.state, this.line.slow, { ...this.tv, startsIn: 0 }, this.count, this.ms, this.ready, this.live, this.light, Date.now() - this.caughtAt < 900, this.shaky, Math.round(this.turns * 20), this.got, this.landed, this.kid])
+    return JSON.stringify([this.line.state, this.line.slow, { ...this.tv, startsIn: 0 }, this.count, this.ms, this.ready, this.live, this.light, Date.now() - this.caughtAt < 900, this.shaky, Math.round(this.turns * 20), this.got, this.landed, this.answer, this.kid])
   }
 
   leave() { this.line.close(this.says) }

@@ -3,6 +3,7 @@
 import { fishOf, LINES } from '@/lib/games/real-action/fishing'
 import { ropeAt } from '@/lib/games/real-action/rope'
 import { CATCH } from '@/lib/games/real-action/fruit'
+import { orderAt } from '@/lib/games/real-action/orders'
 import { hanging } from '@/lib/games/real-action/pots'
 import { SKY_H, SKY_W } from '@/lib/games/real-action/birds'
 import type { Player, Show } from '@/lib/games/real-action/show'
@@ -132,7 +133,7 @@ export const measured = (show: Show, now: number) => ease(((now - show.since) / 
 
 export type Mood = 'calm' | 'busy' | 'happy' | 'sad'
 export function moodOf(p: Player, show: Show, now: number): Mood {
-  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
+  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'mochi-bao' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
   if (known) return p.rank === 1 ? 'happy' : 'sad'
   return show.phase === 'play' && p.speed > 1.2 ? 'busy' : 'calm'
 }
@@ -222,6 +223,21 @@ export function field(show: Show, view: View) {
   const shift = show.phase === 'try' ? 0 : ropeAt(show.racers.map((p) => ({ side: p.side, turns: p.shown }))) * way
   return { ground, scale, mid, way, shift, spot: (p: Player) => { const nth = show.racers.filter((q) => q.side === p.side).indexOf(p), out = p.side ? 1 : -1; return { out, nth, x: mid + shift + out * (285 + nth * 300) * scale, y: ground + nth * 16 * scale } } }
 }
+
+// ── Mochi Bảo ─────────────────────────────────────────────────
+
+/** Mochi on a box, its words beside it or above it, and everybody in front. */
+export function court(n: number, view: View) {
+  const { w, h } = view, tall = isTall(view), ground = h * (tall ? 0.84 : 0.9), scale = Math.min(0.66, w / n / 470, (h * 0.4) / 440)
+  return {
+    ground, scale, wide: w / n, lane: (i: number) => (w / n) * (i + 0.5),
+    boss: tall ? { x: w / 2, y: h * 0.47, k: 0.82 } : { x: w * 0.15, y: h * 0.46, k: 0.78 },
+    words: tall ? { x: 50, y: 120, w: w - 100, h: 330 } : { x: w * 0.28, y: 70, w: w * 0.68, h: 330 },
+  }
+}
+/** Mochi is whichever animal nobody plays. */
+export const bossOf = (show: Show) => { for (let f = FACES.length - 1; f > 0; f--) if (!show.players.some((p) => p.face === f)) return f; return 0 }
+export const orderOf = (show: Show) => { const n = show.phase === 'play' ? orderAt(show.orders, show.passed) : -1; return n < 0 ? null : { ...show.orders[n], n, age: show.passed - show.orders[n].at } }
 
 // ── Hứng Quả ──────────────────────────────────────────────────
 

@@ -3,6 +3,7 @@
 import { countingMs, dice } from './birds'
 import { castOf, fishOf, floatAt, LAND_MS, LINES, LOST_MS, windowOf } from './fishing'
 import { drops, fruitEnd, packX, WORM_COST } from './fruit'
+import { MISS_MS, orders, ordersEnd, packOrder, type Answer } from './orders'
 import { packTray } from './tray'
 import type { GameId, Size } from './games'
 import { beats, PULLS, WORTH, type Pull } from './rope'
@@ -45,6 +46,18 @@ export function botMove(scene: Scene, skill: number, luck: number, passed: numbe
     })
     steps = Math.floor(steps)
     return { turns: steps, count: caught, ms: distance(steps, caught) >= goal ? passed : null }
+  }
+  if (scene.game === 'mochi-bao') {
+    const all = orders(scene.luck, scene.size)
+    let total = 0, n = 0, last: Answer | null = null
+    for (const o of all) {
+      const slip = rnd() < (1 - skill) * 0.35, took = Math.round(Math.min(o.time - 50, (1250 - skill * 600) * form * (0.8 + rnd() * 0.4))), over = o.at + (o.trap !== slip ? o.time : took)
+      if (passed < over) break
+      n++
+      last = o.trap ? (slip ? 'fooled' : 'held') : slip ? 'late' : 'done'
+      total += last === 'held' ? 0 : last === 'done' ? took : MISS_MS
+    }
+    return { turns: total, count: packOrder({ n, last }), ms: passed >= ordersEnd(all) ? ordersEnd(all) : null }
   }
   if (scene.game === 'bung-pho') {
     // Now and then too hasty, and then a while without a bowl.

@@ -61,7 +61,7 @@ describe('bots', () => {
         const scene = { game, size: 1 as const, luck, goal: game === 'quan-giay' ? 32 : game === 'cau-ca' ? 4 : 60, lamps: lights(luck, 1), cue: cueOf(luck, 1, 0), birds: 8, line: 60 }
         let ms: number | null = null, turns = 0
         for (let t = 0; t < 90000 && ms === null; t += 50) ({ ms, turns } = botMove(scene, skill, luck, t))
-        sum += game === 'hung-qua' ? turns : game === 'rot-tra' ? offBy(turns, 60) : game === 'dap-nieu' ? judge(ms, scene.cue).time : ms ?? 90000
+        sum += game === 'hung-qua' || game === 'mochi-bao' ? turns : game === 'rot-tra' ? offBy(turns, 60) : game === 'dap-nieu' ? judge(ms, scene.cue).time : ms ?? 90000
       }
       return sum / 60
     }
