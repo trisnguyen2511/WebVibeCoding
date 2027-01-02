@@ -102,7 +102,7 @@ export const PUZZLES: readonly Mission[] = [
 export const PUZZLE_SETS = [{ name: 'Khởi động', missions: PUZZLES.slice(0, 4) }, { name: 'Bậc thầy', missions: PUZZLES.slice(4) }]
 
 /** Waves without end. */
-export const SURVIVAL: Mission = { id: 'sinh-ton', icon: '🏰', name: 'Thành trì cuối cùng', text: 'Từng đợt quân kéo tới, đợt sau đông hơn đợt trước, cứ bảy đợt lại có trùm. Trụ được bao lâu?', level: 'de', setup: { mode: 'tru', last: 1e6, endless: true, gold: [350, 0], pay: [1.1, 0], merit: [1, 0], walls: [1, 1000] }, goals: [{ k: 'waves', least: 14 }, { k: 'waves', least: 22 }] }
+export const SURVIVAL: Mission = { id: 'sinh-ton', icon: '🏰', name: 'Thành trì cuối cùng', text: 'Từng đợt quân kéo tới, đợt sau đông hơn đợt trước, cứ bảy đợt lại có trùm. Cứ hai đợt được chọn một thẻ thưởng. Trụ được bao lâu?', level: 'de', setup: { mode: 'tru', last: 1e6, endless: true, gold: [350, 0], pay: [1.1, 0], merit: [1, 0], walls: [1, 1000] }, goals: [{ k: 'waves', least: 14 }, { k: 'waves', least: 22 }] }
 
 // ── One puzzle a day, the same for everybody ──────────────────
 

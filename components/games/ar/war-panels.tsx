@@ -12,6 +12,7 @@ import { setSound, soundOn } from '@/lib/games/ar/war-sound'
 import { cx, HoldButton, MenuSheet, SessionPanel } from './camera'
 import { Invite } from './invite'
 import { clock } from './war-hud'
+import { InHand } from './war-offer'
 import { StarRow } from './war-missions'
 import type { Adjust } from './war-scene'
 
@@ -69,6 +70,7 @@ export function Notice({ war, snap, side, record, medals, onExit }: { war: War; 
             ))}
           </ul>
           <p className="mt-3 text-sm text-white/80">{how} sau <span className="font-mono">{clock(time)}</span>. Hạ {snap.camps[side].tally.felled}, mất {snap.camps[side].tally.lost} lính{array && <>. Dùng <span className="font-mono">{(mission.setup.gold?.[side] ?? 0) - snap.camps[side].gold}</span> vàng</>}</p>
+          {endless && <InHand hand={snap.hand ?? {}} className="mt-3" />}
           <Fresh medals={medals} />
           <div className="mt-5 flex flex-wrap justify-center gap-2">
             <button type="button" onClick={onExit} className={SECONDARY}>Chọn màn</button>

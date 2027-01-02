@@ -65,6 +65,7 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 - [x] Nút bấm gọn một hàng, nút Bắn bên trái
 - [x] Chụp ảnh: hình camera và hình game ghép lại, chỉ nằm trên máy cho tới khi người chơi gửi đi
 - [x] Sinh tồn: từng đợt không dứt, trùm mỗi 7 đợt, kỷ lục trên máy
+- [x] Thẻ thưởng khi sinh tồn (`war-cards.ts`): đợt 1 rồi cứ hai đợt chọn một trong ba thẻ, trùng thì mạnh thêm, tối đa 3
 - [x] Câu đố hôm nay: sinh từ ngày, ai cũng giống nhau, chuỗi ngày giải liên tiếp
 - [x] Xếp quân: 8 câu đố có sao, đấu máy, đấu bạn (cùng số vàng, tự xếp đội hình rồi hai đạo quân đánh nhau tới người cuối)
 - [x] Cảnh ăn mừng khi thắng
@@ -81,7 +82,7 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 Khó 12/16. Không lên đời thì chỉ thắng Vừa 4/16. Người giỏi bỏ hẳn bất kỳ loại quân nào vẫn thắng Khó 8–16/16, nên không có loại bắt buộc. Chỉ mua
 một loại quân thì thắng Khó nhiều nhất 5/16.
 
-**Sinh tồn** (người giả, 8 trận): người mới trụ 8–13 đợt, bình thường 12–22, giỏi 20–25 (đợt 22 là khoảng 7 phút rưỡi). Mốc sao 6, 14, 22 đợt.
+**Sinh tồn có thẻ** (người giả, 10 trận): chọn thẻ bừa thì bình thường trụ 21–30 đợt, giỏi 23–37; không lấy thẻ 16–23. Chỉ lấy một loại thẻ: 21–25 đợt, không thẻ nào áp đảo. Từ đợt 7 địch dai thêm 4,5% mỗi đợt. Mốc sao 6, 14, 22 đợt.
 
 **Câu đố xếp quân**: mốc 3 sao lấy từ máy dò 50 giây mỗi câu, tìm đội quân rẻ nhất vẫn thắng. Rẻ nhất tìm được: 240, 240, 240, 600, 420, 770, 840, 1865 vàng;
 mốc 3 sao là 240, 240, 270, 630, 460, 820, 880, 1950. Ném hết vàng ra sân ngẫu nhiên (60 lần) thắng 33, 6, 30, 2, 48, 4, 0, 4 lần.

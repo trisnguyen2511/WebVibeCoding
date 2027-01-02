@@ -5,6 +5,7 @@ import { localSignal, openHub, openLink, supabaseSignal, type HubLink, type Peer
 import { Caller } from './caller'
 import { online, type Seat } from './seat'
 import { PERSON_COLORS, tidyName, type Line, type Person, type Phase } from './site'
+import type { Card, Hand } from './war-cards'
 import { MAPS, type MapId } from './war-maps'
 import { Battle, FIGHTERS, MAX_ARMY, MINES, MODES, ORDERS, SHOTS, SPEC, STEP, UPGRADES, type Age, type Buy, type Claim, type Command, seeded, type Fighter, type Mode, type Order, type Setup, type Shot, type Side, type Tally, type Unit, type Upgrade } from './war'
 import { Bot, LEVELS, SKILLS, type Level } from './war-bot'
@@ -43,6 +44,9 @@ export interface Snap {
   last: number
   /** Which wave, where they never end; 0 before the first, -1 elsewhere. */
   wave: number
+  /** Cards held out now, and the ones in hand. Only alone, so they never travel. */
+  offer?: readonly Card[] | null
+  hand?: Hand
   /** The mines out in the field. */
   mines: Claim[]
   camps: [CampView, CampView]
@@ -366,7 +370,8 @@ export class War {
     return {
       n: ++this.n,
       stage: this.stage,
-      held: this.held(),
+      held: this.held() || !!b.offer,
+      ...(b.setup.endless && { offer: b.offer, hand: b.camps[0].hand }),
       ...(this.rate() > 1 && { rate: this.rate() }),
       count: Math.max(1, Math.ceil(this.count)),
       time: b.time,

@@ -90,7 +90,7 @@ test('the host leaves, and the guests are told', () => {
 
 test('máy đang mở bảng hay ẩn đi thì không dồn pháo lại để nổ cùng lúc', () => {
   const { host, g } = room()
-  wait(1000)
+  wait(2000)
   g.sky.launch('cuc', 0, 0)
   wait(50)
   expect(host.sky.up).toHaveLength(0)

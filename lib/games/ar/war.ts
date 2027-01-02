@@ -1,3 +1,4 @@
+import { deal, dealsAt, DEEP, GIFT, harder, type Card, type Hand } from './war-cards'
 import { clear, inWoods, way, WOODS, type MapId } from './war-maps'
 
 // Chiến Tranh Trên Bàn — the battle itself, without screen, network or clock of its own.
@@ -46,6 +47,8 @@ export type Command =
   /** The machine sets up the rest of the gold. */
   | { c: 'auto' }
   | { c: 'ready' }
+  /** One of the cards held out (survival). */
+  | { c: 'pick'; card: Card }
 
 export const STEP = 0.05
 /** Where the castle walls stand, and how far soldiers spread sideways. */
@@ -192,7 +195,7 @@ export interface Setup {
 }
 export const PLAIN: Setup = { map: 'dong', mode: 'thanh', pay: [1, 1], merit: [1, 1], gold: [START_GOLD, START_GOLD], age: [0, 0], top: [2, 2], walls: [1, 1], only: [null, null], troops: [], last: 180, endless: false }
 /** Wave n (from 1) comes every `every` seconds and is worth this much gold; every `boss`th brings a boss. */
-export const WAVES = { first: 15, every: 20, start: 110, more: 42, steeper: 2.4, boss: 7, ages: [9, 18], most: 34 }
+export const WAVES = { first: 15, every: 20, start: 110, more: 42, steeper: 2.4, boss: 7, ages: [9, 18], most: 34, /** From this wave on each one lives a little longer than the one before. */ tough: { from: 6, more: 0.045 } }
 export const waveWorth = (n: number) => WAVES.start + WAVES.more * n + WAVES.steeper * n * n
 /** A boss lives this much longer, hits this much harder and is this much bigger than others of his kind. */
 export const BOSS = { hp: 5.5, hit: 1.5, size: 1.75 }
@@ -254,6 +257,8 @@ export interface Camp {
   /** Whom the player leads himself, where to, and for how long that word is good; seconds until his next great blow. */
   lead: { id: number; dx: number; dz: number; left: number } | null
   slash: number
+  /** What has been picked up on the way (survival). */
+  hand: Hand
   /** From holding mines; only counts in mode 'mo'. */
   points: number
   tally: Tally
@@ -295,6 +300,8 @@ export class Battle {
   readonly whole: [number, number]
   /** How many have come, where they never end. */
   wave = 0
+  /** Cards held out to side 0. Everything waits until one is taken. */
+  offer: readonly Card[] | null = null
   /** Done setting up. */
   ready: [boolean, boolean] = [false, false]
   /** What the armies were worth when it began, for how much is left of them. */
@@ -306,15 +313,15 @@ export class Battle {
     this.setup = { ...PLAIN, ...setup }
     const { walls, gold, age, troops } = this.setup
     this.whole = [CASTLE_HP * walls[0], CASTLE_HP * walls[1]]
-    const camp = (side: Side): Camp => ({ gold: gold[side], merit: 0, age: age[side], miners: 0, hp: this.whole[side], points: 0, order: 'giu', queue: [], reload: 0, rest: 0, mending: 0, lead: null, slash: 0, up: { arms: 0, armour: 0, bow: 0 }, tally: { felled: 0, lost: 0, mines: 0, aimed: 0, bosses: 0, hero: 0 } })
+    const camp = (side: Side): Camp => ({ gold: gold[side], merit: 0, age: age[side], miners: 0, hp: this.whole[side], points: 0, order: 'giu', queue: [], reload: 0, rest: 0, mending: 0, lead: null, slash: 0, hand: {}, up: { arms: 0, armour: 0, bow: 0 }, tally: { felled: 0, lost: 0, mines: 0, aimed: 0, bosses: 0, hero: 0 } })
     this.camps = [camp(0), camp(1)]
     this.later = [...troops]
     this.arrive()
   }
 
   /** Puts somebody on the field. */
-  add(side: Side, kind: Fighter, x: number, z: number, { age = this.camps[side].age, boss = false, wild = false, stays = false, to = null }: { age?: Age; boss?: boolean; wild?: boolean; stays?: boolean; to?: { x: number; z: number } | null } = {}): Unit {
-    const full = SPEC[age][kind].hp * (boss ? BOSS.hp : 1)
+  add(side: Side, kind: Fighter, x: number, z: number, { age = this.camps[side].age, boss = false, wild = false, stays = false, to = null, tough = 1 }: { age?: Age; boss?: boolean; wild?: boolean; stays?: boolean; to?: { x: number; z: number } | null; tough?: number } = {}): Unit {
+    const full = SPEC[age][kind].hp * (boss ? BOSS.hp : 1) * tough
     const u: Unit = { id: this.next++, side, kind, age, x, z, hp: full, full, boss, wild, stays, lane: z, post: stays ? { x, z } : to, march: to ? marchOf({ x, z, kind }, to) : 0, wait: 0.3, run: 0, doing: 'walk', duel: false }
     this.units.push(u)
     return u
@@ -345,9 +352,10 @@ export class Battle {
 
   /** False when it cannot be done (any more). */
   command(side: Side, cmd: Command): boolean {
-    if (this.winner !== null) return false
+    if (this.winner !== null || (this.offer && cmd.c !== 'pick')) return false
     const camp = this.camps[side]
     if (this.setup.mode === 'quan' && !['put', 'lift', 'auto', 'ready', 'move'].includes(cmd.c)) return false
+    if (cmd.c === 'pick') return this.pick(side, cmd.card)
     if (cmd.c === 'order') {
       camp.order = cmd.to
       for (const u of this.units) if (u.side === side && !u.stays) u.post = null
@@ -392,7 +400,7 @@ export class Battle {
       const [x, z] = foe ? [foe.x, foe.z] : [cmd.x, cmd.z]
       const far = Math.abs(x - homeOf(side))
       if (camp.reload > 0 || far > BOLT.range || Math.abs(z) > WIDE + 1) return false
-      camp.reload = BOLT.every * (1 - FASTER * camp.up.bow)
+      camp.reload = (BOLT.every * (1 - FASTER * camp.up.bow)) / (1 + GIFT.no * (camp.hand.no ?? 0))
       this.shots.push({ id: this.next++, side, what: 'bolt', age: camp.age, x0: homeOf(side) - ahead(side), z0: 0, x1: x, z1: z, from: this.time, to: this.time + 0.25 + far / BOLT.speed, target: foe?.id ?? 0, hit: BOLT.hit * STRONGER[camp.age] * (1 + WORTH.bow * camp.up.bow), splash: BOLT.splash })
     }
     return true
@@ -507,13 +515,13 @@ export class Battle {
     const other = (side === 0 ? 1 : 0) as Side
     const gate = this.setup.mode !== 'quan' && atGate(u)
     if (!foes.length && !gate) return false
-    camp.slash = LEAD.every
+    camp.slash = LEAD.every / (1 + GIFT.tay.rest * (camp.hand.tay ?? 0))
     u.wait = spec.every
     const hit = this.force(u) * gain(u.kind).more
     if (far && foes.length) {
       const near = (o: Unit) => Math.hypot(o.x - u.x, o.z - u.z)
       this.shoot(u, foes.reduce((a, b) => (near(b) < near(a) ? b : a)), hit, Math.max(spec.splash, 0.8))
-    } else if (foes.length) foes.forEach((o) => this.hurt(o, hit * edge(u.kind, o.kind), false, true))
+    } else if (foes.length) foes.forEach((o) => this.feed(u, this.hurt(o, hit * edge(u.kind, o.kind), false, true)))
     else this.camps[other].hp -= hit * spec.siege
     return true
   }
@@ -545,13 +553,14 @@ export class Battle {
     camp.rest = POWER_EVERY
     const go = ahead(side)
     const planes = camp.age === 2
+    const count = Math.round(p.count * (1 + GIFT.troi * (camp.hand.troi ?? 0)))
     // A moment of warning: whoever watches can still pull back.
     const start = this.time + (planes ? 1.1 : 0.7)
-    if (planes) this.shots.push({ id: this.next++, side, what: 'plane', age: 2, x0: x - go * 20, z0: z, x1: x + go * 20, z1: z, from: this.time, to: this.time + 2.6 + p.gap * p.count, target: 0, hit: 0, splash: 0 })
-    for (let i = 0; i < p.count; i++) {
+    if (planes) this.shots.push({ id: this.next++, side, what: 'plane', age: 2, x0: x - go * 20, z0: z, x1: x + go * 20, z1: z, from: this.time, to: this.time + 2.6 + p.gap * count, target: 0, hit: 0, splash: 0 })
+    for (let i = 0; i < count; i++) {
       const a = this.rnd() * Math.PI * 2
       const d = Math.sqrt(this.rnd()) * p.wide
-      const [x1, z1] = planes ? [x + go * p.wide * ((2 * i) / (p.count - 1) - 1), z + (this.rnd() - 0.5) * 1.2] : [x + Math.cos(a) * d, z + Math.sin(a) * d]
+      const [x1, z1] = planes ? [x + go * p.wide * ((2 * i) / (count - 1) - 1), z + (this.rnd() - 0.5) * 1.2] : [x + Math.cos(a) * d, z + Math.sin(a) * d]
       const from = start + i * p.gap
       this.shots.push({ id: this.next++, side, what: 'rain', age: camp.age, x0: x1 - go * (planes ? 1.5 : 3), z0: z1, x1, z1, from, to: from + 0.55, target: 0, hit: p.hit, splash: p.splash })
     }
@@ -559,7 +568,7 @@ export class Battle {
   }
 
   step() {
-    if (this.winner !== null) return
+    if (this.winner !== null || this.offer) return
     this.time += STEP
     this.arrive()
     if (this.setup.endless && this.time >= WAVES.first + WAVES.every * this.wave) this.storm()
@@ -581,6 +590,8 @@ export class Battle {
       if (u.boss) this.camps[other].tally.bosses++
       if (u.duel) this.camps[other].tally.hero++
       if (this.led(u)) this.camps[u.side].lead = null
+      const { thu } = this.camps[u.side].hand
+      if (thu) this.shots.push({ id: this.next++, side: u.side, what: 'rain', age: 0, x0: u.x, z0: u.z, x1: u.x, z1: u.z, from: this.time, to: this.time + 0.45, target: 0, hit: GIFT.thu.hit * thu * STRONGER[u.age], splash: GIFT.thu.splash })
       return false
     })
     if (array) return this.judge()
@@ -597,11 +608,13 @@ export class Battle {
   /** The next wave: one or two kinds of soldiers, more of them every time. */
   private storm() {
     const n = ++this.wave
+    this.help(n)
     const age = (n < WAVES.ages[0] ? 0 : n < WAVES.ages[1] ? 1 : 2) as Age
     let gold = waveWorth(n)
     const gate = homeOf(1) - 0.5
+    const tough = 1 + Math.max(0, n - WAVES.tough.from) * WAVES.tough.more
     if (n % WAVES.boss === 0) {
-      this.add(1, 'lon', gate, 0, { age, boss: true, wild: true })
+      this.add(1, 'lon', gate, 0, { age, boss: true, wild: true, tough })
       gold *= 0.45
     }
     const kinds = FIGHTERS.filter((k) => SINCE[k] <= age && k !== 'y')
@@ -610,8 +623,28 @@ export class Battle {
       const kind = two[i % 2]
       if (gold < SPEC[age][kind].cost) break
       gold -= SPEC[age][kind].cost
-      this.add(1, kind, gate + 0.4 * Math.floor(i / 6), ((i % 6) - 2.5) * 0.9, { age, wild: true })
+      this.add(1, kind, gate + 0.4 * Math.floor(i / 6), ((i % 6) - 2.5) * 0.9, { age, wild: true, tough })
     }
+  }
+
+  /** What the cards bring with every wave, and the next ones. */
+  private help(n: number) {
+    const camp = this.camps[0]
+    camp.hp = Math.min(this.whole[0], camp.hp + this.whole[0] * GIFT.tuong.wave * (camp.hand.tuong ?? 0))
+    const kinds = FIGHTERS.filter((k) => SINCE[k] <= camp.age && !LIMIT[k])
+    for (let i = GIFT.tan * (camp.hand.tan ?? 0); i > 0 && this.army(0) < MAX_ARMY; i--) this.add(0, kinds[Math.floor(this.rnd() * kinds.length)], homeOf(0), (this.rnd() * 2 - 1) * 2)
+    const cards = dealsAt(n) ? deal(camp.hand, this.rnd) : []
+    this.offer = cards.length ? cards : null
+  }
+
+  private pick(side: Side, card: Card): boolean {
+    if (side !== 0 || !this.offer?.includes(card)) return false
+    const camp = this.camps[0]
+    camp.hand = { ...camp.hand, [card]: Math.min(DEEP, (camp.hand[card] ?? 0) + 1) }
+    this.offer = null
+    if (card === 'tui') camp.gold += GIFT.tui.gold + GIFT.tui.wave * this.wave
+    if (card === 'tuong') camp.hp = Math.min(this.whole[0], camp.hp + this.whole[0] * GIFT.tuong.now)
+    return true
   }
 
   /** Two armies: whoever still stands has won; if it takes forever, whoever has more left. */
@@ -628,7 +661,7 @@ export class Battle {
   held(side: Side) { return this.mines.reduce((n, c) => n + (c.owner === side ? 1 : 0), 0) }
 
   /** Gold a second. */
-  income(side: Side) { return (INCOME + PER_MINER * this.camps[side].miners + CLAIM.gold * this.held(side)) * this.setup.pay[side] }
+  income(side: Side) { return (INCOME + PER_MINER * this.camps[side].miners + CLAIM.gold * this.held(side)) * this.setup.pay[side] * (1 + GIFT.mach * (this.camps[side].hand.mach ?? 0)) }
 
   private hoist() {
     MINES.forEach((at, i) => {
@@ -658,7 +691,7 @@ export class Battle {
     camp.slash = Math.max(0, camp.slash - STEP)
     const first = camp.queue[0]
     if (!first) return
-    first.left -= STEP
+    first.left -= STEP * (1 + GIFT.trong * (camp.hand.trong ?? 0))
     if (first.left > 0) return
     camp.queue.shift()
     if (first.what === 'mo') camp.miners++
@@ -765,15 +798,19 @@ export class Battle {
   }
 
   /** `aimed`: by the other player's own hand; `led`: by the soldier he leads. */
-  private hurt(o: Unit, hit: number, aimed = false, led = false) {
+  private hurt(o: Unit, hit: number, aimed = false, led = false): number {
     o.duel = led
-    const harm = (hit * (this.led(o) ? gain(o.kind).harm : 1)) / (1 + WORTH.armour * this.camps[o.side].up.armour)
-    if (aimed) this.camps[o.side === 0 ? 1 : 0].tally.aimed += Math.min(harm, Math.max(0, o.hp))
+    const harm = (hit * (this.led(o) ? gain(o.kind).harm : 1)) / (1 + WORTH.armour * this.camps[o.side].up.armour) / (1 + GIFT.khien * (this.camps[o.side].hand.khien ?? 0))
+    const real = Math.min(harm, Math.max(0, o.hp))
+    if (aimed) this.camps[o.side === 0 ? 1 : 0].tally.aimed += real
     o.hp -= harm
+    return real
   }
+  /** Who strikes by hand may get some of it back. */
+  private feed(u: Unit, harm: number) { u.hp = Math.min(u.full, u.hp + harm * GIFT.mau * (this.camps[u.side].hand.mau ?? 0)) }
 
   /** What one blow of his does, before whom it hits. */
-  private force(u: Unit) { return SPEC[u.age][u.kind].hit * (1 + WORTH.arms * this.camps[u.side].up.arms) * (u.boss ? BOSS.hit : 1) * (this.led(u) ? gain(u.kind).hit : 1) }
+  private force(u: Unit) { return SPEC[u.age][u.kind].hit * (1 + WORTH.arms * this.camps[u.side].up.arms) * (u.boss ? BOSS.hit : 1) * (this.led(u) ? gain(u.kind).hit * (1 + GIFT.tay.hit * (this.camps[u.side].hand.tay ?? 0)) : 1) * harder(this.camps[u.side].hand, u.kind) }
 
   /** `foe` null: at the castle. */
   private shoot(u: Unit, foe: Unit | null, hit: number, splash: number) {
@@ -796,7 +833,7 @@ export class Battle {
       return
     }
     for (const o of this.units) {
-      if (o === foe || (spec.splash && o.side === other && Math.hypot(o.x - foe.x, o.z - foe.z) < spec.splash)) this.hurt(o, hit * edge(u.kind, o.kind), false, this.led(u))
+      if (o === foe || (spec.splash && o.side === other && Math.hypot(o.x - foe.x, o.z - foe.z) < spec.splash)) this.feed(u, this.hurt(o, hit * edge(u.kind, o.kind), false, this.led(u)))
     }
   }
 

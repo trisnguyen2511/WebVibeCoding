@@ -41,7 +41,7 @@ export function rocketOf(w: unknown): Sent | null {
 const isPhase = (p: unknown): p is Phase => p === 'away' || p === 'scan' || p === 'build'
 
 /** A sky that has not moved for so long is not being looked at. */
-const AWAKE_MS = 600
+const AWAKE_MS = 1500
 
 export abstract class Party {
   line: Line = 'live'

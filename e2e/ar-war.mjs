@@ -342,8 +342,35 @@ async function waves() {
   const [download] = await Promise.all([page.waitForEvent('download'), photo.getByRole('link', { name: 'Lưu ảnh' }).click()])
   check(/^chien-tranh-tren-ban-\d+\.jpg$/.test(download.suggestedFilename()), 'lưu được ảnh')
   await photo.getByRole('button', { name: 'Chơi tiếp' }).click()
+  // Cards come with every other wave, and the battle waits for the choice.
+  const offer = page.getByRole('dialog', { name: /chọn một thẻ/ })
+  const take = async (nr) => {
+    const card = offer.getByRole('button').nth(nr)
+    await until(async () => card.isEnabled(), 5000)
+    const name = (await card.innerText()).split('\n')[0]
+    await card.click()
+    return name
+  }
+  await offer.waitFor()
+  check((await offer.getByRole('button').count()) === 3, 'đợt 1 có ba thẻ để chọn')
+  await noSideScroll(page, 'chọn thẻ')
+  await shot(page, 'cards')
+  const clock = () => page.getByText(/^\d+:\d\d$/).first().innerText()
+  const stood = await clock()
+  await page.waitForTimeout(2500)
+  check((await clock()) === stood, 'trận chờ tới khi chọn xong')
+  const took = await take(1)
+  check(await until(async () => !(await offer.count())), `lấy thẻ ${took} thì trận chạy tiếp`)
   // Nobody defends: it ends by itself, with a record.
-  await page.getByTestId('result').waitFor({ timeout: 300000 })
+  for (let i = 0; i < 400 && !(await page.getByTestId('result').count()); i++) {
+    if (await offer.count()) {
+      if (i) await shot(page, 'cards-more')
+      await take(0).catch(() => undefined)
+    }
+    await page.waitForTimeout(700)
+  }
+  await page.getByTestId('result').waitFor({ timeout: 5000 })
+  check((await page.getByRole('list', { name: 'Thẻ đang có' }).count()) === 1, 'hết trận thấy các thẻ đã lấy')
   check(/Đợt \d+/.test(await page.getByTestId('result').innerText()) && await page.getByText('Kỷ lục mới!').isVisible(), 'thành sập thì báo số đợt và kỷ lục')
   await shot(page, 'wave-over')
   await page.getByRole('button', { name: 'Chọn màn' }).click()

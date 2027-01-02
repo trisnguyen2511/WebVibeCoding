@@ -6,6 +6,8 @@ import { fromWire, toWire, War, type Snap } from '@/lib/games/ar/war-room'
 
 const rng = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647)
 const run = (b: Battle, seconds: number) => { for (let i = 0; i < seconds / STEP; i++) b.step() }
+/** Leaves the cards lying. */
+const bare = (b: Battle, seconds: number) => { for (let i = 0; i < seconds / STEP; i++) { b.offer = null; b.step() } }
 
 describe('địa hình', () => {
   it('công bằng cho hai bên, không chắn mỏ vàng, không chắn cổng thành', () => {
@@ -123,20 +125,20 @@ describe('chiến dịch', () => {
 })
 
 describe('sinh tồn', () => {
-  const last = (b: Battle) => { while (b.winner === null && b.time < 600) b.step(); return b }
+  const last = (b: Battle) => { while (b.winner === null && b.time < 600) { b.offer = null; b.step() } return b }
 
   it('đợt sau nặng hơn đợt trước, đợt thứ bảy có trùm, chỉ dừng khi thành sập', () => {
     for (let n = 1; n < 30; n++) expect(waveWorth(n + 1)).toBeGreaterThan(waveWorth(n))
     const b = new Battle(rng(5), { ...SURVIVAL.setup, walls: [30, 1000] })
-    run(b, WAVES.first - 1)
+    bare(b, WAVES.first - 1)
     expect([b.wave, b.units.length]).toEqual([0, 0])
-    run(b, 2)
+    bare(b, 2)
     expect(b.wave).toBe(1)
     expect(b.units.length).toBeGreaterThan(0)
-    run(b, WAVES.every * (WAVES.boss - 1))
+    bare(b, WAVES.every * (WAVES.boss - 1))
     expect(b.wave).toBe(WAVES.boss)
     expect(b.units.some((u) => u.boss)).toBe(true)
-    run(b, 200)
+    bare(b, 200)
     expect(b.army(1)).toBeLessThanOrEqual(WAVES.most + 1)
     expect(b.winner).toBeNull()
   })

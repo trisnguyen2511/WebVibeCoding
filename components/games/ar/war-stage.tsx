@@ -10,6 +10,7 @@ import type { Snap, UnitView, War } from '@/lib/games/ar/war-room'
 import { play } from '@/lib/games/ar/war-sound'
 import { CameraScreen, Crosshair, cx, Pill, PlaceButton, returnNote, useCamera } from './camera'
 import { useSite } from './use-site'
+import { Offer } from './war-offer'
 import { ArrayBar, ArrayHand, firstBrush } from './war-array'
 import { Hand } from './war-hand'
 import { Lead } from './war-lead'
@@ -334,6 +335,8 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
       )}
 
       {ready && !menu && !fixing && <Notice war={war} snap={snap} side={side} record={record} medals={medals} onExit={onExit} />}
+
+      {ready && !menu && !fixing && !covered && stage === 'play' && snap.offer && <Offer key={snap.wave} cards={snap.offer} hand={snap.hand ?? {}} wave={snap.wave} onPick={(card) => war.do({ c: 'pick', card })} />}
 
       {menu && session && <Menu war={war} layout={layout} onLayout={(l) => { setLayout(l); saveLayout(l) }} session={session} startedAt={camera.startedAt} onFix={() => { setFixing(true); setMenu(false) }} place={<PlaceButton camera={camera} onDone={() => setMenu(false)} />} onClose={() => setMenu(false)} />}
     </CameraScreen>

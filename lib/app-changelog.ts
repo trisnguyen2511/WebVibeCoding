@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.128.0',
+    date: '2027-01-02',
+    title: 'Sinh tồn: chọn thẻ thưởng, mỗi lần chơi một khác',
+    changes: [
+      n('Chiến Tranh Trên Bàn, Sinh tồn: cứ hai đợt được chọn một trong ba thẻ thưởng'),
+      n('14 loại thẻ: lính hồi máu, đá rơi báo thù, tân binh tới giúp, nỏ nạp nhanh…'),
+      n('Lấy lại thẻ cũ thì mạnh thêm, tối đa ba lần; hết trận xem lại bộ thẻ của mình'),
+      i('Sinh tồn: quân địch dai dần về sau, để bộ thẻ mạnh vẫn có đối thủ'),
+    ],
+  },
+  {
     version: '1.127.0',
     date: '2027-01-02',
     title: 'Xem căn nhà tự mọc lên trong phòng',
