@@ -551,6 +551,13 @@ describe('Mê Cung Tối', () => {
 })
 
 describe('Bóng Chuyền', () => {
+  it('the first ball comes to the sides in turns, whoever scores', () => {
+    const game = new Volley(5, 0), crew = [{ ...hand('an'), side: 0 as const }, { ...hand('bi'), side: 1 as const }], to: string[] = []
+    let n = -1
+    for (let ms = 0; !game.over; ms += 20) { game.tick(ms, crew); if (game.ball && game.ball.n !== n) { n = game.ball.n; to.push(game.ball.to) } }
+    expect(to.length).toBeGreaterThan(3)
+    expect(to.every((id, i) => !i || id !== to[i - 1])).toBe(true)
+  })
   const four = (): Rower[] => ['a', 'b', 'c', 'd'].map((id, i) => ({ ...hand(id), side: (i % 2) as 0 | 1 }))
   /** Everybody swings `late` after the right moment; `null`: not at all. */
   const play = (v: Volley, crew: Rower[], late: (r: Rower) => number | null, until = VOLLEY_LIMIT_MS + 100, each?: (ms: number) => void) => {

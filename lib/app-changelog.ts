@@ -30,18 +30,9 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
-    version: '1.170.0',
-    date: '2027-01-03',
-    title: 'Real Action: Đá Bóng và Sổ sao đồng đội',
-    changes: [
-      n('Đá Bóng: hai đội, hai khung thành, nghiêng máy để chạy, chạy vào bóng là sút'),
-      n('Sổ sao đồng đội: TV nhớ số sao cao nhất của từng game chung, xem cả nhà gom được bao nhiêu'),
-    ],
-  },
-  {
     version: '1.169.0',
-    date: '2027-01-02',
-    title: 'Real Action: 14 game đồng đội mới và Hành trình đồng đội',
+    date: '2027-01-03',
+    title: 'Real Action: 15 game đồng đội mới và Hành trình đồng đội',
     changes: [
       n('Tâng Bóng: cả nhà giữ bóng bay không chạm đất, bóng tới đầu ai người đó vung tay'),
       n('Đánh Quái: cùng đập một lúc thì quái đau gấp đôi, quái phun kẹo thì nghiêng né'),
@@ -55,9 +46,11 @@ export const RELEASES: Release[] = [
       n('Ban Nhạc Mochi: mỗi người một nhạc cụ, chơi chung một bài, ai lỡ nhịp thì bài thủng một nốt'),
       n('Bắt Ma: mỗi người một đèn pin rọi gác mái tối, hai đèn chụm lại thì bắt nhanh gấp ba'),
       n('Mê Cung Tối: TV tối om, bản đồ nằm trên điện thoại đồng đội, chỉ đường cho người cầm đèn'),
+      n('Đá Bóng: hai đội, hai khung thành, nghiêng máy để chạy, chạy vào bóng là sút'),
       n('Bóng Chuyền Bãi Biển: hai đội qua lưới, người này đỡ, đồng đội đập, đúng lúc thì bóng càng nhanh'),
       n('Đua Thuyền Rồng: hai đội đua nhau, chèo cùng lúc với đồng đội thì thuyền mới lướt'),
       n('Hành trình đồng đội: cả nhà chơi liền các game chung, xem gom được bao nhiêu trên 12 sao'),
+      n('Sổ sao đồng đội: TV nhớ số sao cao nhất của từng game chung, xem cả nhà gom được bao nhiêu'),
       n('Nút "Chơi đồng đội" trong danh sách game, lọc ra những game chơi chung'),
     ],
   },

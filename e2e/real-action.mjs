@@ -2,7 +2,7 @@
 // they find each other); their motion sensor is replaced by an arm that goes round as fast as the test says.
 //   npx next start -p 3100 &
 //   BASE=http://localhost:3100 SHOTS=./e2e-shots MODE=nhe npm run e2e:real-action     (MODE=manh: the finer picture)
-// Takes a few minutes. PART=1 and PART=2 may run side by side: the first four games, and all the rest. PART=4 and PART=5: newer ones, PART=6 and PART=7: the team games. Only PART=3 plays a whole cup
+// Takes a few minutes. PART=1 and PART=2 may run side by side: the first four games, and all the rest. PART=4 and PART=5: newer ones, PART=6 to PART=8: the team games. Only PART=3 plays a whole cup
 // of two teams up to the certificate (four to six minutes).
 import { mkdirSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
@@ -740,7 +740,7 @@ try {
     await shot(tv, 'tv-ru-xong')
     await a.getByRole('button', { name: 'Đổi game' }).click()
   }
-  if (part(6) || part(7)) {
+  if (part(6) || part(7) || part(8)) {
     console.log('Chơi đồng đội')
     await a.getByRole('button', { name: 'Chơi đồng đội' }).click()
     check(await a.getByRole('region').count() >= 6 && !(await a.getByRole('region', { name: 'Quấn Giấy' }).count()), 'lọc ra các game đồng đội')
@@ -774,6 +774,18 @@ try {
     const rest = async () => { for (const p of [a, b]) await p.evaluate(() => { clearInterval(window.__obey); window.__lean = 0 }) }
     const num = async (page) => Number.parseInt(await page.getByTestId('got').innerText(), 10)
 
+    const rollAll = async (name) => {
+      for (const p of [a, b]) {
+        await p.getByText(/^(Nghiêng đủ|Kéo bi đủ) 4 phía$/).waitFor()
+        const finger = p.getByRole('button', { name: 'Không nhận? Dùng ngón tay' })
+        if (await finger.count()) await finger.click()
+        const pan = await p.getByTestId('pan').boundingBox(), at = (x, y) => [pan.x + pan.width * x, pan.y + pan.height * y]
+        await p.mouse.move(...at(0.5, 0.5)); await p.mouse.down()
+        for (const [x, y] of [[0.05, 0.5], [0.95, 0.5], [0.5, 0.05], [0.5, 0.95]]) { await p.mouse.move(...at(x, y), { steps: 4 }); await p.waitForTimeout(150) }
+        await p.mouse.up()
+        if (p === a) { await shot(tv, `tv-thu-${name}`); await shot(a, `dt-thu-${name}`) }
+      }
+    }
     if (part(6)) {
     console.log('Tâng Bóng')
     await pick('Tâng Bóng', 'Một bóng')
@@ -897,18 +909,6 @@ try {
 
     }
     if (part(7)) {
-    const rollAll = async (name) => {
-      for (const p of [a, b]) {
-        await p.getByText(/^(Nghiêng đủ|Kéo bi đủ) 4 phía$/).waitFor()
-        const finger = p.getByRole('button', { name: 'Không nhận? Dùng ngón tay' })
-        if (await finger.count()) await finger.click()
-        const pan = await p.getByTestId('pan').boundingBox(), at = (x, y) => [pan.x + pan.width * x, pan.y + pan.height * y]
-        await p.mouse.move(...at(0.5, 0.5)); await p.mouse.down()
-        for (const [x, y] of [[0.05, 0.5], [0.95, 0.5], [0.5, 0.05], [0.5, 0.95]]) { await p.mouse.move(...at(x, y), { steps: 4 }); await p.waitForTimeout(150) }
-        await p.mouse.up()
-        if (p === a) { await shot(tv, `tv-thu-${name}`); await shot(a, `dt-thu-${name}`) }
-      }
-    }
     console.log('Nghiêng Mâm')
     await pick('Nghiêng Mâm', 'Mâm đứng yên')
     await rollAll('mam')
@@ -1018,6 +1018,8 @@ try {
     await rest()
     await a.getByRole('button', { name: 'Đổi game' }).click()
 
+    }
+    if (part(8)) {
     console.log('Ban Nhạc Mochi')
     await pick('Ban Nhạc Mochi', 'Thong thả')
     await warm('TƯNG!')

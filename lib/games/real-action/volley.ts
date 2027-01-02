@@ -76,7 +76,8 @@ export class Volley implements Duel {
     this.point = { side, at: ms, id, x: this.rnd() }
     this.ball = null
     this.rally = 0
-    this.serve = side
+    // In turns, whoever has scored: nobody wins without ever getting the ball.
+    this.serve = this.serve ? 0 : 1
     this.next = ms + PAUSE_MS
     if (this.points[side] >= this.goal) this.over = true
   }
