@@ -4,6 +4,7 @@
 //   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-fireworks
 import { mkdirSync, readFileSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
+import { fits } from './ar-fits.mjs'
 
 const BASE = process.env.BASE ?? 'http://localhost:3100'
 const SHOTS = process.env.SHOTS
@@ -105,6 +106,7 @@ async function one() {
   await page.waitForTimeout(1500)
   check((await burst(page)) === before + 1, 'chạm một cái nổ một quả')
   await shot(page, 'one')
+  await fits(page, 'trong game', check, (n) => shot(page, n), { aims: false })
   await page.getByRole('button', { name: 'Lời chúc' }).click()
   await page.mouse.click(195, 300)
   await page.waitForTimeout(2600)

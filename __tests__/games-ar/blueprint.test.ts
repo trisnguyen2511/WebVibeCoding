@@ -84,6 +84,9 @@ test('the one being built and the best times are remembered, nonsense is not', (
   expect(loadPlans()).toEqual({ best: {}, now: { id: 'chua', turn: 2, at: [3, 0, -1], seconds: 41 } })
   expect(planDone('chua', 200)).toBe(true)
   expect(planDone('chua', 250)).toBe(false)
+  // Finished in a friend's room: the one at home still waits.
+  expect(loadPlans()).toEqual({ best: { chua: 200 }, now: { id: 'chua', turn: 2, at: [3, 0, -1], seconds: 41 } })
+  keepPlan(null)
   expect(loadPlans()).toEqual({ best: { chua: 200 }, now: null })
   localStorage.setItem('wv-ar-xay-nha-ban-ve', JSON.stringify({ best: { chua: 'x', la: 3 }, now: { id: 'chua', turn: 9, at: [0, 0] } }))
   expect(loadPlans()).toEqual({ best: {}, now: null })

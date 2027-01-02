@@ -323,13 +323,13 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
             <div className="min-w-0 space-y-2 self-end [@media(max-height:500px)]:flex [@media(max-height:500px)]:items-end [@media(max-height:500px)]:gap-2 [@media(max-height:500px)]:space-y-0">
               <p className="shrink-0 font-mono text-sm" style={{ textShadow: '0 1px 4px rgba(0,0,0,0.9)' }}>
                 <span className="text-lg font-bold" data-testid="gold">🪙 {mine.gold}</span>
-                <span className="ml-1.5 text-white/85">+{Math.round(mine.income)}/giây · quân {army}/{MAX_ARMY}</span>
+                <span className="ml-1.5 text-white/85 [@media(max-height:500px)_and_(max-width:760px)]:ml-0 [@media(max-height:500px)_and_(max-width:760px)]:block [@media(max-height:500px)_and_(max-width:760px)]:text-xs">+{Math.round(mine.income)}/giây · quân {army}/{MAX_ARMY}</span>
               </p>
               <div className="flex gap-2 [@media(max-height:500px)]:flex-1">
                 <AgeButton merit={mine.merit} age={mine.age} top={top} glow={next?.glow === 'age'} onEvolve={() => { navigator.vibrate?.([30, 40, 60]); war.do({ c: 'age' }) }} onNo={(text) => { play('no'); setNote(text) }} />
                 <button type="button" aria-pressed={shop} onClick={() => { play('tick'); setShop(!shop) }} className={cx('min-h-[44px] shrink-0 rounded-2xl border border-white/15 px-3 text-sm font-semibold', FOCUS, shop ? 'bg-white text-black' : 'bg-white/10')}>{shop ? 'Mua lính' : 'Nâng cấp'}</button>
               </div>
-              <div className="grid grid-cols-3 gap-1 rounded-2xl border border-white/15 bg-white/10 p-1 [@media(max-height:500px)]:w-60 [@media(max-height:500px)]:shrink-0" role="group" aria-label="Lệnh cho cả đội">
+              <div className="grid grid-cols-3 gap-1 rounded-2xl border border-white/15 bg-white/10 p-1 [@media(max-height:500px)]:w-60 [@media(max-height:500px)]:shrink-0 [@media(max-height:500px)_and_(max-width:760px)]:w-48 [&>button]:[@media(max-height:500px)_and_(max-width:760px)]:text-xs" role="group" aria-label="Lệnh cho cả đội">
                 {ORDER.map(([id, text]) => (
                   <button key={id} type="button" aria-pressed={mine.order === id} onClick={() => { play('tick'); war.do({ c: 'order', to: id }) }} className={cx('min-h-[44px] rounded-xl text-sm font-semibold', FOCUS, mine.order === id ? 'bg-white text-black' : 'text-white/85', next?.glow === id && 'animate-pulse bg-accent motion-reduce:animate-none')}>{text}</button>
                 ))}

@@ -43,8 +43,8 @@ export function PlanSheet({ onPick, onClose }: { onPick: (m: Model) => void; onC
 export function PlanBar({ model, todo, place, take, onPlace, onTake, onStop }: { model: Model; todo: Todo; place: boolean; take: boolean; onPlace: () => void; onTake: () => void; onStop: () => void }) {
   const done = todo.total - todo.left
   return (
-    <div className="absolute inset-x-0 bottom-0 space-y-3 bg-gradient-to-t from-black/70 to-transparent px-3 pt-8" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
-      <div className="mx-auto max-w-sm rounded-2xl border border-white/20 bg-black/60 px-4 py-2.5">
+    <div className="absolute inset-x-0 bottom-0 space-y-3 bg-gradient-to-t from-black/70 to-transparent px-3 pt-8 [@media(max-height:500px)]:flex [@media(max-height:500px)]:items-end [@media(max-height:500px)]:justify-between [@media(max-height:500px)]:gap-4 [@media(max-height:500px)]:space-y-0" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
+      <div className="mx-auto max-w-sm rounded-2xl border border-white/20 bg-black/60 px-4 py-2.5 [@media(max-height:500px)]:mx-0 [@media(max-height:500px)]:w-64">
         <div className="flex items-baseline justify-between gap-3 text-sm">
           <span className="truncate font-semibold"><span aria-hidden>{model.icon}</span> {model.name}</span>
           <span className="shrink-0 font-mono text-xs">Lớp {Math.min(todo.layers, todo.layer + 1)}/{todo.layers} · còn {todo.now.length}</span>

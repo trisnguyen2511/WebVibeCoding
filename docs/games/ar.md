@@ -24,7 +24,7 @@ Câu hỏi bản này phải trả lời: **quét giấy một lần, đi vòng 
 khoảng cách tới đèn gần nhất. Nhà đã cất nằm ở `wv-ar-xay-nha-kho`.
 **Đồ nhỏ** (`small-things.ts`): bàn, ghế, chậu hoa… là loại khối như mọi khối khác (`small: true` trong `BLOCKS`), chỉ khác hình, nên lưu,
 gửi link, xây chung, hoàn tác không cần gì thêm. Nhìn bốn phía như nhau để khỏi phải nhớ hướng; mặt bàn cao đúng một khối để đồ đặt lên không lơ lửng.
-**Theo bản vẽ** (`blueprint.ts`, `plan-panel.tsx`): 10 mẫu từ 32 tới 347 khối hiện mờ cạnh công trình đang có (mẫu đặt cách ra một ô), lấp từng lớp từ dưới lên.
+**Theo bản vẽ** (`blueprint.ts`, `plan-panel.tsx`): 15 mẫu từ 32 tới 347 khối hiện mờ cạnh công trình đang có (mẫu đặt cách ra một ô), lấp từng lớp từ dưới lên.
 Ngắm lệch một chút vẫn trúng, loại khối do bản vẽ chọn. Ngắm xuyên được qua phần đã xây, vì mái ở cao thì không ai thấy mặt trên để lấp ô giữa.
 Bản vẽ chỉ hiện trên máy người mở, khối thì cả phòng thấy. Chơi một mình thì bản vẽ dở còn đó lần sau (`wv-ar-xay-nha-ban-ve`, kèm kỷ lục thời gian).
 **Gửi nhà** (`house-link.ts`): cả căn nhà nằm trong link (`?nha=tên~cỡ~khung~khối`), nén theo đoạn giống nhau; dài quá 6000 ký tự thì báo là
@@ -81,6 +81,7 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 - [x] Sinh tồn: từng đợt không dứt, trùm mỗi 7 đợt, kỷ lục trên máy
 - [x] Thẻ thưởng khi sinh tồn (`war-cards.ts`): đợt 1 rồi cứ hai đợt chọn một trong ba thẻ, trùng thì mạnh thêm, tối đa 3
 - [x] Cùng giữ thành: hai người trong phòng chung một thành và túi vàng, thay phiên chọn thẻ, mỗi lúc một người cầm quân, kỷ lục riêng
+- [x] Trận hôm nay (`battleOf`): mỗi ngày một trong 10 luật lạ, áp cho cả hai bên, trên một bản đồ bất kỳ; mười ngày không lặp luật, đếm ngày thắng liền
 - [x] Câu đố hôm nay: sinh từ ngày, ai cũng giống nhau, chuỗi ngày giải liên tiếp
 - [x] Xếp quân: 8 câu đố có sao, đấu máy, đấu bạn (cùng số vàng, tự xếp đội hình rồi hai đạo quân đánh nhau tới người cuối)
 - [x] Cảnh ăn mừng khi thắng
@@ -100,6 +101,8 @@ Khó 12/16. Không lên đời thì chỉ thắng Vừa 4/16. Người giỏi b�
 một loại quân thì thắng Khó nhiều nhất 5/16.
 
 **Sinh tồn có thẻ** (người giả, 10 trận): chọn thẻ bừa thì bình thường trụ 21–30 đợt, giỏi 23–37; không lấy thẻ 16–23. Chỉ lấy một loại thẻ: 21–25 đợt, không thẻ nào áp đảo. Từ đợt 7 địch dai thêm 4,5% mỗi đợt. Mốc sao 6, 14, 22 đợt.
+
+**Trận hôm nay** (người giả, 12 trận mỗi luật, rải trên 6 bản đồ): người mới thắng 0–8, người chơi bình thường 7–12, người giỏi 12/12. Mốc giờ và số lính mất lấy theo mức giữa của người giỏi.
 
 **Câu đố xếp quân**: mốc 3 sao lấy từ máy dò 50 giây mỗi câu, tìm đội quân rẻ nhất vẫn thắng. Rẻ nhất tìm được: 240, 240, 240, 600, 420, 770, 840, 1865 vàng;
 mốc 3 sao là 240, 240, 270, 630, 460, 820, 880, 1950. Ném hết vàng ra sân ngẫu nhiên (60 lần) thắng 33, 6, 30, 2, 48, 4, 0, 4 lần.
@@ -139,6 +142,10 @@ Màn 13–16 (người giả, 12 trận): người chơi bình thường 12, 9, 
 
 Hai bên phải cùng ở trong màn chơi và quét xong thì trận mới chạy; một người ra ngoài, quét lại hoặc rớt mạng thì trận chờ. Chỉnh số liệu
 quân xong thì chạy `npx jest games-ar/war`: bài test giữ vòng khắc chế và thứ tự ba mức máy.
+
+## Mới hôm nay (trang AR)
+`today.ts` gom năm thứ đổi theo ngày: trận hôm nay, đêm hôm nay, sân gôn hôm nay, chuông domino hôm nay, câu đố xếp quân. Mỗi thứ mở thẳng bằng `?ngay`
+(Chiến Tranh: `?ngay=tran` hoặc `?ngay=cau-do`). Game nào có thêm bài theo ngày thì thêm một dòng vào `newToday`. Chơi được ít nhất một bài thì khoe được cả ngày (`boastOf`).
 
 ## Cách hoạt động
 | File | Việc |
@@ -213,9 +220,9 @@ trước 5 ngày. Cần quyền camera và cảm biến chuyển động; trên 
 **Vòng chơi:** áp sát → đánh cho phần trăm tăng → tụ lực hất khỏi mép → nhặt đồ, tránh mép giấy sắp bị xé.
 **Thắng:** còn lại cuối cùng, mỗi con 3 mạng. Từ giây 35 mép giấy bị xé dần nên trận nào cũng xong trong khoảng một phút.
 
-- [x] 4 con thú (nhanh, nặng, lướt xa, tay dài), 5 món đồ, giấy xé dần
+- [x] 6 con thú (nhanh, nặng, lướt xa, tay dài, tụ lực nhanh, nặng nhất), 5 món đồ, giấy xé dần
 - [x] 4 mặt sân: giấy trắng, giấy dầu (trơn), quạt thổi (gió đổi chiều mỗi 9 giây), mưa đồ. Chỉ ở luật đẩy nhau, bóng giấy luôn là giấy trắng
-- [x] Leo thang 15 trận có sao (số mạng còn lại), 5 trận cuối mỗi trận một mặt sân, đấu tự do với 1–3 máy, 3 mức
+- [x] Leo thang 20 trận có sao (số mạng còn lại), trận 11–15 mỗi trận một mặt sân, 16–20 gặp mèo và voi, đấu tự do với 1–3 máy, 3 mức
 - [x] Phòng 2–4 người, thêm máy cho vui; máy chơi thay người rời phòng
 - [x] Ba cỡ sân: như tờ giấy, gấp rưỡi, trải ra sàn
 - [x] Bóng giấy: hai gôn ở hai đầu tờ giấy, 1 đấu 1 hoặc 2 đấu 2, 5 bàn hoặc 2 phút, hoà thì đá tới khi có bàn (tối đa 3 phút)
@@ -225,13 +232,13 @@ trước 5 ngày. Cần quyền camera và cảm biến chuyển động; trên 
 |---|---|
 | `duel.ts` | Luật, chạy 60 bước mỗi giây, không hình không mạng |
 | `duel-bot.ts` | Máy chơi, lái bằng cùng cần và nút như người |
-| `duel-ladder.ts` | 10 trận leo thang và sao (`wv-ar-dau-giay-sao`) |
+| `duel-ladder.ts` | 20 trận leo thang và sao (`wv-ar-dau-giay-sao`) |
 | `duel-room.ts` | Đồng hồ và phòng. Máy chủ phòng chạy trận; máy khách chạy trước bản sao với cần của mình, mỗi hình từ chủ phòng chỉnh lại rồi chạy lại phần chưa được xác nhận |
 | `duel-scene.ts`, `duel-figures.ts` | Cảnh vẽ |
 
-**Cân bằng đo được** (40 trận mỗi cặp, máy mức Vừa): mỗi con thắng con khác 14–28 trên 40; Khó thắng Vừa 39/40, Vừa thắng Dễ 37/40; trận hai người dài 25–50 giây ở mức Vừa, khoảng chín phần mười số lần rơi là do bị đánh.
+**Cân bằng đo được** (40 trận mỗi cặp, máy mức Vừa): mỗi con thắng con khác 14–28 trên 40; Khó thắng Vừa 39/40, Vừa thắng Dễ 37/40; 6 con (2.400 trận, máy Vừa): thắng từ 48% (mèo, voi, thỏ) tới 55% (gấu); trận hai người dài 25–50 giây ở mức Vừa, khoảng chín phần mười số lần rơi là do bị đánh.
 
-**Mặt sân** (48 lượt thắng chia cho 4 con, máy Vừa): giấy trắng 22–26, quạt thổi 22–26, mưa đồ 18–30, giấy dầu 15–32 (thỏ nhẹ nên thiệt, rồng tay dài nên lợi).
+**Mặt sân** (48 lượt thắng chia cho 4 con, máy Vừa): giấy trắng 22–26, quạt thổi 22–26, mưa đồ 18–30, giấy dầu 15–32 (thỏ nhẹ nên thiệt, rồng tay dài nên lợi). Với 6 con: giấy dầu 41–61%, quạt 46–51%, mưa đồ 45–57%, bóng giấy 41–61%.
 
 **Bóng giấy** dùng chung `duel.ts` với `sport: 'bong'`: số chẵn một đội, số lẻ một đội, không ai rơi, không xé giấy, mỗi con có lực sút riêng (`kick`).
 Đo 20 trận mỗi cặp, mỗi bên sân, máy Vừa: thỏ thắng 62/120, ếch 69, rồng 55, gấu 54. Khó thắng Vừa 26/30, Vừa thắng Dễ 29/30. Trận 1 đấu 1 dài khoảng 1 phút, 2 đấu 2 gần 2 phút.
@@ -274,6 +281,7 @@ Game này hợp với ý "nhìn tờ giấy một lần thôi, sau đó nhìn l�
 **Thắng:** hút hết các đợt của đêm. **Thua:** hết 3 tim (chơi chung: cả nhóm hết tim).
 
 - [x] 10 loại ma, mỗi loại một cách đối phó (ma kẹo dẻo tách làm hai, ma ninja lẻn ra sau lưng khi bị nhìn); ma đỏ lên 1,3 giây rồi mới ném nhầy
+- [x] Đêm hôm nay (`dayNight` trong `ghost-nights.ts`): mỗi ngày một loại ma có mặt ở mọi đợt, sao chỉ giữ của hôm nay (`wv-ar-san-ma-ngay`)
 - [x] 15 đêm có sao (số tim còn lại), Đêm không ngủ có kỷ lục
 - [x] Đêm không ngủ: cứ 3 đợt có ba món đồ lơ lửng hiện ra, hút món nào thì cả nhóm giữ món đó tới hết đêm (`ghost-gear.ts`, 9 món)
 - [x] Sổ tay săn ma, ghi loại ma đã bắt
@@ -294,7 +302,7 @@ người quen tay đợt 17, người giỏi đợt 24, dài 2–12 phút. Áo m
 - [x] Vật lý riêng, bước cố định 1/120 giây (`domino.ts`): quân này nghiêng chạm quân kia thì truyền đà; đứng nghiêng quá thì không đổ
 - [x] Bút vẽ không bao giờ bẻ gắt hơn mức đổ được: vẽ kiểu gì cũng đổ tới quân cuối
 - [x] Nối dài từ quân cuối, rẽ nhánh từ giữa hàng; bóng lăn qua vũng nước, tự lái nhẹ về quân gần hướng lăn
-- [x] 10 thử thách, mỗi thử thách kèm một lời giải (`way`) dùng cho gợi ý, máy làm mẫu và kiểm thử (phải được 3 sao)
+- [x] 15 thử thách, mỗi thử thách kèm một lời giải (`way`) dùng cho gợi ý, máy làm mẫu và kiểm thử (phải được 3 sao)
 - [x] Thử thách hôm nay (`domino-daily.ts`): máy bày, tự tìm đường, tự đẩy thử; bài nào máy không giải được hoặc quá thẳng thì bỏ
 - [x] Tranh domino (`domino-art.ts`): gõ tới 10 chữ có dấu, hoặc 5 hình sẵn, chạm một cái dựng cả mảng. Hàng trên cùng đứng chéo 45° nên một cú đẩy chạy dọc hàng và kéo đổ từng cột. Đặt hết hoặc không đặt gì, tối đa 400 quân (NGUYỄN = 374)
 - [x] Giấu hình: mặt trước quân màu trắng, đổ xuống mới lộ; bản đồ nhỏ và link quà không tiết lộ

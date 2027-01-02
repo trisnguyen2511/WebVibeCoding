@@ -1,7 +1,7 @@
 // Chiến Tranh Trên Bàn — the campaign: sixteen battles against the machine, each with a twist of its own, in four
 // chapters. Winning opens the next one; two more stars are for winning well.
 import { AGES, Battle, FIGHTERS, seeded, SPEC, type Age, type Fighter, type Mode, type Setup, type Side } from './war'
-import type { Level, Skill } from './war-bot'
+import { SKILLS, type Level, type Skill } from './war-bot'
 import { LANDS, MAPS } from './war-maps'
 import type { Snap } from './war-room'
 
@@ -137,9 +137,44 @@ export function dailyOf(day: string): Mission {
     goals: [{ k: 'spent', most: part(0.95) }, { k: 'spent', most: part(0.85) }],
   }
 }
-/** Days in a row with the puzzle of the day solved, today or up to yesterday. */
-export function streakOf(stars: Stars, today = new Date()): number {
-  const at = (back: number) => stars[DAILY + dayOf(new Date(today.getFullYear(), today.getMonth(), today.getDate() - back, 12))] ?? 0
+
+// ── One battle a day with a rule of its own ───────────────────
+
+const BATTLE = 'tran-'
+/** What the machine earns at this level has to be said here: `pay` of a mission takes the place of it. */
+const ITS = SKILLS.vua.pay
+/** The same rule for both sides. `long`: how many seconds such a battle takes somebody who knows the game; `lost`: and how many fall. */
+interface Twist { icon: string; name: string; text: string; setup: Partial<Setup>; long: number; lost: number }
+const pair = (kind: Fighter, age: Age, x: number, z: number, more: Partial<Setup['troops'][number]> = {}): Setup['troops'] => [{ side: 0, kind, age, x: -x, z: -z, ...more }, { side: 1, kind, age, x, z, ...more }]
+export const TWISTS: readonly Twist[] = [
+  { icon: '💰', name: 'Ngày hội vàng', text: 'Vàng về gấp đôi cho cả hai bên. Mua mạnh tay vào', setup: { pay: [2, 2 * ITS], gold: [300, 300] }, long: 155, lost: 25 },
+  { icon: '🚫', name: 'Cấm cung', text: 'Hôm nay không ai được mua lính bắn xa. Nỏ của bạn quý hơn mọi khi, và bạn được thêm ít vàng', setup: { gold: [260, 150], only: [FIGHTERS.filter((k) => k !== 'cung'), FIGHTERS.filter((k) => k !== 'cung')] }, long: 270, lost: 18 },
+  { icon: '🦣', name: 'Khổng lồ đại chiến', text: 'Chỉ có khổng lồ và lính giáo, và vàng nhiều hơn mọi khi', setup: { only: [['lon', 'giao'], ['lon', 'giao']], pay: [1.5, 1.4 * ITS], gold: [400, 250] }, long: 240, lost: 28 },
+  { icon: '⚡', name: 'Lên đời thần tốc', text: 'Chiến công nhân ba. Chớp mắt đã tới thời hiện đại', setup: { merit: [3, 3] }, long: 260, lost: 23 },
+  { icon: '🏚️', name: 'Thành đất sét', text: 'Thành hai bên chỉ còn một nửa sức. Một lần sơ hở là hết trận', setup: { walls: [0.5, 0.5] }, long: 200, lost: 17 },
+  { icon: '🚁', name: 'Thẳng vào hiện đại', text: 'Trận đánh bắt đầu ngay ở thời hiện đại', setup: { age: [2, 2], gold: [300, 300] }, long: 185, lost: 16 },
+  { icon: '👹', name: 'Hai vị tướng', text: 'Mỗi bên có một con ma mút chúa giữ cửa. Tướng đứng yên một chỗ, nhớ để lính đứng cùng', setup: { troops: pair('lon', 0, 9, 0, { boss: true, stays: true }) }, long: 210, lost: 29 },
+  { icon: '🐎', name: 'Ngày của vó ngựa', text: 'Chỉ có kỵ binh, cung và cận chiến. Sân rộng mà chạy', setup: { age: [1, 1], only: [['ngua', 'cung', 'kiem'], ['ngua', 'cung', 'kiem']] }, long: 160, lost: 18 },
+  { icon: '🪨', name: 'Mãi mãi đồ đá', text: 'Không ai lên đời được. Để dành chiến công cho mưa thiên thạch', setup: { top: [0, 0] }, long: 250, lost: 35 },
+  { icon: '📯', name: 'Viện binh', text: 'Cứ 40 giây mỗi bên lại có thêm ba lính tới giúp', setup: { troops: Array.from({ length: 9 }, (_, n) => (['kiem', 'cung', 'giao'] as const).flatMap((kind, i) => pair(kind, n > 4 ? 1 : 0, 12, (i - 1) * 1.1, { at: 40 * (n + 1) }))).flat() }, long: 195, lost: 28 },
+]
+export function battleOf(day: string): Mission {
+  const rnd = seeded(Array.from(day).reduce((n, c) => (n * 37 + c.charCodeAt(0)) | 0, 19))
+  const pick = <T,>(list: readonly T[]) => list[Math.floor(rnd() * list.length)]
+  // No rule comes twice within ten days.
+  const number = Math.round(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8))) / 864e5)
+  const order = seeded(Math.floor(number / TWISTS.length))
+  const list = [...TWISTS]
+  for (let i = list.length - 1; i > 0; i--) { const j = Math.floor(order() * (i + 1)); [list[i], list[j]] = [list[j], list[i]] }
+  const t = list[number % TWISTS.length]
+  const goals: Goal[] = [{ k: 'time', most: t.long }, { k: 'lost', most: t.lost }, { k: 'wall', least: 0.9 }, { k: 'mines', least: 4 }]
+  const first = pick(goals)
+  return { id: BATTLE + day, icon: t.icon, name: t.name, text: t.text, level: 'vua', setup: { map: pick(MAPS), ...t.setup }, goals: [first, pick(goals.filter((g) => g !== first))] }
+}
+
+/** Days in a row with the puzzle of the day solved (or the battle won), today or up to yesterday. */
+export function streakOf(stars: Stars, today = new Date(), what: 'cau-do' | 'tran' = 'cau-do'): number {
+  const at = (back: number) => stars[(what === 'tran' ? BATTLE : DAILY) + dayOf(new Date(today.getFullYear(), today.getMonth(), today.getDate() - back, 12))] ?? 0
   let n = 0
   for (let back = at(0) ? 0 : 1; at(back); back++) n++
   return n
@@ -148,7 +183,7 @@ export function streakOf(stars: Stars, today = new Date()): number {
 const LISTS = [MISSIONS, PUZZLES]
 const listOf = (id: string): readonly Mission[] => LISTS.find((l) => l.some((m) => m.id === id)) ?? []
 /** What to call it: a number in its list, or a name of its own. */
-export const callOf = (m: Mission) => (m === SURVIVAL ? 'Sinh tồn' : m.id.startsWith(DAILY) ? 'Câu đố hôm nay' : `${m.setup.mode === 'quan' ? 'Câu đố' : 'Màn'} ${numberOf(m)}`)
+export const callOf = (m: Mission) => (m === SURVIVAL ? 'Sinh tồn' : m.id.startsWith(DAILY) ? 'Câu đố hôm nay' : m.id.startsWith(BATTLE) ? 'Trận hôm nay' : `${m.setup.mode === 'quan' ? 'Câu đố' : 'Màn'} ${numberOf(m)}`)
 export const missionOf = (id: string | null | undefined) => LISTS.flat().find((m) => m.id === id) ?? null
 export const nextOf = (id: string): Mission | null => {
   const list = listOf(id)
@@ -167,7 +202,7 @@ export function loadStars(): Stars {
     const raw: unknown = JSON.parse(localStorage.getItem(KEY) ?? '{}')
     if (!raw || typeof raw !== 'object') return {}
     const known = new Set([...LISTS.flat(), SURVIVAL].map((m) => m.id))
-    return Object.fromEntries(Object.entries(raw).flatMap(([id, n]: [string, unknown]) => ((known.has(id) || id.startsWith(DAILY)) && typeof n === 'number' && n >= 1 && n <= 3 ? [[id, Math.floor(n)]] : [])))
+    return Object.fromEntries(Object.entries(raw).flatMap(([id, n]: [string, unknown]) => ((known.has(id) || id.startsWith(DAILY) || id.startsWith(BATTLE)) && typeof n === 'number' && n >= 1 && n <= 3 ? [[id, Math.floor(n)]] : [])))
   } catch { return {} }
 }
 /** Keeps the best. */

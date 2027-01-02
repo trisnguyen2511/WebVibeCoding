@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject, type P
 import { FIELD, FOCUS, SECONDARY } from '@/components/tool-ui'
 import { mark } from '@/lib/games/ar/daily'
 import { addCount, COUNTDOWN, KINDS, MESSAGE_MAX, saveMessage, tidyMessage, toMidnight, type Kind, type Size } from '@/lib/games/ar/fireworks'
-import type { Party } from '@/lib/games/ar/fireworks-room'
+import { GuestParty, type Party } from '@/lib/games/ar/fireworks-room'
 import { heard } from '@/lib/games/ar/fireworks-sound'
 import { setSound, soundOn } from '@/lib/games/ar/war-sound'
 import { CameraScreen, cx, MenuSheet, Pill, PlaceButton, returnNote, SessionPanel, useCamera } from './camera'
@@ -80,6 +80,11 @@ export function FireworksStage({ party, size, show, onExit }: { party: Party; si
       const dt = Math.min(0.1, (now - last.current) / 1000)
       last.current = now
       view.size(shown.current.size)
+      if (due.current === 'now') {
+        // Behind a menu until it was too late.
+        const s = toMidnight(new Date())
+        if (s > COUNTDOWN || s < COUNTDOWN - 3) due.current = null
+      }
       if (f.eye && !still.current) {
         if (due.current && begin(view, due.current)) {
           if (due.current === 'film') { setWhole(true); film.current() }
@@ -195,9 +200,10 @@ export function FireworksStage({ party, size, show, onExit }: { party: Party; si
             <span className="mb-1.5 block text-sm text-fg/80">Lời chúc nở trên trời</span>
             <input className={FIELD} value={message} maxLength={MESSAGE_MAX} onChange={(e) => write(e.target.value)} placeholder="Chúc mừng năm mới" enterKeyHint="done" />
           </label>
-          <div>
+          {/* With friends one phone counts for everybody. */}
+          {!(party instanceof GuestParty) && <div>
             <button type="button" className={SECONDARY} aria-pressed={midnight} onClick={() => { setMidnight(!midnight); setMenu(false); setNote(midnight ? 'Đã bỏ hẹn giờ' : 'Đúng 10 giây trước 0 giờ thì tự đếm ngược. Để màn này mở nhé') }}>Hẹn đếm ngược lúc 0 giờ: {midnight ? 'bật' : 'tắt'}</button>
-          </div>
+          </div>}
           <div className="flex flex-wrap gap-2">
             <button type="button" className={SECONDARY} aria-pressed={dark} onClick={() => setDark(!dark)}>Phòng tối: {dark ? 'bật' : 'tắt'}</button>
             <button type="button" className={SECONDARY} aria-pressed={sound} onClick={() => { setSound(!sound); setLoud(!sound) }}>Âm thanh: {sound ? 'bật' : 'tắt'}</button>

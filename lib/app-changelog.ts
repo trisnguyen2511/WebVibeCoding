@@ -30,11 +30,54 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
-    version: '1.162.1',
+    version: '1.166.1',
     date: '2027-01-02',
     title: 'Real Action: phần tập',
     changes: [
       f('Người tập xong cuối cùng cũng kịp thấy "Chuẩn rồi!" trước khi TV đếm ngược'),
+    ],
+  },
+  {
+    version: '1.166.0',
+    date: '2027-01-02',
+    title: 'AR: thêm bản vẽ, khoe kết quả ngày',
+    changes: [
+      n('Xây Nhà thêm 5 bản vẽ: vịt vàng, rô-bốt, nhà sàn, cối xay gió và Khuê Văn Các'),
+      n('Mục Mới hôm nay có nút khoe: gửi cả ngày của bạn cho bạn bè trong một tin nhắn'),
+      f('Xây Nhà cầm ngang: ba nút bên trái không còn đè lên nhau, hàng khối không che tâm ngắm'),
+      f('Chiến Tranh cầm ngang trên máy nhỏ: nút Tấn công không còn nằm dưới nút tuyệt chiêu'),
+    ],
+  },
+  {
+    version: '1.165.0',
+    date: '2027-01-02',
+    title: 'AR: mới hôm nay',
+    changes: [
+      n('Trang AR có mục Mới hôm nay: trận lạ, đêm ma, ba lỗ gôn, chuông domino, câu đố, bấm là vào thẳng'),
+      n('Săn Ma có đêm hôm nay: mỗi ngày một loại ma làm chủ, ai cũng gặp cùng một bầy'),
+      i('Xây theo bản vẽ mượt hơn khi giữ nút Xây, và không che tâm ngắm khi cầm máy ngang'),
+      f('Xây Nhà: bản vẽ dở không còn mất khi xây xong ở phòng bạn, không đè lên nhà mới mở'),
+      f('Pháo Hoa: về trễ sau 0 giờ thì không đếm ngược nữa; Gôn, Domino tự đổi bài khi sang ngày mới'),
+    ],
+  },
+  {
+    version: '1.164.0',
+    date: '2027-01-02',
+    title: 'Chiến Tranh: trận hôm nay',
+    changes: [
+      n('Mỗi ngày một trận với luật lạ, áp cho cả hai bên: vàng gấp đôi, cấm cung, viện binh...'),
+      n('Ai cũng gặp cùng một trận, có sao và đếm số ngày thắng liền. Nằm đầu mục Chiến dịch'),
+    ],
+  },
+  {
+    version: '1.163.0',
+    date: '2027-01-02',
+    title: 'Thú giấy mới, thử thách domino mới',
+    changes: [
+      n('Đấu Trên Giấy có Mèo: tụ lực nhanh gần gấp đôi, nhưng mình nhẹ nên dễ bay'),
+      n('Và Voi: nặng nhất, vòi dài, đi chậm'),
+      n('Leo thang thêm trận 16 tới 20, trận cuối gặp rồng vua và voi chúa trên giấy dầu'),
+      n('Domino thêm thử thách 11 tới 15: hai con sông, ốc sên, người gác cổng, đại nhạc hội'),
     ],
   },
   {

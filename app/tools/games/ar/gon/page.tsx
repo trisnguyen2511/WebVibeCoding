@@ -6,6 +6,7 @@ import { ToolShell } from '@/components/tool-shell'
 import { FIELD, Panel, PRIMARY, SECONDARY, Switch } from '@/components/tool-ui'
 import { GolfMap } from '@/components/games/ar/golf-map'
 import { Credits, PaperPanel, PhonePanel, prepare, RoomPanel, StepsPanel, TogetherPanel, useLobby } from '@/components/games/ar/lobby'
+import { useNewDay } from '@/components/games/ar/use-new-day'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { dayCourse } from '@/lib/games/ar/golf-day'
 import { COURSES, type Course } from '@/lib/games/ar/golf-holes'
@@ -66,6 +67,11 @@ export default function GonPage() {
     setDaily(c)
     if (c && asked.has('ngay')) setMineId(c.id)
   }, [])
+  useNewDay(!playing, () => {
+    const c = dayCourse()
+    if (c && mineId === daily?.id) setMineId(c.id)
+    setDaily(c)
+  })
   const change = (t: Partial<Taste>) => {
     if (!taste) return
     const next = { ...taste, ...t }

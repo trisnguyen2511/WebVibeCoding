@@ -3,6 +3,7 @@
 //   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-plan
 import { mkdirSync, readFileSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
+import { fits } from './ar-fits.mjs'
 
 const BASE = process.env.BASE ?? 'http://localhost:3100'
 const SHOTS = process.env.SHOTS
@@ -61,8 +62,9 @@ try {
   await enter('Bắt đầu từ sàn trống')
   await go([0.3, 1.5, 1.7], [0, 0.3, 0], 3)
   await shot('start')
+  await fits(page, 'chưa có bản vẽ', check, shot)
   await page.getByRole('button', { name: 'Bản vẽ' }).click()
-  check((await page.getByRole('dialog', { name: 'Chọn bản vẽ' }).getByRole('button', { name: /khối/ }).count()) === 10, 'có 10 bản vẽ để chọn')
+  check((await page.getByRole('dialog', { name: 'Chọn bản vẽ' }).getByRole('button', { name: /khối/ }).count()) === 15, 'có 15 bản vẽ để chọn')
   await noSideScroll('chọn bản vẽ')
   await shot('choose')
   await page.getByRole('button', { name: /Cây nấm/ }).click()
@@ -71,6 +73,7 @@ try {
   const all = await left()
   check(all === 32, `bản vẽ hiện ra, còn đủ ${all} khối`)
   check(!(await page.getByRole('button', { name: 'Đặt khối' }).count()), 'đang theo bản vẽ thì các nút chọn khối nhường chỗ')
+  await fits(page, 'theo bản vẽ', check, shot)
   /** Sweeps over it with the button held until no more than this is left. */
   const build = async (until) => {
     await hold(true)

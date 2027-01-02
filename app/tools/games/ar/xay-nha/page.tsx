@@ -7,6 +7,7 @@ import { Panel, PRIMARY, SECONDARY } from '@/components/tool-ui'
 import { HousePicture } from '@/components/games/ar/house-picture'
 import { Shelf } from '@/components/games/ar/shelf'
 import { Credits, PaperPanel, PhonePanel, prepare, RoomPanel, StepsPanel, TogetherPanel, useLobby } from '@/components/games/ar/lobby'
+import { keepPlan } from '@/lib/games/ar/blueprint'
 import { MOST_HOUSES, storeHouse } from '@/lib/games/ar/build'
 import { houseFrom, type Gift } from '@/lib/games/ar/house-link'
 import { enter, type Seat } from '@/lib/games/ar/seat'
@@ -40,6 +41,7 @@ const together = (seat: Seat, name: string): Site => enter(seat, name, load())
 export default function XayNhaPage() {
   const lobby = useLobby('xay-nha', alone, together)
   const { play: site, seat, invited } = lobby
+  const guest = !!seat && !seat.host
   const [playing, setPlaying] = useState(false)
   /** A house a friend sent in a link. */
   const [gift, setGift] = useState<Gift | null>(null)
@@ -51,11 +53,16 @@ export default function XayNhaPage() {
     setGift(null)
     window.history.replaceState(null, '', window.location.pathname)
   }
+  /** Another house stands there from now on: a plan begun in the old one would be drawn right through it. */
+  const replace = (house: Parameters<typeof difference>[1]) => {
+    site?.edit(difference(site.world, house))
+    if (!guest) keepPlan(null)
+  }
   const move = () => {
     if (!gift || !site) return
     // What stands there now is put away first, never lost.
     if (site.world.size && !storeHouse('Nhà đang xây dở', site.size, site.world)) return setFull(true)
-    site.edit(difference(site.world, gift.blocks))
+    replace(gift.blocks)
     site.setSize(gift.size)
     setFresh(true)
     noGift()
@@ -65,13 +72,12 @@ export default function XayNhaPage() {
     // Sound only works from a tap on.
     wake()
     await prepare()
-    if (withHouse && site) site.edit(difference(site.world, roofless()))
+    if (withHouse) replace(roofless())
     setPlaying(true)
   }
 
   const count = site?.world.size ?? 0
   const size: Size = site?.size ?? 0.5
-  const guest = !!seat && !seat.host
   const inside = site?.line === 'live' || site?.line === 'lost'
   const friends = !seat && (
     <TogetherPanel lobby={lobby} title="Xây chung với bạn bè" text={`Tối đa ${MAX_PEOPLE} người, mỗi người một điện thoại, cùng quét một tờ giấy rồi xây chung một căn nhà.`} create="Tạo phòng xây chung" alone="Không, tôi muốn xây một mình" />
@@ -138,7 +144,7 @@ export default function XayNhaPage() {
               </div>
             </Panel>}
 
-            {!guest && !invited && <Panel title="Nhà của bạn"><Shelf key={`${playing}${!gift}`} site={site} /></Panel>}
+            {!guest && !invited && <Panel title="Nhà của bạn"><Shelf key={`${playing}${!gift}`} site={site} onOpen={() => keepPlan(null)} /></Panel>}
             {!invited && friends}
             <StepsPanel steps={STEPS} />
             <Credits sent="Khi xây chung, các máy chỉ gửi nhau tên, khối và chỗ đứng." />

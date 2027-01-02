@@ -16,7 +16,7 @@ const HAT: Record<Hat, readonly Box[]> = {
   'vuong-mien': [[1.15, 0.28, 1.15, 0, 0.14, 0, '#F4B72E', 'tru'], ...[[0.48, 0.48], [0.48, -0.48], [-0.48, 0.48], [-0.48, -0.48]].map(([x, z]): Box => [0.2, 0.5, 0.2, x * 0.8, 0.46, z * 0.8, '#FFD23F', 'cau']), [0.24, 0.66, 0.24, 0.48, 0.5, 0, '#FFD23F', 'cau'], [0.16, 0.2, 0.2, 0.56, 0.14, 0, '#EF4444', 'cau']],
 }
 /** Where that is, and how much room there is for it. */
-const CROWN: Record<Animal, readonly [x: number, y: number, size: number]> = { tho: [0.24, 2.74, 0.82], gau: [0.05, 2.87, 0.92], ech: [0.1, 2.98, 0.95], rong: [0.18, 2.76, 0.86] }
+const CROWN: Record<Animal, readonly [x: number, y: number, size: number]> = { tho: [0.24, 2.74, 0.82], gau: [0.05, 2.87, 0.92], ech: [0.1, 2.98, 0.95], rong: [0.18, 2.76, 0.86], meo: [0.05, 2.74, 0.84], voi: [0, 2.95, 0.95] }
 export function hatBoxes(kind: Animal, hat: Hat): Box[] {
   const [x, y, k] = CROWN[kind]
   // The ninja's band goes around the head, not on it.

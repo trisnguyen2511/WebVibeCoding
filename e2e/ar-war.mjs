@@ -4,6 +4,7 @@
 //   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-war          # WHO=one, two, duo, campaign, puzzle, waves, maps or sky for a part of it
 import { mkdirSync, readFileSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
+import { fits } from './ar-fits.mjs'
 
 const BASE = process.env.BASE ?? 'http://localhost:3100'
 const SHOTS = process.env.SHOTS
@@ -104,6 +105,7 @@ async function alone() {
   await page.getByTestId('gold').waitFor()
   check(/Thợ mỏ/.test(await page.getByTestId('lesson').innerText()), 'trận đầu có hướng dẫn, bắt đầu từ thợ mỏ')
   await shot(page, 'lesson')
+  await fits(page, 'trong game', check, (n) => shot(page, n), { aims: false })
   await until(async () => (await gold(page)) > 150)
   const before = await gold(page)
   await buy(page, 'Thợ mỏ')
@@ -250,6 +252,18 @@ async function campaign() {
   check(fire.x < 60 && buy.width >= 40 && buy.width < 48, `nút Bắn sang trái, nút mua gọn thành một hàng (${Math.round(buy.width)} px)`)
   await shot(page, 'lean')
   await page.close()
+  const day = await open(await phoneSet(), 'trận hôm nay', PAGE)
+  await day.getByRole('button', { name: /^.*Trận hôm nay: / }).click()
+  await day.screenshot({ path: `${SHOTS ?? '/tmp'}/tran-hom-nay.png`, fullPage: true })
+  await noSideScroll(day, 'trận hôm nay')
+  await film(day)
+  await day.getByRole('button', { name: 'Vào trận hôm nay' }).click()
+  await scan(day)
+  await day.getByTestId('gold').waitFor()
+  await go(day, [0.2, 0.5, 0.6], [0, 0, 0], 4)
+  check(true, 'trận hôm nay vào đánh được')
+  await shot(day, 'day')
+  await day.close()
   for (const [id, name] of [['3', 'ho'], ['7', 'rung'], ['16', 'tuong']]) {
     const other = await open(await phoneSet(), `màn ${id}`, PAGE)
     await other.evaluate(() => localStorage.setItem('wv-ar-chien-dich', JSON.stringify(Object.fromEntries(Array.from({ length: 15 }, (_, i) => [i + 1, 1])))))

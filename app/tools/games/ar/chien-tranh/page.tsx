@@ -5,11 +5,12 @@ import { ToolShell } from '@/components/tool-shell'
 import { Chip, Panel, PRIMARY, Switch } from '@/components/tool-ui'
 import { Credits, PaperPanel, PhonePanel, prepare, RoomPanel, StepsPanel, TogetherPanel, useLobby } from '@/components/games/ar/lobby'
 import { Missions, upNext, type MissionSet } from '@/components/games/ar/war-missions'
+import { useNewDay } from '@/components/games/ar/use-new-day'
 import { iconOf, losesTo, MAP_ICON, MODE, ROLE } from '@/components/games/ar/war-names'
 import type { Seat } from '@/lib/games/ar/seat'
 import { AGES, BEATS, FIGHTERS, SINCE, SPEC } from '@/lib/games/ar/war'
 import { LEVELS, type Level } from '@/lib/games/ar/war-bot'
-import { CHAPTERS, dailyOf, dayOf, loadBest, loadStars, MISSIONS, PUZZLE_SETS, PUZZLES, streakOf, SURVIVAL, type Stars } from '@/lib/games/ar/war-campaign'
+import { battleOf, CHAPTERS, dailyOf, dayOf, loadBest, loadStars, MISSIONS, PUZZLE_SETS, PUZZLES, streakOf, SURVIVAL, type Stars } from '@/lib/games/ar/war-campaign'
 import { award, loadRecord, MEDALS, type Career } from '@/lib/games/ar/war-medals'
 import { LANDS, MAPS } from '@/lib/games/ar/war-maps'
 import { BUDGETS, DUELS, enterWar, LENGTHS, loadTaste, TOGETHER, War, type Length } from '@/lib/games/ar/war-room'
@@ -76,10 +77,20 @@ export default function ChienTranhPage() {
     setMedals(award(now).all)
   }
   useEffect(look, [])
+  useNewDay(!playing, look)
+  // From the page with everything there is today.
+  useEffect(() => {
+    const asked = new URLSearchParams(window.location.search).get('ngay')
+    if (asked === null) return
+    setWay(asked === 'cau-do' ? 'xep-quan' : 'chien-dich')
+    setChosen((asked === 'cau-do' ? dailyOf : battleOf)(dayOf()).id)
+  }, [])
   const list = way === 'tu-do' ? null : LISTS[way]
   const daily = useMemo(() => (today ? dailyOf(today) : null), [today])
+  const battle = useMemo(() => (today ? battleOf(today) : null), [today])
   const streak = streakOf(stars)
-  const extra: MissionSet[] = way === 'chien-dich' ? [{ name: 'Sinh tồn', missions: [SURVIVAL], aside: best ? `Kỷ lục: đợt ${best}` : 'Đợt này nối đợt kia, trụ được bao lâu?' }]
+  const fought = streakOf(stars, undefined, 'tran')
+  const extra: MissionSet[] = way === 'chien-dich' ? [...(battle ? [{ name: `Trận hôm nay: ${battle.name}`, missions: [battle], aside: fought ? `Đã thắng ${fought} ngày liền` : 'Mỗi ngày một luật lạ, ai cũng giống nhau' }] : []), { name: 'Sinh tồn', missions: [SURVIVAL], aside: best ? `Kỷ lục: đợt ${best}` : 'Đợt này nối đợt kia, trụ được bao lâu?' }]
     : way === 'xep-quan' && daily ? [{ name: 'Câu đố hôm nay', missions: [daily], aside: streak ? `Đã giải ${streak} ngày liền` : 'Mỗi ngày một câu mới, ai cũng giống nhau' }] : []
   const mission = list && ([...list.all, ...extra.flatMap((s) => s.missions)].find((m) => m.id === chosen) ?? upNext(list.all, stars))
 
@@ -167,7 +178,7 @@ export default function ChienTranhPage() {
             <Panel title={guest ? '2. Vào trận' : '3. Vào trận'}>
               <div className="space-y-2.5">
                 {!seat && list && mission
-                  ? <Missions sets={way === 'xep-quan' ? [...extra, ...list.sets] : [...list.sets, ...extra]} intro={list.intro} stars={stars} chosen={mission} onChoose={(m) => setChosen(m.id)} onStart={() => void start()} />
+                  ? <Missions sets={[...extra.slice(0, 1), ...list.sets, ...extra.slice(1)]} intro={list.intro} stars={stars} chosen={mission} onChoose={(m) => setChosen(m.id)} onStart={() => void start()} />
                   : <button type="button" disabled={!!seat && !inside} onClick={() => void start()} className={`${PRIMARY} min-h-[52px] w-full text-base`}>{seat ? 'Vào trận' : 'Đấu với máy'}</button>}
                 <p className="text-sm text-fg/80">Cất ly nước và đồ dễ vỡ khỏi bàn, vì lính ảo che mất đồ thật trên màn hình.</p>
               </div>

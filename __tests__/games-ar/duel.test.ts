@@ -42,6 +42,14 @@ test('gathering strength makes a blow much harder, and slows the walk', () => {
   expect(held.fighters[1].hurt).toBeGreaterThan(1.8 * tapped.fighters[1].hurt)
 })
 
+test('a cat has its strength together sooner than anybody else', () => {
+  const after = (animal: 'tho' | 'meo') => {
+    const d = new Duel([animal, 'gau'], seeded(1))
+    for (let t = 0; t < 0.5; t += STEP) d.step([{ ...IDLE, hit: true }, IDLE])
+    return d.fighters[0].charge
+  }
+  expect(after('meo')).toBeGreaterThan(after('tho') * 1.5)
+})
 test('behind the back is out of reach, and a dash slips through a blow', () => {
   const d = close()
   d.fighters[0].face = Math.PI

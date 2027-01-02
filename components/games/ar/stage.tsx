@@ -351,20 +351,20 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
         {building && !growing && plan && todo && <PlanBar model={modelOf(plan.id) as Model} todo={todo} place={can.place} take={can.take} onPlace={fill} onTake={() => act('break')} onStop={() => putAway(null)} />}
         {building && !growing && finished && !choosing && <PlanDone {...finished} onMore={() => setChoosing(true)} onGrow={() => { setFinished(null); grow(false) }} onClose={() => setFinished(null)} />}
         {building && !growing && !plan && !finished && (
-          <div className="absolute inset-x-0 bottom-0 space-y-3 bg-gradient-to-t from-black/70 to-transparent pt-8" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
+          <div className="absolute inset-x-0 bottom-0 space-y-3 bg-gradient-to-t from-black/70 to-transparent pb-[max(1rem,env(safe-area-inset-bottom))] pt-8 [@media(max-height:350px)]:space-y-1 [@media(max-height:350px)]:pb-2">
             {tool === 'do' ? (
               <div className="flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]" style={{ touchAction: 'pan-x' }} role="group" aria-label="Đồ dựng sẵn">
                 {THING_STAMPS.map((s) => <BlockButton key={s.id} type={s.blocks[0][1]} name={s.name} on={!pet && stamp === s} locked={false} onPick={() => { setStamp(s); setPet(null) }} />)}
                 {STAMPS.map((s) => (
                   <button key={s.id} type="button" aria-pressed={!pet && stamp === s} onClick={() => { setStamp(s); setPet(null) }} className={cx('w-[4.5rem] shrink-0 rounded-xl border-2 bg-black/60 p-1.5 text-center', FOCUS, !pet && stamp === s ? 'border-white' : 'border-transparent')}>
                     <span aria-hidden className="block h-9 text-2xl leading-9">{s.icon}</span>
-                    <span className="mt-1 block truncate text-xs">{s.name}</span>
+                    <span className="mt-1 block truncate text-xs [@media(max-height:350px)]:sr-only">{s.name}</span>
                   </button>
                 ))}
                 {PETS.map((k) => (
                   <button key={k} type="button" aria-pressed={pet === k} onClick={() => setPet(k)} className={cx('w-[4.5rem] shrink-0 rounded-xl border-2 bg-accent/60 p-1.5 text-center', FOCUS, pet === k ? 'border-white' : 'border-transparent')}>
                     <span aria-hidden className="block h-9 text-2xl leading-9">{PET[k].icon}</span>
-                    <span className="mt-1 block truncate text-xs">{PET[k].name}</span>
+                    <span className="mt-1 block truncate text-xs [@media(max-height:350px)]:sr-only">{PET[k].name}</span>
                   </button>
                 ))}
               </div>
@@ -405,13 +405,13 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
           </button>
         )}
         {building && !growing && !plan && !camera.covered && !menu && (
-          <button type="button" onClick={() => setChoosing(true)} className={cx('absolute left-3 top-[calc(max(13rem,30%)+6.5rem)] z-[1] flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/25 bg-black/50 px-3.5 text-sm font-semibold [@media(max-height:500px)]:left-44 [@media(max-height:500px)]:top-[4.75rem]', FOCUS)} style={{ left: undefined }}>
+          <button type="button" onClick={() => setChoosing(true)} className={cx('absolute left-3 top-[calc(max(13rem,30%)+6.5rem)] z-[1] flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/25 bg-black/50 px-3.5 text-sm font-semibold [@media(min-height:501px)_and_(max-height:640px)]:left-44 [@media(min-height:501px)_and_(max-height:640px)]:top-[max(13rem,30%)] [@media(max-height:500px)]:left-44 [@media(max-height:500px)]:top-[4.75rem]', FOCUS)} style={{ marginLeft: 'max(0px, calc(env(safe-area-inset-left) - 0.75rem))' }}>
             <span aria-hidden>📐</span>Bản vẽ
           </button>
         )}
         {choosing && <PlanSheet onPick={draw} onClose={() => setChoosing(false)} />}
         {building && !growing && !plan && !camera.covered && !menu && site.boss && (
-          <button type="button" onClick={() => guard(loadNights() + 1)} className={cx('absolute left-3 top-[calc(max(13rem,30%)+3.25rem)] z-[1] flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/25 bg-black/50 px-3.5 text-sm font-semibold [@media(max-height:500px)]:top-[8rem]', FOCUS)} style={{ left: 'max(0.75rem, env(safe-area-inset-left))' }}>
+          <button type="button" onClick={() => guard(loadNights() + 1)} className={cx('absolute left-3 top-[calc(max(13rem,30%)+3.25rem)] z-[1] flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/25 bg-black/50 px-3.5 text-sm font-semibold [@media(max-height:500px)]:left-72 [@media(max-height:500px)]:top-[4.75rem]', FOCUS)} style={{ marginLeft: 'max(0px, calc(env(safe-area-inset-left) - 0.75rem))' }}>
             <span aria-hidden>🔥</span>Canh đêm
           </button>
         )}
@@ -427,7 +427,8 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
             onNight={() => { setNight(!night); setMenu(false) }}
             onEdit={change}
             onGrow={grow}
-            onHouse={() => { change(difference(world, roofless())); setMenu(false) }}
+            onHouse={() => { change(difference(world, roofless())); if (plan) putAway(null); setMenu(false) }}
+            onShelf={() => { if (plan) putAway(null); setMenu(false) }}
             onClear={() => { change(difference(world, new Map())); setMenu(false) }}
             place={<PlaceButton camera={camera} onDone={() => setMenu(false)} />}
             onClose={() => setMenu(false)}
@@ -481,12 +482,12 @@ function BlockButton({ type, name, on, locked, onPick }: { type: number; name: s
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={url} alt="" className={cx('mx-auto h-9 w-9 rounded-md', locked && 'opacity-35')} draggable={false} />
       {locked && <span aria-hidden className="absolute inset-x-0 top-2.5 text-lg">🔒</span>}
-      <span className="mt-1 block truncate text-xs">{name}</span>
+      <span className="mt-1 block truncate text-xs [@media(max-height:350px)]:sr-only">{name}</span>
     </button>
   )
 }
 
-function Menu({ session, startedAt, site, pets, onPets, guarding, night, onNight, onEdit, onGrow, onHouse, onClear, place, onClose }: {
+function Menu({ session, startedAt, site, pets, onPets, guarding, night, onNight, onEdit, onGrow, onHouse, onShelf, onClear, place, onClose }: {
   session: Session
   startedAt: number
   site: Site
@@ -499,6 +500,8 @@ function Menu({ session, startedAt, site, pets, onPets, guarding, night, onNight
   onEdit: (c: Change[]) => void
   onGrow: (film: boolean) => void
   onHouse: () => void
+  /** A house from the shelf stands there now. */
+  onShelf: () => void
   onClear: () => void
   place: ReactNode
   onClose: () => void
@@ -528,7 +531,7 @@ function Menu({ session, startedAt, site, pets, onPets, guarding, night, onNight
           {!guarding && count > 0 && canFilm() && <button type="button" className={SECONDARY} onClick={() => onGrow(true)}><span aria-hidden>🎬</span> Quay nhà tự mọc</button>}
           {!guarding && pets > 0 && <button type="button" className={cx(SECONDARY, 'col-span-2')} onClick={onPets}>Cho {pets} con thú về</button>}
         </div>
-        {!guarding && boss && <Shelf site={site} edit={onEdit} onOpen={onClose} />}
+        {!guarding && boss && <Shelf site={site} edit={onEdit} onOpen={onShelf} />}
         <SessionPanel session={session} startedAt={startedAt} game="Xây Nhà" played={`${count} khối ${sizeLabel(size)}${people.length > 1 ? `, ${people.length} người` : ''}`} />
     </MenuSheet>
   )

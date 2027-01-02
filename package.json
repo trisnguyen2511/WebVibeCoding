@@ -1,6 +1,6 @@
 {
   "name": "webvibecoding",
-  "version": "1.162.1",
+  "version": "1.166.1",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -13,6 +13,7 @@
     "e2e:ar": "node e2e/ar.mjs",
     "e2e:ar-night": "node e2e/ar-night.mjs",
     "e2e:ar-plan": "node e2e/ar-plan.mjs",
+    "e2e:ar-today": "node e2e/ar-today.mjs",
     "e2e:ar-together": "node e2e/ar-together.mjs",
     "e2e:ar-war": "node e2e/ar-war.mjs",
     "e2e:real-action": "node e2e/real-action.mjs",

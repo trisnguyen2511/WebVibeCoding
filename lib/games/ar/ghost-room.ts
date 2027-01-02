@@ -104,7 +104,8 @@ export class Haunt {
   /** The night after this one. */
   next() {
     const i = NIGHTS.findIndex((n) => n.id === this.night)
-    this.choose(NIGHTS[i + 1]?.id ?? ENDLESS)
+    // After the night of the day: wherever one has got to.
+    this.choose(i < 0 ? nextNight(loadStars()).id : NIGHTS[i + 1]?.id ?? ENDLESS)
   }
   close() {
     clearInterval(this.clock)

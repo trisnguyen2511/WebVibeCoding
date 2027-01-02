@@ -4,6 +4,7 @@
 //   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-golf
 import { mkdirSync, readFileSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
+import { fits } from './ar-fits.mjs'
 
 const BASE = process.env.BASE ?? 'http://localhost:3100'
 const SHOTS = process.env.SHOTS
@@ -65,9 +66,9 @@ async function film(page, bare = false) {
   await page.waitForFunction(() => window.__ready)
 }
 /** Strokes until the hole is done. */
-async function playHole(page) {
+async function playHole(page, aside = () => 0) {
   for (let i = 0; i < 12 && !(await page.getByTestId('card').count()); i++) {
-    await pull(page, 0, 52 + (i % 4) * 9)
+    await pull(page, aside(i), 52 + (i % 4) * 9)
     await settle(page)
     await page.waitForTimeout(300)
   }
@@ -80,13 +81,14 @@ async function one() {
   await page.getByRole('button', { name: 'Ra sân, lỗ 1' }).waitFor()
   await noSideScroll(page, 'trang đầu')
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/trang.png`, fullPage: true })
-  check(await page.getByRole('button', { name: /^Lỗ 2/ }).isDisabled(), 'lỗ 2 còn khoá')
+  check(await page.getByRole('button', { name: /^Lỗ 2: / }).isDisabled(), 'lỗ 2 còn khoá')
   await film(page)
   await page.getByRole('button', { name: 'Ra sân, lỗ 1' }).click()
   await scan(page)
   await go(page, [0, 0.5, 0.42], [0, 0, 0.02], 3)
   await page.waitForTimeout(800)
   await shot(page, 'tee')
+  await fits(page, 'trong game', check, (n) => shot(page, n), { aims: false })
   check((await strokes(page)) === 0, 'quét xong thì đứng ở điểm phát bóng')
   await pull(page, 40, 90, { cancel: true })
   check((await strokes(page)) === 0, 'kéo về chỗ cũ rồi thả thì không tính gậy')
@@ -100,7 +102,7 @@ async function one() {
   await shot(page, 'done')
   await page.getByRole('button', { name: 'Lỗ tiếp' }).click()
   await page.waitForTimeout(700)
-  check(/^Lỗ 2/.test(await card(page)), 'sang lỗ 2')
+  check(/^Lỗ 2,/.test(await card(page)), 'sang lỗ 2')
   await shot(page, 'hole-2')
   await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
   await shot(page, 'menu')
@@ -111,7 +113,7 @@ async function one() {
   await shot(page, 'after-demo')
   check((await strokes(page)) === 0, 'máy đánh mẫu xong thì tới lượt mình, chưa tính gậy')
   await page.getByRole('button', { name: 'Thoát' }).first().click()
-  check(!(await page.getByRole('button', { name: /^Lỗ 2/ }).isDisabled()), 'lỗ 2 đã mở')
+  check(!(await page.getByRole('button', { name: /^Lỗ 2: / }).isDisabled()), 'lỗ 2 đã mở')
 
   // A look at the harder courses, with two players.
   await page.getByRole('button', { name: /Sân Hiểm Trở/ }).click()
@@ -250,10 +252,20 @@ async function day() {
   await page.waitForTimeout(600)
   await shot(page, 'day-tee')
   check(/Lỗ\s*1\/3/.test((await page.locator('body').innerText()).replace(/\n/g, ' ')), 'sân hôm nay có 3 lỗ')
+  // The hole is another one every day: a few goes to get it in, a little to one side and then to the other.
+  const inCup = async () => !(await page.getByLabel('0 trên 3 sao').count())
   await playHole(page)
+  for (let n = 0; n < 2 && !(await inCup()); n++) {
+    await page.getByRole('button', { name: 'Đánh lại' }).click()
+    await settle(page)
+    await playHole(page, (i) => ((i % 5) - 2) * (n ? -14 : 14))
+  }
+  const made = await inCup()
   await page.getByRole('button', { name: 'Thoát' }).first().click()
-  check(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('wv-ar-gon-gay') ?? '{}')).some((k) => /^ngay-.*-1$/.test(k))), 'nhớ số gậy của hôm nay')
-  await page.evaluate(() => { const b = JSON.parse(localStorage.getItem('wv-ar-gon-gay')); const k = Object.keys(b)[0].slice(0, -1); localStorage.setItem('wv-ar-gon-gay', JSON.stringify({ ...b, [`${k}2`]: 3, [`${k}3`]: 4 })) })
+  const kept = await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('wv-ar-gon-gay') ?? '{}')).find((k) => /^ngay-.*-1$/.test(k)))
+  check(!!kept === made, made ? 'nhớ số gậy của hôm nay' : 'không vào lỗ thì không ghi số gậy')
+  const day = new Date().toLocaleDateString('sv')
+  await page.evaluate((k) => { const b = JSON.parse(localStorage.getItem('wv-ar-gon-gay') ?? '{}'); b[`${k}1`] ??= 5; localStorage.setItem('wv-ar-gon-gay', JSON.stringify({ ...b, [`${k}2`]: 3, [`${k}3`]: 4 })) }, `ngay-${day}-`)
   await page.reload()
   check(await page.getByRole('button', { name: 'Khoe kết quả hôm nay' }).isVisible(), 'đủ ba lỗ thì khoe được')
   await page.close()
@@ -292,7 +304,7 @@ async function two() {
   await playHole(host)
   await host.getByRole('button', { name: 'Lỗ tiếp' }).click()
   await host.waitForTimeout(1200)
-  check(/^Lỗ 2/.test(await card(host)) && /^Lỗ 2/.test(await card(guest)), 'hai máy cùng sang lỗ 2')
+  check(/^Lỗ 2,/.test(await card(host)) && /^Lỗ 2,/.test(await card(guest)), 'hai máy cùng sang lỗ 2')
   await pull(host, 30, 70)
   await settle(host)
   await host.waitForTimeout(600)

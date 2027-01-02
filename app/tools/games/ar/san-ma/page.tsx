@@ -5,8 +5,9 @@ import { Clay } from '@/components/games/ar/clay'
 import { ToolShell } from '@/components/tool-shell'
 import { Panel, PRIMARY } from '@/components/tool-ui'
 import { Credits, PaperPanel, PhonePanel, prepare, RoomPanel, StepsPanel, TogetherPanel, useLobby } from '@/components/games/ar/lobby'
+import { useNewDay } from '@/components/games/ar/use-new-day'
 import { GHOSTS, KINDS } from '@/lib/games/ar/ghost'
-import { loadBook, loadRecord, loadStars, nextNight, NIGHTS, openNight, type Book, type Stars } from '@/lib/games/ar/ghost-nights'
+import { dayId, loadBook, loadRecord, loadStars, nextNight, nightOf, NIGHTS, openNight, starsOfDay, type Book, type Stars } from '@/lib/games/ar/ghost-nights'
 import { alone, ENDLESS, enterHaunt, nameOf, type Haunt } from '@/lib/games/ar/ghost-room'
 import type { Seat } from '@/lib/games/ar/seat'
 import { wake } from '@/lib/games/ar/war-sound'
@@ -28,9 +29,15 @@ export default function GhostPage() {
   const lobby = useLobby<Haunt>('san-ma', alone, enter)
   const { play: haunt, seat, invited } = lobby
   const [playing, setPlaying] = useState(false)
-  const [known, setKnown] = useState<{ stars: Stars; book: Book; record: number } | null>(null)
-  const look = useCallback(() => setKnown({ stars: loadStars(), book: loadBook(), record: loadRecord() }), [])
+  const [known, setKnown] = useState<{ stars: Stars; book: Book; record: number; day: string; dayStars: number } | null>(null)
+  const look = useCallback(() => setKnown({ stars: loadStars(), book: loadBook(), record: loadRecord(), day: dayId(), dayStars: starsOfDay() }), [])
   useEffect(look, [look])
+  // From the page with everything there is today.
+  useEffect(() => { if (haunt && !haunt.code && new URLSearchParams(window.location.search).has('ngay')) haunt.choose(dayId()) }, [haunt])
+  useNewDay(!playing, () => {
+    if (haunt && !haunt.code && haunt.night === known?.day) haunt.choose(dayId())
+    look()
+  })
   const exit = useCallback(() => {
     setPlaying(false)
     look()
@@ -46,6 +53,7 @@ export default function GhostPage() {
   const inside = haunt?.line === 'live' || haunt?.line === 'lost'
   const friends = !seat && <TogetherPanel lobby={lobby} title="Săn cùng bạn bè" text="Tới bốn người, cùng quét một tờ giấy rồi đứng cạnh nhau bắt chung một bầy ma. Hai máy cùng hút một con thì nhanh gấp đôi." create="Tạo phòng săn ma" alone="Không, tôi muốn chơi một mình" />
   const night = haunt ? NIGHTS.find((n) => n.id === haunt.night) : undefined
+  const tonight = known && nightOf(known.day)
   const reached = known ? NIGHTS.filter((_, i) => openNight(i, known.stars)).length : 1
   return (
     <Clay>
@@ -74,6 +82,12 @@ export default function GhostPage() {
                           )
                         })}
                       </div>
+                      {tonight && (
+                        <button type="button" aria-pressed={haunt.night === tonight.id} onClick={() => haunt.choose(tonight.id)} className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left ${CARD} ${haunt.night === tonight.id ? 'border-accent bg-accent/15' : 'border-border bg-background'}`}>
+                          <span><span className="block font-semibold">📅 Đêm hôm nay: {tonight.name}</span><span className="block text-sm text-fg/80">{tonight.text}</span></span>
+                          <span className="shrink-0 text-sm" aria-label={`${known.dayStars} trên 3 sao`}><span aria-hidden>{'★'.repeat(known.dayStars) || 'Chưa qua'}</span></span>
+                        </button>
+                      )}
                       <button type="button" aria-pressed={haunt.night === ENDLESS} onClick={() => haunt.choose(ENDLESS)} className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left ${CARD} ${haunt.night === ENDLESS ? 'border-accent bg-accent/15' : 'border-border bg-background'}`}>
                         <span><span className="block font-semibold">🌙 Đêm không ngủ</span><span className="block text-sm text-fg/80">Ma tới mãi. Cứ ba đợt lại được chọn một món đồ cho máy hút</span></span>
                         <span className="shrink-0 text-right text-xs text-fg/75">Kỷ lục<span className="block font-mono text-base font-bold text-fg">{known.record}</span></span>
