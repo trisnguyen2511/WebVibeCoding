@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.155.0',
+    date: '2027-01-02',
+    title: 'Domino: viết chữ và xếp tranh',
+    changes: [
+      n('Gõ tên hay lời nhắn có dấu, chạm sàn là cả chữ dựng lên, đẩy một cái đổ hết như làn sóng'),
+      n('5 bức tranh: trái tim, mặt cười, cờ đỏ sao vàng, mèo, hoa mai'),
+      n('Giấu hình: quân nào cũng trắng, đổ xuống mới lộ. Gửi link cho bạn bè thành lời nhắn bí mật'),
+    ],
+  },
+  {
     version: '1.154.0',
     date: '2027-01-02',
     title: 'Đấu Trên Giấy: mặt sân mới',

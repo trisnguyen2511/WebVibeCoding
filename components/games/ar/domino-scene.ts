@@ -16,7 +16,7 @@ import { aimed, lookThrough, nameTag, warm } from './view'
 export interface DominoView extends View {
   show(yard: Yard, size: Size): void
   /** Where on the floor a spot of the screen is (0..1 from the top left), in pieces. Null: that is the sky. */
-  spot(x: number, y: number): { x: number; z: number } | null
+  spot(x: number, y: number): { x: number; z: number; /** From there towards the one who looks. */ turn: number } | null
   /** The finger is down here. */
   touch(at: { x: number; z: number } | null, wide: boolean): void
   /** Friends' fingers on the floor. */
@@ -51,10 +51,12 @@ export function createDominoScene(canvas: HTMLCanvasElement): DominoView {
   const hoop = keep(new THREE.RingGeometry(0.86, 1, 32).rotateX(-Math.PI / 2))
 
   const row = keep(new THREE.InstancedMesh(keep(domino()), lit, MOST + 20))
+  // A white coat over all but the back: what lies on its face shows its colour.
+  const coats = keep(new THREE.InstancedMesh(keep(domino().scale(1.05, 1.012, 1.02).translate(0, 0, 0.012)), keep(dough({ color: tone(COLORS[0]) })), MOST + 20))
   const shades = keep(new THREE.InstancedMesh(flat, dark, MOST + 20))
   const chips = keep(new THREE.InstancedMesh(keep(splinter()), painted, CHIPS))
   const dots = keep(new THREE.InstancedMesh(disc, see(0xa78bfa, 0.9), DOTS))
-  for (const m of [row, shades, chips, dots]) { m.frustumCulled = false; m.count = 0; floor.add(m) }
+  for (const m of [row, coats, shades, chips, dots]) { m.frustumCulled = false; m.count = 0; floor.add(m) }
   const shapes: Record<Exclude<Kind, 'quan'>, THREE.BufferGeometry> = { bong: keep(ball()), chuong: keep(bell()), phao: keep(cannon()), binh: keep(vase()) }
   const things = new Map<number, { mesh: THREE.Mesh; shade: THREE.Mesh; since: number; hit: number }>()
 
@@ -129,10 +131,14 @@ export function createDominoScene(canvas: HTMLCanvasElement): DominoView {
     let i = 0
     growing = 0
     const here = new Map<number, number>()
+    // A whole picture at once stands up row after row.
+    const many = y.pieces.length - born.size > 60
+    let fresh = 0
+    let hidden = 0
     for (const p of y.pieces) {
-      const since = born.get(p.id) ?? t
+      const since = born.get(p.id) ?? t + (many ? fresh++ * 0.003 : 0)
       here.set(p.id, since)
-      const k = calm ? 1 : Math.min(1, (t - since) / GROW)
+      const k = calm ? 1 : Math.max(0.001, Math.min(1, (t - since) / GROW))
       if (k < 1) growing++
       if (p.kind !== 'quan' || i >= MOST + 20) continue
       const f = y.run?.falls.get(p.id)
@@ -147,6 +153,8 @@ export function createDominoScene(canvas: HTMLCanvasElement): DominoView {
       const grown = k < 1 ? k * (1.3 - 0.3 * k) : 1
       m.compose(v.set(p.x + fx * off, edge * sin, p.z + fz * off), turn, s.set(1, grown, 1))
       row.setMatrixAt(i, m)
+      // On the way down it slips off, unseen: lying down, its edge would cover half the colour.
+      if (p.secret && a < 1) coats.setMatrixAt(hidden++, m.scale(s.set(1, Math.min(1, (1 - a) / 0.4), 1)))
       row.setColorAt(i, colors[p.color] ?? colors[0])
       // Its shadow: from the foot to below the top edge, a bit away from the light.
       const long = THICK * cos + sin + 0.06
@@ -156,6 +164,9 @@ export function createDominoScene(canvas: HTMLCanvasElement): DominoView {
     }
     born = here
     row.count = shades.count = i
+    coats.count = hidden
+    coats.visible = hidden > 0
+    coats.instanceMatrix.needsUpdate = true
     row.instanceMatrix.needsUpdate = shades.instanceMatrix.needsUpdate = true
     if (row.instanceColor) row.instanceColor.needsUpdate = true
   }
@@ -224,7 +235,7 @@ export function createDominoScene(canvas: HTMLCanvasElement): DominoView {
       if (d[1] > -0.02) return null
       const t = -p[1] / d[1]
       const at = { x: (p[0] + d[0] * t) / SIZES[size], z: (p[2] + d[2] * t) / SIZES[size] }
-      return Math.hypot(at.x, at.z) > FAR * 1.5 ? null : at
+      return Math.hypot(at.x, at.z) > FAR * 1.5 ? null : { ...at, turn: Math.atan2(p[0] / SIZES[size] - at.x, p[2] / SIZES[size] - at.z) }
     },
     touch: (at, wide) => {
       pen.visible = !!at

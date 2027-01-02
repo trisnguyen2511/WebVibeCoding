@@ -1,5 +1,6 @@
 // Domino Quanh Phòng — the floor one builds on: what the finger does, taking back, pushing, standing it all up again.
 import { COLORS, free, inWall, KINDS, MOST, Pen, Run, STEP, type Hit, type Kind, type Piece, type Wall } from './domino'
+import { artOf, fieldOf, PICTURES, sizeOf, type Art, type PictureId } from './domino-art'
 import type { Level } from './domino-levels'
 
 /** Metres: how tall a domino is. */
@@ -21,7 +22,7 @@ export const SHAPES = [
   { id: 'hoa', icon: '🌸', name: 'Hoa', points: ring(240, (t) => { const [a, r] = [t * 2 * Math.PI * 0.97, 3.6 + 0.9 * Math.cos(t * 2 * Math.PI * 5)]; return [Math.cos(a) * r, Math.sin(a) * r] as const }) },
 ] as const
 export type ShapeId = (typeof SHAPES)[number]['id']
-export type Tool = 'rai' | 'xoa' | Exclude<Kind, 'quan'> | ShapeId
+export type Tool = 'rai' | 'xoa' | Exclude<Kind, 'quan'> | ShapeId | PictureId | 'chu'
 export type Stage = 'build' | 'run' | 'done'
 export interface Result { fell: number; left: number; rung: number; bells: number; broken: number; /** Puzzles only: 0..3. */ stars: number; seconds: number }
 
@@ -37,6 +38,10 @@ export class Yard {
   tool: Tool = 'rai'
   /** Index into COLORS, or RAINBOW. */
   color: number = RAINBOW
+  /** What `chu` writes. */
+  words = 'TẾT'
+  /** Pictures show only once they have fallen. */
+  secret = false
   stage: Stage = 'build'
   run: Run | null = null
   result: Result | null = null
@@ -94,8 +99,23 @@ export class Yard {
     return p
   }
 
-  /** The finger touches the floor here. Says what went wrong, if anything did. */
-  down(x: number, z: number): string | null {
+  /** What a tap would put down as one field. */
+  get art(): Art | null { return this.tool === 'chu' ? artOf(this.words, this.color === RAINBOW ? undefined : this.color || 1) : PICTURES.find((p) => p.id === this.tool)?.rows ?? null }
+  /** All of it or nothing: a picture with holes neither shows nor falls. */
+  private field(art: Art, x: number, z: number, turn: number): string | null {
+    const [need, left] = [sizeOf(art), MOST - this.pieces.length]
+    if (need > left) return left < 60 ? 'Hết domino rồi, xoá bớt đã nhé' : `Cần ${need} quân mà chỉ còn ${left}`
+    const spots = fieldOf(art, x, z, turn)
+    if (spots.some((p) => Math.abs(p.x) > FAR || Math.abs(p.z) > FAR)) return 'Xa quá rồi, chọn chỗ gần tờ giấy hơn'
+    if (spots.some((p) => !free(this.pieces, p.x, p.z))) return 'Chỗ này chật quá, chọn chỗ trống hơn'
+    const made = spots.map((p): Piece => ({ id: this.nextId(), kind: 'quan', ...p, ...(this.secret && { secret: true }) }))
+    this.pieces.push(...made)
+    this.step(made)
+    return null
+  }
+
+  /** The finger touches the floor here. Says what went wrong, if anything did. `turn`: where the one who taps stands, for what has to be read. */
+  down(x: number, z: number, turn = 0): string | null {
     if (this.stage !== 'build') return null
     this.spot = [x, z]
     this.full = false
@@ -110,6 +130,8 @@ export class Yard {
       this.rub(x, z)
       return null
     }
+    const { art } = this
+    if (art || tool === 'chu') return art ? this.field(art, x, z, turn) : 'Gõ vài chữ trước đã'
     const shape = SHAPES.find((s) => s.id === tool)
     if (shape) {
       // On its own: begun next to another line it would grow out of that one.

@@ -8,7 +8,7 @@ import { FAR, SEATS, SIZES, Yard, type Mates, type Size } from './domino-yard'
 import { online, type Seat } from './seat'
 import { MAX_PEOPLE, PERSON_COLORS, tidyName, type Line, type Person, type Phase } from './site'
 
-/** id, kind, x, z, yaw, colour. */
+/** id, kind (one more than there are: a domino white in front), x, z, yaw, colour. */
 export type Wire = [number, number, number, number, number, number]
 interface Edit { add: Wire[]; gone: number[] }
 export type DominoMsg =
@@ -41,10 +41,10 @@ const BRUSH = [2, 3, 4, 6, 1, 0]
 
 // A JSON trip turns -0 into 0.
 const r3 = (v: number) => Math.round(v * 1000) / 1000 + 0
-const wire = (p: Piece): Wire => [p.id, KINDS.indexOf(p.kind), p.x, p.z, p.yaw, p.color]
-const piece = ([id, kind, x, z, yaw, color]: Wire): Piece => ({ id, kind: KINDS[kind], x, z, yaw, color })
+const wire = (p: Piece): Wire => [p.id, p.secret ? KINDS.length : KINDS.indexOf(p.kind), p.x, p.z, p.yaw, p.color]
+const piece = ([id, kind, x, z, yaw, color]: Wire): Piece => ({ id, kind: KINDS[kind] ?? 'quan', x, z, yaw, color, ...(kind === KINDS.length && { secret: true }) })
 const isId = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0
-const isWire = (w: unknown): w is Wire => Array.isArray(w) && w.length === 6 && w.every((v) => typeof v === 'number' && Number.isFinite(v)) && isId(w[0]) && !!KINDS[w[1]] && Math.abs(w[2]) <= FAR && Math.abs(w[3]) <= FAR && !!COLORS[w[5]]
+const isWire = (w: unknown): w is Wire => Array.isArray(w) && w.length === 6 && w.every((v) => typeof v === 'number' && Number.isFinite(v)) && isId(w[0]) && (!!KINDS[w[1]] || w[1] === KINDS.length) && Math.abs(w[2]) <= FAR && Math.abs(w[3]) <= FAR && !!COLORS[w[5]]
 const wires = (v: unknown): Wire[] => (Array.isArray(v) ? v.slice(0, MOST).filter(isWire) : [])
 const idsOf = (v: unknown): number[] => (Array.isArray(v) ? v.slice(0, MOST * 2).filter(isId) : [])
 const isPhase = (p: unknown): p is Phase => p === 'away' || p === 'scan' || p === 'build'

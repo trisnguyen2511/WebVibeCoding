@@ -126,7 +126,7 @@ export default function DominoPage() {
                 <div className="flex items-center gap-4">
                   <DominoMap pieces={gift} className="h-36 w-32 shrink-0" />
                   <div className="min-w-0 flex-1 space-y-2">
-                    <p className="font-mono text-sm">{gift.length} quân</p>
+                    <p className="text-sm"><span className="font-mono">{gift.length}</span> quân{gift.some((p) => p.secret) && ', có hình giấu bên trong. Đổ xuống mới thấy'}</p>
                     <button type="button" className={`${PRIMARY} w-full`} onClick={() => { setLevel(null); noGift(); void start(gift) }}>Dựng lên rồi đẩy</button>
                     <button type="button" className={`${SECONDARY} w-full`} onClick={noGift}>Để sau</button>
                   </div>
@@ -140,7 +140,7 @@ export default function DominoPage() {
                 {seat && <p className="text-sm text-fg/80">Cùng quét một tờ giấy rồi ai cũng rải được. Ai bấm Đẩy thì hàng đổ trên mọi máy. {guest ? <>Chủ phòng chọn cỡ <b className="text-fg">{SIZE[shownSize][0].toLowerCase()}</b>: {SIZE[shownSize][1].toLowerCase()}.</> : 'Hàng bạn đang xếp dở cũng vào phòng luôn.'}</p>}
                 {!seat && <>
                 <button type="button" aria-pressed={!level} onClick={() => setLevel(null)} className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left ${CARD} ${!level ? 'border-accent bg-accent/15' : 'border-border bg-background'}`}>
-                  <span><span className="block font-semibold">🎨 Xếp tự do</span><span className="block text-sm text-fg/80">{known.mine.length ? `Đang có ${known.mine.length} quân, vào là xếp tiếp` : 'Tới 400 quân, có trái tim, xoắn ốc, bóng, pháo'}</span></span>
+                  <span><span className="block font-semibold">🎨 Xếp tự do</span><span className="block text-sm text-fg/80">{known.mine.length ? `Đang có ${known.mine.length} quân, vào là xếp tiếp` : 'Tới 400 quân, xếp được tên bạn, mặt cười, trái tim'}</span></span>
                   <span className="shrink-0 text-right text-xs text-fg/75">Kỷ lục<span className="block font-mono text-base font-bold text-fg">{known.fell}</span></span>
                 </button>
                 {today && (

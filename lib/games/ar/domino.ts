@@ -39,6 +39,8 @@ export interface Piece {
   color: number
   /** Part of the puzzle: neither moved nor rubbed out. */
   fixed?: boolean
+  /** A domino that is white in front: its colour shows once it lies down. */
+  secret?: boolean
 }
 /** From corner to corner. `low`: a puddle. Nothing can stand in it, but a ball rolls across. */
 export interface Wall { x0: number; z0: number; x1: number; z1: number; low?: boolean }

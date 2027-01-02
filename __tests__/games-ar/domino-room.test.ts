@@ -174,6 +174,18 @@ test('the host leaves: one goes on alone', () => {
   expect(g.yard.stage).toBe('build')
 })
 
+test('a word kept secret arrives as one, in the same colours', () => {
+  const { host, g } = room()
+  host.yard.tool = 'chu'
+  host.yard.words = 'An'
+  host.yard.secret = true
+  expect(host.yard.down(0, 0)).toBeNull()
+  wait(2500)
+  expect(g.yard.pieces.length).toBe(host.yard.pieces.length)
+  expect(g.yard.pieces.every((p) => p.secret)).toBe(true)
+  expect(sumOf(g.yard.pieces)).toBe(sumOf(host.yard.pieces))
+})
+
 test('nonsense is not built', () => {
   const { net, host, g } = room()
   const link = net.dial()
