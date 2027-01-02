@@ -30,6 +30,18 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.133.0',
+    date: '2027-01-02',
+    title: 'Game mới: Real Action, TV là sân khấu, điện thoại là tay cầm',
+    changes: [
+      n('Trên TV, gõ địa chỉ web rồi thêm /tv. Điện thoại quét mã QR là vào chơi, từ 1 đến 4 người'),
+      n('Quấn Giấy: cầm chắc điện thoại, xoay tròn tay thật nhanh để quấn hết cuộn giấy trước'),
+      n('Đếm Chim: có bao nhiêu con chim thì bấm bấy nhiêu lần, sai bị cộng 6 giây'),
+      n('Hai bản hình cho TV: Máy nhẹ cho trình duyệt trong TV, Máy mạnh hình 3D cho laptop cắm HDMI'),
+      n('Máy không có cảm biến thì vuốt vòng tròn trên màn hình thay cho xoay tay'),
+    ],
+  },
+  {
     version: '1.132.0',
     date: '2027-01-02',
     title: 'Chiến Tranh Trên Bàn: vùng đất mới',
