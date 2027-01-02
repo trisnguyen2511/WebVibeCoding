@@ -13,6 +13,7 @@ const WHERE = [
   ['tran', /Trận hôm nay/, 'Vào trận hôm nay'],
   ['dem', /Đêm hôm nay/, /^Vào đêm/],
   ['lo', /Sân hôm nay/, /^Ra sân/],
+  ['ban-ve', null, 'Xây mẫu này'],
   ['chuong', /Thử thách hôm nay/, 'Vào thử thách hôm nay'],
   ['cau-do', /Câu đố hôm nay/, 'Vào câu đố hôm nay'],
 ]
@@ -24,14 +25,14 @@ try {
     await page.goto(`${BASE}/tools/games/ar`)
     const strip = page.getByRole('region', { name: 'Mới hôm nay' }).or(page.locator('section', { hasText: 'Mới hôm nay' })).first()
     await strip.getByText('Chơi ngay').first().waitFor()
-    check((await strip.getByRole('link').count()) === 5, `${width}px: năm thứ mới hôm nay`)
+    check((await strip.getByRole('link').count()) === 6, `${width}px: sáu thứ mới hôm nay`)
     check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}px: không tràn ngang`)
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/trang-${width}.png` })
     const links = await strip.getByRole('link').evaluateAll((all) => all.map((a) => a.getAttribute('href')))
     for (const [i, [id, chosen, go]] of WHERE.entries()) {
       await page.goto(BASE + links[i])
-      const on = page.getByRole('button', { name: chosen, pressed: true })
-      await on.waitFor()
+      if (chosen) await page.getByRole('button', { name: chosen, pressed: true }).waitFor()
+      else await page.getByRole('button', { name: go }).waitFor()
       check(await page.getByRole('button', { name: go }).first().isEnabled(), `${width}px, ${id}: mở ra là chọn sẵn`)
       check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width}px, ${id}: không tràn ngang`)
       if (SHOTS) await page.screenshot({ path: `${SHOTS}/${id}-${width}.png`, fullPage: true })

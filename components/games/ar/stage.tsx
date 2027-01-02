@@ -5,7 +5,7 @@ import { mark } from '@/lib/games/ar/daily'
 import { Shrink } from '@/lib/games/ar/mini'
 import type { Frame, Session } from '@/lib/games/ar/engine'
 import { difference, NONE, undone, type Change, type Look, type Person, type Site } from '@/lib/games/ar/site'
-import { cellsOfPlan, keepPlan, loadPlans, modelOf, planDone, roomFor, todoOf, type Model, type Plan } from '@/lib/games/ar/blueprint'
+import { cellsOfPlan, keepPlan, loadPlans, modelOf, modelOfDay, planDone, roomFor, todoOf, type Model, type Plan } from '@/lib/games/ar/blueprint'
 import { clearing, facing, filling, STAMPS, THING_STAMPS, type Tool } from '@/lib/games/ar/build'
 import { MOST_PETS, PET, PETS, savePets, type PetKind } from '@/lib/games/ar/pets'
 import { BLOCKS, isSmall, keyOf, MAX_BLOCKS, roofless, SIZES, type Size } from '@/lib/games/ar/world'
@@ -34,7 +34,7 @@ const HOW: Record<Tool, string> = {
 }
 const NIGHT = 0.62
 
-export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in the room. */ me: string | null; /** A house just given: it builds itself the first time it is seen. */ rises: boolean; onExit: () => void }) {
+export function Stage({ site, me, rises, daily, onExit }: { /** Comes in for the blueprint of the day. */ daily: boolean; site: Site; /** My id in the room. */ me: string | null; /** A house just given: it builds itself the first time it is seen. */ rises: boolean; onExit: () => void }) {
   useSite(site)
   const { world, size, line } = site
   const [can, setCan] = useState({ place: false, take: false })
@@ -159,6 +159,13 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
     play('win')
     navigator.vibrate?.([40, 60, 40, 60, 120])
   }, [plan, wanted, todo, putAway, scene])
+  const asked = useRef(daily)
+  useEffect(() => {
+    if (!asked.current || !building || growing) return
+    asked.current = false
+    // One begun earlier is put aside, unless it is this one.
+    if (plan?.id !== modelOfDay().id) draw(modelOfDay())
+  })
   // Now and then, and on the way out: how long it has taken so far.
   const layer = todo?.layer
   useEffect(() => {

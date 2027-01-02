@@ -30,11 +30,21 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
-    version: '1.166.1',
+    version: '1.167.1',
     date: '2027-01-02',
     title: 'Real Action: phần tập',
     changes: [
       f('Người tập xong cuối cùng cũng kịp thấy "Chuẩn rồi!" trước khi TV đếm ngược'),
+    ],
+  },
+  {
+    version: '1.167.0',
+    date: '2027-01-02',
+    title: 'Xây Nhà: bản vẽ hôm nay',
+    changes: [
+      n('Mỗi ngày một bản vẽ, ai cũng cùng mẫu, thi xem ai xây nhanh. Có trong mục Mới hôm nay'),
+      i('Trang Xây Nhà hiện ra nhanh hơn: phần 3D tải sau, trang không phải chờ'),
+      f('Chiến Tranh: giá lính ba chữ số không còn bị cắt trên máy nhỏ cầm ngang'),
     ],
   },
   {

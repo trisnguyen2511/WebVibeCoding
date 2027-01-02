@@ -105,7 +105,7 @@ export function Item({ icon, name, price, label, dim, tall, lean, glow, on, done
       {done > 0 && <span aria-hidden className="absolute inset-x-0 bottom-0 bg-white/20" style={{ height: `${done * 100}%` }} />}
       <span className={cx('relative flex items-center justify-center gap-x-1', lean && 'flex-col')}>
         {typeof icon === 'string' ? <span aria-hidden className={cx('text-lg leading-6', dim && 'opacity-60')}>{icon}</span> : icon}
-        {price !== undefined && <span className={cx('font-mono font-bold', lean ? 'text-xs' : 'text-sm')}>{price}</span>}
+        {price !== undefined && <span className={cx('font-mono font-bold', lean ? 'text-xs' : 'text-sm [@media(max-height:500px)_and_(max-width:760px)]:text-xs')}>{price}</span>}
       </span>
       {!lean && <span className="relative block truncate text-xs">{name}</span>}
       {children}

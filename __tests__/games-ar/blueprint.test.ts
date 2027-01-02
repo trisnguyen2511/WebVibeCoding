@@ -1,5 +1,5 @@
 /** @jest-environment jsdom */
-import { aimAt, cellsOfPlan, keepPlan, loadPlans, MODELS, planDone, roomFor, todoOf } from '@/lib/games/ar/blueprint'
+import { aimAt, cellsOfPlan, keepPlan, loadPlans, modelOfDay, MODELS, planDone, timeOfDay, roomFor, todoOf } from '@/lib/games/ar/blueprint'
 import { aim, cellOf, keyOf, type Cell, type World } from '@/lib/games/ar/world'
 
 beforeEach(() => localStorage.clear())
@@ -90,4 +90,16 @@ test('the one being built and the best times are remembered, nonsense is not', (
   expect(loadPlans()).toEqual({ best: { chua: 200 }, now: null })
   localStorage.setItem('wv-ar-xay-nha-ban-ve', JSON.stringify({ best: { chua: 'x', la: 3 }, now: { id: 'chua', turn: 9, at: [0, 0] } }))
   expect(loadPlans()).toEqual({ best: {}, now: null })
+})
+
+test('one blueprint a day: all of them come before one comes again, and only its time of today counts', () => {
+  const day = (n: number) => `2027-01-${String(n).padStart(2, '0')}`
+  expect(new Set(MODELS.map((_, i) => modelOfDay(day(i + 1)).id)).size).toBe(MODELS.length)
+  const other = MODELS.find((m) => m !== modelOfDay())!
+  planDone(other.id, 50)
+  expect(timeOfDay()).toBeNull()
+  planDone(modelOfDay().id, 80)
+  planDone(modelOfDay().id, 120)
+  expect(timeOfDay()).toBe(80)
+  expect(timeOfDay('2020-01-01')).toBeNull()
 })
