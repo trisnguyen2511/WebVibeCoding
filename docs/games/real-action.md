@@ -1,0 +1,84 @@
+# Real Action
+
+Slug: `real-action` · Code: `lib/games/real-action/`, `components/games/real-action/`, `app/tools/games/real-action/`
+
+## In your words
+> Trong feature game tôi muốn tạo mục game real action, đây là clip ý tưởng game từ nintendo switch, tôi muốn làm ra những game như
+> clip, TV connect vào phòng, người chơi cầm điện thoại như chiếc điều khiển dùng cảm biến, hoặc... để lấy hành động bên ngoài để chơi
+
+**Clip 1** (14 giây, "No skill required, just fast hands"): TV chia đôi, mỗi người một hình nộm. Đếm 3-2-1, hai người xoay tay thật nhanh để
+quấn giấy từ hộp vào tay hình nộm. Hết giờ, thước đo độ dày cuộn giấy (28.7 mm và 30.0 mm), hạng nhất nhảy múa. Trước mỗi lượt có
+hình dạy tư thế cầm, làm đúng thì hiện dấu ✓.
+
+**Clip 2** (56 giây, Dr Kawashima "Birdwatching"): "Có bao nhiêu con chim?". Một nút +1, một nút Xong. Chim nhiều dần, nhỏ dần, có táo đỏ
+và chim khác màu để đánh lừa. TV đếm lại từng con cho mọi người xem. Ai nhanh hơn thắng, sai bị cộng 6 giây.
+
+Chọn sau khi đọc bản này: làm trước "2 game trong clip"; lên TV bằng "Trình duyệt trong TV".
+
+> Trên TV có 2 bản bản máy nhẹ bản máy mạnh nha nếu bản máy mạnh kiểu như laptop có thể xử lý đồ hoạ tốt, rồi tôi sẽ tự cắm hdmi
+
+## Pitch
+TV là sân khấu, điện thoại là tay cầm: cả nhà đứng dậy, vung tay thật và cười nhau.
+
+## Controls
+- **TV / laptop**: gõ địa chỉ web rồi `/tv`, chọn bản, hiện mã QR và mã phòng. Sau đó không cần chạm vào TV nữa.
+  - **Máy nhẹ**: hình 2D, cho trình duyệt có sẵn trong TV, TV box, máy cũ. Không tải phần 3D.
+  - **Máy mạnh**: hình 3D có ánh sáng và bóng đổ, cho laptop cắm HDMI. Máy không dựng được 3D thì tự về bản nhẹ.
+- **Điện thoại (390px)**: quét QR, nhập tên, cho phép cảm biến một lần. Người vào đầu tiên chọn game và bấm bắt đầu.
+- Trong lúc chơi, điện thoại chỉ có nút thật to, không cần nhìn xuống. Rung khi đếm ngược, khi đúng, khi hết giờ.
+- Máy không có cảm biến (hoặc không cho phép): vuốt vòng tròn trên màn hình thay cho xoay tay.
+
+## Core loop
+1. TV dạy động tác bằng hình, từng người làm thử, đúng thì hiện ✓.
+2. 3-2-1, chơi 10–60 giây.
+3. TV công bố kết quả chậm rãi (đo giấy, đếm chim), xếp hạng, cộng điểm cả buổi.
+4. Chơi lại hoặc đổi game, không phải quét lại QR.
+
+## Goal & fail state
+Mỗi lượt có hạng 1–4. Không ai bị loại giữa chừng. Chơi một mình thì đấu với kỷ lục của chính mình.
+
+## MVP features
+- [x] Phòng: TV + 1–4 điện thoại, QR, tự nối lại khi rớt mạng hoặc tắt màn hình
+- [x] Tay cầm: đọc cảm biến, nhận ra động tác ngay trên điện thoại, chỉ gửi kết quả (số vòng, số lần bấm) lên TV
+- [x] Bước thử động tác có dấu ✓ trước mỗi game
+- [x] Game **Quấn Giấy** (clip 1)
+- [x] Game **Đếm Chim** (clip 2)
+- [x] Bảng điểm cả buổi
+- [x] Hai bản hình trên TV: máy nhẹ (2D) và máy mạnh (3D)
+
+## Out of scope / later phases
+- Thêm game cùng bộ khung: Gõ Trống (vung theo nhịp), Bưng Nước (giữ máy thăng bằng), Rút Kiếm (phản xạ), Kéo Co, Câu Cá
+- Dùng camera điện thoại đọc cả người, chơi khác nhà, hơn 4 người
+
+## Avoid
+- Không lấy hình, nhân vật, âm thanh của Nintendo: chỉ dùng luật chơi, tự vẽ lại toàn bộ
+
+## Build order
+1. Nhận động tác xoay tay cho đúng và công bằng giữa các máy (khó nhất, chưa ai kiểm chứng)
+2. Phòng và tay cầm
+3. Quấn Giấy
+4. Đếm Chim, bảng điểm
+
+## How it fits together
+| Phần | Ở đâu |
+|---|---|
+| Đếm vòng xoay từ cảm biến, vuốt tròn thay thế | `lib/games/real-action/spin.ts`, `motion.ts` |
+| Luật, điểm, các bước của một ván (chạy trên TV) | `show.ts`, `games.ts`, `birds.ts`, `pace.ts` |
+| Phòng: TV làm chủ, tin nhắn lặp lại toàn bộ trạng thái nên mất tin không sao | `room.ts`, `wire.ts`, trên `lib/games/p2p.ts` |
+| Tay cầm trên điện thoại | `pad.ts`, `components/games/real-action/phone.tsx` |
+| Hình: góc máy và chữ dùng chung, 2D, 3D | `look.ts`, `hud.ts`, `flat/`, `solid/` |
+
+TV cũ: trình duyệt Chrome 79, không có WebRTC, vẫn phải chạy được bản nhẹ. Vì vậy `next.config.js` dịch lại thư viện Supabase, còn
+`p2p.ts` đi thẳng đường vòng qua Supabase khi máy không có WebRTC. Trong phần 2D đừng dùng CSS mới (`gap` của flex, `inset`, `dvh`).
+
+## How to test
+- `npx jest __tests__/games-real-action`
+- `npm run build && npx next start -p 3100`, rồi `MODE=nhe npm run e2e:real-action` và `MODE=manh npm run e2e:real-action`
+
+## Answered
+- Lắc bừa có ăn gian được không? Trong mô phỏng thì không: chỉ chuyển động đủ tròn mới được tính vòng.
+- Trình duyệt trong TV có mượt không? Chrome 79 không GPU trên máy tính: khoảng 55–60 hình/giây. Chưa thử trên TV thật.
+
+## Open questions
+- Xoay tay thật có đếm đúng vòng trên cả iPhone lẫn Android không? Mới thử bằng cảm biến giả lập.
+- Đếm Chim: ở vòng đông (từ khoảng 15 chim), bấm "Xong" bừa và chịu 6 giây thường nhanh hơn đếm thật. Có nên đổi cách phạt không?

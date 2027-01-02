@@ -1,0 +1,146 @@
+// A TV and two phones play both Real Action games. The phones are tabs of the same browser (without Supabase that is how
+// they find each other); their motion sensor is replaced by an arm that goes round as fast as the test says.
+//   npx next start -p 3100 &
+//   BASE=http://localhost:3100 SHOTS=./e2e-shots MODE=nhe npm run e2e:real-action     (MODE=manh: the 3D picture)
+import { mkdirSync } from 'node:fs'
+import { chromium, devices } from 'playwright'
+
+const BASE = process.env.BASE ?? 'http://localhost:3100'
+const MODE = process.env.MODE ?? 'nhe'
+const SHOTS = process.env.SHOTS
+if (SHOTS) mkdirSync(SHOTS, { recursive: true })
+const problems = []
+const check = (ok, what) => { if (!ok) problems.push(what); console.log(ok ? '  ok ' : '  FAIL', what) }
+const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+const { viewport: _, ...pixel } = devices['Pixel 7']
+const ctx = await browser.newContext({ ...pixel, viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'vi-VN', serviceWorkers: 'block' })
+let n = 0
+const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${MODE}-${String(++n).padStart(2, '0')}-${name}.png` }) }
+
+async function open(who, url, size) {
+  const page = await ctx.newPage()
+  if (size) await page.setViewportSize(size)
+  page.setDefaultTimeout(25000)
+  page.on('pageerror', (e) => problems.push(`${who}: ${e.message}`))
+  page.on('console', (m) => { if (m.type() === 'error' && !/favicon|404|503|supabase|turn|stun/i.test(m.text())) problems.push(`${who} console: ${m.text().slice(0, 300)}`) })
+  await page.goto(url)
+  return page
+}
+/** `window.__arm` turns a second, upright circles of 12 cm, and gravity. */
+const arm = () => {
+  window.__arm = 0
+  let a = 0, last = performance.now()
+  setInterval(() => {
+    const now = performance.now(), w = window.__arm * 2 * Math.PI
+    a += (w * (now - last)) / 1000
+    last = now
+    const pull = 0.12 * w * w
+    window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 0.1, y: 7 - pull * Math.sin(a), z: 6.8 - pull * Math.cos(a) }, interval: 16 }))
+  }, 16)
+}
+const turn = (page, rate) => page.evaluate((r) => { window.__arm = r }, rate)
+
+try {
+  const tv = await open('TV', `${BASE}/tv`, { width: 1920, height: 1080 })
+  check(tv.url().endsWith('/tools/games/real-action/tv'), '/tv dẫn tới trang TV')
+  await shot(tv, 'tv-chon-may')
+  await tv.getByRole('button', { name: MODE === 'nhe' ? /Máy nhẹ/ : /Máy mạnh/ }).first().click()
+  const code = (await tv.getByTestId('room-code').innerText()).trim()
+  check(/^[A-Z2-9]{4}$/.test(code), `mã phòng ${code}`)
+
+  const phones = []
+  for (const name of ['Tí', 'Sửu']) {
+    const page = await open(name, `${BASE}/tools/games/real-action/tay-cam?phong=${code}`)
+    await page.addInitScript(arm)
+    await page.evaluate(() => localStorage.removeItem('wv-real-action-me'))
+    await page.reload()
+    await page.getByLabel('Tên của bạn').fill(name)
+    await Promise.all([page.waitForEvent('load'), page.getByRole('button', { name: 'Tiếp tục' }).click()])
+    if (!phones.length) await shot(page, 'dt-vao-choi')
+    await page.getByRole('button', { name: 'Vào chơi' }).click()
+    await page.getByText(phones.length ? 'Chờ Tí chọn game' : 'Bạn chọn game nhé').waitFor()
+    phones.push(page)
+  }
+  const [a, b] = phones
+  await tv.waitForTimeout(1500)
+  check(await tv.getByTestId('tv').getAttribute('data-mode') === MODE, `TV đang chạy bản ${MODE}`)
+  await shot(tv, 'tv-phong-cho')
+  await shot(a, 'dt-chon-game')
+  for (const [page, who] of [[a, 'điện thoại'], [tv, 'TV']]) check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${who}: không tràn ngang`)
+
+  console.log('Quấn Giấy')
+  await a.getByRole('region', { name: 'Quấn Giấy' }).getByRole('button', { name: 'Cuộn nhỏ' }).click()
+  await a.getByText('Xoay tay thử 3 vòng').waitFor()
+  await tv.waitForTimeout(700)
+  await shot(tv, 'tv-thu-dong-tac')
+  await shot(a, 'dt-thu-dong-tac')
+  await turn(a, 2.5)
+  await a.getByText('Chuẩn rồi!').waitFor()
+  await turn(b, 2.5)
+  await b.getByText('Chuẩn bị…').waitFor()
+  await turn(a, 3); await turn(b, 2.2)
+  await a.getByText('XOAY!').waitFor()
+  const began = Date.now()
+  await tv.waitForTimeout(1800)
+  await shot(tv, 'tv-dang-quan')
+  await shot(a, 'dt-dang-quan')
+  await a.getByText('Hết giấy rồi!').waitFor()
+  const took = (Date.now() - began) / 1000
+  check(took > 4.2 && took < 7.5, `15 vòng, 3 vòng mỗi giây: xong sau ${took.toFixed(1)} giây`)
+  await shot(tv, 'tv-gan-het')
+  await a.getByText('Nhìn lên TV!').waitFor()
+  await turn(a, 0); await turn(b, 0)
+  await tv.waitForTimeout(3300)
+  await shot(tv, 'tv-do-giay')
+  await tv.waitForTimeout(2500)
+  await shot(tv, 'tv-xep-hang')
+  await a.getByText('Bạn thắng!').waitFor()
+  await b.getByText('Hạng 2').waitFor()
+  await tv.waitForTimeout(700)
+  await shot(tv, 'tv-bang-diem')
+  await shot(a, 'dt-ket-qua')
+
+  console.log('Đếm Chim')
+  await a.getByRole('button', { name: 'Đổi game' }).click()
+  await a.getByRole('region', { name: 'Đếm Chim' }).getByRole('button', { name: 'Dễ' }).click()
+  await a.getByText('Bấm nút +1 ba lần').waitFor()
+  await tv.waitForTimeout(500)
+  await shot(tv, 'tv-thu-nut')
+  const tap = async (page, times) => {
+    const plus = page.getByRole('button', { name: '+1' })
+    for (let i = 0; i < times; i++) await plus.dispatchEvent('pointerdown', { button: 0 })
+    await page.getByRole('button', { name: 'Xong', exact: true }).dispatchEvent('pointerdown', { button: 0 })
+  }
+  for (const p of phones) { await tap(p, 3); await p.getByText('Xong, nhìn lên TV!').waitFor() }
+  for (let r = 0; r < 5; r++) {
+    for (const p of phones) await p.getByText('Đếm trên TV').waitFor()
+    await tv.waitForTimeout(600)
+    await shot(tv, `tv-chim-${r + 1}`)
+    if (r === 0) await shot(a, 'dt-dem')
+    await tap(a, 4)
+    await tap(b, 5)
+    await a.getByText('Nhìn lên TV!').waitFor()
+    if (r === 1 || r === 4) { await tv.waitForTimeout(r === 4 ? 4300 : 2600); await shot(tv, `tv-dap-an-${r + 1}`) }
+  }
+  await a.getByRole('button', { name: 'Chơi lại' }).waitFor()
+  await tv.waitForTimeout(700)
+  await shot(tv, 'tv-bang-diem-2')
+  await b.getByRole('button', { name: 'Rời phòng' }).click()
+  await b.getByRole('button', { name: 'Vào chơi' }).waitFor()
+  await a.reload()
+  await a.getByRole('button', { name: 'Vào chơi' }).click()
+  await a.getByRole('button', { name: 'Chơi lại' }).waitFor()
+  check(!(await a.getByText('0 điểm cả buổi').count()), 'tải lại trang vẫn còn ghế và điểm')
+  await tv.reload()
+  await tv.getByRole('button', { name: MODE === 'nhe' ? /Máy nhẹ/ : /Máy mạnh/ }).first().click()
+  check((await tv.getByTestId('room-code').innerText()).trim() === code, 'TV tải lại vẫn đúng phòng')
+  await a.getByText('Bạn chọn game nhé').waitFor()
+  check(true, 'điện thoại tự nối lại với TV')
+} catch (e) {
+  problems.push(String(e).slice(0, 600))
+  for (const [i, p] of ctx.pages().entries()) await shot(p, `loi-${i}`)
+} finally {
+  await browser.close()
+}
+if (problems.length) { console.error(`\n${problems.length} problem(s):\n${problems.map((p) => `  - ${p}`).join('\n')}`); process.exit(1) }
+console.log('\nAll good.')

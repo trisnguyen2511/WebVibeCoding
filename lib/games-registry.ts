@@ -24,4 +24,10 @@ export const games: Game[] = [
     icon: '📱',
     description: 'Game chơi ngay trong phòng bạn qua camera: xây nhà khối trên sàn rồi đi vòng quanh. Sắp có chiến tranh trên bàn, đấu trên giấy',
   },
+  {
+    name: 'Real Action',
+    slug: 'real-action',
+    icon: '🕹️',
+    description: 'TV là sân khấu, điện thoại là tay cầm cảm biến: xoay tay quấn giấy, đếm chim thi tốc độ, 1 đến 4 người',
+  },
 ]

@@ -1,0 +1,52 @@
+// Real Action — the games of the section and how long each size of them is.
+
+export type GameId = 'quan-giay' | 'dem-chim'
+export type Size = 0 | 1 | 2
+
+export interface GameInfo {
+  id: GameId
+  name: string
+  icon: string
+  /** One line, for the person choosing. */
+  text: string
+  /** What the TV shouts when it starts. */
+  go: string
+  sizes: readonly [string, string, string]
+}
+
+export const GAMES: readonly GameInfo[] = [
+  { id: 'quan-giay', name: 'Quấn Giấy', icon: '🧻', text: 'Cầm chắc máy, xoay tròn tay thật nhanh để quấn hết cuộn giấy', go: 'XOAY!', sizes: ['Cuộn nhỏ', 'Cuộn vừa', 'Cuộn khổng lồ'] },
+  { id: 'dem-chim', name: 'Đếm Chim', icon: '🐦', text: 'Có bao nhiêu con chim? Mỗi con bấm một lần, sai bị cộng 6 giây', go: 'ĐẾM!', sizes: ['Dễ', 'Vừa', 'Khó'] },
+]
+
+export const gameInfo = (id: GameId) => GAMES.find((g) => g.id === id) ?? GAMES[0]
+
+// ── Quấn Giấy ─────────────────────────────────────────────────
+/** Turns of the arm on each roll. */
+export const PAPER_TURNS: readonly [number, number, number] = [15, 32, 65]
+export const PAPER_LIMIT_MS = 60000
+/** A full roll, as the TV measures it. */
+export const FULL_MM = 30
+
+/** One decimal, and only a finished roll reads as full. */
+export function thickness(turns: number, goal: number): number {
+  if (turns >= goal) return FULL_MM
+  return Math.min(FULL_MM - 0.1, Math.floor((Math.max(0, turns) / goal) * FULL_MM * 10) / 10)
+}
+
+// ── Đếm Chim ──────────────────────────────────────────────────
+export const WRONG_MS = 6000
+
+// ── Points of the evening ─────────────────────────────────────
+/** One for everybody you beat, one more for coming first. Alone there is nobody to beat. */
+export function award(rank: number, ranks: readonly number[]): number {
+  const beaten = ranks.filter((r) => r > rank).length
+  return beaten + (rank === 1 && beaten > 0 ? 1 : 0)
+}
+
+/** 1, 2, 2, 4 …: `better(a, b)` is negative when a is ahead of b and 0 when they are level. */
+export function rankAll<T>(list: readonly T[], better: (a: T, b: T) => number): number[] {
+  return list.map((a) => 1 + list.filter((b) => better(b, a) < 0).length)
+}
+
+export const seconds = (ms: number) => (ms / 1000).toFixed(2)

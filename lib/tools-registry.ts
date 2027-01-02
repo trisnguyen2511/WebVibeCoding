@@ -143,8 +143,8 @@ export const tools: Tool[] = [
     icon: '🎲',
     description: 'Danh sách game tự code, chơi trực tiếp trên web — PC host phòng, điện thoại làm tay cầm cảm biến',
     category: 'game',
-    keywords: 'trò chơi ar thực tế ảo camera xây nhà khối',
-    updated: '2027-01-01',
+    keywords: 'trò chơi ar thực tế ảo camera xây nhà khối real action tv tay cầm vận động quấn giấy đếm chim',
+    updated: '2027-01-02',
   },
   {
     name: 'AI Media Studio',

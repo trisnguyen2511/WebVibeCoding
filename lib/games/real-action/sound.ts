@@ -1,0 +1,135 @@
+// Real Action — everything the TV plays, made on the spot. `follow` watches the show and plays what belongs to it.
+import type { Show } from './show'
+
+/** Seconds after the whistle at which the thickness runs up, and is known (see WHISTLE in look.ts). */
+interface Moments { number: number; known: number; result: number }
+
+export class Sound {
+  on = true
+  private ctx: AudioContext | null = null
+  private out: GainNode | null = null
+  private hiss: AudioBuffer | null = null
+  private seen = ''
+  private beat = 0
+  private birds = 0
+  private turned = new Map<string, number>()
+  private done = new Set<string>()
+  private marks = 0
+
+  constructor(private when: Moments) {}
+
+  /** Browsers stay silent until somebody presses a key: call this in that very press. */
+  unlock() {
+    try {
+      const Maker = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+      if (!this.ctx && Maker) {
+        this.ctx = new Maker()
+        this.out = this.ctx.createGain()
+        this.out.gain.value = 0.5
+        this.out.connect(this.ctx.destination)
+        const n = this.ctx.sampleRate * 0.5
+        this.hiss = this.ctx.createBuffer(1, n, this.ctx.sampleRate)
+        const d = this.hiss.getChannelData(0)
+        for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1
+      }
+      void this.ctx?.resume()
+    } catch { /* a TV without sound still plays */ }
+  }
+  get ready() { return this.ctx?.state === 'running' }
+  close() { void this.ctx?.close().catch(() => undefined) }
+
+  private tone(freq: number, length: number, o: { at?: number; to?: number; type?: OscillatorType; loud?: number } = {}) {
+    const { ctx, out } = this
+    if (!ctx || !out || !this.on || ctx.state !== 'running') return
+    const t = ctx.currentTime + (o.at ?? 0)
+    const osc = ctx.createOscillator(), gain = ctx.createGain()
+    osc.type = o.type ?? 'triangle'
+    osc.frequency.setValueAtTime(freq, t)
+    if (o.to) osc.frequency.exponentialRampToValueAtTime(o.to, t + length)
+    gain.gain.setValueAtTime(0.0001, t)
+    gain.gain.exponentialRampToValueAtTime(o.loud ?? 0.5, t + 0.012)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + length)
+    osc.connect(gain)
+    gain.connect(out)
+    osc.start(t)
+    osc.stop(t + length + 0.02)
+  }
+
+  private rustle(length: number, pitch: number, loud: number, at = 0) {
+    const { ctx, out, hiss } = this
+    if (!ctx || !out || !hiss || !this.on || ctx.state !== 'running') return
+    const t = ctx.currentTime + at
+    const src = ctx.createBufferSource(), band = ctx.createBiquadFilter(), gain = ctx.createGain()
+    src.buffer = hiss
+    band.type = 'bandpass'
+    band.frequency.value = pitch
+    gain.gain.setValueAtTime(loud, t)
+    gain.gain.exponentialRampToValueAtTime(0.0001, t + length)
+    src.connect(band)
+    band.connect(gain)
+    gain.connect(out)
+    src.start(t, Math.random() * 0.2, length)
+  }
+
+  private fanfare() {
+    ;[523, 659, 784, 1047].forEach((f, i) => this.tone(f, i === 3 ? 0.7 : 0.16, { at: i * 0.13, type: 'square', loud: 0.22 }))
+    ;[523, 659, 784].forEach((f) => this.tone(f, 0.8, { at: 0.4, loud: 0.22 }))
+  }
+  private whistle() { this.tone(2100, 0.55, { to: 1900, type: 'square', loud: 0.14 }); this.tone(2160, 0.55, { type: 'square', loud: 0.1 }) }
+
+  /** Every frame. */
+  follow(show: Show, now: number) {
+    const key = `${show.run}:${show.round}:${show.phase}`
+    const fresh = key !== this.seen
+    if (fresh) {
+      this.seen = key
+      this.beat = this.birds = this.marks = 0
+      this.turned.clear()
+      this.done.clear()
+      if (show.phase === 'play') this.tone(880, 0.5, { to: 1180, type: 'square', loud: 0.25 })
+      if (show.phase === 'reveal' && show.game === 'quan-giay') this.whistle()
+      if (show.phase === 'try') this.tone(440, 0.25, { to: 660 })
+      if (show.phase === 'board' && show.game === 'dem-chim') this.fanfare()
+    }
+    for (const p of show.players) {
+      const finished = show.phase === 'try' ? p.ready : show.phase === 'play' && p.ms !== null
+      if (finished && !this.done.has(p.id)) {
+        this.done.add(p.id)
+        this.tone(660 + p.face * 90, 0.12)
+        this.tone(990 + p.face * 90, 0.22, { at: 0.09 })
+      }
+    }
+    if (show.phase === 'count') {
+      const left = Math.ceil((show.startAt - now) / 1000)
+      if (left <= 3 && left >= 1 && left !== this.beat && (show.round === 0 || fresh)) {
+        this.beat = left
+        this.tone(440, 0.2, { type: 'square', loud: 0.2 })
+      }
+    } else if (show.phase === 'play' && show.game === 'quan-giay') {
+      // One rustle per turn of each arm.
+      for (const p of show.racers) {
+        const n = Math.floor(p.shown)
+        if (n > (this.turned.get(p.id) ?? 0)) { this.turned.set(p.id, n); this.rustle(0.14, 1500 + p.face * 500 + n * 12, 0.5) }
+      }
+    } else if (show.phase === 'reveal') {
+      const t = (now - show.since) / 1000
+      if (show.game === 'quan-giay') {
+        const mark = (n: number, at: number, play: () => void) => { if (this.marks < n && t > at) { this.marks = n; play() } }
+        if (t > this.when.number && t < this.when.known) {
+          const step = Math.floor((t - this.when.number) / 0.07)
+          if (step !== this.beat) { this.beat = step; this.tone(300 + step * 22, 0.06, { type: 'square', loud: 0.1 }) }
+        }
+        mark(1, this.when.known, () => this.tone(1320, 0.4, { loud: 0.4 }))
+        mark(2, this.when.result, () => this.fanfare())
+      } else {
+        const n = Math.min(show.birds, Math.floor((now - show.since - 500) / show.callMs) + 1)
+        if (n > this.birds) { this.birds = n; this.tone(520 * Math.pow(2, Math.min(n, 24) / 24), 0.13) }
+        if (!this.marks && t > 0.7 + (show.birds * show.callMs) / 1000) {
+          this.marks = 1
+          const right = show.racers.some((p) => p.right)
+          if (right) { this.tone(784, 0.14); this.tone(1175, 0.35, { at: 0.12 }) } else this.tone(220, 0.5, { to: 130, type: 'sawtooth', loud: 0.18 })
+        }
+      }
+    }
+  }
+}

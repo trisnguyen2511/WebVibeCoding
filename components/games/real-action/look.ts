@@ -1,0 +1,108 @@
+// Real Action — what both versions of the TV picture share: who has which colours, how the screen is divided, and where
+// the camera looks at what moment. Everything is laid out on a screen 1080 units high, as wide as it happens to be.
+import { SKY_H, SKY_W } from '@/lib/games/real-action/birds'
+import type { Player, Show } from '@/lib/games/real-action/show'
+
+export interface View { w: number; h: number }
+export interface Box { x: number; y: number; w: number; h: number }
+
+/** A way to draw the show. `draw` is called every frame and only reads. */
+export interface Stage {
+  draw(show: Show, now: number): void
+  resize(): void
+  close(): void
+}
+
+/** A canvas that covers `host`. */
+export function sheet(host: HTMLElement): HTMLCanvasElement {
+  const canvas = document.createElement('canvas')
+  canvas.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;display:block'
+  host.appendChild(canvas)
+  return canvas
+}
+
+export interface FaceLook { name: string; main: string; dark: string; light: string; back: string; floor: string }
+/** Picture colours of the four animals; the controls around the game keep to the app's own palette. */
+export const FACES: readonly FaceLook[] = [
+  { name: 'Mèo', main: '#3BA4EA', dark: '#1C6CAB', light: '#D9F0FF', back: '#A5DDFB', floor: '#84C8EE' },
+  { name: 'Cáo', main: '#F58B36', dark: '#B9560F', light: '#FFF0DF', back: '#F9E4CD', floor: '#EFCDA8' },
+  { name: 'Ếch', main: '#52BD6B', dark: '#25803D', light: '#E6F9E3', back: '#CDF0D0', floor: '#A9DDB0' },
+  { name: 'Heo', main: '#F07FAE', dark: '#B94277', light: '#FFE6F0', back: '#FBD8E6', floor: '#F2B7CF' },
+]
+
+/** From the first layer wound to the last: pink means that the roll is nearly empty. */
+export const PAPER = [
+  { upTo: 0.45, colour: '#FFFFFF', shade: '#D8DEE8' },
+  { upTo: 0.78, colour: '#5FB4F2', shade: '#3E8ECC' },
+  { upTo: 1, colour: '#FF9DB8', shade: '#E06D8F' },
+] as const
+export const layer = (amount: number) => PAPER.find((p) => amount <= p.upTo) ?? PAPER[2]
+
+export const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x))
+export const ease = (x: number) => { const t = clamp(x); return t * t * (3 - 2 * t) }
+/** Shoots a little past the end and comes back. */
+export const pop = (x: number) => { const t = clamp(x) - 1; return 1 + 2.7 * t * t * t + 1.7 * t * t }
+
+export function panels(n: number, { w, h }: View): Box[] {
+  if (n <= 3) return Array.from({ length: n }, (_, i) => ({ x: (w / n) * i, y: 0, w: w / n, h }))
+  return Array.from({ length: n }, (_, i) => ({ x: (w / 2) * (i % 2), y: (h / 2) * Math.floor(i / 2), w: w / 2, h: h / 2 }))
+}
+
+/** Where everybody stands while waiting, and when the points are read out. */
+export function row(show: Show, { w, h }: View): { p: Player; x: number; y: number; scale: number }[] {
+  const people = show.phase === 'board' ? show.racers : show.players
+  const lobby = show.phase === 'lobby'
+  const left = lobby ? w * 0.43 : w * 0.06
+  const wide = (lobby ? w * 0.97 : w * 0.94) - left
+  const room = wide / Math.max(people.length, lobby ? 2 : 1)
+  const scale = Math.min(lobby ? 0.95 : 1.1, room / 330)
+  const shift = (wide - room * people.length) / 2
+  return people.map((p, i) => ({ p, x: left + shift + room * (i + 0.5), y: h * 0.8, scale }))
+}
+
+/** From the sky of `birds.ts` to the screen. */
+export function skyBox({ w, h }: View) {
+  const top = 150, bottom = 200
+  const unit = Math.min((w - 60) / SKY_W, (h - top - bottom) / SKY_H)
+  const x0 = (w - unit * SKY_W) / 2, y0 = top + (h - top - bottom - unit * SKY_H) / 2
+  return { unit, at: (x: number, y: number) => ({ x: x0 + x * unit, y: y0 + y * unit }) }
+}
+
+// ── Quấn Giấy ─────────────────────────────────────────────────
+
+/** wide: the whole animal · roll: closer · box: only the paper left, so nobody knows who leads · measure: the ruler · result */
+export type Shot = 'wide' | 'roll' | 'box' | 'measure' | 'result'
+
+/** Moments after the whistle, in seconds. */
+export const WHISTLE = { ruler: 1.6, touch: 2.5, number: 2.7, known: 4.7, result: 5.1 }
+
+export const amountOf = (p: Player, show: Show) => clamp(p.shown / show.goal)
+
+export function shotOf(p: Player, show: Show, now: number): Shot {
+  if (show.phase === 'reveal') {
+    const t = (now - show.since) / 1000
+    return t < WHISTLE.ruler ? 'box' : t < WHISTLE.result ? 'measure' : 'result'
+  }
+  if (show.phase !== 'play') return 'wide'
+  const a = amountOf(p, show)
+  return a > 0.7 ? 'box' : a > 0.28 ? 'roll' : 'wide'
+}
+
+/** The arms keep turning in the same rhythm as the count, and never stop dead. */
+export const armAngle = (p: Player) => p.shown * Math.PI * 2
+
+/** What the ruler says, 0–1 of the final number. */
+export const measured = (show: Show, now: number) => ease(((now - show.since) / 1000 - WHISTLE.number) / (WHISTLE.known - WHISTLE.number - 0.3))
+
+export type Mood = 'calm' | 'busy' | 'happy' | 'sad'
+export function moodOf(p: Player, show: Show, now: number): Mood {
+  const known = show.phase === 'board' || (show.phase === 'reveal' && show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000)
+  if (known) return p.rank === 1 ? 'happy' : 'sad'
+  return show.phase === 'play' && p.speed > 1.2 ? 'busy' : 'calm'
+}
+
+// ── Đếm Chim ──────────────────────────────────────────────────
+
+/** How many birds the TV has called so far. */
+export const called = (show: Show, now: number) => (show.phase === 'reveal' ? clamp(Math.floor((now - show.since - 500) / show.callMs) + 1, 0, show.birds) : 0)
+export const answerKnown = (show: Show, now: number) => show.phase === 'reveal' && now - show.since > 500 + show.birds * show.callMs + 200

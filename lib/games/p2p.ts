@@ -346,6 +346,8 @@ function makeLink<T>(role: LinkRole, signal: SignalChannel, opts: LinkOptions): 
   const offerTo = async (from: string) => {
     peerId = from
     setStatus('connecting')
+    // Browsers built into TVs often have no WebRTC at all: straight to the relay.
+    if (typeof RTCPeerConnection === 'undefined') return goRelay()
     const conn = newPeerConnection()
     reliable = conn.createDataChannel('rel', { ordered: true })
     fast = conn.createDataChannel('fast', { ordered: false, maxRetransmits: 0 })
@@ -387,6 +389,7 @@ function makeLink<T>(role: LinkRole, signal: SignalChannel, opts: LinkOptions): 
     signal.on('offer', async (p) => {
       if (!forMe(p) || closed) return
       peerId = String(p.from)
+      if (typeof RTCPeerConnection === 'undefined') return goRelay()
       const conn = newPeerConnection()
       try {
         await conn.setRemoteDescription({ type: 'offer', sdp: String(p.sdp) })
