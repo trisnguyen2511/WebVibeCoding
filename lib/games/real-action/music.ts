@@ -17,9 +17,9 @@ export function tuneOf(show: Show, now: number): Tune | null {
   if (show.phase === 'board') return now - show.since > REST_MS ? CALM : null
   if (show.phase !== 'play') return null
   if (show.game === 'den-do') return show.light.light === 'do' ? null : QUICK
-  if (show.game === 'quan-giay' || show.game === 'cau-ca' || show.game === 'hung-qua' || show.game === 'bung-pho') return QUICK
+  if (show.game === 'quan-giay' || show.game === 'cau-ca' || show.game === 'hung-qua' || show.game === 'bung-pho' || show.game === 'di-day') return QUICK
   // At Mochi Bảo one has to hear the orders.
-  return show.game === 'dem-chim' || show.game === 'rot-tra' || show.game === 'mochi-bao' ? SOFT : null
+  return show.game === 'dem-chim' || show.game === 'rot-tra' || show.game === 'mochi-bao' || show.game === 'bom-bong' ? SOFT : null
 }
 
 /** Half tones above C4. */

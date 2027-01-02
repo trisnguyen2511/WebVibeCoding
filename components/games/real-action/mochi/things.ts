@@ -302,6 +302,58 @@ export function street(pen: Crayon, w: number, h: number, top: number) {
   }
 }
 
+// ── Đi Dây ────────────────────────────────────────────────────
+/** A valley between two cliffs, and a wire for everybody at each of `ys`. */
+export function valley(pen: Crayon, w: number, h: number, cliff: number, top: number, ys: readonly number[]) {
+  pen.sky(w, h)
+  sun(pen, w - 120, 110)
+  cloud(pen, w * 0.3, h * 0.42, 1); cloud(pen, w * 0.62, h * 0.66, 1.2); cloud(pen, w * 0.46, h * 0.88, 0.9)
+  pen.shape([[-80, h * 0.97], [w * 0.2, h * 0.93], [w * 0.45, h * 0.975], [w * 0.72, h * 0.93], [w + 80, h * 0.965], [w + 90, h + 200], [-90, h + 200]], '#A3DB9E', 7, 3, true)
+  for (const s of [0, 1]) {
+    const x = (v: number) => (s ? w - v : v)
+    pen.shape([[x(-60), top + 30], [x(cliff - 14), top + 26], [x(cliff + 6), top + 90], [x(cliff - 18), h * 0.6], [x(cliff + 10), h * 0.8], [x(cliff - 6), h + 90], [x(-60), h + 90]], '#D9B48A', 8, 4, true)
+    pen.shape([[x(-60), top + 2], [x(cliff * 0.5), top - 10], [x(cliff + 8), top + 8], [x(cliff - 4), top + 48], [x(cliff * 0.55), top + 40], [x(-60), top + 52]], '#A3DB9E', 7, 3, true)
+  }
+  for (const y of ys) {
+    for (const x of [cliff - 18, w - cliff + 18]) pen.shape(box(x - 9, y - 16, 18, 34, 5), '#8A6A55', 5, 2)
+    pen.line([[cliff - 18, y], [w * 0.3, y + 2], [w * 0.7, y + 1], [w - cliff + 18, y]], 10, '#8A5A3C', 1)
+  }
+}
+/** The long pole for balance, held in the middle. */
+export const pole = (pen: Crayon, k: number) => pen.spot('pole', k, [-216, -26, 216, 26], () => {
+  pen.line([[-196, 6], [0, -3], [196, 6]], 13, '#B9814E', 1)
+  for (const s of [-1, 1]) pen.shape(oval(s * 196, 6, 15, 15, 0, 9), s < 0 ? '#F2857A' : '#7FB4E8', 5, 1)
+})
+
+// ── Bơm Bóng ──────────────────────────────────────────────────
+export const BALLOONS = ['#F2675C', '#4FA9E8', '#FFC53D', '#62C46C'] as const
+/** 100 from the middle to the edge, the knot below. */
+export const balloon = (pen: Crayon, colour: string, k: number, tied: boolean) => pen.spot(`balloon${colour}${tied}`, k, [-116, -120, 116, 150], () => {
+  pen.shape([[0, 102], [-17, 126], [17, 126]], colour, 6, 1)
+  pen.shape(oval(0, 0, 97, 106, 0, 22), colour, 8, 2)
+  pen.line([[-52, -44], [-34, -70], [-8, -82]], 12, '#FFFFFF', 1)
+  if (tied) pen.line([[-22, 112], [0, 106], [22, 113]], 9, '#8A5A3C', 1)
+})
+/** Round, cross, and its fuse up to the right; `hot` the same in red, to be laid over it. */
+export const bombOf = (pen: Crayon, k: number, hot: boolean) => pen.spot(`bomb${hot}`, k, [-78, -118, 92, 78], () => {
+  pen.line([[30, -62], [44, -88], [66, -92]], 10, '#B98A5A', 1)
+  pen.shape(oval(0, 0, 64, 62, 0, 22), hot ? '#F0685C' : '#5A5F7E', 8, 2)
+  pen.shape(box(8, -74, 38, 20, 6), '#8A8FA8', 6, 1)
+  pen.line([[-40, -18], [-30, -36], [-12, -44]], 10, '#FFFFFF', 1)
+  for (const s of [-1, 1]) { pen.line([[s * 32, -14], [s * 12, -5]], 7, '#FFFFFF', 1); pen.shape(oval(s * 20, 7, 7, 8, 0, 8), '#FFFFFF', 2, 1) }
+  pen.line([[-14, 32], [0, 25], [14, 32]], 7, '#FFFFFF', 1)
+})
+/** The pump's body stands still, `down` 0…1 is how deep the handle is. */
+export function pumpOf(pen: Crayon, k: number, down: number) {
+  at(pen, 0, -(1 - down) * 44 * k, 0, () => pen.spot('handle', k, [-52, -190, 52, -40], () => { pen.line([[0, -168], [0, -60]], 12, '#8A94A8', 1); pen.shape(box(-40, -182, 80, 22, 9), '#F2857A', 6, 1) }))
+  pen.spot('pump', k, [-130, -290, 90, 14], () => {
+    // The hose goes up between the two, to the balloon overhead.
+    pen.line([[20, -14], [62, -6], [72, -60], [66, -190], [20, -236], [-88, -232], [-98, -262]], 11, '#6B7280', 2)
+    pen.shape(box(-24, -108, 48, 100, 9), '#7FB4E8', 7, 2)
+    pen.shape(box(-44, -16, 88, 20, 7), '#8A6A55', 6, 2)
+  })
+}
+
 // ── Hứng Quả ──────────────────────────────────────────────────
 const LEAF = '#7CC47B'
 const leaf = (pen: Crayon, x: number, y: number) => { pen.line([[x, y], [x + 2, y - 16]], 6, '#7A5A3C', 1); pen.shape([[x + 2, y - 12], [x + 20, y - 26], [x + 30, y - 14], [x + 16, y - 6]], LEAF, 4, 1) }

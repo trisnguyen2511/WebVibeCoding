@@ -6,6 +6,8 @@ import { drops, fruitEnd, packX, WORM_COST } from './fruit'
 import { MISS_MS, orders, ordersEnd, packOrder, type Answer } from './orders'
 import { packSkip, ropeTurns, skipEnd } from './skip'
 import { packTray } from './tray'
+import { HANG_MS, packWalk, WIRE_FAST } from './balance'
+import { AIR_FROM, PUFF_CM, rubberOf, TIE_MS } from './pump'
 import type { GameId, Size } from './games'
 import { beats, PULLS, WORTH, type Pull } from './rope'
 import { HIDDEN_FROM, STOP_MS } from './tea'
@@ -21,7 +23,7 @@ export const SKILL_STEP = 0.12
 export const trained = (skill: number, beaten: boolean) => Math.min(0.95, Math.max(0.05, skill + (beaten ? SKILL_STEP : -SKILL_STEP)))
 
 /** `luck` here is what makes the lights and the fish. */
-export interface Scene { game: GameId; size: Size; luck: number; goal: number; lamps: readonly Change[]; cue: Cue; birds: number; line: number }
+export interface Scene { game: GameId; size: Size; luck: number; goal: number; lamps: readonly Change[]; cue: Cue; birds: number; line: number; round?: number }
 export interface Move { turns: number; count: number; ms: number | null }
 
 /** `luck` is another number for every bot and every round; `passed` ms after the start. */
@@ -60,6 +62,26 @@ export function botMove(scene: Scene, skill: number, luck: number, passed: numbe
       if (slip) trips++
     }
     return { turns: trips, count: packSkip({ n, jumps }), ms: passed >= skipEnd(all) ? skipEnd(all) : null }
+  }
+  if (scene.game === 'di-day') {
+    // Every few seconds the wind may win.
+    const speed = Math.min(WIRE_FAST, (0.72 + skill * 0.5) * form), leg = 5200
+    let metres = 0, falls = 0, hangs = false
+    for (let from = 0; from < passed && metres < goal; from += leg) {
+      const here = Math.min(leg, passed - from), slip = rnd() < (1 - skill) * 0.42 * (0.7 + scene.size * 0.3) ? 1500 + rnd() * 1800 : Infinity
+      if (here > slip) falls++
+      hangs = here > slip && here < slip + HANG_MS
+      metres += ((here - Math.min(HANG_MS, Math.max(0, here - slip))) / 1000) * speed
+    }
+    return { turns: Math.min(goal, metres), count: packWalk({ falls, hangs, tilt: (0.25 + (1 - skill) * 0.4) * Math.sin(passed / 640 + luck) }), ms: metres >= goal ? passed : null }
+  }
+  if (scene.game === 'bom-bong') {
+    // Some way into the trembling, and the clumsy ones further than they meant to.
+    const { burst, warn } = rubberOf(scene.luck, scene.size, scene.round ?? 0), dare = 0.25 + skill * 0.4 + (rnd() - 0.5) * (1.1 - skill) * 1.5
+    const pumps = Math.max(4, Math.ceil((warn + (burst - warn) * dare - AIR_FROM) / PUFF_CM)), pace = 1000 / ((2.6 + skill * 1.6) * form), from = 350 + rnd() * 400
+    const done = Math.min(pumps, Math.max(0, Math.floor((passed - from) / pace))), cm = Math.min(burst, AIR_FROM + done * PUFF_CM), over = cm >= burst
+    const ms = from + pumps * pace + TIE_MS * 0.5
+    return { turns: cm, count: over ? 2 : passed >= ms ? 1 : 0, ms: over || passed >= ms ? Math.min(passed, ms) : null }
   }
   if (scene.game === 'mochi-bao') {
     const all = orders(scene.luck, scene.size)

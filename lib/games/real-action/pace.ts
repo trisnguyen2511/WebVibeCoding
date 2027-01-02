@@ -14,6 +14,8 @@ export const TRY_POUR = 2
 export const TRY_LEANS = 2
 /** Jumps. */
 export const TRY_HOPS = 2
+/** Shakes of the pump. */
+export const TRY_PUMPS = 6
 /** Left, right, flat, and one swing. */
 export const TRY_ORDERS = 4
 /** And taps on +1, before "Xong". */
