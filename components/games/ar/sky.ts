@@ -71,8 +71,9 @@ void main() {
   float high = max(eye.y, 0.05);
   vec2 at = eye.xz + d.xz / down * high;
   float far = length(d.xz) / down;
-  float lit = exp(-dot(at, at) / (lines * lines * 90.0));
-  vec3 ground = FLOOR * (0.80 + 1.7 * lit) + GLOW * line(at / lines) * (0.16 + 0.26 * lit);
+  float wide = 0.5 + lines * 2.4;
+  float lit = exp(-dot(at, at) / (wide * wide));
+  vec3 ground = FLOOR * (0.42 + 1.35 * lit) + GLOW * line(at / lines) * (0.11 + 0.24 * lit);
   ground = mix(ground, HILL + GLOW * 0.20, 1.0 - exp(-far * 0.11));
 
   vec3 c = mix(ground, sky, smoothstep(-0.0015, 0.0015, d.y));
