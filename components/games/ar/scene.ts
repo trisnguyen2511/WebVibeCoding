@@ -4,6 +4,7 @@ import type { Frame } from '@/lib/games/ar/engine'
 import { PERSON_COLORS, type Friend } from '@/lib/games/ar/site'
 import { aim, BLOCKS, cellOf, keyOf, kind, type Aim, type Cell, type World } from '@/lib/games/ar/world'
 import { cellsOf, facing, lit, placed, sweep, sweepTo, type Stamp, type Sweep, type Tool } from '@/lib/games/ar/build'
+import { falling, growth } from '@/lib/games/ar/grow'
 import { loadPets, PETS, Pets, type PetKind } from '@/lib/games/ar/pets'
 import { FAR } from '@/lib/games/ar/mini'
 import { Pace } from '@/lib/games/ar/pace'
@@ -40,6 +41,10 @@ export interface SceneView {
   night(on: boolean): void
   /** The house as a model, this many times smaller: one reaches further, and the sheet looks larger next to it. */
   toy(times: number): void
+  /** The house builds itself again from nothing (`still`: no falling), or stands there at once. */
+  grow(on: boolean, still: boolean): void
+  /** Blocks lying so far while it does; null: it does not. */
+  grown(): number | null
   /** Animals walking about. */
   readonly pets: Pets
   resize(): void
@@ -305,6 +310,50 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
     return copy
   }
 
+  /** What lies where, by kind, as the meshes hold it. */
+  let laid: number[][] = BLOCKS.map(() => [])
+  let show: { since: number; still: boolean; total: number; spots: Cell[][]; at: number[][]; down: number; turn: number } | null = null
+  /** Every block where it belongs. */
+  const settle = () => {
+    show = null
+    laid.forEach((keys, type) => {
+      const mesh = meshes[type]
+      if (!mesh) return
+      keys.forEach((key, i) => {
+        const [x, y, z] = cellOf(key)
+        mesh.setMatrixAt(i, place.makeTranslation(x, y + 0.5, z))
+      })
+      mesh.instanceMatrix.needsUpdate = true
+    })
+    bodies.forEach((b) => { b.all.visible = true })
+    renderer.shadowMap.needsUpdate = true
+    shine()
+    stale = true
+  }
+  const rise = (now: number) => {
+    if (!show) return
+    const time = (now - show.since) / 1000
+    if (time > show.total) return settle()
+    show.down = 0
+    for (let type = 0; type < laid.length; type++) {
+      const mesh = meshes[type]
+      if (!mesh || !laid[type].length) continue
+      const at = show.at[type]
+      for (let i = 0; i < at.length; i++) {
+        const [x, y, z] = show.spots[type][i]
+        const f = falling(time, at[i])
+        if (f.size && !f.up) show.down++
+        mesh.setMatrixAt(i, place.makeScale(f.size, f.size, f.size).setPosition(x, y + 0.5 + (show.still ? 0 : f.up), z))
+      }
+      mesh.instanceMatrix.needsUpdate = true
+    }
+    bodies.forEach((b) => { b.all.visible = false })
+    halos.visible = pools.visible = false
+    // The shadow may lag behind a little: it is drawn from scratch every time.
+    if (show.turn++ % 3 === 0) renderer.shadowMap.needsUpdate = true
+    stale = true
+  }
+
   const sunlight = () => {
     // The shadow picture has to cover the whole building and not more, or shadows turn into mush.
     let far = 4
@@ -365,7 +414,16 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       return cells
     },
     stampAt: () => (stamp && pointed?.place && turn >= 0 ? placed(stamp, turn, pointed.place) : null),
+    grow: (on, still) => {
+      if (!on) { if (show) settle(); return }
+      const g = growth(world)
+      if (!g.at.size) return
+      going = null
+      show = { since: performance.now(), still, total: g.total, spots: laid.map((keys) => keys.map(cellOf)), at: laid.map((keys) => keys.map((key) => g.at.get(key) ?? 0)), down: 0, turn: 0 }
+    },
+    grown: () => show && show.down,
     night: (on) => {
+      if (show) settle()
       dark = on
       shine()
       stale = true
@@ -381,6 +439,8 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       yard.scale.setScalar(edge)
       const cells: number[][] = BLOCKS.map(() => [])
       world.forEach((type, key) => cells[type].push(key))
+      laid = cells
+      if (show) { show = null; bodies.forEach((b) => { b.all.visible = true }) }
       cells.forEach((keys, type) => {
         let mesh = meshes[type]
         if (mesh && mesh.instanceMatrix.count < keys.length) {
@@ -457,6 +517,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       const moving = !!eye && follow(frame.dtMs, eye.p)
       const lively = !!eye && pets.list.length + bodies.size > 0
       if (lively) showPets(frame.dtMs, now)
+      if (eye) rise(now)
       if (!stale && !moving && !lively && !maybe && drawn && same(drawn, frame)) return
       const fresh = stale
       stale = false
@@ -489,7 +550,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
         spot = null
       }
       const at = pointed?.place
-      const free = !!at && steady && !going
+      const free = !!at && steady && !going && !show
       ghost.visible = free && tool !== 'do'
       outline.visible = free && !(tool === 'do' && stamp)
       model.visible = free && tool === 'do'
@@ -506,9 +567,9 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
         outline.position.copy(ghost.position)
       }
       const hit = pointed?.hit
-      target.visible = !!hit && !going
+      target.visible = !!hit && !going && !show
       if (hit) target.position.set(hit[0], hit[1] + 0.5, hit[2])
-      grid.visible = !!at && !hit
+      grid.visible = !!at && !hit && !show
       if (at) grid.position.set(at[0], 0.004, at[2])
       renderer.render(scene, camera)
     },

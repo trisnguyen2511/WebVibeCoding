@@ -26,6 +26,9 @@ khoảng cách tới đèn gần nhất. Nhà đã cất nằm ở `wv-ar-xay-nh
 quá lớn. Người nhận bấm Nhận nhà, căn đang xây được cất vào kho trước.
 **Thu nhỏ** (`mini.ts`): căn nhà giữ nguyên, chỉ vị trí máy được nhân lên (cỡ khối / 2,8 cm) trước khi vẽ và ngắm, nên mọi cách xây đều dùng
 được như thường. Bạn cùng phòng thấy người đang thu nhỏ như một người khổng lồ đứng ở xa.
+
+**Nhà tự mọc** (`grow.ts`): từng lớp từ dưới lên, mỗi lớp đi một vòng quanh giữa nhà, 3 đến 14 giây tuỳ số khối để vừa một video 30 giây.
+Chỉ thấy trên máy mình; ai trong phòng xây tiếp thì nhà hiện đủ ngay.
 Thú nuôi (`pets.ts`) chỉ có trên máy của người thả, không gửi cho bạn cùng phòng. Khối mới luôn thêm vào **cuối** danh sách `BLOCKS`.
 
 ### Xây chung (2–6 người)

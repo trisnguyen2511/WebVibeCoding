@@ -13,6 +13,10 @@ import { Invite } from './invite'
 import { FriendTags } from './people'
 import { createScene, type SceneView } from './scene'
 import { Shelf } from './shelf'
+import { canFilm } from './film'
+import { clack } from '@/lib/games/ar/domino-sound'
+import { Melody, TUNES } from '@/lib/games/ar/domino-tunes'
+import { play, wake } from '@/lib/games/ar/war-sound'
 import { blockSkins } from './textures'
 import { useSite } from './use-site'
 
@@ -45,6 +49,9 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
   const [swept, setSwept] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const [menu, setMenu] = useState(false)
+  /** The house is building itself, to look at; `film`: and it is filmed until it stands. */
+  const [growing, setGrowing] = useState<{ film: boolean } | null>(null)
+  const tune = useRef<{ melody: Melody; down: number; next: number } | null>(null)
   /** What this phone did, latest last. Undo takes back my own work, not a friend's. */
   const past = useRef<Change[][]>([])
   const moves = useRef(-1)
@@ -65,6 +72,16 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
       }
       view.render(f)
       const aimed = view.aimed()
+      const t = tune.current
+      if (t) {
+        const down = view.grown()
+        const now = performance.now()
+        if (down === null) { tune.current = null; setGrowing(null); setNote(`Xong! Nhà của bạn có ${site.world.size} khối`); play('win') } else if (down > t.down && now >= t.next) {
+          t.down = down
+          t.next = now + 130
+          clack(0.25, t.melody.next(now / 1000))
+        }
+      }
       const cells = view.sweeping()
       setSwept(cells && sizeOf(cells))
       site.see(f.eye ? 'build' : 'scan', f.eye && lookFrom(f.eye, aimed?.place ?? null))
@@ -88,6 +105,29 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
     const timer = setTimeout(() => setNote(null), 5000)
     return () => clearTimeout(timer)
   }, [note])
+
+  const grow = (film: boolean) => {
+    wake()
+    setMenu(false)
+    setNote(null)
+    scene.current?.grow(true, calm.current)
+    if (scene.current?.grown() === null) return
+    tune.current = { melody: new Melody(TUNES[1]), down: 0, next: 0 }
+    setGrowing({ film })
+    if (film && !camera.filming) camera.roll()
+  }
+  const stand = () => scene.current?.grow(false, false)
+  // The film goes on for a moment over the finished house.
+  const latest = useRef(camera)
+  latest.current = camera
+  const filmed = useRef(false)
+  useEffect(() => {
+    if (growing) { filmed.current = growing.film; return }
+    if (!filmed.current) return
+    filmed.current = false
+    const timer = setTimeout(() => { if (latest.current.filming) latest.current.roll() }, 1800)
+    return () => clearTimeout(timer)
+  }, [growing])
 
   const change = useCallback((changes: Change[]) => {
     const done = site.edit(changes)
@@ -164,8 +204,13 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
       status={swept ? <Pill>{swept}</Pill> : note ? <Pill>{note}</Pill> : building && hud.sheetSeen && <Pill>Đang thấy tờ giấy</Pill>}
     >
         <div className="absolute inset-x-0 top-0 pt-20" style={{ marginTop: 'env(safe-area-inset-top)', pointerEvents: 'none' }}><FriendTags friends={friends} /></div>
-        {building && <Crosshair on={can.place || can.take} />}
-        {building && (
+        {building && growing && (
+          <div className="absolute inset-x-0 bottom-0 flex justify-center" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}>
+            <button type="button" onClick={stand} className={cx('min-h-[48px] rounded-full border border-white/25 bg-black/60 px-6 text-sm font-semibold', FOCUS)}>Dựng xong luôn</button>
+          </div>
+        )}
+        {building && !growing && <Crosshair on={can.place || can.take} />}
+        {building && !growing && (
           <div className="absolute inset-x-0 bottom-0 space-y-3 bg-gradient-to-t from-black/70 to-transparent pt-8" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
             {tool === 'do' ? (
               <div className="flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]" style={{ touchAction: 'pan-x' }} role="group" aria-label="Đồ dựng sẵn">
@@ -213,7 +258,7 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
           </div>
         )}
 
-        {building && !camera.covered && !menu && (
+        {building && !growing && !camera.covered && !menu && (
           <button type="button" aria-pressed={mini} onClick={() => { setMini(!mini); navigator.vibrate?.(20); setNote(mini ? 'Bạn đang đứng trong nhà, kích thước thật' : 'Mô hình thu nhỏ: ngồi một chỗ mà xây') }} className={cx('absolute left-3 top-[max(13rem,30%)] z-[1] flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/25 px-3.5 text-sm font-semibold [@media(max-height:500px)]:top-[4.75rem]', FOCUS, mini ? 'bg-accent' : 'bg-black/50')} style={{ left: 'max(0.75rem, env(safe-area-inset-left))' }}>
             <span aria-hidden>{mini ? '🏠' : '🔍'}</span>{mini ? 'Vào trong nhà' : 'Thu nhỏ'}
           </button>
@@ -227,6 +272,7 @@ export function Stage({ site, me, onExit }: { site: Site; /** My id in the room.
             onPets={() => { scene.current?.pets.clear(); savePets([]); setMenu(false) }}
             night={night}
             onNight={() => { setNight(!night); setMenu(false) }}
+            onGrow={grow}
             onHouse={() => { change(difference(world, roofless())); setMenu(false) }}
             onClear={() => { change(difference(world, new Map())); setMenu(false) }}
             place={<PlaceButton camera={camera} onDone={() => setMenu(false)} />}
@@ -285,7 +331,7 @@ function BlockButton({ type, name, on, onPick }: { type: number; name: string; o
   )
 }
 
-function Menu({ session, startedAt, site, pets, onPets, night, onNight, onHouse, onClear, place, onClose }: {
+function Menu({ session, startedAt, site, pets, onPets, night, onNight, onGrow, onHouse, onClear, place, onClose }: {
   session: Session
   startedAt: number
   site: Site
@@ -293,6 +339,7 @@ function Menu({ session, startedAt, site, pets, onPets, night, onNight, onHouse,
   onPets: () => void
   night: boolean
   onNight: () => void
+  onGrow: (film: boolean) => void
   onHouse: () => void
   onClear: () => void
   place: ReactNode
@@ -317,6 +364,8 @@ function Menu({ session, startedAt, site, pets, onPets, night, onNight, onHouse,
           {boss && <button type="button" className={SECONDARY} disabled={!count} onClick={() => (sure !== 'clear' ? setSure('clear') : onClear())}>{sure === 'clear' ? `Xoá ${count} khối?` : 'Xoá hết'}</button>}
           <button type="button" className={SECONDARY} aria-pressed={night} onClick={onNight}>{night ? 'Trở lại ban ngày' : 'Ban đêm'}</button>
           {place}
+          {count > 0 && <button type="button" className={cx(SECONDARY, !canFilm() && 'col-span-2')} onClick={() => onGrow(false)}>Xem nhà tự mọc</button>}
+          {count > 0 && canFilm() && <button type="button" className={SECONDARY} onClick={() => onGrow(true)}><span aria-hidden>🎬</span> Quay nhà tự mọc</button>}
           {pets > 0 && <button type="button" className={cx(SECONDARY, 'col-span-2')} onClick={onPets}>Cho {pets} con thú về</button>}
         </div>
         {boss && <Shelf site={site} onOpen={onClose} />}
