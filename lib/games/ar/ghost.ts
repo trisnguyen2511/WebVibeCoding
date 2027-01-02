@@ -8,7 +8,7 @@ export const STEP = 1 / 60
 export const HEARTS = 3
 export const MOST_HUNTERS = 4
 
-export type GhostKind = 'thuong' | 'nhat' | 'nhanh' | 'giap' | 'tang' | 'vang' | 'chua'
+export type GhostKind = 'thuong' | 'nhat' | 'nhanh' | 'giap' | 'tang' | 'vang' | 'chua' | 'deo' | 'con' | 'ninja'
 export interface Kind {
   name: string
   text: string
@@ -32,6 +32,10 @@ export const KINDS: Record<GhostKind, Kind> = {
   tang: { name: 'Ma tàng hình', text: 'Chỉ hiện ra khi đèn rọi gần trúng nó', hp: 1.3, speed: 0.4, size: 0.17, points: 4, every: 10, balls: 1 },
   vang: { name: 'Ma vàng', text: 'Hiếm, và bỏ đi rất nhanh', hp: 0.8, speed: 0.8, size: 0.14, points: 8, every: 0, balls: 0, stays: 9 },
   chua: { name: 'Ma chúa', text: 'To, khoẻ, ném ba cục nhầy một lúc', hp: 12, speed: 0.28, size: 0.42, points: 12, every: 4.2, balls: 3 },
+  // New ones at the end: their number travels between phones.
+  deo: { name: 'Ma kẹo dẻo', text: 'Hút được thì nó tách làm hai con nhỏ', hp: 1.5, speed: 0.35, size: 0.2, points: 3, every: 9, balls: 1 },
+  con: { name: 'Ma con', text: 'Một nửa con kẹo dẻo, nhỏ mà lanh', hp: 0.7, speed: 0.7, size: 0.11, points: 1, every: 0, balls: 0 },
+  ninja: { name: 'Ma ninja', text: 'Bạn nhìn là nó lẻn ra sau lưng. Quay nhanh hơn nó', hp: 1.1, speed: 0.85, size: 0.16, points: 5, every: 8, balls: 1 },
 }
 export const GHOSTS = Object.keys(KINDS) as GhostKind[]
 
@@ -45,6 +49,8 @@ const KEEP_OFF = 0.95
 /** A ghost left alone gets its strength back. */
 const HEAL = { after: 0.9, rate: 0.3 }
 const SHY = 1.5
+/** Looked at from within so many degrees, a ninja goes round to one's back. */
+const SNEAK = { seen: 50 * deg, far: 1.5 }
 const ENTER = 0.7
 export const CHARGE = 1.3
 const BALL = { speed: 1.15, hit: 0.23, left: 4, hp: 0.16, fan: 17 * deg }
@@ -223,7 +229,7 @@ export class Hunt {
   private more() { return !this.night || this.wave < this.night.waves.length }
   private endless(n: number): GhostKind[] {
     if (n % 6 === 5) return [...Array.from({ length: n > 20 ? 2 : 1 }, () => 'chua' as const), ...Array.from({ length: Math.min(5, Math.floor(n / 6)) }, () => (n > 12 ? 'giap' as const : 'thuong' as const))]
-    const list: [GhostKind, number][] = [['thuong', 5], ['nhat', n > 0 ? 3 : 0], ['nhanh', n > 1 ? 3 : 0], ['giap', n > 2 ? 3 : 0], ['tang', n > 4 ? 3 : 0], ['vang', n > 1 ? 0.8 : 0]]
+    const list: [GhostKind, number][] = [['thuong', 5], ['nhat', n > 0 ? 3 : 0], ['nhanh', n > 1 ? 3 : 0], ['giap', n > 2 ? 3 : 0], ['tang', n > 4 ? 3 : 0], ['deo', n > 3 ? 2 : 0], ['ninja', n > 6 ? 2 : 0], ['vang', n > 1 ? 0.8 : 0]]
     const all = list.reduce((s, [, w]) => s + w, 0)
     return Array.from({ length: Math.min(10, 2 + Math.floor(n * 0.6)) }, () => {
       let r = this.rnd() * all
@@ -238,9 +244,20 @@ export class Hunt {
     const r = this.between2(AROUND.near, wide ? AROUND.far : 2)
     return [i.p[0] + Math.cos(a) * r, i.p[1] + this.between2(AROUND.low, AROUND.high), i.p[2] + Math.sin(a) * r]
   }
+  /** A step further round, on the side where it is; where it is as long as nobody looks. */
+  private behind(g: Ghost, i: Input): [number, number, number] {
+    const at = Math.atan2(g.z - i.p[2], g.x - i.p[0])
+    if (off(i, g.x, g.y, g.z) > SNEAK.seen) return [i.p[0] + Math.cos(at) * SNEAK.far, i.p[1] + Math.sin(this.time * 1.3 + g.id) * 0.3, i.p[2] + Math.sin(at) * SNEAK.far]
+    const turn = Math.atan2(Math.sin(at - Math.atan2(i.d[2], i.d[0])), Math.cos(at - Math.atan2(i.d[2], i.d[0])))
+    const to = at + (turn < 0 ? -1 : 1) * 0.9
+    return [i.p[0] + Math.cos(to) * SNEAK.far, g.y, i.p[2] + Math.sin(to) * SNEAK.far]
+  }
   private enter(kind: GhostKind, i: Input) {
-    const k = KINDS[kind]
     const [x, y, z] = this.spot(i, this.night?.spread ?? 360)
+    this.appear(kind, x, y, z)
+  }
+  private appear(kind: GhostKind, x: number, y: number, z: number) {
+    const k = KINDS[kind]
     this.ghosts.push({ id: ++this.ids, kind, x, y, z, vx: 0, vy: 0, vz: 0, hp: 1, doing: 'in', since: 0, gx: x, gy: y, gz: z, change: 1, throwIn: k.every * this.between2(0.4, 0.9), looked: 0, alone: 9, age: 0, by: -1 })
     this.tell('in', { x, y, z }, -1, 0, kind)
   }
@@ -309,8 +326,8 @@ export class Hunt {
         ;[g.gx, g.gy, g.gz] = [g.x - Math.sin(out) * Math.cos(a), g.y + Math.sin(a) * 0.6, g.z + Math.cos(out) * Math.cos(a)]
         g.change = this.between2(0.45, 0.9)
       } else {
-        ;[g.gx, g.gy, g.gz] = this.spot(i, this.night && this.night.spread < 360 ? this.night.spread : 150)
-        g.change = this.between2(1.6, 3.4)
+        ;[g.gx, g.gy, g.gz] = g.kind === 'ninja' ? this.behind(g, i) : this.spot(i, this.night && this.night.spread < 360 ? this.night.spread : 150)
+        g.change = g.kind === 'ninja' ? 0.25 : this.between2(1.6, 3.4)
       }
     }
     const [dx, dy, dz] = [g.gx - g.x, g.gy - g.y, g.gz - g.z]
@@ -414,6 +431,7 @@ export class Hunt {
     // Two in one breath leave the beam cooler.
     h.heat = Math.max(0, h.heat - 0.25)
     this.tell('caught', g, by, points, g.kind)
+    if (g.kind === 'deo') for (const side of [-1, 1]) this.appear('con', g.x + side * 0.22 * (this.rnd() + 0.5), g.y + side * 0.1, g.z + side * 0.22 * (this.rnd() - 0.5))
     const spark = this.has('set')
     // It weakens the others, and never catches one by itself.
     if (spark) for (const o of this.ghosts) if (o !== g && o.doing !== 'gone' && o.doing !== 'in' && Math.hypot(o.x - g.x, o.y - g.y, o.z - g.z) < SPARK) { o.hp = Math.max(Math.min(o.hp, 0.15), o.hp - spark / KINDS[o.kind].hp / this.tough); o.alone = 0 }

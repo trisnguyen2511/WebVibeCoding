@@ -1,4 +1,4 @@
-import { addCount, COLORS, dice, KINDS, loadCount, loadMessage, MESSAGE_MAX, MOST_UP, RISE, saveMessage, showOf, Sky, sparksOf, tidyMessage, wordsOf } from '@/lib/games/ar/fireworks'
+import { addCount, COLORS, COUNTDOWN, dice, KINDS, loadCount, loadMessage, MESSAGE_MAX, MOST_UP, RISE, saveMessage, showOf, Sky, sparksOf, tidyMessage, toMidnight, wordsOf } from '@/lib/games/ar/fireworks'
 
 const run = (s: Sky, seconds: number) => { const all = []; for (let t = 0; t < seconds; t += 1 / 30) all.push(...s.advance(1 / 30)); return all }
 
@@ -88,4 +88,29 @@ test('kept on this phone', () => {
   addCount(4)
   saveMessage('Nhớ em')
   expect([loadCount(), loadMessage()]).toEqual([7, 'Nhớ em'])
+})
+
+test('a countdown: ten numbers a second apart, all at once at nought, then the message', () => {
+  const cues = showOf('Chúc mừng năm mới', 4, true)
+  const words = cues.flatMap((c) => (c.word ? [c.word] : []))
+  expect(words).toEqual(['10', '9', '8', '7', '6', '5', '4', '3', '2', '1', 'CHÚC', 'MỪNG NĂM', 'MỚI'])
+  cues.slice(0, 10).forEach((c, i) => expect(c.at).toBe(i))
+  expect(cues.filter((c) => Math.abs(c.at + RISE - COUNTDOWN) < 0.01).length).toBeGreaterThan(2)
+  // Gone before the next one is there, which a word of the message is not.
+  const dots = [[0, 0]] as const
+  expect(Math.max(...sparksOf({ kind: 'chu', color: 0, second: 1, word: '7' }, dice(1), dots).filter((s) => s.size === 1.7).map((s) => s.life + s.late))).toBeLessThan(1.2)
+  expect(sparksOf({ kind: 'chu', color: 0, second: 1, word: '2027' }, dice(1), dots)[0].life).toBeGreaterThan(2)
+  const s = new Sky('a', 3)
+  let most = 0
+  s.play(true, undefined, true)
+  for (let t = 0; t < 60 && s.show !== null; t += 1 / 30) { s.advance(1 / 30); most = Math.max(most, s.up.length) }
+  // Not one of them was turned away.
+  expect(s.count).toBe(showOf('a', 1, true).length)
+  expect(most).toBeLessThanOrEqual(MOST_UP)
+})
+
+test('how long until midnight', () => {
+  expect(toMidnight(new Date(2027, 1, 5, 23, 59, 50))).toBe(10)
+  expect(toMidnight(new Date(2027, 11, 31, 12))).toBe(12 * 3600)
+  expect(toMidnight(new Date(2027, 1, 6))).toBe(24 * 3600)
 })

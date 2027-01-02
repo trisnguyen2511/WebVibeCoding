@@ -30,7 +30,7 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
-    version: '1.158.0',
+    version: '1.162.0',
     date: '2027-01-02',
     title: 'Real Action: Chèo Thuyền và Ru Ngủ',
     changes: [
@@ -40,6 +40,47 @@ export const RELEASES: Release[] = [
       n('Người đang chọn game có thể nhường quyền chọn cho bạn khác'),
       i('Điện thoại chọn game gọn hơn: cài đặt gom thành một hàng, game mới nằm trên đầu'),
       f('Màn kết quả: dòng kỷ lục không còn đè lên nhân vật đang nhảy'),
+    ],
+  },
+  {
+    version: '1.161.0',
+    date: '2027-01-02',
+    title: 'Săn Ma: thêm 5 đêm, 3 loại ma',
+    changes: [
+      n('Ma kẹo dẻo: hút được thì nó tách làm hai ma con, phải hút tiếp cả hai'),
+      n('Ma ninja: bạn nhìn là nó lẻn ra sau lưng, quay nhanh hơn nó mới bắt được'),
+      n('Đêm 11 tới 15, đêm cuối có ma chúa dẫn cả nhà tới'),
+      i('Hàng nút Pháo Hoa gọn lại, không còn xuống dòng'),
+    ],
+  },
+  {
+    version: '1.160.0',
+    date: '2027-01-02',
+    title: 'Xây Nhà: xây theo bản vẽ',
+    changes: [
+      n('Nút 📐 Bản vẽ: chọn một trong 10 mẫu, hình mờ hiện giữa phòng, đi quanh lấp từng lớp'),
+      n('Có Chùa Một Cột, Tháp Rùa, thuyền buồm, tên lửa, mèo, xe buýt, lâu đài…'),
+      n('Xây dở thì lần sau vào xây tiếp, xong có ghi thời gian nhanh nhất'),
+    ],
+  },
+  {
+    version: '1.159.0',
+    date: '2027-01-02',
+    title: 'Gôn: sân hôm nay',
+    changes: [
+      n('Mỗi ngày ba lỗ mới tự sinh, ai mở máy cũng được sân giống nhau, chơi trong phòng cũng được'),
+      n('Xong cả ba lỗ thì khoe số gậy, bạn bè bấm link là vào đúng sân đó'),
+    ],
+  },
+  {
+    version: '1.158.0',
+    date: '2027-01-02',
+    title: 'Pháo Hoa: đếm ngược đón Tết',
+    changes: [
+      n('Nút 3·2·1: số từ 10 đếm ngược trên trời rồi cả trời cùng nổ, tiếp theo là lời chúc của bạn'),
+      n('Hẹn đếm ngược đúng 0 giờ trong Tuỳ chọn, để máy mở là tự chạy'),
+      n('5 loại pháo mới: hoa mai, ngôi sao, mặt cười, cá chép, cầu vồng'),
+      f('Domino: gõ chữ xong chạm ra ngoài thì bàn phím tự cất'),
     ],
   },
   {

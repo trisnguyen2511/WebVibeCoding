@@ -24,6 +24,9 @@ Câu hỏi bản này phải trả lời: **quét giấy một lần, đi vòng 
 khoảng cách tới đèn gần nhất. Nhà đã cất nằm ở `wv-ar-xay-nha-kho`.
 **Đồ nhỏ** (`small-things.ts`): bàn, ghế, chậu hoa… là loại khối như mọi khối khác (`small: true` trong `BLOCKS`), chỉ khác hình, nên lưu,
 gửi link, xây chung, hoàn tác không cần gì thêm. Nhìn bốn phía như nhau để khỏi phải nhớ hướng; mặt bàn cao đúng một khối để đồ đặt lên không lơ lửng.
+**Theo bản vẽ** (`blueprint.ts`, `plan-panel.tsx`): 10 mẫu từ 32 tới 347 khối hiện mờ cạnh công trình đang có (mẫu đặt cách ra một ô), lấp từng lớp từ dưới lên.
+Ngắm lệch một chút vẫn trúng, loại khối do bản vẽ chọn. Ngắm xuyên được qua phần đã xây, vì mái ở cao thì không ai thấy mặt trên để lấp ô giữa.
+Bản vẽ chỉ hiện trên máy người mở, khối thì cả phòng thấy. Chơi một mình thì bản vẽ dở còn đó lần sau (`wv-ar-xay-nha-ban-ve`, kèm kỷ lục thời gian).
 **Gửi nhà** (`house-link.ts`): cả căn nhà nằm trong link (`?nha=tên~cỡ~khung~khối`), nén theo đoạn giống nhau; dài quá 6000 ký tự thì báo là
 quá lớn. Người nhận bấm Nhận nhà, căn đang xây được cất vào kho trước.
 **Thu nhỏ** (`mini.ts`): căn nhà giữ nguyên, chỉ vị trí máy được nhân lên (cỡ khối / 2,8 cm) trước khi vẽ và ngắm, nên mọi cách xây đều dùng
@@ -245,12 +248,14 @@ Tự thêm đêm 1/1/2027 theo lời nhắn "tự cải thiện và phát triể
 - [x] 4 sân, mỗi sân 6 lỗ (sân cuối, Nhà Máy, lỗ nào cũng có thứ chuyển động), mở dần từng lỗ; 3 cỡ: trên bàn, trên sàn, cả phòng
 - [x] Chuyền máy 2–4 người, bảng điểm
 - [x] Mỗi người một máy, tới 6 người, cùng đánh một lỗ. Bóng không chạm nhau nên máy nào tự lăn bóng máy đó
+- [x] Sân hôm nay: 3 lỗ sinh từ ngày trên máy, máy nào cũng ra lỗ giống nhau, chơi được cả trong phòng; đủ ba lỗ thì khoe số gậy, link `?ngay` mở thẳng
 - [x] Tự vẽ sân (7×11 ô, tối đa 12 lỗ), máy đánh thử rồi mới lưu, gửi bằng link `?san=`
 
 | File | Việc |
 |---|---|
 | `golf.ts` | Luật bóng lăn, 120 bước mỗi giây, đơn vị là ô |
 | `golf-holes.ts` | 24 lỗ viết bằng chữ, mỗi chữ một ô. Thêm lỗ: thêm vào đây, test tự kiểm tra |
+| `golf-day.ts` | Sân hôm nay: ghép 2–3 đoạn chướng ngại (dễ và khó) theo ngày. Thêm đoạn mới thì sân của mọi ngày đổi theo. Máy đánh thử 378 ngày: lỗ nào cũng xong, nhiều nhất hơn chuẩn 1 gậy |
 | `golf-round.ts` | Lượt, gậy, kỷ lục (`wv-ar-gon-gay`), cỡ sân và tên (`wv-ar-gon`) |
 | `golf-own.ts`, `golf-editor.tsx` | Lỗ tự vẽ: cọ vẽ, lưu (`wv-ar-gon-san`), mã trong link |
 | `golf-solve.ts` | Máy đánh thử: có vào được không, mấy gậy |
@@ -268,15 +273,15 @@ Game này hợp với ý "nhìn tờ giấy một lần thôi, sau đó nhìn l�
 **Vòng chơi:** tìm ma (mũi tên, tiếng cười bên trái hay bên phải) → giữ ma trong vòng tròn mà hút → thả tay trước khi máy nóng → né hoặc hút cục nhầy.
 **Thắng:** hút hết các đợt của đêm. **Thua:** hết 3 tim (chơi chung: cả nhóm hết tim).
 
-- [x] 7 loại ma, mỗi loại một cách đối phó; ma đỏ lên 1,3 giây rồi mới ném nhầy
-- [x] 10 đêm có sao (số tim còn lại), Đêm không ngủ có kỷ lục
+- [x] 10 loại ma, mỗi loại một cách đối phó (ma kẹo dẻo tách làm hai, ma ninja lẻn ra sau lưng khi bị nhìn); ma đỏ lên 1,3 giây rồi mới ném nhầy
+- [x] 15 đêm có sao (số tim còn lại), Đêm không ngủ có kỷ lục
 - [x] Đêm không ngủ: cứ 3 đợt có ba món đồ lơ lửng hiện ra, hút món nào thì cả nhóm giữ món đó tới hết đêm (`ghost-gear.ts`, 9 món)
 - [x] Sổ tay săn ma, ghi loại ma đã bắt
 - [x] Tới 4 người một phòng: máy chủ phòng giữ bầy ma, khách chỉ gửi chỗ đứng, hướng máy và có đang hút không
 - [x] Phòng tối, tắt được cho ai đang ngồi trong tối
 
 **Cân bằng** (`__tests__/helpers/ghost-player.ts` là người chơi giả lập với tay quay chậm, phản xạ trễ, tay run), 20 ván mỗi đêm:
-người mới thắng hết 5 đêm đầu, 14/20 ở đêm 9, 8/20 ở đêm 10; người quen tay thắng từ 19/20. Đêm không ngủ (có đồ, ma lì thêm 14% mỗi đợt từ đợt 7): người mới tới đợt 9,
+người mới thắng hết 5 đêm đầu, 14/20 ở đêm 9, 8/20 ở đêm 10; người quen tay thắng từ 19/20. Đêm 11–15: người mới 20, 20, 17, 17, 9/20; người quen tay 18/20 ở đêm 15. Đêm không ngủ (có đồ, ma lì thêm 14% mỗi đợt từ đợt 7): người mới tới đợt 9,
 người quen tay đợt 17, người giỏi đợt 24, dài 2–12 phút. Áo mưa chỉ giữ được một cái: hai cái thì gần như không bao giờ trúng nhầy. Nó đỡ một cục mỗi hai đợt (một mình nó: trung bình đợt 15,4, hai cái của món khác: 12–14).
 
 ## Domino Quanh Phòng (`domino`)
@@ -302,8 +307,9 @@ người quen tay đợt 17, người giỏi đợt 24, dài 2–12 phút. Áo m
 
 Không có thắng thua: đồ chơi để quay video và gửi cho nhau.
 
-- [x] Sáu loại pháo; chạm lên trời thì nổ ở đó, chạm xuống sàn thì bay lên từ đó, giữ ngón tay thì bắn liên tục
+- [x] 11 loại pháo (hoa mai, ngôi sao, mặt cười, cá chép, cầu vồng vẽ bằng một nét, luôn quay về người xem); chạm lên trời thì nổ ở đó, chạm xuống sàn thì bay lên từ đó, giữ ngón tay thì bắn liên tục
 - [x] Màn trình diễn khoảng 40 giây (`showOf`), đặt trước mặt người xem, lời chúc nổ lần lượt từng nhóm chữ
+- [x] Đếm ngược 10…1 bằng số trên trời rồi nổ cả loạt, sau đó tới lời chúc. Hẹn được lúc 0 giờ theo đồng hồ của máy: số 10 bay lên 11,05 giây trước nửa đêm để đúng 0 giờ thì nổ
 - [x] Gửi màn bằng link (`?loi=`), lời chúc sửa được ngay trong game
 - [x] Mỗi tia lửa bay theo công thức trên chip đồ hoạ: mỗi lần nổ chỉ ghi một lần, máy yếu vẫn mượt
 - [x] Nhiều người cùng bắn trong một phòng (`fireworks-room.ts`): máy nào bắn thì báo cho cả phòng, cỡ pháo theo chủ phòng

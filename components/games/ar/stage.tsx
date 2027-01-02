@@ -1,15 +1,17 @@
 'use client'
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { FOCUS, SECONDARY } from '@/components/tool-ui'
 import { mark } from '@/lib/games/ar/daily'
 import { Shrink } from '@/lib/games/ar/mini'
 import type { Frame, Session } from '@/lib/games/ar/engine'
 import { difference, NONE, undone, type Change, type Look, type Person, type Site } from '@/lib/games/ar/site'
-import { clearing, filling, STAMPS, THING_STAMPS, type Tool } from '@/lib/games/ar/build'
+import { cellsOfPlan, keepPlan, loadPlans, modelOf, planDone, roomFor, todoOf, type Model, type Plan } from '@/lib/games/ar/blueprint'
+import { clearing, facing, filling, STAMPS, THING_STAMPS, type Tool } from '@/lib/games/ar/build'
 import { MOST_PETS, PET, PETS, savePets, type PetKind } from '@/lib/games/ar/pets'
 import { BLOCKS, isSmall, keyOf, MAX_BLOCKS, roofless, SIZES, type Size } from '@/lib/games/ar/world'
 import { CameraScreen, Crosshair, cx, HoldButton, MenuSheet, Pill, PlaceButton, returnNote, SessionPanel, useCamera } from './camera'
 import { Invite } from './invite'
+import { PlanBar, PlanDone, PlanSheet } from './plan-panel'
 import { FriendTags } from './people'
 import { createScene, type SceneView } from './scene'
 import { Shelf } from './shelf'
@@ -53,6 +55,13 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
   const [menu, setMenu] = useState(false)
   /** The house is building itself, to look at; `film`: and it is filmed until it stands. */
   const [growing, setGrowing] = useState<{ film: boolean } | null>(null)
+  /** What is being built after a plan; only on this phone, the blocks are everybody's. Alone it is still there next time. */
+  const [plan, setPlan] = useState<Plan | null>(() => (site.code ? null : loadPlans().now))
+  const spent = useRef(site.code ? 0 : loadPlans().now?.seconds ?? 0)
+  const [choosing, setChoosing] = useState(false)
+  const [finished, setFinished] = useState<{ model: Model; seconds: number; record: boolean } | null>(null)
+  const wanted = useMemo(() => plan && cellsOfPlan(plan), [plan])
+  const todo = useMemo(() => wanted && todoOf(wanted, world), [wanted, world])
   /** Keeping the fire alight for a night. */
   const seenWatch = useRef<Watch | null>(null)
   const [vigil, setVigil] = useState<Vigil | null>(null)
@@ -91,6 +100,7 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
         if (events.length) heard(view, events)
       }
       view.render(f)
+      if (counting.current && f.eye) spent.current += Math.min(0.1, real.dtMs / 1000)
       if (w) pointAt(arrows.current, view.pointers())
       const aimed = view.aimed()
       const t = tune.current
@@ -119,7 +129,44 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
 
   useEffect(() => { scene.current?.setWorld(world, size) }, [world, size, attempt, scene])
   useEffect(() => { scene.current?.setBrush(brush) }, [brush, attempt, scene])
-  useEffect(() => { scene.current?.setTool(tool, pet ? null : stamp) }, [tool, stamp, pet, attempt, scene])
+  useEffect(() => { scene.current?.setTool(plan ? 'khoi' : tool, pet ? null : stamp) }, [plan, tool, stamp, pet, attempt, scene])
+  useEffect(() => { scene.current?.plan(wanted) }, [wanted, attempt, scene])
+  const counting = useRef(false)
+  counting.current = !!plan && !menu && !choosing && !camera.covered && !vigil && !growing
+  const putAway = useCallback((next: Plan | null) => {
+    setPlan(next)
+    spent.current = 0
+    if (!site.code) keepPlan(next && { ...next, seconds: 0 })
+  }, [site])
+  const draw = (model: Model) => {
+    setChoosing(false)
+    setFinished(null)
+    const eye = scene.current?.gaze() ?? [0, 0, -1]
+    const turn = facing(eye)
+    const at = roomFor(site.world, model, turn)
+    if (!at) return setNote('Quanh đây hết chỗ trống, xoá bớt nhà cũ rồi thử lại')
+    putAway({ id: model.id, turn, at })
+    setNote(at[0] || at[2] ? 'Bản vẽ nằm cạnh công trình cũ, đi quanh mà xây' : 'Ngắm vào chỗ mờ, giữ nút Xây')
+  }
+  useEffect(() => {
+    if (!plan || !wanted || !todo || todo.left) return
+    const model = modelOf(plan.id)
+    const seconds = spent.current
+    putAway(null)
+    if (!model) return
+    setFinished({ model, seconds, record: planDone(model.id, seconds) })
+    scene.current?.cheer(wanted)
+    play('win')
+    navigator.vibrate?.([40, 60, 40, 60, 120])
+  }, [plan, wanted, todo, putAway, scene])
+  // Now and then, and on the way out: how long it has taken so far.
+  const layer = todo?.layer
+  useEffect(() => {
+    if (!plan || site.code) return
+    const write = () => keepPlan({ ...plan, seconds: spent.current })
+    write()
+    return () => { if (loadPlans().now) write() }
+  }, [plan, layer, site])
   const dark = night || !!vigil
   useEffect(() => { scene.current?.night(dark) }, [dark, attempt, scene])
   useEffect(() => {
@@ -234,6 +281,18 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
     savePets(view.pets.list)
     setNote(`${PET[pet].name} đã vào nhà. Lại gần nhìn thì nó mừng`)
   }
+  /** The next block of the plan, whichever kind it is. */
+  const fill = () => {
+    const cell = scene.current?.aimed()?.place
+    const key = cell && keyOf(cell)
+    const to = key === null || key === undefined ? undefined : wanted?.get(key)
+    if (key === null || key === undefined || to === undefined) return
+    const from = site.world.get(key) ?? NONE
+    if (from === NONE && site.world.size >= MAX_BLOCKS) return setNote(`Đã đủ ${MAX_BLOCKS} khối`)
+    if (!change([{ key, from, to }])) return
+    navigator.vibrate?.(10)
+    play('tick')
+  }
   const sweeps = tool === 'tuong' || tool === 'san'
   const begin = (what: 'place' | 'break') => { if (scene.current?.begin(what === 'break')) navigator.vibrate?.(12) }
   const finish = (what: 'place' | 'break', keep: boolean) => {
@@ -289,7 +348,9 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
           </div>
         )}
         {building && !growing && <Crosshair on={can.place || can.take} />}
-        {building && !growing && (
+        {building && !growing && plan && todo && <PlanBar model={modelOf(plan.id) as Model} todo={todo} place={can.place} take={can.take} onPlace={fill} onTake={() => act('break')} onStop={() => putAway(null)} />}
+        {building && !growing && finished && !choosing && <PlanDone {...finished} onMore={() => setChoosing(true)} onGrow={() => { setFinished(null); grow(false) }} onClose={() => setFinished(null)} />}
+        {building && !growing && !plan && !finished && (
           <div className="absolute inset-x-0 bottom-0 space-y-3 bg-gradient-to-t from-black/70 to-transparent pt-8" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
             {tool === 'do' ? (
               <div className="flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]" style={{ touchAction: 'pan-x' }} role="group" aria-label="Đồ dựng sẵn">
@@ -343,7 +404,13 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
             <span aria-hidden>{mini ? '🏠' : '🔍'}</span>{mini ? 'Vào trong nhà' : 'Thu nhỏ'}
           </button>
         )}
-        {building && !growing && !camera.covered && !menu && site.boss && (
+        {building && !growing && !plan && !camera.covered && !menu && (
+          <button type="button" onClick={() => setChoosing(true)} className={cx('absolute left-3 top-[calc(max(13rem,30%)+6.5rem)] z-[1] flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/25 bg-black/50 px-3.5 text-sm font-semibold [@media(max-height:500px)]:left-44 [@media(max-height:500px)]:top-[4.75rem]', FOCUS)} style={{ left: undefined }}>
+            <span aria-hidden>📐</span>Bản vẽ
+          </button>
+        )}
+        {choosing && <PlanSheet onPick={draw} onClose={() => setChoosing(false)} />}
+        {building && !growing && !plan && !camera.covered && !menu && site.boss && (
           <button type="button" onClick={() => guard(loadNights() + 1)} className={cx('absolute left-3 top-[calc(max(13rem,30%)+3.25rem)] z-[1] flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/25 bg-black/50 px-3.5 text-sm font-semibold [@media(max-height:500px)]:top-[8rem]', FOCUS)} style={{ left: 'max(0.75rem, env(safe-area-inset-left))' }}>
             <span aria-hidden>🔥</span>Canh đêm
           </button>

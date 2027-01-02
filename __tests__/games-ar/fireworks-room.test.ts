@@ -70,7 +70,7 @@ test('who is not looking is not buried in rockets later', () => {
 test('nonsense from the line is left alone', () => {
   const good = wire({ kind: 'tim', x: 1, z: -1, y: 1, color: 2, second: 3 })
   expect(rocketOf(good)).toMatchObject({ kind: 'tim', x: 1, z: -1 })
-  for (const [i, v] of [[0, 9], [1, NaN], [1, 1e9], [3, 99], [4, 44], [5, 0.5], [2, 'x']] as const) {
+  for (const [i, v] of [[0, 99], [1, NaN], [1, 1e9], [3, 99], [4, 44], [5, 0.5], [2, 'x']] as const) {
     const bad: unknown[] = [...good]
     bad[i] = v
     expect(rocketOf(bad)).toBeNull()

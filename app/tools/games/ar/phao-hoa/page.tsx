@@ -24,6 +24,7 @@ const STEPS = [
   'Quét tờ giấy một lần, hoặc bấm "Không có tờ giấy" rồi nhắm vào sàn',
   'Chạm vào đâu trên trời thì pháo nổ ở đó, giữ ngón tay để bắn liên tục. Chạm xuống sàn thì pháo bay lên từ chỗ ấy',
   'Bấm Trình diễn để xem cả màn, lời chúc của bạn nở thành chữ ở giữa',
+  'Bấm 3·2·1 để đếm ngược rồi nổ cả trời. Trong Tuỳ chọn có hẹn đếm ngược đúng 0 giờ',
   'Giữ nút 📷 để quay video gửi bạn bè',
 ]
 
