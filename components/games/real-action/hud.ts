@@ -233,7 +233,7 @@ function runHud(pen: Crayon, show: Show, now: number, view: View) {
   }
   // The lights, as large as they can be: this is what everybody watches.
   const lamp = show.phase === 'play' ? show.light : null
-  lamps(pen, mid.x - (tall ? 0 : 330), 104, (tall ? 1.15 : 1) * (lamp && !calmly() ? 1 + Math.max(0, 0.1 - (now - show.startAt - lamp.at) / 3000) : 1), lamp?.light ?? '')
+  lamps(pen, mid.x - (tall ? 0 : 400), 104, (tall ? 1.15 : 1) * (lamp && !calmly() ? 1 + Math.max(0, 0.1 - (now - show.startAt - lamp.at) / 3000) : 1), lamp?.light ?? '')
   const word = LAMPS.find(([light]) => light === lamp?.light)
   if (word && lamp) shout(pen, word[2], tall ? mid.x : mid.x + 210, tall ? 270 : 104, { size: 132, colour: word[3], scale: pop((now - show.startAt - lamp.at) / 180) })
   if (show.phase === 'count') countdown(pen, show, now, mid, 1)

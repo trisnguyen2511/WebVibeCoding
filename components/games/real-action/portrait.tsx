@@ -5,7 +5,7 @@ import { box, Crayon, INK } from './mochi/crayon'
 import { dumpling } from './mochi/friends'
 
 /** One of the Mochi, as a picture. */
-export function Portrait({ who, mood = 'calm', size }: { who: number; mood?: Mood; size: number }) {
+export function Portrait({ who, mood = 'calm', size, wide }: { who: number; mood?: Mood; size: number; /** A CSS width, when it follows the screen. */ wide?: string }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useEffect(() => {
     const ctx = ref.current?.getContext('2d')
@@ -16,7 +16,7 @@ export function Portrait({ who, mood = 'calm', size }: { who: number; mood?: Moo
     ctx.setTransform(k, 0, 0, k, size, size * 2 - 14 * k)
     dumpling(new Crayon(ctx), who, { mood, look: 0, arms: mood === 'happy' ? [0.8, 0.8] : [0.05, 0.05], step: null })
   }, [who, mood, size])
-  return <canvas ref={ref} width={size * 2} height={size * 2} style={{ width: size, height: size }} role="img" aria-label={FACES[who].name} />
+  return <canvas ref={ref} width={size * 2} height={size * 2} style={wide ? { width: wide, height: wide } : { width: size, height: size }} role="img" aria-label={FACES[who].name} />
 }
 
 /** A soft rice cake with a face, to put words on: fills its parent. */

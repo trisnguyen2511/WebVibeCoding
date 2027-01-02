@@ -30,7 +30,7 @@ export const FACES: readonly FaceLook[] = [
   { name: 'Ếch Sen', main: '#A6DB98', soft: '#E6F7DC', back: '#DBF1CF', floor: '#C0E4B0' },
   { name: 'Heo Dâu', main: '#FFB4C8', soft: '#FFE7EE', back: '#FFDCE6', floor: '#FFC6D5' },
   { name: 'Thỏ Cụp', main: '#C9B6F2', soft: '#F0EAFF', back: '#E6DDFB', floor: '#D3C5F4' },
-  { name: 'Trúc Tròn', main: '#FFFDF8', soft: '#5E6480', back: '#DDE3EC', floor: '#C6CFDD' },
+  { name: 'Gấu Trúc', main: '#FFFDF8', soft: '#5E6480', back: '#DDE3EC', floor: '#C6CFDD' },
   { name: 'Gà Trứng', main: '#FFDD73', soft: '#FFF5CF', back: '#FFF0BF', floor: '#FFE08E' },
   { name: 'Khỉ Nâu', main: '#CF9F78', soft: '#FBE6CD', back: '#F1DFCB', floor: '#E2C7A8' },
 ]

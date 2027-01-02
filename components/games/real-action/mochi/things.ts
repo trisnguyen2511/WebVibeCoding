@@ -23,9 +23,10 @@ export function sun(pen: Crayon, x: number, y: number) {
   pen.shape(oval(x, y, 52, 52), '#FFC46B', 7)
   for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; pen.line([[x + Math.cos(a) * 72, y + Math.sin(a) * 72], [x + Math.cos(a) * 92, y + Math.sin(a) * 92]], 7) }
 }
-export function bunting(pen: Crayon, w: number) {
-  const n = Math.max(6, Math.round(w / 150))
-  for (let i = 0; i < n; i++) { const x = ((i + 0.5) * w) / n, y = 14 + Math.sin(((i + 0.5) / n) * Math.PI) * 30; pen.shape([[x - 24, y], [x, y + 2], [x + 24, y], [x, y + 46]], ['#FFB4C8', '#A9D6F2', '#FFDD73', '#C9B6F2'][i % 4], 5, 2) }
+/** Flags from `from` to the right edge: the room's title stands before it. */
+export function bunting(pen: Crayon, w: number, from: number) {
+  const n = Math.round(w / 150)
+  for (let i = Math.ceil((from / w) * n); i < n; i++) { const x = ((i + 0.5) * w) / n, y = 14 + Math.sin(((i + 0.5) / n) * Math.PI) * 30; pen.shape([[x - 24, y], [x, y + 2], [x + 24, y], [x, y + 46]], ['#FFB4C8', '#A9D6F2', '#FFDD73', '#C9B6F2'][i % 4], 5, 2) }
 }
 /** One tier of cake for each, the best on the highest. */
 export function cake(pen: Crayon, x: number, y: number, w: number, h: number, fill: string) {

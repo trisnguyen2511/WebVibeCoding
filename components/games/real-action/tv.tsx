@@ -87,7 +87,7 @@ export function Tv() {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:gap-8" style={{ marginTop: '5vmin' }}>
           {sorted.map((m) => (
             <button key={`${hint}-${m.id}`} type="button" autoFocus={m.id === hint} onClick={() => choose(m.id)} className={`${CARD} bg-white text-center`} style={{ padding: '4vmin 2vw' }}>
-              <span className="flex justify-center"><Portrait who={m.who} mood="happy" size={120} /></span>
+              <span className="flex justify-center"><Portrait who={m.who} mood="happy" size={220} wide="max(96px, 20vmin)" /></span>
               <span className={`${title.className} block`} style={{ fontSize: 'max(24px, 5.4vmin)', marginTop: '1.5vmin' }}>{m.name}</span>
               <span className="block" style={{ fontSize: 'max(15px, 3vmin)', marginTop: '1.5vmin' }}>{m.text}</span>
               <span className="block font-bold text-[#B8402C]" style={{ fontSize: 'max(14px, 2.8vmin)', marginTop: '1.5vmin' }}>{m.id === hint ? 'Hợp với máy này' : '\u00a0'}</span>

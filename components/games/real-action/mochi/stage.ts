@@ -109,7 +109,7 @@ export class MochiStage implements Stage {
     } else pen.still('lobby', () => {
       meadow(pen, w, h, ground - 190, '#FFE9A3')
       sun(pen, w - 130, 130)
-      bunting(pen, w)
+      if (!isTall(view)) bunting(pen, w, w * 0.42)
       for (const [x, k, f] of [[0.47, 0.8, '#9FD692'], [0.72, 0.9, '#FFC3D3'], [0.95, 1, '#9FD692']] as const) bush(pen, w * x, ground - 170, k, f)
     })
     if (!board) for (let i = 0; i < 2; i++) cloud(pen, ((i * 0.55 + now / 300000) % 1.3 - 0.15) * w, isTall(view) ? 90 + i * 60 : 190 + i * 90, 0.9 - i * 0.2)
