@@ -44,6 +44,19 @@ describe('the room', () => {
     expect(e.say('ba')).toBe(true)
     expect(e.p('ba').face).toBe(1)
   })
+  it('everybody gets the animal they ask for, unless it is taken', () => {
+    const e = evening()
+    e.say('an', { face: 6 })
+    e.say('bi', { face: 6 })
+    expect([e.p('an').face, e.p('bi').face]).toEqual([6, 0])
+    e.say('bi', { face: 4 })
+    expect(e.p('bi').face).toBe(4)
+    for (const bad of [8, -1, 1.5]) e.say('bi', { face: bad })
+    expect(e.p('bi').face).toBe(4)
+    e.wish('an', PAPER)
+    e.say('bi', { face: 2 })
+    expect(e.p('bi').face).toBe(4)
+  })
   it('only the captain chooses, and a wish is granted once', () => {
     const e = evening('an', 'bi')
     e.wish('bi', PAPER)
@@ -168,6 +181,14 @@ describe('Đếm Chim', () => {
     expect([e.p('an').rank, e.p('bi').rank]).toEqual([1, 2])
     e.until('board')
   })
+  it('guessing is never quicker than counting', () => {
+    const e = evening('an')
+    e.start(BIRDS)
+    e.run(300)
+    e.say('an', { step: e.show.step, count: 99, ms: 300 })
+    e.run(100)
+    expect(total(e.p('an'))).toBe(700 + e.show.birds * 450 + 6000)
+  })
   it('does not wait for a phone that is gone', () => {
     const e = evening('an', 'bi')
     e.start(BIRDS)
@@ -202,6 +223,34 @@ describe('Đếm Chim', () => {
           for (const g of list) if (f !== g) expect(Math.hypot(f.x - g.x, f.y - g.y)).toBeGreaterThan(f.size * 0.7)
         }
       }
+  })
+})
+
+describe('Đèn Xanh Đèn Đỏ', () => {
+  const RUN: Wish = { k: 'play', game: 'den-do', size: 0 }
+  it('goes by steps less what being caught costs, and the first home wins', () => {
+    const e = evening('an', 'bi')
+    e.start(RUN)
+    const t0 = e.show.startAt, step = e.show.step
+    e.until('reveal', () => {
+      const s = (e.now() - t0) / 1000
+      e.say('an', { step, turns: s * 4, ms: s >= 8 ? 8000 : null })
+      e.say('bi', { step, turns: s * 4, count: s > 3 ? 1 : 0 })
+    })
+    expect(e.p('an')).toMatchObject({ rank: 1, turns: 30 })
+    expect(e.p('bi').rank).toBe(2)
+    expect(e.p('bi').turns).toBeLessThan(28)
+    expect(e.p('bi').caughtAt).toBeGreaterThan(t0 + 2900)
+    e.until('board')
+    expect(e.show.best[bestKey('den-do', 0)]).toEqual({ ms: 8000, name: 'an' })
+  })
+  it('does not believe legs faster than legs, nor a finish before the line', () => {
+    const e = evening('an')
+    e.start(RUN)
+    e.run(1000)
+    e.say('an', { step: e.show.step, turns: 30, ms: 900 })
+    expect(e.p('an').turns).toBeLessThan(8)
+    expect(e.p('an').ms).toBe(null)
   })
 })
 

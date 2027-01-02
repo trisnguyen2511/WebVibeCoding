@@ -30,7 +30,7 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
-    version: '1.136.0',
+    version: '1.137.0',
     date: '2027-01-02',
     title: 'Chiến Tranh Trên Bàn: thành trì khổng lồ',
     changes: [
@@ -43,6 +43,18 @@ export const RELEASES: Release[] = [
       i('Thành của bạn tự mờ đi khi đứng chắn giữa mắt bạn và trận đánh'),
       i('Nút mua lính có hình đúng người lính; thanh thời đại cho biết sắp lên đời chưa'),
       i('Hai đội đổi sang đỏ và xanh tươi hơn cho dễ phân biệt'),
+    ],
+  },
+  {
+    version: '1.136.0',
+    date: '2027-01-02',
+    title: 'Real Action: chọn nhân vật và game Đèn Xanh Đèn Đỏ',
+    changes: [
+      n('Game mới Đèn Xanh Đèn Đỏ: đèn xanh thì chạy tại chỗ, đèn đỏ đứng im, nhúc nhích là lùi 8 bước'),
+      n('Chọn nhân vật lúc vào phòng, đổi lại được ở phòng chờ. Con nào có người lấy thì hiện tên người đó'),
+      n('Thêm 4 nhân vật: Thỏ, Gấu Trúc, Gà Con và Khỉ, tổng cộng 8 con'),
+      i('Máy nhớ nhân vật của bạn cho lần sau'),
+      i('Đếm Chim: bấm bừa ở vòng đông không còn lợi hơn đếm thật'),
     ],
   },
   {

@@ -4,6 +4,9 @@ import type { GameId, Size } from './games'
 
 export const MAX_PLAYERS = 4
 export const NAME_MAX = 12
+/** How many animals there are to choose from (`FACES` in look.ts). */
+export const ANIMALS = 8
+export const isAnimal = (n: unknown): n is number => typeof n === 'number' && Number.isInteger(n) && n >= 0 && n < ANIMALS
 
 /**
  * lobby: waiting for someone to choose · try: everybody shows they know the move · count: 3, 2, 1 · play ·
@@ -18,13 +21,15 @@ export interface PhoneSays {
   t: 'phone'
   id: string
   name: string
+  /** The animal this phone would like to be; null: any. */
+  face?: number | null
   /** Which part of the evening the numbers below belong to (`TvSays.step`). */
   step: string
   ready: boolean
-  /** Quấn Giấy: turns so far, and when the last one was done. */
+  /** Quấn Giấy: turns so far. Đèn Xanh Đèn Đỏ: steps so far. */
   turns: number
   shaky: boolean
-  /** Đếm Chim: birds so far. */
+  /** Đếm Chim: birds so far. Đèn Xanh Đèn Đỏ: how often caught. */
   count: number
   /** Finished, this many ms after the start by the phone's own clock. */
   ms: number | null
@@ -36,7 +41,7 @@ export interface PhoneSays {
 export interface Seat {
   id: string
   name: string
-  /** 0–3: which animal and colour. */
+  /** Which animal and colour. */
   face: number
   here: boolean
   points: number
@@ -55,8 +60,10 @@ export interface TvSays {
   size: Size
   round: number
   rounds: number
-  /** Turns to do (Quấn Giấy). */
+  /** Turns or steps to do. */
   goal: number
+  /** Đèn Xanh Đèn Đỏ: makes the lights (`lights`). */
+  seed: number
   /** Milliseconds until the start; negative once it is running. */
   startsIn: number
   captain: string
