@@ -293,7 +293,7 @@ function Menu({ pad, alone, last }: { pad: Pad; alone: boolean; last: GameId }) 
         <section key={id} className={`${CARD} ${id === 'cup' ? 'bg-[#FFF2BF]' : 'bg-white'}`} aria-label={name}>
           <h2>
             <button type="button" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)} className={`${title.className} ${RING} flex min-h-[56px] w-full items-center gap-2 rounded-[24px] px-4 text-left text-xl`}>
-              <span aria-hidden>{icon}</span><span className="flex-1">{name}{id !== 'cup' && NEWEST.includes(id) && <span className="ml-2 inline-block -rotate-3 rounded-lg bg-[#B3264F] px-2 py-0.5 align-middle font-sans text-xs font-bold text-white">Mới</span>}{id !== 'cup' && TOGETHER.includes(id) && <span className="ml-2 inline-block rounded-lg border-2 border-[#1F1A20] bg-[#CDEBFA] px-1.5 align-middle font-sans text-xs font-bold">Chung đội</span>}</span>
+              <span aria-hidden>{icon}</span><span className="flex-1">{name}{id !== 'cup' && NEWEST.includes(id) && <span className="ml-2 inline-block -rotate-3 rounded-lg bg-[#B3264F] px-2 py-0.5 align-middle font-sans text-xs font-bold text-white">Mới</span>}{id !== 'cup' && TOGETHER.includes(id) && <span className="ml-1.5 inline-block rounded-lg border-2 border-[#1F1A20] bg-[#CDEBFA] px-1.5 align-middle font-sans text-xs font-bold"><span className="sr-only">Chung </span>đội</span>}</span>
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden className={`transition-transform ${open === id ? 'rotate-180' : ''}`}><path d="M5 9l7 7 7-7" fill="none" stroke="#1F1A20" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>
           </h2>
@@ -418,7 +418,7 @@ function Setup({ pad, animals }: { pad: Pad; animals: ReactNode }) {
         {tab('animal', <Portrait who={pad.me?.face ?? 0} size={34} />, 'Nhân vật', 'Đổi')}
         {tab('kid', '🐣', 'Chế độ bé', pad.kid ? 'Đang bật' : 'Tắt')}
         {tab('bots', '🤖', 'Bạn máy', bots ? `${bots} bạn` : 'Thêm')}
-        {others && tab('pass', '🙌', 'Nhường', 'Chọn game')}
+        {others && tab('pass', '🙌', 'Nhường', 'Cho bạn')}
       </div>
       {open === 'animal' ? animals : open === 'kid' ? <Kid pad={pad} /> : open === 'bots' ? <Bots pad={pad} /> : open === 'pass' ? <Pass pad={pad} /> : null}
     </div>
