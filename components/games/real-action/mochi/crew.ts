@@ -4,6 +4,7 @@ import type { Ball } from '@/lib/games/real-action/keep'
 import { readX } from '@/lib/games/real-action/fruit'
 import { DROP_MS } from '@/lib/games/real-action/tower'
 import { dotsOf, PAPER, PICTURES } from '@/lib/games/real-action/sketch'
+import { BALL, FIELD, NET } from '@/lib/games/real-action/soccer'
 import { GUEST } from '@/lib/games/real-action/mind'
 import { BAND_LEAD_MS } from '@/lib/games/real-action/band'
 import { BEAM, ROOM, type Ghosts } from '@/lib/games/real-action/ghosts'
@@ -11,7 +12,7 @@ import { planOf, type Plan } from '@/lib/games/real-action/maze'
 import { BEAD, GONE_MS, HOLE, SWEET } from '@/lib/games/real-action/platter'
 import { readTilt } from '@/lib/games/real-action/sumo'
 import type { Player, Show } from '@/lib/games/real-action/show'
-import { attic, beach, bossOf, cabin, calmly, canal, cave, clamp, den, ease, FACES, moodOf, MOCHI, parlour, RUN_KNOWN_MS, site, gig, squad, table, theatre, yardOf, type View } from '../look'
+import { attic, beach, bossOf, cabin, calmly, canal, cave, clamp, den, ease, FACES, moodOf, MOCHI, parlour, pitch, RUN_KNOWN_MS, site, gig, squad, table, theatre, yardOf, type View } from '../look'
 import { box, INK, oval, type Crayon, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
 import { balloon, BALLOONS, bush, cloud, confetti, meadow, puff, sun, twinkle } from './things'
@@ -330,6 +331,54 @@ export function sketchScene(s: Scene) {
     const tall = view.h > view.w, size = tall ? 34 : 40, ax = tall ? x : x + Math.min(g.wide * 0.38, 150), ay = y - (tall ? 400 : 120) * g.k
     for (const [on, turn, v] of [[lr, 0, tilt.x], [lr, Math.PI, -tilt.x], [ud, Math.PI / 2, tilt.y], [ud, -Math.PI / 2, -tilt.y]] as const) if (on) { c.save(); c.translate(ax, ay); c.rotate(turn); c.beginPath(); c.moveTo(size * 1.5, 0); c.lineTo(size * 0.45, -size * 0.75); c.lineTo(size * 0.45, size * 0.75); c.closePath(); c.fillStyle = v > 0.15 ? '#FFC53D' : '#FFFFFF'; c.fill(); c.lineWidth = 6; c.lineJoin = 'round'; c.strokeStyle = INK; c.stroke(); c.restore() }
   })
+  party(s)
+}
+
+// ── Đá Bóng ───────────────────────────────────────────────────
+const SHIRTS = ['#F2793C', '#3FA793'] as const
+const football = (pen: Crayon, k: number) => pen.spot('football', k, [-62, -62, 62, 62], () => {
+  pen.shape(oval(0, 0, 50, 50, 0, 20), '#FFFFFF', 10, 2)
+  pen.shape(oval(0, 0, 17, 17, 0.3, 5), INK, 4, 0)
+  for (let i = 0; i < 5; i++) { const a = 0.3 + (i / 5) * Math.PI * 2; pen.line([[Math.cos(a) * 17, Math.sin(a) * 17], [Math.cos(a) * 40, Math.sin(a) * 40]], 6, INK, 0) }
+})
+export function soccerScene(s: Scene) {
+  const { pen, view, show, now } = s, { c } = pen, { racers, soccer } = show
+  if (!soccer) return
+  const g = pitch(view, FIELD, NET), t = now / 1000, ms = now - show.startAt, playing = show.phase === 'play', still = calmly(), done = known(s), X = FIELD.x * g.m, Y = FIELD.y * g.m, P = soccer.posts * g.m, D = NET * g.m
+  pen.still(`pitch${show.size}`, () => {
+    pen.sky(view.w, view.h)
+    pen.shape([[-900, -900], [view.w + 900, -900], [view.w + 900, view.h + 900], [-900, view.h + 900]], '#E3F5D6', 10, 3, true)
+    pen.shape(box(g.cx - X - 14, g.cy - Y - 14, X * 2 + 28, Y * 2 + 28, 0.34 * g.m), '#8FD07A', 10, 3)
+    const line = (pts: Pt[]) => pen.line(pts, 9, '#FFFFFF', 1)
+    line([[g.cx, g.cy - Y + 8], [g.cx, g.cy + Y - 8]])
+    line(oval(g.cx, g.cy, 0.3 * g.m, 0.3 * g.m, 0, 30))
+    for (const d of [-1, 1]) {
+      const x = g.cx + d * X
+      pen.shape(box(Math.min(x, x + d * D), g.cy - P, D, P * 2, 14), '#F4F1FA', 9, 1)
+      for (let i = 1; i < 5; i++) pen.line([[x + d * 6, g.cy - P + (P * 2 * i) / 5], [x + d * (D - 8), g.cy - P + (P * 2 * i) / 5]], 4, '#9AA6C2', 0)
+      pen.line([[x + d * D * 0.5, g.cy - P + 8], [x + d * D * 0.5, g.cy + P - 8]], 4, '#9AA6C2', 0)
+      pen.line([[x, g.cy - P], [x, g.cy + P]], 14, d < 0 ? SHIRTS[0] : SHIRTS[1], 1)
+      line([[x - d * 8, g.cy - P - 0.12 * g.m], [x - d * 0.34 * g.m, g.cy - P - 0.12 * g.m], [x - d * 0.34 * g.m, g.cy + P + 0.12 * g.m], [x - d * 8, g.cy + P + 0.12 * g.m]])
+    }
+  })
+  const goal = playing ? soccer.goal : null, home = (side: number, i: number) => ({ x: (side ? 1 : -1) * (i % 2 ? 1.05 : 0.5), y: i % 2 ? 0.16 : -0.16 }), b = g.at(soccer.ball), roll = soccer.ball.x * 9 + soccer.ball.y * 4
+  const draw: { y: number; go: () => void }[] = racers.map((p) => {
+    const r = soccer.runners.find((q) => q.id === p.id), mates = racers.filter((q) => q.side === p.side), at = g.at(r && (playing || done || show.phase === 'reveal') ? r : mates.length > 1 ? home(p.side, mates.indexOf(p)) : { ...home(p.side, 0), y: 0 }), run = r ? Math.hypot(r.vx, r.vy) : 0, kick = r && playing ? clamp((ms - r.kickAt) / 240) : 1
+    return { y: at.y, go: () => {
+      // Whose side: a ring under the feet, seen from the sofa.
+      c.beginPath(); c.ellipse(at.x, at.y + 6, 74 * g.k * 2, 30 * g.k * 2, 0, 0, 7); c.fillStyle = SHIRTS[p.side]; c.globalAlpha = 0.55; c.fill(); c.globalAlpha = 1; c.lineWidth = 6; c.strokeStyle = SHIRTS[p.side]; c.stroke()
+      s.friend(p, at.x, at.y + 12, g.k * 1.55, done ? idle(t, p.face, p.rank === 1 ? 'happy' : 'sad')
+        : goal ? (goal.side === p.side ? { mood: 'happy', arms: [1, 1], hop: still ? 0 : Math.abs(Math.sin(t * 9)) * 60 } : { mood: 'sad', arms: [0.1, 0.1] })
+          : { mood: run > 0.3 ? 'busy' : moodOf(p, show, now), look: clamp((b.x - at.x) / 200, -1, 1), lean: still ? 0 : clamp((r?.vx ?? 0) * 0.24, -0.3, 0.3) + (kick < 1 ? Math.sin(kick * Math.PI) * 0.2 * (b.x > at.x ? 1 : -1) : 0), hop: still || run < 0.15 ? 0 : Math.abs(Math.sin(t * 13 + p.face)) * 20 * Math.min(1, run), arms: run > 0.3 ? [0.4 + Math.sin(t * 13) * 0.3, 0.4 - Math.sin(t * 13) * 0.3] : [0.25, 0.25] })
+    } }
+  })
+  // On top of everybody: the ball is never to be lost behind somebody.
+  if (!done) draw.push({ y: Infinity, go: () => {
+    c.fillStyle = 'rgba(31,26,32,0.2)'; c.beginPath(); c.ellipse(b.x, b.y + BALL * g.m * 0.7, BALL * g.m, BALL * g.m * 0.4, 0, 0, 7); c.fill()
+    paste(pen, b.x, b.y, () => football(pen, (BALL * g.m * 1.16) / 50), still ? 0 : roll)
+  } })
+  draw.sort((a, q) => a.y - q.y).forEach((d) => d.go())
+  if (goal && !still) { const f = (ms - goal.at) / 900; if (f < 1) for (let n = 0; n < 10; n++) twinkle(pen, b.x + Math.cos(n * 0.63) * (40 + f * 260), b.y + Math.sin(n * 0.63) * (40 + f * 220), 50 * (1 - f)) }
   party(s)
 }
 

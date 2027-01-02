@@ -17,6 +17,7 @@ const TIPS = [
   'Đánh Quái: cả nhà đập cùng một lúc thì quái đau gấp đôi',
   'Xếp Bánh: thả hai tầng thẳng tắp liền nhau thì bánh to ra lại',
   'Thuyền Rồng: chèo cùng lúc với đồng đội, chèo loạn là đứng im',
+  'Đá Bóng: vòng ra sau quả bóng rồi hãy chạy vào, kẻo sút về nhà mình',
   'Tâm Đầu Ý Hợp: đừng chọn món mình thích, chọn món cả nhà sẽ chọn',
   'Bút Chung: bạn chỉ lái một chiều thôi, nhớ gọi bạn kia dừng đúng góc',
   'Ban Nhạc Mochi: nốt vàng to là nốt của cả nhà, vung cùng lúc nhé',

@@ -1,4 +1,5 @@
 import { ASKS, ASKS_EACH, leanTo, Mind, READ_MS, wayOf } from '@/lib/games/real-action/mind'
+import { BALL, FIELD, NET, Soccer, SOCCER_LIMIT_MS } from '@/lib/games/real-action/soccer'
 import { PICTURES, Sketch, TOUCH, dotsOf } from '@/lib/games/real-action/sketch'
 import { Beast, BEAST_LIMIT_MS, turnsOf, type Turn } from '@/lib/games/real-action/beast'
 import { Lag, Swings, type Crew, type Hand } from '@/lib/games/real-action/crew'
@@ -39,7 +40,7 @@ describe('what the crews share', () => {
     expect(lag.ms).toBe(240)
   })
   it('four games for everybody, two for two sides', () => {
-    expect([TOGETHER.length, SIDED.length]).toEqual([13, 3])
+    expect([TOGETHER.length, SIDED.length]).toEqual([13, 4])
     expect([isCrew('tang-bong'), isCrew('keo-co'), isCrew('dem-chim')]).toEqual([true, true, false])
     expect([scoreText('tang-bong', -12), scoreText('xep-banh', -7), scoreText('danh-quai', 31200), scoreText('danh-quai', BEAST_LIMIT_MS + 3000)]).toEqual(['12 điểm', 'cao 7 tầng', 'hạ quái sau 31.2 giây', 'quái chạy thoát'])
   })
@@ -685,6 +686,53 @@ describe('on the TV', () => {
       expect([show.cup?.final, show.cup?.trip]).toEqual([false, 0])
     }
     expect([tripTitle(12, 4), tripTitle(8, 4), tripTitle(4, 4)]).toEqual(['Đội huyền thoại', 'Đội ăn ý', 'Đội vui vẻ'])
+  })
+  describe('Đá Bóng', () => {
+    const man = (id: string, side: 0 | 1) => ({ id, side, here: true, kid: false, x: 0, y: 0, at: 0 })
+    const match = (sides: (0 | 1)[], skills: number[], seed: number, size: Size = 0) => {
+      const game = new Soccer(seed, size), crew = sides.map((side, i) => man(`p${i}`, side))
+      let ms = 0, lost = false
+      for (; !game.over; ms += 16) {
+        crew.forEach((h, i) => Object.assign(h, skills[i] < 0 ? { x: 0, y: 0 } : game.run(h.id, skills[i], ms)))
+        game.tick(ms, crew)
+        lost ||= !(Math.abs(game.ball.x) <= FIELD.x + NET + 0.01 && Math.abs(game.ball.y) <= FIELD.y) || game.runners.some((r) => !(Math.abs(r.x) <= FIELD.x + 0.1 && Math.abs(r.y) <= FIELD.y + 0.1))
+      }
+      return { game, ms, lost }
+    }
+    it('running into the ball kicks it, quicker for who runs quicker', () => {
+      const speed = (x: number) => { const game = new Soccer(2, 0), crew = [man('an', 0), man('bi', 1)]; game.tick(0, crew); game.ball = { x: 0, y: 0, vx: 0, vy: 0 }; crew[0].x = x; let top = 0; for (let ms = 0; ms < 2600; ms += 16) { game.tick(ms, crew); top = Math.max(top, game.ball.vx) } return [top, game.kicks > 0] as const }
+      const [slow, hit] = speed(0.5), [fast] = speed(1)
+      expect(hit).toBe(true)
+      expect(fast).toBeGreaterThan(slow * 1.2)
+    })
+    it('a ball over the line is a goal for the side that shoots there, and everybody starts again', () => {
+      const game = new Soccer(2, 0), crew = [man('an', 0), man('bi', 1)]
+      let ms = 0
+      for (; ms < 1000; ms += 16) game.tick(ms, crew)
+      Object.assign(game.ball, { x: FIELD.x - BALL, y: 0, vx: 2, vy: 0 })
+      for (; !game.goal; ms += 16) game.tick(ms, crew)
+      expect([game.points, game.goal]).toEqual([[1, 0], expect.objectContaining({ side: 0, id: null })])
+      for (; game.goal; ms += 16) game.tick(ms, crew)
+      expect(Math.abs(game.ball.x)).toBeLessThan(0.05)
+      // Beside the goal it bounces off.
+      Object.assign(game.ball, { x: -FIELD.x + BALL * 2, y: game.posts + 0.12, vx: -2, vy: 0 })
+      for (let i = 0; i < 20; i++) game.tick(ms += 16, crew)
+      expect([game.goal, game.points]).toEqual([null, [1, 0]])
+      expect(game.ball.vx).toBeGreaterThan(0)
+    })
+    it('the ball and the runners stay on the field, in every size, until somebody has won', () => {
+      let goals = 0
+      for (const size of [0, 1, 2] as const) for (const sides of [[0, 1], [0, 1, 0], [0, 1, 0, 1]] as (0 | 1)[][]) {
+        const { game, ms, lost } = match(sides, [0.9, 0.5, 0.7, 0.6], 11 + size, size)
+        goals += game.points[0] + game.points[1]
+        expect([size, sides.length, lost]).toEqual([size, sides.length, false])
+        expect(ms).toBeLessThan(SOCCER_LIMIT_MS + 4000)
+      }
+      expect(goals).toBeGreaterThan(18)
+    })
+    it('who plays wins against who does not, on either side; nobody playing is a draw', () => {
+      for (const seed of [1, 2, 3]) expect([match([0, 1], [0.6, -1], seed).game.lead < 0, match([0, 1], [-1, 0.6], seed).game.lead > 0, match([0, 1], [-1, -1], seed).game.lead]).toEqual([true, true, 0])
+    })
   })
   describe('Tâm Đầu Ý Hợp', () => {
     const hand = (id: string, way: number) => ({ id, here: true, kid: false, at: 0, ...leanTo(way) })

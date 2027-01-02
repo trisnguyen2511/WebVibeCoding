@@ -2,18 +2,18 @@
 import { BEAST_LIMIT_MS } from './beast'
 import { readSumo } from './sumo'
 
-export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra' | 'keo-co' | 'hung-qua' | 'bung-pho' | 'mochi-bao' | 'nhay-day' | 'di-day' | 'bom-bong' | 'chuyen-bom' | 'go-trong' | 'nho-dieu' | 'nem-vong' | 'huc-vang' | 'cheo-thuyen' | 'ru-ngu' | 'tang-bong' | 'danh-quai' | 'xep-banh' | 'thuyen-rong' | 'keo-cua' | 'nghieng-mam' | 'phi-thuyen' | 'dien-xem' | 'bong-chuyen' | 'me-cung' | 'bat-ma' | 'ban-nhac' | 'but-chung' | 'hop-y'
+export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra' | 'keo-co' | 'hung-qua' | 'bung-pho' | 'mochi-bao' | 'nhay-day' | 'di-day' | 'bom-bong' | 'chuyen-bom' | 'go-trong' | 'nho-dieu' | 'nem-vong' | 'huc-vang' | 'cheo-thuyen' | 'ru-ngu' | 'tang-bong' | 'danh-quai' | 'xep-banh' | 'thuyen-rong' | 'keo-cua' | 'nghieng-mam' | 'phi-thuyen' | 'dien-xem' | 'bong-chuyen' | 'me-cung' | 'bat-ma' | 'ban-nhac' | 'but-chung' | 'hop-y' | 'da-bong'
 export type Size = 0 | 1 | 2
 
 /** What a game asks of people, to find one in a long list. */
 export const KINDS = [{ id: 'manh', name: 'Mạnh tay' }, { id: 'kheo', name: 'Khéo tay' }, { id: 'nhanh', name: 'Nhanh mắt' }] as const
 export type Kind = (typeof KINDS)[number]['id']
 /** The latest ones, marked in the list. */
-export const NEWEST: readonly GameId[] = ['huc-vang', 'cheo-thuyen', 'ru-ngu', 'thuyen-rong', 'xep-banh', 'danh-quai', 'tang-bong', 'nghieng-mam', 'keo-cua', 'phi-thuyen', 'dien-xem', 'bong-chuyen', 'me-cung', 'bat-ma', 'ban-nhac', 'but-chung', 'hop-y']
+export const NEWEST: readonly GameId[] = ['huc-vang', 'cheo-thuyen', 'ru-ngu', 'thuyen-rong', 'xep-banh', 'danh-quai', 'tang-bong', 'nghieng-mam', 'keo-cua', 'phi-thuyen', 'dien-xem', 'bong-chuyen', 'me-cung', 'bat-ma', 'ban-nhac', 'but-chung', 'hop-y', 'da-bong']
 /** Played with each other: one result for all, nobody comes first. Not in a cup. */
 export const TOGETHER: readonly GameId[] = ['cheo-thuyen', 'xep-banh', 'danh-quai', 'tang-bong', 'nghieng-mam', 'keo-cua', 'phi-thuyen', 'dien-xem', 'me-cung', 'bat-ma', 'ban-nhac', 'but-chung', 'hop-y']
 /** And those in which two sides play against each other. */
-export const SIDED: readonly GameId[] = ['keo-co', 'thuyen-rong', 'bong-chuyen']
+export const SIDED: readonly GameId[] = ['keo-co', 'thuyen-rong', 'bong-chuyen', 'da-bong']
 /** Bóng Chuyền. */
 export const TEAM_NAMES = ['Đội Cam', 'Đội Xanh'] as const
 /** The two boats. */
@@ -71,6 +71,7 @@ export const GAMES: readonly GameInfo[] = [
   { id: 'bat-ma', kind: 'kheo', title: 'Thợ săn ma tí hon', name: 'Bắt Ma', icon: '👻', text: 'Gác mái tối om, mỗi người một cây đèn pin. Nghiêng máy rọi trúng ma, hai đèn chụm lại thì bắt nhanh gấp ba. Ma bự thì một đèn không ăn thua', go: 'RỌI ĐÈN!', sizes: ['Ma lững thững', 'Ma chạy nhanh', 'Có dơi ngủ'] },
   { id: 'me-cung', kind: 'kheo', title: 'Đôi chân thuộc đường', name: 'Mê Cung Tối', icon: '🔦', text: 'Trên TV tối om, chỉ có một ngọn đèn nhỏ. Bản đồ nằm trên điện thoại của đồng đội: người xem bản đồ chỉ đường, người cầm đèn nghiêng máy mà đi', go: 'ĐI THÔI!', sizes: ['Mê cung nhỏ', 'Có hố sâu', 'Mê cung lớn'] },
   { id: 'nghieng-mam', kind: 'kheo', title: 'Đôi tay bưng mâm', name: 'Nghiêng Mâm', icon: '🍡', text: 'Cả nhà bưng chung một cái mâm. Cùng nghiêng máy cho viên bi lăn tới ăn kẹo, đừng để nó lọt xuống lỗ', go: 'NGHIÊNG!', sizes: ['Mâm đứng yên', 'Lỗ biết chạy', 'Mâm không vành'] },
+  { id: 'da-bong', kind: 'kheo', title: 'Vua phá lưới', name: 'Đá Bóng', icon: '⚽', text: 'Hai đội, một quả bóng. Nghiêng máy để chạy, chạy vào bóng là sút. Chạy càng nhanh sút càng mạnh, nhớ chuyền cho đồng đội', go: 'ĐÁ THÔI!', sizes: ['Khung thành to', 'Khung thành vừa', 'Khung thành nhỏ'] },
   { id: 'bong-chuyen', kind: 'nhanh', title: 'Tay đập bãi biển', name: 'Bóng Chuyền Bãi Biển', icon: '🏐', text: 'Hai đội, một cái lưới. Người này đỡ bóng, đồng đội đập qua. Vung đúng lúc thì bóng đi càng nhanh', go: 'PHÁT BÓNG!', sizes: ['Chạm 4 điểm', 'Chạm 5 điểm', 'Chạm 6 điểm'] },
   { id: 'thuyen-rong', kind: 'manh', title: 'Tay chèo thuyền rồng', name: 'Đua Thuyền Rồng', icon: '🐉', text: 'Hai đội đua thuyền. Vung tay là chèo một nhịp, nhưng phải đều tay với đồng đội thì thuyền mới lướt. Lắc loạn là thuyền đứng im', go: 'CHÈO!', sizes: ['Khúc sông ngắn', 'Khúc sông vừa', 'Khúc sông dài'] },
   { id: 'xep-banh', kind: 'kheo', title: 'Thợ xếp bánh', name: 'Xếp Bánh', icon: '🍰', text: 'Cả nhà xây chung một tháp bánh, mỗi người thả một tầng. Bánh đung đưa tới ngay giữa tháp thì vung tay thả. Lệch là bị cắt bớt', go: 'XẾP!', sizes: ['Đung đưa chậm', 'Đung đưa vừa', 'Đung đưa nhanh'] },

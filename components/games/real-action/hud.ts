@@ -22,13 +22,14 @@ import { DRAGON_LIMIT_MS } from '@/lib/games/real-action/dragon'
 import { ASKS_EACH, GUEST } from '@/lib/games/real-action/mind'
 import { PAPER, PICTURES } from '@/lib/games/real-action/sketch'
 import { GHOST_MS, ROOM } from '@/lib/games/real-action/ghosts'
+import { FIELD, NET, SOCCER_LIMIT_MS } from '@/lib/games/real-action/soccer'
 import { VOLLEY_LIMIT_MS } from '@/lib/games/real-action/volley'
 import { DROP_MS, TOWER_MS } from '@/lib/games/real-action/tower'
 import { flowers } from '@/lib/games/real-action/raft'
 import { readTray, TRAY_LIMIT_MS } from '@/lib/games/real-action/tray'
 import { TEA_LIMIT_MS } from '@/lib/games/real-action/tea'
 import { hand, title as titleFont } from './fonts'
-import { band, canal, attic, parlour, beach, cabin, cave, den, gig, site, squad, table, theatre, yardOf, danceStep, duckPond, nursery, stand, bombers, amountOf, answerKnown, called, calmly, clamp, court, orderOf, yard, wires, pumps, FACES, fair, field, fishOn, groundOf, isTall, lineOf, measured, MOCHI, oops, orchard, panels, pond, pop, road, row, RUN_KNOWN_MS, skyBox, teaTable, tier, WHISTLE, type Box, type View } from './look'
+import { band, canal, attic, parlour, pitch, beach, cabin, cave, den, gig, site, squad, table, theatre, yardOf, danceStep, duckPond, nursery, stand, bombers, amountOf, answerKnown, called, calmly, clamp, court, orderOf, yard, wires, pumps, FACES, fair, field, fishOn, groundOf, isTall, lineOf, measured, MOCHI, oops, orchard, panels, pond, pop, road, row, RUN_KNOWN_MS, skyBox, teaTable, tier, WHISTLE, type Box, type View } from './look'
 import { box, deep, hash, INK, mix, oval, vivid, wax, type Crayon } from './mochi/crayon'
 import { icon } from './mochi/friends'
 import { heart, planet } from './mochi/crew'
@@ -786,6 +787,33 @@ function shipHud(pen: Crayon, show: Show, now: number, view: View) {
   restOf(pen, ship.ms - ms, view)
 }
 
+function soccerHud(pen: Crayon, show: Show, now: number, view: View) {
+  const { racers, soccer } = show
+  if (!soccer) return
+  const tall = isTall(view), g = pitch(view, FIELD, NET), mid = view.w / 2, high = tall ? 190 : 72, ms = now - show.startAt, playing = show.phase === 'play', known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
+  racers.forEach((p) => {
+    const mates = racers.filter((q) => q.side === p.side), nth = mates.indexOf(p), r = soccer.runners.find((q) => q.id === p.id)
+    if (playing || known || show.phase === 'reveal') { if (r) { const at = g.at(r); text(pen, named(p), at.x, at.y + 46, { size: tall ? 26 : 30, edge: true, max: 260 }) } return }
+    const note = !show.here(p) ? ' · mất kết nối' : show.phase === 'try' ? (p.ready ? ' · xong!' : ` · ${Math.floor(p.turns)}/${TRY_ROLLS} phía`) : ''
+    label(pen, named(p) + note, mid + (p.side ? 1 : -1) * (nth ? 1.05 : 0.55) * g.m, g.cy + (mates.length > 1 ? (nth ? 0.16 : -0.16) : 0) * g.m + 62 + (tall && nth ? 50 : 0), tall ? 30 : 36, show.phase === 'try' && p.ready ? DONE : p.side ? '#CDEFE8' : '#FFE0D0', [0, view.w], view.w * 0.46)
+  })
+  if (show.phase === 'try') {
+    shout(pen, 'Thử nghiêng đủ 4 phía', mid, high, { size: 80, colour: CORAL, max: view.w - 60 })
+    return text(pen, 'Nghiêng để chạy, chạy vào bóng là sút', mid, high + (tall ? 78 : 66), { size: 40, edge: true, max: view.w - 60 })
+  }
+  if (known) {
+    const won = racers.filter((p) => p.rank === 1), draw = won.length === racers.length
+    shout(pen, draw ? 'Hoà nhau!' : `${TEAM_NAMES[won[0]?.side ?? 0]} thắng!`, mid, high + 20, { size: 112, colour: GOLD, scale: pop((now - show.since - RUN_KNOWN_MS) / 300), max: view.w - 80 })
+    return text(pen, `${soccer.points[0]} : ${soccer.points[1]}`, mid, high + 124, { size: 60, edge: true, mono: true })
+  }
+  if (show.phase === 'count' || ms < 900) countdown(pen, show, now, { x: mid, y: g.cy }, tall ? 0.7 : 0.9, view.w - 40)
+  if (!playing) return
+  for (const side of [0, 1] as const) label(pen, `${side ? '' : `${TEAM_NAMES[0]}  `}${soccer.points[side]}${side ? `  ${TEAM_NAMES[1]}` : ''}`, mid + (side ? 1 : -1) * (tall ? 220 : 240), tall ? 100 : 66, 50, side ? '#CDEFE8' : '#FFE0D0')
+  const { goal } = soccer, who = racers.find((p) => p.id === goal?.id)
+  if (goal) { shout(pen, 'VÀO!!!', mid, tall ? high + 130 : g.cy - 60, { size: 170, colour: goal.side ? '#2F8F7E' : CORAL, scale: pop((ms - goal.at) / 220) }); text(pen, who ? `${named(who)} ghi bàn` : 'Phản lưới nhà mất rồi!', mid, tall ? high + 250 : g.cy + 60, { size: 50, edge: true, max: view.w - 80 }) }
+  restOf(pen, SOCCER_LIMIT_MS - ms, view)
+}
+
 function volleyHud(pen: Crayon, show: Show, now: number, view: View) {
   const { racers, volley } = show, tall = isTall(view), g = beach(view), mid = view.w / 2, high = tall ? 190 : 100, ms = now - show.startAt, playing = show.phase === 'play' && !!volley, known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
   const mine = playing ? volley.turnOf(ms) : null
@@ -1174,7 +1202,7 @@ function birdHud(pen: Crayon, show: Show, now: number, view: View) {
   })
 }
 
-const scoreOf = (p: Player, show: Show) => (show.game === 'quan-giay' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${thickness(p.turns, show.goal).toFixed(1)} mm`) : show.game === 'ru-ngu' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `ngủ được ${Math.floor(p.turns)}%`) : show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'di-day' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${Math.floor((p.turns / show.goal) * 100)}% đường`) : show.game === 'cau-ca' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${Math.floor(p.turns)}/${show.goal} con`) : show.volley ? `${show.volley.points[p.side]} điểm` : show.game === 'thuyen-rong' ? (p.ms !== null ? `về đích ${seconds(p.ms)} giây` : p.rank === 1 ? 'hoà' : `chèo được ${Math.floor(show.dragon?.boats[p.side].m ?? 0)} mét`) : show.game === 'keo-co' ? (p.ms !== null ? `thắng sau ${seconds(p.ms)} giây` : p.rank === 1 ? 'hoà' : 'ngã xuống bùn') : scoreText(show.game, total(p)))
+const scoreOf = (p: Player, show: Show) => (show.game === 'quan-giay' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${thickness(p.turns, show.goal).toFixed(1)} mm`) : show.game === 'ru-ngu' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `ngủ được ${Math.floor(p.turns)}%`) : show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'di-day' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${Math.floor((p.turns / show.goal) * 100)}% đường`) : show.game === 'cau-ca' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${Math.floor(p.turns)}/${show.goal} con`) : show.soccer ? `${show.soccer.points[p.side]} bàn` : show.volley ? `${show.volley.points[p.side]} điểm` : show.game === 'thuyen-rong' ? (p.ms !== null ? `về đích ${seconds(p.ms)} giây` : p.rank === 1 ? 'hoà' : `chèo được ${Math.floor(show.dragon?.boats[p.side].m ?? 0)} mét`) : show.game === 'keo-co' ? (p.ms !== null ? `thắng sau ${seconds(p.ms)} giây` : p.rank === 1 ? 'hoà' : 'ngã xuống bùn') : scoreText(show.game, total(p)))
 /** What else there is to say about it. */
 const noteOf = (p: Player, show: Show) => (show.game === 'dem-chim' ? (p.wrong ? `sai ${p.wrong} câu` : 'đúng hết') : show.game === 'dap-nieu' ? (p.slips ? `hụt ${p.slips} lần` : 'không hụt lần nào') : show.game === 'den-do' ? (p.count ? `bị bắt ${p.count} lần` : 'không bị bắt') : show.game === 'di-day' ? (readWalk(p.count).falls ? `rơi ${readWalk(p.count).falls} lần` : 'không rơi lần nào') : show.game === 'nho-dieu' ? (p.slips ? `sai ${p.slips} động tác` : 'không sai động tác nào') : show.game === 'bom-bong' ? (p.slips ? `nổ ${p.slips} quả` : 'không nổ quả nào') : show.game === 'bung-pho' ? (readTray(p.count).spills ? `đổ ${readTray(p.count).spills} tô` : 'không đổ giọt nào') : '')
 
@@ -1263,6 +1291,7 @@ export function drawHud(pen: Crayon, show: Show, now: number, view: View) {
   else if (show.ghosts) ghostHud(pen, show, now, view)
   else if (show.maze) mazeHud(pen, show, now, view)
   else if (show.platter) platterHud(pen, show, now, view)
+  else if (show.soccer) soccerHud(pen, show, now, view)
   else if (show.volley) volleyHud(pen, show, now, view)
   else if (show.dragon) dragonHud(pen, show, now, view)
   else if (show.game === 'ru-ngu') lullHud(pen, show, now, view)

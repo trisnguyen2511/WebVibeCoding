@@ -32,8 +32,9 @@ export const RELEASES: Release[] = [
   {
     version: '1.170.0',
     date: '2027-01-03',
-    title: 'Real Action: Sổ sao đồng đội',
+    title: 'Real Action: Đá Bóng và Sổ sao đồng đội',
     changes: [
+      n('Đá Bóng: hai đội, hai khung thành, nghiêng máy để chạy, chạy vào bóng là sút'),
       n('Sổ sao đồng đội: TV nhớ số sao cao nhất của từng game chung, xem cả nhà gom được bao nhiêu'),
     ],
   },

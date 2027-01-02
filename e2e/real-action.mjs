@@ -1049,6 +1049,21 @@ try {
     await rest()
     await a.getByRole('button', { name: 'Đổi game' }).click()
 
+    console.log('Đá Bóng')
+    await pick('Đá Bóng', 'Khung thành to')
+    await rollAll('da-bong')
+    await a.getByText(/^Sút sang (PHẢI|TRÁI)!$/).waitFor({ timeout: 20000 })
+    // The one who shoots to the right runs to the right, the ball in front of them; the other one stands still.
+    const striker = await a.getByText('Sút sang PHẢI!').count() ? a : b, field = await striker.getByTestId('pan').boundingBox()
+    await striker.mouse.move(field.x + field.width / 2, field.y + field.height / 2); await striker.mouse.down()
+    for (let i = 0; i < 16; i++) { await striker.mouse.move(field.x + field.width * (i % 4 === 3 ? 0.1 : 0.95), field.y + field.height * (0.5 + 0.25 * Math.sin(i * 1.7)), { steps: 2 }); await striker.waitForTimeout(420); if (i === 2) { await shot(tv, 'tv-da-bong'); await shot(striker, 'dt-da-bong') } }
+    await striker.mouse.up()
+    check(/^\d : \d$/.test(await a.getByTestId('got').innerText()), 'điện thoại thấy tỉ số')
+    await a.getByRole('button', { name: 'Đổi game' }).waitFor({ timeout: 130000 })
+    await shot(tv, 'tv-da-bong-xong')
+    await rest()
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+
     console.log('Đua Thuyền Rồng')
     await pick('Đua Thuyền Rồng', 'Khúc sông ngắn')
     await warm('CHÈO!')
