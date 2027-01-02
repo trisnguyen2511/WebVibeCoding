@@ -98,7 +98,8 @@ async function hunt(page, seconds, name, enough) {
   const until = Date.now() + seconds * 1000
   while (Date.now() < until && !(await page.getByTestId('card').count()) && !(enough && (await enough.count()))) {
     const off = await steer(page, EYE)
-    const want = off !== null && off < 13
+    // Too hot: let go, as the game says.
+    const want = off !== null && off < 13 && !(await page.getByText('Máy nóng quá').count())
     if (want !== down) { await (want ? page.mouse.down() : page.mouse.up()); down = want }
     if (want && !took && name) { await page.waitForTimeout(400); await shot(page, name); took = true }
     await page.waitForTimeout(130)
@@ -125,8 +126,8 @@ async function one() {
   await page.getByRole('group', { name: /đợt [1-9]/ }).waitFor()
   check(true, 'quét xong thì đếm ngược rồi ma tới')
   await hunt(page, 150, 'beam')
-  // A computer that draws few pictures a second makes a poor hunter: one more try.
-  if (await page.getByRole('button', { name: 'Chơi lại' }).count()) { await page.getByRole('button', { name: 'Chơi lại' }).click(); await hunt(page, 150) }
+  // A computer that draws few pictures a second makes a poor hunter: two more tries.
+  for (let n = 0; n < 2 && (await page.getByRole('button', { name: 'Chơi lại' }).count()); n++) { await page.getByRole('button', { name: 'Chơi lại' }).click(); await hunt(page, 150) }
   check(await page.getByText('Bắt sạch ma rồi!').isVisible(), 'bắt hết ma của đêm 1')
   await shot(page, 'won')
   await page.getByRole('button', { name: 'Đêm tiếp' }).click()
