@@ -272,7 +272,7 @@ export function CameraScreen<V>({ camera, urgent, status, onExit, onMenu, friend
   const { where, dim, torch, feed, sky, overlay, soft, hud, trouble, ready, retry, name, photo, shoot, filming, roll, putAway, session, fitting, setFitting } = camera
   return (
     <Portal>
-      <div className="fixed inset-0 z-50 select-none overflow-hidden bg-black text-white" style={{ touchAction: 'none', WebkitTouchCallout: 'none' }} data-phase={trouble ? 'trouble' : hud.phase}>
+      <div className="fixed inset-0 z-50 select-none overflow-hidden bg-black text-white" style={{ touchAction: 'none', WebkitTouchCallout: 'none' }} data-phase={trouble ? 'trouble' : hud.phase} data-night={(ready && (torch || back === 'dem' || dim > 0.3)) || undefined}>
         <canvas ref={feed} className="absolute inset-0 h-full w-full" />
         {/* Whoever looks for the sheet, or for something the phone can hold on to, has to see the room. */}
         <canvas ref={sky} aria-hidden data-testid="sky" className={cx('pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-500 motion-reduce:transition-none', !(ready && back === 'dem') ? 'opacity-0' : !hud.steady && 'opacity-40')} />

@@ -1,9 +1,9 @@
-// Xây Nhà Quanh Mình — the animals, made of little boxes. In blocks, looking along +x.
+// Xây Nhà Quanh Mình — the animals, made of clay. In blocks, looking along +x.
 import type { PetKind } from '@/lib/games/ar/pets'
 import { boxes, type Box } from './boxes'
 
 const INK = '#22222C'
-const eyes = (x: number, y: number, z: number): Box[] => [[0.02, 0.05, 0.04, x, y, z, INK], [0.02, 0.05, 0.04, x, y, -z, INK]]
+const eyes = (x: number, y: number, z: number): Box[] => [[0.05, 0.075, 0.055, x, y, z, INK, 'cau'], [0.05, 0.075, 0.055, x, y, -z, INK, 'cau']]
 const four = (x: number, z: number): [number, number, number][] => [[x, 0, z], [x, 0, -z], [-x, 0, z], [-x, 0, -z]]
 interface Shape { body: Box[]; leg: Box[]; legs: [number, number, number][]; hip: number; tall: number }
 
@@ -27,7 +27,7 @@ const SHAPES: Record<PetKind, Shape> = {
 }
 export function petShape(kind: PetKind) {
   const s = SHAPES[kind]
-  return { ...s, body: boxes(s.body), leg: boxes(s.leg) }
+  return { ...s, body: boxes(s.body, 0.11, 3), leg: boxes(s.leg, 0.05, 2) }
 }
 
 export function heart(): HTMLCanvasElement {

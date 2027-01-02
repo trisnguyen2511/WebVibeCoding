@@ -9,6 +9,7 @@ import type { Fighting, Ring } from '@/lib/games/ar/duel-room'
 import { splinter } from './boxes'
 import { animal, card, crumpled, fence, FLOAT, goalFrame, ink, net, paper, rim, squares, TRAY } from './duel-figures'
 import type { View } from './camera'
+import { dough } from './dough'
 import { lookThrough, nameTag, turned, warm } from './view'
 import { PERSON_COLORS } from '@/lib/games/ar/site'
 
@@ -36,7 +37,7 @@ export function createDuelScene(canvas: HTMLCanvasElement, onEvent: (e: Event, m
 
   const table = new THREE.Group()
   scene.add(table)
-  const painted = keep(new THREE.MeshBasicMaterial({ vertexColors: true }))
+  const painted = keep(dough({ vertexColors: true }, 1.6))
   const inkMap = keep(ink())
   inkMap.wrapS = inkMap.wrapT = THREE.RepeatWrapping
   const sea = new THREE.Mesh(keep(new THREE.PlaneGeometry(TRAY.x * 2, TRAY.z * 2).rotateX(-Math.PI / 2)), keep(new THREE.MeshBasicMaterial({ map: inkMap })))
@@ -169,7 +170,7 @@ export function createDuelScene(canvas: HTMLCanvasElement, onEvent: (e: Event, m
     const own = <T extends { dispose(): void }>(x: T) => { made.push(x); return x }
     const shape = animal(kind, seat.color, seat.hat)
     own(shape.body); own(shape.foot); own(shape.fist)
-    const paint = own(new THREE.MeshBasicMaterial({ vertexColors: true }))
+    const paint = own(dough({ vertexColors: true }, 1.6))
     const group = new THREE.Group()
     const lean = new THREE.Group()
     const feet = [1, -1].map(() => new THREE.Mesh(shape.foot, paint))

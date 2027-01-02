@@ -144,7 +144,9 @@ quân xong thì chạy `npx jest games-ar/war`: bài test giữ vòng khắc ch�
 | `anchor.ts` | Ghép thế giới SLAM (gốc, hướng, tỉ lệ bất kỳ, trôi dần) vào thế giới tờ giấy; đo và sửa độ lệch; `Bridge` chặn những cú engine tự nhảy mấy mét. Bước cuối (`polish`) dời tờ giấy cho tới khi các góc mã rơi đúng chỗ đã thấy trên nhiều ảnh cùng lúc |
 | `rates.ts` | Số hình mỗi giây của camera và game do người chơi chọn. `Filming` trong `pace.ts` quyết định khi nào máy không kham nổi 60 |
 | `world.ts` | Khối, ngắm khối, nhà mẫu, lưu máy (`wv-ar-xay-nha`) |
-| `scene.ts`, `textures.ts` | Vẽ khối đè lên hình camera bằng three.js |
+| `scene.ts`, `textures.ts` | Xây Nhà: khối đất nặn bo tròn đè lên hình camera; khối mới đặt thì lún rồi nảy, tung chút bụi (tắt khi máy bật giảm chuyển động) |
+| `dough.ts`, `boxes.ts` | Đất nặn cho mọi game trừ Chiến Tranh: `tone` đổi màu nào cũng thành màu đất, `dough` là chất liệu, `boxes` nặn cục bo tròn, viên (`cau`), trụ (`tru`), viên dài (`vien`), phiến (`tam`) |
+| `clay.tsx`, `clay.css` | Giao diện đất nặn màu kem. Trang nào bọc trong `<Clay>` mới có; Chiến Tranh không bọc nên vẫn là kính tối, dù dùng chung màn camera |
 | `site.ts` | Một công trình và các thay đổi; màn chơi chỉ biết cái này, nên xây một mình và xây chung là một game |
 | `room.ts`, `seat.ts`, `caller.ts` | `HostSite` / `GuestSite` nói chuyện qua `lib/games/p2p.ts`; tên, mã phòng, vào lại sau khi tải trang; `Caller` là đường dây của khách, tự gọi lại khi đứt |
 | `graphics.ts` | Đồ hoạ Nhẹ / Đẹp / Nét nhất, chung cho mọi game: khử răng cưa và số điểm ảnh. Bật tắt khử răng cưa phải thay canvas, nên `useCamera` dựng lại `View` mà không đụng tới phiên camera |
@@ -153,7 +155,11 @@ quân xong thì chạy `npx jest games-ar/war`: bài test giữ vòng khắc ch�
 | `steady.ts` | Chống rung: gần như đứng yên thì lấy trung bình dài, đang di chuyển thì thả ra để nhà không bị kéo lê |
 | `pace.ts` | Máy chậm thì giảm độ nét lớp khối; giảm mà không nhanh hơn thì trả lại |
 
-**Mượt trước, đẹp sau.** Ánh sáng sơn sẵn lên mặt khối, bóng chỉ đổ xuống sàn, không khử răng cưa, không vẽ lại khi camera
+**Đất nặn.** Ý người chơi: "Chốt đất nặng cho tất cả game đi", rồi "Chiến tranh giữ lại chứ". Ánh sáng nằm trong chính chất liệu, tính ở
+các đỉnh nên nhẹ gần bằng bản phẳng cũ; mức Nét nhất mới tính từng điểm ảnh. Ảnh ở `public/games/ar/` chụp từ cảnh thật: đổi hình thì chụp lại.
+Bảng nút trong màn camera được `clay.css` nhận ra qua lớp `bg-black/…`: thêm bảng mới theo đúng lối cũ thì tự có dáng đất nặn.
+
+**Mượt trước, đẹp sau.** Ánh sáng sơn sẵn lên mặt khối, bóng chỉ đổ xuống sàn, không vẽ lại khi camera
 chưa có hình mới. Lấy ảnh từ GPU về để đọc giấy làm cả máy phải chờ, nên chỉ lấy vài lần mỗi giây (`READ_EVERY`). Hình phòng
 không thể mượt hơn camera, nên game xin camera 60 hình/giây ngay từ đầu; máy chậm thì tự lùi về 30 và nhớ 3 ngày. Game tự giữ nhịp vẽ
 (`ownRunLoop: false`), nên giới hạn 30 hay 60 thì hình camera và sân vẫn đi cùng nhau.

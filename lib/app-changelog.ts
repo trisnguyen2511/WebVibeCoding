@@ -30,55 +30,31 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
-    version: '1.149.0',
-    date: '2027-01-02',
-    title: 'Real Action: phòng chờ kể kỷ lục',
-    changes: [
-      n('Phòng chờ trên TV lần lượt kể kỷ lục từng game và vài mẹo hay bị bỏ quên'),
-      i('Tải lại trang giữa trận vẫn nhớ số lần bị bắt, số tô đã đổ và cách chơi bằng ngón tay'),
-    ],
-  },
-  {
-    version: '1.148.0',
-    date: '2027-01-02',
-    title: 'Real Action: Chế độ bé',
-    changes: [
-      n('Chế độ bé: bật trên điện thoại của bé để chơi ngang người lớn, người khác vẫn chơi như cũ'),
-      n('Bé được nới tay ở cả 9 game: rổ to hơn, nhịp rộng hơn, cá đợi lâu hơn, đếm lệch 1 vẫn đúng'),
-      i('Bưng Phở nhận cả bước chân nhẹ'),
-    ],
-  },
-  {
     version: '1.147.0',
     date: '2027-01-02',
-    title: 'Real Action: hình minh hoạ động tác, danh hiệu',
+    title: 'Real Action: Hứng Quả, Bưng Phở và Chế độ bé',
     changes: [
+      n('Game mới Hứng Quả: nghiêng máy trái phải, nhân vật đội rổ chạy theo hứng quả, né sâu rơi'),
+      n('Game mới Bưng Phở: đặt máy nằm phẳng như khay, bước tại chỗ thật nhanh mà đừng làm đổ tô'),
+      n('Chế độ bé: bật trên điện thoại của bé để được nới tay ở cả 9 game, chơi ngang người lớn'),
       n('Lúc thử động tác, điện thoại có hình minh hoạ cách cầm và cách vung cho từng game'),
-      n('Hết Giải đấu, ai cũng nhận một danh hiệu theo game mình chơi giỏi nhất, như Mắt đại bàng'),
-      n('Nút "Chọn đại một game" cho lúc chưa biết chơi gì'),
+      n('Hết Giải đấu, mỗi người nhận một danh hiệu theo game mình chơi giỏi nhất, như Mắt đại bàng'),
+      n('Nút "Chọn đại một game"; phòng chờ trên TV lần lượt kể kỷ lục và vài mẹo'),
+      i('Lỡ tải lại trang giữa trận thì chơi tiếp từ chỗ cũ, người chọn game vẫn bấm được nút'),
+      i('Có bạn máy chơi cùng thì điện thoại thật không còn bị chậm trên TV không có WebRTC'),
+      i('Lực vung tay học riêng cho từng game, vung mạnh ở Đập Niêu không làm khó Câu Cá nữa'),
+      i('iPhone kêu bíp cả khi gạt im lặng và sau cuộc gọi; thử rót trà không còn bị kẹt'),
     ],
   },
   {
     version: '1.146.0',
     date: '2027-01-02',
-    title: 'Real Action: game mới Bưng Phở',
+    title: 'Game AR khoác áo đất nặn',
     changes: [
-      n('Game mới Bưng Phở: đặt máy nằm phẳng như khay, bước tại chỗ thật nhanh mà đừng làm đổ tô'),
-      n('Đổ thì phải đứng lại chờ tô khác. Tô càng đầy càng dễ sánh, máy báo đỏ khi sắp đổ'),
-      i('Trang Real Action nói rõ chơi một mình với bạn máy và Giải đấu'),
-    ],
-  },
-  {
-    version: '1.145.0',
-    date: '2027-01-02',
-    title: 'Real Action: game mới Hứng Quả',
-    changes: [
-      n('Game mới Hứng Quả: nghiêng điện thoại trái phải, nhân vật đội rổ chạy theo để hứng quả rơi'),
-      n('Rớt ít quả nhất thì thắng. Cỡ khó có sâu rơi xuống, hứng nhầm tính như rớt 3 quả'),
-      i('Lỡ tải lại trang giữa trận thì chơi tiếp từ chỗ cũ, người chọn game vẫn bấm được nút'),
-      i('Có bạn máy chơi cùng thì điện thoại thật không còn bị chậm trên TV không có WebRTC'),
-      i('Lực vung tay học riêng cho từng game, vung mạnh ở Đập Niêu không làm khó Câu Cá nữa'),
-      i('iPhone kêu bíp cả khi gạt im lặng và sau cuộc gọi; thử rót trà không còn bị kẹt'),
+      i('Xây Nhà, Gôn, Săn Ma, Đấu Trên Giấy, Domino nặn lại bằng đất: bo tròn, màu ấm, bóng mềm'),
+      i('Nút và bảng của các game này và trang AR màu kem, bo tròn, dễ bấm; trời tối thì đổi sang tím dịu'),
+      n('Xây Nhà: đặt khối thì khối lún rồi nảy nhẹ, tung chút bụi; phá khối thì rơi vụn đất'),
+      i('Ảnh giới thiệu trên trang AR chụp lại theo hình mới'),
     ],
   },
   {

@@ -411,7 +411,7 @@ function BlockButton({ type, name, on, locked, onPick }: { type: number; name: s
   return (
     <button type="button" aria-pressed={on} aria-label={locked ? `${name}, chưa mở` : undefined} onClick={onPick} className={cx('relative w-[4.5rem] shrink-0 rounded-xl border-2 bg-black/60 p-1.5 text-center', FOCUS, on ? 'border-white' : 'border-transparent')}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={url} alt="" className={cx('mx-auto h-9 w-9 rounded-md', locked && 'opacity-35')} style={{ imageRendering: 'pixelated' }} draggable={false} />
+      <img src={url} alt="" className={cx('mx-auto h-9 w-9 rounded-md', locked && 'opacity-35')} draggable={false} />
       {locked && <span aria-hidden className="absolute inset-x-0 top-2.5 text-lg">🔒</span>}
       <span className="mt-1 block truncate text-xs">{name}</span>
     </button>

@@ -1,6 +1,7 @@
 'use client'
 import dynamic from 'next/dynamic'
 import { useCallback, useEffect, useState } from 'react'
+import { Clay } from '@/components/games/ar/clay'
 import { ToolShell } from '@/components/tool-shell'
 import { Field, FIELD, Panel, PRIMARY, SECONDARY } from '@/components/tool-ui'
 import { Credits, PaperPanel, PhonePanel, prepare, RoomPanel, StepsPanel, TogetherPanel, useLobby } from '@/components/games/ar/lobby'
@@ -79,52 +80,54 @@ export default function PhaoHoaPage() {
   const lost = !!seat && party?.line !== 'live'
   const friends = <TogetherPanel lobby={lobby} title="Bắn cùng bạn bè" text="Tới sáu người, mỗi người một máy, cùng quét một tờ giấy. Ai bắn quả nào cả phòng đều thấy nổ đúng chỗ đó." create="Tạo phòng pháo hoa" alone="Không, tôi muốn bắn một mình" />
   return (
-    <ToolShell name="Pháo Hoa Quanh Phòng" icon="🎆" description="Bắn pháo hoa ngay trong phòng, lời chúc của bạn nở thành chữ trên trời">
-      {!ready ? <div className="h-60 animate-pulse rounded-2xl border border-border bg-surface" /> : (
-        <div className="space-y-4">
-          <PhonePanel />
-          {invited && friends}
-          {party && seat && <RoomPanel lobby={lobby} title="Phòng pháo hoa" game="phao-hoa" gameName="Pháo Hoa Quanh Phòng" call={(code) => `Vào phòng ${code} bắn pháo hoa với mình`} over="Chủ phòng đã đóng phòng." full="Phòng đã đủ sáu người." hostNote="Giữ máy này mở trong lúc chơi: pháo của mọi người đi qua máy của bạn." />}
-          {gift && !seat && (
-            <Panel title="Có người gửi bạn một màn pháo hoa">
-              <p className="text-sm text-fg/80">Trong màn pháo hoa có một lời nhắn. Tắt bớt đèn, mở lên xem nhé.</p>
-              <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" className={`${PRIMARY} min-h-[52px] flex-1 text-base`} onClick={() => { noGift(); void start(true, gift) }}>Xem pháo hoa</button>
-                <button type="button" className={SECONDARY} onClick={noGift}>Để sau</button>
+    <Clay>
+      <ToolShell name="Pháo Hoa Quanh Phòng" icon="🎆" description="Bắn pháo hoa ngay trong phòng, lời chúc của bạn nở thành chữ trên trời">
+        {!ready ? <div className="h-60 animate-pulse rounded-2xl border border-border bg-surface" /> : (
+          <div className="space-y-4">
+            <PhonePanel />
+            {invited && friends}
+            {party && seat && <RoomPanel lobby={lobby} title="Phòng pháo hoa" game="phao-hoa" gameName="Pháo Hoa Quanh Phòng" call={(code) => `Vào phòng ${code} bắn pháo hoa với mình`} over="Chủ phòng đã đóng phòng." full="Phòng đã đủ sáu người." hostNote="Giữ máy này mở trong lúc chơi: pháo của mọi người đi qua máy của bạn." />}
+            {gift && !seat && (
+              <Panel title="Có người gửi bạn một màn pháo hoa">
+                <p className="text-sm text-fg/80">Trong màn pháo hoa có một lời nhắn. Tắt bớt đèn, mở lên xem nhé.</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <button type="button" className={`${PRIMARY} min-h-[52px] flex-1 text-base`} onClick={() => { noGift(); void start(true, gift) }}>Xem pháo hoa</button>
+                  <button type="button" className={SECONDARY} onClick={noGift}>Để sau</button>
+                </div>
+              </Panel>
+            )}
+            <Panel title="1. Lời chúc" aside={count > 0 ? <span className="font-mono text-sm text-fg">{count} quả đã bắn</span> : undefined}>
+              <Field label="Nở thành chữ trên trời">
+                <input className={FIELD} value={message} maxLength={MESSAGE_MAX} onChange={(e) => write(e.target.value)} placeholder={WISHES[0]} enterKeyHint="done" />
+              </Field>
+              <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Lời chúc gợi ý">
+                {WISHES.map((w) => <button key={w} type="button" aria-pressed={message.trim() === w} onClick={() => write(w)} className={`min-h-[44px] rounded-xl border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${message.trim() === w ? 'border-accent bg-accent/15 font-semibold' : 'border-border bg-background'}`}>{w}</button>)}
+              </div>
+              {words.length > 1 && <p className="mt-2 text-sm text-fg/80">Nổ lần lượt: {words.map((w, i) => <span key={i}>{i > 0 && ' → '}<b className="font-mono text-fg">{w}</b></span>)}</p>}
+            </Panel>
+            <Panel title="2. Bắn ở đâu">
+              {guest ? <p className="text-sm">Chủ phòng chọn: <b>{SIZE[shown][0]}</b></p> : <div className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-background p-1" role="group" aria-label="Bắn ở đâu">
+                {(Object.keys(SIZE) as Size[]).map((s) => <button key={s} type="button" aria-pressed={size === s} onClick={() => setSize(s)} className={`min-h-[44px] rounded-lg text-sm transition-colors ${size === s ? 'bg-accent text-white' : 'text-fg/80 hover:text-fg'}`}>{SIZE[s][0]}</button>)}
+              </div>}
+              <p className="mt-2 text-sm text-fg/80">{SIZE[shown][1]}</p>
+              <div className="mt-4 space-y-2">
+                {seat ? <button type="button" disabled={lost} onClick={() => void start(false)} className={`${PRIMARY} min-h-[52px] w-full text-base`}>Vào bắn chung</button> : (
+                  <>
+                    <button type="button" onClick={() => void start(true)} className={`${PRIMARY} min-h-[52px] w-full text-base`}>Xem màn trình diễn</button>
+                    <button type="button" onClick={() => void start(false)} className={`${SECONDARY} min-h-[52px] w-full text-base`}>Tự tay bắn</button>
+                  </>
+                )}
+                <button type="button" disabled={!message.trim()} onClick={() => void send()} className={`${SECONDARY} min-h-[52px] w-full text-base`}>{copied ? 'Đã chép link ✓' : 'Gửi màn này cho bạn bè'}</button>
               </div>
             </Panel>
-          )}
-          <Panel title="1. Lời chúc" aside={count > 0 ? <span className="font-mono text-sm text-fg">{count} quả đã bắn</span> : undefined}>
-            <Field label="Nở thành chữ trên trời">
-              <input className={FIELD} value={message} maxLength={MESSAGE_MAX} onChange={(e) => write(e.target.value)} placeholder={WISHES[0]} enterKeyHint="done" />
-            </Field>
-            <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Lời chúc gợi ý">
-              {WISHES.map((w) => <button key={w} type="button" aria-pressed={message.trim() === w} onClick={() => write(w)} className={`min-h-[44px] rounded-xl border px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${message.trim() === w ? 'border-accent bg-accent/15 font-semibold' : 'border-border bg-background'}`}>{w}</button>)}
-            </div>
-            {words.length > 1 && <p className="mt-2 text-sm text-fg/80">Nổ lần lượt: {words.map((w, i) => <span key={i}>{i > 0 && ' → '}<b className="font-mono text-fg">{w}</b></span>)}</p>}
-          </Panel>
-          <Panel title="2. Bắn ở đâu">
-            {guest ? <p className="text-sm">Chủ phòng chọn: <b>{SIZE[shown][0]}</b></p> : <div className="grid grid-cols-3 gap-1 rounded-xl border border-border bg-background p-1" role="group" aria-label="Bắn ở đâu">
-              {(Object.keys(SIZE) as Size[]).map((s) => <button key={s} type="button" aria-pressed={size === s} onClick={() => setSize(s)} className={`min-h-[44px] rounded-lg text-sm transition-colors ${size === s ? 'bg-accent text-white' : 'text-fg/80 hover:text-fg'}`}>{SIZE[s][0]}</button>)}
-            </div>}
-            <p className="mt-2 text-sm text-fg/80">{SIZE[shown][1]}</p>
-            <div className="mt-4 space-y-2">
-              {seat ? <button type="button" disabled={lost} onClick={() => void start(false)} className={`${PRIMARY} min-h-[52px] w-full text-base`}>Vào bắn chung</button> : (
-                <>
-                  <button type="button" onClick={() => void start(true)} className={`${PRIMARY} min-h-[52px] w-full text-base`}>Xem màn trình diễn</button>
-                  <button type="button" onClick={() => void start(false)} className={`${SECONDARY} min-h-[52px] w-full text-base`}>Tự tay bắn</button>
-                </>
-              )}
-              <button type="button" disabled={!message.trim()} onClick={() => void send()} className={`${SECONDARY} min-h-[52px] w-full text-base`}>{copied ? 'Đã chép link ✓' : 'Gửi màn này cho bạn bè'}</button>
-            </div>
-          </Panel>
-          {!seat && !invited && friends}
-          <PaperPanel title="Tờ giấy định vị" where={shown === 'ban' ? 'bàn' : 'sàn'} text="Cùng tờ giấy với các game AR khác. Không có cũng bắn được." />
-          <StepsPanel steps={STEPS} />
-          <Credits sent="Trong phòng chung, các máy chỉ gửi nhau tên và các quả pháo vừa bắn. Lời chúc bạn gửi nằm trong link, ai có link đều đọc được." />
-        </div>
-      )}
-      {playing && party && <Stage party={party} size={shown} show={playing.show} onExit={exit} />}
-    </ToolShell>
+            {!seat && !invited && friends}
+            <PaperPanel title="Tờ giấy định vị" where={shown === 'ban' ? 'bàn' : 'sàn'} text="Cùng tờ giấy với các game AR khác. Không có cũng bắn được." />
+            <StepsPanel steps={STEPS} />
+            <Credits sent="Trong phòng chung, các máy chỉ gửi nhau tên và các quả pháo vừa bắn. Lời chúc bạn gửi nằm trong link, ai có link đều đọc được." />
+          </div>
+        )}
+        {playing && party && <Stage party={party} size={shown} show={playing.show} onExit={exit} />}
+      </ToolShell>
+    </Clay>
   )
 }
