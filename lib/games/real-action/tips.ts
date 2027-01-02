@@ -5,6 +5,8 @@ const TIPS = [
   'Có bé chơi cùng? Bật "Chế độ bé" trên điện thoại của bé',
   'Ít người? Thêm bạn máy trên điện thoại của người chọn game',
   'Muốn phân thắng bại cả nhà thì chọn Giải đấu',
+  'Giải đấu chia được 2 đội, thiếu người thì bạn máy vào',
+  'Ván cuối của Giải đấu nhân đôi điểm, thua xa vẫn lật được',
   'Lắc điện thoại là nhân vật nhảy',
 ] as const
 

@@ -61,6 +61,15 @@ export const bestKey = (game: GameId, size: Size) => `${game}-${size}`
 /** So many games make a cup: about six minutes. */
 export const CUP_GAMES = 4
 
+/** Two against two: who belongs to whom, by a mark before the name. */
+export const TEAMS = [{ mark: '🔴', name: 'Đội Đỏ' }, { mark: '🔵', name: 'Đội Xanh' }] as const
+export type Team = 0 | 1
+/** Two and two, as even as can be: children apart, bots apart, the rest by lot. `at`: of each player, by lot. */
+export function teamsOf(four: readonly { kid: boolean; bot: boolean; at: number }[]): Team[] {
+  const strong = (i: number) => (four[i].kid ? 0 : four[i].bot ? 1 : 2), order = four.map((_, i) => i).sort((a, b) => strong(b) - strong(a) || four[a].at - four[b].at)
+  return four.map((_, i) => { const n = order.indexOf(i) % 4; return n === 0 || n === 3 ? 0 : 1 })
+}
+
 // ── Points of the evening ─────────────────────────────────────
 /** One for everybody you beat, one more for coming first. Alone there is nobody to beat. */
 export function award(rank: number, ranks: readonly number[]): number {

@@ -1,5 +1,5 @@
 import { botMove, trained } from '@/lib/games/real-action/bots'
-import { CUP_GAMES, GAMES, type GameId, titlesOf } from '@/lib/games/real-action/games'
+import { CUP_GAMES, GAMES, type GameId, teamsOf, titlesOf } from '@/lib/games/real-action/games'
 import { lights } from '@/lib/games/real-action/lights'
 import { cueOf, judge } from '@/lib/games/real-action/pots'
 import { CUP_NEXT_MS, Show } from '@/lib/games/real-action/show'
@@ -139,6 +139,41 @@ describe('the cup', () => {
     // The next cup starts with what has not been played yet.
     e.wish({ k: 'cup', size: 0 })
     expect(e.show.cup?.games.slice(0, GAMES.length - CUP_GAMES).some((g) => played.includes(g))).toBe(false)
+  })
+  it('deals two fair teams: children apart, bots apart', () => {
+    for (let i = 0; i < 40; i++) {
+      const at = () => Math.random(), who = [{ kid: true, bot: false, at: at() }, { kid: false, bot: true, at: at() }, { kid: true, bot: false, at: at() }, { kid: false, bot: false, at: at() }]
+      const t = teamsOf(who)
+      expect(t.filter((x) => x === 0)).toHaveLength(2)
+      expect(t[0]).not.toBe(t[2])
+      const all = teamsOf(who.map((w) => ({ ...w, kid: false })))
+      expect(all.filter((x) => x === 0)).toHaveLength(2)
+    }
+    const drawn = new Set(Array.from({ length: 60 }, () => teamsOf([1, 2, 3, 4].map(() => ({ kid: false, bot: false, at: Math.random() }))).map((t, _, l) => (t === l[0] ? 1 : 0)).join('')))
+    expect(drawn.size).toBe(3)
+  })
+  it('two against two: bots fill up, the last game counts double, and a team wins together', () => {
+    const e = alone('an', 'bi')
+    e.wish({ k: 'cup', size: 0, teams: true })
+    expect(e.bots()).toHaveLength(2)
+    expect(e.show.players.filter((p) => p.team === 0)).toHaveLength(2)
+    let before = [0, 0]
+    for (let i = 0; i < CUP_GAMES; i++) {
+      if (e.show.game === 'keo-co') for (const p of e.show.racers) expect(p.side).toBe(p.team)
+      e.until('board')
+      const teams = [...e.show.cup?.teams ?? []], won = teams[0] + teams[1] - before[0] - before[1]
+      expect(won).toBe(e.show.racers.reduce((n, p) => n + p.won, 0))
+      if (i === CUP_GAMES - 1) for (const p of e.show.racers) expect(p.won % 2).toBe(0)
+      before = teams
+      e.run(CUP_NEXT_MS + 100)
+    }
+    const { teams } = e.show.cup ?? {}
+    expect(teams).toEqual(before)
+    for (const p of e.show.racers) expect(p.rank === 1).toBe(teams?.[p.team ?? 0] === Math.max(...before))
+    e.wish({ k: 'again' })
+    expect(e.show.cup?.teams).toEqual([0, 0])
+    e.wish({ k: 'menu' })
+    expect(e.show.players.every((p) => p.team === null)).toBe(true)
   })
   it('whoever only held the other end of the rope goes home afterwards', () => {
     const e = alone('an')

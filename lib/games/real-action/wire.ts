@@ -1,6 +1,6 @@
 // Real Action — what the TV and the phones tell each other. Both sides keep repeating all they know, so a message that
 // gets lost does no harm: the next one says the same and more.
-import type { GameId, Size } from './games'
+import type { GameId, Size, Team } from './games'
 
 export const MAX_PLAYERS = 4
 export const NAME_MAX = 12
@@ -17,7 +17,7 @@ export type Phase = 'lobby' | 'try' | 'count' | 'play' | 'reveal' | 'board'
 /** What the captain can ask for. */
 export type Wish = { k: 'play'; game: GameId; size: Size } | { k: 'now' } | { k: 'again' } | { k: 'menu' }
   /** All games one after the other. */
-  | { k: 'cup'; size: Size }
+  | { k: 'cup'; size: Size; teams?: boolean }
   /** So many players without a phone. */
   | { k: 'bots'; n: number }
 
@@ -62,6 +62,9 @@ export interface Seat {
   total: number | null
   bot: boolean
   kid: boolean
+  /** Points in this cup, and for which team. */
+  cup: number
+  team: Team | null
   /** After a cup: "Mắt đại bàng"; else empty. */
   title: string
   /** Kéo Co: 0 left, 1 right. */
@@ -85,8 +88,8 @@ export interface TvSays {
   /** Milliseconds until the start; negative once it is running. */
   startsIn: number
   captain: string
-  /** The cup: which game of how many, and whether that was all. */
-  cup: { at: number; of: number; final: boolean } | null
+  /** The cup: which game of how many, whether that was all, and the points of the two teams if there are any. */
+  cup: { at: number; of: number; final: boolean; teams: readonly [number, number] | null } | null
   /** The records of this TV, by `bestKey`, while somebody may be choosing. */
   best: Record<string, { ms: number; name: string }> | null
   people: Seat[]

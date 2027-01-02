@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { Field, FIELD, Panel, PRIMARY, QUIET } from '@/components/tool-ui'
 import { normalizeRoomCode } from '@/lib/games/p2p'
-import { bestKey, CUP_GAMES, GAMES, seconds, scoreText, thickness, type GameId, type Size } from '@/lib/games/real-action/games'
+import { bestKey, CUP_GAMES, GAMES, seconds, scoreText, thickness, TEAMS, type GameId, type Size } from '@/lib/games/real-action/games'
 import { readX, type Landed } from '@/lib/games/real-action/fruit'
 import { SPOKEN, type Answer } from '@/lib/games/real-action/orders'
 import type { Pull } from '@/lib/games/real-action/rope'
@@ -15,7 +15,7 @@ import type { Line } from '@/lib/games/real-action/fishing'
 import { distance, FALL_STEPS } from '@/lib/games/real-action/lights'
 import { TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from '@/lib/games/real-action/pace'
 import { dialRoom, loadFace, loadKid, loadName, myId, PhoneLine, saveMe } from '@/lib/games/real-action/room'
-import { MAX_PLAYERS, NAME_MAX, tidyName } from '@/lib/games/real-action/wire'
+import { MAX_PLAYERS, NAME_MAX, tidyName, type Seat, type TvSays } from '@/lib/games/real-action/wire'
 import { useWakeLock } from '@/lib/use-wake-lock'
 import { hand, title } from './fonts'
 import { Gesture } from './gesture'
@@ -164,10 +164,11 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
       {exit}
     </Middle></Screen>
   )
+  const mate = me.team === null ? null : tv.people.find((p) => p.id !== me.id && p.team === me.team)
   const head = (
     <div className="flex items-center gap-2 px-4 pt-3">
       {tv.phase === 'lobby' || tv.phase === 'board' ? <button type="button" aria-label="Nhảy trên TV" onClick={() => pad.hop()} className={`${RING} rounded-full transition-transform active:-translate-y-2`}><Portrait who={me.face} size={44} /></button> : <Portrait who={me.face} size={44} />}
-      <p className="min-w-0 flex-1 truncate text-lg font-semibold">{me.name}</p>
+      <p className="min-w-0 flex-1 truncate text-lg font-semibold">{me.team !== null && <span aria-label={TEAMS[me.team].name}>{TEAMS[me.team].mark} </span>}{me.name}{mate && <span className="block truncate text-sm font-medium">cùng đội {mate.name}</span>}</p>
       {line.state === 'lost' ? <p role="status" className="rounded-lg bg-white px-3 py-2 text-sm font-bold">Mất kết nối, đang nối lại…</p> : tv.phase === 'lobby' || tv.phase === 'board' || !me.playing ? exit : pad.captain && <Stop onStop={() => pad.ask({ k: 'menu' })} />}
     </div>
   )
@@ -193,9 +194,9 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
     <>
       <Middle>
         <Portrait who={me.face} mood={me.rank === 1 ? 'happy' : 'sad'} size={170} />
-        <p className={WORDS}>{tv.people.filter((p) => p.playing).length > 1 ? (tv.people.every((p) => !p.playing || p.rank === 1) ? 'Hoà nhau!' : me.rank === 1 ? (tv.cup?.final ? 'Bạn vô địch!' : 'Bạn thắng!') : `Hạng ${me.rank}`) : 'Xong rồi!'}</p>
+        <p className={WORDS}>{tv.people.filter((p) => p.playing).length > 1 ? (tv.people.every((p) => !p.playing || p.rank === 1) ? 'Hoà nhau!' : me.rank === 1 ? (tv.cup?.final ? (mate ? 'Đội bạn vô địch!' : 'Bạn vô địch!') : 'Bạn thắng!') : `Hạng ${me.rank}`) : 'Xong rồi!'}</p>
         {tv.cup?.final && me.title && <p className={`${title.className} text-2xl text-[#C2476B]`}>{me.title}</p>}
-        {tv.cup && <p className="text-lg">{tv.cup.final ? 'Giải đấu kết thúc' : `Giải đấu, game ${tv.cup.at + 1}/${tv.cup.of}`}</p>}
+        {tv.cup && <Standing cup={tv.cup} me={me} people={tv.people} />}
         {!tv.cup?.final && tv.game === 'quan-giay' && <p className="font-mono text-xl">{pad.ms !== null ? `${seconds(pad.ms)} giây` : `${thickness(pad.turns, tv.goal).toFixed(1)} mm`}</p>}
         {!tv.cup?.final && tv.game === 'den-do' && <p className="text-xl">{pad.ms !== null && <span className="font-mono">{seconds(pad.ms)} giây, </span>}{pad.count ? `bị bắt ${pad.count} lần` : 'không bị bắt lần nào'}</p>}
         {!tv.cup?.final && tv.game === 'bung-pho' && <p className="text-xl">{pad.ms !== null && <span className="font-mono">{seconds(pad.ms)} giây, </span>}{pad.waiter?.spills ? `đổ ${pad.waiter.spills} tô` : 'không đổ giọt nào'}</p>}
@@ -223,12 +224,26 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
   return body(tv.game === 'dem-chim' ? <Birds pad={pad} /> : <Paper pad={pad} motion={motion} />)
 }
 
+/** How far the cup has come, and where one stands in it. */
+function Standing({ cup, me, people }: { cup: NonNullable<TvSays['cup']>; me: Seat; people: readonly Seat[] }) {
+  const { teams } = cup, ahead = people.filter((p) => p.playing && p.cup > me.cup).length
+  return (
+    <div className="text-lg">
+      <p>{cup.final ? 'Giải đấu kết thúc' : `Giải đấu, game ${cup.at + 1}/${cup.of}`}</p>
+      {teams && me.team !== null ? <p className="font-bold" data-testid="standing">Đội bạn {teams[me.team]}, đội kia {teams[1 - me.team]}</p>
+        : !cup.final && <p className="font-bold" data-testid="standing">{me.cup} điểm, {ahead ? `đang hạng ${ahead + 1}` : 'đang dẫn đầu'}</p>}
+      {cup.at + 2 === cup.of && <p>Ván tới là ván cuối, điểm nhân đôi</p>}
+    </div>
+  )
+}
+
 const CUP_SIZES = ['Dễ', 'Vừa', 'Khó'] as const
 /** All there is to play, one line each; the one that is open shows its rule and its sizes. */
 function Menu({ pad, alone, last }: { pad: Pad; alone: boolean; last: GameId }) {
   const [open, setOpen] = useState<GameId | 'cup' | null>(last)
+  const [teams, setTeams] = useState(false)
   const list: { id: GameId | 'cup'; icon: string; name: string; text: string; sizes: readonly [string, string, string]; pick: (size: Size) => void }[] = [
-    { id: 'cup', icon: '🏆', name: 'Giải đấu', text: `Bốc thăm ${CUP_GAMES} game chơi liền nhau, ai nhiều điểm nhất thì nâng cúp${alone ? '. Chơi một mình thì có 2 bạn máy vào đấu cùng' : ''}`, sizes: CUP_SIZES, pick: (size) => pad.ask({ k: 'cup', size }) },
+    { id: 'cup', icon: '🏆', name: 'Giải đấu', text: `Bốc thăm ${CUP_GAMES} game chơi liền nhau, ai nhiều điểm nhất thì nâng cúp${alone ? '. Chơi một mình thì có 2 bạn máy vào đấu cùng' : ''}`, sizes: CUP_SIZES, pick: (size) => pad.ask({ k: 'cup', size, teams }) },
     ...GAMES.map((g) => ({ ...g, pick: (size: Size) => pad.ask({ k: 'play', game: g.id, size }) })),
   ]
   // Never the same twice, and in the size that suits everybody.
@@ -244,7 +259,7 @@ function Menu({ pad, alone, last }: { pad: Pad; alone: boolean; last: GameId }) 
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden className={`transition-transform ${open === id ? 'rotate-180' : ''}`}><path d="M5 9l7 7 7-7" fill="none" stroke="#4A3B47" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>
           </h2>
-          {open === id && <div className="px-4 pb-4"><p className="text-sm">{text}</p><Sizes names={sizes} onPick={pick} best={id === 'cup' ? undefined : ([0, 1, 2] as const).map((size) => pad.tv?.best?.[bestKey(id, size)]).map((b) => b && { score: scoreText(id, b.ms), name: b.name })} /></div>}
+          {open === id && <div className="px-4 pb-4"><p className="text-sm">{text}</p>{id === 'cup' && <label className="mt-2 flex min-h-[44px] items-center gap-3 font-bold"><input type="checkbox" checked={teams} onChange={(e) => setTeams(e.target.checked)} className="h-6 w-6 shrink-0 accent-[#4A3B47]" /><span>Chia 2 đội<span className="block text-xs font-medium">Bốc thăm 2 người một đội, thiếu người thì bạn máy vào</span></span></label>}<Sizes names={sizes} onPick={pick} best={id === 'cup' ? undefined : ([0, 1, 2] as const).map((size) => pad.tv?.best?.[bestKey(id, size)]).map((b) => b && { score: scoreText(id, b.ms), name: b.name })} /></div>}
         </section>
       ))}
     </div>

@@ -2,7 +2,7 @@
 // the time always comes from outside.
 import { BOT_NAMES, botId, botMove, START_SKILL, trained } from './bots'
 import { countBirds, countingMs, dice, roundLimit, roundsOf, sky, type Flyer } from './birds'
-import { award, bestKey, CUP_GAMES, GAMES, isGame, PAPER_LIMIT_MS, PAPER_TURNS, rankAll, titlesOf, WRONG_MS, type GameId, type Size } from './games'
+import { award, bestKey, CUP_GAMES, GAMES, isGame, PAPER_LIMIT_MS, PAPER_TURNS, rankAll, teamsOf, titlesOf, WRONG_MS, type GameId, type Size, type Team } from './games'
 import { FISH_GOAL, FISH_LIMIT_MS, LINES } from './fishing'
 import { allLost, drops, fruitEnd, packX, readDown, readX, WORM_COST, type Drop } from './fruit'
 import { distance, lightAt, lights, MAX_STEPS, RUN_LIMIT_MS, RUN_STEPS, type Change } from './lights'
@@ -89,6 +89,8 @@ export interface Player {
   missed: number[]
   /** Points in the cup. */
   cup: number
+  /** In a cup of two against two. */
+  team: Team | null
   /** Has shown the move of these games. */
   knows: GameId[]
 }
@@ -120,7 +122,8 @@ export class Show {
   best: Record<string, Best> = {}
   /** Who just broke a record. */
   record: Player | null = null
-  cup: { games: GameId[]; at: number; final: boolean } | null = null
+  /** `teams`: points of the two teams, when it is two against two. */
+  cup: { games: GameId[]; at: number; final: boolean; teams: [number, number] | null } | null = null
   private skill = START_SKILL
   /** How often each game was played this evening. */
   private played: Partial<Record<GameId, number>> = {}
@@ -155,6 +158,8 @@ export class Show {
   get humans() { return this.players.filter((p) => !p.bot) }
   /** What comes next in the cup. */
   get next(): GameId | null { return (this.cup && !this.cup.final && this.cup.games[this.cup.at + 1]) || null }
+  /** The last game of a cup counts double: nobody has lost before it. */
+  get double() { return !!this.cup && !this.cup.final && this.cup.at === this.cup.games.length - 1 }
   /** Ms until the cup goes on by itself. */
   get nextIn() { return this.cup && !this.cup.final && this.phase === 'board' ? Math.max(0, this.since + CUP_NEXT_MS - this.at) : null }
   get kept(): Kept { return { people: this.humans.map(({ id, name, face, points }) => ({ id, name, face, points })) } }
@@ -270,12 +275,13 @@ export class Show {
       this.game = isGame(w.game) ? w.game : 'quan-giay'
       this.size = w.size === 0 || w.size === 2 ? w.size : 1
       this.cup = null
+      for (const p of this.players) p.team = null
       this.begin(now)
-    } else if (w.k === 'cup' && this.idle) this.startCup(w.size === 0 || w.size === 2 ? w.size : 1, now)
+    } else if (w.k === 'cup' && this.idle) this.startCup(w.size === 0 || w.size === 2 ? w.size : 1, w.teams === true, now)
     else if (w.k === 'bots' && this.idle) this.setBots(w.n, now)
     else if (w.k === 'again' && this.phase === 'board') {
       if (!this.cup) this.begin(now)
-      else if (this.cup.final) this.startCup(this.size, now)
+      else if (this.cup.final) this.startCup(this.size, !!this.cup.teams, now)
       else this.goOn(now)
     }
     else if (w.k === 'now' && this.phase === 'try') this.startRound(0, COUNT_MS, now)
@@ -291,16 +297,19 @@ export class Show {
     }
   }
 
-  private startCup(size: Size, now: number) {
+  private startCup(size: Size, teams: boolean, now: number) {
+    if (teams) this.setBots(MAX_PLAYERS, now)
     // Alone there is nobody to beat.
     if (this.players.filter((p) => this.here(p)).length < 2) this.setBots(2, now)
     // Drawn by lot, and what has been played least comes first.
     const rnd = dice(this.luck * 31 + 7)
     const games = GAMES.map((g) => ({ id: g.id, at: (this.played[g.id] ?? 0) + rnd() })).sort((a, b) => a.at - b.at).slice(0, CUP_GAMES).map((g) => g.id)
-    this.cup = { games, at: 0, final: false }
+    const four = this.players.filter((p) => this.here(p))
+    this.cup = { games, at: 0, final: false, teams: teams && four.length === MAX_PLAYERS ? [0, 0] : null }
     this.size = size
     this.game = games[0]
-    for (const p of this.players) Object.assign(p, { cup: 0, ranks: {}, title: '' })
+    for (const p of this.players) Object.assign(p, { cup: 0, ranks: {}, title: '', team: null })
+    if (this.cup.teams) teamsOf(four.map((p) => ({ kid: p.kid, bot: p.bot, at: rnd() }))).forEach((t, i) => { four[i].team = t })
     this.begin(now)
   }
 
@@ -315,9 +324,9 @@ export class Show {
     }
     cup.final = true
     this.record = null
-    const racers = this.racers, ranks = rankAll(racers, (a, b) => b.cup - a.cup)
+    const racers = this.racers, { teams } = cup, sum = (p: Player) => (teams && p.team !== null ? teams[p.team] : p.cup), ranks = rankAll(racers, (a, b) => sum(b) - sum(a))
     const titles = titlesOf(cup.games, racers.map((p) => p.ranks))
-    racers.forEach((p, i) => { p.rank = ranks[i]; p.won = 0; p.title = titles[i] })
+    racers.forEach((p, i) => { p.rank = teams ? Math.min(2, ranks[i]) : ranks[i]; p.won = 0; p.title = titles[i] })
     this.go('board', now)
   }
 
@@ -326,7 +335,7 @@ export class Show {
     this.since = now
     if (phase === 'lobby') {
       this.cup = null
-      for (const p of this.players) p.playing = false
+      for (const p of this.players) { p.playing = false; p.team = null }
     }
   }
 
@@ -343,7 +352,9 @@ export class Show {
     if (this.game === 'keo-co' && this.players.filter((p) => this.here(p)).length < 2) { this.setBots(1, now); this.lent = true }
     for (const p of this.players) Object.assign(p, { playing: this.here(p), times: [], wrong: 0, slips: 0, rank: 0, won: 0, right: false }, clean())
     const sides = sidesOf(this.racers.length, this.run)
-    this.racers.forEach((p, i) => { p.side = sides[i] })
+    // Somebody new takes the place of whoever has left.
+    if (this.cup?.teams) for (const p of this.racers) if (p.team === null) p.team = this.racers.filter((q) => q.team === 0).length < 2 ? 0 : 1
+    this.racers.forEach((p, i) => { p.side = p.team ?? sides[i] })
     // Whoever has shown the move once this evening need not do it again.
     if (this.racers.every((p) => p.bot || p.knows.includes(this.game))) this.startRound(0, KNOWN_MS, now)
     else this.go('try', now)
@@ -468,7 +479,8 @@ export class Show {
   private settle(racers: Player[], ranks: number[], score: (p: Player) => number | null) {
     racers.forEach((p, i) => {
       p.rank = ranks[i]
-      p.won = award(ranks[i], ranks)
+      p.won = award(ranks[i], ranks) * (this.double ? 2 : 1)
+      if (this.cup?.teams && p.team !== null) this.cup.teams[p.team] += p.won
       p.points += p.won
       p.cup += p.won
       p.ranks = { ...p.ranks, [this.game]: ranks[i] }
@@ -493,10 +505,10 @@ export class Show {
       t: 'tv', phase: this.phase, step: this.step, game: this.game, size: this.size, round: this.round, rounds: this.rounds, goal: this.goal, seed: this.luck,
       startsIn: Math.round(this.startAt - now), captain: this.captain?.id ?? '',
       best: this.idle ? this.best : null,
-      cup: this.cup && { at: this.cup.at, of: this.cup.games.length, final: this.cup.final },
+      cup: this.cup && { at: this.cup.at, of: this.cup.games.length, final: this.cup.final, teams: this.phase === 'board' ? this.cup.teams : null },
       people: this.players.map((p) => ({
         id: p.id, name: p.name, face: p.face, here: this.here(p), points: this.phase === 'reveal' && !known ? p.points - p.won : p.points,
-        playing: p.playing, ready: p.ready, rank: known ? p.rank : 0, total: this.phase === 'board' && p.times.length ? total(p) : null, bot: p.bot, kid: p.kid, side: p.side, title: this.cup?.final ? p.title : '', was: p.adrift && this.phase === 'play' ? { turns: p.turns, count: p.count, ms: p.ms, down: p.down } : null,
+        playing: p.playing, ready: p.ready, rank: known ? p.rank : 0, total: this.phase === 'board' && p.times.length ? total(p) : null, bot: p.bot, kid: p.kid, side: p.side, cup: this.phase === 'board' ? p.cup : 0, team: p.team, title: this.cup?.final ? p.title : '', was: p.adrift && this.phase === 'play' ? { turns: p.turns, count: p.count, ms: p.ms, down: p.down } : null,
       })),
     }
   }
@@ -505,5 +517,5 @@ export class Show {
 const clean = () => ({ ready: false, turns: 0, shown: 0, slide: 0, speed: 0, shaky: false, count: 0, caughtAt: 0, blow: null as Blow | null, ms: null as number | null, down: 0, missed: [] as number[] })
 
 const fresh = (id: string, name: string, face: number, now: number): Player => ({
-  id, name, face, points: 0, heardAt: now, playing: false, times: [], wrong: 0, slips: 0, right: false, rank: 0, won: 0, wish: null, hops: null, hopAt: 0, bot: false, side: 0, adrift: false, ranks: {}, title: '', kid: false, cup: 0, knows: [], ...clean(),
+  id, name, face, points: 0, heardAt: now, playing: false, times: [], wrong: 0, slips: 0, right: false, rank: 0, won: 0, wish: null, hops: null, hopAt: 0, bot: false, side: 0, adrift: false, ranks: {}, title: '', kid: false, cup: 0, team: null, knows: [], ...clean(),
 })

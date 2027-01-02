@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.149.0',
+    date: '2027-01-02',
+    title: 'Real Action: đấu đội 2 chọi 2',
+    changes: [
+      n('Giải đấu chia được 2 đội: bốc thăm 2 người một đội, thiếu người thì bạn máy vào'),
+      n('Ván cuối của Giải đấu nhân đôi điểm, thua xa vẫn lật được'),
+      i('Sau mỗi ván, điện thoại cho biết mình đang hạng mấy hay đội mình được bao nhiêu điểm'),
+    ],
+  },
+  {
     version: '1.148.0',
     date: '2027-01-02',
     title: 'Real Action: Mochi Bảo',
