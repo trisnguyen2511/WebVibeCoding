@@ -27,7 +27,8 @@ const stands = (world: World, c: Cell) => inside(c) && !world.has(keyOf(c)) && (
 export function nextCells(world: World, [x, y, z]: Cell): Cell[] {
   const out: Cell[] = []
   for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-    if (Math.abs(x + dx) > YARD || Math.abs(z + dz) > YARD) continue
+    // Put down further out, it may walk there and back, but no further.
+    if (Math.abs(x + dx) > Math.max(YARD, Math.abs(x)) || Math.abs(z + dz) > Math.max(YARD, Math.abs(z))) continue
     for (const dy of [0, 1, -1]) {
       const c: Cell = [x + dx, y + dy, z + dz]
       if (c[1] < 0 || !stands(world, c)) continue

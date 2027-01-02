@@ -37,6 +37,9 @@ export class Tracker {
     this.focal = focal && focal >= FOCAL_MIN && focal <= FOCAL_MAX ? focal : FOCAL_GUESS
   }
 
+  /** What it believes stays the best guess, but the views it came from no longer count. */
+  relearn() { this.views = [] }
+
   /** Null when the sheet is not (well enough) in the picture. */
   track(grey: Uint8Array | Uint8ClampedArray, w: number, h: number): Tracked | null {
     const long = Math.max(w, h)

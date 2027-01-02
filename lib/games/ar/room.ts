@@ -255,9 +255,13 @@ export class GuestSite extends Site {
   edit(changes: readonly Change[]): Change[] {
     const good = fitting(this.world, changes)
     if (!good.length) return good
-    const n = ++this.n
-    this.waiting.set(n, { changes: good, at: Date.now() })
-    this.caller.send({ k: 'try', n, e: flat(good) })
+    // The host takes so many at a time; a large wall is more.
+    for (let i = 0; i < good.length; i += MANY) {
+      const changes = good.slice(i, i + MANY)
+      const n = ++this.n
+      this.waiting.set(n, { changes, at: Date.now() })
+      this.caller.send({ k: 'try', n, e: flat(changes) })
+    }
     this.show()
     return good
   }

@@ -98,6 +98,7 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
   const wanted = useRef(false)
   const film = useRef<Film | null>(null)
   const [filming, setFilming] = useState(false)
+  const [fitting, setFitting] = useState(false)
   const startedAt = useRef(0)
   const latest = useRef(wishes)
   latest.current = wishes
@@ -125,6 +126,7 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
     if (!canvas || !top) return
     let gone = false
     setTrouble(null)
+    setFitting(false)
     setHud(START)
     let shown = START
     let running: Session | null = null
@@ -148,7 +150,7 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
     }
     const onFrame = (f: Frame) => {
       clearTimeout(patience)
-      latest.current.onFrame(mine, f)
+      latest.current.onFrame(mine, wanted.current || film.current ? { ...f, kept: true } : f)
       film.current?.add(latest.current.dim ?? 0)
       if (wanted.current) {
         wanted.current = false
@@ -201,7 +203,6 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
     })
     setFilming(!!film.current)
   }, [])
-  const [fitting, setFitting] = useState(false)
   const putAway = useCallback(() => setPhoto(null), [])
   return { where: wishes.where, dim: wishes.dim ?? 0, torch: !!wishes.torch, feed, overlay, hud, trouble, ready: hud.phase === 'build' && !trouble, session, startedAt: startedAt.current, attempt, view, retry, name: wishes.name, photo, shoot, filming, roll, putAway, covered: !!photo || fitting, fitting, setFitting }
 }

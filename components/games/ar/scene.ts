@@ -313,9 +313,13 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   /** What lies where, by kind, as the meshes hold it. */
   let laid: number[][] = BLOCKS.map(() => [])
   let show: { since: number; still: boolean; total: number; spots: Cell[][]; at: number[][]; down: number; turn: number } | null = null
+  /** What friends have built meanwhile. */
+  let later: [World, number] | null = null
   /** Every block where it belongs. */
   const settle = () => {
     show = null
+    bodies.forEach((b) => { b.all.visible = true })
+    if (later) return setWorld(...later)
     laid.forEach((keys, type) => {
       const mesh = meshes[type]
       if (!mesh) return
@@ -325,7 +329,6 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       })
       mesh.instanceMatrix.needsUpdate = true
     })
-    bodies.forEach((b) => { b.all.visible = true })
     renderer.shadowMap.needsUpdate = true
     shine()
     stale = true
@@ -372,6 +375,42 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
     // No larger than the shadow can reach: every pixel of it costs.
     floor.scale.setScalar(far * size * 3)
     renderer.shadowMap.needsUpdate = true
+  }
+
+  const setWorld = (next: World, edge: number) => {
+    if (show) { later = [next, edge]; return }
+    later = null
+    world = next
+    size = edge
+    yard.scale.setScalar(edge)
+    const cells: number[][] = BLOCKS.map(() => [])
+    world.forEach((type, key) => cells[type].push(key))
+    laid = cells
+    cells.forEach((keys, type) => {
+      let mesh = meshes[type]
+      if (mesh && mesh.instanceMatrix.count < keys.length) {
+        yard.remove(mesh)
+        mesh.dispose()
+        mesh = null
+      }
+      if (!mesh && keys.length) {
+        mesh = new THREE.InstancedMesh(box, materials[type], Math.max(64, keys.length * 2))
+        mesh.frustumCulled = false
+        mesh.castShadow = type !== kind('glass') && type !== kind('water')
+        yard.add(mesh)
+      }
+      meshes[type] = mesh
+      if (!mesh) return
+      keys.forEach((key, i) => {
+        const [x, y, z] = cellOf(key)
+        mesh.setMatrixAt(i, place.makeTranslation(x, y + 0.5, z))
+      })
+      mesh.count = keys.length
+      mesh.instanceMatrix.needsUpdate = true
+    })
+    sunlight()
+    shine()
+    stale = true
   }
 
   const resize = () => {
@@ -433,40 +472,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       ghost.material = materials[type].map((m) => ghostly(m))
       stale = true
     },
-    setWorld: (next, edge) => {
-      world = next
-      size = edge
-      yard.scale.setScalar(edge)
-      const cells: number[][] = BLOCKS.map(() => [])
-      world.forEach((type, key) => cells[type].push(key))
-      laid = cells
-      if (show) { show = null; bodies.forEach((b) => { b.all.visible = true }) }
-      cells.forEach((keys, type) => {
-        let mesh = meshes[type]
-        if (mesh && mesh.instanceMatrix.count < keys.length) {
-          yard.remove(mesh)
-          mesh.dispose()
-          mesh = null
-        }
-        if (!mesh && keys.length) {
-          mesh = new THREE.InstancedMesh(box, materials[type], Math.max(64, keys.length * 2))
-          mesh.frustumCulled = false
-          mesh.castShadow = type !== kind('glass') && type !== kind('water')
-          yard.add(mesh)
-        }
-        meshes[type] = mesh
-        if (!mesh) return
-        keys.forEach((key, i) => {
-          const [x, y, z] = cellOf(key)
-          mesh.setMatrixAt(i, place.makeTranslation(x, y + 0.5, z))
-        })
-        mesh.count = keys.length
-        mesh.instanceMatrix.needsUpdate = true
-      })
-      sunlight()
-      shine()
-      stale = true
-    },
+    setWorld,
     setFriends: (friends) => {
       const here = new Set<string>()
       for (const f of friends) {
@@ -518,7 +524,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       const lively = !!eye && pets.list.length + bodies.size > 0
       if (lively) showPets(frame.dtMs, now)
       if (eye) rise(now)
-      if (!stale && !moving && !lively && !maybe && drawn && same(drawn, frame)) return
+      if (!frame.kept && !stale && !moving && !lively && !maybe && drawn && same(drawn, frame)) return
       const fresh = stale
       stale = false
       drawn = frame

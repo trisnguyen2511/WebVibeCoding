@@ -4,7 +4,7 @@ import { FIELD, SECONDARY } from '@/components/tool-ui'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
 import { dropHouse, loadHouses, MOST_HOUSES, storeHouse, type House } from '@/lib/games/ar/build'
 import { houseCode } from '@/lib/games/ar/house-link'
-import { difference, type Site } from '@/lib/games/ar/site'
+import { difference, type Change, type Site } from '@/lib/games/ar/site'
 import { HousePicture } from './house-picture'
 
 /** Sends a house to a friend, who opens it on their own phone. */
@@ -21,7 +21,7 @@ export async function sendHouse(h: Pick<House, 'name' | 'size' | 'blocks'>, copy
 }
 
 /** Houses put away on this phone. Opening one takes the place of what stands there now. */
-export function Shelf({ site, onOpen }: { site: Site; onOpen?: () => void }) {
+export function Shelf({ site, edit, onOpen }: { site: Site; /** Changes blocks so that it can be undone. */ edit?: (c: Change[]) => void; onOpen?: () => void }) {
   const [houses, setHouses] = useState<House[]>([])
   const [name, setName] = useState('')
   const [sure, setSure] = useState<string | null>(null)
@@ -39,7 +39,9 @@ export function Shelf({ site, onOpen }: { site: Site; onOpen?: () => void }) {
   }
   const open = (h: House) => {
     if (world.size && sure !== h.id) return setSure(h.id)
-    site.edit(difference(world, h.blocks))
+    const changes = difference(world, h.blocks)
+    if (edit) edit(changes)
+    else site.edit(changes)
     site.setSize(h.size)
     setSure(null)
     setSaid(`Đã mở ${h.name}`)

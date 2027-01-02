@@ -38,6 +38,11 @@ export const RELEASES: Release[] = [
       n('Quay nhà tự mọc: nhà vừa xong là có video để gửi bạn bè'),
       n('Nhiệm vụ hôm nay có thêm việc cho Cầm quân ở Chiến Tranh Trên Bàn'),
       n('Nhà bạn bè gửi qua link cũng tự mọc lên khi bạn mở lần đầu'),
+      f('Xây Nhà: ảnh và video có lúc thiếu mất căn nhà'),
+      f('Xây chung: khách dựng mảng tường hay sàn lớn không còn bị mất bớt khối'),
+      f('Mở nhà từ kho rồi vẫn bấm Hoàn tác để lấy lại nhà cũ được'),
+      f('Thú nuôi thả xa tờ giấy cũng biết đi'),
+      f('Mạng chập chờn lúc vào game: có thông báo thử lại thay vì đứng mãi ở 0%'),
     ],
   },
   {

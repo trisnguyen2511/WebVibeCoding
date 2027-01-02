@@ -197,10 +197,10 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
   const building = camera.ready
   const due = useRef(rises)
   useEffect(() => {
-    if (!building || !due.current) return
+    if (!building || camera.covered || !due.current) return
     due.current = false
     show.current(false)
-  }, [building])
+  }, [building, camera.covered])
   return (
     <CameraScreen
       camera={camera}
@@ -279,6 +279,7 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
             onPets={() => { scene.current?.pets.clear(); savePets([]); setMenu(false) }}
             night={night}
             onNight={() => { setNight(!night); setMenu(false) }}
+            onEdit={change}
             onGrow={grow}
             onHouse={() => { change(difference(world, roofless())); setMenu(false) }}
             onClear={() => { change(difference(world, new Map())); setMenu(false) }}
@@ -338,7 +339,7 @@ function BlockButton({ type, name, on, onPick }: { type: number; name: string; o
   )
 }
 
-function Menu({ session, startedAt, site, pets, onPets, night, onNight, onGrow, onHouse, onClear, place, onClose }: {
+function Menu({ session, startedAt, site, pets, onPets, night, onNight, onEdit, onGrow, onHouse, onClear, place, onClose }: {
   session: Session
   startedAt: number
   site: Site
@@ -346,6 +347,7 @@ function Menu({ session, startedAt, site, pets, onPets, night, onNight, onGrow, 
   onPets: () => void
   night: boolean
   onNight: () => void
+  onEdit: (c: Change[]) => void
   onGrow: (film: boolean) => void
   onHouse: () => void
   onClear: () => void
@@ -375,7 +377,7 @@ function Menu({ session, startedAt, site, pets, onPets, night, onNight, onGrow, 
           {count > 0 && canFilm() && <button type="button" className={SECONDARY} onClick={() => onGrow(true)}><span aria-hidden>🎬</span> Quay nhà tự mọc</button>}
           {pets > 0 && <button type="button" className={cx(SECONDARY, 'col-span-2')} onClick={onPets}>Cho {pets} con thú về</button>}
         </div>
-        {boss && <Shelf site={site} onOpen={onClose} />}
+        {boss && <Shelf site={site} edit={onEdit} onOpen={onClose} />}
         <SessionPanel session={session} startedAt={startedAt} game="Xây Nhà" played={`${count} khối ${sizeLabel(size)}${people.length > 1 ? `, ${people.length} người` : ''}`} />
     </MenuSheet>
   )

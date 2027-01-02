@@ -14,6 +14,13 @@ test('steps one block up or down, not through walls or ceilings', () => {
   expect(nextCells(worldOf([0, 0, 0], [0, 1, 0]), [0, 2, 0])).toEqual([])
 })
 
+test('put down far out it can still walk, and come back', () => {
+  const out = nextCells(new Map(), [14, 0, -12])
+  expect(out).toContainEqual([13, 0, -12])
+  expect(out).toContainEqual([14, 0, -11])
+  expect(out).not.toContainEqual([15, 0, -12])
+})
+
 test('walks about for minutes and is never inside a block', () => {
   const walls: Cell[] = []
   for (let i = -3; i <= 3; i++) walls.push([i, 0, -3], [i, 1, -3], [i, 0, 3], [-3, 0, i], [3, 0, i], [3, 1, i])

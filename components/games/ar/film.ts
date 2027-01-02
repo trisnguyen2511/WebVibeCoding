@@ -56,6 +56,9 @@ export class Film {
     const now = performance.now()
     if (this.ended || now - this.drawn < 1000 / FPS - 4) return
     this.drawn = now
+    // The phone was turned: the rest would be squashed.
+    const top = this.layers[this.layers.length - 1]
+    if (top.clientWidth > top.clientHeight !== this.sheet.width > this.sheet.height) return this.stop()
     paint(this.sheet, this.g, this.layers, this.name, dim)
     if (now - this.since > FILM_SECONDS * 1000) this.stop()
   }

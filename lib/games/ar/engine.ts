@@ -134,6 +134,8 @@ export interface Frame {
   /** Playing without the sheet: still choosing where (`ground`: here is good), or done. */
   free: 'no' | 'aim' | 'ground' | 'placed'
   dtMs: number
+  /** A photo or a film is being made of it: it has to be drawn even if nothing has changed. */
+  kept?: boolean
 }
 
 export interface Stats { fps: number; /** New camera positions a second. */ poses: number; /** The slowest 5% of frames take at least this many ms. */ worst: number; /** What the camera films at, and the most it can do. */ camera: number; cameraMax: number; /** Filming at 60 was tried and this phone could not keep up. */ tired: boolean; /** Metres between the sheet and where it is drawn. */ miss: number; readMs: number; markers: number; focal: number; tilt: number; scale: number; returns: Return[]; lostSeconds: number; leaps: number; video: string }
@@ -243,8 +245,15 @@ export function startSession(xr: Xr8, { canvas, where, onFrame, onTrouble, onRet
     onReturn(r)
   }
 
+  let answered = false
+  worker.onerror = (e) => {
+    // One picture it could not read is no harm; a reader that never came is.
+    busy = false
+    if (!answered) onTrouble('engine', e.message || 'sheet reader')
+  }
   worker.onmessage = ({ data }: MessageEvent<Answer>) => {
     busy = false
+    answered = true
     const shot = waiting.get(data.id)
     waiting.delete(data.id)
     info.readMs += (data.ms - info.readMs) * 0.1
@@ -268,6 +277,8 @@ export function startSession(xr: Xr8, { canvas, where, onFrame, onTrouble, onRet
     try {
       // Size repeated, or the browser is free to pick another one.
       await track.applyConstraints({ width: { ideal: width }, height: { ideal: height }, frameRate: { ideal: want } })
+      // Some cameras see less of the room at 60 pictures a second.
+      if (!stopped) worker.postMessage('relearn' satisfies Job)
       return true
     } catch {
       return false

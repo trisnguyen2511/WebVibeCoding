@@ -185,3 +185,16 @@ describe('xây chung', () => {
     expect(g.silent).toBe(true)
   })
 })
+
+it('khách dựng cả mảng tường lớn: không khối nào bị rơi mất, hoàn tác cũng trọn vẹn', () => {
+  const { host, guest } = room()
+  const g = guest('a')
+  wait(400)
+  const wall = Array.from({ length: 24 * 24 }, (_, i) => put([(i % 24) - 12, Math.floor(i / 24) % 24, -5]))
+  const made = g.edit(wall)
+  wait(1500)
+  expect([made.length, host.world.size, g.world.size]).toEqual([576, 576, 576])
+  g.edit(undone(made))
+  wait(1500)
+  expect([host.world.size, g.world.size]).toEqual([0, 0])
+})
