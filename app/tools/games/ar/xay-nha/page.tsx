@@ -135,7 +135,7 @@ export default function XayNhaPage() {
                   <div className="min-w-0 flex-1 space-y-2">
                     <p className="font-semibold">{today.model.name}</p>
                     <p className="text-sm text-fg/80">{today.model.blocks.length} khối. Ai cũng cùng mẫu này, thi xem ai xây nhanh hơn.</p>
-                    <button type="button" className={`${SECONDARY} w-full`} onClick={() => void start(false, true)}>{today.time ? 'Xây lại cho nhanh hơn' : 'Vào xây bản vẽ hôm nay'}</button>
+                    <button type="button" className={`${SECONDARY} w-full`} onClick={() => void start(false, true)}>{today.time ? 'Xây lại' : 'Xây mẫu này'}</button>
                   </div>
                 </div>
               </Panel>

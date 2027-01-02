@@ -13,7 +13,7 @@ const WHERE = [
   ['tran', /Trận hôm nay/, 'Vào trận hôm nay'],
   ['dem', /Đêm hôm nay/, /^Vào đêm/],
   ['lo', /Sân hôm nay/, /^Ra sân/],
-  ['ban-ve', null, /bản vẽ hôm nay/],
+  ['ban-ve', null, 'Xây mẫu này'],
   ['chuong', /Thử thách hôm nay/, 'Vào thử thách hôm nay'],
   ['cau-do', /Câu đố hôm nay/, 'Vào câu đố hôm nay'],
 ]
