@@ -8,7 +8,7 @@ import type { Haunt, Spook } from '@/lib/games/ar/ghost-room'
 import { smooth } from '@/lib/games/ar/graphics'
 import { Pace } from '@/lib/games/ar/pace'
 import { PERSON_COLORS } from '@/lib/games/ar/site'
-import { boxes, splinter } from './boxes'
+import { splinter } from './boxes'
 import type { View } from './camera'
 import { dough } from './dough'
 import { ghost, glow, haloOf, phone } from './ghost-figures'
@@ -113,19 +113,19 @@ export function createGhostScene(canvas: HTMLCanvasElement): GhostView {
   // ── Things to choose from: a soap bubble with the thing in it, its name below ──
   const ball = keep(new THREE.IcosahedronGeometry(0.15, 4))
   const skin = keep(dough({ color: '#FFF1DC', transparent: true, opacity: 0.3, depthWrite: false }, 2))
-  const plate = keep(boxes([[0.24, 0.05, 0.24, 0, -0.1, 0, '#F6A04D', 'tru'], [0.17, 0.05, 0.17, 0, -0.065, 0, '#FBE3C0', 'tru']], 0.02, 2))
   const gifts = new Map<number, { all: THREE.Group; shell: THREE.Mesh; drop(): void; shown: number }>()
   const giftOf = (id: number, gear: Gear) => {
     const old = gifts.get(id)
     if (old) return old
     const all = new THREE.Group()
     const icon = emoji(GEAR[gear].icon)
+    icon.scale.setScalar(0.21)
     const tag = nameTag(GEAR[gear].name, '#FFF1DC')
-    tag.scale.set(0.34, 0.085, 1)
-    tag.position.y = -0.22
+    tag.scale.set(0.4, 0.1, 1)
+    tag.position.y = -0.21
     const shell = new THREE.Mesh(ball, skin)
     shell.renderOrder = 2
-    all.add(new THREE.Mesh(plate, painted), icon, shell, tag)
+    all.add(icon, shell, tag)
     scene.add(all)
     const made = { all, shell, shown: 0, drop: () => { scene.remove(all); for (const o of [icon, tag]) { o.material.map?.dispose(); o.material.dispose() } gifts.delete(id) } }
     gifts.set(id, made)

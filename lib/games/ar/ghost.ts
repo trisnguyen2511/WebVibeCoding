@@ -188,8 +188,14 @@ export class Hunt {
   }
   private presentStep(inputs: readonly Input[], alive: readonly number[]) {
     this.offered += STEP
+    // They are close together: only the one nearest to the middle.
+    const aims = alive.filter((i) => this.hunters[i].on).map((i) => {
+      const far = this.presents.map((o) => off(inputs[i], o.x, o.y, o.z))
+      const best = Math.min(...far)
+      return { i, o: best < BEAM.cone ? this.presents[far.indexOf(best)] : null }
+    })
     for (const o of this.presents) {
-      const by = alive.find((i) => this.hunters[i].on && off(inputs[i], o.x, o.y, o.z) < this.cone)
+      const by = aims.find((a) => a.o === o)?.i
       o.hp = by === undefined ? Math.min(1, o.hp + STEP) : o.hp - STEP / DEAL.hold
       if (by === undefined) continue
       this.hunters[by].holding++

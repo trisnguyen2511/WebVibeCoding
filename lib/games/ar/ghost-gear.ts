@@ -10,10 +10,10 @@ export type Bag = Partial<Record<Gear, number>>
 export const DEEP = 3
 export const mostOf = (g: Gear) => (g === 'ao' ? 1 : DEEP)
 /** Things come after every so many waves, this many at once, and leave when nobody wants them. */
-export const DEAL = { every: 3, show: 3, stays: 25, far: 1.35, apart: 0.5, hold: 0.7, size: 0.2 }
+export const DEAL = { every: 3, show: 3, stays: 25, far: 1.7, apart: 0.27, hold: 0.7 }
 
 /** What one of each is worth. */
-export const GIFT = { manh: 0.25, loa: 0.3, quat: 0.4, ao: 1, set: 0.45, keo: 0.2, nhay: 0.24, vang: 0.3 } as const
+export const GIFT = { manh: 0.25, loa: 0.3, quat: 0.4, ao: 1, set: 0.45, keo: 0.25, nhay: 0.24, vang: 0.3 } as const
 /** How near a caught ghost the others have to be to be struck as well. */
 export const SPARK = 1.6
 
