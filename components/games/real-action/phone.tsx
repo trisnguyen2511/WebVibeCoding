@@ -4,6 +4,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { Field, FIELD, Panel, PRIMARY, QUIET } from '@/components/tool-ui'
 import { normalizeRoomCode } from '@/lib/games/p2p'
+import { SKIP } from '@/lib/games/real-action/mime'
+import { KNOBS } from '@/lib/games/real-action/ship'
 import { readTilt } from '@/lib/games/real-action/sumo'
 import { readLull, TRY_LULL } from '@/lib/games/real-action/lull'
 import { anyGame, KINDS, LONG_CUP_GAMES, LISTED, TOGETHER, NEWEST, isCrew, TRIP_GAMES, SIDED, SIDE_NAMES, crewTitle, type Kind, bestKey, CUP_GAMES, GAMES, seconds, scoreText, thickness, TEAMS, type GameId, type Size } from '@/lib/games/real-action/games'
@@ -243,6 +245,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
   if (tv.game === 'go-trong') return body(<Drum pad={pad} motion={motion} />)
   if (tv.game === 'hung-qua' || tv.game === 'cheo-thuyen') return body(<Fruit pad={pad} motion={motion} />)
   if (tv.game === 'nghieng-mam') return body(<Roller pad={pad} motion={motion} />)
+  if (tv.game === 'dien-xem') { const m = pad.mime; return <Screen colour={m?.shown && !m.mine && m.chosen !== null ? (m.chosen === m.answer ? '#7FDD8A' : '#FF7F70') : m?.mine ? '#FFD84A' : colour} top={head}><Mime pad={pad} /></Screen> }
   if (isCrew(tv.game) && tv.game !== 'keo-co') return <Screen colour={pad.myMove ? (tv.crew?.act === 'trai' || tv.crew?.act === 'phai' ? '#FFB184' : '#7FDD8A') : colour} top={head}><Crew pad={pad} motion={motion} /></Screen>
   if (tv.game === 'huc-vang') return <Screen colour={pad.fallen ? '#FF7F70' : colour} top={head}><Roller pad={pad} motion={motion} /></Screen>
   if (tv.game === 'nem-vong') return body(<Toss pad={pad} motion={motion} />)
@@ -926,10 +929,11 @@ function Tug({ pad, motion }: { pad: Pad; motion: Motion }) {
 }
 
 const ACTS = { dap: 'ĐẬP!', trai: 'NÉ TRÁI!', phai: 'NÉ PHẢI!' } as const
-const CREW_IDLE: Partial<Record<GameId, string>> = { 'tang-bong': 'Nhìn bóng trên TV', 'xep-banh': 'Chờ tới lượt', 'danh-quai': 'Thủ thế…', 'thuyen-rong': 'Chèo đều tay!', 'keo-cua': 'Bên kia kéo…' }
+const CREW_IDLE: Partial<Record<GameId, string>> = { 'tang-bong': 'Nhìn bóng trên TV', 'xep-banh': 'Chờ tới lượt', 'danh-quai': 'Thủ thế…', 'thuyen-rong': 'Chèo đều tay!', 'keo-cua': 'Bên kia kéo…', 'phi-thuyen': 'Giữ yên tay…' }
 const CREW_HINT: Partial<Record<GameId, readonly [string, string]>> = {
   'tang-bong': ['Bóng rơi tới đầu bạn thì vung tay. Vung sớm quá là hụt', 'Bóng rơi tới đầu bạn thì chạm nút. Chạm sớm quá là hụt'],
   'xep-banh': ['Bánh tới ngay giữa tháp thì vung tay thả', 'Bánh tới ngay giữa tháp thì chạm nút'],
+  'phi-thuyen': ['Việc của bạn hiện trên máy người khác, hoặc trên TV. Nghe ai gọi tên thì làm theo', 'Việc của bạn hiện trên máy người khác, hoặc trên TV. Nghe ai gọi tên thì bấm nút đó'],
   'keo-cua': ['Tới lượt bên mình thì giật tay một cái, rồi chờ bên kia kéo lại', 'Tới lượt bên mình thì chạm một cái, rồi chờ bên kia kéo lại'],
   'danh-quai': ['Vòng tròn khép lại thì vung tay cùng lúc với cả nhà. Mũi tên chỉ bên nào thì nghiêng bên đó', 'Vòng tròn khép lại thì chạm ĐẬP. Mũi tên chỉ bên nào thì giữ nút bên đó'],
   'thuyen-rong': ['Mỗi cái vung là một nhịp chèo. Cùng đội vung cùng lúc thì thuyền mới lướt', 'Mỗi lần chạm là một nhịp chèo. Cùng đội chạm cùng lúc thì thuyền mới lướt'],
@@ -939,27 +943,33 @@ function Crew({ pad, motion }: { pad: Pad; motion: Motion }) {
   const { tv, me, boat, myMove } = pad
   const [finger, turnTo] = useFinger(motion)
   if (!tv) return null
-  const trying = tv.phase === 'try', { game, crew } = tv, beast = game === 'danh-quai', race = game === 'thuyen-rong'
+  const trying = tv.phase === 'try', { game, crew } = tv, ship = game === 'phi-thuyen', beast = ship || game === 'danh-quai', order = pad.shout, race = game === 'thuyen-rong'
   const mates = race ? tv.people.filter((p) => p.playing && p.side === me?.side && p.id !== me?.id).map((p) => p.name) : []
   const step = Math.min(2, Math.floor(pad.turns)), wanted = (['trai', 'phai', 'dap'] as const)[step]
-  const words = trying ? (pad.ready ? 'Chuẩn rồi!' : beast ? (finger ? ['Giữ nút ◀', 'Giữ nút ▶', 'Chạm ĐẬP'] : ['Nghiêng trái', 'Nghiêng phải', 'Giờ vung tay!'])[step] : finger ? 'Chạm thử 2 cái' : 'Vung tay thử 2 cái')
-    : !pad.live ? 'Chuẩn bị…' : myMove ? (crew?.act ? ACTS[crew.act] : game === 'keo-cua' ? 'KÉO!' : game === 'xep-banh' ? 'Tới lượt bạn!' : 'Bóng tới kìa!') : race && boat && boat.row > 1 ? `Đều tay x${boat.row}!` : CREW_IDLE[game]
+  const words = trying ? (pad.ready ? 'Chuẩn rồi!' : beast ? (finger ? ['Giữ nút ◀', 'Giữ nút ▶', ship ? 'Chạm GẠT' : 'Chạm ĐẬP'] : ['Nghiêng trái', 'Nghiêng phải', 'Giờ vung tay!'])[step] : finger ? 'Chạm thử 2 cái' : 'Vung tay thử 2 cái')
+    : !pad.live ? 'Chuẩn bị…' : myMove ? (crew?.act ? ACTS[crew.act] : ship ? (order ? 'Hô to lên!' : 'Nghe ngóng nào!') : game === 'keo-cua' ? 'KÉO!' : game === 'xep-banh' ? 'Tới lượt bạn!' : 'Bóng tới kìa!') : order ? 'Hô to lên!' : race && boat && boat.row > 1 ? `Đều tay x${boat.row}!` : CREW_IDLE[game]
   const lean = (x: number) => ({ onPointerDown: () => { motion.slide = x; pad.tick() }, onPointerUp: () => { motion.slide = 0; pad.tick() }, onPointerCancel: () => { motion.slide = 0 }, onPointerLeave: () => { motion.slide = 0 } })
   const key = `${title.className} ${RING} min-h-[200px] rounded-[40px] border-4 border-[#1F1A20] bg-white text-4xl active:bg-[#FFD84A]`
   return (
     <>
       <Middle>
         <p className={WORDS} role="status" data-testid="crew">{words}</p>
+        {order && (
+          <div data-testid="order" className="mx-auto w-full max-w-[340px] rounded-[32px] border-4 border-[#1F1A20] bg-white px-4 py-4 text-[#1F1A20]">
+            <p className="text-2xl font-bold">Bảo {order.name}:</p>
+            <p className={`${title.className} mt-1 text-4xl leading-tight`}>{KNOBS[order.act]}!</p>
+          </div>
+        )}
         {trying && !pad.ready && !finger && <Gesture how={beast && wanted !== 'dap' ? 'lean' : game === 'keo-cua' ? 'tug' : 'strike'} />}
         {trying && <p className="font-mono text-4xl font-bold">{Math.floor(pad.turns)}<span className="text-xl font-medium">/{beast ? TRY_BEAST : TRY_SWINGS}</span></p>}
         {race && <p className="text-xl font-bold">{SIDE_NAMES[me?.side ?? 0]}{mates.length ? `, cùng ${mates.join(' và ')}` : ''}</p>}
-        {pad.live && <p className="font-mono text-5xl font-bold" data-testid="got">{race ? boat?.m ?? 0 : crew?.got ?? 0}<span className="text-2xl font-medium">{race ? ' mét' : beast ? '% đòn' : game === 'keo-cua' ? ' khúc gỗ' : game === 'xep-banh' ? ' tầng' : ' cái'}</span></p>}
-        {!(trying && pad.ready) && !myMove && <p className="text-base">{CREW_HINT[game]?.[finger ? 1 : 0]}</p>}
+        {pad.live && <p className="font-mono text-5xl font-bold" data-testid="got">{race ? boat?.m ?? 0 : crew?.got ?? 0}<span className="text-2xl font-medium">{race ? ' mét' : ship ? ' việc xong' : beast ? '% đòn' : game === 'keo-cua' ? ' khúc gỗ' : game === 'xep-banh' ? ' tầng' : ' cái'}</span></p>}
+        {!(trying && pad.ready) && (ship ? !order : !myMove) && <p className="text-base">{CREW_HINT[game]?.[finger ? 1 : 0]}</p>}
       </Middle>
       {finger && !(trying && pad.ready) && (beast ? (
         <div className="mb-3 grid grid-cols-3 gap-2" style={{ touchAction: 'none' }}>
           <button type="button" aria-label="Né trái" className={key} {...lean(-1)}>◀</button>
-          <button type="button" className={key} onPointerDown={() => { motion.slide = 0; motion.swing(); pad.tick() }}>ĐẬP</button>
+          <button type="button" className={key} onPointerDown={() => { motion.slide = 0; motion.swing(); pad.tick() }}>{ship ? 'GẠT' : 'ĐẬP'}</button>
           <button type="button" aria-label="Né phải" className={key} {...lean(1)}>▶</button>
         </div>
       ) : (
@@ -967,6 +977,38 @@ function Crew({ pad, motion }: { pad: Pad; motion: Motion }) {
           className={`${title.className} ${RING} relative mb-3 min-h-[260px] w-full rounded-[90px] pb-16 text-5xl transition-transform active:scale-95`}><Bun who={me?.face ?? 0} /><span className="relative">{game === 'keo-cua' ? 'KÉO!' : game === 'tang-bong' ? 'TÂNG!' : race ? 'CHÈO!' : 'THẢ!'}</span></button>
       ))}
       {trying && <div className="space-y-3">{!pad.ready && <Swap finger={finger} motion={motion} turnTo={turnTo} words="Không nhận? Chạm màn hình" />}{!pad.ready && !finger && beast && <button type="button" className={GLASS} onClick={() => motion.turnRound()}>Nghiêng bị ngược? Đổi bên</button>}<StartAnyway pad={pad} /></div>}
+    </>
+  )
+}
+
+/** Diễn Đi Đoán Nào: the secret word for one, four words to choose from for everybody else. */
+function Mime({ pad }: { pad: Pad }) {
+  const { mime, tv } = pad, trying = tv?.phase === 'try', word = mime?.options[mime.answer], actor = tv?.people.find((p) => p.id === mime?.actor)
+  const words = trying ? (pad.ready ? 'Chuẩn rồi!' : 'Sẵn sàng chưa?') : !mime ? 'Chuẩn bị…' : mime.shown ? `Là ${word?.name}!` : mime.mine ? 'Bạn diễn!' : mime.chosen !== null ? 'Đã chọn, chờ mọi người' : !actor ? 'Đọc trên TV rồi đoán' : mime.open ? `${actor.name} diễn gì vậy?` : `Nhìn ${actor.name} diễn`
+  return (
+    <>
+      <Middle>
+        <p className={WORDS} role="status" data-testid="mime">{words}</p>
+        {trying && <p className="text-base">Tới lượt thì máy bạn hiện một từ. Diễn bằng động tác, không nói. Người khác diễn thì bạn chọn từ đúng</p>}
+        {mime?.mine && !mime.shown && word && (
+          <div data-testid="word" className="mx-auto w-full max-w-[340px] rounded-[32px] border-4 border-[#1F1A20] bg-white px-4 py-4 text-[#1F1A20]">
+            <p aria-hidden className="text-6xl">{word.icon}</p>
+            <p className={`${title.className} mt-1 text-4xl leading-tight`}>{word.name}</p>
+            <p className="mt-2 text-base">Gợi ý: {mime.act}</p>
+          </div>
+        )}
+        {mime && !mime.mine && (mime.open || mime.shown) && (
+          <div className="grid w-full grid-cols-2 gap-2">
+            {mime.options.map((o, i) => (
+              <button key={o.name} type="button" disabled={mime.chosen !== null || mime.shown} aria-pressed={mime.chosen === i} onPointerDown={(e) => { if (e.button === 0) pad.pick(i) }} onKeyDown={(e) => { if (!e.repeat && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pad.pick(i) } }}
+                className={`${RING} min-h-[112px] rounded-[28px_22px_30px_20px] border-4 border-[#1F1A20] px-2 py-2 text-lg font-bold leading-tight text-[#1F1A20] ${mime.shown && i === mime.answer ? 'bg-[#7FDD8A]' : mime.chosen === i ? 'bg-[#FFD84A]' : 'bg-white'} ${(mime.shown && i !== mime.answer) || (mime.chosen !== null && mime.chosen !== i && !mime.shown) ? 'opacity-50' : ''}`}><span aria-hidden className="block text-4xl">{o.icon}</span>{o.name}</button>
+            ))}
+          </div>
+        )}
+        {mime && <p className="font-mono text-3xl font-bold" data-testid="got">{tv?.crew?.got ?? 0}<span className="text-xl font-medium"> từ đúng</span></p>}
+      </Middle>
+      {mime && !mime.shown && (mime.mine || !mime.actor) && <button type="button" className={GLASS} onClick={() => pad.pick(SKIP)}>Khó quá, đổi từ khác</button>}
+      {trying && <div className="space-y-3">{!pad.ready && <button type="button" onClick={() => pad.pick(0)} className={`${CARD} ${RING} ${title.className} min-h-[84px] w-full bg-[#FFD84A] text-3xl active:bg-[#FFC21A]`}>Mình sẵn sàng</button>}<StartAnyway pad={pad} /></div>}
     </>
   )
 }

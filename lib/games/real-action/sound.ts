@@ -306,6 +306,18 @@ export class Sound {
         if (last.share > 0) this.rustle(0.3, last.side ? 1700 : 2300, last.tight ? 0.8 : 0.5); else this.tone(190, 0.3, { to: 120, type: 'sawtooth', loud: 0.24 })
       }
       if (show.saw.fell > said('fell')) { this.falls.set('fell', show.saw.fell); this.tone(150, 0.25, { to: 60, loud: 0.6 }); [660, 880].forEach((f, i) => this.tone(f, 0.14, { at: 0.08 + i * 0.07, loud: 0.24 })) }
+    } else if (show.phase === 'play' && show.mime) {
+      const { now: riddle, shown, taken } = show.mime, said = (k: string) => this.falls.get(k) ?? 0
+      if (riddle && riddle.at > said('word')) { this.falls.set('word', riddle.at); this.falls.set('taken', 0); [523, 659, 784].forEach((f, i) => this.tone(f, 0.12, { at: i * 0.08, loud: 0.22 })) }
+      if (taken.size > said('taken')) { this.falls.set('taken', taken.size); this.tone(740, 0.08, { loud: 0.2 }) }
+      if (shown && shown.at > said('shown')) { this.falls.set('shown', shown.at); if (shown.share > 0) [659, 784, 1047].forEach((f, i) => this.tone(f, 0.16, { at: i * 0.09, loud: 0.28 })); else this.tone(300, 0.4, { to: 150, type: 'triangle', loud: 0.28 }) }
+    } else if (show.phase === 'play' && show.ship) {
+      const { news, orders } = show.ship, said = (k: string) => this.falls.get(k) ?? 0, last = news[news.length - 1], fresh = orders[orders.length - 1]
+      if (fresh && fresh.at > said('order')) { this.falls.set('order', fresh.at); this.tone(880, 0.07, { loud: 0.16 }); this.tone(1175, 0.09, { at: 0.08, loud: 0.16 }) }
+      if (last && last.at > said('news')) {
+        this.falls.set('news', last.at)
+        if (last.what === 'done') { this.tone(523, 0.1, { to: 1047, loud: 0.28 }); this.rustle(0.25, 900, 0.3) } else this.tone(200, 0.35, { to: 90, type: 'sawtooth', loud: 0.26 })
+      }
     } else if (show.phase === 'play' && show.platter) {
       const { got, falls } = show.platter, said = (k: string) => this.falls.get(k) ?? 0
       if (got > said('got')) { this.falls.set('got', got); const up = 1 + (got % 5) * 0.12; this.tone(660 * up, 0.1, { to: 990 * up, loud: 0.26 }) }

@@ -352,6 +352,21 @@ export function yardOf(n: number, view: View) {
   const { w, h } = view, tall = isTall(view), x = w / 2, ground = h * (tall ? 0.66 : 0.84), k = tall ? w / 1280 : 1.12, log = 130 * k
   return { x, ground, k, log, /** Half of the saw. */ half: log + 130 * k, wide: w / Math.max(2, n), spot: (side: 0 | 1, nth: number) => { const out = side ? 1 : -1; return { out, x: x + out * (log + (255 + nth * (tall ? -60 : 250)) * k), y: ground + nth * (tall ? 330 : 24) * k } } }
 }
+/** Diễn Đi Đoán Nào: the stage in the middle, four words around it, the others in front. */
+export function theatre(n: number, view: View) {
+  const { w, h } = view, tall = isTall(view), scale = tall ? Math.min(0.5, w / n / 400) : 0.46
+  return {
+    x: w / 2, floor: h * (tall ? 0.64 : 0.725), k: tall ? 1.05 : 0.98, scale, wide: w / n, half: tall ? w * 0.46 : w * 0.24,
+    card: (i: number) => (tall ? { x: w * (i % 2 ? 0.74 : 0.26), y: h * (i < 2 ? 0.17 : 0.24) } : { x: w * (i % 2 ? 0.865 : 0.135), y: h * (i < 2 ? 0.3 : 0.52) }), cardW: tall ? w * 0.46 : w * 0.24,
+    /** Those who guess, `of` of them. */
+    spot: (i: number, of: number) => ({ x: w / 2 + (i - (of - 1) / 2) * Math.min(w / Math.max(1, of), tall ? 330 : 430), y: h * (tall ? 0.87 : 0.92) }),
+  }
+}
+/** Phi Thuyền: a ship with a window for everybody, lying on a wide picture, upright on a tall one. */
+export function cabin(n: number, view: View) {
+  const { w, h } = view, tall = isTall(view), r = tall ? Math.min(165, (h * 0.5) / n / 2.3) : Math.min(150, (w - 680) / n / 2.14), step = r * (tall ? 2.35 : Math.min(2.45, (w - 680) / n / r)), long = step * n + (tall ? 130 : 190), x = tall ? w / 2 : w * 0.49, y = h * (tall ? 0.55 : 0.58)
+  return { x, y, r, long, high: r * 2 + (tall ? 170 : 130), wide: tall ? w * 0.6 : step, spot: (i: number) => { const off = (i - (n - 1) / 2) * step; return tall ? { x, y: y + off } : { x: x + off, y } } }
+}
 /** Nghiêng Mâm: the tray in the middle, its bearers around it. */
 export function table(n: number, view: View) {
   const { w, h } = view, tall = isTall(view), flat = tall ? 0.9 : 0.72, r = tall ? w * 0.44 : Math.min(w * 0.25, (h * 0.35) / flat), cx = w / 2, cy = h * (tall ? 0.42 : 0.56), k = tall ? Math.min(0.68, w / n / 390) : 0.74

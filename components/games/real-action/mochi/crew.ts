@@ -6,7 +6,7 @@ import { DROP_MS } from '@/lib/games/real-action/tower'
 import { BEAD, GONE_MS, HOLE, SWEET } from '@/lib/games/real-action/platter'
 import { readTilt } from '@/lib/games/real-action/sumo'
 import type { Player, Show } from '@/lib/games/real-action/show'
-import { bossOf, calmly, canal, clamp, den, ease, FACES, moodOf, MOCHI, RUN_KNOWN_MS, site, squad, table, yardOf, type View } from '../look'
+import { bossOf, cabin, calmly, canal, clamp, den, ease, FACES, moodOf, MOCHI, RUN_KNOWN_MS, site, squad, table, theatre, yardOf, type View } from '../look'
 import { box, INK, oval, type Crayon, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
 import { balloon, BALLOONS, bush, cloud, confetti, meadow, puff, sun, twinkle } from './things'
@@ -269,6 +269,80 @@ export function platterScene(s: Scene) {
     // Who leans where: the crew has to agree.
     const far = Math.hypot(tilt.x, tilt.y)
     if (!done && far > 0.2) { c.save(); c.translate(x, y - (tall ? 365 : 355) * g.k); c.rotate(Math.atan2(tilt.y, tilt.x)); c.fillStyle = FACES[p.face].main; c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.moveTo(26 + far * 46, 0); c.lineTo(8 + far * 20, -22); c.lineTo(8 + far * 20, 22); c.closePath(); c.fill(); c.stroke(); c.restore() }
+  })
+  party(s)
+}
+
+// ── Diễn Đi Đoán Nào ──────────────────────────────────────────
+export function mimeScene(s: Scene) {
+  const { pen, view, show, now } = s, { racers, mime } = show, g = theatre(racers.length, view), t = now / 1000, ms = now - show.startAt, playing = show.phase === 'play', still = calmly(), done = known(s), top = g.floor - 560 * g.k
+  pen.still('theatre', () => {
+    pen.sky(view.w, view.h, '#FFE9D2')
+    const a = g.half
+    pen.shape(box(g.x - a, top, a * 2, g.floor - top + 30, 20), '#FFF2BF', 9, 2)
+    for (const d of [-1, 1]) { pen.shape([[g.x + d * a, top + 30], [g.x + d * a * 0.62, top + 40], [g.x + d * a * 0.7, top + 250], [g.x + d * a * 0.84, g.floor - 120], [g.x + d * a * 0.8, g.floor + 10], [g.x + d * a * 1.02, g.floor + 10]], '#F0575F', 9, 2); pen.line([[g.x + d * a * 0.84, top + 60], [g.x + d * a * 0.85, top + 240], [g.x + d * a * 0.93, g.floor - 40]], 8, '#B8323F', 1) }
+    const swag: Pt[] = [[g.x - a - 16, top - 30], [g.x + a + 16, top - 30], [g.x + a + 16, top + 44]]
+    for (let i = 5; i >= 0; i--) swag.push([g.x - a + (a * 2 * (i + 0.5)) / 6, top + 84], [g.x - a + (a * 2 * i) / 6, top + 42])
+    pen.shape(swag, '#F0575F', 9, 2)
+    pen.shape(box(g.x - a - 40, g.floor, a * 2 + 80, 54, 14), '#C98F5E', 9, 3)
+  })
+  const r = playing ? mime?.now ?? null : null, shown = playing ? mime?.shown ?? null : null, actor = racers.find((p) => p.id === r?.actor), happy = !!shown && shown.share > 0
+  // Plays about with whatever it has: what it really acts is to be seen in the room.
+  const beat = Math.floor(t * 1.6) % 4, pose: Pose = shown ? idle(t, 3, happy ? 'happy' : 'sad') : still ? { mood: 'busy', arms: [0.8, 0.2] } : { mood: 'busy', arms: [[1, 0.1], [0.1, 1], [1, 1], [0.5, 0.5]][beat] as [number, number], lean: [0.16, -0.16, 0, 0][beat], hop: Math.abs(Math.sin(t * 5)) * 26 }
+  if (actor) s.friend(actor, g.x, g.floor, g.k, pose)
+  else if (playing || show.phase === 'try' || show.phase === 'count') friend(pen, bossOf(show), g.x, g.floor, g.k, t, r ? pose : idle(t, 2, 'calm'), false)
+  const rest = racers.filter((p) => p !== actor)
+  rest.forEach((p, i) => { const { x, y } = g.spot(i, rest.length), pick = r ? mime?.taken.get(p.id) : undefined, good = !!shown && pick === r?.answer; s.friend(p, x, y, g.scale, done || good ? idle(t, p.face, 'happy') : shown && !shown.skipped ? { mood: 'sad', arms: [0.1, 0.1] } : { ...idle(t, p.face, 'calm'), arms: pick !== undefined ? [0.1, 1] : [0, 0] }) })
+  if (happy && shown && ms - shown.at < 900) for (let n = 0; n < 10; n++) { const f = (ms - shown.at) / 900; twinkle(pen, g.x + Math.cos(n * 0.63) * (150 + f * 260), g.floor - 220 * g.k + Math.sin(n * 0.63) * (130 + f * 200), 46 * (1 - f)) }
+  party(s)
+}
+
+// ── Phi Thuyền Hô Hào ─────────────────────────────────────────
+/** What they fly to: the Moon, Mars, Saturn. 100 in radius. */
+export const planet = (pen: Crayon, size: number, k: number) => pen.spot(`planet${size}`, k, [-190, -120, 190, 120], () => {
+  const fill = ['#FFE08E', '#F58A5E', '#F2C079'][size]
+  if (size === 2) pen.line(oval(0, 0, 172, 44, -0.28, 30).slice(14, 32), 16, '#C98F5E', 1)
+  pen.shape(oval(0, 0, 100, 98, 0, 26), fill, 9, 3)
+  for (const [x, y, r] of size === 2 ? [] : [[-36, -30, 20], [34, 12, 26], [-22, 46, 14]] as const) pen.shape(oval(x, y, r, r * 0.86, 0, 12), size ? '#DB6C42' : '#F2C65A', 5, 1)
+  if (size === 2) pen.line(oval(0, 0, 172, 44, -0.28, 30).slice(0, 16), 16, '#E0AC74', 1)
+})
+/** Nose to the right, around (0, 0). */
+function hull(pen: Crayon, long: number, high: number) {
+  const a = long / 2, b = high / 2
+  pen.spot(`hull${Math.round(long)}`, 1, [-a - 130, -b - 120, a + 260, b + 120], () => {
+    for (const s of [-1, 1]) pen.shape([[-a + 10, s * (b - 90)], [-a - 110, s * (b + 104)], [-a + 20, s * (b + 92)], [-a + 230, s * (b - 70)]], '#F0575F', 9, 2)
+    pen.shape([[-a + 24, -56], [-a - 62, -76], [-a - 62, 76], [-a + 24, 56]], '#9AA6C2', 8, 2)
+    pen.shape([[-a, -b * 0.72], [-a * 0.55, -b], [a * 0.6, -b], [a, -b * 0.84], [a + 90, -b * 0.5], [a + 90, b * 0.5], [a, b * 0.84], [a * 0.6, b], [-a * 0.55, b], [-a, b * 0.72]], '#DCE9F7', 10, 3, true)
+    pen.shape([[a + 62, -b * 0.62], [a + 150, -b * 0.36], [a + 226, 0], [a + 150, b * 0.36], [a + 62, b * 0.62]], '#F0575F', 9, 2)
+    pen.line([[-a + 40, b * 0.84], [0, b * 0.93], [a * 0.9, b * 0.76]], 12, '#8FB4DC', 1)
+  })
+}
+export function shipScene(s: Scene) {
+  const { pen, view, show, now } = s, { c } = pen, { racers, ship, size } = show, g = cabin(racers.length, view), t = now / 1000, ms = now - show.startAt, playing = show.phase === 'play', still = calmly(), done = known(s), tall = view.h > view.w
+  pen.still('space', () => { pen.sky(view.w, view.h, '#E4E0FA'); for (const [x, y, k, f] of [[0.07, 0.2, 0.5, '#FFB4C8'], [0.93, 0.86, 0.62, '#A9D6F2'], [0.86, 0.2, 0.3, '#A6DB98'], [0.1, 0.9, 0.36, '#FFC46B']] as const) paste(pen, view.w * x, view.h * y, () => pen.shape(oval(0, 0, 100 * k, 97 * k, 0, 22), f, 8, 2)) })
+  // Stars go by, quicker the further they have come.
+  const speed = playing && ship ? 220 + ship.far * 46 : 90, run = still ? 0 : t * speed
+  for (let i = 0; i < 16; i++) { const u = ((i * 0.618) % 1) * (tall ? view.w : view.h), all = (tall ? view.h : view.w) + 80, v = ((i * 397 + run * (0.6 + (i % 3) * 0.3)) % all) - 40; twinkle(pen, tall ? u : view.w - v, tall ? v : u, 16 + (i % 3) * 9, '#FFD84A') }
+  const last = playing ? ship?.news[ship.news.length - 1] : undefined, hit = last && last.what !== 'done' && ms - last.at < 480 ? 1 - (ms - last.at) / 480 : 0
+  c.save()
+  c.translate(g.x + (still ? 0 : Math.sin(t * 46) * 13 * hit), g.y + (still ? 0 : Math.sin(t * 1.7) * 9))
+  if (tall) c.rotate(-Math.PI / 2)
+  const flame = (playing ? 0.8 + Math.min(1, (ship?.far ?? 0) / 14) * 0.8 : 0.7) * (still ? 1 : 1 + Math.sin(t * 23) * 0.12)
+  for (const [k, f] of [[1, '#FF9A4D'], [0.58, '#FFE08E']] as const) { c.save(); c.translate(-g.long / 2 - 56, 0); c.scale(flame * k, k); pen.spot(`flame${f}`, 1, [-190, -80, 20, 80], () => pen.shape([[0, -58], [-70, -50], [-172, 0], [-70, 50], [0, 58]], f, 8, 2)); c.restore() }
+  hull(pen, g.long, g.high)
+  c.restore()
+  racers.forEach((p, i) => {
+    const spot = g.spot(i), x = spot.x + (still ? 0 : Math.sin(t * 46) * 13 * hit), y = spot.y + (still ? 0 : Math.sin(t * 1.7) * 9), r = g.r, o = playing ? ship?.orderFor(p.id) : undefined, lean = show.phase === 'try' || playing ? readX(p.count) : 0, q = struck(p, s), jam = playing && !!ship?.jammed(p.id, ms)
+    paste(pen, x, y, () => pen.spot('port', r / 100, [-116, -116, 116, 116], () => { pen.shape(oval(0, 0, 104, 104, 0, 28), '#8FB4DC', 9, 2); pen.shape(oval(0, 0, 86, 86, 0, 26), '#FFFFFF', 6, 2) }))
+    const news = playing ? ship?.news.slice().reverse().find((n) => n.id === p.id) : undefined, glad = news?.what === 'done' && ms - news.at < 600
+    s.friend(p, x, y + r * 0.76, r / 182, done ? idle(t, p.face, 'happy') : { mood: jam ? 'sad' : glad ? 'happy' : q < 1 ? 'busy' : 'calm', lean: lean * 0.34, look: lean, arms: q < 1 ? [1, 1] : o ? [0.6, 0.6] : [0.2, 0.2], hop: q < 1 && !still ? Math.sin(q * Math.PI) * 30 : 0 })
+    if (o) {
+      // How long there is left for it, around the window.
+      const left = clamp((o.ends - ms) / (o.ends - o.at))
+      c.beginPath(); c.arc(x, y, r * 1.03, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * left); c.lineWidth = 16; c.lineCap = 'round'; c.strokeStyle = left > 0.5 ? '#4DB868' : left > 0.25 ? '#FFC53D' : '#F2645A'; c.stroke()
+    }
+    if (jam && !still) for (let n = 0; n < 3; n++) puff(pen, x + Math.sin(t * 5 + n * 2) * 40, y - r * 0.5 - ((t * 90 + n * 34) % 100), 20)
+    if (glad && news) for (let n = 0; n < 7; n++) { const f = (ms - news.at) / 600; twinkle(pen, x + Math.cos(n * 0.9) * r * (0.9 + f * 0.6), y + Math.sin(n * 0.9) * r * (0.9 + f * 0.6), 38 * (1 - f)) }
   })
   party(s)
 }

@@ -32,11 +32,13 @@ export const RELEASES: Release[] = [
   {
     version: '1.169.0',
     date: '2027-01-02',
-    title: 'Real Action: 6 game đồng đội mới và Hành trình đồng đội',
+    title: 'Real Action: 8 game đồng đội mới và Hành trình đồng đội',
     changes: [
       n('Tâng Bóng: cả nhà giữ bóng bay không chạm đất, bóng tới đầu ai người đó vung tay'),
       n('Đánh Quái: cùng đập một lúc thì quái đau gấp đôi, quái phun kẹo thì nghiêng né'),
       n('Xếp Bánh: thay phiên thả bánh xây chung một tháp, lệch là bị cắt bớt'),
+      n('Diễn Đi, Đoán Nào: điện thoại hiện từ bí mật cho một người diễn, cả nhà đoán trên máy mình'),
+      n('Phi Thuyền Hô Hào: việc của bạn hiện trên máy người khác, phải hô cho nhau mới lái được'),
       n('Kéo Cưa Lừa Xẻ: hai bên chung một cái cưa, thay phiên kéo đúng nhịp, mỗi lúc một nhanh'),
       n('Nghiêng Mâm: cả nhà cùng nghiêng một cái mâm, lăn bi ăn kẹo mà không lọt lỗ'),
       n('Đua Thuyền Rồng: hai đội đua nhau, chèo cùng lúc với đồng đội thì thuyền mới lướt'),

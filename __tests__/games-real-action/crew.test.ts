@@ -4,11 +4,14 @@ import { Dragon, DRAGON_LIMIT_MS, type Rower } from '@/lib/games/real-action/dra
 import { packX } from '@/lib/games/real-action/fruit'
 import { isCrew, scoreText, SIDED, TOGETHER, TRIP_GAMES, tripTitle, type GameId, type Size } from '@/lib/games/real-action/games'
 import { Keep } from '@/lib/games/real-action/keep'
+import { LOOK_MS, Mime, packPick, readPick, SKIP } from '@/lib/games/real-action/mime'
 import { BEAD, GONE_MS, HOLE, Platter } from '@/lib/games/real-action/platter'
 import { Saw } from '@/lib/games/real-action/saw'
+import { JAM_MS, Ship, type Order } from '@/lib/games/real-action/ship'
 import { Show } from '@/lib/games/real-action/show'
 import { PERFECT, Tower } from '@/lib/games/real-action/tower'
 import { packTilt } from '@/lib/games/real-action/sumo'
+import { WORDS } from '@/lib/games/real-action/words'
 import type { PhoneSays } from '@/lib/games/real-action/wire'
 
 const SIZES: readonly Size[] = [0, 1, 2]
@@ -30,7 +33,7 @@ describe('what the crews share', () => {
     expect(lag.ms).toBe(240)
   })
   it('four games for everybody, two for two sides', () => {
-    expect([TOGETHER.length, SIDED.length]).toEqual([6, 2])
+    expect([TOGETHER.length, SIDED.length]).toEqual([8, 2])
     expect([isCrew('tang-bong'), isCrew('keo-co'), isCrew('dem-chim')]).toEqual([true, true, false])
     expect([scoreText('tang-bong', -12), scoreText('xep-banh', -7), scoreText('danh-quai', 31200), scoreText('danh-quai', BEAST_LIMIT_MS + 3000)]).toEqual(['12 điểm', 'cao 7 tầng', 'hạ quái sau 31.2 giây', 'quái chạy thoát'])
   })
@@ -244,6 +247,133 @@ describe('Nghiêng Mâm', () => {
   })
 })
 
+describe('Diễn Đi, Đoán Nào', () => {
+  const upTo = (m: Mime, hands: Hand[], from: number, ready: () => boolean) => { let ms = from; for (; ms < from + 90000 && !ready(); ms += 16) m.tick(ms, hands); return ms }
+  it('words: all different, and every one says how', () => {
+    const all = WORDS.flat()
+    expect([new Set(all.map((w) => w.name)).size, all.length]).toEqual([60, 60])
+    // The name must not give itself away to somebody alone.
+    for (const w of all) expect(w.act.toLowerCase()).not.toContain(w.name.toLowerCase())
+  })
+  it('one acts, in turn; four different words, and the right one is among them', () => {
+    const m = new Mime(3, 1), hands = ['a', 'b', 'c'].map((id) => hand(id)), seen: (string | null)[] = []
+    let ms = 0
+    for (let n = 0; n < 5; n++) {
+      ms = upTo(m, hands, ms, () => m.now?.n === n && !m.shown)
+      const r = m.now!
+      seen.push(r.actor)
+      expect(new Set(r.options.map((o) => o.name)).size).toBe(4)
+      expect(r.options[r.answer]).toBe(r.word)
+      ms = upTo(m, hands, ms, () => ms >= 0 && m.says(ms).mime!.open || true) + LOOK_MS + 20
+      hands.forEach((h) => { h.code = packPick(n, r.answer) })
+      m.tick(ms, hands)
+      // Who acts does not count as a guess.
+      expect([m.taken.size, m.taken.has(r.actor!), m.right]).toEqual([2, false, n + 1])
+    }
+    expect(seen).toEqual(['a', 'b', 'c', 'a', 'b'])
+  })
+  it('too early, or for the word before, counts for nothing; a choice stands', () => {
+    const m = new Mime(4, 0), a = hand('a'), b = hand('b'), c = hand('c'), hands = [a, b, c]
+    const ms = upTo(m, hands, 0, () => !!m.now), r = m.now!
+    b.code = packPick(0, r.answer)
+    m.tick(ms + 500, hands)
+    expect(m.taken.size).toBe(0)
+    b.code = packPick(0, (r.answer + 1) % 4)
+    m.tick(ms + LOOK_MS + 50, hands)
+    b.code = packPick(0, r.answer)
+    m.tick(ms + LOOK_MS + 100, hands)
+    expect(m.taken.get('b')).toBe((r.answer + 1) % 4)
+    c.code = packPick(0, r.answer)
+    m.tick(ms + LOOK_MS + 150, hands)
+    expect([m.right, m.shown?.share]).toEqual([0.5, 0.5])
+    expect(readPick(packPick(7, 3))).toEqual({ n: 7, pick: 3 })
+  })
+  it('only who acts can ask for another word, and alone one can too', () => {
+    const m = new Mime(4, 0), a = hand('a'), b = hand('b'), ms = upTo(m, [a, b], 0, () => !!m.now)
+    b.code = packPick(0, SKIP)
+    m.tick(ms + 100, [a, b])
+    expect(m.shown).toBeNull()
+    a.code = packPick(0, SKIP)
+    m.tick(ms + 200, [a, b])
+    expect([m.shown!.skipped, m.missed]).toEqual([true, 0])
+    const one = new Mime(4, 0), me = hand('a'), at = upTo(one, [me], 0, () => !!one.now)
+    expect(one.now!.actor).toBeNull()
+    me.code = packPick(0, SKIP)
+    one.tick(at + 100, [me])
+    expect(one.shown!.skipped).toBe(true)
+  })
+  it('tapping blindly gets one star, and somebody who leaves the stage is replaced', () => {
+    for (const size of SIZES) {
+      let sum = 0
+      for (let seed = 1; seed < 11; seed++) {
+        const m = new Mime(seed, size), hands = ['a', 'b', 'c'].map((id) => hand(id))
+        run(m, hands, 0, m.ms + 30000, () => hands.forEach((h, i) => { h.code = m.now ? packPick(m.now.n, (i + m.now.n) % 4) : 0 }))
+        expect(m.over).toBe(true)
+        sum += m.stars
+      }
+      expect(sum / 10).toBeLessThan(1.5)
+    }
+    const m = new Mime(5, 1), hands = [hand('a'), hand('b'), hand('c')], ms = upTo(m, hands, 0, () => !!m.now)
+    hands[0].here = false
+    m.tick(ms + 50, hands)
+    expect([m.now!.actor, m.missed]).toEqual(['c', 0])
+  })
+})
+
+describe('Phi Thuyền Hô Hào', () => {
+  /** Does what it is told after a while. */
+  const obey = (h: Hand, o: Order | undefined, ms: number, after: number) => { h.x = 0; if (!o || ms < o.at + after) return; if (o.act === 'trai') h.x = -0.9; else if (o.act === 'phai') h.x = 0.9; else if (ms - h.at > 300) h.at = ms }
+  it('an order stands on the phone of somebody else, one each, and never on two', () => {
+    for (let seed = 1; seed < 8; seed++) {
+      const ship = new Ship(seed, 1), hands = ['a', 'b', 'c'].map((id) => hand(id))
+      run(ship, hands, 0, ship.ms + 50, (ms) => {
+        hands.forEach((h) => obey(h, ship.orderFor(h.id), ms, 1500))
+        const from = ship.orders.map((o) => o.from), to = ship.orders.map((o) => o.to)
+        expect([new Set(from).size, new Set(to).size]).toEqual([from.length, to.length])
+        for (const o of ship.orders) expect([o.from === o.to, o.from === null]).toEqual([false, false])
+      })
+      expect([ship.stars, ship.wrong, ship.late, ship.over]).toEqual([3, 0, 0, true])
+    }
+  })
+  it('alone, and for a player without a phone, it stands on the TV', () => {
+    const ship = new Ship(2, 0)
+    run(ship, [hand('an'), hand('bot-0')], 0, 1700)
+    expect(ship.orders.map((o) => o.from)).toEqual([null, null])
+    expect(ship.says().orders).toEqual([])
+  })
+  it('the wrong move jams the lever, and what is done meanwhile does not count', () => {
+    let seed = 1
+    while ((() => { const s = new Ship(seed, 0); run(s, [hand('an')], 0, 1600); return s.orders[0].act !== 'trai' })()) seed++
+    const ship = new Ship(seed, 0), h = hand('an'), at = 1600
+    run(ship, [h], 0, at)
+    h.at = at
+    ship.tick(at, [h])
+    expect([ship.wrong, ship.jammed('an', at + 10)]).toEqual([1, true])
+    h.x = -0.9
+    run(ship, [h], at + 16, at + JAM_MS - 40)
+    expect(ship.done).toBe(0)
+    run(ship, [h], at + JAM_MS - 40, at + JAM_MS + 700)
+    expect(ship.done).toBe(1)
+  })
+  it('trying everything, or nothing, gets nowhere', () => {
+    for (const wild of [true, false]) {
+      const ship = new Ship(5, 1), hands = [hand('a'), hand('b')]
+      run(ship, hands, 0, ship.ms + 50, (ms) => { if (wild) hands.forEach((h) => { h.x = Math.floor(ms / 600) % 2 ? 0.9 : -0.9; if (ms - h.at > 400) h.at = ms }) })
+      expect([ship.stars, ship.cost]).toEqual([1, expect.closeTo(0)])
+    }
+  })
+  it('who leaves takes their orders along', () => {
+    const ship = new Ship(3, 0), hands = [hand('a'), hand('b')]
+    run(ship, hands, 0, 1700)
+    expect(ship.orders).toHaveLength(2)
+    hands[1].here = false
+    run(ship, hands, 1700, 1740)
+    expect(ship.orders.filter((o) => o.to === 'b' || o.from === 'b')).toEqual([])
+    run(ship, hands, 1740, 2700)
+    expect(ship.orders.map((o) => [o.to, o.from])).toEqual([['a', null]])
+  })
+})
+
 describe('Đua Thuyền Rồng', () => {
   const rower = (id: string, side: 0 | 1, more: Partial<Rower> = {}): Rower => ({ ...hand(id), side, ...more })
   /** Everybody strokes every `every` ms, `off` beside the beat. */
@@ -272,7 +402,7 @@ describe('Đua Thuyền Rồng', () => {
 describe('on the TV', () => {
   const play = (game: GameId, bots: number) => {
     const show = new Show(0, 5)
-    let now = 0, swung = 0
+    let now = 0, swung = 0, picked = 0
     const say = (more: Partial<PhoneSays> = {}) => show.hear({ t: 'phone', id: 'an', name: 'an', step: show.step, ready: show.phase === 'try', turns: 0, shaky: false, count: packX(0), ms: null, wish: null, ...more }, now)
     say()
     if (bots) { say({ wish: { n: 1, what: { k: 'bots', n: bots } } }); show.tick(now += 20) }
@@ -283,11 +413,13 @@ describe('on the TV', () => {
       if (show.phase !== 'play') { swung = 0; say(); continue }
       const q = crew && game !== 'danh-quai' ? crew.bot('an', 1, ms) : crew ? crew.bot('bot-9', 1, ms) : { x: 0, swing: !!dragon && Math.floor(ms / 800) * 800 > swung }
       if (q.swing && ms - swung > 300) swung = ms
-      say({ count: game === 'nghieng-mam' ? packTilt(q.x, ('y' in q && q.y) || 0) : packX(q.x), turns: swung / 1000 })
+      const code = 'code' in q ? q.code : undefined
+      if (code) picked = code
+      say({ count: game === 'dien-xem' ? picked : game === 'nghieng-mam' ? packTilt(q.x, ('y' in q && q.y) || 0) : packX(q.x), turns: swung / 1000 })
     }
     return show
   }
-  it.each(['tang-bong', 'danh-quai', 'xep-banh', 'keo-cua', 'nghieng-mam'] as const)('%s: everybody gets the same, the record is of people only', (game) => {
+  it.each(['tang-bong', 'danh-quai', 'xep-banh', 'keo-cua', 'nghieng-mam', 'phi-thuyen', 'dien-xem'] as const)('%s: everybody gets the same, the record is of people only', (game) => {
     const alone = play(game, 0), mixed = play(game, 2)
     for (const show of [alone, mixed]) {
       expect(show.phase).toBe('board')

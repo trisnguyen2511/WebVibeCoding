@@ -14,6 +14,7 @@ import { Balloon, rubberOf } from './pump'
 import { packShakes } from './bomb'
 import { Dancer, danceOf } from './dance'
 import { ducksOf, reachOf, Thrower } from './ring'
+import { packPick, SKIP } from './mime'
 import { packTilt } from './sumo'
 import { Drummer, songEnd, songOf, type Blown } from './drum'
 import { KID } from './kid'
@@ -167,7 +168,7 @@ export class Pad {
       // The result stays on the phone while the TV reads it out.
       if (racing || tv?.phase === 'try') {
         this.base = this.turns = base
-        this.count = tv?.game === 'nghieng-mam' ? packTilt(0, 0) : tv?.game === 'hung-qua' || tv?.game === 'nem-vong' || (tv && (TOGETHER.includes(tv.game) || tv.game === 'thuyen-rong')) ? packX(0) : tv?.game === 'huc-vang' ? packTilt(0, 0) : was?.count ?? 0
+        this.count = tv?.game === 'dien-xem' ? 0 : tv?.game === 'nghieng-mam' ? packTilt(0, 0) : tv?.game === 'hung-qua' || tv?.game === 'nem-vong' || (tv && (TOGETHER.includes(tv.game) || tv.game === 'thuyen-rong')) ? packX(0) : tv?.game === 'huc-vang' ? packTilt(0, 0) : was?.count ?? 0
         const kid = !!me?.kid
         this.arm = kid ? KID.arm : 1
         this.leaned = 0
@@ -235,7 +236,7 @@ export class Pad {
       if ((tv.game === 'huc-vang' || tv.game === 'nghieng-mam') && (tv.phase === 'try' || this.live)) this.roll()
       if (tv.game === 'nho-dieu') { if (tv.phase === 'try') this.obey(now); else if (this.live) this.dancing(now) }
       if (tv.game === 'go-trong') { if (tv.phase === 'try') this.hit(); else if (this.live) this.drum(now) }
-      if ((tv.game === 'tang-bong' || tv.game === 'danh-quai' || tv.game === 'xep-banh' || tv.game === 'keo-cua' || tv.game === 'thuyen-rong') && (tv.phase === 'try' || this.live)) this.join()
+      if ((tv.game === 'tang-bong' || tv.game === 'danh-quai' || tv.game === 'xep-banh' || tv.game === 'keo-cua' || tv.game === 'phi-thuyen' || tv.game === 'thuyen-rong') && (tv.phase === 'try' || this.live)) this.join()
       if (tv.game === 'keo-co') { if (tv.phase === 'try') this.hit(); else if (this.live) this.tug(now) }
     }
     // Between games a swing of the arm is a jump.
@@ -262,7 +263,7 @@ export class Pad {
     this.learning = tv?.phase === 'try' && (tv.game === 'dap-nieu' || SIDED.includes(tv.game) || tv.game === 'tang-bong' || tv.game === 'xep-banh' || tv.game === 'keo-cua' || tv.game === 'go-trong' || tv.game === 'nem-vong') ? tv.game : null
     if (this.learning) this.motion.learn(true)
     // Mochi Bảo never asks for more than usual, and for no more while playing than while trying.
-    else if (tv?.game === 'mochi-bao' || tv?.game === 'nho-dieu' || tv?.game === 'danh-quai') this.motion.needs = Math.min(SWING, this.arms['dap-nieu'] ?? SWING)
+    else if (tv?.game === 'mochi-bao' || tv?.game === 'nho-dieu' || tv?.game === 'danh-quai' || tv?.game === 'phi-thuyen') this.motion.needs = Math.min(SWING, this.arms['dap-nieu'] ?? SWING)
     else this.motion.needs = (tv && (tv.phase === 'count' || tv.phase === 'play') && this.arms[tv.game]) || SWING
   }
 
@@ -422,6 +423,18 @@ export class Pad {
 
   /** The games of a whole crew: has this player something to do right now? */
   get myMove() { const { tv } = this; return this.live && !!tv?.crew && (tv.crew.act !== null || tv.crew.mine.includes(this.id)) }
+  /** Diễn Đi Đoán Nào: the riddle there is, and what this player has to do with it. */
+  get mime() { const { tv, id } = this, m = (this.live && tv?.crew?.mime) || null; return m && { ...m, mine: m.actor === id, chosen: m.taken[id] ?? null } }
+  /** A word, or `SKIP`; while trying just that it works. */
+  pick(n: number) {
+    const { tv, mime } = this
+    if (tv?.game !== 'dien-xem') return
+    if (tv.phase === 'try') { this.turns = 1; this.ready = true; buzz(60) }
+    else if (mime && !mime.shown && (n === SKIP || (mime.chosen === null && mime.open))) { this.count = packPick(mime.n, n); buzz(40) }
+    this.tick()
+  }
+  /** Phi Thuyền Hô Hào: what this player is to shout, and at whom. */
+  get shout() { const o = this.live ? this.tv?.crew?.orders?.find((q) => q.from === this.id) : undefined, to = o && this.tv?.people.find((p) => p.id === o.to); return o && to ? { name: to.name, face: to.face, act: o.act } : null }
   /** Đua Thuyền Rồng: my boat. */
   get boat() { return (this.live && this.tv?.boats?.[this.me?.side ?? 0]) || null }
   private told = { move: '', got: 0, bad: 0 }
@@ -431,7 +444,7 @@ export class Pad {
     this.count = packX(x)
     if (tv.phase === 'try') {
       this.told = { move: '', got: 0, bad: 0 }
-      if (tv.game !== 'danh-quai') return this.hit()
+      if (tv.game !== 'danh-quai' && tv.game !== 'phi-thuyen') return this.hit()
       if (this.ready) return
       const before = this.turns
       if (this.turns < 1 && x < -0.5) { this.turns = 1; this.seen = motion.swings }

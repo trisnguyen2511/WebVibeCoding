@@ -826,6 +826,55 @@ try {
     await rest()
     await a.getByRole('button', { name: 'Đổi game' }).click()
 
+    console.log('Diễn Đi, Đoán Nào')
+    await pick('Diễn Đi, Đoán Nào', 'Dễ đoán')
+    for (const p of [a, b]) await p.getByRole('button', { name: 'Mình sẵn sàng' }).click()
+    // An acts and Bi guesses, then the other way round.
+    for (const [who, other, n] of [[a, b, 0], [b, a, 1]]) {
+      await who.getByTestId('word').waitFor({ timeout: 30000 })
+      check(await other.getByTestId('word').count() === 0, 'chỉ người diễn thấy từ')
+      const word = (await who.getByTestId('word').innerText()).split('\n').map((s) => s.trim()).filter(Boolean)[1]
+      if (!n) await shot(who, 'dt-dien')
+      const choice = other.getByRole('button', { name: word, exact: true })
+      await choice.waitFor({ timeout: 15000 })
+      if (!n) { await shot(other, 'dt-doan'); await shot(tv, 'tv-dien') }
+      await choice.dispatchEvent('pointerdown', { button: 0 })
+      await other.getByText(`Là ${word}!`).waitFor({ timeout: 8000 })
+      if (!n) await shot(tv, 'tv-dien-dung')
+    }
+    check(await num(a) === 2, 'hai từ đúng')
+    await a.getByText('Cả đội lên sân khấu!').waitFor({ timeout: 130000 })
+    check(/^đoán đúng 2 từ$/.test(await a.getByTestId('total').innerText()), 'đếm đúng số từ')
+    await rest()
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+
+    console.log('Phi Thuyền Hô Hào')
+    await pick('Phi Thuyền Hô Hào', 'Lên Mặt Trăng')
+    await a.getByText('Nghiêng trái').waitFor()
+    await a.evaluate(() => { window.__lean = 40 }); await a.getByText('Nghiêng phải').waitFor()
+    await a.evaluate(() => { window.__lean = -40 }); await a.getByText('Giờ vung tay!').waitFor()
+    await a.evaluate(() => { window.__lean = 0 }); await a.waitForTimeout(900); await swing(a)
+    await a.getByText('Chuẩn rồi!').waitFor()
+    for (const name of ['Né trái', 'Né phải']) { await down(name, 'pointerdown'); await b.waitForTimeout(350); await down(name, 'pointerup').catch(() => undefined) }
+    await tap('GẠT')
+    await a.getByTestId('order').waitFor({ timeout: 20000 })
+    check(/^Bảo Bi:/.test(await a.getByTestId('order').innerText()), 'việc của Bi hiện trên máy An')
+    await shot(tv, 'tv-phi-thuyen')
+    await shot(a, 'dt-phi-thuyen')
+    // An shouts, Bi listens.
+    for (let i = 0; i < 5; i++) {
+      const words = await a.getByTestId('order').innerText({ timeout: 12000 }).catch(() => '')
+      if (/trái|phải/.test(words)) { const name = /trái/.test(words) ? 'Né trái' : 'Né phải'; await down(name, 'pointerdown'); await b.waitForTimeout(900); await down(name, 'pointerup').catch(() => undefined) }
+      else if (words) for (let n = /3 cái/.test(words) ? 3 : 1; n > 0; n--) { await tap('GẠT').catch(() => undefined); await b.waitForTimeout(420) }
+      await b.waitForTimeout(700)
+    }
+    check(await num(a) >= 3, `nghe nhau thì xong việc: ${await num(a)}`)
+    await a.getByText('Cả đội phi hành!').waitFor({ timeout: 90000 })
+    check(/^bay \d+ nghìn km$/.test(await a.getByTestId('total').innerText()), 'bay được mấy nghìn km')
+    await shot(tv, 'tv-phi-thuyen-xong')
+    await rest()
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+
     console.log('Kéo Cưa Lừa Xẻ')
     await pick('Kéo Cưa Lừa Xẻ', 'Ông thợ tập sự')
     await warm('KÉO!')
@@ -844,7 +893,9 @@ try {
     console.log('Nghiêng Mâm')
     await pick('Nghiêng Mâm', 'Mâm đứng yên')
     for (const p of [a, b]) {
-      await p.getByRole('button', { name: 'Không nhận? Dùng ngón tay' }).click({ timeout: 20000 })
+      await p.getByText(/^(Nghiêng đủ|Kéo bi đủ) 4 phía$/).waitFor()
+      const finger = p.getByRole('button', { name: 'Không nhận? Dùng ngón tay' })
+      if (await finger.count()) await finger.click()
       const pan = await p.getByTestId('pan').boundingBox(), at = (x, y) => [pan.x + pan.width * x, pan.y + pan.height * y]
       await p.mouse.move(...at(0.5, 0.5)); await p.mouse.down()
       for (const [x, y] of [[0.05, 0.5], [0.95, 0.5], [0.5, 0.05], [0.5, 0.95]]) { await p.mouse.move(...at(x, y), { steps: 4 }); await p.waitForTimeout(150) }

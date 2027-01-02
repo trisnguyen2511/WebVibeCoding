@@ -16,16 +16,18 @@ import { KID } from '@/lib/games/real-action/kid'
 import { sumoMs } from '@/lib/games/real-action/sumo'
 import { GAUGE, LULL_LIMIT_MS, PACE_NAMES, readLull, feelOf } from '@/lib/games/real-action/lull'
 import { BEAST_LIMIT_MS, leadOf } from '@/lib/games/real-action/beast'
+import { LOOK_MS } from '@/lib/games/real-action/mime'
+import { KNOBS } from '@/lib/games/real-action/ship'
 import { DRAGON_LIMIT_MS } from '@/lib/games/real-action/dragon'
 import { DROP_MS, TOWER_MS } from '@/lib/games/real-action/tower'
 import { flowers } from '@/lib/games/real-action/raft'
 import { readTray, TRAY_LIMIT_MS } from '@/lib/games/real-action/tray'
 import { TEA_LIMIT_MS } from '@/lib/games/real-action/tea'
 import { hand, title as titleFont } from './fonts'
-import { band, canal, den, site, squad, table, yardOf, danceStep, duckPond, nursery, stand, bombers, amountOf, answerKnown, called, calmly, clamp, court, orderOf, yard, wires, pumps, FACES, fair, field, fishOn, groundOf, isTall, lineOf, measured, MOCHI, oops, orchard, panels, pond, pop, road, row, RUN_KNOWN_MS, skyBox, teaTable, tier, WHISTLE, type Box, type View } from './look'
+import { band, canal, cabin, den, site, squad, table, theatre, yardOf, danceStep, duckPond, nursery, stand, bombers, amountOf, answerKnown, called, calmly, clamp, court, orderOf, yard, wires, pumps, FACES, fair, field, fishOn, groundOf, isTall, lineOf, measured, MOCHI, oops, orchard, panels, pond, pop, road, row, RUN_KNOWN_MS, skyBox, teaTable, tier, WHISTLE, type Box, type View } from './look'
 import { box, deep, hash, INK, mix, oval, vivid, wax, type Crayon } from './mochi/crayon'
 import { icon } from './mochi/friends'
-import { heart } from './mochi/crew'
+import { heart, planet } from './mochi/crew'
 import { crown, fish, sign, twinkle } from './mochi/things'
 
 const GOOD = '#4DB868'
@@ -459,7 +461,7 @@ function lullHud(pen: Crayon, show: Show, now: number, view: View) {
 }
 
 /** What the whole crew has done. */
-export const crewText = (show: Show) => { const { raft, keep, beast, tower, saw, platter } = show; return saw ? `Cưa được ${saw.logs.toFixed(1)} khúc gỗ, liền mạch nhất ${saw.longest} nhịp` : platter ? `Ăn ${platter.got} viên kẹo, ${platter.falls ? `rơi bi ${platter.falls} lần` : 'không rơi bi lần nào'}` : keep ? `Tâng ${keep.hits} cái, liền mạch nhất ${keep.longest} cái, ${keep.drops ? `rơi ${keep.drops} lần` : 'không rơi lần nào'}` : beast ? (beast.beaten !== null ? `Hạ quái sau ${(beast.beaten / 1000).toFixed(1)} giây, dính đòn ${beast.hurts} lần` : `Quái còn ${Math.ceil((beast.hp / beast.full) * 100)}% máu`) : tower ? `Tháp cao ${tower.height} tầng, ${tower.tiers.filter((b) => b.perfect).length} tầng thẳng tắp` : raft ? `Hái ${raft.got}/${flowers(raft.all)} bông sen, ${raft.bumps ? `đụng đá ${raft.bumps} lần` : 'không đụng đá lần nào'}` : '' }
+export const crewText = (show: Show) => { const { raft, keep, beast, tower, saw, platter, ship, mime } = show; return mime ? `Đoán ra ${mime.words} từ${mime.missed ? `, chịu thua ${mime.missed} từ` : ', không trượt từ nào'}` : ship ? `Xong ${ship.done} việc, ${ship.wrong + ship.late ? `trật ${ship.wrong + ship.late} lần` : 'không trật lần nào'}` : saw ? `Cưa được ${saw.logs.toFixed(1)} khúc gỗ, liền mạch nhất ${saw.longest} nhịp` : platter ? `Ăn ${platter.got} viên kẹo, ${platter.falls ? `rơi bi ${platter.falls} lần` : 'không rơi bi lần nào'}` : keep ? `Tâng ${keep.hits} cái, liền mạch nhất ${keep.longest} cái, ${keep.drops ? `rơi ${keep.drops} lần` : 'không rơi lần nào'}` : beast ? (beast.beaten !== null ? `Hạ quái sau ${(beast.beaten / 1000).toFixed(1)} giây, dính đòn ${beast.hurts} lần` : `Quái còn ${Math.ceil((beast.hp / beast.full) * 100)}% máu`) : tower ? `Tháp cao ${tower.height} tầng, ${tower.tiers.filter((b) => b.perfect).length} tầng thẳng tắp` : raft ? `Hái ${raft.got}/${flowers(raft.all)} bông sen, ${raft.bumps ? `đụng đá ${raft.bumps} lần` : 'không đụng đá lần nào'}` : '' }
 function raftHud(pen: Crayon, show: Show, now: number, view: View) {
   const { racers, raft } = show, tall = isTall(view), trying = show.phase === 'try', playing = show.phase === 'play', ms = now - show.startAt, known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
   const mid = view.w / 2, wide = view.w / racers.length, size = tall ? 36 : 42, high = tall ? 190 : 100
@@ -615,6 +617,61 @@ function platterHud(pen: Crayon, show: Show, now: number, view: View) {
   if (platter.falls) label(pen, `Rơi ${platter.falls} lần`, tall ? mid : 170, tall ? 180 : 156, 36, '#FFFFFF', undefined, 360)
   if (platter.gone !== null && ms - platter.gone < 1000) shout(pen, 'Ối, rơi mất bi!', mid, tall ? 300 : 90, { size: 84, colour: BAD, scale: pop((ms - platter.gone) / 200), max: view.w - 60 })
   restOf(pen, platter.ms - ms, view)
+}
+
+function mimeHud(pen: Crayon, show: Show, now: number, view: View) {
+  const { racers, mime } = show, tall = isTall(view), g = theatre(racers.length, view), mid = view.w / 2, high = tall ? 150 : 84, ms = now - show.startAt, playing = show.phase === 'play' && !!mime, known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS, { c } = pen
+  const r = playing ? mime.now : null, shown = playing ? mime.shown : null, actor = racers.find((p) => p.id === r?.actor), rest = racers.filter((p) => p !== actor), i = (p: Player) => rest.indexOf(p)
+  rest.forEach((p) => { const { x, y } = g.spot(i(p), rest.length), pick = r ? mime?.taken.get(p.id) : undefined, note = !show.here(p) ? ' · mất kết nối' : show.phase === 'try' ? (p.ready ? ' · xong!' : ' · chờ bấm') : pick !== undefined && !shown ? ' · đã chọn' : ''; label(pen, named(p) + note, x, Math.min(y + 44, view.h - 34), 34, pick !== undefined || (show.phase === 'try' && p.ready) ? DONE : '#FFFFFF', [0, view.w], tall ? view.w / rest.length : 420) })
+  if (show.phase === 'try') {
+    shout(pen, 'Bấm "Mình sẵn sàng"', mid, high, { size: 76, colour: CORAL, max: view.w - 60 })
+    return text(pen, racers.filter((p) => !p.bot).length > 1 ? 'Ai diễn thì không được nói, chỉ dùng tay chân mặt mũi' : 'Một mình thì Mochi tả trên TV, bạn đoán', mid, high + 72, { size: 40, edge: true, max: view.w - 60 })
+  }
+  if (known) return crewEnd(pen, show, now, view, ['Diễn vui ghê!', 'Hiểu ý nhau quá!', 'Cả nhà là diễn viên!'], high)
+  if (show.phase === 'count' || ms < 900) countdown(pen, show, now, { x: mid, y: view.h * 0.4 }, tall ? 0.7 : 0.9, view.w - 40)
+  if (!playing || ms < 900) return
+  label(pen, `${Math.floor(mime.right * 10) / 10} từ`, tall ? 130 : 130, tall ? 70 : 62, 44, '#FFD6E4', undefined, 300)
+  restOf(pen, mime.ms - ms, view)
+  if (!r) return
+  const open = ms >= r.at + LOOK_MS
+  shout(pen, shown ? (shown.skipped ? 'Đổi từ khác nhé' : shown.share === 1 ? 'Đúng hết rồi!' : shown.share > 0 ? 'Có người đoán đúng!' : 'Tiếc quá!') : actor ? `${named(actor)} diễn!` : 'Mochi đố bạn!', mid, high, { size: 78, colour: shown ? (shown.share > 0 ? GOOD : BAD) : CORAL, max: view.w * (tall ? 0.6 : 0.5) })
+  // How long there is left to guess.
+  if (!shown) { const left = clamp((r.ends - ms) / (r.ends - r.at)), wide = tall ? view.w * 0.7 : 560, y = high + 62; c.save(); c.lineCap = 'round'; c.lineWidth = 20; c.strokeStyle = '#FFFFFF'; c.beginPath(); c.moveTo(mid - wide / 2, y); c.lineTo(mid + wide / 2, y); c.stroke(); c.lineWidth = 12; c.strokeStyle = left > 0.3 ? '#4DB868' : '#F2645A'; if (left > 0) { c.beginPath(); c.moveTo(mid - wide / 2, y); c.lineTo(mid - wide / 2 + wide * left, y); c.stroke() } c.restore() }
+  if (!actor && !shown) label(pen, `“${r.word.act}”`, mid, g.floor - 440 * g.k, 36, '#FFFFFF', [0, view.w], tall ? view.w - 50 : 860)
+  if (open || shown) r.options.forEach((o, n) => {
+    const at = g.card(n), right = !!shown && n === r.answer, off = !!shown && !right
+    c.globalAlpha = off ? 0.4 : 1
+    label(pen, `${o.icon} ${o.name}`, at.x, at.y, right ? 50 : 42, right ? DONE : '#FFFFFF', [0, view.w], g.cardW)
+    c.globalAlpha = 1
+    if (shown) { const who = rest.filter((p) => mime.taken.get(p.id) === n).map(named).join(', '); if (who) text(pen, who, at.x, at.y + 62, { size: 32, edge: true, max: g.cardW }) }
+  })
+}
+
+function shipHud(pen: Crayon, show: Show, now: number, view: View) {
+  const { racers, ship, size } = show, tall = isTall(view), g = cabin(racers.length, view), mid = view.w / 2, high = tall ? 190 : 110, ms = now - show.startAt, playing = show.phase === 'play' && !!ship, known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
+  crewNames(pen, show, (i) => ({ x: g.spot(i).x, y: g.spot(i).y + g.r }), g.wide, view, playing ? ship.says().mine : [], (p) => ['nghiêng trái', 'nghiêng phải', 'vung tay'][Math.min(2, Math.floor(p.turns))], 18)
+  if (show.phase === 'try') {
+    shout(pen, 'Nghiêng trái, nghiêng phải, rồi vung tay', mid, high, { size: 76, colour: CORAL, max: view.w - 60 })
+    return text(pen, racers.length > 1 ? 'Việc của bạn hiện trên máy người khác. Hô to cho nhau nghe nhé!' : 'Việc cần làm hiện trên TV, làm càng nhanh bay càng xa', mid, high + 78, { size: 42, edge: true, max: view.w - 60 })
+  }
+  if (known) return crewEnd(pen, show, now, view, ['Chuyến bay vui ghê!', 'Sắp tới nơi rồi!', `Tới ${['Mặt Trăng', 'Sao Hoả', 'Sao Thổ'][size]} rồi!`], high)
+  if (show.phase === 'count' || ms < 900) countdown(pen, show, now, { x: mid, y: view.h * (tall ? 0.1 : 0.24) }, tall ? 0.55 : 0.7, view.w - 40)
+  if (!playing || ms < 900) return
+  // The way there.
+  const wide = Math.min(980, view.w - 220), y = tall ? 130 : 96, left = mid - wide / 2, q = clamp(ship.far / ship.goal), { c } = pen
+  c.save(); c.lineCap = 'round'; c.strokeStyle = '#FFFFFF'; c.lineWidth = 22; c.beginPath(); c.moveTo(left, y); c.lineTo(left + wide, y); c.stroke(); c.strokeStyle = INK; c.lineWidth = 5; c.setLineDash([2, 20]); c.stroke(); c.setLineDash([]); c.strokeStyle = '#FFC53D'; c.lineWidth = 16; if (q > 0) { c.beginPath(); c.moveTo(left, y); c.lineTo(left + wide * q, y); c.stroke() } c.restore()
+  c.save(); c.translate(left + wide + 10, y); planet(pen, size, 0.5); c.restore()
+  text(pen, '🚀', left + wide * q, y + 2, { size: 64 })
+  // What nobody else can shout, and whom the others have to listen to.
+  for (const o of ship.orders) {
+    const i = racers.findIndex((p) => p.id === o.to), from = racers.find((p) => p.id === o.from)
+    if (i < 0) continue
+    const at = g.spot(i), words = o.from ? `Nghe ${from ? named(from) : 'bạn'}!` : `${KNOBS[o.act]}!`
+    label(pen, words, tall ? view.w * 0.81 : at.x, tall ? at.y : at.y - g.r - 44, o.from ? 36 : 44, o.from ? '#FFFFFF' : '#FFE08E', [0, view.w], tall ? view.w * 0.36 : g.wide + 30)
+  }
+  const last = ship.news[ship.news.length - 1]
+  if (last && ms - last.at < 800 && last.what !== 'done') shout(pen, last.what === 'late' ? 'Chậm mất rồi!' : 'Nhầm cần rồi, kẹt!', mid, tall ? 270 : 210, { size: 70, colour: BAD, scale: pop((ms - last.at) / 180), max: view.w - 60 })
+  restOf(pen, ship.ms - ms, view)
 }
 
 function dragonHud(pen: Crayon, show: Show, now: number, view: View) {
@@ -1060,6 +1117,8 @@ export function drawHud(pen: Crayon, show: Show, now: number, view: View) {
   else if (show.beast) beastHud(pen, show, now, view)
   else if (show.tower) towerHud(pen, show, now, view)
   else if (show.saw) sawHud(pen, show, now, view)
+  else if (show.mime) mimeHud(pen, show, now, view)
+  else if (show.ship) shipHud(pen, show, now, view)
   else if (show.platter) platterHud(pen, show, now, view)
   else if (show.dragon) dragonHud(pen, show, now, view)
   else if (show.game === 'ru-ngu') lullHud(pen, show, now, view)
