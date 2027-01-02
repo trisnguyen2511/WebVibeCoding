@@ -1,3 +1,4 @@
+import { PICTURES, Sketch, TOUCH, dotsOf } from '@/lib/games/real-action/sketch'
 import { Beast, BEAST_LIMIT_MS, turnsOf, type Turn } from '@/lib/games/real-action/beast'
 import { Lag, Swings, type Crew, type Hand } from '@/lib/games/real-action/crew'
 import { Dragon, DRAGON_LIMIT_MS, type Rower } from '@/lib/games/real-action/dragon'
@@ -37,7 +38,7 @@ describe('what the crews share', () => {
     expect(lag.ms).toBe(240)
   })
   it('four games for everybody, two for two sides', () => {
-    expect([TOGETHER.length, SIDED.length]).toEqual([11, 3])
+    expect([TOGETHER.length, SIDED.length]).toEqual([12, 3])
     expect([isCrew('tang-bong'), isCrew('keo-co'), isCrew('dem-chim')]).toEqual([true, true, false])
     expect([scoreText('tang-bong', -12), scoreText('xep-banh', -7), scoreText('danh-quai', 31200), scoreText('danh-quai', BEAST_LIMIT_MS + 3000)]).toEqual(['12 điểm', 'cao 7 tầng', 'hạ quái sau 31.2 giây', 'quái chạy thoát'])
   })
@@ -677,6 +678,44 @@ describe('on the TV', () => {
       expect([show.cup?.final, show.cup?.trip]).toEqual([false, 0])
     }
     expect([tripTitle(12, 4), tripTitle(8, 4), tripTitle(4, 4)]).toEqual(['Đội huyền thoại', 'Đội ăn ý', 'Đội vui vẻ'])
+  })
+  describe('Bút Chung', () => {
+    const hand = (id: string, x: number, y: number) => ({ id, here: true, kid: false, code: 0, x, y, at: 0 })
+    const drawAll = (ids: string[], seed: number, size: Size, hold: string[] = []) => {
+      const game = new Sketch(seed, size), hands = ids.map((id) => hand(id, 0, 0))
+      for (let ms = 0; !game.over; ms += 33) { for (const h of hands) if (!hold.includes(h.id)) Object.assign(h, game.bot(h.id, 1, ms), { id: h.id }); game.tick(ms, hands) }
+      return game
+    }
+    it('one steers left and right, the other up and down, and the other way round for the next picture', () => {
+      const game = new Sketch(3, 0), hands = [hand('an', 1, 1), hand('bi', 0, 0)], { x, y } = game
+      for (let ms = 0; ms < 1400; ms += 20) game.tick(ms, hands)
+      expect(game.flat).toEqual(['an'])
+      expect(game.up).toEqual(['bi'])
+      expect(game.x).toBeGreaterThan(x + 0.1)
+      expect(Math.abs(game.y - y)).toBeLessThan(0.16)
+      const seen = new Set<string>(), whole = new Sketch(3, 0), both = [hand('an', 0, 0), hand('bi', 0, 0)]
+      for (let ms = 0; !whole.over; ms += 33) { const to = whole.bot('an', 1, ms); both.forEach((h) => Object.assign(h, { x: to.x, y: to.y })); whole.tick(ms, both); seen.add(whole.flat.join()) }
+      expect(Array.from(seen).sort()).toEqual(['an', 'bi'])
+    })
+    it('alone steers both ways', () => {
+      const game = new Sketch(3, 0)
+      game.tick(0, [hand('an', 0, 0)])
+      expect([game.flat, game.up]).toEqual([['an'], ['an']])
+    })
+    it('a crew that draws gets three stars, and nobody can do it without the other', () => {
+      for (const size of [0, 1, 2] as const) for (const ids of [['an'], ['an', 'bi'], ['an', 'bi', 'cu', 'du']]) expect([size, ids.length, drawAll(ids, 5, size).stars]).toEqual([size, ids.length, 3])
+      expect(drawAll(['an', 'bi'], 5, 0, ['bi']).stars).toBe(1)
+      expect(drawAll(['an', 'bi'], 5, 0, ['an', 'bi']).cost).toBe(0)
+    })
+    it('every picture fits the sheet and its dots can be told apart', () => {
+      for (const { name, line } of PICTURES) {
+        const dots = dotsOf(line)
+        expect([name, dots.every((d) => Math.abs(d.x) <= 1.05 && Math.abs(d.y) <= 0.8)]).toEqual([name, true])
+        expect(dots.length).toBeGreaterThan(30)
+        expect(dots.length).toBeLessThan(60)
+      }
+      expect(TOUCH).toBeLessThan(0.2)
+    })
   })
   it('the long trip has more games, no game twice, and once more is as long again', () => {
     const show = new Show(0, 9), say = (wish: unknown, n: number) => show.hear({ t: 'phone', id: 'an', name: 'an', step: show.step, ready: false, turns: 0, shaky: false, count: 0, ms: null, wish: { n, what: wish } } as never, 0)

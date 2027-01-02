@@ -318,6 +318,18 @@ export class Sound {
         this.falls.set('news', last.at)
         if (last.what === 'done') { this.tone(523, 0.1, { to: 1047, loud: 0.28 }); this.rustle(0.25, 900, 0.3) } else this.tone(200, 0.35, { to: 90, type: 'sawtooth', loud: 0.26 })
       }
+    } else if (show.phase === 'play' && show.sketch) {
+      const { dots, done, line } = show.sketch, said = (k: string) => this.falls.get(k) ?? 0
+      if (done.length > said('done')) { this.falls.set('done', done.length); this.falls.set('dots', 0); this.falls.set('line', 0); [523, 659, 784, 1047].slice(0, done[done.length - 1].hearts + 1).forEach((f, i) => this.tone(f, 0.18, { at: i * 0.11, loud: 0.26 })) }
+      else if (!show.sketch.resting) {
+        const hit = dots.filter((d) => d.hit).length
+        if (hit < said('dots')) this.falls.set('dots', hit)
+        if (hit > said('dots')) { this.falls.set('dots', hit); this.tone(520 + (hit / dots.length) * 520, 0.06, { loud: 0.14 }) }
+        // The crayon on the paper.
+        const far = Math.floor(line.length / 4)
+        if (far < said('line')) this.falls.set('line', far)
+        if (far > said('line')) { this.falls.set('line', far); this.rustle(0.08, 2600, 0.07) }
+      }
     } else if (show.phase === 'play' && show.band) {
       const { heard, missed, beat } = show.band, said = (k: string) => this.falls.get(k) ?? 0, ms = now - show.startAt
       const VOICES: OscillatorType[] = ['square', 'triangle', 'sawtooth', 'sine'], LOUD = [0.1, 0.3, 0.09, 0.3]

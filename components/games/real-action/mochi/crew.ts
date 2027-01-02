@@ -3,6 +3,7 @@ import { leadOf, type Beast, type Done } from '@/lib/games/real-action/beast'
 import type { Ball } from '@/lib/games/real-action/keep'
 import { readX } from '@/lib/games/real-action/fruit'
 import { DROP_MS } from '@/lib/games/real-action/tower'
+import { dotsOf, PAPER, PICTURES } from '@/lib/games/real-action/sketch'
 import { BAND_LEAD_MS } from '@/lib/games/real-action/band'
 import { BEAM, ROOM, type Ghosts } from '@/lib/games/real-action/ghosts'
 import { planOf, type Plan } from '@/lib/games/real-action/maze'
@@ -272,6 +273,61 @@ export function platterScene(s: Scene) {
     // Who leans where: the crew has to agree.
     const far = Math.hypot(tilt.x, tilt.y)
     if (!done && far > 0.2) { c.save(); c.translate(x, y - (tall ? 365 : 355) * g.k); c.rotate(Math.atan2(tilt.y, tilt.x)); c.fillStyle = FACES[p.face].main; c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.moveTo(26 + far * 46, 0); c.lineTo(8 + far * 20, -22); c.lineTo(8 + far * 20, 22); c.closePath(); c.fill(); c.stroke(); c.restore() }
+  })
+  party(s)
+}
+
+// ── Bút Chung ─────────────────────────────────────────────────
+const STROKES = ['#E0455A', '#2F8F7E', '#5A62D6', '#E06A1F'] as const
+const SHEET = 300
+/** A picture as it should look, coloured in, in units of `SHEET`. */
+const painted = (pen: Crayon, pic: number, k: number) => pen.spot(`pic${pic}`, k, [-SHEET * 1.1, -SHEET, SHEET * 1.1, SHEET], () => pen.shape(dotsOf(PICTURES[pic].line).map((d) => [d.x * SHEET, d.y * SHEET] as Pt), PICTURES[pic].fill, 12, 3))
+export function sketchScene(s: Scene) {
+  const { pen, view, show, now } = s, { c } = pen, { racers, sketch } = show
+  if (!sketch) return
+  const g = attic(racers.length, view, PAPER), t = now / 1000, ms = now - show.startAt, playing = show.phase === 'play', still = calmly(), done = known(s), w = PAPER.x * g.m, h = PAPER.y * g.m, ink = STROKES[sketch.done.length % 4]
+  pen.still('sketch', () => {
+    pen.sky(view.w, view.h)
+    pen.shape([[-900, -900], [view.w + 900, -900], [view.w + 900, view.h + 900], [-900, view.h + 900]], '#FFE9B8', 10, 3, true)
+    c.fillStyle = 'rgba(31,26,32,0.14)'; c.fillRect(g.cx - w + 12, g.cy - h + 14, w * 2, h * 2)
+  })
+  c.fillStyle = '#FFFFFF'; c.strokeStyle = INK; c.lineWidth = 9; c.beginPath(); c.rect(g.cx - w, g.cy - h, w * 2, h * 2); c.fill(); c.stroke()
+  for (const d of [-1, 1]) paste(pen, g.cx + d * w, g.cy - h, () => pen.spot('tape', 1, [-70, -30, 70, 30], () => pen.shape(box(-60, -18, 120, 36, 4), '#FFE08E', 6, 1)), d * 0.7)
+  if (done) {
+    // All of them on the wall.
+    const all = sketch.done.slice(-6), cols = Math.min(3, Math.max(1, all.length)), rows = Math.max(1, Math.ceil(all.length / 3)), k = Math.min((w * 1.8) / cols / (SHEET * 2.3), (h * 1.75) / rows / (SHEET * 2))
+    c.globalAlpha = 0.55
+    all.forEach((q, i) => paste(pen, g.cx + ((i % 3) - (cols - 1) / 2) * ((w * 1.8) / cols), g.cy + (Math.floor(i / 3) - (rows - 1) / 2) * ((h * 1.75) / rows), () => painted(pen, q.pic, k)))
+    c.globalAlpha = 1
+  } else {
+    const rest = playing && sketch.resting, at = sketch.last?.at ?? 0
+    if (rest) paste(pen, g.cx, g.cy, () => { const f = clamp((ms - at) / 260); c.globalAlpha = f; painted(pen, sketch.pic, g.m / SHEET); c.globalAlpha = 1 })
+    else {
+      c.save(); c.strokeStyle = '#C9C2DC'; c.lineWidth = 7; c.setLineDash([2, 17]); c.lineCap = 'round'; c.beginPath()
+      PICTURES[sketch.pic].line.forEach(([x, y], i) => { const p = g.at({ x, y }); if (i) c.lineTo(p.x, p.y); else c.moveTo(p.x, p.y) })
+      c.stroke(); c.restore()
+      for (const d of sketch.dots) { const p = g.at(d); c.beginPath(); c.arc(p.x, p.y, d.hit ? 7 : 10, 0, 7); c.fillStyle = d.hit ? '#FFD84A' : '#8A7BA8'; c.fill() }
+    }
+    if (playing) {
+      c.save(); c.strokeStyle = ink; c.lineWidth = 15; c.lineCap = c.lineJoin = 'round'; c.globalAlpha = rest ? 0.5 : 0.9; c.beginPath()
+      sketch.line.forEach(([x, y], i) => { const p = g.at({ x, y }); if (i) c.lineTo(p.x, p.y); else c.moveTo(p.x, p.y) })
+      const tip = g.at(sketch); if (!rest) c.lineTo(tip.x, tip.y)
+      c.stroke(); c.restore()
+      if (rest && sketch.last) for (let i = 0; i < sketch.last.hearts; i++) { const f = clamp((ms - at - 200 - i * 180) / 220); if (f > 0) paste(pen, g.cx + (i - (sketch.last.hearts - 1) / 2) * 120, g.cy + h - 90, () => pen.spot('heart', 0.3 * f * (1 + (1 - f) * 0.6), [-190, -190, 190, 190], () => pen.shape(dotsOf(PICTURES[5].line).map((d) => [d.x * 190, d.y * 190] as Pt), '#F0575F', 22, 2))) }
+    }
+    if (!rest) {
+      const p = g.at(sketch)
+      paste(pen, p.x, p.y, () => pen.spot(`crayon${ink}`, 0.9, [-60, -260, 150, 20], () => { pen.shape([[0, 0], [14, -56], [46, -38]], ink, 8, 2); pen.shape([[14, -56], [46, -38], [124, -196], [90, -214]], ink, 9, 3); pen.line([[34, -94], [64, -78]], 8); pen.line([[76, -184], [108, -166]], 8) }), clamp(-sketch.y * 1.6 - 0.2) * 1.5 + (still ? 0 : Math.sin(t * 9) * 0.04))
+    }
+  }
+  const { flat, up } = sketch
+  racers.forEach((p, i) => {
+    const { x, y } = g.spot(i), tilt = readTilt(p.count), lr = flat.includes(p.id), ud = up.includes(p.id), glad = playing && sketch.resting, both = !playing
+    s.friend(p, x, y, g.k * 1.3, done ? idle(t, p.face, 'happy') : { mood: glad ? 'happy' : 'calm', hop: glad && !still ? Math.abs(Math.sin(t * 7 + i)) * 26 : 0, lean: still || !(lr || both) ? 0 : tilt.x * 0.24, squash: still || !(ud || both) ? 0 : tilt.y * 0.06, look: lr || both ? tilt.x : 0, arms: [0.55, 0.55] })
+    if (!playing || glad) return
+    // Which way is theirs; the arrow they lean to is filled.
+    const tall = view.h > view.w, size = tall ? 34 : 40, ax = tall ? x : x + Math.min(g.wide * 0.38, 150), ay = y - (tall ? 400 : 120) * g.k
+    for (const [on, turn, v] of [[lr, 0, tilt.x], [lr, Math.PI, -tilt.x], [ud, Math.PI / 2, tilt.y], [ud, -Math.PI / 2, -tilt.y]] as const) if (on) { c.save(); c.translate(ax, ay); c.rotate(turn); c.beginPath(); c.moveTo(size * 1.5, 0); c.lineTo(size * 0.45, -size * 0.75); c.lineTo(size * 0.45, size * 0.75); c.closePath(); c.fillStyle = v > 0.15 ? '#FFC53D' : '#FFFFFF'; c.fill(); c.lineWidth = 6; c.lineJoin = 'round'; c.strokeStyle = INK; c.stroke(); c.restore() }
   })
   party(s)
 }

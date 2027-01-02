@@ -897,18 +897,21 @@ try {
 
     }
     if (part(7)) {
+    const rollAll = async (name) => {
+      for (const p of [a, b]) {
+        await p.getByText(/^(Nghiêng đủ|Kéo bi đủ) 4 phía$/).waitFor()
+        const finger = p.getByRole('button', { name: 'Không nhận? Dùng ngón tay' })
+        if (await finger.count()) await finger.click()
+        const pan = await p.getByTestId('pan').boundingBox(), at = (x, y) => [pan.x + pan.width * x, pan.y + pan.height * y]
+        await p.mouse.move(...at(0.5, 0.5)); await p.mouse.down()
+        for (const [x, y] of [[0.05, 0.5], [0.95, 0.5], [0.5, 0.05], [0.5, 0.95]]) { await p.mouse.move(...at(x, y), { steps: 4 }); await p.waitForTimeout(150) }
+        await p.mouse.up()
+        if (p === a) { await shot(tv, `tv-thu-${name}`); await shot(a, `dt-thu-${name}`) }
+      }
+    }
     console.log('Nghiêng Mâm')
     await pick('Nghiêng Mâm', 'Mâm đứng yên')
-    for (const p of [a, b]) {
-      await p.getByText(/^(Nghiêng đủ|Kéo bi đủ) 4 phía$/).waitFor()
-      const finger = p.getByRole('button', { name: 'Không nhận? Dùng ngón tay' })
-      if (await finger.count()) await finger.click()
-      const pan = await p.getByTestId('pan').boundingBox(), at = (x, y) => [pan.x + pan.width * x, pan.y + pan.height * y]
-      await p.mouse.move(...at(0.5, 0.5)); await p.mouse.down()
-      for (const [x, y] of [[0.05, 0.5], [0.95, 0.5], [0.5, 0.05], [0.5, 0.95]]) { await p.mouse.move(...at(x, y), { steps: 4 }); await p.waitForTimeout(150) }
-      await p.mouse.up()
-      if (p === a) { await shot(tv, 'tv-thu-mam'); await shot(a, 'dt-thu-mam') }
-    }
+    await rollAll('mam')
     await a.getByText('Cùng nghiêng nào!').waitFor({ timeout: 20000 })
     const held = await a.getByTestId('pan').boundingBox()
     await a.mouse.move(held.x + held.width / 2, held.y + held.height / 2); await a.mouse.down()
@@ -917,6 +920,22 @@ try {
     await a.getByText('Cả đội bưng mâm!').waitFor({ timeout: 90000 })
     check(/^\d+ điểm$/.test(await a.getByTestId('total').innerText()), 'mâm có điểm')
     await shot(tv, 'tv-mam-xong')
+    await rest()
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+
+    console.log('Bút Chung')
+    await pick('Bút Chung', 'Hình dễ')
+    await rollAll('but')
+    await a.getByText('Bạn lái TRÁI PHẢI').waitFor({ timeout: 20000 })
+    check(await b.getByText('Bạn lái LÊN XUỐNG').count() === 1, 'mỗi người lái một chiều')
+    const sheet = await a.getByTestId('pan').boundingBox()
+    await a.mouse.move(sheet.x + sheet.width / 2, sheet.y + sheet.height / 2); await a.mouse.down()
+    await a.mouse.move(sheet.x + sheet.width * 0.85, sheet.y + sheet.height / 2, { steps: 3 })
+    await a.waitForTimeout(1500)
+    await shot(tv, 'tv-but'); await shot(a, 'dt-but'); await shot(b, 'dt-but-b')
+    await a.mouse.up()
+    await a.getByText(/^Cả đội /).waitFor({ timeout: 110000 })
+    check(/^[\d.]+ tim$/.test(await a.getByTestId('total').innerText()), 'vẽ được tính bằng tim')
     await rest()
     await a.getByRole('button', { name: 'Đổi game' }).click()
 

@@ -30,28 +30,9 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
-    version: '1.171.0',
-    date: '2027-01-02',
-    title: 'Real Action: Ban Nhạc Mochi và Bắt Ma',
-    changes: [
-      n('Ban Nhạc Mochi: mỗi người một nhạc cụ, chơi chung một bài, ai lỡ nhịp thì bài thủng một nốt'),
-      i('Hành trình đồng đội có thêm chuyến đi xa 8 game, không game nào lặp lại'),
-      n('Bắt Ma: mỗi người một đèn pin rọi gác mái tối, hai đèn chụm lại thì bắt nhanh gấp ba'),
-    ],
-  },
-  {
-    version: '1.170.0',
-    date: '2027-01-02',
-    title: 'Real Action: Mê Cung Tối và Bóng Chuyền Bãi Biển',
-    changes: [
-      n('Mê Cung Tối: TV tối om, bản đồ nằm trên điện thoại đồng đội, chỉ đường cho người cầm đèn'),
-      n('Bóng Chuyền Bãi Biển: hai đội qua lưới, người này đỡ, đồng đội đập, đúng lúc thì bóng càng nhanh'),
-    ],
-  },
-  {
     version: '1.169.0',
     date: '2027-01-02',
-    title: 'Real Action: 8 game đồng đội mới và Hành trình đồng đội',
+    title: 'Real Action: 13 game đồng đội mới và Hành trình đồng đội',
     changes: [
       n('Tâng Bóng: cả nhà giữ bóng bay không chạm đất, bóng tới đầu ai người đó vung tay'),
       n('Đánh Quái: cùng đập một lúc thì quái đau gấp đôi, quái phun kẹo thì nghiêng né'),
@@ -60,6 +41,11 @@ export const RELEASES: Release[] = [
       n('Phi Thuyền Hô Hào: việc của bạn hiện trên máy người khác, phải hô cho nhau mới lái được'),
       n('Kéo Cưa Lừa Xẻ: hai bên chung một cái cưa, thay phiên kéo đúng nhịp, mỗi lúc một nhanh'),
       n('Nghiêng Mâm: cả nhà cùng nghiêng một cái mâm, lăn bi ăn kẹo mà không lọt lỗ'),
+      n('Bút Chung: cả nhà cầm chung một cây bút, người lái trái phải, người lái lên xuống'),
+      n('Ban Nhạc Mochi: mỗi người một nhạc cụ, chơi chung một bài, ai lỡ nhịp thì bài thủng một nốt'),
+      n('Bắt Ma: mỗi người một đèn pin rọi gác mái tối, hai đèn chụm lại thì bắt nhanh gấp ba'),
+      n('Mê Cung Tối: TV tối om, bản đồ nằm trên điện thoại đồng đội, chỉ đường cho người cầm đèn'),
+      n('Bóng Chuyền Bãi Biển: hai đội qua lưới, người này đỡ, đồng đội đập, đúng lúc thì bóng càng nhanh'),
       n('Đua Thuyền Rồng: hai đội đua nhau, chèo cùng lúc với đồng đội thì thuyền mới lướt'),
       n('Hành trình đồng đội: cả nhà chơi liền các game chung, xem gom được bao nhiêu trên 12 sao'),
       n('Nút "Chơi đồng đội" trong danh sách game, lọc ra những game chơi chung'),
