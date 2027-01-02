@@ -43,6 +43,14 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '1.167.1',
+    date: '2027-01-02',
+    title: 'Real Action: phần tập',
+    changes: [
+      f('Người tập xong cuối cùng cũng kịp thấy "Chuẩn rồi!" trước khi TV đếm ngược'),
+    ],
+  },
+  {
     version: '1.167.0',
     date: '2027-01-02',
     title: 'Xây Nhà: bản vẽ hôm nay',

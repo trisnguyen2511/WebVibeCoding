@@ -128,7 +128,10 @@ describe('Quấn Giấy', () => {
     e.run(5000)
     expect(e.show.phase).toBe('try')
     e.say('bi', { step: e.show.step, ready: true })
-    e.run(1500)
+    // The last one gets to see that it was right, too.
+    e.run(700)
+    expect(e.show.phase).toBe('try')
+    e.run(800)
     expect(e.show.phase).toBe('count')
   })
   it('or until the captain is tired of waiting', () => {
