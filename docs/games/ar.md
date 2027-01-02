@@ -294,7 +294,7 @@ người quen tay đợt 17, người giỏi đợt 24, dài 2–12 phút. Áo m
 - [x] Vật lý riêng, bước cố định 1/120 giây (`domino.ts`): quân này nghiêng chạm quân kia thì truyền đà; đứng nghiêng quá thì không đổ
 - [x] Bút vẽ không bao giờ bẻ gắt hơn mức đổ được: vẽ kiểu gì cũng đổ tới quân cuối
 - [x] Nối dài từ quân cuối, rẽ nhánh từ giữa hàng; bóng lăn qua vũng nước, tự lái nhẹ về quân gần hướng lăn
-- [x] 10 thử thách, mỗi thử thách kèm một lời giải (`way`) dùng cho gợi ý, máy làm mẫu và kiểm thử (phải được 3 sao)
+- [x] 15 thử thách, mỗi thử thách kèm một lời giải (`way`) dùng cho gợi ý, máy làm mẫu và kiểm thử (phải được 3 sao)
 - [x] Thử thách hôm nay (`domino-daily.ts`): máy bày, tự tìm đường, tự đẩy thử; bài nào máy không giải được hoặc quá thẳng thì bỏ
 - [x] Tranh domino (`domino-art.ts`): gõ tới 10 chữ có dấu, hoặc 5 hình sẵn, chạm một cái dựng cả mảng. Hàng trên cùng đứng chéo 45° nên một cú đẩy chạy dọc hàng và kéo đổ từng cột. Đặt hết hoặc không đặt gì, tối đa 400 quân (NGUYỄN = 374)
 - [x] Giấu hình: mặt trước quân màu trắng, đổ xuống mới lộ; bản đồ nhỏ và link quà không tiết lộ

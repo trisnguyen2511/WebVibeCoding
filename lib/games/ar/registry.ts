@@ -22,6 +22,6 @@ export const arGames: ArGame[] = [
   { name: 'Đấu Trên Giấy', slug: 'dau-giay', icon: '📄', description: 'Thú giấy đứng lên từ tờ A4 và đẩy nhau rơi khỏi mép. Đấu với máy hoặc tới 4 người', players: 4, room: 'bàn' },
   { name: 'Gôn Quanh Phòng', slug: 'gon', icon: '⛳', description: 'Sân gôn mini 24 lỗ hiện trên bàn hoặc giữa sàn nhà. Một mình hoặc tới 6 người cùng chơi', players: 6, room: 'bàn hoặc sàn' },
   { name: 'Săn Ma Quanh Phòng', slug: 'san-ma', icon: '👻', description: 'Phòng tối đi, ma bay quanh bốn phía. Lia máy tìm rồi hút chúng vào. Tới 4 người săn chung', players: 4, room: 'cả phòng' },
-  { name: 'Domino Quanh Phòng', slug: 'domino', icon: '🎲', description: 'Vuốt tới đâu domino mọc tới đó, đẩy một cái đổ cả hàng theo điệu nhạc. 10 thử thách rung chuông, hoặc tới 6 người cùng xếp', players: 6, room: 'bàn hoặc sàn' },
+  { name: 'Domino Quanh Phòng', slug: 'domino', icon: '🎲', description: 'Vuốt tới đâu domino mọc tới đó, đẩy một cái đổ cả hàng theo điệu nhạc. 15 thử thách rung chuông, hoặc tới 6 người cùng xếp', players: 6, room: 'bàn hoặc sàn' },
   { name: 'Pháo Hoa Quanh Phòng', slug: 'phao-hoa', icon: '🎆', description: 'Chạm là pháo hoa nổ ngay trong phòng, lời chúc của bạn nở thành chữ. Quay video hoặc gửi cả màn cho bạn bè', players: 6, room: 'cả phòng' },
 ]

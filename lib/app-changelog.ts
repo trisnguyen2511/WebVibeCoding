@@ -32,11 +32,12 @@ export const RELEASES: Release[] = [
   {
     version: '1.162.0',
     date: '2027-01-02',
-    title: 'Đấu Trên Giấy: mèo, voi và 5 trận mới',
+    title: 'Thú giấy mới, thử thách domino mới',
     changes: [
-      n('Mèo: tụ lực nhanh gần gấp đôi, nhưng mình nhẹ nên dễ bay'),
-      n('Voi: nặng nhất, vòi dài, đi chậm'),
+      n('Đấu Trên Giấy có Mèo: tụ lực nhanh gần gấp đôi, nhưng mình nhẹ nên dễ bay'),
+      n('Và Voi: nặng nhất, vòi dài, đi chậm'),
       n('Leo thang thêm trận 16 tới 20, trận cuối gặp rồng vua và voi chúa trên giấy dầu'),
+      n('Domino thêm thử thách 11 tới 15: hai con sông, ốc sên, người gác cổng, đại nhạc hội'),
     ],
   },
   {
