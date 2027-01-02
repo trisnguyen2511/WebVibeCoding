@@ -12,7 +12,7 @@ export const KID = {
   /** The tray may lean so much further. */
   slip: 1.35,
   /** Nhảy Dây: so much longer in the air. */
-  air: 1.3,
+  air: 1.2,
   /** Of the time a blow took, and of the ml that are wrong, this much counts. */
   time: 0.7,
   ml: 0.6,

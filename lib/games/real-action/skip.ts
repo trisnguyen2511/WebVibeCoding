@@ -57,8 +57,12 @@ export function ropeAt(all: readonly number[], ms: number): number {
 const AIR_MS = 360
 /** The picture and the jump are both a little late. */
 const LATE_MS = 110
-/** From one jump to the next: more than the two above, so that jumping blindly on and on does not do. */
-const NEXT_MS = 570
+/** From one tap to the next: more than the two above, so that hammering the button blindly does not do. */
+const TAP_MS = 570
+/** The same for feet. They cannot go faster, and a small hop after the landing must not spoil the next jump. */
+const HOP_MS = 500
+/** The sensor knows of a jump so much later, and the phone asks it only now and then. */
+const KNOWN_MS = 140
 export const skipEnd = (all: readonly number[]) => (all[all.length - 1] ?? 0) + 700
 
 /** One person's feet. */
@@ -72,6 +76,7 @@ export class Jumper {
   ms: number | null = null
   private last: number[] = []
   private seen = 0
+  private swapped = false
   constructor(private all: readonly number[], private ease = 1, was?: { trips: number; n: number; from: number }) {
     if (!was) return
     this.trips = was.trips
@@ -79,18 +84,20 @@ export class Jumper {
     // What turned while the phone was being reloaded, nobody jumped over.
     while (this.n < all.length && all[this.n] <= was.from) { this.n++; this.trips++ }
   }
-  /** `hops` only grows; the latest left the floor at `at`. True: tripped just now. */
-  tick(ms: number, hops: number, at: number): boolean {
+  /** `hops` only grows; the latest left the floor at `at`. `finger`: it was the button. True: tripped just now. */
+  tick(ms: number, hops: number, at: number, finger = false): boolean {
+    const air = AIR_MS * this.ease, late = LATE_MS * this.ease, over = (t: number, turn: number) => t >= turn - air && t <= turn + late
     if (hops > this.seen) {
-      const before = this.last[this.last.length - 1] ?? -Infinity
-      if (at >= before + NEXT_MS) { this.last = [before, at]; this.jumps++ }
+      const [first = -Infinity, before = -Infinity] = this.last
+      if (at >= before + (finger ? Math.max(TAP_MS, air + late + 40) : HOP_MS)) { this.last = [before, at]; this.swapped = false; this.jumps++ }
+      // Knees bent quickly feel like a jump too. Then the real one counts, once, unless the rope has gone by already.
+      else if (!finger && !this.swapped && !this.all.some((turn) => turn <= at && over(before, turn))) { this.last = [first, at]; this.swapped = true }
     }
     this.seen = hops
     let trip = false
-    const air = AIR_MS * this.ease, late = LATE_MS * this.ease
-    while (this.n < this.all.length && ms > this.all[this.n] + late) {
+    while (this.n < this.all.length && ms > this.all[this.n] + late + KNOWN_MS) {
       const turn = this.all[this.n++]
-      if (this.last.some((t) => t >= turn - air && t <= turn + late)) continue
+      if (this.last.some((t) => over(t, turn))) continue
       this.trips++
       this.tripped = ms
       trip = true

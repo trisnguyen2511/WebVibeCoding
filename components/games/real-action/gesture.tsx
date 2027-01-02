@@ -21,7 +21,7 @@ export function Gesture({ how }: { how: How }) {
     <svg viewBox="0 0 200 150" width="180" height="135" aria-hidden className="overflow-visible">
       <style>{`@keyframes ${name}{${frames}}.${name}{transform-origin:${at};transform:${still}}@media (prefers-reduced-motion:no-preference){.${name}{animation:${name} ${time} infinite}}`}</style>
       <path d={path} fill="none" stroke="#FF8F7C" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
-      <g className={name} stroke="#4A3B47" strokeWidth="5" strokeLinejoin="round" strokeLinecap="round">
+      <g className={name} stroke="#1F1A20" strokeWidth="5" strokeLinejoin="round" strokeLinecap="round">
         {how === 'flat' ? (
           <>
             {/* Lying on the palm, seen from the front. */}

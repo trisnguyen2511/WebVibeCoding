@@ -35,13 +35,13 @@ export function Feel({ motion, card }: { motion: Motion; /** The look of a card 
         </div>
       ) : (
         <div className="space-y-3 px-4 pb-4">
-          <div aria-hidden className="relative h-5 rounded-full border-[3px] border-[#4A3B47] bg-[#F4EEF6]">
-            <span className="absolute bottom-0 left-1/2 top-0 w-[3px] -translate-x-1/2 bg-[#4A3B47]/30" />
-            <span className="absolute -top-[6px] h-[26px] w-[26px] -translate-x-1/2 rounded-full border-[3px] border-[#4A3B47] bg-[#FFC94D]" style={{ left: `${50 + now.lean * 46}%` }} />
+          <div aria-hidden className="relative h-5 rounded-full border-[3px] border-[#1F1A20] bg-[#F4EEF6]">
+            <span className="absolute bottom-0 left-1/2 top-0 w-[3px] -translate-x-1/2 bg-[#1F1A20]/30" />
+            <span className="absolute -top-[6px] h-[26px] w-[26px] -translate-x-1/2 rounded-full border-[3px] border-[#1F1A20] bg-[#FFC21A]" style={{ left: `${50 + now.lean * 46}%` }} />
           </div>
           <p className="text-sm">{now.slope < 24 ? 'Máy đang nằm phẳng' : now.lean < -0.35 ? 'Đang nghiêng trái' : now.lean > 0.35 ? 'Đang nghiêng phải' : 'Đang dựng đứng'}, lệch mặt phẳng <span className="font-mono">{now.slope}°</span></p>
           <dl className="grid grid-cols-4 gap-2 text-center">
-            {counts.map(([name, n]) => <div key={name} className="rounded-2xl bg-[#FFF3D6] px-1 py-2"><dd className="font-mono text-2xl font-bold">{n}</dd><dt className="text-xs">{name}</dt></div>)}
+            {counts.map(([name, n]) => <div key={name} className="rounded-2xl bg-[#FFF2BF] px-1 py-2"><dd className="font-mono text-2xl font-bold">{n}</dd><dt className="text-xs">{name}</dt></div>)}
           </dl>
         </div>
       ))}

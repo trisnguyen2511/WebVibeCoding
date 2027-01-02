@@ -26,6 +26,10 @@ export function sheet(host: HTMLElement): HTMLCanvasElement {
   return canvas
 }
 
+/** The sheet everything is drawn on, as the pages around the picture show it. */
+export const PAGE = '#FFFFFF'
+export const DOTS = 'radial-gradient(circle, rgba(31,26,32,0.2) 1.3px, transparent 1.8px)'
+
 export interface FaceLook { name: string; main: string; /** Belly and lanes. */ soft: string; /** Walls and phones. */ back: string; floor: string }
 /** Picture colours of the Mochi, in the order of `ANIMALS`; the app around the game keeps its own palette. */
 export const FACES: readonly FaceLook[] = [

@@ -20,6 +20,8 @@ import { ANIMALS, isAnimal, MAX_PLAYERS, tidyName, type Phase, type PhoneSays, t
 const AWAY_MS = 5000
 /** Silent for this long outside a game: the seat is free again. */
 const GONE_MS = 30000
+/** After a cup people send their certificates around, in another app. */
+const KEPT_MS = 300000
 const COUNT_MS = 3600
 /** When everybody knows the move already: time to get ready, nothing to show. */
 const KNOWN_MS = 5000
@@ -402,7 +404,7 @@ export class Show {
       if (dt > 0) p.speed += ((p.shown - before) / dt - p.speed) * (1 - Math.exp(-dt * 8))
     }
     const busy = !this.idle
-    if (!busy) for (const p of this.players) if (now - p.heardAt > GONE_MS) this.remove(p)
+    if (!busy) for (const p of this.players) if (now - p.heardAt > (this.cup?.final ? KEPT_MS : GONE_MS)) this.remove(p)
     const racers = this.racers
     // Everybody left: back to the start, for whoever comes next.
     if (busy && !racers.some((p) => !p.bot && now - p.heardAt < GONE_MS)) return this.go('lobby', now)

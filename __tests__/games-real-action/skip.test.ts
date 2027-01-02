@@ -6,9 +6,9 @@ import type { PhoneSays } from '@/lib/games/real-action/wire'
 
 const SIZES: readonly Size[] = [0, 1, 2]
 /** Jumps at the moments of `when`. */
-function play(all: readonly number[], when: readonly number[], kid = false) {
+function play(all: readonly number[], when: readonly number[], kid = false, { finger = false, late = 0 } = {}) {
   const j = jumperOf(all, kid)
-  for (let ms = 0; ms <= skipEnd(all) + 20; ms += 16) { const done = when.filter((t) => t <= ms); j.tick(ms, done.length, done[done.length - 1] ?? 0) }
+  for (let ms = 0; ms <= skipEnd(all) + 20; ms += 16) { const done = when.filter((t) => t + late <= ms); j.tick(ms, done.length, done[done.length - 1] ?? 0, finger) }
   return j
 }
 /** Standing, off the floor at `up` for `air` ms, and a hard landing. */
@@ -53,11 +53,21 @@ describe('Nhảy Dây', () => {
       expect(play(all, []).ms).not.toBeNull()
     }
   })
-  it('jumping on and on without looking is no way through', () => {
-    for (const size of SIZES) { const all = ropeTurns(7, size); expect(play(all, Array.from({ length: 400 }, (_, i) => i * 100)).trips).toBeGreaterThan(all.length * 0.12) }
+  it('hammering the button without looking is no way through, for a child neither', () => {
+    for (const size of SIZES) for (const every of [100, 170, 300]) for (const kid of [false, true]) { const all = ropeTurns(7, size); expect(play(all, Array.from({ length: 40000 / every }, (_, i) => i * every), kid, { finger: true }).trips).toBeGreaterThan(1) }
+  })
+  it('the sensor needs a moment to tell, and that is nobody\'s fault', () => {
+    for (const size of SIZES) { const all = ropeTurns(7, size); expect(play(all, all.map((t) => t + 100), false, { late: 130 }).trips).toBe(0) }
+  })
+  it('bending the knees first, or hopping once more after it, does not spoil the jump', () => {
+    for (const size of SIZES) {
+      const all = ropeTurns(7, size)
+      for (const dip of [420, 300]) expect(play(all, all.flatMap((t) => [t - 150 - dip, t - 150]), false, { late: 70 }).trips).toBe(0)
+      if (size === 0) for (const again of [300, 500, 620]) expect(play(all, all.flatMap((t) => [t - 200, t - 200 + again]), false, { late: 70 }).trips).toBe(0)
+    }
   })
   it('a child may be a little further off', () => {
-    const all = ropeTurns(7, 0), early = all.map((t) => t - 440)
+    const all = ropeTurns(7, 0), early = all.map((t) => t - 410)
     expect(play(all, early).trips).toBe(all.length)
     expect(play(all, early, true).trips).toBe(0)
   })

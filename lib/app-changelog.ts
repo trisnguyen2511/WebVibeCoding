@@ -30,28 +30,19 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
-    version: '1.149.0',
+    version: '1.148.0',
     date: '2027-01-02',
-    title: 'Real Action: Nhảy Dây, đấu đội và giấy khen',
+    title: 'Real Action: nét sáp mới, 2 game mới, đấu đội',
     changes: [
+      i('Hình vẽ lại bằng nét sáp đậm trên giấy chấm: viền dày, tô tay mềm, màu rõ hơn hẳn trên TV'),
       n('Game mới Nhảy Dây: cả nhà nhảy thật qua một sợi dây dài, dây quay nhanh dần và biết lừa'),
-      n('Mục "Thử tay cầm" ở phòng chờ: xem máy có nhận ra bạn nghiêng, vung, nhảy, bước không'),
+      n('Game mới Mochi Bảo: TV ra lệnh, làm theo thật nhanh; lệnh thiếu chữ "Mochi bảo" là bẫy'),
       n('Mochi Bảo đọc lệnh thành tiếng khi TV có giọng tiếng Việt, bé chưa biết chữ cũng chơi được'),
+      n('Mục "Thử tay cầm" ở phòng chờ: xem máy có nhận ra bạn nghiêng, vung, nhảy, bước không'),
       n('Giải đấu chia được 2 đội: bốc thăm 2 người một đội, thiếu người thì bạn máy vào'),
       n('Ván cuối của Giải đấu nhân đôi điểm, thua xa vẫn lật được'),
       n('Hết Giải đấu, bấm "Nhận giấy khen" để lưu hay gửi ảnh có nhân vật, danh hiệu và điểm của bạn'),
       i('Sau mỗi ván, điện thoại cho biết mình đang hạng mấy hay đội mình được bao nhiêu điểm'),
-      i('Mochi Bảo nhận cả cú vung ngang, và lúc thử với lúc chơi đòi sức vung như nhau'),
-    ],
-  },
-  {
-    version: '1.148.0',
-    date: '2027-01-02',
-    title: 'Real Action: Mochi Bảo',
-    changes: [
-      n('Game mới Mochi Bảo: TV ra lệnh nghiêng, vung tay hay nằm phẳng, làm theo thật nhanh'),
-      n('Lệnh không có chữ "Mochi bảo" là bẫy: ai làm theo là bị lừa, cộng 3 giây'),
-      n('Ba mức Từ từ, Nhanh, Lắm bẫy; có trong Giải đấu, chơi với bạn máy và Chế độ bé'),
     ],
   },
   {

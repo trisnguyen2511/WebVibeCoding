@@ -10,7 +10,7 @@ import { tipsOf } from '@/lib/games/real-action/tips'
 import { Sound } from '@/lib/games/real-action/sound'
 import { useWakeLock } from '@/lib/use-wake-lock'
 import { hand, title } from './fonts'
-import { isTall, WHISTLE, type Stage } from './look'
+import { DOTS, isTall, PAGE, WHISTLE, type Stage } from './look'
 import { Portrait } from './portrait'
 
 export type Mode = 'nhe' | 'manh'
@@ -18,7 +18,7 @@ const MODES: readonly { id: Mode; who: number; name: string; text: string }[] = 
   { id: 'nhe', who: 6, name: 'Máy nhẹ', text: 'Điện thoại, máy tính bảng, trình duyệt có sẵn trong TV. Hình vừa đủ nét, ưu tiên mượt.' },
   { id: 'manh', who: 1, name: 'Máy mạnh', text: 'Laptop hoặc PC cắm HDMI, điện thoại đời mới. Hình nét hơn, nét sáp rung nhẹ như phim vẽ tay.' },
 ]
-const CARD = 'rounded-[28px_22px_30px_20px] border-4 border-[#4A3B47] text-[#4A3B47] focus:bg-[#FFD97A] focus:outline-none'
+const CARD = 'rounded-[28px_22px_30px_20px] border-4 border-[#1F1A20] text-[#1F1A20] focus:bg-[#FFD84A] focus:outline-none'
 const SMALL = `${CARD} mr-1.5 mt-2 min-h-[40px] bg-white px-2.5 py-1 font-bold lg:mr-3 lg:mt-3 lg:px-5 lg:py-3`
 
 /** A TV's own browser says so; everything else is a computer. */
@@ -82,7 +82,7 @@ export function Tv() {
   if (mode && sound.current) return <Picture mode={mode} sound={sound.current} onSwitch={() => choose(mode === 'nhe' ? 'manh' : 'nhe')} />
   const sorted = hint === 'nhe' ? MODES : [MODES[1], MODES[0]]
   return (
-    <div className={`fixed left-0 top-0 h-full w-full overflow-auto bg-[#FFE9A3] text-[#4A3B47] ${hand.className} font-medium`} onKeyDown={arrows}>
+    <div className={`fixed left-0 top-0 h-full w-full overflow-auto text-[#1F1A20] ${hand.className} font-medium`} style={{ backgroundColor: PAGE, backgroundImage: DOTS, backgroundSize: '26px 26px' }} onKeyDown={arrows}>
       <div className="text-center" style={{ padding: '7vmin 6vw' }}>
         <h1 className={`${title.className} text-[#E8664F]`} style={{ fontSize: 'max(32px, 9vmin)', lineHeight: 1.1 }}>Real Action</h1>
         <p style={{ fontSize: 'max(16px, 3.4vmin)', marginTop: '2vmin' }}>Màn hình này là sân khấu, điện thoại là tay cầm. Máy này thuộc loại nào?</p>
@@ -196,12 +196,12 @@ function Picture({ mode, sound, onSwitch }: { mode: Mode; sound: Sound; onSwitch
 
   const link = code && typeof window !== 'undefined' ? `${window.location.origin}/tools/games/real-action/tay-cam?phong=${code}` : ''
   return (
-    <div ref={host} className={`fixed left-0 top-0 h-full w-full overflow-hidden bg-[#FFE9A3] ${hand.className}`} data-testid="tv" data-mode={mode}>
+    <div ref={host} className={`fixed left-0 top-0 h-full w-full overflow-hidden bg-white ${hand.className}`} data-testid="tv" data-mode={mode}>
       {lobby.on && (
-        <div className={`absolute left-0 top-0 z-10 overflow-auto font-bold text-[#4A3B47] ${tall ? 'h-[64%] w-full text-center' : 'h-full w-[42%]'}`} style={{ padding: tall ? '5vmin 5vw 0' : '4vmin 2vw 2vmin 4vw' }} onKeyDown={arrows}>
+        <div className={`absolute left-0 top-0 z-10 overflow-auto font-bold text-[#1F1A20] ${tall ? 'h-[64%] w-full text-center' : 'h-full w-[42%]'}`} style={{ padding: tall ? '5vmin 5vw 0' : '4vmin 2vw 2vmin 4vw' }} onKeyDown={arrows}>
           <h1 className={`${title.className} text-[#E8664F]`} style={{ fontSize: 'max(22px, 6vmin)', lineHeight: 1.1 }}>Real Action</h1>
           <p style={{ fontSize: 'max(14px, 2.8vmin)', marginTop: '1vmin' }}>Quét mã bằng điện thoại để lấy tay cầm</p>
-          <div className="inline-block rounded-[28px_22px_30px_20px] border-4 border-[#4A3B47] bg-white" style={{ padding: '1.6vmin', marginTop: '2vmin' }}>
+          <div className="inline-block rounded-[28px_22px_30px_20px] border-4 border-[#1F1A20] bg-white" style={{ padding: '1.6vmin', marginTop: '2vmin' }}>
             <div style={tall ? { width: '56vmin', height: '56vmin', maxWidth: '28vh', maxHeight: '28vh' } : { width: '36vmin', height: '36vmin' }}>{link && <QRCodeSVG value={link} style={{ width: '100%', height: '100%' }} bgColor="#FFFFFF" fgColor="#08080E" />}</div>
           </div>
           <p style={{ fontSize: 'max(14px, 2.6vmin)', marginTop: '1.4vmin' }}>
@@ -219,7 +219,7 @@ function Picture({ mode, sound, onSwitch }: { mode: Mode; sound: Sound; onSwitch
             {loud && <button type="button" className={SMALL} onClick={() => { sound.unlock(); sound.music = !sound.music; setTune(sound.music); saveTv({ ...loadTv(), music: sound.music }) }}>{tune ? 'Tắt nhạc' : 'Bật nhạc'}</button>}
             <button type="button" className={SMALL} onClick={onSwitch}>Sang {mode === 'nhe' ? 'máy mạnh' : 'máy nhẹ'}</button>
           </div>
-          {!tall && tip && <p data-testid="tip" className="hidden [@media(min-height:600px)]:inline-block rounded-[20px_16px_22px_14px] border-4 border-[#4A3B47] bg-white" style={{ fontSize: 'max(13px, 2.4vmin)', marginTop: '2vmin', padding: '1vmin 2vmin' }}>{tip}</p>}
+          {!tall && tip && <p data-testid="tip" className="hidden [@media(min-height:600px)]:inline-block rounded-[20px_16px_22px_14px] border-4 border-[#1F1A20] bg-white" style={{ fontSize: 'max(13px, 2.4vmin)', marginTop: '2vmin', padding: '1vmin 2vmin' }}>{tip}</p>}
         </div>
       )}
     </div>

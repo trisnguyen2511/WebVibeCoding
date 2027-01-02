@@ -13,7 +13,7 @@ import { readTray, TRAY_LIMIT_MS } from '@/lib/games/real-action/tray'
 import { TEA_LIMIT_MS } from '@/lib/games/real-action/tea'
 import { hand, title as titleFont } from './fonts'
 import { amountOf, answerKnown, called, calmly, clamp, court, orderOf, yard, FACES, fair, field, fishOn, groundOf, isTall, lineOf, measured, MOCHI, oops, orchard, panels, pond, pop, road, row, RUN_KNOWN_MS, skyBox, teaTable, tier, WHISTLE, type Box, type View } from './look'
-import { box, hash, INK, mix, oval, wax, type Crayon } from './mochi/crayon'
+import { box, deep, hash, INK, mix, oval, vivid, wax, type Crayon } from './mochi/crayon'
 import { icon } from './mochi/friends'
 import { crown, fish, sign } from './mochi/things'
 
@@ -62,21 +62,21 @@ function shout(pen: Crayon, words: string, x: number, y: number, o: Loud) {
   const wides = Array.from(s).map((l) => ctx.measureText(l).width), all = wides.reduce((a, b) => a + b, 0), half = all / 2 + size * 0.3
   const k = (o.scale ?? 1) * (o.max && half * 2 > o.max ? o.max / (half * 2) : 1)
   ctx.scale(k, k)
-  const line = mix(o.colour, '#5A2340', 0.62)
+  // Gold pressed harder would be brown.
+  const colour = o.colour === GOLD ? '#F59700' : deep(vivid(o.colour))
   pen.baked(`w${s}${size}`, o.colour, [-half, -size * 0.95, half, size * 0.95], () => {
     const { c } = pen
     c.font = face
     c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'
-    // A white rim, a line of the same colour, then the letter.
-    for (const pass of [0, 1, 2]) {
+    // A white rim, then the letter, written with one crayon.
+    for (const pass of [0, 1]) {
       let at = -all / 2
       Array.from(s).forEach((l, i) => {
         c.save()
         c.translate(at + wides[i] / 2, (hash(i * 5 + s.length) - 0.5) * size * 0.1)
         c.rotate((hash(i * 7 + 3) - 0.5) * 0.13)
         if (pass === 0) { c.strokeStyle = '#FFFFFF'; c.lineWidth = size * 0.36; c.strokeText(l, 0, 0) }
-        else if (pass === 1) { c.strokeStyle = line; c.lineWidth = size * 0.13; c.strokeText(l, 0, 0) }
-        else { c.fillStyle = mix(o.colour, '#FFFFFF', 0.22); c.fillText(l, 0, 0); c.fillStyle = wax(o.colour); c.fillText(l, 0, 0) }
+        else { c.fillStyle = wax(colour); c.fillText(l, 0, 0) }
         c.restore()
         at += wides[i]
       })
@@ -389,7 +389,10 @@ function skipHud(pen: Crayon, show: Show, now: number, view: View) {
   racers.forEach((p, i) => {
     const x = lane(i), head = ground - 330 * scale * MOCHI, fresh = now - p.caughtAt
     const note = !show.here(p) ? 'mất kết nối' : trying ? (p.ready ? 'xong!' : `${Math.floor(p.turns)}/${TRY_HOPS}`) : show.phase === 'count' ? '' : p.turns ? `vấp ${p.turns}` : ''
-    label(pen, note ? `${named(p)} · ${note}` : named(p), x, ground + 74 + size * 0.5, size, p.ready && trying ? DONE : '#FFFFFF', undefined, room - 12)
+    // Little room: the name above, and what there is to say under it.
+    const two = racers.length > 2 && tall
+    label(pen, note && !two ? `${named(p)} · ${note}` : named(p), x, ground + 74 + size * 0.5, size, p.ready && trying ? DONE : '#FFFFFF', undefined, room - 12)
+    if (note && two) text(pen, note, x, ground + 74 + size * 1.9, { size, edge: true, max: room - 12 })
     if (known) { if (racers.length > 1) shout(pen, `Hạng ${p.rank}`, x, head, { size: clamp(130 * scale, 46, 90), colour: p.rank === 1 ? GOLD : GREY, scale: pop((now - show.since - RUN_KNOWN_MS) / 350), max: room - 16 }) }
     else if (playing && p.caughtAt && fresh < 800) shout(pen, 'Vấp!', x, head + (calmly() ? 0 : -fresh * 0.04), { size: clamp(110 * scale, 42, 80), colour: BAD, scale: pop(fresh / 200), max: room - 16 })
   })

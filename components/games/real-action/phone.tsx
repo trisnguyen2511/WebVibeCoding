@@ -18,18 +18,18 @@ import { dialRoom, loadFace, loadKid, loadName, myId, PhoneLine, saveMe } from '
 import { MAX_PLAYERS, NAME_MAX, tidyName, type Seat, type TvSays } from '@/lib/games/real-action/wire'
 import { useWakeLock } from '@/lib/use-wake-lock'
 import { hand, title } from './fonts'
-import { Award } from './award'
+import { Award, type Merit } from './award'
 import { Feel } from './feel'
 import { Gesture } from './gesture'
-import { FACES } from './look'
+import { DOTS, FACES, PAGE } from './look'
 import { Bun, Portrait } from './portrait'
 
 const PATH = '/tools/games/real-action/tay-cam'
 /** Ink on paper, every corner a little different. */
-const CARD = 'rounded-[28px_22px_30px_20px] border-4 border-[#4A3B47] text-[#4A3B47]'
-const RING = 'focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#4A3B47]/50'
-const LIGHT = `${CARD} ${RING} ${title.className} min-h-[64px] w-full bg-[#FFD97A] px-4 text-xl active:bg-[#FFC94D]`
-const GLASS = `${CARD} ${RING} bg-white min-h-[60px] w-full px-4 text-lg font-bold active:bg-[#FFF3D6]`
+const CARD = 'rounded-[28px_22px_30px_20px] border-4 border-[#1F1A20] text-[#1F1A20]'
+const RING = 'focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#1F1A20]/50'
+const LIGHT = `${CARD} ${RING} ${title.className} min-h-[64px] w-full bg-[#FFD84A] px-4 text-xl active:bg-[#FFC21A]`
+const GLASS = `${CARD} ${RING} bg-white min-h-[60px] w-full px-4 text-lg font-bold active:bg-[#FFF2BF]`
 const WORDS = `${title.className} text-4xl`
 
 /** Name and room. Ends with a fresh page on purpose: after typing, an iPhone that is shaken offers to undo the typing. */
@@ -66,10 +66,10 @@ function Animals({ mine, taken = [], onPick }: { mine: number | null; taken?: re
         const owner = taken.find((t) => t.face === i), on = mine === i
         return (
           <button key={f.name} type="button" role="radio" aria-checked={on} disabled={!!owner} onClick={() => onPick(i)}
-            className={`${hand.className} ${RING} flex min-h-[100px] flex-col items-center justify-center rounded-[22px_18px_24px_16px] border-4 px-1 py-1.5 transition-transform active:scale-95 disabled:active:scale-100 ${on ? 'border-[#4A3B47]' : 'border-[#4A3B47]/20'}`}
+            className={`${hand.className} ${RING} flex min-h-[100px] flex-col items-center justify-center rounded-[22px_18px_24px_16px] border-4 px-1 py-1.5 transition-transform active:scale-95 disabled:active:scale-100 ${on ? 'border-[#1F1A20]' : 'border-[#1F1A20]/20'}`}
             style={{ background: f.back }}>
             <span className={owner ? 'opacity-40' : ''}><Portrait who={i} mood={on ? 'happy' : 'calm'} size={60} /></span>
-            <span className="max-w-full truncate text-xs font-bold text-[#4A3B47]">{owner ? owner.name : f.name}</span>
+            <span className="max-w-full truncate text-xs font-bold text-[#1F1A20]">{owner ? owner.name : f.name}</span>
           </button>
         )
       })}
@@ -145,7 +145,7 @@ export function Phone() {
 
 function Screen({ colour, children, top }: { colour: string; children: ReactNode; top?: ReactNode }) {
   return (
-    <div className={`${hand.className} flex h-full select-none flex-col font-medium text-[#4A3B47] transition-colors`} style={{ background: colour, overscrollBehavior: 'none', WebkitTouchCallout: 'none', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }} onContextMenu={(e) => e.preventDefault()}>
+    <div className={`${hand.className} flex h-full select-none flex-col font-medium text-[#1F1A20] transition-colors`} style={{ backgroundColor: colour, backgroundImage: DOTS, backgroundSize: '22px 22px', overscrollBehavior: 'none', WebkitTouchCallout: 'none', paddingTop: 'env(safe-area-inset-top)', paddingBottom: 'env(safe-area-inset-bottom)' }} onContextMenu={(e) => e.preventDefault()}>
       {top}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-4">{children}</div>
     </div>
@@ -155,7 +155,9 @@ const Middle = ({ children }: { children: ReactNode }) => <div className="flex f
 
 function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: () => void }) {
   const { tv, me, line } = pad
-  const colour = me ? FACES[me.face].back : '#FFF0BF'
+  // As it was when the cup ended, whoever leaves later; still there when the others play on.
+  const won = useRef<{ step: string; merit: Merit } | null>(null)
+  const colour = PAGE
   const exit = <button type="button" onClick={leave} className="min-h-[44px] rounded-xl px-3 text-sm font-bold underline underline-offset-4">Rời phòng</button>
 
   if (line.state === 'full') return <Screen colour={colour}><Middle><p className="text-2xl font-semibold" role="alert">Phòng đủ 4 người rồi</p><p>Có chỗ trống là bạn tự vào ngay, cứ để máy mở.</p>{exit}</Middle></Screen>
@@ -167,8 +169,10 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
     </Middle></Screen>
   )
   const mate = me.team === null ? null : tv.people.find((p) => p.id !== me.id && p.team === me.team)
+  if (tv.phase === 'board' && tv.cup?.final && me.playing && won.current?.step !== tv.step) won.current = { step: tv.step, merit: { name: me.name, face: me.face, honour: me.title, points: me.cup, rank: me.rank, team: me.team !== null, mate: mate?.name ?? null } }
+  const award = won.current && <Award key={won.current.step} merit={won.current.merit} look={GLASS} />
   const head = (
-    <div className="flex items-center gap-2 px-4 pt-3">
+    <div className="flex items-center gap-2 border-b-4 border-[#1F1A20] px-4 py-2" style={{ background: FACES[me.face].back }}>
       {tv.phase === 'lobby' || tv.phase === 'board' ? <button type="button" aria-label="Nhảy trên TV" onClick={() => pad.hop()} className={`${RING} rounded-full transition-transform active:-translate-y-2`}><Portrait who={me.face} size={44} /></button> : <Portrait who={me.face} size={44} />}
       <p className="min-w-0 flex-1 truncate text-lg font-semibold">{me.team !== null && <span aria-label={TEAMS[me.team].name}>{TEAMS[me.team].mark} </span>}{me.name}{mate && <span className="block truncate text-sm font-medium">cùng đội {mate.name}</span>}</p>
       {line.state === 'lost' ? <p role="status" className="rounded-lg bg-white px-3 py-2 text-sm font-bold">Mất kết nối, đang nối lại…</p> : tv.phase === 'lobby' || tv.phase === 'board' || !me.playing ? exit : pad.captain && <Stop onStop={() => pad.ask({ k: 'menu' })} />}
@@ -180,10 +184,11 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
   const lead = tv.people.find((p) => p.id === tv.captain)
 
   if (tv.phase === 'lobby' || (tv.phase === 'board' && !me.playing)) {
-    if (!pad.captain) return body(<Middle><button type="button" aria-label="Cho nhân vật nhảy" onClick={() => pad.hop()} className={`${RING} rounded-[40px] transition-transform active:-translate-y-4`}><Portrait who={me.face} mood="happy" size={130} /></button><p className={WORDS}>Vào rồi!</p><p className="text-lg">Chờ {lead?.name ?? 'bạn'} chọn game</p><p className="mt-4 text-sm">Trong lúc chờ: lắc máy hay chạm vào nhân vật là nó nhảy trên TV</p>{animals}<Kid pad={pad} /><Feel motion={motion} card={CARD} /></Middle>)
+    if (!pad.captain) return body(<Middle><button type="button" aria-label="Cho nhân vật nhảy" onClick={() => pad.hop()} className={`${RING} rounded-[40px] transition-transform active:-translate-y-4`}><Portrait who={me.face} mood="happy" size={130} /></button><p className={WORDS}>Vào rồi!</p><p className="text-lg">Chờ {lead?.name ?? 'bạn'} chọn game</p><p className="mt-4 text-sm">Trong lúc chờ: lắc máy hay chạm vào nhân vật là nó nhảy trên TV</p>{award}{animals}<Kid pad={pad} /><Feel motion={motion} card={CARD} /></Middle>)
     return body(
       <div className="space-y-2.5">
         <p className={`${title.className} text-2xl`}>Bạn chọn game nhé</p>
+        {award}
         <Dress who={me.face}>{animals}</Dress>
         <Kid pad={pad} />
         <Bots pad={pad} />
@@ -197,8 +202,8 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
     <>
       <Middle>
         <Portrait who={me.face} mood={me.rank === 1 ? 'happy' : 'sad'} size={170} />
-        <p className={WORDS}>{tv.people.filter((p) => p.playing).length > 1 ? (tv.people.every((p) => !p.playing || p.rank === 1) ? 'Hoà nhau!' : me.rank === 1 ? (tv.cup?.final ? (mate ? 'Đội bạn vô địch!' : 'Bạn vô địch!') : 'Bạn thắng!') : `Hạng ${me.rank}`) : 'Xong rồi!'}</p>
-        {tv.cup?.final && me.title && <p className={`${title.className} text-2xl text-[#C2476B]`}>{me.title}</p>}
+        <p className={WORDS}>{tv.people.filter((p) => p.playing).length > 1 ? (tv.people.every((p) => !p.playing || p.rank === 1) ? 'Hoà nhau!' : me.rank === 1 ? (tv.cup?.final ? (me.team !== null ? 'Đội bạn vô địch!' : 'Bạn vô địch!') : 'Bạn thắng!') : `Hạng ${me.rank}`) : 'Xong rồi!'}</p>
+        {tv.cup?.final && me.title && <p className={`${title.className} text-2xl text-[#B3264F]`}>{me.title}</p>}
         {tv.cup && <Standing cup={tv.cup} me={me} people={tv.people} />}
         {!tv.cup?.final && tv.game === 'quan-giay' && <p className="font-mono text-xl">{pad.ms !== null ? `${seconds(pad.ms)} giây` : `${thickness(pad.turns, tv.goal).toFixed(1)} mm`}</p>}
         {!tv.cup?.final && tv.game === 'den-do' && <p className="text-xl">{pad.ms !== null && <span className="font-mono">{seconds(pad.ms)} giây, </span>}{pad.count ? `bị bắt ${pad.count} lần` : 'không bị bắt lần nào'}</p>}
@@ -206,7 +211,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
         {!tv.cup?.final && tv.game === 'cau-ca' && <p className="font-mono text-xl">{pad.ms !== null ? `${seconds(pad.ms)} giây` : `${Math.floor(pad.turns)}/${tv.goal} con cá`}</p>}
         {!tv.cup?.final && (tv.rounds > 1 || tv.game === 'hung-qua' || tv.game === 'mochi-bao' || tv.game === 'nhay-day') && typeof me.total === 'number' && <p className="font-mono text-xl" data-testid="total">{scoreText(tv.game, me.total)}</p>}
         <p className="text-lg">{me.points} điểm cả buổi</p>
-        {tv.cup?.final && <Award merit={{ name: me.name, face: me.face, honour: me.title, points: me.cup, rank: me.rank, mate: mate?.name ?? null }} look={GLASS} />}
+        {tv.cup?.final && award}
       </Middle>
       {pad.captain ? (
         <div className="space-y-3">
@@ -219,9 +224,9 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
   if (tv.phase === 'reveal') return body(<Middle><Portrait who={me.face} mood="happy" size={150} /><p className={WORDS}>Nhìn lên TV!</p></Middle>)
   if (tv.game === 'den-do') return <Screen colour={pad.live ? LIGHTS[pad.light].colour : colour} top={head}><Run pad={pad} motion={motion} /></Screen>
   if (tv.game === 'cau-ca') return <Screen colour={pad.live && pad.ms === null ? WATER[pad.angler?.line ?? 'wait'].colour : colour} top={head}><Fishing pad={pad} motion={motion} /></Screen>
-  if (tv.game === 'nhay-day') return <Screen colour={pad.down ? '#FFA9A0' : colour} top={head}><Skip pad={pad} motion={motion} /></Screen>
-  if (tv.game === 'mochi-bao') return <Screen colour={pad.answer === 'fooled' || pad.answer === 'late' ? '#FFA9A0' : pad.answer ? '#B9EBBF' : colour} top={head}><Obey pad={pad} motion={motion} /></Screen>
-  if (tv.game === 'bung-pho') return <Screen colour={pad.waiter?.waiting ? '#FFA9A0' : colour} top={head}><Carry pad={pad} motion={motion} /></Screen>
+  if (tv.game === 'nhay-day') return <Screen colour={pad.down ? '#FF7F70' : colour} top={head}><Skip pad={pad} motion={motion} /></Screen>
+  if (tv.game === 'mochi-bao') return <Screen colour={pad.answer === 'fooled' || pad.answer === 'late' ? '#FF7F70' : pad.answer ? '#7FDD8A' : colour} top={head}><Obey pad={pad} motion={motion} /></Screen>
+  if (tv.game === 'bung-pho') return <Screen colour={pad.waiter?.waiting ? '#FF7F70' : colour} top={head}><Carry pad={pad} motion={motion} /></Screen>
   if (tv.game === 'hung-qua') return body(<Fruit pad={pad} motion={motion} />)
   if (tv.game === 'keo-co') return body(<Tug pad={pad} motion={motion} />)
   if (tv.game === 'rot-tra') return body(<Tea pad={pad} motion={motion} />)
@@ -257,14 +262,14 @@ function Menu({ pad, alone, last }: { pad: Pad; alone: boolean; last: GameId }) 
     <div className="space-y-2.5">
       <button type="button" className={LIGHT} onClick={any}><span aria-hidden>🎲 </span>Chọn đại một game</button>
       {list.map(({ id, icon, name, text, sizes, pick }) => (
-        <section key={id} className={`${CARD} ${id === 'cup' ? 'bg-[#FFF3D6]' : 'bg-white'}`} aria-label={name}>
+        <section key={id} className={`${CARD} ${id === 'cup' ? 'bg-[#FFF2BF]' : 'bg-white'}`} aria-label={name}>
           <h2>
             <button type="button" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)} className={`${title.className} ${RING} flex min-h-[56px] w-full items-center gap-2 rounded-[24px] px-4 text-left text-xl`}>
               <span aria-hidden>{icon}</span><span className="flex-1">{name}</span>
-              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden className={`transition-transform ${open === id ? 'rotate-180' : ''}`}><path d="M5 9l7 7 7-7" fill="none" stroke="#4A3B47" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden className={`transition-transform ${open === id ? 'rotate-180' : ''}`}><path d="M5 9l7 7 7-7" fill="none" stroke="#1F1A20" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>
           </h2>
-          {open === id && <div className="px-4 pb-4"><p className="text-sm">{text}</p>{id === 'cup' && <label className="mt-2 flex min-h-[44px] items-center gap-3 font-bold"><input type="checkbox" checked={teams} onChange={(e) => setTeams(e.target.checked)} className="h-6 w-6 shrink-0 accent-[#4A3B47]" /><span>Chia 2 đội<span className="block text-xs font-medium">Bốc thăm 2 người một đội, thiếu người thì bạn máy vào</span></span></label>}<Sizes names={sizes} onPick={pick} best={id === 'cup' ? undefined : ([0, 1, 2] as const).map((size) => pad.tv?.best?.[bestKey(id, size)]).map((b) => b && { score: scoreText(id, b.ms), name: b.name })} /></div>}
+          {open === id && <div className="px-4 pb-4"><p className="text-sm">{text}</p>{id === 'cup' && <label className="mt-2 flex min-h-[44px] items-center gap-3 font-bold"><input type="checkbox" checked={teams} onChange={(e) => setTeams(e.target.checked)} className="h-6 w-6 shrink-0 accent-[#1F1A20]" /><span>Chia 2 đội<span className="block text-xs font-medium">Bốc thăm 2 người một đội, thiếu người thì bạn máy vào</span></span></label>}<Sizes names={sizes} onPick={pick} best={id === 'cup' ? undefined : ([0, 1, 2] as const).map((size) => pad.tv?.best?.[bestKey(id, size)]).map((b) => b && { score: scoreText(id, b.ms), name: b.name })} /></div>}
         </section>
       ))}
     </div>
@@ -278,7 +283,7 @@ function Sizes({ names, onPick, best }: { names: readonly [string, string, strin
         const record = best?.[i]
         return (
           <div key={s} className="min-w-0 text-center">
-            <button type="button" onClick={() => onPick(i as Size)} className={`${RING} min-h-[64px] w-full rounded-[20px_16px_22px_14px] border-[3px] border-[#4A3B47] bg-[#FFE9A8] px-1 text-sm font-bold leading-tight active:bg-[#FFD97A]`}>{s}</button>
+            <button type="button" onClick={() => onPick(i as Size)} className={`${RING} min-h-[64px] w-full rounded-[20px_16px_22px_14px] border-[3px] border-[#1F1A20] bg-[#FFE9A8] px-1 text-sm font-bold leading-tight active:bg-[#FFD84A]`}>{s}</button>
             {record && <p className="mt-1 truncate text-xs" title={`Kỷ lục: ${record.score}, ${record.name}`}><span className="sr-only">Kỷ lục: </span><span className="font-mono font-bold">{record.score}</span><br />{record.name}</p>}
           </div>
         )
@@ -290,7 +295,7 @@ function Sizes({ names, onPick, best }: { names: readonly [string, string, strin
 /** Players without a phone, for somebody who is alone or wants a fuller stage. */
 function Bots({ pad }: { pad: Pad }) {
   const people = pad.tv?.people ?? [], n = people.filter((p) => p.bot).length, most = Math.min(3, MAX_PLAYERS - people.length + n)
-  const step = (by: number, sign: string, label: string, off: boolean) => <button type="button" aria-label={label} disabled={off} onClick={() => pad.ask({ k: 'bots', n: n + by })} className={`${CARD} ${RING} ${title.className} h-12 w-14 bg-[#FFE9A8] text-2xl leading-none active:bg-[#FFD97A] disabled:opacity-35`}>{sign}</button>
+  const step = (by: number, sign: string, label: string, off: boolean) => <button type="button" aria-label={label} disabled={off} onClick={() => pad.ask({ k: 'bots', n: n + by })} className={`${CARD} ${RING} ${title.className} h-12 w-14 bg-[#FFE9A8] text-2xl leading-none active:bg-[#FFD84A] disabled:opacity-35`}>{sign}</button>
   return (
     <div className={`${CARD} flex items-center gap-2 bg-white py-2 pl-4 pr-3`} role="group" aria-label="Bạn máy">
       <p className="min-w-0 flex-1 leading-tight"><span className="font-bold">Bạn máy</span><span className="block text-xs">TV chơi cùng, sức ngang bạn</span></p>
@@ -307,7 +312,7 @@ function Kid({ pad }: { pad: Pad }) {
     <button type="button" role="switch" aria-checked={pad.kid} onClick={() => { pad.beKid(!pad.kid); saveMe({ kid: pad.kid }) }} className={`${CARD} ${RING} flex min-h-[64px] w-full items-center gap-3 bg-white px-4 py-2 text-left`}>
       <span aria-hidden className="text-3xl">🐣</span>
       <span className="flex-1"><b className="block">Chế độ bé</b><span className="block text-xs">Nới tay cho bé chơi ngang người lớn, không tính kỷ lục</span></span>
-      <span aria-hidden className={`relative h-8 w-14 shrink-0 rounded-full border-[3px] border-[#4A3B47] transition-colors ${pad.kid ? 'bg-[#8FD08A]' : 'bg-[#E8E2EA]'}`}><span className={`absolute left-0.5 top-0.5 h-[22px] w-[22px] rounded-full border-[3px] border-[#4A3B47] bg-white transition-transform ${pad.kid ? 'translate-x-6' : ''}`} /></span>
+      <span aria-hidden className={`relative h-8 w-14 shrink-0 rounded-full border-[3px] border-[#1F1A20] transition-colors ${pad.kid ? 'bg-[#8FD08A]' : 'bg-[#E8E2EA]'}`}><span className={`absolute left-0.5 top-0.5 h-[22px] w-[22px] rounded-full border-[3px] border-[#1F1A20] bg-white transition-transform ${pad.kid ? 'translate-x-6' : ''}`} /></span>
     </button>
   )
 }
@@ -342,7 +347,7 @@ function Stop({ onStop }: { onStop: () => void }) {
   const off = () => setHeld(false)
   return (
     <button type="button" style={{ touchAction: 'none' }} onPointerDown={() => setHeld(true)} onPointerUp={off} onPointerLeave={off} onPointerCancel={off} onClick={(e) => { if (e.detail === 0) onStop() }}
-      className={`${RING} relative min-h-[44px] overflow-hidden rounded-xl border-2 border-[#4A3B47]/40 bg-white/60 px-3 text-sm font-bold`}>
+      className={`${RING} relative min-h-[44px] overflow-hidden rounded-xl border-2 border-[#1F1A20]/40 bg-white/60 px-3 text-sm font-bold`}>
       <span aria-hidden className="absolute inset-y-0 left-0 bg-[#FF9C8C]" style={{ width: held ? '100%' : 0, transition: held ? `width ${HOLD_MS}ms linear` : 'none' }} />
       <span className="relative">Giữ để dừng</span>
     </button>
@@ -369,9 +374,9 @@ function Swap({ finger, motion, turnTo, words }: { finger: boolean; motion: Moti
 }
 
 const LIGHTS = {
-  xanh: { colour: '#B9EBBF', word: 'CHẠY!' },
-  vang: { colour: '#FFE08E', word: 'SẮP ĐỎ!' },
-  do: { colour: '#FFA9A0', word: 'ĐỨNG IM!' },
+  xanh: { colour: '#7FDD8A', word: 'CHẠY!' },
+  vang: { colour: '#FFCF3D', word: 'SẮP ĐỎ!' },
+  do: { colour: '#FF7F70', word: 'ĐỨNG IM!' },
 } as const
 
 function Run({ pad, motion }: { pad: Pad; motion: Motion }) {
@@ -389,7 +394,7 @@ function Run({ pad, motion }: { pad: Pad; motion: Motion }) {
         <p className={WORDS} role="status">{words}</p>
         {trying && !pad.ready && !finger && <Gesture how="run" />}
         <p className="font-mono text-6xl font-bold" data-testid="steps">{gone}<span className="text-2xl font-medium">/{goal}</span></p>
-        <div className="h-6 w-full max-w-xs overflow-hidden rounded-full border-4 border-[#4A3B47] bg-white"><div className="h-full bg-[#FF8F7C]" style={{ width: `${(gone / goal) * 100}%` }} /></div>
+        <div className="h-6 w-full max-w-xs overflow-hidden rounded-full border-4 border-[#1F1A20] bg-white"><div className="h-full bg-[#FF8F7C]" style={{ width: `${(gone / goal) * 100}%` }} /></div>
         {trying && !pad.ready && <p className="text-base">{finger ? 'Đèn xanh chạm liên tục, đèn đỏ bỏ tay ra' : 'Cầm chắc máy, vung tay như đang chạy. Đèn đỏ thì đứng im như tượng'}</p>}
       </Middle>
       {finger && pad.ms === null && !(trying && pad.ready) && (
@@ -439,7 +444,7 @@ function Obey({ pad, motion }: { pad: Pad; motion: Motion }) {
       {finger && pad.ms === null && !(trying && pad.ready) && (
         <div className="mb-3 grid grid-cols-2 gap-3">
           {(['trai', 'phai', 'phang', 'dap'] as const).map((m) => (
-            <button key={m} type="button" style={{ touchAction: 'none' }} onPointerDown={() => { motion.buttons.press(m, performance.now()); pad.tick() }} className={`${CARD} ${RING} ${title.className} min-h-[92px] bg-[#FFE9A8] px-2 text-xl active:bg-[#FFC94D]`}>{SPOKEN[m]}</button>
+            <button key={m} type="button" style={{ touchAction: 'none' }} onPointerDown={() => { motion.buttons.press(m, performance.now()); pad.tick() }} className={`${CARD} ${RING} ${title.className} min-h-[92px] bg-[#FFE9A8] px-2 text-xl active:bg-[#FFC21A]`}>{SPOKEN[m]}</button>
           ))}
         </div>
       )}
@@ -463,7 +468,7 @@ function Carry({ pad, motion }: { pad: Pad; motion: Motion }) {
         <p className={WORDS} role="status">{words}</p>
         {trying && !pad.ready && !finger && <Gesture how="flat" />}
         {(!trying || finger || pad.ready) && <span aria-hidden className="block text-8xl leading-none" style={{ transform: `rotate(${Math.min(1.3, lean) * 24}deg)`, opacity: waiting ? 0.25 : 1 }}>🍜</span>}
-        <div aria-hidden className="h-5 w-full max-w-[220px] overflow-hidden rounded-full border-4 border-[#4A3B47] bg-white"><div className="h-full" style={{ width: `${Math.min(1, lean) * 100}%`, backgroundColor: lean > 0.7 ? '#F2645A' : '#8FD08A' }} /></div>
+        <div aria-hidden className="h-5 w-full max-w-[220px] overflow-hidden rounded-full border-4 border-[#1F1A20] bg-white"><div className="h-full" style={{ width: `${Math.min(1, lean) * 100}%`, backgroundColor: lean > 0.7 ? '#F2645A' : '#8FD08A' }} /></div>
         <p className="font-mono text-4xl font-bold" data-testid="steps">{gone}<span className="text-xl font-medium">/{goal}</span></p>
         {trying && !pad.ready && <p className="text-base">{finger ? 'Chạm nhanh quá là sánh ra ngoài' : 'Đặt máy trên lòng bàn tay, màn hình ngửa lên. Thanh đỏ là sắp đổ'}</p>}
       </Middle>
@@ -478,11 +483,11 @@ function Carry({ pad, motion }: { pad: Pad; motion: Motion }) {
 
 /** What the line does, in words and as a colour one sees from the corner of the eye. */
 const WATER: Record<Line, { colour: string; word: string }> = {
-  wait: { colour: '#CDEBFA', word: 'Đợi cá cắn…' },
-  nibble: { colour: '#CDEBFA', word: 'Đợi cá cắn…' },
-  bite: { colour: '#FF9C8C', word: 'GIẬT!' },
-  reel: { colour: '#FFE08E', word: 'QUAY DÂY!' },
-  land: { colour: '#B9EBBF', word: 'Được cá rồi!' },
+  wait: { colour: '#9ADCF7', word: 'Đợi cá cắn…' },
+  nibble: { colour: '#9ADCF7', word: 'Đợi cá cắn…' },
+  bite: { colour: '#FF7F70', word: 'GIẬT!' },
+  reel: { colour: '#FFCF3D', word: 'QUAY DÂY!' },
+  land: { colour: '#7FDD8A', word: 'Được cá rồi!' },
   early: { colour: '#E3DCE8', word: 'Sớm quá!' },
   gone: { colour: '#E3DCE8', word: 'Cá chạy mất!' },
 }
@@ -567,7 +572,7 @@ function Fruit({ pad, motion }: { pad: Pad; motion: Motion }) {
       </Middle>
       <div ref={rail} aria-hidden={!finger} style={{ touchAction: 'none' }} data-testid="rail"
         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); drag(e.clientX) }} onPointerMove={(e) => { if (e.buttons) drag(e.clientX) }}
-        className={`relative mb-3 w-full overflow-hidden rounded-[40px] border-4 border-[#4A3B47] bg-white/60 ${finger ? 'h-[200px]' : 'h-[88px]'}`}>
+        className={`relative mb-3 w-full overflow-hidden rounded-[40px] border-4 border-[#1F1A20] bg-white/60 ${finger ? 'h-[200px]' : 'h-[88px]'}`}>
         <span aria-hidden className="absolute top-1/2 text-6xl" style={{ left: `${50 + x * 40}%`, transform: 'translate(-50%, -50%)' }}>🧺</span>
       </div>
       {trying && <div className="space-y-3">{!pad.ready && <Swap finger={finger} motion={motion} turnTo={turnTo} words="Không nhận? Dùng ngón tay" />}{!pad.ready && !finger && <button type="button" className={GLASS} onClick={() => motion.turnRound()}>Rổ chạy ngược? Đổi chiều</button>}<StartAnyway pad={pad} /></div>}
@@ -660,11 +665,11 @@ function Wheel({ done, ok, finger, motion }: { done: number; ok: boolean; finger
     <div ref={ref} data-testid="wheel" style={{ width: size, height: size, touchAction: 'none' }}
       onPointerDown={(e) => { motion.finger.lift(); e.currentTarget.setPointerCapture(e.pointerId); move(e) }} onPointerMove={move} onPointerUp={() => motion.finger.lift()}>
       <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden>
-        <circle cx="50" cy="50" r={r} fill={ok ? '#A6DB98' : '#FFFFFF'} stroke="#4A3B47" strokeWidth="11" />
+        <circle cx="50" cy="50" r={r} fill={ok ? '#A6DB98' : '#FFFFFF'} stroke="#1F1A20" strokeWidth="11" />
         <circle cx="50" cy="50" r={r} fill="none" stroke="#FFFDF6" strokeWidth="6" />
         <circle cx="50" cy="50" r={r} fill="none" stroke="#FF8F7C" strokeWidth="6" strokeDasharray={round} strokeDashoffset={round * (1 - Math.min(1, done))} transform="rotate(-90 50 50)" />
-        {ok ? <path d="M32 51l13 13 24-27" fill="none" stroke="#4A3B47" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
-          : <path d="M69 41a21 21 0 1 0 2 15M70 27v15H55" fill="none" stroke="#4A3B47" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />}
+        {ok ? <path d="M32 51l13 13 24-27" fill="none" stroke="#1F1A20" strokeWidth="9" strokeLinecap="round" strokeLinejoin="round" />
+          : <path d="M69 41a21 21 0 1 0 2 15M70 27v15H55" fill="none" stroke="#1F1A20" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />}
       </svg>
     </div>
   )
@@ -691,7 +696,7 @@ function Birds({ pad }: { pad: Pad }) {
       <button type="button" disabled={off} {...press(() => pad.plus())} className={`${title.className} ${RING} relative min-h-[160px] flex-[3] rounded-[110px] pb-20 text-8xl transition-transform active:scale-95 disabled:opacity-40`}><Bun who={pad.me?.face ?? 0} glad={done} /><span className="relative">+1</span></button>
       <div className="flex min-h-[96px] flex-1 gap-3">
         <button type="button" disabled={off || !pad.count} {...press(() => pad.again())} className={`${CARD} ${RING} w-28 bg-white text-sm font-bold disabled:opacity-40`}>Đếm lại</button>
-        <button type="button" disabled={off || pad.count < (trying ? TRY_TAPS : 1)} {...press(() => pad.done())} className={`${CARD} ${RING} ${title.className} flex-1 bg-[#FFD97A] text-3xl active:bg-[#FFC94D] disabled:opacity-40`}>Xong</button>
+        <button type="button" disabled={off || pad.count < (trying ? TRY_TAPS : 1)} {...press(() => pad.done())} className={`${CARD} ${RING} ${title.className} flex-1 bg-[#FFD84A] text-3xl active:bg-[#FFC21A] disabled:opacity-40`}>Xong</button>
       </div>
       <StartAnyway pad={pad} />
     </div>

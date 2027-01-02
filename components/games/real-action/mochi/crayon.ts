@@ -5,8 +5,8 @@ export type Pt = readonly [number, number]
 /** left, top, right, bottom */
 type Edges = readonly [number, number, number, number]
 
-export const INK = '#4A3B47'
-export const PAPER_WHITE = '#FFFDF6'
+export const INK = '#1F1A20'
+export const PAPER_WHITE = '#FFFFFF'
 
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 export const hash = (n: number) => { const s = Math.sin(n * 127.1 + 311.7) * 43758.5453; return s - Math.floor(s) }
@@ -22,19 +22,22 @@ function remember<T>(make: (id: string) => T): (id: string) => T {
 const mixed = remember((id) => { const [a, b, k] = id.split(' '), x = rgb(a), y = rgb(b); return hex(x.map((v, i) => v + (y[i] - v) * Number(k))) })
 /** Six-digit colours only. */
 export const mix = (a: string, b: string, k: number) => mixed(`${a} ${b} ${k}`)
-/** The line around something of this colour. */
-export const edgeOf = (fill: string) => mix(fill, '#4B2440', rgb(fill).every((v) => v > 225) ? 0.72 : 0.6)
-/** The same colour pressed harder: stronger, not greyer. */
-export const deep = remember((colour) => {
+const isWhite = (fill: string) => rgb(fill).every((v) => v > 236)
+/** The line around something: the same crayon, pressed harder. White paper gets a blue one. */
+export const edgeOf = (fill: string) => (rgb(fill).every((v) => v > 222) ? '#4A62B0' : deep(vivid(fill)))
+const toned = (sat: (s: number) => number, light: (l: number, yellow: boolean) => number) => remember((colour) => {
   const [r, g, b] = rgb(colour).map((v) => v / 255), hi = Math.max(r, g, b), lo = Math.min(r, g, b), l = (hi + lo) / 2, d = hi - lo
   const h = !d ? 0 : hi === r ? ((g - b) / d + 6) % 6 : hi === g ? (b - r) / d + 2 : (r - g) / d + 4
-  const sat = d ? d / (1 - Math.abs(2 * l - 1)) : 0, L = Math.max(0, l - 0.1)
-  const c = (1 - Math.abs(2 * L - 1)) * Math.min(1, sat), x = c * (1 - Math.abs((h % 2) - 1)), m = L - c / 2
+  const L = light(l, h > 0.66 && h < 1.1), c = (1 - Math.abs(2 * L - 1)) * (d ? Math.min(1, sat(d / (1 - Math.abs(2 * l - 1)))) : 0), x = c * (1 - Math.abs((h % 2) - 1)), m = L - c / 2
   return hex([[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][Math.floor(h) % 6].map((v) => (v + m) * 255))
 })
+/** As it comes out of a box of crayons: clear and strong. */
+export const vivid = toned((s) => Math.min(Math.max(s, 0.9), s * 1.16 + 0.05), (l, yellow) => l - (yellow ? 0.09 : 0.2) * Math.max(0, 1 - Math.abs(l - 0.8) / 0.24))
+/** The same colour pressed harder: stronger, not greyer. */
+export const deep = toned((s) => s * 0.86, (l, yellow) => Math.max(0, l - (yellow ? 0.15 : 0.17)))
 
 // ── Wax ───────────────────────────────────────────────────────
-const TILE = 300
+const TILE = 420
 function sheetOf(w: number, h: number): [HTMLCanvasElement, Ctx] {
   const e = document.createElement('canvas')
   e.width = Math.max(1, Math.ceil(w)); e.height = Math.max(1, Math.ceil(h))
@@ -43,19 +46,55 @@ function sheetOf(w: number, h: number): [HTMLCanvasElement, Ctx] {
   g.lineCap = g.lineJoin = 'round'
   return [e, g]
 }
-let grainy: HTMLCanvasElement | null = null
-/** How wax takes to paper: mostly covered, a little of the paper left. Repeats without a seam. */
-function grain(): HTMLCanvasElement {
-  if (grainy) return grainy
-  const n = TILE, at = (v: Float32Array, x: number, y: number) => v[((y + n) % n) * n + ((x + n) % n)]
-  const soft = (v: Float32Array) => v.map((_, i) => { const x = i % n, y = Math.floor(i / n); return (at(v, x, y) * 2 + at(v, x + 1, y) + at(v, x - 1, y) + at(v, x, y + 1) + at(v, x, y - 1)) / 6 })
-  const fine = soft(Float32Array.from({ length: n * n }, (_, i) => hash(i * 1.37)))
-  let wide = Float32Array.from({ length: n * n }, (_, i) => hash(i * 2.11 + 5))
-  for (let i = 0; i < 5; i++) wide = soft(wide)
-  const [e, g] = sheetOf(n, n), d = g.createImageData(n, n)
-  for (let i = 0; i < n * n; i++) d.data[i * 4 + 3] = 255 * clamp(0.97 - Math.max(0, (fine[i] - 0.5) * 0.7 + (wide[i] - 0.5) * 4.5) * 0.95, 0.42, 1)
+type Field = (x: number, y: number) => number
+/** Smooth noise, `cols` by `rows` bumps on a tile, without a seam. Only for whole x; those are worked out beforehand. */
+function noise(cols: number, rows: number, seed: number): Field {
+  const v = Float32Array.from({ length: cols * rows }, (_, i) => hash(i * 1.37 + seed)), left = new Uint16Array(TILE), right = new Uint16Array(TILE), part = new Float32Array(TILE)
+  for (let x = 0; x < TILE; x++) { const a = (x / TILE) * cols, i = Math.floor(a), t = a - i; left[x] = i; right[x] = (i + 1) % cols; part[x] = t * t * (3 - 2 * t) }
+  const k = rows / TILE, whole = rows * 8
+  return (x, y) => {
+    const b = y * k + whole, n = Math.floor(b), t = b - n, w = t * t * (3 - 2 * t), up = (n % rows) * cols, down = ((n + 1) % rows) * cols, l = left[x], r = right[x], u = part[x]
+    const over = v[up + l] + (v[up + r] - v[up + l]) * u
+    return over + (v[down + l] + (v[down + r] - v[down + l]) * u - over) * w
+  }
+}
+const step = (from: number, to: number, x: number) => { const t = clamp((x - from) / (to - from)); return t * t * (3 - 2 * t) }
+/** How thick the wax lies, 0 to 1, everywhere on a tile. */
+const sheetFor = (thick: Field) => {
+  const [e, g] = sheetOf(TILE, TILE), d = g.createImageData(TILE, TILE)
+  for (let y = 0; y < TILE; y++) for (let x = 0; x < TILE; x++) d.data[(y * TILE + x) * 4 + 3] = 255 * thick(x, y)
   g.putImageData(d, 0, 0)
-  return (grainy = e)
+  return e
+}
+const sheets: { line?: HTMLCanvasElement; tight?: HTMLCanvasElement; loose?: HTMLCanvasElement; over?: HTMLCanvasElement } = {}
+/** How wax takes to paper under a line: solid, a little worn here and there. */
+function grain(): HTMLCanvasElement {
+  if (sheets.line) return sheets.line
+  const tooth = noise(210, 210, 3), worn = noise(38, 38, 9)
+  return (sheets.line = sheetFor((x, y) => 1 - 0.8 * step(0.52, 0.95, tooth(x, y) * 0.5 + worn(x, y) * 0.6)))
+}
+/** An area rubbed in by hand: long strokes, a little bent, pressed now more, now less, thin where they do not meet. */
+function rubbed(loose: boolean): HTMLCanvasElement {
+  const was = loose ? sheets.loose : sheets.tight
+  if (was) return was
+  const tooth = noise(190, 190, 5), crumb = noise(84, 84, 6), hair = noise(4, 76, 17), stroke = noise(2, loose ? 24 : 28, 23), press = noise(4, 5, 31), turn = (Math.PI * 2) / TILE
+  const open = loose ? 0.1 : 0
+  const e = sheetFor((x, y) => {
+    const v = y + Math.sin(x * turn + 1) * 9 + Math.sin(x * turn * 2 + y * turn) * 4
+    const lies = 0.92 - open + (stroke(x, v) - 0.5) * 0.72 + (hair(x, v) - 0.5) * 0.72 + (press(x, y) - 0.5) * 0.16 + (tooth(x, y) - 0.5) * 0.3 + (crumb(x, y) - 0.5) * 0.34
+    return (0.1 + 0.9 * step(0.2, 0.96, lies)) * (1 - tooth(x, y) * 0.2)
+  })
+  if (loose) sheets.loose = e; else sheets.tight = e
+  return e
+}
+/** Where the hand went over it a second time. */
+function twice(): HTMLCanvasElement {
+  if (sheets.over) return sheets.over
+  const tooth = noise(150, 150, 41), hair = noise(4, 66, 43), stroke = noise(2, 15, 47), turn = (Math.PI * 2) / TILE
+  return (sheets.over = sheetFor((x, y) => {
+    const v = y + Math.sin(x * turn + 2.4) * 11 + Math.sin(x * turn * 2 - y * turn) * 4
+    return 0.5 * step(0.46, 0.9, stroke(x, v) * 0.55 + hair(x, v) * 0.4 + tooth(x, y) * 0.24 - 0.08)
+  }))
 }
 const repeat = (g: Ctx, e: HTMLCanvasElement): CanvasPattern => { const p = g.createPattern(e, 'repeat'); if (!p) throw new Error('no pattern'); return p }
 /** A crayon of this colour. */
@@ -67,25 +106,27 @@ export const wax = remember((colour) => {
   g.fillRect(0, 0, TILE, TILE)
   return repeat(g, e)
 })
-const coloured = remember((colour) => {
-  const [e, g] = sheetOf(TILE, TILE)
-  g.fillStyle = mix(colour, '#FFFFFF', 0.13)
-  g.fillRect(0, 0, TILE, TILE)
-  g.strokeStyle = wax(colour)
-  g.globalAlpha = 0.95
-  for (let i = 0; i < 15; i++) for (const dy of [0, -TILE, TILE]) {
-    const y = i * 20 + (hash(i * 3.3) - 0.5) * 5 + dy
-    g.lineWidth = 17 + hash(i * 9.1) * 4
-    g.beginPath()
-    for (let x = -30; x <= TILE + 30; x += 15) g.lineTo(x, y + Math.sin((x / TILE) * Math.PI * 2 + i) * 3)
-    g.stroke()
+const coloured = remember((id) => {
+  const [name, loose] = id.split(' '), colour = vivid(name), [e, g] = sheetOf(TILE, TILE)
+  const lay = (sheet: HTMLCanvasElement, paint: string) => {
+    const [f, o] = sheetOf(TILE, TILE)
+    o.drawImage(sheet, 0, 0)
+    o.globalCompositeOperation = 'source-in'
+    o.fillStyle = paint
+    o.fillRect(0, 0, TILE, TILE)
+    g.drawImage(f, 0, 0)
   }
+  // The paper between the strokes has a breath of the colour too.
+  g.fillStyle = mix(colour, PAPER_WHITE, loose ? 0.8 : 0.6)
+  g.fillRect(0, 0, TILE, TILE)
+  lay(rubbed(!!loose), colour)
+  lay(twice(), deep(colour))
   return repeat(g, e)
 })
 /** An area coloured in with this crayon; the strokes are in it already, so a moving shape costs one fill. */
-export function patch(colour: string, seed = 1, size = 190): CanvasPattern {
-  const p = coloured(colour)
-  p.setTransform(new DOMMatrix().translateSelf(hash(seed) * TILE, hash(seed + 1) * TILE).rotateSelf(-38 + (hash(seed + 2) - 0.5) * 34).scaleSelf(clamp(size / 190, 0.35, 1.1)))
+export function patch(colour: string, seed = 1, size = 190, loose = false): CanvasPattern {
+  const p = coloured(loose ? `${colour} loose` : colour)
+  p.setTransform(new DOMMatrix().translateSelf(hash(seed) * TILE, hash(seed + 1) * TILE).rotateSelf(-62 + (hash(seed + 2) - 0.5) * 22).scaleSelf(clamp(size / 210, 0.3, loose ? 1.35 : 0.95)))
   return p
 }
 
@@ -137,14 +178,12 @@ export class Crayon {
     const { stroke: s, boil: b } = this
     return pts.map(([x, y], i) => [x + (hash(s * 31 + i * 7 + b * 53) - 0.5) * by, y + (hash(s * 17 + i * 13 + b * 71) - 0.5) * by])
   }
-  /** Goes over the current path: pressed once, and a lighter second go. */
+  /** Goes over the current path: one dry line, and a thinner second go that does not quite hit it. */
   rub(w: number, colour: string) {
-    const { c } = this, a = c.globalAlpha
+    const { c } = this
     c.strokeStyle = wax(colour)
-    c.lineWidth = w; c.stroke()
-    c.globalAlpha = a * 0.65
-    c.lineWidth = w * 0.62; c.translate(w * 0.14, w * 0.1); c.stroke(); c.translate(-w * 0.14, -w * 0.1)
-    c.globalAlpha = a
+    c.lineWidth = w * 0.82; c.stroke()
+    c.lineWidth = w * 0.4; c.translate(w * 0.3, -w * 0.22); c.stroke(); c.translate(-w * 0.3, w * 0.22)
   }
   line(pts: readonly Pt[], w = 6, colour = INK, by = 3) { this.stroke++; this.trace(this.shake(pts, by * 0.5), false); this.rub(w, colour) }
 
@@ -154,53 +193,21 @@ export class Crayon {
     this.stroke++
     const p = this.shake(pts, by * 0.55), xs = pts.map((q) => q[0]), ys = pts.map((q) => q[1])
     const x = Math.min(...xs), y = Math.min(...ys), w = Math.max(...xs) - x, h = Math.max(...ys) - y, big = Math.min(w, h), seed = this.stroke * 3.7
-    const white = rgb(fill).every((v) => v > 236), was = c.globalAlpha
+    const white = isWhite(fill)
     this.trace(p, true)
-    if (wide) {
-      c.fillStyle = white ? '#FFFFFF' : mix(fill, '#FFFFFF', 0.2); c.fill()
-      if (!white) { c.save(); c.clip(); this.hatch(x, y, w, h, -0.3, 34, fill, seed); c.restore() }
-    } else {
-      c.fillStyle = white ? '#FFFFFF' : patch(fill, 40 + Math.round(seed), big); c.fill()
-      // Pressed harder along the edge, and a light spot where the sun falls.
-      if (big > 60 && line) {
-        c.save(); c.clip()
-        c.translate(big * 0.03, big * 0.05)
-        c.strokeStyle = wax(white ? '#D9D3EA' : deep(fill))
-        for (const [m, a] of [[0.3, 0.28], [0.17, 0.4]]) { c.globalAlpha = was * a; c.lineWidth = big * m; this.trace(p, true); c.stroke() }
-        c.restore()
-        c.globalAlpha = was * 0.6; c.strokeStyle = '#FFFFFF'; c.lineWidth = big * 0.05
-        c.beginPath(); c.moveTo(x + w * 0.13, y + h * 0.36); c.quadraticCurveTo(x + w * 0.16, y + h * 0.2, x + w * 0.29, y + h * 0.12); c.stroke()
-        c.globalAlpha = was
-      }
-    }
+    c.fillStyle = white ? PAPER_WHITE : patch(fill, 40 + Math.round(seed), wide ? Math.max(big, 240) : big, wide); c.fill()
     if (line) { this.trace(p, true); this.rub(line, edgeOf(fill)) }
   }
 
-  /** Colours a box in, back and forth, a little bent, as a hand does it. Goes over its edges: clip. */
-  hatch(x: number, y: number, w: number, h: number, angle: number, thick: number, colour: string, seed: number, strength = 1) {
+  /** The whole background: a page with dots on it. `colour` was the time of day; paper is white. */
+  sky(w: number, h: number, _colour?: string) {
     const { c } = this
-    const R = Math.hypot(w, h) / 2 + thick, cs = Math.cos(angle), sn = Math.sin(angle)
-    const at = (u: number, v: number): Pt => [x + w / 2 + u * cs - v * sn, y + h / 2 + u * sn + v * cs]
-    c.save()
-    c.strokeStyle = wax(colour); c.lineWidth = thick
-    for (const [pass, alpha] of [[0, 0.95], [1, 0.6]]) {
-      c.globalAlpha = alpha * strength
-      c.beginPath()
-      for (let v = -R, i = 0; v < R + thick; v += thick * 0.86, i++) {
-        const s = i % 2 ? 1 : -1, q = v + (hash(seed + i * 3.1 + pass * 40) - 0.5) * thick * 0.5 + pass * thick * 0.4
-        const a = at(-s * R, q), m = at(0, q + R * 0.12), b = at(s * R, q + (hash(seed + i * 7.7 + pass * 11) - 0.5) * thick * 0.4)
-        if (!i) c.moveTo(a[0], a[1])
-        c.quadraticCurveTo(m[0], m[1], b[0], b[1])
-      }
-      c.stroke()
-    }
-    c.restore()
-  }
-  /** The whole background. */
-  sky(w: number, h: number, colour: string) {
-    this.c.fillStyle = mix(colour, '#FFFFFF', 0.45)
-    this.c.fillRect(0, 0, w, h)
-    this.hatch(0, 0, w, h, -0.1, 46, mix(colour, '#FFFFFF', 0.12), 7, 0.8)
+    c.fillStyle = PAPER_WHITE
+    c.fillRect(0, 0, w, h)
+    c.fillStyle = '#C2C0C8'
+    c.beginPath()
+    for (let y = 22; y < h; y += 46) for (let x = 22; x < w; x += 46) { c.moveTo(x + 2.6, y); c.arc(x, y, 2.6, 0, 7) }
+    c.fill()
   }
   /** A stripe of wax, upright or level. */
   band(a: Pt, b: Pt, w: number, colour: string, alpha: number) {

@@ -11,7 +11,7 @@ import type { Player, Show } from '@/lib/games/real-action/show'
 import { fetchFonts } from '../fonts'
 import { drawHud, fullness } from '../hud'
 import { AIR, amountOf, armAngle, blowOf, calmly, clamp, bossOf, court, orderOf, turnersOf, yard, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
-import { box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, type Ctx, type Pt } from './crayon'
+import { INK, box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, type Ctx, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
 import { basket, crown, hall, longRope, playground, spilt, street, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, tray, trophy, twinkle } from './things'
 
@@ -142,7 +142,7 @@ export class MochiStage implements Stage {
     const racers = show.racers, { pen } = this
     pen.still(`walls${racers.map((p) => p.face).join()}`, () => panels(racers.length, this.view).forEach((b, i) => {
       const { face } = racers[i]
-      pen.c.fillStyle = patch(FACES[face].back, 11 + face, 210)
+      pen.c.fillStyle = patch(FACES[face].back, 11 + face, 300, true)
       pen.c.fillRect(b.x, b.y, b.w, b.h)
     }))
     panels(racers.length, this.view).forEach((b, i) => {
@@ -181,7 +181,7 @@ export class MochiStage implements Stage {
     ctx.translate(-cam.x, -cam.y)
     ctx.fillStyle = 'rgba(255,255,255,0.4)'
     ctx.beginPath(); ctx.arc(450, 430, 400, 0, 7); ctx.fill()
-    ctx.fillStyle = patch(f.floor, 20 + p.face, 210)
+    ctx.fillStyle = patch(f.floor, 20 + p.face, 300, true)
     ctx.fillRect(-1500, FLOOR - 46, 4000, 1200)
     ctx.beginPath(); ctx.moveTo(-1500, FLOOR - 46); ctx.lineTo(2500, FLOOR - 46); pen.rub(8, edgeOf(f.floor))
 
@@ -280,7 +280,7 @@ export class MochiStage implements Stage {
     for (let radius = CORE + 16; radius < r - 4; radius += 15) { ctx.beginPath(); ctx.arc(0, 0, radius, radius, radius + 4.6); ctx.stroke() }
     ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); pen.rub(9, edgeOf(layer(Math.min(amount, 1)).colour))
     ring(CORE, '#7B6A80')
-    ctx.beginPath(); ctx.arc(0, 0, CORE, 0, 7); pen.rub(7, '#4A3B47')
+    ctx.beginPath(); ctx.arc(0, 0, CORE, 0, 7); pen.rub(7, INK)
     ctx.restore()
   }
 

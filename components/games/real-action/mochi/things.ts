@@ -16,13 +16,13 @@ export function bush(pen: Crayon, x: number, y: number, k: number, fill: string)
   pen.line([[x - 24 * k, y - 104 * k], [x - 8 * k, y - 112 * k]], 5)
 }
 /** Sky, and hills from `top` down. */
-export function meadow(pen: Crayon, w: number, h: number, top: number, air: string, grass = '#BFE3A4') {
+export function meadow(pen: Crayon, w: number, h: number, top: number, air: string, grass = '#A3DB9E') {
   pen.sky(w, h, air)
   pen.shape([[-60, top + 24], [w * 0.18, top - 46], [w * 0.4, top + 4], [w * 0.66, top - 58], [w * 0.88, top - 8], [w + 80, top - 30], [w + 90, h * 0.8], [w + 90, h + 300], [w / 2, h + 300], [-90, h + 300], [-90, h * 0.8]], grass, 7, 3, true)
 }
 export function sun(pen: Crayon, x: number, y: number) {
   pen.shape(oval(x, y, 52, 52), '#FFC46B', 7)
-  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; pen.line([[x + Math.cos(a) * 72, y + Math.sin(a) * 72], [x + Math.cos(a) * 92, y + Math.sin(a) * 92]], 7) }
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; pen.line([[x + Math.cos(a) * 72, y + Math.sin(a) * 72], [x + Math.cos(a) * 92, y + Math.sin(a) * 92]], 9, '#FFB52E') }
 }
 /** Flags from `from` to the right edge: the room's title stands before it. */
 export function bunting(pen: Crayon, w: number, from: number) {
@@ -36,7 +36,7 @@ export const trophy = (pen: Crayon) => pen.spot('trophy', 1, [-110, -190, 110, 1
   pen.shape(box(-12, -74, 24, 56, 8), '#FFC94D', 6, 1)
   pen.shape([[-64, -180], [0, -184], [64, -180], [58, -112], [30, -76], [0, -68], [-30, -76], [-58, -112]], '#FFD35E', 8, 3)
   const { c } = pen
-  for (const s of [-1, 1]) { c.fillStyle = '#4A3B47'; c.beginPath(); c.arc(s * 20, -134, 6, 0, 7); c.fill() }
+  for (const s of [-1, 1]) { c.fillStyle = INK; c.beginPath(); c.arc(s * 20, -134, 6, 0, 7); c.fill() }
   pen.line([[-12, -118], [0, -108], [12, -118]], 6)
 })
 /** One tier of cake for each, the best on the highest. */
@@ -146,10 +146,7 @@ export const mud = (pen: Crayon, x: number, y: number, r: number) => at(pen, x, 
 export function lake(pen: Crayon, w: number, h: number, pier: number, water: number) {
   const { c } = pen
   meadow(pen, w, h, pier - 90, '#FFE3C2')
-  c.fillStyle = '#A4DAF2'; c.fillRect(0, water - 30, w, h)
-  c.save(); c.beginPath(); c.rect(0, water - 30, w, h); c.clip()
-  pen.hatch(0, water - 30, w, h - water + 30, 0.02, 40, '#8FCFEE', 31, 0.8)
-  c.restore()
+  c.fillStyle = patch('#A4DAF2', 31, 260, true); c.fillRect(0, water - 30, w, h)
   for (let i = 0; i < 16; i++) { const x = hash(i * 3 + 1) * w, y = water + 60 + hash(i * 5 + 2) * (h - water - 90); pen.line([[x - 34, y], [x - 12, y - 9], [x + 10, y], [x + 32, y - 8]], 6, '#DFF4FF', 2) }
   for (let x = 60; x < w; x += 300) pen.shape(box(x, pier + 20, 34, 120, 8), '#B98555', 7, 2)
   pen.shape(box(-40, pier - 6, w + 80, 42, 10), '#E3B384', 8, 3, true)

@@ -16,7 +16,7 @@ import { SWING } from './stride'
 import type { GameId } from './games'
 import type { PhoneSays, TvSays, Wish } from './wire'
 
-type Sensor = Pick<Motion, 'turns' | 'shaky' | 'steps' | 'moving' | 'swings' | 'swungAt' | 'reset' | 'learn' | 'degrees' | 'level' | 'lean' | 'needs' | 'slope' | 'softSteps' | 'held' | 'hops' | 'hoppedAt'>
+type Sensor = Pick<Motion, 'turns' | 'shaky' | 'steps' | 'moving' | 'swings' | 'swungAt' | 'reset' | 'learn' | 'degrees' | 'level' | 'lean' | 'needs' | 'slope' | 'softSteps' | 'held' | 'hops' | 'hoppedAt' | 'byFinger'>
 
 export class Pad {
   turns = 0
@@ -350,7 +350,7 @@ export class Pad {
       return
     }
     if (!jumper) return
-    if (jumper.tick(now - this.line.goAt, motion.hops, motion.hoppedAt - this.line.goAt)) { this.trippedAt = now; buzz([150, 60, 150]) }
+    if (jumper.tick(now - this.line.goAt, motion.hops, motion.hoppedAt - this.line.goAt, motion.byFinger)) { this.trippedAt = now; buzz([150, 60, 150]) }
     this.turns = jumper.trips
     this.count = packSkip(jumper)
     this.ms = jumper.ms
