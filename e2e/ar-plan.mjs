@@ -27,7 +27,8 @@ await page.route('**/__fake/three.*.js', (r) => r.fulfill(file(`../node_modules/
 const noSideScroll = async (where) => check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${where}: không tràn ngang`)
 const go = (eye, at, seconds) => page.evaluate(([e, a, s]) => window.__go(e, a, s), [eye, at, seconds * SLOW])
 
-const left = async () => { const bar = page.getByRole('progressbar', { name: 'Đã xây' }); return (await bar.count()) ? Number(await bar.getAttribute('aria-valuemax')) - Number(await bar.getAttribute('aria-valuenow')) : 0 }
+/** Blocks still to go; none once the bar has made way for the cheering. */
+const left = () => page.evaluate(() => { const bar = document.querySelector('[role="progressbar"][aria-label="Đã xây"]'); return bar ? Number(bar.getAttribute('aria-valuemax')) - Number(bar.getAttribute('aria-valuenow')) : 0 })
 const hold = (down) => page.getByRole('button', { name: 'Xây theo bản vẽ' }).dispatchEvent(down ? 'pointerdown' : 'pointerup', { pointerId: 1 })
 
 try {
