@@ -361,6 +361,11 @@ async function waves() {
   check((await clock()) === stood, 'trận chờ tới khi chọn xong')
   const took = await take(1)
   check(await until(async () => !(await offer.count())), `lấy thẻ ${took} thì trận chạy tiếp`)
+  await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
+  await page.getByRole('button', { name: /Tốc độ trận: thường/ }).click()
+  await shot(page, 'menu-fast')
+  await page.getByRole('button', { name: 'Đóng', exact: true }).click()
+  check(await until(async () => page.getByRole('img', { name: 'Đang chạy nhanh gấp đôi' }).isVisible()), 'chỉnh trận chạy nhanh gấp đôi')
   // Nobody defends: it ends by itself, with a record.
   for (let i = 0; i < 400 && !(await page.getByTestId('result').count()); i++) {
     if (await offer.count()) {
