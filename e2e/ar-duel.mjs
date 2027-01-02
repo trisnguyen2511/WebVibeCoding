@@ -4,6 +4,7 @@
 //   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-duel        # WHO=one, ball, sheets or two for a part of it
 import { mkdirSync, readFileSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
+import { fits } from './ar-fits.mjs'
 
 const BASE = process.env.BASE ?? 'http://localhost:3100'
 const SHOTS = process.env.SHOTS
@@ -91,6 +92,7 @@ async function alone() {
   await page.getByRole('button', { name: 'Vào trận 1' }).click()
   await scan(page)
   await shot(page, 'count')
+  await fits(page, 'trong game', check, (n) => shot(page, n), { aims: false })
   await begun(page)
   check(true, 'quét xong thì đếm ngược rồi vào đấu')
   await go(page, [0, 0.36, 0.3], [0, 0, 0.01], 3)

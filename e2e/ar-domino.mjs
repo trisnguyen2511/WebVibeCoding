@@ -4,6 +4,7 @@
 //   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-domino
 import { mkdirSync, readFileSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
+import { fits } from './ar-fits.mjs'
 
 const BASE = process.env.BASE ?? 'http://localhost:3100'
 const SHOTS = process.env.SHOTS
@@ -109,6 +110,7 @@ async function one() {
   await page.getByRole('button', { name: 'Tự làm' }).click()
   await stroke(page, EYE, AT, [[-3, 0], [-1, 0], [2.6, 0]])
   await shot(page, 'row')
+  await fits(page, 'trong game', check, (n) => shot(page, n))
   await page.getByRole('button', { name: 'Đẩy!' }).click()
   await page.waitForTimeout(500)
   await shot(page, 'falling')

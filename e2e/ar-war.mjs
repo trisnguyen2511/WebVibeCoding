@@ -4,6 +4,7 @@
 //   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-war          # WHO=one, two, duo, campaign, puzzle, waves, maps or sky for a part of it
 import { mkdirSync, readFileSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
+import { fits } from './ar-fits.mjs'
 
 const BASE = process.env.BASE ?? 'http://localhost:3100'
 const SHOTS = process.env.SHOTS
@@ -104,6 +105,7 @@ async function alone() {
   await page.getByTestId('gold').waitFor()
   check(/Thợ mỏ/.test(await page.getByTestId('lesson').innerText()), 'trận đầu có hướng dẫn, bắt đầu từ thợ mỏ')
   await shot(page, 'lesson')
+  await fits(page, 'trong game', check, (n) => shot(page, n), { aims: false })
   await until(async () => (await gold(page)) > 150)
   const before = await gold(page)
   await buy(page, 'Thợ mỏ')

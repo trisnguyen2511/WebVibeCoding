@@ -4,6 +4,7 @@
 //   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-ghost
 import { mkdirSync, readFileSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
+import { fits } from './ar-fits.mjs'
 
 const BASE = process.env.BASE ?? 'http://localhost:3100'
 const SHOTS = process.env.SHOTS
@@ -133,6 +134,7 @@ async function one() {
   check(true, 'sang đêm 2')
   await page.waitForTimeout(5000)
   await shot(page, 'night-2')
+  await fits(page, 'trong game', check, (n) => shot(page, n))
   await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
   await page.getByRole('button', { name: 'Phòng tối: bật' }).click()
   await shot(page, 'menu')

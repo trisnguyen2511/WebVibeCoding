@@ -36,6 +36,7 @@ export const RELEASES: Release[] = [
     changes: [
       n('Xây Nhà thêm 5 bản vẽ: vịt vàng, rô-bốt, nhà sàn, cối xay gió và Khuê Văn Các'),
       n('Mục Mới hôm nay có nút khoe: gửi cả ngày của bạn cho bạn bè trong một tin nhắn'),
+      f('Xây Nhà cầm ngang: ba nút bên trái không còn đè lên nhau, hàng khối không che tâm ngắm'),
     ],
   },
   {

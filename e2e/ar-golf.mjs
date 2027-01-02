@@ -4,6 +4,7 @@
 //   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-golf
 import { mkdirSync, readFileSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
+import { fits } from './ar-fits.mjs'
 
 const BASE = process.env.BASE ?? 'http://localhost:3100'
 const SHOTS = process.env.SHOTS
@@ -87,6 +88,7 @@ async function one() {
   await go(page, [0, 0.5, 0.42], [0, 0, 0.02], 3)
   await page.waitForTimeout(800)
   await shot(page, 'tee')
+  await fits(page, 'trong game', check, (n) => shot(page, n), { aims: false })
   check((await strokes(page)) === 0, 'quét xong thì đứng ở điểm phát bóng')
   await pull(page, 40, 90, { cancel: true })
   check((await strokes(page)) === 0, 'kéo về chỗ cũ rồi thả thì không tính gậy')
