@@ -9,6 +9,7 @@ import { notesAt, shakes, tuneOf, type Tune } from './music'
 import { DRUM_LEAD_MS, DRUM_STEP, isLoaf, readBlow, songEnd } from './drum'
 import { LINES } from './fishing'
 import { beatAt } from './rope'
+import { DROP_MS } from './tower'
 import { POUR_FROM } from './tea'
 import type { Show } from './show'
 
@@ -135,7 +136,7 @@ export class Sound {
       if (show.phase === 'play') this.tone(880, 0.5, { to: 1180, type: 'square', loud: 0.25 })
       if (show.phase === 'reveal' && show.game === 'quan-giay') this.whistle()
       if (show.phase === 'try') this.tone(440, 0.25, { to: 660 })
-      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra' || show.game === 'bom-bong' || show.game === 'nho-dieu')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'huc-vang' || show.game === 'cheo-thuyen' || show.game === 'ru-ngu' || show.game === 'nem-vong' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
+      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra' || show.game === 'bom-bong' || show.game === 'nho-dieu')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'huc-vang' || show.together || show.game === 'thuyen-rong' || show.game === 'ru-ngu' || show.game === 'nem-vong' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
     }
     for (const p of show.players) {
       if (p.hopAt > (this.hopped.get(p.id) ?? 0)) { this.hopped.set(p.id, p.hopAt); this.tone(280 + p.face * 36, 0.24, { to: 640 + p.face * 50, type: 'sine', loud: 0.4 }) }
@@ -263,6 +264,40 @@ export class Sound {
       if (got > said('got')) { this.falls.set('got', got); const up = 1 + (got % 5) * 0.12; this.tone(620 * up, 0.1, { to: 930 * up, loud: 0.24 }) }
       if (lost > said('lost')) { this.falls.set('lost', lost); this.tone(220, 0.14, { to: 130, loud: 0.2 }) }
       if (bumps > said('bumps')) { this.falls.set('bumps', bumps); this.tone(170, 0.3, { to: 70, type: 'square', loud: 0.3 }); this.rustle(0.3, 900, 0.7) }
+    } else if (show.phase === 'play' && show.keep) {
+      const { hits, drops, row, last } = show.keep, said = (k: string) => this.falls.get(k) ?? 0
+      // Higher with every blow in a row.
+      if (hits > said('hits')) { this.falls.set('hits', hits); const up = 2 ** (Math.min(row, 16) / 12); this.tone(330 * up, 0.14, { to: 560 * up, loud: 0.34 }); if (last?.fine) this.tone(990 * up, 0.12, { at: 0.07, type: 'sine', loud: 0.16 }) }
+      if (drops > said('drops')) { this.falls.set('drops', drops); this.rustle(0.16, 1500, 1); this.tone(300, 0.4, { at: 0.05, to: 90, type: 'square', loud: 0.22 }) }
+    } else if (show.phase === 'play' && show.beast) {
+      // Three, two, one, now: booked in one go, so that everybody hears it at the right moment.
+      const { beast } = show, ms = now - show.startAt, turn = beast.turn(ms), said = (k: string) => this.falls.get(k) ?? 0
+      if (turn && turn.at > said('turn')) {
+        this.falls.set('turn', turn.at)
+        const left = Math.max(0, turn.at - ms) / 1000
+        if (turn.act === 'dap') { for (const k of [1, 2 / 3, 1 / 3]) this.tone(440, 0.1, { at: left * (1 - k), type: 'square', loud: 0.2 }); this.tone(880, 0.3, { at: left, type: 'square', loud: 0.3 }) }
+        else { this.tone(700, 0.5, { to: 230, type: 'sawtooth', loud: 0.18 }); this.rustle(0.3, 800, 0.4, Math.max(0, left - 0.25)) }
+      }
+      const { last } = beast
+      if (last && last.at > said('done')) {
+        this.falls.set('done', last.at)
+        if (last.harm > 0) { this.tone(170, 0.3, { to: 60, type: 'sine', loud: 0.8 }); this.rustle(0.14, 700, 0.9); if (last.united) [660, 880, 1320].forEach((f, i) => this.tone(f, 0.14, { at: i * 0.06, loud: 0.24 })) }
+        else if (last.turn.act !== 'dap' && last.bad.length) this.tone(240, 0.3, { to: 110, type: 'square', loud: 0.22 })
+      }
+    } else if (show.phase === 'play' && show.tower) {
+      const { last, row } = show.tower
+      if (last && last.at > (this.falls.get('drop') ?? 0)) {
+        this.falls.set('drop', last.at)
+        const at = DROP_MS / 1000, up = 2 ** (Math.min(row, 12) / 12)
+        this.tone(720, at, { to: 320, type: 'sine', loud: 0.14 })
+        if (last.w <= 0) this.tone(330, 0.5, { at, to: 80, type: 'sawtooth', loud: 0.18 })
+        else { this.tone(170, 0.14, { at, to: 90, loud: 0.5 }); if (last.perfect) [660, 990].forEach((f, i) => this.tone(f * up, 0.16, { at: at + i * 0.07, loud: 0.24 })) }
+      }
+    } else if (show.phase === 'play' && show.dragon) {
+      show.dragon.boats.forEach((b, i) => {
+        if (b.goodAt > (this.falls.get(`good${i}`) ?? 0)) { this.falls.set(`good${i}`, b.goodAt); this.tone(i ? 150 : 185, 0.24, { to: i ? 62 : 78, type: 'sine', loud: 0.8 }); this.rustle(0.14, i ? 1100 : 1500, 0.4) }
+        if (b.poorAt > (this.falls.get(`poor${i}`) ?? 0)) { this.falls.set(`poor${i}`, b.poorAt); this.rustle(0.2, 2400, 0.5) }
+      })
     } else if (show.phase === 'play' && show.arena) {
       let hits = 0
       for (const b of show.arena.balls) {

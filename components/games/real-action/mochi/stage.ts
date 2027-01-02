@@ -20,6 +20,7 @@ import { fetchFonts } from '../fonts'
 import { drawHud, fullness } from '../hud'
 import { AIR, band, danceStep, duckPond, stand, stream, nursery, ringOf, bombers, amountOf, armAngle, blowOf, calmly, clamp, bossOf, court, orderOf, turnersOf, yard, wires, pumps, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
 import { INK, box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, vivid, wax, type Ctx, type Pt } from './crayon'
+import { beastScene, dragonScene, keepScene, towerScene, type Scene } from './crew'
 import { friend, idle, type Pose } from './friends'
 import { bedroom, cradleOf, boulder, hull, lotus, riverside, disc, heights, rollBall, duckery, duckling, hoop, balloon, BALLOONS, bombOf, bunOf, drumOf, loafOf, pole, pumpOf, valley, basket, crown, hall, longRope, playground, spilt, street, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, tray, trophy, twinkle } from './things'
 
@@ -113,10 +114,15 @@ export class MochiStage implements Stage {
     else if (show.game === 'huc-vang') this.sumo(show, now)
     else if (show.game === 'cheo-thuyen') this.boat(show, now)
     else if (show.game === 'ru-ngu') this.babies(show, now)
+    else if (show.keep) keepScene(this.scene(show, now))
+    else if (show.beast) beastScene(this.scene(show, now))
+    else if (show.tower) towerScene(this.scene(show, now))
+    else if (show.dragon) dragonScene(this.scene(show, now))
     else this.sky(show, now)
     drawHud(pen, show, now, this.view)
   }
 
+  private scene = (show: Show, now: number): Scene => ({ pen: this.pen, view: this.view, show, now, friend: (p, x, y, k, pose) => this.friend(p, show, x, y, k, now / 1000, pose) })
   private get lively() { return this.rich && !calmly() }
   private friend(p: Player, show: Show, x: number, y: number, k: number, t: number, pose: Parameters<typeof friend>[6]) {
     this.ctx.globalAlpha = show.here(p) ? 1 : 0.4

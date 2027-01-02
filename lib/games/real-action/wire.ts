@@ -1,5 +1,6 @@
 // Real Action — what the TV and the phones tell each other. Both sides keep repeating all they know, so a message that
 // gets lost does no harm: the next one says the same and more.
+import type { CrewSays } from './crew'
 import type { GameId, Size, Team } from './games'
 
 export const MAX_PLAYERS = 4
@@ -104,6 +105,10 @@ export interface TvSays {
   arena?: { id: string; out: boolean; bumps: number }[] | null
   /** Chèo Thuyền: what the boat has picked up and run into. */
   raft?: { got: number; bumps: number } | null
+  /** The games of a whole crew (`crew.ts`). */
+  crew?: CrewSays | null
+  /** Đua Thuyền Rồng: how far the two boats are, and how many good strokes in a row. */
+  boats?: readonly { m: number; row: number }[] | null
   people: Seat[]
 }
 

@@ -20,6 +20,8 @@ export const TRY_PUMPS = 6
 export const TRY_ORDERS = 4
 /** Left, right, away and back. */
 export const TRY_ROLLS = 4
+/** Lean left, lean right, and strike. */
+export const TRY_BEAST = 3
 /** And taps on +1, before "Xong". */
 export const TRY_TAPS = 3
 /** Turns per second the TV believes. */

@@ -740,6 +740,110 @@ try {
     await shot(tv, 'tv-ru-xong')
     await a.getByRole('button', { name: 'Đổi game' }).click()
   }
+  if (part(6)) {
+    console.log('Chơi đồng đội')
+    await a.getByRole('button', { name: 'Chơi đồng đội' }).click()
+    check(await a.getByRole('region').count() >= 6 && !(await a.getByRole('region', { name: 'Quấn Giấy' }).count()), 'lọc ra các game đồng đội')
+    await shot(a, 'dt-dong-doi')
+    // Both show the move: An with the arm, Bi with the finger.
+    const tap = (name) => b.getByRole('button', { name, exact: true }).dispatchEvent('pointerdown', { button: 0 })
+    const warm = async (go) => {
+      await a.getByText('Vung tay thử 2 cái').waitFor()
+      for (let i = 0; i < 2; i++) { await swing(a); await a.waitForTimeout(500) }
+      await a.getByText('Chuẩn rồi!').waitFor()
+      const touch = b.getByRole('button', { name: 'Không nhận? Chạm màn hình' })
+      if (await touch.count()) await touch.click()
+      for (let i = 0; i < 2; i++) { await tap(go).catch(() => undefined); await b.waitForTimeout(450) }
+    }
+    // From now on a phone does what it is told, `after` ms after it was told.
+    const obey = (page, words, after, act) => page.evaluate(([words, after, act]) => {
+      let was = ''
+      clearInterval(window.__obey)
+      window.__obey = setInterval(() => {
+        const now = document.querySelector('[data-testid=crew]')?.textContent ?? ''
+        if (now === was) return
+        was = now
+        if (now !== words) return
+        setTimeout(() => { if (act === 'hit') window.__hit = performance.now(); else Array.from(document.querySelectorAll('button')).find((q) => q.textContent.endsWith(act))?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })) }, after)
+      }, 20)
+    }, [words, after, act])
+    const rest = async () => { for (const p of [a, b]) await p.evaluate(() => { clearInterval(window.__obey); window.__lean = 0 }) }
+    const num = async (page) => Number.parseInt(await page.getByTestId('got').innerText(), 10)
+
+    console.log('Tâng Bóng')
+    await pick('Tâng Bóng', 'Một bóng')
+    await a.getByText('Vung tay thử 2 cái').waitFor()
+    await shot(tv, 'tv-thu-tang')
+    await shot(a, 'dt-thu-tang')
+    await warm('TÂNG!')
+    await obey(a, 'Bóng tới kìa!', 900, 'hit'); await obey(b, 'Bóng tới kìa!', 1000, 'TÂNG!')
+    await a.getByText('Nhìn bóng trên TV').waitFor({ timeout: 20000 })
+    await tv.waitForTimeout(14000)
+    await shot(tv, 'tv-tang')
+    await shot(b, 'dt-tang')
+    check(await num(a) >= 2, 'hai người tâng qua tâng lại được')
+    await a.getByText('Cả đội giữ bóng!').waitFor({ timeout: 60000 })
+    await b.getByText('Cả đội giữ bóng!').waitFor()
+    check(await a.getByTestId('total').innerText() === await b.getByTestId('total').innerText(), 'cả đội cùng một kết quả')
+    await shot(tv, 'tv-tang-xong')
+    await rest()
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+
+    console.log('Đánh Quái')
+    await pick('Đánh Quái', 'Quái con')
+    await a.getByText('Nghiêng trái').waitFor()
+    await a.evaluate(() => { window.__lean = 40 }); await a.getByText('Nghiêng phải').waitFor()
+    await shot(tv, 'tv-thu-quai')
+    await a.evaluate(() => { window.__lean = -40 }); await a.getByText('Giờ vung tay!').waitFor()
+    await a.evaluate(() => { window.__lean = 0 }); await a.waitForTimeout(900); await swing(a)
+    await a.getByText('Chuẩn rồi!').waitFor()
+    const down = (name, to) => b.getByRole('button', { name, exact: true }).dispatchEvent(to, { button: 0 })
+    for (const name of ['Né trái', 'Né phải']) { await down(name, 'pointerdown'); await b.waitForTimeout(350); await down(name, 'pointerup').catch(() => undefined) }
+    await tap('ĐẬP')
+    await a.getByText('Thủ thế…').waitFor({ timeout: 20000 })
+    await obey(a, 'ĐẬP!', 1750, 'hit'); await obey(b, 'ĐẬP!', 1800, 'ĐẬP')
+    await tv.waitForTimeout(16000)
+    await shot(tv, 'tv-quai')
+    await shot(b, 'dt-quai')
+    check(await num(a) > 0, 'đánh cùng lúc thì quái mất máu')
+    await a.getByText(/^(Cả đội hạ quái|Quái chạy thoát)!$/).waitFor({ timeout: 90000 })
+    await shot(tv, 'tv-quai-xong')
+    await rest()
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+
+    console.log('Xếp Bánh')
+    await pick('Xếp Bánh', 'Đung đưa chậm')
+    await warm('THẢ!')
+    // A quarter of the way the cake is over the plate.
+    await obey(a, 'Tới lượt bạn!', 1500, 'hit'); await obey(b, 'Tới lượt bạn!', 1620, 'THẢ!')
+    await a.getByText(/Tới lượt bạn!|Chờ tới lượt/).waitFor({ timeout: 20000 })
+    await tv.waitForTimeout(9000)
+    await shot(tv, 'tv-banh')
+    await shot(a, 'dt-banh')
+    await a.getByText('Cả đội xây tháp!').waitFor({ timeout: 100000 })
+    check(/^cao \d+ tầng$/.test(await a.getByTestId('total').innerText()), 'tháp có tầng')
+    await shot(tv, 'tv-banh-xong')
+    await rest()
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+
+    console.log('Đua Thuyền Rồng')
+    await pick('Đua Thuyền Rồng', 'Khúc sông ngắn')
+    await warm('CHÈO!')
+    await a.getByText(/^Thuyền (Cam|Xanh)$/).waitFor()
+    await a.getByText('Chèo đều tay!').waitFor({ timeout: 20000 })
+    // Bi is as even as a clock, An sleeps after a while.
+    await b.evaluate(() => { window.__row = setInterval(() => Array.from(document.querySelectorAll('button')).find((q) => q.textContent.endsWith('CHÈO!'))?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })), 800) })
+    for (let i = 0; i < 4; i++) await swing(a)
+    await b.getByText(/^Đều tay x\d+!$/).waitFor()
+    await tv.waitForTimeout(6000)
+    await shot(tv, 'tv-thuyen-rong')
+    await shot(b, 'dt-thuyen-rong')
+    check(await num(b) > await num(a), 'ai chèo đều thì thuyền đi trước')
+    await b.getByText('Bạn thắng!').waitFor({ timeout: 90000 })
+    await b.evaluate(() => clearInterval(window.__row))
+    await shot(tv, 'tv-thuyen-rong-xong')
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+  }
   if (PART === '3') {
     console.log('Cả một Giải đấu, chia đội')
     await a.getByRole('region', { name: 'Giải đấu' }).getByRole('button', { name: 'Giải đấu' }).click()

@@ -140,7 +140,7 @@ export const measured = (show: Show, now: number) => ease(((now - show.since) / 
 
 export type Mood = 'calm' | 'busy' | 'happy' | 'sad'
 export function moodOf(p: Player, show: Show, now: number): Mood {
-  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'huc-vang' || show.game === 'cheo-thuyen' || show.game === 'ru-ngu' || show.game === 'nem-vong' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
+  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'huc-vang' || show.together || show.game === 'thuyen-rong' || show.game === 'ru-ngu' || show.game === 'nem-vong' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
   if (known) return p.rank === 1 ? 'happy' : 'sad'
   return show.phase === 'play' && p.speed > 1.2 ? 'busy' : 'calm'
 }
@@ -325,6 +325,32 @@ export function stand(view: View) {
 export function stream(n: number, view: View) {
   const { w, h } = view, tall = isTall(view), half = tall ? w * 0.44 : Math.min(w * 0.38, 760), mid = w / 2, range = half * 0.8, reach = REACH * range, seat = Math.min(150, (reach * 1.75) / Math.max(1, n))
   return { mid, half, range, reach, boat: h * (tall ? 0.7 : 0.74), top: -80, seat, k: Math.min(reach / 330, (seat * 1.5) / 250), hull: reach / 200, x: (x: number) => mid + x * range }
+}
+
+// ── Games for a whole crew ────────────────────────────────────
+
+/** Tâng Bóng: everybody in a row, with a lot of sky above them. */
+export function squad(n: number, view: View) {
+  const { w, h } = view, ground = h * (isTall(view) ? 0.78 : 0.87), scale = Math.min(0.86, w / n / 390)
+  return { ground, scale, wide: w / n, spot: (i: number) => ({ x: (w / n) * (i + 0.5), y: ground, top: ground - 356 * scale }) }
+}
+/** Đánh Quái: the monster behind, everybody in front of it. */
+export function den(n: number, view: View) {
+  const { w, h } = view, tall = isTall(view), scale = Math.min(tall ? 0.7 : 0.62, w / n / 390), ground = h * (tall ? 0.85 : 0.915)
+  return { ground, scale, wide: w / n, x: w / 2, base: h * (tall ? 0.54 : 0.66), k: tall ? 1.35 : 0.98, spot: (i: number) => ({ x: (w / n) * (i + 0.5), y: ground, top: ground - 356 * scale }) }
+}
+/** Xếp Bánh: the tower in the middle, its builders beside it, or below it on a narrow picture. `unit`: a whole cake. */
+export function site(n: number, view: View) {
+  const { w, h } = view, tall = isTall(view), x = w / 2, unit = tall ? w * 0.36 : Math.min(w * 0.19, 340), ground = h * (tall ? 0.64 : 0.84), k = tall ? Math.min(0.6, w / n / 390) : 0.62
+  return {
+    x, unit, ground, tier: unit * 0.25, shown: tall ? 7 : 4, hang: h * (tall ? 0.2 : 0.23), wide: tall ? w / n : (w / 2 - unit * 0.6) / 2,
+    spot: (i: number) => (tall ? { x: (w / n) * (i + 0.5), y: h * 0.88, k } : { x: x + (i % 2 ? 1 : -1) * (unit * 0.6 + ((w / 2 - unit * 0.6) * (Math.floor(i / 2) + (n > 2 ? 0.5 : 0.8))) / 2), y: h * 0.885, k }),
+  }
+}
+/** Đua Thuyền Rồng: one boat above the other, both going to the right. `metre` in picture units. */
+export function canal(crews: readonly number[], view: View) {
+  const { w, h } = view, tall = isTall(view), most = Math.max(1, ...crews), bank = h * (tall ? 0.32 : 0.34), k = Math.min(tall ? 1.1 : 0.98, (w * 0.62) / (most * 190 + 400)), seat = 190 * k
+  return { bank, k, seat, long: most * 190 + 400, front: w * (tall ? 0.8 : 0.72), metre: w / 15, lane: (side: 0 | 1) => h * (tall ? (side ? 0.78 : 0.54) : side ? 0.89 : 0.6) }
 }
 
 // ── Ru Ngủ ────────────────────────────────────────────────────

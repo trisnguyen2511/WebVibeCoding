@@ -40,6 +40,10 @@ Chọn sau khi đọc bản này: làm trước "2 game trong clip"; lên TV b�
 
 "Cải thiện game real action liên tục đi / Làm đến 15h chiueef nay"
 
+"Game real action / Hãy cải thiện liên tục cho tôi / Làm liên tục cho đến 1h sáng mai"
+
+"Làm thêm những game chơi đồng đội đi"
+
 ## Pitch
 TV là sân khấu, điện thoại là tay cầm: cả nhà đứng dậy, vung tay thật và cười nhau.
 
@@ -101,6 +105,12 @@ After the MVP:
 - [x] Húc Văng (`sumo.ts`): sân tròn trên mây, mỗi người đứng trên một quả bóng; nghiêng trái phải (`Roll`) và tới lui (`Pitch`, so với lúc bắt đầu) để lăn. TV giữ toàn bộ vật lý như Chuyền Bom (`Arena`, bước 10 ms). Văng thì 1,5 giây sau quay lại, được che 1,6 giây. Ai chạm trong 2,5 giây trước đó được tính "húc". Xếp theo số lần văng, rồi số lần húc văng người khác. Bé nặng hơn 1,7 lần. Một mình thì có 2 bạn máy.
 - [x] Ru Ngủ (`lull.ts`): đung đưa máy để giữ kim trong vùng xanh, vùng xanh trượt giữa ru nhẹ, đều và mạnh. Điện thoại tự đo nhịp tay (`Rocking`: trung bình độ nhanh của cú nghiêng, tay run không tính). Mạnh quá là bé khóc, tụt giấc ngủ. Không rung máy lúc đang ru vì rung làm lệch cảm biến.
 - [x] Chèo Thuyền (`raft.ts`): game đồng đội đầu tiên. Cả nhà chung một thuyền, thuyền đi theo độ nghiêng trung bình của mọi máy; nhặt hoa sen, né đá (đụng đá bằng hụt 3 bông). TV giữ vật lý (`Raft`, bước 10 ms). Cả đội cùng một kết quả 1 đến 3 sao, mỗi người được từng ấy điểm; không vào Giải đấu (`TOGETHER` trong `games.ts`).
+- [x] Bốn game đồng đội, chung một khung (`crew.ts`): điện thoại chỉ gửi độ nghiêng và lúc vung tay gần nhất (`turns` là giây tính từ lúc bắt đầu, không phải số đếm), TV quyết định tất cả, chờ tin tới muộn tối đa 420 ms. Kết quả chung 1 đến 3 sao như Chèo Thuyền.
+  - Tâng Bóng (`keep.ts`): bóng bay rơi xuống đầu ai thì người đó vung tay tâng cho bạn khác. Vung sớm thì mỏi tay nửa giây, vẫy liên tục không bao giờ trúng. Cỡ 3 có hai bóng.
+  - Đánh Quái (`beast.ts`): cả nhà đập cùng lúc (lệch dưới 240 ms) đau gấp đôi; quái phun kẹo thì nghiêng né, dính thì choáng, cú đập sau không tính. Máu tính theo tỉ lệ người đánh trúng nên mấy người cũng khó như nhau.
+  - Xếp Bánh (`tower.ts`): lần lượt thả bánh, lệch bị cắt bớt, thẳng tắp hai lần liền thì to lại. TV tự học xem từng người hay thả trễ bao nhiêu (`Lag`) để bù độ trễ của màn hình.
+  - Đua Thuyền Rồng (`dragon.ts`): hai đội (`SIDED`, chia như Kéo Co). Đồng đội vung cùng lúc (lệch dưới 190 ms) thuyền mới lướt; ngồi một mình thì phải đều như đồng hồ; vung loạn không nhanh hơn. Có trong Giải đấu.
+- [x] Nút "Chơi đồng đội" trong danh sách game: lọc 6 game chơi chung hoặc chia 2 đội.
 - [x] Điện thoại của người chọn: nhân vật, chế độ bé, bạn máy, nhường quyền gom thành một hàng nút (`Setup`), danh sách game thấy ngay.
 - [x] Ai không được chọn game thì "Xin chơi game": TV ghi dưới tên, người chọn thấy nút vàng bấm là chơi luôn. Người chọn có thể nhường quyền chọn (`like`, `lead` trong `wire.ts`).
 - [x] Màn kết quả có "Game khác bất kỳ": sang thẳng một game tối nay chưa chơi, cùng cỡ.
@@ -132,11 +142,11 @@ After the MVP:
 | Đếm vòng xoay từ cảm biến, vuốt tròn thay thế | `lib/games/real-action/spin.ts`, `motion.ts` |
 | Luật, điểm, các bước của một ván (chạy trên TV) | `show.ts`, `games.ts`, `birds.ts`, `pace.ts` |
 | Phòng: TV làm chủ, tin nhắn lặp lại toàn bộ trạng thái nên mất tin không sao | `room.ts`, `wire.ts`, trên `lib/games/p2p.ts` |
-| Luật riêng từng game, dùng chung cho TV và điện thoại | `lights.ts`, `pots.ts`, `fishing.ts`, `tea.ts`, `rope.ts`, `fruit.ts`, `tray.ts` |
+| Luật riêng từng game, dùng chung cho TV và điện thoại | `lights.ts`, `pots.ts`, `fishing.ts`, `tea.ts`, `rope.ts`, `fruit.ts`, `tray.ts`, `keep.ts`, `beast.ts`, `tower.ts`, `dragon.ts` |
 | Bạn máy | `bots.ts` |
 | Tay cầm trên điện thoại | `pad.ts`, `components/games/real-action/phone.tsx` |
 | Hình: bố cục và góc máy, chữ | `look.ts`, `hud.ts`, `fonts.ts` |
-| Bút sáp, 8 Mochi, đồ vật, sân khấu | `mochi/crayon.ts`, `friends.ts`, `things.ts`, `stage.ts` |
+| Bút sáp, 8 Mochi, đồ vật, sân khấu | `mochi/crayon.ts`, `friends.ts`, `things.ts`, `stage.ts`, `crew.ts` (game đồng đội) |
 
 TV cũ: trình duyệt Chrome 79, không có WebRTC, vẫn phải chạy được bản nhẹ. Vì vậy `next.config.js` dịch lại thư viện Supabase, còn
 `p2p.ts` đi thẳng đường vòng qua Supabase khi máy không có WebRTC. Trong phần 2D đừng dùng CSS mới (`gap` của flex, `inset`, `dvh`).
@@ -159,4 +169,5 @@ Phòng sống lâu hơn bản hình: đổi máy nhẹ/máy mạnh không đư�
 
 ## Open questions
 - Xoay tay thật có đếm đúng vòng trên cả iPhone lẫn Android không? Mới thử bằng cảm biến giả lập.
+- Xếp Bánh, Đánh Quái: trên TV thật (trễ hình 50 đến 150 ms) canh có công bằng không? `Lag` mới thử bằng mô phỏng.
 - Đập Niêu: ngưỡng vung tay (`SWING` trong `stride.ts`) có hợp với tay trẻ em và với nhiều loại điện thoại không?

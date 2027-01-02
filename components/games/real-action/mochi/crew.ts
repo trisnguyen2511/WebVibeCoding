@@ -1,0 +1,245 @@
+// Real Action — the pictures of the games for a whole crew: balloons, the jelly monster, the cake tower and the dragon boats.
+import { leadOf, type Beast, type Done } from '@/lib/games/real-action/beast'
+import type { Ball } from '@/lib/games/real-action/keep'
+import { readX } from '@/lib/games/real-action/fruit'
+import { DROP_MS } from '@/lib/games/real-action/tower'
+import type { Player, Show } from '@/lib/games/real-action/show'
+import { calmly, canal, clamp, den, ease, moodOf, MOCHI, RUN_KNOWN_MS, site, squad, type View } from '../look'
+import { box, INK, oval, type Crayon, type Pt } from './crayon'
+import { idle, type Pose } from './friends'
+import { balloon, BALLOONS, bush, cloud, confetti, meadow, puff, sun, twinkle } from './things'
+
+/** What a scene gets from the stage. */
+export interface Scene { pen: Crayon; view: View; show: Show; now: number; friend(p: Player, x: number, y: number, k: number, pose: Pose): void }
+
+const paste = (pen: Crayon, x: number, y: number, draw: () => void, turn = 0) => { const { c } = pen; c.save(); c.translate(x, y); if (turn) c.rotate(turn); draw(); c.restore() }
+/** The arm has just come down. */
+const STRIKE_MS = 320
+const known = ({ show, now }: Scene) => show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
+const struck = (p: Player, { show, now }: Scene) => (show.phase === 'play' && p.turns > 0 ? clamp((now - show.startAt - p.turns) / STRIKE_MS) : 1)
+const party = (s: Scene) => { if (known(s)) confetti(s.pen, s.view.w, s.view.h, (s.now - s.show.since - RUN_KNOWN_MS) / 1000, s.show.stars === 3 ? 60 : 24) }
+
+// ── Tâng Bóng ─────────────────────────────────────────────────
+function ballAt(b: Ball, ms: number, show: Show, view: View) {
+  const g = squad(show.racers.length, view), nth = (id: string | null) => show.racers.findIndex((p) => p.id === id), to = g.spot(Math.max(0, nth(b.to))), from = nth(b.from), head = to.top - 86 * g.scale
+  if (ms >= b.due) { const q = clamp((ms - b.due) / (b.end - b.due)); return { x: to.x, y: head + (g.ground - 90 * g.scale - head) * q, head, to } }
+  const q = clamp((ms - b.start) / Math.max(1, b.due - b.start)), start = from < 0 ? { x: to.x, y: -160 } : { x: g.spot(from).x, y: g.spot(from).top - 86 * g.scale }
+  // Quick up, slow down, like a balloon.
+  const up = from < 0 ? 0 : Math.sin(Math.PI * q ** 0.62) * Math.min(start.y - 130, 560 * g.scale)
+  return { x: start.x + (to.x - start.x) * ease(q ** 0.8), y: start.y + (head - start.y) * q - up, head, to }
+}
+export function keepScene(s: Scene) {
+  const { pen, view, show, now } = s, { c } = pen, { racers, keep } = show, g = squad(racers.length, view), t = now / 1000, ms = now - show.startAt, playing = show.phase === 'play', still = calmly()
+  pen.still('keep', () => { meadow(pen, view.w, view.h, g.ground - 60, ''); sun(pen, view.w * 0.9, 150); cloud(pen, view.w * 0.14, view.h * 0.22, 1); cloud(pen, view.w * 0.8, view.h * 0.3, 0.9); for (const [x, k] of [[0.02, 1], [0.98, 1.1]] as const) bush(pen, view.w * x, g.ground - 46, k, '#9FD692') })
+  const balls = (playing && keep ? keep.balls : []).map((b) => ({ b, ...ballAt(b, ms, show, view) }))
+  racers.forEach((p, i) => {
+    const { x, y } = g.spot(i), q = struck(p, s), mine = balls.find(({ b }) => b.to === p.id && b.burst === null), near = mine ? clamp(1 - (mine.b.due - ms) / 900) : 0
+    const sad = balls.some(({ b }) => b.to === p.id && b.burst !== null)
+    s.friend(p, x, y, g.scale * MOCHI, known(s) ? idle(t, p.face, 'happy')
+      : q < 1 ? { mood: 'busy', arms: [1, 1], hop: still ? 0 : Math.sin(q * Math.PI) * 62, squash: -0.04 }
+        : sad ? { mood: 'sad', arms: [0.1, 0.1] } : mine ? { mood: 'calm', look: clamp((mine.x - x) / 260, -1, 1), arms: [0.3 + near * 0.4, 0.3 + near * 0.4], squash: near * 0.05 } : idle(t, p.face, 'calm'))
+  })
+  for (const { b, x, y, head, to } of balls) {
+    const k = g.scale * 0.92, colour = BALLOONS[b.n % BALLOONS.length]
+    if (b.burst !== null) {
+      const q = clamp((ms - b.burst) / 500)
+      c.globalAlpha = 1 - q
+      for (let n = 0; n < 8; n++) twinkle(pen, to.x + Math.cos(n * 0.785) * 190 * ease(q) * g.scale, g.ground - 70 * g.scale + Math.sin(n * 0.785) * 120 * ease(q) * g.scale, 30 * g.scale, colour)
+      c.globalAlpha = 1
+      continue
+    }
+    // A ring over the head of whoever is next, closing in until it is time.
+    if (b.due - ms < 1100) {
+      const left = clamp((b.due - ms) / 1100), now_ = left === 0
+      c.beginPath(); c.arc(to.x, now_ ? y : head, (122 + left * 170) * k, 0, 7); c.lineWidth = now_ ? 14 : 9; c.strokeStyle = now_ ? '#4DB868' : '#FF8F7C'; c.globalAlpha = now_ ? 1 : 0.35 + (1 - left) * 0.65; c.stroke(); c.globalAlpha = 1
+    }
+    paste(pen, x, y, () => balloon(pen, colour, k, true), still ? 0 : Math.sin(t * 2.6 + b.n) * 0.12)
+  }
+  const last = playing ? keep?.last : null
+  if (last && !last.wild && ms - last.at < 420) { const i = racers.findIndex((p) => p.id === last.id), q = (ms - last.at) / 420, { x, top } = g.spot(Math.max(0, i)); for (let n = 0; n < (last.fine ? 7 : 3); n++) twinkle(pen, x + Math.cos(n * 0.9) * (60 + q * 130) * g.scale, top - 86 * g.scale + Math.sin(n * 0.9) * (60 + q * 130) * g.scale, 30 * (1 - q)) }
+  party(s)
+}
+
+// ── Đánh Quái ─────────────────────────────────────────────────
+const JELLY = ['#B9A2F0', '#FF9EBB', '#7FD1C0'] as const
+type Face = 'calm' | 'angry' | 'hurt'
+/** Stands on 0, about 520 wide and 470 high. */
+const monster = (pen: Crayon, size: number, face: Face, k: number) => pen.spot(`beast${size}${face}`, k, [-340, -600, 340, 40], () => {
+  const fill = JELLY[size]
+  for (const s of [-1, 1]) {
+    pen.shape([[s * 96, -420], [s * 130, -540], [s * 176, -566], [s * 190, -380]], '#FFE08E', 8, 3)
+    pen.shape(face === 'hurt' ? [[s * 220, -230], [s * 318, -350], [s * 300, -392], [s * 196, -310]] : [[s * 220, -230], [s * 316, -196], [s * 318, -142], [s * 214, -150]], fill, 8, 3)
+  }
+  pen.shape([[0, -470], [130, -452], [214, -372], [248, -230], [262, -90], [236, -6], [170, -26], [110, 4], [40, -22], [-40, 6], [-110, -22], [-180, 2], [-240, -10], [-262, -90], [-248, -230], [-214, -372], [-130, -452]], fill, 11, 4)
+  pen.shape(oval(0, -128, 138, 92, 0, 18), '#FFFFFF', 0)
+  for (const [x, y, r, f] of [[-150, -350, 17, '#FFE08E'], [150, -300, 20, '#FFFFFF'], [-186, -200, 15, '#FFFFFF'], [176, -96, 17, '#FFE08E'], [20, -430, 14, '#FFFFFF']] as const) pen.shape(oval(x, y, r, r, 0, 9), f, 4, 1)
+  for (const s of [-1, 1]) {
+    const x = s * 82
+    if (face === 'hurt') { pen.line([[x - 30, -322], [x + 30, -270]], 13); pen.line([[x + 30, -322], [x - 30, -270]], 13); continue }
+    pen.shape(oval(x, -294, 47, 52, 0, 14), '#FFFFFF', 7, 2)
+    pen.shape(oval(x - s * 8, -284, 20, 25, 0, 12), INK, 0)
+    if (face === 'angry') pen.line([[x + s * 52, -378], [x - s * 36, -338]], 17)
+  }
+  if (face === 'angry') { pen.shape([[-84, -206], [0, -220], [84, -206], [66, -140], [0, -118], [-66, -140]], '#7A3F55', 9, 3); for (const x of [-44, 0, 44]) pen.shape([[x - 17, -210], [x + 17, -210], [x, -176]], '#FFFFFF', 4, 1) }
+  else if (face === 'hurt') pen.shape(oval(0, -176, 34, 42, 0, 14), '#7A3F55', 8, 2)
+  else pen.line([[-60, -196], [-24, -170], [0, -182], [24, -170], [60, -196]], 11)
+})
+const jelly = (pen: Crayon, k: number, fill: string) => pen.spot(`spit${fill}`, k, [-60, -60, 60, 60], () => { pen.shape(oval(0, 0, 46, 46, 0, 14), fill, 8, 3); pen.line([[-22, -14], [-8, -28]], 9, '#FFFFFF', 1) })
+/** What it looks like right now, and how flat it has been beaten. */
+function temper(beast: Beast, ms: number): { face: Face; hit: number } {
+  const hit = beast.last && beast.last.harm > 0 ? (ms - beast.last.at) / 620 : 1
+  return { face: beast.beaten !== null || hit < 1 ? 'hurt' : beast.turn(ms)?.act !== 'dap' && beast.turn(ms) ? 'angry' : 'calm', hit: clamp(hit) }
+}
+export function beastScene(s: Scene) {
+  const { pen, view, show, now } = s, { c } = pen, { racers, beast, size } = show, g = den(racers.length, view), t = now / 1000, ms = now - show.startAt, playing = show.phase === 'play', still = calmly(), done = known(s)
+  pen.still('beast', () => { meadow(pen, view.w, view.h, g.base - 40, '', '#CDE8A8'); cloud(pen, view.w * 0.12, view.h * 0.2, 1); cloud(pen, view.w * 0.88, view.h * 0.26, 1.1); for (const [x, k, f] of [[0.05, 1.3, '#FFC3D3'], [0.2, 0.9, '#9FD692'], [0.82, 1, '#9FD692'], [0.96, 1.3, '#C9B6F2']] as const) bush(pen, view.w * x, g.base - 10, k, f) })
+  const turn = playing && beast ? beast.turn(ms) : null, { face, hit } = beast && playing ? temper(beast, ms) : { face: (done && beast?.beaten ? 'hurt' : 'calm') as Face, hit: 1 }
+  // Beaten: it melts away.
+  const gone = beast?.beaten !== null && beast?.beaten !== undefined ? (show.phase === 'reveal' ? 1 : clamp((ms - beast.beaten - 500) / 900)) : 0, fled = done && beast?.beaten === null
+  if (gone < 1 && !fled) {
+    const breathe = still ? 0 : Math.sin(t * 2.2) * 0.02, hurt = Math.sin(hit * Math.PI * 3) * (1 - hit) * 0.16
+    c.save(); c.translate(g.x + (still ? 0 : Math.sin(hit * 40) * (1 - hit) * 22), g.base); c.scale(1 + breathe + hurt + gone * 0.5, (1 - breathe - hurt) * (1 - gone)); monster(pen, size, face, g.k); c.restore()
+  }
+  if (gone > 0 && gone < 1) for (let n = 0; n < 8; n++) puff(pen, g.x + Math.cos(n * 0.8) * 260 * gone * g.k, g.base - 120 * g.k + Math.sin(n * 0.8) * 150 * gone * g.k, 50 * (1 - gone))
+  const swipe = turn && turn.act !== 'dap' ? turn : null, last: Done | null = playing ? beast?.last ?? null : null
+  racers.forEach((p, i) => {
+    const { x, y } = g.spot(i), q = struck(p, s), lean = show.phase === 'try' || playing ? readX(p.count) : 0, dizzy = playing && !!beast?.dizzy.includes(p.id)
+    s.friend(p, x + lean * 54 * g.scale, y, g.scale * MOCHI, done ? idle(t, p.face, beast?.beaten ? 'happy' : 'sad')
+      : q < 1 ? { mood: 'busy', arms: [1, 1], hop: still ? 0 : Math.sin(q * Math.PI) * 74 }
+        : dizzy ? { mood: 'sad', arms: [0.1, 0.1], lean: still ? 0 : Math.sin(t * 5) * 0.09 } : { ...idle(t, p.face, 'calm'), lean: lean * 0.42, look: lean, arms: swipe ? [0.7, 0.7] : turn ? [0.5, 0.5] : [0, 0] })
+    if (dizzy && !still) for (let n = 0; n < 3; n++) twinkle(pen, x + Math.cos(t * 4 + n * 2.1) * 90 * g.scale, y - 360 * g.scale + Math.sin(t * 4 + n * 2.1) * 26 * g.scale, 22 * g.scale)
+    // What it spits comes down on one side of everybody.
+    if (swipe) { const f = clamp(1 - (swipe.at - ms) / Math.min(900, leadOf(size))), side = swipe.act === 'trai' ? 1 : -1, tx = x + side * 74 * g.scale, ty = y - 120 * g.scale; if (f > 0) paste(pen, g.x + (tx - g.x) * f, g.base - 190 * g.k + (ty - g.base + 190 * g.k) * f - Math.sin(f * Math.PI) * 170, () => jelly(pen, g.scale * (0.8 + f * 0.8), '#FFD35E')) }
+    else if (last && last.turn.act !== 'dap' && ms - last.at < 500) { const f = (ms - last.at) / 500, side = last.turn.act === 'trai' ? 1 : -1; c.globalAlpha = 1 - f; for (let n = 0; n < 5; n++) paste(pen, x + side * 74 * g.scale + Math.cos(-0.5 - n * 0.55) * 120 * f * g.scale, y - 60 * g.scale + Math.sin(-0.5 - n * 0.55) * 120 * f * g.scale, () => jelly(pen, 0.3 * g.scale, '#FFD35E')); c.globalAlpha = 1 }
+  })
+  if (playing && beast) for (const f of beast.fists) {
+    const i = racers.findIndex((p) => p.id === f.id), q = (ms - f.at) / 260
+    if (i < 0 || q < 0 || q > 1) continue
+    const { x, top } = g.spot(i)
+    twinkle(pen, x + (g.x - x) * q, top + (g.base - 220 * g.k - top) * q, 46, '#FFD84A')
+  }
+  if (last && last.harm > 0 && hit < 1) for (let n = 0; n < (last.united ? 12 : 5); n++) twinkle(pen, g.x + Math.cos(n * 0.53 + 0.3) * (150 + hit * 260) * g.k, g.base - 240 * g.k + Math.sin(n * 0.53 + 0.3) * (150 + hit * 220) * g.k, (last.united ? 50 : 32) * (1 - hit), n % 2 ? '#FFD84A' : '#FF9C88')
+  if (done && beast?.beaten) party(s)
+}
+
+/** A life at the tower. */
+export const heart = (pen: Crayon, x: number, y: number, k: number) => paste(pen, x, y, () => pen.spot('heart', k, [-44, -42, 44, 48], () => pen.shape([[0, -14], [-16, -36], [-36, -20], [-34, 4], [0, 40], [34, 4], [36, -20], [16, -36]], '#FF7F8C', 7, 2)))
+
+// ── Xếp Bánh ──────────────────────────────────────────────────
+const CAKES = ['#FFB4C8', '#FFE08E', '#A9D6F2', '#C9B6F2', '#FFB184', '#A6DB98'] as const
+/** `w` wide, `h` high, from its upper edge down. */
+function slab(pen: Crayon, n: number, w: number, h: number) {
+  const W = Math.max(24, Math.round(w / 12) * 12), fill = CAKES[n % CAKES.length]
+  pen.spot(`slab${fill}${W}`, 1, [-W / 2 - 16, -22, W / 2 + 16, h + 14], () => {
+    pen.shape(box(-W / 2, 0, W, h, Math.min(18, W * 0.3)), fill, 8, 2)
+    const drips = Math.max(2, Math.round(W / 46)), cream: Pt[] = [[-W / 2, 20], [-W / 2 - 3, -4], [0, -9], [W / 2 + 3, -4], [W / 2, 20]]
+    for (let i = drips - 1; i >= 0; i--) cream.push([-W / 2 + ((i + 0.5) * W) / drips, i % 2 ? 18 : 36])
+    pen.shape(cream, '#FFFFFF', 6, 1)
+  })
+}
+export function towerScene(s: Scene) {
+  const { pen, view, show, now } = s, { c } = pen, { racers, tower } = show, g = site(racers.length, view), t = now / 1000, ms = now - show.startAt, playing = show.phase === 'play', still = calmly(), done = known(s)
+  pen.still('tower', () => { pen.sky(view.w, view.h) })
+  const last = tower?.last ?? null, since = last && playing ? ms - last.at : Infinity, high = tower?.height ?? 0, falling = !!last && since < DROP_MS && last.w > 0
+  // Whatever is above the fifth tier lifts the camera.
+  const up = (n: number) => Math.max(0, n - g.shown) * g.tier, cam = last && last.w > 0 && since < DROP_MS + 400 ? up(high - 1) + (up(high) - up(high - 1)) * ease((since - DROP_MS) / 400) : up(high)
+  c.save(); c.translate(0, cam * 0.35)
+  for (let i = 0; i < 6; i++) { const y = view.h * 0.2 + (i % 2) * 130 - i * 330; if (y + cam * 0.35 > -100) cloud(pen, view.w * ((i * 0.37 + 0.1) % 1), y, 0.9 + (i % 3) * 0.15) }
+  c.restore()
+  c.save(); c.translate(0, cam)
+  pen.shape([[-60, g.ground + 40], [view.w * 0.3, g.ground + 22], [view.w * 0.7, g.ground + 22], [view.w + 60, g.ground + 40], [view.w + 60, view.h + 200], [-60, view.h + 200]], '#A3DB9E', 7, 0)
+  paste(pen, g.x, g.ground, () => pen.spot('cakestand', g.unit / 330, [-260, -20, 260, 70], () => { pen.shape([[-46, 12], [46, 12], [76, 60], [-76, 60]], '#D9A77C', 8, 2); pen.shape(oval(0, 8, 236, 20, 0, 20), '#FFF3D6', 8, 2) }))
+  c.restore()
+  const X = (x: number) => g.x + x * g.unit, top = (n: number) => g.ground - n * g.tier + cam
+  if (tower) {
+    tower.tiers.forEach((b, i) => {
+      const y = top(i + 1)
+      if (y > view.h + 20 || y < -200 || (falling && i === high - 1)) return
+      const fresh = i === high - 1 && since > DROP_MS && since < DROP_MS + 260 && !still ? Math.sin(((since - DROP_MS) / 260) * Math.PI) * 7 : 0
+      paste(pen, X(b.x), y + fresh, () => slab(pen, i, b.w * g.unit, g.tier))
+    })
+    if (last && since < 900) {
+      const land = top(high - (last.w > 0 ? 0 : -1)), q = clamp(since / DROP_MS), n = last.w > 0 ? high - 1 : high
+      if (last.w > 0 && q < 1) paste(pen, X(last.x), g.hang + (land - g.hang) * q * q, () => slab(pen, n, last.was * g.unit, g.tier))
+      else if (last.w <= 0) { const f = since / DROP_MS; paste(pen, X(last.x), g.hang + (land - g.hang) * f * f, () => slab(pen, n, last.was * g.unit, g.tier), (f > 1 ? f - 1 : 0) * 0.5 * Math.sign(last.x - tower.x)) }
+      // What was cut off falls down beside it.
+      else if (!last.perfect && last.was - last.w > 0.03) { const f = (since - DROP_MS) / 500, piece = last.was - last.w, side = Math.sign(last.x - tower.tiers[high - 1].x) || 1; paste(pen, X(tower.tiers[high - 1].x + side * (last.w + piece) / 2) + side * f * 70, land + f * f * 700, () => slab(pen, n, piece * g.unit, g.tier), side * f * 1.4) }
+      else if (last.perfect) for (let i = 0; i < 8; i++) { const f = clamp((since - DROP_MS) / 500); twinkle(pen, X(last.x) + Math.cos(i * 0.785) * (last.w * g.unit * 0.5 + f * 90), land + g.tier / 2 + Math.sin(i * 0.785) * (50 + f * 60), 32 * (1 - f)) }
+    }
+  }
+  if (tower && playing && tower.hanging(ms)) {
+    const x = X(tower.swing(ms)), come = ease((ms - tower.from) / 220), y = g.hang - (1 - come) * 220
+    c.beginPath(); c.moveTo(g.x + (x - g.x) * 0.72, y - 190); c.lineTo(x, y); c.lineWidth = 9; c.strokeStyle = '#9A7B6A'; c.stroke()
+    paste(pen, x, y, () => slab(pen, high, tower.w * g.unit, g.tier))
+    cloud(pen, g.x + (x - g.x) * 0.72, y - 190, 1)
+  }
+  racers.forEach((p, i) => {
+    const { x, y, k } = g.spot(i), mine = playing && tower?.turn === p.id, q = struck(p, s), mine_ = last?.by === p.id && since < 1100
+    // High up there is no ground to stand on.
+    if (cam > 20) { c.globalAlpha = clamp(cam / 160); cloud(pen, x, y + 26 * k, k * 1.9); c.globalAlpha = 1 }
+    s.friend(p, x, y, k * MOCHI, done ? idle(t, p.face, 'happy') : mine_ && since > DROP_MS ? { mood: last.w > 0 ? 'happy' : 'sad', arms: last.w > 0 ? [0.9, 0.9] : [0.1, 0.1] }
+      : q < 1 ? { mood: 'busy', arms: [1, 1], hop: still ? 0 : Math.sin(q * Math.PI) * 50 } : mine ? { mood: 'calm', arms: [0.8, 0.8], look: clamp((g.x - x) / 300, -1, 1), squash: 0.03 } : { ...idle(t, p.face, 'calm'), look: clamp((g.x - x) / 300, -1, 1) })
+  })
+  party(s)
+}
+
+// ── Đua Thuyền Rồng ───────────────────────────────────────────
+const HULLS = ['#FF9C6B', '#6FC3B2'] as const
+/** From the tail (0) to the neck (`long`), water line on 0. */
+function dragonBoat(pen: Crayon, side: 0 | 1, long: number, front: boolean) {
+  const L = Math.round(long), fill = HULLS[side]
+  pen.spot(`dragon${side}${L}${front}`, 1, [-170, -300, L + 250, 70], () => {
+    if (!front) {
+      pen.shape([[-20, -40], [-90, -96], [-148, -176], [-104, -168], [-118, -218], [-70, -160], [-20, -96], [30, -60]], fill, 9, 3)
+      pen.shape([[L - 40, -60], [L + 30, -110], [L + 54, -190], [L + 40, -250], [L + 110, -270], [L + 176, -236], [L + 196, -196], [L + 128, -176], [L + 126, -110], [L + 70, -30]], fill, 9, 3)
+      for (const [x, y] of [[28, -232], [40, -184], [28, -136]] as const) pen.shape([[L + x + 12, y - 20], [L + x - 32, y - 6], [L + x + 12, y + 16]], '#FFE08E', 6, 2)
+      pen.shape([[L + 84, -262], [L + 66, -296], [L + 100, -284], [L + 116, -264]], '#FFE08E', 6, 2)
+      pen.shape(oval(L + 122, -232, 17, 19, 0, 12), '#FFFFFF', 6, 1); pen.shape(oval(L + 127, -230, 7, 9, 0, 8), INK, 0)
+      pen.line([[L + 192, -198], [L + 158, -196], [L + 132, -206]], 7)
+      pen.line([[L + 176, -236], [L + 214, -250], [L + 226, -230]], 7, '#F0575F')
+      return
+    }
+    pen.shape([[-60, -64], [L * 0.3, -50], [L * 0.7, -50], [L + 90, -72], [L + 70, -8], [L - 10, 36], [L * 0.5, 42], [10, 36], [-40, 2]], fill, 10, 3)
+    for (let x = 10; x < L + 30; x += 52) pen.line([[x, -18], [x + 24, 4], [x + 48, -18]], 7, '#FFF3D6', 1)
+  })
+}
+export function dragonScene(s: Scene) {
+  const { pen, view, show, now } = s, { c } = pen, { racers, dragon } = show, t = now / 1000, ms = now - show.startAt, playing = show.phase === 'play', still = calmly(), done = known(s), g = canal([0, 1].map((side) => racers.filter((p) => p.side === side).length), view)
+  const boats = dragon?.boats, first = boats ? Math.max(boats[0].m, boats[1].m) : 0, goal = dragon?.goal ?? 1
+  pen.still('dragon', () => { const { w, h } = view; pen.sky(w, h); pen.shape([[-500, g.bank], [w * 0.3, g.bank - 14], [w * 0.7, g.bank + 10], [w + 500, g.bank - 6], [w + 500, h + 400], [-500, h + 400]], '#A4DAF2', 10, 3, true); cloud(pen, w * 0.2, h * 0.1, 0.9); cloud(pen, w * 0.76, h * 0.13, 1) })
+  // The bank, flags and water go by.
+  const gone = first * g.metre, wrap = (x: number, w: number) => ((x % w) + w) % w
+  for (let i = 0; i < 5; i++) bush(pen, wrap(i * 560 - gone * 0.55, view.w + 700) - 350, g.bank, 0.9 + (i % 3) * 0.2, ['#9FD692', '#FFC3D3', '#7CC47E'][i % 3])
+  c.save(); c.strokeStyle = '#DFF4FF'; c.lineWidth = 8; c.lineCap = 'round'; c.beginPath()
+  for (let i = 0; i < 22; i++) { const x = wrap(i * 397 - gone - (still ? 0 : t * 14), view.w + 160) - 80, y = g.bank + 50 + ((i * 0.618) % 1) * (view.h - g.bank - 40); c.moveTo(x - 34, y); c.quadraticCurveTo(x - 12, y - 13, x + 8, y); c.quadraticCurveTo(x + 24, y + 9, x + 42, y - 2) }
+  c.stroke(); c.restore()
+  const nose = (m: number) => g.front - (first - m) * g.metre
+  const finish = nose(goal) - 40 * g.k
+  if (finish < view.w + 120) {
+    c.save(); c.globalAlpha = 0.9
+    for (let y = g.bank + 20, n = 0; y < view.h; y += 46, n++) for (const d of [0, 1]) { c.fillStyle = (n + d) % 2 ? '#FFFFFF' : '#F0575F'; c.fillRect(finish + d * 34, y, 34, 46) }
+    c.restore()
+  }
+  for (const side of [0, 1] as const) {
+    const crew = racers.filter((p) => p.side === side), b = boats?.[side], long = g.seat * crew.length + 70 * g.k, y = g.lane(side) + (still ? 0 : Math.sin(t * 2.1 + side * 2) * 5), tip = Math.max(long + 400 * g.k, nose(b?.m ?? 0)), x = tip - long - 230 * g.k, lost = done && show.racers.some((p) => p.rank === 1 && p.side !== side) && !crew.some((p) => p.rank === 1)
+    const good = playing && b ? clamp((ms - b.goodAt) / 420) : 1, poor = playing && b ? clamp((ms - b.poorAt) / 420) : 1
+    c.save(); c.translate(x, y); if (!still && good < 1) c.translate(Math.sin(good * Math.PI) * 14, 0)
+    const hullOf = (front: boolean) => { c.save(); c.scale(g.k, g.k); dragonBoat(pen, side, long / g.k, front); c.restore() }
+    hullOf(false)
+    crew.forEach((p, i) => {
+      const at = g.seat * (i + 0.5) + 30 * g.k, q = playing && dragon?.stroked.has(p.id) ? clamp((ms - (dragon.stroked.get(p.id) ?? 0)) / 380) : 1, pull = Math.sin(q * Math.PI)
+      s.friend(p, at, -34 * g.k, g.k * 0.98, done ? idle(t, p.face, lost ? 'sad' : 'happy') : { mood: pull > 0.1 ? 'busy' : moodOf(p, show, now), look: 0.7, lean: still ? 0 : 0.16 - pull * 0.34, arms: [0.2 + pull * 0.6, 0.2 + pull * 0.6] })
+    })
+    hullOf(true)
+    // The oars, in front of the boat.
+    crew.forEach((p, i) => {
+      const at = g.seat * (i + 0.5) + 30 * g.k, q = playing && dragon?.stroked.has(p.id) ? clamp((ms - (dragon.stroked.get(p.id) ?? 0)) / 380) : 1, a = 0.5 - Math.sin(q * Math.PI) * 1.25
+      paste(pen, at + 34 * g.k, -74 * g.k, () => pen.spot('oar', g.k, [-30, -50, 30, 170], () => { pen.line([[0, -40], [0, 100]], 13, '#9A6A45', 1); pen.shape([[-17, 92], [17, 92], [21, 144], [0, 158], [-21, 144]], '#FFE08E', 7, 2) }), -a)
+      if (q < 1 && q > 0.25) for (let n = 0; n < 3; n++) puff(pen, at + (-30 - n * 26 - q * 50) * g.k, (26 - Math.sin(q * Math.PI) * 46 * (n % 2 ? 0.5 : 1)) * g.k, 15 * (1 - q) * g.k + 4)
+    })
+    if (good < 1) for (let n = 0; n < 5; n++) twinkle(pen, -40 * g.k - good * 120 - n * 26, (-10 + (n % 2) * 34) * g.k, 26 * (1 - good))
+    if (poor < 1 && good === 1) puff(pen, -50 * g.k, 0, 26 * (1 - poor))
+    c.restore()
+  }
+  if (done) confetti(pen, view.w, view.h, (now - show.since - RUN_KNOWN_MS) / 1000, 40)
+}

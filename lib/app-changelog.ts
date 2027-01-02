@@ -30,6 +30,18 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.169.0',
+    date: '2027-01-02',
+    title: 'Real Action: 4 game đồng đội mới',
+    changes: [
+      n('Tâng Bóng: cả nhà giữ bóng bay không chạm đất, bóng tới đầu ai người đó vung tay'),
+      n('Đánh Quái: cùng đập một lúc thì quái đau gấp đôi, quái phun kẹo thì nghiêng né'),
+      n('Xếp Bánh: thay phiên thả bánh xây chung một tháp, lệch là bị cắt bớt'),
+      n('Đua Thuyền Rồng: hai đội đua nhau, chèo cùng lúc với đồng đội thì thuyền mới lướt'),
+      n('Nút "Chơi đồng đội" trong danh sách game, lọc ra những game chơi chung'),
+    ],
+  },
+  {
     version: '1.168.0',
     date: '2027-01-02',
     title: 'Chiến Tranh Trên Bàn: vào phòng nhanh, quét giấy dễ',

@@ -18,6 +18,7 @@ export function tuneOf(show: Show, now: number): Tune | null {
   if (show.phase !== 'play') return null
   // A lullaby.
   if (show.game === 'ru-ngu') return CALM
+  if (show.crew || show.dragon) return QUICK
   // Gõ Trống has its own, booked with the buns (`sound.ts`).
   if (show.game === 'den-do') return show.light.light === 'do' ? null : QUICK
   if (show.game === 'quan-giay' || show.game === 'cau-ca' || show.game === 'hung-qua' || show.game === 'nem-vong' || show.game === 'huc-vang' || show.game === 'cheo-thuyen' || show.game === 'bung-pho' || show.game === 'di-day') return QUICK

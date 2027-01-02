@@ -18,10 +18,10 @@ import { packTilt } from './sumo'
 import { Drummer, songEnd, songOf, type Blown } from './drum'
 import { KID } from './kid'
 import { packTray, readTray, Waiter } from './tray'
-import { TRY_FISH, TRY_HOPS, TRY_LEANS, TRY_ORDERS, TRY_ROLLS, TRY_POUR, TRY_PUMPS, TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from './pace'
+import { TRY_FISH, TRY_HOPS, TRY_LEANS, TRY_ORDERS, TRY_ROLLS, TRY_POUR, TRY_PUMPS, TRY_STEPS, TRY_SWINGS, TRY_BEAST, TRY_TAPS, TRY_TURNS } from './pace'
 import { loadArms, PhoneLine, saveArms } from './room'
 import { SWING } from './stride'
-import type { GameId } from './games'
+import { SIDED, TOGETHER, type GameId } from './games'
 import type { PhoneSays, TvSays, Wish } from './wire'
 
 type Sensor = Pick<Motion, 'turns' | 'shaky' | 'steps' | 'moving' | 'swings' | 'swungAt' | 'aimed' | 'steer' | 'reset' | 'learn' | 'degrees' | 'level' | 'lean' | 'needs' | 'slope' | 'softSteps' | 'held' | 'hops' | 'hoppedAt' | 'tapped'>
@@ -156,7 +156,8 @@ export class Pad {
     this.adrift = this.part === '' && tv?.phase === 'play' && !!me?.playing && me.was === null
     if (this.adrift) return this.line.tick(this.says, now)
     const was = this.part === '' && tv?.phase === 'play' && me?.playing ? me.was : null, falls = tv?.game === 'den-do' ? was?.count ?? 0 : 0
-    const base = (was?.turns ?? 0) + falls * FALL_STEPS
+    // Where the TV counts, `turns` is no count but a moment; an old one must not come again.
+    const base = tv?.crew || tv?.boats ? 0 : (was?.turns ?? 0) + falls * FALL_STEPS
     const part = tv ? `${tv.step}:${racing ? 'go' : tv.phase}` : ''
     if (part !== this.part) {
       this.part = part
@@ -166,7 +167,7 @@ export class Pad {
       // The result stays on the phone while the TV reads it out.
       if (racing || tv?.phase === 'try') {
         this.base = this.turns = base
-        this.count = tv?.game === 'hung-qua' || tv?.game === 'nem-vong' || tv?.game === 'cheo-thuyen' ? packX(0) : tv?.game === 'huc-vang' ? packTilt(0, 0) : was?.count ?? 0
+        this.count = tv?.game === 'hung-qua' || tv?.game === 'nem-vong' || (tv && (TOGETHER.includes(tv.game) || tv.game === 'thuyen-rong')) ? packX(0) : tv?.game === 'huc-vang' ? packTilt(0, 0) : was?.count ?? 0
         const kid = !!me?.kid
         this.arm = kid ? KID.arm : 1
         this.leaned = 0
@@ -234,6 +235,7 @@ export class Pad {
       if (tv.game === 'huc-vang' && (tv.phase === 'try' || this.live)) this.roll()
       if (tv.game === 'nho-dieu') { if (tv.phase === 'try') this.obey(now); else if (this.live) this.dancing(now) }
       if (tv.game === 'go-trong') { if (tv.phase === 'try') this.hit(); else if (this.live) this.drum(now) }
+      if ((tv.game === 'tang-bong' || tv.game === 'danh-quai' || tv.game === 'xep-banh' || tv.game === 'thuyen-rong') && (tv.phase === 'try' || this.live)) this.join()
       if (tv.game === 'keo-co') { if (tv.phase === 'try') this.hit(); else if (this.live) this.tug(now) }
     }
     // Between games a swing of the arm is a jump.
@@ -257,10 +259,10 @@ export class Pad {
       this.motion.learn(false)
       if (this.ready) saveArms(this.arms = { ...this.arms, [this.learning]: this.motion.needs })
     }
-    this.learning = tv?.phase === 'try' && (tv.game === 'dap-nieu' || tv.game === 'keo-co' || tv.game === 'go-trong' || tv.game === 'nem-vong') ? tv.game : null
+    this.learning = tv?.phase === 'try' && (tv.game === 'dap-nieu' || SIDED.includes(tv.game) || tv.game === 'tang-bong' || tv.game === 'xep-banh' || tv.game === 'go-trong' || tv.game === 'nem-vong') ? tv.game : null
     if (this.learning) this.motion.learn(true)
     // Mochi Bảo never asks for more than usual, and for no more while playing than while trying.
-    else if (tv?.game === 'mochi-bao' || tv?.game === 'nho-dieu') this.motion.needs = Math.min(SWING, this.arms['dap-nieu'] ?? SWING)
+    else if (tv?.game === 'mochi-bao' || tv?.game === 'nho-dieu' || tv?.game === 'danh-quai') this.motion.needs = Math.min(SWING, this.arms['dap-nieu'] ?? SWING)
     else this.motion.needs = (tv && (tv.phase === 'count' || tv.phase === 'play') && this.arms[tv.game]) || SWING
   }
 
@@ -414,6 +416,35 @@ export class Pad {
     this.turns = thrower.hits
     this.count = packX(thrower.aim(motion.lean), thrower.throws)
     this.ms = thrower.ms
+  }
+
+  /** The games of a whole crew: has this player something to do right now? */
+  get myMove() { const { tv } = this; return this.live && !!tv?.crew && (tv.crew.act !== null || tv.crew.mine.includes(this.id)) }
+  /** Đua Thuyền Rồng: my boat. */
+  get boat() { return (this.live && this.tv?.boats?.[this.me?.side ?? 0]) || null }
+  private told = { move: '', got: 0, bad: 0 }
+  private join() {
+    const { tv, motion } = this, x = motion.lean
+    if (!tv) return
+    this.count = packX(x)
+    if (tv.phase === 'try') {
+      this.told = { move: '', got: 0, bad: 0 }
+      if (tv.game !== 'danh-quai') return this.hit()
+      if (this.ready) return
+      const before = this.turns
+      if (this.turns < 1 && x < -0.5) { this.turns = 1; this.seen = motion.swings }
+      else if (this.turns === 1 && x > 0.5) { this.turns = 2; this.seen = motion.swings }
+      else if (this.turns === 2 && motion.swings > this.seen && Math.abs(x) < 0.5) { this.turns = TRY_BEAST; this.ready = true }
+      if (this.turns > before) buzz(60)
+      return
+    }
+    // When the arm last came down, in seconds: the TV knows what that was good for.
+    if (motion.swings) this.turns = Math.max(this.turns, (motion.swungAt - this.line.goAt) / 1000)
+    const { crew } = tv, { boat, told } = this, move = this.myMove ? `${crew?.act ?? 'mine'}` : '', got = crew?.got ?? boat?.row ?? 0, bad = crew?.bad ?? 0
+    if (move && move !== told.move) buzz(move === 'mine' ? 70 : 35)
+    if (bad > told.bad) buzz([200, 60, 200])
+    else if (got > told.got) buzz(40)
+    this.told = { move, got, bad }
   }
 
   /** Chèo Thuyền: what this phone knows of already. */

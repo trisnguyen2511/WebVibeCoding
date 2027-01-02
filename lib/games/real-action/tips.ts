@@ -13,7 +13,11 @@ const TIPS = [
   'Nhớ Điệu: mỗi động tác có một nốt nhạc riêng, nhớ theo điệu cho dễ',
   'Đi Dây: người nghiêng bên nào thì nghiêng máy sang bên kia',
   'Chưa được chọn game? Bấm "Xin chơi game" trên điện thoại',
-  'Muốn chơi cùng phe? Chèo Thuyền là cả nhà chung một đội',
+  'Muốn chơi cùng phe? Bấm "Chơi đồng đội" trong danh sách game',
+  'Đánh Quái: cả nhà đập cùng một lúc thì quái đau gấp đôi',
+  'Xếp Bánh: thả hai tầng thẳng tắp liền nhau thì bánh to ra lại',
+  'Thuyền Rồng: chèo cùng lúc với đồng đội, chèo loạn là đứng im',
+  'Tâng Bóng: chờ vòng tròn khép lại trên đầu rồi mới vung tay',
   'Ru Ngủ: bé khóc thì dừng hẳn tay một nhịp rồi ru lại',
   'Chỉ muốn vận động? Chọn loại "Mạnh tay" trong danh sách game',
 ] as const

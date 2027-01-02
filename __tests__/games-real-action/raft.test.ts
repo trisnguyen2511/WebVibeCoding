@@ -71,7 +71,7 @@ describe('Chèo Thuyền', () => {
   })
   it('is not part of a cup, and says what was lost', () => {
     for (let i = 0; i < 50; i++) expect(drawCup(7, {}, Math.random).some((g) => TOGETHER.includes(g))).toBe(false)
-    expect(GAMES.filter((g) => TOGETHER.includes(g.id))).toHaveLength(1)
+    expect(GAMES.filter((g) => TOGETHER.includes(g.id))).toHaveLength(TOGETHER.length)
     expect([scoreText('cheo-thuyen', 0), scoreText('cheo-thuyen', 4)]).toEqual(['không hụt bông nào', 'hụt 4 bông'])
   })
   it('two phones steer one boat, and both get the same', () => {
