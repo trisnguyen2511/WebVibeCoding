@@ -11,7 +11,7 @@ import type { Player, Show } from '@/lib/games/real-action/show'
 import { fetchFonts } from '../fonts'
 import { drawHud, fullness } from '../hud'
 import { AIR, amountOf, armAngle, blowOf, calmly, clamp, bossOf, court, orderOf, turnersOf, yard, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
-import { INK, box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, type Ctx, type Pt } from './crayon'
+import { INK, box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, vivid, wax, type Ctx, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
 import { basket, crown, hall, longRope, playground, spilt, street, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, tray, trophy, twinkle } from './things'
 
@@ -503,7 +503,7 @@ export class MochiStage implements Stage {
       const grip = { x: x + 120 * k, y: y - 120 * k }
       if (won) return
       ctx.beginPath(); ctx.moveTo(grip.x - 26 * k, grip.y + 30 * k); ctx.quadraticCurveTo(grip.x + (end.x - grip.x) * 0.45 - bend * 0.5, grip.y + (end.y - grip.y) * 0.75 - bend * 0.8, end.x, end.y)
-      ctx.lineWidth = 15 * k; ctx.strokeStyle = '#7F6236'; ctx.stroke(); ctx.lineWidth = 8 * k; ctx.strokeStyle = '#E2BE7E'; ctx.stroke()
+      ctx.lineWidth = 15 * k; ctx.strokeStyle = wax('#7F6236'); ctx.stroke(); ctx.lineWidth = 8 * k; ctx.strokeStyle = wax(vivid('#E2BE7E')); ctx.stroke()
       if (up >= 0 && up < 1.2) {
         // Out of the water and into the arms.
         const q = clamp(up / 0.85), fx = x + 190 * k + (x - 10 * k - x - 190 * k) * q, fy = water + 20 + (y - 400 * k - water - 20) * Math.sin(q * Math.PI * 0.62) / Math.sin(Math.PI * 0.62)

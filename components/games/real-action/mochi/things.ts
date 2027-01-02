@@ -1,7 +1,7 @@
 // Real Action — what stands, flies and hangs around the Mochi.
 import type { Move } from '@/lib/games/real-action/orders'
 import type { Flyer } from '@/lib/games/real-action/birds'
-import { box, edgeOf, hash, INK, oval, patch, type Crayon, type Ctx, type Pt } from './crayon'
+import { box, edgeOf, hash, INK, oval, patch, vivid, wax, type Crayon, type Ctx, type Pt } from './crayon'
 
 const dot = (c: Ctx, x: number, y: number, r: number, fill: string) => { c.fillStyle = fill; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill() }
 const moved = (pts: readonly Pt[], x: number, y: number, k: number): Pt[] => pts.map(([a, b]) => [x + a * k, y + b * k])
@@ -212,7 +212,7 @@ export function tugField(pen: Crayon, w: number, h: number, ground: number, k: n
 }
 /** From end to end, twisted, with a ribbon in the middle. */
 export function rope(pen: Crayon, from: number, to: number, y: number, mid: number, k: number, slack: number) {
-  const { c } = pen, draw = (width: number, colour: string) => { c.beginPath(); c.moveTo(from, y + 12 * k); c.quadraticCurveTo((from + mid) / 2, y + slack, mid, y); c.quadraticCurveTo((to + mid) / 2, y + slack, to, y + 12 * k); c.lineWidth = width; c.strokeStyle = colour; c.stroke() }
+  const { c } = pen, draw = (width: number, colour: string) => { c.beginPath(); c.moveTo(from, y + 12 * k); c.quadraticCurveTo((from + mid) / 2, y + slack, mid, y); c.quadraticCurveTo((to + mid) / 2, y + slack, to, y + 12 * k); c.lineWidth = width; c.strokeStyle = wax(vivid(colour)); c.stroke() }
   c.save()
   c.lineCap = 'round'
   draw(26 * k, '#8A6A42'); draw(16 * k, '#EBCB92')
@@ -235,7 +235,7 @@ export function playground(pen: Crayon, w: number, h: number, ground: number) {
 /** One long rope from hand to hand; its middle is at `mid`. */
 export function longRope(pen: Crayon, from: number, to: number, hand: number, mid: number, k: number) {
   const { c } = pen, d = (to - from) * 0.16, low = hand + (mid - hand) * 1.34
-  const draw = (width: number, colour: string) => { c.beginPath(); c.moveTo(from, hand); c.bezierCurveTo(from + d, low, to - d, low, to, hand); c.lineWidth = width * k; c.strokeStyle = colour; c.stroke() }
+  const draw = (width: number, colour: string) => { c.beginPath(); c.moveTo(from, hand); c.bezierCurveTo(from + d, low, to - d, low, to, hand); c.lineWidth = width * k; c.strokeStyle = wax(vivid(colour)); c.stroke() }
   c.save()
   c.lineCap = 'round'
   draw(21, '#9A4A3E'); draw(12, '#FF9C88')

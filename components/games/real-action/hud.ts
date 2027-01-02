@@ -295,7 +295,7 @@ function fishHud(pen: Crayon, show: Show, now: number, view: View) {
     const goal = show.goal, step = Math.min(110, (wide - 20) / goal), got = Math.floor(p.turns)
     for (let n = 0; n < goal; n++) {
       const fx = middle + (n - (goal - 1) / 2) * step, fy = view.h - 130
-      pen.c.save(); pen.c.translate(fx, fy); pen.c.globalAlpha = n < got ? 1 : 0.28
+      pen.c.save(); pen.c.translate(fx, fy); pen.c.globalAlpha = n < got ? 1 : 0.5
       if (n < got) fish(pen, fishOf(show.luck, show.size, n).kind, step / 150, 0)
       else { pen.c.beginPath(); pen.c.ellipse(0, 0, step * 0.36, step * 0.24, 0, 0, 7); pen.c.fillStyle = '#FFFFFF'; pen.c.fill(); pen.c.lineWidth = 4; pen.c.strokeStyle = INK; pen.c.stroke() }
       pen.c.restore()
