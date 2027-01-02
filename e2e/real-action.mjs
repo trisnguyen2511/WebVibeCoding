@@ -1,4 +1,4 @@
-// A TV and two phones play both Real Action games. The phones are tabs of the same browser (without Supabase that is how
+// A TV and two phones play the Real Action games. The phones are tabs of the same browser (without Supabase that is how
 // they find each other); their motion sensor is replaced by an arm that goes round as fast as the test says.
 //   npx next start -p 3100 &
 //   BASE=http://localhost:3100 SHOTS=./e2e-shots MODE=nhe npm run e2e:real-action     (MODE=manh: the finer picture)
@@ -191,6 +191,18 @@ try {
   check((await tv.getByTestId('room-code').innerText()).trim() === code, 'TV tải lại vẫn đúng phòng')
   await a.getByText('Bạn chọn game nhé').waitFor()
   check(true, 'điện thoại tự nối lại với TV')
+
+  console.log('Giải đấu với bạn máy')
+  await a.getByRole('button', { name: 'Thêm bạn máy' }).click()
+  await a.getByRole('group', { name: 'Bạn máy' }).getByText('1', { exact: true }).waitFor()
+  await a.getByRole('button', { name: 'Thêm bạn máy' }).click()
+  await a.getByRole('group', { name: 'Bạn máy' }).getByText('2', { exact: true }).waitFor()
+  await shot(a, 'dt-ban-may')
+  await shot(tv, 'tv-ban-may')
+  await a.getByRole('region', { name: 'Giải đấu' }).getByRole('button', { name: 'Dễ' }).click()
+  await a.getByText('Bạn chọn game nhé').waitFor({ state: 'hidden' })
+  await tv.waitForTimeout(1500)
+  await shot(tv, 'tv-giai-dau')
 } catch (e) {
   problems.push(String(e).slice(0, 600))
   for (const [i, p] of ctx.pages().entries()) await shot(p, `loi-${i}`)

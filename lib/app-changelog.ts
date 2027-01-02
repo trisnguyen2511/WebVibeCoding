@@ -30,7 +30,7 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
-    version: '1.139.0',
+    version: '1.140.0',
     date: '2027-01-02',
     title: 'Game AR khoác áo đất nặn',
     changes: [
@@ -38,6 +38,17 @@ export const RELEASES: Release[] = [
       i('Nút và bảng của các game này và trang AR màu kem, bo tròn, dễ bấm; trời tối thì đổi sang tím dịu'),
       n('Xây Nhà: đặt khối thì khối lún rồi nảy nhẹ, tung chút bụi; phá khối thì rơi vụn đất'),
       i('Ảnh giới thiệu trên trang AR chụp lại theo hình mới'),
+    ],
+  },
+  {
+    version: '1.139.0',
+    date: '2027-01-02',
+    title: 'Real Action: bạn máy và giải đấu',
+    changes: [
+      n('Bạn máy: chơi một mình vẫn có đối thủ, thêm tối đa 3 bạn, sức tự chỉnh cho vừa với bạn'),
+      n('Giải đấu: chơi lần lượt mọi game, TV tự sang game tiếp theo, ai nhiều điểm nhất thì nâng cúp'),
+      i('Đã thử động tác một lần thì cả buổi không phải thử lại'),
+      i('Đập Niêu tự học lực tay của từng người ở bước thử, trẻ em vung nhẹ vẫn nhận'),
     ],
   },
   {

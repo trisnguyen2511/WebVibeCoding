@@ -6,7 +6,7 @@ import { TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from './pace'
 import { PhoneLine } from './room'
 import type { PhoneSays, TvSays, Wish } from './wire'
 
-type Sensor = Pick<Motion, 'turns' | 'shaky' | 'steps' | 'moving' | 'swings' | 'swungAt' | 'reset'>
+type Sensor = Pick<Motion, 'turns' | 'shaky' | 'steps' | 'moving' | 'swings' | 'swungAt' | 'reset' | 'learn'>
 
 export class Pad {
   turns = 0
@@ -29,6 +29,7 @@ export class Pad {
   private seen = 0
   private wish: PhoneSays['wish'] = null
   private part = ''
+  private learning = false
   private rank = 0
 
   constructor(readonly id: string, readonly name: string, readonly line: PhoneLine, private motion: Sensor, private face: number | null = null) {}
@@ -90,6 +91,8 @@ export class Pad {
         this.heldBack = this.seen = 0
         this.lamps = tv?.game === 'den-do' ? lights(tv.seed, tv.size) : []
         this.motion.reset()
+        if (tv?.game === 'dap-nieu') { if (tv.phase === 'try') this.motion.learn(true); else if (this.learning) this.motion.learn(false) }
+        this.learning = tv?.phase === 'try'
       } else this.live = false
       if (tv?.phase === 'reveal') buzz([60, 50, 160])
     }

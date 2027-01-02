@@ -50,6 +50,9 @@ export class Motion {
     this.swungAt = Date.now()
   }
 
+  /** Watch how hard the arm swings, or stop watching and go by it. */
+  learn(on: boolean) { this.flick.learn(on) }
+
   get hasSensor() { return this.heard }
   get turns() { return this.byFinger ? this.finger.turns : this.spin.turns }
   get shaky() { return !this.byFinger && this.spin.shaky }

@@ -81,7 +81,7 @@ export class Sound {
 
   /** Every frame. */
   follow(show: Show, now: number) {
-    const key = `${show.run}:${show.round}:${show.phase}`
+    const key = `${show.run}:${show.round}:${show.phase}${show.cup?.final ? 'cup' : ''}`
     const fresh = key !== this.seen
     if (fresh) {
       this.seen = key
@@ -93,7 +93,7 @@ export class Sound {
       if (show.phase === 'play') this.tone(880, 0.5, { to: 1180, type: 'square', loud: 0.25 })
       if (show.phase === 'reveal' && show.game === 'quan-giay') this.whistle()
       if (show.phase === 'try') this.tone(440, 0.25, { to: 660 })
-      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu')) || (show.phase === 'reveal' && show.game === 'den-do')) this.fanfare()
+      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu')) || (show.phase === 'reveal' && show.game === 'den-do') || (show.phase === 'board' && show.cup?.final)) this.fanfare()
     }
     for (const p of show.players) {
       const finished = show.phase === 'try' ? p.ready : show.phase === 'play' && p.ms !== null

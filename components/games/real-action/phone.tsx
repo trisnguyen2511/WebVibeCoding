@@ -4,13 +4,13 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { Field, FIELD, Panel, PRIMARY, QUIET } from '@/components/tool-ui'
 import { normalizeRoomCode } from '@/lib/games/p2p'
-import { GAMES, seconds, thickness } from '@/lib/games/real-action/games'
+import { GAMES, seconds, thickness, type Size } from '@/lib/games/real-action/games'
 import { Motion } from '@/lib/games/real-action/motion'
 import { Pad } from '@/lib/games/real-action/pad'
 import { distance, FALL_STEPS } from '@/lib/games/real-action/lights'
 import { TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from '@/lib/games/real-action/pace'
 import { dialRoom, loadFace, loadName, myId, PhoneLine, saveMe } from '@/lib/games/real-action/room'
-import { NAME_MAX, tidyName } from '@/lib/games/real-action/wire'
+import { MAX_PLAYERS, NAME_MAX, tidyName } from '@/lib/games/real-action/wire'
 import { useWakeLock } from '@/lib/use-wake-lock'
 import { hand, title } from './fonts'
 import { FACES } from './look'
@@ -175,15 +175,17 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
       <div className="space-y-4">
         <p className={`${title.className} text-2xl`}>Bạn chọn game nhé</p>
         <Dress who={me.face}>{animals}</Dress>
+        <Bots pad={pad} />
+        <section className={`${CARD} bg-[#FFF3D6] p-4`} aria-label="Giải đấu">
+          <h2 className={`${title.className} text-xl`}>🏆 Giải đấu</h2>
+          <p className="mt-1 text-sm">Chơi lần lượt cả {GAMES.length} game, ai nhiều điểm nhất thì nâng cúp{tv.people.length < 2 ? '. Chơi một mình thì có 2 bạn máy vào đấu cùng' : ''}</p>
+          <Sizes names={CUP_SIZES} onPick={(size) => pad.ask({ k: 'cup', size })} />
+        </section>
         {GAMES.map((g) => (
           <section key={g.id} className={`${CARD} bg-white p-4`} aria-label={g.name}>
             <h2 className={`${title.className} text-xl`}>{g.icon} {g.name}</h2>
             <p className="mt-1 text-sm">{g.text}</p>
-            <div className="mt-3 grid grid-cols-3 gap-2">
-              {g.sizes.map((s, i) => (
-                <button key={s} type="button" onClick={() => pad.ask({ k: 'play', game: g.id, size: i as 0 | 1 | 2 })} className={`${RING} min-h-[64px] rounded-[20px_16px_22px_14px] border-[3px] border-[#4A3B47] bg-[#FFE9A8] px-1 text-sm font-bold leading-tight active:bg-[#FFD97A]`}>{s}</button>
-              ))}
-            </div>
+            <Sizes names={g.sizes} onPick={(size) => pad.ask({ k: 'play', game: g.id, size })} />
           </section>
         ))}
       </div>
@@ -194,23 +196,49 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
     <>
       <Middle>
         <Portrait who={me.face} mood={me.rank === 1 ? 'happy' : 'sad'} size={170} />
-        <p className={WORDS}>{tv.people.filter((p) => p.playing).length > 1 ? (me.rank === 1 ? 'Bạn thắng!' : `Hạng ${me.rank}`) : 'Xong rồi!'}</p>
-        {tv.game === 'quan-giay' && <p className="font-mono text-xl">{pad.ms !== null ? `${seconds(pad.ms)} giây` : `${thickness(pad.turns, tv.goal).toFixed(1)} mm`}</p>}
-        {tv.game === 'den-do' && <p className="text-xl">{pad.ms !== null && <span className="font-mono">{seconds(pad.ms)} giây, </span>}{pad.count ? `bị bắt ${pad.count} lần` : 'không bị bắt lần nào'}</p>}
+        <p className={WORDS}>{tv.people.filter((p) => p.playing).length > 1 ? (me.rank === 1 ? (tv.cup?.final ? 'Bạn vô địch!' : 'Bạn thắng!') : `Hạng ${me.rank}`) : 'Xong rồi!'}</p>
+        {tv.cup && <p className="text-lg">{tv.cup.final ? 'Giải đấu kết thúc' : `Giải đấu, game ${tv.cup.at + 1}/${tv.cup.of}`}</p>}
+        {!tv.cup?.final && tv.game === 'quan-giay' && <p className="font-mono text-xl">{pad.ms !== null ? `${seconds(pad.ms)} giây` : `${thickness(pad.turns, tv.goal).toFixed(1)} mm`}</p>}
+        {!tv.cup?.final && tv.game === 'den-do' && <p className="text-xl">{pad.ms !== null && <span className="font-mono">{seconds(pad.ms)} giây, </span>}{pad.count ? `bị bắt ${pad.count} lần` : 'không bị bắt lần nào'}</p>}
         <p className="text-lg">{me.points} điểm cả buổi</p>
       </Middle>
       {pad.captain ? (
         <div className="space-y-3">
-          <button type="button" className={LIGHT} onClick={() => pad.ask({ k: 'again' })}>Chơi lại</button>
-          <button type="button" className={GLASS} onClick={() => pad.ask({ k: 'menu' })}>Đổi game</button>
+          <button type="button" className={LIGHT} onClick={() => pad.ask({ k: 'again' })}>{!tv.cup ? 'Chơi lại' : tv.cup.final ? 'Đấu giải nữa' : tv.cup.at + 1 < tv.cup.of ? 'Game tiếp theo' : 'Xem ai vô địch'}</button>
+          <button type="button" className={GLASS} onClick={() => pad.ask({ k: 'menu' })}>{tv.cup && !tv.cup.final ? 'Dừng giải' : 'Đổi game'}</button>
         </div>
-      ) : <p className="pb-4 text-center">Chờ {lead?.name ?? 'bạn'} chọn ván tiếp</p>}
+      ) : <p className="pb-4 text-center">{tv.cup && !tv.cup.final ? 'TV tự sang game tiếp theo' : `Chờ ${lead?.name ?? 'bạn'} chọn ván tiếp`}</p>}
     </>
   )
   if (tv.phase === 'reveal') return body(<Middle><Portrait who={me.face} mood="happy" size={150} /><p className={WORDS}>Nhìn lên TV!</p></Middle>)
   if (tv.game === 'den-do') return <Screen colour={pad.live ? LIGHTS[pad.light].colour : colour} top={head}><Run pad={pad} motion={motion} /></Screen>
   if (tv.game === 'dap-nieu') return body(<Pots pad={pad} motion={motion} />)
   return body(tv.game === 'dem-chim' ? <Birds pad={pad} /> : <Paper pad={pad} motion={motion} />)
+}
+
+const CUP_SIZES = ['Dễ', 'Vừa', 'Khó'] as const
+function Sizes({ names, onPick }: { names: readonly [string, string, string]; onPick: (size: Size) => void }) {
+  return (
+    <div className="mt-3 grid grid-cols-3 gap-2">
+      {names.map((s, i) => (
+        <button key={s} type="button" onClick={() => onPick(i as Size)} className={`${RING} min-h-[64px] rounded-[20px_16px_22px_14px] border-[3px] border-[#4A3B47] bg-[#FFE9A8] px-1 text-sm font-bold leading-tight active:bg-[#FFD97A]`}>{s}</button>
+      ))}
+    </div>
+  )
+}
+
+/** Players without a phone, for somebody who is alone or wants a fuller stage. */
+function Bots({ pad }: { pad: Pad }) {
+  const people = pad.tv?.people ?? [], n = people.filter((p) => p.bot).length, most = Math.min(3, MAX_PLAYERS - people.length + n)
+  const step = (by: number, sign: string, label: string, off: boolean) => <button type="button" aria-label={label} disabled={off} onClick={() => pad.ask({ k: 'bots', n: n + by })} className={`${CARD} ${RING} ${title.className} h-12 w-14 bg-[#FFE9A8] text-2xl leading-none active:bg-[#FFD97A] disabled:opacity-35`}>{sign}</button>
+  return (
+    <div className={`${CARD} flex items-center gap-2 bg-white py-2 pl-4 pr-3`} role="group" aria-label="Bạn máy">
+      <p className="min-w-0 flex-1 leading-tight"><span className="font-bold">Bạn máy</span><span className="block text-xs">TV chơi cùng, sức ngang bạn</span></p>
+      {step(-1, '−', 'Bớt bạn máy', n < 1)}
+      <p className="w-7 text-center font-mono text-2xl font-bold" aria-live="polite">{n}</p>
+      {step(1, '+', 'Thêm bạn máy', n >= most)}
+    </div>
+  )
 }
 
 /** The captain sees the games first; the animals open on a tap. */

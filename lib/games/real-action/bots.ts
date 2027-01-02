@@ -1,0 +1,55 @@
+// Real Action — players without a phone. What one of them would have sent by now, worked out from a seed, the same way
+// each time it is asked.
+import { countingMs, dice } from './birds'
+import type { GameId } from './games'
+import { AMBER_MS, distance, GRACE_MS, MAX_STEPS, type Change } from './lights'
+import type { Cue } from './pots'
+
+export const BOT_NAMES = ['Bông', 'Bột', 'Kẹo'] as const
+export const botId = (n: number) => `bot-${n}`
+
+/** 0 clumsy … 1 very hard to beat. Moves towards the people it plays with. */
+export const START_SKILL = 0.4
+export const SKILL_STEP = 0.12
+export const trained = (skill: number, beaten: boolean) => Math.min(0.95, Math.max(0.05, skill + (beaten ? SKILL_STEP : -SKILL_STEP)))
+
+export interface Scene { game: GameId; goal: number; lamps: readonly Change[]; cue: Cue; birds: number }
+export interface Move { turns: number; count: number; ms: number | null }
+
+/** `luck` is another number for every bot and every round; `passed` ms after the start. */
+export function botMove(scene: Scene, skill: number, luck: number, passed: number): Move {
+  const rnd = dice(luck * 7919 + 11)
+  // Good and bad days.
+  const form = 0.9 + rnd() * 0.2
+  const { goal } = scene
+  if (scene.game === 'quan-giay') {
+    const speed = (1.5 + skill * 2.3) * form, done = 250 + (goal / speed) * 1000
+    return { turns: Math.min(goal, (Math.max(0, passed - 250) / 1000) * speed), count: 0, ms: passed >= done ? done : null }
+  }
+  if (scene.game === 'den-do') {
+    const speed = Math.min(MAX_STEPS - 0.5, (2.2 + skill * 2.2) * form)
+    let steps = 0, caught = 0
+    scene.lamps.forEach((lamp, i) => {
+      const slip = rnd(), wait = 250 + rnd() * 250, brake = rnd()
+      if (lamp.light === 'xanh') {
+        // Runs on into the amber light for a moment.
+        const end = (scene.lamps[i + 1]?.at ?? lamp.at) + AMBER_MS * (0.3 + brake * 0.5)
+        steps += (Math.max(0, Math.min(passed, end) - lamp.at - wait) / 1000) * speed
+      } else if (lamp.light === 'do' && slip < (1 - skill) * 0.3 && passed > lamp.at + GRACE_MS + 120) caught++
+    })
+    steps = Math.floor(steps)
+    return { turns: steps, count: caught, ms: distance(steps, caught) >= goal ? passed : null }
+  }
+  if (scene.game === 'dap-nieu') {
+    const { bees, pot } = scene.cue
+    const stung = bees.find(() => rnd() < (1 - skill) * 0.25)
+    const ms = stung !== undefined ? stung + 260 + rnd() * 250
+      : rnd() < (1 - skill) * 0.12 ? (bees[0] ?? pot) * (0.5 + rnd() * 0.4)
+      : pot + 230 + (1 - skill) * 360 * (0.6 + rnd() * 0.8)
+    return { turns: 0, count: 0, ms: passed >= ms ? ms : null }
+  }
+  const { birds } = scene
+  const answer = rnd() < 0.62 + skill * 0.36 ? birds : Math.max(1, birds + (rnd() < 0.5 ? -1 : 1))
+  const done = countingMs(birds) * (1.55 - skill * 0.7) * form
+  return { turns: 0, count: Math.min(answer, Math.floor((passed / (done * 0.94)) * answer)), ms: passed >= done ? done : null }
+}

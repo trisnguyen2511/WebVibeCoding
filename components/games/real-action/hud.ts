@@ -119,6 +119,8 @@ const scaleOf = (b: Box) => Math.min(1, b.w / 700, b.h / 620)
 /** 3, 2, 1, and the shout that starts it. */
 function countdown(pen: Crayon, show: Show, now: number, at: { x: number; y: number }, k: number, max = Infinity) {
   const left = show.startAt - now
+  // Nobody had to show the move: then at least say what is coming.
+  if (show.phase === 'count' && left > 3300 && show.round === 0) shout(pen, gameInfo(show.game).name, at.x, at.y, { size: 150 * k, colour: CORAL, scale: pop((now - show.since) / 260), max })
   if (show.phase === 'count' && left < 3000) {
     const n = Math.max(1, Math.ceil(left / 1000))
     const t = 1 - (left / 1000 - (n - 1))
@@ -271,7 +273,6 @@ function birdHud(pen: Crayon, show: Show, now: number, view: View) {
   shout(pen, trying ? 'Bấm nút +1 ba lần, rồi bấm Xong' : 'Có bao nhiêu con chim?', mid.x, 80, { size: 72, colour: trying ? CORAL : '#5C9BE0', max: view.w - 60 })
   const rule = ['Chim màu gì cũng là chim.', 'Táo, bướm, máy bay giấy thì không đếm.']
   if (trying) (tall ? rule : [rule.join(' ')]).forEach((s, i) => text(pen, s, mid.x, mid.y + 250 + i * 60, { size: 42, edge: true, max: view.w - 80 }))
-  if (show.phase === 'count' && !between && show.startAt - now > 3000) shout(pen, 'Chuẩn bị…', mid.x, mid.y, { size: 120, colour: CORAL })
   if (between) shout(pen, `Câu ${show.round + 1}/${show.rounds}`, mid.x, mid.y, { size: 170, colour: CORAL, scale: pop((now - show.since) / 260) })
   else countdown(pen, show, now, show.phase === 'play' ? { x: mid.x, y: -200 } : mid, 1)
 
@@ -319,15 +320,17 @@ function boardHud(pen: Crayon, show: Show, now: number, view: View) {
   const game = gameInfo(show.game)
   const alone = show.racers.length === 1
   const tall = isTall(view)
-  text(pen, `${game.name} · ${game.sizes[show.size]}`, view.w / 2, 40, { size: 38, edge: true })
+  const { cup } = show, final = !!cup?.final
+  text(pen, final ? 'Giải đấu kết thúc' : `${cup ? `Giải đấu, game ${cup.at + 1}/${cup.games.length} · ` : ''}${game.name} · ${game.sizes[show.size]}`, view.w / 2, 40, { size: 38, edge: true })
+  const points = (p: Player) => `${cup ? p.cup : p.points} điểm${p.won ? ` (+${p.won})` : ''}`
   const winners = show.racers.filter((p) => p.rank === 1)
-  const title = show.record ? `Kỷ lục mới của ${show.record.name}!` : alone ? 'Xong rồi!' : winners.length === 1 ? `${winners[0].name} thắng!` : 'Hoà nhau!'
+  const title = final ? (winners.length === 1 ? `${winners[0].name} vô địch!` : 'Đồng vô địch!') : show.record ? `Kỷ lục mới của ${show.record.name}!` : alone ? 'Xong rồi!' : winners.length === 1 ? `${winners[0].name} thắng!` : 'Hoà nhau!'
   shout(pen, title, view.w / 2, 168, { size: 112, colour: GOLD, scale: pop(t * 3), max: view.w - 100 })
   for (const { p, x, y, scale } of row(show, view)) {
     const high = tier(p, scale)
-    if (!alone && high > 50) shout(pen, String(p.rank), x, y - high / 2 + 12, { size: Math.min(84, high * 0.62), colour: CORAL, mono: true })
+    if (!alone && high > 50 && !(final && p.rank === 1)) shout(pen, String(p.rank), x, y - high / 2 + 12, { size: Math.min(84, high * 0.62), colour: CORAL, mono: true })
     if (tall) continue
-    const more = noteOf(p, show), lines = [p.name, scoreOf(p, show) + (more && `, ${more}`), ...(alone ? [] : [`${p.points} điểm${p.won ? ` (+${p.won})` : ''}`])]
+    const more = noteOf(p, show), lines = final ? [p.name, `${p.cup} điểm`] : [p.name, scoreOf(p, show) + (more && `, ${more}`), ...(alone ? [] : [points(p)])]
     lines.forEach((s, i) => text(pen, s, x, y + 54 + i * 40 + (i ? 6 : 0), { size: i ? 30 : 44, edge: true, max: 340 * scale }))
   }
   // Upright the animals stand too close for so much text: a list below them.
@@ -338,23 +341,25 @@ function boardHud(pen: Crayon, show: Show, now: number, view: View) {
       plate(pen, 40, y, view.w - 80, h, FACES[p.face].back)
       icon(pen, p.face, 110, at - 4, Math.min(48, h * 0.4))
       text(pen, p.name, 175, at, { size: 46, align: 'left', max: 300 })
+      if (final) return text(pen, `${p.cup} điểm`, view.w - 75, at, { size: 46, align: 'right', max: 300 })
       const score = scoreOf(p, show)
       const note = noteOf(p, show)
       text(pen, score, alone ? view.w - 75 : 680, note ? at - 20 : at, { size: 40, align: 'right', max: 260 })
       if (note) text(pen, note, alone ? view.w - 75 : 680, at + 26, { size: 30, align: 'right', max: 260, colour: SOFT })
-      if (!alone) text(pen, `${p.points} điểm${p.won ? ` (+${p.won})` : ''}`, view.w - 75, at, { size: 38, align: 'right', max: 230 })
+      if (!alone) text(pen, points(p), view.w - 75, at, { size: 38, align: 'right', max: 230 })
     })
   }
   const best = show.best[`${show.game}-${show.size}`]
-  if (best && !show.record) text(pen, `Kỷ lục: ${seconds(best.ms)} giây, ${best.name}`, view.w / 2, 258, { size: 32, edge: true })
-  const lead = show.captain
-  if (lead) text(pen, `${lead.name} chọn "Chơi lại" hoặc "Đổi game" trên điện thoại`, view.w / 2, view.h - 26, { size: 30, edge: true, max: view.w - 80 })
+  if (best && !show.record && !final) text(pen, `Kỷ lục: ${seconds(best.ms)} giây, ${best.name}`, view.w / 2, 258, { size: 32, edge: true })
+  const lead = show.captain, wait = show.nextIn
+  const words = show.next && wait !== null ? `Tiếp theo: ${gameInfo(show.next).name}, sau ${Math.ceil(wait / 1000)} giây` : wait !== null ? `Trao cúp sau ${Math.ceil(wait / 1000)} giây` : lead && `${lead.name} chọn "${final ? 'Đấu giải nữa' : 'Chơi lại'}" hoặc "Đổi game" trên điện thoại`
+  if (words) text(pen, words, view.w / 2, view.h - 26, { size: 30, edge: true, max: view.w - 80 })
 }
 
 function lobbyHud(pen: Crayon, show: Show, view: View) {
   for (const { p, x, y, scale } of row(show, view)) {
     label(pen, p.name, x, y + 52, 42, '#FFFFFF', undefined, 320 * scale)
-    const note = !show.here(p) ? 'mất kết nối' : p === show.captain ? 'đang chọn game' : p.points ? `${p.points} điểm` : 'sẵn sàng'
+    const note = p.bot ? 'bạn máy' : !show.here(p) ? 'mất kết nối' : p === show.captain ? 'đang chọn game' : p.points ? `${p.points} điểm` : 'sẵn sàng'
     text(pen, note, x, y + 112, { size: 32, edge: true, max: 320 * scale })
   }
 }
