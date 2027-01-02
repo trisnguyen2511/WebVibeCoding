@@ -78,6 +78,7 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 - [x] Câu đố hôm nay: sinh từ ngày, ai cũng giống nhau, chuỗi ngày giải liên tiếp
 - [x] Xếp quân: 8 câu đố có sao, đấu máy, đấu bạn (cùng số vàng, tự xếp đội hình rồi hai đạo quân đánh nhau tới người cuối)
 - [x] Cảnh ăn mừng khi thắng
+- [x] 6 bản đồ; câu đố hôm nay chỉ dùng 4 bản đồ đầu để câu đố cũ không đổi. Máy vừa đấu máy vừa, 8 trận mỗi bản đồ: giữa chừng 5,3–7,2 phút
 - [x] Trận với máy chạy được ×2 (trong ⋯), tự về ×1 khi cầm quân
 - [x] Chiến dịch 12 màn có sao, 3 trùm, 4 bản đồ, ba cách thắng (phá thành, giữ mỏ, thủ thành)
 - [x] Chạm để chọn rồi chạm để đi, khoanh vòng, kéo nút mua lính và tuyệt chiêu ra sân, chạm địch để bắn
@@ -85,7 +86,7 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 - [x] Hướng dẫn từng bước trong trận đầu, bảng thành tích cuối trận, chơi được khi cầm ngang
 - [x] Nâng cấp bằng vàng: vũ khí, giáp, nỏ; vá thành
 
-**Để sau:** Đại Chiến Mô Phỏng dùng lại lính và sân này, thêm thời Tương lai, nhiều bản đồ.
+**Để sau:** Đại Chiến Mô Phỏng dùng lại lính và sân này, thêm thời Tương lai.
 **Câu hỏi bản này phải trả lời:** kéo lính trên màn hình nhỏ có chính xác không, màn hình có quá nhiều nút không, lên đời có đủ "đã" không?
 
 **Cân bằng** (máy tự đấu, 16 trận mỗi cách chơi): người mới thắng Dễ 14/16; người chơi bình thường thắng Vừa 14/16, Khó 2/16; người giỏi thắng

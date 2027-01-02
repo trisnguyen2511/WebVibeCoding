@@ -30,7 +30,7 @@ export const MODE: Record<Mode, [name: string, what: string]> = {
   tru: ['Thủ thành', 'Đứng vững tới hết giờ'],
   quan: ['Xếp quân', 'Hai bên cùng số vàng, tự xếp đội hình rồi xem hai đạo quân lao vào nhau'],
 }
-export const MAP_ICON: Record<MapId, string> = { dong: '🌾', ho: '🌊', da: '⛰️', rung: '🌲' }
+export const MAP_ICON: Record<MapId, string> = { dong: '🌾', ho: '🌊', da: '⛰️', rung: '🌲', tuyet: '❄️', cat: '🏜️' }
 export const losesTo = (k: Fighter) => FIGHTERS.filter((o) => BEATS[o].includes(k))
 
 export const UPGRADE: Record<Upgrade, [icon: string, name: string]> = { arms: ['⚔️', 'Vũ khí'], armour: ['🦺', 'Giáp'], bow: ['🎯', 'Nỏ'] }

@@ -1,7 +1,8 @@
 // Chiến Tranh Trên Bàn — the lie of the land. Everything in the way is round: that makes walking around it simple, and
 // whatever stands on one side stands on the other too, turned half way round, so that no side has it easier.
 
-export const MAPS = ['dong', 'ho', 'da', 'rung'] as const
+/** New ones go to the end: the numbers travel between phones. */
+export const MAPS = ['dong', 'ho', 'da', 'rung', 'tuyet', 'cat'] as const
 export type MapId = (typeof MAPS)[number]
 export interface Block { x: number; z: number; r: number }
 interface Land { name: string; text: string; /** Nobody walks in here, arrows fly over. */ blocks: readonly Block[]; /** Among trees: slower, and harder to hit from afar. */ woods: readonly Block[] }
@@ -13,6 +14,8 @@ export const LANDS: Record<MapId, Land> = {
   ho: { name: 'Hồ lớn', text: 'Hồ nước chắn giữa sân, chỉ có hai lối hẹp đi qua ngay mỏ vàng', blocks: both([{ x: 0, z: 0, r: 1.35 }]), woods: [] },
   da: { name: 'Đèo đá', text: 'Đá tảng chia sân thành nhiều ngả, dễ đánh vòng ra sau', blocks: both([{ x: 3.4, z: 0.9, r: 0.95 }, { x: 4, z: -2.3, r: 0.75 }, { x: 8.2, z: -0.3, r: 0.8 }]), woods: [] },
   rung: { name: 'Rừng thưa', text: 'Trong rừng đi chậm, nhưng tên khó trúng', blocks: [], woods: both([{ x: 3.3, z: 1.5, r: 1.5 }, { x: 3.6, z: -1.9, r: 1.1 }]) },
+  tuyet: { name: 'Đồi tuyết', text: 'Rừng thông phủ tuyết nằm giữa đường, mỗi bên có tảng đá che trước thành', blocks: both([{ x: 6.6, z: -0.3, r: 0.9 }]), woods: both([{ x: 2.3, z: 0.2, r: 1.35 }]) },
+  cat: { name: 'Sa mạc', text: 'Phế tích nằm rải rác, chỗ nào cũng có lối vòng ra sau lưng địch', blocks: both([{ x: 0, z: 0, r: 0.85 }, { x: 3.3, z: -1.3, r: 0.7 }, { x: 5.6, z: 0.9, r: 0.75 }]), woods: [] },
 }
 /** In the woods people walk at this part of their pace, and arrows and bolts do this part of their harm. */
 export const WOODS = { pace: 0.72, harm: 0.55 }

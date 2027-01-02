@@ -106,13 +106,16 @@ export const SURVIVAL: Mission = { id: 'sinh-ton', icon: '🏰', name: 'Thành t
 
 // ── One puzzle a day, the same for everybody ──────────────────
 
+/** The puzzles of days gone by stay what they were: later maps are not for them. */
+const PUZZLE_MAPS = MAPS.slice(0, 4)
+
 const DAILY = 'ngay-'
 export const dayOf = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 const NUMBERS = ['Chủ nhật', 'Thứ hai', 'Thứ ba', 'Thứ tư', 'Thứ năm', 'Thứ sáu', 'Thứ bảy']
 export function dailyOf(day: string): Mission {
   const rnd = seeded(Array.from(day).reduce((n, c) => (n * 31 + c.charCodeAt(0)) | 0, 7))
   const pick = <T,>(list: readonly T[]) => list[Math.floor(rnd() * list.length)]
-  const [gold, top, map] = [pick([700, 900, 1200, 1500]), pick([0, 1, 1, 2, 2] as const), pick(MAPS)]
+  const [gold, top, map] = [pick([700, 900, 1200, 1500]), pick([0, 1, 1, 2, 2] as const), pick(PUZZLE_MAPS)]
   // Their army is one the machine would set up; mine has to do without one kind of soldier.
   const b = new Battle(rnd, { mode: 'quan', map, gold: [0, gold], top: [top, top] })
   b.command(1, { c: 'auto' })

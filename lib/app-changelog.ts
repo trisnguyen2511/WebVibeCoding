@@ -30,6 +30,15 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.132.0',
+    date: '2027-01-02',
+    title: 'Chiến Tranh Trên Bàn: hai bản đồ mới',
+    changes: [
+      n('Đồi tuyết: rừng thông phủ tuyết giữa đường làm chậm quân, đá che trước thành'),
+      n('Sa mạc: phế tích rải rác, chỗ nào cũng có lối vòng ra sau lưng địch'),
+    ],
+  },
+  {
     version: '1.131.0',
     date: '2027-01-02',
     title: 'Chiến Tranh Trên Bàn: trận với máy chạy nhanh gấp đôi',
