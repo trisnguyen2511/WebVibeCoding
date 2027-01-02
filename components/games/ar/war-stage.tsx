@@ -37,6 +37,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
   const [shop, setShop] = useState(false)
   /** What the finger has hold of. */
   const [fast, setFast] = useState(war.fast)
+  const quicken = (on: boolean) => { war.fast = on; setFast(on) }
   const [holding, setHolding] = useState<string | null>(null)
   /** Lessons for the first battles, against the machine only. */
   const [learned, setLearned] = useState(loadLearned)
@@ -292,7 +293,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
       {playing && !fixing && !led && <Crosshair on />}
       {array && stage === 'play' && !war.code && !fixing && !menu && !covered && (
         <div className="absolute inset-x-0 bottom-0 flex justify-center" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}>
-          <button type="button" aria-pressed={fast} onClick={() => { war.fast = !fast; setFast(!fast) }} className={cx('min-h-[48px] rounded-full border border-white/25 px-5 text-sm font-semibold', FOCUS, fast ? 'bg-accent' : 'bg-black/60')}>{fast ? '⏩ Đang tua ×2' : '⏩ Tua nhanh ×2'}</button>
+          <button type="button" aria-pressed={fast} onClick={() => quicken(!fast)} className={cx('min-h-[48px] rounded-full border border-white/25 px-5 text-sm font-semibold', FOCUS, fast ? 'bg-accent' : 'bg-black/60')}>{fast ? '⏩ Đang tua ×2' : '⏩ Tua nhanh ×2'}</button>
         </div>
       )}
       {ready && fixing && <Fixing adjust={adjust} onChange={setAdjust} onDone={() => setFixing(false)} />}
@@ -344,7 +345,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
 
       {ready && !menu && !fixing && !covered && stage === 'play' && snap.offer && !(war.code && snap.held) && <Offer key={snap.wave} cards={snap.offer} hand={snap.hand ?? {}} wave={snap.wave} waits={war.code && turnOf(snap.hand ?? {}) !== seat ? friend : null} onPick={(card) => war.do({ c: 'pick', card })} />}
 
-      {menu && session && <Menu war={war} layout={layout} onLayout={(l) => { setLayout(l); saveLayout(l) }} session={session} startedAt={camera.startedAt} onFix={() => { setFixing(true); setMenu(false) }} place={<PlaceButton camera={camera} onDone={() => setMenu(false)} />} onClose={() => setMenu(false)} />}
+      {menu && session && <Menu war={war} fast={fast} onFast={quicken} layout={layout} onLayout={(l) => { setLayout(l); saveLayout(l) }} session={session} startedAt={camera.startedAt} onFix={() => { setFixing(true); setMenu(false) }} place={<PlaceButton camera={camera} onDone={() => setMenu(false)} />} onClose={() => setMenu(false)} />}
     </CameraScreen>
   )
 }

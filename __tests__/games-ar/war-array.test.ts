@@ -127,7 +127,7 @@ describe('puzzles', () => {
     expect(two).toBeLessThan(m.setup.gold![0])
   })
 
-  test('watching can go twice as fast, and only watching', () => {
+  test('alone it can go twice as fast, but not with a soldier in hand', () => {
     const w = new War(TASTE)
     open.push(w)
     w.choose(PUZZLES[0])
@@ -148,7 +148,17 @@ describe('puzzles', () => {
     free.see('build')
     wait(8000)
     expect(free.snap.stage).toBe('play')
+    expect(free.snap.rate).toBe(2)
+    // With a soldier in hand it is the usual speed again.
+    free.do({ c: 'buy', what: 'kiem' })
+    wait(3000)
+    const { id } = free.snap.units.find((u) => u.side === 0)!
+    free.do({ c: 'lead', id })
+    wait(200)
+    const at = free.snap.time
+    wait(1000)
     expect(free.snap.rate).toBeUndefined()
+    expect(free.snap.time - at).toBeCloseTo(1, 0)
   })
 
   test('the first: four archers are enough for all three stars, and they are still there for the next try', () => {

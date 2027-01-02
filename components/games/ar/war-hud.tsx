@@ -169,6 +169,7 @@ export function Score({ war }: { war: War }) {
       {one(0)}
       <div className="text-center">
         <span className="font-mono text-sm font-bold tabular-nums">{snap.wave >= 0 ? clock(snap.time) : snap.mode === 'quan' && snap.stage === 'place' && war.code ? `⏳${snap.count}` : snap.mode === 'tru' ? `⏳${clock(Math.max(0, Math.ceil(snap.last - snap.time)))}` : clock(snap.time)}</span>
+        {snap.mode !== 'quan' && snap.rate && <span className="ml-1 text-xs" role="img" aria-label="Đang chạy nhanh gấp đôi">⏩</span>}
         {snap.mode !== 'quan' && <span className="mt-0.5 flex justify-center gap-1" role="img" aria-label={`Mỏ vàng: bạn giữ ${snap.mines.filter((c) => c.owner === side).length}, địch giữ ${snap.mines.filter((c) => c.owner === 1 - side).length}`}>
           {snap.mines.map((c, i) => <span key={i} className="h-2 w-2 rounded-full border border-white/60" style={{ backgroundColor: c.owner === null ? 'transparent' : colorOf(c.owner) }} />)}
         </span>}

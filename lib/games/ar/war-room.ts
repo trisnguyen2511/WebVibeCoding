@@ -193,7 +193,7 @@ export class War {
   private owed = 0
   private steps = 0
   private paused = false
-  /** Watching an arranged battle alone, twice as fast. */
+  /** Twice as fast, for who plays alone. */
   fast = false
   private told = 0
   /** Armies as they were set up last, to start from in the next round. */
@@ -335,7 +335,8 @@ export class War {
     }
   }
 
-  private rate() { return this.fast && !this.code && this.battle.setup.mode === 'quan' ? 2 : 1 }
+  /** Nobody can steer a soldier at twice the speed. */
+  private rate() { return this.fast && !this.code && !this.battle.camps[this.side].lead ? 2 : 1 }
   private step() {
     if (this.stage === 'wait') {
       this.battle = this.fresh()
@@ -352,8 +353,10 @@ export class War {
       this.count -= STEP
       if (this.count <= 0) this.stage = 'play'
     } else if (this.stage === 'play') {
-      if (this.battle.setup.mode !== 'quan') this.bot?.step(this.battle)
-      for (let i = this.rate(); i > 0 && this.battle.winner === null; i--) this.battle.step()
+      for (let i = this.rate(); i > 0 && this.battle.winner === null; i--) {
+        if (this.battle.setup.mode !== 'quan') this.bot?.step(this.battle)
+        this.battle.step()
+      }
       if (this.battle.winner !== null) this.stage = 'over'
     }
   }

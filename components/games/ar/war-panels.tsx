@@ -166,7 +166,7 @@ export function Fixing({ adjust: { lift, turn }, onChange, onDone }: { adjust: A
   )
 }
 
-export function Menu({ war, layout, onLayout, session, startedAt, onFix, place, onClose }: { war: War; layout: Layout; onLayout: (l: Layout) => void; session: Session; startedAt: number; onFix: () => void; place: ReactNode; onClose: () => void }) {
+export function Menu({ war, fast, onFast, layout, onLayout, session, startedAt, onFix, place, onClose }: { war: War; fast: boolean; onFast: (on: boolean) => void; layout: Layout; onLayout: (l: Layout) => void; session: Session; startedAt: number; onFix: () => void; place: ReactNode; onClose: () => void }) {
   const [loud, setLoud] = useState(soundOn)
   const { code, snap } = war
   return (
@@ -176,6 +176,7 @@ export function Menu({ war, layout, onLayout, session, startedAt, onFix, place, 
         <button type="button" aria-pressed={loud} className={SECONDARY} onClick={() => { setSound(!loud); setLoud(!loud) }}>Âm thanh: {loud ? 'bật' : 'tắt'}</button>
         {place}
         <button type="button" className={cx(SECONDARY, 'col-span-2')} onClick={onFix}>Chỉnh sân: nâng, hạ, xoay</button>
+        {!code && snap.mode !== 'quan' && <button type="button" aria-pressed={fast} className={cx(SECONDARY, 'col-span-2')} onClick={() => onFast(!fast)}><span aria-hidden>⏩</span> Tốc độ trận: {fast ? 'nhanh ×2, tự tay cầm quân thì về ×1' : 'thường'}</button>}
         <button type="button" aria-pressed={layout.lean} className={SECONDARY} onClick={() => onLayout({ ...layout, lean: !layout.lean })}>Nút mua: {layout.lean ? 'gọn' : 'đầy đủ'}</button>
         <button type="button" aria-pressed={layout.left} className={SECONDARY} onClick={() => onLayout({ ...layout, left: !layout.left })}>Nút Bắn: bên {layout.left ? 'trái' : 'phải'}</button>
         {war.boss && snap.stage === 'play' && <button type="button" className={cx(SECONDARY, 'col-span-2')} onClick={() => { war.again(); onClose() }}>Bỏ trận này, đánh lại từ đầu</button>}
