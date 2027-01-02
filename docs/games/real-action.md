@@ -82,6 +82,7 @@ After the MVP:
 - [x] Người chọn game giữ nút một giây để dừng ván đang chơi; phòng chờ lắc máy hay chạm thì nhân vật nhảy trên TV (`hops`)
 - [x] Nhạc nền tự soạn (`music.ts`): im lúc đèn đỏ, ở Đập Niêu và Kéo Co; tắt nhạc riêng với tắt tiếng
 - [x] Hứng Quả (`fruit.ts`): nghiêng máy trái phải (`Roll`), rổ chạy theo, 38 giây quả rơi giống nhau cho mọi người. Rớt ít nhất thì thắng, hứng sâu tính 3 quả. iPhone tính chiều trọng lực ngược lại nên đảo dấu
+- [x] Tải lại trang giữa trận: điện thoại báo `step` rỗng, TV gửi `Seat.turns`, `Pad` chơi tiếp từ đó; lực vung nhớ theo từng game trong `sessionStorage`
 
 ## Out of scope / later phases
 - Thêm game cùng bộ khung: Gõ Trống (vung theo nhịp)

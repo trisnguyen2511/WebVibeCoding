@@ -27,6 +27,7 @@ export default function RealActionPage() {
         </Panel>
         <Panel title="2. Lấy điện thoại làm tay cầm">
           <p className="mb-4 text-sm text-fg/80">Quét mã QR trên TV là nhanh nhất. Không quét được thì nhập mã ở đây, tối đa 4 người.</p>
+          <p className="-mt-2 mb-4 text-sm text-fg/80">Chơi một mình cũng được: TV thêm bạn máy vừa sức. Muốn phân thắng bại cả nhà thì chọn Giải đấu.</p>
           {me && <JoinForm name={me.name} />}
         </Panel>
         {GAMES.map((g) => (

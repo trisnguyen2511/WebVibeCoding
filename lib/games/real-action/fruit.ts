@@ -51,7 +51,13 @@ export class Basket {
   got = 0
   ms: number | null = null
   private next = 0
-  constructor(private all: readonly Drop[]) {}
+  /** `lost` and `from`: what this player had lost already, and up to when, if the phone was reloaded on the way. */
+  constructor(private all: readonly Drop[], lost = 0, from = -Infinity) {
+    this.lost = lost
+    while (this.next < all.length && all[this.next].at <= from) this.next++
+  }
+  /** So many have come down. */
+  get down() { return this.next }
   /** What has just come down. */
   tick(ms: number, x: number): Landed[] {
     const out: Landed[] = []
@@ -73,7 +79,7 @@ const FULL = 30
 export class Roll {
   private soft: Vec | null = null
   private at: number | null = null
-  constructor(private flipped = false) {}
+  constructor(public flipped = false) {}
   push(a: Vec, t: number) {
     const dt = this.at === null ? 1 : (t - this.at) / 1000
     if (dt <= 0) return
@@ -87,6 +93,9 @@ export class Roll {
     return Math.min(1, Math.max(-1, (this.flipped ? -degrees : degrees) / FULL))
   }
 }
-/** To and from the whole number that travels to the TV. */
-export const packX = (x: number) => Math.round((Math.min(1, Math.max(-1, x)) + 1) * 49)
-export const readX = (n: number) => Math.min(1, Math.max(-1, n / 49 - 1))
+/** Every browser on an iPhone or iPad gives gravity the other sign. An iPad says it is a Mac, but no Mac has a touch screen. */
+export const isApple = (agent: string, touches: number) => /iPhone|iPad|iPod/.test(agent) || (/Macintosh/.test(agent) && touches > 1)
+/** Where the basket is and how many pieces this phone has judged, in the one whole number that travels to the TV. */
+export const packX = (x: number, down = 0) => Math.round((Math.min(1, Math.max(-1, x)) + 1) * 49) + down * 100
+export const readX = (n: number) => Math.min(1, Math.max(-1, (n % 100) / 49 - 1))
+export const readDown = (n: number) => Math.floor(n / 100)

@@ -1,5 +1,5 @@
 import { botMove } from '@/lib/games/real-action/bots'
-import { allLost, Basket, CATCH, drops, fruitEnd, land, packX, readX, Roll, WORM_COST } from '@/lib/games/real-action/fruit'
+import { allLost, Basket, CATCH, drops, fruitEnd, isApple, land, packX, readX, Roll, WORM_COST } from '@/lib/games/real-action/fruit'
 import type { Size } from '@/lib/games/real-action/games'
 import { Show } from '@/lib/games/real-action/show'
 import type { PhoneSays } from '@/lib/games/real-action/wire'
@@ -57,6 +57,12 @@ describe('Hứng Quả', () => {
       expect(lean(flipped, upright, 70)).toBe(1)
     }
   })
+  it('knows an iPhone and an iPad, and takes nothing else for one', () => {
+    expect(isApple('Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) CriOS/120', 5)).toBe(true)
+    expect(isApple('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Version/17.0 Safari/605', 5)).toBe(true)
+    expect(isApple('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/130', 0)).toBe(false)
+    expect(isApple('Mozilla/5.0 (Linux; Android 14; Pixel 7) Chrome/130 Mobile', 5)).toBe(false)
+  })
   it('a place survives the journey', () => {
     for (const x of [-1, -0.5, 0, 0.33, 1]) expect(readX(packX(x))).toBeCloseTo(x, 1)
   })
@@ -76,6 +82,19 @@ describe('Hứng Quả', () => {
     expect(show.players.map((p) => p.rank)).toEqual([2, 1, 3])
     expect(show.players[2].times).toEqual([allLost(show.fruit)])
     expect(show.best['hung-qua-0']).toEqual({ ms: 2, name: 'bi' })
+  })
+  it('the TV knows which piece was lost', () => {
+    const show = new Show(0, 3)
+    let now = 0
+    const say = (more: Partial<PhoneSays>) => show.hear({ t: 'phone', id: 'an', name: 'an', step: show.step, ready: show.phase === 'try', turns: 0, shaky: false, count: 0, ms: null, wish: null, ...more }, now)
+    say({})
+    say({ wish: { n: 1, what: { k: 'play', game: 'hung-qua', size: 2 } } })
+    while (show.phase !== 'play') { show.tick(now += 50); say({}) }
+    const at = show.fruit.findIndex((d) => d.worm), cost = (n: number) => (n > at ? WORM_COST : 0) + (n > at + 2 ? 1 : 0)
+    // In one go, and late.
+    for (const n of [1, at, at + 1, at + 4]) say({ count: packX(0.5, n), turns: cost(n) })
+    expect([show.players[0].down, show.players[0].missed]).toEqual([at + 4, [at, at + 1]])
+    expect(readX(packX(0.5, 40))).toBeCloseTo(0.5, 1)
   })
   it('a better bot loses less', () => {
     const lost = (skill: number) => { let sum = 0; for (let luck = 0; luck < 30; luck++) sum += botMove({ game: 'hung-qua', size: 1, luck, goal: 0, lamps: [], cue: { bees: [], pot: 0 }, birds: 0, line: 0 }, skill, luck, 60000).turns; return sum / 30 }

@@ -47,7 +47,7 @@ export class Puller {
   pulls = 0
   private used = -1
   private seen = 0
-  constructor(private size: Size) {}
+  constructor(private size: Size, power = 0) { this.power = power }
   /** `swings` only grows; `ms`: when the latest one was. True: that was a pull. */
   tick(swings: number, ms: number): boolean {
     if (swings <= this.seen) return false

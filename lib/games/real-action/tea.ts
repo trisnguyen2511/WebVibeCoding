@@ -34,9 +34,8 @@ export class Pour {
   level = 0
   /** Put down, ms after the start. */
   ms: number | null = null
-  private at = 0
   private flowed = 0
-  constructor(private size: Size) {}
+  constructor(private size: Size, level = 0, private at = 0) { this.level = level; this.flowed = at }
   tick(ms: number, degrees: number) {
     if (this.ms !== null) return
     const dt = Math.min(0.2, Math.max(0, (ms - this.at) / 1000)), now = flow(degrees, this.size)

@@ -354,7 +354,7 @@ function fruitHud(pen: Crayon, show: Show, now: number, view: View) {
     if (known) { if (racers.length > 1) shout(pen, `Hạng ${p.rank}`, c, y - 70 * scale, { size: clamp(110 * scale, 46, 90), colour: p.rank === 1 ? GOLD : GREY, scale: pop((now - show.since - RUN_KNOWN_MS) / 350), max: wide - 16 }); return }
     const fresh = now - p.caughtAt
     if (!playing || !p.caughtAt || fresh > 700) return
-    const last = show.fruit.filter((d) => d.at <= p.caughtAt - show.startAt).pop()
+    const last = show.fruit[p.missed[p.missed.length - 1]]
     shout(pen, last?.worm ? 'Ui, sâu!' : 'Rớt!', c + p.slide * range, y - 90 * scale - (calmly() ? 0 : fresh * 0.05), { size: clamp(84 * scale, 40, 72), colour: BAD, scale: pop(fresh / 200), max: wide - 16 })
   })
   if (trying) {

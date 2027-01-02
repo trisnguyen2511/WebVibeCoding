@@ -82,6 +82,7 @@ export class Flick {
   private shown: number[] | null = null
 
   get needs() { return this.level }
+  set needs(hard: number) { this.level = Math.min(SWINGS[1], Math.max(SWINGS[0], hard)); this.shown = null }
   /** On: watch how hard this arm swings. Off: from now on ask for a little less than that. */
   learn(on: boolean) {
     if (on) { this.shown = []; this.level = LEARNING; return }

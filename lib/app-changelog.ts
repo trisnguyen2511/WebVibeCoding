@@ -36,6 +36,10 @@ export const RELEASES: Release[] = [
     changes: [
       n('Game mới Hứng Quả: nghiêng điện thoại trái phải, nhân vật đội rổ chạy theo để hứng quả rơi'),
       n('Rớt ít quả nhất thì thắng. Cỡ khó có sâu rơi xuống, hứng nhầm tính như rớt 3 quả'),
+      i('Lỡ tải lại trang giữa trận thì chơi tiếp từ chỗ cũ, người chọn game vẫn bấm được nút'),
+      i('Có bạn máy chơi cùng thì điện thoại thật không còn bị chậm trên TV không có WebRTC'),
+      i('Lực vung tay học riêng cho từng game, vung mạnh ở Đập Niêu không làm khó Câu Cá nữa'),
+      i('iPhone kêu bíp cả khi gạt im lặng và sau cuộc gọi; thử rót trà không còn bị kẹt'),
     ],
   },
   {

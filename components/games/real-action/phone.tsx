@@ -450,7 +450,7 @@ function Fruit({ pad, motion }: { pad: Pad; motion: Motion }) {
         className={`relative mb-3 w-full overflow-hidden rounded-[40px] border-4 border-[#4A3B47] bg-white/60 ${finger ? 'h-[200px]' : 'h-[88px]'}`}>
         <span aria-hidden className="absolute top-1/2 text-6xl" style={{ left: `${50 + x * 40}%`, transform: 'translate(-50%, -50%)' }}>🧺</span>
       </div>
-      {trying && <div className="space-y-3">{!pad.ready && <Swap finger={finger} motion={motion} turnTo={turnTo} words="Không nhận? Dùng ngón tay" />}<StartAnyway pad={pad} /></div>}
+      {trying && <div className="space-y-3">{!pad.ready && <Swap finger={finger} motion={motion} turnTo={turnTo} words="Không nhận? Dùng ngón tay" />}{!pad.ready && !finger && <button type="button" className={GLASS} onClick={() => motion.turnRound()}>Rổ chạy ngược? Đổi chiều</button>}<StartAnyway pad={pad} /></div>}
     </>
   )
 }

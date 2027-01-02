@@ -33,11 +33,11 @@ export interface PhoneSays {
   /** Quấn Giấy: turns so far. Đèn Xanh Đèn Đỏ: steps. Câu Cá: fish, and how much of the next one. Rót Trà: percent of the glass. Kéo Co: what the pulls are worth. Hứng Quả: fruit lost. */
   turns: number
   shaky: boolean
-  /** Đếm Chim: birds so far. Đèn Xanh Đèn Đỏ: how often caught. Câu Cá: what the line does (`LINES`). Rót Trà: how many degrees the pot leans. Kéo Co: the latest pull (`pullOf`). Hứng Quả: where the basket is (`readX`). */
+  /** Đếm Chim: birds so far. Đèn Xanh Đèn Đỏ: how often caught. Câu Cá: what the line does (`LINES`). Rót Trà: how many degrees the pot leans. Kéo Co: the latest pull (`pullOf`). Hứng Quả: where the basket is, and how many pieces have come down (`packX`). */
   count: number
   /** Finished, this many ms after the start by the phone's own clock. */
   ms: number | null
-  /** The captain's latest wish. `n` grows by one each time, so that it is granted once. */
+  /** The captain's latest wish. `n` grows each time, also over a reload, so that it is granted once. */
   wish: { n: number; what: Wish } | null
   /** Grows by one each time the animal should jump, just for fun. */
   hops?: number
@@ -61,6 +61,8 @@ export interface Seat {
   bot: boolean
   /** Kéo Co: 0 left, 1 right. */
   side: 0 | 1
+  /** `PhoneSays.turns` as the TV has it, for a phone that was reloaded and is not in the round yet; else null. */
+  turns: number | null
 }
 
 export interface TvSays {

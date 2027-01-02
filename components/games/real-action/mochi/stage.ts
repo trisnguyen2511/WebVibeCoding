@@ -1,6 +1,6 @@
 // Real Action — the picture on the TV: everything the Mochi do, with crayons on a plain canvas.
 import { place } from '@/lib/games/real-action/birds'
-import { fallMs } from '@/lib/games/real-action/fruit'
+import { fallMs, land } from '@/lib/games/real-action/fruit'
 import { beatAt, pullOf } from '@/lib/games/real-action/rope'
 import { flow, HIDDEN_FROM, POUR_FROM } from '@/lib/games/real-action/tea'
 import type { Player, Show } from '@/lib/games/real-action/show'
@@ -488,30 +488,20 @@ export class MochiStage implements Stage {
   }
 
   // ── Hứng Quả ────────────────────────────────────────────────
-  /** Of every player: how much was lost when we last looked, how many pieces had come down, and which of them were lost. */
-  private fell = new Map<string, { turns: number; down: number; lost: Set<number> }>()
   private orchard(show: Show, now: number) {
     const { ctx, pen, view } = this, racers = show.racers, { ground, scale: k, range, top, y, basket: half, lane } = orchard(racers.length, view), t = now / 1000
     pen.still(`orchard${racers.length}`, () => garden(pen, view.w, view.h, ground, racers.length))
     const playing = show.phase === 'play', passed = now - show.startAt, fall = fallMs(show.size), known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
-    if (!playing) this.fell.clear()
     racers.forEach((p, i) => {
       const c = lane(i), x = c + p.slide * range, fruitK = Math.min(0.95, half / 62)
       if (playing) {
-        let mine = this.fell.get(p.id)
-        if (!mine) this.fell.set(p.id, mine = { turns: p.turns, down: 0, lost: new Set() })
-        // The news of a fruit takes a moment from the phone to here: until then it just goes on falling.
-        while (show.fruit[mine.down] && passed > show.fruit[mine.down].at + 150) {
-          if (p.turns > mine.turns) mine.lost.add(mine.down)
-          mine.turns = p.turns
-          mine.down++
-        }
         show.fruit.forEach((d, n) => {
           const q = (passed - d.at + fall) / fall, after = passed - d.at
-          if (q < 0 || after > 900 || !mine) return
-          const landed = n < mine.down, hit = mine.lost.has(n)
-          // In the basket, or the worm is in it: gone. A dodged worm falls like a lost fruit.
-          if (landed && d.worm === hit) return
+          if (q < 0 || after > 900) return
+          // In the basket, or the worm is in it: gone. A dodged worm falls like a lost fruit. Until the phone has said so,
+          // what it looks like from here.
+          const near = land(d, p.slide), into = n < p.down ? p.missed.includes(n) === d.worm : near === 'caught' || near === 'worm'
+          if (after >= 0 && into) return
           const speed = (y - top) / fall, fy = Math.min(ground - 8, top + (y - top) * q), flat = top + speed * (after + fall) > ground
           ctx.save()
           ctx.globalAlpha = flat ? clamp((900 - after) / 250) : Math.min(1, q * 8)
@@ -526,10 +516,9 @@ export class MochiStage implements Stage {
       const pose: Pose = known ? idle(t, p.face, mood) : { mood: ouch ? 'sad' : 'calm', look: clamp(p.slide * 0.5 + 0.5) * 2 - 1, arms: [0.95, 0.95], step: Math.abs(p.slide - this.before(p)) > 0.004 ? t * 16 : null }
       this.friend(p, show, x, ground, k * MOCHI, t, pose)
       if (known) return
-      const got = this.fell.get(p.id)
       ctx.save()
       ctx.translate(x, y + (ouch && !calmly() ? Math.sin(since / 30) * 6 * k : 0))
-      basket(pen, half / 98, got ? Math.min(3, Math.floor((got.down - got.lost.size) / 3)) : 0)
+      basket(pen, half / 98, Math.min(3, Math.floor((p.down - p.missed.length) / 3)))
       ctx.restore()
     })
   }

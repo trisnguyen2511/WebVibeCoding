@@ -57,7 +57,8 @@ export class Angler {
   private from = 0
   private part = 0
 
-  constructor(private seed: number, private size: Size) {}
+  /** `caught`: fish from before the phone was reloaded, at `since`. */
+  constructor(private seed: number, private size: Size, caught = 0, since = 0) { this.caught = caught; this.since = since }
 
   get goal() { return FISH_GOAL[this.size] }
   /** Fish in the bucket, and how much of the next one. */

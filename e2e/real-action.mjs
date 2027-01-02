@@ -348,6 +348,11 @@ try {
     await tv.waitForTimeout(150)
     await shot(tv, 'tv-nhay')
     check(true, 'giữ nút thì dừng được giải')
+    const rope = a.getByRole('region', { name: 'Kéo Co' })
+    await rope.getByRole('button', { name: 'Kéo Co' }).click()
+    check(/Kỷ lục: .*giây/s.test(await rope.innerText()), 'danh sách game có kỷ lục')
+    await rope.scrollIntoViewIfNeeded()
+    await shot(a, 'dt-ky-luc')
   }
 } catch (e) {
   problems.push(String(e).slice(0, 600))

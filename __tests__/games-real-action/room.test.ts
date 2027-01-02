@@ -39,7 +39,7 @@ function evening(names: string[], loss = 0) {
   const room = new TvRoom('ABCD', show, net.join())
   const tv = setInterval(() => { show.tick(Date.now()); room.tick() }, 50)
   const phones = names.map((name) => {
-    const motion = { turns: 0, shaky: false, steps: 0, moving: false, swings: 0, swungAt: 0, learn() {}, degrees: 0, lean: 0, level() {}, reset() { this.turns = this.steps = 0 } }
+    const motion = { turns: 0, shaky: false, steps: 0, moving: false, swings: 0, swungAt: 0, learn(on: boolean) { void on }, degrees: 0, lean: 0, needs: 13, level() {}, reset() { this.turns = this.steps = 0 } }
     const line = new PhoneLine(() => openLink<Msg>('guest', net.join()), () => undefined)
     const pad = new Pad(`id-${name}`, name, line, motion)
     const timer = setInterval(() => pad.tick(), 66)
@@ -162,4 +162,69 @@ it('a phone that slept comes back to its seat', async () => {
   expect(show.players.find((p) => p.name === 'An')?.points).toBe(3)
   expect(b.line.state).toBe('live')
   end()
+})
+
+/** The same seat, another page. */
+const again = (e: ReturnType<typeof evening>, old: ReturnType<typeof evening>['phones'][number]) => {
+  old.sleep()
+  const line = new PhoneLine(() => openLink<Msg>('guest', e.net.join()), () => undefined), pad = new Pad(old.pad.id, old.pad.name, line, old.motion)
+  const timer = setInterval(() => pad.tick(), 66)
+  return { pad, stop: () => { clearInterval(timer); pad.leave() } }
+}
+it('a phone that is reloaded goes on where it was, and its captain can still choose', async () => {
+  const e = evening(['An']), [a] = e.phones
+  await e.run(4000)
+  for (const n of [1, 2, 1]) { a.pad.ask({ k: 'bots', n }); await e.run(300) }
+  a.pad.ask({ k: 'play', game: 'quan-giay', size: 0 })
+  await e.run(1500)
+  a.motion.turns = 3
+  for (let i = 0; i < 200 && a.pad.turns < 6; i++) await e.run(50, () => { if (a.pad.live) a.motion.turns += 0.2 })
+  expect(e.show.phase).toBe('play')
+  await e.run(300)
+  const before = a.pad.turns, b = again(e, a)
+  await e.run(5000, () => { if (b.pad.live && b.pad.turns < before + 2) a.motion.turns += 0.1 })
+  expect(b.pad.turns).toBeGreaterThan(before + 1.5)
+  expect(b.pad.turns).toBeLessThan(before + 2.5)
+  b.pad.ask({ k: 'menu' })
+  await e.run(500)
+  expect(e.show.phase).toBe('lobby')
+  b.stop()
+  e.end()
+})
+it('a line that is gone for a while costs the fruit of that while, not all of it', async () => {
+  const e = evening(['An']), [a] = e.phones
+  await e.run(4000)
+  a.pad.ask({ k: 'play', game: 'hung-qua', size: 0 })
+  await e.run(500)
+  a.motion.lean = -1; await e.run(300)
+  a.motion.lean = 1; await e.run(300)
+  const hold = () => { const t = Date.now() - e.show.startAt, d = e.show.fruit.find((f) => f.at > t - 150); a.motion.lean = d ? d.x : 0 }
+  for (let i = 0; i < 800 && !(e.show.phase === 'play' && e.show.passed > 20000); i++) await e.run(50, hold)
+  expect(e.show.phase).toBe('play')
+  expect(e.show.players[0].turns).toBe(0)
+  expect(e.show.players[0].down).toBeGreaterThan(10)
+  const left = e.show.fruit.length - e.show.players[0].down
+  a.sleep()
+  await e.run(7000)
+  expect(e.show.phase).toBe('play')
+  await e.run(13000)
+  const [lost] = e.show.players[0].times
+  expect(lost).toBeGreaterThan(left - 3)
+  expect(lost).toBeLessThanOrEqual(left)
+  e.end()
+})
+it('what an arm shows in one game does not count in another', async () => {
+  const e = evening(['An']), [a] = e.phones
+  a.motion.learn = (on: boolean) => { if (!on) a.motion.needs = 20 }
+  await e.run(4000)
+  a.pad.ask({ k: 'play', game: 'dap-nieu', size: 0 })
+  await e.run(1500)
+  a.motion.swings = 3
+  for (let i = 0; i < 100 && e.show.phase !== 'count'; i++) await e.run(50)
+  await e.run(300)
+  expect(a.motion.needs).toBe(20)
+  a.pad.ask({ k: 'menu' }); await e.run(500)
+  a.pad.ask({ k: 'play', game: 'cau-ca', size: 0 }); await e.run(500)
+  expect([a.pad.tv?.game, a.motion.needs]).toEqual(['cau-ca', 13])
+  e.end()
 })

@@ -167,16 +167,14 @@ export class Sound {
         if (p.count > (this.falls.get(p.id) ?? 0)) { this.falls.set(p.id, p.count); this.tone(520, 0.45, { to: 140, type: 'square', loud: 0.2 }) }
       }
     } else if (show.phase === 'play' && show.game === 'hung-qua') {
-      // A little after each has come down, when the phones have said what became of it.
-      const passed = now - show.startAt, d = show.fruit[this.marks]
-      if (d && passed > d.at + 150) {
-        this.marks++
-        for (const p of show.racers) {
-          const before = this.turned.get(p.id) ?? 0, high = 1 + p.face * 0.05
-          this.turned.set(p.id, p.turns)
-          if (p.turns > before) d.worm ? this.tone(260, 0.4, { to: 120, type: 'sawtooth', loud: 0.16 }) : this.tone(200 * high, 0.14, { to: 110, loud: 0.3 })
-          else if (!d.worm) this.tone(700 * high, 0.1, { to: 1050 * high, loud: 0.2 })
-        }
+      // When the phone has said what became of it.
+      for (const p of show.racers) {
+        const n = p.down - 1, high = 1 + p.face * 0.05
+        if (p.down <= (this.turned.get(p.id) ?? 0)) continue
+        this.turned.set(p.id, p.down)
+        const { worm } = show.fruit[n]
+        if (p.missed.includes(n)) worm ? this.tone(260, 0.4, { to: 120, type: 'sawtooth', loud: 0.16 }) : this.tone(200 * high, 0.14, { to: 110, loud: 0.3 })
+        else if (!worm) this.tone(700 * high, 0.1, { to: 1050 * high, loud: 0.2 })
       }
     } else if (show.phase === 'play' && show.game === 'keo-co') {
       // Booked a moment ahead, so that the drum is on the beat and not on the frame after it.

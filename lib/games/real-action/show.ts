@@ -4,7 +4,7 @@ import { BOT_NAMES, botId, botMove, START_SKILL, trained } from './bots'
 import { countBirds, countingMs, dice, roundLimit, roundsOf, sky, type Flyer } from './birds'
 import { award, bestKey, CUP_GAMES, GAMES, isGame, PAPER_LIMIT_MS, PAPER_TURNS, rankAll, WRONG_MS, type GameId, type Size } from './games'
 import { FISH_GOAL, FISH_LIMIT_MS, LINES } from './fishing'
-import { allLost, drops, fruitEnd, packX, readX, type Drop } from './fruit'
+import { allLost, drops, fruitEnd, packX, readDown, readX, WORM_COST, type Drop } from './fruit'
 import { distance, lightAt, lights, MAX_STEPS, RUN_LIMIT_MS, RUN_STEPS, type Change } from './lights'
 import { lineOf, offBy, TEA_LIMIT_MS, TEA_ROUNDS } from './tea'
 import { beats, ROPE_GOAL, ROPE_LIMIT_MS, ropeAt, sidesOf } from './rope'
@@ -74,6 +74,11 @@ export interface Player {
   bot: boolean
   /** Kéo Co: 0 left, 1 right. */
   side: 0 | 1
+  /** This phone is not in the round (any more): it was reloaded, or has not heard yet. */
+  adrift: boolean
+  /** Hứng Quả: so many pieces have been judged, and which of them cost something. */
+  down: number
+  missed: number[]
   /** Points in the cup. */
   cup: number
   /** Has shown the move of these games. */
@@ -177,7 +182,8 @@ export class Show {
       if (p.hops !== null && m.hops > p.hops && this.idle) p.hopAt = now
       p.hops = m.hops
     }
-    if (m.step === this.step && p.playing) this.input(p, m, now)
+    p.adrift = m.step !== this.step
+    if (!p.adrift && p.playing) this.input(p, m, now)
     return true
   }
 
@@ -199,11 +205,19 @@ export class Show {
     const passed = now - this.startAt
     p.shaky = m.shaky === true
     const before = p.count
-    p.count = Math.min(99, Math.floor(number(m.count)))
+    p.count = Math.min(this.game === 'hung-qua' ? 9999 : 99, Math.floor(number(m.count)))
     if (this.game === 'quan-giay') p.turns = Math.max(p.turns, Math.min(number(m.turns), this.goal, (passed / 1000) * MAX_SPEED + 1))
     if (this.game === 'hung-qua') {
-      if (number(m.turns) > p.turns) p.caughtAt = now
-      p.turns = Math.max(p.turns, Math.floor(number(m.turns)))
+      const turns = Math.max(p.turns, Math.floor(number(m.turns))), down = Math.min(this.fruit.length, readDown(p.count))
+      // Mostly one piece at a time; after a pause in the line the first ones that fit.
+      for (let more = turns - p.turns; p.down < down; p.down++) {
+        const cost = this.fruit[p.down].worm ? WORM_COST : 1
+        if (more < cost) continue
+        more -= cost
+        p.missed = [...p.missed, p.down]
+      }
+      if (turns > p.turns) p.caughtAt = now
+      p.turns = turns
     }
     if (this.game === 'keo-co') {
       // Never more than one clean pull a beat, the next one included: clocks differ a little.
@@ -356,7 +370,8 @@ export class Show {
         if (Math.abs(this.rope) >= 1) this.endAt = now
       } else if (this.race) {
         if (racers.some((p) => p.ms !== null)) this.endAt = Math.min(this.endAt, now + LATE_MS)
-      } else if (!racers.some((p) => p.ms === null && this.here(p))) this.endAt = Math.min(this.endAt, now)
+        // The fruit goes on falling, whoever is away: a line that is back in a moment has lost little.
+      } else if (!racers.some((p) => p.ms === null && (this.game === 'hung-qua' || this.here(p)))) this.endAt = Math.min(this.endAt, now)
       if (now >= this.endAt) this.finish(now)
     } else if (this.phase === 'reveal' && now - this.since > this.revealMs) {
       if (this.round + 1 < this.rounds) this.startRound(this.round + 1, NEXT_MS, now)
@@ -394,7 +409,8 @@ export class Show {
       const off = racers.map((p) => offBy(p.turns, this.line))
       for (const p of racers) {
         if (this.game === 'hung-qua') {
-          p.times.push(p.ms === null ? Math.max(p.turns, allLost(this.fruit)) : p.turns)
+          // Nobody knows what became of the last ones: on the ground.
+          p.times.push(p.turns + (p.ms === null ? allLost(this.fruit.slice(p.down)) : 0))
           continue
         }
         if (this.game === 'rot-tra') {
@@ -452,14 +468,14 @@ export class Show {
       cup: this.cup && { at: this.cup.at, of: this.cup.games.length, final: this.cup.final },
       people: this.players.map((p) => ({
         id: p.id, name: p.name, face: p.face, here: this.here(p), points: this.phase === 'reveal' && !known ? p.points - p.won : p.points,
-        playing: p.playing, ready: p.ready, rank: known ? p.rank : 0, total: this.phase === 'board' && p.times.length ? total(p) : null, bot: p.bot, side: p.side,
+        playing: p.playing, ready: p.ready, rank: known ? p.rank : 0, total: this.phase === 'board' && p.times.length ? total(p) : null, bot: p.bot, side: p.side, turns: p.adrift && this.phase === 'play' ? p.turns : null,
       })),
     }
   }
 }
 
-const clean = () => ({ ready: false, turns: 0, shown: 0, slide: 0, speed: 0, shaky: false, count: 0, caughtAt: 0, blow: null as Blow | null, ms: null as number | null })
+const clean = () => ({ ready: false, turns: 0, shown: 0, slide: 0, speed: 0, shaky: false, count: 0, caughtAt: 0, blow: null as Blow | null, ms: null as number | null, down: 0, missed: [] as number[] })
 
 const fresh = (id: string, name: string, face: number, now: number): Player => ({
-  id, name, face, points: 0, heardAt: now, playing: false, times: [], wrong: 0, slips: 0, right: false, rank: 0, won: 0, wish: null, hops: null, hopAt: 0, bot: false, side: 0, cup: 0, knows: [], ...clean(),
+  id, name, face, points: 0, heardAt: now, playing: false, times: [], wrong: 0, slips: 0, right: false, rank: 0, won: 0, wish: null, hops: null, hopAt: 0, bot: false, side: 0, adrift: false, cup: 0, knows: [], ...clean(),
 })

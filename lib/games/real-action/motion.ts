@@ -1,6 +1,6 @@
 // Real Action — the phone's motion sensor, or a finger on the screen where there is none.
 import { FingerSpin, Spin } from './spin'
-import { Roll } from './fruit'
+import { isApple, Roll } from './fruit'
 import { Flick, Stride, Taps } from './stride'
 import { Press, Tilt } from './tea'
 
@@ -16,8 +16,7 @@ export class Motion {
   private flick = new Flick()
   private tilt = new Tilt()
   readonly press = new Press()
-  /** Only iPhones have to ask, and only they count gravity the other way round. */
-  private roll = new Roll(typeof DeviceMotionEvent !== 'undefined' && !!(DeviceMotionEvent as unknown as Asks).requestPermission)
+  private roll = new Roll(typeof navigator !== 'undefined' && isApple(navigator.userAgent, navigator.maxTouchPoints))
   /** Where a finger holds the basket. */
   slide = 0
   swings = 0
@@ -62,6 +61,9 @@ export class Motion {
 
   /** Watch how hard the arm swings, or stop watching and go by it. */
   learn(on: boolean) { this.flick.learn(on) }
+  /** How hard a swing has to be. */
+  get needs() { return this.flick.needs }
+  set needs(hard: number) { this.flick.needs = hard }
 
   get hasSensor() { return this.heard }
   get turns() { return this.byFinger ? this.finger.turns : this.spin.turns }
@@ -69,6 +71,8 @@ export class Motion {
   get steps() { return this.byFinger ? this.taps.steps : this.stride.steps }
   get moving() { return this.byFinger ? this.taps.moving(performance.now()) : this.stride.moving }
   get degrees() { return this.byFinger ? this.press.degrees(performance.now()) : this.tilt.degrees }
+  /** For a phone that has left and right the other way round after all. */
+  turnRound() { this.roll.flipped = !this.roll.flipped }
   /** To the side, −1 left … 1 right. */
   get lean() { return this.byFinger ? this.slide : this.roll.lean }
   /** The way it is held now counts as upright. */
@@ -89,7 +93,16 @@ let voice: AudioContext | null = null
 export function unlockBeeps() {
   if (vibrates()) return
   try {
-    voice ??= new AudioContext()
+    // Else the switch on the side of the phone silences web pages.
+    const session = (navigator as unknown as { audioSession?: { type: string } }).audioSession
+    if (session) session.type = 'playback'
+    if (!voice) {
+      voice = new AudioContext()
+      // A call or a locked screen puts it to sleep: wake it when they are back, and in any press.
+      const wake = () => { if (voice && voice.state !== 'running') voice.resume().catch(() => undefined) }
+      document.addEventListener('visibilitychange', wake)
+      document.addEventListener('pointerdown', wake)
+    }
     void voice.resume()
   } catch { /* then it is silent */ }
 }

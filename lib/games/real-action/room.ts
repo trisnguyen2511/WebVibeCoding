@@ -143,7 +143,7 @@ export class PhoneLine {
       this.throughAt ??= now
       const text = JSON.stringify(say)
       // On the detour everybody gets everything: the more there are, the less each may say.
-      const pause = status === 'relay' ? 70 * (this.tv?.people.length ?? 1) : 0
+      const pause = status === 'relay' ? 70 * Math.max(1, this.tv?.people.filter((p) => !p.bot).length ?? 1) : 0
       if ((text !== this.said && now - this.saidAt > pause) || now - this.saidAt > REPEAT_MS) {
         this.said = text
         this.saidAt = now
@@ -214,6 +214,13 @@ export function myId(): string {
   write(() => sessionStorage, SEAT, { id: fresh })
   return fresh
 }
+
+/** How hard this arm swings, per game: kept as long as the seat is, because the TV does not ask twice. */
+export const loadArms = (): Record<string, number> => {
+  const { arms } = read(() => sessionStorage, SEAT)
+  return Object.fromEntries(Object.entries(arms && typeof arms === 'object' ? arms : {}).filter((a): a is [string, number] => typeof a[1] === 'number' && a[1] > 0))
+}
+export const saveArms = (arms: Record<string, number>) => write(() => sessionStorage, SEAT, { ...read(() => sessionStorage, SEAT), arms })
 
 export interface TvKept { best: Record<string, unknown>; mode: string; music: boolean }
 export const loadTv = (): TvKept => {
