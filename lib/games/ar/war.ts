@@ -134,6 +134,11 @@ const gain = (kind: Fighter) => (kind === 'lon' || kind === 'xe' ? LEAD.big : LE
 /** A medic has other things to do. */
 export const canLead = (u: { kind: Fighter }) => u.kind !== 'y'
 
+/** Would the great blow of the one led by hand hit him from there? And the castle? */
+type Stood = { kind: Fighter; age: Age; x: number; z: number; boss: boolean }
+export const blowHits = (u: Stood, o: Stood) => Math.hypot(o.x - u.x, o.z - u.z) - bodyOf(o) <= SPEC[u.age][u.kind].reach + (u.kind === 'cung' || u.kind === 'xe' ? 1 : LEAD.wide)
+export const atGate = (u: Stood & { side: Side }) => Math.abs(homeOf(u.side === 0 ? 1 : 0) - u.x) <= SPEC[u.age][u.kind].reach + 0.1
+
 /** One great blow per age. `count` strikes land within `wide` steps of the spot, one every `gap` seconds. */
 export const POWERS = [
   { name: 'Mưa đá', cost: 75, count: 7, hit: 46, splash: 0.85, wide: 1.5, gap: 0.22 },
@@ -498,9 +503,9 @@ export class Battle {
     if (!u || camp.slash > 0) return false
     const spec = SPEC[u.age][u.kind]
     const far = u.kind === 'cung' || u.kind === 'xe'
-    const foes = this.units.filter((o) => o.side !== side && o.hp > 0 && Math.hypot(o.x - u.x, o.z - u.z) - bodyOf(o) <= spec.reach + (far ? 1 : LEAD.wide))
+    const foes = this.units.filter((o) => o.side !== side && o.hp > 0 && blowHits(u, o))
     const other = (side === 0 ? 1 : 0) as Side
-    const gate = this.setup.mode !== 'quan' && Math.abs(homeOf(other) - u.x) <= spec.reach + 0.1
+    const gate = this.setup.mode !== 'quan' && atGate(u)
     if (!foes.length && !gate) return false
     camp.slash = LEAD.every
     u.wait = spec.every
@@ -526,7 +531,7 @@ export class Battle {
       if (foe && u.wait <= 0 && u.kind !== 'cung' && u.kind !== 'xe') this.strike(u, foe)
       return this.walk(u, Math.max(-WALL, Math.min(WALL, u.x + dx * 1.5)), Math.max(-WIDE, Math.min(WIDE, u.z + dz * 1.5)), RUN * Math.min(1, Math.hypot(dx, dz)))
     }
-    const gate = this.setup.mode !== 'quan' && Math.abs(homeOf(u.side === 0 ? 1 : 0) - u.x) <= spec.reach + 0.1
+    const gate = this.setup.mode !== 'quan' && atGate(u)
     if (!foe && !gate) return this.stand(u)
     u.doing = 'hit'
     if (u.wait <= 0) this.strike(u, foe)

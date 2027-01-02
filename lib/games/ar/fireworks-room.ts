@@ -28,8 +28,9 @@ const FAR = 30
 const A_SECOND = 9
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000 + 0
-export const wire = (r: Rocket): Wire => [KINDS.findIndex((k) => k.id === r.kind), r3(r.x), r3(r.z), r3(r.y), r.color, r.second, r.word ?? '']
-export function rocketOf(w: unknown): Omit<Rocket, 'id' | 'at' | 'theirs'> | null {
+type Sent = Omit<Rocket, 'id' | 'at' | 'theirs'>
+export const wire = (r: Sent): Wire => [KINDS.findIndex((k) => k.id === r.kind), r3(r.x), r3(r.z), r3(r.y), r.color, r.second, r.word ?? '']
+export function rocketOf(w: unknown): Sent | null {
   if (!Array.isArray(w) || w.length !== 7) return null
   const [kind, x, z, y, color, second, word] = w as Wire
   if (![kind, x, z, y, color, second].every((v) => typeof v === 'number' && Number.isFinite(v))) return null
@@ -39,6 +40,9 @@ export function rocketOf(w: unknown): Omit<Rocket, 'id' | 'at' | 'theirs'> | nul
 }
 const isPhase = (p: unknown): p is Phase => p === 'away' || p === 'scan' || p === 'build'
 
+/** A sky that has not moved for so long is not being looked at. */
+const AWAKE_MS = 600
+
 export abstract class Party {
   line: Line = 'live'
   silent = false
@@ -46,6 +50,7 @@ export abstract class Party {
   size: Size = 'phong'
   readonly sky = new Sky('')
   protected phase: Phase = 'away'
+  private movedAt = 0
   private ears = new Set<() => void>()
 
   constructor(readonly me: string, readonly code: string | null) { this.sky.onLaunch = (r) => this.say(r) }
@@ -60,10 +65,14 @@ export abstract class Party {
     this.sky.onLaunch = null
     this.ears.clear()
   }
-  /** Only for who is looking: the others would find them all waiting when they come. */
-  protected show(raw: unknown) {
-    const r = this.phase === 'build' ? rocketOf(raw) : null
-    if (r) this.sky.join(r)
+  /** The sky moves on through here, so that it is known to be moving. */
+  advance(dt: number) {
+    this.movedAt = Date.now()
+    return this.sky.advance(dt)
+  }
+  /** Only for who is looking: behind a menu or another app they would pile up and all go off at once. */
+  protected show(r: Sent) {
+    if (this.phase === 'build' && Date.now() - this.movedAt < AWAKE_MS) this.sky.join(r)
   }
 }
 
@@ -129,10 +138,12 @@ export class HostParty extends Party {
     } else if (m.k === 'up') {
       const now = Date.now()
       guest.said = guest.said.filter((t) => now - t < 1000)
-      if (guest.said.length >= A_SECOND || !rocketOf(m.r)) return
+      const r = guest.said.length < A_SECOND ? rocketOf(m.r) : null
+      if (!r) return
       guest.said.push(now)
-      this.show(m.r)
-      this.tell({ k: 'up', r: m.r }, guest)
+      this.show(r)
+      // What goes on to the others is what was understood, not what was sent.
+      this.tell({ k: 'up', r: wire(r) }, guest)
     }
   }
   private join(link: HubLink<FireMsg>, m: { id: string; name: string }) {
@@ -202,7 +213,10 @@ export class GuestParty extends Party {
   protected say(r: Rocket) { if (this.line === 'live') this.caller.send({ k: 'up', r: wire(r) }) }
 
   private hear(m: FireMsg) {
-    if (m.k === 'up') this.show(m.r)
+    if (m.k === 'up') {
+      const r = rocketOf(m.r)
+      if (r) this.show(r)
+    }
     else if (m.k === 'who') {
       if (!Array.isArray(m.people) || !Object.keys(SIZES).includes(m.size)) return
       this.people = m.people.slice(0, MAX_PEOPLE).flatMap((p) => (p && typeof p.id === 'string' && !!PERSON_COLORS[p.color] && isPhase(p.phase) ? [{ id: p.id, name: tidyName(p.name), color: p.color, phase: p.phase }] : []))

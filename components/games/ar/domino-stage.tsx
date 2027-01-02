@@ -75,7 +75,8 @@ export function DominoStage({ yard, floor, size, tune: first, onExit, onNext }: 
       view.render(f)
     },
     onReturn: (r) => { if (r.metres > 0.03) setNote(returnNote(r)) },
-    onEnd: () => { finger.current = null; floor?.point(null); floor?.see('away') },
+    // The yard outlives this camera: no stroke may stay open in it.
+    onEnd: () => { finger.current = null; yard.up(); floor?.point(null); floor?.see('away') },
   })
   const { ready, session, startedAt, covered } = camera
   still.current = menu || covered

@@ -47,6 +47,8 @@ export default function PhaoHoaPage() {
     setGift(tidyMessage(new URLSearchParams(window.location.search).get('loi')).trim() || null)
     setReady(true)
   }, [])
+  // Read only once the stage is gone: it writes down the last few as it goes.
+  useEffect(() => { if (!playing) setCount(loadCount()) }, [playing])
   const write = (m: string) => { setMessage(tidyMessage(m)); saveMessage(tidyMessage(m).trim()) }
   const start = async (show: boolean, text = message) => {
     wake()
@@ -59,7 +61,6 @@ export default function PhaoHoaPage() {
   const exit = useCallback(() => {
     party?.sky.clear()
     setPlaying(null)
-    setCount(loadCount())
     setMessage((m) => loadMessage() || m)
   }, [party])
   // A room opened after the size was chosen starts at that size.

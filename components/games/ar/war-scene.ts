@@ -21,6 +21,7 @@ export interface Picked { kind: Fighter; count: number; /** Not all of one kind.
 /** Somewhere on the field. `power`: a great blow may fall here. */
 export interface Spot { x: number; z: number; mine: boolean; power: boolean }
 
+export type Side4 = 'trái' | 'phải' | 'trên' | 'dưới'
 export interface WarView extends View {
   /** The newest picture of the field. */
   show(snap: Snap): void
@@ -46,6 +47,8 @@ export interface WarView extends View {
   picked(): number
   /** The one of them under the finger, if he can be led by hand. */
   chief(): { id: number; kind: Fighter; age: Age } | null
+  /** Where to turn to see the one led by hand; null: he is in the picture, or there is none. */
+  strayed(): Side4 | null
   /** Which way on the field is this way on the screen? x to the right, y up, -1..1. */
   steer(x: number, y: number): { dx: number; dz: number }
   /** An enemy under the finger. */
@@ -694,6 +697,16 @@ export function createWarScene(canvas: HTMLCanvasElement, mySide: Side, onNoise:
     chief: () => {
       const u = held?.ids.has(first) ? movers.get(first) : undefined
       return u && canLead(u) ? { id: u.id, kind: u.kind, age: u.age } : null
+    },
+    strayed: () => {
+      const u = snap && movers.get(snap.camps[mySide].lead)
+      if (!u) return null
+      v.set(u.px, 0.5, u.pz).applyMatrix4(field.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
+      const aside = v.x < 0 ? 'trái' : 'phải'
+      if (v.z > -0.01) return aside
+      v.applyMatrix4(camera.projectionMatrix)
+      // The buttons cover the lowest part.
+      return Math.abs(v.x) > 1 ? aside : v.y > 0.95 ? 'trên' : v.y < -0.45 ? 'dưới' : null
     },
     steer: (x, y) => {
       const way = turned(last?.eye ?? null, x, y)

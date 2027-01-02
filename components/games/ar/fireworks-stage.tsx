@@ -49,6 +49,7 @@ export function FireworksStage({ party, size, show, onExit }: { party: Party; si
   }, [sky])
   const [whole, setWhole] = useState(false)
   const roll = useRef<() => void>(() => undefined)
+  const film = useRef<() => void>(() => undefined)
   const camera = useCamera<FireworksView>({
     name: 'Pháo Hoa Quanh Phòng',
     where: size === 'ban' ? 'bàn' : 'sàn',
@@ -61,7 +62,7 @@ export function FireworksStage({ party, size, show, onExit }: { party: Party; si
       view.size(shown.current.size)
       if (f.eye && !still.current) {
         if (due.current && begin(view)) {
-          if (due.current === 'film') { setWhole(true); roll.current() }
+          if (due.current === 'film') { setWhole(true); film.current() }
           due.current = null
         }
         // React only hears of it when it is another one.
@@ -72,7 +73,7 @@ export function FireworksStage({ party, size, show, onExit }: { party: Party; si
           const at = view.spot(o.x, o.y)
           if (at) sky.launch(shown.current.kind, at.x, at.z, { y: at.y })
         }
-        for (const e of sky.advance(dt)) {
+        for (const e of party.advance(dt)) {
           view.happened(e)
           heard(e)
           if (e.what === 'burst') navigator.vibrate?.(18)
@@ -90,6 +91,8 @@ export function FireworksStage({ party, size, show, onExit }: { party: Party; si
   const { ready, session, startedAt, covered, view } = camera
   still.current = menu || covered
   roll.current = camera.roll
+  // It may be filming already.
+  film.current = () => { if (!camera.filming) camera.roll() }
 
   const { count, mine } = sky
   const tell = useCallback(() => {

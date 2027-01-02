@@ -79,6 +79,21 @@ export default function DominoPage() {
     return () => window.removeEventListener('pagehide', put)
   }, [yard, keep])
 
+  // In a room the floor goes on growing while the host is out of the camera, and outlives it: written down now and then, and at the end.
+  const host = !!seat?.host
+  useEffect(() => {
+    if (!floor || !host) return
+    const put = () => saveLayout(floor.yard.pieces)
+    const timer = setInterval(put, 5000)
+    window.addEventListener('pagehide', put)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('pagehide', put)
+      put()
+      look()
+    }
+  }, [floor, host, look])
+
   const at = level && !seat ? LEVELS.indexOf(level) : -1
   const next = () => {
     const to = LEVELS[at + 1]

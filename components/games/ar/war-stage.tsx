@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { FOCUS } from '@/components/tool-ui'
 import { mark } from '@/lib/games/ar/daily'
-import { AGES, FIGHTERS, canLead, homeOf, known, LIMIT, MAX_ARMY, MAX_MINERS, MAX_QUEUE, MEND, minerCost, POWERS, SINCE, SPEC, UPGRADE_COST, UPGRADES, WAVES, type Age, type Buy, type Command, type Mark, type Order, type Side } from '@/lib/games/ar/war'
+import { AGES, atGate, blowHits, canLead, FIGHTERS, known, LIMIT, MAX_ARMY, MAX_MINERS, MAX_QUEUE, MEND, minerCost, POWERS, SINCE, SPEC, UPGRADE_COST, UPGRADES, WAVES, type Age, type Buy, type Command, type Mark, type Order, type Side } from '@/lib/games/ar/war'
 import { saveBest, saveStars, starsFor, won } from '@/lib/games/ar/war-campaign'
 import { award, count as tallied, loadRecord, saveCounts, type Medal } from '@/lib/games/ar/war-medals'
 import { LESSONS, loadLearned, saveLearned, teach } from '@/lib/games/ar/war-lesson'
@@ -43,6 +43,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
   const [layout, setLayout] = useState(loadLayout)
   const [brush, setBrush] = useState(() => firstBrush(war))
   const [chief, setChief] = useState<ReturnType<WarView['chief']>>(null)
+  const [away, setAway] = useState<ReturnType<WarView['strayed']>>(null)
   const did = useRef(new Set<string>())
   const shown = useRef(-1)
   const seen = useRef<Snap | null>(null)
@@ -63,6 +64,8 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
         if (text) setNote(text)
       }
       view.render(f)
+      // React only hears of it when it is another one.
+      setAway(view.strayed())
       war.see(f.eye ? 'build' : 'scan')
     },
     onReturn: (r) => { if (r.metres > 0.03) setNote(returnNote(r)) },
@@ -127,7 +130,9 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
     war.do({ c: 'buy', what: b, ...(spot && { x: spot.x, z: spot.z }) })
     if (spot) setNote(`${nameOf(b, mine.age)} ra lò sẽ chạy thẳng tới đó`)
   }
+  const carrying = useRef(false)
   const carry = (b: Buy, at: Finger) => {
+    carrying.current = true
     const spot = view.current?.place(at, RECRUIT_RING)
     setHolding(spot ? `${nameOf(b, mine.age)}: thả ${spot.mine ? 'để ra chiếm mỏ' : 'để ra thẳng chỗ này'}` : 'Kéo vào trong sân')
   }
@@ -192,6 +197,13 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
     setNote('Lính bạn cầm đã ngã')
     setChief(next ?? null)
   }, [led, stage, snap.units, side])
+  // The other row of buttons comes up, and takes what was being dragged out of this one with it.
+  useEffect(() => () => {
+    if (!carrying.current) return
+    carrying.current = false
+    setHolding(null)
+    view.current?.place(null)
+  }, [mine.lead, stage, view])
   const waits = chief && !holding ? chief.id : null
   useEffect(() => {
     if (!waits) return
@@ -200,9 +212,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
   }, [waits])
   const slash = () => {
     if (mine.slash > 0.05 || !led) return
-    const spec = SPEC[led.age][led.kind]
-    const near = snap.units.some((u) => u.side !== side && Math.hypot(u.x - led.x, u.z - led.z) < spec.reach + 1.6) || Math.abs(homeOf((1 - side) as Side) - led.x) < spec.reach + 0.5
-    if (!near) return setNote('Lại gần địch hơn rồi hãy ra đòn')
+    if (!atGate(led) && !snap.units.some((u) => u.side !== side && blowHits(led, u))) return setNote('Lại gần địch hơn rồi hãy ra đòn')
     navigator.vibrate?.([15, 20, 40])
     war.do({ c: 'slash' })
   }
@@ -227,7 +237,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
       return <Item key={b} lean={lean} icon="🔒" name={SPEC[SINCE[b]][b].name} dim label={`${SPEC[SINCE[b]][b].name}, mở ở thời ${AGES[SINCE[b]]}`} onClick={() => { play('no'); setNote(SINCE[b] > top ? `Màn này chưa có ${SPEC[SINCE[b]][b].name}` : `Lên ${AGES[SINCE[b]]} để mở ${SPEC[SINCE[b]][b].name}`) }} />
     }
     return (
-      <Item key={b} lean={lean} icon={iconOf(b, mine.age)} name={nameOf(b, mine.age)} price={price(b)} dim={!!why(b)} label={`Mua ${nameOf(b, mine.age)}, ${price(b)} vàng`} done={mine.queue[0] === b ? mine.done : 0} glow={next?.glow === b} onClick={() => buy(b)} {...(b !== 'mo' && { onCarry: (at: Finger) => carry(b, at), onPut: (at: Finger | null) => { setHolding(null); if (at) buy(b, at); else view.current?.place(null) } })}>
+      <Item key={b} lean={lean} icon={iconOf(b, mine.age)} name={nameOf(b, mine.age)} price={price(b)} dim={!!why(b)} label={`Mua ${nameOf(b, mine.age)}, ${price(b)} vàng`} done={mine.queue[0] === b ? mine.done : 0} glow={next?.glow === b} onClick={() => buy(b)} {...(b !== 'mo' && { onCarry: (at: Finger) => carry(b, at), onPut: (at: Finger | null) => { carrying.current = false; setHolding(null); if (at) buy(b, at); else view.current?.place(null) } })}>
         {waiting > 0 && <span className="absolute right-0.5 top-0.5 rounded-full bg-accent px-1.5 font-mono text-xs font-bold">{waiting}</span>}
       </Item>
     )
@@ -258,6 +268,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
               <button type="button" onClick={() => { const all = new Set(LESSONS.map((l) => l.id)); saveLearned(all); setLearned(all) }} className={cx('min-h-[44px] shrink-0 rounded-xl px-3 text-sm text-black/70', FOCUS)}>Bỏ qua</button>
             </div>
           )}
+          {led && playing && away && <div data-testid="away"><Pill>{{ trái: '⬅ Lính của bạn ở bên trái', phải: 'Lính của bạn ở bên phải ➡', trên: '⬆ Lính của bạn ở phía trên', dưới: '⬇ Lính của bạn ở phía dưới' }[away]}</Pill></div>}
           {(holding || note) && <div role="status"><Pill>{holding ?? note}</Pill></div>}
           {chief && playing && chief.id !== mine.lead && snap.units.some((u) => u.id === chief.id) && <button type="button" onClick={take} className={cx('pointer-events-auto min-h-[48px] rounded-full border border-white/25 bg-accent px-5 text-sm font-semibold', FOCUS)}><span aria-hidden>🎮</span> {holding ? 'Cầm quân' : 'Cầm tiếp'}: {SPEC[chief.age][chief.kind].name}</button>}
         </div>

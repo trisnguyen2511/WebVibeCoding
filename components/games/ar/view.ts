@@ -42,7 +42,9 @@ export function nameTag(name: string, color: string): THREE.Sprite {
     const w = Math.min(252, g.measureText(name).width + 36)
     g.fillStyle = color
     g.beginPath()
-    g.roundRect(128 - w / 2, 4, w, 56, 28)
+    // Not on iOS 15.
+    if (typeof g.roundRect === 'function') g.roundRect(128 - w / 2, 4, w, 56, 28)
+    else g.rect(128 - w / 2, 4, w, 56)
     g.fill()
     g.fillStyle = '#08080E'
     g.textAlign = 'center'
