@@ -1,7 +1,7 @@
 // Real Action — words and numbers on the TV, written and glued over the picture.
 import { place, roll } from '@/lib/games/real-action/birds'
 import { FISH_LIMIT_MS, fishOf } from '@/lib/games/real-action/fishing'
-import { tripTitle, crewTitle, gameInfo, scoreText, SIDE_NAMES, seconds, thickness, WRONG_MS, TEAMS } from '@/lib/games/real-action/games'
+import { tripTitle, crewTitle, gameInfo, scoreText, SIDE_NAMES, TEAM_NAMES, seconds, thickness, WRONG_MS, TEAMS } from '@/lib/games/real-action/games'
 import { FALL_STEPS, RUN_LIMIT_MS } from '@/lib/games/real-action/lights'
 import { readWalk, WIRE_LIMIT_MS } from '@/lib/games/real-action/balance'
 import { PUMP_LIMIT_MS, strain } from '@/lib/games/real-action/pump'
@@ -19,12 +19,13 @@ import { BEAST_LIMIT_MS, leadOf } from '@/lib/games/real-action/beast'
 import { LOOK_MS } from '@/lib/games/real-action/mime'
 import { KNOBS } from '@/lib/games/real-action/ship'
 import { DRAGON_LIMIT_MS } from '@/lib/games/real-action/dragon'
+import { VOLLEY_LIMIT_MS } from '@/lib/games/real-action/volley'
 import { DROP_MS, TOWER_MS } from '@/lib/games/real-action/tower'
 import { flowers } from '@/lib/games/real-action/raft'
 import { readTray, TRAY_LIMIT_MS } from '@/lib/games/real-action/tray'
 import { TEA_LIMIT_MS } from '@/lib/games/real-action/tea'
 import { hand, title as titleFont } from './fonts'
-import { band, canal, cabin, den, site, squad, table, theatre, yardOf, danceStep, duckPond, nursery, stand, bombers, amountOf, answerKnown, called, calmly, clamp, court, orderOf, yard, wires, pumps, FACES, fair, field, fishOn, groundOf, isTall, lineOf, measured, MOCHI, oops, orchard, panels, pond, pop, road, row, RUN_KNOWN_MS, skyBox, teaTable, tier, WHISTLE, type Box, type View } from './look'
+import { band, canal, beach, cabin, den, site, squad, table, theatre, yardOf, danceStep, duckPond, nursery, stand, bombers, amountOf, answerKnown, called, calmly, clamp, court, orderOf, yard, wires, pumps, FACES, fair, field, fishOn, groundOf, isTall, lineOf, measured, MOCHI, oops, orchard, panels, pond, pop, road, row, RUN_KNOWN_MS, skyBox, teaTable, tier, WHISTLE, type Box, type View } from './look'
 import { box, deep, hash, INK, mix, oval, vivid, wax, type Crayon } from './mochi/crayon'
 import { icon } from './mochi/friends'
 import { heart, planet } from './mochi/crew'
@@ -674,6 +675,32 @@ function shipHud(pen: Crayon, show: Show, now: number, view: View) {
   restOf(pen, ship.ms - ms, view)
 }
 
+function volleyHud(pen: Crayon, show: Show, now: number, view: View) {
+  const { racers, volley } = show, tall = isTall(view), g = beach(view), mid = view.w / 2, high = tall ? 190 : 100, ms = now - show.startAt, playing = show.phase === 'play' && !!volley, known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
+  const mine = playing ? volley.turnOf(ms) : null
+  for (const p of racers) {
+    const crew = racers.filter((q) => q.side === p.side), nth = crew.indexOf(p), note = !show.here(p) ? ' · mất kết nối' : show.phase === 'try' ? (p.ready ? ' · xong!' : ` · ${swings(p)}`) : ''
+    label(pen, named(p) + note, g.spot(p.side, nth, crew.length), g.ground + 62 + (tall && nth ? 64 : 0), 36, mine === p.id ? '#FFD84A' : p.side ? '#CDEFE8' : '#FFE0D0', [0, view.w], view.w * (tall ? 0.48 : 0.24))
+  }
+  if (show.phase === 'try') {
+    shout(pen, 'Vung tay thử 2 cái', mid, high, { size: 84, colour: CORAL, max: view.w - 60 })
+    return text(pen, 'Bóng tới ai người đó vung tay. Đỡ chuẩn rồi đập chuẩn là bóng bay vèo vèo', mid, high + 78, { size: 42, edge: true, max: view.w - 60 })
+  }
+  if (known) {
+    const won = racers.filter((p) => p.rank === 1), draw = won.length === racers.length
+    shout(pen, draw ? 'Hoà nhau!' : `${TEAM_NAMES[won[0]?.side ?? 0]} thắng!`, mid, high + 20, { size: 118, colour: GOLD, scale: pop((now - show.since - RUN_KNOWN_MS) / 300), max: view.w - 80 })
+    return text(pen, volley ? `${volley.points[0]} : ${volley.points[1]}, đánh qua lại dài nhất ${volley.longest} lần` : '', mid, high + 130, { size: 44, edge: true, max: view.w - 60 })
+  }
+  if (show.phase === 'count' || ms < 900) countdown(pen, show, now, { x: mid, y: view.h * 0.3 }, tall ? 0.7 : 0.9, view.w - 40)
+  if (!playing) return
+  for (const side of [0, 1] as const) label(pen, `${side ? '' : `${TEAM_NAMES[0]}  `}${volley.points[side]}${side ? `  ${TEAM_NAMES[1]}` : ''}`, mid + (side ? 1 : -1) * (tall ? 220 : 240), tall ? 100 : 70, 50, side ? '#CDEFE8' : '#FFE0D0')
+  const { last, point } = volley, say = tall ? 250 : 190
+  if (point && ms - point.at < 1300) shout(pen, `${TEAM_NAMES[point.side]} ghi điểm!`, mid, say, { size: 92, colour: point.side ? '#2F8F7E' : CORAL, scale: pop((ms - point.at) / 200), max: view.w - 60 })
+  else if (last && ms - last.at < 700 && (last.power === 'smash' || last.fine)) shout(pen, last.power === 'smash' ? 'ĐẬP CHÁY LƯỚI!' : last.touch === 1 ? 'Đỡ đẹp!' : 'Đập hay!', mid, say, { size: last.power === 'smash' ? 96 : 66, colour: last.power === 'smash' ? GOLD : GOOD, scale: pop((ms - last.at) / 160), max: view.w - 60 })
+  else if (volley.rally >= 4) text(pen, `Qua lại ${volley.rally} lần`, mid, say, { size: 46, edge: true })
+  restOf(pen, VOLLEY_LIMIT_MS - ms, view)
+}
+
 function dragonHud(pen: Crayon, show: Show, now: number, view: View) {
   const { racers, dragon } = show, tall = isTall(view), mid = view.w / 2, high = tall ? 190 : 100, ms = now - show.startAt, playing = show.phase === 'play' && !!dragon, known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS, { c } = pen
   const crews = [0, 1].map((side) => racers.filter((p) => p.side === side)), g = canal(crews.map((q) => q.length), view)
@@ -1036,7 +1063,7 @@ function birdHud(pen: Crayon, show: Show, now: number, view: View) {
   })
 }
 
-const scoreOf = (p: Player, show: Show) => (show.game === 'quan-giay' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${thickness(p.turns, show.goal).toFixed(1)} mm`) : show.game === 'ru-ngu' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `ngủ được ${Math.floor(p.turns)}%`) : show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'di-day' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${Math.floor((p.turns / show.goal) * 100)}% đường`) : show.game === 'cau-ca' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${Math.floor(p.turns)}/${show.goal} con`) : show.game === 'thuyen-rong' ? (p.ms !== null ? `về đích ${seconds(p.ms)} giây` : p.rank === 1 ? 'hoà' : `chèo được ${Math.floor(show.dragon?.boats[p.side].m ?? 0)} mét`) : show.game === 'keo-co' ? (p.ms !== null ? `thắng sau ${seconds(p.ms)} giây` : p.rank === 1 ? 'hoà' : 'ngã xuống bùn') : scoreText(show.game, total(p)))
+const scoreOf = (p: Player, show: Show) => (show.game === 'quan-giay' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${thickness(p.turns, show.goal).toFixed(1)} mm`) : show.game === 'ru-ngu' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `ngủ được ${Math.floor(p.turns)}%`) : show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'di-day' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${Math.floor((p.turns / show.goal) * 100)}% đường`) : show.game === 'cau-ca' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${Math.floor(p.turns)}/${show.goal} con`) : show.volley ? `${show.volley.points[p.side]} điểm` : show.game === 'thuyen-rong' ? (p.ms !== null ? `về đích ${seconds(p.ms)} giây` : p.rank === 1 ? 'hoà' : `chèo được ${Math.floor(show.dragon?.boats[p.side].m ?? 0)} mét`) : show.game === 'keo-co' ? (p.ms !== null ? `thắng sau ${seconds(p.ms)} giây` : p.rank === 1 ? 'hoà' : 'ngã xuống bùn') : scoreText(show.game, total(p)))
 /** What else there is to say about it. */
 const noteOf = (p: Player, show: Show) => (show.game === 'dem-chim' ? (p.wrong ? `sai ${p.wrong} câu` : 'đúng hết') : show.game === 'dap-nieu' ? (p.slips ? `hụt ${p.slips} lần` : 'không hụt lần nào') : show.game === 'den-do' ? (p.count ? `bị bắt ${p.count} lần` : 'không bị bắt') : show.game === 'di-day' ? (readWalk(p.count).falls ? `rơi ${readWalk(p.count).falls} lần` : 'không rơi lần nào') : show.game === 'nho-dieu' ? (p.slips ? `sai ${p.slips} động tác` : 'không sai động tác nào') : show.game === 'bom-bong' ? (p.slips ? `nổ ${p.slips} quả` : 'không nổ quả nào') : show.game === 'bung-pho' ? (readTray(p.count).spills ? `đổ ${readTray(p.count).spills} tô` : 'không đổ giọt nào') : '')
 
@@ -1053,7 +1080,7 @@ function boardHud(pen: Crayon, show: Show, now: number, view: View) {
   const points = (p: Player) => (trip ? `+${p.won} sao` : `${cup ? p.cup : p.points} điểm${p.won ? ` (+${p.won})` : ''}`)
   const winners = show.racers.filter((p) => p.rank === 1)
   const teams = cup?.teams ?? null
-  const title = final ? (trip ? `${tripTitle(cup?.trip ?? 0, cup?.games.length ?? 1)}!` : teams ? (teams[0] === teams[1] ? 'Hai đội ngang tài!' : `${winners.map((p) => p.name).join(' và ')} vô địch!`) : winners.length === 1 ? `${winners[0].name} vô địch!` : 'Đồng vô địch!') : show.record ? `Kỷ lục mới của ${show.record.name}!` : alone ? 'Xong rồi!' : show.together ? crewTitle(show.game, racerTotal(show)) : show.dragon && winners.length < show.racers.length ? `${SIDE_NAMES[winners[0]?.side ?? 0]} thắng!` : winners.length < show.racers.length ? `${winners.map((p) => p.name).join(' và ')} thắng!` : 'Hoà nhau!'
+  const title = final ? (trip ? `${tripTitle(cup?.trip ?? 0, cup?.games.length ?? 1)}!` : teams ? (teams[0] === teams[1] ? 'Hai đội ngang tài!' : `${winners.map((p) => p.name).join(' và ')} vô địch!`) : winners.length === 1 ? `${winners[0].name} vô địch!` : 'Đồng vô địch!') : show.record ? `Kỷ lục mới của ${show.record.name}!` : alone ? 'Xong rồi!' : show.together ? crewTitle(show.game, racerTotal(show)) : show.volley && winners.length < show.racers.length ? `${TEAM_NAMES[winners[0]?.side ?? 0]} thắng!` : show.dragon && winners.length < show.racers.length ? `${SIDE_NAMES[winners[0]?.side ?? 0]} thắng!` : winners.length < show.racers.length ? `${winners.map((p) => p.name).join(' và ')} thắng!` : 'Hoà nhau!'
   shout(pen, title, view.w / 2, 168, { size: 112, colour: GOLD, scale: pop(t * 3), max: view.w - 100 })
   if (trip) text(pen, `Cả đội gom được ${cup?.trip ?? 0}/${most} sao`, view.w / 2, 254, { size: 46, edge: true, max: view.w - 80 })
   if (teams) text(pen, `${TEAMS[0].mark} ${TEAMS[0].name} ${teams[0]} – ${teams[1]} ${TEAMS[1].name} ${TEAMS[1].mark}`, view.w / 2, 254, { size: 42, edge: true, max: view.w - 80 })
@@ -1120,6 +1147,7 @@ export function drawHud(pen: Crayon, show: Show, now: number, view: View) {
   else if (show.mime) mimeHud(pen, show, now, view)
   else if (show.ship) shipHud(pen, show, now, view)
   else if (show.platter) platterHud(pen, show, now, view)
+  else if (show.volley) volleyHud(pen, show, now, view)
   else if (show.dragon) dragonHud(pen, show, now, view)
   else if (show.game === 'ru-ngu') lullHud(pen, show, now, view)
   else if (show.game === 'mochi-bao') orderHud(pen, show, now, view)

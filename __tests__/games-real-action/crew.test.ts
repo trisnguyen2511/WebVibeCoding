@@ -11,6 +11,7 @@ import { JAM_MS, Ship, type Order } from '@/lib/games/real-action/ship'
 import { Show } from '@/lib/games/real-action/show'
 import { PERFECT, Tower } from '@/lib/games/real-action/tower'
 import { packTilt } from '@/lib/games/real-action/sumo'
+import { Volley, VOLLEY_LIMIT_MS } from '@/lib/games/real-action/volley'
 import { WORDS } from '@/lib/games/real-action/words'
 import type { PhoneSays } from '@/lib/games/real-action/wire'
 
@@ -33,7 +34,7 @@ describe('what the crews share', () => {
     expect(lag.ms).toBe(240)
   })
   it('four games for everybody, two for two sides', () => {
-    expect([TOGETHER.length, SIDED.length]).toEqual([8, 2])
+    expect([TOGETHER.length, SIDED.length]).toEqual([8, 3])
     expect([isCrew('tang-bong'), isCrew('keo-co'), isCrew('dem-chim')]).toEqual([true, true, false])
     expect([scoreText('tang-bong', -12), scoreText('xep-banh', -7), scoreText('danh-quai', 31200), scoreText('danh-quai', BEAST_LIMIT_MS + 3000)]).toEqual(['12 điểm', 'cao 7 tầng', 'hạ quái sau 31.2 giây', 'quái chạy thoát'])
   })
@@ -371,6 +372,60 @@ describe('Phi Thuyền Hô Hào', () => {
     expect(ship.orders.filter((o) => o.to === 'b' || o.from === 'b')).toEqual([])
     run(ship, hands, 1740, 2700)
     expect(ship.orders.map((o) => [o.to, o.from])).toEqual([['a', null]])
+  })
+})
+
+describe('Bóng Chuyền', () => {
+  const four = (): Rower[] => ['a', 'b', 'c', 'd'].map((id, i) => ({ ...hand(id), side: (i % 2) as 0 | 1 }))
+  /** Everybody swings `late` after the right moment; `null`: not at all. */
+  const play = (v: Volley, crew: Rower[], late: (r: Rower) => number | null, until = VOLLEY_LIMIT_MS + 100, each?: (ms: number) => void) => {
+    for (let ms = 0; ms < until && !v.over; ms += 16) {
+      const b = v.ball, r = crew.find((q) => q.id === b?.to), off = r ? late(r) : null
+      if (b && r && off !== null && ms >= b.due + off && r.at < b.due + off - 1) r.at = b.due + off
+      v.tick(ms, crew)
+      each?.(ms)
+    }
+  }
+  it('one digs, the mate smashes, and over the net it goes', () => {
+    const v = new Volley(3, 0), crew = four(), seen: { side: number; touch: number; to: string; from: string | null }[] = []
+    play(v, crew, () => 40, 15000, () => { const b = v.ball; if (b && seen[seen.length - 1]?.to !== b.to) seen.push({ side: b.side, touch: b.touch, to: b.to, from: b.from }) })
+    expect(seen.length).toBeGreaterThan(5)
+    seen.slice(1).forEach((b, i) => {
+      const before = seen[i]
+      expect([b.side === before.side, b.touch, b.from]).toEqual([before.touch === 1, before.touch === 1 ? 2 : 1, before.to])
+      if (b.touch === 2) expect(b.to).not.toBe(before.to)
+    })
+  })
+  it('two good touches come back quicker than two late ones', () => {
+    const flight = (late: number) => { const v = new Volley(3, 0); let t = 0; play(v, four(), () => late, 12000, () => { if (v.ball && v.ball.from !== null && v.ball.touch === 1 && !t) t = v.ball.due - v.ball.start }); return t }
+    expect(flight(40)).toBeLessThan(flight(260) * 0.8)
+  })
+  it('who never swings loses, who waves all the time as well, and nobody swinging ends too', () => {
+    for (const size of SIZES) {
+      const v = new Volley(5, size)
+      play(v, four(), (r) => (r.side ? 40 : null))
+      expect([v.lead > 0, v.points[1]]).toEqual([true, v.goal])
+      const w = new Volley(5, size), crew = four()
+      for (let ms = 0; !w.over; ms += 16) { const b = w.ball; for (const r of crew) { if (!r.side) { if (ms - r.at > 300) r.at = ms } else if (b?.to === r.id && ms >= b.due + 40 && r.at < b.due) r.at = ms } w.tick(ms, crew) }
+      expect(w.lead).toBeGreaterThan(0)
+      const quiet = new Volley(5, size)
+      play(quiet, four(), () => null)
+      expect(quiet.over).toBe(true)
+    }
+  })
+  it('alone on a side one does both, and a side that left loses without hanging', () => {
+    const v = new Volley(4, 0), two = four().slice(0, 2)
+    play(v, two, () => 40, 9000)
+    expect(v.rally + v.longest).toBeGreaterThan(1)
+    const w = new Volley(4, 0), crew = four().slice(0, 2)
+    crew[1].here = false
+    play(w, crew, () => 40)
+    expect(w.points[0]).toBe(w.goal)
+  })
+  it('a long rally gets harder, so that there is a winner', () => {
+    const v = new Volley(6, 1)
+    play(v, four(), (r) => 40 + (r.id.charCodeAt(0) % 2 ? 1 : -1) * 130)
+    expect(v.points[0] + v.points[1]).toBeGreaterThan(0)
   })
 })
 

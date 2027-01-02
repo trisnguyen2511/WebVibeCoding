@@ -8,7 +8,7 @@ import { SKIP } from '@/lib/games/real-action/mime'
 import { KNOBS } from '@/lib/games/real-action/ship'
 import { readTilt } from '@/lib/games/real-action/sumo'
 import { readLull, TRY_LULL } from '@/lib/games/real-action/lull'
-import { anyGame, KINDS, LONG_CUP_GAMES, LISTED, TOGETHER, NEWEST, isCrew, TRIP_GAMES, SIDED, SIDE_NAMES, crewTitle, type Kind, bestKey, CUP_GAMES, GAMES, seconds, scoreText, thickness, TEAMS, type GameId, type Size } from '@/lib/games/real-action/games'
+import { anyGame, KINDS, LONG_CUP_GAMES, LISTED, TOGETHER, NEWEST, isCrew, TRIP_GAMES, SIDED, SIDE_NAMES, TEAM_NAMES, crewTitle, type Kind, bestKey, CUP_GAMES, GAMES, seconds, scoreText, thickness, TEAMS, type GameId, type Size } from '@/lib/games/real-action/games'
 import { readX, type Landed } from '@/lib/games/real-action/fruit'
 import { SPOKEN, type Answer } from '@/lib/games/real-action/orders'
 import type { Pull } from '@/lib/games/real-action/rope'
@@ -929,10 +929,11 @@ function Tug({ pad, motion }: { pad: Pad; motion: Motion }) {
 }
 
 const ACTS = { dap: 'ĐẬP!', trai: 'NÉ TRÁI!', phai: 'NÉ PHẢI!' } as const
-const CREW_IDLE: Partial<Record<GameId, string>> = { 'tang-bong': 'Nhìn bóng trên TV', 'xep-banh': 'Chờ tới lượt', 'danh-quai': 'Thủ thế…', 'thuyen-rong': 'Chèo đều tay!', 'keo-cua': 'Bên kia kéo…', 'phi-thuyen': 'Giữ yên tay…' }
+const CREW_IDLE: Partial<Record<GameId, string>> = { 'tang-bong': 'Nhìn bóng trên TV', 'xep-banh': 'Chờ tới lượt', 'danh-quai': 'Thủ thế…', 'thuyen-rong': 'Chèo đều tay!', 'keo-cua': 'Bên kia kéo…', 'phi-thuyen': 'Giữ yên tay…', 'bong-chuyen': 'Nhìn bóng trên TV' }
 const CREW_HINT: Partial<Record<GameId, readonly [string, string]>> = {
   'tang-bong': ['Bóng rơi tới đầu bạn thì vung tay. Vung sớm quá là hụt', 'Bóng rơi tới đầu bạn thì chạm nút. Chạm sớm quá là hụt'],
   'xep-banh': ['Bánh tới ngay giữa tháp thì vung tay thả', 'Bánh tới ngay giữa tháp thì chạm nút'],
+  'bong-chuyen': ['Bóng tới đầu bạn, vòng tròn khép lại thì vung tay', 'Bóng tới đầu bạn, vòng tròn khép lại thì chạm'],
   'phi-thuyen': ['Việc của bạn hiện trên máy người khác, hoặc trên TV. Nghe ai gọi tên thì làm theo', 'Việc của bạn hiện trên máy người khác, hoặc trên TV. Nghe ai gọi tên thì bấm nút đó'],
   'keo-cua': ['Tới lượt bên mình thì giật tay một cái, rồi chờ bên kia kéo lại', 'Tới lượt bên mình thì chạm một cái, rồi chờ bên kia kéo lại'],
   'danh-quai': ['Vòng tròn khép lại thì vung tay cùng lúc với cả nhà. Mũi tên chỉ bên nào thì nghiêng bên đó', 'Vòng tròn khép lại thì chạm ĐẬP. Mũi tên chỉ bên nào thì giữ nút bên đó'],
@@ -943,7 +944,7 @@ function Crew({ pad, motion }: { pad: Pad; motion: Motion }) {
   const { tv, me, boat, myMove } = pad
   const [finger, turnTo] = useFinger(motion)
   if (!tv) return null
-  const trying = tv.phase === 'try', { game, crew } = tv, ship = game === 'phi-thuyen', beast = ship || game === 'danh-quai', order = pad.shout, race = game === 'thuyen-rong'
+  const trying = tv.phase === 'try', { game, crew } = tv, ship = game === 'phi-thuyen', beast = ship || game === 'danh-quai', order = pad.shout, net = game === 'bong-chuyen', race = net || game === 'thuyen-rong'
   const mates = race ? tv.people.filter((p) => p.playing && p.side === me?.side && p.id !== me?.id).map((p) => p.name) : []
   const step = Math.min(2, Math.floor(pad.turns)), wanted = (['trai', 'phai', 'dap'] as const)[step]
   const words = trying ? (pad.ready ? 'Chuẩn rồi!' : beast ? (finger ? ['Giữ nút ◀', 'Giữ nút ▶', ship ? 'Chạm GẠT' : 'Chạm ĐẬP'] : ['Nghiêng trái', 'Nghiêng phải', 'Giờ vung tay!'])[step] : finger ? 'Chạm thử 2 cái' : 'Vung tay thử 2 cái')
@@ -962,8 +963,8 @@ function Crew({ pad, motion }: { pad: Pad; motion: Motion }) {
         )}
         {trying && !pad.ready && !finger && <Gesture how={beast && wanted !== 'dap' ? 'lean' : game === 'keo-cua' ? 'tug' : 'strike'} />}
         {trying && <p className="font-mono text-4xl font-bold">{Math.floor(pad.turns)}<span className="text-xl font-medium">/{beast ? TRY_BEAST : TRY_SWINGS}</span></p>}
-        {race && <p className="text-xl font-bold">{SIDE_NAMES[me?.side ?? 0]}{mates.length ? `, cùng ${mates.join(' và ')}` : ''}</p>}
-        {pad.live && <p className="font-mono text-5xl font-bold" data-testid="got">{race ? boat?.m ?? 0 : crew?.got ?? 0}<span className="text-2xl font-medium">{race ? ' mét' : ship ? ' việc xong' : beast ? '% đòn' : game === 'keo-cua' ? ' khúc gỗ' : game === 'xep-banh' ? ' tầng' : ' cái'}</span></p>}
+        {race && <p className="text-xl font-bold">{(net ? TEAM_NAMES : SIDE_NAMES)[me?.side ?? 0]}{mates.length ? `, cùng ${mates.join(' và ')}` : ''}</p>}
+        {pad.live && <p className="font-mono text-5xl font-bold" data-testid="got">{race ? boat?.m ?? 0 : crew?.got ?? 0}<span className="text-2xl font-medium">{net ? ' điểm' : race ? ' mét' : ship ? ' việc xong' : beast ? '% đòn' : game === 'keo-cua' ? ' khúc gỗ' : game === 'xep-banh' ? ' tầng' : ' cái'}</span></p>}
         {!(trying && pad.ready) && (ship ? !order : !myMove) && <p className="text-base">{CREW_HINT[game]?.[finger ? 1 : 0]}</p>}
       </Middle>
       {finger && !(trying && pad.ready) && (beast ? (
@@ -974,7 +975,7 @@ function Crew({ pad, motion }: { pad: Pad; motion: Motion }) {
         </div>
       ) : (
         <button type="button" style={{ touchAction: 'none' }} onPointerDown={() => { motion.swing(); pad.tick() }}
-          className={`${title.className} ${RING} relative mb-3 min-h-[260px] w-full rounded-[90px] pb-16 text-5xl transition-transform active:scale-95`}><Bun who={me?.face ?? 0} /><span className="relative">{game === 'keo-cua' ? 'KÉO!' : game === 'tang-bong' ? 'TÂNG!' : race ? 'CHÈO!' : 'THẢ!'}</span></button>
+          className={`${title.className} ${RING} relative mb-3 min-h-[260px] w-full rounded-[90px] pb-16 text-5xl transition-transform active:scale-95`}><Bun who={me?.face ?? 0} /><span className="relative">{game === 'keo-cua' ? 'KÉO!' : game === 'tang-bong' ? 'TÂNG!' : net ? 'ĐÁNH!' : race ? 'CHÈO!' : 'THẢ!'}</span></button>
       ))}
       {trying && <div className="space-y-3">{!pad.ready && <Swap finger={finger} motion={motion} turnTo={turnTo} words="Không nhận? Chạm màn hình" />}{!pad.ready && !finger && beast && <button type="button" className={GLASS} onClick={() => motion.turnRound()}>Nghiêng bị ngược? Đổi bên</button>}<StartAnyway pad={pad} /></div>}
     </>

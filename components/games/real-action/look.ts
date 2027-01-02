@@ -140,7 +140,7 @@ export const measured = (show: Show, now: number) => ease(((now - show.since) / 
 
 export type Mood = 'calm' | 'busy' | 'happy' | 'sad'
 export function moodOf(p: Player, show: Show, now: number): Mood {
-  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'huc-vang' || show.together || show.game === 'thuyen-rong' || show.game === 'ru-ngu' || show.game === 'nem-vong' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
+  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'huc-vang' || show.together || show.game === 'thuyen-rong' || show.game === 'bong-chuyen' || show.game === 'ru-ngu' || show.game === 'nem-vong' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
   if (known) return p.rank === 1 ? 'happy' : 'sad'
   return show.phase === 'play' && p.speed > 1.2 ? 'busy' : 'calm'
 }
@@ -351,6 +351,11 @@ export function site(n: number, view: View) {
 export function yardOf(n: number, view: View) {
   const { w, h } = view, tall = isTall(view), x = w / 2, ground = h * (tall ? 0.66 : 0.84), k = tall ? w / 1280 : 1.12, log = 130 * k
   return { x, ground, k, log, /** Half of the saw. */ half: log + 130 * k, wide: w / Math.max(2, n), spot: (side: 0 | 1, nth: number) => { const out = side ? 1 : -1; return { out, x: x + out * (log + (255 + nth * (tall ? -60 : 250)) * k), y: ground + nth * (tall ? 330 : 24) * k } } }
+}
+/** Bóng Chuyền: the net in the middle, a side on either hand. */
+export function beach(view: View) {
+  const { w, h } = view, tall = isTall(view), ground = h * (tall ? 0.66 : 0.86), scale = tall ? 0.52 : 0.72
+  return { ground, scale, x: w / 2, net: 430 * scale, sand: h * (tall ? 0.52 : 0.64), top: ground - 356 * scale, spot: (side: 0 | 1, nth: number, of: number) => w / 2 + (side ? 1 : -1) * (w / 2) * (of > 1 ? (nth ? 0.76 : 0.34) : 0.52) }
 }
 /** Diễn Đi Đoán Nào: the stage in the middle, four words around it, the others in front. */
 export function theatre(n: number, view: View) {

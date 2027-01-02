@@ -913,6 +913,21 @@ try {
     await rest()
     await a.getByRole('button', { name: 'Đổi game' }).click()
 
+    console.log('Bóng Chuyền Bãi Biển')
+    await pick('Bóng Chuyền Bãi Biển', 'Chạm 4 điểm')
+    await warm('ĐÁNH!')
+    await a.getByText(/^Đội (Cam|Xanh)$/).waitFor()
+    // An is asleep, Bi plays along.
+    await obey(b, 'Bóng tới kìa!', 920, 'ĐÁNH!')
+    await b.getByText('Bóng tới kìa!').waitFor({ timeout: 20000 })
+    await shot(tv, 'tv-bong-chuyen')
+    await shot(b, 'dt-bong-chuyen')
+    await b.getByText('Bạn thắng!').waitFor({ timeout: 110000 })
+    check(true, 'bóng chuyền: bên chịu đánh thì thắng')
+    await shot(tv, 'tv-bong-chuyen-xong')
+    await rest()
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+
     console.log('Đua Thuyền Rồng')
     await pick('Đua Thuyền Rồng', 'Khúc sông ngắn')
     await warm('CHÈO!')

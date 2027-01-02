@@ -6,7 +6,7 @@ import { DROP_MS } from '@/lib/games/real-action/tower'
 import { BEAD, GONE_MS, HOLE, SWEET } from '@/lib/games/real-action/platter'
 import { readTilt } from '@/lib/games/real-action/sumo'
 import type { Player, Show } from '@/lib/games/real-action/show'
-import { bossOf, cabin, calmly, canal, clamp, den, ease, FACES, moodOf, MOCHI, RUN_KNOWN_MS, site, squad, table, theatre, yardOf, type View } from '../look'
+import { beach, bossOf, cabin, calmly, canal, clamp, den, ease, FACES, moodOf, MOCHI, RUN_KNOWN_MS, site, squad, table, theatre, yardOf, type View } from '../look'
 import { box, INK, oval, type Crayon, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
 import { balloon, BALLOONS, bush, cloud, confetti, meadow, puff, sun, twinkle } from './things'
@@ -270,6 +270,56 @@ export function platterScene(s: Scene) {
     const far = Math.hypot(tilt.x, tilt.y)
     if (!done && far > 0.2) { c.save(); c.translate(x, y - (tall ? 365 : 355) * g.k); c.rotate(Math.atan2(tilt.y, tilt.x)); c.fillStyle = FACES[p.face].main; c.strokeStyle = INK; c.lineWidth = 5; c.beginPath(); c.moveTo(26 + far * 46, 0); c.lineTo(8 + far * 20, -22); c.lineTo(8 + far * 20, 22); c.closePath(); c.fill(); c.stroke(); c.restore() }
   })
+  party(s)
+}
+
+// ── Bóng Chuyền ───────────────────────────────────────────────
+const volleyball = (pen: Crayon, k: number) => pen.spot('volleyball', k, [-62, -62, 62, 62], () => { pen.shape(oval(0, 0, 50, 50, 0, 20), '#FFFFFF', 9, 2); pen.shape([[-44, -20], [-10, -46], [22, -44], [-6, -14], [-34, 24]], '#FFD15C', 5, 1); pen.shape([[6, 46], [40, 24], [48, -6], [20, 10], [-4, 40]], '#8EC9F0', 5, 1) })
+/** Where the ball is: over the net in an arc, flat after a smash, high after a dig. */
+export function volleyAt(show: Show, ms: number, view: View) {
+  const { volley, racers } = show, b = volley?.ball, g = beach(view)
+  if (!b) return null
+  const place = (id: string | null) => { const p = racers.find((q) => q.id === id), crew = p ? racers.filter((q) => q.side === p.side) : []; return p ? { x: g.spot(p.side, crew.indexOf(p), crew.length), y: g.top - 60 * g.scale } : { x: g.x, y: -80 } }
+  const from = place(b.from), to = place(b.to), q = (ms - b.start) / Math.max(1, b.due - b.start)
+  // Too late: on into the sand.
+  if (q > 1) { const f = clamp((ms - b.due) / 420); return { x: to.x - (b.side ? -1 : 1) * 30 * f, y: to.y + (g.ground - 30 * g.scale - to.y) * f * f, to, b } }
+  const high = b.touch === 2 ? g.scale * 420 : b.from === null ? 0 : b.power === 'smash' ? g.scale * 90 : g.scale * 330
+  return { x: from.x + (to.x - from.x) * clamp(q), y: from.y + (to.y - from.y) * clamp(q) - Math.sin(clamp(q) * Math.PI) * high, to, b }
+}
+export function volleyScene(s: Scene) {
+  const { pen, view, show, now } = s, { c } = pen, { racers, volley } = show, g = beach(view), t = now / 1000, ms = now - show.startAt, playing = show.phase === 'play', still = calmly(), done = known(s), w = view.w
+  pen.still('beach', () => {
+    pen.sky(view.w, view.h, '#CDEBFA'); sun(pen, w * 0.9, 150); cloud(pen, w * 0.18, view.h * 0.16, 1); cloud(pen, w * 0.68, view.h * 0.22, 0.9)
+    pen.shape([[-400, g.sand - 70], [w + 400, g.sand - 76], [w + 400, g.sand + 60], [-400, g.sand + 60]], '#8ED0EE', 9, 2)
+    pen.shape([[-400, g.sand], [w * 0.3, g.sand - 12], [w * 0.7, g.sand + 8], [w + 400, g.sand - 6], [w + 400, view.h + 400], [-400, view.h + 400]], '#FFE3A3', 9, 3, true)
+    pen.line([[w * 0.04, g.ground + 34], [w * 0.96, g.ground + 34]], 12, '#FFFFFF', 1)
+    for (const x of [0.04, 0.96]) pen.line([[w * x, g.ground + 34], [w * (x < 0.5 ? x + 0.05 : x - 0.05), g.sand + 24]], 12, '#FFFFFF', 1)
+  })
+  // The net, seen from its edge, a little from the side.
+  paste(pen, g.x, g.ground + 16, () => pen.spot('net', g.scale * 1.22, [-60, -470, 60, 20], () => {
+    pen.shape([[-26, -430], [30, -400], [30, -190], [-26, -214]], '#FFFFFF', 7, 1)
+    for (let i = 1; i < 5; i++) pen.line([[-26, -430 + i * 43], [30, -400 + i * 42]], 5, '#9AA6C2', 1)
+    for (const x of [-8, 12]) pen.line([[x, -424 + x], [x, -204 + x]], 5, '#9AA6C2', 1)
+    for (const [x, y] of [[-28, 0], [32, 16]] as const) pen.line([[x, y], [x, y - 450]], 15, '#F0575F', 2)
+  }))
+  const at = playing ? volleyAt(show, ms, view) : null, { last = null, point = null } = volley ?? {}, sides = [0, 1].map((side) => racers.filter((p) => p.side === side)), won = point && playing && ms - point.at < 1300 ? point : null
+  for (const p of racers) {
+    const crew = sides[p.side], x = g.spot(p.side, crew.indexOf(p), crew.length), q = struck(p, s), mine = at?.b.to === p.id, smash = last?.id === p.id && last.touch === 2 && ms - last.at < 380 ? (ms - last.at) / 380 : 1
+    s.friend(p, x, g.ground, g.scale * MOCHI, done ? idle(t, p.face, p.rank === 1 ? 'happy' : 'sad')
+      : won ? (won.side === p.side ? { mood: 'happy', arms: [1, 1], hop: still ? 0 : Math.abs(Math.sin(t * 9)) * 50 } : { mood: 'sad', arms: [0.1, 0.1], lean: won.id === p.id && !still ? 0.2 : 0 })
+        : smash < 1 ? { mood: 'busy', arms: [1, 1], hop: still ? 0 : Math.sin(smash * Math.PI) * 120, lean: (p.side ? -1 : 1) * 0.16 }
+          : q < 1 ? { mood: 'busy', arms: [0.9, 0.9], hop: still ? 0 : Math.sin(q * Math.PI) * 40 }
+            : { ...idle(t, p.face, 'calm'), look: at ? clamp((at.x - x) / 300, -1, 1) : p.side ? -0.6 : 0.6, arms: mine ? [0.6, 0.6] : [0.2, 0.2] })
+  }
+  if (at && playing) {
+    const left = clamp((at.b.due - ms) / 900), now_ = left === 0, k = g.scale
+    c.beginPath(); c.arc(at.to.x, at.to.y, (70 + left * 190) * k, 0, 7); c.lineWidth = now_ ? 14 : 10; c.strokeStyle = now_ ? '#4DB868' : at.b.side ? '#3FA793' : '#F2793C'; c.globalAlpha = now_ ? 1 : 0.3 + (1 - left) * 0.7; c.stroke(); c.globalAlpha = 1
+    c.fillStyle = 'rgba(31,26,32,0.16)'; c.beginPath(); c.ellipse(at.x, g.ground + 14, 46 * k, 13 * k, 0, 0, 7); c.fill()
+    if (at.b.power === 'smash' && at.b.touch === 1) { const old = volleyAt(show, ms - 70, view); if (old) { c.strokeStyle = '#FFC53D'; c.lineWidth = 34 * k; c.lineCap = 'round'; c.globalAlpha = 0.6; c.beginPath(); c.moveTo(old.x, old.y); c.lineTo(at.x, at.y); c.stroke(); c.globalAlpha = 1 } }
+    paste(pen, at.x, at.y, () => volleyball(pen, k * 0.95), still ? 0 : t * (at.b.side ? 5 : -5))
+  }
+  if (won) { const f = (ms - won.at) / 1300, loser = racers.find((p) => p.id === won.id), crew = loser ? sides[loser.side] : [], x = loser ? g.spot(loser.side, crew.indexOf(loser), crew.length) : g.x; if (f < 0.4) puff(pen, x, g.ground - 10, 60 * (1 - f * 2.5)); paste(pen, x + (won.side ? -1 : 1) * 70 * g.scale * (1 + f), g.ground - 34 * g.scale, () => volleyball(pen, g.scale * 0.95), f * 3) }
+  if (last && playing && ms - last.at < 420 && last.fine) { const p = racers.find((r) => r.id === last.id), crew = p ? sides[p.side] : [], x = p ? g.spot(p.side, crew.indexOf(p), crew.length) : 0, f = (ms - last.at) / 420; for (let n = 0; n < (last.power === 'smash' ? 10 : 6); n++) twinkle(pen, x + Math.cos(n * 0.9) * (50 + f * 130) * g.scale, g.top - 60 * g.scale + Math.sin(n * 0.9) * (50 + f * 130) * g.scale, 36 * (1 - f)) }
   party(s)
 }
 
