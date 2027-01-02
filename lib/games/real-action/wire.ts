@@ -16,6 +16,10 @@ export type Phase = 'lobby' | 'try' | 'count' | 'play' | 'reveal' | 'board'
 
 /** What the captain can ask for. */
 export type Wish = { k: 'play'; game: GameId; size: Size } | { k: 'now' } | { k: 'again' } | { k: 'menu' }
+  /** All games one after the other. */
+  | { k: 'cup'; size: Size }
+  /** So many players without a phone. */
+  | { k: 'bots'; n: number }
 
 export interface PhoneSays {
   t: 'phone'
@@ -50,6 +54,7 @@ export interface Seat {
   ready: boolean
   /** 0 while unknown. */
   rank: number
+  bot: boolean
 }
 
 export interface TvSays {
@@ -67,6 +72,8 @@ export interface TvSays {
   /** Milliseconds until the start; negative once it is running. */
   startsIn: number
   captain: string
+  /** The cup: which game of how many, and whether that was all. */
+  cup: { at: number; of: number; final: boolean } | null
   people: Seat[]
 }
 

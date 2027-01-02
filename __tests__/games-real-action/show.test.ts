@@ -125,7 +125,7 @@ describe('Quấn Giấy', () => {
     expect(e.show.says(e.now()).people.map((s) => s.rank)).toEqual([2, 1, 3])
     expect(e.show.best[bestKey('quan-giay', 0)]).toEqual({ ms: 5000, name: 'bi' })
     e.wish('an', { k: 'again' })
-    expect(e.show.phase).toBe('try')
+    expect(e.show.phase).toBe('count')
     expect(e.p('bi').turns).toBe(0)
   })
   it('does not believe an arm faster than an arm, nor what was done before the start', () => {

@@ -6,7 +6,7 @@ import { drawHud, fullness } from '../hud'
 import { AIR, amountOf, armAngle, blowOf, calmly, clamp, ease, FACES, fair, groundOf, isTall, laneOf, layer, MOCHI, moodOf, onRope, oops, panels, PAPER, road, row, sheet, shotOf, skyBox, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
 import { box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, type Ctx, type Pt } from './crayon'
 import { friend, idle } from './friends'
-import { bee, bunting, bush, cake, cloud, confetti, hive, meadow, pot, puff, sun, thing, twinkle } from './things'
+import { bee, bunting, bush, cake, cloud, confetti, hive, meadow, pot, puff, sun, thing, trophy, twinkle } from './things'
 
 interface Camera { x: number; y: number; zoom: number; shot: Shot }
 
@@ -97,7 +97,7 @@ export class MochiStage implements Stage {
     const { pen, view } = this, { w, h } = view, t = now / 1000
     const ground = groundOf(show, view), board = show.phase === 'board', spots = row(show, view)
     if (board) {
-      pen.still(`board${show.run}`, () => {
+      pen.still(`board${show.run}${show.cup?.final}`, () => {
         const { c } = pen
         pen.sky(w, h, '#FFD3C6')
         c.fillStyle = 'rgba(255,255,255,0.45)'
@@ -117,6 +117,8 @@ export class MochiStage implements Stage {
       const mood = moodOf(p, show, now)
       this.friend(p, show, x, board ? y - tier(p, scale) : y, scale * MOCHI, t, idle(t, p.face, mood === 'sad' && p.rank < 4 ? 'calm' : mood))
     }
+    // Whoever has won the cup has it in front of them, where the number of the rank would be.
+    if (board && show.cup?.final) for (const { p, x, y, scale } of spots) if (p.rank === 1) { const { ctx } = this; ctx.save(); ctx.translate(x, y - 10 * scale); ctx.scale(scale, scale); trophy(pen); ctx.restore() }
     if (board) confetti(pen, w, h, t, this.rich ? 54 : 30)
   }
 

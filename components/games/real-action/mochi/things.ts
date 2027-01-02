@@ -28,6 +28,16 @@ export function bunting(pen: Crayon, w: number, from: number) {
   const n = Math.round(w / 150)
   for (let i = Math.ceil((from / w) * n); i < n; i++) { const x = ((i + 0.5) * w) / n, y = 14 + Math.sin(((i + 0.5) / n) * Math.PI) * 30; pen.shape([[x - 24, y], [x, y + 2], [x + 24, y], [x, y + 46]], ['#FFB4C8', '#A9D6F2', '#FFDD73', '#C9B6F2'][i % 4], 5, 2) }
 }
+/** For whoever wins the cup. Stands on 0. */
+export const trophy = (pen: Crayon) => pen.spot('trophy', 1, [-110, -190, 110, 12], () => {
+  for (const s of [-1, 1]) pen.line([[s * 52, -160], [s * 96, -158], [s * 88, -104], [s * 40, -92]], 12, '#B9791F', 2)
+  pen.shape(box(-44, -24, 88, 30, 10), '#E59A4A', 7, 2)
+  pen.shape(box(-12, -74, 24, 56, 8), '#FFC94D', 6, 1)
+  pen.shape([[-64, -180], [0, -184], [64, -180], [58, -112], [30, -76], [0, -68], [-30, -76], [-58, -112]], '#FFD35E', 8, 3)
+  const { c } = pen
+  for (const s of [-1, 1]) { c.fillStyle = '#4A3B47'; c.beginPath(); c.arc(s * 20, -134, 6, 0, 7); c.fill() }
+  pen.line([[-12, -118], [0, -108], [12, -118]], 6)
+})
 /** One tier of cake for each, the best on the highest. */
 export function cake(pen: Crayon, x: number, y: number, w: number, h: number, fill: string) {
   pen.shape(box(x - w / 2, y, w, h, 18), fill, 8, 3)

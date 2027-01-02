@@ -1,0 +1,139 @@
+import { botMove, trained } from '@/lib/games/real-action/bots'
+import { GAMES, type GameId } from '@/lib/games/real-action/games'
+import { lights } from '@/lib/games/real-action/lights'
+import { cueOf, judge } from '@/lib/games/real-action/pots'
+import { CUP_NEXT_MS, Show } from '@/lib/games/real-action/show'
+import { Flick, SWING } from '@/lib/games/real-action/stride'
+import type { PhoneSays, Wish } from '@/lib/games/real-action/wire'
+
+/** One person who never moves, and a clock moved by hand. */
+function alone(...names: string[]) {
+  const show = new Show(0, 9)
+  let now = 0, n = 0
+  const who = names.length ? names : ['an']
+  const say = (id: string, more: Partial<PhoneSays> = {}) => show.hear({ t: 'phone', id, name: id, step: show.step, ready: show.phase === 'try', turns: show.phase === 'try' ? 9 : 0, shaky: false, count: 0, ms: null, wish: null, ...more }, now)
+  const wish = (what: Wish) => say(who[0], { wish: { n: ++n, what } })
+  const run = (ms: number) => { for (const end = now + ms; now < end;) { now += 50; for (const id of who) say(id, { wish: null }); show.tick(now) } }
+  const until = (phase: string) => { for (let i = 0; i < 6000 && show.phase !== phase; i++) run(50); expect(show.phase).toBe(phase) }
+  who.forEach((id) => say(id))
+  run(100)
+  return { show, say, wish, run, until, bots: () => show.players.filter((p) => p.bot) }
+}
+
+describe('bots', () => {
+  it('come and go at the wish of the captain, at most three, and never more than there are seats', () => {
+    const e = alone('an', 'bi')
+    e.wish({ k: 'bots', n: 9 })
+    expect(e.bots()).toHaveLength(2)
+    expect(new Set(e.show.players.map((p) => p.face)).size).toBe(4)
+    e.wish({ k: 'bots', n: 1 })
+    expect(e.bots().map((p) => p.name)).toEqual(['Bông'])
+    e.wish({ k: 'bots', n: 0 })
+    expect(e.bots()).toHaveLength(0)
+  })
+  it('make room for people, and do not stay without them', () => {
+    const e = alone('an')
+    e.wish({ k: 'bots', n: 3 })
+    expect(e.say('bi')).toBe(true)
+    expect(e.bots()).toHaveLength(2)
+    expect(e.show.captain?.id).toBe('an')
+    e.say('an', { bye: true }); e.say('bi', { bye: true })
+    e.show.tick(200)
+    expect(e.show.players).toHaveLength(0)
+  })
+  it.each(GAMES.map((g) => g.id))('play %s to the end against somebody who does nothing, and win', (game) => {
+    const e = alone('an')
+    e.wish({ k: 'bots', n: 2 })
+    e.wish({ k: 'play', game, size: 0 })
+    e.until('board')
+    expect(e.show.racers).toHaveLength(3)
+    expect(e.show.racers.find((p) => p.id === 'an')?.rank).toBe(3)
+    // The TV keeps the records of people only.
+    expect(Object.values(e.show.best).some((b) => b.name !== 'an')).toBe(false)
+  })
+  it('stay within what people can do, and the better the quicker', () => {
+    const mean = (game: GameId, skill: number) => {
+      let sum = 0
+      for (let luck = 1; luck <= 60; luck++) {
+        const scene = { game, goal: game === 'quan-giay' ? 32 : 60, lamps: lights(luck, 1), cue: cueOf(luck, 1, 0), birds: 8 }
+        let ms: number | null = null
+        for (let t = 0; t < 90000 && ms === null; t += 50) ms = botMove(scene, skill, luck, t).ms
+        sum += game === 'dap-nieu' ? judge(ms, scene.cue).time : ms ?? 90000
+      }
+      return sum / 60
+    }
+    for (const { id } of GAMES) expect(mean(id, 0.9)).toBeLessThan(mean(id, 0.1))
+    expect(mean('quan-giay', 0.95)).toBeGreaterThan(8000)
+    expect(mean('dap-nieu', 0.95)).toBeGreaterThan(220)
+  })
+  it('learn from losing and go easy after winning', () => {
+    expect(trained(0.4, true)).toBeGreaterThan(0.4)
+    expect(trained(0.4, false)).toBeLessThan(0.4)
+    let s = 0.4
+    for (let i = 0; i < 20; i++) s = trained(s, true)
+    expect(s).toBeLessThan(1)
+  })
+})
+
+describe('the cup', () => {
+  it('plays every game once, goes on by itself, and names a winner by the points of the cup', () => {
+    const e = alone('an', 'bi')
+    e.wish({ k: 'cup', size: 0 })
+    const played: GameId[] = []
+    for (let i = 0; i < GAMES.length; i++) {
+      played.push(e.show.game)
+      e.until('board')
+      expect(e.show.cup?.final).toBe(false)
+      e.run(CUP_NEXT_MS + 100)
+    }
+    expect([...played].sort()).toEqual(GAMES.map((g) => g.id).sort())
+    expect([e.show.phase, e.show.cup?.final]).toEqual(['board', true])
+    const top = Math.max(...e.show.racers.map((p) => p.cup))
+    for (const p of e.show.racers) expect(p.rank === 1).toBe(p.cup === top)
+    e.run(60000)
+    expect(e.show.cup?.final).toBe(true)
+    e.wish({ k: 'menu' })
+    expect(e.show.cup).toBeNull()
+  })
+  it('brings two bots for somebody who is alone, and the captain can hurry it on', () => {
+    const e = alone('an')
+    e.wish({ k: 'cup', size: 1 })
+    expect(e.bots()).toHaveLength(2)
+    e.until('board')
+    const first = e.show.game
+    e.wish({ k: 'again' })
+    expect(e.show.phase).not.toBe('board')
+    expect(e.show.game).not.toBe(first)
+  })
+})
+
+describe('the move is shown once', () => {
+  it('the second time the game starts at once, until somebody new comes', () => {
+    const e = alone('an')
+    const play: Wish = { k: 'play', game: 'dap-nieu', size: 0 }
+    e.wish(play)
+    expect(e.show.phase).toBe('try')
+    e.until('board')
+    e.wish({ k: 'again' })
+    expect(e.show.phase).toBe('count')
+    e.until('board')
+    e.say('bi')
+    e.wish({ k: 'again' })
+    expect(e.show.phase).toBe('try')
+  })
+})
+
+describe('an arm shows how hard it swings', () => {
+  const G = 9.8
+  const swing = (f: Flick, from: number, hard: number) => { let n = 0; for (let t = 0; t < 900; t += 16) if (f.push({ x: 0, y: G + (t < 300 ? hard * Math.sin((t / 300) * Math.PI) : 0), z: 0 }, from + t)) n++; return n }
+  const taught = (...hard: number[]) => { const f = new Flick(); f.learn(true); f.push({ x: 0, y: G, z: 0 }, 1); hard.forEach((h, i) => swing(f, 20 + i * 900, h)); f.learn(false); return f }
+  it('a gentle one is heard afterwards, a strong one has to be strong again', () => {
+    const child = taught(13, 14)
+    expect(child.needs).toBeLessThan(SWING)
+    expect(swing(child, 9000, 13)).toBe(1)
+    const grown = taught(40, 45, 38)
+    expect(grown.needs).toBeGreaterThan(SWING)
+    expect(swing(grown, 9000, 14)).toBe(0)
+  })
+  it('without any practice it stays as it was', () => expect(taught().needs).toBe(SWING))
+})
