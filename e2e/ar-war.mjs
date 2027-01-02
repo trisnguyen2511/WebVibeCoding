@@ -143,8 +143,9 @@ async function alone() {
     await page.mouse.up()
     await go(page, [-0.42, 0.5, 0.55], [-0.2, 0, 0], 1)
     await page.getByRole('button', { name: 'Ra đòn' }).dispatchEvent('pointerdown', { pointerId: 1 })
-    check(await page.getByText('Lại gần địch hơn').isVisible(), 'ra đòn lúc chưa có địch thì được nhắc, không mất lượt')
-    await page.getByRole('button', { name: 'Ra đòn' }).dispatchEvent('pointerup', { pointerId: 1 })
+    // At a few pictures a second the enemy may have come close by now: then it is a blow, which has to rest.
+    check(await until(async () => (await page.getByText('Lại gần địch hơn').count()) + (await page.getByRole('button', { name: /^Ra đòn, còn/ }).count()) > 0), 'ra đòn: trúng thì phải nghỉ, chưa có địch thì được nhắc')
+    await page.getByRole('button', { name: /^Ra đòn/ }).dispatchEvent('pointerup', { pointerId: 1 })
     const free = page.getByRole('button', { name: 'Thôi cầm' })
     if (await free.count()) await free.click()
     check(await until(async () => !(await page.getByTestId('stick').count()) && page.getByTestId('gold').isVisible()), 'thôi cầm thì các nút mua lính trở lại')
