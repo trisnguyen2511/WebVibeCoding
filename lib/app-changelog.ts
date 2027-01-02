@@ -36,6 +36,8 @@ export const RELEASES: Release[] = [
     changes: [
       n('Nhớ Điệu: Mochi múa mẫu, bạn nhớ rồi làm lại đúng thứ tự; mỗi lượt dài thêm một động tác'),
       n('Màn kết quả có nút "Game khác bất kỳ" để chơi nối tiếp luôn'),
+      n('Giải đấu có giải dài 7 game'),
+      i('Giải đấu xếp xen kẽ để không phải chơi hai game mạnh tay liền nhau'),
     ],
   },
   {

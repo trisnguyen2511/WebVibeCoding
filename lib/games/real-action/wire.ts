@@ -17,7 +17,7 @@ export type Phase = 'lobby' | 'try' | 'count' | 'play' | 'reveal' | 'board'
 /** What the captain can ask for. */
 export type Wish = { k: 'play'; game: GameId; size: Size } | { k: 'now' } | { k: 'again' } | { k: 'menu' }
   /** All games one after the other. */
-  | { k: 'cup'; size: Size; teams?: boolean }
+  | { k: 'cup'; size: Size; teams?: boolean; /** Seven games instead of four. */ long?: boolean }
   /** So many players without a phone. */
   | { k: 'bots'; n: number }
 

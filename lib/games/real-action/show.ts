@@ -2,7 +2,7 @@
 // the time always comes from outside.
 import { BOT_NAMES, botId, botMove, START_SKILL, trained } from './bots'
 import { countBirds, countingMs, dice, roundLimit, roundsOf, sky, type Flyer } from './birds'
-import { award, bestKey, CUP_GAMES, GAMES, isGame, PAPER_LIMIT_MS, PAPER_TURNS, rankAll, teamsOf, titlesOf, WRONG_MS, type GameId, type Size, type Team } from './games'
+import { award, bestKey, CUP_GAMES, drawCup, isGame, LONG_CUP_GAMES, PAPER_LIMIT_MS, PAPER_TURNS, rankAll, teamsOf, titlesOf, WRONG_MS, type GameId, type Size, type Team } from './games'
 import { FISH_GOAL, FISH_LIMIT_MS, LINES } from './fishing'
 import { allLost, drops, fruitEnd, packX, readDown, readX, WORM_COST, type Drop } from './fruit'
 import { distance, lightAt, lights, MAX_STEPS, RUN_LIMIT_MS, RUN_STEPS, type Change } from './lights'
@@ -329,11 +329,11 @@ export class Show {
       this.cup = null
       for (const p of this.players) p.team = null
       this.begin(now)
-    } else if (w.k === 'cup' && this.idle) this.startCup(w.size === 0 || w.size === 2 ? w.size : 1, w.teams === true, now)
+    } else if (w.k === 'cup' && this.idle) this.startCup(w.size === 0 || w.size === 2 ? w.size : 1, w.teams === true, w.long === true, now)
     else if (w.k === 'bots' && this.idle) this.setBots(w.n, now)
     else if (w.k === 'again' && this.phase === 'board') {
       if (!this.cup) this.begin(now)
-      else if (this.cup.final) this.startCup(this.size, !!this.cup.teams, now)
+      else if (this.cup.final) this.startCup(this.size, !!this.cup.teams, this.cup.games.length > CUP_GAMES, now)
       else this.goOn(now)
     }
     else if (w.k === 'now' && this.phase === 'try') this.startRound(0, COUNT_MS, now)
@@ -349,13 +349,12 @@ export class Show {
     }
   }
 
-  private startCup(size: Size, teams: boolean, now: number) {
+  private startCup(size: Size, teams: boolean, long: boolean, now: number) {
     if (teams) this.setBots(MAX_PLAYERS, now)
     // Alone there is nobody to beat.
     if (this.players.filter((p) => this.here(p)).length < 2) this.setBots(2, now)
-    // Drawn by lot, and what has been played least comes first.
     const rnd = dice(this.luck * 31 + 7)
-    const games = GAMES.map((g) => ({ id: g.id, at: (this.played[g.id] ?? 0) + rnd() })).sort((a, b) => a.at - b.at).slice(0, CUP_GAMES).map((g) => g.id)
+    const games = drawCup(long ? LONG_CUP_GAMES : CUP_GAMES, this.played, rnd)
     // Whoever sleeps right now keeps the place, and plays from the next game on.
     const four = this.players
     this.cup = { games, at: 0, final: false, teams: teams && four.length === MAX_PLAYERS ? [0, 0] : null }

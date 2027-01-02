@@ -80,6 +80,21 @@ export const WRONG_MS = 6000
 export const bestKey = (game: GameId, size: Size) => `${game}-${size}`
 /** So many games make a cup: about six minutes. */
 export const CUP_GAMES = 4
+/** And so many a long one. */
+export const LONG_CUP_GAMES = 7
+/** What a cup is made of: by lot, and what has been played least comes first. Arms need a rest: no two games for strong
+ * arms in a row while there is another. `played`: how often each, this evening. */
+export function drawCup(many: number, played: Readonly<Partial<Record<GameId, number>>>, rnd: () => number): GameId[] {
+  const drawn = GAMES.map((g) => ({ ...g, at: (played[g.id] ?? 0) + rnd() })).sort((a, b) => a.at - b.at).slice(0, many), out: GameId[] = []
+  for (let tired = false; drawn.length;) {
+    // Whoever has to fit more strong ones than others between them begins with a strong one.
+    const strong = drawn.filter((g) => g.kind === 'manh').length, want = tired ? false : strong > drawn.length - strong ? true : null
+    const i = Math.max(0, want === null ? 0 : drawn.findIndex((g) => (g.kind === 'manh') === want)), [g] = drawn.splice(i, 1)
+    out.push(g.id)
+    tired = g.kind === 'manh'
+  }
+  return out
+}
 
 /** Two against two: who belongs to whom, by a mark before the name. */
 export const TEAMS = [{ mark: '🔴', name: 'Đội Đỏ' }, { mark: '🔵', name: 'Đội Xanh' }] as const

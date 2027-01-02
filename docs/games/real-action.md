@@ -78,6 +78,7 @@ After the MVP:
 - [x] Toàn bộ hình là Mochi vẽ sáp màu: TV, điện thoại, trang giới thiệu. Hình 2D và 3D cũ đã xoá (xem lại trong git trước bản 1.138.0)
 - [x] Bạn máy (`bots.ts`): tối đa 3, TV tự chơi, sức tự chỉnh theo người chơi (`trained`). Nhường chỗ khi có người vào, không giữ kỷ lục
 - [x] Giải đấu: bốc thăm 4 game (`CUP_GAMES`), ưu tiên game chưa chơi, điểm riêng (`Player.cup`), tự sang game sau 14 giây, trao cúp ở cuối. Một mình thì có 2 bạn máy
+- [x] Giải dài 7 game (`LONG_CUP_GAMES`); `drawCup` không xếp hai game Mạnh tay liền nhau khi còn game khác để xen vào.
 - [x] Đã thử động tác của game nào thì cả buổi không phải thử lại (`Player.knows`), trừ khi có người mới
 - [x] Đập Niêu học lực tay ở bước thử (`Flick.learn`): trẻ em vung nhẹ vẫn nhận, người lớn vung mạnh không bị nhận nhầm
 - [x] Câu Cá (`fishing.ts`): cá cắn thì máy rung, giật cần trong lúc phao chìm, rồi xoay tay kéo cá lên. Đủ 3, 4 hoặc 5 con trước thì thắng. Mọi người gặp cùng một dãy cá (cùng `seed`), điện thoại tự xét
