@@ -58,7 +58,7 @@ async function film(page) {
 const steer = (page, eye) => page.evaluate((eye) => new Promise((done) => {
   // After the game has drawn: what it drew is gone once the picture is shown.
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    const top = document.querySelectorAll('[data-phase] > canvas')[1]
+    const top = [...document.querySelectorAll('[data-phase] > canvas')].pop()
     const [w, h] = [98, 211]
     const c = (window.__small ??= Object.assign(document.createElement('canvas'), { width: w, height: h }))
     const g = c.getContext('2d', { willReadFrequently: true })

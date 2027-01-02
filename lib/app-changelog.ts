@@ -30,7 +30,7 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
-    version: '1.133.0',
+    version: '1.134.0',
     date: '2027-01-02',
     title: 'Game mới: Real Action, TV là sân khấu, điện thoại là tay cầm',
     changes: [
@@ -39,6 +39,16 @@ export const RELEASES: Release[] = [
       n('Đếm Chim: có bao nhiêu con chim thì bấm bấy nhiêu lần, sai bị cộng 6 giây'),
       n('Hai bản hình cho TV: Máy nhẹ cho trình duyệt trong TV, Máy mạnh hình 3D cho laptop cắm HDMI'),
       n('Máy không có cảm biến thì vuốt vòng tròn trên màn hình thay cho xoay tay'),
+    ],
+  },
+  {
+    version: '1.133.0',
+    date: '2027-01-02',
+    title: 'Game AR: tắt nền, chơi giữa trời đêm',
+    changes: [
+      n('Tuỳ chọn của mọi game AR có nút Tắt nền camera: chỉ còn sân chơi giữa trời đêm'),
+      n('Trời có sao, trăng, dãy núi ở chân trời, xoay theo đúng hướng máy; ảnh và video cũng vậy'),
+      n('Máy nhớ lựa chọn cho lần sau; lúc quét tờ giấy thì vẫn thấy căn phòng'),
     ],
   },
   {

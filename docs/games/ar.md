@@ -138,6 +138,7 @@ quân xong thì chạy `npx jest games-ar/war`: bài test giữ vòng khắc ch�
 | `scene.ts`, `textures.ts` | Vẽ khối đè lên hình camera bằng three.js |
 | `site.ts` | Một công trình và các thay đổi; màn chơi chỉ biết cái này, nên xây một mình và xây chung là một game |
 | `room.ts`, `seat.ts`, `caller.ts` | `HostSite` / `GuestSite` nói chuyện qua `lib/games/p2p.ts`; tên, mã phòng, vào lại sau khi tải trang; `Caller` là đường dây của khách, tự gọi lại khi đứt |
+| `sky.ts`, `backdrop.ts` | Tắt nền: một lớp trời đêm (shader) nằm giữa hình camera và game, có trong Tuỳ chọn của mọi game; quét giấy thì ẩn, mất bám thì mờ đi; ảnh và video lấy lớp này thay hình camera |
 | `camera.tsx`, `view.ts`, `lobby.tsx` | Phần mọi game AR dùng chung: màn camera và quét giấy, nhìn qua ống kính điện thoại, trang chờ và phòng |
 | `steady.ts` | Chống rung: gần như đứng yên thì lấy trung bình dài, đang di chuyển thì thả ra để nhà không bị kéo lê |
 | `pace.ts` | Máy chậm thì giảm độ nét lớp khối; giảm mà không nhanh hơn thì trả lại |

@@ -1,9 +1,10 @@
 'use client'
 // What every AR game has in common on screen: the camera picture, scanning the sheet, what can go wrong, and the numbers
 // of the session. A game brings a `View` to draw over the picture and its own buttons.
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode, type RefObject } from 'react'
 import { Portal } from '@/components/portal'
 import { FOCUS, PRIMARY, SECONDARY } from '@/components/tool-ui'
+import { backdrop, onBackdrop, setBackdrop } from '@/lib/games/ar/backdrop'
 import { onJob } from '@/lib/games/ar/daily'
 import { played } from '@/lib/games/ar/played'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
@@ -14,6 +15,7 @@ import { cameraChoices, loadRates, saveRates, type CameraRate, type GameRate, ty
 import { useWakeLock } from '@/lib/use-wake-lock'
 import { canFilm, Film, FILM_SECONDS } from './film'
 import { compose, PhotoSheet, toBlob } from './photo'
+import { Sky } from './sky'
 
 export const cx = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' ')
 
@@ -58,6 +60,8 @@ interface Wishes<V> {
 
 export interface Camera<V> {
   feed: RefObject<HTMLCanvasElement>
+  /** Lies over the camera picture when the player would rather have the night. */
+  sky: RefObject<HTMLCanvasElement>
   overlay: RefObject<HTMLCanvasElement>
   hud: Hud
   trouble: { what: Trouble; detail: string } | null
@@ -88,7 +92,11 @@ export interface Camera<V> {
 /** One camera session per attempt, from opening the screen to leaving it. */
 export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
   const feed = useRef<HTMLCanvasElement>(null)
+  const sky = useRef<HTMLCanvasElement>(null)
   const overlay = useRef<HTMLCanvasElement>(null)
+  const night = useRef<Sky | null>(null)
+  /** What photos and films are made of, from the back to the front. */
+  const layers = useRef<HTMLCanvasElement[]>([])
   const [session, setSession] = useState<Session | null>(null)
   const view = useRef<V | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -130,6 +138,9 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
     setHud(START)
     let shown = START
     let running: Session | null = null
+    layers.current = [canvas, top]
+    /** How dark the picture at the back is drawn: the night is dark enough by itself, but a torch stays a torch. */
+    let shade = 0
     let patience: ReturnType<typeof setTimeout>
     const mine = latest.current.create(top)
     view.current = mine
@@ -150,11 +161,21 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
     }
     const onFrame = (f: Frame) => {
       clearTimeout(patience)
-      latest.current.onFrame(mine, wanted.current || film.current ? { ...f, kept: true } : f)
-      film.current?.add(latest.current.dim ?? 0)
+      const frame = wanted.current || film.current ? { ...f, kept: true } : f
+      const { dim = 0, torch, where } = latest.current
+      let back = canvas
+      if (backdrop() === 'dem' && f.eye && sky.current) {
+        night.current ??= new Sky(sky.current, where)
+        if (night.current.works) back = sky.current
+        night.current.draw(frame)
+      }
+      layers.current[0] = back
+      shade = back === canvas || torch ? dim : 0
+      latest.current.onFrame(mine, frame)
+      film.current?.add(shade)
       if (wanted.current) {
         wanted.current = false
-        const picture = compose([canvas, top], latest.current.name, latest.current.dim)
+        const picture = compose(layers.current, latest.current.name, shade)
         if (picture) void toBlob(picture).then((b) => { if (!gone) setPhoto(b) })
       }
       const next: Hud = { phase: f.eye ? 'build' : 'scan', scan: Math.round(f.scan * 20) / 20, steady: f.steady, sheetSeen: f.sheetSeen, free: f.free }
@@ -185,6 +206,8 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
       halt()
       resize.disconnect()
       mine.dispose()
+      night.current?.dispose()
+      night.current = null
       view.current = null
     }
   }, [attempt])
@@ -194,9 +217,8 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
   /** Starts, or stops before its time is up. */
   const roll = useCallback(() => {
     if (film.current) return film.current.stop()
-    const [canvas, top] = [feed.current, overlay.current]
-    if (!canvas || !top) return
-    film.current = Film.start([canvas, top], latest.current.name, (made) => {
+    if (!feed.current || !overlay.current) return
+    film.current = Film.start(layers.current, latest.current.name, (made) => {
       film.current = null
       setFilming(false)
       setPhoto(made)
@@ -204,7 +226,7 @@ export function useCamera<V extends View>(wishes: Wishes<V>): Camera<V> {
     setFilming(!!film.current)
   }, [])
   const putAway = useCallback(() => setPhoto(null), [])
-  return { where: wishes.where, dim: wishes.dim ?? 0, torch: !!wishes.torch, feed, overlay, hud, trouble, ready: hud.phase === 'build' && !trouble, session, startedAt: startedAt.current, attempt, view, retry, name: wishes.name, photo, shoot, filming, roll, putAway, covered: !!photo || fitting, fitting, setFitting }
+  return { where: wishes.where, dim: wishes.dim ?? 0, torch: !!wishes.torch, feed, sky, overlay, hud, trouble, ready: hud.phase === 'build' && !trouble, session, startedAt: startedAt.current, attempt, view, retry, name: wishes.name, photo, shoot, filming, roll, putAway, covered: !!photo || fitting, fitting, setFitting }
 }
 
 /** `status`: what the game has to say, if the camera has nothing more urgent. */
@@ -225,12 +247,15 @@ export function CameraScreen<V>({ camera, urgent, status, onExit, onMenu, friend
     const timer = setTimeout(() => setJob(null), 5000)
     return () => clearTimeout(timer)
   }, [job])
-  const { where, dim, torch, feed, overlay, hud, trouble, ready, retry, name, photo, shoot, filming, roll, putAway, session, fitting, setFitting } = camera
+  const back = useSyncExternalStore(onBackdrop, backdrop, () => 'phong' as const)
+  const { where, dim, torch, feed, sky, overlay, hud, trouble, ready, retry, name, photo, shoot, filming, roll, putAway, session, fitting, setFitting } = camera
   return (
     <Portal>
       <div className="fixed inset-0 z-50 select-none overflow-hidden bg-black text-white" style={{ touchAction: 'none', WebkitTouchCallout: 'none' }} data-phase={trouble ? 'trouble' : hud.phase}>
         <canvas ref={feed} className="absolute inset-0 h-full w-full" />
-        {ready && dim > 0 && <div aria-hidden className="absolute inset-0" style={{ background: torch ? TORCH : `rgba(4,6,24,${dim})` }} />}
+        {/* Whoever looks for the sheet, or for something the phone can hold on to, has to see the room. */}
+        <canvas ref={sky} aria-hidden data-testid="sky" className={cx('pointer-events-none absolute inset-0 h-full w-full transition-opacity duration-500 motion-reduce:transition-none', !(ready && back === 'dem') ? 'opacity-0' : !hud.steady && 'opacity-40')} />
+        {ready && dim > 0 && (back === 'phong' || torch) && <div aria-hidden className="absolute inset-0" style={{ background: torch ? TORCH : `rgba(4,6,24,${dim})` }} />}
         <canvas ref={overlay} className="pointer-events-none absolute inset-0 h-full w-full" />
 
         <div className="absolute inset-x-0 top-0 z-10 flex items-start justify-between gap-2 p-3" style={{ paddingTop: 'max(0.75rem, env(safe-area-inset-top))' }}>
@@ -422,6 +447,22 @@ export const Crosshair = ({ on }: { on: boolean }) => (
   </span>
 )
 
+/** In every menu: the room, or a night sky in its place. */
+function BackdropSwitch() {
+  const off = useSyncExternalStore(onBackdrop, backdrop, () => 'phong' as const) === 'dem'
+  return (
+    <button type="button" role="switch" aria-checked={off} onClick={() => setBackdrop(off ? 'phong' : 'dem')} className={cx('flex min-h-[56px] w-full items-center gap-3 rounded-xl border border-border bg-background px-4 py-2.5 text-left', FOCUS)}>
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-semibold">Tắt nền camera</span>
+        <span className="mt-0.5 block text-xs text-fg/70">{off ? 'Bạn không thấy đồ vật quanh mình: ngồi hay đứng yên, muốn đi lại thì bật nền lên.' : 'Chỉ còn sân chơi giữa trời đêm, không thấy căn phòng nữa.'}</span>
+      </span>
+      <span aria-hidden className={cx('relative h-7 w-12 shrink-0 rounded-full transition-colors motion-reduce:transition-none', off ? 'bg-accent' : 'bg-fg/25')}>
+        <span className={cx('absolute left-1 top-1 h-5 w-5 rounded-full bg-white transition-transform motion-reduce:transition-none', off && 'translate-x-5')} />
+      </span>
+    </button>
+  )
+}
+
 /** A sheet from below (a card in the middle on wide screens). */
 export function MenuSheet({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   return (
@@ -431,6 +472,7 @@ export function MenuSheet({ onClose, children }: { onClose: () => void; children
           <h2 className="font-display text-lg font-semibold">Tuỳ chọn</h2>
           <button type="button" onClick={onClose} className={SECONDARY}>Đóng</button>
         </div>
+        <BackdropSwitch />
         {children}
       </div>
     </div>
