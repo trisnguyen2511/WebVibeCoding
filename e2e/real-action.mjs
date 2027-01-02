@@ -939,6 +939,10 @@ try {
     await rest()
     await a.getByRole('button', { name: 'Đổi game' }).click()
 
+    const book = Number((/(\d+)\/\d+/.exec(await a.getByTestId('book').innerText()) ?? [])[1])
+    check(book > 0, `sổ sao đã có ${book} sao`)
+    await shot(a, 'dt-so-sao')
+
     console.log('Tâm Đầu Ý Hợp')
     await pick('Tâm Đầu Ý Hợp', 'Dễ trúng ý')
     await rollAll('hop-y')

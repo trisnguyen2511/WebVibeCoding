@@ -1,7 +1,7 @@
 // Real Action — what the TV and the phones tell each other. Both sides keep repeating all they know, so a message that
 // gets lost does no harm: the next one says the same and more.
 import type { CrewSays } from './crew'
-import type { GameId, Size, Team } from './games'
+import type { GameId, Size, StarBook, Team } from './games'
 
 export const MAX_PLAYERS = 4
 export const NAME_MAX = 12
@@ -99,6 +99,9 @@ export interface TvSays {
   cup: { at: number; of: number; final: boolean; teams: readonly [number, number] | null; /** Hành trình đồng đội: stars so far. */ trip: number | null } | null
   /** The records of this TV, by `bestKey`, while somebody may be choosing. */
   best: Record<string, { ms: number; name: string }> | null
+  /** Sổ sao đồng đội, while somebody may be choosing, and what the last game has added. */
+  book: StarBook | null
+  gained: number
   /** Chuyền Bom: the `n`th throw, in whose hand, whether it is there already, and how many shakes it takes. */
   bomb?: { n: number; who: string; landed: boolean; needs: number } | null
   /** Húc Văng: who is down, and how often each was bumped. */

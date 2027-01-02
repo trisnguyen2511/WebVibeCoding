@@ -4,7 +4,7 @@ import { Beast, BEAST_LIMIT_MS, turnsOf, type Turn } from '@/lib/games/real-acti
 import { Lag, Swings, type Crew, type Hand } from '@/lib/games/real-action/crew'
 import { Dragon, DRAGON_LIMIT_MS, type Rower } from '@/lib/games/real-action/dragon'
 import { packX } from '@/lib/games/real-action/fruit'
-import { isCrew, LONG_TRIP_GAMES, scoreText, SIDED, TOGETHER, TRIP_GAMES, tripTitle, type GameId, type Size } from '@/lib/games/real-action/games'
+import { isCrew, LONG_TRIP_GAMES, MOST_STARS, starsOf, scoreText, SIDED, TOGETHER, TRIP_GAMES, tripTitle, type GameId, type Size } from '@/lib/games/real-action/games'
 import { Keep } from '@/lib/games/real-action/keep'
 import { LOOK_MS, Mime, packPick, readPick, SKIP } from '@/lib/games/real-action/mime'
 import { BEAD, GONE_MS, HOLE, Platter } from '@/lib/games/real-action/platter'
@@ -780,6 +780,19 @@ describe('on the TV', () => {
       }
       expect(TOUCH).toBeLessThan(0.2)
     })
+  })
+  it('the book keeps the most stars of every team game and size, and says what was added', () => {
+    const show = play('tang-bong', 0)
+    expect(show.says(0).book).toEqual(show.book)
+    show.book = {}
+    const settle = (stars: 1 | 2 | 3, cost = -5) => { Object.defineProperty(show.keep as Keep, 'stars', { value: stars, configurable: true }); Object.defineProperty(show.keep as Keep, 'cost', { value: cost, configurable: true }); (show as unknown as { settle: (r: unknown[], n: number[], s: () => number) => void }).settle(show.racers, show.racers.map(() => 1), () => cost); return [show.gained, show.book['tang-bong-0']] }
+    expect(settle(2)).toEqual([2, 2])
+    expect(settle(1)).toEqual([0, 2])
+    expect(settle(3)).toEqual([1, 3])
+    // Nobody did anything: that is no star for the book.
+    show.book = {}
+    expect(settle(1, 0)).toEqual([0, undefined])
+    expect([starsOf({ 'tang-bong-0': 3, 'tang-bong-2': 1, 'bat-ma-1': 2 }), starsOf({ 'tang-bong-0': 3, 'bat-ma-1': 2 }, ['bat-ma']), MOST_STARS]).toEqual([6, 2, TOGETHER.length * 9])
   })
   it('the long trip has more games, no game twice, and once more is as long again', () => {
     const show = new Show(0, 9), say = (wish: unknown, n: number) => show.hear({ t: 'phone', id: 'an', name: 'an', step: show.step, ready: false, turns: 0, shaky: false, count: 0, ms: null, wish: { n, what: wish } } as never, 0)

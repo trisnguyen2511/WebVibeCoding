@@ -1,5 +1,5 @@
 // Real Action — what the waiting room tells while nobody plays: the records of this TV, and things people overlook.
-import { bestKey, GAMES, scoreText, type Size } from './games'
+import { bestKey, GAMES, MOST_STARS, scoreText, starsOf, type Size, type StarBook } from './games'
 
 const TIPS = [
   'Có bé chơi cùng? Bật "Chế độ bé" trên điện thoại của bé',
@@ -33,10 +33,11 @@ const TIPS = [
 ] as const
 
 /** Taking turns: a tip, a record, a tip… */
-export function tipsOf(best: Readonly<Record<string, { ms: number; name: string }>>): string[] {
-  const records = GAMES.flatMap((g) => ([0, 1, 2] as Size[]).flatMap((size) => {
+export function tipsOf(best: Readonly<Record<string, { ms: number; name: string }>>, book: StarBook = {}): string[] {
+  const stars = starsOf(book), records = stars ? [`Sổ sao đồng đội: cả nhà gom được ${stars}/${MOST_STARS} sao`] : []
+  records.push(... GAMES.flatMap((g) => ([0, 1, 2] as Size[]).flatMap((size) => {
     const b = best[bestKey(g.id, size)]
     return b ? [`Kỷ lục ${g.name}, ${g.sizes[size].toLowerCase()}: ${scoreText(g.id, b.ms)}, ${b.name}`] : []
-  }))
+  })))
   return Array.from({ length: Math.max(TIPS.length, records.length) * (records.length ? 2 : 1) }, (_, i) => (!records.length ? TIPS[i] : i % 2 ? records[((i - 1) / 2) % records.length] : TIPS[(i / 2) % TIPS.length]))
 }

@@ -1,4 +1,4 @@
-import { bestKey, GAMES } from '@/lib/games/real-action/games'
+import { bestKey, GAMES, MOST_STARS } from '@/lib/games/real-action/games'
 import { tipsOf } from '@/lib/games/real-action/tips'
 
 it('the waiting room has something to tell before and after the first record', () => {
@@ -10,4 +10,5 @@ it('the waiting room has something to tell before and after the first record', (
   const all = tipsOf(best)
   expect(new Set(all).size).toBe(28 + GAMES.length * 3)
   expect(all.every((t) => t.length < 70)).toBe(true)
+  expect(tipsOf({}, { 'tang-bong-0': 3 })).toContain(`Sổ sao đồng đội: cả nhà gom được 3/${MOST_STARS} sao`)
 })

@@ -228,10 +228,10 @@ export interface Hand { finger?: boolean; flipped?: boolean }
 export const loadHand = (): Hand => { const { finger, flipped } = read(() => sessionStorage, SEAT); return { finger: finger === true, flipped: typeof flipped === 'boolean' ? flipped : undefined } }
 export const saveHand = (hand: Hand) => write(() => sessionStorage, SEAT, { ...read(() => sessionStorage, SEAT), ...hand })
 
-export interface TvKept { best: Record<string, unknown>; mode: string; music: boolean }
+export interface TvKept { best: Record<string, unknown>; book: Record<string, number>; mode: string; music: boolean }
 export const loadTv = (): TvKept => {
-  const { best, mode, music } = read(() => localStorage, TV)
-  return { best: best && typeof best === 'object' ? (best as Record<string, unknown>) : {}, mode: typeof mode === 'string' ? mode : '', music: music !== false }
+  const { best, book, mode, music } = read(() => localStorage, TV)
+  return { best: best && typeof best === 'object' ? (best as Record<string, unknown>) : {}, book: book && typeof book === 'object' ? Object.fromEntries(Object.entries(book).filter(([, n]) => n === 1 || n === 2 || n === 3)) : {}, mode: typeof mode === 'string' ? mode : '', music: music !== false }
 }
 export const saveTv = (kept: object) => write(() => localStorage, TV, kept)
 

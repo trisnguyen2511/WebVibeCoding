@@ -115,6 +115,10 @@ export function thickness(turns: number, goal: number): number {
 export const WRONG_MS = 6000
 
 /** Under which the TV keeps a record. */
+/** Sổ sao đồng đội: the most stars ever, for every game for everybody in every size, by `bestKey`. */
+export type StarBook = Readonly<Record<string, number>>
+export const MOST_STARS = TOGETHER.length * 9
+export const starsOf = (book: StarBook, games: readonly GameId[] = TOGETHER) => games.reduce((a, id) => a + ([0, 1, 2] as Size[]).reduce<number>((b, size) => b + (book[bestKey(id, size)] ?? 0), 0), 0)
 export const bestKey = (game: GameId, size: Size) => `${game}-${size}`
 /** So many games make a cup: about six minutes. */
 export const CUP_GAMES = 4

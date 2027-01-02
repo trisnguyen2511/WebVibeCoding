@@ -202,6 +202,10 @@ export class Show {
   /** Rót Trà: percent of the glass. */
   line = 50
   best: Record<string, Best> = {}
+  /** Stays with the TV, like `best`. */
+  book: Record<string, number> = {}
+  /** How many stars this game has added to it. */
+  gained = 0
   /** Who just broke a record. */
   record: Player | null = null
   /** `teams`: points of the two teams, when it is two against two. */
@@ -722,6 +726,9 @@ export class Show {
     // Records are for people, and measured alike.
     // And a crew that got nothing done has no record.
     const vain = !!this.crew && (this.crew.cost === 0 || this.beast?.beaten === null)
+    const had = this.book[bestKey(this.game, this.size)] ?? 0
+    this.gained = this.together && !vain ? Math.max(0, this.stars - had) : 0
+    if (this.gained) this.book = { ...this.book, [bestKey(this.game, this.size)]: this.stars }
     const first = vain || (this.together && racers.some((p) => p.bot || p.kid)) ? undefined : racers.filter((p) => !p.bot && !p.kid).sort((a, b) => a.rank - b.rank)[0]
     const ms = first ? score(first) : null
     const key = bestKey(this.game, this.size)
@@ -739,6 +746,7 @@ export class Show {
       t: 'tv', phase: this.phase, step: this.step, game: this.game, size: this.size, round: this.round, rounds: this.rounds, goal: this.goal, seed: this.luck,
       startsIn: Math.round(this.startAt - now), captain: this.captain?.id ?? '',
       best: this.idle ? this.best : null,
+      book: this.idle ? this.book : null, gained: this.phase === 'board' ? this.gained : 0,
       cup: this.cup && { at: this.cup.at, of: this.cup.games.length, final: this.cup.final, teams: this.phase === 'board' ? this.cup.teams : null, trip: this.cup.trip },
       bomb: this.bomb && this.phase === 'play' ? { n: this.bomb.n, who: this.bomb.who, landed: this.bomb.landed(now - this.startAt), needs: this.bomb.needs(!!this.racers.find((p) => p.id === this.bomb?.who)?.kid) } : null,
       crew: this.crew && this.phase === 'play' ? this.crew.says(now - this.startAt) : this.volley && this.phase === 'play' ? { mine: [this.volley.turnOf(now - this.startAt) ?? ''].filter(Boolean), act: null, got: 0, bad: 0 } : null,

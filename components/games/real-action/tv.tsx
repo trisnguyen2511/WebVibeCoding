@@ -121,6 +121,7 @@ function Picture({ mode, sound, onSwitch }: { mode: Mode; sound: Sound; onSwitch
     const kept = loadRoom()
     const show = new Show(Date.now(), undefined, peopleFrom(kept.people))
     show.best = bestFrom(loadTv().best)
+    show.book = loadTv().book
     const room = new TvRoom(kept.code, show)
     setCode(kept.code)
     saveRoom(kept.code, show.kept.people)
@@ -134,11 +135,11 @@ function Picture({ mode, sound, onSwitch }: { mode: Mode; sound: Sound; onSwitch
       room.tick(now)
       const on = show.phase === 'lobby', people = show.players.length, reachable = room.reachable
       setLobby((old) => (old.on === on && old.people === people && old.reachable === reachable ? old : { on, people, reachable }))
-      const state = JSON.stringify([show.kept.people, show.best])
+      const state = JSON.stringify([show.kept.people, show.best, show.book])
       if (state !== saved) {
         saved = state
         saveRoom(kept.code, show.kept.people)
-        saveTv({ ...loadTv(), best: show.best })
+        saveTv({ ...loadTv(), best: show.best, book: show.book })
       }
       return now
     }
@@ -155,7 +156,7 @@ function Picture({ mode, sound, onSwitch }: { mode: Mode; sound: Sound; onSwitch
   useEffect(() => {
     if (!lobby.on) return
     let n = 0
-    const next = () => { const tips = tipsOf(evening.current?.show.best ?? {}); setTip(tips[n++ % tips.length]) }
+    const next = () => { const tips = tipsOf(evening.current?.show.best ?? {}, evening.current?.show.book); setTip(tips[n++ % tips.length]) }
     next()
     const timer = setInterval(next, 7000)
     return () => clearInterval(timer)

@@ -8,7 +8,7 @@ import { SKIP } from '@/lib/games/real-action/mime'
 import { KNOBS } from '@/lib/games/real-action/ship'
 import { readTilt } from '@/lib/games/real-action/sumo'
 import { readLull, TRY_LULL } from '@/lib/games/real-action/lull'
-import { anyGame, KINDS, LONG_CUP_GAMES, LISTED, TOGETHER, NEWEST, isCrew, LONG_TRIP_GAMES, TRIP_GAMES, SIDED, SIDE_NAMES, TEAM_NAMES, crewTitle, type Kind, bestKey, CUP_GAMES, GAMES, seconds, scoreText, thickness, TEAMS, type GameId, type Size } from '@/lib/games/real-action/games'
+import { anyGame, KINDS, LONG_CUP_GAMES, LISTED, TOGETHER, NEWEST, isCrew, LONG_TRIP_GAMES, MOST_STARS, starsOf, TRIP_GAMES, SIDED, SIDE_NAMES, TEAM_NAMES, crewTitle, type Kind, bestKey, CUP_GAMES, GAMES, seconds, scoreText, thickness, TEAMS, type GameId, type Size } from '@/lib/games/real-action/games'
 import { leanTo, wayOf } from '@/lib/games/real-action/mind'
 import { readX, type Landed } from '@/lib/games/real-action/fruit'
 import { SPOKEN, type Answer } from '@/lib/games/real-action/orders'
@@ -219,6 +219,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
         {!tv.cup?.final && tv.game === 'di-day' && <p className="text-xl">{pad.ms !== null && <span className="font-mono">{seconds(pad.ms)} giây, </span>}{pad.walker?.falls ? `rơi ${pad.walker.falls} lần` : 'không rơi lần nào'}</p>}
         {!tv.cup?.final && tv.game === 'cau-ca' && <p className="font-mono text-xl">{pad.ms !== null ? `${seconds(pad.ms)} giây` : `${Math.floor(pad.turns)}/${tv.goal} con cá`}</p>}
         {!tv.cup?.final && (tv.rounds > 1 || tv.game === 'hung-qua' || tv.game === 'nem-vong' || tv.game === 'huc-vang' || TOGETHER.includes(tv.game) || tv.game === 'mochi-bao' || tv.game === 'nhay-day' || tv.game === 'chuyen-bom' || tv.game === 'go-trong') && typeof me.total === 'number' && <p className="font-mono text-xl" data-testid="total">{scoreText(tv.game, me.total)}</p>}
+        {!!tv.gained && tv.book && <p className="text-lg font-bold" data-testid="gained">Sổ sao thêm {tv.gained} <span aria-hidden>⭐</span>, được <span className="font-mono">{starsOf(tv.book)}/{MOST_STARS}</span></p>}
         <p className="text-lg">{me.points} điểm cả buổi</p>
         {tv.cup?.final && award}
       </Middle>
@@ -276,13 +277,16 @@ const CUP_SIZES = ['Dễ', 'Vừa', 'Khó'] as const
 /** What this phone has seen tonight, in order. */
 const tonight: GameId[] = []
 const surprise = (pad: Pad, from: readonly GameId[], last: GameId, size: Size) => { tonight.push(last); pad.ask({ k: 'play', game: anyGame(from, tonight, Math.random()), size }) }
+/** Who looks for team games goes on looking for them after this one. */
+let lastKind: Kind | 'doi' | null = null
 /** All there is to play, one line each; the one that is open shows its rule and its sizes. */
 function Menu({ pad, alone, last }: { pad: Pad; alone: boolean; last: GameId }) {
   const [open, setOpen] = useState<GameId | 'cup' | 'trip' | null>(last)
   const [teams, setTeams] = useState(false)
   const [long, setLong] = useState(false)
   const [far, setFar] = useState(false)
-  const [kind, setKind] = useState<Kind | 'doi' | null>(null)
+  const [kind, setKindNow] = useState(lastKind), setKind = (k: typeof lastKind) => { lastKind = k; setKindNow(k) }
+  const book = pad.tv?.book ?? {}
   const shown = LISTED.filter((g) => !kind || (kind === 'doi' ? isCrew(g.id) : g.kind === kind))
   const list: { id: GameId | 'cup' | 'trip'; icon: string; name: string; text: string; sizes: readonly [string, string, string]; pick: (size: Size) => void }[] = [
     { id: 'cup', icon: '🏆', name: 'Giải đấu', text: `Bốc thăm ${long ? LONG_CUP_GAMES : CUP_GAMES} game chơi liền nhau, ai nhiều điểm nhất thì nâng cúp${alone ? '. Chơi một mình thì có 2 bạn máy vào đấu cùng' : ''}`, sizes: CUP_SIZES, pick: (size) => pad.ask({ k: 'cup', size, teams, long }) },
@@ -302,15 +306,16 @@ function Menu({ pad, alone, last }: { pad: Pad; alone: boolean; last: GameId }) 
         <button type="button" aria-pressed={kind === 'doi'} onClick={() => setKind(kind === 'doi' ? null : 'doi')}
           className={`${RING} col-span-4 min-h-[44px] rounded-[18px_14px_20px_12px] border-[3px] border-[#1F1A20] px-2 text-[15px] font-bold text-[#1F1A20] ${kind === 'doi' ? 'bg-[#FFD84A]' : 'bg-[#CDEBFA]'}`}><span aria-hidden>🤝 </span>Chơi đồng đội</button>
       </div>
+      {kind === 'doi' && <p className="text-center font-bold" data-testid="book">Sổ sao của cả nhà: <span className="font-mono">{starsOf(book)}/{MOST_STARS}</span> <span aria-hidden>⭐</span></p>}
       {list.filter((g) => g.id !== 'cup' || kind !== 'doi').map(({ id, icon, name, text, sizes, pick }) => (
         <section key={id} className={`${CARD} ${id === 'cup' ? 'bg-[#FFF2BF]' : id === 'trip' ? 'bg-[#CDEBFA]' : 'bg-white'}`} aria-label={name}>
           <h2>
             <button type="button" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)} className={`${title.className} ${RING} flex min-h-[56px] w-full items-center gap-2 rounded-[24px] px-4 text-left text-xl`}>
-              <span aria-hidden>{icon}</span><span className="flex-1">{name}{id !== 'cup' && id !== 'trip' && NEWEST.includes(id) && <span className="ml-2 inline-block -rotate-3 rounded-lg bg-[#B3264F] px-2 py-0.5 align-middle font-sans text-xs font-bold text-white">Mới</span>}{id !== 'cup' && id !== 'trip' && isCrew(id) && <span className="ml-1.5 inline-block rounded-lg border-2 border-[#1F1A20] bg-[#CDEBFA] px-1.5 align-middle font-sans text-xs font-bold"><span className="sr-only">Chơi </span>{SIDED.includes(id) ? '2 đội' : 'đội'}</span>}</span>
+              <span aria-hidden>{icon}</span><span className="flex-1">{name}{id !== 'cup' && id !== 'trip' && NEWEST.includes(id) && <span className="ml-2 inline-block -rotate-3 rounded-lg bg-[#B3264F] px-2 py-0.5 align-middle font-sans text-xs font-bold text-white">Mới</span>}{id !== 'cup' && id !== 'trip' && isCrew(id) && <span className="ml-1.5 inline-block rounded-lg border-2 border-[#1F1A20] bg-[#CDEBFA] px-1.5 align-middle font-sans text-xs font-bold"><span className="sr-only">Chơi </span>{SIDED.includes(id) ? '2 đội' : 'đội'}</span>}{id !== 'cup' && id !== 'trip' && starsOf(book, [id]) > 0 && <span className="ml-1.5 inline-block whitespace-nowrap align-middle font-mono text-xs font-bold">{starsOf(book, [id])}/9<span aria-hidden> ⭐</span><span className="sr-only"> sao</span></span>}</span>
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden className={`transition-transform ${open === id ? 'rotate-180' : ''}`}><path d="M5 9l7 7 7-7" fill="none" stroke="#1F1A20" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>
           </h2>
-          {open === id && <div className="px-4 pb-4"><p className="text-sm">{text}</p>{id === 'cup' && <><Tick on={teams} turn={setTeams} name="Chia 2 đội" text="Bốc thăm 2 người một đội, thiếu người thì bạn máy vào" /><Tick on={long} turn={setLong} name={`Giải dài ${LONG_CUP_GAMES} game`} text="Khoảng 12 phút, thay vì khoảng 6 phút" /></>}{id === 'trip' && <Tick on={far} turn={setFar} name={`Đi xa ${LONG_TRIP_GAMES} game`} text="Khoảng 12 phút, thay vì khoảng 6 phút" />}<Sizes names={sizes} onPick={pick} best={id === 'cup' || id === 'trip' ? undefined : ([0, 1, 2] as const).map((size) => pad.tv?.best?.[bestKey(id, size)]).map((b) => b && { score: scoreText(id, b.ms), name: b.name })} /></div>}
+          {open === id && <div className="px-4 pb-4"><p className="text-sm">{text}</p>{id === 'cup' && <><Tick on={teams} turn={setTeams} name="Chia 2 đội" text="Bốc thăm 2 người một đội, thiếu người thì bạn máy vào" /><Tick on={long} turn={setLong} name={`Giải dài ${LONG_CUP_GAMES} game`} text="Khoảng 12 phút, thay vì khoảng 6 phút" /></>}{id === 'trip' && <Tick on={far} turn={setFar} name={`Đi xa ${LONG_TRIP_GAMES} game`} text="Khoảng 12 phút, thay vì khoảng 6 phút" />}<Sizes names={sizes} onPick={pick} best={id === 'cup' || id === 'trip' ? undefined : ([0, 1, 2] as const).map((size) => pad.tv?.best?.[bestKey(id, size)]).map((b) => b && { score: scoreText(id, b.ms), name: b.name })} stars={id === 'cup' || id === 'trip' || !TOGETHER.includes(id) ? undefined : ([0, 1, 2] as const).map((size) => book[bestKey(id, size)] ?? 0)} /></div>}
         </section>
       ))}
     </div>
@@ -321,7 +326,7 @@ const Tick = ({ on, turn, name, text }: { on: boolean; turn: (on: boolean) => vo
   <label className="mt-2 flex min-h-[44px] items-center gap-3 font-bold"><input type="checkbox" checked={on} onChange={(e) => turn(e.target.checked)} className="h-6 w-6 shrink-0 accent-[#1F1A20]" /><span>{name}<span className="block text-xs font-medium">{text}</span></span></label>
 )
 
-function Sizes({ names, onPick, best }: { names: readonly [string, string, string]; onPick: (size: Size) => void; best?: readonly ({ score: string; name: string } | undefined)[] }) {
+function Sizes({ names, onPick, best, stars }: { stars?: readonly number[]; names: readonly [string, string, string]; onPick: (size: Size) => void; best?: readonly ({ score: string; name: string } | undefined)[] }) {
   return (
     <div className="mt-3 grid grid-cols-3 gap-2">
       {names.map((s, i) => {
@@ -329,6 +334,7 @@ function Sizes({ names, onPick, best }: { names: readonly [string, string, strin
         return (
           <div key={s} className="min-w-0 text-center">
             <button type="button" onClick={() => onPick(i as Size)} className={`${RING} min-h-[64px] w-full rounded-[20px_16px_22px_14px] border-[3px] border-[#1F1A20] bg-[#FFE9A8] px-1 text-sm font-bold leading-tight active:bg-[#FFD84A]`}>{s}</button>
+            {!!stars?.[i] && <p className="mt-1 text-xs leading-none"><span className="sr-only">{stars[i]} trên 3 sao</span><span aria-hidden>{'⭐'.repeat(stars[i])}</span></p>}
             {record && <p className="mt-1 truncate text-xs" title={`Kỷ lục: ${record.score}, ${record.name}`}><span className="sr-only">Kỷ lục: </span><span className="font-mono font-bold">{record.score}</span><br />{record.name}</p>}
           </div>
         )
