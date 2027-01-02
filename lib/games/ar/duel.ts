@@ -28,6 +28,28 @@ export const GOODS: Record<Item, { name: string; icon: string; text: string; las
   quat: { name: 'Quạt', icon: '🌀', text: 'Thổi bay mọi người quanh bạn', lasts: 0 },
 }
 
+/** What the sheet is like. A fight only: football is played on the plain one. */
+export const GROUNDS = ['thuong', 'dau', 'gio', 'mua'] as const
+export type Ground = (typeof GROUNDS)[number]
+export const GROUND: Record<Ground, { name: string; icon: string; text: string }> = {
+  thuong: { name: 'Giấy trắng', icon: '📄', text: 'Giấy thường, không có gì lạ' },
+  dau: { name: 'Giấy dầu', icon: '🫗', text: 'Trơn tuột: chạy khó dừng, bị đánh thì trượt xa hơn' },
+  gio: { name: 'Quạt thổi', icon: '💨', text: 'Gió thổi rồi đổi chiều. Đánh xuôi gió thì bay xa' },
+  mua: { name: 'Mưa đồ', icon: '🎁', text: 'Đồ rơi xuống liên tục, ai nhanh thì được' },
+}
+const OIL = { grip: 0.28, slide: 0.72 }
+/** Every so often from another side, after a little while of nothing. `drift`: how fast it carries somebody who stands; `push`: what it adds to who is sent flying. */
+export const WIND = { every: 9, calm: 2, drift: 2.6, push: 13 }
+const RAIN = { first: 3, every: 2.6, most: 5 }
+/** Which way it blows now, 0..1 strong. */
+export function windAt(ground: Ground, time: number): { x: number; z: number } {
+  const t = (time % WIND.every) - WIND.calm
+  if (ground !== 'gio' || t <= 0) return { x: 0, z: 0 }
+  const k = Math.min(1, t * 2, (WIND.every - WIND.calm - t) * 2)
+  const [x, z] = [[1, 0], [0, -1], [-1, 0], [0, 1]][Math.floor(time / WIND.every) % 4]
+  return { x: x * k, z: z * k }
+}
+
 export const BODY = 1.1
 const WALK = 9.5
 /** How quickly the paper feet grip: cm/s². */
@@ -117,10 +139,11 @@ export class Duel {
   pause = 0
   private nr = 0
   private before: Input[] = []
-  private nextThing = DROP.first
+  private nextThing: number
 
   /** `rnd` null: a copy of a fight that runs elsewhere. Nothing new falls from the sky here. */
-  constructor(animals: readonly Animal[], private rnd: (() => number) | null = Math.random, readonly sport: Sport = 'danh') {
+  constructor(animals: readonly Animal[], private rnd: (() => number) | null = Math.random, readonly sport: Sport = 'danh', readonly ground: Ground = 'thuong') {
+    this.nextThing = (ground === 'mua' ? RAIN : DROP).first
     this.ball = sport === 'bong' ? { x: 0, z: 0, vx: 0, vz: 0 } : null
     this.fighters = animals.map((animal, id) => {
       const at = this.corner(id, animals.length)
@@ -147,6 +170,7 @@ export class Duel {
   load(s: Saved) {
     Object.assign(this, { ...s, fighters: s.fighters.map((f) => ({ ...f })), before: s.before.map((i) => ({ ...i })), ball: s.ball && { ...s.ball }, score: [...s.score] })
   }
+  get wind() { return windAt(this.ground, this.time) }
   /** What everybody did in the last step. */
   get inputs(): readonly Input[] { return this.before }
 
@@ -262,6 +286,8 @@ export class Duel {
       return
     }
     const kind = KINDS[f.animal]
+    const oil = this.ground === 'dau'
+    const { wind } = this
     const was = this.before[f.id] ?? IDLE
     const wish = Math.hypot(input.x, input.z)
     const [wx, wz] = wish > 0.15 ? [input.x / Math.max(1, wish), input.z / Math.max(1, wish)] : [0, 0]
@@ -269,11 +295,13 @@ export class Duel {
     if (f.doing === 'stun') {
       // Slides until it stops; then the legs take over again.
       const v = Math.hypot(f.vx, f.vz)
-      const next = Math.max(0, v - SLIDE * STEP)
+      const next = Math.max(0, v - SLIDE * (oil ? OIL.slide : 1) * STEP)
       if (v) { f.vx *= next / v; f.vz *= next / v }
       // A little steering, enough to save oneself at the very edge.
       f.vx += wx * 7 * STEP
       f.vz += wz * 7 * STEP
+      f.vx += (wind.x * WIND.push * STEP) / kind.weight
+      f.vz += (wind.z * WIND.push * STEP) / kind.weight
       if (next < 2 && f.since > BLOW.stun) this.turn(f, 'free')
     } else if (f.doing === 'dash') {
       if (f.since >= DASH.lasts) { this.turn(f, 'free'); f.vx *= 0.4; f.vz *= 0.4 }
@@ -283,7 +311,7 @@ export class Duel {
       const pace = WALK * (this.ball ? 1 + (kind.speed - 1) * 0.3 : kind.speed) * (f.charge > 0 ? CHARGE.slow : f.doing === 'blow' ? 0.5 : 1)
       const [dx, dz] = [wx * pace - f.vx, wz * pace - f.vz]
       const d = Math.hypot(dx, dz)
-      const k = d > 0 ? Math.min(1, (GRIP * STEP) / d) : 0
+      const k = d > 0 ? Math.min(1, (GRIP * (oil ? OIL.grip : 1) * STEP) / d) : 0
       f.vx += dx * k
       f.vz += dz * k
       if (f.doing === 'blow') {
@@ -311,8 +339,8 @@ export class Duel {
         }
       }
     }
-    f.x += f.vx * STEP
-    f.z += f.vz * STEP
+    f.x += (f.vx + (f.doing === 'free' ? wind.x * WIND.drift : 0)) * STEP
+    f.z += (f.vz + (f.doing === 'free' ? wind.z * WIND.drift : 0)) * STEP
   }
 
   private turn(f: Fighter, doing: Doing) { f.doing = doing; f.since = 0 }
@@ -381,8 +409,9 @@ export class Duel {
     this.things = this.things.filter((t) => this.time - t.at < DROP.stays)
     const { rnd } = this
     if (!rnd || this.time < this.nextThing) return
-    this.nextThing = this.time + DROP.every * (0.8 + rnd() * 0.4)
-    if (this.things.length >= DROP.most) return
+    const often = this.ground === 'mua' ? RAIN : DROP
+    this.nextThing = this.time + often.every * (0.8 + rnd() * 0.4)
+    if (this.things.length >= often.most) return
     const { x, z } = this.half(this.tears + 1)
     this.things.push({ id: ++this.nr, what: this.goods[Math.floor(rnd() * this.goods.length)], x: (rnd() * 2 - 1) * (x - 1.5), z: (rnd() * 2 - 1) * (z - 1.5), at: this.time })
   }

@@ -15,6 +15,7 @@ export class Player {
   private wait = 0
   private seen = new Map<number, boolean>()
   private step = 0
+  private pick = 0
   private t = 0
   constructor(private skill: Skill, private rnd: () => number, private who = 0) {}
 
@@ -51,7 +52,10 @@ export class Player {
         this.wait = 0
       }
     }
-    const want: Vec3 = g ? [g.x - p[0], g.y - p[1], g.z - p[2]] : [input.d[0] * Math.cos(0.5) - input.d[2] * Math.sin(0.5), -0.05, input.d[0] * Math.sin(0.5) + input.d[2] * Math.cos(0.5)]
+    // Nothing else about: the thing nearest to where one looks anyway, or whichever one has made up one's mind for.
+    const o = h.presents[this.pick % Math.max(1, h.presents.length)]
+    if (!h.presents.length) this.pick = Math.floor(this.rnd() * 3)
+    const want: Vec3 = o ? [o.x - p[0], o.y - p[1], o.z - p[2]] : g ? [g.x - p[0], g.y - p[1], g.z - p[2]] : [input.d[0] * Math.cos(0.5) - input.d[2] * Math.sin(0.5), -0.05, input.d[0] * Math.sin(0.5) + input.d[2] * Math.cos(0.5)]
     const shake = (skill.shake * Math.PI) / 180
     const len = Math.hypot(...want) || 1
     const goal = want.map((v, i) => v / len + Math.sin(this.t * (5 + i * 1.7) + i) * shake * 0.6)
@@ -61,6 +65,7 @@ export class Player {
     const l = Math.hypot(...d)
     input.d = d.map((v) => v / l) as Vec3
     const cool = input.on ? me.heat < 0.9 : me.heat < 0.45
+    if (o) { input.on = !me.jam && cool && off(input, o.x, o.y, o.z) < 0.16; return input }
     input.on = !!g && !me.jam && cool && off(input, g.x, g.y, g.z) < 0.25
     return input
   }

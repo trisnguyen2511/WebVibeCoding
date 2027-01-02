@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type MutableRefObject, type P
 import { FOCUS, PRIMARY, SECONDARY } from '@/components/tool-ui'
 import { mark } from '@/lib/games/ar/daily'
 import { COLORS, MOST } from '@/lib/games/ar/domino'
+import { LONGEST, PICTURES, sizeOf } from '@/lib/games/ar/domino-art'
 import { saveFell, saveStars } from '@/lib/games/ar/domino-keep'
 import type { Floor } from '@/lib/games/ar/domino-room'
 import { clack, set, struck } from '@/lib/games/ar/domino-sound'
@@ -17,10 +18,11 @@ const THINGS: readonly [Tool, string, string][] = [['bong', '⚽', 'Bóng'], ['c
 const Row = () => (
   <svg viewBox="0 0 32 32" className="mx-auto h-8 w-8">{[1, 2, 3, 4].map((i) => <rect key={i} x={i * 6.4 - 3} y={9} width={4} height={17} rx={1.2} fill={COLORS[i]} transform={`rotate(${i * 5 - 4} ${i * 6.4 - 1} 26)`} />)}</svg>
 )
-const TOOLS: readonly [Tool, ReactNode, string][] = [['rai', <Row key="rai" />, 'Rải'], ['xoa', '🧽', 'Xoá'], ...SHAPES.map((s): [Tool, ReactNode, string] => [s.id, s.icon, s.name]), ...THINGS]
+const TOOLS: readonly [Tool, ReactNode, string][] = [['rai', <Row key="rai" />, 'Rải'], ['xoa', '🧽', 'Xoá'], ['chu', <span key="chu" className="font-display font-bold">Aa</span>, 'Viết chữ'], ...PICTURES.map((p): [Tool, ReactNode, string] => [p.id, p.icon, p.name]), ...SHAPES.map((s): [Tool, ReactNode, string] => [s.id, s.icon, s.name]), ...THINGS]
 const HOW: Partial<Record<Tool, string>> = {
   rai: 'Vuốt trên sàn, hoặc giữ ngón tay rồi đi tới đâu rải tới đó',
   xoa: 'Vuốt qua những quân muốn bỏ',
+  chu: 'Gõ chữ rồi chạm xuống sàn, chữ quay về phía bạn',
   bong: 'Chạm xuống sàn. Domino đổ trúng thì bóng lăn đi',
   chuong: 'Chạm xuống sàn để đặt chuông',
   phao: 'Chạm xuống sàn. Domino đổ trúng thì pháo nổ',
@@ -62,7 +64,7 @@ export function DominoStage({ yard, floor, size, tune: first, onExit, onNext }: 
       const at = o && f.eye && !still.current ? view.spot(o.x, o.y) : null
       if (o && at && yard.stage === 'build') {
         if (o.down) yard.move(at.x, at.z)
-        else { o.down = true; const said = yard.down(at.x, at.z); if (said) { play('no'); setNote(said) } }
+        else { o.down = true; const said = yard.down(at.x, at.z, at.turn); if (said) { play('no'); setNote(said) } }
         if (yard.pieces.length > count.current) set()
       }
       count.current = yard.pieces.length
@@ -121,7 +123,7 @@ export function DominoStage({ yard, floor, size, tune: first, onExit, onNext }: 
     if (!o) return
     // Gone again before the next picture: a tap all the same.
     const at = o.down ? null : view.current?.spot(o.x, o.y)
-    const said = at ? yard.down(at.x, at.z) ?? yard.up() : o.down ? yard.up() : null
+    const said = at ? yard.down(at.x, at.z, at.turn) ?? yard.up() : o.down ? yard.up() : null
     if (said) { play('no'); setNote(said) }
   }, [yard, view])
   const pick = (t: Tool) => { yard.tool = t; yard.told(); setNote(HOW[t] ?? 'Chạm vào chỗ trống trên sàn để xếp cả hình') }
@@ -156,7 +158,18 @@ export function DominoStage({ yard, floor, size, tune: first, onExit, onNext }: 
       )}
       {building && !menu && (
         <div className="pointer-events-none absolute inset-x-0 bottom-0 space-y-2.5 bg-gradient-to-t from-black/75 to-transparent pt-8 [&_button]:pointer-events-auto [@media(max-height:500px)]:space-y-1" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
-          {!level && tool !== 'xoa' && !THINGS.some(([t]) => t === tool) && (
+          {!level && tool === 'chu' && (
+            <label className="pointer-events-auto mx-auto flex w-[min(22rem,calc(100%-1.5rem))] items-center gap-3 rounded-2xl bg-black/65 py-1.5 pl-1.5 pr-4">
+              <input aria-label="Chữ xếp bằng domino" className={cx('h-11 min-w-0 flex-1 rounded-xl border border-white/25 bg-transparent px-3 text-base font-semibold uppercase placeholder:normal-case placeholder:text-white/60', FOCUS)} value={yard.words} maxLength={LONGEST + 4} placeholder="Tên của bạn" enterKeyHint="done" autoComplete="off" onChange={(e) => { yard.words = e.target.value; yard.told() }} onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur() }} />
+              <span className="shrink-0 font-mono text-sm">{yard.art ? sizeOf(yard.art) : 0} quân</span>
+            </label>
+          )}
+          {!level && (tool === 'chu' || PICTURES.some((p) => p.id === tool)) && (
+            <div className="flex justify-center">
+              <button type="button" aria-pressed={yard.secret} onClick={() => { yard.secret = !yard.secret; yard.told(); setNote(yard.secret ? 'Mặt trước toàn màu trắng, đổ xuống mới lộ hình' : 'Dựng lên là thấy hình luôn') }} className={cx('h-11 rounded-full border border-white/25 px-4 text-sm font-semibold', FOCUS, yard.secret ? 'bg-white text-black' : 'bg-black/60')}>🙈 Giấu hình</button>
+            </div>
+          )}
+          {!level && tool !== 'xoa' && !PICTURES.some((p) => p.id === tool) && !THINGS.some(([t]) => t === tool) && (
             <div className="flex justify-center gap-0.5 px-3" role="group" aria-label="Màu domino">
               {[RAINBOW, ...COLORS.map((_, i) => i)].map((c) => (
                 <button key={c} type="button" aria-label={c === RAINBOW ? 'Bảy màu' : `Màu ${c + 1}`} aria-pressed={yard.color === c} onClick={() => { yard.color = c; yard.told() }} className={cx('grid h-11 w-10 place-items-center rounded-full', FOCUS)}>

@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import type { Vec3 } from '@/lib/games/ar/anchor'
 import type { Frame } from '@/lib/games/ar/engine'
 import { CHARGE, GHOSTS, KINDS, TORCH, type Event, type GhostKind } from '@/lib/games/ar/ghost'
+import { GEAR, type Gear } from '@/lib/games/ar/ghost-gear'
 import type { Haunt, Spook } from '@/lib/games/ar/ghost-room'
 import { smooth } from '@/lib/games/ar/graphics'
 import { Pace } from '@/lib/games/ar/pace'
@@ -11,7 +12,7 @@ import { splinter } from './boxes'
 import type { View } from './camera'
 import { dough } from './dough'
 import { ghost, glow, haloOf, phone } from './ghost-figures'
-import { aimed, lookThrough, nameTag, warm } from './view'
+import { aimed, emoji, lookThrough, nameTag, warm } from './view'
 
 /** Something one cannot see: which way to turn the phone (0 is right, turning clockwise on the screen), and whether it hurts. */
 export interface Pointer { angle: number; danger: boolean; gold: boolean }
@@ -109,6 +110,28 @@ export function createGhostScene(canvas: HTMLCanvasElement): GhostView {
     return f
   }
 
+  // ── Things to choose from: a soap bubble with the thing in it, its name below ──
+  const ball = keep(new THREE.IcosahedronGeometry(0.15, 4))
+  const skin = keep(dough({ color: '#FFF1DC', transparent: true, opacity: 0.3, depthWrite: false }, 2))
+  const gifts = new Map<number, { all: THREE.Group; shell: THREE.Mesh; drop(): void; shown: number }>()
+  const giftOf = (id: number, gear: Gear) => {
+    const old = gifts.get(id)
+    if (old) return old
+    const all = new THREE.Group()
+    const icon = emoji(GEAR[gear].icon)
+    icon.scale.setScalar(0.21)
+    const tag = nameTag(GEAR[gear].name, '#FFF1DC')
+    tag.scale.set(0.4, 0.1, 1)
+    tag.position.y = -0.21
+    const shell = new THREE.Mesh(ball, skin)
+    shell.renderOrder = 2
+    all.add(icon, shell, tag)
+    scene.add(all)
+    const made = { all, shell, shown: 0, drop: () => { scene.remove(all); for (const o of [icon, tag]) { o.material.map?.dispose(); o.material.dispose() } gifts.delete(id) } }
+    gifts.set(id, made)
+    return made
+  }
+
   const bits: { x: number; y: number; z: number; vx: number; vy: number; vz: number; size: number; left: number; color: THREE.Color }[] = []
   const burst = (x: number, y: number, z: number, n: number, fast: number, colors: readonly string[]) => {
     for (let i = 0; i < n && bits.length < CHIPS; i++) {
@@ -176,7 +199,8 @@ export function createGhostScene(canvas: HTMLCanvasElement): GhostView {
           leaving.push({ body: near[1], left: IN, who: e.who })
         }
         burst(e.x, e.y, e.z, e.kind === 'chua' ? 70 : 22, e.kind === 'chua' ? 1.6 : 0.8, colors)
-      } else if (e.what === 'pop') burst(e.x, e.y, e.z, 14, 0.7, colors)
+      } else if (e.what === 'got') burst(e.x, e.y, e.z, 40, 1.1, ['#FFD257', '#F6A04D', '#FFFFFF', '#A78BFA'])
+      else if (e.what === 'pop' || e.what === 'coat') burst(e.x, e.y, e.z, 14, 0.7, colors)
       else if (e.what === 'in' || e.what === 'hide' || e.what === 'away') burst(e.x, e.y, e.z, 12, 0.5, colors)
     },
     render: (f) => {
@@ -239,6 +263,19 @@ export function createGhostScene(canvas: HTMLCanvasElement): GhostView {
         b.group.rotation.z = k * 14
       }
 
+      const open = new Set(picture.presents.map((o) => o.id))
+      gifts.forEach((o, id) => { if (!open.has(id)) o.drop() })
+      for (const o of picture.presents) {
+        const b = giftOf(o.id, o.gear)
+        b.shown += (1 - b.shown) * (1 - Math.exp(-8 * dt))
+        // Drawn towards whoever sucks at it, and trembling.
+        const pull = 1 - o.hp
+        b.all.position.set(o.x + (p[0] - o.x) * pull * 0.3 + (calm ? 0 : Math.sin(t * 40 + o.id) * 0.008 * pull), o.y + (p[1] - o.y) * pull * 0.3 + (calm ? 0 : Math.sin(t * 1.8 + o.id * 2) * 0.02), o.z + (p[2] - o.z) * pull * 0.3)
+        b.all.rotation.y = Math.atan2(p[0] - o.x, p[2] - o.z)
+        b.all.scale.setScalar(b.shown * (1 - pull * 0.35))
+        b.shell.scale.setScalar(1 + pull * 0.2)
+      }
+
       // ── Slime ──
       const list = picture.slimes.slice(0, SLIMES)
       list.forEach((o, i) => {
@@ -291,6 +328,7 @@ export function createGhostScene(canvas: HTMLCanvasElement): GhostView {
       }
       picture.ghosts.forEach((g) => { if (g.kind !== 'tang' || g.doing === 'charge') point(g.x, g.y, g.z, g.doing === 'charge', g.kind === 'vang') })
       list.forEach((o) => point(o.x, o.y, o.z, true, false))
+      picture.presents.forEach((o) => point(o.x, o.y, o.z, false, true))
 
       let n = 0
       for (let i = bits.length - 1; i >= 0; i--) {
@@ -313,6 +351,7 @@ export function createGhostScene(canvas: HTMLCanvasElement): GhostView {
       bodies.forEach(drop)
       leaving.forEach((o) => drop(o.body))
       friends.forEach((o) => o.drop())
+      gifts.forEach((o) => o.drop())
       used.forEach((x) => x.dispose())
       renderer.dispose()
     },

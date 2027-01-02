@@ -5,9 +5,9 @@ import { mark } from '@/lib/games/ar/daily'
 import { Shrink } from '@/lib/games/ar/mini'
 import type { Frame, Session } from '@/lib/games/ar/engine'
 import { difference, NONE, undone, type Change, type Look, type Person, type Site } from '@/lib/games/ar/site'
-import { clearing, filling, STAMPS, type Tool } from '@/lib/games/ar/build'
+import { clearing, filling, STAMPS, THING_STAMPS, type Tool } from '@/lib/games/ar/build'
 import { MOST_PETS, PET, PETS, savePets, type PetKind } from '@/lib/games/ar/pets'
-import { BLOCKS, keyOf, MAX_BLOCKS, roofless, SIZES, type Size } from '@/lib/games/ar/world'
+import { BLOCKS, isSmall, keyOf, MAX_BLOCKS, roofless, SIZES, type Size } from '@/lib/games/ar/world'
 import { CameraScreen, Crosshair, cx, HoldButton, MenuSheet, Pill, PlaceButton, returnNote, SessionPanel, useCamera } from './camera'
 import { Invite } from './invite'
 import { FriendTags } from './people'
@@ -38,7 +38,7 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
   const [can, setCan] = useState({ place: false, take: false })
   const [brush, setBrush] = useState(3)
   const [tool, setTool] = useState<Tool>('khoi')
-  const [stamp, setStamp] = useState(STAMPS[0])
+  const [stamp, setStamp] = useState(THING_STAMPS[0])
   /** Instead of the ready-made thing. */
   const [pet, setPet] = useState<PetKind | null>(null)
   const [night, setNight] = useState(false)
@@ -293,6 +293,7 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
           <div className="absolute inset-x-0 bottom-0 space-y-3 bg-gradient-to-t from-black/70 to-transparent pt-8" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
             {tool === 'do' ? (
               <div className="flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]" style={{ touchAction: 'pan-x' }} role="group" aria-label="Đồ dựng sẵn">
+                {THING_STAMPS.map((s) => <BlockButton key={s.id} type={s.blocks[0][1]} name={s.name} on={!pet && stamp === s} locked={false} onPick={() => { setStamp(s); setPet(null) }} />)}
                 {STAMPS.map((s) => (
                   <button key={s.id} type="button" aria-pressed={!pet && stamp === s} onClick={() => { setStamp(s); setPet(null) }} className={cx('w-[4.5rem] shrink-0 rounded-xl border-2 bg-black/60 p-1.5 text-center', FOCUS, !pet && stamp === s ? 'border-white' : 'border-transparent')}>
                     <span aria-hidden className="block h-9 text-2xl leading-9">{s.icon}</span>
@@ -308,7 +309,7 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
               </div>
             ) : (
               <div className="flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]" style={{ touchAction: 'pan-x' }} role="group" aria-label="Loại khối">
-                {BLOCKS.map((b, i) => <BlockButton key={b.id} type={i} name={b.name} on={brush === i} locked={opensAt(i) > held} onPick={() => (opensAt(i) > held ? setNote(`Giữ được lửa qua đêm ${opensAt(i)} thì mở khối ${b.name}`) : setBrush(i))} />)}
+                {BLOCKS.map((b, i) => !isSmall(i) && <BlockButton key={b.id} type={i} name={b.name} on={brush === i} locked={opensAt(i) > held} onPick={() => (opensAt(i) > held ? setNote(`Giữ được lửa qua đêm ${opensAt(i)} thì mở khối ${b.name}`) : setBrush(i))} />)}
               </div>
             )}
             <div className="space-y-3 [@media(max-height:500px)]:flex [@media(max-height:500px)]:items-center [@media(max-height:500px)]:justify-between [@media(max-height:500px)]:gap-4 [@media(max-height:500px)]:space-y-0">

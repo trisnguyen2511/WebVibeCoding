@@ -5,8 +5,9 @@ export interface Gift { name: string; size: Size; blocks: Map<number, number> }
 const NAME = 30
 /** Longer links get cut off on the way in some chats. */
 export const LONGEST_LINK = 6000
-/** A: nothing there, B: the first kind of block… */
-const letter = (type: number | undefined) => String.fromCharCode(type === undefined ? 65 : 66 + type)
+/** A: nothing there, B: the first kind of block… and after Z the small letters. */
+const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz'
+const letter = (type: number | undefined) => LETTERS[type === undefined ? 0 : 1 + type]
 const named = (raw: string) => Array.from(raw.replace(/[\s~]+/g, ' ').trim()).slice(0, NAME).join('') || 'Nhà của bạn bè'
 
 /** `Nhà-mẫu~50~-3.0.-3.7.4.7~B7A12…`: name, block in cm, corner and extent, then what stands where. Null: nothing, or too much for a link. */
@@ -32,14 +33,14 @@ export function houseCode(name: string, size: Size, blocks: World): string | nul
 export function houseFrom(code: string | null): Gift | null {
   const [name, cm, box, packed, more] = (code ?? '').split('~')
   const size = Number(cm) / 100
-  if (!packed || more !== undefined || packed.length > LONGEST_LINK || !isSize(size) || !/^-?\d+(\.-?\d+){5}$/.test(box) || !/^([A-Z]\d{0,7})+$/.test(packed)) return null
+  if (!packed || more !== undefined || packed.length > LONGEST_LINK || !isSize(size) || !/^-?\d+(\.-?\d+){5}$/.test(box) || !/^([A-Za-z]\d{0,7})+$/.test(packed)) return null
   const [x0, y0, z0, w, h, d] = box.split('.').map(Number)
   const fits = (from: number, n: number, lo: number, hi: number) => n > 0 && from >= lo && from + n <= hi
   if (!fits(x0, w, -HALF, HALF) || !fits(z0, d, -HALF, HALF) || !fits(y0, h, 0, HEIGHT)) return null
   const blocks = new Map<number, number>()
   let at = 0
-  for (const [, l, n] of Array.from(packed.matchAll(/([A-Z])(\d*)/g))) {
-    const type = l.charCodeAt(0) - 66
+  for (const [, l, n] of Array.from(packed.matchAll(/([A-Za-z])(\d*)/g))) {
+    const type = LETTERS.indexOf(l) - 1
     const end = at + Number(n || 1)
     if (end > w * h * d || type >= BLOCKS.length) return null
     if (type >= 0) {

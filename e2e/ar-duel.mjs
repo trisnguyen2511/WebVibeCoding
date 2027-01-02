@@ -1,7 +1,7 @@
 // Plays AR Đấu Trên Giấy with the real motion-tracking engine in a pretend room: the first fight of the ladder alone, a
-// football match, then (WHO=two) two phones against each other, as two tabs of one browser with a real WebRTC connection between them.
+// football match, the three sheets with rules of their own, then (WHO=two) two phones against each other, as two tabs of one browser with a real WebRTC connection between them.
 //   npx next start -p 3100 &
-//   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-duel        # WHO=one, ball or two for a part of it
+//   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-duel        # WHO=one, ball, sheets or two for a part of it
 import { mkdirSync, readFileSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
 
@@ -185,6 +185,33 @@ async function ball() {
   await ctx.close()
 }
 
+async function sheets() {
+  const ctx = await phoneSet()
+  const page = await open(ctx, 'mặt sân', PAGE)
+  await page.getByRole('button', { name: 'Tự do' }).click()
+  await page.getByRole('button', { name: 'Giấy dầu' }).click()
+  await noSideScroll(page, 'chọn mặt sân')
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/trang-san.png`, fullPage: true })
+  await film(page)
+  for (const [name, text, wait] of [['Giấy dầu', 'Trơn tuột', 1500], ['Quạt thổi', 'Gió thổi rồi', 5500], ['Mưa đồ', 'Đồ rơi xuống', 7000]]) {
+    await page.getByRole('button', { name }).click()
+    await page.getByRole('button', { name: 'Đấu với máy' }).click()
+    // It counts down as soon as the sheet is known, while the pretend phone still sways.
+    const said = page.getByRole('status').getByText(text)
+    const seen = until(() => said.isVisible(), 45000)
+    await scan(page)
+    check(await seen, `${name}: có lời dặn trước khi vào đấu`)
+    await page.getByTestId('stick').waitFor()
+    await go(page, [0, 0.42, 0.34], [0, 0, 0.02], 3)
+    await until(async () => !(await said.count()))
+    await page.waitForTimeout(wait)
+    await shot(page, `san-${n}`)
+    await page.getByRole('button', { name: 'Thoát' }).first().click()
+    await page.getByRole('button', { name: 'Đấu với máy' }).waitFor()
+  }
+  await ctx.close()
+}
+
 async function two() {
   const ctx = await phoneSet()
   const host = await open(ctx, 'chủ phòng', PAGE)
@@ -243,6 +270,7 @@ async function two() {
 try {
   if (WHO === 'one' || WHO === 'both') await alone()
   if (WHO === 'ball' || WHO === 'both') await ball()
+  if (WHO === 'sheets' || WHO === 'both') await sheets()
   if (WHO === 'two' || WHO === 'both') await two()
 } catch (e) {
   problems.push(`dừng giữa chừng: ${e.message.split('\n').slice(0, 3).join(' ')}`)

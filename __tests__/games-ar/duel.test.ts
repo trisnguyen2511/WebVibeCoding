@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { ANIMALS, Duel, farOf, GOODS, IDLE, LIVES, pushOf, seeded, SHEET, STEP, TEAR, type Input } from '@/lib/games/ar/duel'
+import { ANIMALS, Duel, farOf, GOODS, GROUNDS, IDLE, LIVES, pushOf, seeded, SHEET, STEP, TEAR, WIND, windAt, type Input } from '@/lib/games/ar/duel'
 import { DuelBot, SKILLS, skillAt } from '@/lib/games/ar/duel-bot'
 
 const go = (d: Duel, seconds: number, a: Input = IDLE, b: Input = IDLE) => { for (let t = 0; t < seconds; t += STEP) d.step([a, b]) }
@@ -134,6 +134,52 @@ test('a fight between machines always ends, for any animals', () => {
     expect(d.winner).not.toBeNull()
     expect(d.time).toBeGreaterThan(8)
   }
+})
+
+describe('sheets that join in', () => {
+  const alone = (ground: 'thuong' | 'dau' | 'gio' | 'mua') => { const d = new Duel(['tho', 'tho'], seeded(1), 'danh', ground); Object.assign(d.fighters[0], { x: 0, z: 0 }); Object.assign(d.fighters[1], { x: 9, z: -13 }); return d }
+  const stand = { x: 0, z: 0, hit: false, dash: false }
+  test('on oil one goes on sliding, and is knocked further', () => {
+    const [dry, oil] = (['thuong', 'dau'] as const).map((g) => {
+      const d = alone(g)
+      for (let i = 0; i < 40; i++) d.step([{ ...stand, x: 1 }, stand])
+      const from = d.fighters[0].x
+      for (let i = 0; i < 60; i++) d.step([stand, stand])
+      return d.fighters[0].x - from
+    })
+    expect(oil).toBeGreaterThan(dry * 2)
+  })
+  test('the wind carries who stands still, turns round, and leaves a pause; it never blows one over the edge', () => {
+    const d = alone('gio')
+    for (let t = 0; t < WIND.every; t += STEP) d.step([stand, stand])
+    expect(d.fighters[0].x).toBeGreaterThan(8)
+    expect(windAt('gio', 0.5)).toEqual({ x: 0, z: 0 })
+    expect(windAt('gio', 5).x).toBe(1)
+    expect(windAt('gio', 5 + 2 * WIND.every).x).toBe(-1)
+    expect(windAt('thuong', 5)).toEqual({ x: 0, z: 0 })
+    for (let t = 0; t < 20; t += STEP) d.step([stand, stand])
+    expect(d.fighters.map((f) => f.lives)).toEqual([LIVES, LIVES])
+  })
+  test('in the rain there is always something about', () => {
+    const d = alone('mua')
+    for (let t = 0; t < 14; t += STEP) d.step([stand, stand])
+    expect(d.things.length).toBeGreaterThan(2)
+  })
+  test('a fight between machines ends on every sheet, and not by walking off it', () => {
+    for (const ground of GROUNDS) {
+      let [outs, by] = [0, 0]
+      for (let s = 0; s < 8; s++) {
+        const r = seeded(s + 9)
+        const d = new Duel([ANIMALS[s % 4], ANIMALS[(s + 1) % 4]], r, 'danh', ground)
+        const bots = d.fighters.map((f) => new DuelBot(f.id, 'vua', r))
+        while (d.winner === null && d.time < 240) d.step(bots.map((b) => b.steer(d, STEP)))
+        expect(d.winner).not.toBeNull()
+        outs += d.fighters.reduce((n, f) => n + LIVES - f.lives, 0)
+        by += d.fighters.reduce((n, f) => n + f.out, 0)
+      }
+      expect(by / outs).toBeGreaterThan(0.7)
+    }
+  })
 })
 
 test('a level between two others is between them', () => {

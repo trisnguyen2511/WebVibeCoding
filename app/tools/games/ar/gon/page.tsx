@@ -161,13 +161,13 @@ export default function GonPage() {
               </Panel>
             )}
             <RoomPanel lobby={lobby} title="Phòng gôn" game="gon" gameName="Gôn Quanh Phòng" call={(code) => `Vào phòng ${code} đánh gôn với mình`} over="Chủ phòng đã đóng phòng." full="Phòng đã đủ sáu người." hostNote="Giữ máy này mở trong lúc chơi: điểm của cả phòng nằm trên máy của bạn." battle />
-            <PaperPanel title="1. Tờ giấy định vị" where={size === 'ban' ? 'bàn' : 'sàn'} text="Cùng tờ giấy với các game AR khác. In khổ A4, tỉ lệ 100%." />
+            <PaperPanel title="1. Tờ giấy định vị" text="Cùng tờ giấy với các game AR khác. In khổ A4, tỉ lệ 100%." />
             {guest && <Panel title="2. Sân đấu"><p className="text-sm text-fg">Chủ phòng chọn <b>{course.name}</b>, {SIZE[size][0].toLowerCase()}. {SIZE[size][1]}</p></Panel>}
             {!invited && !guest && <Panel title="2. Chọn sân">
               <div className="space-y-4">
-                <div className={`grid gap-2 ${seat && !own.length ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'}`} role="group" aria-label="Chọn sân">
+                <div className={`grid gap-2 grid-cols-2 ${seat && !own.length ? 'sm:grid-cols-4' : 'sm:grid-cols-5'}`} role="group" aria-label="Chọn sân">
                   {(seat && !own.length ? COURSES : [...COURSES, ownCourse]).map((c) => (
-                    <button key={c.id} type="button" aria-pressed={c === course} onClick={() => pick(c)} className={`rounded-xl border px-1 py-3 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${c === course ? 'border-accent bg-accent/15' : 'border-border bg-background hover:border-accent/40'}`}>
+                    <button key={c.id} type="button" aria-pressed={c === course} onClick={() => pick(c)} className={`rounded-xl border px-1 py-3 text-center transition-colors ${c === ownCourse ? 'col-span-2 sm:col-span-1' : ''} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${c === course ? 'border-accent bg-accent/15' : 'border-border bg-background hover:border-accent/40'}`}>
                       <span aria-hidden className="block text-2xl">{c.icon}</span>
                       <span className="mt-1 block text-sm font-semibold">{c.name}</span>
                       <span className="block font-mono text-xs text-fg/75">{c === ownCourse ? `${own.length}/${MOST_OWN} lỗ` : `${c.holes.reduce((n, h) => n + starsOf(h, best), 0)}/${c.holes.length * 3} ★`}</span>

@@ -78,9 +78,9 @@ describe('the ball', () => {
 })
 
 describe('the holes', () => {
-  test('eighteen of them, each its own name, whole rows, one tee and one cup', () => {
-    expect(HOLES).toHaveLength(18)
-    expect(new Set(HOLES.map((h) => h.id)).size).toBe(18)
+  test('twenty-four of them, each its own name, whole rows, one tee and one cup', () => {
+    expect(HOLES).toHaveLength(24)
+    expect(new Set(HOLES.map((h) => h.id)).size).toBe(24)
     expect(COURSES.flatMap((c) => c.holes)).toEqual(HOLES)
     for (const h of HOLES) for (const c of 'TH') expect(h.rows.join('').split(c)).toHaveLength(2)
   })

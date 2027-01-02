@@ -82,7 +82,8 @@ try {
   await page.waitForTimeout(300)
   await shot('roof')
   check((await blocks()) > before, `ngước lên, giữ nút Đặt và lia máy thì xây được nóc (${before} → ${await blocks()})`)
-  await page.getByRole('button', { name: 'Hoàn tác' }).click()
+  // All of it, or what is left stands in the way of the next things.
+  for (let i = 0; i < 12 && (await blocks()) > before; i++) await page.getByRole('button', { name: 'Hoàn tác' }).click()
 
   // A lamp post ready made, and a wall in one sweep, inside the house.
   const empty = await blocks()
@@ -100,6 +101,13 @@ try {
   check(await page.getByText('Chó đã vào nhà').isVisible(), 'thả được thú nuôi')
   await page.waitForTimeout(3000)
   await shot('pets')
+  await page.getByRole('button', { name: 'Bàn tròn' }).click()
+  await go([-0.2, 1.3, 0.6], [-0.9, 0, -0.9], 3)
+  await page.getByRole('button', { name: 'Đặt Bàn tròn' }).click()
+  await page.waitForTimeout(300)
+  check((await blocks()) === empty + 6, `đặt được cái bàn (${await blocks()})`)
+  await shot('table')
+  await page.getByRole('button', { name: 'Hoàn tác' }).click()
   await page.getByRole('button', { name: 'Tường', exact: true }).click()
   await page.getByRole('button', { name: 'Vàng', exact: true }).click()
   await go([-0.2, 1.3, 0.6], [-0.9, 0, -0.5], 3)

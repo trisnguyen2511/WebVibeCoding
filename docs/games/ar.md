@@ -20,8 +20,10 @@ Câu hỏi bản này phải trả lời: **quét giấy một lần, đi vòng 
 4. Nhìn lại tờ giấy: game báo lệch bao nhiêu cm rồi tự chỉnh. ⋯ → Chép kết quả để gửi số đo.
 
 **Xây nhanh** (`build.ts`): Tường và Sàn là một lần giữ rồi lia (tối đa 24 khối mỗi cạnh, không đè khối cũ, không nhốt người chơi);
-Đồ sẵn là 11 mẫu viết bằng lớp chữ, mặt trước quay về phía người chơi. Ban đêm: lớp tối phủ lên hình camera, khối sáng theo
+Đồ sẵn là các đồ nhỏ và 13 mẫu viết bằng lớp chữ, mặt trước quay về phía người chơi. Ban đêm: lớp tối phủ lên hình camera, khối sáng theo
 khoảng cách tới đèn gần nhất. Nhà đã cất nằm ở `wv-ar-xay-nha-kho`.
+**Đồ nhỏ** (`small-things.ts`): bàn, ghế, chậu hoa… là loại khối như mọi khối khác (`small: true` trong `BLOCKS`), chỉ khác hình, nên lưu,
+gửi link, xây chung, hoàn tác không cần gì thêm. Nhìn bốn phía như nhau để khỏi phải nhớ hướng; mặt bàn cao đúng một khối để đồ đặt lên không lơ lửng.
 **Gửi nhà** (`house-link.ts`): cả căn nhà nằm trong link (`?nha=tên~cỡ~khung~khối`), nén theo đoạn giống nhau; dài quá 6000 ký tự thì báo là
 quá lớn. Người nhận bấm Nhận nhà, căn đang xây được cất vào kho trước.
 **Thu nhỏ** (`mini.ts`): căn nhà giữ nguyên, chỉ vị trí máy được nhân lên (cỡ khối / 2,8 cm) trước khi vẽ và ngắm, nên mọi cách xây đều dùng
@@ -172,6 +174,14 @@ thẳng đứng hơn khi chơi trên sàn (`ON_FLOOR`, vì nhà cao mấy mét),
 Hệ toạ độ chung: mét, gốc ở tâm tờ giấy, X sang phải và Z xuống dưới theo trang giấy, Y lên trời. Nhiều máy quét cùng một tờ
 giấy thì cùng hệ này, nên khi xây chung chỉ cần gửi ô khối.
 
+### Tờ giấy trên màn hình máy khác (`mat.ts`, `paper.tsx`)
+> "Ở không có máy in hiện trên máy khác khi mở lên thì không cho auto tắt màn hình nha"
+
+`/tools/games/ar?giay` mở thẳng tờ giấy; trang nào cũng có mã QR dẫn tới đó. Màn hình được giữ sáng, máy nào không cho thì có lời nhắc.
+Màn hình nhỏ hơn A4 nhiều, nên tờ trên điện thoại và trên máy tính bảng có **bộ mã riêng** (`SHEETS`): máy chơi đọc mã là biết tờ đang nhìn
+to bằng mấy phần A4, và sân giữ đúng cỡ. Trình duyệt không cho biết một điểm ảnh dài bao nhiêu milimét, nên `sheetFor` đoán theo loại máy
+(sai chừng 5%, màn hình quá ngắn thì tới 15%). Cả phòng nhìn chung một tờ nên sai số này như nhau trên mọi máy. Ba bộ mã là hợp đồng, như tờ đã in.
+
 ### Không có tờ giấy (`free.ts`)
 Ở màn quét, bấm "Không có tờ giấy?": máy hỏi engine các điểm nó thấy quanh vòng tròn (`hitTest`, 25 chỗ, 4 lần/giây), lấy độ cao của
 số đông làm mặt bàn, rồi đặt sân ở chỗ vòng tròn chỉ. Engine không biết kích thước thật, nên lấy khoảng cách cầm máy thường gặp
@@ -201,7 +211,8 @@ trước 5 ngày. Cần quyền camera và cảm biến chuyển động; trên 
 **Thắng:** còn lại cuối cùng, mỗi con 3 mạng. Từ giây 35 mép giấy bị xé dần nên trận nào cũng xong trong khoảng một phút.
 
 - [x] 4 con thú (nhanh, nặng, lướt xa, tay dài), 5 món đồ, giấy xé dần
-- [x] Leo thang 10 trận có sao (số mạng còn lại), đấu tự do với 1–3 máy, 3 mức
+- [x] 4 mặt sân: giấy trắng, giấy dầu (trơn), quạt thổi (gió đổi chiều mỗi 9 giây), mưa đồ. Chỉ ở luật đẩy nhau, bóng giấy luôn là giấy trắng
+- [x] Leo thang 15 trận có sao (số mạng còn lại), 5 trận cuối mỗi trận một mặt sân, đấu tự do với 1–3 máy, 3 mức
 - [x] Phòng 2–4 người, thêm máy cho vui; máy chơi thay người rời phòng
 - [x] Ba cỡ sân: như tờ giấy, gấp rưỡi, trải ra sàn
 - [x] Bóng giấy: hai gôn ở hai đầu tờ giấy, 1 đấu 1 hoặc 2 đấu 2, 5 bàn hoặc 2 phút, hoà thì đá tới khi có bàn (tối đa 3 phút)
@@ -217,19 +228,21 @@ trước 5 ngày. Cần quyền camera và cảm biến chuyển động; trên 
 
 **Cân bằng đo được** (40 trận mỗi cặp, máy mức Vừa): mỗi con thắng con khác 14–28 trên 40; Khó thắng Vừa 39/40, Vừa thắng Dễ 37/40; trận hai người dài 25–50 giây ở mức Vừa, khoảng chín phần mười số lần rơi là do bị đánh.
 
+**Mặt sân** (48 lượt thắng chia cho 4 con, máy Vừa): giấy trắng 22–26, quạt thổi 22–26, mưa đồ 18–30, giấy dầu 15–32 (thỏ nhẹ nên thiệt, rồng tay dài nên lợi).
+
 **Bóng giấy** dùng chung `duel.ts` với `sport: 'bong'`: số chẵn một đội, số lẻ một đội, không ai rơi, không xé giấy, mỗi con có lực sút riêng (`kick`).
 Đo 20 trận mỗi cặp, mỗi bên sân, máy Vừa: thỏ thắng 62/120, ếch 69, rồng 55, gấu 54. Khó thắng Vừa 26/30, Vừa thắng Dễ 29/30. Trận 1 đấu 1 dài khoảng 1 phút, 2 đấu 2 gần 2 phút.
 
 ## Gôn Quanh Phòng (`gon`)
 Tự thêm đêm 1/1/2027 theo lời nhắn "tự cải thiện và phát triển game tiếp… hãy làm tôi bất ngờ".
 
-**Một câu:** sân gôn mini 18 lỗ hiện trên bàn hoặc giữa sàn nhà, kéo ngón tay như ná để đánh.
+**Một câu:** sân gôn mini 24 lỗ hiện trên bàn hoặc giữa sàn nhà, kéo ngón tay như ná để đánh.
 
 **Điều khiển:** đặt ngón ở đâu cũng được, kéo ra sau rồi thả; hướng tính theo chỗ người chơi đang đứng nhìn. Kéo về chỗ cũ là huỷ.
 **Vòng chơi:** ngắm (có chấm báo đường lăn tới lần bật thứ hai) → đánh → đi tới chỗ bóng, ngắm lại → vào lỗ.
 **Thắng:** ít gậy. Dưới chuẩn 3 sao, đúng chuẩn 2 sao, xong là 1 sao. Tối đa 10 gậy một lỗ, rơi nước thêm 1 gậy.
 
-- [x] 3 sân, mỗi sân 6 lỗ, mở dần từng lỗ; 3 cỡ: trên bàn, trên sàn, cả phòng
+- [x] 4 sân, mỗi sân 6 lỗ (sân cuối, Nhà Máy, lỗ nào cũng có thứ chuyển động), mở dần từng lỗ; 3 cỡ: trên bàn, trên sàn, cả phòng
 - [x] Chuyền máy 2–4 người, bảng điểm
 - [x] Mỗi người một máy, tới 6 người, cùng đánh một lỗ. Bóng không chạm nhau nên máy nào tự lăn bóng máy đó
 - [x] Tự vẽ sân (7×11 ô, tối đa 12 lỗ), máy đánh thử rồi mới lưu, gửi bằng link `?san=`
@@ -237,14 +250,14 @@ Tự thêm đêm 1/1/2027 theo lời nhắn "tự cải thiện và phát triể
 | File | Việc |
 |---|---|
 | `golf.ts` | Luật bóng lăn, 120 bước mỗi giây, đơn vị là ô |
-| `golf-holes.ts` | 18 lỗ viết bằng chữ, mỗi chữ một ô. Thêm lỗ: thêm vào đây, test tự kiểm tra |
+| `golf-holes.ts` | 24 lỗ viết bằng chữ, mỗi chữ một ô. Thêm lỗ: thêm vào đây, test tự kiểm tra |
 | `golf-round.ts` | Lượt, gậy, kỷ lục (`wv-ar-gon-gay`), cỡ sân và tên (`wv-ar-gon`) |
 | `golf-own.ts`, `golf-editor.tsx` | Lỗ tự vẽ: cọ vẽ, lưu (`wv-ar-gon-san`), mã trong link |
 | `golf-solve.ts` | Máy đánh thử: có vào được không, mấy gậy |
 | `golf-room.ts` | Chơi mỗi người một máy: chủ phòng giữ điểm và cho sang lỗ. Vắng mặt thì lỗ đó tính chuẩn cộng 2 |
 | `golf-scene.ts`, `golf-figures.ts`, `golf-map.tsx` | Cảnh vẽ và bản đồ |
 
-**Kiểm tra được:** `golf-solve.ts` tự đánh thử từng lỗ. Cả 18 lỗ đều xong trong số gậy chuẩn hoặc ít hơn, và đánh hết sức 60 hướng ở mỗi lỗ không lần nào bóng lọt ra ngoài.
+**Kiểm tra được:** `golf-solve.ts` tự đánh thử từng lỗ. Cả 24 lỗ đều xong trong số gậy chuẩn hoặc ít hơn, và đánh hết sức 60 hướng ở mỗi lỗ không lần nào bóng lọt ra ngoài.
 
 ## Săn Ma Quanh Phòng (`san-ma`)
 **Một câu:** phòng bạn tối đi, ma bay quanh bốn phía, điện thoại vừa là đèn pin vừa là máy hút ma.
@@ -257,13 +270,14 @@ Game này hợp với ý "nhìn tờ giấy một lần thôi, sau đó nhìn l�
 
 - [x] 7 loại ma, mỗi loại một cách đối phó; ma đỏ lên 1,3 giây rồi mới ném nhầy
 - [x] 10 đêm có sao (số tim còn lại), Đêm không ngủ có kỷ lục
+- [x] Đêm không ngủ: cứ 3 đợt có ba món đồ lơ lửng hiện ra, hút món nào thì cả nhóm giữ món đó tới hết đêm (`ghost-gear.ts`, 9 món)
 - [x] Sổ tay săn ma, ghi loại ma đã bắt
 - [x] Tới 4 người một phòng: máy chủ phòng giữ bầy ma, khách chỉ gửi chỗ đứng, hướng máy và có đang hút không
 - [x] Phòng tối, tắt được cho ai đang ngồi trong tối
 
 **Cân bằng** (`__tests__/helpers/ghost-player.ts` là người chơi giả lập với tay quay chậm, phản xạ trễ, tay run), 20 ván mỗi đêm:
-người mới thắng hết 5 đêm đầu, 14/20 ở đêm 9, 8/20 ở đêm 10; người quen tay thắng từ 19/20. Đêm không ngủ: người mới tới đợt 9,
-người quen tay đợt 13, người giỏi đợt 26.
+người mới thắng hết 5 đêm đầu, 14/20 ở đêm 9, 8/20 ở đêm 10; người quen tay thắng từ 19/20. Đêm không ngủ (có đồ, ma lì thêm 14% mỗi đợt từ đợt 7): người mới tới đợt 9,
+người quen tay đợt 17, người giỏi đợt 24, dài 2–12 phút. Áo mưa chỉ giữ được một cái: hai cái thì gần như không bao giờ trúng nhầy. Nó đỡ một cục mỗi hai đợt (một mình nó: trung bình đợt 15,4, hai cái của món khác: 12–14).
 
 ## Domino Quanh Phòng (`domino`)
 **Một câu:** vuốt tới đâu domino mọc tới đó, đẩy một cái đổ cả hàng theo điệu nhạc.
@@ -277,6 +291,8 @@ người quen tay đợt 13, người giỏi đợt 26.
 - [x] Nối dài từ quân cuối, rẽ nhánh từ giữa hàng; bóng lăn qua vũng nước, tự lái nhẹ về quân gần hướng lăn
 - [x] 10 thử thách, mỗi thử thách kèm một lời giải (`way`) dùng cho gợi ý, máy làm mẫu và kiểm thử (phải được 3 sao)
 - [x] Thử thách hôm nay (`domino-daily.ts`): máy bày, tự tìm đường, tự đẩy thử; bài nào máy không giải được hoặc quá thẳng thì bỏ
+- [x] Tranh domino (`domino-art.ts`): gõ tới 10 chữ có dấu, hoặc 5 hình sẵn, chạm một cái dựng cả mảng. Hàng trên cùng đứng chéo 45° nên một cú đẩy chạy dọc hàng và kéo đổ từng cột. Đặt hết hoặc không đặt gì, tối đa 400 quân (NGUYỄN = 374)
+- [x] Giấu hình: mặt trước quân màu trắng, đổ xuống mới lộ; bản đồ nhỏ và link quà không tiết lộ
 - [x] Nhạc: mỗi quân đổ là một nốt, các bài đều đã hết hạn bản quyền
 - [x] Xếp tự do tới 400 quân, lưu trên máy, gửi bằng link (6 ký tự mỗi quân)
 - [x] Tới 6 người cùng rải trong một phòng, mỗi người một màu: sàn của chủ phòng là sàn thật, mỗi giây so mã kiểm tra để bù tin bị mất, ai đẩy thì hàng đổ trên mọi máy

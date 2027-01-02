@@ -5,7 +5,7 @@ import { FakeNet } from '../helpers/fake-hub'
 
 jest.useFakeTimers()
 const wait = (ms: number) => jest.advanceTimersByTime(ms)
-const TASTE: Taste = { animal: 'tho', size: 1, level: 'vua', foes: 2, fill: 0, sport: 'danh', hat: 'khong' }
+const TASTE: Taste = { animal: 'tho', size: 1, level: 'vua', foes: 2, fill: 0, sport: 'danh', hat: 'khong', ground: 'thuong' }
 const open: Ring[] = []
 beforeEach(() => localStorage.clear())
 afterEach(() => { open.splice(0).forEach((r) => r.close()); wait(200) })
@@ -49,6 +49,26 @@ test('alone: counts down once the sheet is scanned, and the menu stops the clock
   const { time } = r.duel
   wait(2000)
   expect(r.duel.time).toBe(time)
+})
+
+test('the sheet of the host is the sheet of the guest, and a rung brings its own', () => {
+  const { host, guest } = room({ ground: 'dau' })
+  const g = guest('g', 'Sửu')
+  wait(300)
+  host.see('build')
+  g.see('build')
+  wait(3600)
+  expect(host.duel.ground).toBe('dau')
+  expect(g.duel.ground).toBe('dau')
+  host.setTaste({ sport: 'bong' })
+  host.again()
+  expect(host.duel.ground).toBe('thuong')
+  const r = new Ring(TASTE)
+  open.push(r)
+  r.choose(LADDER.find((o) => o.ground === 'gio')!)
+  expect(r.duel.ground).toBe('gio')
+  r.choose(LADDER[0])
+  expect(r.duel.ground).toBe('thuong')
 })
 
 test('football: teams share a colour, both phones see the same ball, and a goal reaches the guest', () => {

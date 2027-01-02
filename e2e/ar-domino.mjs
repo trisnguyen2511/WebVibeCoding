@@ -204,6 +204,47 @@ async function one() {
   check(true, 'mở link thấy hàng của bạn')
   await shot(page, 'gift')
 }
+async function art() {
+  const page = await phone()
+  await page.goto(`${BASE}/tools/games/ar/domino`)
+  await page.evaluate(() => localStorage.clear())
+  await page.reload()
+  await film(page)
+  await page.getByRole('button', { name: 'Bắt đầu xếp' }).click()
+  await scan(page)
+  const high = [0.02, 1.3, 0.75]
+  await go(page, high, AT, 2)
+  await page.waitForTimeout(2600)
+  const pieces = async () => Number(/(\d+)\/400/.exec(await page.getByText(/\d+\/400/).innerText())?.[1])
+  await page.getByRole('button', { name: 'Viết chữ' }).click()
+  await page.getByLabel('Chữ xếp bằng domino').fill('Mẹ ơi')
+  await page.getByLabel('Chữ xếp bằng domino').press('Enter')
+  await noSideScroll(page, 'viết chữ')
+  await page.mouse.click(...seen(high, AT, [0, -3]))
+  check(await until(async () => (await pieces()) > 150), `gõ chữ rồi chạm sàn là có cả chữ (${await pieces()} quân)`)
+  await page.waitForTimeout(1800)
+  await shot(page, 'word')
+  await page.getByRole('button', { name: 'Hoàn tác' }).click()
+  check(await until(async () => (await pieces()) === 0), 'hoàn tác một lần là gỡ cả chữ')
+  await page.getByRole('button', { name: /Giấu hình/ }).click()
+  await page.mouse.click(...seen(high, AT, [0, -3]))
+  await until(async () => (await pieces()) > 150)
+  await page.waitForTimeout(1800)
+  await shot(page, 'secret')
+  await page.getByRole('button', { name: 'Đẩy!' }).click()
+  await page.waitForTimeout(2500)
+  await shot(page, 'secret-falling')
+  await card(page).getByText('Đổ sạch').waitFor({ timeout: 60000 })
+  check(true, 'đẩy một cái đổ hết cả chữ')
+  await shot(page, 'secret-shown')
+  await page.getByRole('button', { name: 'Thoát' }).first().click()
+  const code = await page.evaluate(() => localStorage.getItem('wv-ar-domino'))
+  await page.evaluate(() => localStorage.removeItem('wv-ar-domino'))
+  await page.goto(`${BASE}/tools/games/ar/domino?hang=${code}`)
+  check(await page.getByText('có hình giấu bên trong').isVisible() || await until(() => page.getByText('có hình giấu bên trong').isVisible()), 'gửi link thì báo có hình giấu')
+  await shot(page, 'secret-gift')
+}
+
 async function two() {
   const host = await phone()
   await host.goto(`${BASE}/tools/games/ar/domino`)
@@ -264,11 +305,12 @@ async function two() {
   check((await pieces(guest)) > n, 'chủ đóng phòng, khách được báo và vẫn còn hàng domino')
 }
 
-// WHO=one or two plays only that part.
+// WHO=one, art or two plays only that part.
 const WHO = process.env.WHO ?? 'all'
 try {
-  if (WHO !== 'two') await one()
-  if (WHO !== 'one') await two()
+  if (WHO === 'one' || WHO === 'all') await one()
+  if (WHO === 'art' || WHO === 'all') await art()
+  if (WHO === 'two' || WHO === 'all') await two()
 } catch (e) {
   problems.push(`dừng giữa chừng: ${e.message.split('\n').slice(0, 3).join(' ')}`)
   for (const p of phones) await shot(p, 'fail')

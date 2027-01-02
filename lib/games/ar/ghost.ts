@@ -2,6 +2,7 @@
 // Metres in the room, seconds; no pictures. Everything that moves is relative to where the hunters stand, so a sheet on
 // the table works as well as one on the floor.
 import type { Vec3 } from './anchor'
+import { DEAL, deal, GEARS, GIFT, SPARK, type Bag, type Gear } from './ghost-gear'
 
 export const STEP = 1 / 60
 export const HEARTS = 3
@@ -49,6 +50,8 @@ export const CHARGE = 1.3
 const BALL = { speed: 1.15, hit: 0.23, left: 4, hp: 0.16, fan: 17 * deg }
 const SAFE = 1.8
 const COMBO = 5
+/** Without end: from this wave on ghosts get tougher, by so much every wave. */
+export const TOUGHER = { from: 6, by: 0.14 }
 
 export interface Input { p: Vec3; d: Vec3; on: boolean }
 export type Doing = 'in' | 'roam' | 'charge' | 'held' | 'gone'
@@ -63,8 +66,11 @@ export interface Ghost {
   by: number
 }
 export interface Slime { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; left: number; hp: number }
-export interface Hunter { hearts: number; heat: number; /** Too hot: has to cool down first. */ jam: boolean; safe: number; score: number; caught: number; combo: number; comboLeft: number; /** Ghosts in the beam now. */ holding: number; on: boolean }
-export type What = 'in' | 'caught' | 'throw' | 'hurt' | 'pop' | 'jam' | 'wave' | 'away' | 'hide' | 'win' | 'lose'
+/** Something to keep, floating until it is sucked in. */
+export interface Present { id: number; gear: Gear; x: number; y: number; z: number; /** 1 is untouched. */ hp: number }
+const COAT_EVERY = 2
+export interface Hunter { hearts: number; heat: number; /** Too hot: has to cool down first. */ jam: boolean; safe: number; score: number; caught: number; combo: number; comboLeft: number; /** Ghosts in the beam now. */ holding: number; on: boolean; /** Slime balls that will not hurt. */ coat: number }
+export type What = 'in' | 'caught' | 'throw' | 'hurt' | 'pop' | 'jam' | 'wave' | 'away' | 'hide' | 'win' | 'lose' | 'gifts' | 'got' | 'coat'
 export interface Event { what: What; x: number; y: number; z: number; /** Hunter. */ who: number; n: number; kind?: GhostKind }
 
 export interface Night { id: string; name: string; text: string; /** One wave after the other. */ waves: readonly (readonly GhostKind[])[]; /** How far around the hunter they come in, in degrees; 360 is everywhere. */ spread: number; /** At least so long between two throws, of all ghosts together. */ calm: number }
@@ -83,25 +89,35 @@ export class Hunt {
   wave = 0
   ghosts: Ghost[] = []
   slimes: Slime[] = []
+  presents: Present[] = []
+  /** What has been kept: it works for everybody. */
+  bag: Bag = {}
   hunters: Hunter[]
   events: Event[] = []
   /** Who has been out here at all. */
   came = new Set<number>()
+  private gone = new Set<number>()
   over: 'win' | 'lose' | null = null
   private rnd: () => number
   private ids = 0
   private quiet = 2.5
   private pending: { kind: GhostKind; at: number }[] = []
   private between = 0
+  /** After which wave things came last, and how long they have been there. */
+  private dealt = 0
+  private offered = 0
 
   /** `night` null: waves without end. */
   constructor(readonly night: Night | null, people: number, seed: number) {
     this.rnd = seeded(seed)
-    this.hunters = Array.from({ length: people }, () => ({ hearts: HEARTS, heat: 0, jam: false, safe: 0, score: 0, caught: 0, combo: 0, comboLeft: 0, holding: 0, on: false }))
+    this.hunters = Array.from({ length: people }, () => ({ hearts: HEARTS, heat: 0, jam: false, safe: 0, score: 0, caught: 0, combo: 0, comboLeft: 0, holding: 0, on: false, coat: 0 }))
   }
 
   get score() { return this.hunters.reduce((n, h) => n + h.score, 0) }
   get waves(): number | null { return this.night?.waves.length ?? null }
+  has(gear: keyof typeof GIFT) { return (this.bag[gear] ?? 0) * GIFT[gear] }
+  /** How near the middle of the screen counts. */
+  get cone() { return BEAM.cone * (1 + this.has('loa')) }
   /** Ghosts of this wave still to be caught, those not here yet included. */
   get left() { return this.ghosts.filter((g) => g.doing !== 'gone').length + this.pending.length }
 
@@ -119,6 +135,7 @@ export class Hunt {
     this.hunters.forEach((h, i) => this.hunterStep(h, inputs[i]))
     for (const g of this.ghosts) this.ghostStep(g, inputs, alive)
     for (const s of this.slimes) this.slimeStep(s, inputs, alive)
+    if (this.presents.length) this.presentStep(inputs, alive)
     this.ghosts = this.ghosts.filter((g) => g.doing !== 'gone')
     this.slimes = this.slimes.filter((s) => s.left > 0)
     // Who walked out with hearts left does not keep the night going.
@@ -140,18 +157,69 @@ export class Hunt {
       this.pending = this.pending.filter((p) => p.at > 0)
       now.forEach((p) => this.enter(p.kind, inputs[alive[Math.floor(this.rnd() * alive.length)]]))
     }
-    if (this.pending.length || this.ghosts.length > (this.wave && this.more() ? 1 : 0)) return
+    const due = !this.night && this.wave > this.dealt && this.wave % DEAL.every === 0
+    if (this.presents.length || this.pending.length || this.ghosts.length > (this.wave && this.more() && !due ? 1 : 0)) return
     if (!this.more()) return this.wave ? this.end('win') : undefined
     this.between += STEP
     if (this.between < (this.wave ? 1.2 : 0.8)) return
     this.between = 0
+    if (due) return this.lay(inputs, alive)
     const kinds = this.night ? this.night.waves[this.wave] : this.endless(this.wave)
     this.wave++
     this.pending = kinds.map((kind, i) => ({ kind, at: i * 0.55 }))
     this.tell('wave', undefined, -1, this.wave)
+    // Dry again only every other wave: every wave made it worth three of anything else.
+    if (this.wave % COAT_EVERY === 0) for (const h of this.hunters) h.coat = this.bag.ao ?? 0
     // Without end, every big one caught gives everybody a heart back.
     if (!this.night && this.wave > 1 && (this.wave - 1) % 6 === 0) this.hunters.forEach((h) => { if (h.hearts > 0) h.hearts = Math.min(HEARTS, h.hearts + 1) })
   }
+  // ── Things to keep ──
+  /** Side by side before somebody who is still up. */
+  private lay(inputs: readonly Input[], alive: readonly number[]) {
+    if (!alive.length) return
+    const { p, d } = inputs[alive[0]]
+    const ahead = Math.atan2(d[2], d[0])
+    const list = deal(this.bag, this.hunters.some((h, i) => this.came.has(i) && h.hearts < HEARTS), this.rnd)
+    this.dealt = this.wave
+    this.offered = 0
+    this.presents = list.map((gear, i) => {
+      const a = ahead + (i - (list.length - 1) / 2) * DEAL.apart
+      return { id: ++this.ids, gear, x: p[0] + Math.cos(a) * DEAL.far, y: p[1] - 0.05, z: p[2] + Math.sin(a) * DEAL.far, hp: 1 }
+    })
+    this.tell('gifts', this.presents[0])
+  }
+  private presentStep(inputs: readonly Input[], alive: readonly number[]) {
+    this.offered += STEP
+    // They are close together: only the one nearest to the middle.
+    const aims = alive.filter((i) => this.hunters[i].on).map((i) => {
+      const far = this.presents.map((o) => off(inputs[i], o.x, o.y, o.z))
+      const best = Math.min(...far)
+      return { i, o: best < BEAM.cone ? this.presents[far.indexOf(best)] : null }
+    })
+    for (const o of this.presents) {
+      const by = aims.find((a) => a.o === o)?.i
+      o.hp = by === undefined ? Math.min(1, o.hp + STEP) : o.hp - STEP / DEAL.hold
+      if (by === undefined) continue
+      this.hunters[by].holding++
+      if (o.hp <= 0) return this.keep(o, by)
+    }
+    if (this.offered > DEAL.stays) this.presents = []
+  }
+  private keep(o: Present, by: number) {
+    this.presents = []
+    this.bag = { ...this.bag, [o.gear]: (this.bag[o.gear] ?? 0) + 1 }
+    if (o.gear === 'ao') for (const h of this.hunters) h.coat = this.bag.ao ?? 0
+    for (const h of this.hunters) h.heat = 0
+    // Who walked out stays out.
+    if (o.gear === 'tim') this.hunters.forEach((h, i) => { if (this.came.has(i) && !this.gone.has(i)) h.hearts = Math.min(HEARTS, h.hearts + 1) })
+    this.tell('got', o, by, GEARS.indexOf(o.gear))
+  }
+  /** Left the room for good. */
+  leave(i: number) {
+    this.gone.add(i)
+    if (this.hunters[i]) this.hunters[i].hearts = 0
+  }
+
   private more() { return !this.night || this.wave < this.night.waves.length }
   private endless(n: number): GhostKind[] {
     if (n % 6 === 5) return [...Array.from({ length: n > 20 ? 2 : 1 }, () => 'chua' as const), ...Array.from({ length: Math.min(5, Math.floor(n / 6)) }, () => (n > 12 ? 'giap' as const : 'thuong' as const))]
@@ -184,7 +252,7 @@ export class Hunt {
     if (!h.comboLeft) h.combo = 0
     h.on = !!i?.on && !h.jam && h.hearts > 0
     h.holding = 0
-    h.heat = Math.max(0, Math.min(1, h.heat + (h.on ? STEP / BEAM.heat : -STEP / BEAM.cool)))
+    h.heat = Math.max(0, Math.min(1, h.heat + (h.on ? STEP / (BEAM.heat * (1 + this.has('quat'))) : -STEP / BEAM.cool)))
     if (h.heat >= 1 && !h.jam) {
       h.jam = true
       h.on = false
@@ -204,14 +272,14 @@ export class Hunt {
     }
     if (!alive.length) return
     const near = alive.reduce((a, b) => (dist(g.x, g.y, g.z, inputs[a].p) <= dist(g.x, g.y, g.z, inputs[b].p) ? a : b))
-    const sucking = alive.filter((i) => this.hunters[i].on && dist(g.x, g.y, g.z, inputs[i].p) < BEAM.far && off(inputs[i], g.x, g.y, g.z) < (g.by === i ? BEAM.held : BEAM.cone) + k.size / 4)
+    const sucking = alive.filter((i) => this.hunters[i].on && dist(g.x, g.y, g.z, inputs[i].p) < BEAM.far && off(inputs[i], g.x, g.y, g.z) < (g.by === i ? Math.max(BEAM.held, this.cone) : this.cone) + k.size / 4)
     g.by = sucking.includes(g.by) ? g.by : sucking[0] ?? -1
     if (sucking.length) {
       sucking.forEach((i) => this.hunters[i].holding++)
       if (g.doing !== 'held') this.turn(g, 'held')
       g.alone = 0
       // Two phones suck faster; with more hunters about, ghosts are tougher.
-      g.hp -= (STEP * sucking.length) / (k.hp * (1 + 0.5 * (this.hunters.length - 1)))
+      g.hp -= (STEP * sucking.length * (1 + this.has('manh'))) / (k.hp * this.tough)
       if (g.hp <= 0) return this.catch(g, g.by)
     } else {
       if (g.doing === 'held') this.turn(g, 'roam')
@@ -221,6 +289,8 @@ export class Hunt {
     this.fly(g, k, inputs, near)
     if (g.doing !== 'held') this.mood(g, k, inputs, alive, near)
   }
+  /** With more about, and late in a night without end. */
+  private get tough() { return (1 + 0.5 * (this.hunters.length - 1)) * (this.night ? 1 : 1 + Math.max(0, this.wave - TOUGHER.from) * TOUGHER.by) }
   private turn(g: Ghost, doing: Doing) {
     g.doing = doing
     g.since = 0
@@ -245,7 +315,7 @@ export class Hunt {
     }
     const [dx, dy, dz] = [g.gx - g.x, g.gy - g.y, g.gz - g.z]
     const far = Math.hypot(dx, dy, dz) || 1
-    const pace = g.doing === 'charge' ? 0 : k.speed * (held ? 0.85 : Math.min(1, far * 1.5))
+    const pace = g.doing === 'charge' ? 0 : k.speed * (1 - this.has('keo')) * (held ? 0.85 : Math.min(1, far * 1.5))
     let [wx, wy, wz] = [(dx / far) * pace, (dy / far) * pace, (dz / far) * pace]
     const [ox, oy, oz] = [g.x - i.p[0], g.y - i.p[1], g.z - i.p[2]]
     const d = Math.hypot(ox, oy, oz) || 1
@@ -294,10 +364,11 @@ export class Hunt {
   private throwAt(g: Ghost, k: Kind, { p }: Input) {
     const [dx, dy, dz] = [p[0] - g.x, p[1] - 0.05 - g.y, p[2] - g.z]
     const far = Math.hypot(dx, dy, dz) || 1
+    const fast = BALL.speed * (1 - this.has('nhay'))
     for (let n = 0; n < k.balls; n++) {
       const a = (n - (k.balls - 1) / 2) * BALL.fan
       const [vx, vz] = [dx * Math.cos(a) - dz * Math.sin(a), dx * Math.sin(a) + dz * Math.cos(a)]
-      this.slimes.push({ id: ++this.ids, x: g.x, y: g.y, z: g.z, vx: (vx / far) * BALL.speed, vy: (dy / far) * BALL.speed, vz: (vz / far) * BALL.speed, left: BALL.left, hp: BALL.hp })
+      this.slimes.push({ id: ++this.ids, x: g.x, y: g.y, z: g.z, vx: (vx / far) * fast, vy: (dy / far) * fast, vz: (vz / far) * fast, left: (BALL.left * BALL.speed) / fast, hp: BALL.hp })
     }
     this.tell('throw', g, -1, k.balls, g.kind)
   }
@@ -309,7 +380,7 @@ export class Hunt {
     s.z += s.vz * STEP
     for (const i of alive) {
       const h = this.hunters[i]
-      if (h.on && dist(s.x, s.y, s.z, inputs[i].p) < BEAM.far && off(inputs[i], s.x, s.y, s.z) < BEAM.cone * 1.2) {
+      if (h.on && dist(s.x, s.y, s.z, inputs[i].p) < BEAM.far && off(inputs[i], s.x, s.y, s.z) < this.cone * 1.2) {
         s.hp -= STEP
         if (s.hp <= 0) {
           s.left = 0
@@ -319,6 +390,11 @@ export class Hunt {
       if (dist(s.x, s.y, s.z, inputs[i].p) < BALL.hit) {
         s.left = 0
         if (h.safe) return
+        if (h.coat > 0) {
+          h.coat--
+          h.safe = SAFE / 2
+          return this.tell('coat', s, i, h.coat)
+        }
         h.hearts--
         h.safe = SAFE
         h.combo = 0
@@ -333,11 +409,14 @@ export class Hunt {
     h.combo++
     h.comboLeft = COMBO
     h.caught++
-    const points = KINDS[g.kind].points * Math.min(5, h.combo)
+    const points = Math.round(KINDS[g.kind].points * Math.min(5, h.combo) * (1 + this.has('vang')))
     h.score += points
     // Two in one breath leave the beam cooler.
     h.heat = Math.max(0, h.heat - 0.25)
     this.tell('caught', g, by, points, g.kind)
+    const spark = this.has('set')
+    // It weakens the others, and never catches one by itself.
+    if (spark) for (const o of this.ghosts) if (o !== g && o.doing !== 'gone' && o.doing !== 'in' && Math.hypot(o.x - g.x, o.y - g.y, o.z - g.z) < SPARK) { o.hp = Math.max(Math.min(o.hp, 0.15), o.hp - spark / KINDS[o.kind].hp / this.tough); o.alone = 0 }
   }
 }
 

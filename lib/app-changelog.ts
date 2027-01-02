@@ -30,24 +30,72 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.157.0',
+    date: '2027-01-02',
+    title: 'Real Action: Húc Văng, Ném Vòng, Nhớ Điệu',
+    changes: [
+      n('Húc Văng: đứng trên quả bóng, nghiêng máy bốn phía để lăn, húc bạn khác văng khỏi sân'),
+      n('Ném Vòng: nghiêng máy để ngắm, vung tay ném vòng vào cổ vịt đang bơi ngang hồ'),
+      n('Nhớ Điệu: Mochi múa mẫu, bạn nhớ rồi làm lại đúng thứ tự; mỗi lượt dài thêm một động tác'),
+      n('Giải đấu có giải dài 7 game, và không còn xếp hai game mạnh tay liền nhau'),
+      n('Màn kết quả có nút "Game khác bất kỳ" để chơi nối tiếp luôn'),
+      f('Mochi Bảo: đặt máy nằm phẳng được nhận nhanh gấp đôi'),
+    ],
+  },
+  {
+    version: '1.156.0',
+    date: '2027-01-02',
+    title: 'Domino: viết chữ và xếp tranh',
+    changes: [
+      n('Gõ tên hay lời nhắn có dấu, chạm sàn là cả chữ dựng lên, đẩy một cái đổ hết như làn sóng'),
+      n('5 bức tranh: trái tim, mặt cười, cờ đỏ sao vàng, mèo, hoa mai'),
+      n('Giấu hình: quân nào cũng trắng, đổ xuống mới lộ. Gửi link cho bạn bè thành lời nhắn bí mật'),
+    ],
+  },
+  {
+    version: '1.155.0',
+    date: '2027-01-02',
+    title: 'Đấu Trên Giấy: mặt sân mới',
+    changes: [
+      n('3 mặt sân có luật riêng: giấy dầu trơn tuột, quạt thổi đổi chiều, mưa đồ'),
+      n('5 trận leo thang mới trên các mặt sân đó, trận cuối là Rồng bão'),
+    ],
+  },
+  {
+    version: '1.154.0',
+    date: '2027-01-02',
+    title: 'Săn Ma: đồ nghề cho Đêm không ngủ',
+    changes: [
+      n('Cứ qua 3 đợt có ba món đồ hiện ra trước mặt, hút món nào thì được món đó'),
+      n('9 món: động cơ khoẻ, loa to, áo mưa, tia lan, keo dính… nhặt trùng thì mạnh thêm'),
+      n('Chơi chung thì cả nhóm cùng dùng, Bình tim đỡ được bạn đã gục đứng dậy'),
+    ],
+  },
+  {
+    version: '1.153.0',
+    date: '2027-01-02',
+    title: 'Gôn: Sân Nhà Máy',
+    changes: [
+      n('Sân thứ tư với 6 lỗ mới: băng chuyền, kim đồng hồ, thang máy, bánh răng, ba cánh cổng, dây chuyền'),
+    ],
+  },
+  {
     version: '1.152.0',
     date: '2027-01-02',
-    title: 'Real Action: hội chợ Ném Vòng',
+    title: 'Xây Nhà: bày biện trong nhà',
     changes: [
-      n('Ném Vòng: nghiêng máy để ngắm, vung tay ném vòng vào cổ vịt đang bơi ngang hồ'),
-      f('Mochi Bảo, Nhớ Điệu: đặt máy nằm phẳng được nhận nhanh gấp đôi, vung xong không bị tính nhầm'),
-      i('Chữ hướng dẫn trên điện thoại xuống dòng đều hơn, TV có thêm mẹo cho game mới'),
+      n('11 món đồ nhỏ trong mục Đồ sẵn: bàn tròn, ghế đôn, chậu hoa, chậu mai, chậu đào, hộp quà, bánh kem…'),
+      n('Nến đặt lên bàn được, ban đêm sáng như đèn'),
+      n('Hai góc bày sẵn: Góc Tết và Tiệc trà'),
     ],
   },
   {
     version: '1.151.0',
     date: '2027-01-02',
-    title: 'Real Action: game trí nhớ Nhớ Điệu',
+    title: 'Game AR: điện thoại thứ hai làm tờ giấy',
     changes: [
-      n('Nhớ Điệu: Mochi múa mẫu, bạn nhớ rồi làm lại đúng thứ tự; mỗi lượt dài thêm một động tác'),
-      n('Màn kết quả có nút "Game khác bất kỳ" để chơi nối tiếp luôn'),
-      n('Giải đấu có giải dài 7 game'),
-      i('Giải đấu xếp xen kẽ để không phải chơi hai game mạnh tay liền nhau'),
+      n('Không có máy in: quét mã QR bằng máy thứ hai là tờ giấy hiện lên ngay'),
+      i('Tờ giấy nằm trên điện thoại hay máy tính bảng thì sân chơi vẫn to như dùng giấy A4, không bị thu nhỏ'),
     ],
   },
   {

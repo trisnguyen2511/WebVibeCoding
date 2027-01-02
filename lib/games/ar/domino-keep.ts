@@ -37,12 +37,14 @@ export function saveFell(n: number): boolean {
 
 const ABC = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_'
 const FINE = 4095
+/** After all the kinds: dominoes that keep their colour to themselves. */
+const SECRET = KINDS.length * COLORS.length
 /** Six signs a piece: x and z to 1.6 hundredths, which way it looks, what it is and its colour. */
 export function toCode(pieces: readonly Omit<Piece, 'id'>[]): string {
   const two = (v: number) => { const n = Math.max(0, Math.min(FINE, Math.round(((v + FAR) / (2 * FAR)) * FINE))); return ABC[n >> 6] + ABC[n & 63] }
   return pieces.map((p) => {
     const turn = Math.round((((p.yaw / (2 * Math.PI)) % 1) + 1) * 64) % 64
-    return two(p.x) + two(p.z) + ABC[turn] + ABC[KINDS.indexOf(p.kind) * COLORS.length + p.color]
+    return two(p.x) + two(p.z) + ABC[turn] + ABC[(p.secret ? SECRET : KINDS.indexOf(p.kind) * COLORS.length) + p.color]
   }).join('')
 }
 export function fromCode(code: string | null): Omit<Piece, 'id'>[] | null {
@@ -50,10 +52,11 @@ export function fromCode(code: string | null): Omit<Piece, 'id'>[] | null {
   const out: Omit<Piece, 'id'>[] = []
   for (let i = 0; i < code.length; i += 6) {
     const [a, b, c, d, turn, what] = Array.from(code.slice(i, i + 6), (s) => ABC.indexOf(s))
-    const kind = KINDS[Math.floor(what / COLORS.length)]
-    if (!kind) return null
+    const secret = what >= SECRET
+    const kind = secret ? 'quan' : KINDS[Math.floor(what / COLORS.length)]
+    if (what >= SECRET + COLORS.length) return null
     const near = (hi: number, lo: number) => ((hi * 64 + lo) / FINE) * 2 * FAR - FAR
-    out.push({ kind, x: near(a, b), z: near(c, d), yaw: (turn / 64) * 2 * Math.PI, color: what % COLORS.length })
+    out.push({ kind, x: near(a, b), z: near(c, d), yaw: (turn / 64) * 2 * Math.PI, color: what % COLORS.length, ...(secret && { secret }) })
   }
   return out
 }

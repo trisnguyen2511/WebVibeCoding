@@ -5,7 +5,7 @@ import { Clay } from '@/components/games/ar/clay'
 import { ToolShell } from '@/components/tool-shell'
 import { Panel, PRIMARY, Switch } from '@/components/tool-ui'
 import { Credits, PaperPanel, PhonePanel, prepare, RoomPanel, StepsPanel, TogetherPanel, useLobby } from '@/components/games/ar/lobby'
-import { ANIMALS, GAME, GOODS, ITEMS, KINDS, LIVES } from '@/lib/games/ar/duel'
+import { ANIMALS, GAME, GOODS, GROUND, GROUNDS, ITEMS, KINDS, LIVES } from '@/lib/games/ar/duel'
 import { LEVELS, type Level } from '@/lib/games/ar/duel-bot'
 import { LADDER, loadRungs, nextRung, openRung, type Rungs } from '@/lib/games/ar/duel-ladder'
 import { enterRing, loadTaste, Ring, SIZES, type Size } from '@/lib/games/ar/duel-room'
@@ -71,7 +71,7 @@ export default function DauGiayPage() {
             <PhonePanel />
             {invited && friends}
             <RoomPanel lobby={lobby} title="Phòng đấu" game="dau-giay" gameName="Đấu Trên Giấy" call={(code) => `Vào phòng ${code} đấu thú giấy với mình`} over="Chủ phòng đã đóng phòng." full="Phòng đã đủ bốn người." hostNote="Giữ máy này mở trong lúc đấu: trận đấu chạy trên máy của bạn." battle />
-            <PaperPanel title="1. Tờ giấy định vị" where="bàn" text={seat ? 'Mọi người dùng chung một tờ đang nằm trên bàn. Chưa có thì in khổ A4, tỉ lệ 100%.' : 'Cùng tờ giấy với Xây Nhà và Chiến Tranh Trên Bàn. In khổ A4, tỉ lệ 100%.'} />
+            <PaperPanel title="1. Tờ giấy định vị" text={seat ? 'Mọi người dùng chung một tờ đang nằm trên bàn. Chưa có thì in khổ A4, tỉ lệ 100%.' : 'Cùng tờ giấy với Xây Nhà và Chiến Tranh Trên Bàn. In khổ A4, tỉ lệ 100%.'} />
 
             <Panel title="2. Chọn thú">
               <div className="grid grid-cols-2 gap-2" role="group" aria-label="Chọn thú">
@@ -118,6 +118,20 @@ export default function DauGiayPage() {
                   )}
                   {!guest && !ladder && (
                     <>
+                      {!ball && (
+                        <div>
+                          <p className="mb-1.5 text-sm text-fg/80">Mặt sân</p>
+                          <div className="grid grid-cols-4 gap-1.5" role="group" aria-label="Mặt sân">
+                            {GROUNDS.map((g) => (
+                              <button key={g} type="button" aria-pressed={ring.taste.ground === g} onClick={() => ring.setTaste({ ground: g })} className={`flex min-h-[64px] flex-col items-center justify-center rounded-xl border px-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${ring.taste.ground === g ? 'border-accent bg-accent/15' : 'border-border bg-background'}`}>
+                                <span aria-hidden className="text-xl leading-7">{GROUND[g].icon}</span>
+                                <span className="text-xs font-semibold">{GROUND[g].name}</span>
+                              </button>
+                            ))}
+                          </div>
+                          <p className="mt-2 text-sm text-fg/80">{GROUND[ring.taste.ground].text}</p>
+                        </div>
+                      )}
                       <div>
                         <p className="mb-1.5 text-sm text-fg/80">{ball ? 'Mỗi đội' : seat ? 'Thêm máy cho vui' : 'Số đối thủ'}</p>
                         {ball

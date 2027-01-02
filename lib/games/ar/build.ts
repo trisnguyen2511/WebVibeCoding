@@ -1,7 +1,7 @@
 // Xây Nhà Quanh Mình — faster than one block at a time: a wall or a floor in one sweep, ready-made things, and several
 // houses kept side by side. Pure functions, no DOM but for the storage at the end.
 import { NONE, type Change } from './site'
-import { cellOf, inside, isSize, keyOf, kind, MAX_BLOCKS, pack, shines, unpack, type BlockId, type Cell, type Size, type World } from './world'
+import { BLOCKS, cellOf, inside, isSize, isSmall, keyOf, kind, MAX_BLOCKS, pack, shines, unpack, type BlockId, type Cell, type Size, type World } from './world'
 
 /** One block, a wall, a floor (or a ceiling), something ready-made. */
 export const TOOLS = ['khoi', 'tuong', 'san', 'do'] as const
@@ -59,12 +59,16 @@ function plan(layers: readonly string[], letters: Record<string, BlockId>): [Cel
     return rows.flatMap((row, z) => Array.from(row).flatMap((ch, x): [Cell, number][] => (letters[ch] ? [[[x - (row.length - 1) / 2, y, z - rows.length + 1], kind(letters[ch])]] : [])))
   })
 }
+/** The small things, one by one. */
+export const THING_STAMPS: readonly Stamp[] = BLOCKS.flatMap(({ id, name }, type) => (isSmall(type) ? [{ id, name, icon: '', blocks: [[[0, 0, 0], type]] as const }] : []))
 export const STAMPS: readonly Stamp[] = [
   { id: 'cay', name: 'Cây', icon: '🌳', blocks: plan(['.../.T./...', '.../.T./...', 'LLL/LTL/LLL', 'LLL/LTL/LLL', '.L./LLL/.L.'], { T: 'log', L: 'leaves' }) },
   // Wide enough to keep the bats off a fire, and its middle goes where one points: at the sheet, where the fire will be.
   { id: 'mai-che', name: 'Mái che', icon: '⛺', blocks: plan([...Array(3).fill('L...L/...../...../...../L...L'), 'YYYYY/YYYYY/YYYYY/YYYYY/YYYYY'], { L: 'log', Y: 'roof' }).map(([[x, y, z], t]) => [[x, y, z + 2], t] as const) },
   { id: 'cau-thang', name: 'Cầu thang', icon: '🪜', blocks: plan(['PPP/PPP/PPP/PPP', 'PPP/PPP/PPP/...', 'PPP/PPP/.../...', 'PPP/.../.../...'], { P: 'planks' }) },
   { id: 'ban-ghe', name: 'Bàn ghế', icon: '🪑', blocks: plan(['.R.R./.P.P./.R.R.', '...../PPPPP/.....'], { P: 'planks', R: 'red' }) },
+  { id: 'tet', name: 'Góc Tết', icon: '🧧', blocks: plan(['M.T.H/.Q.Q.', '..N../.....'], { M: 'mai', H: 'dao', T: 'table', Q: 'gift', N: 'candle' }) },
+  { id: 'tiec', name: 'Tiệc trà', icon: '🎂', blocks: plan(['.G./GBG/.G.', '.../.K./...'], { G: 'stool', B: 'table', K: 'cake' }) },
   { id: 'sofa', name: 'Sofa', icon: '🛋️', blocks: plan(['BBBBB/BWWWB', 'BBBBB/B...B'], { B: 'blue', W: 'white' }) },
   { id: 'giuong', name: 'Giường', icon: '🛏️', blocks: plan(['PPP/PPP/PPP/PPP', 'WWW/RRR/RRR/RRR', 'PPP/.../.../...'], { P: 'planks', W: 'white', R: 'red' }) },
   { id: 'den', name: 'Cột đèn', icon: '🏮', blocks: plan(['S', 'K', 'K', 'K', 'D'], { S: 'stone', K: 'black', D: 'lamp' }) },

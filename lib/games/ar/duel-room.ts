@@ -5,7 +5,7 @@
 // own stick is played again on top of it.
 import { localSignal, openHub, openLink, supabaseSignal, type HubLink, type PeerHub, type PeerLink, type SignalChannel } from '../p2p'
 import { Caller } from './caller'
-import { ANIMALS, Duel, IDLE, ITEMS, KINDS, LIVES, MAX_FIGHTERS, SPORTS, STEP, teamOf, type Animal, type Doing, type Event, type Fighter, type Happening, type Input, type Saved, type Sport } from './duel'
+import { ANIMALS, Duel, GROUNDS, IDLE, ITEMS, KINDS, LIVES, MAX_FIGHTERS, SPORTS, STEP, teamOf, type Animal, type Doing, type Event, type Fighter, type Ground, type Happening, type Input, type Saved, type Sport } from './duel'
 import { DuelBot, LEVELS, type Level } from './duel-bot'
 import type { Rung } from './duel-ladder'
 import { asHat, type Hat } from './hats'
@@ -15,14 +15,14 @@ import { PERSON_COLORS, tidyName, type Line, type Person, type Phase } from './s
 /** How many times as large as the printed sheet. */
 export const SIZES = [1, 1.6, 2.6] as const
 export type Size = (typeof SIZES)[number]
-export interface Taste { animal: Animal; size: Size; level: Level; /** Machine players: alone, and to fill up a room. */ foes: 1 | 2 | 3; fill: 0 | 1 | 2; sport: Sport; hat: Hat }
+export interface Taste { animal: Animal; size: Size; level: Level; /** Machine players: alone, and to fill up a room. */ foes: 1 | 2 | 3; fill: 0 | 1 | 2; sport: Sport; hat: Hat; ground: Ground }
 export type Stage = 'wait' | 'count' | 'play' | 'over'
 export interface Fighting { /** Null: the machine. */ id: string | null; name: string; color: string; animal: Animal; wins: number; hat?: Hat }
 
 const KEY = 'wv-ar-dau-giay'
-const FIRST: Taste = { animal: 'tho', size: 1, level: 'vua', foes: 1, fill: 0, sport: 'danh', hat: 'khong' }
+const FIRST: Taste = { animal: 'tho', size: 1, level: 'vua', foes: 1, fill: 0, sport: 'danh', hat: 'khong', ground: 'thuong' }
 const one = <T>(list: readonly T[], v: unknown, or: T): T => list.find((x) => x === v) ?? or
-const asTaste = (t: Partial<Taste>): Taste => ({ animal: one(ANIMALS, t.animal, FIRST.animal), size: one(SIZES, t.size, FIRST.size), level: one(LEVELS, t.level, FIRST.level), foes: one([1, 2, 3] as const, t.foes, FIRST.foes), fill: one([0, 1, 2] as const, t.fill, FIRST.fill), sport: one(SPORTS, t.sport, FIRST.sport), hat: asHat(t.hat) })
+const asTaste = (t: Partial<Taste>): Taste => ({ animal: one(ANIMALS, t.animal, FIRST.animal), size: one(SIZES, t.size, FIRST.size), level: one(LEVELS, t.level, FIRST.level), foes: one([1, 2, 3] as const, t.foes, FIRST.foes), fill: one([0, 1, 2] as const, t.fill, FIRST.fill), sport: one(SPORTS, t.sport, FIRST.sport), hat: asHat(t.hat), ground: one(GROUNDS, t.ground, FIRST.ground) })
 export function loadTaste(): Taste {
   try { return asTaste((JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<Taste> | null) ?? {}) } catch { return FIRST }
 }
@@ -80,7 +80,7 @@ export class Ring {
     this.duel = this.fresh()
   }
 
-  private fresh() { return new Duel(this.seats.map((s) => s.animal), Math.random, this.sport) }
+  private fresh() { return new Duel(this.seats.map((s) => s.animal), Math.random, this.sport, this.sport === 'bong' ? 'thuong' : this.rung ? this.rung.ground ?? 'thuong' : this.taste.ground) }
 
   subscribe(f: () => void) {
     this.ears.add(f)
@@ -211,7 +211,7 @@ export type DuelMsg =
   | { k: 'bye' }
   // host → guest
   | { k: 'who'; people: Person[]; seats: Fighting[]; round: number }
-  | { k: 'snap'; n: number; round: number; stage: Stage; halted: boolean; count: number; size: number; s: Wire; ack: number[] }
+  | { k: 'snap'; n: number; round: number; stage: Stage; halted: boolean; count: number; size: number; s: Wire; ack: number[]; /** The sheet, as counted in `GROUNDS`. */ g?: number }
   | { k: 'end' }
   | { k: 'full' }
 
@@ -375,7 +375,7 @@ export class HostRing extends Ring {
   private publish() {
     if (!this.guests.length) return
     const ack = this.seats.map((s) => this.guests.find((g) => g.person.id === s.id)?.ack ?? 0)
-    this.hub.broadcast({ k: 'snap', n: ++this.n, round: this.round, stage: this.stage, halted: this.halted, count: r3(this.count), size: this.size, s: toWire(this.duel.save()), ack }, { fast: true, key: 'snap' }, this.guests.map((g) => g.link))
+    this.hub.broadcast({ k: 'snap', n: ++this.n, round: this.round, stage: this.stage, halted: this.halted, count: r3(this.count), size: this.size, s: toWire(this.duel.save()), ack, g: GROUNDS.indexOf(this.duel.ground) }, { fast: true, key: 'snap' }, this.guests.map((g) => g.link))
   }
 
   private hear(link: HubLink<DuelMsg>, m: DuelMsg) {
@@ -547,7 +547,8 @@ export class GuestRing extends Ring {
       this.size = one(SIZES, m.size, 1)
       this.happened = saved.events
       const sport = saved.ball ? 'bong' : 'danh'
-      if (this.duel.sport !== sport || this.duel.fighters.length !== saved.fighters.length || saved.fighters.some((f, i) => f.animal !== this.duel.fighters[i].animal)) this.duel = new Duel(saved.fighters.map((f) => f.animal), null, sport)
+      const ground = GROUNDS[m.g ?? 0] ?? 'thuong'
+      if (this.duel.sport !== sport || this.duel.ground !== ground || this.duel.fighters.length !== saved.fighters.length || saved.fighters.some((f, i) => f.animal !== this.duel.fighters[i].animal)) this.duel = new Duel(saved.fighters.map((f) => f.animal), null, sport, ground)
       this.duel.load(saved)
       const ack = Array.isArray(m.ack) ? m.ack[this.me] : 0
       this.waiting = stage === 'play' && typeof ack === 'number' ? this.waiting.filter(([n]) => n > ack) : []

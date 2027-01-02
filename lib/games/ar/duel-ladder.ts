@@ -1,8 +1,8 @@
-// Đấu Trên Giấy — the ladder: ten fights against the machine, one after the other. Stars are the lives left.
-import { LIVES, type Animal } from './duel'
+// Đấu Trên Giấy — the ladder: fifteen fights against the machine, one after the other. Stars are the lives left.
+import { LIVES, type Animal, type Ground } from './duel'
 import type { Hat } from './hats'
 
-export interface Rung { id: string; name: string; text: string; foes: readonly Animal[]; hats?: readonly Hat[]; /** As `skillAt` counts. */ level: number }
+export interface Rung { id: string; name: string; text: string; foes: readonly Animal[]; hats?: readonly Hat[]; /** As `skillAt` counts. */ level: number; ground?: Ground }
 export const LADDER: readonly Rung[] = [
   { id: 'g1', name: 'Làm quen', text: 'Một chú thỏ hiền. Đẩy nó ra khỏi tờ giấy', foes: ['tho'], level: -0.5 },
   { id: 'g2', name: 'Ếch nhảy', text: 'Nó hay lướt đi. Chờ nó dừng rồi hãy đánh', foes: ['ech'], level: -0.1 },
@@ -14,6 +14,12 @@ export const LADDER: readonly Rung[] = [
   { id: 'g8', name: 'Thỏ thần', text: 'Ra đòn rất nhanh. Né rồi đánh trả', foes: ['tho'], hats: ['phu-thuy'], level: 1.1 },
   { id: 'g9', name: 'Song gấu', text: 'Hai con gấu rất rành đường', foes: ['gau', 'gau'], hats: ['dau-bep', 'cuop-bien'], level: 0.9 },
   { id: 'g10', name: 'Rồng vua', text: 'Trận cuối. Ai đứng giữa người đó thắng', foes: ['rong'], hats: ['vuong-mien'], level: 1.45 },
+  // The sheet itself joins in.
+  { id: 'g11', name: 'Giấy dầu', text: 'Giấy trơn tuột. Đừng chạy về phía mép', foes: ['ech'], level: 0.6, ground: 'dau' },
+  { id: 'g12', name: 'Trước quạt máy', text: 'Gió đổi chiều liên tục. Đánh xuôi theo gió', foes: ['tho', 'rong'], level: 0.6, ground: 'gio' },
+  { id: 'g13', name: 'Mưa đồ', text: 'Đồ rơi khắp nơi. Nhặt trước khi chúng nhặt', foes: ['gau', 'ech', 'tho'], hats: ['sinh-nhat', 'sinh-nhat', 'sinh-nhat'], level: 0.7, ground: 'mua' },
+  { id: 'g14', name: 'Gấu trượt băng', text: 'Hai con gấu trên giấy dầu. Né một cái là chúng tự trượt', foes: ['gau', 'gau'], hats: ['dau-bep', 'dau-bep'], level: 0.8, ground: 'dau' },
+  { id: 'g15', name: 'Rồng bão', text: 'Rồng vua trở lại, mang theo cả gió', foes: ['rong'], hats: ['vuong-mien'], level: 1.5, ground: 'gio' },
 ]
 
 const KEY = 'wv-ar-dau-giay-sao'

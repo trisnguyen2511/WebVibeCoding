@@ -11,7 +11,7 @@ test('a house arrives as it was sent, in a short link', () => {
   expect(sorted(got.blocks)).toEqual(sorted(roofless()))
 })
 test('every kind of block, far out and high up', () => {
-  const world = new Map(BLOCKS.map((_, i) => [keyOf([i - 64, i * 3, 63 - i]), i]))
+  const world = new Map(BLOCKS.map((_, i) => [keyOf([i - 64, i * 2, 63 - i]), i]))
   const got = houseFrom(houseCode('x', 1, world))!
   expect(sorted(got.blocks)).toEqual(sorted(world))
 })
@@ -24,5 +24,5 @@ test('nothing, or too much, has no link', () => {
 test('nonsense opens nothing', () => {
   const ok = 'A~50~0.0.0.2.1.1~BC'
   expect(houseFrom(ok)?.blocks.size).toBe(2)
-  for (const bad of [null, '', 'A~50', 'A~33~0.0.0.2.1.1~BC', 'A~50~0.0.0.3.1.1~BC', 'A~50~0.0.0.1.1.1~BC', 'A~50~0.-1.0.2.1.1~BC', 'A~50~63.0.0.2.1.1~BC', 'A~50~0.0.0.2.1.1~BZ', 'A~50~0.0.0.2.1.1~A2', 'A~50~0.0.0.2.1.1~BC~', 'A~50~-64.0.-64.128.64.128~B1048576', `A~50~0.0.0.2.1.1~${'B'.repeat(LONGEST_LINK + 1)}`]) expect(houseFrom(bad)).toBeNull()
+  for (const bad of [null, '', 'A~50', 'A~33~0.0.0.2.1.1~BC', 'A~50~0.0.0.3.1.1~BC', 'A~50~0.0.0.1.1.1~BC', 'A~50~0.-1.0.2.1.1~BC', 'A~50~63.0.0.2.1.1~BC', 'A~50~0.0.0.2.1.1~Bz', 'A~50~0.0.0.2.1.1~A2', 'A~50~0.0.0.2.1.1~BC~', 'A~50~-64.0.-64.128.64.128~B1048576', `A~50~0.0.0.2.1.1~${'B'.repeat(LONGEST_LINK + 1)}`]) expect(houseFrom(bad)).toBeNull()
 })

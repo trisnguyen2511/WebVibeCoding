@@ -52,7 +52,10 @@ export class DuelBot {
       return { x: x / n, z: z / n, hit, dash }
     }
     const half = d.half(d.nextTear < 2.5 ? d.tears + 1 : d.tears)
-    const [ex, ez] = [half.x - Math.abs(me.x), half.z - Math.abs(me.z)]
+    // On oil one has to think further ahead, in the wind as well.
+    const ahead = d.ground === 'dau' ? 0.28 : 0
+    const { wind } = d
+    const [ex, ez] = [half.x - Math.abs(me.x + me.vx * ahead + wind.x), half.z - Math.abs(me.z + me.vz * ahead + wind.z)]
     const edge = Math.min(ex, ez)
     const home = Math.hypot(me.x, me.z) || 1
 

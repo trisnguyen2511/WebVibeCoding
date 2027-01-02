@@ -1,4 +1,5 @@
 import { BEAM, GHOSTS, HEARTS, Hunt, KINDS, off, starsOf, STEP, type Ghost, type Input, type Night } from '@/lib/games/ar/ghost'
+import { DEAL, deal, GEARS, mostOf } from '@/lib/games/ar/ghost-gear'
 import { loadBook, loadRecord, loadStars, nextNight, NIGHTS, noteDown, openNight, saveRecord, saveStars } from '@/lib/games/ar/ghost-nights'
 import { playNight, SKILLS } from '../helpers/ghost-player'
 
@@ -182,6 +183,80 @@ describe('what the phone remembers', () => {
     noteDown(['chua'])
     expect(loadBook()).toEqual({ thuong: 2, chua: 2 })
   })
+})
+describe('things to keep in the night without end', () => {
+  const quiet = () => { const h = new Hunt(null, 1, 3); h.ghosts = []; return h }
+  /** Right after a third wave has been caught. */
+  const offered = (people = 1) => {
+    const h = people > 1 ? new Hunt(null, people, 3) : quiet()
+    h.wave = 3
+    const inputs = Array.from({ length: people }, () => still())
+    for (let i = 0; i < 200 && !h.presents.length; i++) h.step(inputs)
+    return h
+  }
+  test('after three waves three things float before the hunter, and no ghost comes meanwhile', () => {
+    const h = offered()
+    expect(h.presents).toHaveLength(DEAL.show)
+    expect(new Set(h.presents.map((o) => o.gear)).size).toBe(DEAL.show)
+    expect(h.presents.every((o) => off(still(), o.x, o.y, o.z) < 0.6)).toBe(true)
+    for (let i = 0; i < 120; i++) h.step([still()])
+    expect(h.ghosts).toHaveLength(0)
+    expect(h.wave).toBe(3)
+  })
+  test('sucking one in keeps it, the others go and the next wave comes', () => {
+    const h = offered()
+    const o = h.presents[0]
+    for (let i = 0; i < 90 && h.presents.length; i++) h.step([at(o)])
+    expect(h.bag).toEqual({ [o.gear]: 1 })
+    expect(h.presents).toHaveLength(0)
+    expect(h.events.some((e) => e.what === 'got' && GEARS[e.n] === o.gear)).toBe(true)
+    for (let i = 0; i < 200; i++) h.step([still()])
+    expect(h.wave).toBe(4)
+  })
+  test('nobody wants one: they leave, and the night goes on', () => {
+    const h = offered()
+    for (let t = 0; t < DEAL.stays + 3; t += STEP) h.step([still()])
+    expect(h.bag).toEqual({})
+    expect(h.wave).toBe(4)
+  })
+  test('none in the ten nights', () => {
+    const h = new Hunt(NIGHTS[9], 1, 3)
+    h.wave = 3
+    for (let i = 0; i < 200; i++) h.step([still()])
+    expect(h.presents).toHaveLength(0)
+  })
+  test('the coat takes one ball of slime, then it hurts again', () => {
+    const h = quiet()
+    h.hunters[0].coat = 1
+    const ball = () => h.slimes.push({ id: 99, x: 0, y: 1.4, z: -0.1, vx: 0, vy: 0, vz: 0, left: 1, hp: 1 })
+    ball()
+    h.step([still()])
+    expect(h.hunters[0]).toMatchObject({ hearts: HEARTS, coat: 0 })
+    for (let i = 0; i < 80; i++) h.step([still()])
+    ball()
+    h.step([still()])
+    expect(h.hunters[0].hearts).toBe(HEARTS - 1)
+  })
+  test('a heart lifts up a friend who is down, but not one who has left', () => {
+    const h = offered(3)
+    h.hunters[1].hearts = 0
+    h.leave(2)
+    h.presents[0].gear = 'tim'
+    h.presents[0].hp = 0.001
+    h.step([at(h.presents[0]), still(), still()])
+    expect(h.hunters.map((o) => o.hearts)).toEqual([HEARTS, 1, 0])
+  })
+  test('the deal: never the same twice, none that is full, a heart only for who needs one', () => {
+    const full = Object.fromEntries(GEARS.map((g) => [g, mostOf(g)]))
+    expect(deal(full, false, Math.random)).toEqual([])
+    expect(deal(full, true, Math.random)).toEqual(['tim'])
+    for (let i = 0; i < 50; i++) expect(deal({}, false, Math.random)).not.toContain('tim')
+  })
+  test('even all of it does not make the night last for ever', () => {
+    let waves = 0
+    for (let i = 1; i <= 4; i++) { const { h } = playNight(null, SKILLS.quen, i, 1, 1500); expect(h.over).toBe('lose'); waves += h.wave }
+    expect(waves / 4).toBeGreaterThan(10)
+  }, 30000)
 })
 test('the angle to a spot', () => {
   expect(off(still(), 0, 1.4, -2)).toBeCloseTo(0)
