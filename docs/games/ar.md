@@ -33,6 +33,8 @@ Chỉ thấy trên máy mình; ai trong phòng xây tiếp thì nhà hiện đ�
 cả thời gian gặm tường (đá 12 giây, gỗ 6, lá 3). Khối không bao giờ mất. Ánh sáng ném xuyên được tường nhà mình: thứ đã xây chỉ có lợi.
 Người giả, nhà trống / nhà mẫu / thêm 6 đèn: người mới qua đêm 3 / 4 / 9, người quen 5 / 6 / 11, người giỏi 10 / 11 / 14. Cùng phòng thì máy chủ phòng tính, gửi hình 10 lần một giây; khách
 báo con nào mình ném trúng; thêm mỗi người canh thì quái đông thêm một nửa.
+Từ đêm 3 có dơi: bay thẳng qua tường, sà xuống lửa từ trên. Mái che đủ 3 × 3 ô trên lửa giữ nó lại 12 giây (ván gỗ) tới 24 giây (đá), hở một ô là nó chui vào.
+Người giả (`FOES.doi.share` 0 và 2): số đêm giữ được gần như không đổi, trừ người mới có đèn mà không có mái: 8 còn 5, có mái thì 7.
 Giữ được đêm 3, 6, 10 thì mở khối đèn lồng, pha lê, đá sao (`GIFTS`): sáng như đèn, không mạnh hơn. Trong phòng, chủ mở menu thì đêm vẫn chạy; chủ quét lại thì đêm dừng và khách được báo.
 
 Thú nuôi (`pets.ts`) chỉ có trên máy của người thả, không gửi cho bạn cùng phòng. Khối mới luôn thêm vào **cuối** danh sách `BLOCKS`.

@@ -8,6 +8,8 @@ export const FOES = {
   bun: { name: 'Bùn nhỏ', hp: 2, pace: 1, bite: 1, bulk: 0.42, from: 1, share: 6 },
   chay: { name: 'Bóng lướt', hp: 1, pace: 1.7, bite: 1, bulk: 0.32, from: 2, share: 3 },
   to: { name: 'Bùn cổ thụ', hp: 5, pace: 0.6, bite: 2, bulk: 0.68, from: 4, share: 1.2 },
+  /** Over the walls, and down on the fire from above. */
+  doi: { name: 'Dơi đêm', hp: 1, pace: 1.9, bite: 1, bulk: 0.34, from: 3, share: 2 },
 } as const
 export type FoeKind = keyof typeof FOES
 export const FOE_KINDS = Object.keys(FOES) as FoeKind[]
@@ -34,21 +36,25 @@ const WALK = 12
 /** Seconds to get through one block, by what it is made of. */
 const CHEW: Partial<Record<number, number>> = { [kind('leaves')]: 3, [kind('glass')]: 4, [kind('sand')]: 4, [kind('dirt')]: 5, [kind('grass')]: 5, [kind('planks')]: 6, [kind('log')]: 8, [kind('white')]: 7, [kind('roof')]: 7, [kind('stone')]: 12, [kind('brick')]: 12, [kind('black')]: 12, [kind('gold')]: 15, [kind('lamp')]: 4, [kind('lantern')]: 4, [kind('crystal')]: 4, [kind('star')]: 4, [kind('water')]: 4 }
 const SOFT = 4
+/** How a bat flies: as high as this far out, lower and lower, and always clear of what is built below. */
+export const WING = { top: 4, low: 1.3, slope: 0.55, clear: 0.35, /** So much longer than the others it needs to get through: small teeth. */ teeth: 2 }
 /** They cannot stand the light. */
 export const LAMP = { reach: 3.5, high: 4, slow: 0.75, every: 8 }
-export const DOG = { reach: 1.7, every: 1.4 }
+export const DOG = { reach: 1.7, high: 1.5, every: 1.4 }
 /** `reach`: over the little house on the table one is a giant, a hundred blocks up. */
 export const BOLT = { every: 0.3, /** A held button and the pictures do not fall together: so much too early is fine. */ early: 0.05, reach: 140, /** How far beside it still counts, as an angle. */ help: 0.05 }
 
-export interface Foe { id: number; kind: FoeKind; x: number; z: number; hp: number; face: number; at: [number, number]; to: [number, number] | null; /** Left of coming up. */ rise: number; /** Left of gnawing. */ gnaw: number; burn: number }
+export interface Foe { id: number; kind: FoeKind; x: number; /** Above the ground. */ y: number; z: number; hp: number; face: number; at: [number, number]; to: [number, number] | null; /** Left of coming up. */ rise: number; /** Left of gnawing. */ gnaw: number; burn: number }
 export type WatchEvent =
-  | { e: 'rise' | 'gnaw' | 'hurt' | 'gone' | 'bite'; x: number; z: number; kind: FoeKind }
+  | { e: 'rise' | 'gnaw' | 'hurt' | 'gone' | 'bite'; x: number; y: number; z: number; kind: FoeKind }
   | { e: 'won' }
   | { e: 'lost' }
 
 const ENDS = [null, 'won', 'lost'] as const
 /** Numbers before the first foe in a picture. */
 const HEAD = 11
+/** Numbers for each foe. */
+const EACH = 9
 const FREE = 1
 const nearby = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const
 const chewOf = (type: number | undefined) => (type === undefined ? 0 : CHEW[type] ?? SOFT)
@@ -95,6 +101,10 @@ export class Watch {
   /** By spot: seconds to the fire. */
   private cost = new Map<number, number>()
   private lamps: Cell[] = []
+  /** By spot: where the highest block there ends. */
+  private tops = new Map<number, number>()
+  /** The softest way down to the fire, of the nine spots over it. */
+  private gap = { x: 0, z: 0, chew: 0 }
   private side: number
   private bark = 0
   /** Tells one night from another with the same number. */
@@ -122,7 +132,7 @@ export class Watch {
     while (this.coming.length && this.coming[0].at <= this.time) this.rise(this.coming.shift()!.kind, out)
     for (const f of [...this.foes]) this.crawl(f, dt, out)
     if (this.bark === 0) for (const d of dogs) {
-      const f = this.foes.find((o) => o.rise <= 0 && Math.hypot(o.x - d.x, o.z - d.z) < DOG.reach)
+      const f = this.foes.find((o) => o.rise <= 0 && o.y < DOG.high && Math.hypot(o.x - d.x, o.z - d.z) < DOG.reach)
       if (!f) continue
       this.bark = DOG.every
       this.hurt(f, out)
@@ -145,7 +155,7 @@ export class Watch {
     let best: { f: Foe; far: number; off: number } | null = null
     for (const f of this.foes) {
       const { bulk } = FOES[f.kind]
-      const to = [f.x - from[0], bulk - from[1], f.z - from[2]]
+      const to = [f.x - from[0], f.y + bulk - from[1], f.z - from[2]]
       const far = Math.hypot(...to)
       const along = to[0] * d[0] + to[1] * d[1] + to[2] * d[2]
       if (along <= 0 || far > BOLT.reach) continue
@@ -160,7 +170,7 @@ export class Watch {
     }
     const { f } = best
     if (this.later === null) this.hurt(f, events)
-    return { at: [f.x, FOES[f.kind].bulk, f.z], hit: f.id, events }
+    return { at: [f.x, f.y + FOES[f.kind].bulk, f.z], hit: f.id, events }
   }
 
   /** A friend hit this one. */
@@ -172,7 +182,7 @@ export class Watch {
   /** The night as plain numbers, for the others in the room. */
   wire(): number[] {
     const r = (v: number) => Math.round(v * 100)
-    return [this.night, ...this.fire, this.ring, this.hp, this.left - this.foes.length, this.felled, ENDS.indexOf(this.over), this.mark, r(this.time), ...this.foes.flatMap((f) => [f.id, FOE_KINDS.indexOf(f.kind), r(f.x), r(f.z), f.hp, r(f.face), r(Math.max(0, f.rise)), f.gnaw > 0 ? 1 : 0])]
+    return [this.night, ...this.fire, this.ring, this.hp, this.left - this.foes.length, this.felled, ENDS.indexOf(this.over), this.mark, r(this.time), ...this.foes.flatMap((f) => [f.id, FOE_KINDS.indexOf(f.kind), r(f.x), r(f.z), f.hp, r(f.face), r(Math.max(0, f.rise)), f.gnaw > 0 ? 1 : 0, r(f.y)])]
   }
 
   /** Of this night, and not older than what is known already? */
@@ -187,19 +197,19 @@ export class Watch {
     ;[this.hp, this.later, this.felled] = [w[5], w[6], w[7]]
     this.over = ENDS[w[8]] ?? null
     this.foes = []
-    for (let i = HEAD; i + 7 < w.length; i += 8) {
+    for (let i = HEAD; i + EACH <= w.length; i += EACH) {
       const kind = FOE_KINDS[w[i + 1]]
       if (!kind) continue
-      const [x, z] = [w[i + 2] / 100, w[i + 3] / 100]
-      const f: Foe = { id: w[i], kind, x, z, hp: w[i + 4], face: w[i + 5] / 100, at: [x, z], to: null, rise: w[i + 6] / 100, gnaw: w[i + 7], burn: 0 }
+      const [x, y, z] = [w[i + 2] / 100, w[i + 8] / 100, w[i + 3] / 100]
+      const f: Foe = { id: w[i], kind, x, y, z, hp: w[i + 4], face: w[i + 5] / 100, at: [x, z], to: null, rise: w[i + 6] / 100, gnaw: w[i + 7], burn: 0 }
       this.foes.push(f)
       const was = old.find((o) => o.id === f.id)
-      if (!was) this.news.push({ e: 'rise', x, z, kind })
-      else if (f.hp < was.hp) this.news.push({ e: 'hurt', x, z, kind })
-      else if (f.gnaw && !was.gnaw) this.news.push({ e: 'gnaw', x, z, kind })
+      if (!was) this.news.push({ e: 'rise', x, y, z, kind })
+      else if (f.hp < was.hp) this.news.push({ e: 'hurt', x, y, z, kind })
+      else if (f.gnaw && !was.gnaw) this.news.push({ e: 'gnaw', x, y, z, kind })
     }
-    for (const o of old) if (!this.foes.some((f) => f.id === o.id) && Math.hypot(o.x - this.fire[0], o.z - this.fire[2]) > 1.2) this.news.push({ e: 'gone', x: o.x, z: o.z, kind: o.kind })
-    if (this.hp < hp) this.news.push({ e: 'bite', x: this.fire[0], z: this.fire[2], kind: 'bun' })
+    for (const o of old) if (!this.foes.some((f) => f.id === o.id) && Math.hypot(o.x - this.fire[0], o.z - this.fire[2]) > 1.2) this.news.push({ e: 'gone', x: o.x, y: o.y, z: o.z, kind: o.kind })
+    if (this.hp < hp) this.news.push({ e: 'bite', x: this.fire[0], y: 0, z: this.fire[2], kind: 'bun' })
     if (this.over && !over) this.news.push({ e: this.over })
     // Just come in: what has been is no news.
     if (first) this.news = []
@@ -227,6 +237,20 @@ export class Watch {
         this.cost.set(keyOf(o), base)
       }
     }
+    this.tops = new Map()
+    world.forEach((_, key) => {
+      const [x, y, z] = cellOf(key)
+      const spot = keyOf([x, 0, z])
+      this.tops.set(spot, Math.max(this.tops.get(spot) ?? 0, y + 1))
+    })
+    this.gap = { x: fire[0], z: fire[2], chew: Infinity }
+    // Right over the fire first: of equal ways the straight one.
+    for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+      const [x, z] = [fire[0] + dx, fire[2] + dz]
+      const top = this.tops.get(keyOf([x, 0, z])) ?? 0
+      const chew = top > 0 ? chewOf(world.get(keyOf([x, top - 1, z]))) : 0
+      if (chew < this.gap.chew) this.gap = { x, z, chew }
+    }
     this.lamps = Array.from(world).flatMap(([key, t]) => (shines(t) ? [cellOf(key)] : [])).filter((c) => c[1] <= LAMP.high)
   }
 
@@ -240,8 +264,50 @@ export class Watch {
       return [Math.round(c * k), Math.round(s * k)]
     })
     const at = spots.find(([x, z]) => !this.known?.has(keyOf([x, 0, z]))) ?? spots[0]
-    this.foes.push({ id: ++this.nr, kind, x: at[0], z: at[1], hp: FOES[kind].hp + Math.floor((this.night - 1) / NIGHT.tougher), face: Math.atan2(-at[1], -at[0]), at, to: null, rise: NIGHT.rise, gnaw: 0, burn: LAMP.every })
-    out.push({ e: 'rise', x: at[0], z: at[1], kind })
+    const y = kind === 'doi' ? this.wing(at[0], at[1]) : 0
+    this.foes.push({ id: ++this.nr, kind, x: at[0], y, z: at[1], hp: FOES[kind].hp + Math.floor((this.night - 1) / NIGHT.tougher), face: Math.atan2(-at[1], -at[0]), at, to: null, rise: NIGHT.rise, gnaw: 0, burn: LAMP.every })
+    out.push({ e: 'rise', x: at[0], y, z: at[1], kind })
+  }
+
+  /** How high a bat is over a spot. */
+  private wing(x: number, z: number) {
+    const far = Math.hypot(x - this.gap.x, z - this.gap.z)
+    return Math.max((this.tops.get(keyOf([Math.round(x), 0, Math.round(z)])) ?? 0) + WING.clear, Math.min(WING.top, WING.low + far * WING.slope))
+  }
+
+  /** Straight to the fire, whatever stands below; only a roof stops it. */
+  private fly(f: Foe, dt: number, go: number, out: WatchEvent[]) {
+    const { gap } = this
+    const [dx, dz] = [gap.x - f.x, gap.z - f.z]
+    const left = Math.hypot(dx, dz)
+    const near = Math.min(1, dt * 6)
+    // What stands a little further on counts already: it climbs before it gets there.
+    const high = Math.max(...[0, 0.75, 1.5].map((more) => {
+      const k = Math.min(more, left) / (left || 1)
+      return this.wing(f.x + dx * k, f.z + dz * k)
+    }))
+    f.y += (high - f.y) * near
+    if (left > go) {
+      f.face = Math.atan2(dz, dx)
+      f.x += (dx / left) * go
+      f.z += (dz / left) * go
+      return
+    }
+    ;[f.x, f.z] = [gap.x, gap.z]
+    // `to` says that it has got through.
+    if (gap.chew && !f.to) {
+      f.to = [gap.x, gap.z]
+      f.gnaw = gap.chew * WING.teeth
+      out.push({ e: 'gnaw', x: f.x, y: f.y, z: f.z, kind: f.kind })
+      return
+    }
+    this.bite(f, out)
+  }
+
+  private bite(f: Foe, out: WatchEvent[]) {
+    this.foes = this.foes.filter((o) => o !== f)
+    this.hp = Math.max(0, this.hp - FOES[f.kind].bite)
+    out.push({ e: 'bite', x: f.x, y: 0, z: f.z, kind: f.kind })
   }
 
   private crawl(f: Foe, dt: number, out: WatchEvent[]) {
@@ -254,6 +320,8 @@ export class Watch {
       if (f.hp <= 0) return
     }
     if (f.gnaw > 0) { f.gnaw -= dt * (light ? LAMP.slow : 1); return }
+    const go = (this.ring / WALK) * spec.pace * (light ? LAMP.slow : 1) * dt
+    if (f.kind === 'doi') return this.fly(f, dt, go, out)
     if (!f.to) {
       const ways = nearby.map(([dx, dz]): [number, number] => [f.at[0] + dx, f.at[1] + dz])
       const best = Math.min(...ways.map((w) => this.way(w)))
@@ -263,13 +331,12 @@ export class Watch {
       if (chew) {
         f.gnaw = chew / spec.pace
         f.face = Math.atan2(f.to[1] - f.z, f.to[0] - f.x)
-        out.push({ e: 'gnaw', x: f.x, z: f.z, kind: f.kind })
+        out.push({ e: 'gnaw', x: f.x, y: 0, z: f.z, kind: f.kind })
         return
       }
     }
     const [dx, dz] = [f.to[0] - f.x, f.to[1] - f.z]
     const left = Math.hypot(dx, dz)
-    const go = (this.ring / WALK) * spec.pace * (light ? LAMP.slow : 1) * dt
     const turn = Math.atan2(dz, dx) - f.face
     f.face += Math.atan2(Math.sin(turn), Math.cos(turn)) * Math.min(1, dt * 8)
     if (left > go) {
@@ -280,9 +347,7 @@ export class Watch {
     ;[f.x, f.z] = f.at = f.to
     f.to = null
     if (f.x !== this.fire[0] || f.z !== this.fire[2]) return
-    this.foes = this.foes.filter((o) => o !== f)
-    this.hp = Math.max(0, this.hp - spec.bite)
-    out.push({ e: 'bite', x: f.x, z: f.z, kind: f.kind })
+    this.bite(f, out)
   }
 
   /** Getting into a wall counts as well. */
@@ -290,7 +355,7 @@ export class Watch {
 
   private hurt(f: Foe, out: WatchEvent[]) {
     f.hp--
-    out.push({ e: f.hp > 0 ? 'hurt' : 'gone', x: f.x, z: f.z, kind: f.kind })
+    out.push({ e: f.hp > 0 ? 'hurt' : 'gone', x: f.x, y: f.y, z: f.z, kind: f.kind })
     if (f.hp > 0) return
     this.felled++
     this.foes = this.foes.filter((o) => o !== f)
@@ -299,7 +364,7 @@ export class Watch {
 
 /** A friend's picture as it arrived: the night it shows, or null for anything else. `mine`: the one on show here. */
 export function pictured(raw: unknown, mine: Watch | null): Watch | null {
-  if (!Array.isArray(raw) || raw.length < HEAD || raw.length > HEAD + 8 * 200 || !raw.every((v) => typeof v === 'number' && Number.isFinite(v))) return null
+  if (!Array.isArray(raw) || raw.length < HEAD || raw.length > HEAD + EACH * 200 || !raw.every((v) => typeof v === 'number' && Number.isFinite(v))) return null
   const w = raw as number[]
   const is = mine?.shows(w)
   if (is === 'older') return mine

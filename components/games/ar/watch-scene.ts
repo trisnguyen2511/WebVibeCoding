@@ -11,6 +11,8 @@ const SHAPE: Record<FoeKind, Box[]> = {
   bun: [[0.72, 0.5, 0.72, 0, 0.25, 0, '#3E7D4A'], [0.5, 0.2, 0.5, 0, 0.58, 0, '#55A563'], [0.14, 0.12, 0.14, -0.1, 0.72, 0.1, '#7ACB86'], ...face(0.37, 0.34, 0.17, 0.12)],
   chay: [[0.5, 0.34, 0.34, 0, 0.3, 0, '#4B3A8C'], [0.24, 0.3, 0.3, 0.24, 0.42, 0, '#6A55BD'], [0.3, 0.1, 0.1, -0.36, 0.38, 0, '#6A55BD'], [0.08, 0.16, 0.08, 0.2, 0.62, 0.1, '#4B3A8C'], [0.08, 0.16, 0.08, 0.2, 0.62, -0.1, '#4B3A8C'], [0.08, 0.16, 0.3, 0.14, 0.08, 0, '#352868'], [0.08, 0.16, 0.3, -0.16, 0.08, 0, '#352868'], ...face(0.365, 0.45, 0.08, 0.07)],
   to: [[1.1, 0.8, 1.1, 0, 0.4, 0, '#7A3B2E'], [0.84, 0.42, 0.84, 0, 1.0, 0, '#9C5140'], [0.18, 0.34, 0.18, -0.1, 1.36, 0.24, '#4A7F3F'], [0.16, 0.24, 0.16, 0.06, 1.3, -0.22, '#4A7F3F'], [0.3, 0.3, 0.24, 0.4, 0.4, 0.58, '#5E2C22'], [0.3, 0.3, 0.24, 0.4, 0.4, -0.58, '#5E2C22'], ...face(0.56, 0.6, 0.25, 0.18)],
+  // The wings are what beats: along z.
+  doi: [[0.34, 0.26, 0.26, 0, 0.34, 0, '#3B3550'], [0.2, 0.2, 0.22, 0.2, 0.44, 0, '#554C78'], [0.06, 0.12, 0.06, 0.18, 0.6, 0.08, '#3B3550'], [0.06, 0.12, 0.06, 0.18, 0.6, -0.08, '#3B3550'], [0.24, 0.05, 0.34, -0.02, 0.42, 0.28, '#6B5E99'], [0.24, 0.05, 0.34, -0.02, 0.42, -0.28, '#6B5E99'], [0.16, 0.05, 0.24, -0.06, 0.46, 0.56, '#8577B8'], [0.16, 0.05, 0.24, -0.06, 0.46, -0.56, '#8577B8'], ...face(0.305, 0.47, 0.06, 0.06)],
 }
 const LOGS: Box[] = [[0.7, 0.13, 0.13, 0, 0.07, 0.12, '#6B4526'], [0.7, 0.13, 0.13, 0, 0.07, -0.12, '#5A3A20'], [0.13, 0.13, 0.7, 0.08, 0.19, 0, '#7A5230'], [0.16, 0.1, 0.16, 0.36, 0.05, 0.3, '#8A8A96'], [0.16, 0.1, 0.16, -0.36, 0.05, 0.3, '#77778A'], [0.16, 0.1, 0.16, 0.36, 0.05, -0.3, '#77778A'], [0.16, 0.1, 0.16, -0.36, 0.05, -0.3, '#8A8A96']]
 /** Little cubes going up, from light to red, each over and over. */
@@ -20,7 +22,7 @@ const SPARKS = 90
 /** A bolt of light is on its way for this long. */
 const FLIGHT = 110
 
-interface Body { all: THREE.Group; x: number; z: number; kind: FoeKind; hurt: number; born: number }
+interface Body { all: THREE.Group; x: number; y: number; z: number; kind: FoeKind; hurt: number; born: number }
 interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; left: number; size: number }
 
 export class WatchScene {
@@ -81,13 +83,13 @@ export class WatchScene {
 
   happened(e: WatchEvent, now: number) {
     if (e.e === 'won' || e.e === 'lost') return
-    const { bulk } = FOES[e.kind]
+    const mid = e.y + FOES[e.kind].bulk
     if (e.e === 'hurt') {
       const near = Array.from(this.bodies.values()).find((b) => Math.hypot(b.all.position.x - e.x, b.all.position.z - e.z) < 0.6)
       if (near) near.hurt = now
-      this.burst(e.x, bulk, e.z, '#FFE98A', 5, 1.6)
-    } else if (e.e === 'gone') this.burst(e.x, bulk, e.z, { bun: '#7ACB86', chay: '#8F7BE0', to: '#C46A55' }[e.kind], e.kind === 'to' ? 20 : 11, 2.6)
-    else if (e.e === 'bite') { this.flare = now; this.burst(e.x, 0.5, e.z, '#F2622E', 16, 3) } else this.burst(e.x, 0.1, e.z, e.e === 'rise' ? '#3A3350' : '#B9B2C8', 5, 1.2)
+      this.burst(e.x, mid, e.z, '#FFE98A', 5, 1.6)
+    } else if (e.e === 'gone') this.burst(e.x, mid, e.z, { bun: '#7ACB86', chay: '#8F7BE0', to: '#C46A55', doi: '#8577B8' }[e.kind], e.kind === 'to' ? 20 : 11, 2.6)
+    else if (e.e === 'bite') { this.flare = now; this.burst(e.x, 0.5, e.z, '#F2622E', 16, 3) } else this.burst(e.x, e.y + 0.1, e.z, e.e === 'rise' ? '#3A3350' : '#B9B2C8', 5, 1.2)
   }
 
   private burst(x: number, y: number, z: number, color: string, n: number, fast: number) {
@@ -113,22 +115,26 @@ export class WatchScene {
       if (!b) {
         const all = new THREE.Group()
         all.add(new THREE.Mesh(this.shapes[f.kind], this.fur), new THREE.Mesh(this.shapes[f.kind], this.seen))
-        b = { all, x: f.x, z: f.z, kind: f.kind, hurt: 0, born: now }
+        b = { all, x: f.x, y: f.y, z: f.z, kind: f.kind, hurt: 0, born: now }
         this.all.add(all)
         this.bodies.set(f.id, b)
       }
       const up = 1 - Math.max(0, f.rise) / NIGHT.rise
       const pain = Math.max(0, 1 - (now - b.hurt) / 180)
-      const beat = now / (f.kind === 'chay' ? 75 : f.kind === 'to' ? 190 : 120) + f.id
+      const beat = now / (f.kind === 'chay' ? 75 : f.kind === 'to' ? 190 : f.kind === 'doi' ? 60 : 120) + f.id
       const squash = this.calm ? 0 : Math.sin(beat) * 0.1
       const gnaw = f.gnaw > 0 && !this.calm ? Math.max(0, Math.sin(now / 70)) * 0.12 : 0
       // Pictures from a friend's phone come ten times a second: glide from one to the next.
       const near = 1 - Math.exp(-dt * 14)
       b.x += (f.x - b.x) * near
       b.z += (f.z - b.z) * near
-      b.all.position.set(b.x + Math.cos(f.face) * gnaw, (up - 1) * FOES[f.kind].bulk * 2.2, b.z + Math.sin(f.face) * gnaw)
+      b.y += (f.y - b.y) * near
+      const flies = f.kind === 'doi'
+      b.all.position.set(b.x + Math.cos(f.face) * gnaw, b.y + (flies ? squash : (up - 1) * FOES[f.kind].bulk * 2.2), b.z + Math.sin(f.face) * gnaw)
       b.all.rotation.y = -f.face
       b.all.scale.set((1 - squash) * (1 + pain * 0.3), (1 + squash) * (1 - pain * 0.35), (1 - squash) * (1 + pain * 0.3))
+      // Out of nothing in the air, beating its wings.
+      if (flies) b.all.scale.set(1, 1, 1 - squash * 2.5).multiplyScalar(Math.max(0.01, up) * (1 + pain * 0.3) * 1.25)
     }
     this.bodies.forEach((b, id) => { if (!alive.has(id)) { this.all.remove(b.all); this.bodies.delete(id) } })
 
@@ -187,7 +193,7 @@ export class WatchScene {
     const { watch, v } = this
     if (!watch || watch.over) return []
     return watch.foes.flatMap((f) => {
-      v.set(f.x, FOES[f.kind].bulk, f.z).applyMatrix4(this.yard.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
+      v.set(f.x, f.y + FOES[f.kind].bulk, f.z).applyMatrix4(this.yard.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
       const behind = v.z > -0.01
       const [x, y] = [v.x, v.y]
       v.applyMatrix4(camera.projectionMatrix)

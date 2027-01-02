@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { crowdOf, FLAMES, FOES, giftOf, hearth, LAMP, NIGHT, opensAt, pictured, ringOf, Watch, type WatchEvent } from '@/lib/games/ar/watch'
-import { BLOCKS, keyOf, kind, roofless, type Cell, type World } from '@/lib/games/ar/world'
+import { BLOCKS, cellOf, keyOf, kind, roofless, type Cell, type World } from '@/lib/games/ar/world'
 
 const rng = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647)
 const of = (type: 'stone' | 'lamp' | 'leaves', cells: Cell[], on: World = new Map()) => new Map([...Array.from(on), ...cells.map((c) => [keyOf(c), kind(type)] as const)])
@@ -38,7 +38,8 @@ it('lửa nhóm ở ô trống gần tờ giấy nhất; quanh đó kín hết t
 it('đêm sau đông hơn và có loại mới; con nào cũng mọc lên trước rồi mới bò', () => {
   expect(crowdOf(1, rng(3))).toEqual(Array(NIGHT.foes).fill('bun'))
   expect(crowdOf(8, rng(3)).length).toBe(NIGHT.foes + 7 * NIGHT.more)
-  expect(new Set(crowdOf(8, rng(3))).size).toBe(3)
+  expect(new Set(crowdOf(8, rng(3))).size).toBe(4)
+  expect(crowdOf(2, rng(3))).not.toContain('doi')
   const empty: World = new Map()
   const w = watch(empty)
   while (!w.foes.length) w.step(empty, 0.05)
@@ -158,4 +159,42 @@ it('đứng trên cao nhìn nhà thu nhỏ vẫn ném trúng; giữ nút thì kh
 it('giữ được đêm 3, 6, 10 thì mở khối mới, mỗi khối một lần; khối phát sáng chặn được như đèn', () => {
   expect(BLOCKS.filter((_, i) => opensAt(i)).map((b) => b.id)).toEqual(['lantern', 'crystal', 'star'])
   expect([giftOf(1, 0), giftOf(3, 2), giftOf(3, 3), giftOf(6, 5), giftOf(10, 9), giftOf(11, 10)]).toEqual([null, 'Đèn lồng', null, 'Pha lê', 'Đá sao', null])
+})
+
+/** Only a bat, and how long it takes to get to the fire. */
+const bat = (world: World) => {
+  const w = watch(world, 1)
+  while (!w.foes.length) w.step(world, 0.05)
+  ;(w as unknown as { coming: unknown[] }).coming = []
+  const [f] = w.foes
+  Object.assign(f, { kind: 'doi', hp: 1, y: 4 })
+  const since = w.time
+  let lowest = 9
+  const events = run(w, world, 200, () => { if (w.foes.length && Math.max(Math.abs(f.x), Math.abs(f.z)) > 2.6 && Math.max(Math.abs(f.x), Math.abs(f.z)) < 3.4) lowest = Math.min(lowest, f.y) })
+  return { w, f, events, took: w.time - since, lowest }
+}
+
+it('dơi bay qua tường, chỉ mái trên đống lửa mới chặn được, hở một ô là nó chui vào; ngước lên ném thì trúng', () => {
+  const open = bat(new Map())
+  const tall: Cell[] = []
+  for (const key of Array.from(ringed('stone', 3).keys())) for (let y = 0; y < 5; y++) { const [x, , z] = cellOf(key); tall.push([x, y, z]) }
+  const walls = bat(of('stone', tall))
+  expect(walls.took).toBeLessThan(open.took + 1.5)
+  // Over the wall, not through it.
+  expect(walls.lowest).toBeGreaterThan(4.5)
+  const roof: Cell[] = []
+  for (let x = -1; x <= 1; x++) for (let z = -1; z <= 1; z++) roof.push([x, 3, z])
+  const under = bat(of('stone', roof))
+  expect(under.took).toBeGreaterThan(open.took + 8)
+  expect(under.events.map((e) => e.e)).toEqual(expect.arrayContaining(['gnaw', 'bite']))
+  expect(bat(of('stone', roof.slice(1))).took).toBeLessThan(open.took + 1.5)
+
+  const world: World = new Map()
+  const w = watch(world)
+  while (!w.foes.length) w.step(world, 0.05)
+  const [f] = w.foes
+  Object.assign(f, { kind: 'doi', hp: 1, y: 4 })
+  const up = f.y + FOES.doi.bulk - 1.5
+  expect(pictured(w.wire(), null)?.foes[0]).toMatchObject({ kind: 'doi', y: 4 })
+  expect(w.shoot([0, 1.5, 0], [f.x, up, f.z])?.events[0]).toMatchObject({ e: 'gone', y: 4 })
 })
