@@ -176,8 +176,10 @@ it('khách tự tay cầm lính: chạy theo cần gạt của khách, chủ cũ
   wait(300)
   expect([g.snap.camps[1].lead, host.snap.camps[1].lead]).toEqual([id, id])
   const from = mine()
-  for (let i = 0; i < 20; i++) { g.do({ c: 'steer', dx: 0, dz: 1 }); wait(100) }
-  expect(mine().z).toBeGreaterThan(from.z + 1)
+  // He comes out anywhere along the wall: across the middle there is room to run.
+  const dz = from.z > 0 ? -1 : 1
+  for (let i = 0; i < 20; i++) { g.do({ c: 'steer', dx: 0, dz }); wait(100) }
+  expect((mine().z - from.z) * dz).toBeGreaterThan(1)
   expect((g as unknown as { waiting: unknown[] }).waiting.length).toBeLessThan(3)
   g.do({ c: 'lead', id: null })
   wait(300)
