@@ -12,6 +12,9 @@ const TIPS = [
   'Bơm Bóng: bóng run lên là sắp nổ, ngừng tay cho nó tự buộc',
   'Nhớ Điệu: mỗi động tác có một nốt nhạc riêng, nhớ theo điệu cho dễ',
   'Đi Dây: người nghiêng bên nào thì nghiêng máy sang bên kia',
+  'Chưa được chọn game? Bấm "Xin chơi game" trên điện thoại',
+  'Muốn chơi cùng phe? Chèo Thuyền là cả nhà chung một đội',
+  'Ru Ngủ: bé khóc thì dừng hẳn tay một nhịp rồi ru lại',
   'Chỉ muốn vận động? Chọn loại "Mạnh tay" trong danh sách game',
 ] as const
 

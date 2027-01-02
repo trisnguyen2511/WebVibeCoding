@@ -443,6 +443,7 @@ try {
     check(true, 'điện thoại tự nối lại với TV')
 
     console.log('Giải đấu với bạn máy')
+    await a.getByRole('button', { name: /^Bạn máy/ }).click()
     await a.getByRole('button', { name: 'Thêm bạn máy' }).click()
     await a.getByRole('group', { name: 'Bạn máy' }).getByText('1', { exact: true }).waitFor()
     await a.getByRole('button', { name: 'Thêm bạn máy' }).click()
@@ -464,6 +465,7 @@ try {
     await tv.waitForTimeout(150)
     await shot(tv, 'tv-nhay')
     check(true, 'giữ nút thì dừng được giải')
+    await a.getByRole('button', { name: /^Chế độ bé/ }).click()
     await a.getByRole('switch', { name: /Chế độ bé/ }).click()
     await a.getByRole('switch', { name: /Chế độ bé/, checked: true }).waitFor()
     await shot(a, 'dt-che-do-be')
@@ -666,6 +668,76 @@ try {
     await a.getByText('Bạn thắng!').waitFor({ timeout: 70000 })
     check(/^văng \d+ lần/.test(await b.getByTestId('total').innerText()), 'lăn khỏi sân thì bị tính là văng')
     await shot(tv, 'tv-huc-xong')
+
+    console.log('Xin chơi game, nhường quyền chọn')
+    await b.getByRole('button', { name: /^.*Xin chơi game/ }).click()
+    await b.getByRole('button', { name: 'Ném Vòng' }).click()
+    await b.getByText('Đang xin chơi Ném Vòng').waitFor()
+    await a.getByRole('button', { name: /Sửu xin chơi.*Ném Vòng/ }).waitFor()
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+    await a.getByText('Bạn chọn game nhé').waitFor()
+    await a.getByRole('button', { name: /Sửu xin chơi.*Ném Vòng/ }).waitFor()
+    await tv.waitForTimeout(1200)
+    await shot(tv, 'tv-xin-choi')
+    await shot(a, 'dt-duoc-xin')
+    await shot(b, 'dt-xin-choi')
+    await a.getByRole('button', { name: /^Nhường/ }).click()
+    await a.getByRole('group', { name: 'Nhường quyền chọn game' }).getByRole('button', { name: 'Sửu' }).click()
+    await a.getByText('Chờ Sửu chọn game').waitFor()
+    await b.getByRole('button', { name: /Ném Vòng.*Chơi luôn/ }).click()
+    await b.getByText('Bạn chọn game nhé').waitFor({ state: 'hidden' })
+    check(await b.getByRole('button', { name: /Chơi luôn/ }).count() === 0, 'người được nhường bắt đầu được ván mới')
+    const stop = b.getByRole('button', { name: /để dừng/ })
+    await stop.hover(); await b.mouse.down(); await b.getByText('Bạn chọn game nhé').waitFor(); await b.mouse.up()
+
+    console.log('Chèo Thuyền')
+    await b.getByRole('button', { name: /^Nhường/ }).click()
+    await b.getByRole('group', { name: 'Nhường quyền chọn game' }).getByRole('button', { name: 'Tí' }).click()
+    await a.getByText('Bạn chọn game nhé').waitFor()
+    await pick('Chèo Thuyền', 'Sông êm')
+    await a.getByText('Nghiêng máy sang trái').waitFor()
+    await a.evaluate(() => { window.__lean = 40 }); await a.getByText('Giờ nghiêng sang phải').waitFor()
+    await shot(tv, 'tv-thu-thuyen')
+    await a.evaluate(() => { window.__lean = -40 }); await a.getByText('Chuẩn rồi!').waitFor()
+    await a.evaluate(() => { window.__lean = 0 })
+    const helm = async (x) => { const box = await b.getByTestId('rail').boundingBox(); await b.mouse.move(box.x + box.width * x, box.y + box.height / 2, { steps: 3 }) }
+    await helm(0.5); await b.mouse.down(); await helm(0.05); await b.getByText('Giờ kéo sang phải').waitFor(); await helm(0.95)
+    // The last one to be ready hardly sees "Chuẩn rồi!": the TV goes on at once.
+    await b.getByText('Nhìn TV, cùng lái nào!').waitFor({ timeout: 15000 }); await helm(0.5)
+    // Side to side, both together.
+    for (let i = 0; i < 9; i++) { const s = i % 2 ? 1 : -1; await a.evaluate((lean) => { window.__lean = lean }, -s * 22); await helm(0.5 + s * 0.25); await a.waitForTimeout(1900); if (i === 3) { await shot(tv, 'tv-thuyen'); await shot(a, 'dt-thuyen') } }
+    check(Number.parseInt(await a.getByTestId('got').innerText(), 10) > 0, 'nhặt được hoa sen')
+    await b.mouse.up()
+    await a.getByText('Cả đội cập bến!').waitFor({ timeout: 40000 })
+    await b.getByText('Cả đội cập bến!').waitFor()
+    check(await a.getByTestId('total').innerText() === await b.getByTestId('total').innerText(), 'cả đội cùng một kết quả')
+    await shot(tv, 'tv-thuyen-xong')
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+
+    console.log('Ru Ngủ')
+    await pick('Ru Ngủ', 'Bé dễ ngủ')
+    await a.getByText('Đung đưa máy qua lại').waitFor()
+    await shot(a, 'dt-thu-ru')
+    // An steadily; the pace follows what the phone says.
+    await a.evaluate(() => {
+      let turn = 0, hz = 0.6
+      window.__rock = setInterval(() => {
+        const words = document.querySelector('[role=status]')?.textContent ?? ''
+        hz = Math.min(1.4, Math.max(0.15, hz + (/Mạnh thêm|Đung đưa/.test(words) ? 0.006 : /Nhẹ/.test(words) ? -0.02 : 0)))
+        turn += hz * 0.02 * 2 * Math.PI
+        window.__lean = 20 * Math.sin(turn)
+      }, 20)
+    })
+    await a.getByText('Chuẩn rồi!').waitFor({ timeout: 20000 })
+    await shot(tv, 'tv-thu-ru')
+    await a.getByRole('button', { name: /Bắt đầu luôn|Chơi luôn/ }).click({ timeout: 20000 })
+    await a.getByText('Đúng rồi, giữ nhịp!').waitFor({ timeout: 20000 })
+    await tv.waitForTimeout(5000)
+    await shot(tv, 'tv-ru')
+    await shot(a, 'dt-ru')
+    await a.getByText('Bạn thắng!').waitFor({ timeout: 90000 })
+    await a.evaluate(() => { clearInterval(window.__rock); window.__lean = 0 })
+    await shot(tv, 'tv-ru-xong')
     await a.getByRole('button', { name: 'Đổi game' }).click()
   }
   if (PART === '3') {

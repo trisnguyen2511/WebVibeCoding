@@ -18,6 +18,8 @@ import { duckAt, ducksOf, FLY_MS, pondEnd, reachOf, RELOAD_MS, type Duck } from 
 import { Arena, botTilt, packTilt, readTilt, sumoMs, sumoScore } from './sumo'
 import { missedOf, songEnd, songOf, worth, type Bun } from './drum'
 import { KID } from './kid'
+import { feelOf, LULL_GOAL, LULL_LIMIT_MS, lullMost, readLull, TRY_LULL, TRY_WANT, wantAt, wishes } from './lull'
+import { flowers, Raft, river, riverEnd, starsOf } from './raft'
 import { readTray, TRAY_LIMIT_MS, TRAY_STEPS } from './tray'
 import { cueOf, hanging, judge, POT_MS, POT_ROUNDS, type Blow, type Cue } from './pots'
 import { MAX_SPEED, TRY_FISH, TRY_HOPS, TRY_LEANS, TRY_ORDERS, TRY_ROLLS, TRY_POUR, TRY_PUMPS, TRY_STEPS, TRY_SWINGS, TRY_TURNS } from './pace'
@@ -40,7 +42,7 @@ const NEXT_MS = 1700
 const LATE_MS = 700
 /** Nobody lands a fish faster, not even a cheat. */
 const FISH_MS = 1500
-const TRIES: Record<GameId, number> = { 'quan-giay': TRY_TURNS, 'dem-chim': TRY_TURNS, 'den-do': TRY_STEPS, 'dap-nieu': TRY_SWINGS, 'cau-ca': TRY_FISH, 'rot-tra': TRY_POUR, 'keo-co': TRY_SWINGS, 'hung-qua': TRY_LEANS, 'bung-pho': TRY_STEPS, 'mochi-bao': TRY_ORDERS, 'nhay-day': TRY_HOPS, 'di-day': TRY_LEANS, 'bom-bong': TRY_PUMPS, 'chuyen-bom': TRY_PUMPS, 'go-trong': TRY_SWINGS, 'nho-dieu': TRY_ORDERS, 'nem-vong': TRY_SWINGS, 'huc-vang': TRY_ROLLS }
+const TRIES: Record<GameId, number> = { 'quan-giay': TRY_TURNS, 'dem-chim': TRY_TURNS, 'den-do': TRY_STEPS, 'dap-nieu': TRY_SWINGS, 'cau-ca': TRY_FISH, 'rot-tra': TRY_POUR, 'keo-co': TRY_SWINGS, 'hung-qua': TRY_LEANS, 'bung-pho': TRY_STEPS, 'mochi-bao': TRY_ORDERS, 'nhay-day': TRY_HOPS, 'di-day': TRY_LEANS, 'bom-bong': TRY_PUMPS, 'chuyen-bom': TRY_PUMPS, 'go-trong': TRY_SWINGS, 'nho-dieu': TRY_ORDERS, 'nem-vong': TRY_SWINGS, 'huc-vang': TRY_ROLLS, 'cheo-thuyen': TRY_LEANS, 'ru-ngu': TRY_LULL }
 const PAPER_SHOW_MS = 8200
 const RUN_SHOW_MS = 3600
 const POT_SHOW_MS = 2400
@@ -96,6 +98,8 @@ export interface Player {
   title: string
   /** "Chế độ bé". */
   kid: boolean
+  /** The game this player would like to play next. */
+  like: GameId | null
   /** Hứng Quả: so many pieces have been judged, and which of them cost something. */
   down: number
   missed: number[]
@@ -142,6 +146,9 @@ export class Show {
   /** Chuyền Bom. */
   bomb: Bomb | null = null
   /** Húc Văng. */
+  raft: Raft | null = null
+  /** Ru Ngủ: what the babies like, one after the other. */
+  babies: number[] = []
   arena: Arena | null = null
   get bombs() { return BOMBS[this.size] }
   private get hands() { return this.racers.map((p) => ({ id: p.id, here: this.here(p), kid: p.kid })) }
@@ -161,6 +168,8 @@ export class Show {
   private played: Partial<Record<GameId, number>> = {}
   /** A bot came only to hold the other end of the rope. */
   private lent = false
+  /** Who was asked to choose, if not simply the first. */
+  private leader: string | null = null
   private endAt = 0
   private at = 0
 
@@ -170,9 +179,9 @@ export class Show {
     for (const k of kept?.people.slice(0, MAX_PLAYERS) ?? []) this.players.push({ ...fresh(k.id, k.name, k.face, now), points: k.points })
   }
 
-  get goal() { return this.game === 'keo-co' ? ROPE_GOAL : this.game === 'cau-ca' ? FISH_GOAL[this.size] : this.game === 'den-do' ? RUN_STEPS[this.size] : this.game === 'bung-pho' ? TRAY_STEPS[this.size] : this.game === 'di-day' ? WIRE_M[this.size] : PAPER_TURNS[this.size] }
+  get goal() { return this.game === 'keo-co' ? ROPE_GOAL : this.game === 'cau-ca' ? FISH_GOAL[this.size] : this.game === 'den-do' ? RUN_STEPS[this.size] : this.game === 'bung-pho' ? TRAY_STEPS[this.size] : this.game === 'di-day' ? WIRE_M[this.size] : this.game === 'ru-ngu' ? LULL_GOAL : PAPER_TURNS[this.size] }
   /** One long race to the end, or several rounds? */
-  get race() { return this.game === 'quan-giay' || this.game === 'den-do' || this.game === 'cau-ca' || this.game === 'bung-pho' || this.game === 'di-day' }
+  get race() { return this.game === 'quan-giay' || this.game === 'den-do' || this.game === 'cau-ca' || this.game === 'bung-pho' || this.game === 'di-day' || this.game === 'ru-ngu' }
   /** Kéo Co: −1 the left side has won … 1 the right one. */
   get rope() { return ropeAt(this.racers) }
   /** Ms since the start of the round. */
@@ -185,8 +194,12 @@ export class Show {
   get step() { return `${this.run}:${this.phase === 'try' ? 'try' : this.round}` }
   get racers() { return this.players.filter((p) => p.playing) }
   here(p: Player) { return this.at - p.heardAt < AWAY_MS }
-  /** The first of those present. */
-  get captain() { return this.players.find((p) => !p.bot && this.here(p)) ?? null }
+  /** Whoever was given the choice, or the first of those present. */
+  get captain() { const there = this.players.filter((p) => !p.bot && this.here(p)); return there.find((p) => p.id === this.leader) ?? there[0] ?? null }
+  /** Ru Ngủ: what is right for this player now. */
+  wantOf(p: Player) { if (this.phase === 'try') return TRY_WANT; const w = wantAt(this.babies.length ? this.babies : [1], this.size, this.at - this.startAt); return { ...w, room: w.room * (p.kid ? KID.hush : 1) } }
+  /** Chèo Thuyền: how well it went, one to three. */
+  get stars() { return this.raft ? starsOf(this.raft.bad + this.raft.left, flowers(this.raft.all)) : 1 }
   get humans() { return this.players.filter((p) => !p.bot) }
   /** What comes next in the cup. */
   get next(): GameId | null { return (this.cup && !this.cup.final && this.cup.games[this.cup.at + 1]) || null }
@@ -223,7 +236,9 @@ export class Show {
     if (p.wish === null) p.wish = asked
     else if (asked > p.wish && m.wish) {
       p.wish = asked
-      if (this.captain === p) this.grant(m.wish.what, now)
+      const { what } = m.wish
+      if (what.k === 'like') p.like = isGame(what.game) ? what.game : null
+      else if (this.captain === p) this.grant(what, now)
     }
     if (typeof m.hops === 'number') {
       if (p.hops !== null && m.hops > p.hops && this.idle) p.hopAt = now
@@ -252,6 +267,8 @@ export class Show {
     if (this.phase !== 'play' || p.ms !== null) return
     const passed = now - this.startAt, legs = MAX_STEPS * (p.kid ? KID.arm : 1)
     p.shaky = m.shaky === true
+    // One boat: the phone only says where it leans.
+    if (this.raft) { p.count = Math.min(98, number(m.count)); return }
     if (this.game === 'chuyen-bom') {
       const { n, shakes } = readShakes(Math.floor(number(m.count)))
       this.bomb?.shake(p.id, n, shakes, passed, this.hands)
@@ -259,7 +276,7 @@ export class Show {
     }
     if (this.game === 'huc-vang') { p.count = Math.min(9898, Math.floor(number(m.count))); return }
     const before = p.count
-    p.count = Math.min(this.game === 'hung-qua' || this.game === 'nem-vong' || this.game === 'bung-pho' || this.game === 'mochi-bao' || this.game === 'nhay-day' || this.game === 'di-day' || this.game === 'go-trong' ? 9999 : 99, Math.floor(number(m.count)))
+    p.count = Math.min(this.game === 'hung-qua' || this.game === 'ru-ngu' || this.game === 'cheo-thuyen' || this.game === 'nem-vong' || this.game === 'bung-pho' || this.game === 'mochi-bao' || this.game === 'nhay-day' || this.game === 'di-day' || this.game === 'go-trong' ? 9999 : 99, Math.floor(number(m.count)))
     if (this.game === 'quan-giay') p.turns = Math.max(p.turns, Math.min(number(m.turns), this.goal, (passed / 1000) * MAX_SPEED + 1))
     if (this.game === 'hung-qua') {
       const turns = Math.max(p.turns, Math.floor(number(m.turns))), down = Math.min(this.fruit.length, readDown(p.count))
@@ -316,6 +333,11 @@ export class Show {
       p.turns = Math.min(number(m.turns), worth(this.song.filter((b) => b.at < passed + 700)))
       if (p.count !== before) p.caughtAt = now
     }
+    if (this.game === 'ru-ngu') {
+      // A cry costs some of the sleep, so it may also get less.
+      p.turns = Math.min(number(m.turns), lullMost(this.size, passed))
+      if (feelOf(readLull(p.count).pace, this.wantOf(p)) === 'cry' && now - p.caughtAt > 300) p.caughtAt = now
+    }
     if (this.game === 'di-day') {
       p.turns = Math.max(p.turns, Math.min(number(m.turns), this.goal, (passed / 1000) * WIRE_FAST + 1))
       if (readWalk(p.count).falls > readWalk(before).falls) p.caughtAt = now
@@ -363,6 +385,7 @@ export class Show {
     }
     else if (w.k === 'now' && this.phase === 'try') this.startRound(0, COUNT_MS, now)
     else if (w.k === 'menu') this.go('lobby', now)
+    else if (w.k === 'lead' && this.humans.some((p) => p.id === w.id && this.here(p))) this.leader = w.id
   }
 
   private setBots(n: number, now: number) {
@@ -423,6 +446,7 @@ export class Show {
     this.played = { ...this.played, [this.game]: (this.played[this.game] ?? 0) + 1 }
     this.round = 0
     this.record = null
+    for (const p of this.players) if (p.like === this.game) p.like = null
     this.flyers = []
     this.ducks = this.game === 'nem-vong' ? ducksOf(this.luck, this.size) : []
     this.fruit = this.game === 'hung-qua' ? drops(this.luck, this.size) : []
@@ -432,6 +456,8 @@ export class Show {
     this.song = this.game === 'go-trong' ? songOf(this.luck, this.size) : []
     this.bomb = this.game === 'chuyen-bom' ? new Bomb(this.luck, this.size) : null
     this.arena = this.game === 'huc-vang' ? new Arena(this.luck, this.size) : null
+    this.babies = this.game === 'ru-ngu' ? wishes(this.luck, this.size) : []
+    this.raft = this.game === 'cheo-thuyen' ? new Raft(river(this.luck, this.size)) : null
     // It takes two to pull a rope, and three are more fun around a bomb.
     if ((this.game === 'chuyen-bom' || this.game === 'huc-vang') && this.players.filter((p) => this.here(p)).length < 2) { this.setBots(2, now); this.lent = true }
     if (this.game === 'keo-co' && this.players.filter((p) => this.here(p)).length < 2) { this.setBots(1, now); this.lent = true }
@@ -449,7 +475,7 @@ export class Show {
     if (this.phase === 'try') for (const p of this.racers) if (p.ready && !p.knows.includes(this.game)) p.knows = [...p.knows, this.game]
     this.round = round
     this.startAt = now + wait
-    for (const p of this.players) Object.assign(p, clean(), { count: this.game === 'hung-qua' || this.game === 'nem-vong' ? packX(0) : this.game === 'huc-vang' ? packTilt(0, 0) : 0 })
+    for (const p of this.players) Object.assign(p, clean(), { count: this.game === 'hung-qua' || this.game === 'nem-vong' || this.game === 'cheo-thuyen' ? packX(0) : this.game === 'huc-vang' ? packTilt(0, 0) : 0 })
     if (this.game === 'dem-chim') {
       this.flyers = sky(this.luck, this.size, round)
       this.birds = countBirds(this.flyers)
@@ -469,7 +495,7 @@ export class Show {
       if (p.bot) this.drive(p, now)
       const before = p.shown
       p.shown += (p.turns - p.shown) * (1 - Math.exp(-dt * 11))
-      let x = (this.game === 'hung-qua' || this.game === 'nem-vong') && (this.phase === 'play' || this.phase === 'try') ? readX(p.count) : 0
+      let x = (this.game === 'hung-qua' || this.game === 'nem-vong' || this.game === 'cheo-thuyen') && (this.phase === 'play' || this.phase === 'try') ? readX(p.count) : 0
       if (this.arena && this.phase === 'try') { const to = readTilt(p.count); x = to.x; p.rise += (to.y - p.rise) * (1 - Math.exp(-dt * 20)) }
       p.slide += (x - p.slide) * (1 - Math.exp(-dt * 20))
       if (dt > 0) p.speed += ((p.shown - before) / dt - p.speed) * (1 - Math.exp(-dt * 8))
@@ -485,7 +511,7 @@ export class Show {
       if (!waiting.length && racers.some((p) => p.ready && !p.bot) && now - this.since > 1200) this.startRound(0, COUNT_MS, now)
     } else if (this.phase === 'count' && now >= this.startAt) {
       this.go('play', this.startAt)
-      this.endAt = this.startAt + (this.game === 'quan-giay' ? PAPER_LIMIT_MS : this.game === 'den-do' ? RUN_LIMIT_MS : this.game === 'bung-pho' ? TRAY_LIMIT_MS : this.game === 'di-day' ? WIRE_LIMIT_MS : this.game === 'bom-bong' ? PUMP_LIMIT_MS + 600 : this.game === 'cau-ca' ? FISH_LIMIT_MS : this.game === 'dap-nieu' ? this.cue.pot + POT_MS : this.game === 'rot-tra' ? TEA_LIMIT_MS + 600 : this.game === 'keo-co' ? ROPE_LIMIT_MS : this.game === 'hung-qua' ? fruitEnd(this.fruit) + 900 : this.game === 'nem-vong' ? pondEnd(this.ducks) + 900 : this.game === 'mochi-bao' ? ordersEnd(this.orders) + 900 : this.game === 'nhay-day' ? skipEnd(this.turning) + 900 : this.game === 'chuyen-bom' ? 240000 : this.game === 'huc-vang' ? sumoMs(this.size) : this.game === 'go-trong' ? songEnd(this.song) + 900 : this.game === 'nho-dieu' ? this.dance.till + 300 : roundLimit(this.birds))
+      this.endAt = this.startAt + (this.game === 'quan-giay' ? PAPER_LIMIT_MS : this.game === 'den-do' ? RUN_LIMIT_MS : this.game === 'bung-pho' ? TRAY_LIMIT_MS : this.game === 'di-day' ? WIRE_LIMIT_MS : this.game === 'ru-ngu' ? LULL_LIMIT_MS : this.game === 'bom-bong' ? PUMP_LIMIT_MS + 600 : this.game === 'cau-ca' ? FISH_LIMIT_MS : this.game === 'dap-nieu' ? this.cue.pot + POT_MS : this.game === 'rot-tra' ? TEA_LIMIT_MS + 600 : this.game === 'keo-co' ? ROPE_LIMIT_MS : this.game === 'hung-qua' ? fruitEnd(this.fruit) + 900 : this.game === 'nem-vong' ? pondEnd(this.ducks) + 900 : this.game === 'mochi-bao' ? ordersEnd(this.orders) + 900 : this.game === 'nhay-day' ? skipEnd(this.turning) + 900 : this.game === 'chuyen-bom' ? 240000 : this.game === 'huc-vang' ? sumoMs(this.size) : this.raft ? riverEnd(this.raft.all) : this.game === 'go-trong' ? songEnd(this.song) + 900 : this.game === 'nho-dieu' ? this.dance.till + 300 : roundLimit(this.birds))
     } else if (this.phase === 'play') {
       if (this.game === 'keo-co') {
         if (Math.abs(this.rope) >= 1) this.endAt = now
@@ -493,6 +519,8 @@ export class Show {
         const { arena } = this
         arena.tick(now - this.startAt, this.racers.map((p) => ({ id: p.id, here: this.here(p), kid: p.kid, ...readTilt(p.count) })))
         for (const p of racers) { const falls = arena.ball(p.id)?.falls ?? 0; if (falls > p.turns) { p.turns = falls; p.caughtAt = now } }
+      } else if (this.raft) {
+        this.raft.tick(now - this.startAt, racers.map((p) => ({ id: p.id, here: this.here(p), kid: p.kid, x: readX(p.count) })))
       } else if (this.bomb) {
         const who = this.bomb.tick(now - this.startAt, this.hands), hit = racers.find((p) => p.id === who)
         if (hit) { hit.turns++; hit.caughtAt = now }
@@ -521,12 +549,13 @@ export class Show {
       const ms = now - this.startAt - this.bomb.at - 260
       if (this.bomb.who === p.id) this.bomb.shake(p.id, this.bomb.n, (Math.max(0, ms) / 1000) * (2.6 + this.skill * 2.6), now - this.startAt, this.hands)
     } else if (this.phase === 'play' && this.arena) { const { x, y } = botTilt(this.arena, p.id, this.skill, now - this.startAt); p.count = packTilt(x, y) }
+    else if (this.phase === 'play' && this.raft) p.count = packX(this.raft.lean(this.skill, now - this.startAt))
     else if (this.phase === 'play') this.input(p, { ...say, ...botMove(this, this.skill, this.luck * 53 + this.round * 7 + mine, now - this.startAt) }, now)
   }
 
   /** How long the TV takes to call one bird. */
   get callMs() { return Math.min(340, 3200 / Math.max(1, this.birds)) }
-  get revealMs() { return this.game === 'quan-giay' ? PAPER_SHOW_MS : this.game === 'den-do' || this.game === 'cau-ca' || this.game === 'keo-co' || this.game === 'hung-qua' || this.game === 'nem-vong' || this.game === 'huc-vang' || this.game === 'bung-pho' || this.game === 'mochi-bao' || this.game === 'nhay-day' || this.game === 'di-day' || this.game === 'chuyen-bom' || this.game === 'go-trong' ? RUN_SHOW_MS : this.game === 'dap-nieu' ? POT_SHOW_MS : this.game === 'rot-tra' || this.game === 'bom-bong' || this.game === 'nho-dieu' ? TEA_SHOW_MS : 500 + this.birds * this.callMs + 2000 }
+  get revealMs() { return this.game === 'quan-giay' ? PAPER_SHOW_MS : this.game === 'den-do' || this.game === 'cau-ca' || this.game === 'keo-co' || this.game === 'hung-qua' || this.game === 'nem-vong' || this.game === 'huc-vang' || this.game === 'cheo-thuyen' || this.game === 'ru-ngu' || this.game === 'bung-pho' || this.game === 'mochi-bao' || this.game === 'nhay-day' || this.game === 'di-day' || this.game === 'chuyen-bom' || this.game === 'go-trong' ? RUN_SHOW_MS : this.game === 'dap-nieu' ? POT_SHOW_MS : this.game === 'rot-tra' || this.game === 'bom-bong' || this.game === 'nho-dieu' ? TEA_SHOW_MS : 500 + this.birds * this.callMs + 2000 }
 
   private finish(now: number) {
     const racers = this.racers
@@ -557,6 +586,7 @@ export class Show {
         if (this.game === 'go-trong') { p.times.push(this.song.length ? missedOf(p.turns, this.song) : 1000); continue }
         if (this.game === 'chuyen-bom') { p.times.push(p.turns); continue }
         if (this.game === 'huc-vang') { const b = this.arena?.ball(p.id); p.times.push(sumoScore(b?.falls ?? 0, b?.knocks ?? 0)); continue }
+        if (this.raft) { p.times.push(this.raft.bad + this.raft.left); continue }
         if (this.game === 'nhay-day') {
           p.times.push(p.turns + Math.max(0, this.turning.length - readSkip(p.count).n))
           continue
@@ -595,7 +625,8 @@ export class Show {
   private settle(racers: Player[], ranks: number[], score: (p: Player) => number | null) {
     racers.forEach((p, i) => {
       p.rank = ranks[i]
-      p.won = award(ranks[i], ranks) * (this.double ? 2 : 1)
+      // All in one boat: points for everybody, by how well it went.
+      p.won = this.raft ? this.stars : award(ranks[i], ranks) * (this.double ? 2 : 1)
       if (this.cup?.teams && p.team !== null) this.cup.teams[p.team] += p.won
       p.points += p.won
       p.cup += p.won
@@ -604,12 +635,12 @@ export class Show {
     const best = (bot: boolean) => Math.min(Infinity, ...racers.filter((p) => p.bot === bot).map((p) => p.rank))
     if (best(true) !== best(false) && racers.some((p) => p.bot)) this.skill = trained(this.skill, best(false) < best(true))
     // Records are for people, and measured alike.
-    const first = racers.filter((p) => !p.bot && !p.kid).sort((a, b) => a.rank - b.rank)[0]
+    const first = this.raft && racers.some((p) => p.bot || p.kid) ? undefined : racers.filter((p) => !p.bot && !p.kid).sort((a, b) => a.rank - b.rank)[0]
     const ms = first ? score(first) : null
     const key = bestKey(this.game, this.size)
     const old = this.best[key]
     if (first && ms !== null && (!old || ms < old.ms)) {
-      this.best = { ...this.best, [key]: { ms, name: first.name } }
+      this.best = { ...this.best, [key]: { ms, name: this.raft ? 'cả đội' : first.name } }
       // The first result ever is no feat.
       if (old) this.record = first
     }
@@ -623,10 +654,11 @@ export class Show {
       best: this.idle ? this.best : null,
       cup: this.cup && { at: this.cup.at, of: this.cup.games.length, final: this.cup.final, teams: this.phase === 'board' ? this.cup.teams : null },
       bomb: this.bomb && this.phase === 'play' ? { n: this.bomb.n, who: this.bomb.who, landed: this.bomb.landed(now - this.startAt), needs: this.bomb.needs(!!this.racers.find((p) => p.id === this.bomb?.who)?.kid) } : null,
+      raft: this.raft && this.phase === 'play' ? { got: this.raft.got, bumps: this.raft.bumps } : null,
       arena: this.arena && this.phase === 'play' ? this.arena.balls.map(({ id, out, bumps }) => ({ id, out: out !== null, bumps })) : null,
       people: this.players.map((p) => ({
         id: p.id, name: p.name, face: p.face, here: this.here(p), points: this.phase === 'reveal' && !known ? p.points - p.won : p.points,
-        playing: p.playing, ready: p.ready, rank: known ? p.rank : 0, total: this.phase === 'board' && p.times.length ? total(p) : null, bot: p.bot, kid: p.kid, side: p.side, cup: this.phase === 'board' ? p.cup : 0, team: p.team, title: this.cup?.final ? p.title : '', was: p.adrift && this.phase === 'play' ? { turns: p.turns, count: p.count, ms: p.ms, down: p.down } : null,
+        playing: p.playing, ready: p.ready, rank: known ? p.rank : 0, total: this.phase === 'board' && p.times.length ? total(p) : null, bot: p.bot, kid: p.kid, like: p.like, side: p.side, cup: this.phase === 'board' ? p.cup : 0, team: p.team, title: this.cup?.final ? p.title : '', was: p.adrift && this.phase === 'play' ? { turns: p.turns, count: p.count, ms: p.ms, down: p.down } : null,
       })),
     }
   }
@@ -635,5 +667,5 @@ export class Show {
 const clean = () => ({ ready: false, turns: 0, shown: 0, slide: 0, rise: 0, speed: 0, shaky: false, count: 0, caughtAt: 0, blow: null as Blow | null, ms: null as number | null, down: 0, missed: [] as number[], ringed: [] as number[], thrownAt: 0, thrown: { x: 0, duck: -1 } })
 
 const fresh = (id: string, name: string, face: number, now: number): Player => ({
-  id, name, face, points: 0, heardAt: now, playing: false, times: [], wrong: 0, slips: 0, right: false, rank: 0, won: 0, wish: null, hops: null, hopAt: 0, bot: false, side: 0, adrift: false, ranks: {}, title: '', kid: false, cup: 0, team: null, knows: [], ...clean(),
+  id, name, face, points: 0, heardAt: now, playing: false, times: [], wrong: 0, slips: 0, right: false, rank: 0, won: 0, wish: null, hops: null, hopAt: 0, bot: false, side: 0, adrift: false, ranks: {}, title: '', kid: false, like: null, cup: 0, team: null, knows: [], ...clean(),
 })

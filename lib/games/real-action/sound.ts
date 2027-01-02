@@ -135,7 +135,7 @@ export class Sound {
       if (show.phase === 'play') this.tone(880, 0.5, { to: 1180, type: 'square', loud: 0.25 })
       if (show.phase === 'reveal' && show.game === 'quan-giay') this.whistle()
       if (show.phase === 'try') this.tone(440, 0.25, { to: 660 })
-      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra' || show.game === 'bom-bong' || show.game === 'nho-dieu')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'huc-vang' || show.game === 'nem-vong' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
+      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra' || show.game === 'bom-bong' || show.game === 'nho-dieu')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'huc-vang' || show.game === 'cheo-thuyen' || show.game === 'ru-ngu' || show.game === 'nem-vong' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
     }
     for (const p of show.players) {
       if (p.hopAt > (this.hopped.get(p.id) ?? 0)) { this.hopped.set(p.id, p.hopAt); this.tone(280 + p.face * 36, 0.24, { to: 640 + p.face * 50, type: 'sine', loud: 0.4 }) }
@@ -251,6 +251,18 @@ export class Sound {
         if (n !== last) this.turned.set(p.id, n)
         if (p.count > (this.falls.get(p.id) ?? 0)) { this.falls.set(p.id, p.count); this.tone(520, 0.45, { to: 140, type: 'square', loud: 0.2 }) }
       }
+    } else if (show.phase === 'play' && show.game === 'ru-ngu') {
+      // Cries about once a second, as long as it is rocked too hard.
+      for (const p of show.racers) {
+        if (!p.caughtAt || now - p.caughtAt > 250 || now - (this.turned.get(p.id) ?? 0) < 1000) continue
+        this.turned.set(p.id, now)
+        for (const at of [0, 0.3]) this.tone(560 + p.face * 24, 0.26, { at, to: 400, type: 'sawtooth', loud: 0.1 })
+      }
+    } else if (show.phase === 'play' && show.raft) {
+      const { got, lost, bumps } = show.raft, said = (k: string) => this.falls.get(k) ?? 0
+      if (got > said('got')) { this.falls.set('got', got); const up = 1 + (got % 5) * 0.12; this.tone(620 * up, 0.1, { to: 930 * up, loud: 0.24 }) }
+      if (lost > said('lost')) { this.falls.set('lost', lost); this.tone(220, 0.14, { to: 130, loud: 0.2 }) }
+      if (bumps > said('bumps')) { this.falls.set('bumps', bumps); this.tone(170, 0.3, { to: 70, type: 'square', loud: 0.3 }); this.rustle(0.3, 900, 0.7) }
     } else if (show.phase === 'play' && show.arena) {
       let hits = 0
       for (const b of show.arena.balls) {

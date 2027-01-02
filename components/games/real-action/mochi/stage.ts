@@ -8,6 +8,8 @@ import { readWalk } from '@/lib/games/real-action/balance'
 import { DROP_MS, FLY_MS } from '@/lib/games/real-action/bomb'
 import { isLoaf, readBlow } from '@/lib/games/real-action/drum'
 import { AIR_FROM, strain } from '@/lib/games/real-action/pump'
+import { DAZED_MS, driftMs } from '@/lib/games/real-action/raft'
+import { feelOf, readLull } from '@/lib/games/real-action/lull'
 import { DOWN_MS, readTilt } from '@/lib/games/real-action/sumo'
 import { KID } from '@/lib/games/real-action/kid'
 import { readTray } from '@/lib/games/real-action/tray'
@@ -16,10 +18,10 @@ import { flow, HIDDEN_FROM, POUR_FROM } from '@/lib/games/real-action/tea'
 import type { Player, Show } from '@/lib/games/real-action/show'
 import { fetchFonts } from '../fonts'
 import { drawHud, fullness } from '../hud'
-import { AIR, band, danceStep, duckPond, stand, ringOf, bombers, amountOf, armAngle, blowOf, calmly, clamp, bossOf, court, orderOf, turnersOf, yard, wires, pumps, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
+import { AIR, band, danceStep, duckPond, stand, stream, nursery, ringOf, bombers, amountOf, armAngle, blowOf, calmly, clamp, bossOf, court, orderOf, turnersOf, yard, wires, pumps, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
 import { INK, box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, vivid, wax, type Ctx, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
-import { disc, heights, rollBall, duckery, duckling, hoop, balloon, BALLOONS, bombOf, bunOf, drumOf, loafOf, pole, pumpOf, valley, basket, crown, hall, longRope, playground, spilt, street, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, tray, trophy, twinkle } from './things'
+import { bedroom, cradleOf, boulder, hull, lotus, riverside, disc, heights, rollBall, duckery, duckling, hoop, balloon, BALLOONS, bombOf, bunOf, drumOf, loafOf, pole, pumpOf, valley, basket, crown, hall, longRope, playground, spilt, street, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, tray, trophy, twinkle } from './things'
 
 interface Camera { x: number; y: number; zoom: number; shot: Shot }
 
@@ -109,6 +111,8 @@ export class MochiStage implements Stage {
     else if (show.game === 'nho-dieu') this.court(show, now)
     else if (show.game === 'nem-vong') this.rings(show, now)
     else if (show.game === 'huc-vang') this.sumo(show, now)
+    else if (show.game === 'cheo-thuyen') this.boat(show, now)
+    else if (show.game === 'ru-ngu') this.babies(show, now)
     else this.sky(show, now)
     drawHud(pen, show, now, this.view)
   }
@@ -799,6 +803,71 @@ export class MochiStage implements Stage {
     for (const b of body) if (!(b.down >= 0 && b.y < 0)) one(b)
     if (playing) for (const { b, x, y } of body) if (b && b.hitAt > 0 && ms - b.hitAt < 240 && b.by) { const o = body.find((c) => c.p.id === b.by); if (o && o.p.id > b.id) { const m = g.at((x + o.x) / 2, (y + o.y) / 2), q = (ms - b.hitAt) / 240; for (const s of [0, 1, 2, 3]) twinkle(pen, m.x + Math.cos(s * 1.57 + 0.6) * (30 + q * 70), m.y - g.ball + Math.sin(s * 1.57 + 0.6) * (24 + q * 50), 24 * (1 - q * 0.6)) } }
     if (known) racers.forEach((p, i) => { const s = g.line(i, racers.length); this.friend(p, show, s.x, s.y, s.k, t, idle(t, p.face, moodOf(p, show, now))) })
+  }
+
+  // ── Chèo Thuyền ─────────────────────────────────────────────
+  private boat(show: Show, now: number) {
+    const { ctx, pen, view } = this, { raft, racers } = show, t = now / 1000, g = stream(racers.length, view), quiet = calmly(), ms = now - show.startAt
+    pen.still('river', () => riverside(pen, view.w, view.h, g.half))
+    const playing = show.phase === 'play', known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS, fall = driftMs(show.size), speed = (g.boat - g.top) / fall
+    const paste = (x: number, y: number, draw: () => void, turn = 0) => { ctx.save(); ctx.translate(x, y); if (turn) ctx.rotate(turn); draw(); ctx.restore() }
+    // The water goes by, as fast as what swims in it.
+    ctx.save(); ctx.strokeStyle = '#DFF4FF'; ctx.lineWidth = 7; ctx.lineCap = 'round'; ctx.beginPath()
+    const gone = playing ? ms * speed : quiet ? 0 : t * 60
+    for (let i = 0; i < 16; i++) { const x = g.mid + (((i * 0.618) % 1) * 2 - 1) * g.half * 0.9, y = ((i * 211 + gone) % (view.h + 120)) - 60; ctx.moveTo(x - 24, y); ctx.quadraticCurveTo(x - 8, y - 12, x + 6, y); ctx.quadraticCurveTo(x + 18, y + 8, x + 30, y - 2) }
+    ctx.stroke(); ctx.restore()
+    const size = g.reach / 190, all = playing && raft ? raft.all.flatMap((d, i) => {
+      const y = g.boat + (ms - d.at) * speed
+      return y < g.top || y > view.h + 90 || raft.taken.includes(i) ? [] : [{ ...d, y, i }]
+    }) : []
+    const swim = (d: (typeof all)[number]) => paste(g.x(d.x), d.y, () => (d.rock ? boulder(pen, size * 0.85) : lotus(pen, size)), quiet || d.rock ? 0 : Math.sin(t * 2.4 + d.i) * 0.08)
+    for (const d of all) if (d.y <= g.boat) swim(d)
+    // While trying it goes where all of them together lean.
+    const lean = racers.length ? racers.reduce((sum, p) => sum + p.slide, 0) / racers.length : 0
+    const x = g.x(playing || show.phase === 'reveal' ? raft?.x ?? 0 : lean * 0.5), v = playing ? raft?.v ?? 0 : 0, hit = playing && raft ? ms - raft.hitAt : Infinity, dazed = hit < DAZED_MS
+    const roll = quiet ? 0 : (dazed ? Math.sin(hit / 45) * 0.09 * (1 - hit / DAZED_MS) : clamp((v + 1.5) / 3) * 0.1 - 0.05) + Math.sin(t * 2) * 0.012
+    ctx.save(); ctx.translate(x, g.boat); ctx.rotate(roll)
+    hull(pen, g.hull, false)
+    racers.forEach((p, i) => {
+      const at = (i - (racers.length - 1) / 2) * g.seat, glad = playing && raft && ms - raft.gotAt < 380
+      const pose: Pose = known ? { ...idle(t, p.face, 'happy'), hop: quiet ? 0 : Math.abs(Math.sin(t * 5 + i)) * 26 } : dazed ? { mood: 'sad', arms: [1, 1] } : { mood: glad ? 'happy' : 'calm', look: clamp(p.slide * 0.5 + 0.5) * 2 - 1, lean: quiet ? 0 : p.slide * 0.22, arms: [0.55, 0.55] }
+      this.friend(p, show, at, -22 * g.hull, g.k, t, pose)
+    })
+    hull(pen, g.hull, true)
+    // Who leans where: the crew has to agree.
+    racers.forEach((p, i) => {
+      if (known || Math.abs(p.slide) < 0.18) return
+      const at = (i - (racers.length - 1) / 2) * g.seat, s = Math.sign(p.slide), long = 10 + Math.abs(p.slide) * 22
+      ctx.fillStyle = ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 6; ctx.lineJoin = 'round'
+      ctx.beginPath(); ctx.moveTo(at + s * long * g.hull, 22 * g.hull); ctx.lineTo(at - s * 8 * g.hull, 9 * g.hull); ctx.lineTo(at - s * 8 * g.hull, 35 * g.hull); ctx.closePath(); ctx.fill(); ctx.stroke()
+    })
+    ctx.restore()
+    for (const d of all) if (d.y > g.boat) swim(d)
+    if (playing && raft && ms - raft.gotAt < 380) for (const s of [-1, 1]) twinkle(pen, x + s * g.reach * 0.8, g.boat - 150 * g.k - (ms - raft.gotAt) * 0.12, 30)
+    if (known) confetti(pen, view.w, view.h, (now - show.since - RUN_KNOWN_MS) / 1000, show.stars === 3 ? 60 : 24)
+  }
+
+  // ── Ru Ngủ ──────────────────────────────────────────────────
+  private swayed = new Map<string, number>()
+  private babies(show: Show, now: number) {
+    const { ctx, pen, view } = this, racers = show.racers, t = now / 1000, g = nursery(racers.length, view), k = g.scale
+    pen.still('bedroom', () => bedroom(pen, view.w, view.h, g.ground))
+    const playing = show.phase === 'play', moving = playing || show.phase === 'try', known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
+    racers.forEach((p, i) => {
+      const x = g.lane(i), { pace, lean } = readLull(p.count), over = show.phase === 'reveal', asleep = (playing || over) && (p.ms !== null || p.turns >= show.goal), feel = feelOf(pace, show.wantOf(p))
+      // News of the hand comes some ten times a second: the cradle follows softly.
+      const was = this.swayed.get(p.id) ?? 0, sway = was + ((moving && !asleep ? lean : 0) - was) * 0.22
+      this.swayed.set(p.id, sway)
+      const cry = playing && !asleep && feel === 'cry', baby = asleep ? 'asleep' : cry ? 'cry' : playing && p.turns > 55 ? 'drowsy' : 'awake'
+      const pose: Pose = known ? idle(t, p.face, moodOf(p, show, now)) : { mood: asleep ? 'happy' : cry ? 'sad' : 'calm', lean: sway * 0.1, look: sway, arms: asleep ? [0.1, 0.1] : [0.5, 0.5] }
+      this.friend(p, show, x, g.ground - 118 * k, k * 1.02, t, pose)
+      ctx.save(); ctx.translate(x + sway * 26 * k, g.ground + 50 * k); ctx.rotate(sway * 0.13); cradleOf(pen, k * 1.02, ringOf(p.face), baby); ctx.restore()
+      if (asleep) for (const n of [0, 1, 2]) {
+        const q = calmly() ? (n + 0.5) / 3 : (t * 0.35 + n / 3) % 1
+        ctx.save(); ctx.globalAlpha = Math.sin(q * Math.PI); ctx.translate(x + (90 + q * 70) * k, g.ground - (190 + q * 170) * k); ctx.rotate(-0.15); ctx.scale(k * (0.7 + q * 0.7), k * (0.7 + q * 0.7))
+        pen.line([[-20, -22], [20, -22], [-20, 22], [20, 22]], 11, '#6C5CC7', 1); ctx.restore()
+      }
+    })
   }
 
   // ── Ném Vòng ────────────────────────────────────────────────

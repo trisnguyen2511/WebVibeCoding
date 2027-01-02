@@ -30,7 +30,7 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
-    version: '1.165.0',
+    version: '1.166.0',
     date: '2027-01-02',
     title: 'AR: thêm bản vẽ, khoe kết quả ngày',
     changes: [
@@ -41,7 +41,7 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '1.164.0',
+    version: '1.165.0',
     date: '2027-01-02',
     title: 'AR: mới hôm nay',
     changes: [
@@ -53,7 +53,7 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '1.163.0',
+    version: '1.164.0',
     date: '2027-01-02',
     title: 'Chiến Tranh: trận hôm nay',
     changes: [
@@ -62,7 +62,7 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '1.162.0',
+    version: '1.163.0',
     date: '2027-01-02',
     title: 'Thú giấy mới, thử thách domino mới',
     changes: [
@@ -70,6 +70,19 @@ export const RELEASES: Release[] = [
       n('Và Voi: nặng nhất, vòi dài, đi chậm'),
       n('Leo thang thêm trận 16 tới 20, trận cuối gặp rồng vua và voi chúa trên giấy dầu'),
       n('Domino thêm thử thách 11 tới 15: hai con sông, ốc sên, người gác cổng, đại nhạc hội'),
+    ],
+  },
+  {
+    version: '1.162.0',
+    date: '2027-01-02',
+    title: 'Real Action: Chèo Thuyền và Ru Ngủ',
+    changes: [
+      n('Chèo Thuyền: cả nhà chung một đội, cùng nghiêng máy lái thuyền hái hoa sen, né đá'),
+      n('Ru Ngủ: đung đưa máy qua lại đúng nhịp cho bé ngủ, mạnh tay quá là bé khóc'),
+      n('Ai cũng xin chơi được game mình thích: TV và người chọn game thấy ngay, bấm là chơi'),
+      n('Người đang chọn game có thể nhường quyền chọn cho bạn khác'),
+      i('Điện thoại chọn game gọn hơn: cài đặt gom thành một hàng, game mới nằm trên đầu'),
+      f('Màn kết quả: dòng kỷ lục không còn đè lên nhân vật đang nhảy'),
     ],
   },
   {

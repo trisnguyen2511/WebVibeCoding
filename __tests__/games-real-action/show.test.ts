@@ -1,5 +1,5 @@
 import { countBirds, place, roundsOf, sky, SKY_H, SKY_W } from '@/lib/games/real-action/birds'
-import { bestKey, award, rankAll, thickness, type Size } from '@/lib/games/real-action/games'
+import { bestKey, award, rankAll, thickness, type GameId, type Size } from '@/lib/games/real-action/games'
 import { Show, total, type Player } from '@/lib/games/real-action/show'
 import type { PhoneSays, Wish } from '@/lib/games/real-action/wire'
 
@@ -80,6 +80,37 @@ describe('the room', () => {
     expect(e.show.players).toHaveLength(2)
     e.run(30000)
     expect(e.show.players).toHaveLength(1)
+  })
+  it('anybody can say what would be nice, and that is over once it is played', () => {
+    const e = evening('an', 'bi')
+    e.wish('bi', { k: 'like', game: 'nem-vong' })
+    expect(e.show.phase).toBe('lobby')
+    expect(e.show.says(0).people.map((p) => p.like)).toEqual([null, 'nem-vong'])
+    e.wish('an', PAPER)
+    expect(e.p('bi').like).toBe('nem-vong')
+    e.wish('an', { k: 'menu' })
+    e.wish('an', { k: 'play', game: 'nem-vong', size: 0 })
+    expect(e.p('bi').like).toBeNull()
+    e.wish('bi', { k: 'like', game: 'dem-chim' })
+    e.wish('bi', { k: 'like', game: null })
+    expect(e.p('bi').like).toBeNull()
+    e.wish('bi', { k: 'like', game: 'gi-do' as GameId })
+    expect(e.p('bi').like).toBeNull()
+  })
+  it('the captain can hand the choice to somebody who is there, and nobody can take it', () => {
+    const e = evening('an', 'bi', 'cu')
+    e.wish('bi', { k: 'lead', id: 'bi' })
+    expect(e.show.captain?.id).toBe('an')
+    e.wish('an', { k: 'lead', id: 'nobody' })
+    expect(e.show.captain?.id).toBe('an')
+    e.wish('an', { k: 'lead', id: 'cu' })
+    expect(e.show.captain?.id).toBe('cu')
+    e.wish('an', PAPER)
+    expect(e.show.phase).toBe('lobby')
+    // Whoever has it may go away: somebody else has to choose then.
+    e.asleep.add('cu')
+    e.run(6000)
+    expect(e.show.captain?.id).toBe('an')
   })
   it('keeps seats and points over a reload of the TV', () => {
     const e = evening('an')

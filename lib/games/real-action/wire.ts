@@ -14,12 +14,16 @@ export const isAnimal = (n: unknown): n is number => typeof n === 'number' && Nu
  */
 export type Phase = 'lobby' | 'try' | 'count' | 'play' | 'reveal' | 'board'
 
-/** What the captain can ask for. */
+/** What the captain can ask for, and `like`: what anybody can. */
 export type Wish = { k: 'play'; game: GameId; size: Size } | { k: 'now' } | { k: 'again' } | { k: 'menu' }
   /** All games one after the other. */
   | { k: 'cup'; size: Size; teams?: boolean; /** Seven games instead of four. */ long?: boolean }
   /** So many players without a phone. */
   | { k: 'bots'; n: number }
+  /** Somebody else chooses from now on. */
+  | { k: 'lead'; id: string }
+  /** "I would like to play this"; null: never mind. */
+  | { k: 'like'; game: GameId | null }
 
 export interface PhoneSays {
   t: 'phone'
@@ -30,14 +34,14 @@ export interface PhoneSays {
   /** Which part of the evening the numbers below belong to (`TvSays.step`). */
   step: string
   ready: boolean
-  /** Quấn Giấy: turns so far. Đèn Xanh Đèn Đỏ: steps. Câu Cá: fish, and how much of the next one. Rót Trà: percent of the glass. Kéo Co: what the pulls are worth. Hứng Quả: fruit lost. Bưng Phở: steps. Mochi Bảo: ms so far. Nhảy Dây: trips. Đi Dây: metres. Bơm Bóng: cm. Chuyền Bom: nothing, the TV counts. Gõ Trống: points. Nhớ Điệu: moves that were right. Ném Vòng: ducks. Húc Văng: nothing, the TV counts. */
+  /** Quấn Giấy: turns so far. Đèn Xanh Đèn Đỏ: steps. Câu Cá: fish, and how much of the next one. Rót Trà: percent of the glass. Kéo Co: what the pulls are worth. Hứng Quả: fruit lost. Bưng Phở: steps. Mochi Bảo: ms so far. Nhảy Dây: trips. Đi Dây: metres. Bơm Bóng: cm. Chuyền Bom: nothing, the TV counts. Gõ Trống: points. Nhớ Điệu: moves that were right. Ném Vòng: ducks. Ru Ngủ: how deep the baby sleeps, 0 to 100. Húc Văng, Chèo Thuyền: nothing, the TV counts. */
   turns: number
   shaky: boolean
-  /** Đếm Chim: birds so far. Đèn Xanh Đèn Đỏ: how often caught. Câu Cá: what the line does (`LINES`). Rót Trà: how many degrees the pot leans. Kéo Co: the latest pull (`pullOf`). Hứng Quả: where the basket is, and how many pieces have come down (`packX`). Bưng Phở: the tray (`packTray`). Mochi Bảo: `packOrder`. Nhảy Dây: `packSkip`. Đi Dây: `packWalk`. Bơm Bóng: 1 tied up, 2 burst. Chuyền Bom: `packShakes`. Gõ Trống: `packBlow`. Nhớ Điệu: moves that were wrong. Ném Vòng: where the hand points, and how many throws (`packX`). Húc Văng: `packTilt`. */
+  /** Đếm Chim: birds so far. Đèn Xanh Đèn Đỏ: how often caught. Câu Cá: what the line does (`LINES`). Rót Trà: how many degrees the pot leans. Kéo Co: the latest pull (`pullOf`). Hứng Quả: where the basket is, and how many pieces have come down (`packX`). Bưng Phở: the tray (`packTray`). Mochi Bảo: `packOrder`. Nhảy Dây: `packSkip`. Đi Dây: `packWalk`. Bơm Bóng: 1 tied up, 2 burst. Chuyền Bom: `packShakes`. Gõ Trống: `packBlow`. Nhớ Điệu: moves that were wrong. Ném Vòng: where the hand points, and how many throws (`packX`). Húc Văng: `packTilt`. Chèo Thuyền: where the phone leans (`packX`). Ru Ngủ: `packLull`. */
   count: number
   /** Finished, this many ms after the start by the phone's own clock. */
   ms: number | null
-  /** The captain's latest wish. `n` grows each time, also over a reload, so that it is granted once. */
+  /** The latest wish. `n` grows each time, also over a reload, so that it is granted once. */
   wish: { n: number; what: Wish } | null
   /** "Chế độ bé" (`kid.ts`). */
   kid?: boolean
@@ -62,6 +66,8 @@ export interface Seat {
   total: number | null
   bot: boolean
   kid: boolean
+  /** The game this player would like to play next. */
+  like: GameId | null
   /** Points in this cup, and for which team. */
   cup: number
   team: Team | null
@@ -96,6 +102,8 @@ export interface TvSays {
   bomb?: { n: number; who: string; landed: boolean; needs: number } | null
   /** Húc Văng: who is down, and how often each was bumped. */
   arena?: { id: string; out: boolean; bumps: number }[] | null
+  /** Chèo Thuyền: what the boat has picked up and run into. */
+  raft?: { got: number; bumps: number } | null
   people: Seat[]
 }
 

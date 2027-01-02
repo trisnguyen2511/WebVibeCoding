@@ -506,3 +506,79 @@ export const rollBall = (pen: Crayon, k: number, fill: string) => pen.spot(`roll
   pen.shape([[-96, -18], [-40, -2], [40, -2], [96, -18], [98, 18], [40, 34], [-40, 34], [-98, 18]], '#FFFFFF', 7, 2)
   pen.shape(oval(0, 16, 15, 15, 0, 10), '#FFD15C', 5, 1)
 })
+
+// ── Chèo Thuyền ───────────────────────────────────────────────
+/** A river between two green banks, from the top to the bottom. */
+export function riverside(pen: Crayon, w: number, h: number, half: number) {
+  const mid = w / 2
+  pen.sky(w, h, '#A3DB9E')
+  const bank = (s: number): Pt[] => Array.from({ length: 9 }, (_, i): Pt => [mid + s * (half + 46 + Math.sin(i * 1.7 + s) * 22), -60 + ((h + 120) * i) / 8])
+  pen.shape([...bank(-1), ...bank(1).reverse()], '#A4DAF2', 10, 3, true)
+  for (let i = 0; i < 12; i++) {
+    const s = i % 2 ? 1 : -1, room = mid - half - 90
+    if (room < 90) break
+    const x = mid + s * (half + 110 + hash(i * 3) * (room - 70)), y = (h * (i + 0.5)) / 12
+    if (i % 3) bush(pen, x, y, 0.55 + hash(i) * 0.3, i % 4 ? '#7CC47E' : '#FFC3D3')
+    else for (const d of [-26, 0, 26]) { pen.line([[x + d, y], [x + d * 1.3, y - 62]], 7, '#5FAE62', 1); pen.shape(oval(x + d * 1.3, y - 76, 8, 20, 0, 10), '#B98555', 5, 1) }
+  }
+}
+/** A lotus on its leaf. */
+export const lotus = (pen: Crayon, k: number) => pen.spot('lotus', k, [-92, -84, 92, 52], () => {
+  pen.shape(oval(0, 18, 78, 26, 0, 24), '#7CC47E', 7, 3)
+  for (const [x, a] of [[-40, -0.75], [40, 0.75], [-22, -0.35], [22, 0.35], [0, 0]] as const) {
+    const tip = [x + Math.sin(a) * 34, -24 - Math.cos(a) * 42] as const, side = [Math.cos(a) * 19, Math.sin(a) * 19] as const
+    pen.shape([[x * 0.35, 14], [x * 0.8 - side[0], -18 - side[1]], [tip[0], tip[1]], [x * 0.8 + side[0], -18 + side[1]]], a ? '#FF9FC0' : '#FFC6DA', 6, 2)
+  }
+  dot(pen.c, 0, 2, 8, '#FFD15C')
+})
+/** A rock in the water. */
+export const boulder = (pen: Crayon, k: number) => pen.spot('boulder', k, [-96, -96, 96, 44], () => {
+  pen.shape([[-78, 16], [-66, -34], [-30, -76], [18, -80], [58, -46], [80, 14], [40, 28], [-40, 28]], '#8B8FA6', 9, 3)
+  pen.line([[-34, -42], [-14, -58], [8, -56]], 8, '#C3C7D8', 1)
+  pen.line([[-88, 26], [-52, 34], [-16, 26], [20, 34], [56, 26], [88, 32]], 8, '#DFF4FF', 2)
+})
+/** The boat around (0, 0) at the water, 200 long to either side. Behind those who sit in it, and in front of them. */
+export const hull = (pen: Crayon, k: number, front: boolean) => pen.spot(`hull${front}`, k, [-262, -96, 262, 74], () => {
+  const half = 200
+  if (!front) return pen.shape([[-half * 1.04, -52], [-half * 0.5, -66], [half * 0.5, -66], [half * 1.04, -52], [half * 0.9, -24], [-half * 0.9, -24]], '#B98555', 8, 3)
+  pen.shape([[-half * 1.14, -78], [-half * 0.96, -42], [-half * 0.5, -28], [half * 0.5, -28], [half * 0.96, -42], [half * 1.14, -78], [half * 1.04, 0], [half * 0.72, 44], [-half * 0.72, 44], [-half * 1.04, 0]], '#E58B4E', 9, 3)
+  pen.line([[-half * 0.96, -10], [-half * 0.5, 4], [half * 0.5, 4], [half * 0.96, -10]], 8, '#FFD15C', 1)
+  pen.line([[-half * 1.1, 46], [-half * 0.6, 56], [-half * 0.2, 46], [half * 0.2, 56], [half * 0.6, 46], [half * 1.1, 54]], 8, '#DFF4FF', 2)
+})
+
+// ── Ru Ngủ ────────────────────────────────────────────────────
+/** A wall at night: moon, stars, a window, and the floor from `ground` on. */
+export function bedroom(pen: Crayon, w: number, h: number, ground: number) {
+  const { c } = pen, tall = h > w
+  pen.sky(w, h, '#E6E0F6')
+  pen.shape(oval(w * (tall ? 0.84 : 0.9), 130, 62, 62, 0, 24), '#FFD97A', 8, 3)
+  for (const [x, y, r] of [[0.08, 90, 26], [0.2, 200, 18], [0.34, 70, 16], [0.66, 84, 18], [0.76, 210, 24], [0.96, 300, 16], [0.04, 320, 18]] as const) twinkle(pen, w * x, y, r)
+  c.fillStyle = patch('#D9C3A5', 31, 260, true); c.fillRect(0, ground - 46, w, h - ground + 46)
+  pen.line([[-20, ground - 46], [w * 0.5, ground - 42], [w + 20, ground - 46]], 9, '#8A5A2E', 2)
+}
+export type Baby = 'awake' | 'drowsy' | 'asleep' | 'cry'
+/** A baby tucked up in its cradle, which turns around (0, 0), where it stands on the floor. */
+export const cradleOf = (pen: Crayon, k: number, fill: string, baby: Baby) => pen.spot(`cradle${fill}${baby}`, k, [-196, -262, 196, 26], () => {
+  const { c } = pen
+  // The far side, the pillow, the head, and the blanket up to the chin.
+  pen.shape([[-160, -150], [-120, -196], [120, -196], [160, -150], [140, -90], [-140, -90]], '#C98F52', 8, 3)
+  pen.shape(oval(0, -164, 104, 42, 0, 24), '#FFFFFF', 7, 2)
+  pen.shape(oval(0, -178, 62, 54, 0, 26), '#FFE0C4', 8, 3)
+  pen.shape([[-58, -200], [-34, -238], [14, -246], [60, -226], [86, -196], [62, -206], [30, -216], [-20, -214]], fill, 7, 2)
+  pen.shape(oval(90, -190, 11, 11, 0, 10), '#FFFFFF', 5, 1)
+  for (const s of [-1, 1]) {
+    dot(c, s * 40, -166, 10, 'rgba(255,90,80,0.42)')
+    if (baby === 'awake') { dot(c, s * 23, -182, 8, INK); dot(c, s * 23 + 2, -185, 3, '#FFFFFF') }
+    else if (baby === 'drowsy') { pen.line([[s * 23 - 10, -184], [s * 23 + 10, -184]], 6, INK, 1); dot(c, s * 23, -178, 5, INK) }
+    else if (baby === 'asleep') pen.line([[s * 23 - 10, -182], [s * 23, -176], [s * 23 + 10, -182]], 6, INK, 1)
+    else { pen.line([[s * 32, -192], [s * 16, -183], [s * 32, -176]], 6, INK, 1); pen.shape([[s * 46, -172], [s * 52, -154], [s * 40, -154]], '#8FD3F5', 4, 1) }
+  }
+  if (baby === 'cry') pen.shape(oval(0, -155, 17, 14, 0, 14), '#E5483F', 5, 2)
+  else if (baby === 'asleep') pen.line([[-7, -160], [0, -156], [7, -160]], 5, INK, 1)
+  else pen.shape(oval(0, -158, 9, 8, 0, 10), '#FFC53D', 5, 1)
+  // The runner it rocks on, and the near side.
+  for (const s of [-1, 1]) pen.line([[s * 104, -44], [s * 112, -10]], 17, '#8A5A2E', 1)
+  pen.line([[-172, -24], [-90, -6], [0, 0], [90, -6], [172, -24]], 15, '#8A5A2E', 1)
+  pen.shape([[-176, -148], [-60, -138], [60, -138], [176, -148], [142, -34], [-142, -34]], '#E3A766', 9, 3)
+  for (const x of [-84, 0, 84]) pen.shape(oval(x, -88, 20, 20, 0, 14), fill, 6, 2)
+})
