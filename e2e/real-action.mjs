@@ -111,7 +111,7 @@ try {
     for (let i = 0; i < times; i++) await plus.dispatchEvent('pointerdown', { button: 0 })
     await page.getByRole('button', { name: 'Xong', exact: true }).dispatchEvent('pointerdown', { button: 0 })
   }
-  for (const p of phones) { await tap(p, 3); await p.getByText('Xong, nhìn lên TV!').waitFor() }
+  for (const p of phones) { await tap(p, 3); await p.getByText(/Xong, nhìn lên TV!|chuẩn bị|Đếm trên TV/).waitFor() }
   for (let r = 0; r < 5; r++) {
     for (const p of phones) await p.getByText('Đếm trên TV').waitFor()
     await tv.waitForTimeout(600)
@@ -125,6 +125,31 @@ try {
   await a.getByRole('button', { name: 'Chơi lại' }).waitFor()
   await tv.waitForTimeout(700)
   await shot(tv, 'tv-bang-diem-2')
+
+  console.log('Đèn Xanh Đèn Đỏ')
+  await a.getByRole('button', { name: 'Đổi game' }).click()
+  await a.getByRole('button', { name: /Nhân vật/ }).click()
+  await a.getByRole('radio', { name: /Khỉ/ }).click()
+  await a.getByRole('radio', { name: /Khỉ/, checked: true }).waitFor()
+  check(await a.getByRole('radio', { name: /Sửu/ }).isDisabled(), 'nhân vật của người khác không chọn được')
+  await shot(a, 'dt-doi-nhan-vat')
+  await a.getByRole('region', { name: 'Đèn Xanh Đèn Đỏ' }).getByRole('button', { name: 'Sân ngắn' }).click()
+  await a.getByText('Chạy tại chỗ thử 6 bước').waitFor()
+  await tv.waitForTimeout(500)
+  await shot(tv, 'tv-thu-chay')
+  for (const p of phones) await turn(p, 2.5)
+  for (const p of phones) await p.getByText('Chuẩn bị…').waitFor()
+  // One stops when it has to, the other just goes on.
+  await a.evaluate(() => { setInterval(() => { window.__arm = /CHẠY!/.test(document.body.innerText) ? 2.5 : 0 }, 60) })
+  await b.getByText(/Bị bắt/).waitFor()
+  await shot(b, 'dt-bi-bat')
+  await shot(tv, 'tv-bi-bat')
+  await a.getByText('Nhìn lên TV!').waitFor({ timeout: 60000 })
+  await turn(b, 0)
+  await tv.waitForTimeout(1600)
+  await shot(tv, 'tv-ve-dich')
+  await a.getByText('không bị bắt lần nào').waitFor()
+  await b.getByText(/bị bắt \d+ lần/).waitFor()
   await b.getByRole('button', { name: 'Rời phòng' }).click()
   await b.getByRole('button', { name: 'Vào chơi' }).waitFor()
   await a.reload()

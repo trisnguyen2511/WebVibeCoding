@@ -30,6 +30,18 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.136.0',
+    date: '2027-01-02',
+    title: 'Real Action: chọn nhân vật và game Đèn Xanh Đèn Đỏ',
+    changes: [
+      n('Game mới Đèn Xanh Đèn Đỏ: đèn xanh thì chạy tại chỗ, đèn đỏ đứng im, nhúc nhích là lùi 8 bước'),
+      n('Chọn nhân vật lúc vào phòng, đổi lại được ở phòng chờ. Con nào có người lấy thì hiện tên người đó'),
+      n('Thêm 4 nhân vật: Thỏ, Gấu Trúc, Gà Con và Khỉ, tổng cộng 8 con'),
+      i('Máy nhớ nhân vật của bạn cho lần sau'),
+      i('Đếm Chim: bấm bừa ở vòng đông không còn lợi hơn đếm thật'),
+    ],
+  },
+  {
     version: '1.135.0',
     date: '2027-01-02',
     title: 'Real Action: điện thoại cũng làm TV được',

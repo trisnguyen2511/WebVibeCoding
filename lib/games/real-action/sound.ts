@@ -15,6 +15,8 @@ export class Sound {
   private turned = new Map<string, number>()
   private done = new Set<string>()
   private marks = 0
+  private lamp = ''
+  private falls = new Map<string, number>()
 
   constructor(private when: Moments) {}
 
@@ -85,11 +87,13 @@ export class Sound {
       this.seen = key
       this.beat = this.birds = this.marks = 0
       this.turned.clear()
+      this.falls.clear()
+      this.lamp = ''
       this.done.clear()
       if (show.phase === 'play') this.tone(880, 0.5, { to: 1180, type: 'square', loud: 0.25 })
       if (show.phase === 'reveal' && show.game === 'quan-giay') this.whistle()
       if (show.phase === 'try') this.tone(440, 0.25, { to: 660 })
-      if (show.phase === 'board' && show.game === 'dem-chim') this.fanfare()
+      if ((show.phase === 'board' && show.game === 'dem-chim') || (show.phase === 'reveal' && show.game === 'den-do')) this.fanfare()
     }
     for (const p of show.players) {
       const finished = show.phase === 'try' ? p.ready : show.phase === 'play' && p.ms !== null
@@ -111,7 +115,21 @@ export class Sound {
         const n = Math.floor(p.shown)
         if (n > (this.turned.get(p.id) ?? 0)) { this.turned.set(p.id, n); this.rustle(0.14, 1500 + p.face * 500 + n * 12, 0.5) }
       }
-    } else if (show.phase === 'reveal') {
+    } else if (show.phase === 'play' && show.game === 'den-do') {
+      const { light, at } = show.light
+      if (this.lamp !== `${at}`) {
+        this.lamp = `${at}`
+        if (light === 'xanh') { this.tone(660, 0.1, { type: 'square', loud: 0.2 }); this.tone(990, 0.25, { at: 0.09, type: 'square', loud: 0.2 }) }
+        else if (light === 'vang') [0, 0.2, 0.4].forEach((d) => this.tone(740, 0.09, { at: d, type: 'square', loud: 0.16 }))
+        else this.tone(190, 0.5, { to: 150, type: 'sawtooth', loud: 0.3 })
+      }
+      for (const p of show.racers) {
+        const n = Math.floor(p.shown), last = this.turned.get(p.id) ?? 0
+        if (n > last) this.rustle(0.07, 500 + p.face * 90, 0.45)
+        if (n !== last) this.turned.set(p.id, n)
+        if (p.count > (this.falls.get(p.id) ?? 0)) { this.falls.set(p.id, p.count); this.tone(520, 0.45, { to: 140, type: 'square', loud: 0.2 }) }
+      }
+    } else if (show.phase === 'reveal' && show.game !== 'den-do') {
       const t = (now - show.since) / 1000
       if (show.game === 'quan-giay') {
         const mark = (n: number, at: number, play: () => void) => { if (this.marks < n && t > at) { this.marks = n; play() } }

@@ -109,5 +109,8 @@ export const countBirds = (list: readonly Flyer[]) => list.filter((f) => f.kind 
 /** Birds from left to right, the order in which the TV counts them out loud. */
 export const roll = (list: readonly Flyer[]) => list.filter((f) => f.kind === 'bird').sort((a, b) => a.x - b.x)
 
+/** What somebody needs who counts honestly and not fast. */
+export const countingMs = (birds: number) => 700 + birds * 450
+
 /** Long enough to count twice. */
 export const roundLimit = (birds: number) => 15000 + birds * 1200

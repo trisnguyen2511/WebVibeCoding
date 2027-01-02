@@ -5,10 +5,11 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { place, type Flyer } from '@/lib/games/real-action/birds'
 import type { Player, Show } from '@/lib/games/real-action/show'
 import { drawHud } from '../hud'
-import { clamp, FACES, groundOf, isTall, moodOf, panels, pop, row, sheet, shotOf, skyBox, unitOf, type Shot, type Stage, type View } from '../look'
+import { clamp, FACES, groundOf, isTall, moodOf, panels, pop, row, sheet, shotOf, skyBox, unitOf, type Shot, type Spot, type Stage, type View } from '../look'
 import { Figure, idle } from './figure'
 import { Flock, type Model } from './flock'
 import { PaperSet } from './paper-set'
+import { Road } from './road'
 
 const HALL = '#5B2BC4'
 /** Where it looks, from how far, and how much from the side (radians: across, above). */
@@ -43,6 +44,8 @@ export class SolidStage implements Stage {
   private hallLens = new THREE.PerspectiveCamera(22, 1, 1, 200)
   private people = new Map<string, Figure>()
   private confetti: THREE.InstancedMesh
+
+  private road = new Road()
 
   private air = new THREE.Scene()
   private airLens = new THREE.OrthographicCamera(0, 1, 1, 0, 0.1, 100)
@@ -92,6 +95,9 @@ export class SolidStage implements Stage {
     }
     this.sun = light(this.papers, 8, [-5, 13, 9])
     this.sun.target.position.set(2, 2.5, 0)
+
+    const noon = light(this.road.scene, 17, [-7, 20, 13])
+    noon.shadow.camera.far = 80
 
     this.hall.background = new THREE.Color(HALL)
     this.hall.fog = new THREE.Fog(HALL, 34, 75)
@@ -146,6 +152,7 @@ export class SolidStage implements Stage {
     for (const s of Array.from(this.sets.values())) s.close()
     for (const f of Array.from(this.people.values())) f.close()
     this.flock.close()
+    this.road.close()
     for (const o of this.own) o.dispose()
     this.confetti.dispose()
     this.env.dispose()
@@ -169,13 +176,15 @@ export class SolidStage implements Stage {
     renderer.setScissorTest(false)
     renderer.setViewport(0, 0, window.innerWidth, window.innerHeight)
     renderer.clear()
+    let spots: Spot[] | undefined
     if (show.phase === 'lobby' || show.phase === 'board') this.drawHall(show, now)
     else if (show.game === 'quan-giay') this.drawPapers(show, now, Math.min(0.1, frame / 1000))
+    else if (show.game === 'den-do') spots = this.road.draw(renderer, show, now, this.view)
     else this.drawAir(show, now)
     this.ctx.setTransform(1, 0, 0, 1, 0, 0)
     this.ctx.clearRect(0, 0, this.hud.width, this.hud.height)
     this.ctx.setTransform(k, 0, 0, k, 0, 0)
-    drawHud(this.ctx, show, now, this.view)
+    drawHud(this.ctx, show, now, this.view, spots)
   }
 
   /** One thing per player, made when they come and thrown away when they leave. */

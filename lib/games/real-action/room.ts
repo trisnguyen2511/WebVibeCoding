@@ -1,7 +1,7 @@
 // Real Action — the lines between the TV and the phones. `TvRoom` runs the show on the TV, `PhoneLine` is one phone's end.
 import { localSignal, makeRoomCode, normalizeRoomCode, openHub, openLink, supabaseSignal, type HubLink, type PeerHub, type PeerLink, type SignalChannel } from '../p2p'
 import type { Show } from './show'
-import { MAX_PLAYERS, tidyName, type Msg, type PhoneSays, type TvSays } from './wire'
+import { isAnimal, MAX_PLAYERS, tidyName, type Msg, type PhoneSays, type TvSays } from './wire'
 
 /** Without Supabase (tests, local development) only tabs of the same browser find each other. */
 export const online = !!process.env.NEXT_PUBLIC_SUPABASE_URL && !!process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
@@ -201,7 +201,11 @@ const write = (store: () => Storage, key: string, value: object) => {
 }
 
 export const loadName = () => tidyName(read(() => localStorage, ME).name)
-export const saveName = (name: string) => write(() => localStorage, ME, { name })
+export function loadFace(): number | null {
+  const { face } = read(() => localStorage, ME)
+  return isAnimal(face) ? face : null
+}
+export const saveMe = (me: { name?: string; face?: number }) => write(() => localStorage, ME, { ...read(() => localStorage, ME), ...me })
 
 export function myId(): string {
   const { id } = read(() => sessionStorage, SEAT)

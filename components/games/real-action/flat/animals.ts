@@ -1,4 +1,4 @@
-// Real Action, light picture — the four animals, drawn with plain canvas paths. Also used as small portraits.
+// Real Action, light picture — the animals, drawn with plain canvas paths. Also used as small portraits.
 import { FACES, type Mood } from '../look'
 
 type Ctx = CanvasRenderingContext2D
@@ -35,7 +35,20 @@ export function face(ctx: Ctx, who: number, x: number, y: number, r: number, { m
     } else if (who === 2) {
       oval(ctx, s * 48, -84, 36, 36)
       inked(ctx, c.main, c.dark, E)
-    } else {
+    } else if (who === 4) {
+      oval(ctx, s * 46, -112, 27, 66, s * 0.2)
+      inked(ctx, c.main, c.dark, E)
+      ctx.fillStyle = '#FFB3C6'
+      oval(ctx, s * 46, -110, 12, 44, s * 0.2); ctx.fill()
+    } else if (who === 5) {
+      oval(ctx, s * 74, -78, 34, 32)
+      inked(ctx, c.dark, c.dark, E)
+    } else if (who === 7) {
+      oval(ctx, s * 104, -12, 32, 34)
+      inked(ctx, c.main, c.dark, E)
+      ctx.fillStyle = c.light
+      oval(ctx, s * 104, -12, 17, 19); ctx.fill()
+    } else if (who === 3) {
       ctx.beginPath()
       ctx.moveTo(s * 34, -88)
       ctx.quadraticCurveTo(s * 78, -128, s * 98, -106)
@@ -45,6 +58,10 @@ export function face(ctx: Ctx, who: number, x: number, y: number, r: number, { m
     }
   })
 
+  if (who === 6) for (const [a, h] of [[-0.5, 36], [0, 48], [0.5, 36]]) {
+    oval(ctx, Math.sin(a) * 36, -92 - h * 0.4, 11, h * 0.75, a)
+    inked(ctx, c.main, c.dark, E)
+  }
   oval(ctx, 0, 0, 106, 96)
   inked(ctx, c.main, c.dark, E)
   ctx.save()
@@ -59,6 +76,11 @@ export function face(ctx: Ctx, who: number, x: number, y: number, r: number, { m
     ctx.fillStyle = c.light
     both((s) => { oval(ctx, s * 66 + look.x * 8, 52, 62, 54); ctx.fill() })
   }
+  if (who === 7) {
+    ctx.fillStyle = c.light
+    both((s) => { oval(ctx, s * 38 + look.x * 14, -14 + look.y * 8, 44, 46); ctx.fill() })
+    oval(ctx, look.x * 14, 46 + look.y * 8, 74, 46); ctx.fill()
+  }
   if (who === 0) {
     ctx.strokeStyle = c.dark
     ctx.lineWidth = 9
@@ -72,7 +94,8 @@ export function face(ctx: Ctx, who: number, x: number, y: number, r: number, { m
   both((s) => {
     const ex = s * eyeX - (who === 2 ? look.x * 14 : 0), ey = eyeY - (who === 2 ? look.y * 6 : 0)
     if (who === 2) { ctx.fillStyle = '#FFFFFF'; oval(ctx, ex, ey, 26, 26); ctx.fill() }
-    ctx.strokeStyle = ctx.fillStyle = '#1B1B28'
+    if (who === 5) { ctx.fillStyle = c.dark; oval(ctx, ex + s * 3, ey + 4, 29, 35, s * 0.5); ctx.fill() }
+    ctx.strokeStyle = ctx.fillStyle = who === 5 ? '#FFFFFF' : '#1B1B28'
     ctx.lineWidth = 9
     ctx.beginPath()
     if (mood === 'happy') { ctx.arc(ex, ey + 8, 17, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke() }
@@ -81,9 +104,10 @@ export function face(ctx: Ctx, who: number, x: number, y: number, r: number, { m
     else {
       const px = ex + look.x * 6, py = ey + look.y * 6
       ctx.ellipse(px, py, 13, 17, 0, 0, Math.PI * 2); ctx.fill()
-      ctx.fillStyle = '#FFFFFF'
-      oval(ctx, px + 4, py - 6, 5, 5); ctx.fill()
-      if (mood === 'sad') { ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(ex - s * 16, ey - 30); ctx.lineTo(ex + s * 14, ey - 22); ctx.stroke() }
+      ctx.fillStyle = who === 5 ? '#1B1B28' : '#FFFFFF'
+      if (who === 5) { oval(ctx, px + 1, py + 1, 8, 11); ctx.fill() }
+      else { oval(ctx, px + 4, py - 6, 5, 5); ctx.fill() }
+      if (mood === 'sad') { ctx.strokeStyle = '#1B1B28'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(ex - s * 16, ey - 30); ctx.lineTo(ex + s * 14, ey - 22); ctx.stroke() }
     }
   })
   // Cheeks.
@@ -94,9 +118,19 @@ export function face(ctx: Ctx, who: number, x: number, y: number, r: number, { m
 
   ctx.strokeStyle = '#1B1B28'
   ctx.lineWidth = 7
-  const mouthY = who === 3 ? 62 : who === 2 ? 30 : 40
-  if (who === 0) { ctx.fillStyle = '#FF7E9D'; ctx.beginPath(); ctx.moveTo(-11, 16); ctx.lineTo(11, 16); ctx.lineTo(0, 29); ctx.closePath(); ctx.fill() }
-  if (who === 1) { ctx.fillStyle = '#1B1B28'; oval(ctx, 0, 20, 14, 10); ctx.fill() }
+  const mouthY = who === 3 ? 62 : who === 2 ? 30 : who === 7 ? 46 : 40
+  if (who === 6) {
+    // A beak instead of a mouth.
+    const open = mood === 'happy' ? 26 : mood === 'busy' ? 16 : 0
+    if (open) { ctx.beginPath(); ctx.moveTo(-26, 22); ctx.quadraticCurveTo(0, 34 + open * 1.5, 26, 22); ctx.closePath(); inked(ctx, '#E8761E', '#8A3D00', 6) }
+    ctx.beginPath(); ctx.moveTo(-32, 20); ctx.quadraticCurveTo(0, -12, 32, 20); ctx.quadraticCurveTo(0, mood === 'sad' ? 26 : 42, -32, 20); ctx.closePath()
+    inked(ctx, '#FF9A3D', '#8A3D00', 6)
+    ctx.restore()
+    return
+  }
+  if (who === 7) { ctx.fillStyle = c.dark; both((s) => { oval(ctx, s * 9, 20, 5, 6); ctx.fill() }) }
+  if (who === 0 || who === 4) { ctx.fillStyle = '#FF7E9D'; ctx.beginPath(); ctx.moveTo(-11, 16); ctx.lineTo(11, 16); ctx.lineTo(0, 29); ctx.closePath(); ctx.fill() }
+  if (who === 1 || who === 5) { ctx.fillStyle = '#1B1B28'; oval(ctx, 0, 20, 14, 10); ctx.fill() }
   if (who === 3) {
     oval(ctx, 0, 24, 34, 25)
     inked(ctx, '#FFB6D1', c.dark, 6)
@@ -104,7 +138,8 @@ export function face(ctx: Ctx, who: number, x: number, y: number, r: number, { m
     both((s) => { oval(ctx, s * 12, 24, 5, 9); ctx.fill() })
   }
   ctx.beginPath()
-  const wide = who === 2 ? 48 : 22
+  if (who === 4) { ctx.rect(-11, mouthY + 4, 22, mood === 'sad' ? 12 : 20); inked(ctx, '#FFFFFF', '#1B1B28', 4); ctx.lineWidth = 7; ctx.beginPath() }
+  const wide = who === 2 ? 48 : who === 7 ? 34 : 22
   if (mood === 'happy' || mood === 'busy') {
     ctx.moveTo(-wide, mouthY)
     ctx.quadraticCurveTo(0, mouthY + (mood === 'happy' ? 50 : 34), wide, mouthY)
@@ -137,7 +172,7 @@ export interface Body extends FaceLook {
 function arm(ctx: Ctx, who: number, from: Point, to: Point, bend: number) {
   const c = FACES[who]
   const mx = (from.x + to.x) / 2, my = (from.y + to.y) / 2 + bend
-  for (const [w, colour] of [[46, c.dark], [33, c.main]] as const) {
+  for (const [w, colour] of [[46, c.dark], [33, c.limb ?? c.main]] as const) {
     ctx.lineWidth = w
     ctx.strokeStyle = colour
     ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.quadraticCurveTo(mx, my, to.x, to.y); ctx.stroke()
@@ -166,8 +201,14 @@ export function animal(ctx: Ctx, who: number, b: Body) {
     inked(ctx, c.main, c.dark, 7)
     ctx.fillStyle = c.light
     ctx.beginPath(); ctx.moveTo(-161, -164); ctx.quadraticCurveTo(-162, -118, -146, -98); ctx.quadraticCurveTo(-128, -128, -120, -138); ctx.closePath(); ctx.fill()
-  } else if (who === 0) {
+  } else if (who === 0 || who === 7) {
     for (const [w, colour] of [[30, c.dark], [17, c.main]] as const) { ctx.lineWidth = w; ctx.strokeStyle = colour; ctx.beginPath(); ctx.moveTo(-55, -60); ctx.bezierCurveTo(-150, -40, -95, -160, -152, -170); ctx.stroke() }
+  } else if (who === 4 || who === 5) {
+    oval(ctx, -92, -66, 30, 28)
+    inked(ctx, who === 4 ? c.light : c.dark, c.dark, 7)
+  } else if (who === 6) {
+    ctx.moveTo(-80, -60); ctx.quadraticCurveTo(-150, -80, -140, -130); ctx.quadraticCurveTo(-110, -120, -84, -110); ctx.closePath()
+    inked(ctx, c.main, c.dark, 7)
   } else if (who === 3) {
     ctx.lineWidth = 11; ctx.strokeStyle = c.dark
     ctx.moveTo(-76, -90); ctx.bezierCurveTo(-130, -90, -110, -140, -92, -118); ctx.bezierCurveTo(-84, -100, -120, -96, -128, -126); ctx.stroke()

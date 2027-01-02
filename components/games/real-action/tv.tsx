@@ -3,7 +3,7 @@
 // around the picture keeps to plain CSS (no flex gap, no inset, no dvh) and everything works with the arrows and OK of a remote.
 import { QRCodeSVG } from 'qrcode.react'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { MAX_PLAYERS } from '@/lib/games/real-action/wire'
+import { isAnimal, MAX_PLAYERS } from '@/lib/games/real-action/wire'
 import { loadRoom, loadTv, online, saveRoom, saveTv, TvRoom } from '@/lib/games/real-action/room'
 import { Show, type Best, type Kept } from '@/lib/games/real-action/show'
 import { Sound } from '@/lib/games/real-action/sound'
@@ -54,7 +54,7 @@ function bestFrom(raw: Record<string, unknown>): Record<string, Best> {
 }
 function peopleFrom(raw: unknown): Kept {
   const list = Array.isArray(raw) ? (raw as Partial<Kept['people'][number]>[]) : []
-  return { people: list.flatMap((p) => (p && typeof p.id === 'string' && typeof p.name === 'string' && typeof p.face === 'number' && typeof p.points === 'number' ? [{ id: p.id, name: p.name, face: p.face, points: p.points }] : [])) }
+  return { people: list.flatMap((p) => (p && typeof p.id === 'string' && typeof p.name === 'string' && isAnimal(p.face) && typeof p.points === 'number' ? [{ id: p.id, name: p.name, face: p.face, points: p.points }] : [])) }
 }
 
 export function Tv() {

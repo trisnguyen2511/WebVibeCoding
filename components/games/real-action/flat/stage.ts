@@ -2,7 +2,7 @@
 import { place } from '@/lib/games/real-action/birds'
 import type { Player, Show } from '@/lib/games/real-action/show'
 import { drawHud, fullness } from '../hud'
-import { amountOf, armAngle, clamp, ease, FACES, groundOf, isTall, layer, moodOf, panels, PAPER, row, sheet, shotOf, skyBox, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
+import { AIR, amountOf, calmly, armAngle, clamp, ease, FACES, groundOf, isTall, layer, moodOf, oops, panels, PAPER, road, row, sheet, shotOf, skyBox, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
 import { animal, hand, idle } from './animals'
 import { thing } from './things'
 
@@ -72,6 +72,7 @@ export class FlatStage implements Stage {
     ctx.globalAlpha = 1
     if (show.phase === 'lobby' || show.phase === 'board') this.people(show, now)
     else if (show.game === 'quan-giay') this.paper(show, now, frame / 1000)
+    else if (show.game === 'den-do') this.road(show, now)
     else this.sky(show, now)
     drawHud(ctx, show, now, this.view)
   }
@@ -299,6 +300,53 @@ export class FlatStage implements Stage {
     ctx.fillStyle = '#E02F2F'
     ctx.beginPath(); ctx.moveTo(x + 58, top); ctx.lineTo(x + 100, top - 24); ctx.lineTo(x + 100, top - 10); ctx.lineTo(x + 150, top - 10); ctx.lineTo(x + 150, top + 10); ctx.lineTo(x + 100, top + 10); ctx.lineTo(x + 100, top + 24); ctx.fill()
     ctx.fillRect(x - 10, top - 2.5, 66, 5)
+  }
+
+  // ── Đèn Xanh Đèn Đỏ ─────────────────────────────────────────
+  private road(show: Show, now: number) {
+    const { ctx, view } = this
+    const racers = show.racers
+    const way = road(racers.length, view)
+    const air = AIR[show.phase === 'play' ? show.light.light : 'xanh']
+    const bg = ctx.createLinearGradient(0, 0, 0, way.top)
+    bg.addColorStop(0, air[0])
+    bg.addColorStop(1, air[1])
+    ctx.fillStyle = bg
+    ctx.fillRect(0, 0, view.w, view.h)
+    // Hills far away.
+    ctx.fillStyle = '#A9DDB0'
+    for (const [x, rx, ry] of [[0.12, 0.3, 90], [0.5, 0.36, 120], [0.9, 0.32, 80]]) { ctx.beginPath(); ctx.ellipse(x * view.w, way.top, rx * view.w, ry, 0, Math.PI, 0); ctx.fill() }
+    ctx.fillStyle = '#7CC486'
+    ctx.fillRect(0, way.top - 10, view.w, view.h)
+    racers.forEach((p, i) => {
+      ctx.fillStyle = FACES[p.face].floor
+      ctx.fillRect(0, way.top + way.each * i + 4, view.w, way.each - 8)
+    })
+    // The finish.
+    const size = 22
+    for (let y = way.top; y < way.bottom; y += size) for (const k of [0, 1]) {
+      ctx.fillStyle = (Math.round((y - way.top) / size) + k) % 2 ? '#FFFFFF' : '#1B1B28'
+      ctx.fillRect(way.finish + k * size, y, size, Math.min(size, way.bottom - y))
+    }
+    racers.forEach((p, i) => {
+      const trying = show.phase === 'try'
+      const { x, y, scale } = way.spot(i, trying ? 0 : p.shown / show.goal)
+      const sorry = oops(p, show, now), mood = sorry ? 'sad' : moodOf(p, show, now)
+      const t = now / 1000
+      ctx.save()
+      ctx.translate(x + (sorry && !calmly() ? Math.sin(t * 50) * 5 : 0), y)
+      ctx.scale(scale, scale)
+      ctx.globalAlpha = show.here(p) ? 1 : 0.4
+      if (mood === 'happy' || (mood === 'sad' && !sorry)) idle(ctx, p.face, t, mood)
+      else {
+        const going = !sorry && p.speed > 0.4, beat = p.shown * Math.PI, swing = going ? Math.sin(beat) : 0
+        animal(ctx, p.face, {
+          mood, blink: (t * 0.9 + p.face) % 3.3 < 0.12, hop: going ? Math.abs(Math.cos(beat)) * 46 : 0, lean: going ? 0.13 : 0, look: { x: 0.85, y: sorry ? 0.8 : 0 },
+          far: { x: 70 - swing * 75, y: -165 - Math.max(0, -swing) * 50 }, near: { x: -40 + swing * 85, y: -155 - Math.max(0, swing) * 50 },
+        })
+      }
+      ctx.restore()
+    })
   }
 
   // ── Đếm Chim ────────────────────────────────────────────────

@@ -1,10 +1,11 @@
 // Real Action — words and numbers on the TV, drawn on a plain canvas over either picture.
 import { place, roll } from '@/lib/games/real-action/birds'
 import { gameInfo, seconds, thickness, WRONG_MS } from '@/lib/games/real-action/games'
-import { TRY_TURNS } from '@/lib/games/real-action/pace'
+import { FALL_STEPS, RUN_LIMIT_MS } from '@/lib/games/real-action/lights'
+import { TRY_STEPS, TRY_TURNS } from '@/lib/games/real-action/pace'
 import { total, type Player, type Show } from '@/lib/games/real-action/show'
 import { face as drawFace } from './flat/animals'
-import { amountOf, answerKnown, called, clamp, FACES, groundOf, isTall, measured, panels, pop, row, skyBox, WHISTLE, type Box, type View } from './look'
+import { amountOf, answerKnown, called, clamp, FACES, groundOf, isTall, measured, oops, panels, pop, road, row, RUN_KNOWN_MS, skyBox, type Spot, WHISTLE, type Box, type View } from './look'
 
 type Ctx = CanvasRenderingContext2D
 const INK = '#14141F'
@@ -20,6 +21,8 @@ function font(kind: 'display' | 'mono', size: number) {
   }
   return `700 ${Math.round(size)}px ${fonts[kind]}`
 }
+
+const tagOf = (p: Player) => FACES[p.face].tag ?? FACES[p.face].main
 
 interface Style { size: number; colour?: string; edge?: string; mono?: boolean; align?: CanvasTextAlign; max?: number; alpha?: number; scale?: number }
 /** Centred on y. With an edge it reads on any picture. */
@@ -81,7 +84,7 @@ function nameTag(ctx: Ctx, p: Player, b: Box, k: number) {
   const size = 40 * k
   ctx.font = font('display', size)
   const w = Math.min(ctx.measureText(p.name).width + 110 * k, b.w - 30)
-  plate(ctx, b.x + 24 * k, b.y + 24 * k, w, 76 * k, FACES[p.face].main)
+  plate(ctx, b.x + 24 * k, b.y + 24 * k, w, 76 * k, tagOf(p))
   drawFace(ctx, p.face, b.x + 62 * k, b.y + 64 * k, 27 * k)
   text(ctx, p.name, b.x + 100 * k, b.y + 64 * k, { size, colour: '#FFFFFF', align: 'left', max: w - 90 * k })
 }
@@ -156,6 +159,64 @@ function paperHud(ctx: Ctx, show: Show, now: number, view: View) {
   if (left <= 10) text(ctx, String(left), view.w / 2, 80, { size: 110, mono: true, colour: '#FFFFFF', edge: BAD })
 }
 
+const LAMPS = [['do', '#FF3B30', 'ĐỨNG IM!'], ['vang', '#FFC21A', 'SẮP ĐỎ!'], ['xanh', '#2FD15B', 'CHẠY!']] as const
+
+function runHud(ctx: Ctx, show: Show, now: number, view: View, spots?: readonly Spot[]) {
+  const racers = show.racers
+  const tall = isTall(view)
+  const way = road(racers.length, view)
+  const mid = { x: view.w / 2, y: view.h / 2 }
+  const trying = show.phase === 'try', over = show.phase === 'reveal', known = over && now - show.since > RUN_KNOWN_MS
+  // Runners side by side: the label further back moves up, out of the way of the one in front.
+  let above = Infinity
+  const tops = racers.map(() => 0)
+  for (let i = racers.length - 1; i >= 0; i--) {
+    const at = spots?.[i] ?? way.spot(i, trying ? 0 : racers[i].shown / show.goal)
+    const top = at.y - 440 * at.scale - 24
+    tops[i] = above = spots ? Math.min(top, above - 76) : top
+  }
+  racers.forEach((p, i) => {
+    const { x, scale } = spots?.[i] ?? way.spot(i, trying ? 0 : p.shown / show.goal)
+    const top = tops[i]
+    const size = clamp(46 * (scale + 0.35), 30, 44)
+    const note = !show.here(p) ? 'mất kết nối' : trying ? (p.ready ? 'xong!' : `${Math.floor(p.turns)}/${TRY_STEPS}`) : ''
+    ctx.font = font('display', size)
+    const words = note ? `${p.name} · ${note}` : p.name
+    const wide = ctx.measureText(words).width + 34
+    const at = clamp(x, wide / 2 + 12, view.w - wide / 2 - 12)
+    if (known && racers.length > 1) text(ctx, `Hạng ${p.rank}`, at, top, { size: size * 1.6, colour: '#FFFFFF', edge: p.rank === 1 ? GOOD : '#55556A', scale: pop((now - show.since - RUN_KNOWN_MS) / 350) })
+    else if (oops(p, show, now)) text(ctx, 'Bị bắt!', at, top, { size: size * 1.7, colour: '#FFFFFF', edge: BAD, scale: pop((now - p.caughtAt) / 250) })
+    else {
+      plate(ctx, at - wide / 2, top - size * 0.75, wide, size * 1.5, p.ready && trying ? GOOD : tagOf(p))
+      text(ctx, words, at, top + 2, { size, colour: '#FFFFFF' })
+    }
+  })
+  if (trying) {
+    const lines = ['Chạy tại chỗ thử 6 bước', `Đèn đỏ mà nhúc nhích là lùi ${FALL_STEPS} bước`]
+    lines.forEach((s, i) => text(ctx, s, mid.x, 74 + i * 76, { size: i ? 44 : 68, colour: INK, edge: '#FFFFFF', max: view.w - 60 }))
+    return
+  }
+  if (over) {
+    const first = racers.filter((p) => p.rank === 1)
+    const title = racers.every((p) => p.ms === null) ? 'Hết giờ!' : first.length === 1 ? `${first[0].name} về đích!` : 'Cùng về đích!'
+    text(ctx, title, mid.x, tall ? 230 : 130, { size: 130, colour: '#FFFFFF', edge: '#4C1D95', scale: pop((now - show.since) / 300), max: view.w - 80 })
+    return
+  }
+  // The lights, as large as they can be: this is what everybody watches.
+  const lamp = show.phase === 'play' ? show.light : null
+  const r = tall ? 62 : 54, x0 = mid.x - (tall ? 0 : 330), y = 96
+  plate(ctx, x0 - r * 3.6, y - r - 16, r * 7.2, r * 2 + 32, '#20212E')
+  LAMPS.forEach(([light, colour], i) => {
+    ctx.fillStyle = lamp?.light === light ? colour : '#3A3C4E'
+    ctx.beginPath(); ctx.arc(x0 + (i - 1) * r * 2.25, y, r, 0, 7); ctx.fill()
+  })
+  const word = LAMPS.find(([light]) => light === lamp?.light)
+  if (word && lamp) text(ctx, word[2], tall ? mid.x : mid.x + 190, tall ? 260 : y, { size: 128, colour: '#FFFFFF', edge: word[0] === 'do' ? BAD : word[0] === 'vang' ? '#A86400' : GOOD, scale: pop((now - show.startAt - lamp.at) / 180) })
+  countdown(ctx, show, now, show.phase === 'play' ? { x: 0, y: -300 } : mid, 1)
+  const left = show.phase === 'play' ? Math.ceil((RUN_LIMIT_MS - (now - show.startAt)) / 1000) : 99
+  if (left <= 10) text(ctx, String(left), view.w - 90, 96, { size: 100, mono: true, colour: '#FFFFFF', edge: BAD })
+}
+
 function birdHud(ctx: Ctx, show: Show, now: number, view: View) {
   const mid = { x: view.w / 2, y: view.h / 2 }
   const tall = isTall(view)
@@ -190,7 +251,7 @@ function birdHud(ctx: Ctx, show: Show, now: number, view: View) {
   racers.forEach((p, i) => {
     const x = x0 + (i % across) * (w + gap), y = view.h - 26 - (h + gap) * (lines - Math.floor(i / across)) + gap
     const done = trying ? p.ready : p.ms !== null || show.phase === 'reveal'
-    plate(ctx, x, y, w, h, done ? FACES[p.face].main : '#FFFFFF', FACES[p.face].dark)
+    plate(ctx, x, y, w, h, done ? tagOf(p) : '#FFFFFF', FACES[p.face].dark)
     drawFace(ctx, p.face, x + 74, y + 66, 44)
     const colour = done ? '#FFFFFF' : INK
     text(ctx, show.here(p) ? p.name : 'mất kết nối', x + 74, y + 126, { size: 26, colour, max: 132 })
@@ -204,7 +265,9 @@ function birdHud(ctx: Ctx, show: Show, now: number, view: View) {
   })
 }
 
-const scoreOf = (p: Player, show: Show) => (show.game === 'quan-giay' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${thickness(p.turns, show.goal).toFixed(1)} mm`) : `${seconds(total(p))} giây`)
+const scoreOf = (p: Player, show: Show) => (show.game === 'quan-giay' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${thickness(p.turns, show.goal).toFixed(1)} mm`) : show.game === 'den-do' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${Math.floor((p.turns / show.goal) * 100)}% đường`) : `${seconds(total(p))} giây`)
+/** What else there is to say about it. */
+const noteOf = (p: Player, show: Show) => (show.game === 'dem-chim' ? (p.wrong ? `sai ${p.wrong} câu` : 'đúng hết') : show.game === 'den-do' ? (p.count ? `bị bắt ${p.count} lần` : 'không bị bắt') : '')
 
 function boardHud(ctx: Ctx, show: Show, now: number, view: View) {
   const t = (now - show.since) / 1000
@@ -219,7 +282,7 @@ function boardHud(ctx: Ctx, show: Show, now: number, view: View) {
     const score = scoreOf(p, show)
     if (!alone) text(ctx, `Hạng ${p.rank}`, x, y - 500 * scale, { size: 62 * scale, colour: '#FFFFFF', edge: p.rank === 1 ? GOOD : '#3F3F55' })
     if (tall) continue
-    const more = show.game === 'dem-chim' ? (p.wrong ? `, sai ${p.wrong} câu` : ', đúng hết') : ''
+    const more = noteOf(p, show) && `, ${noteOf(p, show)}`
     text(ctx, p.name, x, y + 38, { size: 44, colour: '#FFFFFF', max: 300 * scale })
     text(ctx, score + more, x, y + 84, { size: 34, colour: '#FFFFFF', max: 330 * scale })
     if (!alone) text(ctx, `${p.points} điểm${p.won ? `  (+${p.won})` : ''}`, x, y + 126, { size: 34, colour: '#FFFFFF', alpha: 0.9, max: 320 * scale })
@@ -233,7 +296,7 @@ function boardHud(ctx: Ctx, show: Show, now: number, view: View) {
       drawFace(ctx, p.face, 110, at, Math.min(44, h * 0.36))
       text(ctx, p.name, 175, at, { size: 46, colour: '#FFFFFF', align: 'left', max: 300 })
       const score = scoreOf(p, show)
-      const note = show.game === 'dem-chim' ? (p.wrong ? `sai ${p.wrong} câu` : 'đúng hết') : ''
+      const note = noteOf(p, show)
       text(ctx, score, alone ? view.w - 75 : 680, note ? at - 20 : at, { size: 42, colour: '#FFFFFF', align: 'right', max: 260 })
       if (note) text(ctx, note, alone ? view.w - 75 : 680, at + 26, { size: 30, colour: '#FFFFFF', align: 'right', max: 260 })
       if (!alone) text(ctx, `${p.points} điểm${p.won ? ` (+${p.won})` : ''}`, view.w - 75, at, { size: 38, colour: '#FFFFFF', align: 'right', max: 230 })
@@ -253,10 +316,12 @@ function lobbyHud(ctx: Ctx, show: Show, view: View) {
   }
 }
 
-export function drawHud(ctx: Ctx, show: Show, now: number, view: View) {
+/** `spots`: where the runners stand, if not where `road` puts them. */
+export function drawHud(ctx: Ctx, show: Show, now: number, view: View, spots?: readonly Spot[]) {
   if (show.phase === 'lobby') lobbyHud(ctx, show, view)
   else if (show.phase === 'board') boardHud(ctx, show, now, view)
   else if (show.game === 'quan-giay') paperHud(ctx, show, now, view)
+  else if (show.game === 'den-do') runHud(ctx, show, now, view, spots)
   else birdHud(ctx, show, now, view)
 }
 

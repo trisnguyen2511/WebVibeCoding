@@ -20,6 +20,14 @@ Chọn sau khi đọc bản này: làm trước "2 game trong clip"; lên TV b�
 > Tôi dùng điện thoại làm TV, tôi muốn điện thoại cũng xài được, khi tôi connect thì tôi thấy trên màn hình TV(điện thoại) có nhân vật
 > nhưng điện thoại chơi game cứ hiển thị là Chưa thấy TV
 
+"Ổn rồi đó, lene prod đi, cập nhật game liên tục cho tôi đến 12 giờ trưa nay / Ưu tiên thêm cải thiện UIUX hợp lý, tính năng / Trước hết cho người dùng chọn nhân vật / Xong thì thêm game hoặc feature mới / Có thể tham khảo nintendo switch game tương tự để làm nha"
+
+"Đưa tôi gợi ý promot để cập nhật giao diện game đi, tôi muốn cải thiện giao diện đồ hoạ game"
+
+"Đưa tôi mẫu demo sau khi apply hết đồ hoạ thử đi"
+
+"Làm thêm phiên bản chikawa cho tôi đi cho tôi xem demo thử" (kèm một ảnh sticker; làm bộ nhân vật riêng cùng không khí, không vẽ lại Chiikawa)
+
 ## Pitch
 TV là sân khấu, điện thoại là tay cầm: cả nhà đứng dậy, vung tay thật và cười nhau.
 
@@ -48,6 +56,11 @@ Mỗi lượt có hạng 1–4. Không ai bị loại giữa chừng. Chơi mộ
 - [x] Game **Đếm Chim** (clip 2)
 - [x] Bảng điểm cả buổi
 - [x] Hai bản hình trên TV: máy nhẹ (2D) và máy mạnh (3D)
+
+After the MVP:
+
+- [x] Chọn nhân vật: 8 con, không ai trùng ai, đổi được ở phòng chờ và bảng điểm
+- [x] Đèn Xanh Đèn Đỏ: chạy tại chỗ khi đèn xanh, đứng im khi đèn đỏ; bị bắt thì lùi 8 bước. Điện thoại tự xét theo đồng hồ của nó, đèn tính từ cùng một `seed` nên mạng chậm không làm ai oan
 
 ## Out of scope / later phases
 - Thêm game cùng bộ khung: Gõ Trống (vung theo nhịp), Bưng Nước (giữ máy thăng bằng), Rút Kiếm (phản xạ), Kéo Co, Câu Cá

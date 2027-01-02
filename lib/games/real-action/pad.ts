@@ -1,10 +1,11 @@
 // Real Action — what a phone knows and says while it is a controller. The screen in `phone.tsx` only shows this.
 import { buzz, Motion } from './motion'
-import { TRY_TAPS, TRY_TURNS } from './pace'
+import { distance, GRACE_MS, lightAt, lights, type Change, type Light } from './lights'
+import { TRY_STEPS, TRY_TAPS, TRY_TURNS } from './pace'
 import { PhoneLine } from './room'
 import type { PhoneSays, TvSays, Wish } from './wire'
 
-type Sensor = Pick<Motion, 'turns' | 'shaky' | 'reset'>
+type Sensor = Pick<Motion, 'turns' | 'shaky' | 'steps' | 'moving' | 'reset'>
 
 export class Pad {
   turns = 0
@@ -14,11 +15,28 @@ export class Pad {
   shaky = false
   /** The race is on, by this phone's clock. */
   live = false
+  /** Đèn Xanh Đèn Đỏ, by this phone's clock. */
+  light: Light = 'xanh'
+  /** When last caught. */
+  caughtAt = -Infinity
+  private lamps: Change[] = []
+  /** Caught during this red already, and what was counted while nothing should be. */
+  private caughtIn = -1
+  private heldBack = 0
+  private seen = 0
   private wish: PhoneSays['wish'] = null
   private part = ''
   private rank = 0
 
-  constructor(readonly id: string, readonly name: string, readonly line: PhoneLine, private motion: Sensor) {}
+  constructor(readonly id: string, readonly name: string, readonly line: PhoneLine, private motion: Sensor, private face: number | null = null) {}
+
+  /** Another animal, if nobody has it. */
+  be(face: number) {
+    if (this.tv?.people.some((p) => p.face === face)) return
+    this.face = face
+    buzz(25)
+    this.tick()
+  }
 
   get tv(): TvSays | null { return this.line.tv }
   get me() { return this.tv?.people.find((p) => p.id === this.id) ?? null }
@@ -62,6 +80,11 @@ export class Pad {
         this.turns = this.count = 0
         this.ms = null
         this.ready = this.live = false
+        this.light = 'xanh'
+        this.caughtIn = -1
+        this.caughtAt = -Infinity
+        this.heldBack = this.seen = 0
+        this.lamps = tv?.game === 'den-do' ? lights(tv.seed, tv.size) : []
         this.motion.reset()
       } else this.live = false
       if (tv?.phase === 'reveal') buzz([60, 50, 160])
@@ -78,7 +101,10 @@ export class Pad {
         if (tv.phase === 'try' && !this.ready && this.turns >= TRY_TURNS) { this.ready = true; buzz(60) }
         if (this.live && this.ms === null && this.turns >= tv.goal) { this.ms = now - this.line.goAt; buzz([80, 40, 80, 40, 200]) }
       } else this.shaky = false
+      if (tv.game === 'den-do' && (tv.phase === 'try' || this.live)) this.run(now)
     }
+    // Somebody was quicker: do not keep waiting for that animal.
+    if (tv && this.me && tv.people.some((p) => p.id !== this.id && p.face === this.face)) this.face = this.me.face
     const rank = this.me?.rank ?? 0
     if (rank !== this.rank) {
       this.rank = rank
@@ -87,16 +113,43 @@ export class Pad {
     this.line.tick(this.says, now)
   }
 
+  private run(now: number) {
+    const { tv } = this
+    if (!tv || this.ms !== null) return
+    const steps = this.motion.steps
+    if (tv.phase === 'try') {
+      this.turns = Math.min(steps, TRY_STEPS)
+      if (!this.ready && this.turns >= TRY_STEPS) { this.ready = true; buzz(60) }
+      return
+    }
+    const ms = now - this.line.goAt, lamp = lightAt(this.lamps, ms)
+    if (lamp.light !== this.light) {
+      this.light = lamp.light
+      if (this.light !== 'xanh') buzz(this.light === 'vang' ? 40 : [90, 40, 90])
+    }
+    // On red no step counts, not even in the time that is forgiven.
+    if (this.light === 'do') this.heldBack += steps - this.seen
+    this.seen = steps
+    if (this.light === 'do' && ms - lamp.at > GRACE_MS && this.caughtIn !== lamp.at && this.motion.moving) {
+      this.caughtIn = lamp.at
+      this.caughtAt = now
+      this.count++
+      buzz([200, 60, 200])
+    }
+    this.turns = steps - this.heldBack
+    if (distance(this.turns, this.count) >= tv.goal) { this.ms = ms; buzz([80, 40, 80, 40, 200]) }
+  }
+
   get says(): PhoneSays {
     return {
-      t: 'phone', id: this.id, name: this.name, step: this.tv?.step ?? '', ready: this.ready, turns: Math.round(this.turns * 100) / 100,
+      t: 'phone', id: this.id, name: this.name, face: this.face, step: this.tv?.step ?? '', ready: this.ready, turns: Math.round(this.turns * 100) / 100,
       shaky: this.shaky, count: this.count, ms: this.ms === null ? null : Math.round(this.ms), wish: this.wish,
     }
   }
 
   /** All that the screen shows, as one string: redraw when it changes. */
   get look() {
-    return JSON.stringify([this.line.state, this.line.slow, { ...this.tv, startsIn: 0 }, this.count, this.ms, this.ready, this.live, this.shaky, Math.round(this.turns * 20)])
+    return JSON.stringify([this.line.state, this.line.slow, { ...this.tv, startsIn: 0 }, this.count, this.ms, this.ready, this.live, this.light, Date.now() - this.caughtAt < 900, this.shaky, Math.round(this.turns * 20)])
   }
 
   leave() { this.line.close(this.says) }

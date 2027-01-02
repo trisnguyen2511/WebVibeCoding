@@ -21,13 +21,17 @@ export function sheet(host: HTMLElement): HTMLCanvasElement {
   return canvas
 }
 
-export interface FaceLook { name: string; main: string; dark: string; light: string; back: string; floor: string }
-/** Picture colours of the four animals; the controls around the game keep to the app's own palette. */
+export interface FaceLook { name: string; main: string; dark: string; light: string; back: string; floor: string; /** Behind white words, where `main` is too bright. */ tag?: string; /** Arms, where they are not `main`. */ limb?: string }
+/** Picture colours of the animals, in the order of `ANIMALS`; the controls around the game keep to the app's own palette. */
 export const FACES: readonly FaceLook[] = [
   { name: 'Mèo', main: '#3BA4EA', dark: '#1C6CAB', light: '#D9F0FF', back: '#A5DDFB', floor: '#84C8EE' },
   { name: 'Cáo', main: '#F58B36', dark: '#B9560F', light: '#FFF0DF', back: '#F9E4CD', floor: '#EFCDA8' },
   { name: 'Ếch', main: '#52BD6B', dark: '#25803D', light: '#E6F9E3', back: '#CDF0D0', floor: '#A9DDB0' },
   { name: 'Heo', main: '#F07FAE', dark: '#B94277', light: '#FFE6F0', back: '#FBD8E6', floor: '#F2B7CF' },
+  { name: 'Thỏ', main: '#B49AF0', dark: '#6A47B6', light: '#F4EEFF', back: '#E4DAFC', floor: '#CBBBF2' },
+  { name: 'Gấu Trúc', main: '#F6F6FA', dark: '#3A3C4A', light: '#FFFFFF', back: '#D3E6DD', floor: '#B2D0C1', tag: '#4C4F61', limb: '#3A3C4A' },
+  { name: 'Gà Con', main: '#FFCF3A', dark: '#8F5F00', light: '#FFF6D2', back: '#FFF0B8', floor: '#F1D77C', tag: '#A87000' },
+  { name: 'Khỉ', main: '#AE7650', dark: '#6B4126', light: '#FCE3C8', back: '#EBD9C8', floor: '#D4B99F' },
 ]
 
 /** From the first layer wound to the last: pink means that the roll is nearly empty. */
@@ -117,10 +121,35 @@ export const measured = (show: Show, now: number) => ease(((now - show.since) / 
 
 export type Mood = 'calm' | 'busy' | 'happy' | 'sad'
 export function moodOf(p: Player, show: Show, now: number): Mood {
-  const known = show.phase === 'board' || (show.phase === 'reveal' && show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000)
+  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
   if (known) return p.rank === 1 ? 'happy' : 'sad'
   return show.phase === 'play' && p.speed > 1.2 ? 'busy' : 'calm'
 }
+
+// ── Đèn Xanh Đèn Đỏ ───────────────────────────────────────────
+
+/** After the end, until the ranks are shown. */
+export const RUN_KNOWN_MS = 900
+/** How long the animal is sorry for having been caught. */
+export const OOPS_MS = 1000
+export const oops = (p: Player, show: Show, now: number) => show.phase === 'play' && p.caughtAt > 0 && now - p.caughtAt < OOPS_MS
+/** Colours of the air, for each light. */
+export const AIR = { xanh: ['#9ADCF8', '#E2F7E6'], vang: ['#FFE3A0', '#FFF6DA'], do: ['#FF9F94', '#FFE0DA'] } as const
+
+/** Where a runner's feet are, and how large the animal is. */
+export interface Spot { x: number; y: number; scale: number }
+export function road(n: number, view: View) {
+  const { w, h } = view
+  const top = isTall(view) ? h * 0.3 : h * 0.4, bottom = h - 30
+  const each = (bottom - top) / n
+  const scale = Math.min(0.8, (each * 1.3) / 440)
+  const from = 90 + 130 * scale, to = w - 130 - 110 * scale
+  return { top, bottom, each, finish: to + 110 * scale, spot: (i: number, done: number): Spot => ({ x: from + (to - from) * clamp(done), y: top + each * (i + 0.86), scale }) }
+}
+
+/** People who asked their device for less movement get no shaking. */
+let still: boolean | null = null
+export const calmly = () => (still ??= window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false)
 
 // ── Đếm Chim ──────────────────────────────────────────────────
 
