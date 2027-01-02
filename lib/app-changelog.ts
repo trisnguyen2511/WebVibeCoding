@@ -30,6 +30,14 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.151.0',
+    date: '2027-01-02',
+    title: 'Gôn: Sân Nhà Máy',
+    changes: [
+      n('Sân thứ tư với 6 lỗ mới: băng chuyền, kim đồng hồ, thang máy, bánh răng, ba cánh cổng, dây chuyền'),
+    ],
+  },
+  {
     version: '1.150.0',
     date: '2027-01-02',
     title: 'Xây Nhà: bày biện trong nhà',
