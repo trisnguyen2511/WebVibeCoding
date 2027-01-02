@@ -106,7 +106,7 @@ try {
   check(await page.evaluate(() => JSON.parse(localStorage.getItem('wv-ar-xay-nha')).blocks.length / 2) === 32, 'khối nằm trong nhà như khối tự đặt')
   await page.getByRole('button', { name: 'Thoát' }).first().click()
   await page.goto(`${PAGE}?ngay`)
-  await enter('Xây mẫu này')
+  await enter(/^Xây (mẫu này|lại)$/)
   await page.getByRole('progressbar', { name: 'Đã xây' }).waitFor()
   check((await left()) > 30, 'vào bản vẽ hôm nay là nó hiện ra ngay')
   await shot('today')
