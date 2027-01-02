@@ -1,63 +1,90 @@
 'use client'
-import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
-import { FOCUS, PRIMARY, SECONDARY } from '@/components/tool-ui'
-import type { Session } from '@/lib/games/ar/engine'
-import { AGE_COST, AGES, FIGHTERS, known, LIMIT, MAX_ARMY, MAX_MINERS, MAX_QUEUE, MEND, minerCost, POWERS, SINCE, SPEC, UPGRADE_COST, UPGRADES, type Age, type Buy, type Command, type Order, type Side } from '@/lib/games/ar/war'
-import { SKILLS } from '@/lib/games/ar/war-bot'
-import { colorOf, type Snap, type War } from '@/lib/games/ar/war-room'
-import { play, setSound, soundOn } from '@/lib/games/ar/war-sound'
-import { CameraScreen, Crosshair, cx, HoldButton, MenuSheet, Pill, returnNote, SessionPanel, useCamera } from './camera'
-import { Invite } from './invite'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { FOCUS } from '@/components/tool-ui'
+import { mark } from '@/lib/games/ar/daily'
+import { AGES, atGate, blowHits, canLead, FIGHTERS, known, LIMIT, MAX_ARMY, MAX_MINERS, MAX_QUEUE, MEND, minerCost, POWERS, SINCE, SPEC, UPGRADE_COST, UPGRADES, WAVES, type Age, type Buy, type Command, type Mark, type Order, type Side } from '@/lib/games/ar/war'
+import { saveBest, saveStars, starsFor, won } from '@/lib/games/ar/war-campaign'
+import { award, count as tallied, loadRecord, saveCounts, type Medal } from '@/lib/games/ar/war-medals'
+import { LESSONS, loadLearned, saveLearned, teach } from '@/lib/games/ar/war-lesson'
+import type { Snap, UnitView, War } from '@/lib/games/ar/war-room'
+import { play } from '@/lib/games/ar/war-sound'
+import { turnOf } from '@/lib/games/ar/war-cards'
+import { CameraScreen, Crosshair, cx, Pill, PlaceButton, returnNote, useCamera } from './camera'
 import { useSite } from './use-site'
-import { AGE_ICON, iconOf, POWER_ICON, ROLE, UPGRADE } from './war-names'
+import { Offer } from './war-offer'
+import { ArrayBar, ArrayHand, firstBrush } from './war-array'
+import { Hand } from './war-hand'
+import { Lead } from './war-lead'
+import { AgeButton, FireButton, Item, PowerButton, Score, type Finger } from './war-hud'
+import { iconOf, UPGRADE } from './war-names'
+import { Fixing, loadAdjust, loadLayout, Menu, Notice, saveAdjust, saveLayout } from './war-panels'
 import { createWarScene, type WarView } from './war-scene'
 
 const nameOf = (b: Buy, age: Age) => (b === 'mo' ? 'Thợ mỏ' : SPEC[age][b].name)
 const ORDER: [Order, string][] = [['thu', 'Thủ'], ['giu', 'Giữ'], ['cong', 'Tấn công']]
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`
+/** Size in steps of the ring shown where a soldier dragged out of his button will go. */
+const RECRUIT_RING = 0.9
 
 export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
   useSite(war)
-  const { snap, side, line } = war
+  const { snap, side, seat, line } = war
   const [note, setNote] = useState<string | null>(null)
   const [menu, setMenu] = useState(false)
+  /** Putting the board right by hand. */
+  const [fixing, setFixing] = useState(false)
+  const [adjust, setAdjust] = useState(loadAdjust)
   /** Upgrades instead of soldiers on the buttons. */
   const [shop, setShop] = useState(false)
   /** What the finger has hold of. */
+  const [fast, setFast] = useState(war.fast)
+  const quicken = (on: boolean) => { war.fast = on; setFast(on) }
   const [holding, setHolding] = useState<string | null>(null)
-  const [dragged, setDragged] = useState(false)
-  const hinted = useRef(false)
+  /** Lessons for the first battles, against the machine only. */
+  const [learned, setLearned] = useState(loadLearned)
+  const [record, setRecord] = useState(false)
+  const [medals, setMedals] = useState<readonly Medal[]>([])
+  const [layout, setLayout] = useState(loadLayout)
+  const [brush, setBrush] = useState(() => firstBrush(war))
+  const [chief, setChief] = useState<ReturnType<WarView['chief']>>(null)
+  const [away, setAway] = useState<ReturnType<WarView['strayed']>>(null)
+  const did = useRef(new Set<string>())
   const shown = useRef(-1)
   const seen = useRef<Snap | null>(null)
   const camera = useCamera<WarView>({
+    name: 'Chiến Tranh Trên Bàn',
+    where: 'bàn',
     create: (canvas) => {
       shown.current = -1
       return createWarScene(canvas, side, play)
     },
     onFrame: (view, f) => {
+      view.seat(side, seat)
       if (war.snap.n !== shown.current) {
         shown.current = war.snap.n
-        view.show(war.snap)
+        // What a friend is setting up stays a secret until both are done.
+        view.show(war.code && war.snap.stage === 'place' ? { ...war.snap, units: war.snap.units.filter((u) => u.side === side) } : war.snap)
         const text = news(seen.current, war.snap, side, war.names)
         seen.current = war.snap
         if (text) setNote(text)
-        else if (!dragged && !hinted.current && war.snap.stage === 'play' && war.snap.units.filter((u) => u.side === side).length >= 2) {
-          hinted.current = true
-          setNote('Chạm vào lính rồi kéo tới mỏ vàng để chiếm')
-        }
       }
       view.render(f)
+      // React only hears of it when it is another one.
+      setAway(view.strayed())
       war.see(f.eye ? 'build' : 'scan')
     },
     onReturn: (r) => { if (r.metres > 0.03) setNote(returnNote(r)) },
     onEnd: () => war.see('away'),
   })
-  const { ready, view, session } = camera
+  const { ready, view, session, covered } = camera
 
   useEffect(() => {
-    war.pause(menu)
+    war.pause(menu || fixing || covered)
     return () => war.pause(false)
-  }, [menu, war])
+  }, [menu, fixing, covered, war])
+  useEffect(() => {
+    view.current?.adjust(adjust)
+    saveAdjust(adjust)
+  }, [adjust, view, camera.attempt, session])
   useEffect(() => {
     if (!note) return
     const timer = setTimeout(() => setNote(null), note.length > 32 ? 4500 : 2500)
@@ -66,17 +93,38 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
 
   const { stage, count, winner } = snap
   useEffect(() => { if (stage === 'count') play('tick') }, [stage, count])
+  // The next puzzle may not have what was in hand for this one.
+  const { mission } = war
+  useEffect(() => setBrush(firstBrush(war)), [war, mission])
   const before = useRef(stage)
+  /** How far a survival has come, for when one walks out of it or starts again. */
+  const waves = useRef(0)
+  const duo = useRef(!!war.code)
+  useEffect(() => () => { if (waves.current) saveBest(waves.current, duo.current) }, [])
   useEffect(() => {
     if (before.current !== 'play' && stage === 'play') play('start')
+    if (before.current === 'play' && stage !== 'play' && stage !== 'over' && waves.current) saveBest(waves.current, duo.current)
     if (before.current === 'play' && stage === 'over') {
-      play(winner === side ? 'win' : 'lose')
-      navigator.vibrate?.(winner === side ? [40, 60, 40, 60, 120] : 200)
+      const { mission } = war
+      if (mission && !war.code) saveStars(mission.id, starsFor(mission, war.snap))
+      setRecord(war.snap.wave > 0 && saveBest(war.snap.wave, !!war.code))
+      saveCounts(tallied(loadRecord().counts, war.snap, side, { mission, level: war.level, online: !!war.code }))
+      setMedals(award(loadRecord()).fresh)
+      const good = mission ? won(mission, war.snap, side) : winner === side
+      mark('ha-linh', war.snap.camps[side].tally.felled)
+      mark('tu-tay', war.snap.camps[side].tally.hero)
+      if (good) mark('thang-tran')
+      play(good ? 'win' : 'lose')
+      navigator.vibrate?.(good ? [40, 60, 40, 60, 120] : 200)
     }
     before.current = stage
-  }, [side, stage, winner])
+  }, [side, stage, war, winner])
+  useEffect(() => { waves.current = snap.wave }, [snap.wave])
 
   const mine = snap.camps[side]
+  const friend = war.people[1 - seat]?.name ?? 'Bạn của bạn'
+  const top = war.mission?.setup.top?.[side] ?? 2
+  const boss = snap.units.find((u) => u.boss && u.side !== side)
   const army = snap.units.reduce((n, u) => n + (u.side === side ? 1 : 0), 0)
   const price = (b: Buy) => (b === 'mo' ? minerCost(mine.miners + mine.queue.filter((q) => q === 'mo').length) : SPEC[mine.age][b].cost)
   const why = (b: Buy): string | null => {
@@ -86,12 +134,22 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
     if (mine.queue.length >= MAX_QUEUE) return 'Đang chờ ra lính, từ từ nhé'
     return mine.gold < price(b) ? `Thiếu ${price(b) - mine.gold} vàng` : null
   }
-  const buy = (b: Buy) => {
-    const no = why(b)
+  /** `at`: dragged out onto the field, to go there at once. */
+  const buy = (b: Buy, at: Finger | null = null) => {
+    const spot = at && view.current?.place(at, RECRUIT_RING)
+    view.current?.place(null)
+    const no = why(b) ?? (at && !spot ? 'Thả vào trong sân' : null)
     play(no ? 'no' : 'buy')
     if (no) return setNote(no)
     navigator.vibrate?.(10)
-    war.do({ c: 'buy', what: b })
+    war.do({ c: 'buy', what: b, ...(spot && { x: spot.x, z: spot.z }) })
+    if (spot) setNote(`${nameOf(b, mine.age)} ra lò sẽ chạy thẳng tới đó`)
+  }
+  const carrying = useRef(false)
+  const carry = (b: Buy, at: Finger) => {
+    carrying.current = true
+    const spot = view.current?.place(at, RECRUIT_RING)
+    setHolding(spot ? `${nameOf(b, mine.age)}: thả ${spot.mine ? 'để ra chiếm mỏ' : 'để ra thẳng chỗ này'}` : 'Kéo vào trong sân')
   }
   /** `blocked`: why not, besides gold. */
   const spend = (cost: number | undefined, full: string | null, cmd: Command, blocked: string | null = null) => {
@@ -101,62 +159,169 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
     navigator.vibrate?.(10)
     war.do(cmd)
   }
-  const strike = () => {
-    const mark = view.current?.mark()
-    if (!mark) return setNote('Hướng vòng tròn vào sân rồi thả tay')
-    if (!mark.power) return setNote('Không thả sát thành địch được')
-    navigator.vibrate?.([20, 30, 50])
-    war.do({ c: 'power', x: mark.x, z: mark.z })
+  const aimPower = (at: Finger | boolean) => {
+    view.current?.wide(at === true)
+    view.current?.place(typeof at === 'object' ? at : null, POWERS[mine.age].wide + 0.5)
   }
-  const fire = () => {
-    const mark = view.current?.mark()
-    const { reload } = war.snap.camps[side]
-    if (reload > 0.05 || war.snap.stage !== 'play') return
+  const strike = (at: Finger | null) => {
+    const spot = at ? view.current?.place(at, 1) : view.current?.mark()
+    view.current?.place(null)
+    if (!spot) return setNote(at ? 'Thả trong sân nhé' : 'Hướng vòng tròn vào sân rồi thả tay')
+    if (!spot.power) return setNote('Không thả sát thành địch được')
+    navigator.vibrate?.([20, 30, 50])
+    war.do({ c: 'power', x: spot.x, z: spot.z })
+  }
+  /** At whatever was tapped, or else at whatever the phone points at. */
+  const fire = useCallback((tapped?: Mark) => {
+    const mark = tapped ?? view.current?.mark()
+    if (war.snap.camps[side].reload > 0.05 || war.snap.stage !== 'play') return
     if (!mark) return setNote('Hướng vòng tròn vào bàn để ngắm')
     if (!mark.ok) return setNote('Xa quá tầm nỏ')
     navigator.vibrate?.(18)
+    did.current.add('fire')
     war.do({ c: 'fire', x: mark.x, z: mark.z, ...(mark.id === undefined ? {} : { id: mark.id }) })
+  }, [side, view, war])
+  const send = useCallback((go: { ids: number[]; x: number; z: number }) => {
+    play('tick')
+    navigator.vibrate?.(15)
+    did.current.add('move')
+    war.do({ c: 'move', ...go })
+  }, [war])
+
+  // One soldier led by hand. His buttons take the place of the others until he falls or is let go of.
+  const theirs = snap.rider !== undefined && snap.rider !== seat
+  const led = theirs ? undefined : snap.units.find((u) => u.id === mine.lead)
+  const act = useCallback((c: Command) => war.do(c), [war])
+  const take = () => {
+    if (!chief) return
+    if (theirs && mine.lead) { play('no'); return setNote(`${friend} đang cầm một lính rồi`) }
+    did.current.add('lead')
+    play('horn')
+    navigator.vibrate?.([20, 30, 20])
+    view.current?.letGo()
+    setHolding(null)
+    setChief(null)
+    war.do({ c: 'lead', id: chief.id })
+  }
+  // When he falls, whoever was nearest to him is one press away.
+  const was = useRef<UnitView | null>(null)
+  useEffect(() => {
+    const u = was.current
+    was.current = led ?? null
+    if (!u || led || stage !== 'play' || snap.units.some((o) => o.id === u.id)) return
+    const far = (o: UnitView) => Math.hypot(o.x - u.x, o.z - u.z)
+    const next = snap.units.filter((o) => o.side === side && canLead(o)).sort((a, b) => far(a) - far(b))[0]
+    setNote('Lính bạn cầm đã ngã')
+    setChief(next ?? null)
+  }, [led, stage, snap.units, side])
+  // The other row of buttons comes up, and takes what was being dragged out of this one with it.
+  useEffect(() => () => {
+    if (!carrying.current) return
+    carrying.current = false
+    setHolding(null)
+    view.current?.place(null)
+  }, [mine.lead, stage, view])
+  const waits = chief && !holding ? chief.id : null
+  useEffect(() => {
+    if (!waits) return
+    const timer = setTimeout(() => setChief(null), 8000)
+    return () => clearTimeout(timer)
+  }, [waits])
+  const slash = () => {
+    if (mine.slash > 0.05 || !led) return
+    if (!atGate(led) && !snap.units.some((u) => u.side !== side && blowHits(led, u))) return setNote('Lại gần địch hơn rồi hãy ra đòn')
+    navigator.vibrate?.([15, 20, 40])
+    war.do({ c: 'slash' })
   }
 
-  const playing = ready && stage === 'play'
+  const array = snap.mode === 'quan'
+  const playing = ready && stage === 'play' && !array
+  const placing = ready && stage === 'place' && !fixing
+  const lesson = playing && !war.code ? teach(snap, side, did.current, learned) : null
+  const fresh = lesson?.fresh.join()
+  useEffect(() => {
+    if (!fresh) return
+    setLearned((old) => {
+      const next = new Set([...Array.from(old), ...fresh.split(',')])
+      saveLearned(next)
+      return next
+    })
+  }, [fresh])
+  const next = lesson?.next ?? null
+  const buying = (lean: boolean) => (['mo', ...FIGHTERS] as const).map((b) => {
+    const waiting = mine.queue.filter((q) => q === b).length
+    if (!known(b, mine.age) && b !== 'mo') {
+      return <Item key={b} lean={lean} icon="🔒" name={SPEC[SINCE[b]][b].name} dim label={`${SPEC[SINCE[b]][b].name}, mở ở thời ${AGES[SINCE[b]]}`} onClick={() => { play('no'); setNote(SINCE[b] > top ? `Màn này chưa có ${SPEC[SINCE[b]][b].name}` : `Lên ${AGES[SINCE[b]]} để mở ${SPEC[SINCE[b]][b].name}`) }} />
+    }
+    return (
+      <Item key={b} lean={lean} icon={iconOf(b, mine.age)} name={nameOf(b, mine.age)} price={price(b)} dim={!!why(b)} label={`Mua ${nameOf(b, mine.age)}, ${price(b)} vàng`} done={mine.queue[0] === b ? mine.done : 0} glow={next?.glow === b} onClick={() => buy(b)} {...(b !== 'mo' && { onCarry: (at: Finger) => carry(b, at), onPut: (at: Finger | null) => { carrying.current = false; setHolding(null); if (at) buy(b, at); else view.current?.place(null) } })}>
+        {waiting > 0 && <span className="absolute right-0.5 top-0.5 rounded-full bg-accent px-1.5 font-mono text-xs font-bold">{waiting}</span>}
+      </Item>
+    )
+  })
   return (
     <CameraScreen
       camera={camera}
-      where="bàn"
       onExit={onExit}
       onMenu={() => setMenu(true)}
+      friends={!!war.code}
       urgent={line === 'over' ? 'Chủ phòng đã đóng phòng' : line === 'full' ? 'Phòng đã đủ hai người' : line !== 'live' && 'Mất kết nối, đang nối lại. Trận đang chờ bạn'}
       status={ready ? <Score war={war} /> : null}
     >
-      {ready && stage === 'play' && <Hand view={view} onHold={setHolding} onDrop={(go) => { setDragged(true); play('tick'); navigator.vibrate?.(15); war.do({ c: 'move', ...go }) }} onMiss={() => setNote('Thả trong sân để lính đi tới đó')} />}
-      {(holding || note) && ready && <div className="pointer-events-none absolute inset-x-0 top-[16%] flex justify-center px-6 text-center" role="status"><Pill>{holding ?? note}</Pill></div>}
-      {playing && <Crosshair on />}
+      {playing && !fixing && <Hand view={view} onHold={setHolding} onChief={setChief} onSend={send} onFire={fire} onMiss={() => setNote('Chạm trong sân để lính đi tới đó')} />}
+      {placing && !mine.ready && !snap.held && <ArrayHand view={view} war={war} brush={brush} onNote={setNote} />}
+      {placing && !snap.held && <ArrayBar war={war} brush={brush} onBrush={setBrush} onNote={setNote} />}
+      {ready && !fixing && (
+        <div className="pointer-events-none absolute inset-x-0 top-[max(5.25rem,13%)] flex flex-col items-center gap-2 px-5 text-center [@media(max-height:500px)]:top-[4.25rem]">
+          {placing && !holding && !note && !army && <div data-testid="how"><Pill>{war.mission ? war.mission.text : 'Chọn loại lính, rồi chạm hoặc quét ngón tay trên nửa sân của bạn'}</Pill></div>}
+          {boss && (playing || placing || (array && stage === 'play')) && (
+            <div className="w-full max-w-xs rounded-full bg-black/65 px-3 py-1.5" role="meter" aria-label={`Trùm ${SPEC[boss.age][boss.kind].name}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.ceil(boss.hp * 100)}>
+              <div className="flex items-center gap-2 text-xs font-semibold"><span>{iconOf(boss.kind, boss.age)} Trùm</span><span className="h-2 flex-1 overflow-hidden rounded-full bg-white/20"><span className="block h-full rounded-full bg-white transition-[width]" style={{ width: `${boss.hp * 100}%` }} /></span></div>
+            </div>
+          )}
+          {next && !holding && !led && (
+            <div className="pointer-events-auto flex max-w-md items-center gap-2 rounded-2xl bg-white py-1.5 pl-4 pr-1.5 text-left text-black shadow-lg" data-testid="lesson">
+              <p className="text-sm font-medium"><span className="mr-1.5 font-mono text-xs text-black/60">{LESSONS.findIndex((l) => l.id === next.id) + 1}/{LESSONS.length}</span>{next.text}</p>
+              <button type="button" onClick={() => { const all = new Set(LESSONS.map((l) => l.id)); saveLearned(all); setLearned(all) }} className={cx('min-h-[44px] shrink-0 rounded-xl px-3 text-sm text-black/70', FOCUS)}>Bỏ qua</button>
+            </div>
+          )}
+          {led && playing && away && <div data-testid="away"><Pill>{{ trái: '⬅ Lính của bạn ở bên trái', phải: 'Lính của bạn ở bên phải ➡', trên: '⬆ Lính của bạn ở phía trên', dưới: '⬇ Lính của bạn ở phía dưới' }[away]}</Pill></div>}
+          {(holding || note) && <div role="status"><Pill>{holding ?? note}</Pill></div>}
+          {chief && playing && chief.id !== mine.lead && snap.units.some((u) => u.id === chief.id) && <button type="button" onClick={take} className={cx('pointer-events-auto min-h-[48px] rounded-full border border-white/25 bg-accent px-5 text-sm font-semibold', FOCUS)}><span aria-hidden>🎮</span> {holding ? 'Cầm quân' : 'Cầm tiếp'}: {SPEC[chief.age][chief.kind].name}</button>}
+        </div>
+      )}
+      {playing && !fixing && !led && <Crosshair on />}
+      {array && stage === 'play' && !war.code && !fixing && !menu && !covered && (
+        <div className="absolute inset-x-0 bottom-0 flex justify-center" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}>
+          <button type="button" aria-pressed={fast} onClick={() => quicken(!fast)} className={cx('min-h-[48px] rounded-full border border-white/25 px-5 text-sm font-semibold', FOCUS, fast ? 'bg-accent' : 'bg-black/60')}>{fast ? '⏩ Đang tua ×2' : '⏩ Tua nhanh ×2'}</button>
+        </div>
+      )}
+      {ready && fixing && <Fixing adjust={adjust} onChange={setAdjust} onDone={() => setFixing(false)} />}
 
-      {ready && (stage === 'play' || stage === 'count') && (
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 space-y-2 bg-gradient-to-t from-black/75 to-transparent px-3 pt-6 [&_button]:pointer-events-auto" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
-          <div className="flex items-end justify-between gap-3">
-            <div className="min-w-0 flex-1 space-y-2">
-              <p className="font-mono text-sm" style={{ textShadow: '0 1px 4px rgba(0,0,0,0.9)' }}>
+      {playing && !fixing && led && <Lead view={view} unit={led} slash={mine.slash} left={layout.left} gold={mine.gold} felled={mine.tally.hero} onDo={act} onSlash={slash}>{buying(true)}</Lead>}
+      {ready && !fixing && !array && !led && (stage === 'play' || stage === 'count') && (
+        <div className={cx('pointer-events-none absolute inset-x-0 bottom-0 grid gap-x-3 gap-y-2 bg-gradient-to-t from-black/75 to-transparent pt-6 [&_button]:pointer-events-auto', layout.left ? 'grid-cols-[auto_minmax(0,1fr)]' : 'grid-cols-[minmax(0,1fr)_auto]')} style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))', paddingLeft: 'max(0.75rem, env(safe-area-inset-left))', paddingRight: 'max(0.75rem, env(safe-area-inset-right))' }}>
+            <div className="min-w-0 space-y-2 self-end [@media(max-height:500px)]:flex [@media(max-height:500px)]:items-end [@media(max-height:500px)]:gap-2 [@media(max-height:500px)]:space-y-0">
+              <p className="shrink-0 font-mono text-sm" style={{ textShadow: '0 1px 4px rgba(0,0,0,0.9)' }}>
                 <span className="text-lg font-bold" data-testid="gold">🪙 {mine.gold}</span>
                 <span className="ml-1.5 text-white/85">+{Math.round(mine.income)}/giây · quân {army}/{MAX_ARMY}</span>
               </p>
-              <div className="flex gap-2">
-                <AgeButton merit={mine.merit} age={mine.age} onEvolve={() => { navigator.vibrate?.([30, 40, 60]); war.do({ c: 'age' }) }} onNo={(text) => { play('no'); setNote(text) }} />
+              <div className="flex gap-2 [@media(max-height:500px)]:flex-1">
+                <AgeButton merit={mine.merit} age={mine.age} top={top} glow={next?.glow === 'age'} onEvolve={() => { navigator.vibrate?.([30, 40, 60]); war.do({ c: 'age' }) }} onNo={(text) => { play('no'); setNote(text) }} />
                 <button type="button" aria-pressed={shop} onClick={() => { play('tick'); setShop(!shop) }} className={cx('min-h-[44px] shrink-0 rounded-xl border border-white/20 px-3 text-sm font-semibold', FOCUS, shop ? 'bg-white text-black' : 'bg-black/60')}>{shop ? 'Mua lính' : 'Nâng cấp'}</button>
               </div>
-              <div className="grid grid-cols-3 gap-1 rounded-xl border border-white/20 bg-black/60 p-1" role="group" aria-label="Lệnh cho cả đội">
+              <div className="grid grid-cols-3 gap-1 rounded-xl border border-white/20 bg-black/60 p-1 [@media(max-height:500px)]:w-60 [@media(max-height:500px)]:shrink-0" role="group" aria-label="Lệnh cho cả đội">
                 {ORDER.map(([id, text]) => (
-                  <button key={id} type="button" aria-pressed={mine.order === id} onClick={() => { play('tick'); war.do({ c: 'order', to: id }) }} className={cx('min-h-[44px] rounded-lg text-sm font-semibold', FOCUS, mine.order === id ? 'bg-white text-black' : 'text-white/85')}>{text}</button>
+                  <button key={id} type="button" aria-pressed={mine.order === id} onClick={() => { play('tick'); war.do({ c: 'order', to: id }) }} className={cx('min-h-[44px] rounded-lg text-sm font-semibold', FOCUS, mine.order === id ? 'bg-white text-black' : 'text-white/85', next?.glow === id && 'animate-pulse bg-accent motion-reduce:animate-none')}>{text}</button>
                 ))}
               </div>
             </div>
-            <div className="flex flex-col items-center gap-2">
-              <PowerButton age={mine.age} merit={mine.merit} rest={mine.rest} onAim={(on) => view.current?.wide(on)} onStrike={strike} onNo={(text) => { play('no'); setNote(text) }} />
-              <FireButton reload={mine.reload} onFire={fire} />
+            <div className={cx('flex flex-col items-center gap-2 self-end [@media(max-height:500px)]:row-span-2', layout.left && 'order-first')}>
+              <PowerButton age={mine.age} merit={mine.merit} rest={mine.rest} onAim={aimPower} onStrike={strike} onNo={(text) => { play('no'); setNote(text) }} />
+              <FireButton reload={mine.reload} onFire={() => fire()} />
             </div>
-          </div>
           {shop ? (
-            <div className="grid grid-cols-4 gap-1.5">
+            <div className="col-span-2 grid grid-cols-4 gap-1.5 [@media(max-height:500px)]:col-span-1">
               {UPGRADES.map((u) => {
                 const [icon, name] = UPGRADE[u]
                 const cost = UPGRADE_COST[mine.up[u]]
@@ -171,26 +336,16 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
               </Item>
             </div>
           ) : (
-            <div className="grid grid-cols-4 gap-1.5">
-              {(['mo', ...FIGHTERS] as const).map((b) => {
-                const waiting = mine.queue.filter((q) => q === b).length
-                if (!known(b, mine.age) && b !== 'mo') {
-                  return <Item key={b} icon="🔒" name={SPEC[SINCE[b]][b].name} dim label={`${SPEC[SINCE[b]][b].name}, mở ở thời ${AGES[SINCE[b]]}`} onClick={() => { play('no'); setNote(`Lên ${AGES[SINCE[b]]} để mở ${SPEC[SINCE[b]][b].name}`) }} />
-                }
-                return (
-                  <Item key={b} icon={iconOf(b, mine.age)} name={nameOf(b, mine.age)} price={price(b)} dim={!!why(b)} label={`Mua ${nameOf(b, mine.age)}, ${price(b)} vàng`} done={mine.queue[0] === b ? mine.done : 0} onClick={() => buy(b)}>
-                    {waiting > 0 && <span className="absolute right-0.5 top-0.5 rounded-full bg-accent px-1.5 font-mono text-xs font-bold">{waiting}</span>}
-                  </Item>
-                )
-              })}
-            </div>
+            <div className={cx('col-span-2 grid gap-1.5 [@media(max-height:500px)]:col-span-1 [@media(max-height:500px)]:grid-cols-8', layout.lean ? 'grid-cols-8' : 'grid-cols-4')}>{buying(layout.lean)}</div>
           )}
         </div>
       )}
 
-      {ready && !menu && <Notice war={war} snap={snap} side={side} onExit={onExit} />}
+      {ready && !menu && !fixing && <Notice war={war} snap={snap} side={side} record={record} medals={medals} onExit={onExit} />}
 
-      {menu && session && <Menu war={war} session={session} startedAt={camera.startedAt} onRescan={() => { session.rescan(); setMenu(false) }} onClose={() => setMenu(false)} />}
+      {ready && !menu && !fixing && !covered && stage === 'play' && snap.offer && !(war.code && snap.held) && <Offer key={snap.wave} cards={snap.offer} hand={snap.hand ?? {}} wave={snap.wave} waits={war.code && turnOf(snap.hand ?? {}) !== seat ? friend : null} onPick={(card) => war.do({ c: 'pick', card })} />}
+
+      {menu && session && <Menu war={war} fast={fast} onFast={quicken} layout={layout} onLayout={(l) => { setLayout(l); saveLayout(l) }} session={session} startedAt={camera.startedAt} onFix={() => { setFixing(true); setMenu(false) }} place={<PlaceButton camera={camera} onDone={() => setMenu(false)} />} onClose={() => setMenu(false)} />}
     </CameraScreen>
   )
 }
@@ -203,6 +358,10 @@ function news(a: Snap | null, b: Snap, side: Side, names: [string, string]): str
   if (me.age > a.camps[side].age) {
     const fresh = FIGHTERS.filter((k) => SINCE[k] === me.age).map((k) => SPEC[me.age][k].name)
     return `Lên ${AGES[me.age]}! Có thêm ${fresh.join(', ')}`
+  }
+  if (b.wave > a.wave && b.wave > 0) {
+    play('horn')
+    return b.units.some((u) => u.boss && u.side === other) && b.wave % WAVES.boss === 0 ? `Đợt ${b.wave}: có trùm!` : `Đợt ${b.wave}`
   }
   const were = new Set(a.shots.map((s) => s.id))
   if (b.shots.some((s) => s.what === 'rain' && s.side === other && !were.has(s.id)) && !a.shots.some((s) => s.what === 'rain' && s.side === other)) return `${POWERS[foe.age].name} của địch! Kéo lính ra khỏi vùng đỏ`
@@ -221,221 +380,4 @@ function news(a: Snap | null, b: Snap, side: Side, names: [string, string]): str
     }
   }
   return null
-}
-
-/**
- * Fingers on the field: touch a soldier and drag. Those of his kind around him go along; holding still for a moment
- * first takes everybody nearby.
- */
-function Hand({ view, onHold, onDrop, onMiss }: { view: RefObject<WarView>; onHold: (text: string | null) => void; onDrop: (go: { ids: number[]; x: number; z: number }) => void; onMiss: () => void }) {
-  const finger = useRef<{ id: number; x: number; y: number; moved: boolean; who: string } | null>(null)
-  const timer = useRef<ReturnType<typeof setTimeout>>()
-  useEffect(() => () => {
-    clearTimeout(timer.current)
-    onHold(null)
-  }, [onHold])
-  const at = (e: React.PointerEvent): [number, number] => {
-    const r = e.currentTarget.getBoundingClientRect()
-    return [((e.clientX - r.left) / r.width) * 2 - 1, 1 - ((e.clientY - r.top) / r.height) * 2]
-  }
-  const end = () => {
-    clearTimeout(timer.current)
-    finger.current = null
-    onHold(null)
-  }
-  return (
-    <div
-      data-testid="field"
-      className="absolute inset-0"
-      style={{ touchAction: 'none' }}
-      onPointerDown={(e) => {
-        if (finger.current) return
-        const spot = at(e)
-        const got = view.current?.grab(...spot, false)
-        if (!got) return
-        e.currentTarget.setPointerCapture(e.pointerId)
-        navigator.vibrate?.(8)
-        finger.current = { id: e.pointerId, x: e.clientX, y: e.clientY, moved: false, who: `${got.count} ${ROLE[got.kind][0].toLowerCase()}` }
-        onHold(`${finger.current.who}: kéo tới chỗ muốn đến`)
-        timer.current = setTimeout(() => {
-          const all = finger.current && !finger.current.moved && view.current?.grab(...spot, true)
-          if (!all || !finger.current) return
-          navigator.vibrate?.(20)
-          finger.current.who = `Cả nhóm ${all.count} lính`
-          onHold(`${finger.current.who}: kéo tới chỗ muốn đến`)
-        }, 450)
-      }}
-      onPointerMove={(e) => {
-        const f = finger.current
-        if (!f || f.id !== e.pointerId) return
-        if (!f.moved && Math.hypot(e.clientX - f.x, e.clientY - f.y) < 12) return
-        f.moved = true
-        const mine = view.current?.drag(...at(e))
-        onHold(mine ? `${f.who}: thả để chiếm mỏ` : `${f.who}: thả tay là đi`)
-      }}
-      onPointerUp={(e) => {
-        const f = finger.current
-        if (!f || f.id !== e.pointerId) return
-        const go = view.current?.drop()
-        end()
-        if (!f.moved) return
-        if (go) onDrop(go)
-        else onMiss()
-      }}
-      onPointerCancel={() => { view.current?.drop(); end() }}
-    />
-  )
-}
-
-/** One thing to buy. `done` 0..1 fills it from below. */
-function Item({ icon, name, price, label, dim, tall, done = 0, onClick, children }: { icon: string; name: string; price?: number; label: string; dim: boolean; tall?: boolean; done?: number; onClick: () => void; children?: ReactNode }) {
-  return (
-    <button type="button" aria-label={label} onClick={onClick} className={cx('relative overflow-hidden rounded-xl border border-white/20 bg-black/60 px-1 py-1 text-center', FOCUS, tall ? 'min-h-[110px]' : 'min-h-[52px]', dim && 'text-white/60')}>
-      {done > 0 && <span aria-hidden className="absolute inset-x-0 bottom-0 bg-white/20" style={{ height: `${done * 100}%` }} />}
-      <span className="relative flex items-center justify-center gap-1">
-        <span aria-hidden className={cx('text-lg leading-6', dim && 'opacity-60')}>{icon}</span>
-        {price !== undefined && <span className="font-mono text-sm font-bold">{price}</span>}
-      </span>
-      <span className="relative block truncate text-xs">{name}</span>
-      {children}
-    </button>
-  )
-}
-
-function AgeButton({ merit, age, onEvolve, onNo }: { merit: number; age: Age; onEvolve: () => void; onNo: (text: string) => void }) {
-  const cost = AGE_COST[age]
-  const ripe = cost !== undefined && merit >= cost
-  const next = cost === undefined ? null : AGES[age + 1]
-  return (
-    <button
-      type="button"
-      data-testid="age"
-      aria-label={next ? `Lên ${next}, cần ${cost} chiến công, đang có ${merit}` : `Đã ở thời ${AGES[age]}, đang có ${merit} chiến công`}
-      onClick={() => (ripe ? onEvolve() : onNo(cost !== undefined ? `Cần thêm ${cost - merit} chiến công: đánh địch và giữ mỏ` : 'Đã ở thời cao nhất, dùng chiến công cho tuyệt chiêu'))}
-      className={cx('relative min-h-[44px] min-w-0 flex-1 overflow-hidden rounded-xl border px-2 text-left', FOCUS, ripe ? 'animate-pulse border-white bg-accent motion-reduce:animate-none' : 'border-white/20 bg-black/60')}
-    >
-      {!ripe && cost !== undefined && <span aria-hidden className="absolute inset-y-0 left-0 bg-accent/50" style={{ width: `${(merit / cost) * 100}%` }} />}
-      <span className="relative block font-mono text-xs font-bold">⭐ {merit}{cost !== undefined && `/${cost}`}</span>
-      <span className="relative block truncate text-xs font-semibold">{next ? `Lên ${next}` : AGES[age]}</span>
-    </button>
-  )
-}
-
-/** Press to see how wide it falls, aim with the phone, let go to strike. */
-function PowerButton({ age, merit, rest, onAim, onStrike, onNo }: { age: Age; merit: number; rest: number; onAim: (on: boolean) => void; onStrike: () => void; onNo: (text: string) => void }) {
-  const { name, cost } = POWERS[age]
-  const [aiming, setAiming] = useState(false)
-  const ready = merit >= cost && rest <= 0.05
-  const no = () => onNo(rest > 0.05 ? `${name} còn nghỉ ${Math.ceil(rest)} giây` : `${name} cần ${cost} chiến công`)
-  const aim = (on: boolean) => { setAiming(on); onAim(on) }
-  return (
-    <button
-      type="button"
-      aria-label={`${name}, ${cost} chiến công`}
-      aria-disabled={!ready}
-      onPointerDown={(e) => {
-        if (!ready) return no()
-        e.currentTarget.setPointerCapture(e.pointerId)
-        aim(true)
-      }}
-      onPointerUp={() => {
-        if (!aiming) return
-        aim(false)
-        onStrike()
-      }}
-      onPointerCancel={() => aim(false)}
-      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (ready) onStrike(); else no() } }}
-      className={cx('min-h-[52px] w-[84px] rounded-2xl border px-1 text-center', FOCUS, aiming ? 'border-white bg-white text-black' : ready ? 'border-white bg-black/70' : 'border-white/20 bg-black/60 text-white/60')}
-      style={{ touchAction: 'none' }}
-    >
-      <span className="flex items-center justify-center gap-1"><span aria-hidden className={cx('text-lg leading-6', !ready && 'opacity-60')}>{POWER_ICON[age]}</span><span className="font-mono text-xs font-bold">{rest > 0.05 ? `${Math.ceil(rest)}s` : `⭐${cost}`}</span></span>
-      <span className="block truncate text-xs">{name}</span>
-    </button>
-  )
-}
-
-/** Both castles and the clock, and who has which mine. */
-function Score({ war }: { war: War }) {
-  const { snap, names, side } = war
-  const one = (s: Side) => (
-    <div className="min-w-0 flex-1">
-      <p className={cx('truncate text-xs', s === 1 && 'text-right', s === side ? 'font-bold' : 'text-white/85')}><span role="img" aria-label={AGES[snap.camps[s].age]}>{AGE_ICON[snap.camps[s].age]}</span> {names[s]}</p>
-      <div className={cx('mt-1 flex h-2.5 overflow-hidden rounded-full bg-white/20', s === 0 && 'justify-start', s === 1 && 'justify-end')} role="meter" aria-label={`Thành ${names[s]}`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.ceil(snap.camps[s].hp * 100)}>
-        <div className="h-full rounded-full transition-[width]" style={{ width: `${snap.camps[s].hp * 100}%`, backgroundColor: colorOf(s) }} />
-      </div>
-    </div>
-  )
-  return (
-    <div className="flex min-h-[48px] items-center gap-2.5 rounded-2xl bg-black/65 px-3 py-1.5 text-left">
-      {one(0)}
-      <div className="text-center">
-        <span className="font-mono text-sm font-bold tabular-nums">{clock(snap.time)}</span>
-        <span className="mt-0.5 flex justify-center gap-1" role="img" aria-label={`Mỏ vàng: bạn giữ ${snap.mines.filter((c) => c.owner === side).length}, địch giữ ${snap.mines.filter((c) => c.owner === 1 - side).length}`}>
-          {snap.mines.map((c, i) => <span key={i} className="h-2 w-2 rounded-full border border-white/60" style={{ backgroundColor: c.owner === null ? 'transparent' : colorOf(c.owner) }} />)}
-        </span>
-      </div>
-      {one(1)}
-    </div>
-  )
-}
-
-function FireButton({ reload, onFire }: { reload: number; onFire: () => void }) {
-  const ready = reload <= 0.05
-  return (
-    <HoldButton label="Bắn nỏ" disabled={!ready} every={150} onAct={onFire} className="h-[80px] w-[80px] bg-accent text-lg">{ready ? 'Bắn' : <span className="font-mono text-base">{reload.toFixed(1)}</span>}</HoldButton>
-  )
-}
-
-/** Whatever keeps the battle from going on, and how it ended. */
-function Notice({ war, snap, side, onExit }: { war: War; snap: Snap; side: Side; onExit: () => void }) {
-  const { stage, held, count, winner, time } = snap
-  const { people, code, line } = war
-  const other = people.find((p) => p.color !== people[side]?.color)
-  if (line !== 'live') return null
-  if (stage === 'over') {
-    const won = winner === side
-    return (
-      <Card>
-        <p className="font-display text-3xl font-bold" data-testid="result">{winner === 'draw' ? 'Hoà!' : won ? 'Thắng rồi!' : 'Thua rồi'}</p>
-        <p className="mt-2 text-sm text-white/80">{winner === 'draw' ? 'Hai thành sập cùng lúc' : won ? 'Thành địch đã sập' : 'Thành của bạn đã sập'} sau <span className="font-mono">{clock(time)}</span></p>
-        <div className="mt-5 flex justify-center gap-2">
-          <button type="button" onClick={onExit} className={SECONDARY}>Nghỉ</button>
-          <button type="button" onClick={() => war.again()} className={PRIMARY}>Đánh trận nữa</button>
-        </div>
-      </Card>
-    )
-  }
-  if (code && held) {
-    if (!other) return <Card><p className="font-display text-lg font-semibold">Chờ đối thủ vào phòng</p><p className="mt-2 font-mono text-3xl font-bold tracking-widest">{code}</p><p className="mt-2 text-sm text-white/80">Gửi mã này, hoặc mở ⋯ để lấy QR và link.</p></Card>
-    return <Card><p className="font-display text-lg font-semibold">{other.phase === 'scan' ? `${other.name} đang quét tờ giấy` : other.phase === 'away' ? `${other.name} chưa vào trận` : `Đang chờ ${other.name}`}</p><p className="mt-1 text-sm text-white/80">Trận {stage === 'play' ? 'tạm dừng' : 'bắt đầu'} {stage === 'play' ? 'cho tới khi đủ hai người.' : 'khi cả hai đã sẵn sàng.'}</p></Card>
-  }
-  if (stage === 'count') return (
-    <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center" role="status">
-      <p className="font-display text-8xl font-bold" style={{ textShadow: '0 2px 16px rgba(0,0,0,0.7)' }}>{count}</p>
-      <p className="mt-2 rounded-full bg-black/65 px-4 py-2 text-sm">Bạn ở thành <b style={{ color: colorOf(side) }}>{side ? 'xanh' : 'cam'}</b></p>
-    </div>
-  )
-  return null
-}
-
-const Card = ({ children }: { children: React.ReactNode }) => (
-  <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-6">
-    <div className="pointer-events-auto w-full max-w-sm rounded-3xl bg-black/80 p-6 text-center" role="status">{children}</div>
-  </div>
-)
-
-function Menu({ war, session, startedAt, onRescan, onClose }: { war: War; session: Session; startedAt: number; onRescan: () => void; onClose: () => void }) {
-  const [loud, setLoud] = useState(soundOn)
-  const { code, snap } = war
-  return (
-    <MenuSheet onClose={onClose}>
-      {code ? <Invite code={code} game="chien-tranh" title="Chiến Tranh Trên Bàn" text={`Vào phòng ${code} đánh với mình một trận`} /> : <p className="text-sm text-fg/70">Trận đang tạm dừng.</p>}
-      <div className="grid grid-cols-2 gap-2">
-        <button type="button" aria-pressed={loud} className={SECONDARY} onClick={() => { setSound(!loud); setLoud(!loud) }}>Âm thanh: {loud ? 'bật' : 'tắt'}</button>
-        <button type="button" className={SECONDARY} onClick={onRescan}>Quét lại tờ giấy</button>
-        {war.boss && snap.stage === 'play' && <button type="button" className={cx(SECONDARY, 'col-span-2')} onClick={() => { war.again(); onClose() }}>Bỏ trận này, đánh lại từ đầu</button>}
-      </div>
-      <SessionPanel session={session} startedAt={startedAt} game="Chiến Tranh Trên Bàn" played={`${snap.units.length} lính, sân ${snap.length} m${code ? ', hai người' : `, máy thu vàng ${SKILLS[war.level].pay}`}`} />
-    </MenuSheet>
-  )
 }

@@ -14,9 +14,22 @@ export const BLOCKS = [
   { id: 'sand', name: 'Cát' },
   { id: 'white', name: 'Tường trắng' },
   { id: 'lamp', name: 'Đèn' },
+  // New ones go to the end: the numbers are in saved houses and travel between phones.
+  { id: 'water', name: 'Nước' },
+  { id: 'red', name: 'Len đỏ' },
+  { id: 'yellow', name: 'Len vàng' },
+  { id: 'blue', name: 'Len xanh' },
+  { id: 'black', name: 'Than' },
+  { id: 'gold', name: 'Vàng' },
+  { id: 'lantern', name: 'Đèn lồng' },
+  { id: 'crystal', name: 'Pha lê' },
+  { id: 'star', name: 'Đá sao' },
 ] as const
 export type BlockId = (typeof BLOCKS)[number]['id']
 export const kind = (id: BlockId) => BLOCKS.findIndex((b) => b.id === id)
+/** Gives light at night. */
+const SHINING = (['lamp', 'lantern', 'crystal', 'star'] as const).map(kind)
+export const shines = (type: number) => SHINING.includes(type)
 
 /** Block edge in metres. */
 export const SIZES = [0.1, 0.25, 0.5, 1] as const

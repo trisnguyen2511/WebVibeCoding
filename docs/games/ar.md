@@ -9,7 +9,7 @@ Slug: `ar` · Code: `lib/games/ar/`, `components/games/ar/`, `app/tools/games/ar
 >
 > Phải thấy được cảnh vật thực tế và xây trên sàn nhà.
 
-Danh sách game nằm ở `lib/games/ar/registry.ts`. Game nào chưa làm thì `soon: true`.
+Danh sách game nằm ở `lib/games/ar/registry.ts`. Nhiệm vụ mỗi ngày: `daily.ts`, game chỉ gọi `mark(việc)`. Game nào chưa làm thì `soon: true`.
 
 ## Xây Nhà Quanh Mình (`xay-nha`), bản thử
 Câu hỏi bản này phải trả lời: **quét giấy một lần, đi vòng quanh và nhìn lên nhìn xuống vài phút, nhà còn đứng đúng chỗ không?**
@@ -18,6 +18,26 @@ Câu hỏi bản này phải trả lời: **quét giấy một lần, đi vòng 
 2. Quét: giữ giấy trong hình, đưa máy qua lại ít nhất 25 cm.
 3. Xây: vòng tròn giữa màn hình là chỗ ngắm, nút Đặt / Phá (giữ để làm liên tục), Hoàn tác.
 4. Nhìn lại tờ giấy: game báo lệch bao nhiêu cm rồi tự chỉnh. ⋯ → Chép kết quả để gửi số đo.
+
+**Xây nhanh** (`build.ts`): Tường và Sàn là một lần giữ rồi lia (tối đa 24 khối mỗi cạnh, không đè khối cũ, không nhốt người chơi);
+Đồ sẵn là 11 mẫu viết bằng lớp chữ, mặt trước quay về phía người chơi. Ban đêm: lớp tối phủ lên hình camera, khối sáng theo
+khoảng cách tới đèn gần nhất. Nhà đã cất nằm ở `wv-ar-xay-nha-kho`.
+**Gửi nhà** (`house-link.ts`): cả căn nhà nằm trong link (`?nha=tên~cỡ~khung~khối`), nén theo đoạn giống nhau; dài quá 6000 ký tự thì báo là
+quá lớn. Người nhận bấm Nhận nhà, căn đang xây được cất vào kho trước.
+**Thu nhỏ** (`mini.ts`): căn nhà giữ nguyên, chỉ vị trí máy được nhân lên (cỡ khối / 2,8 cm) trước khi vẽ và ngắm, nên mọi cách xây đều dùng
+được như thường. Bạn cùng phòng thấy người đang thu nhỏ như một người khổng lồ đứng ở xa.
+
+**Nhà tự mọc** (`grow.ts`): từng lớp từ dưới lên, mỗi lớp đi một vòng quanh giữa nhà, 3 đến 14 giây tuỳ số khối để vừa một video 30 giây.
+Chỉ thấy trên máy mình; ai trong phòng xây tiếp thì nhà hiện đủ ngay.
+**Canh đêm** (`watch.ts`): đống lửa ở ô trống gần tờ giấy nhất, quái mọc lên ở rìa cách khoảng 4,5 m rồi tìm đường ngắn nhất tới lửa, tính
+cả thời gian gặm tường (đá 12 giây, gỗ 6, lá 3). Khối không bao giờ mất. Ánh sáng ném xuyên được tường nhà mình: thứ đã xây chỉ có lợi.
+Người giả, nhà trống / nhà mẫu / thêm 6 đèn: người mới qua đêm 3 / 4 / 9, người quen 5 / 6 / 11, người giỏi 10 / 11 / 14. Cùng phòng thì máy chủ phòng tính, gửi hình 10 lần một giây; khách
+báo con nào mình ném trúng; thêm mỗi người canh thì quái đông thêm một nửa.
+Từ đêm 3 có dơi: bay thẳng qua tường, sà xuống lửa từ trên. Mái che đủ 3 × 3 ô trên lửa giữ nó lại 12 giây (ván gỗ) tới 24 giây (đá), hở một ô là nó chui vào.
+Người giả (`FOES.doi.share` 0 và 2): số đêm giữ được gần như không đổi, trừ người mới có đèn mà không có mái: 8 còn 5, có mái thì 7.
+Giữ được đêm 3, 6, 10 thì mở khối đèn lồng, pha lê, đá sao (`GIFTS`): sáng như đèn, không mạnh hơn. Trong phòng, chủ mở menu thì đêm vẫn chạy; chủ quét lại thì đêm dừng và khách được báo.
+
+Thú nuôi (`pets.ts`) chỉ có trên máy của người thả, không gửi cho bạn cùng phòng. Khối mới luôn thêm vào **cuối** danh sách `BLOCKS`.
 
 ### Xây chung (2–6 người)
 Chủ phòng tạo phòng, khách vào bằng link, QR hoặc mã 5 ký tự. Mọi máy quét **cùng một tờ giấy** nên chung hệ toạ độ: chỉ gửi ô khối
@@ -28,7 +48,7 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 - Chỉ chủ phòng đổi cỡ, dựng nhà mẫu, xoá hết. Công trình chung lưu trên máy chủ phòng, nhà riêng của khách giữ nguyên.
 - Khách mất mạng quá 20 giây thì mất tên trong phòng, quay lại vẫn là người cũ. Chủ phòng tải lại trang thì phòng mở lại đúng mã.
 
-**Chưa làm:** vật thật che khối ảo, Đấu Trên Giấy.
+**Chưa làm:** vật thật che khối ảo.
 
 ## Chiến Tranh Trên Bàn (`chien-tranh`)
 > Gợi ý ý tưởng game như Age of War, Stick War Legacy, Epic Battle Simulator. → "Ok làm chiến tranh trên bàn thử đi"
@@ -48,17 +68,55 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 - [x] 7 loại quân. Vòng chính: cận chiến > bắn xa > giáo > khổng lồ > cận chiến. Kỵ binh > bắn xa và công thành, giáo > kỵ binh
 - [x] Kéo lính bằng ngón tay (cùng loại, hoặc giữ yên để lấy cả nhóm)
 - [x] 4 mỏ vàng ngoài sân: 2 ở giữa, mỗi bên 1 mỏ gần hơn
+- [x] Chỉnh sân bằng tay: nâng, hạ, xoay
+- [x] 12 huy chương, đếm trên máy qua mọi trận
+- [x] Nút bấm gọn một hàng, nút Bắn bên trái
+- [x] Chụp ảnh: hình camera và hình game ghép lại, chỉ nằm trên máy cho tới khi người chơi gửi đi
+- [x] Sinh tồn: từng đợt không dứt, trùm mỗi 7 đợt, kỷ lục trên máy
+- [x] Thẻ thưởng khi sinh tồn (`war-cards.ts`): đợt 1 rồi cứ hai đợt chọn một trong ba thẻ, trùng thì mạnh thêm, tối đa 3
+- [x] Cùng giữ thành: hai người trong phòng chung một thành và túi vàng, thay phiên chọn thẻ, mỗi lúc một người cầm quân, kỷ lục riêng
+- [x] Câu đố hôm nay: sinh từ ngày, ai cũng giống nhau, chuỗi ngày giải liên tiếp
+- [x] Xếp quân: 8 câu đố có sao, đấu máy, đấu bạn (cùng số vàng, tự xếp đội hình rồi hai đạo quân đánh nhau tới người cuối)
+- [x] Cảnh ăn mừng khi thắng
+- [x] 6 bản đồ; câu đố hôm nay chỉ dùng 4 bản đồ đầu để câu đố cũ không đổi. Máy vừa đấu máy vừa, 8 trận mỗi bản đồ: giữa chừng 5,3–7,2 phút
+- [x] Trận với máy chạy được ×2 (trong ⋯), tự về ×1 khi cầm quân
+- [x] Chiến dịch 16 màn có sao, 5 trùm, 6 bản đồ, ba cách thắng (phá thành, giữ mỏ, thủ thành)
+- [x] Chạm để chọn rồi chạm để đi, khoanh vòng, kéo nút mua lính và tuyệt chiêu ra sân, chạm địch để bắn
+- [x] Cầm quân: tự tay chạy một người lính bằng cần gạt, có đòn mạnh hồi sau 7 giây (máy ngang sức: thắng khoảng 55–65%)
+- [x] Hướng dẫn từng bước trong trận đầu, bảng thành tích cuối trận, chơi được khi cầm ngang
 - [x] Nâng cấp bằng vàng: vũ khí, giáp, nỏ; vá thành
 
-**Để sau:** Đại Chiến Mô Phỏng dùng lại lính và sân này, thêm thời Tương lai, nhiều bản đồ.
+**Để sau:** Đại Chiến Mô Phỏng dùng lại lính và sân này, thêm thời Tương lai.
 **Câu hỏi bản này phải trả lời:** kéo lính trên màn hình nhỏ có chính xác không, màn hình có quá nhiều nút không, lên đời có đủ "đã" không?
 
 **Cân bằng** (máy tự đấu, 16 trận mỗi cách chơi): người mới thắng Dễ 14/16; người chơi bình thường thắng Vừa 14/16, Khó 2/16; người giỏi thắng
 Khó 12/16. Không lên đời thì chỉ thắng Vừa 4/16. Người giỏi bỏ hẳn bất kỳ loại quân nào vẫn thắng Khó 8–16/16, nên không có loại bắt buộc. Chỉ mua
-một loại quân thì thắng Khó nhiều nhất 5/16; trên mức Vừa, chỉ mua cung (16/16) hoặc chỉ mua giáo (15/16) vẫn thắng gần hết.
+một loại quân thì thắng Khó nhiều nhất 5/16.
+
+**Sinh tồn có thẻ** (người giả, 10 trận): chọn thẻ bừa thì bình thường trụ 21–30 đợt, giỏi 23–37; không lấy thẻ 16–23. Chỉ lấy một loại thẻ: 21–25 đợt, không thẻ nào áp đảo. Từ đợt 7 địch dai thêm 4,5% mỗi đợt. Mốc sao 6, 14, 22 đợt.
+
+**Câu đố xếp quân**: mốc 3 sao lấy từ máy dò 50 giây mỗi câu, tìm đội quân rẻ nhất vẫn thắng. Rẻ nhất tìm được: 240, 240, 240, 600, 420, 770, 840, 1865 vàng;
+mốc 3 sao là 240, 240, 270, 630, 460, 820, 880, 1950. Ném hết vàng ra sân ngẫu nhiên (60 lần) thắng 33, 6, 30, 2, 48, 4, 0, 4 lần.
+Lính trong kiểu này có giá riêng (`arrayCost`): mạnh gấp đôi thì đắt gấp đôi, vì được mua cả ba đời cùng lúc. Với giá thường thì toàn khổng lồ hay kỵ binh đời cuối
+thắng 10–12/12; với giá riêng, không loại nào đứng một mình thắng quá 9/12 trước đội quân máy xếp cùng số vàng (600, 1200, 2000). Cùng một đội hình thì luôn ra cùng một kết quả.
+
+**Câu đố hôm nay** (dò 30 giây, 12 ngày đầu): đội quân rẻ nhất tốn 49–78% số vàng của địch; bạn có 105%, mốc sao ở 95% và 85%.
+
+**Chỉ mua một loại lính** (mức Vừa, 16 trận): máy giờ nhận ra khi hơn 75% quân đối phương cùng một loại (`onto`). Cận chiến 15 → 9, giáo 13 → 9, kỵ binh 10 → 7.
+Chỉ mua cung vẫn 16/16 ở mức Vừa, nhưng chỉ 2/16 ở mức Khó. Người chơi bình thường: Dễ 16/16, Vừa 13/16, Khó 5/16.
+
+**Chiến dịch** (người giả, 12 trận mỗi màn): người mới qua màn 1–3 gần như luôn, màn 4 khoảng 1/4, các màn sau ít khi; người chơi bình thường qua mọi
+màn, khó nhất là màn 12 (3/12) và màn 7, 10 (4–5/12); người giỏi thắng 7–12/12, trung bình 1,1–3 sao.
+Màn 13–16 (người giả, 12 trận): người chơi bình thường 12, 9, 9, 2/12; người giỏi 12, 10, 12, 8/12. Màn 14 đặt lính gác ở cả mỏ giữa thì không ai thắng nổi, nên đổi thành hai lính của mình giữ sẵn.
 
 | File | Việc |
 |---|---|
+| `war-stage.tsx` | Ghép màn chơi. `war-hand.tsx`: ngón tay trên sân; `war-hud.tsx`: các nút; `war-panels.tsx`: thẻ chờ, kết quả, menu, chỉnh sân |
+| `war-lesson.ts` | Hướng dẫn trận đầu: mỗi lúc một câu, chỉ hiện khi làm được, làm rồi thì thôi |
+| `war-array.tsx` | Xếp quân: đặt lính bằng ngón tay, nút chọn lính. Luật nằm trong `war.ts` (mode `quan`), câu đố trong `war-campaign.ts` |
+| `war-medals.ts` | Đếm qua các trận (`wv-ar-huy-chuong`) và huy chương suy ra từ đó; đã có thì giữ luôn |
+| `war-maps.ts` | Địa hình: vật cản hình tròn và rừng, đối xứng tâm cho công bằng; đường đi vòng (`way`) |
+| `war-campaign.ts`, `war-missions.tsx` | 16 màn: mỗi màn là một `Setup` của `Battle` cộng hai mục tiêu lấy sao; lưu ở `wv-ar-chien-dich` |
 | `war-names.ts` | Hình và mô tả ngắn của từng loại quân, dùng cho nút bấm và Sổ quân |
 | `war.ts` | Luật, số liệu quân (`ROLES`, `EDGE`, `STRONGER`, `MINES`, `POWERS`), ngắm nỏ. Thuần logic, 20 bước mỗi giây, đơn vị là "bước" (hai thành cách nhau 26 bước) |
 | `war-bot.ts` | Máy chơi: dùng đúng các lệnh của người chơi, khác nhau ở độ nhanh, độ chuẩn và tiền thu về |
@@ -74,7 +132,8 @@ quân xong thì chạy `npx jest games-ar/war`: bài test giữ vòng khắc ch�
 | `mat.ts` | Tờ giấy: 6 mã, vị trí, PDF. **Đổi gì ở đây là mọi tờ đã in thành vô dụng** |
 | `detect.ts`, `pose.ts`, `tracker.ts` | Ảnh xám → mã → máy đang ở đâu so với tờ giấy; tự học tiêu cự. Chạy trong `tracker.worker.ts` |
 | `engine.ts` | Nơi duy nhất biết tới 8th Wall XR Engine (SLAM). Trả ra `Frame` trong hệ toạ độ của tờ giấy |
-| `anchor.ts` | Ghép thế giới SLAM (gốc, hướng, tỉ lệ bất kỳ, trôi dần) vào thế giới tờ giấy; đo và sửa độ lệch; `Bridge` chặn những cú engine tự nhảy mấy mét |
+| `anchor.ts` | Ghép thế giới SLAM (gốc, hướng, tỉ lệ bất kỳ, trôi dần) vào thế giới tờ giấy; đo và sửa độ lệch; `Bridge` chặn những cú engine tự nhảy mấy mét. Bước cuối (`polish`) dời tờ giấy cho tới khi các góc mã rơi đúng chỗ đã thấy trên nhiều ảnh cùng lúc |
+| `rates.ts` | Số hình mỗi giây của camera và game do người chơi chọn. `Filming` trong `pace.ts` quyết định khi nào máy không kham nổi 60 |
 | `world.ts` | Khối, ngắm khối, nhà mẫu, lưu máy (`wv-ar-xay-nha`) |
 | `scene.ts`, `textures.ts` | Vẽ khối đè lên hình camera bằng three.js |
 | `site.ts` | Một công trình và các thay đổi; màn chơi chỉ biết cái này, nên xây một mình và xây chung là một game |
@@ -85,10 +144,22 @@ quân xong thì chạy `npx jest games-ar/war`: bài test giữ vòng khắc ch�
 
 **Mượt trước, đẹp sau.** Ánh sáng sơn sẵn lên mặt khối, bóng chỉ đổ xuống sàn, không khử răng cưa, không vẽ lại khi camera
 chưa có hình mới. Lấy ảnh từ GPU về để đọc giấy làm cả máy phải chờ, nên chỉ lấy vài lần mỗi giây (`READ_EVERY`). Hình phòng
-không thể mượt hơn camera: mặc định 30 hình/giây, nút trong Tuỳ chọn xin 60.
+không thể mượt hơn camera, nên game xin camera 60 hình/giây ngay từ đầu; máy chậm thì tự lùi về 30 và nhớ 3 ngày. Game tự giữ nhịp vẽ
+(`ownRunLoop: false`), nên giới hạn 30 hay 60 thì hình camera và sân vẫn đi cùng nhau.
+
+**Nằm sát bàn.** Một ảnh nói rất đúng tờ giấy ở đâu *trên màn hình*, nhưng nói kém về khoảng cách và độ nghiêng. Bản cũ ghép theo vị trí
+camera nên sân lơ lửng. Đo bằng điện thoại mô phỏng (bàn nghiêng 1,2°, tiêu cự engine sai 3%): lệch ở tờ giấy 17 mm → 2 mm, ở mép sân
+35 mm → 3 mm. Ba điều phải giữ: vẽ bằng **cùng tiêu cự** với lúc đọc giấy (`zoom`), tin độ nghiêng của bàn (`ON_TABLE`) nhưng tin phương
+thẳng đứng hơn khi chơi trên sàn (`ON_FLOOR`, vì nhà cao mấy mét), và bóng đậm nhất đúng ở mép sân (`shade`).
 
 Hệ toạ độ chung: mét, gốc ở tâm tờ giấy, X sang phải và Z xuống dưới theo trang giấy, Y lên trời. Nhiều máy quét cùng một tờ
 giấy thì cùng hệ này, nên khi xây chung chỉ cần gửi ô khối.
+
+### Không có tờ giấy (`free.ts`)
+Ở màn quét, bấm "Không có tờ giấy?": máy hỏi engine các điểm nó thấy quanh vòng tròn (`hitTest`, 25 chỗ, 4 lần/giây), lấy độ cao của
+số đông làm mặt bàn, rồi đặt sân ở chỗ vòng tròn chỉ. Engine không biết kích thước thật, nên lấy khoảng cách cầm máy thường gặp
+(bàn 65 cm, sàn 1,3 m) và cho người chơi chỉnh cỡ, độ cao, hướng. Không có gì để sửa lệch về sau, nên đi xa vẫn kém tờ giấy.
+Chơi cùng phòng ngoài đời vẫn cần giấy, vì chỉ nó cho hai máy biết đang nhìn cùng một chỗ. Ở xa nhau thì không cần.
 
 ## XR Engine
 `public/noprecache/xr8/` là `@8thwall/engine-binary` 1.0.0 (`xr.js`, `xr-slam.js`), giữ nguyên bản, mã đóng, miễn phí, của
@@ -102,3 +173,104 @@ trước 5 ngày. Cần quyền camera và cảm biến chuyển động; trên 
 - `npm run e2e:ar-together`: hai điện thoại giả trong hai tab, xây chung bằng engine thật và WebRTC thật. Chưa có Supabase thì tìm nhau qua
   BroadcastChannel; đường vòng qua Supabase chỉ thử được trên staging.
 - `npm run e2e:ar-war`: đánh một trận với máy, rồi hai điện thoại giả đấu nhau (`WHO=one` hoặc `WHO=two` để chạy một nửa).
+
+## Đấu Trên Giấy (`dau-giay`)
+> "kiểu như là chiến tranh trên bàn, đấu trên giấy, hay là xây nhà xung quanh chúng ta"
+
+**Một câu:** thú giấy đứng lên từ tờ A4 rồi đẩy nhau rơi xuống khay mực; bị đánh càng nhiều thì bay càng xa.
+
+**Điều khiển:** ngón trái đặt đâu cũng được ở nửa trái (theo hướng nhìn của người chơi), nút Đánh (giữ để tụ lực), nút Lướt (né được đòn).
+**Vòng chơi:** áp sát → đánh cho phần trăm tăng → tụ lực hất khỏi mép → nhặt đồ, tránh mép giấy sắp bị xé.
+**Thắng:** còn lại cuối cùng, mỗi con 3 mạng. Từ giây 35 mép giấy bị xé dần nên trận nào cũng xong trong khoảng một phút.
+
+- [x] 4 con thú (nhanh, nặng, lướt xa, tay dài), 5 món đồ, giấy xé dần
+- [x] Leo thang 10 trận có sao (số mạng còn lại), đấu tự do với 1–3 máy, 3 mức
+- [x] Phòng 2–4 người, thêm máy cho vui; máy chơi thay người rời phòng
+- [x] Ba cỡ sân: như tờ giấy, gấp rưỡi, trải ra sàn
+- [x] Bóng giấy: hai gôn ở hai đầu tờ giấy, 1 đấu 1 hoặc 2 đấu 2, 5 bàn hoặc 2 phút, hoà thì đá tới khi có bàn (tối đa 3 phút)
+- [x] Nút bên trái cho người thuận tay trái (`wv-ar-dau-giay-tay`)
+
+| File | Việc |
+|---|---|
+| `duel.ts` | Luật, chạy 60 bước mỗi giây, không hình không mạng |
+| `duel-bot.ts` | Máy chơi, lái bằng cùng cần và nút như người |
+| `duel-ladder.ts` | 10 trận leo thang và sao (`wv-ar-dau-giay-sao`) |
+| `duel-room.ts` | Đồng hồ và phòng. Máy chủ phòng chạy trận; máy khách chạy trước bản sao với cần của mình, mỗi hình từ chủ phòng chỉnh lại rồi chạy lại phần chưa được xác nhận |
+| `duel-scene.ts`, `duel-figures.ts` | Cảnh vẽ |
+
+**Cân bằng đo được** (40 trận mỗi cặp, máy mức Vừa): mỗi con thắng con khác 14–28 trên 40; Khó thắng Vừa 39/40, Vừa thắng Dễ 37/40; trận hai người dài 25–50 giây ở mức Vừa, khoảng chín phần mười số lần rơi là do bị đánh.
+
+**Bóng giấy** dùng chung `duel.ts` với `sport: 'bong'`: số chẵn một đội, số lẻ một đội, không ai rơi, không xé giấy, mỗi con có lực sút riêng (`kick`).
+Đo 20 trận mỗi cặp, mỗi bên sân, máy Vừa: thỏ thắng 62/120, ếch 69, rồng 55, gấu 54. Khó thắng Vừa 26/30, Vừa thắng Dễ 29/30. Trận 1 đấu 1 dài khoảng 1 phút, 2 đấu 2 gần 2 phút.
+
+## Gôn Quanh Phòng (`gon`)
+Tự thêm đêm 1/1/2027 theo lời nhắn "tự cải thiện và phát triển game tiếp… hãy làm tôi bất ngờ".
+
+**Một câu:** sân gôn mini 18 lỗ hiện trên bàn hoặc giữa sàn nhà, kéo ngón tay như ná để đánh.
+
+**Điều khiển:** đặt ngón ở đâu cũng được, kéo ra sau rồi thả; hướng tính theo chỗ người chơi đang đứng nhìn. Kéo về chỗ cũ là huỷ.
+**Vòng chơi:** ngắm (có chấm báo đường lăn tới lần bật thứ hai) → đánh → đi tới chỗ bóng, ngắm lại → vào lỗ.
+**Thắng:** ít gậy. Dưới chuẩn 3 sao, đúng chuẩn 2 sao, xong là 1 sao. Tối đa 10 gậy một lỗ, rơi nước thêm 1 gậy.
+
+- [x] 3 sân, mỗi sân 6 lỗ, mở dần từng lỗ; 3 cỡ: trên bàn, trên sàn, cả phòng
+- [x] Chuyền máy 2–4 người, bảng điểm
+- [x] Mỗi người một máy, tới 6 người, cùng đánh một lỗ. Bóng không chạm nhau nên máy nào tự lăn bóng máy đó
+- [x] Tự vẽ sân (7×11 ô, tối đa 12 lỗ), máy đánh thử rồi mới lưu, gửi bằng link `?san=`
+
+| File | Việc |
+|---|---|
+| `golf.ts` | Luật bóng lăn, 120 bước mỗi giây, đơn vị là ô |
+| `golf-holes.ts` | 18 lỗ viết bằng chữ, mỗi chữ một ô. Thêm lỗ: thêm vào đây, test tự kiểm tra |
+| `golf-round.ts` | Lượt, gậy, kỷ lục (`wv-ar-gon-gay`), cỡ sân và tên (`wv-ar-gon`) |
+| `golf-own.ts`, `golf-editor.tsx` | Lỗ tự vẽ: cọ vẽ, lưu (`wv-ar-gon-san`), mã trong link |
+| `golf-solve.ts` | Máy đánh thử: có vào được không, mấy gậy |
+| `golf-room.ts` | Chơi mỗi người một máy: chủ phòng giữ điểm và cho sang lỗ. Vắng mặt thì lỗ đó tính chuẩn cộng 2 |
+| `golf-scene.ts`, `golf-figures.ts`, `golf-map.tsx` | Cảnh vẽ và bản đồ |
+
+**Kiểm tra được:** `golf-solve.ts` tự đánh thử từng lỗ. Cả 18 lỗ đều xong trong số gậy chuẩn hoặc ít hơn, và đánh hết sức 60 hướng ở mỗi lỗ không lần nào bóng lọt ra ngoài.
+
+## Săn Ma Quanh Phòng (`san-ma`)
+**Một câu:** phòng bạn tối đi, ma bay quanh bốn phía, điện thoại vừa là đèn pin vừa là máy hút ma.
+
+Game này hợp với ý "nhìn tờ giấy một lần thôi, sau đó nhìn lên trời, nhìn xuống đất": quét xong là không cần tờ giấy nữa.
+
+**Điều khiển:** lia máy để ngắm, giữ ngón tay bất kỳ đâu để hút. Né cục nhầy bằng cách bước sang bên.
+**Vòng chơi:** tìm ma (mũi tên, tiếng cười bên trái hay bên phải) → giữ ma trong vòng tròn mà hút → thả tay trước khi máy nóng → né hoặc hút cục nhầy.
+**Thắng:** hút hết các đợt của đêm. **Thua:** hết 3 tim (chơi chung: cả nhóm hết tim).
+
+- [x] 7 loại ma, mỗi loại một cách đối phó; ma đỏ lên 1,3 giây rồi mới ném nhầy
+- [x] 10 đêm có sao (số tim còn lại), Đêm không ngủ có kỷ lục
+- [x] Sổ tay săn ma, ghi loại ma đã bắt
+- [x] Tới 4 người một phòng: máy chủ phòng giữ bầy ma, khách chỉ gửi chỗ đứng, hướng máy và có đang hút không
+- [x] Phòng tối, tắt được cho ai đang ngồi trong tối
+
+**Cân bằng** (`__tests__/helpers/ghost-player.ts` là người chơi giả lập với tay quay chậm, phản xạ trễ, tay run), 20 ván mỗi đêm:
+người mới thắng hết 5 đêm đầu, 14/20 ở đêm 9, 8/20 ở đêm 10; người quen tay thắng từ 19/20. Đêm không ngủ: người mới tới đợt 9,
+người quen tay đợt 13, người giỏi đợt 26.
+
+## Domino Quanh Phòng (`domino`)
+**Một câu:** vuốt tới đâu domino mọc tới đó, đẩy một cái đổ cả hàng theo điệu nhạc.
+
+**Điều khiển:** cả màn hình là mặt sàn. Chạm rồi vuốt để rải; giữ yên ngón tay mà đi thì hàng domino mọc theo chỗ máy nhìn. Nút Đẩy to ở giữa.
+**Vòng chơi:** rải → đẩy → xem chỗ nào hở → dựng lại và nối tiếp.
+**Thắng (thử thách):** rung hết chuông, không vỡ bình hoa. **Sao:** càng ít quân càng nhiều sao.
+
+- [x] Vật lý riêng, bước cố định 1/120 giây (`domino.ts`): quân này nghiêng chạm quân kia thì truyền đà; đứng nghiêng quá thì không đổ
+- [x] Bút vẽ không bao giờ bẻ gắt hơn mức đổ được: vẽ kiểu gì cũng đổ tới quân cuối
+- [x] Nối dài từ quân cuối, rẽ nhánh từ giữa hàng; bóng lăn qua vũng nước, tự lái nhẹ về quân gần hướng lăn
+- [x] 10 thử thách, mỗi thử thách kèm một lời giải (`way`) dùng cho gợi ý, máy làm mẫu và kiểm thử (phải được 3 sao)
+- [x] Thử thách hôm nay (`domino-daily.ts`): máy bày, tự tìm đường, tự đẩy thử; bài nào máy không giải được hoặc quá thẳng thì bỏ
+- [x] Nhạc: mỗi quân đổ là một nốt, các bài đều đã hết hạn bản quyền
+- [x] Xếp tự do tới 400 quân, lưu trên máy, gửi bằng link (6 ký tự mỗi quân)
+- [x] Tới 6 người cùng rải trong một phòng, mỗi người một màu: sàn của chủ phòng là sàn thật, mỗi giây so mã kiểm tra để bù tin bị mất, ai đẩy thì hàng đổ trên mọi máy
+
+## Pháo Hoa Quanh Phòng (`phao-hoa`)
+**Một câu:** chạm là pháo hoa nổ ngay trong phòng, lời chúc của bạn nở thành chữ trên trời.
+
+Không có thắng thua: đồ chơi để quay video và gửi cho nhau.
+
+- [x] Sáu loại pháo; chạm lên trời thì nổ ở đó, chạm xuống sàn thì bay lên từ đó, giữ ngón tay thì bắn liên tục
+- [x] Màn trình diễn khoảng 40 giây (`showOf`), đặt trước mặt người xem, lời chúc nổ lần lượt từng nhóm chữ
+- [x] Gửi màn bằng link (`?loi=`), lời chúc sửa được ngay trong game
+- [x] Mỗi tia lửa bay theo công thức trên chip đồ hoạ: mỗi lần nổ chỉ ghi một lần, máy yếu vẫn mượt
+- [x] Nhiều người cùng bắn trong một phòng (`fireworks-room.ts`): máy nào bắn thì báo cho cả phòng, cỡ pháo theo chủ phòng

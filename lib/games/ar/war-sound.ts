@@ -3,6 +3,7 @@ const KEY = 'wv-ar-chien-tranh-tieng'
 let ctx: AudioContext | null = null
 let hiss: AudioBuffer | null = null
 let on = true
+let minding = false
 const last = new Map<string, number>()
 
 export type Sound = 'clash' | 'fall' | 'shoot' | 'boom' | 'stone' | 'buy' | 'no' | 'tick' | 'start' | 'win' | 'lose' | 'blast' | 'horn' | 'plane' | 'age' | 'flag'
@@ -20,9 +21,39 @@ export function wake() {
   if (typeof AudioContext === 'undefined') return
   ctx ??= new AudioContext()
   void ctx.resume().catch(() => undefined)
+  if (minding) return
+  minding = true
+  // A phone call or a look at another app silences it, and some phones leave it so until they are touched again.
+  const back = () => { if (ctx && ctx.state !== 'running' && !document.hidden) void ctx.resume().catch(() => undefined) }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) void ctx?.suspend().catch(() => undefined); else back() })
+  document.addEventListener('pointerdown', back, { capture: true, passive: true })
 }
 
-function tone(c: AudioContext, type: OscillatorType, from: number, to: number, at: number, long: number, loud: number) {
+/** For games with sounds of their own; nothing happens while it is silent. */
+export function withSound(f: (c: AudioContext) => void) {
+  if (on && ctx?.state === 'running') f(ctx)
+}
+
+/** Where every sound leaves: the loudspeaker, and the film if one is being made. */
+let mouth: GainNode | null = null
+export function outOf(c: AudioContext): AudioNode {
+  if (!mouth || mouth.context !== c) {
+    mouth = c.createGain()
+    mouth.connect(c.destination)
+  }
+  return mouth
+}
+/** The game's sounds, to put under a film. `end` takes the ear away again. */
+export function listen(): { track: MediaStreamTrack; end: () => void } | null {
+  if (!ctx || typeof ctx.createMediaStreamDestination !== 'function') return null
+  const ear = ctx.createMediaStreamDestination()
+  const from = outOf(ctx)
+  from.connect(ear)
+  const [track] = ear.stream.getAudioTracks()
+  return track ? { track, end: () => { from.disconnect(ear); track.stop() } } : null
+}
+
+export function tone(c: AudioContext, type: OscillatorType, from: number, to: number, at: number, long: number, loud: number, out: AudioNode = outOf(c)) {
   const o = c.createOscillator()
   const g = c.createGain()
   o.type = type
@@ -30,25 +61,29 @@ function tone(c: AudioContext, type: OscillatorType, from: number, to: number, a
   o.frequency.exponentialRampToValueAtTime(to, at + long)
   g.gain.setValueAtTime(loud, at)
   g.gain.exponentialRampToValueAtTime(0.0001, at + long)
-  o.connect(g).connect(c.destination)
+  o.connect(g).connect(out)
   o.start(at)
   o.stop(at + long)
 }
-function noise(c: AudioContext, low: number, at: number, long: number, loud: number) {
+/** One second of hiss. */
+export function hissOf(c: AudioContext): AudioBuffer {
   if (!hiss) {
     hiss = c.createBuffer(1, c.sampleRate, c.sampleRate)
     const d = hiss.getChannelData(0)
     for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1
   }
+  return hiss
+}
+function noise(c: AudioContext, low: number, at: number, long: number, loud: number) {
   const s = c.createBufferSource()
   const f = c.createBiquadFilter()
   const g = c.createGain()
-  s.buffer = hiss
+  s.buffer = hissOf(c)
   f.type = 'bandpass'
   f.frequency.value = low
   g.gain.setValueAtTime(loud, at)
   g.gain.exponentialRampToValueAtTime(0.0001, at + long)
-  s.connect(f).connect(g).connect(c.destination)
+  s.connect(f).connect(g).connect(outOf(c))
   s.start(at, Math.random() * 0.5, long)
 }
 

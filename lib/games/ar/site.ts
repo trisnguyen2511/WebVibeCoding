@@ -1,6 +1,7 @@
 // Xây Khối AR — a building site: the blocks, who is there, and how changes get in. The stage only knows this, so building
 // alone and building together are the same game. The shared kinds are in room.ts.
 import type { Vec3 } from './anchor'
+import { hearth, ringOf, Watch } from './watch'
 import { BLOCKS, HALF, HEIGHT, MAX_BLOCKS, save, type Size, type World } from './world'
 
 /** No block. */
@@ -75,6 +76,8 @@ export class Site {
   people: Person[] = []
   /** Goes up whenever a friend moved. */
   moves = 0
+  /** The night being watched through, if any. */
+  watch: Watch | null = null
   private listeners = new Set<() => void>()
 
   constructor({ size, blocks }: { size: Size; blocks: World }) {
@@ -103,6 +106,18 @@ export class Site {
     this.keep()
     this.changed()
   }
+
+  /** Night falls (or is over, for null). False: no room for a fire. Only for the boss. */
+  guard(night: number | null): boolean {
+    const fire = night === null ? null : hearth(this.world)
+    if (night !== null && !fire) return false
+    this.watch = night === null || !fire ? null : new Watch(night, fire, ringOf(this.size), Math.random, Math.max(1, this.people.filter((p) => p.phase === 'build').length))
+    return true
+  }
+
+  /** This phone hit one of them: for whoever works out the night. */
+  hit(id: number): void
+  hit() { /* it is worked out right here */ }
 
   /** What this phone is doing; called every frame. */
   see(phase: Phase, look: Look | null): void

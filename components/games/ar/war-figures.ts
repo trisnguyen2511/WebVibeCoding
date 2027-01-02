@@ -1,27 +1,9 @@
 // Chiến Tranh Trên Bàn — everything made of little boxes: soldiers in movable parts, the castles, the mines, the field.
 // Light is painted on (the sun never moves), so one plain material draws them all. Figures look along +x.
 import * as THREE from 'three'
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { CLAIM, MINES, WALL, type Age, type Fighter } from '@/lib/games/ar/war'
-
-/** Size, middle, colour. */
-type Box = [w: number, h: number, d: number, x: number, y: number, z: number, color: string]
-
-const LIGHT = [0.86, 0.7, 1.1, 0.5, 0.95, 0.78]
-
-function boxes(list: Box[]): THREE.BufferGeometry {
-  const parts = list.map(([w, h, d, x, y, z, color]) => {
-    const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z)
-    const c = new THREE.Color(color)
-    g.setAttribute('color', new THREE.Float32BufferAttribute(LIGHT.flatMap((v) => Array.from({ length: 4 }, () => [c.r * v, c.g * v, c.b * v]).flat()), 3))
-    g.deleteAttribute('uv')
-    g.deleteAttribute('normal')
-    return g
-  })
-  const all = mergeGeometries(parts)
-  parts.forEach((g) => g.dispose())
-  return all
-}
+import { LANDS, type MapId } from '@/lib/games/ar/war-maps'
+import { boxes, type Box } from './boxes'
 
 const SKIN = '#E8B98A'
 const STEEL = '#C9CED6'
@@ -278,9 +260,93 @@ export const mine = () => boxes([
 // ── The field ─────────────────────────────────────────────────
 
 /** Whole board in steps. Its length is what the player picks in metres. */
-export const BOARD = { long: 32, wide: 9.4, thick: 0.25 }
+export const BOARD = { long: 32, wide: 9.4, thick: 0.16 }
 
-export function ground(): HTMLCanvasElement {
+/** How far the shadow under the board reaches beyond its edge, in steps. */
+export const SHADE = 3
+/**
+ * The shadow where the board meets the table: darkest right at the edge and gone a hand further out. This, more than
+ * anything, is what makes it lie on the table instead of hovering over it.
+ */
+export function shade(): HTMLCanvasElement {
+  const c = document.createElement('canvas')
+  const px = 6
+  c.width = Math.round((BOARD.long + SHADE * 2) * px)
+  c.height = Math.round((BOARD.wide + SHADE * 2) * px)
+  const g = c.getContext('2d')
+  if (!g) return c
+  const image = g.createImageData(c.width, c.height)
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+    const out = (at: number, all: number, half: number) => Math.max(0, Math.abs((at + 0.5) / px - all / 2 / px) - half)
+    const far = Math.hypot(out(x, c.width, BOARD.long / 2), out(y, c.height, BOARD.wide / 2)) / SHADE
+    image.data[(y * c.width + x) * 4 + 3] = far >= 1 ? 0 : 255 * (0.34 * (1 - far) ** 2 + 0.34 * Math.max(0, 1 - far * 7))
+  }
+  g.putImageData(image, 0, 0)
+  return c
+}
+
+/** What stands on the field besides soldiers: boulders, trees, things around the lake. Null on open grass. */
+export function terrain(map: MapId): THREE.BufferGeometry | null {
+  const { blocks, woods } = LANDS[map]
+  const out: Box[] = []
+  let seed = 23
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  if (map === 'ho') for (const { x, z, r } of blocks) {
+    for (let i = 0; i < 22; i++) {
+      const a = (i / 22) * Math.PI * 2
+      const s = 0.16 + rnd() * 0.22
+      out.push([s, s * 0.8, s, x + Math.cos(a) * (r + 0.05), s * 0.3, z + Math.sin(a) * (r + 0.05), ['#8A8690', '#7C7882', '#A39B8B'][i % 3]])
+    }
+    for (const [px, pz] of [[-0.5, 0.6], [0.7, -0.35], [0.2, 0.9], [-0.85, -0.2]]) out.push([0.34, 0.03, 0.3, x + px * r, 0.03, z + pz * r, '#4C8A3A'], [0.1, 0.1, 0.1, x + px * r, 0.08, z + pz * r, '#F4B6D2'])
+    // A little boat somebody forgot.
+    out.push([0.95, 0.1, 0.34, x, 0.08, z, WOOD], [0.95, 0.14, 0.05, x, 0.17, z + 0.17, '#6F4523'], [0.95, 0.14, 0.05, x, 0.17, z - 0.17, '#6F4523'], [0.05, 0.14, 0.34, x + 0.47, 0.17, z, '#6F4523'], [0.05, 0.14, 0.34, x - 0.47, 0.17, z, '#6F4523'], [0.12, 0.04, 0.3, x - 0.1, 0.17, z, '#A77B4A'])
+  } else if (map === 'cat') for (const { x, z, r } of blocks) {
+    // What is left of a temple: broken steps and a few pillars, each of another height.
+    for (let i = 0; i < 3; i++) out.push([r * (1.7 - i * 0.42), 0.2, r * (1.7 - i * 0.42), x, 0.1 + i * 0.2, z, ['#C9A468', '#D8B67C', '#E4C890'][i]])
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2 + x
+      const tall = 0.45 + rnd() * 0.75
+      const [px, pz] = [x + Math.cos(a) * r * 0.68, z + Math.sin(a) * r * 0.68]
+      out.push([0.2, tall, 0.2, px, tall / 2, pz, '#D2AE72'], [0.28, 0.09, 0.28, px, tall, pz, '#EBD3A0'])
+    }
+    out.push([0.5, 0.16, 0.18, x + r * 0.5, 0.08, z - r * 0.85, '#B8935A'])
+  } else for (const { x, z, r } of blocks) {
+    const tall = r * 1.35
+    for (let i = 0; i < 11; i++) {
+      const a = rnd() * Math.PI * 2
+      const d = i < 3 ? 0 : r * (0.45 + rnd() * 0.2)
+      const s = i < 3 ? r * (1.25 - i * 0.28) : r * (0.45 + rnd() * 0.35)
+      const h = i < 3 ? tall * (0.6 + i * 0.2) : tall * (0.25 + rnd() * 0.3)
+      out.push([s, h, s * (0.8 + rnd() * 0.3), x + Math.cos(a) * d, h / 2, z + Math.sin(a) * d, ['#7C7882', '#8A8690', '#6E6A72', '#948E98'][i % 4]])
+    }
+    out.push(map === 'tuyet' ? [r * 1.05, 0.14, r * 0.95, x, tall + 0.02, z, '#F4F8FC'] : [r * 0.7, 0.07, r * 0.6, x, tall + 0.02, z, '#6E8F4E'])
+  }
+  for (const { x, z, r } of woods) {
+    const n = Math.round(r * 7)
+    for (let i = 0; i < n; i++) {
+      // Spread like the seeds of a sunflower: no two trees on top of each other.
+      const d = r * 0.95 * Math.sqrt((i + 0.5) / n)
+      const a = i * 2.4 + x
+      const [tx, tz, s] = [x + Math.cos(a) * d, z + Math.sin(a) * d, 0.8 + rnd() * 0.45]
+      const snowy = map === 'tuyet'
+      const leaf = (snowy ? ['#2F5D4E', '#386B59', '#2A5347'] : ['#3F7A3A', '#4C8A3A', '#356B33'])[i % 3]
+      if (snowy) out.push([0.6 * s, 0.08, 0.6 * s, tx, 1.6 * s, tz, '#F4F8FC'], [0.3 * s, 0.1, 0.3 * s, tx, 2.13 * s, tz, '#FFFFFF'])
+      // Crowns above everybody's heads, so that soldiers below can still be seen.
+      out.push([0.13, 1.35 * s, 0.13, tx, 0.67 * s, tz, '#6F4523'], [0.72 * s, 0.3 * s, 0.72 * s, tx, 1.42 * s, tz, leaf], [0.5 * s, 0.3 * s, 0.5 * s, tx, 1.7 * s, tz, leaf], [0.26 * s, 0.26 * s, 0.26 * s, tx, 1.96 * s, tz, leaf])
+    }
+  }
+  return out.length ? boxes(out) : null
+}
+
+/** Every place its own grass: hue, how lively, how light. */
+const GRASS: Record<MapId, [number, number, number]> = { dong: [98, 34, 34], ho: [112, 34, 36], da: [66, 27, 40], rung: [124, 28, 29], tuyet: [205, 18, 78], cat: [30, 46, 62] }
+/** The trodden road: hue, how lively, how light. */
+const ROAD: Partial<Record<MapId, [number, number, number]>> = { tuyet: [212, 14, 66], cat: [32, 40, 50] }
+/** What lies about: flowers in the grass, twigs in the snow, pebbles in the sand. */
+const BITS: Partial<Record<MapId, string[]>> = { tuyet: ['#FFFFFF', '#B9CBDD', '#8FA3B8', '#FFFFFF'], cat: ['#B98F55', '#E9CF95', '#8D6C40', '#B98F55'] }
+
+/** `mines`: with the rings in which a mine is taken. */
+export function ground(map: MapId, mines: boolean): HTMLCanvasElement {
   const c = document.createElement('canvas')
   const px = 16
   c.width = BOARD.long * px
@@ -289,24 +355,40 @@ export function ground(): HTMLCanvasElement {
   if (!g) return c
   let seed = 5
   const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647
+  const [hue, live, light] = GRASS[map]
+  const [ground, dust, pale] = ROAD[map] ?? [34, 30, 46]
+  const bits = BITS[map] ?? ['#F2E27A', '#F4F4F0', '#4C7A3A', '#4C7A3A']
   const cell = 4
   for (let x = 0; x < c.width; x += cell) for (let y = 0; y < c.height; y += cell) {
     const z = Math.abs(y + cell / 2 - c.height / 2) / px
+    const [sx, sz] = [(x + cell / 2) / px - BOARD.long / 2, (y + cell / 2) / px - BOARD.wide / 2]
+    const near = (list: readonly { x: number; z: number; r: number }[]) => Math.min(...list.map((b) => Math.hypot(sx - b.x, sz - b.z) - b.r), 9)
+    const shore = near(LANDS[map].blocks) + rnd() * 0.16
+    if (shore < 0.3) {
+      g.fillStyle = map !== 'ho' ? `hsl(34 12% ${38 + rnd() * 8}%)` : shore > 0.02 ? `hsl(44 42% ${62 + rnd() * 7}%)` : shore > -0.4 ? `hsl(196 52% ${52 + rnd() * 5}%)` : `hsl(203 58% ${40 + rnd() * 6}%)`
+      g.fillRect(x, y, cell, cell)
+      continue
+    }
+    if (near(LANDS[map].woods) + rnd() * 0.3 < 0) {
+      g.fillStyle = map === 'tuyet' ? `hsl(${206 + rnd() * 10} ${22 + rnd() * 8}% ${60 + rnd() * 8}%)` : `hsl(${104 + rnd() * 16} ${32 + rnd() * 8}% ${22 + rnd() * 7}%)`
+      g.fillRect(x, y, cell, cell)
+      continue
+    }
     // A trodden road down the middle with a ragged edge.
     const road = z < 1.15 + Math.sin(x * 0.05) * 0.2 + rnd() * 0.35
-    g.fillStyle = road ? `hsl(34 ${30 + rnd() * 6}% ${46 + rnd() * 8}%)` : `hsl(${98 + rnd() * 14} ${34 + rnd() * 10}% ${34 + rnd() * 9}%)`
+    g.fillStyle = road ? `hsl(${ground} ${dust + rnd() * 6}% ${pale + rnd() * 8}%)` : `hsl(${hue + rnd() * 14} ${live + rnd() * 10}% ${light + rnd() * 9}%)`
     g.fillRect(x, y, cell, cell)
   }
   for (let i = 0; i < 90; i++) {
     const y = rnd() * c.height
     if (Math.abs(y - c.height / 2) < 1.7 * px) continue
-    g.fillStyle = ['#F2E27A', '#F4F4F0', '#4C7A3A', '#4C7A3A'][Math.floor(rnd() * 4)]
+    g.fillStyle = bits[Math.floor(rnd() * 4)]
     g.fillRect(Math.floor((rnd() * c.width) / 2) * 2, Math.floor(y / 2) * 2, 2, 2)
   }
   g.fillStyle = 'rgba(255,255,255,0.35)'
   for (let y = px; y < c.height - px; y += 12) g.fillRect(c.width / 2 - 1, y, 2, 6)
   // Whoever stands inside one of these takes the mine.
-  for (const at of MINES) {
+  if (mines) for (const at of MINES) {
     const [x, y] = [(at.x + BOARD.long / 2) * px, (at.z + BOARD.wide / 2) * px]
     g.fillStyle = 'rgba(120,84,46,0.55)'
     g.beginPath()

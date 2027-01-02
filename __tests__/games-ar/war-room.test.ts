@@ -5,7 +5,7 @@ import { FakeNet } from '../helpers/fake-hub'
 
 jest.useFakeTimers()
 const wait = (ms: number) => jest.advanceTimersByTime(ms)
-const TASTE: Taste = { length: 1.35, level: 'vua' }
+const TASTE: Taste = { length: 1.35, level: 'vua', map: 'dong', mode: 'thanh', budget: 1200 }
 const open: War[] = []
 afterEach(() => { open.splice(0).forEach((w) => w.close()); wait(200) })
 
@@ -14,7 +14,7 @@ function room() {
   const host = new HostWar(TASTE, { id: 'h', name: 'Tí', code: 'ABCDE' }, net.hub())
   const lines: ReturnType<typeof net.dial>[] = []
   const guest = (id = 'g', name = 'Sửu') => {
-    const g = new GuestWar({ length: 0.8, level: 'de' }, { id, name, code: 'ABCDE' }, () => { const l = net.dial(); lines.push(l); return l })
+    const g = new GuestWar({ ...TASTE, length: 0.8, level: 'de' }, { id, name, code: 'ABCDE' }, () => { const l = net.dial(); lines.push(l); return l })
     open.push(g)
     return g
   }
@@ -164,4 +164,87 @@ it('hết trận: khách bấm chơi lại thì trận mới bắt đầu; chủ
   host.close()
   wait(300)
   expect(g.line).toBe('over')
+})
+
+it('khách tự tay cầm lính: chạy theo cần gạt của khách, chủ cũng thấy, lệnh cũ không dồn lại', () => {
+  const { host, g } = playing()
+  g.do({ c: 'buy', what: 'kiem' })
+  wait(5000)
+  const mine = () => g.snap.units.find((u) => u.side === 1)!
+  const { id } = mine()
+  g.do({ c: 'lead', id })
+  wait(300)
+  expect([g.snap.camps[1].lead, host.snap.camps[1].lead]).toEqual([id, id])
+  const from = mine()
+  // He comes out anywhere along the wall: across the middle there is room to run.
+  const dz = from.z > 0 ? -1 : 1
+  for (let i = 0; i < 20; i++) { g.do({ c: 'steer', dx: 0, dz }); wait(100) }
+  expect((mine().z - from.z) * dz).toBeGreaterThan(1)
+  expect((g as unknown as { waiting: unknown[] }).waiting.length).toBeLessThan(3)
+  g.do({ c: 'lead', id: null })
+  wait(300)
+  expect(host.snap.camps[1].lead).toBe(0)
+  // Không nhận rác.
+  g.do({ c: 'steer', dx: 'x', dz: 1 } as never)
+  g.do({ c: 'lead', id: 'x' } as never)
+  wait(300)
+  expect(host.snap.stage).toBe('play')
+})
+
+it('cùng giữ thành: hai người chung thành, chung vàng, thay phiên chọn thẻ, mỗi lúc một người cầm quân', () => {
+  const { host, guest } = room()
+  const g = guest()
+  wait(300)
+  expect([g.side, g.seat]).toEqual([1, 1])
+  host.setTaste({ mode: 'tru' })
+  wait(300)
+  expect([g.side, g.seat, g.mission?.id, host.mission?.id]).toEqual([0, 1, 'sinh-ton', 'sinh-ton'])
+  expect(g.names).toEqual(['Tí và Sửu', 'Quân địch'])
+  host.see('build')
+  g.see('build')
+  wait(7000)
+  expect(g.snap.stage).toBe('play')
+  const { gold } = g.snap.camps[0]
+  g.do({ c: 'buy', what: 'kiem' })
+  host.do({ c: 'buy', what: 'kiem' })
+  wait(400)
+  expect(host.snap.camps[0].queue).toEqual(['kiem', 'kiem'])
+  expect(g.snap.camps[0].gold).toBeLessThan(gold - 60)
+  expect(g.snap.wave).toBe(0)
+  wait(8000)
+  const [a, b] = g.snap.units.filter((u) => u.side === 0)
+  g.do({ c: 'lead', id: a.id })
+  wait(400)
+  expect([host.snap.camps[0].lead, host.snap.rider, g.snap.rider]).toEqual([a.id, 1, 1])
+  host.do({ c: 'lead', id: b.id })
+  host.do({ c: 'lead', id: null })
+  wait(400)
+  expect(host.snap.camps[0].lead).toBe(a.id)
+  g.do({ c: 'lead', id: null })
+  wait(400)
+  host.do({ c: 'lead', id: b.id })
+  expect([host.snap.camps[0].lead, host.snap.rider]).toEqual([b.id, 0])
+
+  for (let i = 0; i < 100 && !g.snap.offer; i++) wait(500)
+  expect(g.snap.offer).toEqual(host.snap.offer)
+  expect(g.snap.offer).toHaveLength(3)
+  const [first] = host.snap.offer!
+  g.do({ c: 'pick', card: first })
+  wait(400)
+  expect(host.snap.offer).toHaveLength(3)
+  host.do({ c: 'pick', card: first })
+  wait(400)
+  expect([g.snap.offer, g.snap.hand]).toEqual([null, { [first]: 1 }])
+  for (let i = 0; i < 300 && !g.snap.offer && g.snap.stage === 'play'; i++) wait(500)
+  const [second] = g.snap.offer!
+  host.do({ c: 'pick', card: second })
+  expect(host.snap.offer).toHaveLength(3)
+  g.do({ c: 'pick', card: second })
+  wait(400)
+  expect(host.snap.offer).toBeNull()
+  expect(Object.values(host.snap.hand!).reduce((n, v) => n + (v ?? 0), 0)).toBe(2)
+
+  host.setTaste({ mode: 'thanh' })
+  wait(300)
+  expect([g.side, g.mission, g.snap.hand]).toEqual([1, null, undefined])
 })

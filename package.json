@@ -1,6 +1,6 @@
 {
   "name": "webvibecoding",
-  "version": "1.103.0",
+  "version": "1.132.0",
   "private": true,
   "scripts": {
     "dev": "next dev",
@@ -11,9 +11,15 @@
     "e2e:meme-party": "node e2e/meme-party.mjs",
     "e2e:chop-mau": "node e2e/chop-mau.mjs",
     "e2e:ar": "node e2e/ar.mjs",
+    "e2e:ar-night": "node e2e/ar-night.mjs",
     "e2e:ar-together": "node e2e/ar-together.mjs",
     "e2e:ar-war": "node e2e/ar-war.mjs",
     "e2e:real-action": "node e2e/real-action.mjs",
+    "e2e:ar-duel": "node e2e/ar-duel.mjs",
+    "e2e:ar-golf": "node e2e/ar-golf.mjs",
+    "e2e:ar-ghost": "node e2e/ar-ghost.mjs",
+    "e2e:ar-domino": "node e2e/ar-domino.mjs",
+    "e2e:ar-fireworks": "node e2e/ar-fireworks.mjs",
     "e2e:smoke": "node e2e/smoke.mjs"
   },
   "dependencies": {

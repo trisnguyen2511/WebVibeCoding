@@ -1,7 +1,7 @@
-// Plays AR Chiến Tranh Trên Bàn with the real motion-tracking engine in a pretend room: first against the machine, then
-// (WHO=two) two phones against each other, as two tabs of one browser with a real WebRTC connection between them.
+// Plays AR Chiến Tranh Trên Bàn with the real motion-tracking engine in a pretend room: first against the machine, then a
+// battle of the campaign, then (WHO=two) two phones against each other, as two tabs of one browser with a real WebRTC connection between them.
 //   npx next start -p 3100 &
-//   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-war          # WHO=one or WHO=two for half of it
+//   BASE=http://localhost:3100 SHOTS=./e2e-shots npm run e2e:ar-war          # WHO=one, two, duo, campaign, puzzle, waves or maps for a part of it
 import { mkdirSync, readFileSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
 
@@ -61,33 +61,38 @@ async function scan(page, side = 1) {
   }
   await page.locator('[data-phase="build"]').waitFor()
 }
-/** Feels its way over the field until a finger finds one of our soldiers, then drags him to `to` (of the screen). */
-async function drag(page, to) {
-  const at = await page.getByTestId('field').evaluate(async (el) => {
-    const touch = (type, x, y) => el.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX: x, clientY: y, bubbles: true }))
-    for (let y = 200; y < 560; y += 24) for (let x = 24; x < 380; x += 24) {
-      touch('pointerdown', x, y)
-      await new Promise((r) => queueMicrotask(r))
-      const hit = document.body.innerText.includes('kéo tới chỗ muốn đến')
-      touch('pointercancel', x, y)
-      if (hit) return [x, y]
-    }
-    return null
-  })
-  if (!at) return ''
-  await page.mouse.move(...at)
+/** Feels its way over the field until a finger finds one of our soldiers. */
+const find = (page) => page.getByTestId('field').evaluate(async (el) => {
+  const touch = (type, x, y) => el.dispatchEvent(new PointerEvent(type, { pointerId: 1, clientX: x, clientY: y, bubbles: true }))
+  for (let y = 200; y < 560; y += 24) for (let x = 24; x < 380; x += 24) {
+    touch('pointerdown', x, y)
+    await new Promise((r) => queueMicrotask(r))
+    const hit = document.body.innerText.includes('kéo tới chỗ muốn đến')
+    touch('pointercancel', x, y)
+    if (hit) return [x, y]
+  }
+  return null
+})
+/** Presses at `from`, moves through `path` (of the screen) and lets go. What the screen said before that. */
+async function swipe(page, from, path, said, name) {
+  await page.mouse.move(...from)
   await page.mouse.down()
-  await page.mouse.move(390 * to[0], 844 * to[1], { steps: 6 })
-  const said = await page.getByText(/: thả/).innerText({ timeout: 3000 }).catch(() => '')
-  await shot(page, 'drag')
+  for (const [x, y] of path) await page.mouse.move(390 * x, 844 * y, { steps: 6 })
+  const text = said ? await page.getByText(said).innerText({ timeout: 3000 }).catch(() => '') : ''
+  await shot(page, name)
   await page.mouse.up()
-  return said
+  return text
+}
+/** Drags one of our soldiers to `to`. */
+async function drag(page, to) {
+  const at = await find(page)
+  return at ? swipe(page, at, [to], /: thả/, 'drag') : ''
 }
 const buy = (page, what) => page.getByRole('button', { name: new RegExp(`^Mua ${what}`) }).click()
 
 async function alone() {
   const page = await open(await phoneSet(), 'một mình', PAGE)
-  await page.getByRole('button', { name: 'Đấu với máy' }).waitFor()
+  await page.getByRole('button', { name: 'Trận tự do' }).click()
   await noSideScroll(page, 'trang đầu')
   await shot(page, 'home')
   await film(page)
@@ -97,6 +102,8 @@ async function alone() {
   check(true, 'quét xong, thấy bàn trận')
   await shot(page, 'count')
   await page.getByTestId('gold').waitFor()
+  check(/Thợ mỏ/.test(await page.getByTestId('lesson').innerText()), 'trận đầu có hướng dẫn, bắt đầu từ thợ mỏ')
+  await shot(page, 'lesson')
   await until(async () => (await gold(page)) > 150)
   const before = await gold(page)
   await buy(page, 'Thợ mỏ')
@@ -107,6 +114,42 @@ async function alone() {
   check(await until(async () => (await army(page)) >= 1), 'lính ra trận')
   await page.getByRole('button', { name: /^Kỵ binh, mở ở/ }).click()
   check(await page.getByText('Lên Trung cổ để mở Kỵ binh').isVisible(), 'quân của thời sau đang khoá, bấm vào thì nói rõ')
+  // They walk about, so the finger may come too late.
+  const choose = async () => {
+    for (let i = 0; i < 4; i++) {
+      const at = await find(page)
+      if (at) await page.mouse.click(...at)
+      if (at && await page.getByText(/^Đã chọn/).isVisible()) return at
+    }
+    return null
+  }
+  // One of them led by hand: the stick moves him, and the other buttons make room.
+  await go(page, [-0.42, 0.5, 0.55], [-0.36, 0, 0], 3)
+  if (await choose()) {
+    await shot(page, 'chief')
+    await page.getByRole('button', { name: /Cầm quân/ }).click()
+    const stick = await page.getByTestId('stick').boundingBox()
+    await page.mouse.move(stick.x + stick.width / 2, stick.y + stick.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(stick.x + stick.width / 2 + 50, stick.y + stick.height / 2, { steps: 4 })
+    await page.waitForTimeout(1600)
+    check(await page.getByRole('meter', { name: /bạn đang cầm/ }).isVisible(), 'cầm được một người lính')
+    await shot(page, 'leading')
+    await page.waitForTimeout(1200)
+    await go(page, [-0.42, 0.5, 0.55], [0.9, 0.3, -0.9], 1.2)
+    if (await page.getByTestId('stick').count()) check(await until(async () => (await page.getByTestId('away').count()) > 0 || !(await page.getByTestId('stick').count())), 'lính ra khỏi hình thì có mũi tên chỉ')
+    await shot(page, 'leading-later')
+    await noSideScroll(page, 'đang cầm quân')
+    await page.mouse.up()
+    await go(page, [-0.42, 0.5, 0.55], [-0.2, 0, 0], 1)
+    await page.getByRole('button', { name: 'Ra đòn' }).dispatchEvent('pointerdown', { pointerId: 1 })
+    // At a few pictures a second the enemy may have come close by now: then it is a blow, which has to rest.
+    check(await until(async () => (await page.getByText('Lại gần địch hơn').count()) + (await page.getByRole('button', { name: /^Ra đòn, còn/ }).count()) > 0), 'ra đòn: trúng thì phải nghỉ, chưa có địch thì được nhắc')
+    await page.getByRole('button', { name: /^Ra đòn/ }).dispatchEvent('pointerup', { pointerId: 1 })
+    const free = page.getByRole('button', { name: 'Thôi cầm' })
+    if (await free.count()) await free.click()
+    check(await until(async () => !(await page.getByTestId('stick').count()) && page.getByTestId('gold').isVisible()), 'thôi cầm thì các nút mua lính trở lại')
+  } else check(false, 'cầm được một người lính')
   await go(page, [-0.1, 0.5, 0.62], [0, 0, 0], 4)
   for (let i = 0; i < 14; i++) {
     await buy(page, ['Chuỳ gỗ', 'Ném lao', 'Giáo đá'][i % 3])
@@ -115,6 +158,20 @@ async function alone() {
   await shot(page, 'midfield')
   const said = await drag(page, [0.5, 0.45])
   check(/thả/.test(said), `chạm vào lính rồi kéo được (${said})`)
+  if (await choose()) {
+    check(true, 'chạm vào lính thì chọn được')
+    await shot(page, 'picked')
+    await page.mouse.click(200, 360)
+    check(await until(async () => !(await page.getByText(/^Đã chọn/).count())), 'chạm chỗ khác thì lính đi')
+  } else check(false, 'chạm vào lính thì chọn được')
+  await swipe(page, [20, 190], [[0.97, 0.22], [0.97, 0.6], [0.05, 0.6], [0.05, 0.24]], null, 'lasso')
+  check(await page.getByText(/^Đã chọn/).isVisible(), `khoanh vòng thì chọn được cả nhóm (${await page.getByText(/^Đã chọn/).innerText().catch(() => '')})`)
+  await page.mouse.click(200, 400)
+  await until(async () => (await gold(page)) > 80)
+  const club = await page.getByRole('button', { name: /^Mua Chuỳ gỗ/ }).boundingBox()
+  const had = await gold(page)
+  const put = await swipe(page, [club.x + club.width / 2, club.y + club.height / 2], [[0.5, 0.45]], /Chuỳ gỗ: thả/, 'recruit')
+  check(/thả/.test(put) && await until(async () => (await gold(page)) < had), 'kéo nút mua ra sân thì mua và gửi lính tới đó')
   await page.getByRole('button', { name: 'Nâng cấp' }).click()
   check(await page.getByRole('button', { name: /^Nâng Vũ khí/ }).isVisible(), 'mở được bảng nâng cấp')
   await noSideScroll(page, 'bảng nâng cấp')
@@ -138,6 +195,11 @@ async function alone() {
   }, 110000)
   check(evolved && !(await page.getByTestId('result').count()), 'đủ chiến công thì lên Trung cổ, mở thêm Kỵ binh')
   await shot(page, 'middle-ages')
+  await page.setViewportSize({ width: 844, height: 390 })
+  await page.waitForTimeout(1200)
+  await noSideScroll(page, 'cầm ngang')
+  await shot(page, 'landscape')
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
   const clock = () => page.getByText(/^\d+:\d\d$/).first().innerText()
   const at = await clock()
@@ -145,10 +207,181 @@ async function alone() {
   check((await clock()) === at, 'mở menu thì trận với máy đứng yên')
   console.log('     ', await page.getByRole('dialog').getByText('mất bám').innerText())
   await shot(page, 'menu')
-  await page.getByRole('button', { name: 'Đóng', exact: true }).click()
+  await page.getByRole('button', { name: /^Chỉnh sân/ }).click()
+  await page.getByRole('button', { name: 'Hạ sân' }).click()
+  await page.getByRole('button', { name: 'Xoay sân 90 độ' }).click()
+  check((await page.getByTestId('lift').innerText()) === '-5 mm', 'chỉnh được độ cao của sân')
+  await page.waitForTimeout(600)
+  await shot(page, 'fixing')
+  await page.getByRole('button', { name: 'Về như tờ giấy' }).click()
+  await page.getByRole('button', { name: 'Xong', exact: true }).click()
   await page.getByRole('button', { name: 'Thoát' }).click()
   await page.getByRole('button', { name: 'Đấu với máy' }).waitFor()
   check(true, 'thoát ra lại trang đầu')
+  await page.close()
+}
+
+async function campaign() {
+  const page = await open(await phoneSet(), 'chiến dịch', PAGE)
+  check(await page.getByRole('button', { name: /^Màn 2: .*chưa mở/ }).isDisabled(), 'màn 2 khoá khi chưa thắng màn 1')
+  check(/Bãi cỏ đầu tiên/.test(await page.getByTestId('mission').innerText()), 'mở sẵn màn 1')
+  await noSideScroll(page, 'chiến dịch')
+  await page.screenshot({ path: `${SHOTS ?? '/tmp'}/chien-dich.png`, fullPage: true })
+  // The boss and his pass: everything new in one place.
+  await page.evaluate(() => localStorage.setItem('wv-ar-chien-dich', JSON.stringify(Object.fromEntries([1, 2, 3, 4, 5, 6, 7].map((i) => [i, 1 + (i % 3)])))))
+  await page.reload()
+  await page.getByRole('button', { name: /^Màn 8: / }).click()
+  await film(page)
+  await page.getByRole('button', { name: 'Vào màn 8' }).click()
+  await scan(page)
+  check(await page.getByText('Màn 8: Vua khổng lồ').last().isVisible(), 'vào màn thì nói rõ màn gì')
+  await shot(page, 'briefing')
+  await page.getByTestId('gold').waitFor()
+  check(await until(async () => page.getByRole('meter', { name: /^Trùm/ }).isVisible()), 'có thanh máu của trùm')
+  await go(page, [0.35, 0.42, 0.5], [0.3, 0, 0], 5)
+  await shot(page, 'boss')
+  await go(page, [0.62, 0.16, 0.34], [0.38, 0.05, 0], 5)
+  await shot(page, 'boss-near')
+  await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
+  await page.getByRole('button', { name: /^Nút mua/ }).click()
+  await page.getByRole('button', { name: /^Nút Bắn/ }).click()
+  await page.getByRole('button', { name: 'Đóng' }).click()
+  const [fire, buy] = [await page.getByRole('button', { name: 'Bắn nỏ' }).boundingBox(), await page.getByRole('button', { name: /^Mua Thợ mỏ/ }).boundingBox()]
+  check(fire.x < 60 && buy.width >= 40 && buy.width < 48, `nút Bắn sang trái, nút mua gọn thành một hàng (${Math.round(buy.width)} px)`)
+  await shot(page, 'lean')
+  await page.close()
+  for (const [id, name] of [['3', 'ho'], ['7', 'rung'], ['16', 'tuong']]) {
+    const other = await open(await phoneSet(), `màn ${id}`, PAGE)
+    await other.evaluate(() => localStorage.setItem('wv-ar-chien-dich', JSON.stringify(Object.fromEntries(Array.from({ length: 15 }, (_, i) => [i + 1, 1])))))
+    await other.reload()
+    await other.getByRole('button', { name: new RegExp(`^Màn ${id}: `) }).click()
+    await film(other)
+    await other.getByRole('button', { name: `Vào màn ${id}` }).click()
+    await scan(other)
+    await other.getByTestId('gold').waitFor()
+    await go(other, [0.12, 0.5, 0.5], [0.12, 0, 0], 5)
+    check(true, `màn ${id} vẽ được địa hình`)
+    await shot(other, name)
+    await other.close()
+  }
+}
+
+async function puzzle() {
+  const page = await open(await phoneSet(), 'xếp quân', PAGE)
+  await page.getByRole('button', { name: 'Xếp quân' }).click()
+  await noSideScroll(page, 'trang câu đố')
+  await page.screenshot({ path: `${SHOTS ?? '/tmp'}/cau-do.png`, fullPage: true })
+  await film(page)
+  await page.getByRole('button', { name: 'Vào câu đố 1' }).click()
+  await scan(page)
+  await page.getByTestId('how').waitFor()
+  await go(page, [-0.1, 0.5, 0.42], [-0.12, 0, 0], 4)
+  await shot(page, 'array-empty')
+  const field = page.getByTestId('array-field')
+  const army = async () => Number(/quân (\d+)/.exec(await page.getByText(/quân \d+\//).innerText())?.[1])
+  await page.getByRole('button', { name: /^Chọn Ném lao/ }).click()
+  const box = await field.boundingBox()
+  const at = (x, y) => [box.x + box.width * x, box.y + box.height * y]
+  await page.mouse.click(...at(0.3, 0.42))
+  check(await until(async () => (await army()) === 1), 'chạm vào sân là có lính')
+  await page.mouse.move(...at(0.14, 0.34))
+  await page.mouse.down()
+  await page.mouse.move(...at(0.24, 0.54), { steps: 12 })
+  await page.mouse.up()
+  check(await until(async () => (await army()) >= 3), 'quét ngón tay thì xếp được cả hàng')
+  await page.mouse.click(...at(0.9, 0.42))
+  await shot(page, 'array')
+  const before = await army()
+  await page.getByRole('button', { name: 'Xếp giúp' }).click()
+  await until(async () => (await army()) >= before)
+  await page.getByRole('button', { name: 'Đánh!' }).click()
+  await page.waitForTimeout(3200)
+  await page.getByRole('button', { name: /Tua nhanh/ }).click()
+  await page.waitForTimeout(400)
+  await shot(page, 'array-fight')
+  await page.getByTestId('result').waitFor({ timeout: 180000 })
+  check(true, 'đánh xong có kết quả')
+  await shot(page, 'array-result')
+  await page.getByRole('button', { name: 'Xếp lại' }).click()
+  check(await until(async () => (await army()) >= before), 'xếp lại vẫn còn đội hình cũ')
+  await page.close()
+}
+
+async function waves() {
+  const page = await open(await phoneSet(), 'sinh tồn', PAGE)
+  await page.getByRole('button', { name: 'Xếp quân' }).click()
+  await page.getByRole('button', { name: /Câu đố hôm nay/ }).click()
+  check(/Mỗi ngày một câu/.test(await page.getByTestId('mission').innerText()), 'có câu đố hôm nay')
+  await noSideScroll(page, 'câu đố hôm nay')
+  await page.screenshot({ path: `${SHOTS ?? '/tmp'}/hom-nay.png`, fullPage: true })
+  await page.getByRole('button', { name: 'Chiến dịch' }).click()
+  await page.getByRole('button', { name: /^.*Sinh tồn/ }).click()
+  await film(page)
+  await page.getByRole('button', { name: 'Vào sinh tồn' }).click()
+  await scan(page)
+  await page.getByTestId('gold').waitFor()
+  await go(page, [-0.35, 0.5, 0.5], [-0.4, 0, 0], 4)
+  await page.getByRole('button', { name: 'Chụp ảnh' }).click()
+  const photo = page.getByRole('dialog', { name: 'Ảnh vừa chụp' })
+  await photo.waitFor()
+  // The camera's picture is in it as well as the game's, not just black.
+  const colours = await photo.getByRole('img').evaluate(async (img) => {
+    await img.decode()
+    const c = document.createElement('canvas')
+    c.width = c.height = 40
+    const g = c.getContext('2d')
+    g.drawImage(img, 0, 0, 40, 40)
+    const { data } = g.getImageData(0, 0, 40, 40)
+    const at = (x, y) => Array.from(data.slice((y * 40 + x) * 4, (y * 40 + x) * 4 + 3))
+    return { size: [img.naturalWidth, img.naturalHeight], top: at(20, 4), middle: at(20, 20) }
+  })
+  check(Math.max(...colours.top) > 40 && Math.max(...colours.middle) > 40 && colours.size[1] > 1500, `ảnh có cả phòng thật lẫn trận đấu (${JSON.stringify(colours)})`)
+  await shot(page, 'photo')
+  const [download] = await Promise.all([page.waitForEvent('download'), photo.getByRole('link', { name: 'Lưu ảnh' }).click()])
+  check(/^chien-tranh-tren-ban-\d+\.jpg$/.test(download.suggestedFilename()), 'lưu được ảnh')
+  await photo.getByRole('button', { name: 'Chơi tiếp' }).click()
+  check(await until(async () => page.getByText('Đợt 1', { exact: true }).first().isVisible(), 60000), 'đợt 1 kéo tới')
+  await shot(page, 'wave')
+  // Cards come with every other wave, and the battle waits for the choice.
+  const offer = page.getByRole('dialog', { name: /chọn một thẻ/ })
+  const take = async (nr) => {
+    const card = offer.getByRole('button').nth(nr)
+    await until(async () => card.isEnabled(), 5000)
+    const name = (await card.innerText()).split('\n')[0]
+    await card.click()
+    return name
+  }
+  await offer.waitFor()
+  check((await offer.getByRole('button').count()) === 3, 'đợt 1 có ba thẻ để chọn')
+  await noSideScroll(page, 'chọn thẻ')
+  await shot(page, 'cards')
+  const clock = () => page.getByText(/^\d+:\d\d$/).first().innerText()
+  const stood = await clock()
+  await page.waitForTimeout(2500)
+  check((await clock()) === stood, 'trận chờ tới khi chọn xong')
+  const took = await take(1)
+  check(await until(async () => !(await offer.count())), `lấy thẻ ${took} thì trận chạy tiếp`)
+  await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
+  await page.getByRole('button', { name: /Tốc độ trận: thường/ }).click()
+  await shot(page, 'menu-fast')
+  await page.getByRole('button', { name: 'Đóng', exact: true }).click()
+  check(await until(async () => page.getByRole('img', { name: 'Đang chạy nhanh gấp đôi' }).isVisible()), 'chỉnh trận chạy nhanh gấp đôi')
+  // Nobody defends: it ends by itself, with a record.
+  for (let i = 0; i < 400 && !(await page.getByTestId('result').count()); i++) {
+    if (await offer.count()) {
+      if (i) await shot(page, 'cards-more')
+      await take(0).catch(() => undefined)
+    }
+    await page.waitForTimeout(700)
+  }
+  await page.getByTestId('result').waitFor({ timeout: 5000 })
+  check((await page.getByRole('list', { name: 'Thẻ đang có' }).count()) === 1, 'hết trận thấy các thẻ đã lấy')
+  check(/Đợt \d+/.test(await page.getByTestId('result').innerText()) && await page.getByText('Kỷ lục mới!').isVisible(), 'thành sập thì báo số đợt và kỷ lục')
+  await shot(page, 'wave-over')
+  await page.getByRole('button', { name: 'Chọn màn' }).click()
+  check(await until(async () => page.getByText(/Kỷ lục: đợt \d+/).isVisible()), 'trang đầu nhớ kỷ lục')
+  await page.getByText('Huy chương', { exact: true }).scrollIntoViewIfNeeded()
+  await page.screenshot({ path: `${SHOTS ?? '/tmp'}/huy-chuong.png`, fullPage: true })
   await page.close()
 }
 
@@ -195,9 +428,90 @@ async function two() {
   await ctx.close()
 }
 
+/** The maps that no battle of the campaign is fought on. */
+async function maps() {
+  for (const [name, id] of [['Đồi tuyết', 'tuyet'], ['Sa mạc', 'cat']]) {
+    const page = await open(await phoneSet(), name, PAGE)
+    await page.getByRole('button', { name: 'Trận tự do' }).click()
+    await page.getByRole('button', { name: new RegExp(name) }).click()
+    await noSideScroll(page, `chọn bản đồ ${name}`)
+    await film(page)
+    await page.getByRole('button', { name: 'Đấu với máy' }).click()
+    await scan(page)
+    await page.getByTestId('gold').waitFor()
+    await until(async () => (await gold(page)) > 120)
+    await buy(page, 'Chuỳ gỗ')
+    check(await until(async () => (await army(page)) >= 1), `${name}: vào trận, lính ra sân`)
+    await go(page, [-0.1, 0.62, 0.5], [0, 0, 0], 4)
+    await shot(page, `map-${id}`)
+    await go(page, [-0.35, 0.22, 0.4], [-0.05, 0.02, 0], 4)
+    await shot(page, `map-${id}-near`)
+    await page.close()
+  }
+}
+
+/** Two in one castle against the waves. */
+async function duo() {
+  const ctx = await phoneSet()
+  const host = await open(ctx, 'chủ phòng', PAGE)
+  await host.getByLabel('Tên của bạn').fill('Tí')
+  await host.getByRole('button', { name: 'Tạo phòng đấu' }).click()
+  const code = (await host.getByTestId('room-code').innerText()).trim()
+  await host.getByRole('button', { name: 'Cùng giữ thành' }).click()
+  const guest = await open(ctx, 'khách', `${PAGE}?phong=${code}`)
+  await guest.getByLabel('Tên của bạn').fill('Sửu')
+  await guest.getByRole('button', { name: 'Vào phòng' }).click()
+  await host.getByRole('list', { name: 'Người trong phòng' }).getByText('Sửu').waitFor()
+  await noSideScroll(host, 'phòng cùng giữ thành')
+  await host.screenshot({ path: `${SHOTS ?? '/tmp'}/duo-lobby.png`, fullPage: true })
+  await film(host)
+  await film(guest)
+  await host.getByRole('button', { name: 'Vào trận' }).click()
+  await scan(host, 1)
+  await guest.getByRole('button', { name: 'Vào trận' }).click()
+  await scan(guest, 1)
+  await Promise.all([host.getByTestId('gold').waitFor(), guest.getByTestId('gold').waitFor()])
+  // Nothing can be bought while it still counts down.
+  await until(async () => (await gold(guest)) > 350 && (await gold(host)) > 350, 20000)
+  await buy(host, 'Ném lao')
+  await buy(guest, 'Chuỳ gỗ')
+  check(await until(async () => (await army(host)) >= 2 && (await army(guest)) >= 2, 30000), 'hai người mua lính vào cùng một đạo quân')
+  await Promise.all([go(host, [-0.5, 0.45, 0.45], [0, 0, 0], 5), go(guest, [-0.5, 0.45, -0.45], [0, 0, 0], 5)])
+  const mine = host.getByRole('dialog', { name: /chọn một thẻ/ })
+  const theirs = guest.getByRole('dialog', { name: /Tí đang chọn thẻ/ })
+  await Promise.all([mine.waitFor({ timeout: 90000 }), theirs.waitFor({ timeout: 90000 })])
+  check(await theirs.getByRole('button').first().isDisabled(), 'chủ phòng chọn thẻ trước, khách thấy và chờ')
+  await shot(guest, 'duo-wait')
+  await shot(host, 'duo-pick')
+  const card = mine.getByRole('button').first()
+  await until(async () => card.isEnabled(), 5000)
+  await card.click()
+  check(await until(async () => !(await mine.count()) && !(await theirs.count())), 'chọn xong thì cả hai máy chạy tiếp')
+  const next = guest.getByRole('dialog', { name: /chọn một thẻ/ })
+  await next.waitFor({ timeout: 120000 })
+  const second = next.getByRole('button').first()
+  await until(async () => second.isEnabled(), 5000)
+  await second.click()
+  check(await until(async () => !(await next.count())), 'lượt sau tới khách chọn')
+  for (let i = 0; i < 200 && !(await host.getByTestId('result').count()); i++) {
+    for (const d of [mine, next]) if (await d.count()) await d.getByRole('button').first().click({ timeout: 3000 }).catch(() => undefined)
+    await host.waitForTimeout(700)
+  }
+  check(/Đợt \d+/.test(await host.getByTestId('result').innerText()), 'thành sập thì báo số đợt')
+  await shot(host, 'duo-over')
+  await guest.getByRole('button', { name: 'Đánh lại' }).click()
+  check(await until(async () => !(await host.getByTestId('result').count())), 'khách bấm đánh lại thì cả hai vào trận mới')
+  await ctx.close()
+}
+
 try {
-  if (WHO !== 'two') await alone()
-  if (WHO !== 'one') await two()
+  if (WHO === 'one' || WHO === 'both') await alone()
+  if (WHO === 'campaign' || WHO === 'both') await campaign()
+  if (WHO === 'puzzle' || WHO === 'both') await puzzle()
+  if (WHO === 'waves' || WHO === 'both') await waves()
+  if (WHO === 'maps' || WHO === 'both') await maps()
+  if (WHO === 'duo' || WHO === 'both') await duo()
+  if (WHO === 'two' || WHO === 'both') await two()
 } catch (e) {
   problems.push(`dừng giữa chừng: ${e.message.split('\n').slice(0, 3).join(' ')}`)
   for (const [i, p] of phones.entries()) if (!p.isClosed()) {

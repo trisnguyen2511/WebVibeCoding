@@ -21,6 +21,26 @@ export function aimed({ R }: NonNullable<Frame['eye']>, lens: Frame['lens'], [x,
   return [0, 1, 2].map((i) => (R[i * 3] * a[0] + R[i * 3 + 1] * a[1] + R[i * 3 + 2] * a[2]) / n) as Vec3
 }
 
+/** A way on the screen (up is away from the player) laid down on the table: works looking across it as well as straight down. */
+export function turned(eye: Frame['eye'], x: number, up: number): { x: number; z: number } {
+  if (!eye) return { x, z: -up }
+  const { R } = eye
+  const [ux, uz] = [R[1] - R[2], R[7] - R[8]]
+  const n = Math.hypot(ux, uz) || 1
+  const [fx, fz] = [ux / n, uz / n]
+  return { x: fx * up - fz * x, z: fz * up + fx * x }
+}
+
+/**
+ * Gets everything in the scene ready to be drawn, hidden things too. Otherwise the game halts for a moment the first time
+ * something appears. `coloured`: what will give each of its pieces a colour of its own, which makes it another program.
+ */
+export function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.Camera, coloured: readonly THREE.InstancedMesh[] = []) {
+  const white = new THREE.Color(1, 1, 1)
+  for (const mesh of coloured) if (!mesh.instanceColor) mesh.setColorAt(0, white)
+  renderer.compile(scene, camera)
+}
+
 /** A name that shows through walls: finding each other matters more than hiding. */
 export function nameTag(name: string, color: string): THREE.Sprite {
   const image = document.createElement('canvas')
@@ -32,7 +52,9 @@ export function nameTag(name: string, color: string): THREE.Sprite {
     const w = Math.min(252, g.measureText(name).width + 36)
     g.fillStyle = color
     g.beginPath()
-    g.roundRect(128 - w / 2, 4, w, 56, 28)
+    // Not on iOS 15.
+    if (typeof g.roundRect === 'function') g.roundRect(128 - w / 2, 4, w, 56, 28)
+    else g.rect(128 - w / 2, 4, w, 56)
     g.fill()
     g.fillStyle = '#08080E'
     g.textAlign = 'center'

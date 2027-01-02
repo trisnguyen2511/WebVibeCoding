@@ -1,5 +1,6 @@
 // Chiến Tranh Trên Bàn — pictures and short words for everything that can be bought, for the buttons and the book of soldiers.
-import { BEATS, FIGHTERS, type Age, type Buy, type Fighter, type Upgrade } from '@/lib/games/ar/war'
+import type { MapId } from '@/lib/games/ar/war-maps'
+import { BEATS, FIGHTERS, type Age, type Buy, type Fighter, type Mode, type Upgrade } from '@/lib/games/ar/war'
 
 const ICONS: Record<Fighter, readonly [string, string, string]> = {
   kiem: ['🪓', '🗡️', '🛡️'],
@@ -23,6 +24,13 @@ export const ROLE: Record<Fighter, [name: string, what: string]> = {
   xe: ['Công thành', 'Bắn rất xa, phá thành mạnh nhất, tối đa 3'],
   y: ['Quân y', 'Không đánh, chữa cho đồng đội ở gần, tối đa 2'],
 }
+export const MODE: Record<Mode, [name: string, what: string]> = {
+  thanh: ['Phá thành', 'Ai làm sập thành của bên kia thì thắng'],
+  mo: ['Giữ mỏ', 'Mỗi mỏ cho 1 điểm mỗi giây. Ai được 200 điểm trước thì thắng, trận nhanh khoảng 2 phút'],
+  tru: ['Thủ thành', 'Đứng vững tới hết giờ'],
+  quan: ['Xếp quân', 'Hai bên cùng số vàng, tự xếp đội hình rồi xem hai đạo quân lao vào nhau'],
+}
+export const MAP_ICON: Record<MapId, string> = { dong: '🌾', ho: '🌊', da: '⛰️', rung: '🌲', tuyet: '❄️', cat: '🏜️' }
 export const losesTo = (k: Fighter) => FIGHTERS.filter((o) => BEATS[o].includes(k))
 
 export const UPGRADE: Record<Upgrade, [icon: string, name: string]> = { arms: ['⚔️', 'Vũ khí'], armour: ['🦺', 'Giáp'], bow: ['🎯', 'Nỏ'] }

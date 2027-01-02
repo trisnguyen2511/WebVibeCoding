@@ -1,14 +1,10 @@
 /** @jest-environment node */
-import { AGE_COST, aimAt, Battle, BOLT, CASTLE_HP, BEATS, FIGHTERS, LIMIT, MAX_ARMY, MAX_MINERS, MINES, POWERS, SPEC, STEP, UPGRADE_COST, WALL, WIDE, type Age, type Fighter, type Side, type Unit } from '@/lib/games/ar/war'
+import { AGE_COST, aimAt, Battle, BOLT, CASTLE_HP, BEATS, FIGHTERS, LEAD, LIMIT, MAX_ARMY, MAX_MINERS, MINES, POWERS, SPEC, STEP, UPGRADE_COST, WALL, WIDE, type Age, type Fighter, type Side, type Unit } from '@/lib/games/ar/war'
 import { Bot, LEVELS, SKILLS, type Level } from '@/lib/games/ar/war-bot'
 
 const rng = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647)
 const run = (b: Battle, seconds: number) => { for (let i = 0; i < seconds / STEP; i++) b.step() }
-const put = (b: Battle, side: Side, kind: Fighter, x: number, z = 0, age: Age = 0) => {
-  const u: Unit = { id: 9000 + b.units.length, side, kind, age, x, z, hp: SPEC[age][kind].hp, lane: z, post: null, march: 0, run: 0, wait: 0, doing: 'walk' }
-  b.units.push(u)
-  return u
-}
+const put = (b: Battle, side: Side, kind: Fighter, x: number, z = 0, age: Age = 0) => Object.assign(b.add(side, kind, x, z, { age }), { wait: 0 })
 
 describe('luật trận đấu', () => {
   it('mua thì trừ vàng, chờ rồi lính mới ra; thiếu vàng thì không mua được', () => {
@@ -184,6 +180,31 @@ describe('chiều sâu', () => {
     for (const u of mine) expect(u.x).toBeLessThan(-WALL + 3)
   })
 
+  it('kéo lính từ nút mua ra sân: ra lò là chạy thẳng tới đó; thả ngoài sân thì đi theo lệnh chung', () => {
+    const b = new Battle(rng(7))
+    b.camps[0].gold = 1000
+    b.command(0, { c: 'order', to: 'thu' })
+    b.command(0, { c: 'buy', what: 'kiem', x: MINES[0].x, z: MINES[0].z })
+    b.command(0, { c: 'buy', what: 'kiem', x: 99, z: 0 })
+    run(b, 20)
+    expect(Math.hypot(b.units[0].x - MINES[0].x, b.units[0].z - MINES[0].z)).toBeLessThan(1)
+    expect(b.units[1].post).toBeNull()
+    expect(b.units[1].x).toBeLessThan(-WALL + 4)
+  })
+
+  it('bảng thành tích: đếm lính hạ được, mỏ chiếm được, sức phá của nỏ', () => {
+    const b = new Battle(rng(8))
+    const foe = put(b, 1, 'kiem', -6)
+    foe.hp = 5
+    b.command(0, { c: 'fire', x: -6, z: 0, id: foe.id })
+    run(b, 1.5)
+    expect(b.camps[0].tally).toMatchObject({ felled: 1, lost: 0, aimed: 5 })
+    expect(b.camps[1].tally).toMatchObject({ felled: 0, lost: 1 })
+    put(b, 0, 'kiem', MINES[0].x, MINES[0].z).post = { x: MINES[0].x, z: MINES[0].z }
+    run(b, 15)
+    expect(b.camps[0].tally.mines).toBe(1)
+  })
+
   it('kéo về phía sau thì rút được khỏi chỗ đang đánh nhau; kéo sát thành địch thì phá thành', () => {
     const b = new Battle(rng(2))
     const u = put(b, 0, 'kiem', 0)
@@ -223,6 +244,136 @@ describe('chiều sâu', () => {
   })
 })
 
+describe('tự tay cầm một người lính', () => {
+  const field = () => {
+    const b = new Battle(rng(5))
+    b.camps[0].order = b.camps[1].order = 'giu'
+    return b
+  }
+  const steer = (b: Battle, dx: number, dz: number, seconds: number) => { for (let i = 0; i < seconds / STEP; i++) { b.command(0, { c: 'steer', dx, dz }); b.step() } }
+
+  it('chạy theo cần gạt, buông ra thì đứng lại', () => {
+    const b = field()
+    const u = put(b, 0, 'kiem', -6)
+    expect(b.command(0, { c: 'steer', dx: 1, dz: 0 })).toBe(false)
+    expect(b.command(0, { c: 'lead', id: u.id })).toBe(true)
+    steer(b, 1, 0, 1)
+    expect(u.x).toBeGreaterThan(-4.2)
+    steer(b, 0, -5, 0.5)
+    expect(u.z).toBeLessThan(-0.8)
+    steer(b, 0, 0, 0.1)
+    const at = { x: u.x, z: u.z }
+    run(b, 3)
+    expect([u.x, u.z]).toEqual([at.x, at.z])
+    // Thôi cầm thì lại theo lệnh chung.
+    expect(b.command(0, { c: 'lead', id: null })).toBe(true)
+    run(b, 3)
+    expect(u.x).not.toBe(at.x)
+  })
+  it('mất liên lạc thì chạy thêm một giây rồi dừng, không chạy mãi', () => {
+    const b = field()
+    const u = put(b, 0, 'kiem', -10)
+    b.command(0, { c: 'lead', id: u.id })
+    b.command(0, { c: 'steer', dx: 1, dz: 0 })
+    run(b, 1.2)
+    const { x } = u
+    run(b, 2)
+    expect(u.x).toBe(x)
+  })
+  it('không cầm được lính địch, quân y, hay ai không còn đó', () => {
+    const b = field()
+    for (const id of [put(b, 1, 'kiem', 3).id, put(b, 0, 'y', -5).id, 999]) expect(b.command(0, { c: 'lead', id })).toBe(false)
+  })
+  it('đánh đau hơn và chịu đòn giỏi hơn người khác cùng loại', () => {
+    const left = (led: boolean) => {
+      const b = field()
+      const [a, c] = [put(b, 0, 'kiem', -0.5), put(b, 1, 'kiem', 0.5)]
+      if (led) b.command(0, { c: 'lead', id: a.id })
+      run(b, 3)
+      return [a.hp, c.hp]
+    }
+    const [with1, without] = [left(true), left(false)]
+    expect(with1[0]).toBeGreaterThan(without[0])
+    expect(with1[1]).toBeLessThan(without[1])
+  })
+  it('ra đòn trúng mọi người quanh mình, rồi phải chờ; không có ai thì không mất lượt', () => {
+    const b = field()
+    const u = put(b, 0, 'kiem', -4)
+    b.command(0, { c: 'lead', id: u.id })
+    expect(b.command(0, { c: 'slash' })).toBe(false)
+    expect(b.camps[0].slash).toBe(0)
+    const foes = [-1, 0, 1].map((z) => put(b, 1, 'giao', -3.3, z))
+    expect(b.command(0, { c: 'slash' })).toBe(true)
+    for (const f of foes) expect(f.hp).toBeLessThan(f.full)
+    // Ai ngã vì đòn này thì tính là tự tay hạ; ngã vì người khác thì không.
+    foes[0].hp = 0
+    Object.assign(foes[1], { hp: 0, duel: false })
+    b.step()
+    expect(b.camps[0].tally).toMatchObject({ felled: 2, hero: 1 })
+    expect(b.command(0, { c: 'slash' })).toBe(false)
+    run(b, LEAD.every + 0.1)
+    expect(b.camps[0].slash).toBe(0)
+  })
+  it('cung vừa chạy thì không bắn được, đứng lại mới bắn', () => {
+    const b = field()
+    const u = put(b, 0, 'cung', -4)
+    put(b, 1, 'lon', -1).wait = 99
+    b.command(0, { c: 'lead', id: u.id })
+    steer(b, -0.3, 0, 1)
+    expect(b.shots).toHaveLength(0)
+    steer(b, 0, 0, 0.2)
+    expect(b.shots.filter((x) => x.what === 'arrow')).toHaveLength(1)
+  })
+  it('dẫn tới thành địch thì đánh được thành, ra đòn cũng trúng', () => {
+    const b = field()
+    const u = put(b, 0, 'kiem', 10)
+    b.command(0, { c: 'lead', id: u.id })
+    steer(b, 1, 0, 3)
+    steer(b, 0, 0, 2)
+    const { hp } = b.camps[1]
+    expect(hp).toBeLessThan(b.whole[1])
+    expect(b.command(0, { c: 'slash' })).toBe(true)
+    expect(b.camps[1].hp).toBeLessThan(hp)
+  })
+  it('ngã rồi thì không còn cầm ai; trận xếp quân thì không được cầm', () => {
+    const b = field()
+    const u = put(b, 0, 'kiem', -4)
+    b.command(0, { c: 'lead', id: u.id })
+    u.hp = 0
+    b.step()
+    expect(b.camps[0].lead).toBeNull()
+    const q = new Battle(rng(5), { mode: 'quan' })
+    expect(q.command(0, { c: 'lead', id: put(q, 0, 'kiem', -4).id })).toBe(false)
+  })
+  it.each(['lon', 'kiem'] as const)('có lợi, nhưng không thắng thay cả đội (%s)', (only) => {
+    // Người chơi giả: lúc nào cũng cầm một lính loại này, cứ thế chạy tới địch gần nhất và ra đòn khi có thể.
+    let won = 0
+    const n = 16
+    for (let s = 1; s <= n; s++) {
+      const r = rng(s * 131 + 7)
+      const side = (s % 2) as Side
+      const b = new Battle(r, { pay: [SKILLS.vua.pay, SKILLS.vua.pay] })
+      const bots = [new Bot('vua', 0, r), new Bot('vua', 1, r)]
+      for (let i = 0; b.winner === null && b.time < 1000; i++) {
+        bots.forEach((x) => x.step(b))
+        const mine = b.units.filter((u) => u.side === side && u.kind === only)
+        const u = mine.find((o) => o.id === b.camps[side].lead?.id) ?? mine[0]
+        const foe = u && b.units.filter((o) => o.side !== side).sort((x, y) => Math.hypot(x.x - u.x, x.z - u.z) - Math.hypot(y.x - u.x, y.z - u.z))[0]
+        if (u && foe && i % 4 === 0) {
+          if (b.camps[side].lead?.id !== u.id) b.command(side, { c: 'lead', id: u.id })
+          b.command(side, { c: 'slash' })
+          const close = Math.hypot(foe.x - u.x, foe.z - u.z) < SPEC[u.age][u.kind].reach
+          b.command(side, { c: 'steer', dx: close ? 0 : foe.x - u.x, dz: close ? 0 : foe.z - u.z })
+        }
+        b.step()
+      }
+      if (b.winner === side) won++
+    }
+    expect(won / n).toBeGreaterThanOrEqual(0.4)
+    expect(won / n).toBeLessThan(0.88)
+  })
+})
+
 describe('cân bằng', () => {
   /** What is left of equal gold on both sides, -1..1. */
   const duel = (a: Fighter, c: Fighter, gold = 590, ages: [Age, Age] = [1, 1]) => {
@@ -245,7 +396,7 @@ describe('cân bằng', () => {
 
   const match = (a: Level, c: Level, seed: number) => {
     const r = rng(seed * 131 + 7)
-    const b = new Battle(r, [SKILLS[a].pay, SKILLS[c].pay])
+    const b = new Battle(r, { pay: [SKILLS[a].pay, SKILLS[c].pay] })
     const bots = [new Bot(a, 0, r), new Bot(c, 1, r)]
     while (b.winner === null && b.time < 1000) { bots.forEach((x) => x.step(b)); b.step() }
     return b

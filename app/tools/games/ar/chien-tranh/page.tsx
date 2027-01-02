@@ -1,14 +1,18 @@
 'use client'
 import dynamic from 'next/dynamic'
-import { useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ToolShell } from '@/components/tool-shell'
-import { Panel, PRIMARY, Switch } from '@/components/tool-ui'
+import { Chip, Panel, PRIMARY, Switch } from '@/components/tool-ui'
 import { Credits, PaperPanel, PhonePanel, prepare, RoomPanel, StepsPanel, TogetherPanel, useLobby } from '@/components/games/ar/lobby'
-import { iconOf, losesTo, ROLE } from '@/components/games/ar/war-names'
+import { Missions, upNext, type MissionSet } from '@/components/games/ar/war-missions'
+import { iconOf, losesTo, MAP_ICON, MODE, ROLE } from '@/components/games/ar/war-names'
 import type { Seat } from '@/lib/games/ar/seat'
 import { AGES, BEATS, FIGHTERS, SINCE, SPEC } from '@/lib/games/ar/war'
 import { LEVELS, type Level } from '@/lib/games/ar/war-bot'
-import { enterWar, LENGTHS, loadTaste, War, type Length } from '@/lib/games/ar/war-room'
+import { CHAPTERS, dailyOf, dayOf, loadBest, loadStars, MISSIONS, PUZZLE_SETS, PUZZLES, streakOf, SURVIVAL, type Stars } from '@/lib/games/ar/war-campaign'
+import { award, loadRecord, MEDALS, type Career } from '@/lib/games/ar/war-medals'
+import { LANDS, MAPS } from '@/lib/games/ar/war-maps'
+import { BUDGETS, DUELS, enterWar, LENGTHS, loadTaste, TOGETHER, War, type Length } from '@/lib/games/ar/war-room'
 import { wake } from '@/lib/games/ar/war-sound'
 
 const Stage = dynamic(() => import('@/components/games/ar/war-stage').then((m) => m.WarStage), { ssr: false })
@@ -24,28 +28,64 @@ const LEVEL: Record<Level, [string, string]> = {
   kho: ['Khó', 'Máy phản ứng nhanh, bắn nỏ chuẩn. Cần đủ thợ mỏ và chọn đúng quân'],
 }
 
+const ARMY_LEVEL: Record<Level, string> = { de: 'Quân của máy ít vàng hơn bạn một phần tư', vua: 'Quân của máy nhiều vàng hơn bạn một chút', kho: 'Quân của máy nhiều vàng hơn bạn một phần ba' }
+
+type Way = 'chien-dich' | 'xep-quan' | 'tu-do'
+const LISTS = {
+  'chien-dich': { all: MISSIONS, sets: CHAPTERS.map((c, i): MissionSet => ({ ...c, name: `Chương ${i + 1}: ${c.name}` })), intro: 'Đánh 16 màn, màn nào cũng có cách chơi riêng' },
+  'xep-quan': { all: PUZZLES, sets: PUZZLE_SETS as readonly MissionSet[], intro: 'Quân địch đã đứng sẵn. Xếp quân của bạn rồi bấm Đánh, càng ít vàng càng nhiều sao' },
+}
+
 const STEPS = [
-  'Đặt tờ giấy nằm phẳng giữa bàn, dọc theo chỗ bạn đứng. Sân trải sang hai bên trái và phải của tờ giấy',
-  'Bấm vào trận, hướng máy vào tờ giấy rồi đưa máy qua lại cho đầy thanh quét',
-  'Mua thợ mỏ để có nhiều vàng hơn, mua lính khắc với lính địch. Xem Sổ quân bên dưới để biết ai thắng ai',
-  'Chạm vào lính rồi kéo tới chỗ bạn muốn: lính cùng loại ở gần sẽ đi theo. Giữ yên nửa giây trước khi kéo thì cả nhóm đi cùng',
-  'Kéo lính tới bốn mỏ vàng ngoài sân để chiếm. Mỗi mỏ cho thêm vàng và chiến công cho tới khi bị cướp lại',
-  'Ba nút Thủ, Giữ, Tấn công ra lệnh cho cả đội, kể cả lính bạn đã kéo',
-  'Đánh nhau và giữ mỏ thì có chiến công ⭐. Dùng để lên đời cho quân mạnh hơn, hoặc tung tuyệt chiêu: nhấn giữ nút, ngắm rồi thả tay',
-  'Ngắm vòng tròn vào lính địch rồi giữ Bắn để bắn nỏ. Nút Nâng cấp dùng vàng để tăng vũ khí, giáp, nỏ và vá thành',
-  'Phá sập thành địch là thắng. Sau 6 phút rưỡi cả hai thành tự sập dần, bên giữ nhiều mỏ vàng hơn thì sập chậm hơn',
+  'Đặt tờ giấy nằm phẳng giữa bàn, dọc theo chỗ bạn đứng. Bấm vào trận rồi hướng máy vào tờ giấy, đưa qua lại cho đầy thanh quét',
+  'Mua thợ mỏ để có vàng, mua lính khắc với lính địch. Kéo nút mua ra sân thì lính ra lò chạy thẳng tới đó',
+  'Chạm vào lính rồi chạm chỗ muốn đến, hoặc kéo thẳng tới. Chạm hai lần để chọn hết loại đó, khoanh một vòng để chọn cả nhóm',
+  'Giữ các mỏ vàng ngoài sân để có thêm vàng và chiến công ⭐. Chiến công dùng để lên đời hoặc tung tuyệt chiêu',
+  'Chạm vào lính địch để bắn nỏ. Nút Nâng cấp dùng vàng để tăng vũ khí, giáp, nỏ và vá thành',
+  'Xếp quân là kiểu chơi khác: chọn loại lính rồi chạm hoặc quét trên nửa sân của bạn, chạm vào lính để lấy lại vàng, xong thì bấm Đánh',
+  'Sinh tồn: cứ hai đợt được chọn một trong ba thẻ thưởng. Chơi với bạn thì chọn Cùng giữ thành trong phòng, hai người chung một thành',
+  'Trận phá thành kéo quá 6 phút rưỡi thì cả hai thành tự sập dần. Bên giữ nhiều mỏ hơn sập chậm hơn',
 ]
 
-const alone = () => new War(loadTaste())
+/** Two in one castle is for rooms. */
+const alone = () => {
+  const taste = loadTaste()
+  return new War({ ...taste, mode: taste.mode === 'tru' ? 'thanh' : taste.mode })
+}
 const together = (seat: Seat, name: string): War => enterWar(seat, name, loadTaste())
 
 export default function ChienTranhPage() {
   const lobby = useLobby('chien-tranh', alone, together)
   const { play: war, seat, invited } = lobby
   const [playing, setPlaying] = useState(false)
+  const [way, setWay] = useState<Way>('chien-dich')
+  const [stars, setStars] = useState<Stars>({})
+  const [chosen, setChosen] = useState<string | null>(null)
+  const [best, setBest] = useState(0)
+  const [bestTogether, setBestTogether] = useState(0)
+  const [career, setCareer] = useState<Career | null>(null)
+  const [medals, setMedals] = useState<ReadonlySet<string>>(new Set())
+  const [today, setToday] = useState('')
+  const look = () => {
+    setStars(loadStars())
+    setBest(loadBest())
+    setBestTogether(loadBest(true))
+    setToday(dayOf())
+    const now = loadRecord()
+    setCareer(now)
+    setMedals(award(now).all)
+  }
+  useEffect(look, [])
+  const list = way === 'tu-do' ? null : LISTS[way]
+  const daily = useMemo(() => (today ? dailyOf(today) : null), [today])
+  const streak = streakOf(stars)
+  const extra: MissionSet[] = way === 'chien-dich' ? [{ name: 'Sinh tồn', missions: [SURVIVAL], aside: best ? `Kỷ lục: đợt ${best}` : 'Đợt này nối đợt kia, trụ được bao lâu?' }]
+    : way === 'xep-quan' && daily ? [{ name: 'Câu đố hôm nay', missions: [daily], aside: streak ? `Đã giải ${streak} ngày liền` : 'Mỗi ngày một câu mới, ai cũng giống nhau' }] : []
+  const mission = list && ([...list.all, ...extra.flatMap((s) => s.missions)].find((m) => m.id === chosen) ?? upNext(list.all, stars))
 
   const start = async () => {
     wake()
+    if (!seat) war?.choose(mission)
     await prepare()
     setPlaying(true)
   }
@@ -53,7 +93,7 @@ export default function ChienTranhPage() {
   const guest = !!seat && !seat.host
   const inside = war?.line === 'live' || war?.line === 'lost'
   const friends = !seat && (
-    <TogetherPanel lobby={lobby} title="Đấu với bạn" text="Hai người, hai điện thoại, cùng quét một tờ giấy trên bàn. Chủ phòng ở thành cam, khách ở thành xanh." create="Tạo phòng đấu" alone="Không, tôi muốn đấu với máy" />
+    <TogetherPanel lobby={lobby} title="Chơi với bạn" text="Hai người, hai điện thoại, cùng quét một tờ giấy trên bàn. Đấu với nhau, hoặc cùng giữ một thành qua từng đợt quân." create="Tạo phòng đấu" alone="Không, tôi muốn đấu với máy" />
   )
 
   return (
@@ -78,18 +118,45 @@ export default function ChienTranhPage() {
           <PaperPanel title="1. Tờ giấy định vị" where="bàn" text={seat ? 'Hai người dùng chung một tờ đang nằm trên bàn. Chưa có thì in khổ A4, tỉ lệ 100%.' : 'Cùng tờ giấy với Xây Nhà. In khổ A4, tỉ lệ 100%, đặt giữa bàn.'} />
 
           {!guest && !invited && (
-            <Panel title="2. Sân đấu">
+            <Panel title={seat ? '2. Sân đấu' : '2. Chọn trận'}>
               <div className="space-y-4">
+                {!seat && <Switch label="Chơi kiểu gì" value={way} options={[['chien-dich', 'Chiến dịch'], ['xep-quan', 'Xếp quân'], ['tu-do', 'Trận tự do']] as const} onChange={setWay} />}
+                {(seat || !list) && (
+                  <>
+                    <div>
+                      <p className="mb-1.5 text-sm text-fg/80">Bản đồ</p>
+                      <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Bản đồ">
+                        {MAPS.map((m) => <Chip key={m} on={war.map === m} onClick={() => war.setTaste({ map: m })}>{MAP_ICON[m]} {LANDS[m].name}</Chip>)}
+                      </div>
+                      <p className="mt-2 text-sm text-fg/80">{LANDS[war.map].text}</p>
+                    </div>
+                    <div>
+                      <p className="mb-1.5 text-sm text-fg/80">Cách thắng</p>
+                      {seat ? (
+                        <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Cách thắng">
+                          {TOGETHER.map((m) => <Chip key={m} on={war.mode === m} onClick={() => war.setTaste({ mode: m })}>{m === 'tru' ? 'Cùng giữ thành' : MODE[m][0]}</Chip>)}
+                        </div>
+                      ) : <Switch label="Cách thắng" value={war.mode} options={TOGETHER.slice(0, DUELS.length).map((m) => [m, MODE[m][0]] as const)} onChange={(mode) => war.setTaste({ mode })} />}
+                      <p className="mt-2 text-sm text-fg/80">{war.mode === 'tru' ? `Hai bạn chung một thành và một túi vàng, chống từng đợt quân kéo tới, thay phiên nhau chọn thẻ thưởng.${bestTogether ? ` Kỷ lục: đợt ${bestTogether}.` : ''}` : MODE[war.mode][1]}</p>
+                    </div>
+                    {war.mode === 'quan' && (
+                      <div>
+                        <p className="mb-1.5 text-sm text-fg/80">Vàng mỗi bên</p>
+                        <Switch label="Vàng mỗi bên" value={String(war.budget)} options={BUDGETS.map((b) => [String(b), String(b)] as const)} onChange={(v) => war.setTaste({ budget: BUDGETS.find((b) => String(b) === v) })} />
+                      </div>
+                    )}
+                  </>
+                )}
                 <div>
                   <p className="mb-1.5 text-sm text-fg/80">Chiều dài sân</p>
                   <Switch label="Chiều dài sân" value={String(war.length)} options={LENGTHS.map((l) => [String(l), LENGTH[l][0]] as const)} onChange={(v) => war.setTaste({ length: LENGTHS.find((l) => String(l) === v) })} />
                   <p className="mt-2 text-sm text-fg/80">{LENGTH[war.length][1]}</p>
                 </div>
-                {!seat && (
+                {!seat && !list && (
                   <div>
                     <p className="mb-1.5 text-sm text-fg/80">Máy chơi</p>
                     <Switch label="Máy chơi" value={war.level} options={LEVELS.map((l) => [l, LEVEL[l][0]] as const)} onChange={(level) => war.setTaste({ level })} />
-                    <p className="mt-2 text-sm text-fg/80">{LEVEL[war.level][1]}</p>
+                    <p className="mt-2 text-sm text-fg/80">{war.mode === 'quan' ? ARMY_LEVEL[war.level] : LEVEL[war.level][1]}</p>
                   </div>
                 )}
               </div>
@@ -99,7 +166,9 @@ export default function ChienTranhPage() {
           {!invited && (
             <Panel title={guest ? '2. Vào trận' : '3. Vào trận'}>
               <div className="space-y-2.5">
-                <button type="button" disabled={!!seat && !inside} onClick={() => void start()} className={`${PRIMARY} min-h-[52px] w-full text-base`}>{seat ? 'Vào trận' : 'Đấu với máy'}</button>
+                {!seat && list && mission
+                  ? <Missions sets={way === 'xep-quan' ? [...extra, ...list.sets] : [...list.sets, ...extra]} intro={list.intro} stars={stars} chosen={mission} onChoose={(m) => setChosen(m.id)} onStart={() => void start()} />
+                  : <button type="button" disabled={!!seat && !inside} onClick={() => void start()} className={`${PRIMARY} min-h-[52px] w-full text-base`}>{seat ? 'Vào trận' : 'Đấu với máy'}</button>}
                 <p className="text-sm text-fg/80">Cất ly nước và đồ dễ vỡ khỏi bàn, vì lính ảo che mất đồ thật trên màn hình.</p>
               </div>
             </Panel>
@@ -107,6 +176,21 @@ export default function ChienTranhPage() {
 
           {!invited && friends}
           <StepsPanel steps={STEPS} />
+          <Panel title="Huy chương" aside={<span className="font-mono text-sm text-fg/80">{medals.size}/{MEDALS.length}</span>}>
+            <ul className="grid grid-cols-2 gap-1.5">
+              {MEDALS.map((m) => {
+                const has = medals.has(m.id)
+                const now = career ? Math.min(m.goal, m.have(career)) : 0
+                return (
+                  <li key={m.id} className={`rounded-xl border p-3 ${has ? 'border-accent bg-accent/15' : 'border-border bg-background'}`}>
+                    <p className="flex items-center gap-2 text-sm font-semibold"><span aria-hidden className={has ? 'text-xl' : 'text-xl opacity-40 grayscale'}>{m.icon}</span>{m.name}{has && <span className="sr-only">, đã có</span>}</p>
+                    <p className="mt-1 text-xs text-fg/70">{m.text}</p>
+                    {!has && m.goal > 1 && <p className="mt-1 font-mono text-xs text-fg/80">{now}/{m.goal}</p>}
+                  </li>
+                )
+              })}
+            </ul>
+          </Panel>
           <Panel title="Sổ quân">
             <ul className="divide-y divide-border">
               {FIGHTERS.map((k) => {
@@ -134,7 +218,7 @@ export default function ChienTranhPage() {
           <Credits sent="Khi đấu hai người, các máy chỉ gửi nhau tên, lệnh và vị trí lính." />
         </div>
       )}
-      {playing && war && <Stage war={war} onExit={() => setPlaying(false)} />}
+      {playing && war && <Stage war={war} onExit={() => { setPlaying(false); setChosen(null); look() }} />}
     </ToolShell>
   )
 }

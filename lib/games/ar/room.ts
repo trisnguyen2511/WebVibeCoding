@@ -7,6 +7,7 @@
 import { isSize, MAX_BLOCKS, pack, unpack, type Size, type World } from './world'
 import { applied, fitting, isChange, MAX_PEOPLE, NONE, Site, tidyName, type Change, type Friend, type Line, type Look, type Person, type Phase } from './site'
 import { Caller } from './caller'
+import { pictured } from './watch'
 import type { HubLink, PeerHub, PeerLink } from '../p2p'
 
 /** Changes as plain numbers: key, from, to, key, from, to … */
@@ -19,6 +20,7 @@ export type Msg =
   | { k: 'try'; n: number; e: Flat }
   | { k: 'see'; phase: Phase; s: number[] | null }
   | { k: 'again' }
+  | { k: 'hit'; id: number }
   // host → guest
   | { k: 'world'; rev: number; size: Size; part: number; parts: number; b: number[] }
   | { k: 'set'; rev: number; e: Flat; by: string; n: number }
@@ -26,6 +28,8 @@ export type Msg =
   | { k: 'done'; n: number }
   | { k: 'beat'; rev: number; people: Person[] }
   | { k: 'eyes'; all: Spot[] }
+  /** The night being watched through. */
+  | { k: 'night'; w: number[] | null }
   | { k: 'full' }
   | { k: 'end' }
 
@@ -40,6 +44,7 @@ const IDLE_LOOK_MS = 1000
 /** A guest gone this long loses its place in the list; coming back later is fine. */
 const DROP_MS = 20000
 const RETRY_MS = 2000
+const THROW_MS = 200
 
 const flat = (changes: readonly Change[]): Flat => changes.flatMap((c) => [c.key, c.from, c.to])
 function unflat(raw: unknown): Change[] {
@@ -62,7 +67,7 @@ const isPhase = (v: unknown): v is Phase => v === 'away' || v === 'scan' || v ==
 
 // ── Host ──────────────────────────────────────────────────────
 
-interface Guest { person: Person; link: HubLink<Msg>; look: Look | null; seen: Set<number>; lostAt: number | null }
+interface Guest { person: Person; link: HubLink<Msg>; look: Look | null; seen: Set<number>; lostAt: number | null; /** When it last threw light. */ threw: number }
 
 export class HostSite extends Site {
   readonly code: string
@@ -87,7 +92,7 @@ export class HostSite extends Site {
         else guest.lostAt = s === 'lost' ? Date.now() : null
       })
     })
-    this.timers = [setInterval(() => this.beat(), BEAT_MS), setInterval(() => this.sendEyes(), LOOK_MS)]
+    this.timers = [setInterval(() => this.beat(), BEAT_MS), setInterval(() => { this.sendEyes(); this.sendNight(true) }, LOOK_MS)]
   }
 
   edit(changes: readonly Change[]): Change[] { return this.accept(changes, this.me.id, 0) }
@@ -134,7 +139,13 @@ export class HostSite extends Site {
     if (!guest) return
     guest.lostAt = null
     if (m.k === 'again') this.sendWorld(link)
-    else if (m.k === 'see') {
+    else if (m.k === 'hit') {
+      // Nobody throws faster than that.
+      if (Date.now() - guest.threw < THROW_MS) return
+      guest.threw = Date.now()
+      // The night stands still while the host scans again.
+      if (this.me.phase === 'build') this.watch?.strike(m.id)
+    } else if (m.k === 'see') {
       guest.look = lookOf(m.s)
       this.moves++
       this.dirty = true
@@ -164,7 +175,7 @@ export class HostSite extends Site {
       const taken = new Set(this.people.map((p) => p.color))
       const color = Array.from({ length: MAX_PEOPLE }, (_, i) => i).find((i) => !taken.has(i))
       if (color === undefined) return link.send({ k: 'full' })
-      guest = { person: { id: m.id, name: tidyName(m.name) || `Bạn ${color}`, color, phase: 'away' }, link, look: null, seen: new Set(), lostAt: null }
+      guest = { person: { id: m.id, name: tidyName(m.name) || `Bạn ${color}`, color, phase: 'away' }, link, look: null, seen: new Set(), lostAt: null, threw: 0 }
       this.guests.set(m.id, guest)
     }
     this.sendWorld(link)
@@ -192,6 +203,19 @@ export class HostSite extends Site {
       }
     }
     if (this.guests.size) this.hub.broadcast({ k: 'beat', rev: this.rev, people: this.people })
+    this.sendNight(false)
+  }
+
+  guard(night: number | null) {
+    const done = super.guard(night)
+    this.sendNight(false)
+    return done
+  }
+
+  /** `fast`: one of many, and no matter if it gets lost. Now and then, and when it ends, it has to arrive. */
+  private sendNight(fast: boolean) {
+    if (!this.guests.size || (fast && !this.watch)) return
+    this.hub.broadcast({ k: 'night', w: this.watch?.wire() ?? null }, fast ? { fast, key: 'night' } : undefined)
   }
 
   private sendEyes() {
@@ -246,6 +270,8 @@ export class GuestSite extends Site {
       turned: () => {
         this.line = this.caller.line
         this.silent = this.caller.silent
+        // Without the host the night does not go on; should the line come back, so does the night.
+        if (this.line !== 'live') this.watch = null
         this.changed()
       },
     })
@@ -255,14 +281,20 @@ export class GuestSite extends Site {
   edit(changes: readonly Change[]): Change[] {
     const good = fitting(this.world, changes)
     if (!good.length) return good
-    const n = ++this.n
-    this.waiting.set(n, { changes: good, at: Date.now() })
-    this.caller.send({ k: 'try', n, e: flat(good) })
+    // The host takes so many at a time; a large wall is more.
+    for (let i = 0; i < good.length; i += MANY) {
+      const changes = good.slice(i, i + MANY)
+      const n = ++this.n
+      this.waiting.set(n, { changes, at: Date.now() })
+      this.caller.send({ k: 'try', n, e: flat(changes) })
+    }
     this.show()
     return good
   }
 
   setSize() { /* the host decides */ }
+  guard() { return false }
+  hit(id: number) { this.caller.send({ k: 'hit', id }) }
 
   see(phase: Phase, look: Look | null) {
     const turned = phase !== this.phase
@@ -336,7 +368,9 @@ export class GuestSite extends Site {
         if (look) this.looks.set(id, look)
       }
       this.moves++
-    } else if (m.k === 'end' || m.k === 'full') {
+    } else if (m.k === 'night') this.watch = m.w === null ? null : pictured(m.w, this.watch) ?? this.watch
+    else if (m.k === 'end' || m.k === 'full') {
+      this.watch = null
       this.looks.clear()
       this.people = []
       this.caller.end(m.k === 'end' ? 'over' : 'full')
