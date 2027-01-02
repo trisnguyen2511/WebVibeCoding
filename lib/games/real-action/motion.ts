@@ -3,6 +3,7 @@ import { FingerSpin, Spin } from './spin'
 import { isApple, Roll } from './fruit'
 import { Flick, Stride, Taps } from './stride'
 import { Press, Tilt } from './tea'
+import { Flat, Shaky } from './tray'
 
 type Asks = { requestPermission?: () => Promise<unknown> }
 
@@ -16,6 +17,8 @@ export class Motion {
   private flick = new Flick()
   private tilt = new Tilt()
   readonly press = new Press()
+  private flat = new Flat()
+  private shaking = new Shaky()
   private roll = new Roll(typeof navigator !== 'undefined' && isApple(navigator.userAgent, navigator.maxTouchPoints))
   /** Where a finger holds the basket. */
   slide = 0
@@ -51,6 +54,7 @@ export class Motion {
     this.stride.push(v, t)
     this.tilt.push(v, t)
     this.roll.push(v, t)
+    this.flat.push(v, t)
     if (this.flick.push(v, t) && !this.byFinger) this.swing()
   }
 
@@ -71,6 +75,10 @@ export class Motion {
   get steps() { return this.byFinger ? this.taps.steps : this.stride.steps }
   get moving() { return this.byFinger ? this.taps.moving(performance.now()) : this.stride.moving }
   get degrees() { return this.byFinger ? this.press.degrees(performance.now()) : this.tilt.degrees }
+  /** Degrees away from lying flat. */
+  get slope() { return this.byFinger ? this.shaking.degrees(performance.now()) : this.flat.degrees }
+  /** A step with a finger. */
+  step() { const t = performance.now(); this.taps.tap(t); this.shaking.tap(t) }
   /** For a phone that has left and right the other way round after all. */
   turnRound() { this.roll.flipped = !this.roll.flipped }
   /** To the side, −1 left … 1 right. */

@@ -8,6 +8,7 @@ import { allLost, drops, fruitEnd, packX, readDown, readX, WORM_COST, type Drop 
 import { distance, lightAt, lights, MAX_STEPS, RUN_LIMIT_MS, RUN_STEPS, type Change } from './lights'
 import { lineOf, offBy, TEA_LIMIT_MS, TEA_ROUNDS } from './tea'
 import { beats, ROPE_GOAL, ROPE_LIMIT_MS, ropeAt, sidesOf } from './rope'
+import { readTray, TRAY_LIMIT_MS, TRAY_STEPS } from './tray'
 import { cueOf, hanging, judge, POT_MS, POT_ROUNDS, type Blow, type Cue } from './pots'
 import { MAX_SPEED, TRY_FISH, TRY_LEANS, TRY_POUR, TRY_STEPS, TRY_SWINGS, TRY_TURNS } from './pace'
 import { ANIMALS, isAnimal, MAX_PLAYERS, tidyName, type Phase, type PhoneSays, type TvSays, type Wish } from './wire'
@@ -27,7 +28,7 @@ const NEXT_MS = 1700
 const LATE_MS = 700
 /** Nobody lands a fish faster, not even a cheat. */
 const FISH_MS = 1500
-const TRIES: Record<GameId, number> = { 'quan-giay': TRY_TURNS, 'dem-chim': TRY_TURNS, 'den-do': TRY_STEPS, 'dap-nieu': TRY_SWINGS, 'cau-ca': TRY_FISH, 'rot-tra': TRY_POUR, 'keo-co': TRY_SWINGS, 'hung-qua': TRY_LEANS }
+const TRIES: Record<GameId, number> = { 'quan-giay': TRY_TURNS, 'dem-chim': TRY_TURNS, 'den-do': TRY_STEPS, 'dap-nieu': TRY_SWINGS, 'cau-ca': TRY_FISH, 'rot-tra': TRY_POUR, 'keo-co': TRY_SWINGS, 'hung-qua': TRY_LEANS, 'bung-pho': TRY_STEPS }
 const PAPER_SHOW_MS = 8200
 const RUN_SHOW_MS = 3600
 const POT_SHOW_MS = 2400
@@ -126,9 +127,9 @@ export class Show {
     for (const k of kept?.people.slice(0, MAX_PLAYERS) ?? []) this.players.push({ ...fresh(k.id, k.name, k.face, now), points: k.points })
   }
 
-  get goal() { return this.game === 'keo-co' ? ROPE_GOAL : this.game === 'cau-ca' ? FISH_GOAL[this.size] : this.game === 'den-do' ? RUN_STEPS[this.size] : PAPER_TURNS[this.size] }
+  get goal() { return this.game === 'keo-co' ? ROPE_GOAL : this.game === 'cau-ca' ? FISH_GOAL[this.size] : this.game === 'den-do' ? RUN_STEPS[this.size] : this.game === 'bung-pho' ? TRAY_STEPS[this.size] : PAPER_TURNS[this.size] }
   /** One long race to the end, or several rounds? */
-  get race() { return this.game === 'quan-giay' || this.game === 'den-do' || this.game === 'cau-ca' }
+  get race() { return this.game === 'quan-giay' || this.game === 'den-do' || this.game === 'cau-ca' || this.game === 'bung-pho' }
   /** Kéo Co: −1 the left side has won … 1 the right one. */
   get rope() { return ropeAt(this.racers) }
   /** Ms since the start of the round. */
@@ -205,7 +206,7 @@ export class Show {
     const passed = now - this.startAt
     p.shaky = m.shaky === true
     const before = p.count
-    p.count = Math.min(this.game === 'hung-qua' ? 9999 : 99, Math.floor(number(m.count)))
+    p.count = Math.min(this.game === 'hung-qua' || this.game === 'bung-pho' ? 9999 : 99, Math.floor(number(m.count)))
     if (this.game === 'quan-giay') p.turns = Math.max(p.turns, Math.min(number(m.turns), this.goal, (passed / 1000) * MAX_SPEED + 1))
     if (this.game === 'hung-qua') {
       const turns = Math.max(p.turns, Math.floor(number(m.turns))), down = Math.min(this.fruit.length, readDown(p.count))
@@ -231,6 +232,10 @@ export class Show {
       p.turns = Math.max(p.turns, Math.min(number(m.turns), this.goal, passed / FISH_MS))
       p.count = Math.min(p.count, LINES.length - 1)
       if (Math.floor(p.turns) > fish) p.caughtAt = now
+    }
+    if (this.game === 'bung-pho') {
+      p.turns = Math.max(p.turns, Math.min(number(m.turns), this.goal, (passed / 1000) * MAX_STEPS + 1))
+      if (readTray(p.count).spills > readTray(before).spills) p.caughtAt = now
     }
     if (this.game === 'den-do') {
       p.turns = Math.min(this.goal, distance(Math.min(number(m.turns), (passed / 1000) * MAX_STEPS + 1), p.count))
@@ -364,7 +369,7 @@ export class Show {
       if (!waiting.length && racers.some((p) => p.ready && !p.bot) && now - this.since > 1200) this.startRound(0, COUNT_MS, now)
     } else if (this.phase === 'count' && now >= this.startAt) {
       this.go('play', this.startAt)
-      this.endAt = this.startAt + (this.game === 'quan-giay' ? PAPER_LIMIT_MS : this.game === 'den-do' ? RUN_LIMIT_MS : this.game === 'cau-ca' ? FISH_LIMIT_MS : this.game === 'dap-nieu' ? this.cue.pot + POT_MS : this.game === 'rot-tra' ? TEA_LIMIT_MS + 600 : this.game === 'keo-co' ? ROPE_LIMIT_MS : this.game === 'hung-qua' ? fruitEnd(this.fruit) + 900 : roundLimit(this.birds))
+      this.endAt = this.startAt + (this.game === 'quan-giay' ? PAPER_LIMIT_MS : this.game === 'den-do' ? RUN_LIMIT_MS : this.game === 'bung-pho' ? TRAY_LIMIT_MS : this.game === 'cau-ca' ? FISH_LIMIT_MS : this.game === 'dap-nieu' ? this.cue.pot + POT_MS : this.game === 'rot-tra' ? TEA_LIMIT_MS + 600 : this.game === 'keo-co' ? ROPE_LIMIT_MS : this.game === 'hung-qua' ? fruitEnd(this.fruit) + 900 : roundLimit(this.birds))
     } else if (this.phase === 'play') {
       if (this.game === 'keo-co') {
         if (Math.abs(this.rope) >= 1) this.endAt = now
@@ -392,7 +397,7 @@ export class Show {
 
   /** How long the TV takes to call one bird. */
   get callMs() { return Math.min(340, 3200 / Math.max(1, this.birds)) }
-  get revealMs() { return this.game === 'quan-giay' ? PAPER_SHOW_MS : this.game === 'den-do' || this.game === 'cau-ca' || this.game === 'keo-co' || this.game === 'hung-qua' ? RUN_SHOW_MS : this.game === 'dap-nieu' ? POT_SHOW_MS : this.game === 'rot-tra' ? TEA_SHOW_MS : 500 + this.birds * this.callMs + 2000 }
+  get revealMs() { return this.game === 'quan-giay' ? PAPER_SHOW_MS : this.game === 'den-do' || this.game === 'cau-ca' || this.game === 'keo-co' || this.game === 'hung-qua' || this.game === 'bung-pho' ? RUN_SHOW_MS : this.game === 'dap-nieu' ? POT_SHOW_MS : this.game === 'rot-tra' ? TEA_SHOW_MS : 500 + this.birds * this.callMs + 2000 }
 
   private finish(now: number) {
     const racers = this.racers

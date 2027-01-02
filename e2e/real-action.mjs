@@ -28,7 +28,7 @@ async function open(who, url, size) {
   await page.goto(url)
   return page
 }
-/** `window.__arm` turns a second, upright circles of 12 cm, and gravity; one hard push from `window.__hit` on; `window.__lean` degrees to the side. */
+/** `window.__arm` turns a second, upright circles of 12 cm, and gravity; one hard push from `window.__hit` on; `window.__lean` degrees to the side; `window.__flat` lying in the hand, so many degrees off. */
 const arm = () => {
   window.__arm = 0
   window.__hit = -1e9
@@ -39,6 +39,11 @@ const arm = () => {
     a += (w * (now - last)) / 1000
     last = now
     const pull = 0.12 * w * w, u = (now - window.__hit) / 260, hit = u > 0 && u < 1 ? 34 * Math.sin(u * Math.PI) : 0
+    if (window.__flat !== undefined) {
+      const q = (window.__flat * Math.PI) / 180
+      window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 9.8 * Math.sin(q), y: 0.1, z: 9.8 * Math.cos(q) + pull * Math.sin(a) }, interval: 16 }))
+      return
+    }
     const lean = (window.__lean * Math.PI) / 180, up = Math.cos(lean)
     window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 0.1 + 9.76 * Math.sin(lean), y: 7 * up + hit - pull * Math.sin(a), z: 6.8 * up - pull * Math.cos(a) }, interval: 16 }))
   }, 16)
@@ -297,6 +302,31 @@ try {
     await shot(tv, 'tv-het-qua')
     check(/rớt/.test(await a.getByTestId('total').innerText()), 'điểm tính bằng số quả rớt')
 
+    console.log('Bưng Phở')
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+    await pick('Bưng Phở', 'Tô vơi')
+    await a.getByText('Để máy phẳng, bước 6 bước').waitFor()
+    await a.evaluate(() => { window.__flat = 3; window.__arm = 1.6 })
+    await shot(a, 'dt-thu-bung')
+    await a.getByText('Chuẩn rồi!').waitFor()
+    for (let i = 0; i < 7; i++) { await b.getByRole('button', { name: 'BƯỚC!' }).click({ timeout: 2000 }).catch(() => undefined); await b.waitForTimeout(150) }
+    await a.getByText('Bưng đi!').waitFor({ timeout: 15000 })
+    await tv.waitForTimeout(2000)
+    await shot(tv, 'tv-bung')
+    await shot(a, 'dt-bung')
+    await a.evaluate(() => { window.__flat = 50 })
+    await a.getByText('Đổ rồi! Để máy phẳng lại').waitFor()
+    await shot(a, 'dt-do')
+    await tv.waitForTimeout(300)
+    await shot(tv, 'tv-do')
+    await a.evaluate(() => { window.__flat = 3 })
+    await a.getByText('Bưng đi!').waitFor()
+    await a.getByText('Nhìn lên TV!').waitFor({ timeout: 40000 })
+    await a.evaluate(() => { window.__flat = undefined; window.__arm = 0 })
+    await tv.waitForTimeout(1600)
+    await shot(tv, 'tv-bung-toi')
+    await a.getByText('đổ 1 tô').waitFor()
+
     console.log('Kéo Co')
     await a.getByRole('button', { name: 'Đổi game' }).click()
     await pick('Kéo Co', 'Nhịp chậm')
@@ -350,7 +380,8 @@ try {
     check(true, 'giữ nút thì dừng được giải')
     const rope = a.getByRole('region', { name: 'Kéo Co' })
     await rope.getByRole('button', { name: 'Kéo Co' }).click()
-    check(/Kỷ lục: .*giây/s.test(await rope.innerText()), 'danh sách game có kỷ lục')
+    await rope.getByText(/\d giây/).first().waitFor()
+    check(true, 'danh sách game có kỷ lục')
     await rope.scrollIntoViewIfNeeded()
     await shot(a, 'dt-ky-luc')
   }

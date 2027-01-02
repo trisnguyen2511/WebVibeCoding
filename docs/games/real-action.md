@@ -83,6 +83,7 @@ After the MVP:
 - [x] Nhạc nền tự soạn (`music.ts`): im lúc đèn đỏ, ở Đập Niêu và Kéo Co; tắt nhạc riêng với tắt tiếng
 - [x] Hứng Quả (`fruit.ts`): nghiêng máy trái phải (`Roll`), rổ chạy theo, 38 giây quả rơi giống nhau cho mọi người. Rớt ít nhất thì thắng, hứng sâu tính 3 quả. iPhone tính chiều trọng lực ngược lại nên đảo dấu
 - [x] Tải lại trang giữa trận: điện thoại báo `step` rỗng, TV gửi `Seat.turns`, `Pad` chơi tiếp từ đó; lực vung nhớ theo từng game trong `sessionStorage`
+- [x] Bưng Phở (`tray.ts`): máy nằm phẳng (`Flat`, góc so với mặt phẳng ngang, lọc 0,3 giây để bước chân không làm rung), đếm bước như Đèn Xanh Đèn Đỏ. Nghiêng quá 27/22/17° là đổ, đứng yên ít nhất 1,2 giây chờ tô khác. Ngưỡng này chưa thử trên máy thật
 
 ## Out of scope / later phases
 - Thêm game cùng bộ khung: Gõ Trống (vung theo nhịp)
@@ -104,7 +105,7 @@ After the MVP:
 | Đếm vòng xoay từ cảm biến, vuốt tròn thay thế | `lib/games/real-action/spin.ts`, `motion.ts` |
 | Luật, điểm, các bước của một ván (chạy trên TV) | `show.ts`, `games.ts`, `birds.ts`, `pace.ts` |
 | Phòng: TV làm chủ, tin nhắn lặp lại toàn bộ trạng thái nên mất tin không sao | `room.ts`, `wire.ts`, trên `lib/games/p2p.ts` |
-| Luật riêng từng game, dùng chung cho TV và điện thoại | `lights.ts`, `pots.ts`, `fishing.ts`, `tea.ts`, `rope.ts`, `fruit.ts` |
+| Luật riêng từng game, dùng chung cho TV và điện thoại | `lights.ts`, `pots.ts`, `fishing.ts`, `tea.ts`, `rope.ts`, `fruit.ts`, `tray.ts` |
 | Bạn máy | `bots.ts` |
 | Tay cầm trên điện thoại | `pad.ts`, `components/games/real-action/phone.tsx` |
 | Hình: bố cục và góc máy, chữ | `look.ts`, `hud.ts`, `fonts.ts` |

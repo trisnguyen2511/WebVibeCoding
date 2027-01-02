@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.146.0',
+    date: '2027-01-02',
+    title: 'Real Action: game mới Bưng Phở',
+    changes: [
+      n('Game mới Bưng Phở: đặt máy nằm phẳng như khay, bước tại chỗ thật nhanh mà đừng làm đổ tô'),
+      n('Đổ thì phải đứng lại chờ tô khác. Tô càng đầy càng dễ sánh, máy báo đỏ khi sắp đổ'),
+      i('Trang Real Action nói rõ chơi một mình với bạn máy và Giải đấu'),
+    ],
+  },
+  {
     version: '1.145.0',
     date: '2027-01-02',
     title: 'Real Action: game mới Hứng Quả',

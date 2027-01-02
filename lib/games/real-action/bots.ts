@@ -3,6 +3,7 @@
 import { countingMs, dice } from './birds'
 import { castOf, fishOf, floatAt, LAND_MS, LINES, LOST_MS, windowOf } from './fishing'
 import { drops, fruitEnd, packX, WORM_COST } from './fruit'
+import { packTray } from './tray'
 import type { GameId, Size } from './games'
 import { beats, PULLS, WORTH, type Pull } from './rope'
 import { HIDDEN_FROM, STOP_MS } from './tea'
@@ -44,6 +45,19 @@ export function botMove(scene: Scene, skill: number, luck: number, passed: numbe
     })
     steps = Math.floor(steps)
     return { turns: steps, count: caught, ms: distance(steps, caught) >= goal ? passed : null }
+  }
+  if (scene.game === 'bung-pho') {
+    // Now and then too hasty, and then a while without a bowl.
+    const speed = Math.min(MAX_STEPS - 0.5, (2.2 + skill * 2.1) * form), leg = 4200, lost = 1900
+    let walked = 0, spills = 0, waiting = false
+    for (let from = 300; from < passed && walked < goal; from += leg) {
+      const here = Math.min(leg, passed - from), spill = rnd() < (1 - skill) * 0.4 ? 1200 + rnd() * 1000 : Infinity
+      if (here > spill) spills++
+      waiting = here > spill && here < spill + lost
+      walked += ((here - Math.min(lost, Math.max(0, here - spill))) / 1000) * speed
+    }
+    const lean = waiting ? 0.1 : 0.45 + 0.25 * Math.sin(passed / 310 + luck)
+    return { turns: Math.min(goal, Math.floor(walked)), count: packTray({ spills, waiting, lean }), ms: walked >= goal ? passed : null }
   }
   if (scene.game === 'dap-nieu') {
     const { bees, pot } = scene.cue

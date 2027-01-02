@@ -1,6 +1,6 @@
 // Real Action — the games of the section and how long each size of them is.
 
-export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra' | 'keo-co' | 'hung-qua'
+export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra' | 'keo-co' | 'hung-qua' | 'bung-pho'
 export type Size = 0 | 1 | 2
 
 export interface GameInfo {
@@ -23,6 +23,7 @@ export const GAMES: readonly GameInfo[] = [
   { id: 'rot-tra', name: 'Rót Trà', icon: '🍵', text: 'Điện thoại là bình trà: nghiêng máy để rót, tới vạch thì dựng thẳng lại. Ai rót lệch ít nhất thì thắng', go: 'RÓT!', sizes: ['3 ly', '4 ly', '5 ly, che mắt'] },
   { id: 'keo-co', name: 'Kéo Co', icon: '🪢', text: 'Chia hai đội kéo dây. Nghe "hò… dô!" thì giật tay đúng chữ "dô", lệch nhịp là dây không nhúc nhích', go: 'KÉO!', sizes: ['Nhịp chậm', 'Nhịp vừa', 'Nhịp nhanh'] },
   { id: 'hung-qua', name: 'Hứng Quả', icon: '🧺', text: 'Nghiêng máy sang trái, sang phải để chạy theo quả rơi. Rớt ít nhất thì thắng, hứng nhầm sâu tính như rớt 3 quả', go: 'HỨNG!', sizes: ['Thong thả', 'Nhanh tay', 'Mưa quả'] },
+  { id: 'bung-pho', name: 'Bưng Phở', icon: '🍜', text: 'Đặt máy nằm phẳng như khay, bước tại chỗ thật nhanh mà đừng nghiêng. Đổ là phải đứng lại chờ tô khác', go: 'BƯNG!', sizes: ['Tô vơi', 'Tô vừa', 'Tô đầy ắp'] },
 ]
 
 export const isGame = (id: unknown): id is GameId => GAMES.some((g) => g.id === id)

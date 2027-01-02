@@ -1,6 +1,7 @@
 // Real Action — the picture on the TV: everything the Mochi do, with crayons on a plain canvas.
 import { place } from '@/lib/games/real-action/birds'
 import { fallMs, land } from '@/lib/games/real-action/fruit'
+import { readTray } from '@/lib/games/real-action/tray'
 import { beatAt, pullOf } from '@/lib/games/real-action/rope'
 import { flow, HIDDEN_FROM, POUR_FROM } from '@/lib/games/real-action/tea'
 import type { Player, Show } from '@/lib/games/real-action/show'
@@ -9,7 +10,7 @@ import { drawHud, fullness } from '../hud'
 import { AIR, amountOf, armAngle, blowOf, calmly, clamp, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
 import { box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, type Ctx, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
-import { basket, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, trophy, twinkle } from './things'
+import { basket, spilt, street, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, tray, trophy, twinkle } from './things'
 
 interface Camera { x: number; y: number; zoom: number; shot: Shot }
 
@@ -89,6 +90,7 @@ export class MochiStage implements Stage {
     else if (show.game === 'rot-tra') this.tea(show, now)
     else if (show.game === 'keo-co') this.tug(show, now)
     else if (show.game === 'hung-qua') this.orchard(show, now)
+    else if (show.game === 'bung-pho') this.street(show, now)
     else this.sky(show, now)
     drawHud(pen, show, now, this.view)
   }
@@ -341,6 +343,46 @@ export class MochiStage implements Stage {
         : { mood, look: 0.8, arms: sorry ? [0.75, 0.75] as const : [0.25, 0.5] as const }
       this.friend(p, show, x + (sorry && !calmly() ? Math.sin(t * 50) * 5 : 0), y, k, t, pose)
       if (mood === 'happy') twinkle(pen, x + 130 * k, y - 210 * k, 26 * k)
+    })
+  }
+
+  // ── Bưng Phở ────────────────────────────────────────────────
+  private street(show: Show, now: number) {
+    const { ctx, pen, view } = this, { w, h } = view
+    const racers = show.racers, t = now / 1000, way = road(racers.length, view)
+    pen.still(`street${racers.map((p) => p.face).join()}`, () => {
+      street(pen, w, h, way.top)
+      racers.forEach((p, i) => pen.shape(box(-40, way.top + way.each * i + 5, w + 80, way.each - 10, 20), laneOf(p.face), 6, 3, true))
+      // The table it goes to, all along the end.
+      pen.shape(box(way.finish, way.top + 8, w - way.finish + 60, way.bottom - way.top - 12, 22), '#FFF6E6', 8, 3, true)
+      for (let y = way.top + 40; y < way.bottom - 20; y += 48) pen.line([[way.finish + 8, y], [w + 10, y + 2]], 9, '#F2A099', 1)
+      pen.line([[way.finish + 46, way.top + 14], [way.finish + 47, way.bottom - 10]], 9, '#F2A099', 1)
+    })
+    racers.forEach((p, i) => {
+      const { x, y, scale } = way.spot(i, show.phase === 'try' ? 0 : p.shown / show.goal), k = scale * MOCHI
+      const moving = show.phase === 'play' || show.phase === 'try', { waiting, lean } = readTray(p.count)
+      const sorry = moving && waiting, mood = sorry ? 'sad' : moodOf(p, show, now), since = now - p.caughtAt
+      const going = !sorry && p.speed > 0.4, beat = p.shown * Math.PI, hop = going ? Math.abs(Math.cos(beat)) * 16 : 0
+      if (sorry && p.caughtAt) { ctx.save(); ctx.translate(x + 170 * k, y - 4 * k); spilt(pen, k * 0.85); ctx.restore() }
+      const pose = mood === 'happy' || (mood === 'sad' && !sorry) ? { ...idle(t, p.face, mood), arms: [0.3, 0.55] as const }
+        : { mood: going ? 'busy' as const : mood, hop, step: going ? beat : null, look: 0.8, arms: sorry ? [0.75, 0.75] as const : [0.3, 0.55] as const }
+      this.friend(p, show, x, y, k, t, pose)
+      if (!sorry) {
+        // Held out in front, inside the own lane, leaning as the phone does.
+        ctx.save()
+        ctx.translate(x + 142 * k, y - (pose.hop ?? 0) * k * 0.6 - 78 * k)
+        ctx.rotate(moving && p.ms === null ? Math.sin(t * 7 + i) * Math.min(1.2, lean) * 0.3 : 0)
+        tray(pen, k * 0.78, true)
+        ctx.restore()
+        if (moving && !calmly()) for (let n = 0; n < 2; n++) { const q = (t * 0.6 + n / 2 + i * 0.3) % 1; ctx.globalAlpha = (1 - q) * 0.7; puff(pen, x + (n ? 160 : 124) * k, y - (160 + q * 60) * k, (8 + q * 8) * k) }
+        ctx.globalAlpha = 1
+      } else if (since < 420 && !calmly()) {
+        ctx.save()
+        ctx.translate(x + (142 + since * 0.1) * k, y - (78 - (since / 420) ** 2 * 60) * k)
+        ctx.rotate(since / 130)
+        tray(pen, k * 0.78, true)
+        ctx.restore()
+      }
     })
   }
 

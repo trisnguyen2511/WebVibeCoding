@@ -226,6 +226,41 @@ export function rope(pen: Crayon, from: number, to: number, y: number, mid: numb
   }))
 }
 
+// ── Bưng Phở ──────────────────────────────────────────────────
+/** A tray 200 wide, its underside at 0, with a bowl on it, or without one. */
+export const tray = (pen: Crayon, k: number, full: boolean) => pen.spot(full ? 'pho' : 'tray', k, [-116, -136, 116, 14], () => {
+  if (full) {
+    pen.shape(oval(0, -78, 72, 20), '#F7D9A0', 6, 2)
+    for (const [x, y] of [[-34, -82], [-6, -74], [24, -82]]) pen.line([[x - 16, y], [x - 4, y - 7], [x + 8, y], [x + 18, y - 6]], 5, '#FFF7E4', 1)
+    for (const [x, y] of [[-44, -76], [6, -88], [44, -76]]) pen.shape(oval(x, y, 9, 6, 0, 8), '#8CCB74', 3, 1)
+    pen.shape(oval(-16, -88, 15, 7, 0, 8), '#D98A6A', 3, 1)
+    pen.shape([[-76, -76], [-58, -64], [0, -58], [58, -64], [76, -76], [64, -38], [38, -16], [-38, -16], [-64, -38]], '#FFFFFF', 7, 3)
+    pen.line([[-62, -50], [-30, -40], [0, -37], [30, -40], [62, -50]], 6, '#7FB4E8', 2)
+    pen.line([[36, -84], [92, -128]], 6, '#A9713C', 1); pen.line([[46, -80], [104, -116]], 6, '#A9713C', 1)
+  }
+  pen.shape(box(-104, -17, 208, 22, 11), '#E59A6A', 7, 2)
+})
+/** What is left of it on the floor. */
+export const spilt = (pen: Crayon, k: number) => pen.spot('spilt', k, [-100, -40, 100, 24], () => {
+  pen.shape(oval(0, 0, 84, 17), '#F7D9A0', 5, 2)
+  pen.shape([[-52, -4], [-44, -32], [-20, -26], [-10, 0]], '#FFFFFF', 6, 2)
+  pen.shape([[18, 2], [26, -22], [50, -18], [56, 4]], '#FFFFFF', 6, 2)
+  pen.line([[-8, -2], [6, -9], [16, 0]], 5, '#FFF7E4', 1)
+})
+/** A row of eating places in the evening, above the lanes. */
+export function street(pen: Crayon, w: number, h: number, top: number) {
+  pen.sky(w, h, '#FFE0B8')
+  pen.shape(box(-60, top - 40, w + 120, h, 10), '#E9DDCB', 7, 3, true)
+  const wide = 320, high = Math.min(250, top - 60)
+  for (let x = 30, i = 0; x < w; x += wide + 34, i++) {
+    const roof = top - high, wall = ['#FFD0C2', '#CFE6F5', '#DCEFC9', '#FFE6A6'][i % 4], cloth = ['#F2857A', '#7FB4E8', '#7CC47B', '#F0A94E'][i % 4]
+    pen.shape(box(x, roof, wide, high - 26, 12), wall, 8, 3)
+    pen.shape(box(x + 34, roof + high * 0.42, wide - 68, high * 0.42, 8), '#8A6A55', 6, 2)
+    for (const q of [0.3, 0.5, 0.7]) pen.shape(oval(x + wide * q, roof + high * 0.58, 15, 18, 0, 10), '#FFE08E', 4, 1)
+    for (let n = 0; n < 6; n++) { const a = x - 12 + ((wide + 24) / 6) * n, b = a + (wide + 24) / 6; pen.shape([[a + 4, roof + high * 0.16], [b - 4, roof + high * 0.16], [b, roof + high * 0.36], [(a + b) / 2, roof + high * 0.44], [a, roof + high * 0.36]], n % 2 ? '#FFFFFF' : cloth, 5, 1) }
+  }
+}
+
 // ── Hứng Quả ──────────────────────────────────────────────────
 const LEAF = '#7CC47B'
 const leaf = (pen: Crayon, x: number, y: number) => { pen.line([[x, y], [x + 2, y - 16]], 6, '#7A5A3C', 1); pen.shape([[x + 2, y - 12], [x + 20, y - 26], [x + 30, y - 14], [x + 16, y - 6]], LEAF, 4, 1) }

@@ -6,13 +6,14 @@ import { cueOf, judge, POT_MS, type Blow } from './pots'
 import { Basket, drops, packX, type Landed } from './fruit'
 import { beatAt, Puller, type Pull } from './rope'
 import { Pour } from './tea'
+import { packTray, Waiter } from './tray'
 import { TRY_FISH, TRY_LEANS, TRY_POUR, TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from './pace'
 import { loadArms, PhoneLine, saveArms } from './room'
 import { SWING } from './stride'
 import type { GameId } from './games'
 import type { PhoneSays, TvSays, Wish } from './wire'
 
-type Sensor = Pick<Motion, 'turns' | 'shaky' | 'steps' | 'moving' | 'swings' | 'swungAt' | 'reset' | 'learn' | 'degrees' | 'level' | 'lean' | 'needs'>
+type Sensor = Pick<Motion, 'turns' | 'shaky' | 'steps' | 'moving' | 'swings' | 'swungAt' | 'reset' | 'learn' | 'degrees' | 'level' | 'lean' | 'needs' | 'slope'>
 
 export class Pad {
   turns = 0
@@ -32,6 +33,8 @@ export class Pad {
   angler: Angler | null = null
   private pour: Pour | null = null
   private puller: Puller | null = null
+  /** Bưng Phở. */
+  waiter: Waiter | null = null
   private basket: Basket | null = null
   /** Hứng Quả: what came down last, and when. */
   landed: Landed | null = null
@@ -55,6 +58,8 @@ export class Pad {
   private base = 0
   /** How far the pot leaned at most while trying. */
   private leaned = 0
+  /** When trying began. */
+  private triedAt = 0
   private rank = 0
 
   constructor(readonly id: string, readonly name: string, readonly line: PhoneLine, private motion: Sensor, private face: number | null = null) {}
@@ -126,6 +131,7 @@ export class Pad {
         this.base = this.turns = base
         this.count = tv?.game === 'hung-qua' ? packX(0) : 0
         this.leaned = 0
+        this.triedAt = now
         this.ms = null
         this.ready = this.live = false
         this.light = 'xanh'
@@ -140,6 +146,7 @@ export class Pad {
         this.pour = tv?.game === 'rot-tra' && racing ? new Pour(tv.size, base, late) : null
         this.puller = tv?.game === 'keo-co' && racing ? new Puller(tv.size, base) : null
         this.heard = 0
+        this.waiter = tv?.game === 'bung-pho' ? new Waiter(tv.size, base) : null
         this.basket = tv?.game === 'hung-qua' && racing ? new Basket(drops(tv.seed, tv.size), base, late) : null
         this.landed = null
         this.motion.level()
@@ -165,6 +172,7 @@ export class Pad {
       if (tv.game === 'cau-ca' && (tv.phase === 'try' || this.live)) this.fish(now)
       if (tv.game === 'rot-tra' && (tv.phase === 'try' || this.live)) this.tea(now)
       if (tv.game === 'hung-qua' && (tv.phase === 'try' || this.live)) this.gather(now)
+      if (tv.game === 'bung-pho' && (tv.phase === 'try' || this.live)) this.carry(now)
       if (tv.game === 'keo-co') { if (tv.phase === 'try') this.hit(); else if (this.live) this.tug(now) }
     }
     // Between games a swing of the arm is a jump.
@@ -299,6 +307,17 @@ export class Pad {
     this.turns = basket.lost
     this.count = packX(x, basket.down)
     this.ms = basket.ms
+  }
+
+  private carry(now: number) {
+    const { tv, motion, waiter } = this
+    if (!tv || !waiter || this.ms !== null) return
+    const trying = tv.phase === 'try', ms = trying ? now - this.triedAt : now - this.line.goAt
+    if (waiter.tick(ms, motion.steps, motion.slope)) { this.caughtAt = now; buzz([200, 60, 200]) }
+    this.count = packTray(waiter)
+    this.turns = trying ? Math.min(waiter.steps, TRY_STEPS) : waiter.steps
+    if (trying) { if (!this.ready && this.turns >= TRY_STEPS) { this.ready = true; buzz(60) } return }
+    if (waiter.steps >= tv.goal) { this.ms = ms; buzz([80, 40, 80, 40, 200]) }
   }
 
   private tea(now: number) {
