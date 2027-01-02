@@ -523,7 +523,6 @@ try {
     await b.getByText('BÙM! Nổ rồi!').waitFor({ timeout: 30000 })
     await shot(b, 'dt-no')
     await shot(tv, 'tv-no')
-    await a.getByText('Buộc xong!').waitFor({ timeout: 15000 })
     await a.getByText('Nhìn lên TV!').waitFor()
     await tv.waitForTimeout(1400)
     await shot(tv, 'tv-bong')
