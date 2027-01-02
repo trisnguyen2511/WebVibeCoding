@@ -8,6 +8,6 @@ it('the waiting room has something to tell before and after the first record', (
   expect(tips[1]).toMatch(/^Kỷ lục Quấn Giấy, cuộn nhỏ: 12.3.* giây, Tí$/)
   const best = Object.fromEntries(GAMES.flatMap((g) => [0, 1, 2].map((s) => [bestKey(g.id, s as 0), { ms: 5000, name: 'Sửu' }])))
   const all = tipsOf(best)
-  expect(new Set(all).size).toBe(6 + GAMES.length * 3)
+  expect(new Set(all).size).toBe(11 + GAMES.length * 3)
   expect(all.every((t) => t.length < 70)).toBe(true)
 })

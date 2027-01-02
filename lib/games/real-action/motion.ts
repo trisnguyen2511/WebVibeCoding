@@ -23,6 +23,8 @@ export class Motion {
   private tilt = new Tilt()
   readonly press = new Press()
   private flat = new Flat()
+  /** The same for orders and dances, where nobody walks: it has to be quick. */
+  private quick = new Flat(0.15)
   private shaking = new Shaky()
   readonly buttons = new Buttons()
   private roll = new Roll(loadHand().flipped ?? (typeof navigator !== 'undefined' && isApple(navigator.userAgent, navigator.maxTouchPoints)))
@@ -72,6 +74,7 @@ export class Motion {
     this.roll.push(v, t)
     this.aim.push(this.roll.lean, t)
     this.flat.push(v, t)
+    this.quick.push(v, t)
     if (this.flick.push(v, t) && !this.byFinger) this.swing(this.aim.before(t) ?? 0)
     const up = this.feet.push(v, t)
     if (up !== null && !this.byFinger) this.hop(up)
@@ -103,7 +106,7 @@ export class Motion {
   /** Degrees away from lying flat. */
   get slope() { return this.byFinger ? this.shaking.degrees(performance.now()) : this.flat.degrees }
   /** Mochi Bảo: everything at once. */
-  get held(): Held { return this.byFinger ? this.buttons.held(performance.now()) : { lean: this.lean, slope: this.slope, swings: this.swings } }
+  get held(): Held { return this.byFinger ? this.buttons.held(performance.now()) : { lean: this.lean, slope: this.quick.degrees, swings: this.swings } }
   /** A step with a finger. */
   step() { const t = performance.now(); this.taps.tap(t); this.shaking.tap(t) }
   /** For a phone that has left and right the other way round after all. */

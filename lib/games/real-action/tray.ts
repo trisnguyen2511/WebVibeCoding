@@ -62,11 +62,13 @@ export const readTray = (n: number) => ({ spills: Math.floor(n / 200), waiting: 
 export class Flat {
   private at: number | null = null
   private soft: Vec | null = null
+  /** `calm`: seconds it takes to settle. */
+  constructor(private calm = 0.3) {}
   push(a: Vec, t: number) {
     const dt = this.at === null ? 1 : (t - this.at) / 1000
     if (dt <= 0) return
     this.at = t
-    const k = this.soft ? 1 - Math.exp(-dt / 0.3) : 1, s = this.soft ?? a
+    const k = this.soft ? 1 - Math.exp(-dt / this.calm) : 1, s = this.soft ?? a
     this.soft = { x: s.x + (a.x - s.x) * k, y: s.y + (a.y - s.y) * k, z: s.z + (a.z - s.z) * k }
   }
   get degrees() {

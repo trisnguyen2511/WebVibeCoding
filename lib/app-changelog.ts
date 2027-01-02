@@ -35,6 +35,7 @@ export const RELEASES: Release[] = [
     title: 'Real Action: hội chợ Ném Vòng',
     changes: [
       n('Ném Vòng: nghiêng máy để ngắm, vung tay ném vòng vào cổ vịt đang bơi ngang hồ'),
+      f('Mochi Bảo, Nhớ Điệu: đặt máy nằm phẳng được nhận nhanh gấp đôi, vung xong không bị tính nhầm'),
       i('Chữ hướng dẫn trên điện thoại xuống dòng đều hơn, TV có thêm mẹo cho game mới'),
     ],
   },

@@ -58,6 +58,16 @@ describe('Nhớ Điệu', () => {
     // Standing it up again quickly felt like a swing.
     expect([d.n, d.slips]).toEqual([1, 0])
   })
+  it('the arm coming back from a swing is no lean', () => {
+    const dance = { ...danceOf(5, 0, 0), moves: ['dap', 'phai', 'trai'] as Move[] }, d = new Dancer(dance), t = dance.from + 300
+    d.tick(t, still)
+    d.tick(t + 50, { ...still, swings: 1 })
+    for (let ms = 100; ms < 350; ms += 50) d.tick(t + ms, { ...still, swings: 1, lean: 0.9 })
+    expect([d.n, d.slips]).toEqual([1, 0])
+    for (let ms = 400; ms < 900; ms += 50) d.tick(t + ms, { ...still, swings: 1 })
+    d.tick(t + 1000, { ...still, swings: 1, lean: 1 })
+    expect([d.n, d.slips]).toEqual([2, 0])
+  })
   it('who never finishes pays for what is missing, and a reloaded phone goes on', () => {
     const dance = danceOf(5, 0, 0)
     expect(danceTime(dance, { ms: null, n: 0, slips: 0 })).toBeGreaterThan(danceTime(dance, { ms: null, n: 2, slips: 0 }))

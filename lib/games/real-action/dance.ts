@@ -16,6 +16,8 @@ export const SLIP_MS = 2500
 const MISSING_MS = 1500
 /** A wrong move is only one when the right one does not follow at once: an arm on its way passes through others. */
 const DOUBT_MS = 420
+/** So long after a swing the arm is still coming back, and leans as it likes. */
+const SETTLE_MS = 350
 
 export interface Dance { moves: Move[]; /** When each is shown, ms after the start. */ at: number[]; shown: number; /** From when on it is everybody's turn, and until when. */ from: number; till: number }
 export function danceOf(seed: number, size: Size, round: number): Dance {
@@ -37,10 +39,14 @@ export class Dancer {
   private hands = new Hands()
   private doubt: number | null = null
   private right = -Infinity
+  private swings = 0
+  private swungAt = -Infinity
   constructor(private dance: Dance, n = 0, slips = 0) { this.n = n; this.slips = slips }
   /** True: there is something to feel. */
   tick(ms: number, held: Held): boolean {
-    const began = this.hands.began(held), { moves, from, till } = this.dance
+    if (held.swings > this.swings) this.swungAt = ms
+    this.swings = held.swings
+    const began = this.hands.began(!held.sure && ms > this.swungAt && ms - this.swungAt < SETTLE_MS ? { ...held, lean: 0, slope: 80 } : held), { moves, from, till } = this.dance
     if (this.ms !== null || ms < from || ms > till) return false
     if (began.includes(moves[this.n])) {
       this.n++
