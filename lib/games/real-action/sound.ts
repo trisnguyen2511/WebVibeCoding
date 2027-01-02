@@ -1,5 +1,6 @@
 // Real Action — everything the TV plays, made on the spot. `follow` watches the show and plays what belongs to it.
 import { orderAt, readOrder } from './orders'
+import { aloud, hush, say } from './voice'
 import { readTray } from './tray'
 import { notesAt, shakes, tuneOf, type Tune } from './music'
 import { LINES } from './fishing'
@@ -48,7 +49,7 @@ export class Sound {
     } catch { /* a TV without sound still plays */ }
   }
   get ready() { return this.ctx?.state === 'running' }
-  close() { void this.ctx?.close().catch(() => undefined) }
+  close() { hush(); void this.ctx?.close().catch(() => undefined) }
 
   private tone(freq: number, length: number, o: { at?: number; to?: number; type?: OscillatorType; loud?: number } = {}) {
     const { ctx, out } = this
@@ -166,7 +167,7 @@ export class Sound {
     } else if (show.phase === 'play' && show.game === 'mochi-bao') {
       // Two notes for every order, trap or not: one has to read.
       const n = orderAt(show.orders, now - show.startAt) + 1
-      if (n > this.marks) { this.marks = n; this.tone(520, 0.1, { type: 'square', loud: 0.2 }); this.tone(780, 0.16, { at: 0.09, type: 'square', loud: 0.2 }) }
+      if (n > this.marks) { this.marks = n; this.tone(520, 0.1, { type: 'square', loud: 0.14 }); this.tone(780, 0.16, { at: 0.09, type: 'square', loud: 0.14 }); if (this.on && this.ready) say(aloud(show.orders[n - 1])) }
       for (const p of show.racers) {
         const { n: said, last } = readOrder(p.count)
         if (said <= (this.turned.get(p.id) ?? 0)) continue
