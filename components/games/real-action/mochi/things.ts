@@ -486,3 +486,23 @@ export const hoop = (pen: Crayon, k: number, fill: string, front = false) => pen
   pen.line(pts, 19, edgeOf(fill), 1)
   pen.line(pts, 10, vivid(fill), 1)
 })
+
+// ── Húc Văng ──────────────────────────────────────────────────
+/** The sky around the floor. */
+export function heights(pen: Crayon, w: number, h: number) {
+  pen.sky(w, h, '#CDEBFA')
+  for (const [x, y, k] of [[0.08, 0.3, 1.1], [0.92, 0.24, 1.2], [0.05, 0.72, 1.5], [0.95, 0.78, 1.6], [0.22, 0.97, 1.9], [0.5, 1.03, 2.1], [0.78, 0.98, 1.9]] as const) cloud(pen, w * x, h * y, k)
+}
+/** The floor itself around (0, 0), with radius `r`; `k` is what is left of it. */
+export const disc = (pen: Crayon, r: number, flat: number, k: number) => pen.spot(`disc${Math.round(r)}`, k, [-r * 1.05 - 30, -r * flat * 1.05 - 30, r * 1.05 + 30, r * flat * 1.05 + 130], () => {
+  const arc = (x: number, y: number, from: number, to: number): Pt[] => Array.from({ length: 21 }, (_, i): Pt => { const a = from + ((to - from) * i) / 20; return [Math.cos(a) * x, Math.sin(a) * y] })
+  pen.shape([...arc(r, r * flat, 0, Math.PI).map(([x, y]): Pt => [x, y]), ...arc(r * 0.9, r * flat * 0.9, Math.PI, 0).map(([x, y]): Pt => [x, y + 92])], '#F2A099', 9, 3)
+  pen.shape(oval(0, 0, r, r * flat, 0, 40), '#FFE9B8', 10, 3, true)
+  for (const [k, w, fill] of [[0.84, 11, '#F2A099'], [0.3, 9, '#FFC46B']] as const) { const all = oval(0, 0, r * k, r * flat * k, 0, 30); pen.line([...all, all[0], all[1]], w, fill, 1) }
+})
+/** A ball to stand on, around (0, 0), 100 in radius. */
+export const rollBall = (pen: Crayon, k: number, fill: string) => pen.spot(`roll${fill}`, k, [-112, -112, 112, 112], () => {
+  pen.shape(oval(0, 0, 100, 100, 0, 28), fill, 9, 3)
+  pen.shape([[-96, -18], [-40, -2], [40, -2], [96, -18], [98, 18], [40, 34], [-40, 34], [-98, 18]], '#FFFFFF', 7, 2)
+  pen.shape(oval(0, 16, 15, 15, 0, 10), '#FFD15C', 5, 1)
+})

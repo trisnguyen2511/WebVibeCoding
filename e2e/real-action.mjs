@@ -49,6 +49,7 @@ const arm = () => {
       window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 9.8 * Math.sin(q), y: 0.1, z: 9.8 * Math.cos(q) + pull * Math.sin(a) }, interval: 16 }))
       return
     }
+    if (window.__up !== undefined) { const q = (window.__up * Math.PI) / 180; window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 0.1, y: 9.8 * Math.sin(q), z: 9.8 * Math.cos(q) }, interval: 16 })); return }
     const lean = (window.__lean * Math.PI) / 180, up = Math.cos(lean)
     window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 0.1 + 9.76 * Math.sin(lean), y: 7 * up + hit - pull * Math.sin(a), z: 6.8 * up - pull * Math.cos(a) }, interval: 16 }))
   }, 16)
@@ -636,6 +637,35 @@ try {
     await shot(a, 'dt-vong-trung')
     await a.getByText('Bạn thắng!').waitFor({ timeout: 60000 })
     await shot(tv, 'tv-vong-xong')
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+
+    console.log('Húc Văng')
+    await pick('Húc Văng', 'Sân rộng')
+    await a.getByText('Nghiêng đủ 4 phía').waitFor()
+    await shot(a, 'dt-thu-huc')
+    await a.evaluate(() => { window.__lean = 40 }); await a.waitForTimeout(500)
+    await a.evaluate(() => { window.__lean = -40 }); await a.waitForTimeout(500)
+    await a.evaluate(() => { window.__lean = 0; window.__flat = 2 }); await a.waitForTimeout(700)
+    check(await a.getByText('Chuẩn rồi!').count() === 0, 'ba phía thì chưa đủ')
+    await shot(tv, 'tv-thu-huc')
+    // Towards oneself: nearly upright, and then held as at the start.
+    await a.evaluate(() => { window.__flat = undefined; window.__up = 88 })
+    await a.getByText('Chuẩn rồi!').waitFor()
+    await a.evaluate(() => { window.__up = undefined })
+    const pull = async (x, y) => { const box = await b.getByTestId('pan').boundingBox(); await b.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await b.mouse.down(); await b.mouse.move(box.x + box.width * x, box.y + box.height * y, { steps: 3 }) }
+    for (const [x, y] of [[0.05, 0.5], [0.95, 0.5], [0.5, 0.05], [0.5, 0.95]]) { await pull(x, y); await b.waitForTimeout(250); await b.mouse.up().catch(() => undefined) }
+    // An stays in the middle, Bi rolls over the edge again and again.
+    await b.getByText('Húc đi!').waitFor({ timeout: 15000 })
+    await pull(0.95, 0.5)
+    await b.getByText('Văng rồi! Chờ chút…').waitFor({ timeout: 15000 })
+    await shot(b, 'dt-vang')
+    await shot(tv, 'tv-huc')
+    await tv.waitForTimeout(6000)
+    await shot(tv, 'tv-huc-2')
+    await b.mouse.up()
+    await a.getByText('Bạn thắng!').waitFor({ timeout: 70000 })
+    check(/^văng \d+ lần/.test(await b.getByTestId('total').innerText()), 'lăn khỏi sân thì bị tính là văng')
+    await shot(tv, 'tv-huc-xong')
     await a.getByRole('button', { name: 'Đổi game' }).click()
   }
   if (PART === '3') {

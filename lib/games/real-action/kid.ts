@@ -13,6 +13,8 @@ export const KID = {
   slip: 1.35,
   /** Đi Dây: the wind and every lean are so much gentler. */
   sway: 0.65,
+  /** Húc Văng: so much harder to push about. */
+  weight: 1.7,
   /** Nhảy Dây: so much longer in the air. */
   air: 1.2,
   /** Of the time a blow took, and of the ml that are wrong, this much counts. */

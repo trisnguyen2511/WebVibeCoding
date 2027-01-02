@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { Field, FIELD, Panel, PRIMARY, QUIET } from '@/components/tool-ui'
 import { normalizeRoomCode } from '@/lib/games/p2p'
+import { readTilt } from '@/lib/games/real-action/sumo'
 import { anyGame, KINDS, LONG_CUP_GAMES, NEWEST, type Kind, bestKey, CUP_GAMES, GAMES, seconds, scoreText, thickness, TEAMS, type GameId, type Size } from '@/lib/games/real-action/games'
 import { readX, type Landed } from '@/lib/games/real-action/fruit'
 import { SPOKEN, type Answer } from '@/lib/games/real-action/orders'
@@ -213,7 +214,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
         {!tv.cup?.final && tv.game === 'bung-pho' && <p className="text-xl">{pad.ms !== null && <span className="font-mono">{seconds(pad.ms)} giây, </span>}{pad.waiter?.spills ? `đổ ${pad.waiter.spills} tô` : 'không đổ giọt nào'}</p>}
         {!tv.cup?.final && tv.game === 'di-day' && <p className="text-xl">{pad.ms !== null && <span className="font-mono">{seconds(pad.ms)} giây, </span>}{pad.walker?.falls ? `rơi ${pad.walker.falls} lần` : 'không rơi lần nào'}</p>}
         {!tv.cup?.final && tv.game === 'cau-ca' && <p className="font-mono text-xl">{pad.ms !== null ? `${seconds(pad.ms)} giây` : `${Math.floor(pad.turns)}/${tv.goal} con cá`}</p>}
-        {!tv.cup?.final && (tv.rounds > 1 || tv.game === 'hung-qua' || tv.game === 'nem-vong' || tv.game === 'mochi-bao' || tv.game === 'nhay-day' || tv.game === 'chuyen-bom' || tv.game === 'go-trong') && typeof me.total === 'number' && <p className="font-mono text-xl" data-testid="total">{scoreText(tv.game, me.total)}</p>}
+        {!tv.cup?.final && (tv.rounds > 1 || tv.game === 'hung-qua' || tv.game === 'nem-vong' || tv.game === 'huc-vang' || tv.game === 'mochi-bao' || tv.game === 'nhay-day' || tv.game === 'chuyen-bom' || tv.game === 'go-trong') && typeof me.total === 'number' && <p className="font-mono text-xl" data-testid="total">{scoreText(tv.game, me.total)}</p>}
         <p className="text-lg">{me.points} điểm cả buổi</p>
         {tv.cup?.final && award}
       </Middle>
@@ -238,6 +239,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
   if (tv.game === 'nho-dieu') return <Screen colour={pad.myTurn ? (pad.dancer?.last === 'wrong' ? '#FF7F70' : '#7FDD8A') : colour} top={head}><Recall pad={pad} motion={motion} /></Screen>
   if (tv.game === 'go-trong') return body(<Drum pad={pad} motion={motion} />)
   if (tv.game === 'hung-qua') return body(<Fruit pad={pad} motion={motion} />)
+  if (tv.game === 'huc-vang') return <Screen colour={pad.fallen ? '#FF7F70' : colour} top={head}><Roller pad={pad} motion={motion} /></Screen>
   if (tv.game === 'nem-vong') return body(<Toss pad={pad} motion={motion} />)
   if (tv.game === 'keo-co') return body(<Tug pad={pad} motion={motion} />)
   if (tv.game === 'rot-tra') return body(<Tea pad={pad} motion={motion} />)
@@ -629,6 +631,38 @@ function Fruit({ pad, motion }: { pad: Pad; motion: Motion }) {
         <span aria-hidden className="absolute top-1/2 text-6xl" style={{ left: `${50 + x * 40}%`, transform: 'translate(-50%, -50%)' }}>🧺</span>
       </div>
       {trying && <div className="space-y-3">{!pad.ready && <Swap finger={finger} motion={motion} turnTo={turnTo} words="Không nhận? Dùng ngón tay" />}{!pad.ready && !finger && <button type="button" className={GLASS} onClick={() => motion.turnRound()}>Rổ chạy ngược? Đổi chiều</button>}<StartAnyway pad={pad} /></div>}
+    </>
+  )
+}
+
+const WAYS = ['trái', 'phải', 'tới', 'lui'] as const
+function Roller({ pad, motion }: { pad: Pad; motion: Motion }) {
+  const trying = pad.tv?.phase === 'try'
+  const [finger, turnTo] = useFinger(motion)
+  const pan = useRef<HTMLDivElement>(null)
+  const { x, y } = readTilt(pad.count), ways = pad.ways
+  const words = trying ? (pad.ready ? 'Chuẩn rồi!' : finger ? 'Kéo bi đủ 4 phía' : 'Nghiêng đủ 4 phía') : !pad.live ? 'Giữ máy thoải mái…' : pad.fallen ? 'Văng rồi! Chờ chút…' : 'Húc đi!'
+  const drag = (e: React.PointerEvent) => {
+    const box = pan.current?.getBoundingClientRect()
+    if (!box || !finger) return
+    const at = (v: number, from: number, long: number) => Math.min(1, Math.max(-1, ((v - from) / long) * 2.6 - 1.3))
+    motion.slide = at(e.clientX, box.left, box.width); motion.slideY = at(e.clientY, box.top, box.height)
+    pad.tick()
+  }
+  const stop = () => { motion.slide = motion.slideY = 0; pad.tick() }
+  useEffect(() => () => { motion.slide = motion.slideY = 0 }, [motion])
+  return (
+    <>
+      <Middle>
+        <p className={WORDS} role="status">{words}</p>
+        <div ref={pan} data-testid="pan" aria-hidden={!finger} style={{ touchAction: 'none' }} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); drag(e) }} onPointerMove={(e) => { if (e.buttons) drag(e) }} onPointerUp={stop} onPointerCancel={stop}
+          className="relative h-[230px] w-[230px] rounded-full border-4 border-[#1F1A20] bg-[#FFE9B8]">
+          <span aria-hidden className="absolute h-14 w-14 rounded-full border-4 border-[#1F1A20] bg-[#C9B6F2]" style={{ left: `${50 + x * 36}%`, top: `${50 + y * 36}%`, transform: 'translate(-50%, -50%)' }} />
+        </div>
+        {trying && !pad.ready && <p className="font-bold">{WAYS.map((w, i) => <span key={w} className={`mx-1.5 inline-block ${ways[i] ? 'line-through opacity-50' : ''}`}>{w}</span>)}</p>}
+        {!pad.ready && <p className="text-base">{finger ? 'Đặt ngón tay vào vòng tròn, kéo về phía muốn lăn' : 'Cầm máy hơi ngửa. Chúi ra trước là lăn lên, ngả về mình là lăn xuống'}</p>}
+      </Middle>
+      {trying && <div className="space-y-3">{!pad.ready && <Swap finger={finger} motion={motion} turnTo={turnTo} words="Không nhận? Dùng ngón tay" />}{!pad.ready && !finger && <button type="button" className={GLASS} onClick={() => motion.turnRound()}>Trái phải bị ngược? Đổi chiều</button>}<StartAnyway pad={pad} /></div>}
     </>
   )
 }

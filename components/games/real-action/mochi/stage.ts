@@ -8,6 +8,7 @@ import { readWalk } from '@/lib/games/real-action/balance'
 import { DROP_MS, FLY_MS } from '@/lib/games/real-action/bomb'
 import { isLoaf, readBlow } from '@/lib/games/real-action/drum'
 import { AIR_FROM, strain } from '@/lib/games/real-action/pump'
+import { DOWN_MS, readTilt } from '@/lib/games/real-action/sumo'
 import { KID } from '@/lib/games/real-action/kid'
 import { readTray } from '@/lib/games/real-action/tray'
 import { beatAt, pullOf } from '@/lib/games/real-action/rope'
@@ -15,10 +16,10 @@ import { flow, HIDDEN_FROM, POUR_FROM } from '@/lib/games/real-action/tea'
 import type { Player, Show } from '@/lib/games/real-action/show'
 import { fetchFonts } from '../fonts'
 import { drawHud, fullness } from '../hud'
-import { AIR, band, danceStep, duckPond, ringOf, bombers, amountOf, armAngle, blowOf, calmly, clamp, bossOf, court, orderOf, turnersOf, yard, wires, pumps, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
+import { AIR, band, danceStep, duckPond, stand, ringOf, bombers, amountOf, armAngle, blowOf, calmly, clamp, bossOf, court, orderOf, turnersOf, yard, wires, pumps, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
 import { INK, box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, vivid, wax, type Ctx, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
-import { duckery, duckling, hoop, balloon, BALLOONS, bombOf, bunOf, drumOf, loafOf, pole, pumpOf, valley, basket, crown, hall, longRope, playground, spilt, street, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, tray, trophy, twinkle } from './things'
+import { disc, heights, rollBall, duckery, duckling, hoop, balloon, BALLOONS, bombOf, bunOf, drumOf, loafOf, pole, pumpOf, valley, basket, crown, hall, longRope, playground, spilt, street, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, tray, trophy, twinkle } from './things'
 
 interface Camera { x: number; y: number; zoom: number; shot: Shot }
 
@@ -107,6 +108,7 @@ export class MochiStage implements Stage {
     else if (show.game === 'go-trong') this.drums(show, now)
     else if (show.game === 'nho-dieu') this.court(show, now)
     else if (show.game === 'nem-vong') this.rings(show, now)
+    else if (show.game === 'huc-vang') this.sumo(show, now)
     else this.sky(show, now)
     drawHud(pen, show, now, this.view)
   }
@@ -761,6 +763,43 @@ export class MochiStage implements Stage {
   private slid = new Map<string, number>()
   /** Where the basket was one picture ago. */
   private before(p: Player) { const was = this.slid.get(p.id) ?? p.slide; this.slid.set(p.id, p.slide); return was }
+
+  // ── Húc Văng ────────────────────────────────────────────────
+  private sumo(show: Show, now: number) {
+    const { ctx, pen, view } = this, { arena, racers } = show, t = now / 1000, g = stand(view), quiet = calmly()
+    pen.still('heights', () => heights(pen, view.w, view.h))
+    const trying = show.phase === 'try', playing = show.phase === 'play', known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS, ms = now - show.startAt
+    const edge = arena && (playing || show.phase === 'reveal') ? arena.floor(ms) : 1, size = g.ball / 100
+    const body = racers.map((p, i) => {
+      const b = arena?.ball(p.id), lot = (i / racers.length) * Math.PI * 2 + Math.PI
+      // Nothing rolls before the start: while trying the ball just goes where the phone leans.
+      if (trying) { const home = { x: Math.cos(lot) * 0.5, y: Math.sin(lot) * 0.5 }; return { p, x: home.x + p.slide * 0.28, y: home.y + p.rise * 0.28, vx: 0, down: -1, b } }
+      return { p, x: b?.x ?? Math.cos(lot) * 0.55, y: b?.y ?? Math.sin(lot) * 0.55, vx: b?.vx ?? 0, down: playing && b && b.out !== null ? ms - b.out : -1, b }
+    }).sort((a, b) => a.y - b.y)
+    const one = ({ p, x, y, vx, down, b }: (typeof body)[number]) => {
+      if (known) return
+      const at = g.at(x, y), q = Math.max(0, down) / 1000, drop = q * q * 1500, near = 0.9 + y * 0.1, k = size * near
+      if (down > DOWN_MS) return
+      if (down < 0) { ctx.save(); ctx.translate(at.x, at.y + 6); ctx.scale(1, g.flat); ctx.fillStyle = 'rgba(31,26,32,0.16)'; ctx.beginPath(); ctx.arc(0, 0, g.ball * near * 1.02, 0, 7); ctx.fill(); ctx.restore() }
+      const hit = b ? clamp(1 - (ms - b.hitAt) / 260) : 0, safe = playing && !!b && ms < b.safe, tilt = readTilt(p.count)
+      ctx.save()
+      ctx.translate(at.x, at.y - g.ball * near * 0.86 + drop)
+      // Rolls as far as it goes.
+      ctx.save(); ctx.rotate((x / 0.15) * (quiet ? 0.3 : 1)); rollBall(pen, k, ringOf(p.face)); ctx.restore()
+      ctx.restore()
+      const pose: Pose = down >= 0 ? { mood: 'sad', arms: [1.1, 1.1], lean: quiet ? 0 : Math.sin(t * 16) * 0.3 } : { mood: hit ? 'busy' : 'calm', lean: clamp((tilt.x * 0.24 - vx * 0.06 + 0.3) / 0.6) * 0.6 - 0.3, look: tilt.x, arms: hit ? [0.9, 0.9] : [0.45, 0.45], squash: hit * 0.1 }
+      if (safe && !quiet && Math.floor(t * 9) % 2) ctx.globalAlpha = 0.5
+      this.friend(p, show, at.x, at.y - g.ball * near * 1.72 + drop, k * 0.92, t, pose)
+      ctx.globalAlpha = 1
+      if (safe) { ctx.save(); ctx.globalAlpha = 0.75; ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = 8; ctx.beginPath(); ctx.ellipse(at.x, at.y - g.ball * 1.9 * near, g.ball * 1.35, g.ball * 2.1, 0, 0, 7); ctx.stroke(); ctx.restore() }
+    }
+    // Over the far edge one falls behind the floor.
+    for (const b of body) if (b.down >= 0 && b.y < 0) one(b)
+    ctx.save(); ctx.translate(g.cx, g.cy); disc(pen, g.r, g.flat, edge); ctx.restore()
+    for (const b of body) if (!(b.down >= 0 && b.y < 0)) one(b)
+    if (playing) for (const { b, x, y } of body) if (b && b.hitAt > 0 && ms - b.hitAt < 240 && b.by) { const o = body.find((c) => c.p.id === b.by); if (o && o.p.id > b.id) { const m = g.at((x + o.x) / 2, (y + o.y) / 2), q = (ms - b.hitAt) / 240; for (const s of [0, 1, 2, 3]) twinkle(pen, m.x + Math.cos(s * 1.57 + 0.6) * (30 + q * 70), m.y - g.ball + Math.sin(s * 1.57 + 0.6) * (24 + q * 50), 24 * (1 - q * 0.6)) } }
+    if (known) racers.forEach((p, i) => { const s = g.at((i - (racers.length - 1) / 2) * (1.5 / Math.max(3, racers.length)), 0.1); this.friend(p, show, s.x, s.y, size * 1.25, t, idle(t, p.face, moodOf(p, show, now))) })
+  }
 
   // ── Ném Vòng ────────────────────────────────────────────────
   private rings(show: Show, now: number) {

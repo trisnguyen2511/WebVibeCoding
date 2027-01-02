@@ -5,7 +5,7 @@ import { gameInfo, scoreText, seconds, thickness, WRONG_MS, TEAMS } from '@/lib/
 import { FALL_STEPS, RUN_LIMIT_MS } from '@/lib/games/real-action/lights'
 import { readWalk, WIRE_LIMIT_MS } from '@/lib/games/real-action/balance'
 import { PUMP_LIMIT_MS, strain } from '@/lib/games/real-action/pump'
-import { TRY_HOPS, TRY_PUMPS, TRY_STEPS, TRY_SWINGS, TRY_TURNS } from '@/lib/games/real-action/pace'
+import { TRY_HOPS, TRY_PUMPS, TRY_ROLLS, TRY_STEPS, TRY_SWINGS, TRY_TURNS } from '@/lib/games/real-action/pace'
 import { total, type Player, type Show } from '@/lib/games/real-action/show'
 import { fruitEnd } from '@/lib/games/real-action/fruit'
 import { FLY_MS, pondEnd } from '@/lib/games/real-action/ring'
@@ -13,10 +13,11 @@ import { beatAt, pullOf, ROPE_LIMIT_MS, type Pull } from '@/lib/games/real-actio
 import { isLoaf, readBlow, type Blown } from '@/lib/games/real-action/drum'
 import { readOrder, SPOKEN, type Answer } from '@/lib/games/real-action/orders'
 import { KID } from '@/lib/games/real-action/kid'
+import { sumoMs } from '@/lib/games/real-action/sumo'
 import { readTray, TRAY_LIMIT_MS } from '@/lib/games/real-action/tray'
 import { TEA_LIMIT_MS } from '@/lib/games/real-action/tea'
 import { hand, title as titleFont } from './fonts'
-import { band, danceStep, duckPond, bombers, amountOf, answerKnown, called, calmly, clamp, court, orderOf, yard, wires, pumps, FACES, fair, field, fishOn, groundOf, isTall, lineOf, measured, MOCHI, oops, orchard, panels, pond, pop, road, row, RUN_KNOWN_MS, skyBox, teaTable, tier, WHISTLE, type Box, type View } from './look'
+import { band, danceStep, duckPond, stand, bombers, amountOf, answerKnown, called, calmly, clamp, court, orderOf, yard, wires, pumps, FACES, fair, field, fishOn, groundOf, isTall, lineOf, measured, MOCHI, oops, orchard, panels, pond, pop, road, row, RUN_KNOWN_MS, skyBox, teaTable, tier, WHISTLE, type Box, type View } from './look'
 import { box, deep, hash, INK, mix, oval, vivid, wax, type Crayon } from './mochi/crayon'
 import { icon } from './mochi/friends'
 import { crown, fish, sign } from './mochi/things'
@@ -385,6 +386,31 @@ function fruitHud(pen: Crayon, show: Show, now: number, view: View) {
   if (show.phase === 'count' || passed < 900) countdown(pen, show, now, { x: mid.x, y: view.h * 0.36 }, tall ? 0.7 : 0.9, view.w - 40)
   const left = playing ? Math.ceil((fruitEnd(show.fruit) - passed) / 1000) : 99
   if (left <= 10 && left > 0) shout(pen, String(left), view.w - 90, 100, { size: 100, mono: true, colour: BAD })
+}
+
+function sumoHud(pen: Crayon, show: Show, now: number, view: View) {
+  const { racers, arena } = show, tall = isTall(view), g = stand(view), trying = show.phase === 'try', playing = show.phase === 'play', ms = now - show.startAt, known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
+  const mid = view.w / 2, wide = view.w / racers.length, size = tall ? 36 : 42, high = tall ? 190 : 90
+  racers.forEach((p, i) => {
+    const b = arena?.ball(p.id)
+    const note = !show.here(p) ? 'mất kết nối' : trying ? (p.ready ? 'xong!' : `${Math.floor(p.turns)}/${TRY_ROLLS}`) : show.phase === 'count' ? '' : tall ? `văng ${b?.falls ?? 0}` : `văng ${b?.falls ?? 0} · húc ${b?.knocks ?? 0}`
+    label(pen, note ? `${named(p)} · ${note}` : named(p), wide * (i + 0.5), view.h - size * 1.1, size, trying && p.ready ? DONE : '#FFFFFF', undefined, wide - 12)
+    if (known && racers.length > 1) { const s = g.at((i - (racers.length - 1) / 2) * (1.5 / Math.max(3, racers.length)), 0.1); shout(pen, `Hạng ${p.rank}`, s.x, s.y - g.ball * 4.6, { size: tall ? 54 : 74, colour: p.rank === 1 ? GOLD : GREY, scale: pop((now - show.since - RUN_KNOWN_MS) / 350), max: g.r * 0.5 }) }
+    if (playing && b && b.out !== null && ms - b.out < 1100) { const s = g.at(b.x, b.y), by = racers.find((q) => q.id === b.by && b.out !== null && b.out - b.byAt < 2500); shout(pen, by ? `${by.name} húc văng ${p.name}!` : 'Văng!', clamp(s.x, 300, view.w - 300), clamp(s.y - g.ball, 220, view.h - 200), { size: 64, colour: BAD, scale: pop((ms - b.out) / 200), max: 560 }) }
+  })
+  if (trying) {
+    shout(pen, 'Nghiêng thử đủ 4 phía: trái, phải, tới, lui', mid, high, { size: 74, colour: CORAL, max: view.w - 60 })
+    text(pen, 'Chúi máy ra trước để lăn lên, ngả về mình để lăn xuống', mid, high + 74, { size: 42, edge: true, max: view.w - 60 })
+    return
+  }
+  if (known) {
+    const first = racers.filter((p) => p.rank === 1)
+    shout(pen, first.length < racers.length || racers.length === 1 ? `${first.map((p) => p.name).join(' và ')} trụ vững nhất!` : 'Ngang tài nhau!', mid, high, { size: 104, colour: GOLD, scale: pop((now - show.since - RUN_KNOWN_MS) / 300), max: view.w - 80 })
+    return
+  }
+  if (show.phase === 'count' || ms < 900) countdown(pen, show, now, { x: mid, y: tall ? 260 : 150 }, tall ? 0.7 : 0.8, view.w - 40)
+  const left = playing ? Math.ceil((sumoMs(show.size) - ms) / 1000) : 99
+  if (left > 0 && left < 99 && ms > 900) shout(pen, String(left), view.w - 90, 100, { size: 100, mono: true, colour: left <= 10 ? BAD : GREY })
 }
 
 function ringHud(pen: Crayon, show: Show, now: number, view: View) {
@@ -788,6 +814,7 @@ export function drawHud(pen: Crayon, show: Show, now: number, view: View) {
   else if (show.game === 'go-trong') drumHud(pen, show, now, view)
   else if (show.game === 'nho-dieu') danceHud(pen, show, now, view)
   else if (show.game === 'nem-vong') ringHud(pen, show, now, view)
+  else if (show.game === 'huc-vang') sumoHud(pen, show, now, view)
   else if (show.game === 'mochi-bao') orderHud(pen, show, now, view)
   else if (show.game === 'hung-qua') fruitHud(pen, show, now, view)
   else if (show.game === 'keo-co') tugHud(pen, show, now, view)

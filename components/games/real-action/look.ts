@@ -5,6 +5,7 @@ import { ropeAt } from '@/lib/games/real-action/rope'
 import { CATCH } from '@/lib/games/real-action/fruit'
 import { orderAt } from '@/lib/games/real-action/orders'
 import { shownAt } from '@/lib/games/real-action/dance'
+import { BALL } from '@/lib/games/real-action/sumo'
 import { hanging } from '@/lib/games/real-action/pots'
 import { SKY_H, SKY_W } from '@/lib/games/real-action/birds'
 import type { Player, Show } from '@/lib/games/real-action/show'
@@ -138,7 +139,7 @@ export const measured = (show: Show, now: number) => ease(((now - show.since) / 
 
 export type Mood = 'calm' | 'busy' | 'happy' | 'sad'
 export function moodOf(p: Player, show: Show, now: number): Mood {
-  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'nem-vong' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
+  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'huc-vang' || show.game === 'nem-vong' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
   if (known) return p.rank === 1 ? 'happy' : 'sad'
   return show.phase === 'play' && p.speed > 1.2 ? 'busy' : 'calm'
 }
@@ -307,6 +308,14 @@ export const ringOf = (face: number) => (face === 5 ? '#5E6480' : FACES[face].ma
 export function duckPond(n: number, view: View) {
   const { w, h } = view, tall = isTall(view), ground = h * (tall ? 0.86 : 0.93), scale = Math.min(0.72, w / n / 480, h / 1400)
   return { ground, scale, wide: w / n, top: h * (tall ? 0.24 : 0.2), bottom: h * (tall ? 0.56 : 0.56), water: h * (tall ? 0.42 : 0.41), duck: tall ? 0.95 : 1.15, lane: (i: number) => (w / n) * (i + 0.5), x: (x: number) => w / 2 + x * (w / 2 - 90) }
+}
+
+// ── Húc Văng ──────────────────────────────────────────────────
+
+/** A round floor above the clouds, seen from the front and a good deal from above. `r`: its radius at the start. */
+export function stand(view: View) {
+  const { w, h } = view, tall = isTall(view), r = Math.min(w * (tall ? 0.45 : 0.36), h * 0.62), flat = tall ? 0.72 : 0.5, cx = w / 2, cy = h * (tall ? 0.47 : 0.58)
+  return { cx, cy, r, flat, ball: BALL * r, at: (x: number, y: number) => ({ x: cx + x * r, y: cy + y * r * flat }) }
 }
 
 // ── Đếm Chim ──────────────────────────────────────────────────

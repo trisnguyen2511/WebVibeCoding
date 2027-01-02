@@ -2,6 +2,7 @@
 import { FingerSpin, Spin } from './spin'
 import { isApple, Roll } from './fruit'
 import { Aim } from './ring'
+import { calmed, Pitch } from './sumo'
 import { loadHand, saveHand } from './room'
 import { Flick, SOFT_PUSH, Stride, Taps } from './stride'
 import { Buttons, type Held } from './orders'
@@ -31,8 +32,11 @@ export class Motion {
   private aim = new Aim()
   /** Where the hand pointed just before the latest swing, −1 left … 1 right. */
   aimed = 0
+  private pitch = new Pitch()
   /** Where a finger holds the basket. */
   slide = 0
+  /** And the same up and down, −1 up … 1 down. */
+  slideY = 0
   swings = 0
   /** Date.now() of the last one. */
   swungAt = 0
@@ -75,6 +79,7 @@ export class Motion {
     this.aim.push(this.roll.lean, t)
     this.flat.push(v, t)
     this.quick.push(v, t)
+    this.pitch.push(v, t)
     if (this.flick.push(v, t) && !this.byFinger) this.swing(this.aim.before(t) ?? 0)
     const up = this.feet.push(v, t)
     if (up !== null && !this.byFinger) this.hop(up)
@@ -115,8 +120,10 @@ export class Motion {
   use(finger: boolean) { this.byFinger = finger; saveHand({ finger }); this.reset() }
   /** To the side, −1 left … 1 right. */
   get lean() { return this.byFinger ? this.slide : this.roll.lean }
+  /** Húc Văng: to the sides, and away or towards oneself. */
+  get steer() { return this.byFinger ? { x: this.slide, y: this.slideY } : { x: calmed(this.lean), y: calmed(this.pitch.tilt) } }
   /** The way it is held now counts as upright. */
-  level() { this.tilt.level() }
+  level() { this.tilt.level(); this.pitch.level() }
   reset() {
     this.swings = this.buttons.swings = this.hops = 0
     this.stride.reset()

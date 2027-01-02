@@ -28,6 +28,6 @@ export const games: Game[] = [
     name: 'Real Action',
     slug: 'real-action',
     icon: '🕹️',
-    description: 'TV là sân khấu, điện thoại là tay cầm cảm biến: quấn giấy, câu cá, kéo co, bưng phở, 17 game cho 1 đến 4 người',
+    description: 'TV là sân khấu, điện thoại là tay cầm cảm biến: quấn giấy, câu cá, kéo co, bưng phở, 18 game cho 1 đến 4 người',
   },
 ]

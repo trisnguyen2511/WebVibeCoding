@@ -18,6 +18,8 @@ export const TRY_HOPS = 2
 export const TRY_PUMPS = 6
 /** Left, right, flat, and one swing. */
 export const TRY_ORDERS = 4
+/** Left, right, away and back. */
+export const TRY_ROLLS = 4
 /** And taps on +1, before "Xong". */
 export const TRY_TAPS = 3
 /** Turns per second the TV believes. */
