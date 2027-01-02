@@ -57,11 +57,11 @@ async function film(page) {
 
 /** How much light there is in the picture of the game alone, and whether it is spread from left to right as a word is. */
 const light = (page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(() => {
-  const all = document.querySelectorAll('canvas')
+  const all = document.querySelectorAll('[data-phase] > canvas')
   const c = document.createElement('canvas')
   Object.assign(c, { width: 78, height: 168 })
   const g = c.getContext('2d')
-  g.drawImage(all[1], 0, 0, 78, 168)
+  g.drawImage(all[all.length - 1], 0, 0, 78, 168)
   const d = g.getImageData(0, 0, 78, 168).data
   let n = 0
   for (let i = 3; i < d.length; i += 4) if (d[i] > 40) n++
