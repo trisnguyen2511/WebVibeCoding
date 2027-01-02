@@ -31,7 +31,7 @@ export class WatchScene {
   private all = new THREE.Group()
   private fur = dough({ vertexColors: true })
   /** The same through a wall: dim, so that one knows who is behind it. */
-  private seen = dough({ vertexColors: true, transparent: true, opacity: 0.38, depthFunc: THREE.GreaterDepth, depthWrite: false })
+  private seen = dough({ vertexColors: true, opacity: 0.38, depthFunc: THREE.GreaterDepth, depthWrite: false, blending: THREE.CustomBlending, blendSrcAlpha: THREE.OneFactor })
   private shapes = Object.fromEntries(FOE_KINDS.map((k) => [k, boxes(SHAPE[k], 0.2, 3)])) as Record<FoeKind, THREE.BufferGeometry>
   private bodies = new Map<number, Body>()
   private logs = new THREE.Mesh(boxes(LOGS, 0.06, 2), dough({ vertexColors: true }))
@@ -115,7 +115,11 @@ export class WatchScene {
       let b = this.bodies.get(f.id)
       if (!b) {
         const all = new THREE.Group()
-        all.add(new THREE.Mesh(this.shapes[f.kind], this.fur), new THREE.Mesh(this.shapes[f.kind], this.seen))
+        // After the walls, but before itself: nobody is seen through their own belly.
+        const [body, shade] = [this.fur, this.seen].map((paint) => new THREE.Mesh(this.shapes[f.kind], paint))
+        shade.renderOrder = 1
+        body.renderOrder = 2
+        all.add(body, shade)
         b = { all, x: f.x, y: f.y, z: f.z, kind: f.kind, hurt: 0, born: now }
         this.all.add(all)
         this.bodies.set(f.id, b)
