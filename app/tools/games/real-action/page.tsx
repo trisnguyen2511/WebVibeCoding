@@ -2,6 +2,8 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { JoinForm } from '@/components/games/real-action/phone'
+import { Portrait } from '@/components/games/real-action/portrait'
+import { FACES } from '@/components/games/real-action/look'
 import { ToolShell } from '@/components/tool-shell'
 import { Panel, PRIMARY } from '@/components/tool-ui'
 import { GAMES } from '@/lib/games/real-action/games'
@@ -12,12 +14,15 @@ export default function RealActionPage() {
   useEffect(() => setMe({ name: loadName(), host: window.location.host }), [])
   return (
     <ToolShell name="Real Action" icon="🕹️" description="TV là sân khấu, điện thoại là tay cầm, chơi bằng động tác thật">
+      <div className="mb-4 flex flex-wrap items-end justify-center gap-x-1 rounded-2xl bg-[#FFE9A3] px-2 pt-3">
+        {FACES.map((f, i) => <Portrait key={f.name} who={i} mood={i % 3 === 1 ? 'happy' : 'calm'} size={82} />)}
+      </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <Panel title="1. Chọn máy làm TV">
           <p className="text-sm text-fg/80">
             Trên TV, mở trình duyệt và gõ <b className="break-all font-mono text-fg">{me?.host ?? '…'}/tv</b>. Laptop cắm HDMI, máy tính bảng hay một chiếc điện thoại thì bấm nút dưới đây.
           </p>
-          <p className="mt-2 text-sm text-fg/80">Có 2 bản: máy nhẹ cho TV và điện thoại, máy mạnh hình 3D cho laptop.</p>
+          <p className="mt-2 text-sm text-fg/80">Có 2 bản: máy nhẹ cho TV và điện thoại, máy mạnh hình nét hơn cho laptop.</p>
           <Link href="/tools/games/real-action/tv" className={`${PRIMARY} mt-4 flex w-full items-center justify-center`}>Dùng màn hình này làm TV</Link>
         </Panel>
         <Panel title="2. Lấy điện thoại làm tay cầm">

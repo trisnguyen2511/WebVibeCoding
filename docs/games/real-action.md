@@ -32,13 +32,16 @@ Chọn sau khi đọc bản này: làm trước "2 game trong clip"; lên TV b�
 
 "Mình muốn độ hoàn cao sửa lại đi, cảm giác như có lớp phủ ở trên xấu quá" (về bản crayon: hạt sáp phải nằm trong từng hình, không phủ lên cả khung)
 
+"Cập nhật tất cả thành bản mochi luôn đi xoá hết bản cũ đi" / "Lưu ý là tất cả trong game trong real action nha"
+
 ## Pitch
 TV là sân khấu, điện thoại là tay cầm: cả nhà đứng dậy, vung tay thật và cười nhau.
 
 ## Controls
 - **TV / laptop**: gõ địa chỉ web rồi `/tv`, chọn bản, hiện mã QR và mã phòng. Sau đó không cần chạm vào TV nữa.
-  - **Máy nhẹ**: hình 2D, cho trình duyệt có sẵn trong TV, TV box, máy cũ. Không tải phần 3D.
-  - **Máy mạnh**: hình 3D có ánh sáng và bóng đổ, cho laptop cắm HDMI. Máy không dựng được 3D thì tự về bản nhẹ.
+  - Cả hai bản cùng một hình Mochi vẽ sáp màu, chỉ khác độ nét:
+  - **Máy nhẹ**: cho trình duyệt có sẵn trong TV, TV box, điện thoại. Rộng tối đa 1600 điểm, nét vẽ đứng yên.
+  - **Máy mạnh**: cho laptop cắm HDMI. Rộng tới 2560 điểm, nét sáp rung nhẹ, nhiều pháo giấy hơn.
 - **Điện thoại (390px)**: quét QR, nhập tên, cho phép cảm biến một lần. Người vào đầu tiên chọn game và bấm bắt đầu.
 - Trong lúc chơi, điện thoại chỉ có nút thật to, không cần nhìn xuống. Rung khi đếm ngược, khi đúng, khi hết giờ.
 - Máy không có cảm biến (hoặc không cho phép): vuốt vòng tròn trên màn hình thay cho xoay tay.
@@ -59,19 +62,21 @@ Mỗi lượt có hạng 1–4. Không ai bị loại giữa chừng. Chơi mộ
 - [x] Game **Quấn Giấy** (clip 1)
 - [x] Game **Đếm Chim** (clip 2)
 - [x] Bảng điểm cả buổi
-- [x] Hai bản hình trên TV: máy nhẹ (2D) và máy mạnh (3D)
+- [x] Hai bản hình trên TV: máy nhẹ và máy mạnh
 
 After the MVP:
 
 - [x] Chọn nhân vật: 8 con, không ai trùng ai, đổi được ở phòng chờ và bảng điểm
 - [x] Đèn Xanh Đèn Đỏ: chạy tại chỗ khi đèn xanh, đứng im khi đèn đỏ; bị bắt thì lùi 8 bước. Điện thoại tự xét theo đồng hồ của nó, đèn tính từ cùng một `seed` nên mạng chậm không làm ai oan
 - [x] Đập Niêu: niêu hiện ra thì vung tay đập, tổ ong thì nhịn; 5 hiệp, cộng thời gian phản xạ. Đập sớm hoặc trúng ong tính 2,6 giây, không đập tính 2 giây, nên đoán bừa luôn thiệt hơn
+- [x] Toàn bộ hình là Mochi vẽ sáp màu: TV, điện thoại, trang giới thiệu. Hình 2D và 3D cũ đã xoá (xem lại trong git trước bản 1.138.0)
 
 ## Out of scope / later phases
 - Thêm game cùng bộ khung: Gõ Trống (vung theo nhịp), Bưng Nước (giữ máy thăng bằng), Kéo Co, Câu Cá
 - Dùng camera điện thoại đọc cả người, chơi khác nhà, hơn 4 người
 
 ## Avoid
+- Mochi là bộ nhân vật tự nghĩ ra: không vẽ lại Chiikawa hay nhân vật có bản quyền nào
 - Không lấy hình, nhân vật, âm thanh của Nintendo: chỉ dùng luật chơi, tự vẽ lại toàn bộ
 
 ## Build order
@@ -87,10 +92,14 @@ After the MVP:
 | Luật, điểm, các bước của một ván (chạy trên TV) | `show.ts`, `games.ts`, `birds.ts`, `pace.ts` |
 | Phòng: TV làm chủ, tin nhắn lặp lại toàn bộ trạng thái nên mất tin không sao | `room.ts`, `wire.ts`, trên `lib/games/p2p.ts` |
 | Tay cầm trên điện thoại | `pad.ts`, `components/games/real-action/phone.tsx` |
-| Hình: góc máy và chữ dùng chung, 2D, 3D | `look.ts`, `hud.ts`, `flat/`, `solid/` |
+| Hình: bố cục và góc máy, chữ | `look.ts`, `hud.ts`, `fonts.ts` |
+| Bút sáp, 8 Mochi, đồ vật, sân khấu | `mochi/crayon.ts`, `friends.ts`, `things.ts`, `stage.ts` |
 
 TV cũ: trình duyệt Chrome 79, không có WebRTC, vẫn phải chạy được bản nhẹ. Vì vậy `next.config.js` dịch lại thư viện Supabase, còn
 `p2p.ts` đi thẳng đường vòng qua Supabase khi máy không có WebRTC. Trong phần 2D đừng dùng CSS mới (`gap` của flex, `inset`, `dvh`).
+
+Hình sáp màu phải nhẹ: cái gì chuyển động thì vẽ một lần cho mỗi dáng rồi chỉ dán lại (`baked`, `spot`), phông nền vẽ một lần (`still`).
+Hạt sáp nằm trong từng hình; đừng phủ một lớp hạt lên cả khung, người dùng đã chê là xấu.
 
 Điện thoại cũng làm TV được, dọc hay ngang (`isTall` trong `look.ts`). Hai điện thoại thường không nối thẳng với nhau được: sau 5 giây
 thì đi đường vòng qua Supabase. Tay cầm chỉ cúp máy khi đường đã thông mà TV im 6 giây, đừng tính từ lúc bắt đầu gọi.

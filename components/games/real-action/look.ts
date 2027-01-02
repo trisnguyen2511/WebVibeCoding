@@ -22,24 +22,28 @@ export function sheet(host: HTMLElement): HTMLCanvasElement {
   return canvas
 }
 
-export interface FaceLook { name: string; main: string; dark: string; light: string; back: string; floor: string; /** Behind white words, where `main` is too bright. */ tag?: string; /** Arms, where they are not `main`. */ limb?: string }
-/** Picture colours of the animals, in the order of `ANIMALS`; the controls around the game keep to the app's own palette. */
+export interface FaceLook { name: string; main: string; /** Belly and lanes. */ soft: string; /** Walls and phones. */ back: string; floor: string }
+/** Picture colours of the Mochi, in the order of `ANIMALS`; the app around the game keeps its own palette. */
 export const FACES: readonly FaceLook[] = [
-  { name: 'Mèo', main: '#3BA4EA', dark: '#1C6CAB', light: '#D9F0FF', back: '#A5DDFB', floor: '#84C8EE' },
-  { name: 'Cáo', main: '#F58B36', dark: '#B9560F', light: '#FFF0DF', back: '#F9E4CD', floor: '#EFCDA8' },
-  { name: 'Ếch', main: '#52BD6B', dark: '#25803D', light: '#E6F9E3', back: '#CDF0D0', floor: '#A9DDB0' },
-  { name: 'Heo', main: '#F07FAE', dark: '#B94277', light: '#FFE6F0', back: '#FBD8E6', floor: '#F2B7CF' },
-  { name: 'Thỏ', main: '#B49AF0', dark: '#6A47B6', light: '#F4EEFF', back: '#E4DAFC', floor: '#CBBBF2' },
-  { name: 'Gấu Trúc', main: '#F6F6FA', dark: '#3A3C4A', light: '#FFFFFF', back: '#D3E6DD', floor: '#B2D0C1', tag: '#4C4F61', limb: '#3A3C4A' },
-  { name: 'Gà Con', main: '#FFCF3A', dark: '#8F5F00', light: '#FFF6D2', back: '#FFF0B8', floor: '#F1D77C', tag: '#A87000' },
-  { name: 'Khỉ', main: '#AE7650', dark: '#6B4126', light: '#FCE3C8', back: '#EBD9C8', floor: '#D4B99F' },
+  { name: 'Mèo Mây', main: '#A9D6F2', soft: '#E4F4FD', back: '#D5ECF9', floor: '#B9DCF0' },
+  { name: 'Cáo Cam', main: '#FFB184', soft: '#FFF0E0', back: '#FFE3CF', floor: '#FFD0B0' },
+  { name: 'Ếch Sen', main: '#A6DB98', soft: '#E6F7DC', back: '#DBF1CF', floor: '#C0E4B0' },
+  { name: 'Heo Dâu', main: '#FFB4C8', soft: '#FFE7EE', back: '#FFDCE6', floor: '#FFC6D5' },
+  { name: 'Thỏ Cụp', main: '#C9B6F2', soft: '#F0EAFF', back: '#E6DDFB', floor: '#D3C5F4' },
+  { name: 'Trúc Tròn', main: '#FFFDF8', soft: '#5E6480', back: '#DDE3EC', floor: '#C6CFDD' },
+  { name: 'Gà Trứng', main: '#FFDD73', soft: '#FFF5CF', back: '#FFF0BF', floor: '#FFE08E' },
+  { name: 'Khỉ Nâu', main: '#CF9F78', soft: '#FBE6CD', back: '#F1DFCB', floor: '#E2C7A8' },
 ]
+/** Panda black is for ears and belts; its lane is pale like the others. */
+export const laneOf = (face: number) => (face === 5 ? '#DADDE8' : FACES[face].soft)
+/** From picture units, where an animal is 440 high, to the 230 of a Mochi. */
+export const MOCHI = 1.55
 
 /** From the first layer wound to the last: pink means that the roll is nearly empty. */
 export const PAPER = [
-  { upTo: 0.45, colour: '#FFFFFF', shade: '#D8DEE8' },
-  { upTo: 0.78, colour: '#5FB4F2', shade: '#3E8ECC' },
-  { upTo: 1, colour: '#FF9DB8', shade: '#E06D8F' },
+  { upTo: 0.45, colour: '#FFFFFF' },
+  { upTo: 0.78, colour: '#A9D6F2' },
+  { upTo: 1, colour: '#FFB4C8' },
 ] as const
 export const layer = (amount: number) => PAPER.find((p) => amount <= p.upTo) ?? PAPER[2]
 
@@ -70,10 +74,13 @@ export function row(show: Show, view: View): { p: Player; x: number; y: number; 
   const wide = (lobby && !tall ? w * 0.97 : w * 0.94) - left
   const room = wide / Math.max(people.length, lobby ? 2 : 1)
   // Upright: in the lobby below the code, at the end between the title and the list.
-  const scale = Math.min(lobby ? 0.95 : 1.1, room / 330, tall ? (lobby ? h * 0.36 - 150 : h * 0.5 - 330) / 560 : 9)
+  const scale = Math.min(lobby ? 1.1 : 0.95, room / 350, tall ? (lobby ? h * 0.36 - 150 : h * 0.5 - 330) / 560 : 9)
   const shift = (wide - room * people.length) / 2
   return people.map((p, i) => ({ p, x: left + shift + room * (i + 0.5), y: groundOf(show, view), scale }))
 }
+
+/** At the end everybody stands on cake, the best on the highest tier. */
+export const tier = (p: Player, scale: number) => [170, 115, 72, 34][Math.min(4, Math.max(1, p.rank)) - 1] * scale
 
 /** The height on the screen at which everybody stands. */
 export const groundOf = (show: Show, view: View) => (!isTall(view) ? view.h * 0.8 : show.phase === 'lobby' ? view.h - 140 : view.h * 0.5)
@@ -135,7 +142,7 @@ export const RUN_KNOWN_MS = 900
 export const OOPS_MS = 1000
 export const oops = (p: Player, show: Show, now: number) => show.phase === 'play' && p.caughtAt > 0 && now - p.caughtAt < OOPS_MS
 /** Colours of the air, for each light. */
-export const AIR = { xanh: ['#9ADCF8', '#E2F7E6'], vang: ['#FFE3A0', '#FFF6DA'], do: ['#FF9F94', '#FFE0DA'] } as const
+export const AIR = { xanh: '#CDEBFA', vang: '#FFE7A3', do: '#FFC9BF' } as const
 
 /** Where a runner's feet are, and how large the animal is. */
 export interface Spot { x: number; y: number; scale: number }
@@ -158,15 +165,15 @@ export const calmly = () => (still ??= window.matchMedia?.('(prefers-reduced-mot
 export function fair(n: number, view: View) {
   const { w, h } = view
   const scale = Math.min(1, w / n / 440, (h * 0.78) / 760), ground = isTall(view) ? h * 0.72 : h * 0.9
-  return { ground, scale, spot: (i: number) => { const x = (w / n) * (i + 0.5) - 60 * scale; return { x, y: ground, scale, item: { x: x + 175 * scale, y: ground - 470 * scale } } } }
+  return { ground, scale, spot: (i: number) => { const x = (w / n) * (i + 0.5) - 60 * scale; return { x, y: ground, scale, item: { x: x + 200 * scale, y: ground - 470 * scale } } } }
 }
 /** What this player sees on the rope: after the blow nothing new comes. */
 export function onRope(p: Player, show: Show): { kind: 'bee' | 'pot'; age: number; broken: number } | null {
-  const ms = show.phase === 'play' ? show.passed : show.cue.pot + 400
+  const ms = show.passed
   if (show.phase === 'try') return { kind: 'pot', age: 999, broken: -1 }
   if (show.phase !== 'play' && show.phase !== 'reveal') return null
   const it = hanging(show.cue, p.ms !== null ? Math.min(ms, p.ms) : ms)
-  return it && { kind: it.kind, age: ms - it.at, broken: p.ms !== null && ms >= p.ms && p.blow !== 'early' ? ms - p.ms + (show.phase === 'reveal' ? 1000 : 0) : -1 }
+  return it && { kind: it.kind, age: ms - it.at, broken: p.ms !== null && ms >= p.ms && p.blow !== 'early' ? ms - p.ms : -1 }
 }
 /** The arm with the stick: 0 held back, 1 all the way through. */
 export const blowOf = (p: Player, show: Show, now: number) => {

@@ -1,0 +1,149 @@
+// Real Action — what stands, flies and hangs around the Mochi.
+import type { Flyer } from '@/lib/games/real-action/birds'
+import { box, edgeOf, hash, INK, oval, type Crayon, type Ctx, type Pt } from './crayon'
+
+const dot = (c: Ctx, x: number, y: number, r: number, fill: string) => { c.fillStyle = fill; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill() }
+const moved = (pts: readonly Pt[], x: number, y: number, k: number): Pt[] => pts.map(([a, b]) => [x + a * k, y + b * k])
+/** Draws around (0, 0), pasted at (x, y). */
+function at(pen: Crayon, x: number, y: number, turn: number, paste: () => void) { const { c } = pen; c.save(); c.translate(x, y); if (turn) c.rotate(turn); paste(); c.restore() }
+
+// ── Scenery ───────────────────────────────────────────────────
+export const cloud = (pen: Crayon, x: number, y: number, k: number) => at(pen, x, y, 0, () => pen.spot('cloud', k, [-106, -86, 106, 36], () => pen.shape([[-90, 20], [-96, -18], [-54, -34], [-40, -66], [8, -74], [34, -44], [78, -44], [96, -6], [84, 22], [0, 26]], '#FFFFFF', 7, 3)))
+export function bush(pen: Crayon, x: number, y: number, k: number, fill: string) {
+  pen.shape(box(x - 9 * k, y - 46 * k, 18 * k, 50 * k, 5), '#D9A77C', 6, 2)
+  pen.shape(moved([[-62, -44], [-74, -92], [-40, -134], [4, -146], [48, -128], [72, -88], [58, -42], [0, -34]], x, y, k), fill, 7, 4)
+  pen.line([[x - 24 * k, y - 104 * k], [x - 8 * k, y - 112 * k]], 5)
+}
+/** Sky, and hills from `top` down. */
+export function meadow(pen: Crayon, w: number, h: number, top: number, air: string, grass = '#BFE3A4') {
+  pen.sky(w, h, air)
+  pen.shape([[-60, top + 24], [w * 0.18, top - 46], [w * 0.4, top + 4], [w * 0.66, top - 58], [w * 0.88, top - 8], [w + 80, top - 30], [w + 90, h * 0.8], [w + 90, h + 300], [w / 2, h + 300], [-90, h + 300], [-90, h * 0.8]], grass, 7, 3, true)
+}
+export function sun(pen: Crayon, x: number, y: number) {
+  pen.shape(oval(x, y, 52, 52), '#FFC46B', 7)
+  for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2; pen.line([[x + Math.cos(a) * 72, y + Math.sin(a) * 72], [x + Math.cos(a) * 92, y + Math.sin(a) * 92]], 7) }
+}
+export function bunting(pen: Crayon, w: number) {
+  const n = Math.max(6, Math.round(w / 150))
+  for (let i = 0; i < n; i++) { const x = ((i + 0.5) * w) / n, y = 14 + Math.sin(((i + 0.5) / n) * Math.PI) * 30; pen.shape([[x - 24, y], [x, y + 2], [x + 24, y], [x, y + 46]], ['#FFB4C8', '#A9D6F2', '#FFDD73', '#C9B6F2'][i % 4], 5, 2) }
+}
+/** One tier of cake for each, the best on the highest. */
+export function cake(pen: Crayon, x: number, y: number, w: number, h: number, fill: string) {
+  pen.shape(box(x - w / 2, y, w, h, 18), fill, 8, 3)
+  const drip: Pt[] = [[x - w / 2, y + 30], [x - w / 2 - 4, y - 8], [x, y - 14], [x + w / 2 + 4, y - 8], [x + w / 2, y + 30]]
+  for (let n = 5; n >= 0; n--) drip.push([x - w / 2 + ((n + 0.5) * w) / 6, y + (n % 2 ? 24 : Math.min(48, h * 0.7))])
+  pen.shape(drip, '#FFFFFF', 7, 2)
+  if (h > 60) for (const s of [-1, 1]) pen.shape(moved([[-17, -14], [0, -24], [17, -14], [12, 8], [0, 20], [-12, 8]], x + s * w * 0.42, y + h - 24, 1), '#F0575F', 5, 2)
+}
+
+// ── Small things ──────────────────────────────────────────────
+export const twinkle = (pen: Crayon, x: number, y: number, r: number, fill = '#FFE88A') => {
+  if (r >= 1) at(pen, x, y, 0, () => pen.spot(`*${fill}`, r / 20, [-28, -28, 28, 28], () => {
+    const { c } = pen
+    c.beginPath()
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * Math.PI * 2, k = i % 2 ? 7.2 : i % 4 ? 14.4 : 22; c.lineTo(Math.sin(a) * k, -Math.cos(a) * k) }
+    c.closePath(); c.fillStyle = fill; c.fill(); c.lineWidth = 4; c.strokeStyle = edgeOf(fill); c.stroke()
+  }))
+}
+export const puff = (pen: Crayon, x: number, y: number, r: number) => at(pen, x, y, 0, () => pen.spot('puff', r / 24, [-30, -28, 30, 28], () => pen.shape(oval(0, 0, 24, 21, 0, 8), '#FFFFFF', 5, 1)))
+const SWEETS = ['#FF9C94', '#A6DB98', '#C9B6F2', '#FFDD73'] as const
+export function confetti(pen: Crayon, w: number, h: number, t: number, many: number) {
+  for (let i = 0; i < many; i++) {
+    const a = hash(i), q = (t * (0.13 + a * 0.12) + a * 3) % 1.15, x = hash(i + 90) * w + Math.sin(t * 2 + i) * 22, y = q * h - 40
+    if (i % 3 === 0) twinkle(pen, x, y, 17, ['#FFE88A', '#FFB4C8', '#A9D6F2'][(i / 3) % 3])
+    else at(pen, x, y, t * 2 + i, () => pen.spot(`bit${i % 4}`, 1.2, [-15, -11, 15, 11], () => pen.shape(box(-10, -6, 20, 12, 3), SWEETS[i % 4], 4, 1)))
+  }
+}
+
+// ── Đếm Chim ──────────────────────────────────────────────────
+const BIRDS = [['#6F86D9', '#A3B4F0'], ['#C48A5E', '#E6BC95'], ['#EE6F78', '#FFB0AF']] as const
+function bird(pen: Crayon, tint: 0 | 1 | 2, flap: number) {
+  const [main, soft] = BIRDS[tint], { c } = pen
+  pen.shape([[-22, 2], [-46, -14], [-52, -2], [-44, 4], [-50, 14], [-24, 14]], main, 5, 1.5)
+  pen.shape([[34, -12], [50, -5], [34, 2]], '#FFB23E', 4, 1)
+  pen.shape([[-28, 8], [-22, -10], [0, -22], [20, -28], [36, -18], [36, 2], [22, 20], [-2, 25], [-20, 20]], main, 5, 2)
+  pen.shape(oval(10, 12, 16, 9), soft, 0)
+  dot(c, 22, -10, 4.6, INK); dot(c, 23.5, -11.8, 1.8, '#FFFFFF'); dot(c, 15, 0, 4, 'rgba(255,126,110,0.6)')
+  const up = -8 - 24 * flap
+  pen.shape([[8, -2], [-4, up * 0.9], [-24, up], [-26, up * 0.45 + 4], [-10, 10], [4, 8]], soft, 4.5, 1.5)
+}
+function apple(pen: Crayon) {
+  const { c } = pen
+  pen.shape([[0, -20], [20, -30], [38, -14], [36, 10], [22, 34], [0, 32], [-22, 34], [-36, 10], [-38, -14], [-20, -30]], '#F0575F', 5.5, 2)
+  pen.line([[0, -20], [2, -32], [8, -42]], 6, '#7A4A30')
+  pen.shape([[8, -32], [20, -46], [36, -38], [22, -27]], '#8CCB74', 4.5, 1.5)
+  dot(c, -11, 4, 4, INK); dot(c, 11, 4, 4, INK)
+  pen.line([[-6, 12], [0, 16], [6, 12]], 4, INK, 1)
+}
+function butterfly(pen: Crayon, flap: number) {
+  const k = 0.55 + 0.45 * flap
+  for (const s of [-1, 1]) { pen.shape(oval(s * 23 * k, -13, 23 * k, 20, s * 0.5), '#C3A3F5', 5, 1.5); pen.shape(oval(s * 18 * k, 16, 16 * k, 15, -s * 0.5), '#FFB4D0', 5, 1.5) }
+  pen.line([[0, -20], [0, 4], [0, 26]], 8)
+  for (const s of [-1, 1]) pen.line([[0, -20], [s * 4, -34], [s * 13, -40]], 3.5, INK, 1)
+}
+function plane(pen: Crayon) {
+  pen.shape([[50, -12], [0, -17], [-48, -20], [-32, -8], [-16, 5], [18, -4]], '#FFFFFF', 5, 1.5)
+  pen.shape([[50, -12], [16, -3], [-16, 5], [-20, 30], [14, 8]], '#C9D9EC', 5, 1.5)
+  pen.shape([[50, -12], [24, -2], [-2, 8], [8, 27], [30, 6]], '#EAF1FA', 4.5, 1.5)
+}
+export function thing(pen: Crayon, f: Pick<Flyer, 'kind' | 'tint' | 'side' | 'phase'>, x: number, y: number, size: number, seconds: number) {
+  const { c } = pen, wings = Math.round((0.5 + 0.5 * Math.sin(seconds * 9 + f.phase * 3)) * 3) / 3
+  c.save()
+  c.translate(x, y); c.scale(f.side, 1)
+  const moving = f.kind === 'bird' || f.kind === 'butterfly'
+  pen.spot(`${f.kind}${f.kind === 'bird' ? f.tint : ''}${moving ? wings.toFixed(1) : ''}`, size / 100, [-60, -56, 60, 48], () => {
+    if (f.kind === 'bird') bird(pen, f.tint, wings)
+    else if (f.kind === 'apple') apple(pen)
+    else if (f.kind === 'butterfly') butterfly(pen, wings)
+    else plane(pen)
+  })
+  c.restore()
+}
+
+// ── Đập Niêu ──────────────────────────────────────────────────
+/** `broken`: ms since it was hit, or less than 0. */
+export function pot(pen: Crayon, broken: number) {
+  if (broken < 0) return pen.spot('pot', 1, [-100, -84, 100, 104], () => {
+    const { c } = pen
+    pen.shape(oval(0, 20, 82, 70), '#E58C5E', 8, 3)
+    pen.shape(oval(0, -50, 54, 16), '#F2A87C', 7, 2)
+    pen.line(Array.from({ length: 11 }, (_, i): Pt => [-62 + i * 12.4, 50 + (i % 2 ? 9 : -6)]), 6, '#FFE9C4', 1)
+    for (const s of [-1, 1]) { dot(c, s * 24, 10, 7, INK); dot(c, s * 24 + 2, 7, 2.6, '#FFFFFF'); dot(c, s * 42, 24, 8, 'rgba(255,90,80,0.45)') }
+    pen.line([[-8, 20], [0, 26], [8, 20]], 5, INK, 1)
+  })
+  // Shards, and the sweets that were inside.
+  const t = broken / 1000
+  for (let i = 0; i < 20; i++) {
+    const a = i * 2.4, fast = 190 + ((i * 53) % 210), x = Math.cos(a) * fast * t * 1.5, y = Math.sin(a) * fast * t - 120 * t + 900 * t * t
+    if (y > 420) continue
+    const sweet = (i / 2) % 4
+    at(pen, x, y, t * 7 + i, () => (i % 2
+      ? pen.spot('shard', 1, [-32, -28, 30, 30], () => pen.shape([[-22, -14], [0, -18], [20, -18], [14, 4], [8, 22], [-8, 4]], '#E58C5E', 6, 1))
+      : pen.spot(`sweet${sweet}`, 1, [-20, -20, 20, 20], () => pen.shape(oval(0, 0, 13, 13, 0, 8), SWEETS[sweet], 5, 1))))
+  }
+}
+export function bee(pen: Crayon, x: number, y: number, t: number) {
+  const { c } = pen, wing = Math.sin(t * 30) > 0
+  c.save()
+  c.translate(x, y); c.scale(Math.cos(t * 2) < 0 ? -1 : 1, 1)
+  pen.spot(`bee${wing}`, 1.25, [-26, -32, 26, 20], () => {
+    pen.shape(oval(-3, wing ? -17 : -12, 8, wing ? 11 : 6, -0.3, 8), '#FFFFFF', 3, 1)
+    pen.shape(oval(0, 0, 17, 12, 0, 10), '#FFD24A', 4, 1)
+    for (const s of [-6, 2]) pen.line([[s, -9], [s, 9]], 4.5, INK, 1)
+    dot(pen.c, 11, -2, 2.6, INK)
+  })
+  c.restore()
+}
+export function hive(pen: Crayon, t: number, broken: number) {
+  const { c } = pen
+  c.save()
+  if (broken >= 0) c.rotate(Math.sin(broken / 60) * 0.25 * Math.exp(-broken / 500))
+  pen.spot('hive', 1, [-96, -84, 96, 84], () => {
+    for (const [y, rx] of [[-46, 42], [44, 48], [-18, 70], [14, 76]]) pen.shape(oval(0, y, rx, 26), '#F5C451', 8, 3)
+    pen.shape(oval(0, 16, 18, 16, 0, 10), '#8A5A2E', 6, 1)
+    for (const s of [-1, 1]) pen.line([[s * 44, -14], [s * 26, -6]], 6, INK, 1)
+    for (const s of [-1, 1]) dot(pen.c, s * 33, 6, 6, INK)
+  })
+  c.restore()
+  if (broken < 0) for (let i = 0; i < 4; i++) bee(pen, Math.cos(t * 4 + i * 1.6) * 112, Math.sin(t * 5 + i * 2) * 66, t + i)
+}

@@ -1,7 +1,7 @@
 // A TV and two phones play both Real Action games. The phones are tabs of the same browser (without Supabase that is how
 // they find each other); their motion sensor is replaced by an arm that goes round as fast as the test says.
 //   npx next start -p 3100 &
-//   BASE=http://localhost:3100 SHOTS=./e2e-shots MODE=nhe npm run e2e:real-action     (MODE=manh: the 3D picture)
+//   BASE=http://localhost:3100 SHOTS=./e2e-shots MODE=nhe npm run e2e:real-action     (MODE=manh: the finer picture)
 import { mkdirSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
 

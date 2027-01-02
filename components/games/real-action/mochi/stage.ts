@@ -1,0 +1,388 @@
+// Real Action — the picture on the TV: everything the Mochi do, with crayons on a plain canvas.
+import { place } from '@/lib/games/real-action/birds'
+import type { Player, Show } from '@/lib/games/real-action/show'
+import { fetchFonts } from '../fonts'
+import { drawHud, fullness } from '../hud'
+import { AIR, amountOf, armAngle, blowOf, calmly, clamp, ease, FACES, fair, groundOf, isTall, laneOf, layer, MOCHI, moodOf, onRope, oops, panels, PAPER, road, row, sheet, shotOf, skyBox, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
+import { box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, type Ctx, type Pt } from './crayon'
+import { friend, idle } from './friends'
+import { bee, bunting, bush, cake, cloud, confetti, hive, meadow, pot, puff, sun, thing, twinkle } from './things'
+
+interface Camera { x: number; y: number; zoom: number; shot: Shot }
+
+/** Places in a player's own picture, 900 × 1000. */
+const FLOOR = 880
+const BODY = { x: 190, y: FLOOR - 62, scale: 1.85 }
+const ROLL = { x: 492, y: 596 }
+const HOLDER = { x: 765, y: 300 }
+const CORE = 42
+const outer = (amount: number) => CORE + 16 + amount * 128
+const SHOTS: Record<Shot, Omit<Camera, 'shot'>> = {
+  wide: { x: 450, y: 520, zoom: 1 },
+  roll: { x: 560, y: 500, zoom: 1.35 },
+  box: { x: 742, y: 320, zoom: 2.1 },
+  measure: { x: 492, y: 540, zoom: 1.75 },
+  result: { x: 400, y: 530, zoom: 1.05 },
+}
+const fit = (b: Box) => Math.min(b.w / 900, b.h / 1000)
+const TIERS = ['#FFE9A8', '#FFC9D8', '#CFE9F8', '#D9EFC9'] as const
+
+export class MochiStage implements Stage {
+  private canvas: HTMLCanvasElement
+  private ctx: Ctx
+  private pen: Crayon
+  private view: View = { w: 1920, h: 1080 }
+  private cams = new Map<string, Camera>()
+  private last = 0
+  /** Drawing pixels per screen pixel; goes down when the TV cannot keep up. */
+  private sharp = 1
+  private slow = 0
+
+  /** `rich`: for a strong machine. Finer, with lines that tremble and more confetti. */
+  constructor(host: HTMLElement, private rich: boolean) {
+    const canvas = this.canvas = sheet(host)
+    const ctx = canvas.getContext('2d', { alpha: false })
+    if (!ctx) throw new Error('no canvas')
+    this.ctx = ctx
+    this.pen = new Crayon(ctx)
+    fetchFonts(() => this.pen.forget())
+    this.resize()
+  }
+
+  resize() {
+    const { innerWidth: w, innerHeight: h } = window
+    const ratio = Math.min(window.devicePixelRatio || 1, (this.rich ? 2560 : 1600) / Math.max(w, h)) * this.sharp
+    this.canvas.width = Math.round(w * ratio)
+    this.canvas.height = Math.round(h * ratio)
+    this.pen.forget()
+  }
+
+  close() { this.pen.forget(); this.canvas.remove() }
+
+  draw(show: Show, now: number) {
+    const frame = this.last ? now - this.last : 16
+    this.last = now
+    // Two seconds of slow frames: fewer pixels instead of a jerky picture.
+    this.slow = clamp(this.slow + (frame > 30 && frame < 400 ? 1 : -0.5), 0, 60)
+    if (this.slow >= 55 && this.sharp > 0.5) {
+      this.sharp *= 0.75
+      this.slow = 0
+      this.resize()
+    }
+    const { width, height } = this.canvas
+    const k = unitOf(width, height)
+    this.view = { w: width / k, h: height / k }
+    const { ctx, pen } = this
+    ctx.setTransform(k, 0, 0, k, 0, 0)
+    ctx.globalAlpha = 1
+    ctx.lineCap = ctx.lineJoin = 'round'
+    pen.next()
+    if (show.phase === 'lobby' || show.phase === 'board') this.people(show, now)
+    else if (show.game === 'quan-giay') this.paper(show, now, frame / 1000)
+    else if (show.game === 'den-do') this.road(show, now)
+    else if (show.game === 'dap-nieu') this.fair(show, now)
+    else this.sky(show, now)
+    drawHud(pen, show, now, this.view)
+  }
+
+  private get lively() { return this.rich && !calmly() }
+  private friend(p: Player, show: Show, x: number, y: number, k: number, t: number, pose: Parameters<typeof friend>[6]) {
+    this.ctx.globalAlpha = show.here(p) ? 1 : 0.4
+    friend(this.pen, p.face, x, y, k, t, pose, this.lively)
+    this.ctx.globalAlpha = 1
+  }
+
+  // ── Everybody in a row ──────────────────────────────────────
+  private people(show: Show, now: number) {
+    const { pen, view } = this, { w, h } = view, t = now / 1000
+    const ground = groundOf(show, view), board = show.phase === 'board', spots = row(show, view)
+    if (board) {
+      pen.still(`board${show.run}`, () => {
+        const { c } = pen
+        pen.sky(w, h, '#FFD3C6')
+        c.fillStyle = 'rgba(255,255,255,0.45)'
+        for (let i = 0; i < 12; i++) { c.beginPath(); c.moveTo(w / 2, ground - 200); c.arc(w / 2, ground - 200, 2400, i * 0.5236 + 0.1, i * 0.5236 + 0.36); c.fill() }
+        const last = spots[spots.length - 1]
+        if (last) pen.shape(oval(w / 2, ground + 2, Math.min(w * 0.49, (last.x - spots[0].x) / 2 + 260 * last.scale), 26, 0, 22), PAPER_WHITE, 8)
+        for (const { p, x, scale } of spots) cake(pen, x, ground - tier(p, scale), 300 * scale, tier(p, scale), TIERS[clamp(p.rank - 1, 0, 3)])
+      })
+    } else pen.still('lobby', () => {
+      meadow(pen, w, h, ground - 190, '#FFE9A3')
+      sun(pen, w - 130, 130)
+      bunting(pen, w)
+      for (const [x, k, f] of [[0.47, 0.8, '#9FD692'], [0.72, 0.9, '#FFC3D3'], [0.95, 1, '#9FD692']] as const) bush(pen, w * x, ground - 170, k, f)
+    })
+    if (!board) for (let i = 0; i < 2; i++) cloud(pen, ((i * 0.55 + now / 300000) % 1.3 - 0.15) * w, isTall(view) ? 90 + i * 60 : 190 + i * 90, 0.9 - i * 0.2)
+    for (const { p, x, y, scale } of spots) {
+      const mood = moodOf(p, show, now)
+      this.friend(p, show, x, board ? y - tier(p, scale) : y, scale * MOCHI, t, idle(t, p.face, mood === 'sad' && p.rank < 4 ? 'calm' : mood))
+    }
+    if (board) confetti(pen, w, h, t, this.rich ? 54 : 30)
+  }
+
+  // ── Quấn Giấy ───────────────────────────────────────────────
+  private paper(show: Show, now: number, dt: number) {
+    const racers = show.racers, { pen } = this
+    pen.still(`walls${racers.map((p) => p.face).join()}`, () => panels(racers.length, this.view).forEach((b, i) => {
+      const { face } = racers[i]
+      pen.c.fillStyle = patch(FACES[face].back, 11 + face, 210)
+      pen.c.fillRect(b.x, b.y, b.w, b.h)
+    }))
+    panels(racers.length, this.view).forEach((b, i) => {
+      const { ctx } = this
+      const p = racers[i]
+      ctx.save()
+      ctx.beginPath()
+      ctx.rect(b.x, b.y, b.w, b.h)
+      ctx.clip()
+      this.player(p, show, now, dt, b)
+      ctx.restore()
+    })
+  }
+
+  private camera(p: Player, show: Show, now: number, dt: number): Camera {
+    const shot = shotOf(p, show, now)
+    const to = SHOTS[shot]
+    let cam = this.cams.get(p.id)
+    // To the ruler it cuts, everywhere else it glides.
+    if (!cam || (shot === 'measure' && cam.shot !== 'measure') || (shot === 'wide' && show.phase === 'try')) this.cams.set(p.id, cam = { ...to, shot })
+    const s = 1 - Math.exp(-Math.min(dt, 0.1) * 4)
+    cam.x += (to.x - cam.x) * s
+    cam.y += (to.y - cam.y) * s
+    cam.zoom += (to.zoom - cam.zoom) * s
+    cam.shot = shot
+    return cam
+  }
+
+  private player(p: Player, show: Show, now: number, dt: number, b: Box) {
+    const { ctx, pen } = this
+    const f = FACES[p.face]
+    const cam = this.camera(p, show, now, dt)
+    const k = fit(b) * cam.zoom
+    ctx.translate(b.x + b.w / 2, b.y + b.h / 2)
+    ctx.scale(k, k)
+    ctx.translate(-cam.x, -cam.y)
+    ctx.fillStyle = 'rgba(255,255,255,0.4)'
+    ctx.beginPath(); ctx.arc(450, 430, 400, 0, 7); ctx.fill()
+    ctx.fillStyle = patch(f.floor, 20 + p.face, 210)
+    ctx.fillRect(-1500, FLOOR - 46, 4000, 1200)
+    ctx.beginPath(); ctx.moveTo(-1500, FLOOR - 46); ctx.lineTo(2500, FLOOR - 46); pen.rub(8, edgeOf(f.floor))
+
+    const t = now / 1000
+    const trying = show.phase === 'try'
+    const amount = trying ? 0.06 : fullness(p, show)
+    const after = show.phase === 'reveal' ? (now - show.since) / 1000 : -1
+    const mood = moodOf(p, show, now)
+    // While learning the move the animal shows it, slowly.
+    const angle = trying ? (p.shown > 0.2 && !p.ready ? armAngle(p) : t * 5) : armAngle(p)
+    const r = outer(amount)
+
+    this.holder(p.face, amount, amountOf(p, show) * show.goal * 9)
+    if (amount < 1) this.strip(r, amount, t, p.speed)
+    // A stool, so that the small one reaches.
+    ctx.save()
+    ctx.translate(BODY.x, BODY.y)
+    pen.spot('stool', 1, [-150, -16, 150, 82], () => { for (const s of [-1, 1]) pen.shape(box(s * 92 - 13, 14, 26, 54, 8), '#D9A77C', 7, 2); pen.shape(box(-136, -8, 272, 32, 12), '#F2C79B', 8, 2) })
+    ctx.restore()
+
+    const won = after > WHISTLE.result && p.rank === 1
+    const hop = won ? Math.abs(Math.sin(t * 5)) * 30 : mood === 'busy' ? Math.abs(Math.sin(angle)) * 7 : 0
+    this.friend(p, show, BODY.x, BODY.y, BODY.scale, t, { mood, hop, arms: null, lean: mood === 'busy' ? 0.05 : 0.01, squash: mood === 'busy' ? Math.sin(angle * 2) * 0.02 : 0, look: after > WHISTLE.result ? 0 : 0.8 })
+    // Hands circle around each other inside the roll.
+    const shoulder = { x: BODY.x + 84 * BODY.scale, y: BODY.y - (72 + hop) * BODY.scale }
+    const at = (a: number) => ({ x: ROLL.x + Math.cos(a) * 17, y: ROLL.y + Math.sin(a) * 17 })
+    for (const a of [angle + Math.PI, angle]) this.arm(shoulder, at(a), p.face)
+    this.wound(r, amount, angle)
+    const hand = at(angle)
+    ctx.save()
+    ctx.translate(hand.x, hand.y)
+    pen.spot(`hand${p.face}`, 1, [-34, -34, 34, 34], () => pen.shape(oval(0, 0, 22, 21, 0, 10), p.face === 5 ? f.soft : f.main, 7, 2))
+    ctx.restore()
+
+    if (mood === 'busy' && p.speed > 2.4) this.sweat(t)
+    if (after > WHISTLE.ruler) this.ruler(r, after)
+  }
+
+  private arm(a: { x: number; y: number }, b: { x: number; y: number }, face: number) {
+    const { ctx } = this, main = face === 5 ? FACES[face].soft : FACES[face].main
+    for (const [w, paint] of [[46, edgeOf(main)], [32, patch(main, 3, 80)]] as const) {
+      ctx.lineWidth = w; ctx.strokeStyle = paint
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.quadraticCurveTo((a.x + b.x) / 2, Math.max(a.y, b.y) + 34, b.x, b.y); ctx.stroke()
+    }
+  }
+
+  private holder(face: number, amount: number, turned: number) {
+    const { ctx, pen } = this
+    const { x, y } = HOLDER
+    // What is left on it.
+    const left = 24 + (1 - amount) * 44
+    const disc = (r: number, fill: string, line: number) => { ctx.beginPath(); ctx.arc(x, y + 42, r, 0, 7); ctx.fillStyle = patch(fill, 5, 90); ctx.fill(); pen.rub(line, edgeOf(fill)) }
+    if (amount < 1) {
+      const { colour } = layer(amount)
+      disc(left, colour, 6)
+      ctx.beginPath(); ctx.moveTo(x + Math.cos(turned) * 20, y + 42 + Math.sin(turned) * 20); ctx.lineTo(x + Math.cos(turned) * (left - 6), y + 42 + Math.sin(turned) * (left - 6)); pen.rub(4, mix(colour, '#4B2440', 0.35))
+    }
+    disc(18, '#D9A77C', 6)
+    // The lid.
+    ctx.save()
+    ctx.translate(x, y)
+    pen.spot(`lid${face}`, 1, [-110, -80, 112, 130], () => pen.shape([[-94, 32], [-88, -26], [-50, -60], [30, -64], [78, -64], [94, -50], [94, 30], [94, 98], [82, 114], [68, 100], [66, 40], [58, 4], [10, -14], [-34, -6], [-66, 36]], face === 5 ? '#DADDE8' : FACES[face].main, 9, 3))
+    ctx.restore()
+  }
+
+  private strip(r: number, amount: number, t: number, speed: number) {
+    const { ctx } = this
+    const from = { x: ROLL.x + r * 0.25, y: ROLL.y - r * 0.97 }
+    // Off the bottom of what is left on the holder.
+    const left = 24 + (1 - amount) * 44
+    const to = { x: HOLDER.x - left * 0.2, y: HOLDER.y + 42 + left - 11 }
+    const mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 + 34 + Math.sin(t * 22) * Math.min(16, speed * 4) }
+    const { colour } = layer(amount)
+    ctx.lineCap = 'butt'
+    for (const [w, paint] of [[34, edgeOf(colour)], [22, patch(colour, 9, 80)]] as const) {
+      ctx.lineWidth = w; ctx.strokeStyle = paint
+      ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.quadraticCurveTo(mid.x, mid.y, to.x, to.y); ctx.stroke()
+    }
+    ctx.lineCap = 'round'
+  }
+
+  /** The roll around the arms, seen from its end: the layers in the order in which they were wound. */
+  private wound(r: number, amount: number, angle: number) {
+    const { ctx, pen } = this
+    ctx.save()
+    ctx.translate(ROLL.x, ROLL.y)
+    ctx.rotate(angle)
+    const ring = (radius: number, fill: string) => { ctx.fillStyle = patch(fill, 7, 190); ctx.beginPath(); ctx.arc(0, 0, radius, 0, 7); ctx.fill() }
+    for (let i = PAPER.length - 1; i >= 0; i--) {
+      const inside = i ? PAPER[i - 1].upTo : 0
+      if (amount > inside || i === 0) ring(outer(Math.min(amount, PAPER[i].upTo)), PAPER[i].colour)
+    }
+    // Edges of the sheets, so that one sees it turn.
+    ctx.strokeStyle = 'rgba(74,59,90,0.3)'
+    ctx.lineWidth = 4
+    for (let radius = CORE + 16; radius < r - 4; radius += 15) { ctx.beginPath(); ctx.arc(0, 0, radius, radius, radius + 4.6); ctx.stroke() }
+    ctx.beginPath(); ctx.arc(0, 0, r, 0, 7); pen.rub(9, edgeOf(layer(Math.min(amount, 1)).colour))
+    ring(CORE, '#7B6A80')
+    ctx.beginPath(); ctx.arc(0, 0, CORE, 0, 7); pen.rub(7, '#4A3B47')
+    ctx.restore()
+  }
+
+  private sweat(t: number) {
+    const { ctx } = this
+    for (let i = 0; i < 3; i++) {
+      const k = (t * 1.8 + i / 3) % 1
+      ctx.globalAlpha = 1 - k
+      ctx.save()
+      ctx.translate(96 - k * 60 - i * 12, 400 - Math.sin(k * 3) * 60 + i * 30)
+      this.pen.spot('drop', 1, [-16, -20, 16, 20], () => this.pen.shape(oval(0, 0, 8, 13, 0.5, 8), '#8FD3FF', 4, 1))
+      ctx.restore()
+    }
+    ctx.globalAlpha = 1
+  }
+
+  private ruler(r: number, after: number) {
+    const { ctx, pen } = this
+    const down = ease((after - WHISTLE.ruler) / (WHISTLE.touch - WHISTLE.ruler))
+    const x = ROLL.x + 4, zero = ROLL.y - CORE - 16
+    const y = zero - (1 - down) * 700, mm = 128 / 30
+    ctx.save()
+    ctx.translate(x, y)
+    pen.spot('ruler', 1, [-10, -432, 66, 10], () => {
+      pen.shape(box(0, -422, 54, 422, 8), '#FFE08E', 7, 1)
+      for (let i = 2; i * mm < 410; i += 2) pen.line([[4, -i * mm], [i % 10 ? 18 : 32, -i * mm]], i % 10 ? 2.5 : 4, '#8A5A2E', 0)
+    })
+    ctx.restore()
+    if (after < WHISTLE.touch) return
+    // The arrow climbs to the edge of the roll while the number runs.
+    const top = zero - (r - CORE - 16) * ease((after - WHISTLE.number) / (WHISTLE.known - WHISTLE.number))
+    ctx.save()
+    ctx.translate(x, top)
+    pen.spot('arrow', 1, [-14, -36, 166, 36], () => { pen.line([[-8, 0], [56, 0]], 6, '#E8574F', 0); pen.shape([[58, 0], [80, -14], [102, -28], [104, -12], [130, -12], [154, -10], [154, 10], [130, 12], [104, 12], [102, 28], [80, 14]], '#FF7B72', 6, 1) })
+    ctx.restore()
+  }
+
+  // ── Đèn Xanh Đèn Đỏ ─────────────────────────────────────────
+  private road(show: Show, now: number) {
+    const { ctx, pen, view } = this, { w, h } = view
+    const racers = show.racers, t = now / 1000
+    const way = road(racers.length, view)
+    const light = show.phase === 'play' ? show.light.light : 'xanh'
+    const lanes = racers.map((p) => p.face).join()
+    const paint = (air: keyof typeof AIR) => () => {
+      const { c } = pen
+      meadow(pen, w, h, way.top - 24, AIR[air])
+      const k = isTall(view) ? 0.75 : 1
+      for (const [x, size, f] of [[0.05, 1, '#9FD692'], [0.14, 0.8, '#FFC3D3'], [0.23, 1.05, '#B4DF9E'], [0.78, 0.9, '#9FD692'], [0.88, 1.1, '#FFC3D3'], [0.97, 0.85, '#B4DF9E']] as const) bush(pen, w * x, way.top - 22, size * k, f)
+      racers.forEach((p, i) => pen.shape(box(-40, way.top + way.each * i + 5, w + 80, way.each - 10, 20), laneOf(p.face), 6, 3, true))
+      for (let y = way.top + 10, i = 0; y < way.bottom - 10; y += 26, i++) for (const q of [0, 1]) { c.fillStyle = (i + q) % 2 ? '#FFFFFF' : '#FF9C94'; c.fillRect(way.finish + q * 24, y, 24, 26) }
+      for (const x of [0, 48]) pen.line([[way.finish + x, way.top + 6], [way.finish + x + 2, (way.top + way.bottom) / 2], [way.finish + x, way.bottom - 4]], 6)
+    }
+    // All three skies before the start, so that no change of the light has to wait for one.
+    for (const air of ['xanh', 'vang', 'do'] as const) if (air !== light && !pen.has(`road${air}${lanes}`)) pen.still(`road${air}${lanes}`, paint(air), false)
+    pen.still(`road${light}${lanes}`, paint(light))
+    racers.forEach((p, i) => {
+      const { x, y, scale } = way.spot(i, show.phase === 'try' ? 0 : p.shown / show.goal), k = scale * MOCHI
+      const sorry = oops(p, show, now), mood = sorry ? 'sad' : moodOf(p, show, now)
+      const going = !sorry && p.speed > 0.4, beat = p.shown * Math.PI
+      if (going && p.speed > 2) for (let n = 0; n < 3; n++) { const q = (t * 2.4 + n / 3 + i * 0.2) % 1; ctx.globalAlpha = 1 - q; puff(pen, x - (90 + q * 70) * k, y - (8 + q * 24) * k, (9 + q * 15) * k) }
+      ctx.globalAlpha = 1
+      const pose = mood === 'happy' || (mood === 'sad' && !sorry) ? idle(t, p.face, mood)
+        : going ? { mood: 'busy' as const, hop: Math.abs(Math.cos(beat)) * 28, lean: 0.12, step: beat, look: 0.8, arms: [0.35 + Math.sin(beat) * 0.35, 0.35 - Math.sin(beat) * 0.35] as const }
+        : { mood, look: 0.8, arms: sorry ? [0.75, 0.75] as const : [0.25, 0.5] as const }
+      this.friend(p, show, x + (sorry && !calmly() ? Math.sin(t * 50) * 5 : 0), y, k, t, pose)
+      if (mood === 'happy') twinkle(pen, x + 130 * k, y - 210 * k, 26 * k)
+    })
+  }
+
+  // ── Đập Niêu ────────────────────────────────────────────────
+  private fair(show: Show, now: number) {
+    const { ctx, pen, view } = this, { w, h } = view
+    const racers = show.racers, { ground, scale: k, spot } = fair(racers.length, view), t = now / 1000
+    // A bamboo pole across.
+    const bar = Math.max(196, ground - 800 * k)
+    pen.still(`fair${racers.length}`, () => {
+      meadow(pen, w, h, ground - 130, '#FFE2A8')
+      for (const [x, size, f] of [[0.1, 1.1, '#9FD692'], [0.52, 0.9, '#FFC3D3'], [0.93, 1.2, '#B4DF9E']] as const) bush(pen, w * x, ground - 120, size, f)
+      const pole = (a: Pt, b: Pt) => { pen.line([a, b], 30, '#7F9A45', 1); pen.line([a, b], 17, '#C6DC84', 1) }
+      pole([40, bar - 34], [40, ground + 10]); pole([w - 40, bar - 34], [w - 40, ground + 10]); pole([-20, bar], [w + 20, bar])
+    })
+    racers.forEach((p, i) => {
+      const { x, y, item } = spot(i), it = onRope(p, show)
+      const sway = it && it.broken < 0 ? Math.sin(t * 3 + i) * 7 * k : 0
+      const drop = it ? item.y - (1 - ease(it.age / 90)) * 200 * k : bar + 60 * k
+      ctx.beginPath(); ctx.moveTo(item.x, bar); ctx.lineTo(item.x + sway, drop - 60 * k); pen.rub(7 * k, '#8A6A45')
+      const hurt = p.blow === 'bee' && (show.phase === 'play' || show.phase === 'reveal')
+      const swing = blowOf(p, show, now)
+      const mood = hurt || p.blow === 'early' ? 'sad' : p.blow === 'hit' ? 'happy' : 'calm'
+      this.friend(p, show, x, y, k * MOCHI, t, { mood, lean: swing * 0.06, hop: Math.sin(clamp(swing) * Math.PI) * 16, look: 0.8, arms: [0.2, 0.85] })
+      ctx.save()
+      ctx.translate(x + 180 * k, y - 190 * k); ctx.scale(k, k); ctx.rotate(0.9 - swing * 0.95)
+      pen.spot('stick', 1, [-22, -262, 22, 50], () => pen.shape([[-10, 40], [-11, -100], [-13, -240], [0, -252], [13, -240], [11, -100], [10, 40]], '#D9A77C', 7, 1))
+      ctx.restore()
+      if (it) { ctx.save(); ctx.translate(item.x + sway, drop); ctx.scale(k, k); if (it.kind === 'pot') pot(pen, it.broken); else hive(pen, t, it.broken); ctx.restore() }
+      if (hurt) { ctx.save(); ctx.translate(x, y - 250 * k); ctx.scale(k, k); for (let b = 0; b < 6; b++) bee(pen, Math.cos(t * 7 + b) * (150 + b * 9), Math.sin(t * 9 + b * 2) * 80, t + b); ctx.restore() }
+    })
+  }
+
+  // ── Đếm Chim ────────────────────────────────────────────────
+  private sky(show: Show, now: number) {
+    const { ctx, pen, view } = this
+    pen.still('sky', () => pen.sky(view.w, view.h, '#CDEBFA'))
+    for (let i = 0; i < 4; i++) cloud(pen, (((i * 0.29 + now / 400000) % 1.2) - 0.1) * view.w, 230 + ((i * 173) % 430), 1.1 - i * 0.12)
+    if (show.phase === 'try') {
+      const size = isTall(view) ? 220 : Math.min(260, view.w / 7)
+      ;([0, 1, 2] as const).forEach((tint, i) => thing(pen, { kind: 'bird', tint, side: 1, phase: i }, view.w / 2 + (i - 1) * size * 1.35, view.h / 2 - 40 + Math.sin(now / 500 + i) * 12, size, now / 1000))
+      return
+    }
+    if (show.phase === 'count') return
+    const sky = skyBox(view)
+    const t = (show.phase === 'reveal' ? show.since - show.startAt : now - show.startAt) / 1000
+    for (const f of show.flyers) {
+      const at = place(f, t)
+      const { x, y } = sky.at(at.x, at.y)
+      ctx.globalAlpha = show.phase === 'reveal' ? 0.6 : clamp(t * 6)
+      thing(pen, f, x, y, f.size * sky.unit, now / 1000)
+    }
+    ctx.globalAlpha = 1
+  }
+}

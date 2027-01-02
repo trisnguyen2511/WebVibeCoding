@@ -1,6 +1,6 @@
 {
   "name": "webvibecoding",
-  "version": "1.137.0",
+  "version": "1.136.0",
   "private": true,
   "scripts": {
     "dev": "next dev",

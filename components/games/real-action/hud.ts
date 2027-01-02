@@ -1,270 +1,291 @@
-// Real Action — words and numbers on the TV, drawn on a plain canvas over either picture.
+// Real Action — words and numbers on the TV, written and glued over the picture.
 import { place, roll } from '@/lib/games/real-action/birds'
 import { gameInfo, seconds, thickness, WRONG_MS } from '@/lib/games/real-action/games'
 import { FALL_STEPS, RUN_LIMIT_MS } from '@/lib/games/real-action/lights'
 import { TRY_STEPS, TRY_SWINGS, TRY_TURNS } from '@/lib/games/real-action/pace'
 import { total, type Player, type Show } from '@/lib/games/real-action/show'
-import { face as drawFace } from './flat/animals'
-import { amountOf, answerKnown, called, clamp, FACES, fair, groundOf, isTall, measured, oops, panels, pop, road, row, RUN_KNOWN_MS, skyBox, type Spot, WHISTLE, type Box, type View } from './look'
+import { hand, title as titleFont } from './fonts'
+import { amountOf, answerKnown, called, calmly, clamp, FACES, fair, groundOf, isTall, measured, MOCHI, oops, panels, pop, road, row, RUN_KNOWN_MS, skyBox, tier, WHISTLE, type Box, type View } from './look'
+import { box, hash, INK, mix, oval, wax, type Crayon } from './mochi/crayon'
+import { icon } from './mochi/friends'
 
-type Ctx = CanvasRenderingContext2D
-const INK = '#14141F'
-const GOOD = '#1E9E4A'
-const BAD = '#D93A3A'
+const GOOD = '#4DB868'
+const BAD = '#F2645A'
+const GOLD = '#FFB52E'
+const CORAL = '#FF8F7C'
+const GREY = '#9C93A8'
+const SOFT = '#75667A'
+/** Under words that say "done". */
+const DONE = '#CDEFC6'
 
-let fonts: { display: string; mono: string } | null = null
-function font(kind: 'display' | 'mono', size: number) {
-  if (!fonts) {
-    const css = getComputedStyle(document.body)
-    const of = (name: string, rest: string) => `${css.getPropertyValue(name).trim() || rest}, ${rest}`
-    fonts = { display: of('--font-space-grotesk', 'sans-serif'), mono: of('--font-jetbrains-mono', 'monospace') }
-  }
-  return `700 ${Math.round(size)}px ${fonts[kind]}`
+let digits = ''
+/** Numbers keep the app's mono font. */
+function font(mono: boolean, size: number) {
+  if (!digits) digits = `${getComputedStyle(document.body).getPropertyValue('--font-jetbrains-mono').trim() || 'monospace'}, monospace`
+  return `700 ${Math.round(size)}px ${mono ? digits : `${hand.style.fontFamily}, sans-serif`}`
 }
 
-const tagOf = (p: Player) => FACES[p.face].tag ?? FACES[p.face].main
-
-interface Style { size: number; colour?: string; edge?: string; mono?: boolean; align?: CanvasTextAlign; max?: number; alpha?: number; scale?: number }
-/** Centred on y. With an edge it reads on any picture. */
-export function text(ctx: Ctx, s: string, x: number, y: number, o: Style) {
+interface Style { size: number; colour?: string; /** With a white rim it reads on any picture. */ edge?: boolean; mono?: boolean; align?: CanvasTextAlign; max?: number; alpha?: number; scale?: number }
+/** Plain handwriting, centred on y. */
+export function text(pen: Crayon, s: string, x: number, y: number, o: Style) {
+  const ctx = pen.c, k = o.scale ?? 1
   ctx.save()
   ctx.translate(x, y)
   ctx.globalAlpha *= o.alpha ?? 1
-  const k = o.scale ?? 1
-  ctx.font = font(o.mono ? 'mono' : 'display', o.size)
+  ctx.font = font(o.mono === true, o.size)
   ctx.textAlign = o.align ?? 'center'
   ctx.textBaseline = 'middle'
-  const wide = ctx.measureText(s).width
-  const fit = o.max && wide > o.max ? o.max / wide : 1
+  const wide = o.max ? ctx.measureText(s).width : 0, fit = o.max && wide > o.max ? o.max / wide : 1
   ctx.scale(k * fit, k * fit)
-  if (o.edge) {
-    ctx.lineJoin = 'round'
-    ctx.lineWidth = o.size * 0.18
-    ctx.strokeStyle = o.edge
-    ctx.strokeText(s, 0, 0)
-  }
+  if (o.edge) { ctx.lineJoin = 'round'; ctx.lineWidth = o.size * 0.26; ctx.strokeStyle = '#FFFFFF'; ctx.strokeText(s, 0, 0) }
   ctx.fillStyle = o.colour ?? INK
   ctx.fillText(s, 0, 0)
   ctx.restore()
 }
 
-export function rounded(ctx: Ctx, x: number, y: number, w: number, h: number, r: number) {
-  const q = Math.min(r, w / 2, h / 2)
-  ctx.beginPath()
-  ctx.moveTo(x + q, y)
-  ctx.arcTo(x + w, y, x + w, y + h, q)
-  ctx.arcTo(x + w, y + h, x, y + h, q)
-  ctx.arcTo(x, y + h, x, y, q)
-  ctx.arcTo(x, y, x + w, y, q)
-  ctx.closePath()
-}
-function plate(ctx: Ctx, x: number, y: number, w: number, h: number, fill: string, edge?: string) {
-  rounded(ctx, x, y, w, h, 24)
-  ctx.fillStyle = fill
-  ctx.fill()
-  if (edge) { ctx.lineWidth = 6; ctx.strokeStyle = edge; ctx.stroke() }
-}
-
-function tick(ctx: Ctx, x: number, y: number, r: number, ok: boolean) {
+interface Loud { size: number; colour: string; max?: number; alpha?: number; scale?: number; mono?: boolean }
+/** Big coloured letters, each a little askew, cut out like a sticker. */
+function shout(pen: Crayon, words: string, x: number, y: number, o: Loud) {
+  const ctx = pen.c, s = words.normalize('NFC'), size = Math.round(o.size), face = o.mono ? font(true, size) : `800 ${size}px ${titleFont.style.fontFamily}, sans-serif`
   ctx.save()
   ctx.translate(x, y)
-  ctx.lineCap = ctx.lineJoin = 'round'
-  for (const [width, colour] of [[r * 0.62, '#FFFFFF'], [r * 0.36, ok ? GOOD : BAD]] as const) {
-    ctx.lineWidth = width
-    ctx.strokeStyle = colour
-    ctx.beginPath()
-    if (ok) { ctx.moveTo(-r * 0.7, 0); ctx.lineTo(-r * 0.15, r * 0.55); ctx.lineTo(r * 0.8, -r * 0.6) }
-    else { ctx.moveTo(-r * 0.55, -r * 0.55); ctx.lineTo(r * 0.55, r * 0.55); ctx.moveTo(r * 0.55, -r * 0.55); ctx.lineTo(-r * 0.55, r * 0.55) }
-    ctx.stroke()
-  }
+  ctx.globalAlpha *= o.alpha ?? 1
+  ctx.font = face
+  const wides = Array.from(s).map((l) => ctx.measureText(l).width), all = wides.reduce((a, b) => a + b, 0), half = all / 2 + size * 0.3
+  const k = (o.scale ?? 1) * (o.max && half * 2 > o.max ? o.max / (half * 2) : 1)
+  ctx.scale(k, k)
+  const line = mix(o.colour, '#5A2340', 0.62)
+  pen.baked(`w${s}${size}`, o.colour, [-half, -size * 0.95, half, size * 0.95], () => {
+    const { c } = pen
+    c.font = face
+    c.textAlign = 'center'; c.textBaseline = 'middle'; c.lineJoin = 'round'
+    // A white rim, a line of the same colour, then the letter.
+    for (const pass of [0, 1, 2]) {
+      let at = -all / 2
+      Array.from(s).forEach((l, i) => {
+        c.save()
+        c.translate(at + wides[i] / 2, (hash(i * 5 + s.length) - 0.5) * size * 0.1)
+        c.rotate((hash(i * 7 + 3) - 0.5) * 0.13)
+        if (pass === 0) { c.strokeStyle = '#FFFFFF'; c.lineWidth = size * 0.36; c.strokeText(l, 0, 0) }
+        else if (pass === 1) { c.strokeStyle = line; c.lineWidth = size * 0.13; c.strokeText(l, 0, 0) }
+        else { c.fillStyle = mix(o.colour, '#FFFFFF', 0.22); c.fillText(l, 0, 0); c.fillStyle = wax(o.colour); c.fillText(l, 0, 0) }
+        c.restore()
+        at += wides[i]
+      })
+    }
+  })
   ctx.restore()
 }
 
-function nameTag(ctx: Ctx, p: Player, b: Box, k: number) {
+/** A card of paper with a crayon line around it. */
+function plate(pen: Crayon, x: number, y: number, w: number, h: number, fill = '#FFFFFF') {
+  const W = Math.round(w), H = Math.round(h), { c } = pen
+  c.save()
+  c.translate(x, y)
+  pen.baked(`p${W}x${H}`, fill, [-8, -8, W + 8, H + 8], () => pen.shape(box(0, 0, W, H, Math.min(26, H * 0.4)), fill, clamp(H * 0.06, 4, 7), 2))
+  c.restore()
+}
+/** Words on a card, as wide as they need; `at` between the edges of the screen. */
+function label(pen: Crayon, s: string, x: number, y: number, size: number, fill = '#FFFFFF', edges?: readonly [number, number], max = Infinity) {
+  pen.c.font = font(false, size)
+  const wide = Math.min(Math.ceil((pen.c.measureText(s).width + size) / 8) * 8, max), at = edges ? clamp(x, edges[0] + wide / 2 + 10, edges[1] - wide / 2 - 10) : x
+  plate(pen, at - wide / 2, y - size * 0.8, wide, size * 1.6, fill)
+  text(pen, s, at, y + size * 0.04, { size, max: wide - size * 0.5 })
+}
+
+function tick(pen: Crayon, x: number, y: number, r: number, ok: boolean) {
+  const { c } = pen
+  c.save()
+  c.translate(x, y)
+  pen.spot(`tick${ok}`, r / 50, [-70, -70, 70, 70], () => {
+    pen.shape(oval(0, 0, 56, 54), ok ? '#9BDC94' : '#FF9C94', 8, 3)
+    if (ok) pen.line([[-26, 2], [-8, 22], [28, -20]], 14, '#FFFFFF', 1)
+    else { pen.line([[-20, -20], [0, 0], [20, 20]], 14, '#FFFFFF', 1); pen.line([[20, -20], [0, 0], [-20, 20]], 14, '#FFFFFF', 1) }
+  })
+  c.restore()
+}
+
+function nameTag(pen: Crayon, p: Player, b: Box, k: number) {
   const size = 40 * k
-  ctx.font = font('display', size)
-  const w = Math.min(ctx.measureText(p.name).width + 110 * k, b.w - 30)
-  plate(ctx, b.x + 24 * k, b.y + 24 * k, w, 76 * k, tagOf(p))
-  drawFace(ctx, p.face, b.x + 62 * k, b.y + 64 * k, 27 * k)
-  text(ctx, p.name, b.x + 100 * k, b.y + 64 * k, { size, colour: '#FFFFFF', align: 'left', max: w - 90 * k })
+  pen.c.font = font(false, size)
+  const w = Math.min(pen.c.measureText(p.name).width + 120 * k, b.w - 30)
+  plate(pen, b.x + 24 * k, b.y + 24 * k, w, 80 * k)
+  icon(pen, p.face, b.x + 66 * k, b.y + 62 * k, 32 * k)
+  text(pen, p.name, b.x + 108 * k, b.y + 66 * k, { size, align: 'left', max: w - 100 * k })
 }
 
 const scaleOf = (b: Box) => Math.min(1, b.w / 700, b.h / 620)
 
 /** 3, 2, 1, and the shout that starts it. */
-function countdown(ctx: Ctx, show: Show, now: number, at: { x: number; y: number }, k: number) {
+function countdown(pen: Crayon, show: Show, now: number, at: { x: number; y: number }, k: number, max = Infinity) {
   const left = show.startAt - now
   if (show.phase === 'count' && left < 3000) {
-    const n = Math.ceil(left / 1000)
+    const n = Math.max(1, Math.ceil(left / 1000))
     const t = 1 - (left / 1000 - (n - 1))
-    text(ctx, String(Math.max(1, n)), at.x, at.y, { size: 260 * k, colour: '#FFFFFF', edge: INK, mono: true, scale: pop(t * 4), alpha: clamp((1 - t) * 4) })
+    shout(pen, String(n), at.x, at.y, { size: 260 * k, colour: [CORAL, GOLD, GOOD][3 - n] ?? CORAL, mono: true, scale: pop(t * 4), alpha: clamp((1 - t) * 4) })
   } else if (show.phase === 'play' && now - show.startAt < 900) {
     const t = (now - show.startAt) / 900
-    text(ctx, gameInfo(show.game).go, at.x, at.y, { size: 200 * k, colour: '#FFFFFF', edge: INK, scale: pop(t * 5), alpha: clamp((1 - t) * 4) })
+    shout(pen, gameInfo(show.game).go, at.x, at.y, { size: 180 * k, colour: GOOD, scale: pop(t * 5), alpha: clamp((1 - t) * 4), max })
   }
 }
 
-function paperHud(ctx: Ctx, show: Show, now: number, view: View) {
+function paperHud(pen: Crayon, show: Show, now: number, view: View) {
   const racers = show.racers
   panels(racers.length, view).forEach((b, i) => {
     const p = racers[i]
     const k = scaleOf(b)
     const mid = { x: b.x + b.w / 2, y: b.y + b.h / 2 }
-    nameTag(ctx, p, b, k)
-    if (!show.here(p)) text(ctx, 'Mất kết nối, đang chờ…', mid.x, b.y + 140 * k, { size: 34 * k, colour: BAD, edge: '#FFFFFF' })
+    nameTag(pen, p, b, k)
+    if (!show.here(p)) text(pen, 'Mất kết nối, đang chờ…', mid.x, b.y + 140 * k, { size: 34 * k, edge: true })
     if (show.phase === 'try') {
       const w = Math.min(b.w - 40, 560 * k), h = 150 * k
       const x = mid.x - w / 2, y = b.y + b.h - h - 30 * k
-      plate(ctx, x, y, w, h, '#FFFFFF', FACES[p.face].dark)
+      plate(pen, x, y, w, h)
       if (p.ready) {
-        tick(ctx, x + 84 * k, y + h / 2, 44 * k, true)
-        text(ctx, 'Xong! Chờ bạn nhé', x + 150 * k, y + h / 2, { size: 42 * k, align: 'left', max: w - 170 * k })
+        tick(pen, x + 84 * k, y + h / 2, 44 * k, true)
+        text(pen, 'Xong! Chờ bạn nhé', x + 150 * k, y + h / 2, { size: 42 * k, align: 'left', max: w - 170 * k })
       } else {
-        const r = 46 * k, done = clamp(p.shown / TRY_TURNS)
-        ctx.lineWidth = 16 * k
-        ctx.strokeStyle = '#E3E3EC'
-        ctx.beginPath(); ctx.arc(x + 84 * k, y + h / 2, r, 0, 7); ctx.stroke()
-        ctx.strokeStyle = FACES[p.face].main
-        ctx.beginPath(); ctx.arc(x + 84 * k, y + h / 2, r, -Math.PI / 2, -Math.PI / 2 + done * Math.PI * 2); ctx.stroke()
-        text(ctx, p.shaky ? 'Xoay tròn nhé, đừng lắc' : 'Xoay tròn tay thử 3 vòng', x + 156 * k, y + h * 0.36, { size: 42 * k, align: 'left', max: w - 175 * k })
-        text(ctx, 'Nắm thật chắc điện thoại', x + 156 * k, y + h * 0.7, { size: 32 * k, align: 'left', colour: '#55556A', max: w - 175 * k })
+        const { c } = pen, r = 44 * k, done = clamp(p.shown / TRY_TURNS)
+        c.beginPath(); c.arc(x + 84 * k, y + h / 2, r, 0, 7); c.lineWidth = 16 * k; c.strokeStyle = '#EBE4EC'; c.stroke()
+        if (done > 0.01) { c.beginPath(); c.arc(x + 84 * k, y + h / 2, r, -Math.PI / 2, -Math.PI / 2 + done * Math.PI * 2); pen.rub(18 * k, CORAL) }
+        text(pen, p.shaky ? 'Xoay tròn nhé, đừng lắc' : 'Xoay tròn tay thử 3 vòng', x + 156 * k, y + h * 0.36, { size: 40 * k, align: 'left', max: w - 175 * k })
+        text(pen, 'Nắm thật chắc điện thoại', x + 156 * k, y + h * 0.7, { size: 32 * k, align: 'left', colour: SOFT, max: w - 175 * k })
       }
     }
-    countdown(ctx, show, now, mid, k)
-    if (show.phase === 'play' && p.shaky) text(ctx, 'Xoay tròn, đừng lắc!', mid.x, b.y + b.h - 90 * k, { size: 60 * k, colour: '#FFFFFF', edge: BAD, max: b.w - 40 })
+    countdown(pen, show, now, mid, k, b.w - 30)
+    if (show.phase === 'play' && p.shaky) shout(pen, 'Xoay tròn, đừng lắc!', mid.x, b.y + b.h - 90 * k, { size: 60 * k, colour: BAD, max: b.w - 40 })
     if (show.phase === 'reveal') {
       const t = (now - show.since) / 1000
-      if (t < WHISTLE.ruler) text(ctx, 'HẾT GIỜ!', mid.x, mid.y, { size: 150 * k, colour: '#FFFFFF', edge: INK, scale: pop(t * 4), max: b.w - 30 })
+      if (t < WHISTLE.ruler) shout(pen, 'HẾT GIỜ!', mid.x, mid.y, { size: 150 * k, colour: CORAL, scale: pop(t * 4), max: b.w - 30 })
       if (t > WHISTLE.touch) {
         const sure = t > WHISTLE.known
         const final = thickness(p.turns, show.goal)
         const mm = sure ? final : Math.floor(final * measured(show, now) * 10) / 10
         const w = 330 * k, h = 120 * k, x = b.x + b.w - w - 26 * k, y = b.y + (b.w < 720 ? 120 : 26) * k
-        plate(ctx, x, y, w, h, '#FFFFFF', FACES[p.face].dark)
-        text(ctx, `${mm.toFixed(1)} mm`, x + w / 2, y + h / 2 + 4 * k, { size: 64 * k, mono: true, colour: sure ? BAD : INK })
+        plate(pen, x, y, w, h)
+        text(pen, `${mm.toFixed(1)} mm`, x + w / 2, y + h / 2 + 4 * k, { size: 64 * k, mono: true, colour: sure ? '#D8453B' : INK })
       }
       if (t > WHISTLE.result) {
         const s = pop((t - WHISTLE.result) * 2.5)
-        text(ctx, racers.length > 1 ? `Hạng ${p.rank}` : p.ms !== null ? `${seconds(p.ms)} giây` : 'Hết giờ', mid.x, b.y + b.h - 120 * k, { size: (p.rank === 1 ? 130 : 96) * k, colour: '#FFFFFF', edge: p.rank === 1 ? GOOD : '#55556A', scale: s, max: b.w - 30 })
+        shout(pen, racers.length > 1 ? `Hạng ${p.rank}` : p.ms !== null ? `${seconds(p.ms)} giây` : 'Hết giờ', mid.x, b.y + b.h - 120 * k, { size: (p.rank === 1 ? 130 : 96) * k, colour: p.rank === 1 ? GOLD : GREY, scale: s, max: b.w - 30 })
       }
     }
   })
   // Lines between the players.
-  ctx.fillStyle = '#FFFFFF'
-  const cut = racers.length === 2 || racers.length === 3
-  if (cut && isTall(view)) for (let i = 1; i < racers.length; i++) ctx.fillRect(0, (view.h / racers.length) * i - 4, view.w, 8)
-  else if (cut) for (let i = 1; i < racers.length; i++) ctx.fillRect((view.w / racers.length) * i - 4, 0, 8, view.h)
-  if (racers.length === 4) { ctx.fillRect(view.w / 2 - 4, 0, 8, view.h); ctx.fillRect(0, view.h / 2 - 4, view.w, 8) }
+  const n = racers.length, { c } = pen, cut = (x: number, y: number, x2: number, y2: number) => { c.beginPath(); c.moveTo(x, y); c.lineTo(x2, y2); c.lineWidth = 16; c.strokeStyle = '#FFFFFF'; c.stroke(); pen.rub(6, INK) }
+  for (let i = 1; i < n && n < 4; i++) { if (isTall(view)) cut(0, (view.h / n) * i, view.w, (view.h / n) * i); else cut((view.w / n) * i, 0, (view.w / n) * i, view.h) }
+  if (n === 4) { cut(view.w / 2, 0, view.w / 2, view.h); cut(0, view.h / 2, view.w, view.h / 2) }
   const left = show.phase === 'play' ? Math.ceil((60000 - (now - show.startAt)) / 1000) : 99
-  if (left <= 10) text(ctx, String(left), view.w / 2, 80, { size: 110, mono: true, colour: '#FFFFFF', edge: BAD })
+  if (left <= 10) shout(pen, String(left), view.w / 2, 80, { size: 110, mono: true, colour: BAD })
 }
 
-const LAMPS = [['do', '#FF3B30', 'ĐỨNG IM!'], ['vang', '#FFC21A', 'SẮP ĐỎ!'], ['xanh', '#2FD15B', 'CHẠY!']] as const
+const LAMPS = [['do', '#FF7B72', 'ĐỨNG IM!', BAD], ['vang', '#FFC94D', 'SẮP ĐỎ!', GOLD], ['xanh', '#7BD088', 'CHẠY!', GOOD]] as const
 
-function runHud(ctx: Ctx, show: Show, now: number, view: View, spots?: readonly Spot[]) {
+/** Three sweets in a box; the one that counts has a face. */
+function lamps(pen: Crayon, x: number, y: number, k: number, on: string) {
+  const { c } = pen
+  c.save()
+  c.translate(x, y)
+  pen.spot(`lamps${on}`, k, [-215, -90, 215, 90], () => {
+    const { c } = pen
+    pen.shape(box(-196, -72, 392, 144, 48), '#FFFDF6', 9)
+    LAMPS.forEach(([id, colour], i) => {
+      const at = (i - 1) * 122, lit = id === on
+      if (lit) { c.fillStyle = `${colour}66`; c.beginPath(); c.arc(at, 0, 68, 0, 7); c.fill() }
+      pen.shape(oval(at, 0, 48, 48), lit ? colour : '#E7DFE0', 8)
+      if (!lit) return
+      for (const s of [-1, 1]) { if (id === 'do') pen.line([[at + s * 24, -16], [at + s * 9, -7]], 7); else { c.fillStyle = INK; c.beginPath(); c.arc(at + s * 16, -6, 5.5, 0, 7); c.fill() } }
+      pen.line(id === 'xanh' ? [[at - 13, 12], [at, 22], [at + 13, 12]] : id === 'do' ? [[at - 13, 20], [at, 11], [at + 13, 20]] : [[at - 9, 15], [at + 9, 15]], 7)
+    })
+  })
+  c.restore()
+}
+
+function runHud(pen: Crayon, show: Show, now: number, view: View) {
   const racers = show.racers
   const tall = isTall(view)
   const way = road(racers.length, view)
   const mid = { x: view.w / 2, y: view.h / 2 }
   const trying = show.phase === 'try', over = show.phase === 'reveal', known = over && now - show.since > RUN_KNOWN_MS
-  // Runners side by side: the label further back moves up, out of the way of the one in front.
-  let above = Infinity
-  const tops = racers.map(() => 0)
-  for (let i = racers.length - 1; i >= 0; i--) {
-    const at = spots?.[i] ?? way.spot(i, trying ? 0 : racers[i].shown / show.goal)
-    const top = at.y - 440 * at.scale - 24
-    tops[i] = above = spots ? Math.min(top, above - 76) : top
-  }
   racers.forEach((p, i) => {
-    const { x, scale } = spots?.[i] ?? way.spot(i, trying ? 0 : p.shown / show.goal)
-    const top = tops[i]
-    const size = clamp(46 * (scale + 0.35), 30, 44)
+    const { x, y, scale } = way.spot(i, trying ? 0 : p.shown / show.goal)
+    const size = clamp(46 * (scale + 0.35), 30, 42), k = scale * MOCHI
     const note = !show.here(p) ? 'mất kết nối' : trying ? (p.ready ? 'xong!' : `${Math.floor(p.turns)}/${TRY_STEPS}`) : ''
-    ctx.font = font('display', size)
-    const words = note ? `${p.name} · ${note}` : p.name
-    const wide = ctx.measureText(words).width + 34
-    const at = clamp(x, wide / 2 + 12, view.w - wide / 2 - 12)
-    if (known && racers.length > 1) text(ctx, `Hạng ${p.rank}`, at, top, { size: size * 1.6, colour: '#FFFFFF', edge: p.rank === 1 ? GOOD : '#55556A', scale: pop((now - show.since - RUN_KNOWN_MS) / 350) })
-    else if (oops(p, show, now)) text(ctx, 'Bị bắt!', at, top, { size: size * 1.7, colour: '#FFFFFF', edge: BAD, scale: pop((now - p.caughtAt) / 250) })
-    else {
-      plate(ctx, at - wide / 2, top - size * 0.75, wide, size * 1.5, p.ready && trying ? GOOD : tagOf(p))
-      text(ctx, words, at, top + 2, { size, colour: '#FFFFFF' })
-    }
+    // Beside the runner, in the lane: behind it, or in front while there is none.
+    const words = note ? `${p.name} · ${note}` : p.name, behind = x - 130 * k > 250
+    pen.c.font = font(false, size)
+    const half = (pen.c.measureText(words).width + size) / 2, high = y - 120 * k
+    const beside = (half: number) => (behind ? x - 130 * k - half : x + 130 * k + half)
+    if (known && racers.length > 1) shout(pen, `Hạng ${p.rank}`, beside(size * 2.8), high, { size: size * 1.5, colour: p.rank === 1 ? GOLD : GREY, scale: pop((now - show.since - RUN_KNOWN_MS) / 350) })
+    else if (oops(p, show, now)) shout(pen, 'Bị bắt!', beside(size * 2.8), high, { size: size * 1.5, colour: BAD, scale: pop((now - p.caughtAt) / 250) })
+    else label(pen, words, beside(half), high, size, p.ready && trying ? DONE : '#FFFFFF')
   })
   if (trying) {
-    const lines = ['Chạy tại chỗ thử 6 bước', `Đèn đỏ mà nhúc nhích là lùi ${FALL_STEPS} bước`]
-    lines.forEach((s, i) => text(ctx, s, mid.x, 74 + i * 76, { size: i ? 44 : 68, colour: INK, edge: '#FFFFFF', max: view.w - 60 }))
+    shout(pen, 'Chạy tại chỗ thử 6 bước', mid.x, 84, { size: 76, colour: GOOD, max: view.w - 60 })
+    text(pen, `Đèn đỏ mà nhúc nhích là lùi ${FALL_STEPS} bước`, mid.x, 168, { size: 42, edge: true, max: view.w - 60 })
     return
   }
   if (over) {
     const first = racers.filter((p) => p.rank === 1)
     const title = racers.every((p) => p.ms === null) ? 'Hết giờ!' : first.length === 1 ? `${first[0].name} về đích!` : 'Cùng về đích!'
-    text(ctx, title, mid.x, tall ? 230 : 130, { size: 130, colour: '#FFFFFF', edge: '#4C1D95', scale: pop((now - show.since) / 300), max: view.w - 80 })
+    shout(pen, title, mid.x, tall ? 230 : 130, { size: 130, colour: GOLD, scale: pop((now - show.since) / 300), max: view.w - 80 })
     return
   }
   // The lights, as large as they can be: this is what everybody watches.
   const lamp = show.phase === 'play' ? show.light : null
-  const r = tall ? 62 : 54, x0 = mid.x - (tall ? 0 : 330), y = 96
-  plate(ctx, x0 - r * 3.6, y - r - 16, r * 7.2, r * 2 + 32, '#20212E')
-  LAMPS.forEach(([light, colour], i) => {
-    ctx.fillStyle = lamp?.light === light ? colour : '#3A3C4E'
-    ctx.beginPath(); ctx.arc(x0 + (i - 1) * r * 2.25, y, r, 0, 7); ctx.fill()
-  })
+  lamps(pen, mid.x - (tall ? 0 : 330), 104, (tall ? 1.15 : 1) * (lamp && !calmly() ? 1 + Math.max(0, 0.1 - (now - show.startAt - lamp.at) / 3000) : 1), lamp?.light ?? '')
   const word = LAMPS.find(([light]) => light === lamp?.light)
-  if (word && lamp) text(ctx, word[2], tall ? mid.x : mid.x + 190, tall ? 260 : y, { size: 128, colour: '#FFFFFF', edge: word[0] === 'do' ? BAD : word[0] === 'vang' ? '#A86400' : GOOD, scale: pop((now - show.startAt - lamp.at) / 180) })
-  countdown(ctx, show, now, show.phase === 'play' ? { x: 0, y: -300 } : mid, 1)
+  if (word && lamp) shout(pen, word[2], tall ? mid.x : mid.x + 210, tall ? 270 : 104, { size: 132, colour: word[3], scale: pop((now - show.startAt - lamp.at) / 180) })
+  if (show.phase === 'count') countdown(pen, show, now, mid, 1)
   const left = show.phase === 'play' ? Math.ceil((RUN_LIMIT_MS - (now - show.startAt)) / 1000) : 99
-  if (left <= 10) text(ctx, String(left), view.w - 90, 96, { size: 100, mono: true, colour: '#FFFFFF', edge: BAD })
+  if (left <= 10) shout(pen, String(left), view.w - 90, 96, { size: 100, mono: true, colour: BAD })
 }
 
-function potHud(ctx: Ctx, show: Show, now: number, view: View) {
+function potHud(pen: Crayon, show: Show, now: number, view: View) {
   const racers = show.racers, tall = isTall(view), way = fair(racers.length, view), trying = show.phase === 'try'
   const mid = { x: view.w / 2, y: view.h / 2 }
   racers.forEach((p, i) => {
     const { x, y, scale } = way.spot(i)
     const size = clamp(50 * scale, 30, 46), under = y + size * 1.1
     const note = !show.here(p) ? 'mất kết nối' : trying ? (p.ready ? 'xong!' : `${Math.floor(p.turns)}/${TRY_SWINGS}`) : ''
-    const words = note ? `${p.name} · ${note}` : p.name
-    ctx.font = font('display', size)
-    const wide = Math.min(ctx.measureText(words).width + 34, view.w / racers.length - 12)
-    plate(ctx, x - wide / 2, under - size * 0.75, wide, size * 1.5, p.ready && trying ? GOOD : tagOf(p))
-    text(ctx, words, x, under + 2, { size, colour: '#FFFFFF', max: wide - 20 })
+    label(pen, note ? `${p.name} · ${note}` : p.name, x, under, size, p.ready && trying ? DONE : '#FFFFFF', undefined, view.w / racers.length - 12)
     if (!p.blow || trying || show.phase === 'count') return
     const since = now - (p.ms === null ? show.since : show.startAt + p.ms)
     const said = { hit: p.ms === null ? '' : `${seconds(p.ms - show.cue.pot)}s`, early: 'Sớm quá!', bee: 'Ui da, ong!', asleep: 'Ngủ quên!' }[p.blow]
-    text(ctx, said, x + 30 * scale, y - 590 * scale, { size: clamp(104 * scale, 50, 104), colour: '#FFFFFF', edge: p.blow === 'hit' ? GOOD : BAD, mono: p.blow === 'hit', scale: pop(since / 260), max: view.w / racers.length - 16 })
+    if (said) shout(pen, said, x + 30 * scale, y - 610 * scale, { size: clamp(104 * scale, 50, 104), colour: p.blow === 'hit' ? GOOD : BAD, mono: p.blow === 'hit', scale: pop(since / 260), max: view.w / racers.length - 16 })
   })
   if (trying) {
-    ;['Vung tay thử 2 lần', 'Niêu hiện ra thì đập, tổ ong thì nhịn'].forEach((s, i) => text(ctx, s, mid.x, 66 + i * 68, { size: i ? 42 : 64, colour: INK, edge: '#FFFFFF', max: view.w - 60 }))
+    shout(pen, 'Vung tay thử 2 lần', mid.x, 62, { size: 68, colour: CORAL, max: view.w - 60 })
+    text(pen, 'Niêu hiện ra thì đập, tổ ong thì nhịn', mid.x, 134, { size: 40, edge: true, max: view.w - 60 })
     return
   }
-  text(ctx, `Hiệp ${show.round + 1}/${show.rounds}`, tall ? mid.x : 150, 66, { size: 54, colour: INK, edge: '#FFFFFF' })
-  if (show.phase === 'count' || now - show.startAt < 900) countdown(ctx, show, now, mid, tall ? 0.7 : 0.9)
+  label(pen, `Hiệp ${show.round + 1}/${show.rounds}`, tall ? mid.x : 170, 72, 46)
+  if (show.phase === 'count' || now - show.startAt < 900) countdown(pen, show, now, mid, tall ? 0.7 : 0.9, view.w - 40)
 }
 
-function birdHud(ctx: Ctx, show: Show, now: number, view: View) {
+function birdHud(pen: Crayon, show: Show, now: number, view: View) {
   const mid = { x: view.w / 2, y: view.h / 2 }
   const tall = isTall(view)
   const trying = show.phase === 'try'
   const between = show.phase === 'count' && show.round > 0
-  text(ctx, trying ? 'Bấm nút +1 ba lần, rồi bấm Xong' : 'Có bao nhiêu con chim?', mid.x, 74, { size: 64, colour: INK, edge: '#FFFFFF', max: view.w - 60 })
+  shout(pen, trying ? 'Bấm nút +1 ba lần, rồi bấm Xong' : 'Có bao nhiêu con chim?', mid.x, 80, { size: 72, colour: trying ? CORAL : '#5C9BE0', max: view.w - 60 })
   const rule = ['Chim màu gì cũng là chim.', 'Táo, bướm, máy bay giấy thì không đếm.']
-  if (trying) (tall ? rule : [rule.join(' ')]).forEach((s, i) => text(ctx, s, mid.x, mid.y + 250 + i * 60, { size: 42, colour: INK, edge: '#FFFFFF', max: view.w - 80 }))
-  if (show.phase === 'count' && !between && show.startAt - now > 3000) text(ctx, 'Chuẩn bị…', mid.x, mid.y, { size: 120, colour: '#FFFFFF', edge: INK })
-  if (between) text(ctx, `Câu ${show.round + 1}/${show.rounds}`, mid.x, mid.y, { size: 170, colour: '#FFFFFF', edge: INK, scale: pop((now - show.since) / 260) })
-  else countdown(ctx, show, now, show.phase === 'play' ? { x: mid.x, y: -200 } : mid, 1)
+  if (trying) (tall ? rule : [rule.join(' ')]).forEach((s, i) => text(pen, s, mid.x, mid.y + 250 + i * 60, { size: 42, edge: true, max: view.w - 80 }))
+  if (show.phase === 'count' && !between && show.startAt - now > 3000) shout(pen, 'Chuẩn bị…', mid.x, mid.y, { size: 120, colour: CORAL })
+  if (between) shout(pen, `Câu ${show.round + 1}/${show.rounds}`, mid.x, mid.y, { size: 170, colour: CORAL, scale: pop((now - show.since) / 260) })
+  else countdown(pen, show, now, show.phase === 'play' ? { x: mid.x, y: -200 } : mid, 1)
 
   if (show.phase === 'reveal') {
-    const box = skyBox(view)
+    const sky = skyBox(view)
     const n = called(show, now)
     roll(show.flyers).slice(0, n).forEach((f, i) => {
       // They stopped where they were when the last one had finished.
       const at = place(f, (show.since - show.startAt) / 1000)
-      const { x, y } = box.at(at.x, at.y)
-      const size = Math.max(40, f.size * box.unit * 0.5)
-      text(ctx, String(i + 1), x, y - f.size * box.unit * 0.1, { size, mono: true, colour: '#FFFFFF', edge: INK, scale: i === n - 1 ? pop((now - show.since - 500 - i * show.callMs) / 160) : 1 })
+      const { x, y } = sky.at(at.x, at.y)
+      const size = Math.max(40, f.size * sky.unit * 0.5)
+      text(pen, String(i + 1), x, y - f.size * sky.unit * 0.1, { size, mono: true, edge: true, scale: i === n - 1 ? pop((now - show.since - 500 - i * show.callMs) / 160) : 1 })
     })
-    if (n) text(ctx, String(n), mid.x, tall ? 200 : 190, { size: 150, mono: true, colour: '#FFFFFF', edge: answerKnown(show, now) ? GOOD : INK })
+    if (n) shout(pen, String(n), mid.x, tall ? 210 : 210, { size: 150, mono: true, colour: answerKnown(show, now) ? GOOD : CORAL })
   }
 
   const racers = show.racers
@@ -276,17 +297,16 @@ function birdHud(ctx: Ctx, show: Show, now: number, view: View) {
   racers.forEach((p, i) => {
     const x = x0 + (i % across) * (w + gap), y = view.h - 26 - (h + gap) * (lines - Math.floor(i / across)) + gap
     const done = trying ? p.ready : p.ms !== null || show.phase === 'reveal'
-    plate(ctx, x, y, w, h, done ? tagOf(p) : '#FFFFFF', FACES[p.face].dark)
-    drawFace(ctx, p.face, x + 74, y + 66, 44)
-    const colour = done ? '#FFFFFF' : INK
-    text(ctx, show.here(p) ? p.name : 'mất kết nối', x + 74, y + 126, { size: 26, colour, max: 132 })
-    if (trying && p.ready) tick(ctx, x + w - 90, y + h / 2, 46, true)
-    else if (show.phase !== 'count') text(ctx, String(p.count), x + w / 2 + 30, y + h / 2 + 4, { size: done ? 104 : 84, mono: true, colour, alpha: done ? 1 : 0.5 })
+    plate(pen, x, y, w, h, done ? FACES[p.face].back : '#FFFFFF')
+    icon(pen, p.face, x + 74, y + 60, 48)
+    text(pen, show.here(p) ? p.name : 'mất kết nối', x + 74, y + 128, { size: 28, max: 132 })
+    if (trying && p.ready) tick(pen, x + w - 90, y + h / 2, 46, true)
+    else if (show.phase !== 'count') text(pen, String(p.count), x + w / 2 + 30, y + h / 2 + 4, { size: done ? 104 : 84, mono: true, alpha: done ? 1 : 0.5 })
     if (!trying && answerKnown(show, now)) {
-      tick(ctx, x + w - 60, y + 44, 34, p.right)
+      tick(pen, x + w - 54, y + 46, 30, p.right)
       const took = `${seconds(p.times[show.round] ?? 0)}s${p.right ? '' : ` +${WRONG_MS / 1000}`}`
-      text(ctx, took, x + w - 20, y + 122, { size: 28, mono: true, colour, align: 'right' })
-    } else if (show.phase === 'play' && done) text(ctx, 'Xong', x + w - 20, y + 122, { size: 28, colour, align: 'right' })
+      text(pen, took, x + w - 20, y + 122, { size: 28, mono: true, align: 'right' })
+    } else if (show.phase === 'play' && done) text(pen, 'Xong', x + w - 20, y + 122, { size: 28, align: 'right' })
   })
 }
 
@@ -294,61 +314,58 @@ const scoreOf = (p: Player, show: Show) => (show.game === 'quan-giay' ? (p.ms !=
 /** What else there is to say about it. */
 const noteOf = (p: Player, show: Show) => (show.game === 'dem-chim' ? (p.wrong ? `sai ${p.wrong} câu` : 'đúng hết') : show.game === 'dap-nieu' ? (p.slips ? `hụt ${p.slips} lần` : 'không hụt lần nào') : show.game === 'den-do' ? (p.count ? `bị bắt ${p.count} lần` : 'không bị bắt') : '')
 
-function boardHud(ctx: Ctx, show: Show, now: number, view: View) {
+function boardHud(pen: Crayon, show: Show, now: number, view: View) {
   const t = (now - show.since) / 1000
   const game = gameInfo(show.game)
   const alone = show.racers.length === 1
   const tall = isTall(view)
-  text(ctx, `${game.name} · ${game.sizes[show.size]}`, view.w / 2, 70, { size: 46, colour: '#FFFFFF', alpha: 0.85 })
+  text(pen, `${game.name} · ${game.sizes[show.size]}`, view.w / 2, 40, { size: 38, edge: true })
   const winners = show.racers.filter((p) => p.rank === 1)
   const title = show.record ? `Kỷ lục mới của ${show.record.name}!` : alone ? 'Xong rồi!' : winners.length === 1 ? `${winners[0].name} thắng!` : 'Hoà nhau!'
-  text(ctx, title, view.w / 2, 170, { size: 120, colour: '#FFFFFF', edge: '#4C1D95', scale: pop(t * 3), max: view.w - 100 })
+  shout(pen, title, view.w / 2, 168, { size: 112, colour: GOLD, scale: pop(t * 3), max: view.w - 100 })
   for (const { p, x, y, scale } of row(show, view)) {
-    const score = scoreOf(p, show)
-    if (!alone) text(ctx, `Hạng ${p.rank}`, x, y - 500 * scale, { size: 62 * scale, colour: '#FFFFFF', edge: p.rank === 1 ? GOOD : '#3F3F55' })
+    const high = tier(p, scale)
+    if (!alone && high > 50) shout(pen, String(p.rank), x, y - high / 2 + 12, { size: Math.min(84, high * 0.62), colour: CORAL, mono: true })
     if (tall) continue
-    const more = noteOf(p, show) && `, ${noteOf(p, show)}`
-    text(ctx, p.name, x, y + 38, { size: 44, colour: '#FFFFFF', max: 300 * scale })
-    text(ctx, score + more, x, y + 84, { size: 34, colour: '#FFFFFF', max: 330 * scale })
-    if (!alone) text(ctx, `${p.points} điểm${p.won ? `  (+${p.won})` : ''}`, x, y + 126, { size: 34, colour: '#FFFFFF', alpha: 0.9, max: 320 * scale })
+    const more = noteOf(p, show), lines = [p.name, scoreOf(p, show) + (more && `, ${more}`), ...(alone ? [] : [`${p.points} điểm${p.won ? ` (+${p.won})` : ''}`])]
+    lines.forEach((s, i) => text(pen, s, x, y + 54 + i * 40 + (i ? 6 : 0), { size: i ? 30 : 44, edge: true, max: 340 * scale }))
   }
   // Upright the animals stand too close for so much text: a list below them.
   if (tall) {
-    const top = groundOf(show, view) + 40, step = Math.min(150, (view.h - top - 90) / show.racers.length)
+    const top = groundOf(show, view) + 50, step = Math.min(150, (view.h - top - 90) / show.racers.length)
     show.racers.slice().sort((a, b) => a.rank - b.rank).forEach((p, i) => {
       const y = top + i * step, h = step - 16, at = y + h / 2
-      plate(ctx, 40, y, view.w - 80, h, FACES[p.face].dark)
-      drawFace(ctx, p.face, 110, at, Math.min(44, h * 0.36))
-      text(ctx, p.name, 175, at, { size: 46, colour: '#FFFFFF', align: 'left', max: 300 })
+      plate(pen, 40, y, view.w - 80, h, FACES[p.face].back)
+      icon(pen, p.face, 110, at - 4, Math.min(48, h * 0.4))
+      text(pen, p.name, 175, at, { size: 46, align: 'left', max: 300 })
       const score = scoreOf(p, show)
       const note = noteOf(p, show)
-      text(ctx, score, alone ? view.w - 75 : 680, note ? at - 20 : at, { size: 42, colour: '#FFFFFF', align: 'right', max: 260 })
-      if (note) text(ctx, note, alone ? view.w - 75 : 680, at + 26, { size: 30, colour: '#FFFFFF', align: 'right', max: 260 })
-      if (!alone) text(ctx, `${p.points} điểm${p.won ? ` (+${p.won})` : ''}`, view.w - 75, at, { size: 38, colour: '#FFFFFF', align: 'right', max: 230 })
+      text(pen, score, alone ? view.w - 75 : 680, note ? at - 20 : at, { size: 40, align: 'right', max: 260 })
+      if (note) text(pen, note, alone ? view.w - 75 : 680, at + 26, { size: 30, align: 'right', max: 260, colour: SOFT })
+      if (!alone) text(pen, `${p.points} điểm${p.won ? ` (+${p.won})` : ''}`, view.w - 75, at, { size: 38, align: 'right', max: 230 })
     })
   }
   const best = show.best[`${show.game}-${show.size}`]
-  if (best && !show.record) text(ctx, `Kỷ lục: ${seconds(best.ms)} giây, ${best.name}`, view.w / 2, 262, { size: 34, colour: '#FFFFFF', alpha: 0.85 })
+  if (best && !show.record) text(pen, `Kỷ lục: ${seconds(best.ms)} giây, ${best.name}`, view.w / 2, 258, { size: 32, edge: true })
   const lead = show.captain
-  if (lead) text(ctx, `${lead.name} chọn "Chơi lại" hoặc "Đổi game" trên điện thoại`, view.w / 2, view.h - 32, { size: 32, colour: '#FFFFFF', alpha: 0.85, max: view.w - 80 })
+  if (lead) text(pen, `${lead.name} chọn "Chơi lại" hoặc "Đổi game" trên điện thoại`, view.w / 2, view.h - 26, { size: 30, edge: true, max: view.w - 80 })
 }
 
-function lobbyHud(ctx: Ctx, show: Show, view: View) {
+function lobbyHud(pen: Crayon, show: Show, view: View) {
   for (const { p, x, y, scale } of row(show, view)) {
-    text(ctx, p.name, x, y + 46, { size: 46, colour: '#FFFFFF', alpha: show.here(p) ? 1 : 0.5, max: 300 * scale })
+    label(pen, p.name, x, y + 52, 42, '#FFFFFF', undefined, 320 * scale)
     const note = !show.here(p) ? 'mất kết nối' : p === show.captain ? 'đang chọn game' : p.points ? `${p.points} điểm` : 'sẵn sàng'
-    text(ctx, note, x, y + 94, { size: 30, colour: '#FFFFFF', alpha: 0.85, max: 320 * scale })
+    text(pen, note, x, y + 112, { size: 32, edge: true, max: 320 * scale })
   }
 }
 
-/** `spots`: where the runners stand, if not where `road` puts them. */
-export function drawHud(ctx: Ctx, show: Show, now: number, view: View, spots?: readonly Spot[]) {
-  if (show.phase === 'lobby') lobbyHud(ctx, show, view)
-  else if (show.phase === 'board') boardHud(ctx, show, now, view)
-  else if (show.game === 'quan-giay') paperHud(ctx, show, now, view)
-  else if (show.game === 'den-do') runHud(ctx, show, now, view, spots)
-  else if (show.game === 'dap-nieu') potHud(ctx, show, now, view)
-  else birdHud(ctx, show, now, view)
+export function drawHud(pen: Crayon, show: Show, now: number, view: View) {
+  if (show.phase === 'lobby') lobbyHud(pen, show, view)
+  else if (show.phase === 'board') boardHud(pen, show, now, view)
+  else if (show.game === 'quan-giay') paperHud(pen, show, now, view)
+  else if (show.game === 'den-do') runHud(pen, show, now, view)
+  else if (show.game === 'dap-nieu') potHud(pen, show, now, view)
+  else birdHud(pen, show, now, view)
 }
 
 /** Only tells how full a roll looks; kept next to the numbers that must agree with it. */
