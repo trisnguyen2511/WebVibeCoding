@@ -634,8 +634,15 @@ try {
     for (const x of [0.1, 0.12]) { await toss(x); await b.waitForTimeout(1000) }
     await b.getByText(/Trượt mất!|Trúng rồi!/).waitFor()
     await shot(b, 'dt-vong')
-    for (let i = 0; i < 20; i++) { await swing(a); await a.waitForTimeout(950); if (i === 12) await shot(tv, 'tv-vong') }
-    check(parseInt(await a.getByTestId('hits').innerText(), 10) >= 3, 'ném vào giữa hồ cũng trúng vài con')
+    // Enough ducks end the game before the last throw: the count is read while it is on the screen.
+    let hits = 0
+    const won = a.getByText('Bạn thắng!')
+    for (let i = 0; i < 20 && !(await won.count()); i++) {
+      await swing(a); await a.waitForTimeout(950)
+      if (i === 12) await shot(tv, 'tv-vong')
+      hits = parseInt(await a.getByTestId('hits').innerText({ timeout: 300 }).catch(() => String(hits)), 10)
+    }
+    check(hits >= 3, 'ném vào giữa hồ cũng trúng vài con')
     await shot(a, 'dt-vong-trung')
     await a.getByText('Bạn thắng!').waitFor({ timeout: 60000 })
     await shot(tv, 'tv-vong-xong')
