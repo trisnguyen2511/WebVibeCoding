@@ -68,6 +68,7 @@ export interface Ghost {
 export interface Slime { id: number; x: number; y: number; z: number; vx: number; vy: number; vz: number; left: number; hp: number }
 /** Something to keep, floating until it is sucked in. */
 export interface Present { id: number; gear: Gear; x: number; y: number; z: number; /** 1 is untouched. */ hp: number }
+const COAT_EVERY = 2
 export interface Hunter { hearts: number; heat: number; /** Too hot: has to cool down first. */ jam: boolean; safe: number; score: number; caught: number; combo: number; comboLeft: number; /** Ghosts in the beam now. */ holding: number; on: boolean; /** Slime balls that will not hurt. */ coat: number }
 export type What = 'in' | 'caught' | 'throw' | 'hurt' | 'pop' | 'jam' | 'wave' | 'away' | 'hide' | 'win' | 'lose' | 'gifts' | 'got' | 'coat'
 export interface Event { what: What; x: number; y: number; z: number; /** Hunter. */ who: number; n: number; kind?: GhostKind }
@@ -167,7 +168,8 @@ export class Hunt {
     this.wave++
     this.pending = kinds.map((kind, i) => ({ kind, at: i * 0.55 }))
     this.tell('wave', undefined, -1, this.wave)
-    for (const h of this.hunters) h.coat = this.bag.ao ?? 0
+    // Dry again only every other wave: every wave made it worth three of anything else.
+    if (this.wave % COAT_EVERY === 0) for (const h of this.hunters) h.coat = this.bag.ao ?? 0
     // Without end, every big one caught gives everybody a heart back.
     if (!this.night && this.wave > 1 && (this.wave - 1) % 6 === 0) this.hunters.forEach((h) => { if (h.hearts > 0) h.hearts = Math.min(HEARTS, h.hearts + 1) })
   }
@@ -206,6 +208,7 @@ export class Hunt {
   private keep(o: Present, by: number) {
     this.presents = []
     this.bag = { ...this.bag, [o.gear]: (this.bag[o.gear] ?? 0) + 1 }
+    if (o.gear === 'ao') for (const h of this.hunters) h.coat = this.bag.ao ?? 0
     for (const h of this.hunters) h.heat = 0
     // Who walked out stays out.
     if (o.gear === 'tim') this.hunters.forEach((h, i) => { if (this.came.has(i) && !this.gone.has(i)) h.hearts = Math.min(HEARTS, h.hearts + 1) })

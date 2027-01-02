@@ -225,7 +225,7 @@ describe('things to keep in the night without end', () => {
     for (let i = 0; i < 200; i++) h.step([still()])
     expect(h.presents).toHaveLength(0)
   })
-  test('the coat takes one ball of slime a wave, then it hurts again', () => {
+  test('the coat takes one ball of slime, then it hurts again', () => {
     const h = quiet()
     h.hunters[0].coat = 1
     const ball = () => h.slimes.push({ id: 99, x: 0, y: 1.4, z: -0.1, vx: 0, vy: 0, vz: 0, left: 1, hp: 1 })

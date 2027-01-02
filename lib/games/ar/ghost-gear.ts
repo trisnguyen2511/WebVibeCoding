@@ -22,7 +22,7 @@ export const GEAR: Record<Gear, { icon: string; name: string; text: string }> = 
   manh: { icon: '🌀', name: 'Động cơ khoẻ', text: `Hút nhanh hơn ${part(GIFT.manh)}` },
   loa: { icon: '📣', name: 'Loa to', text: `Vòng hút rộng hơn ${part(GIFT.loa)}` },
   quat: { icon: '🧊', name: 'Quạt tản nhiệt', text: `Máy lâu nóng hơn ${part(GIFT.quat)}` },
-  ao: { icon: '🧥', name: 'Áo mưa', text: 'Mỗi đợt chặn giúp một cục nhầy' },
+  ao: { icon: '🧥', name: 'Áo mưa', text: 'Cứ hai đợt chặn giúp một cục nhầy' },
   tim: { icon: '❤️', name: 'Bình tim', text: 'Cả nhóm thêm một tim, ai gục thì đứng dậy' },
   set: { icon: '⚡', name: 'Tia lan', text: 'Bắt được một con thì mấy con gần đó cũng yếu đi' },
   keo: { icon: '🍯', name: 'Keo dính', text: `Ma bay chậm hơn ${part(GIFT.keo)}` },

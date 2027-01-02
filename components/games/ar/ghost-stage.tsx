@@ -74,7 +74,7 @@ export function GhostStage({ haunt, onExit }: { haunt: Haunt; onExit: () => void
     } else if (e.what === 'coat' && mine) {
       noise('pop')
       navigator.vibrate?.(30)
-      setNote('Áo mưa đỡ giúp rồi, sang đợt sau lại dùng được')
+      setNote('Áo mưa đỡ giúp rồi, chờ khô mới dùng lại được')
     } else if (e.what === 'jam' && mine) { noise('jam'); navigator.vibrate?.([20, 30, 20]) }
     else if (e.what === 'wave') play('horn')
     else if (e.what === 'win') play('win')
