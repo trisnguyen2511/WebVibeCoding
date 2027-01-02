@@ -9,7 +9,7 @@ function side(c: AudioContext, pan: number): AudioNode {
   p.connect(outOf(c))
   return p
 }
-export type Noise = 'giggle' | 'boo' | 'charge' | 'throw' | 'caught' | 'big' | 'splat' | 'pop' | 'poof' | 'jam'
+export type Noise = 'giggle' | 'boo' | 'charge' | 'throw' | 'caught' | 'big' | 'splat' | 'pop' | 'poof' | 'jam' | 'gifts' | 'got'
 
 export function haunt(what: Noise, pan = 0, near = 1) {
   withSound((c) => {
@@ -26,6 +26,8 @@ export function haunt(what: Noise, pan = 0, near = 1) {
       tone(c, 'sine', 300, 1500, t, 0.26, 0.16, out)
       tone(c, 'triangle', 1047, 1047, t + 0.24, 0.2, 0.12)
     } else if (what === 'big') [220, 330, 440, 660, 880].forEach((f, i) => tone(c, 'triangle', f, f * 1.5, t + i * 0.09, 0.35, 0.13))
+    else if (what === 'gifts') [784, 988, 1175].forEach((f, i) => tone(c, 'sine', f, f, t + i * 0.11, 0.3, 0.1))
+    else if (what === 'got') [523, 659, 784, 1047].forEach((f, i) => tone(c, 'triangle', f, f, t + i * 0.08, 0.28, 0.13))
     else if (what === 'splat') {
       tone(c, 'sine', 190, 45, t, 0.35, 0.4)
       tone(c, 'square', 90, 50, t, 0.2, 0.08)

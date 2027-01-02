@@ -3,7 +3,8 @@
 import { localSignal, openHub, openLink, supabaseSignal, type HubLink, type PeerHub, type PeerLink, type SignalChannel } from '../p2p'
 import type { Vec3 } from './anchor'
 import { Caller } from './caller'
-import { GHOSTS, Hunt, MOST_HUNTERS, starsOf, STEP, type Doing, type Event, type Ghost, type Hunter, type Input, type Night, type Slime } from './ghost'
+import { GHOSTS, Hunt, MOST_HUNTERS, starsOf, STEP, type Doing, type Event, type Ghost, type Hunter, type Input, type Night, type Present, type Slime } from './ghost'
+import { GEARS, type Bag } from './ghost-gear'
 import { nextNight, nightOf, NIGHTS, loadStars } from './ghost-nights'
 import { online, type Seat } from './seat'
 import { PERSON_COLORS, tidyName, type Line, type Person, type Phase } from './site'
@@ -20,6 +21,9 @@ export interface Picture {
   ghosts: readonly Spook[]
   slimes: readonly Blob[]
   hunters: readonly Hunter[]
+  /** Things to choose from, and what has been kept. */
+  presents: readonly Present[]
+  bag: Bag
 }
 export type Stage = 'wait' | 'count' | 'play' | 'over'
 /** `dai`: the night without end. */
@@ -115,7 +119,7 @@ export class Haunt {
 
   private draw(): Picture {
     const h = this.hunt
-    return { time: h.time, wave: h.wave, left: h.left, over: h.over, stars: starsOf(h), ghosts: h.ghosts, slimes: h.slimes, hunters: h.hunters }
+    return { time: h.time, wave: h.wave, left: h.left, over: h.over, stars: starsOf(h), ghosts: h.ghosts, slimes: h.slimes, hunters: h.hunters, presents: h.presents, bag: h.bag }
   }
 
   protected tick() {
@@ -151,8 +155,8 @@ export class Haunt {
   }
   /** What is written on the screen, in one piece. */
   protected brief() {
-    const { wave, left, over, hunters } = this.picture
-    return `${this.stage}${wave},${left},${over}${hunters.map((h) => `${h.hearts}${h.score}${h.combo}${h.jam}`).join()}`
+    const { wave, left, over, hunters, presents, bag } = this.picture
+    return `${this.stage}${wave},${left},${over},${presents.length}${Object.values(bag).join()}${hunters.map((h) => `${h.hearts}${h.score}${h.combo}${h.jam}${h.coat}`).join()}`
   }
 }
 
@@ -177,18 +181,20 @@ const AIM_MS = 50
 const SAID = 24
 const isPhase = (p: unknown): p is Phase => p === 'away' || p === 'scan' || p === 'build'
 const DOINGS: readonly Doing[] = ['in', 'roam', 'charge', 'held', 'gone']
-const WHATS: readonly Event['what'][] = ['in', 'caught', 'throw', 'hurt', 'pop', 'jam', 'wave', 'away', 'hide', 'win', 'lose']
+const WHATS: readonly Event['what'][] = ['in', 'caught', 'throw', 'hurt', 'pop', 'jam', 'wave', 'away', 'hide', 'win', 'lose', 'gifts', 'got', 'coat']
 const r2 = (v: number) => Math.round(v * 100) / 100
 const r3 = (v: number) => Math.round(v * 1000) / 1000
 const good = (list: unknown, n: number): list is number[] => Array.isArray(list) && list.length === n && list.every((v) => typeof v === 'number' && Number.isFinite(v))
 
-/** time, wave, left, over, stars; ghosts; slimes; hunters. */
-export interface Wire { t: number[]; g: number[][]; s: number[][]; h: number[][] }
+/** time, wave, left, over, stars; ghosts; slimes; hunters; things to choose from; how many of each kept. */
+export interface Wire { t: number[]; g: number[][]; s: number[][]; h: number[][]; o?: number[][]; b?: number[] }
 export const toWire = (p: Picture): Wire => ({
   t: [r2(p.time), p.wave, p.left, p.over === 'win' ? 1 : p.over === 'lose' ? 2 : 0, p.stars],
   g: p.ghosts.map((g) => [g.id, GHOSTS.indexOf(g.kind), r3(g.x), r3(g.y), r3(g.z), r2(g.vx), r2(g.vy), r2(g.vz), r2(g.hp), DOINGS.indexOf(g.doing), r2(g.since), g.by]),
   s: p.slimes.map((s) => [s.id, r3(s.x), r3(s.y), r3(s.z), r2(s.vx), r2(s.vy), r2(s.vz)]),
-  h: p.hunters.map((h) => [h.hearts, r2(h.heat), +h.jam, r2(h.safe), h.score, h.caught, h.combo, r2(h.comboLeft), h.holding, +h.on]),
+  h: p.hunters.map((h) => [h.hearts, r2(h.heat), +h.jam, r2(h.safe), h.score, h.caught, h.combo, r2(h.comboLeft), h.holding, +h.on, h.coat]),
+  o: p.presents.map((o) => [o.id, GEARS.indexOf(o.gear), r3(o.x), r3(o.y), r3(o.z), r2(o.hp)]),
+  b: GEARS.map((g) => p.bag[g] ?? 0),
 })
 export function fromWire(w: Wire): Picture | null {
   if (!w || !good(w.t, 5) || !Array.isArray(w.g) || !Array.isArray(w.s) || !Array.isArray(w.h)) return null
@@ -196,7 +202,9 @@ export function fromWire(w: Wire): Picture | null {
     time: w.t[0], wave: w.t[1], left: w.t[2], over: w.t[3] === 1 ? 'win' : w.t[3] === 2 ? 'lose' : null, stars: w.t[4],
     ghosts: w.g.slice(0, 30).flatMap((g) => (good(g, 12) && GHOSTS[g[1]] && DOINGS[g[9]] ? [{ id: g[0], kind: GHOSTS[g[1]], x: g[2], y: g[3], z: g[4], vx: g[5], vy: g[6], vz: g[7], hp: g[8], doing: DOINGS[g[9]], since: g[10], by: g[11] }] : [])),
     slimes: w.s.slice(0, 40).flatMap((s) => (good(s, 7) ? [{ id: s[0], x: s[1], y: s[2], z: s[3], vx: s[4], vy: s[5], vz: s[6] }] : [])),
-    hunters: w.h.slice(0, MOST_HUNTERS).flatMap((h) => (good(h, 10) ? [{ hearts: h[0], heat: h[1], jam: !!h[2], safe: h[3], score: h[4], caught: h[5], combo: h[6], comboLeft: h[7], holding: h[8], on: !!h[9] }] : [])),
+    hunters: w.h.slice(0, MOST_HUNTERS).flatMap((h) => (good(h, 11) ? [{ hearts: h[0], heat: h[1], jam: !!h[2], safe: h[3], score: h[4], caught: h[5], combo: h[6], comboLeft: h[7], holding: h[8], on: !!h[9], coat: h[10] }] : [])),
+    presents: (Array.isArray(w.o) ? w.o : []).slice(0, GEARS.length).flatMap((o) => (good(o, 6) && GEARS[o[1]] ? [{ id: o[0], gear: GEARS[o[1]], x: o[2], y: o[3], z: o[4], hp: o[5] }] : [])),
+    bag: good(w.b, GEARS.length) ? Object.fromEntries(GEARS.flatMap((g, i) => { const n = Math.min(99, Math.max(0, Math.floor(w.b?.[i] ?? 0))); return n ? [[g, n]] : [] })) : {},
   }
 }
 const aimOut = ({ p, d, on }: Input) => [...p.map(r3), ...d.map(r3), +on]
@@ -301,8 +309,7 @@ export class HostHaunt extends Haunt {
   }
   private left(guest: Guest) {
     this.guests = this.guests.filter((g) => g !== guest)
-    const h = this.hunt.hunters[this.seats.indexOf(guest.person.id)]
-    if (h) h.hearts = 0
+    this.hunt.leave(this.seats.indexOf(guest.person.id))
     this.list()
   }
   private list() {

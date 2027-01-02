@@ -42,6 +42,24 @@ export function warm(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: 
 }
 
 /** A name that shows through walls: finding each other matters more than hiding. */
+/** One sign as big as a hand, always facing the camera. */
+export function emoji(sign: string): THREE.Sprite {
+  const image = document.createElement('canvas')
+  image.width = image.height = 128
+  const g = image.getContext('2d')
+  if (g) {
+    g.font = '96px system-ui, sans-serif'
+    g.textAlign = 'center'
+    g.textBaseline = 'middle'
+    g.fillText(sign, 64, 70)
+  }
+  const map = new THREE.CanvasTexture(image)
+  map.colorSpace = THREE.SRGBColorSpace
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map, transparent: true }))
+  sprite.scale.setScalar(0.15)
+  return sprite
+}
+
 export function nameTag(name: string, color: string): THREE.Sprite {
   const image = document.createElement('canvas')
   image.width = 256

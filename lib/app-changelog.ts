@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.152.0',
+    date: '2027-01-02',
+    title: 'Săn Ma: đồ nghề cho Đêm không ngủ',
+    changes: [
+      n('Cứ qua 3 đợt có ba món đồ hiện ra trước mặt, hút món nào thì được món đó'),
+      n('9 món: động cơ khoẻ, loa to, áo mưa, tia lan, keo dính… nhặt trùng thì mạnh thêm'),
+      n('Chơi chung thì cả nhóm cùng dùng, Bình tim đỡ được bạn đã gục đứng dậy'),
+    ],
+  },
+  {
     version: '1.151.0',
     date: '2027-01-02',
     title: 'Gôn: Sân Nhà Máy',

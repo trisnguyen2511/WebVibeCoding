@@ -90,12 +90,12 @@ const steer = (page, eye) => page.evaluate((eye) => new Promise((done) => {
   }))
 }), eye)
 const EYE = [0, 1.3, 0.7]
-/** Hunts until the card comes or the time is up. */
-async function hunt(page, seconds, name) {
+/** Hunts until the card comes (or what `enough` looks for) or the time is up. */
+async function hunt(page, seconds, name, enough) {
   let down = false
   let took = false
   const until = Date.now() + seconds * 1000
-  while (Date.now() < until && !(await page.getByTestId('card').count())) {
+  while (Date.now() < until && !(await page.getByTestId('card').count()) && !(enough && (await enough.count()))) {
     const off = await steer(page, EYE)
     const want = off !== null && off < 13
     if (want !== down) { await (want ? page.mouse.down() : page.mouse.up()); down = want }
@@ -153,6 +153,28 @@ async function one() {
   await page.close()
 }
 
+/** The night without end, up to the first thing to keep. */
+async function dai() {
+  const page = await phone()
+  await page.goto(`${BASE}/tools/games/ar/san-ma`)
+  await page.getByRole('button', { name: /Đêm không ngủ/ }).click()
+  await enter(page, 'Vào đêm')
+  const offer = page.getByText('Món nào hút vào thì cả nhóm cùng được dùng')
+  for (let i = 0; i < 3 && !(await offer.count()); i++) {
+    if (await page.getByRole('button', { name: 'Chơi lại' }).count()) await page.getByRole('button', { name: 'Chơi lại' }).click()
+    await hunt(page, 120, i ? undefined : 'endless', offer)
+  }
+  check(await offer.isVisible(), 'qua ba đợt thì có ba món đồ để chọn')
+  await page.waitForTimeout(700)
+  await shot(page, 'gifts')
+  const kept = page.getByRole('list', { name: 'Đồ đã nhặt' })
+  await hunt(page, 24, undefined, kept)
+  check(await kept.isVisible(), `hút được một món: ${await kept.getByRole('listitem').first().getAttribute('aria-label').catch(() => '')}`)
+  await page.waitForTimeout(500)
+  await shot(page, 'kept')
+  await page.close()
+}
+
 async function two() {
   const host = await phone()
   await host.goto(`${BASE}/tools/games/ar/san-ma`)
@@ -189,10 +211,11 @@ async function two() {
   check(true, 'chủ phòng đóng phòng thì khách được báo')
 }
 
-// WHO=one or two plays only that part.
+// WHO=one, dai or two plays only that part.
 const WHO = process.env.WHO ?? 'all'
 try {
   if (WHO === 'one' || WHO === 'all') await one()
+  if (WHO === 'dai' || WHO === 'all') await dai()
   if (WHO === 'two' || WHO === 'all') await two()
 } catch (e) {
   problems.push(`dừng giữa chừng: ${e.message.split('\n').slice(0, 3).join(' ')}`)

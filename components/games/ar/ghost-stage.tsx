@@ -2,7 +2,8 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { PRIMARY, SECONDARY } from '@/components/tool-ui'
 import { mark } from '@/lib/games/ar/daily'
-import { HEARTS, KINDS, type Event, type GhostKind } from '@/lib/games/ar/ghost'
+import { HEARTS, KINDS, off, type Event, type GhostKind } from '@/lib/games/ar/ghost'
+import { GEAR, GEARS, type Bag, type Gear } from '@/lib/games/ar/ghost-gear'
 import { loadBook, loadDark, loadRecord, noteDown, saveDark, saveRecord, saveStars } from '@/lib/games/ar/ghost-nights'
 import { ENDLESS, nameOf, type Haunt } from '@/lib/games/ar/ghost-room'
 import { haunt as noise, Hum } from '@/lib/games/ar/ghost-sound'
@@ -25,6 +26,8 @@ export function GhostStage({ haunt, onExit }: { haunt: Haunt; onExit: () => void
   const [sound, setLoud] = useState(soundOn)
   const [dark, setDark] = useState(loadDark)
   const [record, setRecord] = useState(false)
+  /** The thing one points at, of those to choose from. */
+  const [eyed, setEyed] = useState<Gear | null>(null)
   const holding = useRef(new Set<number | string>())
   const arrows = useRef<(HTMLDivElement | null)[]>([])
   const heat = useRef<SVGCircleElement>(null)
@@ -62,6 +65,16 @@ export function GhostStage({ haunt, onExit }: { haunt: Haunt; onExit: () => void
       noise('splat')
       navigator.vibrate?.([90, 50, 90])
       splash.current?.animate([{ opacity: 1 }, { opacity: 0.9, offset: 0.4 }, { opacity: 0 }], 1400)
+    } else if (e.what === 'gifts') noise('gifts')
+    else if (e.what === 'got') {
+      noise('got')
+      navigator.vibrate?.([30, 30, 60])
+      const gear = GEAR[GEARS[e.n]]
+      if (gear) setNote(<>{gear.icon} <b>{gear.name}.</b> {gear.text}</>)
+    } else if (e.what === 'coat' && mine) {
+      noise('pop')
+      navigator.vibrate?.(30)
+      setNote('Áo mưa đỡ giúp rồi, sang đợt sau lại dùng được')
     } else if (e.what === 'jam' && mine) { noise('jam'); navigator.vibrate?.([20, 30, 20]) }
     else if (e.what === 'wave') play('horn')
     else if (e.what === 'win') play('win')
@@ -86,6 +99,8 @@ export function GhostStage({ haunt, onExit }: { haunt: Haunt; onExit: () => void
       if (at) haunt.aim(at.p, at.d, holding.current.size > 0)
       const { hunter: me, picture, stage } = haunt
       const on = !!me?.on && stage === 'play'
+      const near = at ? picture.presents.reduce<{ gear: Gear; far: number } | null>((best, o) => { const far = off(at, o.x, o.y, o.z); return far < (best?.far ?? 0.3) ? { gear: o.gear, far } : best }, null) : null
+      setEyed(near?.gear ?? null)
       hum.current.set(on, me?.holding ? 1 : 0)
       // One of them laughs now and then: one hears where to turn.
       giggle.current -= dt
@@ -101,7 +116,7 @@ export function GhostStage({ haunt, onExit }: { haunt: Haunt; onExit: () => void
         heat.current.style.strokeDashoffset = String(RING * (1 - me.heat))
         heat.current.style.stroke = me.jam ? '#FF5A5A' : me.heat > 0.7 ? '#FFB84D' : '#FFFFFF'
       }
-      if (grip.current) grip.current.style.strokeDashoffset = String(SMALL * (caughtNow ? 1 - caughtNow.hp : 0) - SMALL)
+      if (grip.current) grip.current.style.strokeDashoffset = String(SMALL * (caughtNow ? 1 - caughtNow.hp : picture.presents.reduce((n, o) => Math.max(n, 1 - o.hp), 0)) - SMALL)
       const list = stage === 'play' ? view.pointers() : []
       const [w, h] = [window.innerWidth / 2 - 34, window.innerHeight / 2 - 96]
       arrows.current.forEach((a, i) => {
@@ -228,12 +243,14 @@ export function GhostStage({ haunt, onExit }: { haunt: Haunt; onExit: () => void
             : stage === 'play' && haunt.me < 0 ? <Pill>Đêm này đã bắt đầu, bạn vào từ đêm sau</Pill>
             : stage === 'play' && out ? <Pill>Bạn hết tim rồi, cổ vũ bạn bè nhé</Pill>
             : hunter?.jam ? <Pill alert>Máy nóng quá, thả tay cho nguội</Pill>
+            : picture.presents.length > 0 && !out ? <Pill>{eyed ? <>{GEAR[eyed].icon} <b>{GEAR[eyed].name}.</b> {GEAR[eyed].text}</> : 'Chọn một món: ngắm vào nó rồi giữ tay để hút'}</Pill>
             : note ? <Pill>{note}</Pill>
             : stage === 'count' && <Pill><b>{nameOf(haunt.night)}</b></Pill>}
         </div>
       )}
       {live && stage === 'count' && <p className="pointer-events-none absolute inset-x-0 top-[28%] text-center font-display text-7xl font-bold" style={{ textShadow: '0 2px 16px rgba(0,0,0,0.9)' }}>{Math.ceil(haunt.count)}</p>}
-      {live && stage !== 'over' && !out && <p className="pointer-events-none absolute inset-x-0 bottom-0 px-6 pb-8 text-center text-sm font-medium" style={{ textShadow: '0 1px 6px rgba(0,0,0,0.9)' }}>{picture.wave > 1 ? 'Giữ ngón tay để hút, theo mũi tên để tìm ma' : 'Đưa ma vào giữa vòng tròn rồi giữ ngón tay bất kỳ đâu để hút'}</p>}
+      {live && stage === 'play' && <div className="pointer-events-none absolute inset-x-0 bottom-16"><Kept bag={picture.bag} /></div>}
+      {live && stage !== 'over' && !out && <p className="pointer-events-none absolute inset-x-0 bottom-0 px-6 pb-8 text-center text-sm font-medium" style={{ textShadow: '0 1px 6px rgba(0,0,0,0.9)' }}>{picture.presents.length ? 'Món nào hút vào thì cả nhóm cùng được dùng' : picture.wave > 1 ? 'Giữ ngón tay để hút, theo mũi tên để tìm ma' : 'Đưa ma vào giữa vòng tròn rồi giữ ngón tay bất kỳ đâu để hút'}</p>}
 
       {gone && (
         <Card>
@@ -249,6 +266,7 @@ export function GhostStage({ haunt, onExit }: { haunt: Haunt; onExit: () => void
             <span className="font-mono font-bold text-white">{score}</span> điểm, bắt <span className="font-mono font-bold text-white">{picture.hunters.reduce((n, h) => n + h.caught, 0)}</span> con
             {endless ? (record ? '. Kỷ lục mới!' : `. Kỷ lục ${loadRecord()}`) : picture.over === 'win' && picture.stars < 3 ? '. Còn đủ ba tim thì được 3 sao' : ''}
           </p>
+          <div className="mt-3"><Kept bag={picture.bag} /></div>
           {picture.hunters.length > 1 && (
             <ul className="mx-auto mt-3 max-w-xs space-y-1 text-left text-sm">
               {picture.hunters.map((h, i) => {
@@ -283,6 +301,16 @@ export function GhostStage({ haunt, onExit }: { haunt: Haunt; onExit: () => void
 const Fact = ({ name, value }: { name: string; value: string | number }) => (
   <span className="leading-tight"><span className="block text-[11px] text-white/75">{name}</span><span className={cx('font-mono text-base font-bold')}>{value}</span></span>
 )
+/** What has been kept so far. */
+function Kept({ bag }: { bag: Bag }) {
+  const have = GEARS.filter((g) => bag[g])
+  if (!have.length) return null
+  return (
+    <ul className="flex flex-wrap justify-center gap-1.5 px-4" aria-label="Đồ đã nhặt">
+      {have.map((g) => <li key={g} className="rounded-full bg-black/60 px-2.5 py-1 text-sm" aria-label={`${GEAR[g].name}, ${bag[g]} cái`}><span aria-hidden>{GEAR[g].icon}{(bag[g] ?? 0) > 1 && <span className="ml-1 font-mono text-xs font-bold">×{bag[g]}</span>}</span></li>)}
+    </ul>
+  )
+}
 const Card = ({ children }: { children: ReactNode }) => (
   <div className="absolute inset-x-0 bottom-0 z-[2] p-4" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}>
     <div className="mx-auto max-w-md rounded-2xl bg-black/80 p-5 text-center" data-testid="card" role="alert">{children}</div>

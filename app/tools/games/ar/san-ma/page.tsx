@@ -75,7 +75,7 @@ export default function GhostPage() {
                         })}
                       </div>
                       <button type="button" aria-pressed={haunt.night === ENDLESS} onClick={() => haunt.choose(ENDLESS)} className={`flex w-full items-center justify-between gap-3 px-4 py-3 text-left ${CARD} ${haunt.night === ENDLESS ? 'border-accent bg-accent/15' : 'border-border bg-background'}`}>
-                        <span><span className="block font-semibold">🌙 Đêm không ngủ</span><span className="block text-sm text-fg/80">Ma tới mãi, xem cầm cự được bao lâu</span></span>
+                        <span><span className="block font-semibold">🌙 Đêm không ngủ</span><span className="block text-sm text-fg/80">Ma tới mãi. Cứ ba đợt lại được chọn một món đồ cho máy hút</span></span>
                         <span className="shrink-0 text-right text-xs text-fg/75">Kỷ lục<span className="block font-mono text-base font-bold text-fg">{known.record}</span></span>
                       </button>
                     </>

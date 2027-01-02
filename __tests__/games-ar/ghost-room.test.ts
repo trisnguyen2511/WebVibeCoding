@@ -146,6 +146,17 @@ test('nonsense over the line is left out', () => {
   expect(fromWire(null as never)).toBeNull()
 })
 
+test('a friend sees the things to choose from and what has been kept', () => {
+  const { host } = outside()
+  const o = { id: 5, gear: 'loa' as const, x: 1, y: 1.2, z: -1, hp: 0.5 }
+  const back = fromWire(toWire({ ...host.picture, presents: [o], bag: { loa: 2, vang: 1 } }))
+  expect(back?.presents).toEqual([o])
+  expect(back?.bag).toEqual({ loa: 2, vang: 1 })
+  // A host who has not got them yet.
+  const { o: _o, b: _b, ...old } = toWire(host.picture)
+  expect(fromWire(old)).toMatchObject({ presents: [], bag: {} })
+})
+
 test('the host loads the page again: the friend goes on seeing what happens', () => {
   const { net, host, g } = outside()
   wait(40000)
