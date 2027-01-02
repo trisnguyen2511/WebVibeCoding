@@ -37,7 +37,8 @@ export const RELEASES: Release[] = [
       n('Xây Nhà, nút Canh đêm: quái bò ra từ bóng tối, chạm vào chúng để giữ đống lửa không tắt'),
       n('Tường nhà bạn chặn chúng thật: chúng đi vòng tìm cửa, hoặc gặm tường, đá thì gặm lâu hơn gỗ'),
       n('Thắp đèn ngoài tường thì chúng chậm và yếu dần, nuôi chó thì chó cắn giúp'),
-      n('Đêm sau đông hơn đêm trước; nhà của bạn không mất khối nào'),
+      n('Xây chung thì cả phòng cùng canh một đống lửa, càng đông người quái càng đông'),
+      i('Đêm sau đông hơn đêm trước; nhà của bạn không mất khối nào'),
     ],
   },
   {

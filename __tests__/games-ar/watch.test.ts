@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { crowdOf, FLAMES, FOES, hearth, LAMP, NIGHT, ringOf, Watch, type WatchEvent } from '@/lib/games/ar/watch'
+import { crowdOf, FLAMES, FOES, hearth, LAMP, NIGHT, pictured, ringOf, Watch, type WatchEvent } from '@/lib/games/ar/watch'
 import { keyOf, kind, roofless, type Cell, type World } from '@/lib/games/ar/world'
 
 const rng = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647)
@@ -110,4 +110,32 @@ it('ném sáng trúng con gần đường ngắm nhất, không trúng thì rơi
   run(w, empty, 0.4)
   expect(w.shoot([0, 3, 0], [f.x, FOES.bun.bulk - 3, f.z])?.events[0]).toMatchObject({ e: 'hurt' })
   expect(f.hp).toBe(FOES.bun.hp - 1)
+})
+
+it('máy bạn bè theo hình chủ gửi: thấy đủ chuyện xảy ra, hình cũ tới trễ thì bỏ, rác thì bỏ', () => {
+  const empty: World = new Map()
+  const host = watch(empty)
+  const first = host.wire()
+  const guest = pictured(JSON.parse(JSON.stringify(first)), null)!
+  expect([guest.night, guest.left, guest.hp]).toEqual([1, NIGHT.foes, FLAMES])
+  const seen: string[] = []
+  let late: number[] = []
+  run(host, empty, 200, (w) => {
+    if (w.foes.length > 1) shootAt(w)
+    if (w.felled === 3 && !late.length) late = w.wire()
+    expect(pictured(w.wire(), guest)).toBe(guest)
+    guest.step(empty, 0.05).forEach((e) => seen.push(e.e))
+  })
+  expect([guest.over, guest.hp, guest.felled, guest.left]).toEqual([host.over, host.hp, host.felled, host.left])
+  for (const e of ['rise', 'hurt', 'gone', 'bite', host.over]) expect(seen).toContain(e)
+  expect(seen.filter((e) => e === 'rise')).toHaveLength(NIGHT.foes)
+  expect(pictured(late, guest)).toBe(guest)
+  expect(guest.over).toBe(host.over)
+  expect(pictured(watch(empty).wire(), guest)).not.toBe(guest)
+  for (const junk of [null, 5, [], [1, 2], [...first, NaN], 'x']) expect(pictured(junk, guest)).toBeNull()
+})
+
+it('đông người canh thì quái đông hơn; đêm có một người như cũ', () => {
+  expect(crowdOf(3, rng(3), 1)).toHaveLength(NIGHT.foes + 2 * NIGHT.more)
+  expect(crowdOf(3, rng(3), 3)).toHaveLength(2 * (NIGHT.foes + 2 * NIGHT.more))
 })

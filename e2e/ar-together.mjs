@@ -117,6 +117,21 @@ try {
   check(await until(async () => (await count(guest)) === before + 2), `chủ đặt khối, máy khách thấy (→ ${await count(guest)})`)
   await guest.getByRole('button', { name: 'Hoàn tác' }).click()
   check(await until(async () => (await count(host)) === before + 1), `khách hoàn tác khối của mình, khối của chủ còn nguyên (→ ${await count(host)})`)
+  // A night together: the host's phone works it out, the guest throws light as well.
+  await host.getByRole('button', { name: 'Canh đêm' }).click()
+  await guest.getByTestId('foes').waitFor()
+  check((await guest.getByRole('button', { name: 'Thôi canh' }).count()) === 0, 'chủ bắt đầu canh đêm thì khách cùng canh')
+  const foes = async (page) => Number(/\d+/.exec(await page.getByTestId('foes').innerText())?.[0])
+  const all = await foes(guest)
+  for (let i = 0; i < 90 && (await foes(guest)) === all; i++) {
+    for (const [x, y] of [[0.5, 0.45], [0.3, 0.4], [0.7, 0.4], [0.5, 0.35], [0.2, 0.5], [0.8, 0.5]]) await guest.mouse.click(390 * x, 844 * y)
+    await guest.waitForTimeout(350)
+  }
+  check(all === 11 && (await until(async () => (await foes(host)) < all)), `khách xua quái, máy chủ cũng thấy bớt (${all} → ${await foes(host)})`)
+  await shot(guest, 'night-guest')
+  await shot(host, 'night-host')
+  await host.getByRole('button', { name: 'Thôi canh' }).click()
+  check(await until(async () => !(await guest.getByTestId('foes').count())), 'chủ thôi canh thì khách xây tiếp được')
   await shot(host, 'after')
   await guest.getByRole('button', { name: 'Tuỳ chọn' }).click()
   check((await guest.getByRole('button', { name: /Xoá hết/ }).count()) === 0, 'khách không xoá hết được')

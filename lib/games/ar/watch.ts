@@ -1,6 +1,7 @@
 // Xây Nhà Quanh Mình — the night watch. A fire burns in the middle, and things crawl out of the dark to put it out.
 // What was built by day holds them up at night: they look for the way in, or gnaw through the softest wall. Nothing
-// of the house is ever broken. All lengths in blocks, all times in seconds; only on one's own phone, like the animals.
+// of the house is ever broken. All lengths in blocks, all times in seconds. In a room the host's phone runs the night; the
+// others get a picture of it ten times a second (`follow`) and say whom they hit.
 import { cellOf, keyOf, kind, type Cell, type World } from './world'
 
 export const FOES = {
@@ -19,6 +20,8 @@ export const NIGHT = {
   lasts: 34, longer: 2.5,
   /** One more hit each after this many nights. */
   tougher: 5,
+  /** So many more for everybody else who keeps watch as well. */
+  friend: 0.5,
   /** Before the first one. */
   calm: 3,
   /** Coming up out of the floor: time to see them. */
@@ -42,6 +45,9 @@ export type WatchEvent =
   | { e: 'won' }
   | { e: 'lost' }
 
+const ENDS = [null, 'won', 'lost'] as const
+/** Numbers before the first foe in a picture. */
+const HEAD = 11
 const FREE = 1
 const nearby = [[1, 0], [-1, 0], [0, 1], [0, -1]] as const
 const chewOf = (type: number | undefined) => (type === undefined ? 0 : CHEW[type] ?? SOFT)
@@ -60,8 +66,8 @@ export function hearth(world: World, far = 6): Cell | null {
 export const ringOf = (size: number) => Math.round(Math.max(7, Math.min(14, 4.5 / size)))
 
 /** What the night brings, in order. */
-export function crowdOf(night: number, rnd: () => number): FoeKind[] {
-  const n = Math.min(NIGHT.most, NIGHT.foes + NIGHT.more * (night - 1))
+export function crowdOf(night: number, rnd: () => number, hands = 1): FoeKind[] {
+  const n = Math.min(NIGHT.most, Math.round((NIGHT.foes + NIGHT.more * (night - 1)) * (1 + NIGHT.friend * (hands - 1))))
   const known = FOE_KINDS.filter((k) => FOES[k].from <= night)
   const whole = known.reduce((sum, k) => sum + FOES[k].share, 0)
   return Array.from({ length: n }, () => {
@@ -78,7 +84,11 @@ export class Watch {
   felled = 0
   /** Until the next bolt is ready. */
   reload = 0
-  private coming: { kind: FoeKind; at: number }[]
+  private coming: { kind: FoeKind; at: number }[] = []
+  /** Only a picture of what the host's phone works out: how many are still to come. Null: this is the real one. */
+  private later: number | null = null
+  /** Since the last step: what friends hit, or what the last pictures showed. */
+  private news: WatchEvent[] = []
   private nr = 0
   private known: World | null = null
   /** By spot: seconds to the fire. */
@@ -86,19 +96,23 @@ export class Watch {
   private lamps: Cell[] = []
   private side: number
   private bark = 0
+  /** Tells one night from another with the same number. */
+  private mark = Math.floor(Math.random() * 1e9)
 
-  constructor(readonly night: number, readonly fire: Cell, readonly ring: number, private rnd: () => number = Math.random) {
-    const crowd = crowdOf(night, rnd)
+  constructor(readonly night: number, readonly fire: Cell, readonly ring: number, private rnd: () => number = Math.random, hands = 1) {
+    const crowd = crowdOf(night, rnd, hands)
     const lasts = NIGHT.lasts + NIGHT.longer * (night - 1)
     this.coming = crowd.map((kind, i) => ({ kind, at: NIGHT.calm + (lasts * i) / crowd.length + rnd() * 1.5 }))
     this.side = rnd() * Math.PI * 2
   }
 
   /** Still to be dealt with. */
-  get left() { return this.coming.length + this.foes.length }
+  get left() { return (this.later ?? this.coming.length) + this.foes.length }
 
   step(world: World, dt: number, dogs: readonly { x: number; z: number }[] = []): WatchEvent[] {
-    const out: WatchEvent[] = []
+    const out = this.news
+    this.news = []
+    if (this.later !== null) { this.reload = Math.max(0, this.reload - dt); return out }
     if (this.over) return out
     if (world !== this.known) this.learn(world)
     this.time += dt
@@ -119,9 +133,9 @@ export class Watch {
 
   /**
    * `from` and `dir` in blocks: whoever is nearest to that line. Light goes through the walls of one's own house: what
-   * is built should only ever help. Null: not ready yet.
+   * is built should only ever help. Null: not ready yet. On a friend's phone nothing happens to `hit` but that one sees it: the host has to be told.
    */
-  shoot(from: readonly number[], dir: readonly number[]): { at: [number, number, number]; events: WatchEvent[] } | null {
+  shoot(from: readonly number[], dir: readonly number[]): { at: [number, number, number]; hit: number | null; events: WatchEvent[] } | null {
     if (this.over || this.reload > 0) return null
     this.reload = BOLT.every
     const long = Math.hypot(...dir)
@@ -141,11 +155,50 @@ export class Watch {
     if (!best) {
       // Into the floor, or off into the night.
       const reach = d[1] < -0.02 ? Math.min(BOLT.reach, -from[1] / d[1]) : BOLT.reach
-      return { at: [from[0] + d[0] * reach, from[1] + d[1] * reach, from[2] + d[2] * reach], events }
+      return { at: [from[0] + d[0] * reach, from[1] + d[1] * reach, from[2] + d[2] * reach], hit: null, events }
     }
     const { f } = best
-    this.hurt(f, events)
-    return { at: [f.x, FOES[f.kind].bulk, f.z], events }
+    if (this.later === null) this.hurt(f, events)
+    return { at: [f.x, FOES[f.kind].bulk, f.z], hit: f.id, events }
+  }
+
+  /** A friend hit this one. */
+  strike(id: number) {
+    const f = this.foes.find((o) => o.id === id)
+    if (f && !this.over) this.hurt(f, this.news)
+  }
+
+  /** The night as plain numbers, for the others in the room. */
+  wire(): number[] {
+    const r = (v: number) => Math.round(v * 100)
+    return [this.night, ...this.fire, this.ring, this.hp, this.left - this.foes.length, this.felled, ENDS.indexOf(this.over), this.mark, r(this.time), ...this.foes.flatMap((f) => [f.id, FOE_KINDS.indexOf(f.kind), r(f.x), r(f.z), f.hp, r(f.face), r(Math.max(0, f.rise)), f.gnaw > 0 ? 1 : 0])]
+  }
+
+  /** Of this night, and not older than what is known already? */
+  shows(w: readonly number[]): 'newer' | 'older' | 'other' { return w[9] !== this.mark ? 'other' : w[10] >= Math.round(this.time * 100) ? 'newer' : 'older' }
+
+  /** Takes over a newer picture of the same night, and works out what must have happened in between. */
+  follow(w: readonly number[]) {
+    const old = this.foes
+    const [hp, over] = [this.hp, this.over]
+    ;[this.mark, this.time] = [w[9], w[10] / 100]
+    ;[this.hp, this.later, this.felled] = [w[5], w[6], w[7]]
+    this.over = ENDS[w[8]] ?? null
+    this.foes = []
+    for (let i = HEAD; i + 7 < w.length; i += 8) {
+      const kind = FOE_KINDS[w[i + 1]]
+      if (!kind) continue
+      const [x, z] = [w[i + 2] / 100, w[i + 3] / 100]
+      const f: Foe = { id: w[i], kind, x, z, hp: w[i + 4], face: w[i + 5] / 100, at: [x, z], to: null, rise: w[i + 6] / 100, gnaw: w[i + 7], burn: 0 }
+      this.foes.push(f)
+      const was = old.find((o) => o.id === f.id)
+      if (!was) this.news.push({ e: 'rise', x, z, kind })
+      else if (f.hp < was.hp) this.news.push({ e: 'hurt', x, z, kind })
+      else if (f.gnaw && !was.gnaw) this.news.push({ e: 'gnaw', x, z, kind })
+    }
+    for (const o of old) if (!this.foes.some((f) => f.id === o.id) && Math.hypot(o.x - this.fire[0], o.z - this.fire[2]) > 1.2) this.news.push({ e: 'gone', x: o.x, z: o.z, kind: o.kind })
+    if (this.hp < hp) this.news.push({ e: 'bite', x: this.fire[0], z: this.fire[2], kind: 'bun' })
+    if (this.over && !over) this.news.push({ e: this.over })
   }
 
   /** Seconds from a spot to the fire, walls and all. */
@@ -238,6 +291,17 @@ export class Watch {
     this.felled++
     this.foes = this.foes.filter((o) => o !== f)
   }
+}
+
+/** A friend's picture as it arrived: the night it shows, or null for anything else. `mine`: the one on show here. */
+export function pictured(raw: unknown, mine: Watch | null): Watch | null {
+  if (!Array.isArray(raw) || raw.length < HEAD || raw.length > HEAD + 8 * 200 || !raw.every((v) => typeof v === 'number' && Number.isFinite(v))) return null
+  const w = raw as number[]
+  const is = mine?.shows(w)
+  if (is === 'older') return mine
+  const watch = mine && is === 'newer' ? mine : new Watch(w[0], [w[1], w[2], w[3]], w[4])
+  watch.follow(w)
+  return watch
 }
 
 const KEY = 'wv-ar-xay-nha-dem'

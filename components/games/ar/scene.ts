@@ -50,8 +50,8 @@ export interface SceneView {
   /** A night watch is on: nothing can be built, there is something else to aim at. */
   guard(watch: Watch | null): void
   watched(events: WatchEvent[]): void
-  /** Throws light at a spot on the screen (-1..1, up is +; null: the middle). False: not ready. */
-  shoot(at: readonly [number, number] | null): WatchEvent[] | null
+  /** Throws light at a spot on the screen (-1..1, up is +; null: the middle). Null: not ready. */
+  shoot(at: readonly [number, number] | null): { hit: number | null; events: WatchEvent[] } | null
   /** Whoever is out of sight: which way to turn. */
   pointers(): { angle: number; danger: boolean }[]
   /** Animals walking about. */
@@ -456,7 +456,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       if (!shot) return null
       watching.throw(spot, dir, shot.at, performance.now())
       shot.events.forEach((e) => watching.happened(e, performance.now()))
-      return shot.events
+      return shot
     },
     pointers: () => watching.pointers(camera),
     pets,

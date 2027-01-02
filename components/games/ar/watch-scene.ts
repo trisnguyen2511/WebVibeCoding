@@ -18,7 +18,7 @@ const SPARKS = 90
 /** A bolt of light is on its way for this long. */
 const FLIGHT = 110
 
-interface Body { all: THREE.Group; kind: FoeKind; hurt: number; born: number }
+interface Body { all: THREE.Group; x: number; z: number; kind: FoeKind; hurt: number; born: number }
 interface Spark { x: number; y: number; z: number; vx: number; vy: number; vz: number; left: number; size: number }
 
 export class WatchScene {
@@ -79,7 +79,7 @@ export class WatchScene {
     if (e.e === 'won' || e.e === 'lost') return
     const { bulk } = FOES[e.kind]
     if (e.e === 'hurt') {
-      const near = Array.from(this.bodies.values()).find((b) => Math.hypot(b.all.position.x - e.x, b.all.position.z - e.z) < 0.3)
+      const near = Array.from(this.bodies.values()).find((b) => Math.hypot(b.all.position.x - e.x, b.all.position.z - e.z) < 0.6)
       if (near) near.hurt = now
       this.burst(e.x, bulk, e.z, '#FFE98A', 5, 1.6)
     } else if (e.e === 'gone') this.burst(e.x, bulk, e.z, { bun: '#7ACB86', chay: '#8F7BE0', to: '#C46A55' }[e.kind], e.kind === 'to' ? 20 : 11, 2.6)
@@ -109,7 +109,7 @@ export class WatchScene {
       if (!b) {
         const all = new THREE.Group()
         all.add(new THREE.Mesh(this.shapes[f.kind], this.fur), new THREE.Mesh(this.shapes[f.kind], this.seen))
-        b = { all, kind: f.kind, hurt: 0, born: now }
+        b = { all, x: f.x, z: f.z, kind: f.kind, hurt: 0, born: now }
         this.all.add(all)
         this.bodies.set(f.id, b)
       }
@@ -118,7 +118,11 @@ export class WatchScene {
       const beat = now / (f.kind === 'chay' ? 75 : f.kind === 'to' ? 190 : 120) + f.id
       const squash = this.calm ? 0 : Math.sin(beat) * 0.1
       const gnaw = f.gnaw > 0 && !this.calm ? Math.max(0, Math.sin(now / 70)) * 0.12 : 0
-      b.all.position.set(f.x + Math.cos(f.face) * gnaw, (up - 1) * FOES[f.kind].bulk * 2.2, f.z + Math.sin(f.face) * gnaw)
+      // Pictures from a friend's phone come ten times a second: glide from one to the next.
+      const near = 1 - Math.exp(-dt * 14)
+      b.x += (f.x - b.x) * near
+      b.z += (f.z - b.z) * near
+      b.all.position.set(b.x + Math.cos(f.face) * gnaw, (up - 1) * FOES[f.kind].bulk * 2.2, b.z + Math.sin(f.face) * gnaw)
       b.all.rotation.y = -f.face
       b.all.scale.set((1 - squash) * (1 + pain * 0.3), (1 + squash) * (1 - pain * 0.35), (1 - squash) * (1 + pain * 0.3))
     }

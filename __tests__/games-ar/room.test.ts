@@ -2,6 +2,7 @@
 import { GuestSite, HostSite, type Msg } from '@/lib/games/ar/room'
 import { applied, difference, fitting, MAX_PEOPLE, NONE, Site, undone, type Change, type Look } from '@/lib/games/ar/site'
 import { keyOf, MAX_BLOCKS, pack, roofless, type Cell, type World } from '@/lib/games/ar/world'
+import { NIGHT } from '@/lib/games/ar/watch'
 import { FakeNet } from '../helpers/fake-hub'
 
 jest.useFakeTimers()
@@ -197,4 +198,36 @@ it('khách dựng cả mảng tường lớn: không khối nào bị rơi mất
   g.edit(undone(made))
   wait(1500)
   expect([host.world.size, g.world.size]).toEqual([0, 0])
+})
+
+it('canh đêm chung: khách thấy cùng đống lửa và cùng đám quái, ném trúng thì chủ tính; chủ thôi thì hết', () => {
+  const { host, guest } = room(roofless())
+  const g = guest('g', 'Sửu')
+  wait(500)
+  host.see('build', look)
+  g.see('build', look)
+  wait(300)
+  expect(g.guard()).toBe(false)
+  expect(host.guard(1)).toBe(true)
+  wait(200)
+  expect(g.watch?.fire).toEqual(host.watch?.fire)
+  // Two of them, half as many again.
+  expect(g.watch?.left).toBe(Math.round(NIGHT.foes * (1 + NIGHT.friend)))
+  const go = (ms: number) => { for (let t = 0; t < ms; t += 50) { host.watch?.step(host.world, 0.05); wait(50) } }
+  for (let i = 0; i < 100 && !g.watch?.foes.length; i++) go(100)
+  const [f] = g.watch!.foes
+  const before = f.hp
+  g.watch!.step(g.world, 1)
+  const shot = g.watch!.shoot([f.x, 6, f.z], [0, -1, 0])
+  expect(shot?.hit).toBe(f.id)
+  expect(g.watch!.foes[0].hp).toBe(before)
+  // Twice at once is once too often.
+  g.hit(shot!.hit!)
+  g.hit(shot!.hit!)
+  go(300)
+  expect(host.watch!.foes.find((o) => o.id === f.id)?.hp).toBe(before - 1)
+  expect(g.watch!.foes.find((o) => o.id === f.id)?.hp).toBe(before - 1)
+  host.guard(null)
+  wait(200)
+  expect(g.watch).toBeNull()
 })
