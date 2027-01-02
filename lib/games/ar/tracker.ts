@@ -2,7 +2,8 @@
 // Also learns the camera's zoom (focal length), which browsers do not tell.
 
 import type { Corner } from './anchor'
-import { Detector } from './detect'
+import { Detector, type Seen } from './detect'
+import { SHEETS, sheetOf } from './mat'
 import { cameraAt, cost, poseFromMatches, refine, toMatches, type Match, type Pose } from './pose'
 
 export interface Tracked {
@@ -43,7 +44,7 @@ export class Tracker {
   /** Null when the sheet is not (well enough) in the picture. */
   track(grey: Uint8Array | Uint8ClampedArray, w: number, h: number): Tracked | null {
     const long = Math.max(w, h)
-    const seen = this.detector.detect(grey, w, h)
+    const seen = oneSheet(this.detector.detect(grey, w, h))
     // One marker alone can be read as tilted either way.
     if (seen.length < 2) return null
     let matches = toMatches(seen, w, h)
@@ -83,6 +84,13 @@ export class Tracker {
     this.focal += (fitFocal(this.views, before) - before) * Math.min(1, this.views.length / 6)
     return Math.abs(this.focal - before) > 1e-4
   }
+}
+
+/** A printed sheet and one on a screen can both be in the picture: the one that shows more markers is the one in use. */
+function oneSheet(seen: Seen[]): Seen[] {
+  const count = (sheet: number) => seen.filter((s) => sheetOf(s.id) === sheet).length
+  const best = SHEETS.reduce((b, _, i) => (count(i) > count(b) ? i : b), 0)
+  return seen.filter((s) => sheetOf(s.id) === best)
 }
 
 function locate(matches: Match[], f: number): { pose: Pose; cost: number } | null {

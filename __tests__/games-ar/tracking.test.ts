@@ -1,5 +1,5 @@
 /** @jest-environment node */
-import { CODE_DISTANCE, CODES, matPdf, matRects, PAGE_MM } from '@/lib/games/ar/mat'
+import { CODE_DISTANCE, CODES, matPdf, matRects, PAGE_MM, SHEETS } from '@/lib/games/ar/mat'
 import { Detector, turn } from '@/lib/games/ar/detect'
 import { cameraAt, project, type Pose } from '@/lib/games/ar/pose'
 import { Tracker } from '@/lib/games/ar/tracker'
@@ -23,7 +23,7 @@ describe('tờ giấy in', () => {
   })
 
   it('nằm gọn trong trang A4, chừa lề cho máy in', () => {
-    for (const r of matRects()) {
+    for (const r of SHEETS.flatMap((_, i) => matRects(i))) {
       expect(r.x).toBeGreaterThan(8)
       expect(r.y).toBeGreaterThan(8)
       expect(r.x + r.w).toBeLessThan(PAGE_MM.w - 8)
@@ -62,6 +62,19 @@ describe('đọc tờ giấy trong ảnh', () => {
     expect(Math.hypot(a.u - b.u, a.v - b.v)).toBeLessThan(0.6)
   })
 
+  const screens: [string, number, Pose, number][] = [
+    ['điện thoại, từ 45 cm', 1, lookAt([0, 30, 34]), 0.5],
+    ['điện thoại, từ bên trái 60 cm', 1, lookAt([-40, 10, 44], [0, 0], 0.3), 0.9],
+    ['điện thoại, từ 85 cm', 1, lookAt([5, 45, 72]), 2.5],
+    ['máy tính bảng, từ 1,2 m', 2, lookAt([10, 50, 110]), 3],
+  ]
+  it.each(screens)('tờ giấy trên màn hình %s: ra đúng khoảng cách thật, không bị thu nhỏ', (_, sheet, real, limit) => {
+    const got = new Tracker(FOCAL).track(shoot(real, { sheet }), W, H)
+    expect(got).not.toBeNull()
+    const want = cameraAt(real)
+    expect(Math.hypot(...cameraAt(got!.pose).map((v, i) => v - want[i]))).toBeLessThan(limit)
+  })
+
   it('bị bàn chân che mất nửa tờ vẫn đọc được', () => {
     const real = lookAt([5, 35, 35])
     const got = new Tracker(FOCAL).track(shoot(real, { cover: (x, y) => x > -0.3 && y > -4 }), W, H)
@@ -73,6 +86,16 @@ describe('đọc tờ giấy trong ảnh', () => {
     const grey = shoot(lookAt([0, 35, 35]), { cover: () => true, noise: 12 })
     expect(new Detector().detect(grey, W, H)).toHaveLength(0)
     expect(new Tracker().track(grey, W, H)).toBeNull()
+  })
+
+  it('tờ in và tờ trên màn hình cùng trong hình thì chỉ tin một tờ', () => {
+    const real = lookAt([0, 35, 35])
+    const both = shoot(real)
+    // The left half shows the phone's sheet instead.
+    const other = shoot(real, { sheet: 1 })
+    for (let y = 0; y < H; y++) for (let x = 0; x < W * 0.5; x++) both[y * W + x] = other[y * W + x]
+    const got = new Tracker(FOCAL).track(both, W, H)
+    if (got) expect(Math.hypot(...cameraAt(got.pose).map((v, i) => v - cameraAt(real)[i]))).toBeLessThan(3)
   })
 
   it.each([0.68, 1.0])('đi quanh giấy thì tự học ra tiêu cự camera (%f)', (focal) => {

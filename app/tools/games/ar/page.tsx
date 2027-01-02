@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { DailyPanel } from '@/components/games/ar/daily-panel'
 import { PaperPanel } from '@/components/games/ar/lobby'
+import { PaperScreen } from '@/components/games/ar/paper'
 import { Clay } from '@/components/games/ar/clay'
 import { ToolShell } from '@/components/tool-shell'
 import type { Progress } from '@/lib/games/ar/progress'
@@ -11,8 +12,11 @@ import { arGames } from '@/lib/games/ar/registry'
 
 export default function ArGamesPage() {
   const [known, setKnown] = useState<Record<string, Progress | null>>({})
+  /** Opened by scanning the code for "show the sheet on another device". */
+  const [paper, setPaper] = useState(false)
   useEffect(() => {
     let here = true
+    setPaper(new URLSearchParams(window.location.search).has('giay'))
     // The rules of the games are only needed to read what is stored, so the page does not wait for them.
     void import('@/lib/games/ar/progress').then(({ progressOf }) => { if (here) setKnown(Object.fromEntries(arGames.map((g) => [g.slug, progressOf(g.slug)]))) })
     return () => { here = false }
@@ -44,7 +48,8 @@ export default function ArGamesPage() {
             )
           })}
         </div>
-        <div className="mt-4"><PaperPanel title="Một tờ giấy cho cả bảy game" where="bàn" text="In một lần ở khổ A4, tỉ lệ 100%, rồi dùng chung cho mọi game ở đây." /></div>
+        <div className="mt-4"><PaperPanel title="Một tờ giấy cho cả bảy game" text="In một lần ở khổ A4, tỉ lệ 100%, rồi dùng chung cho mọi game ở đây." /></div>
+        {paper && <PaperScreen close={() => { setPaper(false); window.history.replaceState(null, '', window.location.pathname) }} />}
       </ToolShell>
     </Clay>
   )

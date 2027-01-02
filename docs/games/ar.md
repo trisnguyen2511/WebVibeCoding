@@ -172,6 +172,14 @@ thẳng đứng hơn khi chơi trên sàn (`ON_FLOOR`, vì nhà cao mấy mét),
 Hệ toạ độ chung: mét, gốc ở tâm tờ giấy, X sang phải và Z xuống dưới theo trang giấy, Y lên trời. Nhiều máy quét cùng một tờ
 giấy thì cùng hệ này, nên khi xây chung chỉ cần gửi ô khối.
 
+### Tờ giấy trên màn hình máy khác (`mat.ts`, `paper.tsx`)
+> "Ở không có máy in hiện trên máy khác khi mở lên thì không cho auto tắt màn hình nha"
+
+`/tools/games/ar?giay` mở thẳng tờ giấy; trang nào cũng có mã QR dẫn tới đó. Màn hình được giữ sáng, máy nào không cho thì có lời nhắc.
+Màn hình nhỏ hơn A4 nhiều, nên tờ trên điện thoại và trên máy tính bảng có **bộ mã riêng** (`SHEETS`): máy chơi đọc mã là biết tờ đang nhìn
+to bằng mấy phần A4, và sân giữ đúng cỡ. Trình duyệt không cho biết một điểm ảnh dài bao nhiêu milimét, nên `sheetFor` đoán theo loại máy
+(sai chừng 5%, màn hình quá ngắn thì tới 15%). Cả phòng nhìn chung một tờ nên sai số này như nhau trên mọi máy. Ba bộ mã là hợp đồng, như tờ đã in.
+
 ### Không có tờ giấy (`free.ts`)
 Ở màn quét, bấm "Không có tờ giấy?": máy hỏi engine các điểm nó thấy quanh vòng tròn (`hitTest`, 25 chỗ, 4 lần/giây), lấy độ cao của
 số đông làm mặt bàn, rồi đặt sân ở chỗ vòng tròn chỉ. Engine không biết kích thước thật, nên lấy khoảng cách cầm máy thường gặp

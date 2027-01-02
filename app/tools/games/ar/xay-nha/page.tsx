@@ -110,7 +110,7 @@ export default function XayNhaPage() {
               full={`Phòng đã đủ ${MAX_PEOPLE} người.`}
               hostNote="Giữ máy này mở trong lúc chơi: căn nhà nằm trên máy của bạn."
             />
-            <PaperPanel title="1. Tờ giấy định vị" where="sàn" text={seat ? 'Cả phòng dùng chung một tờ đang nằm trên sàn. Chưa có thì một người in khổ A4, tỉ lệ 100%.' : 'In khổ A4, tỉ lệ 100%, đặt giữa sàn. Chỉ cần nhìn kỹ một lần lúc đầu.'} />
+            <PaperPanel title="1. Tờ giấy định vị" text={seat ? 'Cả phòng dùng chung một tờ đang nằm trên sàn. Chưa có thì một người in khổ A4, tỉ lệ 100%.' : 'In khổ A4, tỉ lệ 100%, đặt giữa sàn. Chỉ cần nhìn kỹ một lần lúc đầu.'} />
 
             {!guest && !invited && (
               <Panel title="2. Cỡ khối">

@@ -115,7 +115,7 @@ export default function ChienTranhPage() {
             hostNote="Giữ máy này mở trong lúc đánh: trận đấu chạy trên máy của bạn."
             battle
           />
-          <PaperPanel title="1. Tờ giấy định vị" where="bàn" text={seat ? 'Hai người dùng chung một tờ đang nằm trên bàn. Chưa có thì in khổ A4, tỉ lệ 100%.' : 'Cùng tờ giấy với Xây Nhà. In khổ A4, tỉ lệ 100%, đặt giữa bàn.'} />
+          <PaperPanel title="1. Tờ giấy định vị" text={seat ? 'Hai người dùng chung một tờ đang nằm trên bàn. Chưa có thì in khổ A4, tỉ lệ 100%.' : 'Cùng tờ giấy với Xây Nhà. In khổ A4, tỉ lệ 100%, đặt giữa bàn.'} />
 
           {!guest && !invited && (
             <Panel title={seat ? '2. Sân đấu' : '2. Chọn trận'}>

@@ -2,7 +2,6 @@
 // The page before an AR game starts: getting into a room, the sheet to print, who made the engine.
 import { QRCodeSVG } from 'qrcode.react'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Portal } from '@/components/portal'
 import { Field, FIELD, Panel, PRIMARY, QUIET, SECONDARY } from '@/components/tool-ui'
 import { askMotion, fetchAhead, loadEngine } from '@/lib/games/ar/engine'
 import { loadName, loadSeat, newSeat, saveName, saveSeat, type Seat } from '@/lib/games/ar/seat'
@@ -11,7 +10,7 @@ import { normalizeRoomCode } from '@/lib/games/p2p'
 import { playedBefore } from '@/lib/games/ar/played'
 import { useWakeLock } from '@/lib/use-wake-lock'
 import { Invite } from './invite'
-import { Paper, savePaper } from './paper'
+import { Paper, PaperScreen, savePaper } from './paper'
 import { PersonRow } from './people'
 import { useSite } from './use-site'
 
@@ -187,11 +186,15 @@ export function PhonePanel() {
   )
 }
 
-export function PaperPanel({ title, text, where }: { title: string; text: string; where: 'sàn' | 'bàn' }) {
-  const [open, setOpen] = useState(false)
+export function PaperPanel({ title, text }: { title: string; text: string }) {
+  const [open, setOpen] = useState<'ask' | 'here' | null>(null)
+  const [there, setThere] = useState('')
   // Who has played before knows what it is for: one line, and the way to the game is shorter.
   const [small, setSmall] = useState(false)
-  useEffect(() => setSmall(playedBefore()), [])
+  useEffect(() => {
+    setSmall(playedBefore())
+    setThere(`${window.location.origin}/tools/games/ar?giay`)
+  }, [])
   if (small) {
     return (
       <button type="button" aria-expanded={false} onClick={() => setSmall(false)} className="flex min-h-[60px] w-full items-center gap-3 rounded-2xl border border-border bg-surface px-4 py-2 text-left transition-colors hover:border-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent">
@@ -209,31 +212,20 @@ export function PaperPanel({ title, text, where }: { title: string; text: string
           <p className="text-sm text-fg/80">{text}</p>
           <p className="text-sm text-fg/80"><b className="font-semibold text-fg">Chưa có tờ giấy?</b> Cứ vào chơi rồi bấm &quot;Không có tờ giấy&quot;. Giấy giúp đứng yên hơn, và cần khi chơi cùng bạn bè một phòng.</p>
           <button type="button" onClick={() => void savePaper()} className={SECONDARY}>Tải PDF để in</button>
-          <button type="button" onClick={() => setOpen(true)} className="block min-h-[44px] text-left text-sm text-accent-soft underline underline-offset-4">Không có máy in? Hiện trên máy khác</button>
+          <button type="button" aria-expanded={!!open} onClick={() => setOpen(open ? null : 'ask')} className="block min-h-[44px] text-left text-sm text-accent-soft underline underline-offset-4">Không có máy in? Hiện trên máy khác</button>
         </div>
       </div>
-      {open && <PaperScreen where={where} close={() => setOpen(false)} />}
-    </Panel>
-  )
-}
-
-/** The sheet on another device's screen, lying where the paper would: nobody touches it, so it must not fall asleep. */
-function PaperScreen({ where, close }: { where: 'sàn' | 'bàn'; close(): void }) {
-  const [awake, setAwake] = useState(true)
-  useWakeLock(true, setAwake)
-  return (
-    <Portal>
-      <div className="fixed inset-0 z-50 flex flex-col items-center bg-white p-3" data-testid="paper">
-        <Paper className="min-h-0 w-full flex-1" />
-        <div className="flex w-full max-w-md items-center justify-between gap-3 pt-2 text-black">
-          <div className="space-y-1 text-sm">
-            <p>Đặt màn hình nằm ngửa trên {where}, chỉnh sáng vừa. Mọi thứ sẽ to nhỏ theo cỡ hình này.</p>
-            <p role="status" className={awake ? undefined : 'font-semibold'}>{awake ? 'Màn hình luôn sáng khi để trang này mở.' : 'Máy này không cho trang web giữ màn hình sáng. Vào Cài đặt của máy, tắt tự động khoá màn hình và chế độ tiết kiệm pin.'}</p>
+      {open && (
+        <div className="mt-3 flex items-center gap-4 border-t border-border pt-4" data-testid="paper-there">
+          <div className="h-28 w-28 shrink-0 rounded-xl bg-white p-2"><QRCodeSVG value={there} className="h-full w-full" bgColor="#FFFFFF" fgColor="#08080E" /></div>
+          <div className="min-w-0 flex-1 space-y-3">
+            <p className="text-sm text-fg/80">Lấy điện thoại hay máy tính bảng thứ hai quét mã này: tờ giấy hiện lên ngay, màn hình không tự tắt.</p>
+            <button type="button" onClick={() => setOpen('here')} className={SECONDARY}>Hiện trên máy này</button>
           </div>
-          <button type="button" onClick={close} className={`${PRIMARY} shrink-0`}>Đóng</button>
         </div>
-      </div>
-    </Portal>
+      )}
+      {open === 'here' && <PaperScreen close={() => setOpen(null)} />}
+    </Panel>
   )
 }
 

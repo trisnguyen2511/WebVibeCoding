@@ -161,7 +161,7 @@ export default function GonPage() {
               </Panel>
             )}
             <RoomPanel lobby={lobby} title="Phòng gôn" game="gon" gameName="Gôn Quanh Phòng" call={(code) => `Vào phòng ${code} đánh gôn với mình`} over="Chủ phòng đã đóng phòng." full="Phòng đã đủ sáu người." hostNote="Giữ máy này mở trong lúc chơi: điểm của cả phòng nằm trên máy của bạn." battle />
-            <PaperPanel title="1. Tờ giấy định vị" where={size === 'ban' ? 'bàn' : 'sàn'} text="Cùng tờ giấy với các game AR khác. In khổ A4, tỉ lệ 100%." />
+            <PaperPanel title="1. Tờ giấy định vị" text="Cùng tờ giấy với các game AR khác. In khổ A4, tỉ lệ 100%." />
             {guest && <Panel title="2. Sân đấu"><p className="text-sm text-fg">Chủ phòng chọn <b>{course.name}</b>, {SIZE[size][0].toLowerCase()}. {SIZE[size][1]}</p></Panel>}
             {!invited && !guest && <Panel title="2. Chọn sân">
               <div className="space-y-4">

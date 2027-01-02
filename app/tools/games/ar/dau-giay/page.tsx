@@ -71,7 +71,7 @@ export default function DauGiayPage() {
             <PhonePanel />
             {invited && friends}
             <RoomPanel lobby={lobby} title="Phòng đấu" game="dau-giay" gameName="Đấu Trên Giấy" call={(code) => `Vào phòng ${code} đấu thú giấy với mình`} over="Chủ phòng đã đóng phòng." full="Phòng đã đủ bốn người." hostNote="Giữ máy này mở trong lúc đấu: trận đấu chạy trên máy của bạn." battle />
-            <PaperPanel title="1. Tờ giấy định vị" where="bàn" text={seat ? 'Mọi người dùng chung một tờ đang nằm trên bàn. Chưa có thì in khổ A4, tỉ lệ 100%.' : 'Cùng tờ giấy với Xây Nhà và Chiến Tranh Trên Bàn. In khổ A4, tỉ lệ 100%.'} />
+            <PaperPanel title="1. Tờ giấy định vị" text={seat ? 'Mọi người dùng chung một tờ đang nằm trên bàn. Chưa có thì in khổ A4, tỉ lệ 100%.' : 'Cùng tờ giấy với Xây Nhà và Chiến Tranh Trên Bàn. In khổ A4, tỉ lệ 100%.'} />
 
             <Panel title="2. Chọn thú">
               <div className="grid grid-cols-2 gap-2" role="group" aria-label="Chọn thú">

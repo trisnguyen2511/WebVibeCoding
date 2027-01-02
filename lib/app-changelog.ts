@@ -30,6 +30,15 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.149.0',
+    date: '2027-01-02',
+    title: 'Game AR: điện thoại thứ hai làm tờ giấy',
+    changes: [
+      n('Không có máy in: quét mã QR bằng máy thứ hai là tờ giấy hiện lên ngay'),
+      i('Tờ giấy nằm trên điện thoại hay máy tính bảng thì sân chơi vẫn to như dùng giấy A4, không bị thu nhỏ'),
+    ],
+  },
+  {
     version: '1.148.3',
     date: '2027-01-02',
     title: 'Game AR: tờ giấy trên máy khác không tự tắt',

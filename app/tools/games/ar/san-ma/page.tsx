@@ -55,7 +55,7 @@ export default function GhostPage() {
             <PhonePanel />
             {invited && friends}
             <RoomPanel lobby={lobby} title="Phòng săn ma" game="san-ma" gameName="Săn Ma Quanh Phòng" call={(code) => `Vào phòng ${code} bắt ma với mình`} over="Chủ phòng đã đóng phòng." full="Phòng đã đủ bốn người." hostNote="Giữ máy này mở trong lúc chơi: bầy ma nằm trên máy của bạn." battle />
-            <PaperPanel title="1. Tờ giấy định vị" where="sàn" text="Cùng tờ giấy với các game AR khác. In khổ A4, tỉ lệ 100%." />
+            <PaperPanel title="1. Tờ giấy định vị" text="Cùng tờ giấy với các game AR khác. In khổ A4, tỉ lệ 100%." />
             {!invited && (
               <Panel title="2. Chọn đêm">
                 <div className="space-y-4">

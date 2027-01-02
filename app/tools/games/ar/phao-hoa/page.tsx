@@ -121,7 +121,7 @@ export default function PhaoHoaPage() {
               </div>
             </Panel>
             {!seat && !invited && friends}
-            <PaperPanel title="Tờ giấy định vị" where={shown === 'ban' ? 'bàn' : 'sàn'} text="Cùng tờ giấy với các game AR khác. Không có cũng bắn được." />
+            <PaperPanel title="Tờ giấy định vị" text="Cùng tờ giấy với các game AR khác. Không có cũng bắn được." />
             <StepsPanel steps={STEPS} />
             <Credits sent="Trong phòng chung, các máy chỉ gửi nhau tên và các quả pháo vừa bắn. Lời chúc bạn gửi nằm trong link, ai có link đều đọc được." />
           </div>

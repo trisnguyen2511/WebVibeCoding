@@ -134,7 +134,7 @@ export default function DominoPage() {
                 {known.mine.length > 0 && <p className="mt-3 text-sm text-fg/80">Nó sẽ thay hàng {known.mine.length} quân bạn đang xếp.</p>}
               </Panel>
             )}
-            <PaperPanel title="1. Tờ giấy định vị" where={size === 'ban' ? 'bàn' : 'sàn'} text="Cùng tờ giấy với các game AR khác. In khổ A4, tỉ lệ 100%." />
+            <PaperPanel title="1. Tờ giấy định vị" text="Cùng tờ giấy với các game AR khác. In khổ A4, tỉ lệ 100%." />
             <Panel title={seat ? '2. Xếp chung' : '2. Chơi gì'}>
               <div className="space-y-4">
                 {seat && <p className="text-sm text-fg/80">Cùng quét một tờ giấy rồi ai cũng rải được. Ai bấm Đẩy thì hàng đổ trên mọi máy. {guest ? <>Chủ phòng chọn cỡ <b className="text-fg">{SIZE[shownSize][0].toLowerCase()}</b>: {SIZE[shownSize][1].toLowerCase()}.</> : 'Hàng bạn đang xếp dở cũng vào phòng luôn.'}</p>}
