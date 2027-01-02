@@ -405,13 +405,13 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
           </button>
         )}
         {building && !growing && !plan && !camera.covered && !menu && (
-          <button type="button" onClick={() => setChoosing(true)} className={cx('absolute left-3 top-[calc(max(13rem,30%)+6.5rem)] z-[1] flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/25 bg-black/50 px-3.5 text-sm font-semibold [@media(min-height:501px)_and_(max-height:640px)]:left-44 [@media(min-height:501px)_and_(max-height:640px)]:top-[max(13rem,30%)] [@media(max-height:500px)]:left-[calc(max(0.75rem,env(safe-area-inset-left))+10.25rem)] [@media(max-height:500px)]:top-[4.75rem]', FOCUS)}>
+          <button type="button" onClick={() => setChoosing(true)} className={cx('absolute left-3 top-[calc(max(13rem,30%)+6.5rem)] z-[1] flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/25 bg-black/50 px-3.5 text-sm font-semibold [@media(min-height:501px)_and_(max-height:640px)]:left-44 [@media(min-height:501px)_and_(max-height:640px)]:top-[max(13rem,30%)] [@media(max-height:500px)]:left-44 [@media(max-height:500px)]:top-[4.75rem]', FOCUS)} style={{ marginLeft: 'max(0px, calc(env(safe-area-inset-left) - 0.75rem))' }}>
             <span aria-hidden>📐</span>Bản vẽ
           </button>
         )}
         {choosing && <PlanSheet onPick={draw} onClose={() => setChoosing(false)} />}
         {building && !growing && !plan && !camera.covered && !menu && site.boss && (
-          <button type="button" onClick={() => guard(loadNights() + 1)} className={cx('absolute left-[max(0.75rem,env(safe-area-inset-left))] top-[calc(max(13rem,30%)+3.25rem)] z-[1] flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/25 bg-black/50 px-3.5 text-sm font-semibold [@media(max-height:500px)]:left-[calc(max(0.75rem,env(safe-area-inset-left))+17.25rem)] [@media(max-height:500px)]:top-[4.75rem]', FOCUS)}>
+          <button type="button" onClick={() => guard(loadNights() + 1)} className={cx('absolute left-3 top-[calc(max(13rem,30%)+3.25rem)] z-[1] flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/25 bg-black/50 px-3.5 text-sm font-semibold [@media(max-height:500px)]:left-72 [@media(max-height:500px)]:top-[4.75rem]', FOCUS)} style={{ marginLeft: 'max(0px, calc(env(safe-area-inset-left) - 0.75rem))' }}>
             <span aria-hidden>🔥</span>Canh đêm
           </button>
         )}
