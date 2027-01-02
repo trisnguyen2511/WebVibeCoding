@@ -3,7 +3,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { JoinForm } from '@/components/games/real-action/phone'
 import { Portrait } from '@/components/games/real-action/portrait'
-import { FACES } from '@/components/games/real-action/look'
+import { DOTS, FACES, PAGE } from '@/components/games/real-action/look'
 import { ToolShell } from '@/components/tool-shell'
 import { Panel, PRIMARY } from '@/components/tool-ui'
 import { GAMES } from '@/lib/games/real-action/games'
@@ -14,7 +14,7 @@ export default function RealActionPage() {
   useEffect(() => setMe({ name: loadName(), host: window.location.host }), [])
   return (
     <ToolShell name="Real Action" icon="🕹️" description="TV là sân khấu, điện thoại là tay cầm, chơi bằng động tác thật">
-      <div className="mb-4 flex flex-wrap items-end justify-center gap-x-1 rounded-2xl bg-[#FFE9A3] px-2 pt-3">
+      <div className="mb-4 flex flex-wrap items-end justify-center gap-x-1 rounded-2xl border border-[#1F1A20]/20 px-2 pt-3" style={{ backgroundColor: PAGE, backgroundImage: DOTS, backgroundSize: '22px 22px' }}>
         {FACES.map((f, i) => <Portrait key={f.name} who={i} mood={i % 3 === 1 ? 'happy' : 'calm'} size={82} />)}
       </div>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
