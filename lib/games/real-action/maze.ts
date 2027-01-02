@@ -72,6 +72,8 @@ export class Maze implements Crew {
   n = 0
   found = 0
   falls = 0
+  /** In cells, since the beginning: the steps are to be heard. */
+  walked = 0
   /** When this one began, and when it was over or somebody fell. */
   since = FIRST_MS
   foundAt: number | null = null
@@ -125,6 +127,7 @@ export class Maze implements Crew {
     if (dx && dy && Math.abs(this.vx) > Math.abs(this.vy)) x = Math.min(i + 1 - BODY * 0.4, Math.max(i + BODY * 0.4, x)); else if (dx && dy) y = Math.min(j + 1 - BODY * 0.4, Math.max(j + BODY * 0.4, y))
     if (x === i + 1 - BODY || x === i + BODY) this.vx *= 0.5
     if (y === j + 1 - BODY || y === j + BODY) this.vy *= 0.5
+    this.walked += Math.hypot(x - this.x, y - this.y)
     this.x = x
     this.y = y
     const near = (c: number) => Math.hypot((c % plan.w) + 0.5 - x, Math.floor(c / plan.w) + 0.5 - y)

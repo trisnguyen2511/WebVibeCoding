@@ -340,7 +340,9 @@ export class Sound {
       const now_ = Math.floor((now - show.startAt) / 220)
       if (ghosts.some((g) => g.lit) && now_ > said('hum')) { this.falls.set('hum', now_); const most = Math.max(...ghosts.map((g) => (g.lit ? g.hold : 0))); this.tone(220 + most * 420, 0.14, { type: 'triangle', loud: 0.12 }) }
     } else if (show.phase === 'play' && show.maze) {
-      const { found, falls } = show.maze, said = (k: string) => this.falls.get(k) ?? 0
+      const { found, falls, walked } = show.maze, said = (k: string) => this.falls.get(k) ?? 0
+      const step = Math.floor(walked / 0.45)
+      if (step > said('step')) { this.falls.set('step', step); this.rustle(0.05, step % 2 ? 900 : 700, 0.16) }
       if (found > said('got')) { this.falls.set('got', found); [659, 784, 988, 1319].forEach((f, i) => this.tone(f, 0.16, { at: i * 0.1, loud: 0.26 })) }
       if (falls > said('falls')) { this.falls.set('falls', falls); this.tone(700, 0.5, { to: 130, type: 'sine', loud: 0.34 }) }
     } else if (show.phase === 'play' && show.platter) {
