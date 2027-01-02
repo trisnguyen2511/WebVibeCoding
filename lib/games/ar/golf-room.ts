@@ -3,6 +3,7 @@
 import { localSignal, openHub, openLink, supabaseSignal, type HubLink, type PeerHub, type PeerLink, type SignalChannel } from '../p2p'
 import { Caller } from './caller'
 import { MOST } from './golf'
+import { dayCourse } from './golf-day'
 import { COURSES, type Course } from './golf-holes'
 import { OWN, unpack, type OwnCourse } from './golf-own'
 import { Round, SIZES, type Other, type Size } from './golf-round'
@@ -368,7 +369,7 @@ export class GuestClub extends Club {
   private hear(m: GolfMsg) {
     if (m.k === 'who') {
       // Every second the same again: only a changed one is a new course.
-      const course = m.course !== OWN ? COURSES.find((c) => c.id === m.course) : packOf(this.course)?.join() === String(m.own) ? this.course : unpack(m.own)
+      const course = m.course !== OWN ? COURSES.find((c) => c.id === m.course) ?? dayCourse(String(m.course)) : packOf(this.course)?.join() === String(m.own) ? this.course : unpack(m.own)
       if (!Array.isArray(m.people) || !course || !(m.size in SIZES) || !Number.isInteger(m.g) || !course.holes[m.h] || !m.scores || typeof m.scores !== 'object') return
       this.people = m.people.slice(0, MAX_PEOPLE).flatMap((p) => (p && typeof p.id === 'string' && !!PERSON_COLORS[p.color] && isPhase(p.phase) ? [{ id: p.id, name: tidyName(p.name), color: p.color, phase: p.phase }] : []))
       this.scores = Object.fromEntries(this.people.map((p) => {

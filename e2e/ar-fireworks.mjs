@@ -148,6 +148,7 @@ async function one() {
   await shot(page, 'again')
   check((await burst(page)) > had, 'mở lại rồi bắn tiếp được')
   await page.getByRole('button', { name: 'Đếm ngược' }).click()
+  await go(page, [-0.3, 1.2, 0.9], [0.4, 1.6, -2], 1.5)
   await page.getByRole('button', { name: 'Dừng trình diễn' }).waitFor()
   await page.waitForTimeout(1600)
   await shot(page, 'countdown')

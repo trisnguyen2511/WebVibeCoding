@@ -245,12 +245,14 @@ Tự thêm đêm 1/1/2027 theo lời nhắn "tự cải thiện và phát triể
 - [x] 4 sân, mỗi sân 6 lỗ (sân cuối, Nhà Máy, lỗ nào cũng có thứ chuyển động), mở dần từng lỗ; 3 cỡ: trên bàn, trên sàn, cả phòng
 - [x] Chuyền máy 2–4 người, bảng điểm
 - [x] Mỗi người một máy, tới 6 người, cùng đánh một lỗ. Bóng không chạm nhau nên máy nào tự lăn bóng máy đó
+- [x] Sân hôm nay: 3 lỗ sinh từ ngày trên máy, máy nào cũng ra lỗ giống nhau, chơi được cả trong phòng; đủ ba lỗ thì khoe số gậy, link `?ngay` mở thẳng
 - [x] Tự vẽ sân (7×11 ô, tối đa 12 lỗ), máy đánh thử rồi mới lưu, gửi bằng link `?san=`
 
 | File | Việc |
 |---|---|
 | `golf.ts` | Luật bóng lăn, 120 bước mỗi giây, đơn vị là ô |
 | `golf-holes.ts` | 24 lỗ viết bằng chữ, mỗi chữ một ô. Thêm lỗ: thêm vào đây, test tự kiểm tra |
+| `golf-day.ts` | Sân hôm nay: ghép 2–3 đoạn chướng ngại (dễ và khó) theo ngày. Thêm đoạn mới thì sân của mọi ngày đổi theo. Máy đánh thử 378 ngày: lỗ nào cũng xong, nhiều nhất hơn chuẩn 1 gậy |
 | `golf-round.ts` | Lượt, gậy, kỷ lục (`wv-ar-gon-gay`), cỡ sân và tên (`wv-ar-gon`) |
 | `golf-own.ts`, `golf-editor.tsx` | Lỗ tự vẽ: cọ vẽ, lưu (`wv-ar-gon-san`), mã trong link |
 | `golf-solve.ts` | Máy đánh thử: có vào được không, mấy gậy |

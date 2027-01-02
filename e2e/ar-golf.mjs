@@ -235,6 +235,30 @@ async function free() {
   await page.close()
 }
 
+async function day() {
+  const page = await phone()
+  await page.goto(`${BASE}/tools/games/ar/gon?ngay`)
+  await page.getByRole('button', { name: /^📅 Sân hôm nay/ }).or(page.getByRole('button', { name: /Sân hôm nay/, pressed: true })).first().waitFor()
+  check(await page.getByText('Ba lỗ mới mỗi ngày').isVisible(), 'link ?ngay mở sẵn sân hôm nay')
+  check(await page.getByRole('button', { name: /^Lỗ 3: .*0 trên 3 sao/ }).isEnabled(), 'cả ba lỗ hôm nay mở sẵn')
+  await noSideScroll(page, 'sân hôm nay')
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/hom-nay.png`, fullPage: true })
+  await film(page)
+  await page.getByRole('button', { name: 'Ra sân, lỗ 1' }).click()
+  await scan(page, 1)
+  await go(page, [0, 0.5, 0.42], [0, 0, 0.02], 2)
+  await page.waitForTimeout(600)
+  await shot(page, 'day-tee')
+  check(/Lỗ\s*1\/3/.test((await page.locator('body').innerText()).replace(/\n/g, ' ')), 'sân hôm nay có 3 lỗ')
+  await playHole(page)
+  await page.getByRole('button', { name: 'Thoát' }).first().click()
+  check(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('wv-ar-gon-gay') ?? '{}')).some((k) => /^ngay-.*-1$/.test(k))), 'nhớ số gậy của hôm nay')
+  await page.evaluate(() => { const b = JSON.parse(localStorage.getItem('wv-ar-gon-gay')); const k = Object.keys(b)[0].slice(0, -1); localStorage.setItem('wv-ar-gon-gay', JSON.stringify({ ...b, [`${k}2`]: 3, [`${k}3`]: 4 })) })
+  await page.reload()
+  check(await page.getByRole('button', { name: 'Khoe kết quả hôm nay' }).isVisible(), 'đủ ba lỗ thì khoe được')
+  await page.close()
+}
+
 async function two() {
   const host = await phone()
   await host.goto(`${BASE}/tools/games/ar/gon`)
@@ -281,12 +305,13 @@ async function two() {
   check(true, 'chủ phòng đóng phòng thì khách được báo')
 }
 
-// WHO=one, own, free or two plays only that part.
+// WHO=one, own, free, day or two plays only that part.
 const WHO = process.env.WHO ?? 'all'
 try {
   if (WHO === 'one' || WHO === 'all') await one()
   if (WHO === 'own' || WHO === 'all') await own()
   if (WHO === 'free' || WHO === 'all') await free()
+  if (WHO === 'day' || WHO === 'all') await day()
   if (WHO === 'two' || WHO === 'all') await two()
 } catch (e) {
   problems.push(`dừng giữa chừng: ${e.message.split('\n').slice(0, 3).join(' ')}`)

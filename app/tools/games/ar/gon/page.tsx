@@ -7,6 +7,7 @@ import { FIELD, Panel, PRIMARY, SECONDARY, Switch } from '@/components/tool-ui'
 import { GolfMap } from '@/components/games/ar/golf-map'
 import { Credits, PaperPanel, PhonePanel, prepare, RoomPanel, StepsPanel, TogetherPanel, useLobby } from '@/components/games/ar/lobby'
 import { useCopyToClipboard } from '@/hooks/use-copy-to-clipboard'
+import { dayCourse } from '@/lib/games/ar/golf-day'
 import { COURSES, type Course } from '@/lib/games/ar/golf-holes'
 import { fromCode, holeName, loadOwn, MOST_OWN, newId, OWN, ownCourse as courseOf, parOf, saveOwn, toCode, toHole, type Own } from '@/lib/games/ar/golf-own'
 import { forgetBest, loadBest, loadTaste, MOST_PLAYERS, openHole, Round, saveTaste, starsOf, type Best, type Size, type Taste } from '@/lib/games/ar/golf-round'
@@ -50,6 +51,8 @@ export default function GonPage() {
   const [said, setSaid] = useState<string | null>(null)
   const { copied, copy } = useCopyToClipboard()
   const ownCourse = useMemo<Course>(() => courseOf(own), [own])
+  /** Only on the phone: the server lives in another time zone. */
+  const [daily, setDaily] = useState<Course | null>(null)
   const [chosen, setChosen] = useState<number | null>(null)
   const [way, setWay] = useState<'mot' | 'nhieu'>('mot')
   const [round, setRound] = useState<Round | null>(null)
@@ -57,7 +60,11 @@ export default function GonPage() {
     setTaste(loadTaste())
     setBest(loadBest())
     setOwn(loadOwn())
-    setGift(fromCode(new URLSearchParams(window.location.search).get('san')))
+    const asked = new URLSearchParams(window.location.search)
+    setGift(fromCode(asked.get('san')))
+    const c = dayCourse()
+    setDaily(c)
+    if (c && asked.has('ngay')) setMineId(c.id)
   }, [])
   const change = (t: Partial<Taste>) => {
     if (!taste) return
@@ -67,7 +74,7 @@ export default function GonPage() {
     if (t.size && club instanceof HostClub) club.setting({ size: t.size })
   }
   const guest = !!seat && !seat.host
-  const course = seat && club ? club.course : mineId === OWN ? ownCourse : COURSES.find((c) => c.id === mineId) ?? COURSES[0]
+  const course = seat && club ? club.course : mineId === OWN ? ownCourse : mineId === daily?.id ? daily : COURSES.find((c) => c.id === mineId) ?? COURSES[0]
   const size = seat && club ? club.size : taste?.size ?? 'ban'
   const pick = (c: Course) => {
     setMineId(c.id)
@@ -111,6 +118,15 @@ export default function GonPage() {
     const url = `${window.location.origin}/tools/games/ar/gon?san=${toCode(shelved)}`
     if (navigator.share) await navigator.share({ title: 'Gôn Quanh Phòng', text: `Thử đánh lỗ "${shelved.name}" mình tự vẽ, chuẩn ${shelved.par} gậy`, url }).catch(() => undefined)
     else copy(url)
+  }
+  const scores = daily?.holes.map((h) => best[h.id] ?? 0) ?? []
+  const boast = async () => {
+    if (!daily) return
+    const [sum, par] = [scores.reduce((n, s) => n + s, 0), daily.holes.reduce((n, h) => n + h.par, 0)]
+    const text = `Gôn hôm nay: ${scores.join(' + ')} = ${sum} gậy (chuẩn ${par}). Bạn đánh được mấy gậy?`
+    const url = `${window.location.origin}/tools/games/ar/gon?ngay`
+    if (navigator.share) await navigator.share({ title: 'Gôn Quanh Phòng', text, url }).catch(() => undefined)
+    else copy(`${text} ${url}`)
   }
   const noGift = () => {
     setGift(null)
@@ -165,9 +181,9 @@ export default function GonPage() {
             {guest && <Panel title="2. Sân đấu"><p className="text-sm text-fg">Chủ phòng chọn <b>{course.name}</b>, {SIZE[size][0].toLowerCase()}. {SIZE[size][1]}</p></Panel>}
             {!invited && !guest && <Panel title="2. Chọn sân">
               <div className="space-y-4">
-                <div className={`grid gap-2 grid-cols-2 ${seat && !own.length ? 'sm:grid-cols-4' : 'sm:grid-cols-5'}`} role="group" aria-label="Chọn sân">
-                  {(seat && !own.length ? COURSES : [...COURSES, ownCourse]).map((c) => (
-                    <button key={c.id} type="button" aria-pressed={c === course} onClick={() => pick(c)} className={`rounded-xl border px-1 py-3 text-center transition-colors ${c === ownCourse ? 'col-span-2 sm:col-span-1' : ''} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${c === course ? 'border-accent bg-accent/15' : 'border-border bg-background hover:border-accent/40'}`}>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="group" aria-label="Chọn sân">
+                  {[...(daily ? [daily] : []), ...COURSES, ...(seat && !own.length ? [] : [ownCourse])].map((c) => (
+                    <button key={c.id} type="button" aria-pressed={c === course} onClick={() => pick(c)} className={`rounded-xl border px-1 py-3 text-center transition-colors ${c === daily && seat && !own.length ? 'col-span-2' : ''} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${c === course ? 'border-accent bg-accent/15' : 'border-border bg-background hover:border-accent/40'}`}>
                       <span aria-hidden className="block text-2xl">{c.icon}</span>
                       <span className="mt-1 block text-sm font-semibold">{c.name}</span>
                       <span className="block font-mono text-xs text-fg/75">{c === ownCourse ? `${own.length}/${MOST_OWN} lỗ` : `${c.holes.reduce((n, h) => n + starsOf(h, best), 0)}/${c.holes.length * 3} ★`}</span>
@@ -211,6 +227,9 @@ export default function GonPage() {
                     {taste.names.length < MOST_PLAYERS && <button type="button" className={`${SECONDARY} w-full`} onClick={() => change({ names: [...taste.names, ''] })}>Thêm người</button>}
                   </div>
                 )}
+                {course === daily && way === 'mot' && !seat && (scores.every(Boolean)
+                  ? <button type="button" className={`${SECONDARY} min-h-[48px] w-full`} onClick={() => void boast()}>{copied ? 'Đã chép ✓' : 'Khoe kết quả hôm nay'}</button>
+                  : <p className="text-sm text-fg/80">Ba lỗ mới mỗi ngày, ai cũng được sân giống nhau. Đánh xong cả ba thì khoe số gậy với bạn bè.</p>)}
                 {course === ownCourse && (
                   <div className="space-y-2">
                     {said && <p className="text-sm font-medium" role="alert">{said}</p>}
