@@ -9,12 +9,13 @@ import { TRY_HOPS, TRY_PUMPS, TRY_STEPS, TRY_SWINGS, TRY_TURNS } from '@/lib/gam
 import { total, type Player, type Show } from '@/lib/games/real-action/show'
 import { fruitEnd } from '@/lib/games/real-action/fruit'
 import { beatAt, pullOf, ROPE_LIMIT_MS, type Pull } from '@/lib/games/real-action/rope'
+import { isLoaf, readBlow, type Blown } from '@/lib/games/real-action/drum'
 import { readOrder, SPOKEN, type Answer } from '@/lib/games/real-action/orders'
 import { KID } from '@/lib/games/real-action/kid'
 import { readTray, TRAY_LIMIT_MS } from '@/lib/games/real-action/tray'
 import { TEA_LIMIT_MS } from '@/lib/games/real-action/tea'
 import { hand, title as titleFont } from './fonts'
-import { bombers, amountOf, answerKnown, called, calmly, clamp, court, orderOf, yard, wires, pumps, FACES, fair, field, fishOn, groundOf, isTall, lineOf, measured, MOCHI, oops, orchard, panels, pond, pop, road, row, RUN_KNOWN_MS, skyBox, teaTable, tier, WHISTLE, type Box, type View } from './look'
+import { band, bombers, amountOf, answerKnown, called, calmly, clamp, court, orderOf, yard, wires, pumps, FACES, fair, field, fishOn, groundOf, isTall, lineOf, measured, MOCHI, oops, orchard, panels, pond, pop, road, row, RUN_KNOWN_MS, skyBox, teaTable, tier, WHISTLE, type Box, type View } from './look'
 import { box, deep, hash, INK, mix, oval, vivid, wax, type Crayon } from './mochi/crayon'
 import { icon } from './mochi/friends'
 import { crown, fish, sign } from './mochi/things'
@@ -413,6 +414,32 @@ function wireHud(pen: Crayon, show: Show, now: number, view: View) {
   if (left <= 10) shout(pen, String(left), view.w - 90, 96, { size: 100, mono: true, colour: BAD })
 }
 
+const STRUCK: Record<Blown, readonly [string, string]> = { none: ['', GREY], miss: ['Hụt!', BAD], fair: ['Được!', GOLD], great: ['Chuẩn!', GOOD], roll: ['Lắc! Lắc!', CORAL] }
+function drumHud(pen: Crayon, show: Show, now: number, view: View) {
+  const racers = show.racers, tall = isTall(view), { ground, scale, lane, size: big, spot } = band(racers.length, view), trying = show.phase === 'try', playing = show.phase === 'play'
+  const mid = view.w / 2, wide = view.w / racers.length, size = clamp(44 * scale, 28, 48), known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
+  racers.forEach((p, i) => {
+    const { x } = spot(i), fresh = now - p.caughtAt, { last, streak } = readBlow(p.count), [word, colour] = STRUCK[last], over = ground - 446 * scale
+    const note = !show.here(p) ? 'mất kết nối' : trying ? (p.ready ? 'xong!' : `${Math.floor(p.turns)}/${TRY_SWINGS}`) : show.phase === 'reveal' ? scoreText('go-trong', total(p)) : streak > 2 ? `liền ${streak}` : ''
+    label(pen, note ? `${named(p)} · ${note}` : named(p), x, Math.min(ground + size * 0.95, view.h - size), size, trying && p.ready ? DONE : '#FFFFFF', undefined, wide - 12)
+    if (known && racers.length > 1) shout(pen, `Hạng ${p.rank}`, x, over - 10 * scale, { size: clamp(90 * scale, 44, 100), colour: p.rank === 1 ? GOLD : GREY, scale: pop((now - show.since - RUN_KNOWN_MS) / 350), max: wide - 16 })
+    else if (playing && p.caughtAt && fresh < 520 && word) shout(pen, word, x, over - (calmly() ? 0 : fresh * 0.04), { size: clamp(76 * scale, 36, 80), colour, scale: pop(fresh / 160), max: wide - 16 })
+  })
+  if (trying) {
+    shout(pen, 'Vung tay gõ thử 2 cái', mid, lane, { size: 76, colour: CORAL, max: view.w - 60 })
+    text(pen, 'Bánh tới vòng tròn thì gõ. Gặp ổ bánh mì dài thì lắc liên tục', mid, lane + 150 * big, { size: 42, edge: true, max: view.w - 60 })
+    return
+  }
+  if (show.phase === 'reveal') {
+    const first = racers.filter((p) => p.rank === 1)
+    shout(pen, first.length === 1 ? `${first[0].name} gõ hay nhất!` : 'Hoà nhau!', mid, lane, { size: 112, colour: GOLD, scale: pop((now - show.since) / 300), max: view.w - 80 })
+    return
+  }
+  const ms = now - show.startAt, loaf = show.song.find((b) => isLoaf(b) && ms > b.at - 500 && ms < b.till)
+  if (loaf) shout(pen, 'LẮC LIÊN TỤC!', mid, lane + 160 * big, { size: 84 * big, colour: BAD, max: view.w - 60 })
+  if (show.phase === 'count' || ms < 900) countdown(pen, show, now, { x: mid, y: lane + (tall ? 320 : 0) }, tall ? 0.7 : 0.8, view.w - 40)
+}
+
 function bombHud(pen: Crayon, show: Show, now: number, view: View) {
   const racers = show.racers, tall = isTall(view), { ground, scale, spot } = bombers(racers.length, view), trying = show.phase === 'try', playing = show.phase === 'play', { bomb } = show
   const mid = view.w / 2, wide = view.w / racers.length, size = clamp(44 * scale, 28, 52), ms = now - show.startAt, known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
@@ -693,6 +720,7 @@ export function drawHud(pen: Crayon, show: Show, now: number, view: View) {
   else if (show.game === 'di-day') wireHud(pen, show, now, view)
   else if (show.game === 'bom-bong') pumpHud(pen, show, now, view)
   else if (show.game === 'chuyen-bom') bombHud(pen, show, now, view)
+  else if (show.game === 'go-trong') drumHud(pen, show, now, view)
   else if (show.game === 'mochi-bao') orderHud(pen, show, now, view)
   else if (show.game === 'hung-qua') fruitHud(pen, show, now, view)
   else if (show.game === 'keo-co') tugHud(pen, show, now, view)

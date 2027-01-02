@@ -5,6 +5,7 @@ import { readOrder } from '@/lib/games/real-action/orders'
 import { ropeAt } from '@/lib/games/real-action/skip'
 import { readWalk } from '@/lib/games/real-action/balance'
 import { DROP_MS, FLY_MS } from '@/lib/games/real-action/bomb'
+import { isLoaf, readBlow } from '@/lib/games/real-action/drum'
 import { AIR_FROM, strain } from '@/lib/games/real-action/pump'
 import { KID } from '@/lib/games/real-action/kid'
 import { readTray } from '@/lib/games/real-action/tray'
@@ -13,10 +14,10 @@ import { flow, HIDDEN_FROM, POUR_FROM } from '@/lib/games/real-action/tea'
 import type { Player, Show } from '@/lib/games/real-action/show'
 import { fetchFonts } from '../fonts'
 import { drawHud, fullness } from '../hud'
-import { AIR, bombers, amountOf, armAngle, blowOf, calmly, clamp, bossOf, court, orderOf, turnersOf, yard, wires, pumps, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
+import { AIR, band, bombers, amountOf, armAngle, blowOf, calmly, clamp, bossOf, court, orderOf, turnersOf, yard, wires, pumps, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
 import { INK, box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, vivid, wax, type Ctx, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
-import { balloon, BALLOONS, bombOf, pole, pumpOf, valley, basket, crown, hall, longRope, playground, spilt, street, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, tray, trophy, twinkle } from './things'
+import { balloon, BALLOONS, bombOf, bunOf, drumOf, loafOf, pole, pumpOf, valley, basket, crown, hall, longRope, playground, spilt, street, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, tray, trophy, twinkle } from './things'
 
 interface Camera { x: number; y: number; zoom: number; shot: Shot }
 
@@ -102,6 +103,7 @@ export class MochiStage implements Stage {
     else if (show.game === 'di-day') this.wire(show, now)
     else if (show.game === 'bom-bong') this.pumps(show, now)
     else if (show.game === 'chuyen-bom') this.bombs(show, now)
+    else if (show.game === 'go-trong') this.drums(show, now)
     else this.sky(show, now)
     drawHud(pen, show, now, this.view)
   }
@@ -386,6 +388,39 @@ export class MochiStage implements Stage {
   private leans = new Map<string, number>()
 
   // ── Bơm Bóng ────────────────────────────────────────────────
+  // ── Gõ Trống ────────────────────────────────────────────────
+  private drums(show: Show, now: number) {
+    const { ctx, pen, view } = this, racers = show.racers, t = now / 1000, { ground, scale: k, lane, ring, size, pace, spot } = band(racers.length, view)
+    pen.still('drums', () => {
+      meadow(pen, view.w, view.h, ground - 60, '')
+      bunting(pen, view.w, 0)
+      pen.shape(box(-60, lane - 96 * size, view.w + 120, 192 * size, 10), '#FFF2BF', 9, 4)
+      pen.shape(oval(ring, lane, 76 * size, 76 * size, 0, 24), '#FFFFFF', 11, 2)
+    })
+    const trying = show.phase === 'try', playing = show.phase === 'play', ms = now - show.startAt, known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
+    if (playing) {
+      const { song } = show
+      for (const b of song) {
+        const x = ring + (b.at - ms) * pace, long = (b.till - b.at) * pace
+        if (x > view.w + 80 || x + long < -80) continue
+        if (isLoaf(b)) {
+          // Eaten up as it goes through the ring.
+          ctx.save(); ctx.beginPath(); ctx.rect(ring - 20, lane - 90 * size, view.w, 180 * size); ctx.clip()
+          ctx.translate(x, lane); ctx.scale(size, size); loafOf(pen, long / size); ctx.restore()
+        } else if (ms < b.at) { ctx.save(); ctx.translate(x, lane + (calmly() ? 0 : Math.sin(t * 9 + b.at) * 5)); ctx.rotate(calmly() ? 0 : Math.sin(t * 6 + b.at) * 0.12); bunOf(pen, size * 1.15); ctx.restore() }
+        else if (ms < b.at + 320) { const q = (ms - b.at) / 320; ctx.globalAlpha = 1 - q; for (let n = 0; n < 6; n++) { const a = n * 1.05; twinkle(pen, ring + Math.cos(a) * (60 + q * 90) * size, lane + Math.sin(a) * (60 + q * 90) * size, 22 * size) } ctx.globalAlpha = 1 }
+      }
+    }
+    racers.forEach((p, i) => {
+      const { x, y } = spot(i), since = now - p.caughtAt, { last } = readBlow(p.count), struck = playing && p.caughtAt > 0 && last !== 'miss' && since < 190 ? Math.sin((since / 190) * Math.PI) : 0
+      const beat = calmly() ? 0 : Math.abs(Math.sin(t * 4 + i)) * 0.02, side = Math.floor(p.caughtAt / 7) % 2
+      const pose = known ? idle(t, p.face, moodOf(p, show, now)) : { mood: struck || (trying && p.ready) ? 'busy' as const : 'calm' as const, squash: beat + struck * 0.04, arms: [side ? 0.9 - struck * 1.1 : 0.9, side ? 0.9 : 0.9 - struck * 1.1] as [number, number] }
+      this.friend(p, show, x, y - 62 * k, k * MOCHI, t, pose)
+      ctx.save(); ctx.translate(x, y + struck * 5 * k); drumOf(pen, k * 1.05); ctx.restore()
+      if (struck && last !== 'fair') for (const s of [-1, 1]) twinkle(pen, x + s * 112 * k, y - 168 * k, 20 * k * struck)
+    })
+  }
+
   // ── Chuyền Bom ──────────────────────────────────────────────
   private bombs(show: Show, now: number) {
     const { ctx, pen, view } = this, racers = show.racers, t = now / 1000, { ground, scale: k, spot } = bombers(racers.length, view), { bomb } = show

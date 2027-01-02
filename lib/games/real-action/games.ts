@@ -1,10 +1,17 @@
 // Real Action — the games of the section and how long each size of them is.
 
-export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra' | 'keo-co' | 'hung-qua' | 'bung-pho' | 'mochi-bao' | 'nhay-day' | 'di-day' | 'bom-bong' | 'chuyen-bom'
+export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra' | 'keo-co' | 'hung-qua' | 'bung-pho' | 'mochi-bao' | 'nhay-day' | 'di-day' | 'bom-bong' | 'chuyen-bom' | 'go-trong'
 export type Size = 0 | 1 | 2
+
+/** What a game asks of people, to find one in a long list. */
+export const KINDS = [{ id: 'manh', name: 'Mạnh tay' }, { id: 'kheo', name: 'Khéo tay' }, { id: 'nhanh', name: 'Nhanh mắt' }] as const
+export type Kind = (typeof KINDS)[number]['id']
+/** The latest ones, marked in the list. */
+export const NEWEST: readonly GameId[] = ['di-day', 'bom-bong', 'chuyen-bom', 'go-trong']
 
 export interface GameInfo {
   id: GameId
+  kind: Kind
   name: string
   icon: string
   /** For whoever was best at it in a cup. */
@@ -17,20 +24,21 @@ export interface GameInfo {
 }
 
 export const GAMES: readonly GameInfo[] = [
-  { id: 'quan-giay', title: 'Vua quấn giấy', name: 'Quấn Giấy', icon: '🧻', text: 'Cầm chắc máy, xoay tròn tay thật nhanh để quấn hết cuộn giấy', go: 'XOAY!', sizes: ['Cuộn nhỏ', 'Cuộn vừa', 'Cuộn khổng lồ'] },
-  { id: 'dem-chim', title: 'Mắt đại bàng', name: 'Đếm Chim', icon: '🐦', text: 'Có bao nhiêu con chim? Mỗi con bấm một lần. Sai thì tính như đếm chậm, cộng thêm 6 giây', go: 'ĐẾM!', sizes: ['Dễ', 'Vừa', 'Khó'] },
-  { id: 'den-do', title: 'Đôi chân thần tốc', name: 'Đèn Xanh Đèn Đỏ', icon: '🚦', text: 'Đèn xanh thì chạy tại chỗ thật nhanh, đèn đỏ phải đứng im. Nhúc nhích là bị lùi lại', go: 'CHẠY!', sizes: ['Sân ngắn', 'Sân vừa', 'Sân dài'] },
-  { id: 'dap-nieu', title: 'Tay đập niêu', name: 'Đập Niêu', icon: '🏺', text: 'Niêu đất hiện ra thì vung tay đập thật nhanh. Gặp tổ ong thì phải nhịn, đập nhầm là bị phạt', go: 'CHỜ NIÊU…', sizes: ['Chỉ có niêu', 'Ít tổ ong', 'Nhiều tổ ong'] },
-  { id: 'cau-ca', title: 'Cần thủ số một', name: 'Câu Cá', icon: '🎣', text: 'Cá cắn thì máy rung: giật cần thật nhanh, rồi xoay tay quay dây kéo cá lên. Đủ cá trước thì thắng', go: 'THẢ CÂU!', sizes: ['3 con', '4 con', '5 con'] },
-  { id: 'rot-tra', title: 'Nghệ nhân trà', name: 'Rót Trà', icon: '🍵', text: 'Điện thoại là bình trà: nghiêng máy để rót, tới vạch thì dựng thẳng lại. Ai rót lệch ít nhất thì thắng', go: 'RÓT!', sizes: ['3 ly', '4 ly', '5 ly, che mắt'] },
-  { id: 'keo-co', title: 'Lực sĩ kéo co', name: 'Kéo Co', icon: '🪢', text: 'Chia hai đội kéo dây. Nghe "hò… dô!" thì giật tay đúng chữ "dô", lệch nhịp là dây không nhúc nhích', go: 'KÉO!', sizes: ['Nhịp chậm', 'Nhịp vừa', 'Nhịp nhanh'] },
-  { id: 'hung-qua', title: 'Chiếc rổ vàng', name: 'Hứng Quả', icon: '🧺', text: 'Nghiêng máy sang trái, sang phải để chạy theo quả rơi. Rớt ít nhất thì thắng, hứng nhầm sâu tính như rớt 3 quả', go: 'HỨNG!', sizes: ['Thong thả', 'Nhanh tay', 'Mưa quả'] },
-  { id: 'bung-pho', title: 'Bồi bàn siêu sao', name: 'Bưng Phở', icon: '🍜', text: 'Đặt máy nằm phẳng như khay, bước tại chỗ thật nhanh mà đừng nghiêng. Đổ là phải đứng lại chờ tô khác', go: 'BƯNG!', sizes: ['Tô vơi', 'Tô vừa', 'Tô đầy ắp'] },
-  { id: 'mochi-bao', title: 'Phản xạ vàng', name: 'Mochi Bảo', icon: '👑', text: 'TV ra lệnh nghiêng, vung tay hay nằm phẳng thì làm theo thật nhanh. Lệnh không có chữ "Mochi bảo" là bẫy, phải đứng yên', go: 'NGHE ĐÂY!', sizes: ['Từ từ', 'Nhanh', 'Lắm bẫy'] },
-  { id: 'nhay-day', title: 'Lò xo tí hon', name: 'Nhảy Dây', icon: '🪢', text: 'Cầm chắc máy rồi nhảy thật mỗi khi dây quét sát đất. Dây quay nhanh dần, có lúc chậm lại để lừa', go: 'NHẢY!', sizes: ['24 vòng', '30 vòng', '36 vòng'] },
-  { id: 'di-day', title: 'Nghệ sĩ đi dây', name: 'Đi Dây', icon: '🤹', text: 'Nhân vật tự đi trên dây, bạn giữ thăng bằng: đổ sang trái thì nghiêng máy sang phải. Càng thẳng người đi càng nhanh', go: 'ĐI!', sizes: ['Gió nhẹ', 'Gió vừa', 'Gió to'] },
-  { id: 'bom-bong', title: 'Phổi thép', name: 'Bơm Bóng', icon: '🎈', text: 'Lắc máy lên xuống để bơm bóng thật to rồi dừng tay trước khi nổ. Bóng run là sắp nổ. To sát ngưỡng nhất thì thắng', go: 'BƠM!', sizes: ['3 quả', '4 quả', '5 quả mỏng'] },
-  { id: 'chuyen-bom', title: 'Tay không dính bom', name: 'Chuyền Bom', icon: '💣', text: 'Bom rơi trúng ai thì người đó lắc máy thật nhanh cho bom văng sang người khác. Nổ trên tay ai thì người đó thua', go: 'COI CHỪNG!', sizes: ['4 quả', '5 quả', '6 quả, dính chặt'] },
+  { id: 'quan-giay', kind: 'manh', title: 'Vua quấn giấy', name: 'Quấn Giấy', icon: '🧻', text: 'Cầm chắc máy, xoay tròn tay thật nhanh để quấn hết cuộn giấy', go: 'XOAY!', sizes: ['Cuộn nhỏ', 'Cuộn vừa', 'Cuộn khổng lồ'] },
+  { id: 'dem-chim', kind: 'nhanh', title: 'Mắt đại bàng', name: 'Đếm Chim', icon: '🐦', text: 'Có bao nhiêu con chim? Mỗi con bấm một lần. Sai thì tính như đếm chậm, cộng thêm 6 giây', go: 'ĐẾM!', sizes: ['Dễ', 'Vừa', 'Khó'] },
+  { id: 'den-do', kind: 'manh', title: 'Đôi chân thần tốc', name: 'Đèn Xanh Đèn Đỏ', icon: '🚦', text: 'Đèn xanh thì chạy tại chỗ thật nhanh, đèn đỏ phải đứng im. Nhúc nhích là bị lùi lại', go: 'CHẠY!', sizes: ['Sân ngắn', 'Sân vừa', 'Sân dài'] },
+  { id: 'dap-nieu', kind: 'nhanh', title: 'Tay đập niêu', name: 'Đập Niêu', icon: '🏺', text: 'Niêu đất hiện ra thì vung tay đập thật nhanh. Gặp tổ ong thì phải nhịn, đập nhầm là bị phạt', go: 'CHỜ NIÊU…', sizes: ['Chỉ có niêu', 'Ít tổ ong', 'Nhiều tổ ong'] },
+  { id: 'cau-ca', kind: 'nhanh', title: 'Cần thủ số một', name: 'Câu Cá', icon: '🎣', text: 'Cá cắn thì máy rung: giật cần thật nhanh, rồi xoay tay quay dây kéo cá lên. Đủ cá trước thì thắng', go: 'THẢ CÂU!', sizes: ['3 con', '4 con', '5 con'] },
+  { id: 'rot-tra', kind: 'kheo', title: 'Nghệ nhân trà', name: 'Rót Trà', icon: '🍵', text: 'Điện thoại là bình trà: nghiêng máy để rót, tới vạch thì dựng thẳng lại. Ai rót lệch ít nhất thì thắng', go: 'RÓT!', sizes: ['3 ly', '4 ly', '5 ly, che mắt'] },
+  { id: 'keo-co', kind: 'manh', title: 'Lực sĩ kéo co', name: 'Kéo Co', icon: '🪢', text: 'Chia hai đội kéo dây. Nghe "hò… dô!" thì giật tay đúng chữ "dô", lệch nhịp là dây không nhúc nhích', go: 'KÉO!', sizes: ['Nhịp chậm', 'Nhịp vừa', 'Nhịp nhanh'] },
+  { id: 'hung-qua', kind: 'kheo', title: 'Chiếc rổ vàng', name: 'Hứng Quả', icon: '🧺', text: 'Nghiêng máy sang trái, sang phải để chạy theo quả rơi. Rớt ít nhất thì thắng, hứng nhầm sâu tính như rớt 3 quả', go: 'HỨNG!', sizes: ['Thong thả', 'Nhanh tay', 'Mưa quả'] },
+  { id: 'bung-pho', kind: 'kheo', title: 'Bồi bàn siêu sao', name: 'Bưng Phở', icon: '🍜', text: 'Đặt máy nằm phẳng như khay, bước tại chỗ thật nhanh mà đừng nghiêng. Đổ là phải đứng lại chờ tô khác', go: 'BƯNG!', sizes: ['Tô vơi', 'Tô vừa', 'Tô đầy ắp'] },
+  { id: 'mochi-bao', kind: 'nhanh', title: 'Phản xạ vàng', name: 'Mochi Bảo', icon: '👑', text: 'TV ra lệnh nghiêng, vung tay hay nằm phẳng thì làm theo thật nhanh. Lệnh không có chữ "Mochi bảo" là bẫy, phải đứng yên', go: 'NGHE ĐÂY!', sizes: ['Từ từ', 'Nhanh', 'Lắm bẫy'] },
+  { id: 'nhay-day', kind: 'manh', title: 'Lò xo tí hon', name: 'Nhảy Dây', icon: '🪢', text: 'Cầm chắc máy rồi nhảy thật mỗi khi dây quét sát đất. Dây quay nhanh dần, có lúc chậm lại để lừa', go: 'NHẢY!', sizes: ['24 vòng', '30 vòng', '36 vòng'] },
+  { id: 'di-day', kind: 'kheo', title: 'Nghệ sĩ đi dây', name: 'Đi Dây', icon: '🤹', text: 'Nhân vật tự đi trên dây, bạn giữ thăng bằng: đổ sang trái thì nghiêng máy sang phải. Càng thẳng người đi càng nhanh', go: 'ĐI!', sizes: ['Gió nhẹ', 'Gió vừa', 'Gió to'] },
+  { id: 'bom-bong', kind: 'manh', title: 'Phổi thép', name: 'Bơm Bóng', icon: '🎈', text: 'Lắc máy lên xuống để bơm bóng thật to rồi dừng tay trước khi nổ. Bóng run là sắp nổ. To sát ngưỡng nhất thì thắng', go: 'BƠM!', sizes: ['3 quả', '4 quả', '5 quả mỏng'] },
+  { id: 'chuyen-bom', kind: 'manh', title: 'Tay không dính bom', name: 'Chuyền Bom', icon: '💣', text: 'Bom rơi trúng ai thì người đó lắc máy thật nhanh cho bom văng sang người khác. Nổ trên tay ai thì người đó thua', go: 'COI CHỪNG!', sizes: ['4 quả', '5 quả', '6 quả, dính chặt'] },
+  { id: 'go-trong', kind: 'nhanh', title: 'Tay trống làng', name: 'Gõ Trống', icon: '🥁', text: 'Bánh lăn theo điệu nhạc: chạm vòng tròn thì vung tay gõ một cái. Gặp ổ bánh mì dài thì lắc liên tục. Vung bừa là bị trừ điểm', go: 'NGHE NHẠC!', sizes: ['Chậm rãi', 'Rộn ràng', 'Dồn dập'] },
 ]
 
 /** After a cup everybody gets a title: from the game they were best at, and no two the same. Only for games they played. `ranks`: of each player, by game. */
@@ -39,6 +47,13 @@ export function titlesOf(games: readonly GameId[], ranks: readonly Partial<Recor
   const titles = ranks.map(() => ''), given: GameId[] = []
   for (const { who, id } of all) if (!titles[who] && !given.includes(id)) { titles[who] = gameInfo(id).title; given.push(id) }
   return titles
+}
+
+/** "Chọn đại": not the same again, and rather something that has not been played this evening. `at`: 0…1, by lot. */
+export function anyGame(from: readonly GameId[], played: readonly GameId[], at: number): GameId {
+  const last = played[played.length - 1], others = from.filter((id) => id !== last), unplayed = others.filter((id) => !played.includes(id))
+  const pool = unplayed.length ? unplayed : others.length ? others : from
+  return pool[Math.min(pool.length - 1, Math.floor(at * pool.length))]
 }
 
 export const isGame = (id: unknown): id is GameId => GAMES.some((g) => g.id === id)
@@ -88,4 +103,4 @@ export function rankAll<T>(list: readonly T[], better: (a: T, b: T) => number): 
 
 export const seconds = (ms: number) => (ms / 1000).toFixed(2)
 /** What somebody has done in all: time nearly everywhere, ml at the tea table, fruit in the orchard. Less is better. */
-export const scoreText = (game: GameId, n: number) => (game === 'rot-tra' ? `lệch ${n} ml` : game === 'bom-bong' ? `thiếu ${n} cm` : game === 'chuyen-bom' ? (n ? `nổ ${n} lần` : 'không dính quả nào') : game === 'hung-qua' ? (n ? `rớt ${n} quả` : 'không rớt quả nào') : game === 'nhay-day' ? (n ? `vấp ${n} lần` : 'không vấp lần nào') : `${seconds(n)} giây`)
+export const scoreText = (game: GameId, n: number) => (game === 'rot-tra' ? `lệch ${n} ml` : game === 'bom-bong' ? `thiếu ${n} cm` : game === 'chuyen-bom' ? (n ? `nổ ${n} lần` : 'không dính quả nào') : game === 'go-trong' ? `đúng ${Math.round((1000 - n) / 10)}%` : game === 'hung-qua' ? (n ? `rớt ${n} quả` : 'không rớt quả nào') : game === 'nhay-day' ? (n ? `vấp ${n} lần` : 'không vấp lần nào') : `${seconds(n)} giây`)

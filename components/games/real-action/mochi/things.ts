@@ -334,6 +334,24 @@ export const balloon = (pen: Crayon, colour: string, k: number, tied: boolean) =
   pen.line([[-52, -44], [-34, -70], [-8, -82]], 12, '#FFFFFF', 1)
   if (tied) pen.line([[-22, 112], [0, 106], [22, 113]], 9, '#8A5A3C', 1)
 })
+/** A village drum on its stand, seen a little from above. Stands on 0. */
+export const drumOf = (pen: Crayon, k: number) => pen.spot('drum', k, [-130, -170, 130, 16], () => {
+  for (const s of [-1, 1]) pen.line([[s * 70, -50], [s * 96, 2]], 16, '#8A6A55', 2)
+  pen.shape([[-104, -122], [-116, -74], [-84, -22], [0, -8], [84, -22], [116, -74], [104, -122], [0, -104]], '#D9544A', 8, 3)
+  pen.line([[-112, -84], [-60, -62], [0, -56], [60, -62], [112, -84]], 9, '#FFD15C', 1)
+  pen.shape(oval(0, -126, 106, 34, 0, 20), '#FFF3D6', 8, 2)
+})
+/** A steamed bun with a face, for one blow; the long loaf is for shaking. */
+export const bunOf = (pen: Crayon, k: number) => pen.spot('bun', k, [-64, -64, 64, 60], () => {
+  pen.shape([[-50, 30], [-54, -6], [-32, -40], [0, -54], [32, -40], [54, -6], [50, 30], [0, 42]], '#FF9AA8', 7, 2)
+  pen.line([[-12, -42], [0, -30], [12, -42]], 6, '#B3264F', 1)
+  for (const s of [-1, 1]) pen.shape(oval(s * 18, 0, 5, 7, 0, 8), '#1F1A20', 2, 1)
+  pen.line([[-9, 15], [0, 21], [9, 15]], 6, '#1F1A20', 1)
+})
+export const loafOf = (pen: Crayon, w: number) => pen.spot(`loaf${Math.round(w)}`, 1, [-60, -60, w + 60, 60], () => {
+  pen.shape([[-40, 0], [-26, -36], [10, -46], [w / 2, -48], [w - 10, -46], [w + 26, -36], [w + 40, 0], [w + 26, 34], [w - 10, 42], [w / 2, 44], [10, 42], [-26, 34]], '#F2B45C', 8, 3)
+  for (let x = 60; x < w - 20; x += 92) pen.line([[x - 16, -24], [x + 16, 14]], 10, '#B9791F', 1)
+})
 /** Round, cross, and its fuse up to the right; `hot` the same in red, to be laid over it. */
 export const bombOf = (pen: Crayon, k: number, hot: boolean) => pen.spot(`bomb${hot}`, k, [-78, -118, 92, 78], () => {
   pen.line([[30, -62], [44, -88], [66, -92]], 10, '#B98A5A', 1)

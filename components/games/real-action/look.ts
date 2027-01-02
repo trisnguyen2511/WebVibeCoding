@@ -137,7 +137,7 @@ export const measured = (show: Show, now: number) => ease(((now - show.since) / 
 
 export type Mood = 'calm' | 'busy' | 'happy' | 'sad'
 export function moodOf(p: Player, show: Show, now: number): Mood {
-  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
+  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
   if (known) return p.rank === 1 ? 'happy' : 'sad'
   return show.phase === 'play' && p.speed > 1.2 ? 'busy' : 'calm'
 }
@@ -273,6 +273,14 @@ export function pumps(n: number, view: View) {
 export function bombers(n: number, view: View) {
   const { w, h } = view, ground = h * (isTall(view) ? 0.72 : 0.84), scale = Math.min(1.25, w / n / 410, (ground - 300) / 480)
   return { ground, scale, spot: (i: number) => { const x = (w / n) * (i + 0.5); return { x, y: ground, top: ground - 338 * scale } } }
+}
+
+// ── Gõ Trống ──────────────────────────────────────────────────
+
+/** Everybody behind a drum, and above them the board along which the buns roll to the ring. */
+export function band(n: number, view: View) {
+  const { w, h } = view, tall = isTall(view), ground = h * (tall ? 0.74 : 0.9), scale = Math.min(1.1, w / n / 400, (ground - h * 0.42) / 400), lane = h * (tall ? 0.26 : 0.24), ring = w * (tall ? 0.16 : 0.14)
+  return { ground, scale, lane, ring, size: tall ? 0.8 : 1, /** Picture units in a millisecond. */ pace: (w - ring) / (tall ? 2000 : 2600), spot: (i: number) => ({ x: (w / n) * (i + 0.5), y: ground }) }
 }
 
 /** Two that nobody plays. */

@@ -6,7 +6,7 @@ import type { Size } from './games'
 
 /** How many bombs in a game, and how often one has to shake to be rid of one. */
 export const BOMBS: readonly [number, number, number] = [4, 5, 6]
-export const SHAKES: readonly [number, number, number] = [5, 7, 9]
+export const SHAKES: readonly [number, number, number] = [6, 9, 12]
 /** From lit to gone. */
 const FUSE: readonly [number, number] = [8000, 15000]
 /** Through the air, and the first one of each bomb down from above. */

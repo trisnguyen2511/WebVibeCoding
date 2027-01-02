@@ -5,6 +5,7 @@ import { readWalk } from './balance'
 import { strain } from './pump'
 import { readTray } from './tray'
 import { notesAt, shakes, tuneOf, type Tune } from './music'
+import { DRUM_LEAD_MS, DRUM_STEP, isLoaf, readBlow, songEnd } from './drum'
 import { LINES } from './fishing'
 import { beatAt } from './rope'
 import { POUR_FROM } from './tea'
@@ -131,7 +132,7 @@ export class Sound {
       if (show.phase === 'play') this.tone(880, 0.5, { to: 1180, type: 'square', loud: 0.25 })
       if (show.phase === 'reveal' && show.game === 'quan-giay') this.whistle()
       if (show.phase === 'try') this.tone(440, 0.25, { to: 660 })
-      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra' || show.game === 'bom-bong')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
+      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra' || show.game === 'bom-bong')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
     }
     for (const p of show.players) {
       if (p.hopAt > (this.hopped.get(p.id) ?? 0)) { this.hopped.set(p.id, p.hopAt); this.tone(280 + p.face * 36, 0.24, { to: 640 + p.face * 50, type: 'sine', loud: 0.4 }) }
@@ -174,6 +175,23 @@ export class Sound {
         const n = Math.floor(p.shown * 1.6), { falls } = readWalk(p.count)
         if (n > (this.turned.get(p.id) ?? 0)) { this.turned.set(p.id, n); this.tone(300 + p.face * 24 + (n % 2) * 60, 0.05, { type: 'triangle', loud: 0.12 }) }
         if (falls > (this.falls.get(p.id) ?? 0)) { this.falls.set(p.id, falls); this.tone(700 + p.face * 40, 0.4, { to: 220, type: 'sine', loud: 0.3 }); this.tone(130, 0.5, { at: 0.16, to: 190, type: 'triangle', loud: 0.3 }) }
+      }
+    } else if (show.phase === 'play' && show.game === 'go-trong') {
+      // The tune belongs to the game, so it is there even when the music is off; each note is booked a moment ahead.
+      const ms = now - show.startAt, step = DRUM_STEP[show.size], first = DRUM_LEAD_MS - 8 * step, end = songEnd(show.song)
+      for (let at = first + this.marks * step; at < ms + 140 && at < end; at = first + ++this.marks * step) {
+        // Far behind, after a pause: leave out what is over.
+        if (at < ms - 60) continue
+        const wait = Math.max(0, (at - ms) / 1000)
+        if (this.marks < 8) { if (this.marks % 2 === 0) this.tone(this.marks === 6 ? 1320 : 990, 0.07, { at: wait, type: 'square', loud: 0.2 }); continue }
+        for (const { freq, length, loud, type } of notesAt(this.marks - 8, 3)) this.tone(freq, length, { at: wait, type, loud: loud * 2 })
+        if (show.song.some((b) => !isLoaf(b) && Math.abs(b.at - at) < 5)) { this.tone(140, 0.2, { at: wait, to: 66, type: 'sine', loud: 0.5 }) }
+      }
+      for (const p of show.racers) {
+        const { last } = readBlow(p.count), heard = this.turned.get(p.id) ?? 0
+        if (p.caughtAt <= heard) continue
+        this.turned.set(p.id, p.caughtAt)
+        if (last !== 'miss') { this.rustle(0.05, 1500 + p.face * 90, last === 'great' ? 0.5 : 0.25); if (last === 'great') this.tone(520 + p.face * 40, 0.06, { type: 'square', loud: 0.08 }) }
       }
     } else if (show.phase === 'play' && show.bomb) {
       const { bomb } = show, ms = now - show.startAt

@@ -93,7 +93,10 @@ After the MVP:
 - [x] Nhảy Dây (`skip.ts`): cú nhảy là một cú đạp (đẩy máy lên ít nhất 0,55 m/s, đỉnh 13,5 m/s²) rồi máy nhẹ hẫng (dưới 6 m/s²) trong 190 ms; lúc rời đất là lúc hết đạp. Được sớm 360 ms tới trễ 150 ms (nút bấm: 110 ms). Hai dấu hiệu cách nhau dưới 500 ms là một cú nhảy, cú sau thay cú trước nếu dây chưa qua. Từ 5 lần trong một giây là lắc máy, không tính. Lúc chơi luôn có nút NHẢY!. Điểm là số lần vấp. Đã mô phỏng tay cầm cứng tới mềm, chưa thử trên máy thật
 - [x] Đi Dây (`balance.ts`): sợi dây 20/28/36 m; người trên dây càng nghiêng càng đổ nhanh, gió (giống nhau cho mọi người) đẩy thêm; nghiêng máy về bên kia để giữ. Đổ hết là trượt chân, treo 1,7 giây rồi đi tiếp. Đi thẳng thì nhanh hơn. Ai qua trước thắng. Không có cảm biến: giữ nút Trái/Phải.
 - [x] Bơm Bóng (`pump.ts`): 3/4/5 quả; mỗi cái lắc thêm 2,6 cm; mỗi quả nổ ở một cỡ khác nhau và run lên trước đó; ngừng tay 2,2 giây (hoặc bấm nút) là buộc. Điểm là số cm còn thiếu, nổ tính 60 cm. Một cỡ cố định luôn thua người biết nhìn bóng run.
-- [x] Chuyền Bom (`bomb.ts`): 4/5/6 quả, mỗi quả cháy 8–15 giây; TV giữ quả bom vì mọi người phải thấy nó ở cùng một chỗ. Lắc 5/7/9 cái là văng sang người khác, từ ba người trở lên thì không bị ném trả ngay. Không nổ giữa không trung. Một mình thì có hai bạn máy vào chơi cùng. Ai dính ít nhất thắng.
+- [x] Chuyền Bom (`bomb.ts`): 4/5/6 quả, mỗi quả cháy 8–15 giây; TV giữ quả bom vì mọi người phải thấy nó ở cùng một chỗ. Lắc 6/9/12 cái là văng sang người khác, từ ba người trở lên thì không bị ném trả ngay. Không nổ giữa không trung. Một mình thì có hai bạn máy vào chơi cùng. Ai dính ít nhất thắng.
+- [x] Gõ Trống (`drum.ts`): bánh bao lăn theo điệu nhạc riêng của mình, chạm vòng tròn thì vung một cái (chuẩn: sớm 105 ms, muộn 150 ms), ổ bánh mì dài thì lắc liên tục. Hai cái gõ luôn cách nhau ít nhất hai bước (560 ms trở lên). Gõ bừa bị trừ điểm; tay đưa lên lại sau cú đánh thì không tính. Điểm là phần trăm đúng.
+- [x] Lắc và chạy (`Stride`): mỗi lượt đi hoặc về là một cái, tối đa 6 cái mỗi giây; cái tới sớm được dồn sang sau chứ không bị bỏ, nên nhanh hơn không bao giờ được ít hơn.
+- [x] Danh sách game chia loại (Mạnh tay, Khéo tay, Nhanh mắt), game mới có nhãn "Mới", "Chọn đại" ưu tiên game tối nay chưa chơi.
 - [x] "Thử tay cầm" (`feel.tsx`) ở phòng chờ: điện thoại hiện đúng những gì nó cảm nhận; đổi lại từ ngón tay sang cảm biến cũng ở đây
 - [x] Giải đấu chia 2 đội (`teamsOf`, `Show.cup.teams`): đủ 4 người, thiếu thì thêm bạn máy; bé và bạn máy chia đều. Điểm đội là tổng điểm từng người, Kéo Co đứng theo đội. Ván cuối của mọi giải nhân đôi điểm (`Show.double`)
 - [x] Giấy khen (`award.tsx`): hết Giải đấu, mỗi điện thoại tự vẽ một ảnh 1080×1350 để gửi hoặc lưu, không gửi lên đâu cả
@@ -102,7 +105,6 @@ After the MVP:
 - [x] `tips.ts`: phòng chờ trên TV đổi dòng mỗi 7 giây, mẹo xen kẽ kỷ lục; màn hình thấp hơn 600px thì ẩn
 
 ## Out of scope / later phases
-- Thêm game cùng bộ khung: Gõ Trống (vung theo nhịp)
 - Dùng camera điện thoại đọc cả người, chơi khác nhà, hơn 4 người
 
 ## Avoid

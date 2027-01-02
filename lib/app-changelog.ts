@@ -30,7 +30,7 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
-    version: '1.155.0',
+    version: '1.156.0',
     date: '2027-01-02',
     title: 'Domino: viết chữ và xếp tranh',
     changes: [
@@ -40,7 +40,7 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '1.154.0',
+    version: '1.155.0',
     date: '2027-01-02',
     title: 'Đấu Trên Giấy: mặt sân mới',
     changes: [
@@ -49,7 +49,7 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '1.153.0',
+    version: '1.154.0',
     date: '2027-01-02',
     title: 'Săn Ma: đồ nghề cho Đêm không ngủ',
     changes: [
@@ -59,7 +59,7 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '1.152.0',
+    version: '1.153.0',
     date: '2027-01-02',
     title: 'Gôn: Sân Nhà Máy',
     changes: [
@@ -67,7 +67,7 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '1.151.0',
+    version: '1.152.0',
     date: '2027-01-02',
     title: 'Xây Nhà: bày biện trong nhà',
     changes: [
@@ -77,12 +77,23 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '1.150.0',
+    version: '1.151.0',
     date: '2027-01-02',
     title: 'Game AR: điện thoại thứ hai làm tờ giấy',
     changes: [
       n('Không có máy in: quét mã QR bằng máy thứ hai là tờ giấy hiện lên ngay'),
       i('Tờ giấy nằm trên điện thoại hay máy tính bảng thì sân chơi vẫn to như dùng giấy A4, không bị thu nhỏ'),
+    ],
+  },
+  {
+    version: '1.150.0',
+    date: '2027-01-02',
+    title: 'Real Action: Gõ Trống và danh sách game gọn hơn',
+    changes: [
+      n('Gõ Trống: bánh lăn theo nhạc, chạm vòng tròn thì vung tay gõ, bánh mì dài thì lắc liên tục'),
+      f('Lắc hoặc chạy thật nhanh không còn bị đếm thiếu: càng nhanh càng được nhiều'),
+      i('Chọn game theo loại: Mạnh tay, Khéo tay, Nhanh mắt; game mới có nhãn riêng'),
+      i('Chọn đại một game: ưu tiên game tối nay chưa chơi'),
     ],
   },
   {

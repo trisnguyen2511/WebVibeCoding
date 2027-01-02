@@ -11,7 +11,10 @@ const PUSH = 3.4
 export const SOFT_PUSH = 1.7
 /** A hand that is held still trembles far less than this. */
 const STILL = 1.7
+/** Nobody steps more often than this, and whoever shakes faster still gets as much: what comes a little early is not
+ * thrown away but waits its turn, or the quickest arm would count for half. */
 const MIN_STEP_MS = 165
+const EARLY_MS = 80
 
 export class Stride {
   steps = 0
@@ -22,7 +25,8 @@ export class Stride {
   private swing = [0, 0, 0]
   private way = [0, 0, 0]
   private main = 0
-  private stepped = -Infinity
+  /** From when on the next step may count. */
+  private free = -Infinity
   constructor(private hard = PUSH) {}
 
   /** `t` in milliseconds, gravity included. */
@@ -43,8 +47,8 @@ export class Stride {
     d.forEach((v, i) => {
       if (Math.abs(v) < this.hard || Math.sign(v) === this.way[i]) return
       this.way[i] = Math.sign(v)
-      if (i !== this.main || t - this.stepped < MIN_STEP_MS) return
-      this.stepped = t
+      if (i !== this.main || t < this.free) return
+      this.free = Math.max(this.free, t - EARLY_MS) + MIN_STEP_MS
       this.steps++
     })
   }

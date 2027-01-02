@@ -7,6 +7,7 @@ import { MISS_MS, orders, ordersEnd, packOrder, type Answer } from './orders'
 import { packSkip, ropeTurns, skipEnd } from './skip'
 import { packTray } from './tray'
 import { HANG_MS, packWalk, WIRE_FAST } from './balance'
+import { isLoaf, packBlow, songEnd, songOf, type Blown } from './drum'
 import { AIR_FROM, PUFF_CM, rubberOf, TIE_MS } from './pump'
 import type { GameId, Size } from './games'
 import { beats, PULLS, WORTH, type Pull } from './rope'
@@ -74,6 +75,20 @@ export function botMove(scene: Scene, skill: number, luck: number, passed: numbe
       metres += ((here - Math.min(HANG_MS, Math.max(0, here - slip))) / 1000) * speed
     }
     return { turns: Math.min(goal, metres), count: packWalk({ falls, hangs, tilt: (0.25 + (1 - skill) * 0.4) * Math.sin(passed / 640 + luck) }), ms: metres >= goal ? passed : null }
+  }
+  if (scene.game === 'go-trong') {
+    const song = songOf(scene.luck, scene.size), end = songEnd(song)
+    let points = 0, streak = 0, told = 0, last: Blown = 'none'
+    for (const b of song) {
+      const luckily = rnd(), when = b.at + (rnd() - 0.3) * 120
+      if (passed < when) break
+      if (isLoaf(b)) { const shaken = Math.floor(b.need * Math.min(1, (passed - when) / (b.till - b.at)) * (0.55 + skill * 0.45)); points += (shaken / b.need) * 4; told += shaken; last = 'roll'; continue }
+      last = luckily < (1 - skill) * 0.3 ? 'miss' : luckily < (1 - skill) * 0.9 ? 'fair' : 'great'
+      points += last === 'great' ? 2 : last === 'fair' ? 1 : 0
+      streak = last === 'miss' ? 0 : streak + 1
+      told++
+    }
+    return { turns: points, count: packBlow(told, last, streak), ms: passed >= end ? end : null }
   }
   if (scene.game === 'bom-bong') {
     // Some way into the trembling, and the clumsy ones further than they meant to.
