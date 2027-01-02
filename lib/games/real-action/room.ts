@@ -215,10 +215,10 @@ export function myId(): string {
   return fresh
 }
 
-export interface TvKept { best: Record<string, unknown>; mode: string }
+export interface TvKept { best: Record<string, unknown>; mode: string; music: boolean }
 export const loadTv = (): TvKept => {
-  const { best, mode } = read(() => localStorage, TV)
-  return { best: best && typeof best === 'object' ? (best as Record<string, unknown>) : {}, mode: typeof mode === 'string' ? mode : '' }
+  const { best, mode, music } = read(() => localStorage, TV)
+  return { best: best && typeof best === 'object' ? (best as Record<string, unknown>) : {}, mode: typeof mode === 'string' ? mode : '', music: music !== false }
 }
 export const saveTv = (kept: object) => write(() => localStorage, TV, kept)
 

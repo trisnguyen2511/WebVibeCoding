@@ -6,6 +6,10 @@ export const TRY_TURNS = 3
 export const TRY_STEPS = 6
 /** Swings of the arm. */
 export const TRY_SWINGS = 2
+/** Strike once, then wind so many turns: both count as one each here. */
+export const TRY_FISH = 1 + TRY_TURNS
+/** Lean the pot, and hold it upright again. */
+export const TRY_POUR = 2
 /** And taps on +1, before "Xong". */
 export const TRY_TAPS = 3
 /** Turns per second the TV believes. */

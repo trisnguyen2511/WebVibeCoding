@@ -1,4 +1,8 @@
 // Real Action — everything the TV plays, made on the spot. `follow` watches the show and plays what belongs to it.
+import { notesAt, shakes, tuneOf, type Tune } from './music'
+import { LINES } from './fishing'
+import { beatAt } from './rope'
+import { POUR_FROM } from './tea'
 import type { Show } from './show'
 
 /** Seconds after the whistle at which the thickness runs up, and is known (see WHISTLE in look.ts). */
@@ -6,6 +10,8 @@ interface Moments { number: number; known: number; result: number }
 
 export class Sound {
   on = true
+  /** The tune underneath; the rest stays when it is off. */
+  music = true
   private ctx: AudioContext | null = null
   private out: GainNode | null = null
   private hiss: AudioBuffer | null = null
@@ -17,6 +23,8 @@ export class Sound {
   private marks = 0
   private lamp = ''
   private falls = new Map<string, number>()
+  private lines = new Map<string, string>()
+  private hopped = new Map<string, number>()
 
   constructor(private when: Moments) {}
 
@@ -77,10 +85,32 @@ export class Sound {
     ;[523, 659, 784, 1047].forEach((f, i) => this.tone(f, i === 3 ? 0.7 : 0.16, { at: i * 0.13, type: 'square', loud: 0.22 }))
     ;[523, 659, 784].forEach((f) => this.tone(f, 0.8, { at: 0.4, loud: 0.22 }))
   }
+  private tune: Tune | null = null
+  private bar = 0
+  private due = 0
+  /** Books the notes of the next moment; more would still be heard after the light has turned red. */
+  private play(show: Show, now: number) {
+    const { ctx } = this
+    if (!ctx || ctx.state !== 'running') return
+    const tune = this.music ? tuneOf(show, now) : null
+    // A new tune begins at its beginning; after a red light it goes on where it stopped.
+    if (tune && tune !== this.tune && this.tune) this.bar = 0
+    if (tune) this.tune = tune
+    if (!tune || this.due < ctx.currentTime) this.due = ctx.currentTime + 0.03
+    if (!tune) return
+    for (; this.due < ctx.currentTime + 0.13; this.due += tune.step / 1000) {
+      const at = this.due - ctx.currentTime
+      for (const { freq, length, loud, type } of notesAt(this.bar, tune.full)) this.tone(freq, length, { at, type, loud })
+      if (shakes(this.bar, tune.full)) this.rustle(0.05, 5200, 0.1, at)
+      this.bar++
+    }
+  }
+
   private whistle() { this.tone(2100, 0.55, { to: 1900, type: 'square', loud: 0.14 }); this.tone(2160, 0.55, { type: 'square', loud: 0.1 }) }
 
   /** Every frame. */
   follow(show: Show, now: number) {
+    this.play(show, now)
     const key = `${show.run}:${show.round}:${show.phase}${show.cup?.final ? 'cup' : ''}`
     const fresh = key !== this.seen
     if (fresh) {
@@ -88,14 +118,16 @@ export class Sound {
       this.beat = this.birds = this.marks = 0
       this.turned.clear()
       this.falls.clear()
+      this.lines.clear()
       this.lamp = ''
       this.done.clear()
       if (show.phase === 'play') this.tone(880, 0.5, { to: 1180, type: 'square', loud: 0.25 })
       if (show.phase === 'reveal' && show.game === 'quan-giay') this.whistle()
       if (show.phase === 'try') this.tone(440, 0.25, { to: 660 })
-      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu')) || (show.phase === 'reveal' && show.game === 'den-do') || (show.phase === 'board' && show.cup?.final)) this.fanfare()
+      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'cau-ca' || show.game === 'keo-co')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
     }
     for (const p of show.players) {
+      if (p.hopAt > (this.hopped.get(p.id) ?? 0)) { this.hopped.set(p.id, p.hopAt); this.tone(280 + p.face * 36, 0.24, { to: 640 + p.face * 50, type: 'sine', loud: 0.4 }) }
       const finished = show.phase === 'try' ? p.ready : show.phase === 'play' && p.ms !== null
       if (finished && !this.done.has(p.id)) {
         this.done.add(p.id)
@@ -133,6 +165,40 @@ export class Sound {
         if (n > last) this.rustle(0.07, 500 + p.face * 90, 0.45)
         if (n !== last) this.turned.set(p.id, n)
         if (p.count > (this.falls.get(p.id) ?? 0)) { this.falls.set(p.id, p.count); this.tone(520, 0.45, { to: 140, type: 'square', loud: 0.2 }) }
+      }
+    } else if (show.phase === 'play' && show.game === 'keo-co') {
+      // Booked a moment ahead, so that the drum is on the beat and not on the frame after it.
+      const { n, left, gap } = beatAt(show.size, now - show.startAt)
+      if (n + 1 > this.marks && left < gap * 0.62) {
+        this.marks = n + 1
+        const at = left / 1000, ho = Math.max(0, at - (gap / 1000) * 0.5)
+        this.tone(330, 0.2, { at: ho, to: 300, loud: 0.3 })
+        this.tone(150, 0.26, { at, to: 62, type: 'sine', loud: 0.9 })
+        this.tone(440, 0.2, { at, to: 400, type: 'square', loud: 0.14 })
+        this.rustle(0.09, 1800, 0.6, at)
+      }
+    } else if (show.phase === 'play' && show.game === 'rot-tra') {
+      // It gurgles, higher and higher as the glass fills.
+      for (const p of show.racers) {
+        const n = Math.floor(p.shown / 2.2)
+        if (n > (this.turned.get(p.id) ?? 0)) { this.turned.set(p.id, n); if (p.count > POUR_FROM || p.bot) { this.rustle(0.12, 700 + p.shown * 22, 0.3); this.tone(240 + p.shown * 7 + (n % 3) * 30, 0.07, { loud: 0.1 }) } }
+        if (p.turns > 100 && !this.falls.has(p.id)) { this.falls.set(p.id, 1); this.tone(420, 0.5, { to: 130, type: 'sawtooth', loud: 0.18 }) }
+      }
+    } else if (show.phase === 'reveal' && show.game === 'rot-tra') {
+      if (!this.marks && now - show.since > 500) { this.marks = 1; this.tone(784, 0.14); this.tone(1175, 0.35, { at: 0.12 }) }
+    } else if (show.phase === 'play' && show.game === 'cau-ca') {
+      for (const p of show.racers) {
+        const line = LINES[p.count] ?? 'wait', high = 1 + p.face * 0.06
+        if (line !== (this.lines.get(p.id) ?? 'wait')) {
+          this.lines.set(p.id, line)
+          if (line === 'nibble') this.tone(420 * high, 0.07, { loud: 0.16 })
+          if (line === 'bite') { this.rustle(0.35, 900, 0.9); [0, 0.13, 0.26].forEach((at) => this.tone(880 * high, 0.1, { at, type: 'square', loud: 0.22 })) }
+          if (line === 'land') { this.rustle(0.4, 1400, 0.8); [659, 880, 1175].forEach((f, i) => this.tone(f * high, 0.16, { at: i * 0.08, loud: 0.35 })) }
+          if (line === 'early' || line === 'gone') this.tone(300 * high, 0.4, { to: 150, type: 'sawtooth', loud: 0.14 })
+        }
+        // The reel clicks.
+        const n = Math.floor(p.shown * 24)
+        if (n > (this.turned.get(p.id) ?? 0)) { this.turned.set(p.id, n); if (line === 'reel') this.rustle(0.05, 3200 + p.face * 200, 0.5) }
       }
     } else if (show.phase === 'play' && show.game === 'dap-nieu') {
       const it = show.hanging, id = it ? `${it.kind}${it.at}` : ''

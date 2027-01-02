@@ -1,5 +1,7 @@
 // Real Action — what both versions of the TV picture share: who has which colours, how the screen is divided, and where
 // the camera looks at what moment. Everything is laid out on a screen 1080 units high, as wide as it happens to be.
+import { fishOf, LINES } from '@/lib/games/real-action/fishing'
+import { ropeAt } from '@/lib/games/real-action/rope'
 import { hanging } from '@/lib/games/real-action/pots'
 import { SKY_H, SKY_W } from '@/lib/games/real-action/birds'
 import type { Player, Show } from '@/lib/games/real-action/show'
@@ -129,10 +131,14 @@ export const measured = (show: Show, now: number) => ease(((now - show.since) / 
 
 export type Mood = 'calm' | 'busy' | 'happy' | 'sad'
 export function moodOf(p: Player, show: Show, now: number): Mood {
-  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
+  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'cau-ca' || show.game === 'keo-co' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
   if (known) return p.rank === 1 ? 'happy' : 'sad'
   return show.phase === 'play' && p.speed > 1.2 ? 'busy' : 'calm'
 }
+
+/** 0…1…0 while somebody jumps for fun. */
+const HOP_MS = 520
+export const hopOf = (p: Player, now: number) => (p.hopAt && now - p.hopAt < HOP_MS ? Math.sin(((now - p.hopAt) / HOP_MS) * Math.PI) : 0)
 
 // ── Đèn Xanh Đèn Đỏ ───────────────────────────────────────────
 
@@ -181,6 +187,39 @@ export const blowOf = (p: Player, show: Show, now: number) => {
   if (p.ms === null || (show.phase !== 'play' && show.phase !== 'reveal')) return 0
   const t = (now - show.startAt - p.ms) / 130
   return t < 1 ? clamp(t) : 1 - ease((t - 4) / 4)
+}
+
+// ── Câu Cá ────────────────────────────────────────────────────
+
+/** A pier across the picture, everybody with their own piece of water below. */
+export function pond(n: number, view: View) {
+  const { w, h } = view, tall = isTall(view)
+  const pier = h * (tall ? 0.46 : 0.55), water = pier + 34, scale = Math.min(0.82, w / n / 470)
+  return { pier, water, scale, spot: (i: number) => { const x = (w / n) * (i + 0.5) - 95 * scale; return { x, y: pier, tip: { x: x + 265 * scale, y: pier - 330 * scale }, float: { x: x + 285 * scale, y: water + (h - water) * 0.22 } } } }
+}
+export const lineOf = (p: Player) => LINES[p.count] ?? 'wait'
+/** The fish this line is about, or the one that has just come up. */
+export const fishOn = (p: Player, show: Show) => fishOf(show.luck, show.size, Math.max(0, Math.floor(p.turns) - (lineOf(p) === 'land' ? 1 : 0)))
+export const sizeOfFish = (turns: number) => 0.62 + turns * 0.085
+
+// ── Rót Trà ───────────────────────────────────────────────────
+
+/** Everybody on the table next to a glass. Feet on `y`; the glass stands on `foot`, and the spout is always over its middle. */
+export const GLASS = { w: 158, h: 270 }
+export function teaTable(n: number, view: View) {
+  const { w, h } = view, top = h * (isTall(view) ? 0.74 : 0.8), scale = Math.min(0.95, w / n / 510, (top - 190) / 560)
+  return { top, scale, spot: (i: number) => { const c = (w / n) * (i + 0.5), x = c + 125 * scale, foot = top + 34 * scale; return { c, x: c - 125 * scale, y: top + 8 * scale, glass: { x, foot }, spout: { x: x - 14 * scale, y: foot - (GLASS.h + 112) * scale } } } }
+}
+/** Height over the foot of the glass, of a level in percent. */
+export const fillOf = (level: number) => 16 + (Math.min(104, level) / 100) * (GLASS.h - 34)
+
+// ── Kéo Co ────────────────────────────────────────────────────
+
+/** Mud in the middle, a side on either hand: whoever is pulled through it has lost. `shift`: how far the rope has gone to the right. */
+export function field(show: Show, view: View) {
+  const { w, h } = view, ground = h * (isTall(view) ? 0.62 : 0.8), most = Math.max(...[0, 1].map((s) => show.racers.filter((p) => p.side === s).length)), scale = Math.min(0.86, w / (760 + most * 600)), way = 215 * scale, mid = w / 2
+  const shift = show.phase === 'try' ? 0 : ropeAt(show.racers.map((p) => ({ side: p.side, turns: p.shown }))) * way
+  return { ground, scale, mid, way, shift, spot: (p: Player) => { const nth = show.racers.filter((q) => q.side === p.side).indexOf(p), out = p.side ? 1 : -1; return { out, nth, x: mid + shift + out * (285 + nth * 300) * scale, y: ground + nth * 16 * scale } } }
 }
 
 // ── Đếm Chim ──────────────────────────────────────────────────

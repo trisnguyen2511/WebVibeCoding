@@ -41,6 +41,68 @@ export const RELEASES: Release[] = [
     ],
   },
   {
+    version: '1.144.0',
+    date: '2027-01-02',
+    title: 'Real Action: nhạc nền, dừng ván giữa chừng',
+    changes: [
+      n('Người chọn game dừng được ván đang chơi: giữ nút "Giữ để dừng" một giây'),
+      n('TV có nhạc nền tự soạn, riêng Đèn Xanh Đèn Đỏ thì nhạc tắt đúng lúc đèn đỏ. Có nút Tắt nhạc'),
+      n('Ở phòng chờ và bảng điểm, lắc điện thoại hoặc chạm vào nhân vật là nó nhảy lên trên TV'),
+    ],
+  },
+  {
+    version: '1.143.0',
+    date: '2027-01-02',
+    title: 'Real Action: giải đấu gọn hơn, thấy kỷ lục',
+    changes: [
+      i('Giải đấu bốc thăm 4 game, khoảng 6 phút là xong, giải sau ưu tiên game chưa chơi'),
+      n('Mở một game trong danh sách là thấy kỷ lục của từng cỡ và ai đang giữ'),
+      n('iPhone không rung được trên trang web thì giờ kêu bíp thay cho rung'),
+      i('Bạn máy vào kéo co giúp khi bạn chơi một mình sẽ tự về lúc đổi game'),
+    ],
+  },
+  {
+    version: '1.142.0',
+    date: '2027-01-02',
+    title: 'Real Action: game mới Kéo Co',
+    changes: [
+      n('Game mới Kéo Co: chia hai đội, nghe "hò… dô!" rồi giật tay đúng chữ "dô" để kéo dây về phía mình'),
+      n('Giật lệch nhịp thì dây không nhúc nhích, đội thua ngã xuống bùn. Chơi một mình có bạn máy kéo cùng'),
+      i('Nhiều người cùng hạng nhất thì TV đọc tên cả nhóm, chỉ hoà thật mới ghi "Hoà nhau!"'),
+    ],
+  },
+  {
+    version: '1.141.0',
+    date: '2027-01-02',
+    title: 'Real Action: game mới Rót Trà',
+    changes: [
+      n('Game mới Rót Trà: điện thoại là bình trà, nghiêng máy để rót, tới vạch đỏ thì dựng thẳng lại'),
+      n('Ai rót lệch ít nhất thì thắng, rót tràn ly bị cộng thêm 60 ml. Cỡ khó có khăn che mất ly'),
+      i('Bảng kết quả trên điện thoại ghi thêm tổng điểm của bạn ở Đếm Chim, Đập Niêu và Rót Trà'),
+    ],
+  },
+  {
+    version: '1.140.0',
+    date: '2027-01-02',
+    title: 'Real Action: game mới Câu Cá',
+    changes: [
+      n('Game mới Câu Cá: cá cắn thì điện thoại rung, giật cần thật nhanh rồi xoay tay quay dây kéo cá lên'),
+      n('Ai câu đủ cá trước thì thắng: 3, 4 hoặc 5 con. Cỡ khó có cá chỉ rỉa mồi để lừa bạn giật sớm'),
+      i('Danh sách game trên điện thoại gọn lại, chạm vào game nào thì mở ra chọn cỡ của game đó'),
+    ],
+  },
+  {
+    version: '1.139.0',
+    date: '2027-01-02',
+    title: 'Real Action: bạn máy và giải đấu',
+    changes: [
+      n('Bạn máy: chơi một mình vẫn có đối thủ, thêm tối đa 3 bạn, sức tự chỉnh cho vừa với bạn'),
+      n('Giải đấu: chơi lần lượt mọi game, TV tự sang game tiếp theo, ai nhiều điểm nhất thì nâng cúp'),
+      i('Đã thử động tác một lần thì cả buổi không phải thử lại'),
+      i('Đập Niêu tự học lực tay của từng người ở bước thử, trẻ em vung nhẹ vẫn nhận'),
+    ],
+  },
+  {
     version: '1.138.0',
     date: '2027-01-02',
     title: 'Real Action: thế giới Mochi vẽ sáp màu, game mới Đập Niêu',

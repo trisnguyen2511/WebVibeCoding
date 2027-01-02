@@ -1,7 +1,10 @@
 // Real Action — players without a phone. What one of them would have sent by now, worked out from a seed, the same way
 // each time it is asked.
 import { countingMs, dice } from './birds'
-import type { GameId } from './games'
+import { castOf, fishOf, floatAt, LAND_MS, LINES, LOST_MS, windowOf } from './fishing'
+import type { GameId, Size } from './games'
+import { beats, PULLS, WORTH, type Pull } from './rope'
+import { HIDDEN_FROM, STOP_MS } from './tea'
 import { AMBER_MS, distance, GRACE_MS, MAX_STEPS, type Change } from './lights'
 import type { Cue } from './pots'
 
@@ -13,7 +16,8 @@ export const START_SKILL = 0.4
 export const SKILL_STEP = 0.12
 export const trained = (skill: number, beaten: boolean) => Math.min(0.95, Math.max(0.05, skill + (beaten ? SKILL_STEP : -SKILL_STEP)))
 
-export interface Scene { game: GameId; goal: number; lamps: readonly Change[]; cue: Cue; birds: number }
+/** `luck` here is what makes the lights and the fish. */
+export interface Scene { game: GameId; size: Size; luck: number; goal: number; lamps: readonly Change[]; cue: Cue; birds: number; line: number }
 export interface Move { turns: number; count: number; ms: number | null }
 
 /** `luck` is another number for every bot and every round; `passed` ms after the start. */
@@ -47,6 +51,47 @@ export function botMove(scene: Scene, skill: number, luck: number, passed: numbe
       : rnd() < (1 - skill) * 0.12 ? (bees[0] ?? pot) * (0.5 + rnd() * 0.4)
       : pot + 230 + (1 - skill) * 360 * (0.6 + rnd() * 0.8)
     return { turns: 0, count: 0, ms: passed >= ms ? ms : null }
+  }
+  if (scene.game === 'cau-ca') {
+    const line = (name: (typeof LINES)[number]) => LINES.indexOf(name)
+    const speed = (1.5 + skill * 2) * form
+    for (let at = 0, n = 0, tries = 0; ;) {
+      const cast = castOf(scene.luck, scene.size, n, tries), fish = fishOf(scene.luck, scene.size, n)
+      const strike = at + cast.bite + 260 + (1 - skill) * 500 * rnd(), asleep = rnd() < (1 - skill) * 0.25
+      if (passed < at + cast.bite || (!asleep && passed < strike)) return { turns: n, count: line(floatAt(cast, passed - at)), ms: null }
+      if (asleep) {
+        const gone = at + cast.bite + windowOf(scene.size)
+        if (passed < gone + LOST_MS) return { turns: n, count: line(passed < gone ? 'bite' : 'gone'), ms: null }
+        at = gone + LOST_MS
+        tries++
+        continue
+      }
+      const up = strike + (fish.turns / speed) * 1000
+      if (passed < up) return { turns: n + Math.min(0.99, (passed - strike) / (up - strike)), count: line('reel'), ms: null }
+      n++
+      tries = 0
+      if (n >= goal) return { turns: n, count: line('land'), ms: up }
+      if (passed < up + LAND_MS) return { turns: n, count: line('land'), ms: null }
+      at = up + LAND_MS
+    }
+  }
+  if (scene.game === 'rot-tra') {
+    // Worse when the cloth hides the glass; both sides of the line.
+    const err = (rnd() + rnd() - 1) * (4 + (1 - skill) * (scene.size === 2 && scene.line > HIDDEN_FROM ? 34 : 24))
+    const level = Math.max(8, scene.line + err), from = 400 + rnd() * 500, pouring = (level / (16 + skill * 8)) * 1000
+    const q = Math.min(1, Math.max(0, (passed - from) / pouring))
+    return { turns: level * q, count: q > 0 && q < 1 ? 60 : 0, ms: passed >= from + pouring + STOP_MS ? from + pouring + STOP_MS : null }
+  }
+  if (scene.game === 'keo-co') {
+    let power = 0, pulls = 0, last: Pull = 'none'
+    for (const beat of beats(scene.size)) {
+      const r = rnd(), late = rnd() * 120
+      if (beat + late > passed) break
+      last = r < 0.25 + skill * 0.6 ? 'clean' : r < 0.65 + skill * 0.3 ? 'soft' : 'miss'
+      power += WORTH[last]
+      pulls++
+    }
+    return { turns: power, count: pulls ? (pulls % 8) * 4 + PULLS.indexOf(last) : 0, ms: null }
   }
   const { birds } = scene
   const answer = rnd() < 0.62 + skill * 0.36 ? birds : Math.max(1, birds + (rnd() < 0.5 ? -1 : 1))

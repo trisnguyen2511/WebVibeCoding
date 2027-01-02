@@ -1,12 +1,15 @@
 // Real Action — what a phone knows and says while it is a controller. The screen in `phone.tsx` only shows this.
 import { buzz, Motion } from './motion'
 import { distance, GRACE_MS, lightAt, lights, type Change, type Light } from './lights'
+import { Angler, LINES, type Line } from './fishing'
 import { cueOf, judge, POT_MS, type Blow } from './pots'
-import { TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from './pace'
+import { beatAt, Puller, type Pull } from './rope'
+import { Pour } from './tea'
+import { TRY_FISH, TRY_POUR, TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from './pace'
 import { PhoneLine } from './room'
 import type { PhoneSays, TvSays, Wish } from './wire'
 
-type Sensor = Pick<Motion, 'turns' | 'shaky' | 'steps' | 'moving' | 'swings' | 'swungAt' | 'reset' | 'learn'>
+type Sensor = Pick<Motion, 'turns' | 'shaky' | 'steps' | 'moving' | 'swings' | 'swungAt' | 'reset' | 'learn' | 'degrees' | 'level'>
 
 export class Pad {
   turns = 0
@@ -22,6 +25,14 @@ export class Pad {
   caughtAt = -Infinity
   /** Đập Niêu: what came of the swing. */
   blow: Blow | null = null
+  /** Câu Cá: the line of this phone. */
+  angler: Angler | null = null
+  private pour: Pour | null = null
+  private puller: Puller | null = null
+  /** Kéo Co: beats felt so far. */
+  private heard = 0
+  private felt: Line = 'wait'
+  private struckAt = 0
   private lamps: Change[] = []
   /** Caught during this red already, and what was counted while nothing should be. */
   private caughtIn = -1
@@ -52,6 +63,15 @@ export class Pad {
   }
 
   private get counting() { return this.tv?.game === 'dem-chim' && !!this.me?.playing && (this.tv.phase === 'try' ? !this.ready : this.live && this.ms === null) }
+
+  private hops = 0
+  private shaken = 0
+  /** The animal on the TV jumps. */
+  hop(now = Date.now()) {
+    this.hops++
+    buzz(25)
+    this.line.tick(this.says, now)
+  }
 
   plus() {
     if (!this.counting || this.count >= 99) return
@@ -90,8 +110,15 @@ export class Pad {
         this.caughtAt = -Infinity
         this.heldBack = this.seen = 0
         this.lamps = tv?.game === 'den-do' ? lights(tv.seed, tv.size) : []
+        this.angler = tv?.game === 'cau-ca' && racing ? new Angler(tv.seed, tv.size) : null
+        this.felt = 'wait'
+        this.struckAt = -1
+        this.pour = tv?.game === 'rot-tra' && racing ? new Pour(tv.size) : null
+        this.puller = tv?.game === 'keo-co' && racing ? new Puller(tv.size) : null
+        this.heard = 0
+        this.motion.level()
         this.motion.reset()
-        if (tv?.game === 'dap-nieu') { if (tv.phase === 'try') this.motion.learn(true); else if (this.learning) this.motion.learn(false) }
+        if (tv?.game === 'dap-nieu' || tv?.game === 'keo-co') { if (tv.phase === 'try') this.motion.learn(true); else if (this.learning) this.motion.learn(false) }
         this.learning = tv?.phase === 'try'
       } else this.live = false
       if (tv?.phase === 'reveal') buzz([60, 50, 160])
@@ -100,6 +127,7 @@ export class Pad {
       if (racing && !this.live && now >= this.line.goAt) {
         this.live = true
         this.motion.reset()
+        this.motion.level()
         buzz(120)
       }
       if (tv.game === 'quan-giay' && (tv.phase === 'try' || this.live)) {
@@ -110,6 +138,14 @@ export class Pad {
       } else this.shaky = false
       if (tv.game === 'den-do' && (tv.phase === 'try' || this.live)) this.run(now)
       if (tv.game === 'dap-nieu' && (tv.phase === 'try' || this.live)) this.hit()
+      if (tv.game === 'cau-ca' && (tv.phase === 'try' || this.live)) this.fish(now)
+      if (tv.game === 'rot-tra' && (tv.phase === 'try' || this.live)) this.tea(now)
+      if (tv.game === 'keo-co') { if (tv.phase === 'try') this.hit(); else if (this.live) this.tug(now) }
+    }
+    // Between games a swing of the arm is a jump.
+    if (this.motion.swings !== this.shaken) {
+      if (this.motion.swings > this.shaken && tv && (tv.phase === 'lobby' || tv.phase === 'board')) this.hop(now)
+      this.shaken = this.motion.swings
     }
     // Somebody was quicker: do not keep waiting for that animal.
     if (tv && this.me && tv.people.some((p) => p.id !== this.id && p.face === this.face)) this.face = this.me.face
@@ -165,10 +201,68 @@ export class Pad {
     }
   }
 
+  private fish(now: number) {
+    const { tv, motion, angler } = this
+    if (!tv || this.ms !== null) return
+    if (tv.phase === 'try') {
+      // First the strike, then the winding.
+      if (this.struckAt < 0) {
+        if (!motion.swings) return
+        this.struckAt = motion.turns
+        buzz(60)
+      }
+      this.turns = Math.min(TRY_FISH, 1 + Math.max(0, motion.turns - this.struckAt))
+      if (!this.ready && this.turns >= TRY_FISH) { this.ready = true; buzz(60) }
+      return
+    }
+    if (!angler) return
+    angler.tick(now - this.line.goAt, motion.swings, motion.turns)
+    this.turns = angler.done
+    this.count = LINES.indexOf(angler.line)
+    this.ms = angler.ms
+    if (angler.line === this.felt) return
+    this.felt = angler.line
+    const feel: Partial<Record<Line, number | number[]>> = { nibble: 35, bite: [220, 40, 220, 40, 220, 40, 220], reel: 60, land: [60, 40, 140], early: [60, 50, 60], gone: [60, 50, 60] }
+    const pattern = feel[angler.line]
+    if (pattern) buzz(pattern)
+  }
+
+  /** Kéo Co: how the latest pull was. */
+  get pull(): Pull { return this.puller?.last ?? 'none' }
+  private tug(now: number) {
+    const { tv, motion, puller } = this
+    if (!tv || !puller || tv.phase !== 'play') return
+    // The beat can be felt as well as heard.
+    const { n } = beatAt(tv.size, now - this.line.goAt)
+    if (n > this.heard) { this.heard = n; buzz(30) }
+    if (!puller.tick(motion.swings, motion.swungAt - this.line.goAt)) return
+    this.turns = puller.power
+    this.count = puller.code
+    if (puller.last === 'clean') buzz(90)
+  }
+
+  private tea(now: number) {
+    const { tv, motion, pour } = this
+    if (!tv || this.ms !== null) return
+    this.count = Math.round(Math.min(99, motion.degrees))
+    if (tv.phase === 'try') {
+      if (this.turns < 1 && this.count > 50) { this.turns = 1; buzz(60) }
+      if (this.turns === 1 && this.count < 22) { this.turns = TRY_POUR; this.ready = true; buzz(60) }
+      return
+    }
+    if (!pour) return
+    const before = Math.floor(this.turns / 10)
+    pour.tick(now - this.line.goAt, motion.degrees)
+    this.turns = pour.level
+    // One can feel how much has gone in.
+    if (Math.floor(this.turns / 10) > before) buzz(20)
+    if (pour.ms !== null) { this.ms = pour.ms; buzz(this.turns > 100 ? [60, 50, 60, 50, 60] : 90) }
+  }
+
   get says(): PhoneSays {
     return {
       t: 'phone', id: this.id, name: this.name, face: this.face, step: this.tv?.step ?? '', ready: this.ready, turns: Math.round(this.turns * 100) / 100,
-      shaky: this.shaky, count: this.count, ms: this.ms === null ? null : Math.round(this.ms), wish: this.wish,
+      shaky: this.shaky, count: this.count, ms: this.ms === null ? null : Math.round(this.ms), wish: this.wish, hops: this.hops,
     }
   }
 

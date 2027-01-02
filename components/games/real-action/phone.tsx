@@ -4,9 +4,12 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { ToolShell } from '@/components/tool-shell'
 import { Field, FIELD, Panel, PRIMARY, QUIET } from '@/components/tool-ui'
 import { normalizeRoomCode } from '@/lib/games/p2p'
-import { GAMES, seconds, thickness, type Size } from '@/lib/games/real-action/games'
-import { Motion } from '@/lib/games/real-action/motion'
+import { bestKey, CUP_GAMES, GAMES, seconds, scoreText, thickness, type GameId, type Size } from '@/lib/games/real-action/games'
+import type { Pull } from '@/lib/games/real-action/rope'
+import { POUR_FROM } from '@/lib/games/real-action/tea'
+import { Motion, unlockBeeps, vibrates } from '@/lib/games/real-action/motion'
 import { Pad } from '@/lib/games/real-action/pad'
+import type { Line } from '@/lib/games/real-action/fishing'
 import { distance, FALL_STEPS } from '@/lib/games/real-action/lights'
 import { TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from '@/lib/games/real-action/pace'
 import { dialRoom, loadFace, loadName, myId, PhoneLine, saveMe } from '@/lib/games/real-action/room'
@@ -99,6 +102,7 @@ export function Phone() {
   }, [joined, motion])
 
   const enter = (code: string, name: string) => {
+    unlockBeeps()
     void motion.start().then(() => redraw(`sensor ${motion.byFinger}`))
     // Android: no address bar, no turning over, no swipe that leaves the page. iPhones have none of this.
     const el = document.documentElement
@@ -159,9 +163,9 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
   )
   const head = (
     <div className="flex items-center gap-2 px-4 pt-3">
-      <Portrait who={me.face} size={44} />
+      {tv.phase === 'lobby' || tv.phase === 'board' ? <button type="button" aria-label="Nhảy trên TV" onClick={() => pad.hop()} className={`${RING} rounded-full transition-transform active:-translate-y-2`}><Portrait who={me.face} size={44} /></button> : <Portrait who={me.face} size={44} />}
       <p className="min-w-0 flex-1 truncate text-lg font-semibold">{me.name}</p>
-      {line.state === 'lost' ? <p role="status" className="rounded-lg bg-white px-3 py-2 text-sm font-bold">Mất kết nối, đang nối lại…</p> : (tv.phase === 'lobby' || tv.phase === 'board' || !me.playing) && exit}
+      {line.state === 'lost' ? <p role="status" className="rounded-lg bg-white px-3 py-2 text-sm font-bold">Mất kết nối, đang nối lại…</p> : tv.phase === 'lobby' || tv.phase === 'board' || !me.playing ? exit : pad.captain && <Stop onStop={() => pad.ask({ k: 'menu' })} />}
     </div>
   )
   const others = tv.people.filter((p) => p.id !== pad.id)
@@ -170,24 +174,13 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
   const lead = tv.people.find((p) => p.id === tv.captain)
 
   if (tv.phase === 'lobby' || (tv.phase === 'board' && !me.playing)) {
-    if (!pad.captain) return body(<Middle><Portrait who={me.face} mood="happy" size={130} /><p className={WORDS}>Vào rồi!</p><p className="text-lg">Chờ {lead?.name ?? 'bạn'} chọn game</p><p className="mt-4 text-sm">Trong lúc chờ, đổi nhân vật cũng được</p>{animals}</Middle>)
+    if (!pad.captain) return body(<Middle><button type="button" aria-label="Cho nhân vật nhảy" onClick={() => pad.hop()} className={`${RING} rounded-[40px] transition-transform active:-translate-y-4`}><Portrait who={me.face} mood="happy" size={130} /></button><p className={WORDS}>Vào rồi!</p><p className="text-lg">Chờ {lead?.name ?? 'bạn'} chọn game</p><p className="mt-4 text-sm">Trong lúc chờ: lắc máy hay chạm vào nhân vật là nó nhảy trên TV</p>{animals}</Middle>)
     return body(
-      <div className="space-y-4">
+      <div className="space-y-2.5">
         <p className={`${title.className} text-2xl`}>Bạn chọn game nhé</p>
         <Dress who={me.face}>{animals}</Dress>
         <Bots pad={pad} />
-        <section className={`${CARD} bg-[#FFF3D6] p-4`} aria-label="Giải đấu">
-          <h2 className={`${title.className} text-xl`}>🏆 Giải đấu</h2>
-          <p className="mt-1 text-sm">Chơi lần lượt cả {GAMES.length} game, ai nhiều điểm nhất thì nâng cúp{tv.people.length < 2 ? '. Chơi một mình thì có 2 bạn máy vào đấu cùng' : ''}</p>
-          <Sizes names={CUP_SIZES} onPick={(size) => pad.ask({ k: 'cup', size })} />
-        </section>
-        {GAMES.map((g) => (
-          <section key={g.id} className={`${CARD} bg-white p-4`} aria-label={g.name}>
-            <h2 className={`${title.className} text-xl`}>{g.icon} {g.name}</h2>
-            <p className="mt-1 text-sm">{g.text}</p>
-            <Sizes names={g.sizes} onPick={(size) => pad.ask({ k: 'play', game: g.id, size })} />
-          </section>
-        ))}
+        <Menu pad={pad} alone={tv.people.length < 2} last={tv.game} />
       </div>
     )
   }
@@ -196,10 +189,12 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
     <>
       <Middle>
         <Portrait who={me.face} mood={me.rank === 1 ? 'happy' : 'sad'} size={170} />
-        <p className={WORDS}>{tv.people.filter((p) => p.playing).length > 1 ? (me.rank === 1 ? (tv.cup?.final ? 'Bạn vô địch!' : 'Bạn thắng!') : `Hạng ${me.rank}`) : 'Xong rồi!'}</p>
+        <p className={WORDS}>{tv.people.filter((p) => p.playing).length > 1 ? (tv.people.every((p) => !p.playing || p.rank === 1) ? 'Hoà nhau!' : me.rank === 1 ? (tv.cup?.final ? 'Bạn vô địch!' : 'Bạn thắng!') : `Hạng ${me.rank}`) : 'Xong rồi!'}</p>
         {tv.cup && <p className="text-lg">{tv.cup.final ? 'Giải đấu kết thúc' : `Giải đấu, game ${tv.cup.at + 1}/${tv.cup.of}`}</p>}
         {!tv.cup?.final && tv.game === 'quan-giay' && <p className="font-mono text-xl">{pad.ms !== null ? `${seconds(pad.ms)} giây` : `${thickness(pad.turns, tv.goal).toFixed(1)} mm`}</p>}
         {!tv.cup?.final && tv.game === 'den-do' && <p className="text-xl">{pad.ms !== null && <span className="font-mono">{seconds(pad.ms)} giây, </span>}{pad.count ? `bị bắt ${pad.count} lần` : 'không bị bắt lần nào'}</p>}
+        {!tv.cup?.final && tv.game === 'cau-ca' && <p className="font-mono text-xl">{pad.ms !== null ? `${seconds(pad.ms)} giây` : `${Math.floor(pad.turns)}/${tv.goal} con cá`}</p>}
+        {!tv.cup?.final && tv.rounds > 1 && typeof me.total === 'number' && <p className="font-mono text-xl" data-testid="total">{scoreText(tv.game, me.total)}</p>}
         <p className="text-lg">{me.points} điểm cả buổi</p>
       </Middle>
       {pad.captain ? (
@@ -212,17 +207,50 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
   )
   if (tv.phase === 'reveal') return body(<Middle><Portrait who={me.face} mood="happy" size={150} /><p className={WORDS}>Nhìn lên TV!</p></Middle>)
   if (tv.game === 'den-do') return <Screen colour={pad.live ? LIGHTS[pad.light].colour : colour} top={head}><Run pad={pad} motion={motion} /></Screen>
+  if (tv.game === 'cau-ca') return <Screen colour={pad.live && pad.ms === null ? WATER[pad.angler?.line ?? 'wait'].colour : colour} top={head}><Fishing pad={pad} motion={motion} /></Screen>
+  if (tv.game === 'keo-co') return body(<Tug pad={pad} motion={motion} />)
+  if (tv.game === 'rot-tra') return body(<Tea pad={pad} motion={motion} />)
   if (tv.game === 'dap-nieu') return body(<Pots pad={pad} motion={motion} />)
   return body(tv.game === 'dem-chim' ? <Birds pad={pad} /> : <Paper pad={pad} motion={motion} />)
 }
 
 const CUP_SIZES = ['Dễ', 'Vừa', 'Khó'] as const
-function Sizes({ names, onPick }: { names: readonly [string, string, string]; onPick: (size: Size) => void }) {
+/** All there is to play, one line each; the one that is open shows its rule and its sizes. */
+function Menu({ pad, alone, last }: { pad: Pad; alone: boolean; last: GameId }) {
+  const [open, setOpen] = useState<GameId | 'cup' | null>(last)
+  const list: { id: GameId | 'cup'; icon: string; name: string; text: string; sizes: readonly [string, string, string]; pick: (size: Size) => void }[] = [
+    { id: 'cup', icon: '🏆', name: 'Giải đấu', text: `Bốc thăm ${CUP_GAMES} game chơi liền nhau, ai nhiều điểm nhất thì nâng cúp${alone ? '. Chơi một mình thì có 2 bạn máy vào đấu cùng' : ''}`, sizes: CUP_SIZES, pick: (size) => pad.ask({ k: 'cup', size }) },
+    ...GAMES.map((g) => ({ ...g, pick: (size: Size) => pad.ask({ k: 'play', game: g.id, size }) })),
+  ]
+  return (
+    <div className="space-y-2.5">
+      {list.map(({ id, icon, name, text, sizes, pick }) => (
+        <section key={id} className={`${CARD} ${id === 'cup' ? 'bg-[#FFF3D6]' : 'bg-white'}`} aria-label={name}>
+          <h2>
+            <button type="button" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)} className={`${title.className} ${RING} flex min-h-[56px] w-full items-center gap-2 rounded-[24px] px-4 text-left text-xl`}>
+              <span aria-hidden>{icon}</span><span className="flex-1">{name}</span>
+              <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden className={`transition-transform ${open === id ? 'rotate-180' : ''}`}><path d="M5 9l7 7 7-7" fill="none" stroke="#4A3B47" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>
+            </button>
+          </h2>
+          {open === id && <div className="px-4 pb-4"><p className="text-sm">{text}</p><Sizes names={sizes} onPick={pick} best={id === 'cup' ? undefined : ([0, 1, 2] as const).map((size) => pad.tv?.best?.[bestKey(id, size)]).map((b) => b && { score: scoreText(id, b.ms), name: b.name })} /></div>}
+        </section>
+      ))}
+    </div>
+  )
+}
+
+function Sizes({ names, onPick, best }: { names: readonly [string, string, string]; onPick: (size: Size) => void; best?: readonly ({ score: string; name: string } | undefined)[] }) {
   return (
     <div className="mt-3 grid grid-cols-3 gap-2">
-      {names.map((s, i) => (
-        <button key={s} type="button" onClick={() => onPick(i as Size)} className={`${RING} min-h-[64px] rounded-[20px_16px_22px_14px] border-[3px] border-[#4A3B47] bg-[#FFE9A8] px-1 text-sm font-bold leading-tight active:bg-[#FFD97A]`}>{s}</button>
-      ))}
+      {names.map((s, i) => {
+        const record = best?.[i]
+        return (
+          <div key={s} className="min-w-0 text-center">
+            <button type="button" onClick={() => onPick(i as Size)} className={`${RING} min-h-[64px] w-full rounded-[20px_16px_22px_14px] border-[3px] border-[#4A3B47] bg-[#FFE9A8] px-1 text-sm font-bold leading-tight active:bg-[#FFD97A]`}>{s}</button>
+            {record && <p className="mt-1 truncate text-xs" title={`Kỷ lục: ${record.score}, ${record.name}`}><span className="sr-only">Kỷ lục: </span><span className="font-mono font-bold">{record.score}</span><br />{record.name}</p>}
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -257,6 +285,27 @@ function Dress({ who, children }: { who: number; children: ReactNode }) {
 }
 
 /** The captain need not wait forever for somebody who went to the kitchen. */
+/** Ends the game for everybody. Has to be held: a thumb gets there by accident when the arm swings. */
+const HOLD_MS = 1000
+function Stop({ onStop }: { onStop: () => void }) {
+  const [held, setHeld] = useState(false)
+  const stop = useRef(onStop)
+  useEffect(() => { stop.current = onStop })
+  useEffect(() => {
+    if (!held) return
+    const t = setTimeout(() => { setHeld(false); stop.current() }, HOLD_MS)
+    return () => clearTimeout(t)
+  }, [held])
+  const off = () => setHeld(false)
+  return (
+    <button type="button" style={{ touchAction: 'none' }} onPointerDown={() => setHeld(true)} onPointerUp={off} onPointerLeave={off} onPointerCancel={off} onClick={(e) => { if (e.detail === 0) onStop() }}
+      className={`${RING} relative min-h-[44px] overflow-hidden rounded-xl border-2 border-[#4A3B47]/40 bg-white/60 px-3 text-sm font-bold`}>
+      <span aria-hidden className="absolute inset-y-0 left-0 bg-[#FF9C8C]" style={{ width: held ? '100%' : 0, transition: held ? `width ${HOLD_MS}ms linear` : 'none' }} />
+      <span className="relative">Giữ để dừng</span>
+    </button>
+  )
+}
+
 function StartAnyway({ pad }: { pad: Pad }) {
   const [late, setLate] = useState(false)
   useEffect(() => { const t = setTimeout(() => setLate(true), 8000); return () => clearTimeout(t) }, [])
@@ -302,6 +351,93 @@ function Run({ pad, motion }: { pad: Pad; motion: Motion }) {
       {finger && pad.ms === null && !(trying && pad.ready) && (
         <button type="button" style={{ touchAction: 'none' }} onPointerDown={() => { motion.taps.tap(performance.now()); pad.tick() }}
           className={`${title.className} ${RING} relative mb-3 min-h-[220px] w-full rounded-[90px] pb-16 text-5xl transition-transform active:scale-95`}><Bun who={pad.me?.face ?? 0} /><span className="relative">CHẠM!</span></button>
+      )}
+      {trying && <div className="space-y-3">{!pad.ready && <Swap finger={finger} motion={motion} turnTo={turnTo} words="Không nhận? Chạm màn hình" />}<StartAnyway pad={pad} /></div>}
+    </>
+  )
+}
+
+/** What the line does, in words and as a colour one sees from the corner of the eye. */
+const WATER: Record<Line, { colour: string; word: string }> = {
+  wait: { colour: '#CDEBFA', word: 'Đợi cá cắn…' },
+  nibble: { colour: '#CDEBFA', word: 'Đợi cá cắn…' },
+  bite: { colour: '#FF9C8C', word: 'GIẬT!' },
+  reel: { colour: '#FFE08E', word: 'QUAY DÂY!' },
+  land: { colour: '#B9EBBF', word: 'Được cá rồi!' },
+  early: { colour: '#E3DCE8', word: 'Sớm quá!' },
+  gone: { colour: '#E3DCE8', word: 'Cá chạy mất!' },
+}
+
+function Fishing({ pad, motion }: { pad: Pad; motion: Motion }) {
+  const trying = pad.tv?.phase === 'try'
+  const [finger, turnTo] = useFinger(motion)
+  const line = pad.angler?.line ?? 'wait', fish = Math.floor(pad.turns)
+  const winding = trying ? pad.turns >= 1 : line === 'reel'
+  const words = pad.ms !== null ? 'Đủ cá rồi!'
+    : trying ? (pad.ready ? 'Chuẩn rồi!' : !winding ? (finger ? 'Chạm GIẬT một cái' : 'Giật cần thử một cái') : finger ? 'Giờ vuốt tròn 3 vòng' : 'Giờ xoay tay 3 vòng')
+    : !pad.live ? 'Chuẩn bị…' : WATER[line].word
+  const part = trying ? (pad.turns - 1) / TRY_TURNS : pad.turns - fish
+  return (
+    <>
+      <Middle>
+        <p className={WORDS} role="status">{words}</p>
+        {!trying && <p className="font-mono text-5xl font-bold" data-testid="fish">{fish}<span className="text-2xl font-medium">/{pad.tv?.goal} con</span></p>}
+        {winding && <Wheel done={part} ok={trying && pad.ready} finger={finger} motion={motion} />}
+        {!winding && (trying || !pad.live) && <p className="text-base">{finger ? 'Phao chìm hẳn thì chạm, rồi vuốt tròn để kéo cá lên' : `Cầm chắc máy. Máy ${vibrates() ? 'rung mạnh' : 'kêu dồn'} là cá cắn: giật lên, rồi xoay tròn tay để quay dây`}</p>}
+        {pad.live && pad.ms === null && line === 'wait' && <p className="text-base">Giữ yên tay, nhìn phao trên TV</p>}
+      </Middle>
+      {finger && !winding && pad.ms === null && (trying || (pad.live && line !== 'land')) && (
+        <button type="button" style={{ touchAction: 'none' }} onPointerDown={() => { motion.swing(); pad.tick() }}
+          className={`${title.className} ${RING} relative mb-3 min-h-[240px] w-full rounded-[90px] pb-16 text-5xl transition-transform active:scale-95`}><Bun who={pad.me?.face ?? 0} /><span className="relative">GIẬT!</span></button>
+      )}
+      {trying && <div className="space-y-3">{!pad.ready && <Swap finger={finger} motion={motion} turnTo={turnTo} words="Không nhận? Chạm màn hình" />}<StartAnyway pad={pad} /></div>}
+    </>
+  )
+}
+
+function Tea({ pad, motion }: { pad: Pad; motion: Motion }) {
+  const trying = pad.tv?.phase === 'try'
+  const [finger, turnTo] = useFinger(motion)
+  useEffect(() => () => motion.press.release(), [motion])
+  const pouring = pad.count > POUR_FROM
+  const words = pad.ms !== null ? (pad.turns > 100 ? 'Tràn rồi!' : 'Xong ly này!')
+    : trying ? (pad.ready ? 'Chuẩn rồi!' : pad.turns < 1 ? (finger ? 'Giữ nút để rót thử' : 'Nghiêng máy rót thử') : finger ? 'Giờ thả tay ra' : 'Giờ dựng thẳng lại')
+    : !pad.live ? `Ly ${(pad.tv?.round ?? 0) + 1}, chuẩn bị…` : pouring ? 'Đang rót…' : pad.turns > 2 ? 'Dừng rồi à?' : finger ? 'Giữ nút để rót' : 'Nghiêng để rót'
+  const busy = pad.ms === null && !(trying && pad.ready)
+  return (
+    <>
+      <Middle>
+        <p className={WORDS} role="status">{words}</p>
+        {/* Leans as the pot on the TV does. */}
+        <div aria-hidden className="my-4 text-8xl transition-transform duration-75" style={{ transform: `rotate(${busy ? Math.min(pad.count, 85) : 0}deg)` }}>🫖</div>
+        {busy && <p className="text-base">{finger ? 'Giữ lâu thì chảy nhanh. Tới vạch đỏ trên TV thì thả tay' : 'Cầm máy thẳng đứng như cầm bình trà. Nghiêng nhiều chảy nhanh, tới vạch đỏ trên TV thì dựng lại'}</p>}
+      </Middle>
+      {finger && busy && (
+        <button type="button" style={{ touchAction: 'none' }} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); motion.press.press(performance.now()); pad.tick() }} onPointerUp={() => motion.press.release()} onPointerCancel={() => motion.press.release()}
+          className={`${title.className} ${RING} relative mb-3 min-h-[240px] w-full rounded-[90px] pb-16 text-5xl transition-transform active:scale-95`}><Bun who={pad.me?.face ?? 0} /><span className="relative">RÓT!</span></button>
+      )}
+      {trying && <div className="space-y-3">{!pad.ready && <Swap finger={finger} motion={motion} turnTo={turnTo} words="Không nhận? Giữ màn hình" />}<StartAnyway pad={pad} /></div>}
+    </>
+  )
+}
+
+const PULLED: Record<Pull, string> = { none: 'Chờ chữ "dô"…', miss: 'Lệch nhịp!', soft: 'Được!', clean: 'Chuẩn!' }
+function Tug({ pad, motion }: { pad: Pad; motion: Motion }) {
+  const trying = pad.tv?.phase === 'try', over = !trying && !pad.live && pad.tv?.phase === 'play'
+  const [finger, turnTo] = useFinger(motion)
+  const mine = pad.tv?.people.filter((p) => p.playing && p.side === pad.me?.side && p.id !== pad.me?.id).map((p) => p.name) ?? []
+  const words = trying ? (pad.ready ? 'Chuẩn rồi!' : finger ? 'Chạm thử 2 cái' : 'Giật tay thử 2 cái') : over ? 'Chờ chút…' : !pad.live ? 'Nắm chắc dây…' : PULLED[pad.pull]
+  return (
+    <>
+      <Middle>
+        <p className={WORDS} role="status">{words}</p>
+        {trying ? <p className="font-mono text-6xl font-bold">{Math.floor(pad.turns)}<span className="text-2xl font-medium">/{TRY_SWINGS}</span></p>
+          : <p className="text-xl">{pad.me?.side ? 'Bạn kéo về bên phải' : 'Bạn kéo về bên trái'}{mine.length ? `, cùng ${mine.join(' và ')}` : ''}</p>}
+        {!(trying && pad.ready) && <p className="text-base">{finger ? 'Nghe "hò… dô!" trên TV. Chạm đúng chữ "dô!"' : `Máy ${vibrates() ? 'rung' : 'kêu'} theo nhịp. Giật mạnh một cái đúng chữ "dô!", đừng lắc liên tục`}</p>}
+      </Middle>
+      {finger && !(trying && pad.ready) && (
+        <button type="button" style={{ touchAction: 'none' }} onPointerDown={() => { motion.swing(); pad.tick() }}
+          className={`${title.className} ${RING} relative mb-3 min-h-[260px] w-full rounded-[90px] pb-16 text-5xl transition-transform active:scale-95`}><Bun who={pad.me?.face ?? 0} /><span className="relative">DÔ!</span></button>
       )}
       {trying && <div className="space-y-3">{!pad.ready && <Swap finger={finger} motion={motion} turnTo={turnTo} words="Không nhận? Chạm màn hình" />}<StartAnyway pad={pad} /></div>}
     </>

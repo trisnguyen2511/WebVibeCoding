@@ -30,15 +30,17 @@ export interface PhoneSays {
   /** Which part of the evening the numbers below belong to (`TvSays.step`). */
   step: string
   ready: boolean
-  /** Quấn Giấy: turns so far. Đèn Xanh Đèn Đỏ: steps so far. */
+  /** Quấn Giấy: turns so far. Đèn Xanh Đèn Đỏ: steps. Câu Cá: fish, and how much of the next one. Rót Trà: percent of the glass. Kéo Co: what the pulls are worth. */
   turns: number
   shaky: boolean
-  /** Đếm Chim: birds so far. Đèn Xanh Đèn Đỏ: how often caught. */
+  /** Đếm Chim: birds so far. Đèn Xanh Đèn Đỏ: how often caught. Câu Cá: what the line does (`LINES`). Rót Trà: how many degrees the pot leans. Kéo Co: the latest pull (`pullOf`). */
   count: number
   /** Finished, this many ms after the start by the phone's own clock. */
   ms: number | null
   /** The captain's latest wish. `n` grows by one each time, so that it is granted once. */
   wish: { n: number; what: Wish } | null
+  /** Grows by one each time the animal should jump, just for fun. */
+  hops?: number
   bye?: true
 }
 
@@ -54,7 +56,11 @@ export interface Seat {
   ready: boolean
   /** 0 while unknown. */
   rank: number
+  /** Games with rounds, once all are over: what they add up to (`scoreText`). */
+  total: number | null
   bot: boolean
+  /** Kéo Co: 0 left, 1 right. */
+  side: 0 | 1
 }
 
 export interface TvSays {
@@ -74,6 +80,8 @@ export interface TvSays {
   captain: string
   /** The cup: which game of how many, and whether that was all. */
   cup: { at: number; of: number; final: boolean } | null
+  /** The records of this TV, by `bestKey`, while somebody may be choosing. */
+  best: Record<string, { ms: number; name: string }> | null
   people: Seat[]
 }
 

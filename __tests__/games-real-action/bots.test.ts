@@ -1,9 +1,10 @@
 import { botMove, trained } from '@/lib/games/real-action/bots'
-import { GAMES, type GameId } from '@/lib/games/real-action/games'
+import { CUP_GAMES, GAMES, type GameId } from '@/lib/games/real-action/games'
 import { lights } from '@/lib/games/real-action/lights'
 import { cueOf, judge } from '@/lib/games/real-action/pots'
 import { CUP_NEXT_MS, Show } from '@/lib/games/real-action/show'
 import { Flick, SWING } from '@/lib/games/real-action/stride'
+import { offBy } from '@/lib/games/real-action/tea'
 import type { PhoneSays, Wish } from '@/lib/games/real-action/wire'
 
 /** One person who never moves, and a clock moved by hand. */
@@ -47,7 +48,9 @@ describe('bots', () => {
     e.wish({ k: 'play', game, size: 0 })
     e.until('board')
     expect(e.show.racers).toHaveLength(3)
-    expect(e.show.racers.find((p) => p.id === 'an')?.rank).toBe(3)
+    // At the rope everybody has a side, and here it is two against one.
+    if (game === 'keo-co') expect(e.show.racers.map((p) => p.rank).sort().join()).toMatch(/^1,1,3$|^1,2,2$/)
+    else expect(e.show.racers.find((p) => p.id === 'an')?.rank).toBe(3)
     // The TV keeps the records of people only.
     expect(Object.values(e.show.best).some((b) => b.name !== 'an')).toBe(false)
   })
@@ -55,14 +58,15 @@ describe('bots', () => {
     const mean = (game: GameId, skill: number) => {
       let sum = 0
       for (let luck = 1; luck <= 60; luck++) {
-        const scene = { game, goal: game === 'quan-giay' ? 32 : 60, lamps: lights(luck, 1), cue: cueOf(luck, 1, 0), birds: 8 }
-        let ms: number | null = null
-        for (let t = 0; t < 90000 && ms === null; t += 50) ms = botMove(scene, skill, luck, t).ms
-        sum += game === 'dap-nieu' ? judge(ms, scene.cue).time : ms ?? 90000
+        const scene = { game, size: 1 as const, luck, goal: game === 'quan-giay' ? 32 : game === 'cau-ca' ? 4 : 60, lamps: lights(luck, 1), cue: cueOf(luck, 1, 0), birds: 8, line: 60 }
+        let ms: number | null = null, turns = 0
+        for (let t = 0; t < 90000 && ms === null; t += 50) ({ ms, turns } = botMove(scene, skill, luck, t))
+        sum += game === 'rot-tra' ? offBy(turns, 60) : game === 'dap-nieu' ? judge(ms, scene.cue).time : ms ?? 90000
       }
       return sum / 60
     }
-    for (const { id } of GAMES) expect(mean(id, 0.9)).toBeLessThan(mean(id, 0.1))
+    // The rope has no time of one's own; see rope.test.ts.
+    for (const { id } of GAMES.filter((g) => g.id !== 'keo-co')) expect(mean(id, 0.9)).toBeLessThan(mean(id, 0.1))
     expect(mean('quan-giay', 0.95)).toBeGreaterThan(8000)
     expect(mean('dap-nieu', 0.95)).toBeGreaterThan(220)
   })
@@ -75,18 +79,47 @@ describe('bots', () => {
   })
 })
 
+describe('for fun and out', () => {
+  it('an animal jumps once per wish between games, not during one, and not for what was before', () => {
+    const e = alone('an'), an = e.show.players[0]
+    e.say('an', { hops: 0 })
+    expect(an.hopAt).toBe(0)
+    e.say('an', { hops: 1 })
+    const first = an.hopAt
+    expect(first).toBeGreaterThan(0)
+    e.run(300)
+    e.say('an', { hops: 1 })
+    expect(an.hopAt).toBe(first)
+    e.wish({ k: 'play', game: 'den-do', size: 0 })
+    e.say('an', { hops: 2 })
+    expect(an.hopAt).toBe(first)
+    const late = alone('an')
+    late.say('bi', { hops: 7 })
+    expect(late.show.players[1].hopAt).toBe(0)
+  })
+  it('the captain can stop a game in the middle', () => {
+    const e = alone('an', 'bi')
+    e.wish({ k: 'play', game: 'den-do', size: 2 })
+    e.until('play')
+    e.run(2000)
+    e.wish({ k: 'menu' })
+    expect(e.show.phase).toBe('lobby')
+    expect(e.show.players.map((p) => p.points)).toEqual([0, 0])
+  })
+})
+
 describe('the cup', () => {
-  it('plays every game once, goes on by itself, and names a winner by the points of the cup', () => {
+  it('draws some games, goes on by itself, and names a winner by the points of the cup', () => {
     const e = alone('an', 'bi')
     e.wish({ k: 'cup', size: 0 })
     const played: GameId[] = []
-    for (let i = 0; i < GAMES.length; i++) {
+    for (let i = 0; i < CUP_GAMES; i++) {
       played.push(e.show.game)
       e.until('board')
       expect(e.show.cup?.final).toBe(false)
       e.run(CUP_NEXT_MS + 100)
     }
-    expect([...played].sort()).toEqual(GAMES.map((g) => g.id).sort())
+    expect(new Set(played).size).toBe(CUP_GAMES)
     expect([e.show.phase, e.show.cup?.final]).toEqual(['board', true])
     const top = Math.max(...e.show.racers.map((p) => p.cup))
     for (const p of e.show.racers) expect(p.rank === 1).toBe(p.cup === top)
@@ -94,6 +127,17 @@ describe('the cup', () => {
     expect(e.show.cup?.final).toBe(true)
     e.wish({ k: 'menu' })
     expect(e.show.cup).toBeNull()
+    // The next cup starts with what has not been played yet.
+    e.wish({ k: 'cup', size: 0 })
+    expect(e.show.cup?.games.slice(0, GAMES.length - CUP_GAMES).some((g) => played.includes(g))).toBe(false)
+  })
+  it('whoever only held the other end of the rope goes home afterwards', () => {
+    const e = alone('an')
+    e.wish({ k: 'play', game: 'keo-co', size: 0 })
+    expect(e.bots()).toHaveLength(1)
+    e.until('board')
+    e.wish({ k: 'menu' })
+    expect(e.bots()).toHaveLength(0)
   })
   it('brings two bots for somebody who is alone, and the captain can hurry it on', () => {
     const e = alone('an')

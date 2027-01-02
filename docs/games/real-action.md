@@ -73,12 +73,17 @@ After the MVP:
 - [x] Đập Niêu: niêu hiện ra thì vung tay đập, tổ ong thì nhịn; 5 hiệp, cộng thời gian phản xạ. Đập sớm hoặc trúng ong tính 2,6 giây, không đập tính 2 giây, nên đoán bừa luôn thiệt hơn
 - [x] Toàn bộ hình là Mochi vẽ sáp màu: TV, điện thoại, trang giới thiệu. Hình 2D và 3D cũ đã xoá (xem lại trong git trước bản 1.138.0)
 - [x] Bạn máy (`bots.ts`): tối đa 3, TV tự chơi, sức tự chỉnh theo người chơi (`trained`). Nhường chỗ khi có người vào, không giữ kỷ lục
-- [x] Giải đấu: chơi lần lượt mọi game, điểm riêng (`Player.cup`), tự sang game sau 14 giây, trao cúp ở cuối. Một mình thì có 2 bạn máy
+- [x] Giải đấu: bốc thăm 4 game (`CUP_GAMES`), ưu tiên game chưa chơi, điểm riêng (`Player.cup`), tự sang game sau 14 giây, trao cúp ở cuối. Một mình thì có 2 bạn máy
 - [x] Đã thử động tác của game nào thì cả buổi không phải thử lại (`Player.knows`), trừ khi có người mới
 - [x] Đập Niêu học lực tay ở bước thử (`Flick.learn`): trẻ em vung nhẹ vẫn nhận, người lớn vung mạnh không bị nhận nhầm
+- [x] Câu Cá (`fishing.ts`): cá cắn thì máy rung, giật cần trong lúc phao chìm, rồi xoay tay kéo cá lên. Đủ 3, 4 hoặc 5 con trước thì thắng. Mọi người gặp cùng một dãy cá (cùng `seed`), điện thoại tự xét
+- [x] Rót Trà (`tea.ts`): điện thoại là bình trà, nghiêng máy để rót, nghiêng nhiều chảy nhanh, dựng thẳng 1 giây là xong ly. Lệch vạch ít ml nhất thì thắng, tràn bị cộng 60 ml. Cỡ khó có khăn che ly
+- [x] Kéo Co (`rope.ts`): hai đội, giật tay đúng nhịp "hò… dô!" mới kéo được dây, lắc loạn không ăn thua. Hơn 3 cú chuẩn mỗi đầu người thì thắng, 45 giây chưa xong thì bên đang hơn thắng. Đội đổi sau mỗi ván, 3 người thì một mình chống hai, chơi một mình thì TV thêm một bạn máy
+- [x] Người chọn game giữ nút một giây để dừng ván đang chơi; phòng chờ lắc máy hay chạm thì nhân vật nhảy trên TV (`hops`)
+- [x] Nhạc nền tự soạn (`music.ts`): im lúc đèn đỏ, ở Đập Niêu và Kéo Co; tắt nhạc riêng với tắt tiếng
 
 ## Out of scope / later phases
-- Thêm game cùng bộ khung: Gõ Trống (vung theo nhịp), Bưng Nước (giữ máy thăng bằng), Kéo Co, Câu Cá
+- Thêm game cùng bộ khung: Gõ Trống (vung theo nhịp)
 - Dùng camera điện thoại đọc cả người, chơi khác nhà, hơn 4 người
 
 ## Avoid
@@ -97,6 +102,8 @@ After the MVP:
 | Đếm vòng xoay từ cảm biến, vuốt tròn thay thế | `lib/games/real-action/spin.ts`, `motion.ts` |
 | Luật, điểm, các bước của một ván (chạy trên TV) | `show.ts`, `games.ts`, `birds.ts`, `pace.ts` |
 | Phòng: TV làm chủ, tin nhắn lặp lại toàn bộ trạng thái nên mất tin không sao | `room.ts`, `wire.ts`, trên `lib/games/p2p.ts` |
+| Luật riêng từng game, dùng chung cho TV và điện thoại | `lights.ts`, `pots.ts`, `fishing.ts`, `tea.ts`, `rope.ts` |
+| Bạn máy | `bots.ts` |
 | Tay cầm trên điện thoại | `pad.ts`, `components/games/real-action/phone.tsx` |
 | Hình: bố cục và góc máy, chữ | `look.ts`, `hud.ts`, `fonts.ts` |
 | Bút sáp, 8 Mochi, đồ vật, sân khấu | `mochi/crayon.ts`, `friends.ts`, `things.ts`, `stage.ts` |

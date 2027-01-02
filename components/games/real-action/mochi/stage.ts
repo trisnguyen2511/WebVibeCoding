@@ -1,12 +1,14 @@
 // Real Action — the picture on the TV: everything the Mochi do, with crayons on a plain canvas.
 import { place } from '@/lib/games/real-action/birds'
+import { beatAt, pullOf } from '@/lib/games/real-action/rope'
+import { flow, HIDDEN_FROM, POUR_FROM } from '@/lib/games/real-action/tea'
 import type { Player, Show } from '@/lib/games/real-action/show'
 import { fetchFonts } from '../fonts'
 import { drawHud, fullness } from '../hud'
-import { AIR, amountOf, armAngle, blowOf, calmly, clamp, ease, FACES, fair, groundOf, isTall, laneOf, layer, MOCHI, moodOf, onRope, oops, panels, PAPER, road, row, sheet, shotOf, skyBox, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
+import { AIR, amountOf, armAngle, blowOf, calmly, clamp, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
 import { box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, type Ctx, type Pt } from './crayon'
-import { friend, idle } from './friends'
-import { bee, bunting, bush, cake, cloud, confetti, hive, meadow, pot, puff, sun, thing, trophy, twinkle } from './things'
+import { friend, idle, type Pose } from './friends'
+import { bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, thing, trophy, twinkle } from './things'
 
 interface Camera { x: number; y: number; zoom: number; shot: Shot }
 
@@ -25,6 +27,7 @@ const SHOTS: Record<Shot, Omit<Camera, 'shot'>> = {
   result: { x: 400, y: 530, zoom: 1.05 },
 }
 const fit = (b: Box) => Math.min(b.w / 900, b.h / 1000)
+const TEAS = ['#E59A5C', '#A9CF7E', '#DDB08A'] as const
 const TIERS = ['#FFE9A8', '#FFC9D8', '#CFE9F8', '#D9EFC9'] as const
 
 export class MochiStage implements Stage {
@@ -81,6 +84,9 @@ export class MochiStage implements Stage {
     else if (show.game === 'quan-giay') this.paper(show, now, frame / 1000)
     else if (show.game === 'den-do') this.road(show, now)
     else if (show.game === 'dap-nieu') this.fair(show, now)
+    else if (show.game === 'cau-ca') this.pond(show, now)
+    else if (show.game === 'rot-tra') this.tea(show, now)
+    else if (show.game === 'keo-co') this.tug(show, now)
     else this.sky(show, now)
     drawHud(pen, show, now, this.view)
   }
@@ -112,10 +118,10 @@ export class MochiStage implements Stage {
       if (!isTall(view)) bunting(pen, w, w * 0.42)
       for (const [x, k, f] of [[0.47, 0.8, '#9FD692'], [0.72, 0.9, '#FFC3D3'], [0.95, 1, '#9FD692']] as const) bush(pen, w * x, ground - 170, k, f)
     })
-    if (!board) for (let i = 0; i < 2; i++) cloud(pen, ((i * 0.55 + now / 300000) % 1.3 - 0.15) * w, isTall(view) ? 90 + i * 60 : 190 + i * 90, 0.9 - i * 0.2)
+    if (!board) for (let i = 0; i < 2; i++) cloud(pen, isTall(view) ? ((i * 0.55 + now / 300000) % 1.3 - 0.15) * w : w * (0.58 + i * 0.22 + Math.sin(now / 40000 + i * 2) * 0.07), isTall(view) ? 90 + i * 60 : 190 + i * 90, 0.9 - i * 0.2)
     for (const { p, x, y, scale } of spots) {
-      const mood = moodOf(p, show, now)
-      this.friend(p, show, x, board ? y - tier(p, scale) : y, scale * MOCHI, t, idle(t, p.face, mood === 'sad' && p.rank < 4 ? 'calm' : mood))
+      const mood = moodOf(p, show, now), up = hopOf(p, now), pose = idle(t, p.face, up ? 'happy' : mood === 'sad' && p.rank < 4 ? 'calm' : mood)
+      this.friend(p, show, x, board ? y - tier(p, scale) : y, scale * MOCHI, t, up ? { ...pose, hop: (pose.hop ?? 0) + up * 70, arms: [0.9, 0.9] } : pose)
     }
     // Whoever has won the cup has it in front of them, where the number of the rank would be.
     if (board && show.cup?.final) for (const { p, x, y, scale } of spots) if (p.rank === 1) { const { ctx } = this; ctx.save(); ctx.translate(x, y - 10 * scale); ctx.scale(scale, scale); trophy(pen); ctx.restore() }
@@ -364,6 +370,119 @@ export class MochiStage implements Stage {
       if (it) { ctx.save(); ctx.translate(item.x + sway, drop); ctx.scale(k, k); if (it.kind === 'pot') pot(pen, it.broken); else hive(pen, t, it.broken); ctx.restore() }
       if (hurt) { ctx.save(); ctx.translate(x, y - 250 * k); ctx.scale(k, k); for (let b = 0; b < 6; b++) bee(pen, Math.cos(t * 7 + b) * (150 + b * 9), Math.sin(t * 9 + b * 2) * 80, t + b); ctx.restore() }
     })
+  }
+
+  // ── Câu Cá ──────────────────────────────────────────────────
+  private pond(show: Show, now: number) {
+    const { ctx, pen, view } = this, { w, h } = view
+    const racers = show.racers, { pier, water, scale: k, spot } = pond(racers.length, view), t = now / 1000
+    pen.still(`lake${racers.length}`, () => lake(pen, w, h, pier, water))
+    racers.forEach((p, i) => {
+      const { x, y, tip, float } = spot(i), playing = show.phase === 'play', trying = show.phase === 'try'
+      const line = playing ? lineOf(p) : trying && p.turns >= 1 && !p.ready ? 'reel' : 'wait'
+      const up = playing && line === 'land' ? (now - p.caughtAt) / 1000 : -1
+      const mine = fishOn(p, show), size = sizeOfFish(mine.turns) * k
+      const pull = line === 'reel' ? (trying ? (p.shown - 1) / 3 : p.shown - Math.floor(p.turns)) : 0
+      const shake = line === 'reel' && !calmly() ? Math.sin(t * 38 + i) * 5 * k : 0
+      const bend = line === 'reel' ? 46 * k : line === 'bite' ? 30 * k : 0
+      const end = { x: tip.x + shake - bend * 0.3, y: tip.y + bend }
+      const known = moodOf(p, show, now), sorry = line === 'early' || line === 'gone'
+      const won = show.phase === 'reveal' && known === 'happy'
+      // Where the line goes into the water: with a fish on it, nearer and nearer to the pier.
+      const near = { x: float.x + (x + 190 * k - float.x) * clamp(pull), y: float.y + (water + 26 - float.y) * clamp(pull) }
+      const dip = line === 'bite' ? 26 * k : line === 'nibble' ? 9 * k + Math.sin(t * 30) * 4 * k : Math.sin(t * 2 + i) * 4 * k
+      const hook = line === 'reel' ? near : { x: float.x, y: float.y + dip }
+      if (up < 0 && !sorry && show.phase !== 'reveal') {
+        if (line === 'reel' || line === 'bite') {
+          ctx.globalAlpha = 0.6
+          ctx.save(); ctx.translate(hook.x + 34 * k, hook.y + (line === 'bite' ? 62 : 44) * k); ctx.rotate(0.35 + Math.sin(t * 16) * 0.12); fish(pen, mine.kind, size * 1.15, Math.sin(t * 18)); ctx.restore()
+          ctx.globalAlpha = 1
+        }
+        const fast = line === 'wait' ? 0.6 : 1.8
+        for (const q of [(t * fast + i * 0.3) % 1, (t * fast + 0.5 + i * 0.3) % 1]) ripple(pen, hook.x, float.y + (hook.y - float.y) * (line === 'reel' ? 1 : 0) + 8 * k, (16 + q * (line === 'wait' ? 30 : 62)) * k, (1 - q) * 0.9)
+        ctx.beginPath(); ctx.moveTo(end.x, end.y); ctx.quadraticCurveTo((end.x + hook.x) / 2 - (line === 'reel' ? 0 : 40 * k), (end.y + hook.y) / 2 + (line === 'reel' ? 0 : 50 * k), hook.x, hook.y - 40 * k); ctx.lineWidth = Math.max(2.5, 4 * k); ctx.strokeStyle = '#6A5A66'; ctx.stroke()
+        if (line !== 'bite') { ctx.save(); ctx.translate(hook.x, hook.y); ctx.rotate(line === 'nibble' ? Math.sin(t * 30) * 0.2 : 0); bobber(pen, k * 1.15); ctx.restore() }
+        if (line === 'bite' || line === 'reel') for (let n = 0; n < 5; n++) { const q = (t * 2.2 + n / 5) % 1, a = -Math.PI * (0.15 + 0.175 * n); drop(pen, hook.x + Math.cos(a) * q * 90 * k, float.y + (line === 'reel' ? hook.y - float.y : 0) + Math.sin(a) * q * 120 * k + q * q * 110 * k, 9 * k * (1.2 - q * 0.5)) }
+      }
+      const mood: Pose['mood'] = won || up >= 0 ? 'happy' : sorry || (show.phase === 'reveal' && known === 'sad') ? 'sad' : line === 'reel' ? 'busy' : 'calm'
+      const pose = show.phase === 'reveal' ? idle(t, p.face, known) : { mood, look: 0.8, lean: line === 'reel' ? -0.1 + Math.sin(t * 9) * 0.02 : line === 'bite' ? 0.05 : 0, hop: up >= 0 ? Math.abs(Math.sin(up * 7)) * 22 : 0, arms: line === 'reel' ? [0.35, 0.75 + Math.sin(t * 20) * 0.1] as const : [0.2, 0.7] as const }
+      this.friend(p, show, x, y, k * MOCHI, t, pose)
+      // The rod: a bamboo cane that bends under the weight.
+      const grip = { x: x + 120 * k, y: y - 120 * k }
+      if (won) return
+      ctx.beginPath(); ctx.moveTo(grip.x - 26 * k, grip.y + 30 * k); ctx.quadraticCurveTo(grip.x + (end.x - grip.x) * 0.45 - bend * 0.5, grip.y + (end.y - grip.y) * 0.75 - bend * 0.8, end.x, end.y)
+      ctx.lineWidth = 15 * k; ctx.strokeStyle = '#7F6236'; ctx.stroke(); ctx.lineWidth = 8 * k; ctx.strokeStyle = '#E2BE7E'; ctx.stroke()
+      if (up >= 0 && up < 1.2) {
+        // Out of the water and into the arms.
+        const q = clamp(up / 0.85), fx = x + 190 * k + (x - 10 * k - x - 190 * k) * q, fy = water + 20 + (y - 400 * k - water - 20) * Math.sin(q * Math.PI * 0.62) / Math.sin(Math.PI * 0.62)
+        ctx.save(); ctx.translate(fx, fy); ctx.rotate(q * 6.28 * (calmly() ? 0 : 1)); fish(pen, mine.kind, size * 1.3, Math.sin(t * 20)); ctx.restore()
+        if (up < 0.5) for (let n = 0; n < 7; n++) { const a = -Math.PI * (0.1 + n * 0.133), r = up * 380 * k; drop(pen, x + 190 * k + Math.cos(a) * r, water + 20 + Math.sin(a) * r + up * up * 800 * k, 12 * k) }
+      }
+    })
+  }
+
+  // ── Rót Trà ─────────────────────────────────────────────────
+  private tea(show: Show, now: number) {
+    const { ctx, pen, view } = this, racers = show.racers, { top, scale: k, spot } = teaTable(racers.length, view), t = now / 1000
+    pen.still('tea', () => teaHouse(pen, view.w, view.h, top))
+    const trying = show.phase === 'try', playing = show.phase === 'play', shown = show.phase === 'reveal', brew = TEAS[show.round % TEAS.length]
+    racers.forEach((p, i) => {
+      const { x, y, glass: g, spout } = spot(i), lean = (trying || playing) && p.ms === null ? p.count : 0
+      const pouring = lean > POUR_FROM && (playing || (trying && !p.ready)), over = p.turns > 100
+      const level = trying ? (p.ready ? 60 : clamp(p.shown) * 50) : shown || playing ? p.shown : 0, high = fillOf(level)
+      const mood: Pose['mood'] = shown ? (over ? 'sad' : p.right ? 'happy' : 'calm') : over ? 'sad' : 'calm'
+      this.friend(p, show, x, y, k * MOCHI, t, shown && p.right ? idle(t, p.face, 'happy') : { mood, look: 0.8, lean: pouring ? 0.06 : 0, arms: [0.15, p.ms === null ? 0.9 : 0.3] })
+      ctx.save()
+      ctx.translate(g.x, g.foot); ctx.scale(k, k)
+      if (pouring && high < GLASS.h) {
+        const wide = 7 + (flow(lean, 1) / 42) * 15, from = spout.y - g.foot
+        ctx.lineWidth = wide; ctx.strokeStyle = brew; ctx.beginPath(); ctx.moveTo((spout.x - g.x) / k, from / k); ctx.quadraticCurveTo(0, from / k + 20, 0, from / k + 70); ctx.lineTo(0, -high); ctx.stroke()
+      }
+      glass(pen, GLASS.w, GLASS.h, high, brew, t, pouring)
+      if (over) for (let n = 0; n < 6; n++) { const q = (t * 1.3 + n / 6) % 1; drop(pen, (n % 2 ? 1 : -1) * (GLASS.w / 2 + 6), -GLASS.h + q * GLASS.h, 13) }
+      // A line to stop at, with a little flag that the cloth cannot hide.
+      if (!trying) {
+        const line = -fillOf(show.line), r = GLASS.w / 2
+        if (show.size === 2 && playing && level > HIDDEN_FROM) cloth(pen, GLASS.w, GLASS.h)
+        ctx.setLineDash([16, 11]); ctx.lineWidth = 8; ctx.strokeStyle = '#E8574F'; ctx.beginPath(); ctx.moveTo(-r - 8, line); ctx.lineTo(r + 14, line); ctx.stroke(); ctx.setLineDash([])
+        ctx.translate(r + 16, line); pen.spot('flag', 1, [-8, -26, 46, 26], () => pen.shape([[0, 0], [22, -18], [40, -17], [40, 17], [22, 18]], '#FF7B72', 6, 1))
+      }
+      ctx.restore()
+      // Put away while the result is on, so that it hides nobody's face.
+      if (shown) return
+      ctx.save()
+      ctx.translate(spout.x, spout.y + Math.sin(t * 2 + i) * 3 * k); ctx.rotate((Math.min(lean, 85) * 0.62 * Math.PI) / 180)
+      teapot(pen, k, FACES[p.face].main === '#FFFDF8' ? '#B8C2D6' : FACES[p.face].main)
+      ctx.restore()
+    })
+  }
+
+  // ── Kéo Co ──────────────────────────────────────────────────
+  private tug(show: Show, now: number) {
+    const { pen, view } = this, { ground, scale: k, mid, shift, spot } = field(show, view), t = now / 1000
+    pen.still(`tug${k}`, () => tugField(pen, view.w, view.h, ground, k))
+    const playing = show.phase === 'play', known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
+    const { since } = beatAt(show.size, now - show.startAt), jolt = playing && since < 260 ? Math.sin((since / 260) * Math.PI) : 0
+    const y = ground - 98 * k
+    let left = mid + shift, right = left
+    const all = show.racers.map((p) => ({ p, ...spot(p) })).sort((a, b) => a.y - b.y)
+    for (const { x } of all) { left = Math.min(left, x - 150 * k); right = Math.max(right, x + 150 * k) }
+    // Nobody holds it any more.
+    if (known) rope(pen, left, right, ground + 14 * k, mid + shift, k, 26 * k)
+    for (const { p, x, y: feet, out, nth } of all) {
+      const fresh = (now - p.caughtAt) / 340, pulled = playing && p.caughtAt > 0 && fresh < 1, pull = pullOf(p.count)
+      const heave = pulled && pull !== 'miss' ? Math.sin(fresh * Math.PI) * (pull === 'clean' ? 1 : 0.55) : 0
+      if (known && p.rank === 1 && p.ms !== null) { this.friend(p, show, x, feet, k * MOCHI, t, idle(t, p.face, 'happy')); continue }
+      const lost = known && p.ms === null && p.rank > 1, fall = lost ? clamp((now - show.since - RUN_KNOWN_MS) / 350) : 0
+      // The losers land in the mud.
+      const at = x + (mid + out * (nth * 230 - 40) * k - x) * fall
+      this.friend(p, show, at + heave * out * 12 * k, feet + fall * 34 * k, k * MOCHI, t, {
+        mood: lost ? 'sad' : heave > 0 ? 'busy' : pulled ? 'sad' : 'calm', look: -out * 0.8, arms: lost ? [0.1, 0.1] : [0.35, 0.35],
+        lean: lost ? -out * 0.22 * fall : show.phase === 'try' ? out * 0.05 : out * (0.1 + heave * 0.16), hop: lost ? Math.sin(fall * Math.PI) * 60 : 0,
+      })
+      if (lost && !calmly()) { const q = (now - show.since - RUN_KNOWN_MS - 250) / 700; if (q > 0 && q < 1) for (let n = 0; n < 7; n++) { const a = -Math.PI * (0.1 + n * 0.133); mud(pen, at + Math.cos(a) * q * 190 * k, feet + Math.sin(a) * q * 260 * k + q * q * 240 * k, 15 * k) } }
+    }
+    if (!known) rope(pen, left, right, y - jolt * 7 * k, mid + shift, k, playing ? 0 : 30 * k)
   }
 
   // ── Đếm Chim ────────────────────────────────────────────────

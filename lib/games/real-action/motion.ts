@@ -1,6 +1,7 @@
 // Real Action — the phone's motion sensor, or a finger on the screen where there is none.
 import { FingerSpin, Spin } from './spin'
 import { Flick, Stride, Taps } from './stride'
+import { Press, Tilt } from './tea'
 
 type Asks = { requestPermission?: () => Promise<unknown> }
 
@@ -12,6 +13,8 @@ export class Motion {
   private spin = new Spin()
   private stride = new Stride()
   private flick = new Flick()
+  private tilt = new Tilt()
+  readonly press = new Press()
   swings = 0
   /** Date.now() of the last one. */
   swungAt = 0
@@ -42,6 +45,7 @@ export class Motion {
     const t = e.timeStamp || performance.now(), v = { x: a.x, y: a.y, z: a.z }
     this.spin.push(v, t)
     this.stride.push(v, t)
+    this.tilt.push(v, t)
     if (this.flick.push(v, t) && !this.byFinger) this.swing()
   }
 
@@ -58,6 +62,9 @@ export class Motion {
   get shaky() { return !this.byFinger && this.spin.shaky }
   get steps() { return this.byFinger ? this.taps.steps : this.stride.steps }
   get moving() { return this.byFinger ? this.taps.moving(performance.now()) : this.stride.moving }
+  get degrees() { return this.byFinger ? this.press.degrees(performance.now()) : this.tilt.degrees }
+  /** The way it is held now counts as upright. */
+  level() { this.tilt.level() }
   reset() {
     this.swings = 0
     this.stride.reset()
@@ -67,5 +74,34 @@ export class Motion {
   }
 }
 
-/** iPhones have no vibration for web pages; there it does nothing. */
-export const buzz = (pattern: number | number[]) => { try { navigator.vibrate?.(pattern) } catch { /* not allowed yet */ } }
+/** iPhones have no vibration for web pages: those beep instead. */
+export const vibrates = () => typeof navigator !== 'undefined' && 'vibrate' in navigator
+let voice: AudioContext | null = null
+/** In the press that joins the room, or the phone stays silent. */
+export function unlockBeeps() {
+  if (vibrates()) return
+  try {
+    voice ??= new AudioContext()
+    void voice.resume()
+  } catch { /* then it is silent */ }
+}
+function beep(pattern: number | number[]) {
+  if (!voice || voice.state !== 'running') return
+  let at = voice.currentTime
+  const ctx = voice, parts = typeof pattern === 'number' ? [pattern] : pattern
+  parts.forEach((ms, i) => {
+    if (i % 2 === 0) {
+      const osc = ctx.createOscillator(), gain = ctx.createGain(), end = at + Math.max(0.05, ms / 1000)
+      osc.type = 'triangle'
+      osc.frequency.value = ms > 100 ? 740 : 560
+      gain.gain.setValueAtTime(0.3, at)
+      gain.gain.exponentialRampToValueAtTime(0.001, end)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(at)
+      osc.stop(end)
+    }
+    at += ms / 1000
+  })
+}
+export const buzz = (pattern: number | number[]) => { try { if (vibrates()) navigator.vibrate(pattern); else beep(pattern) } catch { /* not allowed yet */ } }
