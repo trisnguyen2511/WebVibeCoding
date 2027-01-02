@@ -1,6 +1,6 @@
 // AR games — three little jobs a day, each in another game, the same for everybody. The games only say what has happened
 // (`mark`); what it is good for is decided here.
-export type Deed = 'khoi' | 'thang-tran' | 'ha-linh' | 'thang-dau' | 'xong-lo' | 'lo-dep' | 'bat-ma' | 'qua-dem' | 'do-quan' | 'rung-chuong' | 'ban-phao'
+export type Deed = 'khoi' | 'thang-tran' | 'ha-linh' | 'tu-tay' | 'thang-dau' | 'xong-lo' | 'lo-dep' | 'bat-ma' | 'qua-dem' | 'do-quan' | 'rung-chuong' | 'ban-phao'
 export interface Job { id: string; slug: string; deed: Deed; text: string; need: number }
 
 export const JOBS: readonly Job[] = [
@@ -8,6 +8,7 @@ export const JOBS: readonly Job[] = [
   { id: 'khoi-lon', slug: 'xay-nha', deed: 'khoi', text: 'Đặt 120 khối, thử tường và đồ dựng sẵn', need: 120 },
   { id: 'tran', slug: 'chien-tranh', deed: 'thang-tran', text: 'Thắng một trận hoặc một câu đố', need: 1 },
   { id: 'linh', slug: 'chien-tranh', deed: 'ha-linh', text: 'Hạ 40 lính', need: 40 },
+  { id: 'tay', slug: 'chien-tranh', deed: 'tu-tay', text: 'Tự tay cầm quân hạ 5 lính', need: 5 },
   { id: 'dau', slug: 'dau-giay', deed: 'thang-dau', text: 'Thắng một trận đấu giấy', need: 1 },
   { id: 'dau-3', slug: 'dau-giay', deed: 'thang-dau', text: 'Thắng ba trận đấu giấy', need: 3 },
   { id: 'lo', slug: 'gon', deed: 'xong-lo', text: 'Đưa bóng vào ba lỗ', need: 3 },

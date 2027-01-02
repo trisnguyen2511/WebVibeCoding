@@ -36,6 +36,7 @@ export const RELEASES: Release[] = [
     changes: [
       n('Xây Nhà: bấm Xem nhà tự mọc, từng khối rơi vào chỗ theo điệu nhạc cho tới nóc'),
       n('Quay nhà tự mọc: nhà vừa xong là có video để gửi bạn bè'),
+      n('Nhiệm vụ hôm nay có thêm việc cho Cầm quân ở Chiến Tranh Trên Bàn'),
       n('Nhà bạn bè gửi qua link cũng tự mọc lên khi bạn mở lần đầu'),
     ],
   },

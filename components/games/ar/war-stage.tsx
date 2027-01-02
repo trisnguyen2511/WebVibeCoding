@@ -100,6 +100,7 @@ export function WarStage({ war, onExit }: { war: War; onExit: () => void }) {
       setMedals(award(loadRecord()).fresh)
       const good = mission ? won(mission, war.snap, side) : winner === side
       mark('ha-linh', war.snap.camps[side].tally.felled)
+      mark('tu-tay', war.snap.camps[side].tally.hero)
       if (good) mark('thang-tran')
       play(good ? 'win' : 'lose')
       navigator.vibrate?.(good ? [40, 60, 40, 60, 120] : 200)
