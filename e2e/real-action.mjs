@@ -41,8 +41,8 @@ const arm = () => {
     a += (w * (now - last)) / 1000
     last = now
     const pull = 0.12 * w * w, u = (now - window.__hit) / 260, hit = u > 0 && u < 1 ? 34 * Math.sin(u * Math.PI) : 0
-    const up = now - window.__jump
-    if (up < 430) { window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 0.4, y: up < 170 ? 20 : 1.1, z: 0.6 }, interval: 16 })); return }
+    const jump = now - window.__jump
+    if (jump < 430) { window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 0.4, y: jump < 170 ? 20 : 1.1, z: 0.6 }, interval: 16 })); return }
     if (window.__flat !== undefined) {
       const q = (window.__flat * Math.PI) / 180
       window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 9.8 * Math.sin(q), y: 0.1, z: 9.8 * Math.cos(q) + pull * Math.sin(a) }, interval: 16 }))
