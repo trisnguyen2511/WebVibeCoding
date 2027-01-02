@@ -245,7 +245,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
   if (tv.game === 'go-trong') return body(<Drum pad={pad} motion={motion} />)
   if (tv.game === 'hung-qua' || tv.game === 'cheo-thuyen') return body(<Fruit pad={pad} motion={motion} />)
   if (tv.game === 'me-cung') return pad.live && tv.crew?.maze && tv.crew.maze.driver !== pad.id ? <Screen colour={colour} top={head}><MazeMap pad={pad} /></Screen> : body(<Roller pad={pad} motion={motion} />)
-  if (tv.game === 'bat-ma') return body(<Roller pad={pad} motion={motion} />)
+  if (tv.game === 'nghieng-mam' || tv.game === 'bat-ma') return body(<Roller pad={pad} motion={motion} />)
   if (tv.game === 'dien-xem') { const m = pad.mime; return <Screen colour={m?.shown && !m.mine && m.chosen !== null ? (m.chosen === m.answer ? '#7FDD8A' : '#FF7F70') : m?.mine ? '#FFD84A' : colour} top={head}><Mime pad={pad} /></Screen> }
   if (isCrew(tv.game) && tv.game !== 'keo-co') return <Screen colour={pad.myMove ? (tv.crew?.act === 'trai' || tv.crew?.act === 'phai' ? '#FFB184' : '#7FDD8A') : colour} top={head}><Crew pad={pad} motion={motion} /></Screen>
   if (tv.game === 'huc-vang') return <Screen colour={pad.fallen ? '#FF7F70' : colour} top={head}><Roller pad={pad} motion={motion} /></Screen>
