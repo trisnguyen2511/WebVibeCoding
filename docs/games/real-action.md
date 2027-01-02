@@ -110,6 +110,7 @@ After the MVP:
   - Đánh Quái (`beast.ts`): cả nhà đập cùng lúc (lệch dưới 240 ms) đau gấp đôi; quái phun kẹo thì nghiêng né, dính thì choáng, cú đập sau không tính. Máu tính theo tỉ lệ người đánh trúng nên mấy người cũng khó như nhau.
   - Xếp Bánh (`tower.ts`): lần lượt thả bánh, lệch bị cắt bớt, thẳng tắp hai lần liền thì to lại. TV tự học xem từng người hay thả trễ bao nhiêu (`Lag`) để bù độ trễ của màn hình.
   - Đua Thuyền Rồng (`dragon.ts`): hai đội (`SIDED`, chia như Kéo Co). Đồng đội vung cùng lúc (lệch dưới 190 ms) thuyền mới lướt; ngồi một mình thì phải đều như đồng hồ; vung loạn không nhanh hơn. Có trong Giải đấu.
+- [x] Hành trình đồng đội: một Giải đấu không ai thua (`Show.cup.trip`): chơi liền các game chung theo thứ tự bốc thăm, cộng sao của cả đội, hết thì cả đội có danh hiệu (`tripTitle`) và giấy khen. Đi một mình được, không thêm bạn máy.
 - [x] Nút "Chơi đồng đội" trong danh sách game: lọc 6 game chơi chung hoặc chia 2 đội.
 - [x] Điện thoại của người chọn: nhân vật, chế độ bé, bạn máy, nhường quyền gom thành một hàng nút (`Setup`), danh sách game thấy ngay.
 - [x] Ai không được chọn game thì "Xin chơi game": TV ghi dưới tên, người chọn thấy nút vàng bấm là chơi luôn. Người chọn có thể nhường quyền chọn (`like`, `lead` trong `wire.ts`).

@@ -843,6 +843,17 @@ try {
     await b.evaluate(() => clearInterval(window.__row))
     await shot(tv, 'tv-thuyen-rong-xong')
     await a.getByRole('button', { name: 'Đổi game' }).click()
+
+    console.log('Hành trình đồng đội')
+    await pick('Hành trình đồng đội', 'Dễ')
+    // Nobody does anything: the first game comes to its end all the same.
+    await a.getByRole('button', { name: 'Bắt đầu luôn, không chờ nữa' }).click({ timeout: 40000 })
+    await a.getByText(/^Game 1\/\d, cả đội có [123]\/\d+ sao$/).waitFor({ timeout: 120000 })
+    await shot(tv, 'tv-hanh-trinh')
+    await shot(a, 'dt-hanh-trinh')
+    await a.getByRole('button', { name: 'Dừng hành trình' }).click()
+    await a.getByText('Bạn chọn game nhé').waitFor()
+    check(true, 'Hành trình cộng sao sau mỗi game')
   }
   if (PART === '3') {
     console.log('Cả một Giải đấu, chia đội')

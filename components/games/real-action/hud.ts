@@ -1,7 +1,7 @@
 // Real Action — words and numbers on the TV, written and glued over the picture.
 import { place, roll } from '@/lib/games/real-action/birds'
 import { FISH_LIMIT_MS, fishOf } from '@/lib/games/real-action/fishing'
-import { crewTitle, gameInfo, scoreText, SIDE_NAMES, seconds, thickness, WRONG_MS, TEAMS } from '@/lib/games/real-action/games'
+import { tripTitle, crewTitle, gameInfo, scoreText, SIDE_NAMES, seconds, thickness, WRONG_MS, TEAMS } from '@/lib/games/real-action/games'
 import { FALL_STEPS, RUN_LIMIT_MS } from '@/lib/games/real-action/lights'
 import { readWalk, WIRE_LIMIT_MS } from '@/lib/games/real-action/balance'
 import { PUMP_LIMIT_MS, strain } from '@/lib/games/real-action/pump'
@@ -947,21 +947,22 @@ function boardHud(pen: Crayon, show: Show, now: number, view: View) {
   const game = gameInfo(show.game)
   const alone = show.racers.length === 1
   const tall = isTall(view)
-  const { cup } = show, final = !!cup?.final
+  const { cup } = show, final = !!cup?.final, trip = cup !== null && cup.trip !== null, most = (cup?.games.length ?? 0) * 3
   // The record stands beside the name of the game: below the title whoever jumps would be in front of it.
   const best = show.best[`${show.game}-${show.size}`], old = best && !show.record && !final && !cup?.teams ? `Kỷ lục: ${scoreText(show.game, best.ms)}, ${best.name}` : ''
-  text(pen, final ? 'Giải đấu kết thúc' : `${cup ? `Giải đấu, ${show.double ? 'ván cuối điểm nhân đôi' : `game ${cup.at + 1}/${cup.games.length}`} · ` : ''}${game.name} · ${game.sizes[show.size]}${old && !tall ? ` · ${old}` : ''}`, view.w / 2, 40, { size: 38, edge: true, max: view.w - 60 })
-  const points = (p: Player) => `${cup ? p.cup : p.points} điểm${p.won ? ` (+${p.won})` : ''}`
+  text(pen, final ? (trip ? 'Hết Hành trình đồng đội' : 'Giải đấu kết thúc') : `${cup ? `${trip ? 'Hành trình' : 'Giải đấu'}, ${show.double ? 'ván cuối điểm nhân đôi' : `game ${cup.at + 1}/${cup.games.length}`} · ` : ''}${game.name} · ${game.sizes[show.size]}${old && !tall ? ` · ${old}` : ''}`, view.w / 2, 40, { size: 38, edge: true, max: view.w - 60 })
+  const points = (p: Player) => (trip ? `+${p.won} sao` : `${cup ? p.cup : p.points} điểm${p.won ? ` (+${p.won})` : ''}`)
   const winners = show.racers.filter((p) => p.rank === 1)
   const teams = cup?.teams ?? null
-  const title = final ? (teams ? (teams[0] === teams[1] ? 'Hai đội ngang tài!' : `${winners.map((p) => p.name).join(' và ')} vô địch!`) : winners.length === 1 ? `${winners[0].name} vô địch!` : 'Đồng vô địch!') : show.record ? `Kỷ lục mới của ${show.record.name}!` : alone ? 'Xong rồi!' : show.together ? crewTitle(show.game, racerTotal(show)) : show.dragon && winners.length < show.racers.length ? `${SIDE_NAMES[winners[0]?.side ?? 0]} thắng!` : winners.length < show.racers.length ? `${winners.map((p) => p.name).join(' và ')} thắng!` : 'Hoà nhau!'
+  const title = final ? (trip ? `${tripTitle(cup?.trip ?? 0, cup?.games.length ?? 1)}!` : teams ? (teams[0] === teams[1] ? 'Hai đội ngang tài!' : `${winners.map((p) => p.name).join(' và ')} vô địch!`) : winners.length === 1 ? `${winners[0].name} vô địch!` : 'Đồng vô địch!') : show.record ? `Kỷ lục mới của ${show.record.name}!` : alone ? 'Xong rồi!' : show.together ? crewTitle(show.game, racerTotal(show)) : show.dragon && winners.length < show.racers.length ? `${SIDE_NAMES[winners[0]?.side ?? 0]} thắng!` : winners.length < show.racers.length ? `${winners.map((p) => p.name).join(' và ')} thắng!` : 'Hoà nhau!'
   shout(pen, title, view.w / 2, 168, { size: 112, colour: GOLD, scale: pop(t * 3), max: view.w - 100 })
+  if (trip) text(pen, `Cả đội gom được ${cup?.trip ?? 0}/${most} sao`, view.w / 2, 254, { size: 46, edge: true, max: view.w - 80 })
   if (teams) text(pen, `${TEAMS[0].mark} ${TEAMS[0].name} ${teams[0]} – ${teams[1]} ${TEAMS[1].name} ${TEAMS[1].mark}`, view.w / 2, 254, { size: 42, edge: true, max: view.w - 80 })
   for (const { p, x, y, scale } of row(show, view)) {
     const high = tier(p, scale)
-    if (!alone && !show.together && high > 50 && !(final && p.rank === 1)) shout(pen, String(p.rank), x, y - high / 2 + 12, { size: Math.min(84, high * 0.62), colour: CORAL, mono: true })
+    if (!alone && !show.together && !trip && high > 50 && !(final && p.rank === 1)) shout(pen, String(p.rank), x, y - high / 2 + 12, { size: Math.min(84, high * 0.62), colour: CORAL, mono: true })
     if (tall) continue
-    const more = noteOf(p, show), lines = final ? [named(p), ...(p.title ? [p.title] : []), `${p.cup} điểm`] : [named(p), scoreOf(p, show) + (more && `, ${more}`), ...(alone ? [] : [points(p)])]
+    const more = noteOf(p, show), lines = final ? [named(p), ...(p.title ? [p.title] : []), ...(trip ? [] : [`${p.cup} điểm`])] : [named(p), scoreOf(p, show) + (more && `, ${more}`), ...(alone ? [] : [points(p)])]
     lines.forEach((s, i) => text(pen, s, x, y + 54 + i * 40 + (i ? 6 : 0), { size: i ? 30 : 44, edge: true, max: 340 * scale }))
   }
   // Upright the animals stand too close for so much text: a list below them.
@@ -972,6 +973,7 @@ function boardHud(pen: Crayon, show: Show, now: number, view: View) {
       plate(pen, 40, y, view.w - 80, h, FACES[p.face].back)
       icon(pen, p.face, 110, at - 4, Math.min(48, h * 0.4))
       text(pen, named(p), 175, at, { size: 46, align: 'left', max: 300 })
+      if (final && trip) return
       if (final) {
         text(pen, `${p.cup} điểm`, view.w - 75, p.title ? at - 20 : at, { size: 46, align: 'right', max: 300 })
         if (p.title) text(pen, p.title, view.w - 75, at + 28, { size: 32, align: 'right', max: 400, colour: SOFT })
@@ -984,9 +986,9 @@ function boardHud(pen: Crayon, show: Show, now: number, view: View) {
       if (!alone) text(pen, points(p), view.w - 75, at, { size: 38, align: 'right', max: 230 })
     })
   }
-  if (old && tall) text(pen, old, view.w / 2, 258, { size: 32, edge: true })
+  if (old && tall && !trip) text(pen, old, view.w / 2, 258, { size: 32, edge: true })
   const lead = show.captain, wait = show.nextIn
-  const words = show.next && wait !== null ? `Tiếp theo: ${gameInfo(show.next).name}, sau ${Math.ceil(wait / 1000)} giây${cup && cup.at + 2 === cup.games.length ? ', ván cuối điểm nhân đôi' : ''}` : wait !== null ? `Trao cúp sau ${Math.ceil(wait / 1000)} giây` : lead && `${lead.name} chọn "${final ? 'Đấu giải nữa' : 'Chơi lại'}" hoặc "Đổi game" trên điện thoại`
+  const words = show.next && wait !== null ? `Tiếp theo: ${gameInfo(show.next).name}, sau ${Math.ceil(wait / 1000)} giây${cup && !trip && cup.at + 2 === cup.games.length ? ', ván cuối điểm nhân đôi' : ''}` : wait !== null ? `${trip ? 'Tổng kết' : 'Trao cúp'} sau ${Math.ceil(wait / 1000)} giây` : lead && `${lead.name} chọn "${final ? (trip ? 'Đi chuyến nữa' : 'Đấu giải nữa') : 'Chơi lại'}" hoặc "Đổi game" trên điện thoại`
   if (words) text(pen, words, view.w / 2, view.h - 26, { size: 30, edge: true, max: view.w - 80 })
 }
 

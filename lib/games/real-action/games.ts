@@ -18,6 +18,9 @@ export const SIDED: readonly GameId[] = ['keo-co', 'thuyen-rong']
 export const SIDE_NAMES = ['Thuyền Cam', 'Thuyền Xanh'] as const
 /** What is called out at the end of a game for everybody. */
 export const crewTitle = (id: GameId, cost: number) => (id === 'tang-bong' ? 'Cả đội giữ bóng!' : id === 'danh-quai' ? (cost < BEAST_LIMIT_MS ? 'Cả đội hạ quái!' : 'Quái chạy thoát!') : id === 'xep-banh' ? 'Cả đội xây tháp!' : 'Cả đội cập bến!')
+/** Hành trình đồng đội: three stars in every game at most. What the crew is called after it. */
+export const TRIP_TITLES = ['Đội vui vẻ', 'Đội ăn ý', 'Đội huyền thoại'] as const
+export const tripTitle = (stars: number, games: number) => TRIP_TITLES[stars >= games * 2.7 ? 2 : stars >= games * 1.9 ? 1 : 0]
 export const isCrew = (id: GameId) => TOGETHER.includes(id) || SIDED.includes(id)
 
 export interface GameInfo {

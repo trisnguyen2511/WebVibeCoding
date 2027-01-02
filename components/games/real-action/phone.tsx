@@ -174,7 +174,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
     </Middle></Screen>
   )
   const mate = me.team === null ? null : tv.people.find((p) => p.id !== me.id && p.team === me.team)
-  if (tv.phase === 'board' && tv.cup?.final && me.playing && won.current?.step !== tv.step) won.current = { step: tv.step, merit: { name: me.name, face: me.face, honour: me.title, points: me.cup, rank: me.rank, team: me.team !== null, mate: mate?.name ?? null } }
+  if (tv.phase === 'board' && tv.cup?.final && me.playing && won.current?.step !== tv.step) won.current = { step: tv.step, merit: { name: me.name, face: me.face, honour: me.title, points: tv.cup.trip ?? me.cup, rank: me.rank, team: me.team !== null, mate: mate?.name ?? null, stars: tv.cup.trip === null ? undefined : tv.cup.of * 3 } }
   const award = won.current && <Award key={won.current.step} merit={won.current.merit} look={GLASS} />
   const head = (
     <div className="flex items-center gap-2 border-b-4 border-[#1F1A20] px-4 py-2" style={{ background: FACES[me.face].back }}>
@@ -206,7 +206,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
     <>
       <Middle>
         <Portrait who={me.face} mood={me.rank === 1 ? 'happy' : 'sad'} size={170} />
-        <p className={WORDS}>{tv.people.filter((p) => p.playing).length > 1 ? (TOGETHER.includes(tv.game) ? crewTitle(tv.game, me.total ?? 0) : tv.people.every((p) => !p.playing || p.rank === 1) ? 'Hoà nhau!' : me.rank === 1 ? (tv.cup?.final ? (me.team !== null ? 'Đội bạn vô địch!' : 'Bạn vô địch!') : 'Bạn thắng!') : `Hạng ${me.rank}`) : 'Xong rồi!'}</p>
+        <p className={WORDS}>{tv.people.filter((p) => p.playing).length > 1 ? (tv.cup?.final && tv.cup.trip !== null ? 'Hết hành trình!' : TOGETHER.includes(tv.game) ? crewTitle(tv.game, me.total ?? 0) : tv.people.every((p) => !p.playing || p.rank === 1) ? 'Hoà nhau!' : me.rank === 1 ? (tv.cup?.final ? (me.team !== null ? 'Đội bạn vô địch!' : 'Bạn vô địch!') : 'Bạn thắng!') : `Hạng ${me.rank}`) : 'Xong rồi!'}</p>
         {tv.cup?.final && me.title && <p className={`${title.className} text-2xl text-[#B3264F]`}>{me.title}</p>}
         {tv.cup && <Standing cup={tv.cup} me={me} people={tv.people} />}
         {!tv.cup?.final && tv.game === 'quan-giay' && <p className="font-mono text-xl">{pad.ms !== null ? `${seconds(pad.ms)} giây` : `${thickness(pad.turns, tv.goal).toFixed(1)} mm`}</p>}
@@ -222,9 +222,9 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
       {pad.captain ? (
         <div className="space-y-3">
           {!tv.cup && <Asked pad={pad} size={tv.size} />}
-          <button type="button" className={LIGHT} onClick={() => pad.ask({ k: 'again' })}>{!tv.cup ? 'Chơi lại' : tv.cup.final ? 'Đấu giải nữa' : tv.cup.at + 1 < tv.cup.of ? 'Game tiếp theo' : 'Xem ai vô địch'}</button>
+          <button type="button" className={LIGHT} onClick={() => pad.ask({ k: 'again' })}>{!tv.cup ? 'Chơi lại' : tv.cup.final ? (tv.cup.trip !== null ? 'Đi chuyến nữa' : 'Đấu giải nữa') : tv.cup.at + 1 < tv.cup.of ? 'Game tiếp theo' : tv.cup.trip !== null ? 'Xem tổng kết' : 'Xem ai vô địch'}</button>
           {!tv.cup && <button type="button" className={GLASS} onClick={() => surprise(pad, GAMES.map((g) => g.id), tv.game, tv.size)}><span aria-hidden>🎲 </span>Game khác bất kỳ</button>}
-          <button type="button" className={GLASS} onClick={() => pad.ask({ k: 'menu' })}>{tv.cup && !tv.cup.final ? 'Dừng giải' : 'Đổi game'}</button>
+          <button type="button" className={GLASS} onClick={() => pad.ask({ k: 'menu' })}>{tv.cup && !tv.cup.final ? (tv.cup.trip !== null ? 'Dừng hành trình' : 'Dừng giải') : 'Đổi game'}</button>
         </div>
       ) : <><p className="pb-3 text-center">{tv.cup && !tv.cup.final ? 'TV tự sang game tiếp theo' : `Chờ ${lead?.name ?? 'bạn'} chọn ván tiếp`}</p>{(!tv.cup || tv.cup.final) && <Likes pad={pad} />}</>}
     </>
@@ -254,6 +254,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
 /** How far the cup has come, and where one stands in it. */
 function Standing({ cup, me, people }: { cup: NonNullable<TvSays['cup']>; me: Seat; people: readonly Seat[] }) {
   const { teams } = cup, ahead = people.filter((p) => p.playing && p.cup > me.cup).length
+  if (cup.trip !== null) return <p className="text-lg font-bold" data-testid="standing">{cup.final ? '' : `Game ${cup.at + 1}/${cup.of}, `}cả đội có {cup.trip}/{cup.of * 3} sao</p>
   return (
     <div className="text-lg">
       <p>{cup.final ? 'Giải đấu kết thúc' : `Giải đấu, game ${cup.at + 1}/${cup.of}`}</p>
@@ -270,13 +271,14 @@ const tonight: GameId[] = []
 const surprise = (pad: Pad, from: readonly GameId[], last: GameId, size: Size) => { tonight.push(last); pad.ask({ k: 'play', game: anyGame(from, tonight, Math.random()), size }) }
 /** All there is to play, one line each; the one that is open shows its rule and its sizes. */
 function Menu({ pad, alone, last }: { pad: Pad; alone: boolean; last: GameId }) {
-  const [open, setOpen] = useState<GameId | 'cup' | null>(last)
+  const [open, setOpen] = useState<GameId | 'cup' | 'trip' | null>(last)
   const [teams, setTeams] = useState(false)
   const [long, setLong] = useState(false)
   const [kind, setKind] = useState<Kind | 'doi' | null>(null)
   const shown = LISTED.filter((g) => !kind || (kind === 'doi' ? isCrew(g.id) : g.kind === kind))
-  const list: { id: GameId | 'cup'; icon: string; name: string; text: string; sizes: readonly [string, string, string]; pick: (size: Size) => void }[] = [
+  const list: { id: GameId | 'cup' | 'trip'; icon: string; name: string; text: string; sizes: readonly [string, string, string]; pick: (size: Size) => void }[] = [
     { id: 'cup', icon: '🏆', name: 'Giải đấu', text: `Bốc thăm ${long ? LONG_CUP_GAMES : CUP_GAMES} game chơi liền nhau, ai nhiều điểm nhất thì nâng cúp${alone ? '. Chơi một mình thì có 2 bạn máy vào đấu cùng' : ''}`, sizes: CUP_SIZES, pick: (size) => pad.ask({ k: 'cup', size, teams, long }) },
+    { id: 'trip', icon: '🗺️', name: 'Hành trình đồng đội', text: `Cả nhà một đội, chơi liền ${TOGETHER.length} game chung, xem gom được bao nhiêu trên ${TOGETHER.length * 3} sao. Một mình cũng đi được`, sizes: CUP_SIZES, pick: (size) => pad.ask({ k: 'cup', size, trip: true }) },
     ...shown.map((g) => ({ ...g, pick: (size: Size) => pad.ask({ k: 'play', game: g.id, size }) })),
   ]
   // In the size that suits everybody.
@@ -292,15 +294,15 @@ function Menu({ pad, alone, last }: { pad: Pad; alone: boolean; last: GameId }) 
         <button type="button" aria-pressed={kind === 'doi'} onClick={() => setKind(kind === 'doi' ? null : 'doi')}
           className={`${RING} col-span-4 min-h-[44px] rounded-[18px_14px_20px_12px] border-[3px] border-[#1F1A20] px-2 text-[15px] font-bold text-[#1F1A20] ${kind === 'doi' ? 'bg-[#FFD84A]' : 'bg-[#CDEBFA]'}`}><span aria-hidden>🤝 </span>Chơi đồng đội</button>
       </div>
-      {list.map(({ id, icon, name, text, sizes, pick }) => (
-        <section key={id} className={`${CARD} ${id === 'cup' ? 'bg-[#FFF2BF]' : 'bg-white'}`} aria-label={name}>
+      {list.filter((g) => g.id !== 'cup' || kind !== 'doi').map(({ id, icon, name, text, sizes, pick }) => (
+        <section key={id} className={`${CARD} ${id === 'cup' ? 'bg-[#FFF2BF]' : id === 'trip' ? 'bg-[#CDEBFA]' : 'bg-white'}`} aria-label={name}>
           <h2>
             <button type="button" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)} className={`${title.className} ${RING} flex min-h-[56px] w-full items-center gap-2 rounded-[24px] px-4 text-left text-xl`}>
-              <span aria-hidden>{icon}</span><span className="flex-1">{name}{id !== 'cup' && NEWEST.includes(id) && <span className="ml-2 inline-block -rotate-3 rounded-lg bg-[#B3264F] px-2 py-0.5 align-middle font-sans text-xs font-bold text-white">Mới</span>}{id !== 'cup' && isCrew(id) && <span className="ml-1.5 inline-block rounded-lg border-2 border-[#1F1A20] bg-[#CDEBFA] px-1.5 align-middle font-sans text-xs font-bold"><span className="sr-only">Chơi </span>{SIDED.includes(id) ? '2 đội' : 'đội'}</span>}</span>
+              <span aria-hidden>{icon}</span><span className="flex-1">{name}{id !== 'cup' && id !== 'trip' && NEWEST.includes(id) && <span className="ml-2 inline-block -rotate-3 rounded-lg bg-[#B3264F] px-2 py-0.5 align-middle font-sans text-xs font-bold text-white">Mới</span>}{id !== 'cup' && id !== 'trip' && isCrew(id) && <span className="ml-1.5 inline-block rounded-lg border-2 border-[#1F1A20] bg-[#CDEBFA] px-1.5 align-middle font-sans text-xs font-bold"><span className="sr-only">Chơi </span>{SIDED.includes(id) ? '2 đội' : 'đội'}</span>}</span>
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden className={`transition-transform ${open === id ? 'rotate-180' : ''}`}><path d="M5 9l7 7 7-7" fill="none" stroke="#1F1A20" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>
           </h2>
-          {open === id && <div className="px-4 pb-4"><p className="text-sm">{text}</p>{id === 'cup' && <><Tick on={teams} turn={setTeams} name="Chia 2 đội" text="Bốc thăm 2 người một đội, thiếu người thì bạn máy vào" /><Tick on={long} turn={setLong} name={`Giải dài ${LONG_CUP_GAMES} game`} text="Khoảng 12 phút, thay vì khoảng 6 phút" /></>}<Sizes names={sizes} onPick={pick} best={id === 'cup' ? undefined : ([0, 1, 2] as const).map((size) => pad.tv?.best?.[bestKey(id, size)]).map((b) => b && { score: scoreText(id, b.ms), name: b.name })} /></div>}
+          {open === id && <div className="px-4 pb-4"><p className="text-sm">{text}</p>{id === 'cup' && <><Tick on={teams} turn={setTeams} name="Chia 2 đội" text="Bốc thăm 2 người một đội, thiếu người thì bạn máy vào" /><Tick on={long} turn={setLong} name={`Giải dài ${LONG_CUP_GAMES} game`} text="Khoảng 12 phút, thay vì khoảng 6 phút" /></>}<Sizes names={sizes} onPick={pick} best={id === 'cup' || id === 'trip' ? undefined : ([0, 1, 2] as const).map((size) => pad.tv?.best?.[bestKey(id, size)]).map((b) => b && { score: scoreText(id, b.ms), name: b.name })} /></div>}
         </section>
       ))}
     </div>

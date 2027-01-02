@@ -6,7 +6,7 @@ import { box, Crayon, INK, mix } from './mochi/crayon'
 import { friend } from './mochi/friends'
 import { trophy, twinkle } from './mochi/things'
 
-export interface Merit { name: string; face: number; /** "Mắt đại bàng"; may be empty. */ honour: string; points: number; rank: number; /** Two against two. */ team: boolean; /** The other one of the team. */ mate: string | null }
+export interface Merit { name: string; face: number; /** "Mắt đại bàng"; may be empty. */ honour: string; points: number; rank: number; /** Two against two. */ team: boolean; /** The other one of the team. */ /** Hành trình đồng đội: out of so many stars; `points` are the stars. */ stars?: number; mate: string | null }
 const W = 1080, H = 1350
 
 const placed = ({ rank, team }: Merit) => (rank === 1 ? (team ? 'Đội vô địch' : 'Vô địch') : team ? 'Đội về nhì' : `Hạng ${rank}`)
@@ -29,13 +29,13 @@ export function draw(canvas: HTMLCanvasElement, m: Merit) {
     c.fillText(words, W / 2, y)
   }
   write('Giấy khen', 190, 120, '#E4604F', true)
-  write('Giải đấu Real Action', 290, 46, INK)
+  write(m.stars ? 'Hành trình đồng đội Real Action' : 'Giải đấu Real Action', 290, 46, INK)
   friend(pen, m.face, W / 2, 770, 1.7, 0, { mood: 'happy', arms: [0.9, 0.9] }, false)
   if (m.rank === 1) { c.save(); c.translate(W / 2 + 300, 780); c.scale(1.15, 1.15); trophy(pen); c.restore() }
   for (const [x, y, r] of [[190, 440, 40], [890, 430, 52], [185, 610, 26], [925, 560, 28]] as const) twinkle(pen, x, y, r)
   write(m.name, 890, 110, INK, true)
   write(m.honour || 'Chơi hết mình', 1000, 72, '#B3264F', true)
-  write(`${placed(m)} · ${m.points} điểm${m.mate ? ` · cùng ${m.mate}` : ''}`, 1096, 50, INK)
+  write(m.stars ? `Cả đội gom được ${m.points}/${m.stars} sao` : `${placed(m)} · ${m.points} điểm${m.mate ? ` · cùng ${m.mate}` : ''}`, 1096, 50, INK)
   write(new Date().toLocaleDateString('vi-VN', { day: 'numeric', month: 'long', year: 'numeric' }), 1186, 40, mix(INK, '#FFFFFF', 0.25))
 }
 
@@ -44,14 +44,14 @@ export function Award({ merit, look }: { merit: Merit; /** The buttons of the pa
   const [open, setOpen] = useState(false)
   const [picture, setPicture] = useState<{ file: File; url: string } | null>(null)
   const [trouble, setTrouble] = useState(false)
-  const { name, face, honour, points, rank, team, mate } = merit
+  const { name, face, honour, points, rank, team, mate, stars } = merit
   useEffect(() => {
     if (!open) return
     let gone = false, url = ''
     fetchFonts(() => {
       if (gone) return
       const canvas = document.createElement('canvas')
-      draw(canvas, { name, face, honour, points, rank, team, mate })
+      draw(canvas, { name, face, honour, points, rank, team, mate, stars })
       canvas.toBlob((blob) => {
         if (gone) return
         if (!blob) { setTrouble(true); return }
@@ -60,7 +60,7 @@ export function Award({ merit, look }: { merit: Merit; /** The buttons of the pa
       }, 'image/png')
     })
     return () => { gone = true; if (url) URL.revokeObjectURL(url); setPicture(null) }
-  }, [open, name, face, honour, points, rank, team, mate])
+  }, [open, name, face, honour, points, rank, team, mate, stars])
 
   const save = ({ file, url }: { file: File; url: string }) => {
     const keep = () => { const a = document.createElement('a'); a.href = url; a.download = file.name; a.click() }

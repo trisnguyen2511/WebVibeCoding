@@ -18,7 +18,7 @@ export type Phase = 'lobby' | 'try' | 'count' | 'play' | 'reveal' | 'board'
 /** What the captain can ask for, and `like`: what anybody can. */
 export type Wish = { k: 'play'; game: GameId; size: Size } | { k: 'now' } | { k: 'again' } | { k: 'menu' }
   /** All games one after the other. */
-  | { k: 'cup'; size: Size; teams?: boolean; /** Seven games instead of four. */ long?: boolean }
+  | { k: 'cup'; size: Size; teams?: boolean; /** Seven games instead of four. */ long?: boolean; /** Hành trình đồng đội: the games for everybody together, and their stars. */ trip?: boolean }
   /** So many players without a phone. */
   | { k: 'bots'; n: number }
   /** Somebody else chooses from now on. */
@@ -96,7 +96,7 @@ export interface TvSays {
   startsIn: number
   captain: string
   /** The cup: which game of how many, whether that was all, and the points of the two teams if there are any. */
-  cup: { at: number; of: number; final: boolean; teams: readonly [number, number] | null } | null
+  cup: { at: number; of: number; final: boolean; teams: readonly [number, number] | null; /** Hành trình đồng đội: stars so far. */ trip: number | null } | null
   /** The records of this TV, by `bestKey`, while somebody may be choosing. */
   best: Record<string, { ms: number; name: string }> | null
   /** Chuyền Bom: the `n`th throw, in whose hand, whether it is there already, and how many shakes it takes. */

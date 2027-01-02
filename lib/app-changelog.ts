@@ -32,12 +32,13 @@ export const RELEASES: Release[] = [
   {
     version: '1.169.0',
     date: '2027-01-02',
-    title: 'Real Action: 4 game đồng đội mới',
+    title: 'Real Action: 4 game đồng đội mới và Hành trình đồng đội',
     changes: [
       n('Tâng Bóng: cả nhà giữ bóng bay không chạm đất, bóng tới đầu ai người đó vung tay'),
       n('Đánh Quái: cùng đập một lúc thì quái đau gấp đôi, quái phun kẹo thì nghiêng né'),
       n('Xếp Bánh: thay phiên thả bánh xây chung một tháp, lệch là bị cắt bớt'),
       n('Đua Thuyền Rồng: hai đội đua nhau, chèo cùng lúc với đồng đội thì thuyền mới lướt'),
+      n('Hành trình đồng đội: cả nhà chơi liền các game chung, xem gom được bao nhiêu trên 12 sao'),
       n('Nút "Chơi đồng đội" trong danh sách game, lọc ra những game chơi chung'),
     ],
   },

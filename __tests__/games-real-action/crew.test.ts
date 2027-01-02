@@ -2,7 +2,7 @@ import { Beast, BEAST_LIMIT_MS, turnsOf, type Turn } from '@/lib/games/real-acti
 import { Lag, Swings, type Crew, type Hand } from '@/lib/games/real-action/crew'
 import { Dragon, DRAGON_LIMIT_MS, type Rower } from '@/lib/games/real-action/dragon'
 import { packX } from '@/lib/games/real-action/fruit'
-import { isCrew, scoreText, SIDED, TOGETHER, type GameId, type Size } from '@/lib/games/real-action/games'
+import { isCrew, scoreText, SIDED, TOGETHER, tripTitle, type GameId, type Size } from '@/lib/games/real-action/games'
 import { Keep } from '@/lib/games/real-action/keep'
 import { Show } from '@/lib/games/real-action/show'
 import { PERFECT, Tower } from '@/lib/games/real-action/tower'
@@ -217,6 +217,34 @@ describe('on the TV', () => {
     expect(alone.stars).toBe(3)
     expect(Object.values(alone.best).map((b) => b.name)).toEqual(['cả đội'])
     expect(Object.values(mixed.best)).toHaveLength(0)
+  })
+  it('Hành trình đồng đội: all games for everybody, stars out of twelve, alone too, and then once more', () => {
+    for (const ids of [['an'], ['an', 'bi']]) {
+      const show = new Show(0, 9)
+      let now = 0
+      const say = (id: string, more: Partial<PhoneSays> = {}) => show.hear({ t: 'phone', id, name: id, step: show.step, ready: show.phase === 'try', turns: 0, shaky: false, count: packX(0), ms: null, wish: null, ...more }, now)
+      const go = (until: () => boolean) => { for (let i = 0; i < 90000 && !until(); i++) { show.tick(now += 20); ids.forEach((id) => say(id)) } }
+      ids.forEach((id) => say(id))
+      say('an', { wish: { n: 1, what: { k: 'cup', size: 0, trip: true, teams: true } } })
+      expect(show.cup?.games.slice().sort()).toEqual(TOGETHER.slice().sort())
+      expect([show.cup?.teams, show.players.some((p) => p.bot), show.double]).toEqual([null, false, false])
+      let sum = 0
+      for (let g = 0; g < TOGETHER.length; g++) {
+        go(() => show.phase === 'board' && show.cup?.at === g)
+        sum += show.stars
+        expect(show.cup?.trip).toBe(sum)
+        expect(show.racers.every((p) => p.rank === 1)).toBe(true)
+        if (g === TOGETHER.length - 1) expect(show.double).toBe(false)
+      }
+      go(() => !!show.cup?.final)
+      expect(show.says(now).cup).toMatchObject({ final: true, trip: sum, of: TOGETHER.length })
+      // Nobody did anything: a crew can only be merry, and there is nothing to remember.
+      expect(Object.keys(show.best).filter((k) => !k.startsWith('cheo-thuyen'))).toEqual([])
+      expect(show.racers.map((p) => p.title)).toEqual(ids.map(() => 'Đội vui vẻ'))
+      say('an', { wish: { n: 2, what: { k: 'again' } } })
+      expect([show.cup?.final, show.cup?.trip]).toEqual([false, 0])
+    }
+    expect([tripTitle(12, 4), tripTitle(8, 4), tripTitle(4, 4)]).toEqual(['Đội huyền thoại', 'Đội ăn ý', 'Đội vui vẻ'])
   })
   it('the boats: a friend comes along for who is alone, and the quicker boat wins', () => {
     const show = play('thuyen-rong', 0), me = show.racers.find((p) => p.id === 'an')
