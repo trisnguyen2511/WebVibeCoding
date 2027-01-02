@@ -201,8 +201,8 @@ function Picture({ mode, sound, onSwitch }: { mode: Mode; sound: Sound; onSwitch
         <div className={`absolute left-0 top-0 z-10 overflow-auto font-bold text-[#1F1A20] ${tall ? 'h-[64%] w-full text-center' : 'h-full w-[42%]'}`} style={{ padding: tall ? '5vmin 5vw 0' : '4vmin 2vw 2vmin 4vw' }} onKeyDown={arrows}>
           <h1 className={`${title.className} text-[#E23D28]`} style={{ fontSize: 'max(22px, 6vmin)', lineHeight: 1.1 }}>Real Action</h1>
           <p style={{ fontSize: 'max(14px, 2.8vmin)', marginTop: '1vmin' }}>Quét mã bằng điện thoại để lấy tay cầm</p>
-          <div className="inline-block rounded-[28px_22px_30px_20px] border-4 border-[#1F1A20] bg-white" style={{ padding: '1.6vmin', marginTop: '2vmin' }}>
-            <div style={tall ? { width: '56vmin', height: '56vmin', maxWidth: '26vh', maxHeight: '26vh', margin: '0 auto' } : { width: '34vmin', height: '34vmin' }}>{link && <QRCodeSVG value={link} style={{ width: '100%', height: '100%' }} bgColor="#FFFFFF" fgColor="#08080E" />}</div>
+          <div className="inline-block rounded-[28px_22px_30px_20px] border-4 border-[#1F1A20] bg-white text-center" style={{ padding: '1.6vmin', marginTop: '2vmin' }}>
+            <div style={tall ? { width: '56vmin', height: '56vmin', maxWidth: '26vh', maxHeight: '26vh', margin: '0 auto' } : { width: '34vmin', height: '34vmin', margin: '0 auto' }}>{link && <QRCodeSVG value={link} style={{ width: '100%', height: '100%' }} bgColor="#FFFFFF" fgColor="#08080E" />}</div>
             <p style={{ fontSize: 'max(14px, 2.6vmin)', marginTop: '1vmin' }}>
               Mã phòng <span className="font-mono font-bold" style={{ fontSize: 'max(26px, 6vmin)', letterSpacing: '0.12em', marginLeft: '0.6vw' }} data-testid="room-code">{code}</span>
             </p>
