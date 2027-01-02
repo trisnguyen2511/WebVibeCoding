@@ -1,13 +1,14 @@
 // Real Action — the picture on the TV: everything the Mochi do, with crayons on a plain canvas.
 import { place } from '@/lib/games/real-action/birds'
+import { beatAt, pullOf } from '@/lib/games/real-action/rope'
 import { flow, HIDDEN_FROM, POUR_FROM } from '@/lib/games/real-action/tea'
 import type { Player, Show } from '@/lib/games/real-action/show'
 import { fetchFonts } from '../fonts'
 import { drawHud, fullness } from '../hud'
-import { AIR, amountOf, armAngle, blowOf, calmly, clamp, ease, FACES, fair, fillOf, GLASS, groundOf, isTall, fishOn, laneOf, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
+import { AIR, amountOf, armAngle, blowOf, calmly, clamp, ease, FACES, fair, field, fillOf, GLASS, groundOf, isTall, fishOn, laneOf, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
 import { box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, type Ctx, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
-import { bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, glass, hive, lake, meadow, pot, puff, ripple, sun, teaHouse, teapot, thing, trophy, twinkle } from './things'
+import { bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, thing, trophy, twinkle } from './things'
 
 interface Camera { x: number; y: number; zoom: number; shot: Shot }
 
@@ -85,6 +86,7 @@ export class MochiStage implements Stage {
     else if (show.game === 'dap-nieu') this.fair(show, now)
     else if (show.game === 'cau-ca') this.pond(show, now)
     else if (show.game === 'rot-tra') this.tea(show, now)
+    else if (show.game === 'keo-co') this.tug(show, now)
     else this.sky(show, now)
     drawHud(pen, show, now, this.view)
   }
@@ -453,6 +455,34 @@ export class MochiStage implements Stage {
       teapot(pen, k, FACES[p.face].main === '#FFFDF8' ? '#B8C2D6' : FACES[p.face].main)
       ctx.restore()
     })
+  }
+
+  // ── Kéo Co ──────────────────────────────────────────────────
+  private tug(show: Show, now: number) {
+    const { pen, view } = this, { ground, scale: k, mid, shift, spot } = field(show, view), t = now / 1000
+    pen.still(`tug${k}`, () => tugField(pen, view.w, view.h, ground, k))
+    const playing = show.phase === 'play', known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
+    const { since } = beatAt(show.size, now - show.startAt), jolt = playing && since < 260 ? Math.sin((since / 260) * Math.PI) : 0
+    const y = ground - 128 * k
+    let left = mid + shift, right = left
+    const all = show.racers.map((p) => ({ p, ...spot(p) })).sort((a, b) => a.y - b.y)
+    for (const { x } of all) { left = Math.min(left, x - 150 * k); right = Math.max(right, x + 150 * k) }
+    // Nobody holds it any more.
+    if (known) rope(pen, left, right, ground + 14 * k, mid + shift, k, 26 * k)
+    for (const { p, x, y: feet, out, nth } of all) {
+      const fresh = (now - p.caughtAt) / 340, pulled = playing && p.caughtAt > 0 && fresh < 1, pull = pullOf(p.count)
+      const heave = pulled && pull !== 'miss' ? Math.sin(fresh * Math.PI) * (pull === 'clean' ? 1 : 0.55) : 0
+      if (known && p.rank === 1 && p.ms !== null) { this.friend(p, show, x, feet, k * MOCHI, t, idle(t, p.face, 'happy')); continue }
+      const lost = known && p.ms === null && p.rank > 1, fall = lost ? clamp((now - show.since - RUN_KNOWN_MS) / 350) : 0
+      // The losers land in the mud.
+      const at = x + (mid + out * (nth * 230 - 40) * k - x) * fall
+      this.friend(p, show, at + heave * out * 12 * k, feet + fall * 34 * k, k * MOCHI, t, {
+        mood: lost ? 'sad' : heave > 0 ? 'busy' : pulled ? 'sad' : 'calm', look: -out * 0.8, arms: lost ? [0.1, 0.1] : [0.35, 0.35],
+        lean: lost ? -out * 0.22 * fall : show.phase === 'try' ? out * 0.05 : out * (0.1 + heave * 0.16), hop: lost ? Math.sin(fall * Math.PI) * 60 : 0,
+      })
+      if (lost && !calmly()) { const q = (now - show.since - RUN_KNOWN_MS - 250) / 700; if (q > 0 && q < 1) for (let n = 0; n < 7; n++) { const a = -Math.PI * (0.1 + n * 0.133); mud(pen, at + Math.cos(a) * q * 190 * k, feet + Math.sin(a) * q * 260 * k + q * q * 240 * k, 15 * k) } }
+    }
+    if (!known) rope(pen, left, right, y - jolt * 7 * k, mid + shift, k, playing ? 0 : 30 * k)
   }
 
   // ── Đếm Chim ────────────────────────────────────────────────

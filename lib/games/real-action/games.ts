@@ -1,6 +1,6 @@
 // Real Action — the games of the section and how long each size of them is.
 
-export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra'
+export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra' | 'keo-co'
 export type Size = 0 | 1 | 2
 
 export interface GameInfo {
@@ -21,6 +21,7 @@ export const GAMES: readonly GameInfo[] = [
   { id: 'dap-nieu', name: 'Đập Niêu', icon: '🏺', text: 'Niêu đất hiện ra thì vung tay đập thật nhanh. Gặp tổ ong thì phải nhịn, đập nhầm là bị phạt', go: 'CHỜ NIÊU…', sizes: ['Chỉ có niêu', 'Ít tổ ong', 'Nhiều tổ ong'] },
   { id: 'cau-ca', name: 'Câu Cá', icon: '🎣', text: 'Cá cắn thì máy rung: giật cần thật nhanh, rồi xoay tay quay dây kéo cá lên. Đủ cá trước thì thắng', go: 'THẢ CÂU!', sizes: ['3 con', '4 con', '5 con'] },
   { id: 'rot-tra', name: 'Rót Trà', icon: '🍵', text: 'Điện thoại là bình trà: nghiêng máy để rót, tới vạch thì dựng thẳng lại. Ai rót lệch ít nhất thì thắng', go: 'RÓT!', sizes: ['3 ly', '4 ly', '5 ly, che mắt'] },
+  { id: 'keo-co', name: 'Kéo Co', icon: '🪢', text: 'Chia hai đội kéo dây. Nghe "hò… dô!" thì giật tay đúng chữ "dô", lệch nhịp là dây không nhúc nhích', go: 'KÉO!', sizes: ['Nhịp chậm', 'Nhịp vừa', 'Nhịp nhanh'] },
 ]
 
 export const isGame = (id: unknown): id is GameId => GAMES.some((g) => g.id === id)

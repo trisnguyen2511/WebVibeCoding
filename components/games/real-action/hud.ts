@@ -5,9 +5,10 @@ import { gameInfo, scoreText, seconds, thickness, WRONG_MS } from '@/lib/games/r
 import { FALL_STEPS, RUN_LIMIT_MS } from '@/lib/games/real-action/lights'
 import { TRY_STEPS, TRY_SWINGS, TRY_TURNS } from '@/lib/games/real-action/pace'
 import { total, type Player, type Show } from '@/lib/games/real-action/show'
+import { beatAt, pullOf, ROPE_LIMIT_MS, type Pull } from '@/lib/games/real-action/rope'
 import { TEA_LIMIT_MS } from '@/lib/games/real-action/tea'
 import { hand, title as titleFont } from './fonts'
-import { amountOf, answerKnown, called, calmly, clamp, FACES, fair, fishOn, groundOf, isTall, lineOf, measured, MOCHI, oops, panels, pond, pop, road, row, RUN_KNOWN_MS, skyBox, teaTable, tier, WHISTLE, type Box, type View } from './look'
+import { amountOf, answerKnown, called, calmly, clamp, FACES, fair, field, fishOn, groundOf, isTall, lineOf, measured, MOCHI, oops, panels, pond, pop, road, row, RUN_KNOWN_MS, skyBox, teaTable, tier, WHISTLE, type Box, type View } from './look'
 import { box, hash, INK, mix, oval, wax, type Crayon } from './mochi/crayon'
 import { icon } from './mochi/friends'
 import { fish } from './mochi/things'
@@ -342,6 +343,43 @@ function teaHud(pen: Crayon, show: Show, now: number, view: View) {
   if (left <= 5 && left > 0) shout(pen, String(left), view.w - 90, 90, { size: 100, mono: true, colour: BAD })
 }
 
+const PULLED: Record<Pull, readonly [string, string]> = { none: ['', GREY], miss: ['Lệch nhịp!', BAD], soft: ['Được!', GOLD], clean: ['Chuẩn!', GOOD] }
+function tugHud(pen: Crayon, show: Show, now: number, view: View) {
+  const tall = isTall(view), { ground, scale, spot } = field(show, view), trying = show.phase === 'try', playing = show.phase === 'play', { c } = pen
+  const mid = { x: view.w / 2, y: view.h / 2 }, known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
+  for (const p of show.racers) {
+    const { x, y } = spot(p), size = clamp(46 * scale, 26, 40)
+    const note = !show.here(p) ? 'mất kết nối' : trying ? (p.ready ? 'xong!' : `${Math.floor(p.turns)}/${TRY_SWINGS}`) : ''
+    if (!known) label(pen, note ? `${p.name} · ${note}` : p.name, x, y + 78 * scale + size * 0.6, size, p.ready && trying ? DONE : '#FFFFFF', [0, view.w], 292 * scale)
+    const fresh = now - p.caughtAt, [word, colour] = PULLED[pullOf(p.count)]
+    if (playing && p.caughtAt && fresh < 650 && word) shout(pen, word, x, y - 440 * scale - (calmly() ? 0 : fresh * 0.04), { size: clamp(66 * scale, 34, 60), colour, scale: pop(fresh / 200), max: 300 * scale })
+  }
+  if (trying) {
+    shout(pen, 'Giật tay thử 2 cái', mid.x, 70, { size: 72, colour: CORAL, max: view.w - 60 })
+    text(pen, 'Nghe hò… dô! Giật đúng chữ dô thì dây mới chạy', mid.x, 146, { size: 40, edge: true, max: view.w - 60 })
+    return
+  }
+  if (known) {
+    const won = show.racers.filter((p) => p.ms !== null), draw = !won.length
+    shout(pen, draw ? 'Hoà nhau!' : `${won.map((p) => p.name).join(' và ')} thắng!`, mid.x, tall ? 200 : 110, { size: 118, colour: GOLD, scale: pop((now - show.since - RUN_KNOWN_MS) / 300), max: view.w - 80 })
+    return
+  }
+  const passed = now - show.startAt, high = Math.max(210, ground - (tall ? 900 : 620) * scale)
+  if (show.phase === 'count') {
+    // Time to see who is with whom.
+    countdown(pen, show, now, { x: mid.x, y: high }, tall ? 0.7 : 0.9, view.w - 40)
+    return
+  }
+  if (!playing) return
+  // A ring closes in on the drum: together is "dô".
+  const { left, gap, since } = beatAt(show.size, passed), r = 92, hit = since < 240
+  c.beginPath(); c.arc(mid.x, high, r, 0, 7); c.fillStyle = hit ? '#FF9C8C' : '#FFFFFF'; c.fill(); c.lineWidth = 9; c.strokeStyle = INK; c.stroke()
+  if (!hit) { c.beginPath(); c.arc(mid.x, high, r + 130 * clamp(left / gap), 0, 7); c.lineWidth = 10; c.strokeStyle = CORAL; c.stroke() }
+  shout(pen, hit ? 'DÔ!' : passed < 500 ? 'KÉO!' : 'Hò…', mid.x, high, { size: hit ? 104 : 62, colour: hit ? GOLD : CORAL, scale: 1 })
+  const rest = Math.ceil((ROPE_LIMIT_MS - passed) / 1000)
+  if (rest <= 10) shout(pen, String(rest), view.w - 90, 90, { size: 100, mono: true, colour: BAD })
+}
+
 function birdHud(pen: Crayon, show: Show, now: number, view: View) {
   const mid = { x: view.w / 2, y: view.h / 2 }
   const tall = isTall(view)
@@ -388,7 +426,7 @@ function birdHud(pen: Crayon, show: Show, now: number, view: View) {
   })
 }
 
-const scoreOf = (p: Player, show: Show) => (show.game === 'quan-giay' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${thickness(p.turns, show.goal).toFixed(1)} mm`) : show.game === 'den-do' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${Math.floor((p.turns / show.goal) * 100)}% đường`) : show.game === 'cau-ca' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${Math.floor(p.turns)}/${show.goal} con`) : scoreText(show.game, total(p)))
+const scoreOf = (p: Player, show: Show) => (show.game === 'quan-giay' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${thickness(p.turns, show.goal).toFixed(1)} mm`) : show.game === 'den-do' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${Math.floor((p.turns / show.goal) * 100)}% đường`) : show.game === 'cau-ca' ? (p.ms !== null ? `${seconds(p.ms)} giây` : `${Math.floor(p.turns)}/${show.goal} con`) : show.game === 'keo-co' ? (p.ms !== null ? `thắng sau ${seconds(p.ms)} giây` : p.rank === 1 ? 'hoà' : 'ngã xuống bùn') : scoreText(show.game, total(p)))
 /** What else there is to say about it. */
 const noteOf = (p: Player, show: Show) => (show.game === 'dem-chim' ? (p.wrong ? `sai ${p.wrong} câu` : 'đúng hết') : show.game === 'dap-nieu' ? (p.slips ? `hụt ${p.slips} lần` : 'không hụt lần nào') : show.game === 'den-do' ? (p.count ? `bị bắt ${p.count} lần` : 'không bị bắt') : '')
 
@@ -401,7 +439,7 @@ function boardHud(pen: Crayon, show: Show, now: number, view: View) {
   text(pen, final ? 'Giải đấu kết thúc' : `${cup ? `Giải đấu, game ${cup.at + 1}/${cup.games.length} · ` : ''}${game.name} · ${game.sizes[show.size]}`, view.w / 2, 40, { size: 38, edge: true })
   const points = (p: Player) => `${cup ? p.cup : p.points} điểm${p.won ? ` (+${p.won})` : ''}`
   const winners = show.racers.filter((p) => p.rank === 1)
-  const title = final ? (winners.length === 1 ? `${winners[0].name} vô địch!` : 'Đồng vô địch!') : show.record ? `Kỷ lục mới của ${show.record.name}!` : alone ? 'Xong rồi!' : winners.length === 1 ? `${winners[0].name} thắng!` : 'Hoà nhau!'
+  const title = final ? (winners.length === 1 ? `${winners[0].name} vô địch!` : 'Đồng vô địch!') : show.record ? `Kỷ lục mới của ${show.record.name}!` : alone ? 'Xong rồi!' : winners.length < show.racers.length ? `${winners.map((p) => p.name).join(' và ')} thắng!` : 'Hoà nhau!'
   shout(pen, title, view.w / 2, 168, { size: 112, colour: GOLD, scale: pop(t * 3), max: view.w - 100 })
   for (const { p, x, y, scale } of row(show, view)) {
     const high = tier(p, scale)
@@ -446,6 +484,7 @@ export function drawHud(pen: Crayon, show: Show, now: number, view: View) {
   else if (show.phase === 'board') boardHud(pen, show, now, view)
   else if (show.game === 'quan-giay') paperHud(pen, show, now, view)
   else if (show.game === 'den-do') runHud(pen, show, now, view)
+  else if (show.game === 'keo-co') tugHud(pen, show, now, view)
   else if (show.game === 'rot-tra') teaHud(pen, show, now, view)
   else if (show.game === 'cau-ca') fishHud(pen, show, now, view)
   else if (show.game === 'dap-nieu') potHud(pen, show, now, view)

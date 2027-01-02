@@ -78,9 +78,10 @@ After the MVP:
 - [x] Đập Niêu học lực tay ở bước thử (`Flick.learn`): trẻ em vung nhẹ vẫn nhận, người lớn vung mạnh không bị nhận nhầm
 - [x] Câu Cá (`fishing.ts`): cá cắn thì máy rung, giật cần trong lúc phao chìm, rồi xoay tay kéo cá lên. Đủ 3, 4 hoặc 5 con trước thì thắng. Mọi người gặp cùng một dãy cá (cùng `seed`), điện thoại tự xét
 - [x] Rót Trà (`tea.ts`): điện thoại là bình trà, nghiêng máy để rót, nghiêng nhiều chảy nhanh, dựng thẳng 1 giây là xong ly. Lệch vạch ít ml nhất thì thắng, tràn bị cộng 60 ml. Cỡ khó có khăn che ly
+- [x] Kéo Co (`rope.ts`): hai đội, giật tay đúng nhịp "hò… dô!" mới kéo được dây, lắc loạn không ăn thua. Hơn 3 cú chuẩn mỗi đầu người thì thắng, 45 giây chưa xong thì bên đang hơn thắng. Đội đổi sau mỗi ván, 3 người thì một mình chống hai, chơi một mình thì TV thêm một bạn máy
 
 ## Out of scope / later phases
-- Thêm game cùng bộ khung: Gõ Trống (vung theo nhịp), Kéo Co
+- Thêm game cùng bộ khung: Gõ Trống (vung theo nhịp)
 - Dùng camera điện thoại đọc cả người, chơi khác nhà, hơn 4 người
 
 ## Avoid
@@ -99,7 +100,7 @@ After the MVP:
 | Đếm vòng xoay từ cảm biến, vuốt tròn thay thế | `lib/games/real-action/spin.ts`, `motion.ts` |
 | Luật, điểm, các bước của một ván (chạy trên TV) | `show.ts`, `games.ts`, `birds.ts`, `pace.ts` |
 | Phòng: TV làm chủ, tin nhắn lặp lại toàn bộ trạng thái nên mất tin không sao | `room.ts`, `wire.ts`, trên `lib/games/p2p.ts` |
-| Luật riêng từng game, dùng chung cho TV và điện thoại | `lights.ts`, `pots.ts`, `fishing.ts`, `tea.ts` |
+| Luật riêng từng game, dùng chung cho TV và điện thoại | `lights.ts`, `pots.ts`, `fishing.ts`, `tea.ts`, `rope.ts` |
 | Bạn máy | `bots.ts` |
 | Tay cầm trên điện thoại | `pad.ts`, `components/games/real-action/phone.tsx` |
 | Hình: bố cục và góc máy, chữ | `look.ts`, `hud.ts`, `fonts.ts` |

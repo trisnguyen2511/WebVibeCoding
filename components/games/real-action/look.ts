@@ -1,6 +1,7 @@
 // Real Action — what both versions of the TV picture share: who has which colours, how the screen is divided, and where
 // the camera looks at what moment. Everything is laid out on a screen 1080 units high, as wide as it happens to be.
 import { fishOf, LINES } from '@/lib/games/real-action/fishing'
+import { ropeAt } from '@/lib/games/real-action/rope'
 import { hanging } from '@/lib/games/real-action/pots'
 import { SKY_H, SKY_W } from '@/lib/games/real-action/birds'
 import type { Player, Show } from '@/lib/games/real-action/show'
@@ -130,7 +131,7 @@ export const measured = (show: Show, now: number) => ease(((now - show.since) / 
 
 export type Mood = 'calm' | 'busy' | 'happy' | 'sad'
 export function moodOf(p: Player, show: Show, now: number): Mood {
-  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'cau-ca' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
+  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'cau-ca' || show.game === 'keo-co' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
   if (known) return p.rank === 1 ? 'happy' : 'sad'
   return show.phase === 'play' && p.speed > 1.2 ? 'busy' : 'calm'
 }
@@ -207,6 +208,15 @@ export function teaTable(n: number, view: View) {
 }
 /** Height over the foot of the glass, of a level in percent. */
 export const fillOf = (level: number) => 16 + (Math.min(104, level) / 100) * (GLASS.h - 34)
+
+// ── Kéo Co ────────────────────────────────────────────────────
+
+/** Mud in the middle, a side on either hand: whoever is pulled through it has lost. `shift`: how far the rope has gone to the right. */
+export function field(show: Show, view: View) {
+  const { w, h } = view, ground = h * (isTall(view) ? 0.62 : 0.8), most = Math.max(...[0, 1].map((s) => show.racers.filter((p) => p.side === s).length)), scale = Math.min(0.86, w / (760 + most * 600)), way = 215 * scale, mid = w / 2
+  const shift = show.phase === 'try' ? 0 : ropeAt(show.racers.map((p) => ({ side: p.side, turns: p.shown }))) * way
+  return { ground, scale, mid, way, shift, spot: (p: Player) => { const nth = show.racers.filter((q) => q.side === p.side).indexOf(p), out = p.side ? 1 : -1; return { out, nth, x: mid + shift + out * (285 + nth * 300) * scale, y: ground + nth * 16 * scale } } }
+}
 
 // ── Đếm Chim ──────────────────────────────────────────────────
 

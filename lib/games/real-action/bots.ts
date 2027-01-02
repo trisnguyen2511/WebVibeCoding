@@ -3,6 +3,7 @@
 import { countingMs, dice } from './birds'
 import { castOf, fishOf, floatAt, LAND_MS, LINES, LOST_MS, windowOf } from './fishing'
 import type { GameId, Size } from './games'
+import { beats, PULLS, WORTH, type Pull } from './rope'
 import { HIDDEN_FROM, STOP_MS } from './tea'
 import { AMBER_MS, distance, GRACE_MS, MAX_STEPS, type Change } from './lights'
 import type { Cue } from './pots'
@@ -80,6 +81,17 @@ export function botMove(scene: Scene, skill: number, luck: number, passed: numbe
     const level = Math.max(8, scene.line + err), from = 400 + rnd() * 500, pouring = (level / (16 + skill * 8)) * 1000
     const q = Math.min(1, Math.max(0, (passed - from) / pouring))
     return { turns: level * q, count: q > 0 && q < 1 ? 60 : 0, ms: passed >= from + pouring + STOP_MS ? from + pouring + STOP_MS : null }
+  }
+  if (scene.game === 'keo-co') {
+    let power = 0, pulls = 0, last: Pull = 'none'
+    for (const beat of beats(scene.size)) {
+      const r = rnd(), late = rnd() * 120
+      if (beat + late > passed) break
+      last = r < 0.25 + skill * 0.6 ? 'clean' : r < 0.65 + skill * 0.3 ? 'soft' : 'miss'
+      power += WORTH[last]
+      pulls++
+    }
+    return { turns: power, count: pulls ? (pulls % 8) * 4 + PULLS.indexOf(last) : 0, ms: null }
   }
   const { birds } = scene
   const answer = rnd() < 0.62 + skill * 0.36 ? birds : Math.max(1, birds + (rnd() < 0.5 ? -1 : 1))

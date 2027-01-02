@@ -1,5 +1,6 @@
 // Real Action — everything the TV plays, made on the spot. `follow` watches the show and plays what belongs to it.
 import { LINES } from './fishing'
+import { beatAt } from './rope'
 import { POUR_FROM } from './tea'
 import type { Show } from './show'
 
@@ -97,7 +98,7 @@ export class Sound {
       if (show.phase === 'play') this.tone(880, 0.5, { to: 1180, type: 'square', loud: 0.25 })
       if (show.phase === 'reveal' && show.game === 'quan-giay') this.whistle()
       if (show.phase === 'try') this.tone(440, 0.25, { to: 660 })
-      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'cau-ca')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
+      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'cau-ca' || show.game === 'keo-co')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
     }
     for (const p of show.players) {
       const finished = show.phase === 'try' ? p.ready : show.phase === 'play' && p.ms !== null
@@ -137,6 +138,17 @@ export class Sound {
         if (n > last) this.rustle(0.07, 500 + p.face * 90, 0.45)
         if (n !== last) this.turned.set(p.id, n)
         if (p.count > (this.falls.get(p.id) ?? 0)) { this.falls.set(p.id, p.count); this.tone(520, 0.45, { to: 140, type: 'square', loud: 0.2 }) }
+      }
+    } else if (show.phase === 'play' && show.game === 'keo-co') {
+      // Booked a moment ahead, so that the drum is on the beat and not on the frame after it.
+      const { n, left, gap } = beatAt(show.size, now - show.startAt)
+      if (n + 1 > this.marks && left < gap * 0.62) {
+        this.marks = n + 1
+        const at = left / 1000, ho = Math.max(0, at - (gap / 1000) * 0.5)
+        this.tone(330, 0.2, { at: ho, to: 300, loud: 0.3 })
+        this.tone(150, 0.26, { at, to: 62, type: 'sine', loud: 0.9 })
+        this.tone(440, 0.2, { at, to: 400, type: 'square', loud: 0.14 })
+        this.rustle(0.09, 1800, 0.6, at)
       }
     } else if (show.phase === 'play' && show.game === 'rot-tra') {
       // It gurgles, higher and higher as the glass fills.

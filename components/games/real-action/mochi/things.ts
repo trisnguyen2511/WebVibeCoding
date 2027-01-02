@@ -140,6 +140,7 @@ export const ripple = (pen: Crayon, x: number, y: number, r: number, alpha: numb
   c.globalAlpha = was
 }
 export const drop = (pen: Crayon, x: number, y: number, r: number) => at(pen, x, y, 0, () => pen.spot('drop', r / 12, [-18, -22, 18, 18], () => pen.shape([[0, -18], [10, 0], [8, 12], [0, 15], [-8, 12], [-10, 0]], '#DDF3FF', 4, 1)))
+export const mud = (pen: Crayon, x: number, y: number, r: number) => at(pen, x, y, 0, () => pen.spot('mud', r / 12, [-18, -18, 18, 18], () => pen.shape(oval(0, 0, 12, 11, 0, 8), '#B98A62', 4, 1)))
 /** The pier and the lake below it. */
 export function lake(pen: Crayon, w: number, h: number, pier: number, water: number) {
   const { c } = pen
@@ -202,6 +203,27 @@ export function teaHouse(pen: Crayon, w: number, h: number, top: number) {
   pen.shape(box(-40, top - 26, w + 80, h - top + 80, 10), '#F2C79B', 9, 3, true)
   pen.shape(box(-40, top + 92, w + 80, h - top, 10), '#FFF7E6', 8, 3, true)
   for (let x = 40, i = 0; x < w; x += 110, i++) pen.shape(oval(x, top + 142, 15, 15, 0, 8), ['#FFB4C8', '#A9D6F2', '#FFDD73'][i % 3], 5, 1)
+}
+
+// ── Kéo Co ────────────────────────────────────────────────────
+export function tugField(pen: Crayon, w: number, h: number, ground: number, k: number) {
+  meadow(pen, w, h, ground - 190 * k, '#CDEBFA')
+  const mid = w / 2
+  pen.shape(oval(mid, ground + 26 * k, 205 * k, 62 * k), '#B98A62', 8, 3)
+  pen.shape(oval(mid - 30 * k, ground + 20 * k, 120 * k, 30 * k), '#CDA27C', 0, 2)
+}
+/** From end to end, twisted, with a ribbon in the middle. */
+export function rope(pen: Crayon, from: number, to: number, y: number, mid: number, k: number, slack: number) {
+  const { c } = pen, draw = (width: number, colour: string) => { c.beginPath(); c.moveTo(from, y + 12 * k); c.quadraticCurveTo((from + mid) / 2, y + slack, mid, y); c.quadraticCurveTo((to + mid) / 2, y + slack, to, y + 12 * k); c.lineWidth = width; c.strokeStyle = colour; c.stroke() }
+  c.save()
+  c.lineCap = 'round'
+  draw(26 * k, '#8A6A42'); draw(16 * k, '#EBCB92')
+  c.lineCap = 'butt'; c.setLineDash([5 * k, 17 * k]); draw(16 * k, '#B98F58')
+  c.restore()
+  at(pen, mid, y, 0, () => pen.spot('ribbon', k, [-40, -26, 40, 92], () => {
+    pen.shape([[-10, 8], [-26, 78], [-8, 66], [0, 84], [10, 66], [26, 78], [10, 8]], '#F2645A', 6, 2)
+    pen.shape(oval(0, 0, 21, 19), '#FF8F7C', 6, 2)
+  }))
 }
 
 // ── Đập Niêu ──────────────────────────────────────────────────

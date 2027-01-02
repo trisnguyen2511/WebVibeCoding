@@ -48,7 +48,9 @@ describe('bots', () => {
     e.wish({ k: 'play', game, size: 0 })
     e.until('board')
     expect(e.show.racers).toHaveLength(3)
-    expect(e.show.racers.find((p) => p.id === 'an')?.rank).toBe(3)
+    // At the rope everybody has a side, and here it is two against one.
+    if (game === 'keo-co') expect(e.show.racers.map((p) => p.rank).sort().join()).toMatch(/^1,1,3$|^1,2,2$/)
+    else expect(e.show.racers.find((p) => p.id === 'an')?.rank).toBe(3)
     // The TV keeps the records of people only.
     expect(Object.values(e.show.best).some((b) => b.name !== 'an')).toBe(false)
   })
@@ -63,7 +65,8 @@ describe('bots', () => {
       }
       return sum / 60
     }
-    for (const { id } of GAMES) expect(mean(id, 0.9)).toBeLessThan(mean(id, 0.1))
+    // The rope has no time of one's own; see rope.test.ts.
+    for (const { id } of GAMES.filter((g) => g.id !== 'keo-co')) expect(mean(id, 0.9)).toBeLessThan(mean(id, 0.1))
     expect(mean('quan-giay', 0.95)).toBeGreaterThan(8000)
     expect(mean('dap-nieu', 0.95)).toBeGreaterThan(220)
   })

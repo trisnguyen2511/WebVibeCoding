@@ -2,12 +2,14 @@
 // they find each other); their motion sensor is replaced by an arm that goes round as fast as the test says.
 //   npx next start -p 3100 &
 //   BASE=http://localhost:3100 SHOTS=./e2e-shots MODE=nhe npm run e2e:real-action     (MODE=manh: the finer picture)
+// Takes a few minutes. PART=1 and PART=2 may run side by side: the first four games, and all the rest.
 import { mkdirSync } from 'node:fs'
 import { chromium, devices } from 'playwright'
 
 const BASE = process.env.BASE ?? 'http://localhost:3100'
 const MODE = process.env.MODE ?? 'nhe'
 const SHOTS = process.env.SHOTS
+const PART = process.env.PART
 if (SHOTS) mkdirSync(SHOTS, { recursive: true })
 const problems = []
 const check = (ok, what) => { if (!ok) problems.push(what); console.log(ok ? '  ok ' : '  FAIL', what) }
@@ -15,7 +17,7 @@ const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
 const { viewport: _, ...pixel } = devices['Pixel 7']
 const ctx = await browser.newContext({ ...pixel, viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, locale: 'vi-VN', serviceWorkers: 'block' })
 let n = 0
-const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${MODE}-${String(++n).padStart(2, '0')}-${name}.png` }) }
+const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${MODE}-${PART ?? ''}${String(++n).padStart(2, '0')}-${name}.png` }) }
 
 async function open(who, url, size) {
   const page = await ctx.newPage()
@@ -76,215 +78,241 @@ try {
     if (await head.getAttribute('aria-expanded') !== 'true') await head.click()
     await card.getByRole('button', { name: size }).click()
   }
-  console.log('Quấn Giấy')
-  await pick('Quấn Giấy', 'Cuộn nhỏ')
-  await a.getByText('Xoay tay thử 3 vòng').waitFor()
-  await tv.waitForTimeout(700)
-  await shot(tv, 'tv-thu-dong-tac')
-  await shot(a, 'dt-thu-dong-tac')
-  await turn(a, 2.5)
-  await a.getByText('Chuẩn rồi!').waitFor()
-  await turn(b, 2.5)
-  await b.getByText('Chuẩn bị…').waitFor()
-  await turn(a, 3); await turn(b, 2.2)
-  await a.getByText('XOAY!').waitFor()
-  const began = Date.now()
-  await tv.waitForTimeout(1800)
-  await shot(tv, 'tv-dang-quan')
-  await shot(a, 'dt-dang-quan')
-  await a.getByText('Hết giấy rồi!').waitFor()
-  const took = (Date.now() - began) / 1000
-  check(took > 4.2 && took < 7.5, `15 vòng, 3 vòng mỗi giây: xong sau ${took.toFixed(1)} giây`)
-  await shot(tv, 'tv-gan-het')
-  await a.getByText('Nhìn lên TV!').waitFor()
-  await turn(a, 0); await turn(b, 0)
-  await tv.waitForTimeout(3300)
-  await shot(tv, 'tv-do-giay')
-  await tv.waitForTimeout(2500)
-  await shot(tv, 'tv-xep-hang')
-  await a.getByText('Bạn thắng!').waitFor()
-  await b.getByText('Hạng 2').waitFor()
-  await tv.waitForTimeout(700)
-  await shot(tv, 'tv-bang-diem')
-  await shot(a, 'dt-ket-qua')
-
-  console.log('Đếm Chim')
-  await a.getByRole('button', { name: 'Đổi game' }).click()
-  await pick('Đếm Chim', 'Dễ')
-  await a.getByText('Bấm nút +1 ba lần').waitFor()
-  await tv.waitForTimeout(500)
-  await shot(tv, 'tv-thu-nut')
-  const tap = async (page, times) => {
-    const plus = page.getByRole('button', { name: '+1' })
-    for (let i = 0; i < times; i++) await plus.dispatchEvent('pointerdown', { button: 0 })
-    await page.getByRole('button', { name: 'Xong', exact: true }).dispatchEvent('pointerdown', { button: 0 })
-  }
-  for (const p of phones) { await tap(p, 3); await p.getByText(/Xong, nhìn lên TV!|chuẩn bị|Đếm trên TV/).waitFor() }
-  for (let r = 0; r < 5; r++) {
-    for (const p of phones) await p.getByText('Đếm trên TV').waitFor()
-    await tv.waitForTimeout(600)
-    await shot(tv, `tv-chim-${r + 1}`)
-    if (r === 0) await shot(a, 'dt-dem')
-    await tap(a, 4)
-    await tap(b, 5)
-    await a.getByText('Nhìn lên TV!').waitFor()
-    if (r === 1 || r === 4) { await tv.waitForTimeout(r === 4 ? 4300 : 2600); await shot(tv, `tv-dap-an-${r + 1}`) }
-  }
-  await a.getByRole('button', { name: 'Chơi lại' }).waitFor()
-  await tv.waitForTimeout(700)
-  await shot(tv, 'tv-bang-diem-2')
-
-  console.log('Đèn Xanh Đèn Đỏ')
-  await a.getByRole('button', { name: 'Đổi game' }).click()
-  await a.getByRole('button', { name: /Nhân vật/ }).click()
-  await a.getByRole('radio', { name: /Khỉ/ }).click()
-  await a.getByRole('radio', { name: /Khỉ/, checked: true }).waitFor()
-  check(await a.getByRole('radio', { name: /Sửu/ }).isDisabled(), 'nhân vật của người khác không chọn được')
-  await shot(a, 'dt-doi-nhan-vat')
-  await pick('Đèn Xanh Đèn Đỏ', 'Sân ngắn')
-  await a.getByText('Chạy tại chỗ thử 6 bước').waitFor()
-  await tv.waitForTimeout(500)
-  await shot(tv, 'tv-thu-chay')
-  for (const p of phones) await turn(p, 2.5)
-  for (const p of phones) await p.getByText('Chuẩn bị…').waitFor()
-  // One stops when it has to, the other just goes on.
-  await a.evaluate(() => { window.__legs = setInterval(() => { window.__arm = /CHẠY!/.test(document.body.innerText) ? 2.5 : 0 }, 60) })
-  await b.getByText(/Bị bắt/).waitFor()
-  await shot(b, 'dt-bi-bat')
-  await shot(tv, 'tv-bi-bat')
-  await a.getByText('Nhìn lên TV!').waitFor({ timeout: 60000 })
-  await turn(b, 0)
-  await tv.waitForTimeout(1600)
-  await shot(tv, 'tv-ve-dich')
-  await a.getByText('không bị bắt lần nào').waitFor()
-  await b.getByText(/bị bắt \d+ lần/).waitFor()
-
-  console.log('Đập Niêu')
-  await a.getByRole('button', { name: 'Đổi game' }).click()
-  await pick('Đập Niêu', 'Chỉ có niêu')
-  await a.getByText('Vung tay thử 2 lần').waitFor()
   const swing = async (page) => { await page.evaluate(() => { window.__hit = performance.now() }); await page.waitForTimeout(800) }
-  await shot(tv, 'tv-thu-dap')
-  await shot(a, 'dt-thu-dap')
-  await swing(a); await swing(a)
-  await a.getByText(/Chuẩn rồi!|chuẩn bị|chờ niêu/).first().waitFor()
-  // Bi has no sensor today and taps.
-  await b.getByRole('button', { name: 'Không nhận? Chạm màn hình' }).click()
-  for (let i = 0; i < 2; i++) { await b.getByRole('button', { name: 'ĐẬP!' }).click(); await b.waitForTimeout(250) }
-  await a.getByText('Nhìn TV, chờ niêu').waitFor({ timeout: 15000 })
-  await shot(a, 'dt-cho-nieu')
-  // An swings at once, far too early; Bi falls asleep.
-  await swing(a)
-  await a.getByText('Sớm quá!').waitFor()
-  await shot(tv, 'tv-dap-som')
-  await b.getByText('Hiệp 2, chuẩn bị…').waitFor({ timeout: 20000 })
-  for (let i = 2; i <= 5; i++) {
-    await b.getByText('Nhìn TV, chờ niêu').waitFor({ timeout: 20000 })
-    if (i === 2) { await b.getByRole('button', { name: 'ĐẬP!' }).click(); await b.getByText('Sớm quá!').waitFor() }
-    if (i === 3) await shot(tv, 'tv-cho-nieu')
-    if (i < 5) await b.getByText(`Hiệp ${i + 1}, chuẩn bị…`).waitFor({ timeout: 20000 })
-    else await shot(tv, 'tv-dap-cuoi')
+  if (PART !== '2') {
+    console.log('Quấn Giấy')
+    await pick('Quấn Giấy', 'Cuộn nhỏ')
+    await a.getByText('Xoay tay thử 3 vòng').waitFor()
+    await tv.waitForTimeout(700)
+    await shot(tv, 'tv-thu-dong-tac')
+    await shot(a, 'dt-thu-dong-tac')
+    await turn(a, 2.5)
+    await a.getByText('Chuẩn rồi!').waitFor()
+    await turn(b, 2.5)
+    await b.getByText('Chuẩn bị…').waitFor()
+    await turn(a, 3); await turn(b, 2.2)
+    await a.getByText('XOAY!').waitFor()
+    const began = Date.now()
+    await tv.waitForTimeout(1800)
+    await shot(tv, 'tv-dang-quan')
+    await shot(a, 'dt-dang-quan')
+    await a.getByText('Hết giấy rồi!').waitFor()
+    const took = (Date.now() - began) / 1000
+    check(took > 4.2 && took < 7.5, `15 vòng, 3 vòng mỗi giây: xong sau ${took.toFixed(1)} giây`)
+    await shot(tv, 'tv-gan-het')
+    await a.getByText('Nhìn lên TV!').waitFor()
+    await turn(a, 0); await turn(b, 0)
+    await tv.waitForTimeout(3300)
+    await shot(tv, 'tv-do-giay')
+    await tv.waitForTimeout(2500)
+    await shot(tv, 'tv-xep-hang')
+    await a.getByText('Bạn thắng!').waitFor()
+    await b.getByText('Hạng 2').waitFor()
+    await tv.waitForTimeout(700)
+    await shot(tv, 'tv-bang-diem')
+    await shot(a, 'dt-ket-qua')
+
+    console.log('Đếm Chim')
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+    await pick('Đếm Chim', 'Dễ')
+    await a.getByText('Bấm nút +1 ba lần').waitFor()
+    await tv.waitForTimeout(500)
+    await shot(tv, 'tv-thu-nut')
+    const tap = async (page, times) => {
+      const plus = page.getByRole('button', { name: '+1' })
+      for (let i = 0; i < times; i++) await plus.dispatchEvent('pointerdown', { button: 0 })
+      await page.getByRole('button', { name: 'Xong', exact: true }).dispatchEvent('pointerdown', { button: 0 })
+    }
+    for (const p of phones) { await tap(p, 3); await p.getByText(/Xong, nhìn lên TV!|chuẩn bị|Đếm trên TV/).waitFor() }
+    for (let r = 0; r < 5; r++) {
+      for (const p of phones) await p.getByText('Đếm trên TV').waitFor()
+      await tv.waitForTimeout(600)
+      await shot(tv, `tv-chim-${r + 1}`)
+      if (r === 0) await shot(a, 'dt-dem')
+      await tap(a, 4)
+      await tap(b, 5)
+      await a.getByText('Nhìn lên TV!').waitFor()
+      if (r === 1 || r === 4) { await tv.waitForTimeout(r === 4 ? 4300 : 2600); await shot(tv, `tv-dap-an-${r + 1}`) }
+    }
+    await a.getByRole('button', { name: 'Chơi lại' }).waitFor()
+    await tv.waitForTimeout(700)
+    await shot(tv, 'tv-bang-diem-2')
+
+    console.log('Đèn Xanh Đèn Đỏ')
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+    await a.getByRole('button', { name: /Nhân vật/ }).click()
+    await a.getByRole('radio', { name: /Khỉ/ }).click()
+    await a.getByRole('radio', { name: /Khỉ/, checked: true }).waitFor()
+    check(await a.getByRole('radio', { name: /Sửu/ }).isDisabled(), 'nhân vật của người khác không chọn được')
+    await shot(a, 'dt-doi-nhan-vat')
+    await pick('Đèn Xanh Đèn Đỏ', 'Sân ngắn')
+    await a.getByText('Chạy tại chỗ thử 6 bước').waitFor()
+    await tv.waitForTimeout(500)
+    await shot(tv, 'tv-thu-chay')
+    for (const p of phones) await turn(p, 2.5)
+    for (const p of phones) await p.getByText('Chuẩn bị…').waitFor()
+    // One stops when it has to, the other just goes on.
+    await a.evaluate(() => { window.__legs = setInterval(() => { window.__arm = /CHẠY!/.test(document.body.innerText) ? 2.5 : 0 }, 60) })
+    await b.getByText(/Bị bắt/).waitFor()
+    await shot(b, 'dt-bi-bat')
+    await shot(tv, 'tv-bi-bat')
+    await a.getByText('Nhìn lên TV!').waitFor({ timeout: 60000 })
+    await turn(b, 0)
+    await tv.waitForTimeout(1600)
+    await shot(tv, 'tv-ve-dich')
+    await a.getByText('không bị bắt lần nào').waitFor()
+    await b.getByText(/bị bắt \d+ lần/).waitFor()
+
+    console.log('Đập Niêu')
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+    await pick('Đập Niêu', 'Chỉ có niêu')
+    await a.getByText('Vung tay thử 2 lần').waitFor()
+    await shot(tv, 'tv-thu-dap')
+    await shot(a, 'dt-thu-dap')
+    await swing(a); await swing(a)
+    await a.getByText(/Chuẩn rồi!|chuẩn bị|chờ niêu/).first().waitFor()
+    // Bi has no sensor today and taps.
+    await b.getByRole('button', { name: 'Không nhận? Chạm màn hình' }).click()
+    for (let i = 0; i < 2; i++) { await b.getByRole('button', { name: 'ĐẬP!' }).click(); await b.waitForTimeout(250) }
+    await a.getByText('Nhìn TV, chờ niêu').waitFor({ timeout: 15000 })
+    await shot(a, 'dt-cho-nieu')
+    // An swings at once, far too early; Bi falls asleep.
+    await swing(a)
+    await a.getByText('Sớm quá!').waitFor()
+    await shot(tv, 'tv-dap-som')
+    await b.getByText('Hiệp 2, chuẩn bị…').waitFor({ timeout: 20000 })
+    for (let i = 2; i <= 5; i++) {
+      await b.getByText('Nhìn TV, chờ niêu').waitFor({ timeout: 20000 })
+      if (i === 2) { await b.getByRole('button', { name: 'ĐẬP!' }).click(); await b.getByText('Sớm quá!').waitFor() }
+      if (i === 3) await shot(tv, 'tv-cho-nieu')
+      if (i < 5) await b.getByText(`Hiệp ${i + 1}, chuẩn bị…`).waitFor({ timeout: 20000 })
+      else await shot(tv, 'tv-dap-cuoi')
+    }
+    await a.getByRole('button', { name: 'Chơi lại' }).waitFor({ timeout: 20000 })
+    await shot(tv, 'tv-dap-bang')
+
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+    await a.evaluate(() => clearInterval(window.__legs))
   }
-  await a.getByRole('button', { name: 'Chơi lại' }).waitFor({ timeout: 20000 })
-  await shot(tv, 'tv-dap-bang')
+  if (PART !== '1') {
+    console.log('Câu Cá')
+    await pick('Câu Cá', '3 con')
+    await a.getByText('Giật cần thử một cái').waitFor()
+    await shot(a, 'dt-thu-cau')
+    await swing(a)
+    await a.getByText('Giờ xoay tay 3 vòng').waitFor()
+    await turn(a, 2.5)
+    await a.getByText('Chuẩn rồi!').waitFor()
+    await turn(a, 0)
+    await shot(tv, 'tv-thu-cau')
+    // Bi plays by touch; once chosen, the phone remembers it.
+    if (PART) await b.getByRole('button', { name: 'Không nhận? Chạm màn hình' }).click()
+    await b.getByRole('button', { name: 'GIẬT!' }).dispatchEvent('pointerdown', { button: 0 })
+    await b.getByText('Giờ vuốt tròn 3 vòng').waitFor()
+    const wheel = await b.getByTestId('wheel').boundingBox()
+    for (let i = 0; i <= 80; i++) { const at = (i / 20) * 2 * Math.PI, x = wheel.x + 150 + Math.cos(at) * 100, y = wheel.y + 150 + Math.sin(at) * 100; await b.mouse.move(x, y); if (!i) await b.mouse.down() }
+    await b.mouse.up()
+    // An strikes when the phone says so and winds while there is a fish; Bi strikes at once and frightens them.
+    await a.evaluate(() => { let bit = false; setInterval(() => {
+      const words = document.querySelector('[role=status]')?.textContent ?? '', bite = words === 'GIẬT!'
+      if (bite && !bit) window.__hit = performance.now() + 200
+      bit = bite
+      window.__arm = words === 'QUAY DÂY!' ? 2.5 : 0
+    }, 50) })
+    await a.getByText('Đợi cá cắn…').waitFor({ timeout: 15000 })
+    await b.waitForTimeout(800)
+    await b.getByRole('button', { name: 'GIẬT!' }).dispatchEvent('pointerdown', { button: 0 })
+    await b.getByText('Sớm quá!').waitFor()
+    await a.getByText('QUAY DÂY!').waitFor()
+    await shot(a, 'dt-quay-day')
+    await shot(tv, 'tv-quay-day')
+    await a.getByText('Được cá rồi!').waitFor()
+    await shot(tv, 'tv-duoc-ca')
+    await a.getByText('Nhìn lên TV!').waitFor({ timeout: 70000 })
+    await tv.waitForTimeout(1700)
+    await shot(tv, 'tv-du-ca')
+    await a.getByText('Bạn thắng!').waitFor()
 
-  console.log('Câu Cá')
-  await a.getByRole('button', { name: 'Đổi game' }).click()
-  await pick('Câu Cá', '3 con')
-  await a.getByText('Giật cần thử một cái').waitFor()
-  await shot(a, 'dt-thu-cau')
-  await a.evaluate(() => clearInterval(window.__legs))
-  await swing(a)
-  await a.getByText('Giờ xoay tay 3 vòng').waitFor()
-  await turn(a, 2.5)
-  await a.getByText('Chuẩn rồi!').waitFor()
-  await turn(a, 0)
-  await shot(tv, 'tv-thu-cau')
-  // Bi has been playing by touch since the birds and the phone remembers it.
-  await b.getByRole('button', { name: 'GIẬT!' }).dispatchEvent('pointerdown', { button: 0 })
-  await b.getByText('Giờ vuốt tròn 3 vòng').waitFor()
-  const wheel = await b.getByTestId('wheel').boundingBox()
-  for (let i = 0; i <= 80; i++) { const at = (i / 20) * 2 * Math.PI, x = wheel.x + 150 + Math.cos(at) * 100, y = wheel.y + 150 + Math.sin(at) * 100; await b.mouse.move(x, y); if (!i) await b.mouse.down() }
-  await b.mouse.up()
-  // An strikes when the phone says so and winds while there is a fish; Bi strikes at once and frightens them.
-  await a.evaluate(() => { let bit = false; setInterval(() => {
-    const words = document.querySelector('[role=status]')?.textContent ?? '', bite = words === 'GIẬT!'
-    if (bite && !bit) window.__hit = performance.now() + 200
-    bit = bite
-    window.__arm = words === 'QUAY DÂY!' ? 2.5 : 0
-  }, 50) })
-  await a.getByText('Đợi cá cắn…').waitFor({ timeout: 15000 })
-  await b.waitForTimeout(800)
-  await b.getByRole('button', { name: 'GIẬT!' }).dispatchEvent('pointerdown', { button: 0 })
-  await b.getByText('Sớm quá!').waitFor()
-  await a.getByText('QUAY DÂY!').waitFor()
-  await shot(a, 'dt-quay-day')
-  await shot(tv, 'tv-quay-day')
-  await a.getByText('Được cá rồi!').waitFor()
-  await shot(tv, 'tv-duoc-ca')
-  await a.getByText('Nhìn lên TV!').waitFor({ timeout: 70000 })
-  await tv.waitForTimeout(1700)
-  await shot(tv, 'tv-du-ca')
-  await a.getByText('Bạn thắng!').waitFor()
-
-  console.log('Rót Trà')
-  await a.getByRole('button', { name: 'Đổi game' }).click()
-  await pick('Rót Trà', '3 ly')
-  await a.getByText('Nghiêng máy rót thử').waitFor()
-  await a.evaluate(() => { window.__lean = 70 })
-  await a.getByText('Giờ dựng thẳng lại').waitFor()
-  await shot(a, 'dt-thu-rot')
-  await shot(tv, 'tv-thu-rot')
-  await a.evaluate(() => { window.__lean = 0 })
-  await a.getByText('Chuẩn rồi!').waitFor()
-  const pot = b.getByRole('button', { name: 'RÓT!' })
-  await pot.hover()
-  await b.mouse.down()
-  await b.getByText('Giờ thả tay ra').waitFor()
-  await b.mouse.up()
-  // An pours about two thirds of a glass each time, Bi hardly anything.
-  await a.evaluate(() => { setInterval(() => {
-    const words = document.querySelector('[role=status]')?.textContent ?? ''
-    if (words === 'Nghiêng để rót' && !window.__lean) { window.__lean = 70; setTimeout(() => { window.__lean = 0 }, 3000) }
-  }, 50) })
-  for (let n = 1; n <= 3; n++) {
-    await b.getByText('Giữ nút để rót').waitFor({ timeout: 20000 })
+    console.log('Rót Trà')
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+    await pick('Rót Trà', '3 ly')
+    await a.getByText('Nghiêng máy rót thử').waitFor()
+    await a.evaluate(() => { window.__lean = 70 })
+    await a.getByText('Giờ dựng thẳng lại').waitFor()
+    await shot(a, 'dt-thu-rot')
+    await shot(tv, 'tv-thu-rot')
+    await a.evaluate(() => { window.__lean = 0 })
+    await a.getByText('Chuẩn rồi!').waitFor()
+    const pot = b.getByRole('button', { name: 'RÓT!' })
     await pot.hover()
     await b.mouse.down()
-    await b.waitForTimeout(700)
-    if (n === 1) { await shot(a, 'dt-rot'); await shot(b, 'dt-rot-cham'); await shot(tv, 'tv-rot') }
+    await b.getByText('Giờ thả tay ra').waitFor()
     await b.mouse.up()
-    await a.getByText('Xong ly này!').waitFor()
-    await tv.waitForTimeout(1500)
-    if (n === 1) await shot(tv, 'tv-lech')
-  }
-  await a.getByText('Bạn thắng!').waitFor({ timeout: 15000 })
-  check(/^lệch \d+ ml$/.test(await a.getByTestId('total').innerText()), 'điểm tính bằng ml')
-  await shot(a, 'dt-rot-bang')
-  await shot(tv, 'tv-rot-bang')
-  await b.getByRole('button', { name: 'Rời phòng' }).click()
-  await b.getByRole('button', { name: 'Vào chơi' }).waitFor()
-  await a.reload()
-  await a.getByRole('button', { name: 'Vào chơi' }).click()
-  await a.getByRole('button', { name: 'Chơi lại' }).waitFor()
-  check(!(await a.getByText('0 điểm cả buổi').count()), 'tải lại trang vẫn còn ghế và điểm')
-  await tv.reload()
-  await tv.getByRole('button', { name: MODE === 'nhe' ? /Máy nhẹ/ : /Máy mạnh/ }).first().click()
-  check((await tv.getByTestId('room-code').innerText()).trim() === code, 'TV tải lại vẫn đúng phòng')
-  await a.getByText('Bạn chọn game nhé').waitFor()
-  check(true, 'điện thoại tự nối lại với TV')
+    // An pours about two thirds of a glass each time, Bi hardly anything.
+    await a.evaluate(() => { setInterval(() => {
+      const words = document.querySelector('[role=status]')?.textContent ?? ''
+      if (words === 'Nghiêng để rót' && !window.__lean) { window.__lean = 70; setTimeout(() => { window.__lean = 0 }, 3000) }
+    }, 50) })
+    for (let n = 1; n <= 3; n++) {
+      await b.getByText('Giữ nút để rót').waitFor({ timeout: 20000 })
+      await pot.hover()
+      await b.mouse.down()
+      await b.waitForTimeout(700)
+      if (n === 1) { await shot(a, 'dt-rot'); await shot(b, 'dt-rot-cham'); await shot(tv, 'tv-rot') }
+      await b.mouse.up()
+      await a.getByText('Xong ly này!').waitFor()
+      await tv.waitForTimeout(1500)
+      if (n === 1) await shot(tv, 'tv-lech')
+    }
+    await a.getByText('Bạn thắng!').waitFor({ timeout: 15000 })
+    check(/^lệch \d+ ml$/.test(await a.getByTestId('total').innerText()), 'điểm tính bằng ml')
+    await shot(a, 'dt-rot-bang')
+    await shot(tv, 'tv-rot-bang')
 
-  console.log('Giải đấu với bạn máy')
-  await a.getByRole('button', { name: 'Thêm bạn máy' }).click()
-  await a.getByRole('group', { name: 'Bạn máy' }).getByText('1', { exact: true }).waitFor()
-  await a.getByRole('button', { name: 'Thêm bạn máy' }).click()
-  await a.getByRole('group', { name: 'Bạn máy' }).getByText('2', { exact: true }).waitFor()
-  await shot(a, 'dt-ban-may')
-  await shot(tv, 'tv-ban-may')
-  await pick('Giải đấu', 'Dễ')
-  await a.getByText('Bạn chọn game nhé').waitFor({ state: 'hidden' })
-  await tv.waitForTimeout(1500)
-  await shot(tv, 'tv-giai-dau')
+    console.log('Kéo Co')
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+    await pick('Kéo Co', 'Nhịp chậm')
+    await a.getByText('Giật tay thử 2 cái').waitFor()
+    await swing(a)
+    await swing(a)
+    await a.getByText('Chuẩn rồi!').waitFor()
+    const dong = () => b.getByRole('button', { name: 'DÔ!' }).dispatchEvent('pointerdown', { button: 0 })
+    await dong(); await b.waitForTimeout(500); await dong()
+    // An pulls whenever the phone hums the beat; Bi only holds on.
+    await a.evaluate(() => { Object.defineProperty(navigator, 'vibrate', { configurable: true, value: (p) => { if (p === 30) window.__hit = performance.now(); return true } }) })
+    await a.getByText(/^Bạn kéo về bên/).waitFor({ timeout: 15000 })
+    await a.getByText('Chuẩn!', { exact: true }).waitFor({ timeout: 15000 })
+    await shot(a, 'dt-keo')
+    await shot(b, 'dt-keo-cham')
+    await shot(tv, 'tv-keo')
+    await a.getByText('Nhìn lên TV!').waitFor({ timeout: 30000 })
+    await tv.waitForTimeout(1900)
+    await shot(tv, 'tv-nga')
+    await a.getByText('Bạn thắng!').waitFor()
+    await b.getByRole('button', { name: 'Rời phòng' }).click()
+    await b.getByRole('button', { name: 'Vào chơi' }).waitFor()
+    await a.reload()
+    await a.getByRole('button', { name: 'Vào chơi' }).click()
+    await a.getByRole('button', { name: 'Chơi lại' }).waitFor()
+    check(!(await a.getByText('0 điểm cả buổi').count()), 'tải lại trang vẫn còn ghế và điểm')
+    await tv.reload()
+    await tv.getByRole('button', { name: MODE === 'nhe' ? /Máy nhẹ/ : /Máy mạnh/ }).first().click()
+    check((await tv.getByTestId('room-code').innerText()).trim() === code, 'TV tải lại vẫn đúng phòng')
+    await a.getByText('Bạn chọn game nhé').waitFor()
+    check(true, 'điện thoại tự nối lại với TV')
+
+    console.log('Giải đấu với bạn máy')
+    await a.getByRole('button', { name: 'Thêm bạn máy' }).click()
+    await a.getByRole('group', { name: 'Bạn máy' }).getByText('1', { exact: true }).waitFor()
+    await a.getByRole('button', { name: 'Thêm bạn máy' }).click()
+    await a.getByRole('group', { name: 'Bạn máy' }).getByText('2', { exact: true }).waitFor()
+    await shot(a, 'dt-ban-may')
+    await shot(tv, 'tv-ban-may')
+    await pick('Giải đấu', 'Dễ')
+    await a.getByText('Bạn chọn game nhé').waitFor({ state: 'hidden' })
+    await tv.waitForTimeout(1500)
+    await shot(tv, 'tv-giai-dau')
+  }
 } catch (e) {
   problems.push(String(e).slice(0, 600))
   for (const [i, p] of ctx.pages().entries()) await shot(p, `loi-${i}`)
