@@ -195,10 +195,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
         <p className={`${title.className} text-2xl`}>Bạn chọn game nhé</p>
         {award}
         <Asked pad={pad} size={1} />
-        <Dress who={me.face}>{animals}</Dress>
-        <Kid pad={pad} />
-        <Bots pad={pad} />
-        <Pass pad={pad} />
+        <Setup pad={pad} animals={animals} />
         <Menu pad={pad} alone={tv.people.length < 2} last={tv.game} />
         <Feel motion={motion} card={CARD} />
       </div>
@@ -405,17 +402,25 @@ function Kid({ pad }: { pad: Pad }) {
   )
 }
 
-/** The captain sees the games first; the animals open on a tap. */
-function Dress({ who, children }: { who: number; children: ReactNode }) {
-  const [open, setOpen] = useState(false)
+/** The captain sees the games first: everything else is one row, and opens on a tap. */
+function Setup({ pad, animals }: { pad: Pad; animals: ReactNode }) {
+  const [open, setOpen] = useState<'animal' | 'kid' | 'bots' | 'pass' | null>(null)
+  const people = pad.tv?.people ?? [], bots = people.filter((p) => p.bot).length, others = people.some((p) => p.here && !p.bot && p.id !== pad.id)
+  const tab = (id: NonNullable<typeof open>, picture: ReactNode, name: string, now: string) => (
+    <button key={id} type="button" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)} className={`${CARD} ${RING} flex min-h-[84px] min-w-0 flex-1 flex-col items-center justify-center px-1 py-1.5 text-center leading-tight ${open === id ? 'bg-[#FFD84A]' : 'bg-white'}`}>
+      <span aria-hidden className="flex h-8 items-center text-2xl">{picture}</span>
+      <b className="text-[13px]">{name}</b> <span className="text-xs">{now}</span>
+    </button>
+  )
   return (
-    <div>
-      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`${CARD} ${RING} flex min-h-[64px] w-full bg-white items-center gap-3 px-4 text-left`}>
-        <Portrait who={who} size={44} />
-        <span className="flex-1 font-bold">Nhân vật: {FACES[who].name}</span>
-        <span className="text-sm underline underline-offset-4">{open ? 'Đóng' : 'Đổi'}</span>
-      </button>
-      {open && <div className="mt-2">{children}</div>}
+    <div className="space-y-2.5">
+      <div className="flex gap-2">
+        {tab('animal', <Portrait who={pad.me?.face ?? 0} size={34} />, 'Nhân vật', 'Đổi')}
+        {tab('kid', '🐣', 'Chế độ bé', pad.kid ? 'Đang bật' : 'Tắt')}
+        {tab('bots', '🤖', 'Bạn máy', bots ? `${bots} bạn` : 'Thêm')}
+        {others && tab('pass', '🙌', 'Nhường', 'Chọn game')}
+      </div>
+      {open === 'animal' ? animals : open === 'kid' ? <Kid pad={pad} /> : open === 'bots' ? <Bots pad={pad} /> : open === 'pass' ? <Pass pad={pad} /> : null}
     </div>
   )
 }

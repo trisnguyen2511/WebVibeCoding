@@ -443,6 +443,7 @@ try {
     check(true, 'điện thoại tự nối lại với TV')
 
     console.log('Giải đấu với bạn máy')
+    await a.getByRole('button', { name: /^Bạn máy/ }).click()
     await a.getByRole('button', { name: 'Thêm bạn máy' }).click()
     await a.getByRole('group', { name: 'Bạn máy' }).getByText('1', { exact: true }).waitFor()
     await a.getByRole('button', { name: 'Thêm bạn máy' }).click()
@@ -464,6 +465,7 @@ try {
     await tv.waitForTimeout(150)
     await shot(tv, 'tv-nhay')
     check(true, 'giữ nút thì dừng được giải')
+    await a.getByRole('button', { name: /^Chế độ bé/ }).click()
     await a.getByRole('switch', { name: /Chế độ bé/ }).click()
     await a.getByRole('switch', { name: /Chế độ bé/, checked: true }).waitFor()
     await shot(a, 'dt-che-do-be')
@@ -679,6 +681,7 @@ try {
     await shot(tv, 'tv-xin-choi')
     await shot(a, 'dt-duoc-xin')
     await shot(b, 'dt-xin-choi')
+    await a.getByRole('button', { name: /^Nhường/ }).click()
     await a.getByRole('group', { name: 'Nhường quyền chọn game' }).getByRole('button', { name: 'Sửu' }).click()
     await a.getByText('Chờ Sửu chọn game').waitFor()
     await b.getByRole('button', { name: /Ném Vòng.*Chơi luôn/ }).click()
@@ -688,6 +691,7 @@ try {
     await stop.hover(); await b.mouse.down(); await b.getByText('Bạn chọn game nhé').waitFor(); await b.mouse.up()
 
     console.log('Chèo Thuyền')
+    await b.getByRole('button', { name: /^Nhường/ }).click()
     await b.getByRole('group', { name: 'Nhường quyền chọn game' }).getByRole('button', { name: 'Tí' }).click()
     await a.getByText('Bạn chọn game nhé').waitFor()
     await pick('Chèo Thuyền', 'Sông êm')
