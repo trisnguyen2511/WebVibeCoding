@@ -5,7 +5,7 @@ import { ToolShell } from '@/components/tool-shell'
 import { Field, FIELD, Panel, PRIMARY, QUIET } from '@/components/tool-ui'
 import { normalizeRoomCode } from '@/lib/games/p2p'
 import { readTilt } from '@/lib/games/real-action/sumo'
-import { anyGame, KINDS, LONG_CUP_GAMES, NEWEST, type Kind, bestKey, CUP_GAMES, GAMES, seconds, scoreText, thickness, TEAMS, type GameId, type Size } from '@/lib/games/real-action/games'
+import { anyGame, KINDS, LONG_CUP_GAMES, LISTED, TOGETHER, NEWEST, type Kind, bestKey, CUP_GAMES, GAMES, seconds, scoreText, thickness, TEAMS, type GameId, type Size } from '@/lib/games/real-action/games'
 import { readX, type Landed } from '@/lib/games/real-action/fruit'
 import { SPOKEN, type Answer } from '@/lib/games/real-action/orders'
 import type { Pull } from '@/lib/games/real-action/rope'
@@ -273,7 +273,7 @@ function Menu({ pad, alone, last }: { pad: Pad; alone: boolean; last: GameId }) 
   const [teams, setTeams] = useState(false)
   const [long, setLong] = useState(false)
   const [kind, setKind] = useState<Kind | null>(null)
-  const shown = GAMES.filter((g) => !kind || g.kind === kind)
+  const shown = LISTED.filter((g) => !kind || g.kind === kind)
   const list: { id: GameId | 'cup'; icon: string; name: string; text: string; sizes: readonly [string, string, string]; pick: (size: Size) => void }[] = [
     { id: 'cup', icon: '🏆', name: 'Giải đấu', text: `Bốc thăm ${long ? LONG_CUP_GAMES : CUP_GAMES} game chơi liền nhau, ai nhiều điểm nhất thì nâng cúp${alone ? '. Chơi một mình thì có 2 bạn máy vào đấu cùng' : ''}`, sizes: CUP_SIZES, pick: (size) => pad.ask({ k: 'cup', size, teams, long }) },
     ...shown.map((g) => ({ ...g, pick: (size: Size) => pad.ask({ k: 'play', game: g.id, size }) })),
@@ -293,7 +293,7 @@ function Menu({ pad, alone, last }: { pad: Pad; alone: boolean; last: GameId }) 
         <section key={id} className={`${CARD} ${id === 'cup' ? 'bg-[#FFF2BF]' : 'bg-white'}`} aria-label={name}>
           <h2>
             <button type="button" aria-expanded={open === id} onClick={() => setOpen(open === id ? null : id)} className={`${title.className} ${RING} flex min-h-[56px] w-full items-center gap-2 rounded-[24px] px-4 text-left text-xl`}>
-              <span aria-hidden>{icon}</span><span className="flex-1">{name}{id !== 'cup' && NEWEST.includes(id) && <span className="ml-2 inline-block -rotate-3 rounded-lg bg-[#B3264F] px-2 py-0.5 align-middle font-sans text-xs font-bold text-white">Mới</span>}</span>
+              <span aria-hidden>{icon}</span><span className="flex-1">{name}{id !== 'cup' && NEWEST.includes(id) && <span className="ml-2 inline-block -rotate-3 rounded-lg bg-[#B3264F] px-2 py-0.5 align-middle font-sans text-xs font-bold text-white">Mới</span>}{id !== 'cup' && TOGETHER.includes(id) && <span className="ml-2 inline-block rounded-lg border-2 border-[#1F1A20] bg-[#CDEBFA] px-1.5 align-middle font-sans text-xs font-bold">Chung đội</span>}</span>
               <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden className={`transition-transform ${open === id ? 'rotate-180' : ''}`}><path d="M5 9l7 7 7-7" fill="none" stroke="#1F1A20" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" /></svg>
             </button>
           </h2>
@@ -351,7 +351,7 @@ function Likes({ pad }: { pad: Pad }) {
       </button>
       {open && (
         <div className="grid grid-cols-2 gap-2 px-3 pb-3">
-          {GAMES.map((g) => (
+          {LISTED.map((g) => (
             <button key={g.id} type="button" aria-pressed={g.id === like} onClick={() => { pad.ask({ k: 'like', game: g.id === like ? null : g.id }); setOpen(g.id === like) }}
               className={`${RING} flex min-h-[48px] items-center gap-2 rounded-[18px_14px_20px_12px] border-[3px] border-[#1F1A20] px-2 text-left text-sm font-bold leading-tight ${g.id === like ? 'bg-[#FFD84A]' : 'bg-[#FFF2BF]'}`}><span aria-hidden>{g.icon}</span>{g.name}</button>
           ))}

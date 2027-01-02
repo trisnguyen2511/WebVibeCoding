@@ -8,7 +8,7 @@ export type Size = 0 | 1 | 2
 export const KINDS = [{ id: 'manh', name: 'Mạnh tay' }, { id: 'kheo', name: 'Khéo tay' }, { id: 'nhanh', name: 'Nhanh mắt' }] as const
 export type Kind = (typeof KINDS)[number]['id']
 /** The latest ones, marked in the list. */
-export const NEWEST: readonly GameId[] = ['di-day', 'bom-bong', 'chuyen-bom', 'go-trong', 'nho-dieu', 'nem-vong', 'huc-vang', 'cheo-thuyen']
+export const NEWEST: readonly GameId[] = ['go-trong', 'nho-dieu', 'nem-vong', 'huc-vang', 'cheo-thuyen']
 /** Played with each other: one result for all, nobody comes first. Not in a cup. */
 export const TOGETHER: readonly GameId[] = ['cheo-thuyen']
 
@@ -63,6 +63,8 @@ export function anyGame(from: readonly GameId[], played: readonly GameId[], at: 
   return pool[Math.min(pool.length - 1, Math.floor(at * pool.length))]
 }
 
+/** As the list on the phone shows them: what is new first, the latest on top. */
+export const LISTED: readonly GameInfo[] = [...GAMES.filter((g) => NEWEST.includes(g.id)).reverse(), ...GAMES.filter((g) => !NEWEST.includes(g.id))]
 export const isGame = (id: unknown): id is GameId => GAMES.some((g) => g.id === id)
 export const gameInfo = (id: GameId) => GAMES.find((g) => g.id === id) ?? GAMES[0]
 

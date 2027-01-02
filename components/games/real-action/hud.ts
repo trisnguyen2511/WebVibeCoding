@@ -781,7 +781,9 @@ function boardHud(pen: Crayon, show: Show, now: number, view: View) {
   const alone = show.racers.length === 1
   const tall = isTall(view)
   const { cup } = show, final = !!cup?.final
-  text(pen, final ? 'Giải đấu kết thúc' : `${cup ? `Giải đấu, ${show.double ? 'ván cuối điểm nhân đôi' : `game ${cup.at + 1}/${cup.games.length}`} · ` : ''}${game.name} · ${game.sizes[show.size]}`, view.w / 2, 40, { size: 38, edge: true, max: view.w - 60 })
+  // The record stands beside the name of the game: below the title whoever jumps would be in front of it.
+  const best = show.best[`${show.game}-${show.size}`], old = best && !show.record && !final && !cup?.teams ? `Kỷ lục: ${scoreText(show.game, best.ms)}, ${best.name}` : ''
+  text(pen, final ? 'Giải đấu kết thúc' : `${cup ? `Giải đấu, ${show.double ? 'ván cuối điểm nhân đôi' : `game ${cup.at + 1}/${cup.games.length}`} · ` : ''}${game.name} · ${game.sizes[show.size]}${old && !tall ? ` · ${old}` : ''}`, view.w / 2, 40, { size: 38, edge: true, max: view.w - 60 })
   const points = (p: Player) => `${cup ? p.cup : p.points} điểm${p.won ? ` (+${p.won})` : ''}`
   const winners = show.racers.filter((p) => p.rank === 1)
   const teams = cup?.teams ?? null
@@ -815,8 +817,7 @@ function boardHud(pen: Crayon, show: Show, now: number, view: View) {
       if (!alone) text(pen, points(p), view.w - 75, at, { size: 38, align: 'right', max: 230 })
     })
   }
-  const best = show.best[`${show.game}-${show.size}`]
-  if (best && !show.record && !final && !teams) text(pen, `Kỷ lục: ${scoreText(show.game, best.ms)}, ${best.name}`, view.w / 2, 258, { size: 32, edge: true })
+  if (old && tall) text(pen, old, view.w / 2, 258, { size: 32, edge: true })
   const lead = show.captain, wait = show.nextIn
   const words = show.next && wait !== null ? `Tiếp theo: ${gameInfo(show.next).name}, sau ${Math.ceil(wait / 1000)} giây${cup && cup.at + 2 === cup.games.length ? ', ván cuối điểm nhân đôi' : ''}` : wait !== null ? `Trao cúp sau ${Math.ceil(wait / 1000)} giây` : lead && `${lead.name} chọn "${final ? 'Đấu giải nữa' : 'Chơi lại'}" hoặc "Đổi game" trên điện thoại`
   if (words) text(pen, words, view.w / 2, view.h - 26, { size: 30, edge: true, max: view.w - 80 })
