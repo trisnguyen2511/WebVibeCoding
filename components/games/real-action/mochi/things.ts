@@ -111,6 +111,49 @@ export function thing(pen: Crayon, f: Pick<Flyer, 'kind' | 'tint' | 'side' | 'ph
   c.restore()
 }
 
+// ── Câu Cá ────────────────────────────────────────────────────
+const FISH = [['#FFA66E', '#FFD9B8'], ['#8FB4EA', '#CFE2FA'], ['#FFD766', '#FFF3C9'], ['#FFFFFF', '#FF8F7C']] as const
+/** Looks left, about 130 long. */
+export function fish(pen: Crayon, kind: number, k: number, wag: number) {
+  const [main, soft] = FISH[kind % 4], w = Math.round(wag * 2) / 2, round = kind === 2
+  pen.spot(`fish${kind % 4}${w}`, k, [-84, -62, 92, 62], () => {
+    const { c } = pen, tip = w * 12
+    pen.shape([[40, 0], [62, -30 + tip], [84, -34 + tip], [74, tip], [84, 32 + tip], [62, 28 + tip]], kind === 3 ? soft : main, 6, 2)
+    pen.shape(round ? [[-6, -46], [12, -60], [26, -42]] : [[-16, -28], [8, -50], [30, -24]], soft, 5, 1)
+    pen.shape(oval(-8, 0, round ? 54 : 62, round ? 48 : 34), main, 7, 3)
+    if (kind === 3) for (const [x, y, r] of [[-26, -18, 15], [14, 8, 17]]) pen.shape(oval(x, y, r, r * 0.8, 0, 8), soft, 0, 2)
+    else pen.shape(oval(-10, round ? 20 : 14, 38, 14), soft, 0, 2)
+    pen.shape([[2, 2], [26, -4 + tip], [22, 18 + tip]], soft, 4.5, 1)
+    dot(c, -42, -6, 7, INK); dot(c, -44, -9, 2.6, '#FFFFFF'); dot(c, -30, 8, 6, 'rgba(255,90,80,0.45)')
+    pen.line([[-60, 8], [-54, 12], [-48, 9]], 4.5, INK, 1)
+  })
+}
+export const bobber = (pen: Crayon, k: number) => pen.spot('bobber', k, [-26, -52, 26, 28], () => {
+  pen.line([[0, -46], [0, -22]], 5, INK, 1)
+  pen.shape(oval(0, 0, 19, 21), '#FFFFFF', 6, 2)
+  pen.shape([[-20, -2], [-16, -18], [0, -23], [16, -18], [20, -2], [0, 2]], '#F2645A', 5, 1)
+})
+export const ripple = (pen: Crayon, x: number, y: number, r: number, alpha: number) => {
+  const { c } = pen, was = c.globalAlpha
+  c.globalAlpha = was * alpha
+  c.beginPath(); c.ellipse(x, y, r, r * 0.3, 0, 0, 7); c.lineWidth = 6; c.strokeStyle = '#FFFFFF'; c.stroke()
+  c.globalAlpha = was
+}
+export const drop = (pen: Crayon, x: number, y: number, r: number) => at(pen, x, y, 0, () => pen.spot('drop', r / 12, [-18, -22, 18, 18], () => pen.shape([[0, -18], [10, 0], [8, 12], [0, 15], [-8, 12], [-10, 0]], '#DDF3FF', 4, 1)))
+/** The pier and the lake below it. */
+export function lake(pen: Crayon, w: number, h: number, pier: number, water: number) {
+  const { c } = pen
+  meadow(pen, w, h, pier - 90, '#FFE3C2')
+  c.fillStyle = '#A4DAF2'; c.fillRect(0, water - 30, w, h)
+  c.save(); c.beginPath(); c.rect(0, water - 30, w, h); c.clip()
+  pen.hatch(0, water - 30, w, h - water + 30, 0.02, 40, '#8FCFEE', 31, 0.8)
+  c.restore()
+  for (let i = 0; i < 16; i++) { const x = hash(i * 3 + 1) * w, y = water + 60 + hash(i * 5 + 2) * (h - water - 90); pen.line([[x - 34, y], [x - 12, y - 9], [x + 10, y], [x + 32, y - 8]], 6, '#DFF4FF', 2) }
+  for (let x = 60; x < w; x += 300) pen.shape(box(x, pier + 20, 34, 120, 8), '#B98555', 7, 2)
+  pen.shape(box(-40, pier - 6, w + 80, 42, 10), '#E3B384', 8, 3, true)
+  for (let x = 90; x < w; x += 150) pen.line([[x, pier - 2], [x + 3, pier + 32]], 5, '#B98555', 2)
+}
+
 // ── Đập Niêu ──────────────────────────────────────────────────
 /** `broken`: ms since it was hit, or less than 0. */
 export function pot(pen: Crayon, broken: number) {

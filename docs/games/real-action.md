@@ -76,9 +76,10 @@ After the MVP:
 - [x] Giải đấu: chơi lần lượt mọi game, điểm riêng (`Player.cup`), tự sang game sau 14 giây, trao cúp ở cuối. Một mình thì có 2 bạn máy
 - [x] Đã thử động tác của game nào thì cả buổi không phải thử lại (`Player.knows`), trừ khi có người mới
 - [x] Đập Niêu học lực tay ở bước thử (`Flick.learn`): trẻ em vung nhẹ vẫn nhận, người lớn vung mạnh không bị nhận nhầm
+- [x] Câu Cá (`fishing.ts`): cá cắn thì máy rung, giật cần trong lúc phao chìm, rồi xoay tay kéo cá lên. Đủ 3, 4 hoặc 5 con trước thì thắng. Mọi người gặp cùng một dãy cá (cùng `seed`), điện thoại tự xét
 
 ## Out of scope / later phases
-- Thêm game cùng bộ khung: Gõ Trống (vung theo nhịp), Bưng Nước (giữ máy thăng bằng), Kéo Co, Câu Cá
+- Thêm game cùng bộ khung: Gõ Trống (vung theo nhịp), Bưng Nước (giữ máy thăng bằng), Kéo Co
 - Dùng camera điện thoại đọc cả người, chơi khác nhà, hơn 4 người
 
 ## Avoid
@@ -97,6 +98,8 @@ After the MVP:
 | Đếm vòng xoay từ cảm biến, vuốt tròn thay thế | `lib/games/real-action/spin.ts`, `motion.ts` |
 | Luật, điểm, các bước của một ván (chạy trên TV) | `show.ts`, `games.ts`, `birds.ts`, `pace.ts` |
 | Phòng: TV làm chủ, tin nhắn lặp lại toàn bộ trạng thái nên mất tin không sao | `room.ts`, `wire.ts`, trên `lib/games/p2p.ts` |
+| Luật riêng từng game, dùng chung cho TV và điện thoại | `lights.ts`, `pots.ts`, `fishing.ts` |
+| Bạn máy | `bots.ts` |
 | Tay cầm trên điện thoại | `pad.ts`, `components/games/real-action/phone.tsx` |
 | Hình: bố cục và góc máy, chữ | `look.ts`, `hud.ts`, `fonts.ts` |
 | Bút sáp, 8 Mochi, đồ vật, sân khấu | `mochi/crayon.ts`, `friends.ts`, `things.ts`, `stage.ts` |

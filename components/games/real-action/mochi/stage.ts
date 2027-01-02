@@ -3,10 +3,10 @@ import { place } from '@/lib/games/real-action/birds'
 import type { Player, Show } from '@/lib/games/real-action/show'
 import { fetchFonts } from '../fonts'
 import { drawHud, fullness } from '../hud'
-import { AIR, amountOf, armAngle, blowOf, calmly, clamp, ease, FACES, fair, groundOf, isTall, laneOf, layer, MOCHI, moodOf, onRope, oops, panels, PAPER, road, row, sheet, shotOf, skyBox, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
+import { AIR, amountOf, armAngle, blowOf, calmly, clamp, ease, FACES, fair, groundOf, isTall, fishOn, laneOf, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, sheet, shotOf, sizeOfFish, skyBox, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
 import { box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, type Ctx, type Pt } from './crayon'
-import { friend, idle } from './friends'
-import { bee, bunting, bush, cake, cloud, confetti, hive, meadow, pot, puff, sun, thing, trophy, twinkle } from './things'
+import { friend, idle, type Pose } from './friends'
+import { bee, bobber, bunting, bush, cake, cloud, confetti, drop, fish, hive, lake, meadow, pot, puff, ripple, sun, thing, trophy, twinkle } from './things'
 
 interface Camera { x: number; y: number; zoom: number; shot: Shot }
 
@@ -81,6 +81,7 @@ export class MochiStage implements Stage {
     else if (show.game === 'quan-giay') this.paper(show, now, frame / 1000)
     else if (show.game === 'den-do') this.road(show, now)
     else if (show.game === 'dap-nieu') this.fair(show, now)
+    else if (show.game === 'cau-ca') this.pond(show, now)
     else this.sky(show, now)
     drawHud(pen, show, now, this.view)
   }
@@ -112,7 +113,7 @@ export class MochiStage implements Stage {
       if (!isTall(view)) bunting(pen, w, w * 0.42)
       for (const [x, k, f] of [[0.47, 0.8, '#9FD692'], [0.72, 0.9, '#FFC3D3'], [0.95, 1, '#9FD692']] as const) bush(pen, w * x, ground - 170, k, f)
     })
-    if (!board) for (let i = 0; i < 2; i++) cloud(pen, ((i * 0.55 + now / 300000) % 1.3 - 0.15) * w, isTall(view) ? 90 + i * 60 : 190 + i * 90, 0.9 - i * 0.2)
+    if (!board) for (let i = 0; i < 2; i++) cloud(pen, isTall(view) ? ((i * 0.55 + now / 300000) % 1.3 - 0.15) * w : w * (0.58 + i * 0.22 + Math.sin(now / 40000 + i * 2) * 0.07), isTall(view) ? 90 + i * 60 : 190 + i * 90, 0.9 - i * 0.2)
     for (const { p, x, y, scale } of spots) {
       const mood = moodOf(p, show, now)
       this.friend(p, show, x, board ? y - tier(p, scale) : y, scale * MOCHI, t, idle(t, p.face, mood === 'sad' && p.rank < 4 ? 'calm' : mood))
@@ -363,6 +364,55 @@ export class MochiStage implements Stage {
       ctx.restore()
       if (it) { ctx.save(); ctx.translate(item.x + sway, drop); ctx.scale(k, k); if (it.kind === 'pot') pot(pen, it.broken); else hive(pen, t, it.broken); ctx.restore() }
       if (hurt) { ctx.save(); ctx.translate(x, y - 250 * k); ctx.scale(k, k); for (let b = 0; b < 6; b++) bee(pen, Math.cos(t * 7 + b) * (150 + b * 9), Math.sin(t * 9 + b * 2) * 80, t + b); ctx.restore() }
+    })
+  }
+
+  // ── Câu Cá ──────────────────────────────────────────────────
+  private pond(show: Show, now: number) {
+    const { ctx, pen, view } = this, { w, h } = view
+    const racers = show.racers, { pier, water, scale: k, spot } = pond(racers.length, view), t = now / 1000
+    pen.still(`lake${racers.length}`, () => lake(pen, w, h, pier, water))
+    racers.forEach((p, i) => {
+      const { x, y, tip, float } = spot(i), playing = show.phase === 'play', trying = show.phase === 'try'
+      const line = playing ? lineOf(p) : trying && p.turns >= 1 && !p.ready ? 'reel' : 'wait'
+      const up = playing && line === 'land' ? (now - p.caughtAt) / 1000 : -1
+      const mine = fishOn(p, show), size = sizeOfFish(mine.turns) * k
+      const pull = line === 'reel' ? (trying ? (p.shown - 1) / 3 : p.shown - Math.floor(p.turns)) : 0
+      const shake = line === 'reel' && !calmly() ? Math.sin(t * 38 + i) * 5 * k : 0
+      const bend = line === 'reel' ? 46 * k : line === 'bite' ? 30 * k : 0
+      const end = { x: tip.x + shake - bend * 0.3, y: tip.y + bend }
+      const known = moodOf(p, show, now), sorry = line === 'early' || line === 'gone'
+      const won = show.phase === 'reveal' && known === 'happy'
+      // Where the line goes into the water: with a fish on it, nearer and nearer to the pier.
+      const near = { x: float.x + (x + 190 * k - float.x) * clamp(pull), y: float.y + (water + 26 - float.y) * clamp(pull) }
+      const dip = line === 'bite' ? 26 * k : line === 'nibble' ? 9 * k + Math.sin(t * 30) * 4 * k : Math.sin(t * 2 + i) * 4 * k
+      const hook = line === 'reel' ? near : { x: float.x, y: float.y + dip }
+      if (up < 0 && !sorry && show.phase !== 'reveal') {
+        if (line === 'reel' || line === 'bite') {
+          ctx.globalAlpha = 0.6
+          ctx.save(); ctx.translate(hook.x + 34 * k, hook.y + (line === 'bite' ? 62 : 44) * k); ctx.rotate(0.35 + Math.sin(t * 16) * 0.12); fish(pen, mine.kind, size * 1.15, Math.sin(t * 18)); ctx.restore()
+          ctx.globalAlpha = 1
+        }
+        const fast = line === 'wait' ? 0.6 : 1.8
+        for (const q of [(t * fast + i * 0.3) % 1, (t * fast + 0.5 + i * 0.3) % 1]) ripple(pen, hook.x, float.y + (hook.y - float.y) * (line === 'reel' ? 1 : 0) + 8 * k, (16 + q * (line === 'wait' ? 30 : 62)) * k, (1 - q) * 0.9)
+        ctx.beginPath(); ctx.moveTo(end.x, end.y); ctx.quadraticCurveTo((end.x + hook.x) / 2 - (line === 'reel' ? 0 : 40 * k), (end.y + hook.y) / 2 + (line === 'reel' ? 0 : 50 * k), hook.x, hook.y - 40 * k); ctx.lineWidth = Math.max(2.5, 4 * k); ctx.strokeStyle = '#6A5A66'; ctx.stroke()
+        if (line !== 'bite') { ctx.save(); ctx.translate(hook.x, hook.y); ctx.rotate(line === 'nibble' ? Math.sin(t * 30) * 0.2 : 0); bobber(pen, k * 1.15); ctx.restore() }
+        if (line === 'bite' || line === 'reel') for (let n = 0; n < 5; n++) { const q = (t * 2.2 + n / 5) % 1, a = -Math.PI * (0.15 + 0.175 * n); drop(pen, hook.x + Math.cos(a) * q * 90 * k, float.y + (line === 'reel' ? hook.y - float.y : 0) + Math.sin(a) * q * 120 * k + q * q * 110 * k, 9 * k * (1.2 - q * 0.5)) }
+      }
+      const mood: Pose['mood'] = won || up >= 0 ? 'happy' : sorry || (show.phase === 'reveal' && known === 'sad') ? 'sad' : line === 'reel' ? 'busy' : 'calm'
+      const pose = show.phase === 'reveal' ? idle(t, p.face, known) : { mood, look: 0.8, lean: line === 'reel' ? -0.1 + Math.sin(t * 9) * 0.02 : line === 'bite' ? 0.05 : 0, hop: up >= 0 ? Math.abs(Math.sin(up * 7)) * 22 : 0, arms: line === 'reel' ? [0.35, 0.75 + Math.sin(t * 20) * 0.1] as const : [0.2, 0.7] as const }
+      this.friend(p, show, x, y, k * MOCHI, t, pose)
+      // The rod: a bamboo cane that bends under the weight.
+      const grip = { x: x + 120 * k, y: y - 120 * k }
+      if (won) return
+      ctx.beginPath(); ctx.moveTo(grip.x - 26 * k, grip.y + 30 * k); ctx.quadraticCurveTo(grip.x + (end.x - grip.x) * 0.45 - bend * 0.5, grip.y + (end.y - grip.y) * 0.75 - bend * 0.8, end.x, end.y)
+      ctx.lineWidth = 15 * k; ctx.strokeStyle = '#7F6236'; ctx.stroke(); ctx.lineWidth = 8 * k; ctx.strokeStyle = '#E2BE7E'; ctx.stroke()
+      if (up >= 0 && up < 1.2) {
+        // Out of the water and into the arms.
+        const q = clamp(up / 0.85), fx = x + 190 * k + (x - 10 * k - x - 190 * k) * q, fy = water + 20 + (y - 400 * k - water - 20) * Math.sin(q * Math.PI * 0.62) / Math.sin(Math.PI * 0.62)
+        ctx.save(); ctx.translate(fx, fy); ctx.rotate(q * 6.28 * (calmly() ? 0 : 1)); fish(pen, mine.kind, size * 1.3, Math.sin(t * 20)); ctx.restore()
+        if (up < 0.5) for (let n = 0; n < 7; n++) { const a = -Math.PI * (0.1 + n * 0.133), r = up * 380 * k; drop(pen, x + 190 * k + Math.cos(a) * r, water + 20 + Math.sin(a) * r + up * up * 800 * k, 12 * k) }
+      }
     })
   }
 

@@ -3,9 +3,10 @@
 import { BOT_NAMES, botId, botMove, START_SKILL, trained } from './bots'
 import { countBirds, countingMs, dice, roundLimit, roundsOf, sky, type Flyer } from './birds'
 import { award, GAMES, isGame, PAPER_LIMIT_MS, PAPER_TURNS, rankAll, WRONG_MS, type GameId, type Size } from './games'
+import { FISH_GOAL, FISH_LIMIT_MS, LINES } from './fishing'
 import { distance, lightAt, lights, MAX_STEPS, RUN_LIMIT_MS, RUN_STEPS, type Change } from './lights'
 import { cueOf, hanging, judge, POT_MS, POT_ROUNDS, type Blow, type Cue } from './pots'
-import { MAX_SPEED, TRY_STEPS, TRY_SWINGS, TRY_TURNS } from './pace'
+import { MAX_SPEED, TRY_FISH, TRY_STEPS, TRY_SWINGS, TRY_TURNS } from './pace'
 import { ANIMALS, isAnimal, MAX_PLAYERS, tidyName, type Phase, type PhoneSays, type TvSays, type Wish } from './wire'
 
 /** Silent for this long: shown as away. */
@@ -21,6 +22,9 @@ export const CUP_NEXT_MS = 14000
 const NEXT_MS = 1700
 /** After the first roll is finished, for news of others that is still on its way. */
 const LATE_MS = 700
+/** Nobody lands a fish faster, not even a cheat. */
+const FISH_MS = 1500
+const TRIES: Record<GameId, number> = { 'quan-giay': TRY_TURNS, 'dem-chim': TRY_TURNS, 'den-do': TRY_STEPS, 'dap-nieu': TRY_SWINGS, 'cau-ca': TRY_FISH }
 const PAPER_SHOW_MS = 8200
 const RUN_SHOW_MS = 3600
 const POT_SHOW_MS = 2400
@@ -40,7 +44,7 @@ export interface Player {
   /** Turns per second as drawn. */
   speed: number
   shaky: boolean
-  /** Đếm Chim: birds. Đèn Xanh Đèn Đỏ: how often caught, and when last. */
+  /** Đếm Chim: birds. Đèn Xanh Đèn Đỏ: how often caught, and when last. Câu Cá: the line (`LINES`), and when a fish last came up. */
   count: number
   caughtAt: number
   /** When finished with this step, ms after the start. */
@@ -100,9 +104,9 @@ export class Show {
     for (const k of kept?.people.slice(0, MAX_PLAYERS) ?? []) this.players.push({ ...fresh(k.id, k.name, k.face, now), points: k.points })
   }
 
-  get goal() { return this.game === 'den-do' ? RUN_STEPS[this.size] : PAPER_TURNS[this.size] }
+  get goal() { return this.game === 'cau-ca' ? FISH_GOAL[this.size] : this.game === 'den-do' ? RUN_STEPS[this.size] : PAPER_TURNS[this.size] }
   /** One long race to the end, or several rounds? */
-  get race() { return this.game === 'quan-giay' || this.game === 'den-do' }
+  get race() { return this.game === 'quan-giay' || this.game === 'den-do' || this.game === 'cau-ca' }
   /** Ms since the start of the round. */
   get passed() { return this.at - this.startAt }
   get hanging() { return this.phase === 'play' ? hanging(this.cue, this.passed) : null }
@@ -162,7 +166,7 @@ export class Show {
   private input(p: Player, m: PhoneSays, now: number) {
     const number = (n: unknown) => (typeof n === 'number' && Number.isFinite(n) ? Math.max(0, n) : 0)
     if (this.phase === 'try') {
-      p.turns = Math.max(p.turns, Math.min(number(m.turns), this.game === 'den-do' ? TRY_STEPS : this.game === 'dap-nieu' ? TRY_SWINGS : TRY_TURNS))
+      p.turns = Math.max(p.turns, Math.min(number(m.turns), TRIES[this.game]))
       p.count = number(m.count)
       p.shaky = m.shaky === true
       p.ready ||= m.ready === true
@@ -174,6 +178,12 @@ export class Show {
     const before = p.count
     p.count = Math.min(99, Math.floor(number(m.count)))
     if (this.game === 'quan-giay') p.turns = Math.max(p.turns, Math.min(number(m.turns), this.goal, (passed / 1000) * MAX_SPEED + 1))
+    if (this.game === 'cau-ca') {
+      const fish = Math.floor(p.turns)
+      p.turns = Math.max(p.turns, Math.min(number(m.turns), this.goal, passed / FISH_MS))
+      p.count = Math.min(p.count, LINES.length - 1)
+      if (Math.floor(p.turns) > fish) p.caughtAt = now
+    }
     if (this.game === 'den-do') {
       p.turns = Math.min(this.goal, distance(Math.min(number(m.turns), (passed / 1000) * MAX_STEPS + 1), p.count))
       if (p.count > before) p.caughtAt = now
@@ -294,7 +304,7 @@ export class Show {
       if (!waiting.length && racers.some((p) => p.ready && !p.bot) && now - this.since > 1200) this.startRound(0, COUNT_MS, now)
     } else if (this.phase === 'count' && now >= this.startAt) {
       this.go('play', this.startAt)
-      this.endAt = this.startAt + (this.game === 'quan-giay' ? PAPER_LIMIT_MS : this.game === 'den-do' ? RUN_LIMIT_MS : this.game === 'dap-nieu' ? this.cue.pot + POT_MS : roundLimit(this.birds))
+      this.endAt = this.startAt + (this.game === 'quan-giay' ? PAPER_LIMIT_MS : this.game === 'den-do' ? RUN_LIMIT_MS : this.game === 'cau-ca' ? FISH_LIMIT_MS : this.game === 'dap-nieu' ? this.cue.pot + POT_MS : roundLimit(this.birds))
     } else if (this.phase === 'play') {
       if (this.race) {
         if (racers.some((p) => p.ms !== null)) this.endAt = Math.min(this.endAt, now + LATE_MS)
@@ -319,7 +329,7 @@ export class Show {
 
   /** How long the TV takes to call one bird. */
   get callMs() { return Math.min(340, 3200 / Math.max(1, this.birds)) }
-  get revealMs() { return this.game === 'quan-giay' ? PAPER_SHOW_MS : this.game === 'den-do' ? RUN_SHOW_MS : this.game === 'dap-nieu' ? POT_SHOW_MS : 500 + this.birds * this.callMs + 2000 }
+  get revealMs() { return this.game === 'quan-giay' ? PAPER_SHOW_MS : this.game === 'den-do' || this.game === 'cau-ca' ? RUN_SHOW_MS : this.game === 'dap-nieu' ? POT_SHOW_MS : 500 + this.birds * this.callMs + 2000 }
 
   private finish(now: number) {
     const racers = this.racers

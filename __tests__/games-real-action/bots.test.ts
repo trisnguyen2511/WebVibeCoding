@@ -55,7 +55,7 @@ describe('bots', () => {
     const mean = (game: GameId, skill: number) => {
       let sum = 0
       for (let luck = 1; luck <= 60; luck++) {
-        const scene = { game, goal: game === 'quan-giay' ? 32 : 60, lamps: lights(luck, 1), cue: cueOf(luck, 1, 0), birds: 8 }
+        const scene = { game, size: 1 as const, luck, goal: game === 'quan-giay' ? 32 : game === 'cau-ca' ? 4 : 60, lamps: lights(luck, 1), cue: cueOf(luck, 1, 0), birds: 8 }
         let ms: number | null = null
         for (let t = 0; t < 90000 && ms === null; t += 50) ms = botMove(scene, skill, luck, t).ms
         sum += game === 'dap-nieu' ? judge(ms, scene.cue).time : ms ?? 90000

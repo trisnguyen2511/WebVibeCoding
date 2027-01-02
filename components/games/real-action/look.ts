@@ -1,5 +1,6 @@
 // Real Action — what both versions of the TV picture share: who has which colours, how the screen is divided, and where
 // the camera looks at what moment. Everything is laid out on a screen 1080 units high, as wide as it happens to be.
+import { fishOf, LINES } from '@/lib/games/real-action/fishing'
 import { hanging } from '@/lib/games/real-action/pots'
 import { SKY_H, SKY_W } from '@/lib/games/real-action/birds'
 import type { Player, Show } from '@/lib/games/real-action/show'
@@ -129,7 +130,7 @@ export const measured = (show: Show, now: number) => ease(((now - show.since) / 
 
 export type Mood = 'calm' | 'busy' | 'happy' | 'sad'
 export function moodOf(p: Player, show: Show, now: number): Mood {
-  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
+  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'cau-ca' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
   if (known) return p.rank === 1 ? 'happy' : 'sad'
   return show.phase === 'play' && p.speed > 1.2 ? 'busy' : 'calm'
 }
@@ -182,6 +183,19 @@ export const blowOf = (p: Player, show: Show, now: number) => {
   const t = (now - show.startAt - p.ms) / 130
   return t < 1 ? clamp(t) : 1 - ease((t - 4) / 4)
 }
+
+// ── Câu Cá ────────────────────────────────────────────────────
+
+/** A pier across the picture, everybody with their own piece of water below. */
+export function pond(n: number, view: View) {
+  const { w, h } = view, tall = isTall(view)
+  const pier = h * (tall ? 0.46 : 0.55), water = pier + 34, scale = Math.min(0.82, w / n / 470)
+  return { pier, water, scale, spot: (i: number) => { const x = (w / n) * (i + 0.5) - 95 * scale; return { x, y: pier, tip: { x: x + 265 * scale, y: pier - 330 * scale }, float: { x: x + 285 * scale, y: water + (h - water) * 0.22 } } } }
+}
+export const lineOf = (p: Player) => LINES[p.count] ?? 'wait'
+/** The fish this line is about, or the one that has just come up. */
+export const fishOn = (p: Player, show: Show) => fishOf(show.luck, show.size, Math.max(0, Math.floor(p.turns) - (lineOf(p) === 'land' ? 1 : 0)))
+export const sizeOfFish = (turns: number) => 0.62 + turns * 0.085
 
 // ── Đếm Chim ──────────────────────────────────────────────────
 

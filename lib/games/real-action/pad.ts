@@ -1,8 +1,9 @@
 // Real Action — what a phone knows and says while it is a controller. The screen in `phone.tsx` only shows this.
 import { buzz, Motion } from './motion'
 import { distance, GRACE_MS, lightAt, lights, type Change, type Light } from './lights'
+import { Angler, LINES, type Line } from './fishing'
 import { cueOf, judge, POT_MS, type Blow } from './pots'
-import { TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from './pace'
+import { TRY_FISH, TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from './pace'
 import { PhoneLine } from './room'
 import type { PhoneSays, TvSays, Wish } from './wire'
 
@@ -22,6 +23,10 @@ export class Pad {
   caughtAt = -Infinity
   /** Đập Niêu: what came of the swing. */
   blow: Blow | null = null
+  /** Câu Cá: the line of this phone. */
+  angler: Angler | null = null
+  private felt: Line = 'wait'
+  private struckAt = 0
   private lamps: Change[] = []
   /** Caught during this red already, and what was counted while nothing should be. */
   private caughtIn = -1
@@ -90,6 +95,9 @@ export class Pad {
         this.caughtAt = -Infinity
         this.heldBack = this.seen = 0
         this.lamps = tv?.game === 'den-do' ? lights(tv.seed, tv.size) : []
+        this.angler = tv?.game === 'cau-ca' && racing ? new Angler(tv.seed, tv.size) : null
+        this.felt = 'wait'
+        this.struckAt = -1
         this.motion.reset()
         if (tv?.game === 'dap-nieu') { if (tv.phase === 'try') this.motion.learn(true); else if (this.learning) this.motion.learn(false) }
         this.learning = tv?.phase === 'try'
@@ -110,6 +118,7 @@ export class Pad {
       } else this.shaky = false
       if (tv.game === 'den-do' && (tv.phase === 'try' || this.live)) this.run(now)
       if (tv.game === 'dap-nieu' && (tv.phase === 'try' || this.live)) this.hit()
+      if (tv.game === 'cau-ca' && (tv.phase === 'try' || this.live)) this.fish(now)
     }
     // Somebody was quicker: do not keep waiting for that animal.
     if (tv && this.me && tv.people.some((p) => p.id !== this.id && p.face === this.face)) this.face = this.me.face
@@ -163,6 +172,32 @@ export class Pad {
       this.blow = judge(ms, cue).blow
       buzz(this.blow === 'hit' ? 140 : [60, 50, 60, 50, 60])
     }
+  }
+
+  private fish(now: number) {
+    const { tv, motion, angler } = this
+    if (!tv || this.ms !== null) return
+    if (tv.phase === 'try') {
+      // First the strike, then the winding.
+      if (this.struckAt < 0) {
+        if (!motion.swings) return
+        this.struckAt = motion.turns
+        buzz(60)
+      }
+      this.turns = Math.min(TRY_FISH, 1 + Math.max(0, motion.turns - this.struckAt))
+      if (!this.ready && this.turns >= TRY_FISH) { this.ready = true; buzz(60) }
+      return
+    }
+    if (!angler) return
+    angler.tick(now - this.line.goAt, motion.swings, motion.turns)
+    this.turns = angler.done
+    this.count = LINES.indexOf(angler.line)
+    this.ms = angler.ms
+    if (angler.line === this.felt) return
+    this.felt = angler.line
+    const feel: Partial<Record<Line, number | number[]>> = { nibble: 35, bite: [220, 40, 220, 40, 220, 40, 220], reel: 60, land: [60, 40, 140], early: [60, 50, 60], gone: [60, 50, 60] }
+    const pattern = feel[angler.line]
+    if (pattern) buzz(pattern)
   }
 
   get says(): PhoneSays {

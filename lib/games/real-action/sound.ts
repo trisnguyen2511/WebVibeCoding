@@ -1,4 +1,5 @@
 // Real Action — everything the TV plays, made on the spot. `follow` watches the show and plays what belongs to it.
+import { LINES } from './fishing'
 import type { Show } from './show'
 
 /** Seconds after the whistle at which the thickness runs up, and is known (see WHISTLE in look.ts). */
@@ -17,6 +18,7 @@ export class Sound {
   private marks = 0
   private lamp = ''
   private falls = new Map<string, number>()
+  private lines = new Map<string, string>()
 
   constructor(private when: Moments) {}
 
@@ -88,12 +90,13 @@ export class Sound {
       this.beat = this.birds = this.marks = 0
       this.turned.clear()
       this.falls.clear()
+      this.lines.clear()
       this.lamp = ''
       this.done.clear()
       if (show.phase === 'play') this.tone(880, 0.5, { to: 1180, type: 'square', loud: 0.25 })
       if (show.phase === 'reveal' && show.game === 'quan-giay') this.whistle()
       if (show.phase === 'try') this.tone(440, 0.25, { to: 660 })
-      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu')) || (show.phase === 'reveal' && show.game === 'den-do') || (show.phase === 'board' && show.cup?.final)) this.fanfare()
+      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'cau-ca')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
     }
     for (const p of show.players) {
       const finished = show.phase === 'try' ? p.ready : show.phase === 'play' && p.ms !== null
@@ -133,6 +136,20 @@ export class Sound {
         if (n > last) this.rustle(0.07, 500 + p.face * 90, 0.45)
         if (n !== last) this.turned.set(p.id, n)
         if (p.count > (this.falls.get(p.id) ?? 0)) { this.falls.set(p.id, p.count); this.tone(520, 0.45, { to: 140, type: 'square', loud: 0.2 }) }
+      }
+    } else if (show.phase === 'play' && show.game === 'cau-ca') {
+      for (const p of show.racers) {
+        const line = LINES[p.count] ?? 'wait', high = 1 + p.face * 0.06
+        if (line !== (this.lines.get(p.id) ?? 'wait')) {
+          this.lines.set(p.id, line)
+          if (line === 'nibble') this.tone(420 * high, 0.07, { loud: 0.16 })
+          if (line === 'bite') { this.rustle(0.35, 900, 0.9); [0, 0.13, 0.26].forEach((at) => this.tone(880 * high, 0.1, { at, type: 'square', loud: 0.22 })) }
+          if (line === 'land') { this.rustle(0.4, 1400, 0.8); [659, 880, 1175].forEach((f, i) => this.tone(f * high, 0.16, { at: i * 0.08, loud: 0.35 })) }
+          if (line === 'early' || line === 'gone') this.tone(300 * high, 0.4, { to: 150, type: 'sawtooth', loud: 0.14 })
+        }
+        // The reel clicks.
+        const n = Math.floor(p.shown * 24)
+        if (n > (this.turned.get(p.id) ?? 0)) { this.turned.set(p.id, n); if (line === 'reel') this.rustle(0.05, 3200 + p.face * 200, 0.5) }
       }
     } else if (show.phase === 'play' && show.game === 'dap-nieu') {
       const it = show.hanging, id = it ? `${it.kind}${it.at}` : ''
