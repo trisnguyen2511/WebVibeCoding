@@ -4,13 +4,14 @@ import type { Ball } from '@/lib/games/real-action/keep'
 import { readX } from '@/lib/games/real-action/fruit'
 import { DROP_MS } from '@/lib/games/real-action/tower'
 import { dotsOf, PAPER, PICTURES } from '@/lib/games/real-action/sketch'
+import { GUEST } from '@/lib/games/real-action/mind'
 import { BAND_LEAD_MS } from '@/lib/games/real-action/band'
 import { BEAM, ROOM, type Ghosts } from '@/lib/games/real-action/ghosts'
 import { planOf, type Plan } from '@/lib/games/real-action/maze'
 import { BEAD, GONE_MS, HOLE, SWEET } from '@/lib/games/real-action/platter'
 import { readTilt } from '@/lib/games/real-action/sumo'
 import type { Player, Show } from '@/lib/games/real-action/show'
-import { attic, beach, bossOf, cabin, calmly, canal, cave, clamp, den, ease, FACES, moodOf, MOCHI, RUN_KNOWN_MS, site, gig, squad, table, theatre, yardOf, type View } from '../look'
+import { attic, beach, bossOf, cabin, calmly, canal, cave, clamp, den, ease, FACES, moodOf, MOCHI, parlour, RUN_KNOWN_MS, site, gig, squad, table, theatre, yardOf, type View } from '../look'
 import { box, INK, oval, type Crayon, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
 import { balloon, BALLOONS, bush, cloud, confetti, meadow, puff, sun, twinkle } from './things'
@@ -329,6 +330,29 @@ export function sketchScene(s: Scene) {
     const tall = view.h > view.w, size = tall ? 34 : 40, ax = tall ? x : x + Math.min(g.wide * 0.38, 150), ay = y - (tall ? 400 : 120) * g.k
     for (const [on, turn, v] of [[lr, 0, tilt.x], [lr, Math.PI, -tilt.x], [ud, Math.PI / 2, tilt.y], [ud, -Math.PI / 2, -tilt.y]] as const) if (on) { c.save(); c.translate(ax, ay); c.rotate(turn); c.beginPath(); c.moveTo(size * 1.5, 0); c.lineTo(size * 0.45, -size * 0.75); c.lineTo(size * 0.45, size * 0.75); c.closePath(); c.fillStyle = v > 0.15 ? '#FFC53D' : '#FFFFFF'; c.fill(); c.lineWidth = 6; c.lineJoin = 'round'; c.strokeStyle = INK; c.stroke(); c.restore() }
   })
+  party(s)
+}
+
+// ── Tâm Đầu Ý Hợp ─────────────────────────────────────────────
+export function mindScene(s: Scene) {
+  const { pen, view, show, now } = s, { racers, mind } = show
+  if (!mind) return
+  const g = parlour(racers.length + (racers.length === 1 ? 1 : 0), view), t = now / 1000, ms = now - show.startAt, playing = show.phase === 'play', still = calmly(), done = known(s), ask = playing ? mind.now : null, shown = playing ? mind.shown : null
+  pen.still('parlour', () => {
+    pen.sky(view.w, view.h)
+    pen.shape([[-900, view.h * 0.16], [view.w + 900, view.h * 0.15], [view.w + 900, view.h + 900], [-900, view.h + 900]], '#D9F2E3', 10, 3, true)
+  })
+  const flock = [...racers.map((p) => p.id), ...(racers.length === 1 ? [GUEST] : [])], go = shown ? ease(clamp((ms - shown.at) / 480)) : 0, peek = playing && mind.peeks(ms)
+  flock.forEach((id, i) => {
+    const p = racers[i], home = g.spot(i), way = ask ? mind.picks.get(id) : undefined, mates = flock.filter((q) => mind.picks.get(q) === way), to = shown && way !== undefined ? g.on(way, mates.indexOf(id), mates.length) : home
+    const x = home.x + (to.x - home.x) * go, y = home.y + (to.y - home.y) * go - Math.sin(go * Math.PI) * 160 * g.k, glad = !!shown && shown.won > 0 && mates.length > racers.length / 2
+    // Without a phone: looks at what it wants, for a moment.
+    const look = peek && (!p || p.bot) ? mind.wants(id) : -1, side = look === 1 ? 1 : look === 3 ? -1 : 0
+    const pose: Pose = done || glad ? idle(t, i, 'happy') : shown ? { mood: 'sad', arms: [0.15, 0.15] } : look >= 0 ? { mood: 'busy', look: side, lean: side * 0.3, hop: look === 0 && !still ? 46 : 0, squash: look === 2 ? 0.14 : 0, arms: [side < 0 || look === 0 ? 1 : 0.2, side > 0 || look === 0 ? 1 : 0.2] } : ask && way !== undefined ? { mood: 'happy', arms: [0.9, 0.9] } : idle(t, i, 'calm')
+    if (p) s.friend(p, x, y, g.k * (1.3 - go * 0.3), pose)
+    else friend(pen, bossOf(show), x, y, g.k * (1.3 - go * 0.3), t, pose, false)
+  })
+  if (shown && shown.won && ms - shown.at > 420 && ms - shown.at < 1500 && !still) for (let n = 0; n < 10; n++) { const f = (ms - shown.at - 420) / 1080; twinkle(pen, g.cx + Math.cos(n * 0.63) * (120 + f * 460), g.cy + Math.sin(n * 0.63) * (90 + f * 300), 50 * (1 - f)) }
   party(s)
 }
 

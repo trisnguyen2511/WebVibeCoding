@@ -939,6 +939,23 @@ try {
     await rest()
     await a.getByRole('button', { name: 'Đổi game' }).click()
 
+    console.log('Tâm Đầu Ý Hợp')
+    await pick('Tâm Đầu Ý Hợp', 'Dễ trúng ý')
+    await rollAll('hop-y')
+    const cards = (p) => p.locator('button[aria-pressed]')
+    await cards(a).first().waitFor({ timeout: 20000 })
+    await shot(tv, 'tv-hop-y')
+    // One of them only repeats what the other has taken: both press the same card every time.
+    for (let i = 0; i < 90 && !(await a.getByText('Cả đội một ý!').count()); i++) {
+      for (const p of [a, b]) { const open = p.locator('button[aria-pressed]:not([disabled])'); if (await open.count()) await open.first().click({ timeout: 800 }).catch(() => undefined) }
+      if (i === 2) { await shot(a, 'dt-hop-y'); await shot(tv, 'tv-hop-y-chon') }
+      await a.waitForTimeout(900)
+    }
+    check(Number((/^(\d+) tim$/.exec(await a.getByTestId('total').innerText()) ?? [])[1]) >= 10, 'cùng chọn một món thì được tim')
+    await shot(tv, 'tv-hop-y-xong')
+    await rest()
+    await a.getByRole('button', { name: 'Đổi game' }).click()
+
     console.log('Mê Cung Tối')
     await pick('Mê Cung Tối', 'Mê cung nhỏ')
     for (const p of [a, b]) {

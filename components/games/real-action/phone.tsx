@@ -9,6 +9,7 @@ import { KNOBS } from '@/lib/games/real-action/ship'
 import { readTilt } from '@/lib/games/real-action/sumo'
 import { readLull, TRY_LULL } from '@/lib/games/real-action/lull'
 import { anyGame, KINDS, LONG_CUP_GAMES, LISTED, TOGETHER, NEWEST, isCrew, LONG_TRIP_GAMES, TRIP_GAMES, SIDED, SIDE_NAMES, TEAM_NAMES, crewTitle, type Kind, bestKey, CUP_GAMES, GAMES, seconds, scoreText, thickness, TEAMS, type GameId, type Size } from '@/lib/games/real-action/games'
+import { leanTo, wayOf } from '@/lib/games/real-action/mind'
 import { readX, type Landed } from '@/lib/games/real-action/fruit'
 import { SPOKEN, type Answer } from '@/lib/games/real-action/orders'
 import type { Pull } from '@/lib/games/real-action/rope'
@@ -245,6 +246,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
   if (tv.game === 'go-trong') return body(<Drum pad={pad} motion={motion} />)
   if (tv.game === 'hung-qua' || tv.game === 'cheo-thuyen') return body(<Fruit pad={pad} motion={motion} />)
   if (tv.game === 'me-cung') return pad.live && tv.crew?.maze && tv.crew.maze.driver !== pad.id ? <Screen colour={colour} top={head}><MazeMap pad={pad} /></Screen> : body(<Roller pad={pad} motion={motion} />)
+  if (tv.game === 'hop-y') return body(pad.live && tv.crew?.mind ? <MindCards pad={pad} motion={motion} /> : <Roller pad={pad} motion={motion} />)
   if (tv.game === 'nghieng-mam' || tv.game === 'bat-ma' || tv.game === 'but-chung') return body(<Roller pad={pad} motion={motion} />)
   if (tv.game === 'dien-xem') { const m = pad.mime; return <Screen colour={m?.shown && !m.mine && m.chosen !== null ? (m.chosen === m.answer ? '#7FDD8A' : '#FF7F70') : m?.mine ? '#FFD84A' : colour} top={head}><Mime pad={pad} /></Screen> }
   if (isCrew(tv.game) && tv.game !== 'keo-co') return <Screen colour={pad.myMove ? (tv.crew?.act === 'trai' || tv.crew?.act === 'phai' ? '#FFB184' : '#7FDD8A') : colour} top={head}><Crew pad={pad} motion={motion} /></Screen>
@@ -740,6 +742,35 @@ function Roller({ pad, motion }: { pad: Pad; motion: Motion }) {
         {!pad.ready && <p className="text-base">{finger ? draws ? 'Kéo ngón tay trong vòng tròn, buông ra thì bút dừng' : torch ? 'Kéo ngón tay trong vòng tròn, đèn trên TV rọi theo' : 'Đặt ngón tay vào vòng tròn, kéo về phía muốn lăn' : draws ? 'Nghiêng theo chiều của mình, để máy phẳng thì bút dừng' : torch ? 'Cầm máy hơi ngửa. Chúi ra trước là rọi lên, ngả về mình là rọi xuống' : 'Cầm máy hơi ngửa. Chúi ra trước là lăn lên, ngả về mình là lăn xuống'}</p>}
       </Middle>
       {trying && <div className="space-y-3">{!pad.ready && <Swap finger={finger} motion={motion} turnTo={turnTo} words="Không nhận? Dùng ngón tay" />}{!pad.ready && !finger && <button type="button" className={GLASS} onClick={() => motion.turnRound()}>Trái phải bị ngược? Đổi chiều</button>}<StartAnyway pad={pad} /></div>}
+    </>
+  )
+}
+
+/** Tâm Đầu Ý Hợp: one card on each side; tilt to it, or press it. Only oneself sees which. */
+function MindCards({ pad, motion }: { pad: Pad; motion: Motion }) {
+  const mind = pad.tv?.crew?.mind, [, turnTo] = useFinger(motion), { x, y } = readTilt(pad.count), way = wayOf(x, y)
+  const key = mind ? `${mind.n}${mind.again}` : ''
+  useEffect(() => { motion.slide = motion.slideY = 0 }, [key, motion])
+  // A card that was pressed is for this game only: the next one is played with the arm again.
+  useEffect(() => { const sensors = !motion.byFinger; return () => { motion.slide = motion.slideY = 0; if (sensors && motion.byFinger && motion.hasSensor) motion.use(false) } }, [motion])
+  if (!mind) return null
+  const take = (to: number) => { if (!motion.byFinger) turnTo(true); const at = leanTo(to); motion.slide = at.x; motion.slideY = at.y; pad.tick() }
+  const on = !mind.shown && mind.left.includes(way) ? way : -1
+  const words = mind.shown ? (mind.same ? 'Trùng ý rồi!' : 'Nhìn TV nào') : on >= 0 ? 'Suỵt, giữ yên!' : mind.again ? 'Chọn lại nào' : mind.ask
+  return (
+    <>
+      <Middle>
+        <p className={WORDS} role="status">{words}</p>
+        <div className="grid w-full max-w-[420px] grid-cols-2 gap-3">
+          {[0, 3, 1, 2].map((w) => { const thing = mind.things[w], out = !mind.left.includes(w); return (
+            <button key={w} type="button" disabled={out || mind.shown} aria-pressed={on === w} onClick={() => take(w)}
+              className={`min-h-[92px] rounded-3xl border-4 border-[#1F1A20] px-2 py-2 text-lg font-bold leading-tight ${w === 0 || w === 2 ? 'col-span-2 mx-auto w-[62%]' : ''} ${on === w ? 'bg-[#FFC53D]' : 'bg-white'} ${out ? 'opacity-30' : ''}`}><span aria-hidden className="block text-3xl">{thing.icon}</span>{thing.name}</button>
+          ) })}
+        </div>
+        <p className="font-mono text-3xl font-bold" data-testid="got">{pad.tv?.crew?.got ?? 0}<span className="text-lg font-medium"> tim</span></p>
+        <p className="text-base">{motion.byFinger ? 'Chạm vào món cả nhà sẽ chọn, đừng nói ra' : 'Nghiêng máy về món cả nhà sẽ chọn rồi giữ yên, hoặc chạm vào nó'}</p>
+      </Middle>
+      {motion.byFinger && motion.hasSensor && <button type="button" className={GLASS} onClick={() => turnTo(false)}>Chơi bằng cảm biến</button>}
     </>
   )
 }

@@ -1,3 +1,4 @@
+import { ASKS, ASKS_EACH, leanTo, Mind, READ_MS, wayOf } from '@/lib/games/real-action/mind'
 import { PICTURES, Sketch, TOUCH, dotsOf } from '@/lib/games/real-action/sketch'
 import { Beast, BEAST_LIMIT_MS, turnsOf, type Turn } from '@/lib/games/real-action/beast'
 import { Lag, Swings, type Crew, type Hand } from '@/lib/games/real-action/crew'
@@ -38,7 +39,7 @@ describe('what the crews share', () => {
     expect(lag.ms).toBe(240)
   })
   it('four games for everybody, two for two sides', () => {
-    expect([TOGETHER.length, SIDED.length]).toEqual([12, 3])
+    expect([TOGETHER.length, SIDED.length]).toEqual([13, 3])
     expect([isCrew('tang-bong'), isCrew('keo-co'), isCrew('dem-chim')]).toEqual([true, true, false])
     expect([scoreText('tang-bong', -12), scoreText('xep-banh', -7), scoreText('danh-quai', 31200), scoreText('danh-quai', BEAST_LIMIT_MS + 3000)]).toEqual(['12 điểm', 'cao 7 tầng', 'hạ quái sau 31.2 giây', 'quái chạy thoát'])
   })
@@ -655,7 +656,7 @@ describe('on the TV', () => {
     for (const ids of [['an'], ['an', 'bi']]) {
       const show = new Show(0, 9)
       let now = 0
-      const say = (id: string, more: Partial<PhoneSays> = {}) => show.hear({ t: 'phone', id, name: id, step: show.step, ready: show.phase === 'try', turns: 0, shaky: false, count: packX(0), ms: null, wish: null, ...more }, now)
+      const say = (id: string, more: Partial<PhoneSays> = {}) => show.hear({ t: 'phone', id, name: id, step: show.step, ready: show.phase === 'try', turns: 0, shaky: false, count: show.game === 'hop-y' ? packTilt(0, 0) : packX(0), ms: null, wish: null, ...more }, now)
       const go = (until: () => boolean) => { for (let i = 0; i < 90000 && !until(); i++) { show.tick(now += 20); ids.forEach((id) => say(id)) } }
       ids.forEach((id) => say(id))
       say('an', { wish: { n: 1, what: { k: 'cup', size: 0, trip: true, teams: true } } })
@@ -678,6 +679,63 @@ describe('on the TV', () => {
       expect([show.cup?.final, show.cup?.trip]).toEqual([false, 0])
     }
     expect([tripTitle(12, 4), tripTitle(8, 4), tripTitle(4, 4)]).toEqual(['Đội huyền thoại', 'Đội ăn ý', 'Đội vui vẻ'])
+  })
+  describe('Tâm Đầu Ý Hợp', () => {
+    const hand = (id: string, way: number) => ({ id, here: true, kid: false, at: 0, ...leanTo(way) })
+    /** Every question: these ways at the first go, those at the second. */
+    const go = (n: number, take: (game: Mind, i: number, again: boolean) => number, size: Size = 1) => {
+      const game = new Mind(4, size), hands = Array.from({ length: n }, (_, i) => hand(`p${i}`, -1))
+      let ms = 0
+      for (; !game.over; ms += 40) { const { now } = game; if (now) hands.forEach((h, i) => Object.assign(h, leanTo(take(game, i, now.again)))); game.tick(ms, hands) }
+      return { game, ms }
+    }
+    it('a lean counts for one side, and holding the phone flat for none', () => {
+      expect([0, 1, 2, 3].map((w) => { const { x, y } = leanTo(w); return wayOf(x, y) })).toEqual([0, 1, 2, 3])
+      expect([wayOf(0.3, -0.3), wayOf(0.6, 0.7), wayOf(0, 0)]).toEqual([-1, 2, -1])
+    })
+    it('all of one mind at once: two hearts for every question, and no waiting for the clock', () => {
+      for (const n of [2, 3, 4]) { const { game, ms } = go(n, (g) => g.now?.fame[0] ?? -1); expect([game.hearts, game.same, game.stars]).toEqual([ASKS_EACH * 2, ASKS_EACH, 3]); expect(ms).toBeLessThan(60000) }
+    })
+    it('not the same: once more with only what was taken, for one heart', () => {
+      const game = new Mind(4, 1), hands = [hand('an', 1), hand('bi', 3)]
+      let ms = 0
+      for (; !game.shown; ms += 40) game.tick(ms, hands)
+      expect([game.shown.how, game.hearts]).toEqual(['no', 0])
+      for (; !game.now?.again; ms += 40) game.tick(ms, hands)
+      expect(game.now.left).toEqual([1, 3])
+      Object.assign(hands[0], leanTo(0))
+      for (let i = 0; i < 40; i++) game.tick(ms += 40, hands)
+      expect(game.picks.has('an')).toBe(false)
+      Object.assign(hands[0], leanTo(3))
+      for (; !game.shown; ms += 40) game.tick(ms, hands)
+      expect([game.shown.how, game.hearts]).toEqual(['all', 1])
+    })
+    it('never of one mind, or nobody there: one star, and it comes to its end', () => {
+      const apart = go(2, (g, i, again) => (again ? g.now?.left[i] : i) ?? -1)
+      expect([apart.game.hearts, apart.game.stars]).toEqual([0, 1])
+      const none = go(2, () => -1)
+      expect(none.game.hearts).toBe(0)
+      expect(none.ms).toBeLessThan(125000)
+    })
+    it('three of four at the second go is worth something, two of three is not', () => {
+      expect(go(4, (g, i, again) => (again ? g.now?.left[i ? 0 : 1] : i % 2) ?? -1).game.hearts).toBe(ASKS_EACH)
+      expect(go(3, (g, i, again) => (again ? g.now?.left[i ? 0 : 1] : i % 2) ?? -1).game.hearts).toBe(0)
+    })
+    it('the phones are not told what the others take, and alone a Mochi looks at what it wants', () => {
+      const game = new Mind(4, 1), hands = [hand('an', 0), hand('bi', 2)]
+      for (let ms = 0; ms < READ_MS + 1600; ms += 40) game.tick(ms, hands)
+      expect(game.picks.size).toBe(2)
+      expect(JSON.stringify(game.says())).not.toMatch(/"(an|bi)"/)
+      const { game: alone } = go(1, (g) => g.wants('khach'))
+      expect([alone.guest, alone.same, alone.stars]).toEqual([true, ASKS_EACH, 3])
+    })
+    it('enough questions of each kind, four different things in each, short enough for a card', () => {
+      for (const all of ASKS) {
+        expect(all.length).toBeGreaterThanOrEqual(ASKS_EACH + 2)
+        for (const { ask, of } of all) expect([ask, of.length, new Set(of.map((t) => t.name)).size, of.every((t) => t.icon && t.name && t.name.length <= 19), ask.length < 32]).toEqual([ask, 4, 4, true, true])
+      }
+      expect(new Set(ASKS.flat().map((a) => a.ask)).size).toBe(ASKS.flat().length)
+    })
   })
   describe('Bút Chung', () => {
     const hand = (id: string, x: number, y: number) => ({ id, here: true, kid: false, code: 0, x, y, at: 0 })

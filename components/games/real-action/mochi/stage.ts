@@ -20,7 +20,7 @@ import { fetchFonts } from '../fonts'
 import { drawHud, fullness } from '../hud'
 import { AIR, band, danceStep, duckPond, stand, stream, nursery, ringOf, bombers, amountOf, armAngle, blowOf, calmly, clamp, bossOf, court, orderOf, turnersOf, yard, wires, pumps, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
 import { INK, box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, vivid, wax, type Ctx, type Pt } from './crayon'
-import { beastScene, dragonScene, bandScene, ghostScene, keepScene, mazeScene, mimeScene, platterScene, sawScene, shipScene, sketchScene, towerScene, type Scene, volleyScene } from './crew'
+import { beastScene, dragonScene, bandScene, ghostScene, keepScene, mazeScene, mimeScene, platterScene, sawScene, shipScene, sketchScene, mindScene, towerScene, type Scene, volleyScene } from './crew'
 import { friend, idle, type Pose } from './friends'
 import { bedroom, cradleOf, boulder, hull, lotus, riverside, disc, heights, rollBall, duckery, duckling, hoop, balloon, BALLOONS, bombOf, bunOf, drumOf, loafOf, pole, pumpOf, valley, basket, crown, hall, longRope, playground, spilt, street, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, tray, trophy, twinkle } from './things'
 
@@ -120,6 +120,7 @@ export class MochiStage implements Stage {
     else if (show.saw) sawScene(this.scene(show, now))
     else if (show.mime) mimeScene(this.scene(show, now))
     else if (show.ship) shipScene(this.scene(show, now))
+    else if (show.mind) mindScene(this.scene(show, now))
     else if (show.sketch) sketchScene(this.scene(show, now))
     else if (show.band) bandScene(this.scene(show, now))
     else if (show.ghosts) ghostScene(this.scene(show, now))

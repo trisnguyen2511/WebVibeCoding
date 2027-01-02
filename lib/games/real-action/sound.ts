@@ -318,6 +318,17 @@ export class Sound {
         this.falls.set('news', last.at)
         if (last.what === 'done') { this.tone(523, 0.1, { to: 1047, loud: 0.28 }); this.rustle(0.25, 900, 0.3) } else this.tone(200, 0.35, { to: 90, type: 'sawtooth', loud: 0.26 })
       }
+    } else if (show.phase === 'play' && show.mind) {
+      const { now: ask, shown } = show.mind, said = (k: string) => this.falls.get(k) ?? 0, round = ask ? ask.n * 2 + (ask.again ? 2 : 1) : 0
+      if (round > said('round')) { this.falls.set('round', round); this.falls.set('left', 0); this.tone(587, 0.1, { loud: 0.2 }); this.tone(784, 0.14, { at: 0.1, loud: 0.2 }) }
+      if (shown && round > said('shown')) {
+        this.falls.set('shown', round)
+        if (shown.won) [523, 659, 784, 1047].forEach((f, i) => this.tone(f, 0.2, { at: 0.25 + i * 0.1, loud: 0.28 }))
+        else { this.tone(330, 0.16, { at: 0.25, loud: 0.2 }); this.tone(262, 0.26, { at: 0.43, loud: 0.2 }) }
+      }
+      // The last three seconds are counted.
+      const left = ask && !shown ? Math.ceil((ask.ends - (now - show.startAt)) / 1000) : 0
+      if (left > 0 && left <= 3 && left !== said('left')) { this.falls.set('left', left); this.tone(880, 0.05, { loud: 0.12 }) }
     } else if (show.phase === 'play' && show.sketch) {
       const { dots, done, line } = show.sketch, said = (k: string) => this.falls.get(k) ?? 0
       if (done.length > said('done')) { this.falls.set('done', done.length); this.falls.set('dots', 0); this.falls.set('line', 0); [523, 659, 784, 1047].slice(0, done[done.length - 1].hearts + 1).forEach((f, i) => this.tone(f, 0.18, { at: i * 0.11, loud: 0.26 })) }

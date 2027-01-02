@@ -395,6 +395,12 @@ export function attic(n: number, view: View, half: { x: number; y: number }) {
   const { w, h } = view, tall = isTall(view), wide = Math.min(w / n, tall ? w : 440), m = tall ? Math.min((w * 0.94) / half.x / 2, (h * 0.5) / half.y / 2) : Math.min((w * 0.9) / half.x / 2, (h * 0.6) / half.y / 2), cx = w / 2, cy = h * (tall ? 0.42 : 0.455)
   return { m, cx, cy, wide, k: tall ? Math.min(0.6, wide / 390) : 0.4, at: (p: { x: number; y: number }) => ({ x: cx + p.x * m, y: cy + p.y * m }), spot: (i: number) => ({ x: w / 2 + (i - (n - 1) / 2) * wide, y: h * (tall ? 0.87 : 0.925) }) }
 }
+/** Tâm Đầu Ý Hợp: a card on each side, everybody along the bottom; who has chosen goes to stand on it. */
+export function parlour(n: number, view: View) {
+  const { w, h } = view, tall = isTall(view), wide = Math.min(w / n, tall ? w : 420), k = tall ? Math.min(0.62, wide / 390) : 0.46, cx = w / 2, cy = h * (tall ? 0.46 : 0.52), dx = tall ? w * 0.25 : w * 0.27, dy = h * (tall ? 0.145 : 0.2), cardW = tall ? w * 0.48 : 620
+  const card = (way: number) => ({ x: cx + [0, dx, 0, -dx][way], y: cy + [-dy, 0, dy, 0][way] }), spot = (i: number) => ({ x: cx + (i - (n - 1) / 2) * wide, y: h * (tall ? 0.87 : 0.925) })
+  return { cx, cy, k, wide, cardW, card, spot, /** The `of`-th of so many on that card. */ on: (way: number, i: number, of: number) => { const at = card(way); return { x: at.x + (i - (of - 1) / 2) * Math.min(150 * k * 1.6, cardW / of), y: at.y - 62 } } }
+}
 /** Đua Thuyền Rồng: one boat above the other, both going to the right. `metre` in picture units. */
 export function canal(crews: readonly number[], view: View) {
   const { w, h } = view, tall = isTall(view), most = Math.max(1, ...crews), bank = h * (tall ? 0.32 : 0.34), k = Math.min(tall ? 1.1 : 0.98, (w * 0.62) / (most * 190 + 400)), seat = 190 * k

@@ -19,6 +19,7 @@ import { BEAST_LIMIT_MS, leadOf } from '@/lib/games/real-action/beast'
 import { LOOK_MS } from '@/lib/games/real-action/mime'
 import { KNOBS } from '@/lib/games/real-action/ship'
 import { DRAGON_LIMIT_MS } from '@/lib/games/real-action/dragon'
+import { ASKS_EACH, GUEST } from '@/lib/games/real-action/mind'
 import { PAPER, PICTURES } from '@/lib/games/real-action/sketch'
 import { GHOST_MS, ROOM } from '@/lib/games/real-action/ghosts'
 import { VOLLEY_LIMIT_MS } from '@/lib/games/real-action/volley'
@@ -27,7 +28,7 @@ import { flowers } from '@/lib/games/real-action/raft'
 import { readTray, TRAY_LIMIT_MS } from '@/lib/games/real-action/tray'
 import { TEA_LIMIT_MS } from '@/lib/games/real-action/tea'
 import { hand, title as titleFont } from './fonts'
-import { band, canal, attic, beach, cabin, cave, den, gig, site, squad, table, theatre, yardOf, danceStep, duckPond, nursery, stand, bombers, amountOf, answerKnown, called, calmly, clamp, court, orderOf, yard, wires, pumps, FACES, fair, field, fishOn, groundOf, isTall, lineOf, measured, MOCHI, oops, orchard, panels, pond, pop, road, row, RUN_KNOWN_MS, skyBox, teaTable, tier, WHISTLE, type Box, type View } from './look'
+import { band, canal, attic, parlour, beach, cabin, cave, den, gig, site, squad, table, theatre, yardOf, danceStep, duckPond, nursery, stand, bombers, amountOf, answerKnown, called, calmly, clamp, court, orderOf, yard, wires, pumps, FACES, fair, field, fishOn, groundOf, isTall, lineOf, measured, MOCHI, oops, orchard, panels, pond, pop, road, row, RUN_KNOWN_MS, skyBox, teaTable, tier, WHISTLE, type Box, type View } from './look'
 import { box, deep, hash, INK, mix, oval, vivid, wax, type Crayon } from './mochi/crayon'
 import { icon } from './mochi/friends'
 import { heart, planet } from './mochi/crew'
@@ -464,7 +465,7 @@ function lullHud(pen: Crayon, show: Show, now: number, view: View) {
 }
 
 /** What the whole crew has done. */
-export const crewText = (show: Show) => { const { raft, keep, beast, tower, saw, platter, ship, mime, maze, ghosts, band, sketch } = show; return sketch ? (sketch.done.length ? `Vẽ xong ${sketch.done.length} bức, được ${sketch.hearts} tim` : 'Bức đầu tiên còn dang dở') : band ? `Đúng nhịp ${Math.round(band.score * 100)}%, liền mạch nhất ${band.longest} nốt` : ghosts ? `Bắt được ${ghosts.count} con ma${ghosts.frights ? `, làm dơi giật mình ${ghosts.frights} lần` : ghosts.fled ? `, ${ghosts.fled} con trốn mất` : ', không con nào thoát'}` : maze ? `Ra khỏi ${maze.found} mê cung, ${maze.falls ? `lọt hố ${maze.falls} lần` : 'không lọt hố lần nào'}` : mime ? `Đoán ra ${mime.words} từ${mime.missed ? `, chịu thua ${mime.missed} từ` : ', không trượt từ nào'}` : ship ? `Xong ${ship.done} việc, ${ship.wrong + ship.late ? `trật ${ship.wrong + ship.late} lần` : 'không trật lần nào'}` : saw ? `Cưa được ${saw.logs.toFixed(1)} khúc gỗ, liền mạch nhất ${saw.longest} nhịp` : platter ? `Ăn ${platter.got} viên kẹo, ${platter.falls ? `rơi bi ${platter.falls} lần` : 'không rơi bi lần nào'}` : keep ? `Tâng ${keep.hits} cái, liền mạch nhất ${keep.longest} cái, ${keep.drops ? `rơi ${keep.drops} lần` : 'không rơi lần nào'}` : beast ? (beast.beaten !== null ? `Hạ quái sau ${(beast.beaten / 1000).toFixed(1)} giây, dính đòn ${beast.hurts} lần` : `Quái còn ${Math.ceil((beast.hp / beast.full) * 100)}% máu`) : tower ? `Tháp cao ${tower.height} tầng, ${tower.tiers.filter((b) => b.perfect).length} tầng thẳng tắp` : raft ? `Hái ${raft.got}/${flowers(raft.all)} bông sen, ${raft.bumps ? `đụng đá ${raft.bumps} lần` : 'không đụng đá lần nào'}` : '' }
+export const crewText = (show: Show) => { const { raft, keep, beast, tower, saw, platter, ship, mime, maze, ghosts, band, sketch, mind } = show; return mind ? `Trùng ý ${mind.same} lần, được ${mind.hearts} tim` : sketch ? (sketch.done.length ? `Vẽ xong ${sketch.done.length} bức, được ${sketch.hearts} tim` : 'Bức đầu tiên còn dang dở') : band ? `Đúng nhịp ${Math.round(band.score * 100)}%, liền mạch nhất ${band.longest} nốt` : ghosts ? `Bắt được ${ghosts.count} con ma${ghosts.frights ? `, làm dơi giật mình ${ghosts.frights} lần` : ghosts.fled ? `, ${ghosts.fled} con trốn mất` : ', không con nào thoát'}` : maze ? `Ra khỏi ${maze.found} mê cung, ${maze.falls ? `lọt hố ${maze.falls} lần` : 'không lọt hố lần nào'}` : mime ? `Đoán ra ${mime.words} từ${mime.missed ? `, chịu thua ${mime.missed} từ` : ', không trượt từ nào'}` : ship ? `Xong ${ship.done} việc, ${ship.wrong + ship.late ? `trật ${ship.wrong + ship.late} lần` : 'không trật lần nào'}` : saw ? `Cưa được ${saw.logs.toFixed(1)} khúc gỗ, liền mạch nhất ${saw.longest} nhịp` : platter ? `Ăn ${platter.got} viên kẹo, ${platter.falls ? `rơi bi ${platter.falls} lần` : 'không rơi bi lần nào'}` : keep ? `Tâng ${keep.hits} cái, liền mạch nhất ${keep.longest} cái, ${keep.drops ? `rơi ${keep.drops} lần` : 'không rơi lần nào'}` : beast ? (beast.beaten !== null ? `Hạ quái sau ${(beast.beaten / 1000).toFixed(1)} giây, dính đòn ${beast.hurts} lần` : `Quái còn ${Math.ceil((beast.hp / beast.full) * 100)}% máu`) : tower ? `Tháp cao ${tower.height} tầng, ${tower.tiers.filter((b) => b.perfect).length} tầng thẳng tắp` : raft ? `Hái ${raft.got}/${flowers(raft.all)} bông sen, ${raft.bumps ? `đụng đá ${raft.bumps} lần` : 'không đụng đá lần nào'}` : '' }
 function raftHud(pen: Crayon, show: Show, now: number, view: View) {
   const { racers, raft } = show, tall = isTall(view), trying = show.phase === 'try', playing = show.phase === 'play', ms = now - show.startAt, known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
   const mid = view.w / 2, wide = view.w / racers.length, size = tall ? 36 : 42, high = tall ? 190 : 100
@@ -620,6 +621,36 @@ function platterHud(pen: Crayon, show: Show, now: number, view: View) {
   if (platter.falls) label(pen, `Rơi ${platter.falls} lần`, tall ? mid : 170, tall ? 180 : 156, 36, '#FFFFFF', undefined, 360)
   if (platter.gone !== null && ms - platter.gone < 1000) shout(pen, 'Ối, rơi mất bi!', mid, tall ? 300 : 90, { size: 84, colour: BAD, scale: pop((ms - platter.gone) / 200), max: view.w - 60 })
   restOf(pen, platter.ms - ms, view)
+}
+
+function mindHud(pen: Crayon, show: Show, now: number, view: View) {
+  const { racers, mind } = show, { c } = pen
+  if (!mind) return
+  const tall = isTall(view), alone = racers.length === 1, g = parlour(racers.length + (alone ? 1 : 0), view), mid = view.w / 2, high = tall ? 190 : 84, ms = now - show.startAt, playing = show.phase === 'play', known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
+  const ask = playing ? mind.now : null, shown = playing ? mind.shown : null, chosen = racers.filter((p) => mind.picks.has(p.id)).map((p) => p.id)
+  if (!shown) {
+    crewNames(pen, show, g.spot, g.wide, view, ask ? chosen : [], (p) => `${Math.floor(p.turns)}/${TRY_ROLLS} phía`, 76 * g.k)
+    if (alone && show.phase !== 'try') { const { x, y } = g.spot(1); label(pen, 'Bạn Mochi', x, Math.min(y + 76 * g.k, view.h - 34), 36, mind.picks.has(GUEST) ? '#FFD84A' : '#FFFFFF', [0, view.w], g.wide - 10) }
+  }
+  if (show.phase === 'try') {
+    shout(pen, 'Thử nghiêng đủ 4 phía', mid, high, { size: 80, colour: CORAL, max: view.w - 60 })
+    return text(pen, alone ? 'Để ý xem bạn Mochi liếc về đâu' : 'Lát nữa không ai được nói, chỉ nghiêng máy để chọn', mid, high + 70, { size: 38, edge: true, max: view.w - 60 })
+  }
+  if (known) return crewEnd(pen, show, now, view, ['Mỗi người một ý!', 'Hiểu nhau ghê!', 'Đọc được ý nghĩ luôn!'], high + 20)
+  if (show.phase === 'count' || ms < 900) countdown(pen, show, now, { x: mid, y: g.cy }, tall ? 0.7 : 0.9, view.w - 40)
+  if (!ask || ms < 900) return
+  label(pen, `${mind.hearts} tim`, tall ? 150 : 150, 70, 46, '#FFD6E4', undefined, 320)
+  label(pen, `Câu ${ask.n + 1}/${ASKS_EACH}`, view.w - 160, 70, 40, '#FFFFFF')
+  const title = shown ? (shown.how === 'all' ? `Trùng ý! +${shown.won} tim` : shown.how === 'most' ? 'Gần hết nhà, +1 tim' : ask.again ? 'Lại lệch mất rồi!' : 'Ôi, mỗi người một ý!') : ask.again ? 'Chọn lại, suỵt!' : ask.ask
+  shout(pen, title, mid, high, { size: 74, colour: shown ? (shown.won ? GOLD : BAD) : INK, scale: shown ? pop((ms - shown.at) / 220) : 1, max: tall ? view.w - 60 : view.w - 660 })
+  if (!shown) { const left = clamp((ask.ends - ms) / (ask.ends - ask.at)), wide = tall ? view.w * 0.7 : 560, y = high + 64; c.save(); c.lineCap = 'round'; c.lineWidth = 20; c.strokeStyle = '#FFFFFF'; c.beginPath(); c.moveTo(mid - wide / 2, y); c.lineTo(mid + wide / 2, y); c.stroke(); c.lineWidth = 12; c.strokeStyle = left < 0.3 ? BAD : '#8B5CF6'; c.beginPath(); c.moveTo(mid - wide / 2, y); c.lineTo(mid - wide / 2 + wide * left, y); c.stroke(); c.restore() }
+  ask.things.forEach((thing, way) => {
+    const at = g.card(way), out = !ask.left.includes(way), won = !!shown?.won && Array.from(mind.picks.values()).filter((w) => w === way).length > racers.length / 2
+    c.globalAlpha = out || (shown?.won && !won) ? 0.35 : 1
+    label(pen, `${thing.icon} ${thing.name}`, at.x, at.y, (won ? 76 : 68) * (tall ? 0.84 : 1), won ? DONE : '#FFFFFF', [0, view.w], g.cardW)
+    c.globalAlpha = 1
+  })
+  if (!shown && (ask.again || !tall)) text(pen, ask.again ? ask.ask : 'Nghiêng về món cả nhà sẽ chọn', g.cx, tall ? high + 124 : g.cy + 12, { size: 38, edge: true, max: tall ? view.w - 60 : 420 })
 }
 
 function sketchHud(pen: Crayon, show: Show, now: number, view: View) {
@@ -1226,6 +1257,7 @@ export function drawHud(pen: Crayon, show: Show, now: number, view: View) {
   else if (show.saw) sawHud(pen, show, now, view)
   else if (show.mime) mimeHud(pen, show, now, view)
   else if (show.ship) shipHud(pen, show, now, view)
+  else if (show.mind) mindHud(pen, show, now, view)
   else if (show.sketch) sketchHud(pen, show, now, view)
   else if (show.band) bandHud(pen, show, now, view)
   else if (show.ghosts) ghostHud(pen, show, now, view)
