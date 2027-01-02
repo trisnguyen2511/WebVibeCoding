@@ -32,7 +32,7 @@ const ARMY_LEVEL: Record<Level, string> = { de: 'Quân của máy ít vàng hơn
 
 type Way = 'chien-dich' | 'xep-quan' | 'tu-do'
 const LISTS = {
-  'chien-dich': { all: MISSIONS, sets: CHAPTERS.map((c, i): MissionSet => ({ ...c, name: `Chương ${i + 1}: ${c.name}` })), intro: 'Đánh 12 màn, màn nào cũng có cách chơi riêng' },
+  'chien-dich': { all: MISSIONS, sets: CHAPTERS.map((c, i): MissionSet => ({ ...c, name: `Chương ${i + 1}: ${c.name}` })), intro: 'Đánh 16 màn, màn nào cũng có cách chơi riêng' },
   'xep-quan': { all: PUZZLES, sets: PUZZLE_SETS as readonly MissionSet[], intro: 'Quân địch đã đứng sẵn. Xếp quân của bạn rồi bấm Đánh, càng ít vàng càng nhiều sao' },
 }
 

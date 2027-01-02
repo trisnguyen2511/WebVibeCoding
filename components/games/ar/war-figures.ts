@@ -339,7 +339,7 @@ export function terrain(map: MapId): THREE.BufferGeometry | null {
 }
 
 /** Every place its own grass: hue, how lively, how light. */
-const GRASS: Record<MapId, [number, number, number]> = { dong: [98, 34, 34], ho: [112, 34, 36], da: [66, 27, 40], rung: [124, 28, 29], tuyet: [205, 18, 78], cat: [38, 44, 60] }
+const GRASS: Record<MapId, [number, number, number]> = { dong: [98, 34, 34], ho: [112, 34, 36], da: [66, 27, 40], rung: [124, 28, 29], tuyet: [205, 18, 78], cat: [30, 46, 62] }
 /** The trodden road: hue, how lively, how light. */
 const ROAD: Partial<Record<MapId, [number, number, number]>> = { tuyet: [212, 14, 66], cat: [32, 40, 50] }
 /** What lies about: flowers in the grass, twigs in the snow, pebbles in the sand. */

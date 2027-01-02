@@ -20,6 +20,8 @@ export interface Medal {
 const solved = (list: readonly Mission[], r: Career) => list.filter((m) => r.stars[m.id]).length
 /** So many by one's own hand in one battle. */
 const BRAVE = 10
+/** What the first two were given for before there was a fourth chapter: nobody loses ground. */
+const FIRST = MISSIONS.slice(0, 12)
 export const MEDALS: readonly Medal[] = [
   { id: 'thang', icon: '🎖️', name: 'Tân binh', text: 'Thắng trận đầu tiên', goal: 1, have: (r) => r.counts.wins },
   { id: 'ha-100', icon: '⚔️', name: 'Chiến binh', text: 'Hạ 100 lính địch', goal: 100, have: (r) => r.counts.felled },
@@ -28,8 +30,9 @@ export const MEDALS: readonly Medal[] = [
   { id: 'sach', icon: '🕊️', name: 'Không rơi một ai', text: 'Thắng mà không mất lính nào', goal: 1, have: (r) => r.counts.clean },
   { id: 'kho', icon: '🧠', name: 'Cao thủ', text: 'Thắng máy mức Khó trong trận tự do', goal: 1, have: (r) => r.counts.hard },
   { id: 'dot-20', icon: '🏰', name: 'Thành đồng', text: 'Trụ tới đợt 20 trong Sinh tồn', goal: 20, have: (r) => r.best },
-  { id: 'chien-dich', icon: '🗺️', name: 'Nhà chinh phục', text: 'Qua hết 12 màn chiến dịch', goal: MISSIONS.length, have: (r) => solved(MISSIONS, r) },
-  { id: 'du-sao', icon: '🌟', name: 'Hoàn hảo', text: `Lấy đủ ${MISSIONS.length * 3} sao chiến dịch`, goal: MISSIONS.length * 3, have: (r) => MISSIONS.reduce((n, m) => n + (r.stars[m.id] ?? 0), 0) },
+  { id: 'chien-dich', icon: '🗺️', name: 'Nhà chinh phục', text: 'Qua hết 12 màn đầu của chiến dịch', goal: FIRST.length, have: (r) => solved(FIRST, r) },
+  { id: 'du-sao', icon: '🌟', name: 'Hoàn hảo', text: `Lấy đủ ${FIRST.length * 3} sao ở 12 màn đầu`, goal: FIRST.length * 3, have: (r) => FIRST.reduce((n, m) => n + (r.stars[m.id] ?? 0), 0) },
+  { id: 'dat-moi', icon: '🧭', name: 'Nhà thám hiểm', text: 'Qua hết 4 màn của Vùng đất mới', goal: MISSIONS.length - FIRST.length, have: (r) => solved(MISSIONS.slice(FIRST.length), r) },
   { id: 'cau-do', icon: '🧩', name: 'Quân sư', text: `Giải hết ${PUZZLES.length} câu đố xếp quân`, goal: PUZZLES.length, have: (r) => solved(PUZZLES, r) },
   { id: 'chuoi-7', icon: '📅', name: 'Chăm chỉ', text: 'Giải câu đố hôm nay 7 ngày liền', goal: 7, have: (r) => r.streak },
   { id: 'ban-be', icon: '🤝', name: 'Chiến hữu', text: 'Đánh xong một trận với bạn', goal: 1, have: (r) => r.counts.friends },

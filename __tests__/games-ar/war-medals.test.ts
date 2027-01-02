@@ -53,8 +53,10 @@ describe('medals', () => {
     expect(names(r({}, { wins: 1, felled: 100 }))).toEqual(['thang', 'ha-100'])
     expect(names(r({ best: 20, streak: 7 }))).toEqual(['dot-20', 'chuoi-7'])
     const all = (list: readonly { id: string }[], n: number) => Object.fromEntries(list.map((m) => [m.id, n]))
-    expect(names(r({ stars: all(MISSIONS, 1) }))).toEqual(['chien-dich'])
-    expect(names(r({ stars: all(MISSIONS, 3) }))).toEqual(['chien-dich', 'du-sao'])
+    // The first twelve are worth what they were before there were sixteen.
+    expect(names(r({ stars: all(MISSIONS.slice(0, 12), 1) }))).toEqual(['chien-dich'])
+    expect(names(r({ stars: all(MISSIONS.slice(0, 12), 3) }))).toEqual(['chien-dich', 'du-sao'])
+    expect(names(r({ stars: all(MISSIONS, 1) }))).toEqual(['chien-dich', 'dat-moi'])
     expect(names(r({ stars: all(PUZZLES, 1) }))).toEqual(['cau-do'])
     expect(new Set(MEDALS.map((m) => m.id)).size).toBe(MEDALS.length)
   })

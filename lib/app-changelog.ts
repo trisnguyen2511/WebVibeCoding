@@ -32,10 +32,12 @@ export const RELEASES: Release[] = [
   {
     version: '1.132.0',
     date: '2027-01-02',
-    title: 'Chiến Tranh Trên Bàn: hai bản đồ mới',
+    title: 'Chiến Tranh Trên Bàn: vùng đất mới',
     changes: [
+      n('Chiến dịch có chương 4 với 4 màn mới, trong đó có đêm bão tuyết và hai pho tượng thức giấc'),
       n('Đồi tuyết: rừng thông phủ tuyết giữa đường làm chậm quân, đá che trước thành'),
       n('Sa mạc: phế tích rải rác, chỗ nào cũng có lối vòng ra sau lưng địch'),
+      n('Huy chương Nhà thám hiểm cho ai qua hết 4 màn mới'),
     ],
   },
   {

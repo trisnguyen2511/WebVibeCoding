@@ -107,7 +107,8 @@ describe('two armies', () => {
 
 describe('puzzles', () => {
   test('are a list of their own, one opening the next', () => {
-    expect(nextOf('12')).toBeNull()
+    expect(nextOf('12')?.id).toBe('13')
+    expect(nextOf('16')).toBeNull()
     expect(nextOf(PUZZLES[0].id)).toBe(PUZZLES[1])
     expect(nextOf(PUZZLES[PUZZLES.length - 1].id)).toBeNull()
     expect(missionOf('q3')).toBe(PUZZLES[2])

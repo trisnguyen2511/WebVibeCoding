@@ -1,4 +1,4 @@
-// Chiến Tranh Trên Bàn — the campaign: twelve battles against the machine, each with a twist of its own, in three
+// Chiến Tranh Trên Bàn — the campaign: sixteen battles against the machine, each with a twist of its own, in four
 // chapters. Winning opens the next one; two more stars are for winning well.
 import { AGES, Battle, FIGHTERS, seeded, SPEC, type Age, type Fighter, type Mode, type Setup, type Side } from './war'
 import type { Level, Skill } from './war-bot'
@@ -80,8 +80,13 @@ export const MISSIONS: readonly Mission[] = [
   { id: '10', icon: '✈️', name: 'Mưa bom', text: 'Máy bay địch tới liên tục. Thấy vùng đỏ thì kéo lính ra ngay', level: 'vua', setup: { age: [2, 2], gold: [350, 150], merit: [1.3, 2.6] }, habits: { crowd: 2 }, goals: [{ k: 'lost', most: 45 }, { k: 'wall', least: 0.6 }] },
   { id: '11', icon: '🛡️', name: 'Vòng vây sắt', text: 'Mô-tô, xe tăng, rô-bốt kéo tới từng đợt. Đứng vững 4 phút', level: 'vua', setup: { mode: 'tru', last: 240, age: [2, 2], gold: [450, 0], pay: [1.25, 0.25], troops: waves(15, 21, 235, [['kiem', 4], ['ngua', 3], ['giao', 5], ['xe', 1], ['cung', 5], ['lon', 2]], 2) }, goals: [{ k: 'wall', least: 0.5 }, { k: 'wall', least: 0.9 }] },
   { id: '12', icon: '🤖', name: 'Rô-bốt thống soái', text: 'Trận cuối. Cỗ máy khổng lồ bảo vệ thành địch, và nó không đứng yên', level: 'kho', setup: { map: 'ho', age: [1, 1], gold: [520, 150], merit: [1.3, 1], walls: [1.2, 1.05], troops: [{ side: 1, kind: 'lon', x: 11, z: 0, age: 2, boss: true, wild: true, at: 95 }] }, goals: [{ k: 'wall', least: 0.5 }, { k: 'time', most: 330 }] },
+
+  { id: '13', icon: '❄️', name: 'Băng qua rừng thông', text: 'Cung địch nấp trong rừng tuyết, tên của bạn khó chạm tới. Cho quân áp sát thật nhanh', level: 'vua', setup: { map: 'tuyet', age: [1, 1], top: [2, 2], gold: [320, 120], troops: [{ side: 1, kind: 'cung', x: 2.2, z: 0.5, stays: true }, { side: 1, kind: 'cung', x: 2.9, z: -0.2, stays: true }, { side: 1, kind: 'kiem', x: 1.6, z: -0.3, stays: true }, { side: 1, kind: 'kiem', x: 1.7, z: 0.8, stays: true }] }, goals: [{ k: 'wall', least: 0.7 }, { k: 'time', most: 240 }] },
+  { id: '14', icon: '🏺', name: 'Kho báu sa mạc', text: 'Hai lính thám hiểm của bạn đã tới mỏ giữa. Mỏ xa thì có giáo địch gác, vòng qua phế tích mà đánh', level: 'vua', setup: { map: 'cat', mode: 'mo', age: [1, 1], top: [2, 2], gold: [200, 200], troops: [{ side: 0, kind: 'kiem', x: -0.5, z: 2.2, stays: true }, { side: 0, kind: 'giao', x: -0.5, z: -2.2, stays: true }, { side: 1, kind: 'giao', x: 6, z: 1.9, stays: true }, { side: 1, kind: 'giao', x: 6, z: 2.5, stays: true }] }, habits: { greed: 0.45 }, goals: [{ k: 'lost', most: 7 }, { k: 'time', most: 90 }] },
+  { id: '15', icon: '🌨️', name: 'Đêm bão tuyết', text: 'Địch kéo tới từng đợt, giữa đêm có con khổng lồ băng đi cùng. Đứng vững 4 phút', level: 'vua', setup: { map: 'tuyet', mode: 'tru', last: 240, age: [1, 1], top: [2, 2], gold: [460, 0], pay: [1.25, 0.25], troops: [...waves(15, 21, 235, [['ngua', 3], ['giao', 4], ['cung', 4], ['kiem', 5], ['lon', 1]], 1), { side: 1, kind: 'lon', age: 1, x: 12.5, z: 0, at: 150, boss: true, wild: true }] }, goals: [{ k: 'wall', least: 0.5 }, { k: 'wall', least: 0.9 }] },
+  { id: '16', icon: '🗿', name: 'Hai pho tượng thức giấc', text: 'Một con giữ cửa phế tích, con kia đi tìm thành của bạn. Đừng chia quân quá mỏng', level: 'vua', setup: { map: 'cat', age: [1, 1], gold: [620, 150], merit: [1.3, 1], walls: [1.2, 1], troops: [{ side: 1, kind: 'lon', age: 1, x: 7.5, z: -1, boss: true, stays: true }, { side: 1, kind: 'lon', age: 2, x: 11, z: 0, boss: true, wild: true, at: 120 }] }, goals: [{ k: 'wall', least: 0.5 }, { k: 'time', most: 360 }] },
 ]
-export const CHAPTERS = [0, 1, 2].map((i) => ({ name: AGES[i], missions: MISSIONS.slice(i * 4, i * 4 + 4) }))
+export const CHAPTERS = [...AGES, 'Vùng đất mới'].map((name, i) => ({ name, missions: MISSIONS.slice(i * 4, i * 4 + 4) }))
 
 // ── Puzzles: their army stands there already, and there is only so much gold for one's own ───
 

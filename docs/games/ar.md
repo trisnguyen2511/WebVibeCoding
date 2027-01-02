@@ -80,7 +80,7 @@ và chỗ đứng, không gửi hình. Ở xa nhau cũng xây chung được n�
 - [x] Cảnh ăn mừng khi thắng
 - [x] 6 bản đồ; câu đố hôm nay chỉ dùng 4 bản đồ đầu để câu đố cũ không đổi. Máy vừa đấu máy vừa, 8 trận mỗi bản đồ: giữa chừng 5,3–7,2 phút
 - [x] Trận với máy chạy được ×2 (trong ⋯), tự về ×1 khi cầm quân
-- [x] Chiến dịch 12 màn có sao, 3 trùm, 4 bản đồ, ba cách thắng (phá thành, giữ mỏ, thủ thành)
+- [x] Chiến dịch 16 màn có sao, 5 trùm, 6 bản đồ, ba cách thắng (phá thành, giữ mỏ, thủ thành)
 - [x] Chạm để chọn rồi chạm để đi, khoanh vòng, kéo nút mua lính và tuyệt chiêu ra sân, chạm địch để bắn
 - [x] Cầm quân: tự tay chạy một người lính bằng cần gạt, có đòn mạnh hồi sau 7 giây (máy ngang sức: thắng khoảng 55–65%)
 - [x] Hướng dẫn từng bước trong trận đầu, bảng thành tích cuối trận, chơi được khi cầm ngang
@@ -107,6 +107,7 @@ Chỉ mua cung vẫn 16/16 ở mức Vừa, nhưng chỉ 2/16 ở mức Khó. Ng
 
 **Chiến dịch** (người giả, 12 trận mỗi màn): người mới qua màn 1–3 gần như luôn, màn 4 khoảng 1/4, các màn sau ít khi; người chơi bình thường qua mọi
 màn, khó nhất là màn 12 (3/12) và màn 7, 10 (4–5/12); người giỏi thắng 7–12/12, trung bình 1,1–3 sao.
+Màn 13–16 (người giả, 12 trận): người chơi bình thường 12, 9, 9, 2/12; người giỏi 12, 10, 12, 8/12. Màn 14 đặt lính gác ở cả mỏ giữa thì không ai thắng nổi, nên đổi thành hai lính của mình giữ sẵn.
 
 | File | Việc |
 |---|---|
@@ -115,7 +116,7 @@ màn, khó nhất là màn 12 (3/12) và màn 7, 10 (4–5/12); người giỏi 
 | `war-array.tsx` | Xếp quân: đặt lính bằng ngón tay, nút chọn lính. Luật nằm trong `war.ts` (mode `quan`), câu đố trong `war-campaign.ts` |
 | `war-medals.ts` | Đếm qua các trận (`wv-ar-huy-chuong`) và huy chương suy ra từ đó; đã có thì giữ luôn |
 | `war-maps.ts` | Địa hình: vật cản hình tròn và rừng, đối xứng tâm cho công bằng; đường đi vòng (`way`) |
-| `war-campaign.ts`, `war-missions.tsx` | 12 màn: mỗi màn là một `Setup` của `Battle` cộng hai mục tiêu lấy sao; lưu ở `wv-ar-chien-dich` |
+| `war-campaign.ts`, `war-missions.tsx` | 16 màn: mỗi màn là một `Setup` của `Battle` cộng hai mục tiêu lấy sao; lưu ở `wv-ar-chien-dich` |
 | `war-names.ts` | Hình và mô tả ngắn của từng loại quân, dùng cho nút bấm và Sổ quân |
 | `war.ts` | Luật, số liệu quân (`ROLES`, `EDGE`, `STRONGER`, `MINES`, `POWERS`), ngắm nỏ. Thuần logic, 20 bước mỗi giây, đơn vị là "bước" (hai thành cách nhau 26 bước) |
 | `war-bot.ts` | Máy chơi: dùng đúng các lệnh của người chơi, khác nhau ở độ nhanh, độ chuẩn và tiền thu về |

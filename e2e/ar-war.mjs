@@ -250,9 +250,9 @@ async function campaign() {
   check(fire.x < 60 && buy.width >= 40 && buy.width < 48, `nút Bắn sang trái, nút mua gọn thành một hàng (${Math.round(buy.width)} px)`)
   await shot(page, 'lean')
   await page.close()
-  for (const [id, name] of [['3', 'ho'], ['7', 'rung']]) {
+  for (const [id, name] of [['3', 'ho'], ['7', 'rung'], ['16', 'tuong']]) {
     const other = await open(await phoneSet(), `màn ${id}`, PAGE)
-    await other.evaluate(() => localStorage.setItem('wv-ar-chien-dich', '{"1":3,"2":2,"3":1,"4":1,"5":1,"6":1}'))
+    await other.evaluate(() => localStorage.setItem('wv-ar-chien-dich', JSON.stringify(Object.fromEntries(Array.from({ length: 15 }, (_, i) => [i + 1, 1])))))
     await other.reload()
     await other.getByRole('button', { name: new RegExp(`^Màn ${id}: `) }).click()
     await film(other)

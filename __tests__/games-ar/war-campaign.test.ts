@@ -1,6 +1,6 @@
 /** @jest-environment node */
 import { Battle, BOSS, CASTLE_HP, FIGHTERS, MINES, POINTS, SPEC, STEP, WALL, WAVES, waveWorth, WIDE } from '@/lib/games/ar/war'
-import { isOpen, met, MISSIONS, nextOf, starsFor, SURVIVAL } from '@/lib/games/ar/war-campaign'
+import { CHAPTERS, isOpen, met, MISSIONS, nextOf, starsFor, SURVIVAL } from '@/lib/games/ar/war-campaign'
 import { clear, inWoods, LANDS, MAPS, way } from '@/lib/games/ar/war-maps'
 import { fromWire, toWire, War, type Snap } from '@/lib/games/ar/war-room'
 
@@ -102,6 +102,9 @@ describe('chiến dịch', () => {
     expect(isOpen('2', { 1: 1 })).toBe(true)
     expect(nextOf(MISSIONS[MISSIONS.length - 1].id)).toBeNull()
     expect(new Set(MISSIONS.map((m) => m.id)).size).toBe(MISSIONS.length)
+    // Every battle belongs to one chapter, and every chapter has a name.
+    expect(CHAPTERS.flatMap((c) => c.missions)).toEqual([...MISSIONS])
+    expect(CHAPTERS.every((c) => c.name && c.missions.length === 4)).toBe(true)
     const w = new War({ length: 1.35, level: 'kho', map: 'da', mode: 'mo', budget: 1200 })
     w.choose(MISSIONS[0])
     w.close()

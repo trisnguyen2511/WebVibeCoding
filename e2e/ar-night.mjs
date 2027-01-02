@@ -70,26 +70,34 @@ try {
   await noSideScroll('canh đêm')
   await page.waitForTimeout(9000)
   await shot('dark')
-  // All over the screen: whoever is near one of these spots is hit.
-  for (let i = 0; i < 60 && (await foes()) === all; i++) {
-    for (const [x, y] of [[0.5, 0.45], [0.3, 0.4], [0.7, 0.4], [0.5, 0.33], [0.2, 0.5], [0.8, 0.5]]) await page.mouse.click(390 * x, 844 * y)
-    await page.waitForTimeout(300)
-  }
-  check((await foes()) < all, 'chạm vào quái thì xua được')
-  await go([0.3, 1.5, 1.2], [0, 1.1, -1.5], 2)
-  await shot('inside')
-  await page.waitForTimeout(3000)
-  await shot('later')
-  await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
+  // At the fire and on the way in from the door, one throw at a time: the hand has to reload in between.
+  const ways = [[0.5, 0.5], [0.5, 0.56], [0.5, 0.47], [0.46, 0.5], [0.54, 0.5], [0.5, 0.62], [0.5, 0.53], [0.44, 0.45], [0.56, 0.45]]
+  const over = page.getByTestId('night-over')
   const fire = () => page.getByRole('group', { name: /Đêm 3, lửa còn/ }).getAttribute('aria-label')
+  const throws = async (n, until) => {
+    for (let i = 0; i < n && !(await over.count()) && !(await until()); i++) {
+      const [x, y] = ways[i % ways.length]
+      await page.mouse.click(390 * x, 844 * y)
+      await page.waitForTimeout(330)
+    }
+  }
+  await throws(120, async () => (await foes()) < all)
+  await shot('thrown')
+  await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
   const was = await fire()
   check((await page.getByRole('button', { name: 'Xoá hết' }).count()) === 0, 'đang canh thì không xoá hay đổi nhà được')
-  await page.waitForTimeout(3000)
-  check((await fire()) === was, 'mở bảng tuỳ chọn thì đêm dừng lại')
+  await page.waitForTimeout(5000)
+  check((await fire()) === was && !(await over.count()), 'mở bảng tuỳ chọn thì đêm dừng lại')
   await page.getByRole('button', { name: 'Đóng', exact: true }).click()
-  await page.getByTestId('night-over').waitFor({ timeout: 200000 })
+  await throws(40, async () => false)
+  await go([0.3, 1.5, 1.2], [0, 1.1, -1.5], 2)
+  await shot('inside')
+  await over.waitFor({ timeout: 200000 })
   await shot('over')
-  check(/Lửa tắt/.test(await page.getByTestId('night-over').innerText()), 'bỏ mặc thì lửa tắt')
+  const said = await over.innerText()
+  check(/Lửa tắt/.test(said), 'bỏ mặc thì lửa tắt')
+  const felled = Number(/xua được (\d+)/.exec(said)?.[1])
+  check(felled > 0, `ném trúng thì xua được: ${felled} con`)
   await page.getByRole('button', { name: 'Canh lại' }).click()
   check(await page.getByTestId('foes').isVisible() && (await foes()) === 13, 'canh lại thì đủ mười ba con từ đầu')
   await page.getByRole('button', { name: 'Thôi canh' }).click()
