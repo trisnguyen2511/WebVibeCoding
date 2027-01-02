@@ -6,9 +6,9 @@ import type { PhoneSays } from '@/lib/games/real-action/wire'
 
 const SIZES: readonly Size[] = [0, 1, 2]
 /** Jumps at the moments of `when`. */
-function play(all: readonly number[], when: readonly number[], kid = false, { finger = false, late = 0 } = {}) {
+function play(all: readonly number[], when: readonly number[], kid = false, { by = () => null, late = 0 }: { by?: (n: number) => 'finger' | 'knees' | null; late?: number } = {}) {
   const j = jumperOf(all, kid)
-  for (let ms = 0; ms <= skipEnd(all) + 20; ms += 16) { const done = when.filter((t) => t + late <= ms); j.tick(ms, done.length, done[done.length - 1] ?? 0, finger) }
+  for (let ms = 0; ms <= skipEnd(all) + 20; ms += 16) { const done = when.filter((t) => t + late <= ms); j.tick(ms, done.length, done[done.length - 1] ?? 0, by(done.length)) }
   return j
 }
 /** Standing, off the floor at `up` for `air` ms, and a hard landing. */
@@ -24,6 +24,10 @@ function jumps(h: Hop, ups: readonly number[], air: number) {
 }
 
 describe('Nhảy Dây', () => {
+  it('a bend of the knees is known from a jump by how short it is', () => {
+    const fall = (long: number) => { const h = new Hop(); for (let t = 0; t < 1500; t += 10) h.push({ x: 0, y: t >= 300 && t < 300 + long ? 2 : t >= 800 && t < 1050 ? 1 : 9.8, z: 0 }, t); return h.knees }
+    expect([fall(90), fall(110), fall(160), fall(250)]).toEqual([true, true, false, false])
+  })
   it('a phone feels every jump once, small ones too, and not a waving hand', () => {
     expect(jumps(new Hop(), [1000, 2000, 3000], 300)).toMatchObject({ n: 3 })
     expect(jumps(new Hop(), [1000, 2000, 3000], 150).n).toBe(3)
@@ -54,7 +58,10 @@ describe('Nhảy Dây', () => {
     }
   })
   it('hammering the button without looking is no way through, for a child neither', () => {
-    for (const size of SIZES) for (const every of [100, 170, 300]) for (const kid of [false, true]) { const all = ropeTurns(7, size); expect(play(all, Array.from({ length: 40000 / every }, (_, i) => i * every), kid, { finger: true }).trips).toBeGreaterThan(1) }
+    for (const size of SIZES) for (const every of [100, 170, 300]) for (const kid of [false, true]) { const all = ropeTurns(7, size); expect(play(all, Array.from({ length: 40000 / every }, (_, i) => i * every), kid, { by: () => 'finger' }).trips).toBeGreaterThan(1) }
+  })
+  it('hopping on and on without looking at the rope trips too', () => {
+    for (const size of SIZES) for (const every of [420, 480, 600]) { const all = ropeTurns(7, size); expect(play(all, Array.from({ length: 40000 / every }, (_, i) => i * every), false, { late: 70 }).trips).toBeGreaterThan(all.length * 0.1) }
   })
   it('the sensor needs a moment to tell, and that is nobody\'s fault', () => {
     for (const size of SIZES) { const all = ropeTurns(7, size); expect(play(all, all.map((t) => t + 100), false, { late: 130 }).trips).toBe(0) }
@@ -62,8 +69,8 @@ describe('Nhảy Dây', () => {
   it('bending the knees first, or hopping once more after it, does not spoil the jump', () => {
     for (const size of SIZES) {
       const all = ropeTurns(7, size)
-      for (const dip of [420, 300]) expect(play(all, all.flatMap((t) => [t - 150 - dip, t - 150]), false, { late: 70 }).trips).toBe(0)
-      if (size === 0) for (const again of [300, 500, 620]) expect(play(all, all.flatMap((t) => [t - 200, t - 200 + again]), false, { late: 70 }).trips).toBe(0)
+      for (const dip of [420, 300]) expect(play(all, all.flatMap((t) => [t - 150 - dip, t - 150]), false, { late: 70, by: (n) => (n % 2 ? null : 'knees') }).trips).toBe(0)
+      if (size === 0) for (const again of [300, 500, 620]) expect(play(all, all.flatMap((t) => [t - 200, t - 200 + again]), false, { late: 70, by: (n) => (n % 2 ? 'knees' : null) }).trips).toBe(0)
     }
   })
   it('a child may be a little further off', () => {

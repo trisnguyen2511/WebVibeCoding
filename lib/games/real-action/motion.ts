@@ -34,6 +34,8 @@ export class Motion {
   /** Jumps, and Date.now() of when the last one left the floor. */
   hops = 0
   hoppedAt = 0
+  /** What the last jump was: see `Jumper`. */
+  get hopBy() { return this.byFinger ? 'finger' as const : this.feet.knees ? 'knees' as const : null }
   private heard = false
   private listening = false
 

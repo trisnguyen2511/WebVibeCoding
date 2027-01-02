@@ -30,6 +30,15 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.148.1',
+    date: '2027-01-02',
+    title: 'Real Action: Nhảy Dây công bằng hơn',
+    changes: [
+      f('Nhảy Dây phân biệt nhún gối với nhảy thật: nhún lấy đà không mất lượt, lò cò bừa thì vẫn vấp'),
+      i('Trang Real Action dùng chung nền giấy chấm với trong game'),
+    ],
+  },
+  {
     version: '1.148.0',
     date: '2027-01-02',
     title: 'Real Action: nét sáp mới, 2 game mới, đấu đội',
