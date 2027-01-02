@@ -718,7 +718,7 @@ function Roller({ pad, motion }: { pad: Pad; motion: Motion }) {
   const [finger, turnTo] = useFinger(motion)
   const pan = useRef<HTMLDivElement>(null)
   const { x, y } = readTilt(pad.count), ways = pad.ways, shared = pad.tv?.game === 'nghieng-mam', maze = pad.tv?.game === 'me-cung', torch = pad.tv?.game === 'bat-ma', draws = pad.tv?.game === 'but-chung', lr = !!pad.tv?.crew?.pen?.flat.includes(pad.id), ud = !!pad.tv?.crew?.pen?.up.includes(pad.id)
-  const words = trying ? (pad.ready ? 'Chuẩn rồi!' : finger ? 'Kéo bi đủ 4 phía' : 'Nghiêng đủ 4 phía') : !pad.live ? 'Giữ máy thoải mái…' : draws ? (lr && ud ? 'Lái bút đi nào!' : lr ? 'Bạn lái TRÁI PHẢI' : ud ? 'Bạn lái LÊN XUỐNG' : 'Cầm bút nào…') : torch ? 'Rọi đèn bắt ma!' : maze ? (pad.tv?.crew?.maze ? 'Bạn cầm đèn! Nghe đồng đội' : 'Bạn cầm đèn, đi nào!') : shared ? 'Cùng nghiêng nào!' : pad.fallen ? 'Văng rồi! Chờ chút…' : 'Húc đi!'
+  const words = trying ? (pad.ready ? 'Chuẩn rồi!' : finger ? 'Kéo bi đủ 4 phía' : 'Nghiêng đủ 4 phía') : !pad.live ? 'Giữ máy thoải mái…' : draws ? (lr && ud ? 'Lái bút đi nào!' : lr ? 'Bạn lái TRÁI PHẢI' : ud ? 'Bạn lái LÊN XUỐNG' : 'Cầm bút nào…') : torch ? 'Rọi đèn bắt ma!' : maze ? (pad.tv?.crew?.maze ? 'Bạn cầm đèn! Nghe đồng đội' : pad.tv?.crew?.mine.includes(pad.id) ? 'Bạn cầm đèn, đi nào!' : 'Xem ai cầm đèn…') : shared ? 'Cùng nghiêng nào!' : pad.fallen ? 'Văng rồi! Chờ chút…' : 'Húc đi!'
   const drag = (e: React.PointerEvent) => {
     const box = pan.current?.getBoundingClientRect()
     if (!box || !finger) return
@@ -735,6 +735,7 @@ function Roller({ pad, motion }: { pad: Pad; motion: Motion }) {
         <p className={WORDS} role="status">{words}</p>
         <div ref={pan} data-testid="pan" aria-hidden={!finger} style={{ touchAction: 'none' }} onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); drag(e) }} onPointerMove={(e) => { if (e.buttons) drag(e) }} onPointerUp={stop} onPointerCancel={stop}
           className="relative h-[230px] w-[230px] rounded-full border-4 border-[#1F1A20] bg-[#FFE9B8]">
+          {draws && pad.live && ([[lr, '◀', 'left-2 top-1/2 -translate-y-1/2'], [lr, '▶', 'right-2 top-1/2 -translate-y-1/2'], [ud, '▲', 'left-1/2 top-1 -translate-x-1/2'], [ud, '▼', 'bottom-1 left-1/2 -translate-x-1/2']] as const).map(([on, sign, at]) => on && <span key={sign} aria-hidden className={`absolute font-mono text-2xl font-bold ${at}`}>{sign}</span>)}
           <span aria-hidden className="absolute h-14 w-14 rounded-full border-4 border-[#1F1A20] bg-[#C9B6F2]" style={{ left: `${50 + x * 36}%`, top: `${50 + y * 36}%`, transform: 'translate(-50%, -50%)' }} />
         </div>
         {trying && !pad.ready && <p className="font-bold">{WAYS.map((w, i) => <span key={w} className={`mx-1.5 inline-block ${ways[i] ? 'line-through opacity-50' : ''}`}>{w}</span>)}</p>}

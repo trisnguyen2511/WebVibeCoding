@@ -477,6 +477,12 @@ describe('Bắt Ma', () => {
 })
 
 describe('Mê Cung Tối', () => {
+  it('tells nobody the way before it is known who has the lamp', () => {
+    const maze = new Maze(3, 0), crew = [hand('an'), hand('bi')]
+    expect(maze.says().maze).toBe(null)
+    maze.tick(0, crew)
+    expect(maze.says().maze?.driver).toBe(maze.driver)
+  })
   it('every maze has a way out around the pits, from every cell a way, and the same seed is the same maze', () => {
     for (const size of SIZES) for (let seed = 0; seed < 120; seed++) {
       const p = planOf(seed, size), far = stepsTo(p, p.exit)

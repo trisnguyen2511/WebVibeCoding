@@ -30,17 +30,9 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
-    version: '1.170.0',
-    date: '2027-01-03',
-    title: 'Real Action: Tâm Đầu Ý Hợp',
-    changes: [
-      n('Tâm Đầu Ý Hợp: không ai được nói, mỗi người nghiêng máy về món mình nghĩ cả nhà sẽ chọn'),
-    ],
-  },
-  {
     version: '1.169.0',
     date: '2027-01-02',
-    title: 'Real Action: 13 game đồng đội mới và Hành trình đồng đội',
+    title: 'Real Action: 14 game đồng đội mới và Hành trình đồng đội',
     changes: [
       n('Tâng Bóng: cả nhà giữ bóng bay không chạm đất, bóng tới đầu ai người đó vung tay'),
       n('Đánh Quái: cùng đập một lúc thì quái đau gấp đôi, quái phun kẹo thì nghiêng né'),
@@ -49,6 +41,7 @@ export const RELEASES: Release[] = [
       n('Phi Thuyền Hô Hào: việc của bạn hiện trên máy người khác, phải hô cho nhau mới lái được'),
       n('Kéo Cưa Lừa Xẻ: hai bên chung một cái cưa, thay phiên kéo đúng nhịp, mỗi lúc một nhanh'),
       n('Nghiêng Mâm: cả nhà cùng nghiêng một cái mâm, lăn bi ăn kẹo mà không lọt lỗ'),
+      n('Tâm Đầu Ý Hợp: không ai được nói, mỗi người nghiêng máy về món mình nghĩ cả nhà sẽ chọn'),
       n('Bút Chung: cả nhà cầm chung một cây bút, người lái trái phải, người lái lên xuống'),
       n('Ban Nhạc Mochi: mỗi người một nhạc cụ, chơi chung một bài, ai lỡ nhịp thì bài thủng một nốt'),
       n('Bắt Ma: mỗi người một đèn pin rọi gác mái tối, hai đèn chụm lại thì bắt nhanh gấp ba'),

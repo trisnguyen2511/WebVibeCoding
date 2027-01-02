@@ -135,7 +135,7 @@ export class Maze implements Crew {
     else if (near(plan.exit) < 0.36) { this.foundAt = ms; this.found++ }
   }
 
-  says(): CrewSays { const { plan, driver, x, y } = this; return { mine: driver ? [driver] : [], act: null, got: this.found, bad: this.falls, maze: this.alone ? null : { plan, driver, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 } } }
+  says(): CrewSays { const { plan, driver, x, y } = this; return { mine: driver ? [driver] : [], act: null, got: this.found, bad: this.falls, maze: this.alone || !driver ? null : { plan, driver, x: Math.round(x * 100) / 100, y: Math.round(y * 100) / 100 } } }
 
   bot(id: string, skill: number) {
     const { plan } = this, none = { x: 0, y: 0, swing: false }
