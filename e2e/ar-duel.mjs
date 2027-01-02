@@ -86,7 +86,7 @@ async function alone() {
   await noSideScroll(page, 'trang đầu')
   await page.getByRole('button', { name: 'Vào trận 1' }).waitFor()
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/trang.png`, fullPage: true })
-  check(await page.getByRole('button', { name: /^Trận 2/ }).isDisabled(), 'trận 2 còn khoá')
+  check(await page.getByRole('button', { name: /^Trận 2: / }).isDisabled(), 'trận 2 còn khoá')
   await film(page)
   await page.getByRole('button', { name: 'Vào trận 1' }).click()
   await scan(page)

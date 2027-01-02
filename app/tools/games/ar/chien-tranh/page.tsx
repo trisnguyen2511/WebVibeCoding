@@ -176,7 +176,7 @@ export default function ChienTranhPage() {
             <Panel title={guest ? '2. Vào trận' : '3. Vào trận'}>
               <div className="space-y-2.5">
                 {!seat && list && mission
-                  ? <Missions sets={way === 'xep-quan' ? [...extra, ...list.sets] : [...list.sets, ...extra]} intro={list.intro} stars={stars} chosen={mission} onChoose={(m) => setChosen(m.id)} onStart={() => void start()} />
+                  ? <Missions sets={[...extra.slice(0, 1), ...list.sets, ...extra.slice(1)]} intro={list.intro} stars={stars} chosen={mission} onChoose={(m) => setChosen(m.id)} onStart={() => void start()} />
                   : <button type="button" disabled={!!seat && !inside} onClick={() => void start()} className={`${PRIMARY} min-h-[52px] w-full text-base`}>{seat ? 'Vào trận' : 'Đấu với máy'}</button>}
                 <p className="text-sm text-fg/80">Cất ly nước và đồ dễ vỡ khỏi bàn, vì lính ảo che mất đồ thật trên màn hình.</p>
               </div>

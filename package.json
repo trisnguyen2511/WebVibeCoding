@@ -13,6 +13,7 @@
     "e2e:ar": "node e2e/ar.mjs",
     "e2e:ar-night": "node e2e/ar-night.mjs",
     "e2e:ar-plan": "node e2e/ar-plan.mjs",
+    "e2e:ar-today": "node e2e/ar-today.mjs",
     "e2e:ar-together": "node e2e/ar-together.mjs",
     "e2e:ar-war": "node e2e/ar-war.mjs",
     "e2e:real-action": "node e2e/real-action.mjs",
