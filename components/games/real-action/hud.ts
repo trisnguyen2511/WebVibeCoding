@@ -421,7 +421,8 @@ function orderHud(pen: Crayon, show: Show, now: number, view: View) {
     const x = lane(i), size = clamp(60 * scale, 28, 42), head = ground - 300 * scale * MOCHI
     const note = !show.here(p) ? 'mất kết nối' : trying ? (p.ready ? 'xong!' : SPOKEN[(['trai', 'phai', 'phang', 'dap'] as const)[Math.min(3, Math.floor(p.turns))]].toLowerCase()) : show.phase === 'count' ? '' : `${seconds(p.turns)} giây`
     label(pen, note ? `${named(p)} · ${note}` : named(p), x, ground + size * 1.5, size, p.ready && trying ? DONE : '#FFFFFF', undefined, wide - 12)
-    if (known) { if (racers.length > 1) shout(pen, `Hạng ${p.rank}`, x, head, { size: clamp(130 * scale, 46, 90), colour: p.rank === 1 ? GOLD : GREY, scale: pop((now - show.since - RUN_KNOWN_MS) / 350), max: wide - 16 }); return }
+    // Above the ears of whoever jumps for joy.
+    if (known) { if (racers.length > 1) shout(pen, `Hạng ${p.rank}`, x, head - 95 * scale * MOCHI, { size: clamp(130 * scale, 46, 90), colour: p.rank === 1 ? GOLD : GREY, scale: pop((now - show.since - RUN_KNOWN_MS) / 350), max: wide - 16 }); return }
     const fresh = now - p.caughtAt, { last } = readOrder(p.count)
     if (playing && p.caughtAt && fresh < 900 && last && HEARD[last][0]) shout(pen, HEARD[last][0], x, head, { size: clamp(110 * scale, 40, 76), colour: HEARD[last][1], scale: pop(fresh / 200), max: wide - 16 })
   })

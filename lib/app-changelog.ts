@@ -36,6 +36,7 @@ export const RELEASES: Release[] = [
     changes: [
       f('Nhảy Dây phân biệt nhún gối với nhảy thật: nhún lấy đà không mất lượt, lò cò bừa thì vẫn vấp'),
       i('Trang Real Action dùng chung nền giấy chấm với trong game'),
+      f('Mochi Bảo: chữ xếp hạng không còn che mặt nhân vật đang nhảy mừng'),
     ],
   },
   {
