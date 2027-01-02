@@ -1,6 +1,8 @@
 // Real Action — everything the TV plays, made on the spot. `follow` watches the show and plays what belongs to it.
 import { orderAt, readOrder } from './orders'
 import { aloud, hush, say } from './voice'
+import { readWalk } from './balance'
+import { strain } from './pump'
 import { readTray } from './tray'
 import { notesAt, shakes, tuneOf, type Tune } from './music'
 import { LINES } from './fishing'
@@ -24,6 +26,8 @@ export class Sound {
   private turned = new Map<string, number>()
   private done = new Set<string>()
   private marks = 0
+  /** Chuyền Bom: when it ticks next. */
+  private nextTick = 0
   private lamp = ''
   private falls = new Map<string, number>()
   private lines = new Map<string, string>()
@@ -118,7 +122,7 @@ export class Sound {
     const fresh = key !== this.seen
     if (fresh) {
       this.seen = key
-      this.beat = this.birds = this.marks = 0
+      this.beat = this.birds = this.marks = this.nextTick = 0
       this.turned.clear()
       this.falls.clear()
       this.lines.clear()
@@ -127,7 +131,7 @@ export class Sound {
       if (show.phase === 'play') this.tone(880, 0.5, { to: 1180, type: 'square', loud: 0.25 })
       if (show.phase === 'reveal' && show.game === 'quan-giay') this.whistle()
       if (show.phase === 'try') this.tone(440, 0.25, { to: 660 })
-      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
+      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra' || show.game === 'bom-bong')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
     }
     for (const p of show.players) {
       if (p.hopAt > (this.hopped.get(p.id) ?? 0)) { this.hopped.set(p.id, p.hopAt); this.tone(280 + p.face * 36, 0.24, { to: 640 + p.face * 50, type: 'sine', loud: 0.4 }) }
@@ -163,6 +167,25 @@ export class Sound {
         if (p.turns <= (this.turned.get(p.id) ?? 0)) continue
         this.turned.set(p.id, p.turns)
         this.tone(260, 0.35, { to: 120, type: 'sawtooth', loud: 0.16 })
+      }
+    } else if (show.phase === 'play' && show.game === 'di-day') {
+      for (const p of show.racers) {
+        // The wire creaks under each step; a cry, and a twang, when somebody slips.
+        const n = Math.floor(p.shown * 1.6), { falls } = readWalk(p.count)
+        if (n > (this.turned.get(p.id) ?? 0)) { this.turned.set(p.id, n); this.tone(300 + p.face * 24 + (n % 2) * 60, 0.05, { type: 'triangle', loud: 0.12 }) }
+        if (falls > (this.falls.get(p.id) ?? 0)) { this.falls.set(p.id, falls); this.tone(700 + p.face * 40, 0.4, { to: 220, type: 'sine', loud: 0.3 }); this.tone(130, 0.5, { at: 0.16, to: 190, type: 'triangle', loud: 0.3 }) }
+      }
+    } else if (show.phase === 'play' && show.bomb) {
+      const { bomb } = show, ms = now - show.startAt
+      if (bomb.booms > this.beat) { this.beat = bomb.booms; this.rustle(0.6, 500, 1.6); this.tone(150, 0.7, { to: 38, type: 'square', loud: 0.5 }) }
+      if (bomb.n > this.marks) { this.marks = bomb.n; if (bomb.from) this.tone(420, 0.3, { to: 880, type: 'sine', loud: 0.3 }); else this.tone(1200, 0.7, { to: 320, type: 'sine', loud: 0.2 }) }
+      // Ticks, faster and faster: one hears that it is time, not when.
+      if (bomb.who && ms > this.nextTick) { const heat = bomb.heat(ms); this.nextTick = ms + 520 - heat * 380; this.tone(1500 + heat * 500, 0.03, { type: 'square', loud: 0.12 }) }
+    } else if (show.phase === 'play' && show.game === 'bom-bong') {
+      for (const p of show.racers) {
+        const n = Math.round(p.turns), last = this.turned.get(p.id) ?? 0
+        if (n > last) { this.turned.set(p.id, n); this.rustle(0.1, 500 + n * 22, 0.4); if (strain(p.turns, show.rubber)) this.tone(900 + n * 9, 0.07, { to: 1100 + n * 9, type: 'sawtooth', loud: 0.07 }) }
+        if (p.caughtAt && !this.falls.has(p.id)) { this.falls.set(p.id, 1); this.rustle(0.22, 1400, 1.4); this.tone(180, 0.18, { to: 60, type: 'square', loud: 0.4 }) }
       }
     } else if (show.phase === 'play' && show.game === 'mochi-bao') {
       // Two notes for every order, trap or not: one has to read.

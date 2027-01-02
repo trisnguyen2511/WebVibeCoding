@@ -137,7 +137,7 @@ export const measured = (show: Show, now: number) => ease(((now - show.since) / 
 
 export type Mood = 'calm' | 'busy' | 'happy' | 'sad'
 export function moodOf(p: Player, show: Show, now: number): Mood {
-  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
+  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
   if (known) return p.rank === 1 ? 'happy' : 'sad'
   return show.phase === 'play' && p.speed > 1.2 ? 'busy' : 'calm'
 }
@@ -250,6 +250,31 @@ export function yard(n: number, view: View) {
   const { w, h } = view, tall = isTall(view), ground = h * (tall ? 0.72 : 0.83), edge = w * (tall ? 0.1 : 0.085), room = (w - edge * 2 - (tall ? 130 : 250)) / n, scale = Math.min(0.72, room / 330)
   return { ground, scale, room, from: edge, to: w - edge, lane: (i: number) => w / 2 + (i - (n - 1) / 2) * room, turner: tall ? 0.42 : 0.66, above: Math.min(h * 0.5, 330 * scale * MOCHI + 90) }
 }
+// ── Đi Dây ────────────────────────────────────────────────────
+
+/** A wire for everybody, one above the other, from cliff to cliff. */
+export function wires(n: number, view: View) {
+  const { w, h } = view, tall = isTall(view), top = h * (tall ? 0.24 : 0.25), bottom = h - (tall ? 130 : 70), each = (bottom - top) / n, scale = Math.min(0.72, each / 400), cliff = w * (tall ? 0.13 : 0.1)
+  const from = cliff + 30 * scale, to = w - cliff - 30 * scale
+  return { scale, each, cliff, from, to, top, wire: (i: number) => top + each * (i + 0.9), spot: (i: number, done: number): Spot => ({ x: from + (to - from) * clamp(done), y: top + each * (i + 0.9), scale }) }
+}
+
+// ── Bơm Bóng ──────────────────────────────────────────────────
+
+/** Everybody beside a pump, the balloon over its mouth. `cm`: picture units to a centimetre. */
+export function pumps(n: number, view: View) {
+  const { w, h } = view, ground = h * (isTall(view) ? 0.74 : 0.84), scale = Math.min(1, w / n / 450, (ground - 210) / 690)
+  return { ground, scale, cm: 4.3 * scale, spot: (i: number) => { const c = (w / n) * (i + 0.5); return { c, x: c - 88 * scale, y: ground, mouth: { x: c, y: ground - 268 * scale } } } }
+}
+
+// ── Chuyền Bom ────────────────────────────────────────────────
+
+/** Everybody in a row; the bomb sits on top of whoever has it. */
+export function bombers(n: number, view: View) {
+  const { w, h } = view, ground = h * (isTall(view) ? 0.72 : 0.84), scale = Math.min(1.25, w / n / 410, (ground - 300) / 480)
+  return { ground, scale, spot: (i: number) => { const x = (w / n) * (i + 0.5); return { x, y: ground, top: ground - 338 * scale } } }
+}
+
 /** Two that nobody plays. */
 export const turnersOf = (show: Show) => FACES.map((_, f) => f).filter((f) => !show.players.some((p) => p.face === f)).slice(-2)
 

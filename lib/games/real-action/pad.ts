@@ -8,9 +8,12 @@ import { beatAt, Puller, type Pull } from './rope'
 import { Pour } from './tea'
 import { Listener, orders, packOrder, readOrder, swung, type Move } from './orders'
 import { jumperOf, packSkip, readSkip, ropeTurns, type Jumper } from './skip'
+import { packWalk, readWalk, Walker } from './balance'
+import { Balloon, rubberOf } from './pump'
+import { packShakes } from './bomb'
 import { KID } from './kid'
 import { packTray, readTray, Waiter } from './tray'
-import { TRY_FISH, TRY_HOPS, TRY_LEANS, TRY_ORDERS, TRY_POUR, TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from './pace'
+import { TRY_FISH, TRY_HOPS, TRY_LEANS, TRY_ORDERS, TRY_POUR, TRY_PUMPS, TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from './pace'
 import { loadArms, PhoneLine, saveArms } from './room'
 import { SWING } from './stride'
 import type { GameId } from './games'
@@ -45,6 +48,10 @@ export class Pad {
   /** Nhảy Dây, and when it last tripped. */
   jumper: Jumper | null = null
   private trippedAt = -Infinity
+  /** Đi Dây. */
+  walker: Walker | null = null
+  /** Bơm Bóng, and which warning has been felt. */
+  balloon: Balloon | null = null
   private basket: Basket | null = null
   /** Hứng Quả: what came down last, and when. */
   landed: Landed | null = null
@@ -168,6 +175,8 @@ export class Pad {
         this.listener = tv?.game === 'mochi-bao' && racing ? new Listener(orders(tv.seed, tv.size), kid, was ? { total: was.turns, n: readOrder(was.count).n } : undefined) : null
         this.waiter = tv?.game === 'bung-pho' ? new Waiter(tv.size, kid ? KID.slip : 1, base, readTray(was?.count ?? 0).spills, late) : null
         this.basket = tv?.game === 'hung-qua' && racing ? new Basket(drops(tv.seed, tv.size), kid ? KID.basket : 1, { lost: base, down: was?.down ?? 0, from: late }) : null
+        this.walker = tv?.game === 'di-day' && racing ? new Walker(tv.seed, tv.size, kid ? KID.sway : 1, base, readWalk(was?.count ?? 0).falls, late) : null
+        this.balloon = tv?.game === 'bom-bong' && racing ? new Balloon(rubberOf(tv.seed, tv.size, tv.round), base, late) : null
         this.landed = null
         this.motion.level()
         this.motion.reset()
@@ -195,6 +204,9 @@ export class Pad {
       if (tv.game === 'bung-pho' && (tv.phase === 'try' || this.live)) this.carry(now)
       if (tv.game === 'mochi-bao' && (tv.phase === 'try' || this.live)) this.obey(now)
       if (tv.game === 'nhay-day' && (tv.phase === 'try' || this.live)) this.skip(now)
+      if (tv.game === 'di-day' && (tv.phase === 'try' || this.live)) this.balance(now)
+      if (tv.game === 'bom-bong' && (tv.phase === 'try' || this.live)) this.pump(now)
+      if (tv.game === 'chuyen-bom' && (tv.phase === 'try' || this.live)) this.throwing(now)
       if (tv.game === 'keo-co') { if (tv.phase === 'try') this.hit(); else if (this.live) this.tug(now) }
     }
     // Between games a swing of the arm is a jump.
@@ -356,6 +368,69 @@ export class Pad {
     this.ms = jumper.ms
   }
 
+  /** Hanging from the wire. */
+  get hangs() { return !!this.walker && this.live && this.walker.hangs(Date.now() - this.line.goAt) }
+  private balance(now: number) {
+    const { tv, motion, walker } = this, x = motion.lean
+    if (!tv || this.ms !== null) return
+    if (tv.phase === 'try') {
+      if (this.turns < 1 && x < -0.5) { this.turns = 1; buzz(60) }
+      if (this.turns === 1 && x > 0.5) { this.turns = TRY_LEANS; this.ready = true; buzz(60) }
+      this.count = packWalk({ falls: 0, hangs: false, tilt: x * 0.8 })
+      return
+    }
+    if (!walker) return
+    const ms = now - this.line.goAt
+    if (walker.tick(ms, x)) { this.caughtAt = now; buzz([200, 60, 200]) }
+    this.count = packWalk({ falls: walker.falls, hangs: walker.hangs(ms), tilt: walker.tilt })
+    this.turns = Math.min(walker.metres, tv.goal)
+    if (walker.metres >= tv.goal) { this.ms = ms; buzz([80, 40, 80, 40, 200]) }
+  }
+
+  /** Bơm Bóng: the knot, before the hand has been still for long enough. */
+  tie(now = Date.now()) { if (this.live) this.balloon?.tie(now - this.line.goAt); this.tick(now) }
+  /** Chuyền Bom: it sticks to this phone, and how far it is from falling off, 0…1. */
+  get bombed() { const { tv } = this; return this.live && !!tv?.bomb && tv.bomb.who === this.id && tv.bomb.landed }
+  get loose() { const { tv } = this; return tv?.bomb && this.bombed ? Math.min(1, this.shakes / tv.bomb.needs) : 0 }
+  private bombN = -1
+  private bombFrom = 0
+  private shakes = 0
+  private ticked = 0
+  private throwing(now: number) {
+    const { tv, motion } = this
+    if (!tv) return
+    if (tv.phase === 'try') return this.pump(now)
+    const n = tv.bomb?.n ?? 0
+    // Only what is shaken while it is there.
+    if (n !== this.bombN || !this.bombed) { if (n !== this.bombN && this.shakes) buzz(60); this.bombN = n; this.bombFrom = motion.steps; this.shakes = 0 }
+    const before = this.shakes
+    this.shakes = motion.steps - this.bombFrom
+    this.count = packShakes(n, this.shakes)
+    if (this.bombed && (this.shakes > before || now - this.ticked > 320)) { this.ticked = now; buzz(70) }
+  }
+
+  private trembled = 0
+  private pump(now: number) {
+    const { tv, motion, balloon } = this
+    if (!tv || this.ms !== null) return
+    if (tv.phase === 'try') {
+      const before = Math.floor(this.turns)
+      this.turns = Math.min(motion.steps, TRY_PUMPS)
+      if (Math.floor(this.turns) > before) buzz(20)
+      if (!this.ready && this.turns >= TRY_PUMPS) { this.ready = true; buzz(60) }
+      return
+    }
+    if (!balloon) return
+    const before = balloon.cm
+    balloon.tick(now - this.line.goAt, motion.steps)
+    this.turns = balloon.cm
+    this.count = balloon.ms === null ? 0 : balloon.burst ? 2 : 1
+    this.ms = balloon.ms
+    if (this.ms !== null) { if (balloon.burst) { this.caughtAt = now; buzz(400) } else buzz([40, 40, 40]) }
+    // The hand feels the rubber tremble.
+    else if (balloon.strain > 0 && (balloon.cm > before || now - this.trembled > 450)) { this.trembled = now; buzz(40 + Math.round(balloon.strain * 90)) }
+  }
+
   private obey(now: number) {
     const { tv, motion, listener } = this, { held } = motion
     if (!tv || this.ms !== null) return
@@ -419,7 +494,7 @@ export class Pad {
 
   /** All that the screen shows, as one string: redraw when it changes. */
   get look() {
-    return JSON.stringify([this.line.state, this.line.slow, { ...this.tv, startsIn: 0 }, this.count, this.ms, this.ready, this.live, this.light, Date.now() - this.caughtAt < 900, this.shaky, Math.round(this.turns * 20), this.got, this.landed, this.answer, this.down, this.kid])
+    return JSON.stringify([this.line.state, this.line.slow, { ...this.tv, startsIn: 0 }, this.count, this.ms, this.ready, this.live, this.light, Date.now() - this.caughtAt < 900, this.shaky, Math.round(this.turns * 20), this.got, this.landed, this.answer, this.down, this.hangs, this.bombed, this.loose, this.kid])
   }
 
   leave() { this.line.close(this.says) }

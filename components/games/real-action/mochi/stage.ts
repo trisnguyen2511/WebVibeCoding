@@ -3,6 +3,9 @@ import { place } from '@/lib/games/real-action/birds'
 import { fallMs, land } from '@/lib/games/real-action/fruit'
 import { readOrder } from '@/lib/games/real-action/orders'
 import { ropeAt } from '@/lib/games/real-action/skip'
+import { readWalk } from '@/lib/games/real-action/balance'
+import { DROP_MS, FLY_MS } from '@/lib/games/real-action/bomb'
+import { AIR_FROM, strain } from '@/lib/games/real-action/pump'
 import { KID } from '@/lib/games/real-action/kid'
 import { readTray } from '@/lib/games/real-action/tray'
 import { beatAt, pullOf } from '@/lib/games/real-action/rope'
@@ -10,10 +13,10 @@ import { flow, HIDDEN_FROM, POUR_FROM } from '@/lib/games/real-action/tea'
 import type { Player, Show } from '@/lib/games/real-action/show'
 import { fetchFonts } from '../fonts'
 import { drawHud, fullness } from '../hud'
-import { AIR, amountOf, armAngle, blowOf, calmly, clamp, bossOf, court, orderOf, turnersOf, yard, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
+import { AIR, bombers, amountOf, armAngle, blowOf, calmly, clamp, bossOf, court, orderOf, turnersOf, yard, wires, pumps, ease, FACES, fair, field, fillOf, GLASS, groundOf, hopOf, isTall, fishOn, laneOf, orchard, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, RUN_KNOWN_MS, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
 import { INK, box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, vivid, wax, type Ctx, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
-import { basket, crown, hall, longRope, playground, spilt, street, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, tray, trophy, twinkle } from './things'
+import { balloon, BALLOONS, bombOf, pole, pumpOf, valley, basket, crown, hall, longRope, playground, spilt, street, bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, fruit, garden, glass, hive, lake, meadow, mud, pot, puff, ripple, rope, sun, teaHouse, teapot, tugField, worm, thing, tray, trophy, twinkle } from './things'
 
 interface Camera { x: number; y: number; zoom: number; shot: Shot }
 
@@ -96,6 +99,9 @@ export class MochiStage implements Stage {
     else if (show.game === 'bung-pho') this.street(show, now)
     else if (show.game === 'mochi-bao') this.court(show, now)
     else if (show.game === 'nhay-day') this.yard(show, now)
+    else if (show.game === 'di-day') this.wire(show, now)
+    else if (show.game === 'bom-bong') this.pumps(show, now)
+    else if (show.game === 'chuyen-bom') this.bombs(show, now)
     else this.sky(show, now)
     drawHud(pen, show, now, this.view)
   }
@@ -348,6 +354,107 @@ export class MochiStage implements Stage {
         : { mood, look: 0.8, arms: sorry ? [0.75, 0.75] as const : [0.25, 0.5] as const }
       this.friend(p, show, x + (sorry && !calmly() ? Math.sin(t * 50) * 5 : 0), y, k, t, pose)
       if (mood === 'happy') twinkle(pen, x + 130 * k, y - 210 * k, 26 * k)
+    })
+  }
+
+  // ── Đi Dây ──────────────────────────────────────────────────
+  private wire(show: Show, now: number) {
+    const { ctx, pen, view } = this, racers = show.racers, t = now / 1000, way = wires(racers.length, view), playing = show.phase === 'play'
+    pen.still(`wire${racers.length}`, () => valley(pen, view.w, view.h, way.cliff, way.wire(0), racers.map((_, i) => way.wire(i))))
+    racers.forEach((p, i) => {
+      const { x, y, scale } = way.spot(i, show.phase === 'try' ? 0.5 : p.shown / show.goal), k = scale * MOCHI
+      const walk = readWalk(p.count), on = (playing && p.ms === null) || show.phase === 'try', mood = moodOf(p, show, now), since = now - p.caughtAt
+      if (on && walk.hangs) {
+        // By both hands, swinging.
+        const drop = clamp(since / 220), swing = calmly() ? 0 : Math.sin(t * 5) * 0.12
+        this.friend(p, show, x, y + 205 * k * drop, k, t, { mood: 'sad', arms: [1, 1], lean: swing })
+        return
+      }
+      // Drawn where the last message put it, and a little further on its way.
+      const was = this.leans.get(p.id) ?? 0, lean = was + ((on ? walk.tilt : 0) - was) * 0.22
+      this.leans.set(p.id, lean)
+      const going = playing && p.speed > 0.15 && p.ms === null, beat = p.shown * 5
+      const pose: Pose = mood === 'happy' || mood === 'sad' ? idle(t, p.face, mood) : { mood: Math.abs(lean) > 0.55 ? 'busy' : 'calm', lean: lean * 0.62, step: going ? beat : null, hop: going ? Math.abs(Math.cos(beat)) * 6 : 0, arms: [0.32, 0.32], look: 0.6 }
+      this.friend(p, show, x, y, k, t, pose)
+      if (mood === 'happy' || mood === 'sad') return
+      ctx.save()
+      ctx.translate(x, y); ctx.rotate(lean * 0.62); ctx.translate(0, -84 * k)
+      pole(pen, k)
+      ctx.restore()
+    })
+  }
+  private leans = new Map<string, number>()
+
+  // ── Bơm Bóng ────────────────────────────────────────────────
+  // ── Chuyền Bom ──────────────────────────────────────────────
+  private bombs(show: Show, now: number) {
+    const { ctx, pen, view } = this, racers = show.racers, t = now / 1000, { ground, scale: k, spot } = bombers(racers.length, view), { bomb } = show
+    pen.still('bombs', () => { meadow(pen, view.w, view.h, ground - 40, '#FFE9A3'); cloud(pen, view.w * 0.16, view.h * 0.2, 1.1); cloud(pen, view.w * 0.86, view.h * 0.16, 1); for (const [x, s] of [[0.03, 1.1], [0.97, 1]] as const) bush(pen, view.w * x, ground - 30, s, '#9FD692') })
+    const trying = show.phase === 'try', playing = show.phase === 'play', ms = now - show.startAt, known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
+    const holder = playing && bomb?.who ? racers.findIndex((p) => p.id === bomb.who) : -1, landed = !!bomb?.landed(ms)
+    racers.forEach((p, i) => {
+      const { x, y } = spot(i), since = now - p.caughtAt, hit = !trying && p.caughtAt > 0 && since < 2000, held = holder === i && landed, busy = held || (trying && !p.ready && p.speed > 0.5)
+      const jump = hit && since < 700 && !calmly() ? Math.sin((since / 700) * Math.PI) * 90 : 0, wave = calmly() ? 0 : Math.sin(t * 34 + i)
+      const pose = known ? idle(t, p.face, moodOf(p, show, now)) : hit ? { mood: 'sad' as const, hop: jump, arms: [0.9, 0.9] as [number, number], lean: calmly() ? 0 : Math.sin(since / 90) * 0.1 }
+        : busy ? { mood: 'busy' as const, arms: [1, 1] as [number, number], lean: wave * 0.07, squash: wave * 0.03 } : idle(t, p.face, 'calm')
+      this.friend(p, show, x, y, k * MOCHI, t, pose)
+      // Soot in the face for a while.
+      if (hit) for (let n = 0; n < 4; n++) { ctx.globalAlpha = Math.max(0, 1 - since / 2000) * 0.8; puff(pen, x + (n - 1.5) * 58 * k, y - (210 + n % 2 * 40 + since / 14) * k, (17 + since / 90) * k) }
+      ctx.globalAlpha = 1
+    })
+    if (!bomb || !playing) return
+    if (bomb.last && ms - bomb.last.at < 900) {
+      const i = racers.findIndex((p) => p.id === bomb.last?.who), q = (ms - bomb.last.at) / 900, far = ease(Math.min(1, q * 1.5))
+      if (i >= 0) {
+        const { x, top } = spot(i)
+        ctx.globalAlpha = 1 - q
+        for (let n = 0; n < 9; n++) { const a = n * 0.7; puff(pen, x + Math.cos(a) * 170 * far * k, top + Math.sin(a) * 130 * far * k, (30 + far * 34) * k); twinkle(pen, x + Math.cos(a + 0.35) * 240 * far * k, top + Math.sin(a + 0.35) * 190 * far * k, 26 * k, n % 2 ? '#FFB45C' : '#FFE88A') }
+        ctx.globalAlpha = 1
+      }
+    }
+    if (holder < 0) return
+    const to = spot(holder), from = racers.findIndex((p) => p.id === bomb.from), fly = from < 0 ? DROP_MS : FLY_MS, q = clamp(1 - (bomb.at - ms) / fly), heat = bomb.heat(ms)
+    const shake = landed && !calmly() ? 5 + heat * 7 : 0, start = from < 0 ? { x: to.x, top: -140 } : spot(from)
+    const x = start.x + (to.x - start.x) * q + Math.sin(t * 57) * shake * k, y = start.top + (to.top - start.top) * (from < 0 ? q * q : q) - (from < 0 ? 0 : Math.sin(q * Math.PI) * 230 * k) + Math.cos(t * 49) * shake * 0.6 * k
+    // Redder, and throbbing faster and faster.
+    const beat = calmly() ? 0.5 : (Math.sin((ms / 1000) * (5 + Math.floor(heat * 4) * 5)) + 1) / 2, size = k * 1.05 * (1 + beat * heat * 0.12)
+    ctx.save()
+    ctx.translate(x, y)
+    ctx.rotate(landed ? 0 : (from < 0 ? 0.3 : q * Math.PI * 2 * Math.sign(to.x - start.x || 1)))
+    bombOf(pen, size, false)
+    ctx.globalAlpha = clamp(heat * 1.1) * (0.35 + beat * 0.65)
+    bombOf(pen, size, true)
+    ctx.globalAlpha = 1
+    twinkle(pen, 68 * size, -94 * size, (calmly() ? 26 : 22 + Math.sin(t * 40) * 9) * size, '#FFB45C')
+    ctx.restore()
+  }
+
+  private pumps(show: Show, now: number) {
+    const { ctx, pen, view } = this, racers = show.racers, t = now / 1000, { ground, scale: k, cm, spot } = pumps(racers.length, view)
+    pen.still('pumps', () => { meadow(pen, view.w, view.h, ground - 40, ''); bunting(pen, view.w, 0); cloud(pen, view.w * 0.22, view.h * 0.26, 1); cloud(pen, view.w * 0.74, view.h * 0.2, 1.1) })
+    const trying = show.phase === 'try', playing = show.phase === 'play', shown = show.phase === 'reveal', { rubber } = show
+    racers.forEach((p, i) => {
+      const { x, y, mouth } = spot(i), colour = BALLOONS[i % BALLOONS.length], size = trying ? AIR_FROM + p.shown * 3 : Math.max(AIR_FROM, p.shown), burst = !trying && p.caughtAt > 0, since = now - p.caughtAt
+      const pumping = (playing || trying) && p.ms === null && p.speed > 0.5, down = pumping ? (Math.sin(t * 17 + i) + 1) / 2 : 0, tight = playing && p.ms === null ? strain(p.turns, rubber) : 0
+      this.friend(p, show, x, y, k * 0.98, t, shown && p.right ? idle(t, p.face, 'happy') : burst ? { mood: 'sad', arms: [0.6, 0.6] } : { mood: pumping ? 'busy' : 'calm', look: 0.8, squash: down * 0.05, arms: [0.1, 0.5 - down * 0.3] })
+      ctx.save(); ctx.translate(x + 186 * k, y); pumpOf(pen, k, down); ctx.restore()
+      const middle = (r: number) => mouth.y - r * 1.26
+      if (burst) {
+        if (since < 900) for (let n = 0; n < 9; n++) { const a = n * 0.7, far = (60 + (since / 900) * 190) * k; ctx.globalAlpha = 1 - since / 900; ctx.save(); ctx.translate(mouth.x + Math.cos(a) * far, middle(rubber.burst * cm * 0.5) + Math.sin(a) * far + (since / 900) ** 2 * 120 * k); ctx.rotate(a + since / 200); pen.spot(`rag${i % 4}`, k, [-24, -20, 24, 20], () => pen.shape([[-17, -6], [4, -13], [17, 2], [-3, 12]], colour, 5, 2)); ctx.restore() }
+        ctx.globalAlpha = 1
+      } else {
+        const r = (size * cm) / 2, shake = calmly() ? 0 : tight * 5 * k, tied = !trying && p.ms !== null
+        ctx.save()
+        ctx.translate(mouth.x + Math.sin(t * 61 + i) * shake, middle(r) + Math.cos(t * 53) * shake * 0.6 - (tied && !calmly() ? Math.abs(Math.sin(t * 2 + i)) * 6 : 0))
+        balloon(pen, colour, r / 100, tied)
+        ctx.restore()
+      }
+      // How large it could have been.
+      if (shown && now - show.since > 500) {
+        const r = (rubber.burst * cm) / 2
+        ctx.setLineDash([18, 13]); ctx.lineWidth = 7; ctx.strokeStyle = burst ? '#E8574F' : '#5B5866'
+        ctx.beginPath(); ctx.ellipse(mouth.x, middle(r), r, r * 1.07, 0, 0, 7); ctx.stroke(); ctx.setLineDash([])
+      }
     })
   }
 

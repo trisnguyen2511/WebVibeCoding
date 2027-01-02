@@ -30,7 +30,7 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
-    version: '1.153.0',
+    version: '1.154.0',
     date: '2027-01-02',
     title: 'Đấu Trên Giấy: mặt sân mới',
     changes: [
@@ -39,7 +39,7 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '1.152.0',
+    version: '1.153.0',
     date: '2027-01-02',
     title: 'Săn Ma: đồ nghề cho Đêm không ngủ',
     changes: [
@@ -49,7 +49,7 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '1.151.0',
+    version: '1.152.0',
     date: '2027-01-02',
     title: 'Gôn: Sân Nhà Máy',
     changes: [
@@ -57,7 +57,7 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '1.150.0',
+    version: '1.151.0',
     date: '2027-01-02',
     title: 'Xây Nhà: bày biện trong nhà',
     changes: [
@@ -67,12 +67,22 @@ export const RELEASES: Release[] = [
     ],
   },
   {
-    version: '1.149.0',
+    version: '1.150.0',
     date: '2027-01-02',
     title: 'Game AR: điện thoại thứ hai làm tờ giấy',
     changes: [
       n('Không có máy in: quét mã QR bằng máy thứ hai là tờ giấy hiện lên ngay'),
       i('Tờ giấy nằm trên điện thoại hay máy tính bảng thì sân chơi vẫn to như dùng giấy A4, không bị thu nhỏ'),
+    ],
+  },
+  {
+    version: '1.149.0',
+    date: '2027-01-02',
+    title: 'Real Action: thêm 3 game mới',
+    changes: [
+      n('Đi Dây: nghiêng điện thoại giữ thăng bằng để đi hết sợi dây, gió thổi là lảo đảo'),
+      n('Bơm Bóng: lắc máy bơm bóng thật to rồi buộc lại trước khi nổ'),
+      n('Chuyền Bom: bom rơi trúng ai thì lắc thật nhanh cho văng sang người khác'),
     ],
   },
   {

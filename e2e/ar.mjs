@@ -82,7 +82,8 @@ try {
   await page.waitForTimeout(300)
   await shot('roof')
   check((await blocks()) > before, `ngước lên, giữ nút Đặt và lia máy thì xây được nóc (${before} → ${await blocks()})`)
-  await page.getByRole('button', { name: 'Hoàn tác' }).click()
+  // All of it, or what is left stands in the way of the next things.
+  for (let i = 0; i < 12 && (await blocks()) > before; i++) await page.getByRole('button', { name: 'Hoàn tác' }).click()
 
   // A lamp post ready made, and a wall in one sweep, inside the house.
   const empty = await blocks()
