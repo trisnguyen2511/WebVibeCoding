@@ -1,5 +1,5 @@
 import { botMove, trained } from '@/lib/games/real-action/bots'
-import { CUP_GAMES, GAMES, type GameId, teamsOf, titlesOf } from '@/lib/games/real-action/games'
+import { CUP_GAMES, GAMES, type GameId, teamsOf, titlesOf, TOGETHER } from '@/lib/games/real-action/games'
 import { lights } from '@/lib/games/real-action/lights'
 import { cueOf, judge } from '@/lib/games/real-action/pots'
 import { CUP_NEXT_MS, Show } from '@/lib/games/real-action/show'
@@ -50,7 +50,7 @@ describe('bots', () => {
     expect(e.show.racers).toHaveLength(3)
     // At the rope everybody has a side, and here it is two against one.
     if (game === 'keo-co') expect(e.show.racers.map((p) => p.rank).sort().join()).toMatch(/^1,1,3$|^1,2,2$/)
-    else expect(e.show.racers.find((p) => p.id === 'an')?.rank).toBe(3)
+    else expect(e.show.racers.find((p) => p.id === 'an')?.rank).toBe(TOGETHER.includes(game) ? 1 : 3)
     // The TV keeps the records of people only.
     expect(Object.values(e.show.best).some((b) => b.name !== 'an')).toBe(false)
   })

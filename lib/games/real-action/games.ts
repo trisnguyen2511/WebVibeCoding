@@ -1,14 +1,16 @@
 // Real Action — the games of the section and how long each size of them is.
 import { readSumo } from './sumo'
 
-export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra' | 'keo-co' | 'hung-qua' | 'bung-pho' | 'mochi-bao' | 'nhay-day' | 'di-day' | 'bom-bong' | 'chuyen-bom' | 'go-trong' | 'nho-dieu' | 'nem-vong' | 'huc-vang'
+export type GameId = 'quan-giay' | 'dem-chim' | 'den-do' | 'dap-nieu' | 'cau-ca' | 'rot-tra' | 'keo-co' | 'hung-qua' | 'bung-pho' | 'mochi-bao' | 'nhay-day' | 'di-day' | 'bom-bong' | 'chuyen-bom' | 'go-trong' | 'nho-dieu' | 'nem-vong' | 'huc-vang' | 'cheo-thuyen'
 export type Size = 0 | 1 | 2
 
 /** What a game asks of people, to find one in a long list. */
 export const KINDS = [{ id: 'manh', name: 'Mạnh tay' }, { id: 'kheo', name: 'Khéo tay' }, { id: 'nhanh', name: 'Nhanh mắt' }] as const
 export type Kind = (typeof KINDS)[number]['id']
 /** The latest ones, marked in the list. */
-export const NEWEST: readonly GameId[] = ['di-day', 'bom-bong', 'chuyen-bom', 'go-trong', 'nho-dieu', 'nem-vong', 'huc-vang']
+export const NEWEST: readonly GameId[] = ['di-day', 'bom-bong', 'chuyen-bom', 'go-trong', 'nho-dieu', 'nem-vong', 'huc-vang', 'cheo-thuyen']
+/** Played with each other: one result for all, nobody comes first. Not in a cup. */
+export const TOGETHER: readonly GameId[] = ['cheo-thuyen']
 
 export interface GameInfo {
   id: GameId
@@ -43,6 +45,7 @@ export const GAMES: readonly GameInfo[] = [
   { id: 'nho-dieu', kind: 'nhanh', title: 'Trí nhớ siêu phàm', name: 'Nhớ Điệu', icon: '🧠', text: 'Mochi múa mẫu vài động tác, bạn nhớ rồi làm lại đúng thứ tự. Mỗi lượt dài thêm một động tác, sai thì cộng 2,5 giây', go: 'NHÌN KỸ!', sizes: ['3 lượt', '4 lượt', '4 lượt, múa nhanh'] },
   { id: 'nem-vong', kind: 'kheo', title: 'Vua hội chợ', name: 'Ném Vòng', icon: '🦆', text: 'Vịt bơi ngang hồ. Nghiêng máy để ngắm đón đầu, rồi vung tay ném vòng vào cổ vịt. Lọt ít vịt nhất thì thắng', go: 'NÉM!', sizes: ['Vịt thong thả', 'Vịt bơi nhanh', 'Vịt vội'] },
   { id: 'huc-vang', kind: 'kheo', title: 'Trụ vững như núi', name: 'Húc Văng', icon: '🔮', text: 'Ai cũng đứng trên quả bóng. Nghiêng máy để lăn, húc bạn khác văng khỏi sân. Văng ít lần nhất thì thắng', go: 'HÚC!', sizes: ['Sân rộng', 'Sân co lại', 'Sân tí hon'] },
+  { id: 'cheo-thuyen', kind: 'kheo', title: 'Thuyền trưởng nhí', name: 'Chèo Thuyền', icon: '🛶', text: 'Cả nhà chung một đội, ngồi chung một thuyền. Cùng nghiêng máy để lái: nhặt hoa sen, né đá. Thuyền đi theo số đông', go: 'CHÈO!', sizes: ['Sông êm', 'Sông uốn lượn', 'Thác ghềnh'] },
 ]
 
 /** After a cup everybody gets a title: from the game they were best at, and no two the same. Only for games they played. `ranks`: of each player, by game. */
@@ -88,7 +91,7 @@ export const LONG_CUP_GAMES = 7
 /** What a cup is made of: by lot, and what has been played least comes first. Arms need a rest: no two games for strong
  * arms in a row while there is another. `played`: how often each, this evening. */
 export function drawCup(many: number, played: Readonly<Partial<Record<GameId, number>>>, rnd: () => number): GameId[] {
-  const drawn = GAMES.map((g) => ({ ...g, at: (played[g.id] ?? 0) + rnd() })).sort((a, b) => a.at - b.at).slice(0, many), out: GameId[] = []
+  const drawn = GAMES.filter((g) => !TOGETHER.includes(g.id)).map((g) => ({ ...g, at: (played[g.id] ?? 0) + rnd() })).sort((a, b) => a.at - b.at).slice(0, many), out: GameId[] = []
   for (let tired = false; drawn.length;) {
     // Whoever has to fit more strong ones than others between them begins with a strong one.
     const strong = drawn.filter((g) => g.kind === 'manh').length, want = tired ? false : strong > drawn.length - strong ? true : null
@@ -123,4 +126,4 @@ export function rankAll<T>(list: readonly T[], better: (a: T, b: T) => number): 
 const sumoText = (n: number) => { const { falls, knocks } = readSumo(n); return `${falls ? `văng ${falls} lần` : 'không văng lần nào'}${knocks ? `, húc văng ${knocks}` : ''}` }
 export const seconds = (ms: number) => (ms / 1000).toFixed(2)
 /** What somebody has done in all: time nearly everywhere, ml at the tea table, fruit in the orchard. Less is better. */
-export const scoreText = (game: GameId, n: number) => (game === 'rot-tra' ? `lệch ${n} ml` : game === 'bom-bong' ? `thiếu ${n} cm` : game === 'chuyen-bom' ? (n ? `nổ ${n} lần` : 'không dính quả nào') : game === 'go-trong' ? `đúng ${Math.round((1000 - n) / 10)}%` : game === 'hung-qua' ? (n ? `rớt ${n} quả` : 'không rớt quả nào') : game === 'nem-vong' ? (n ? `lọt ${n} vịt` : 'không lọt con nào') : game === 'huc-vang' ? sumoText(n) : game === 'nhay-day' ? (n ? `vấp ${n} lần` : 'không vấp lần nào') : `${seconds(n)} giây`)
+export const scoreText = (game: GameId, n: number) => (game === 'rot-tra' ? `lệch ${n} ml` : game === 'bom-bong' ? `thiếu ${n} cm` : game === 'chuyen-bom' ? (n ? `nổ ${n} lần` : 'không dính quả nào') : game === 'go-trong' ? `đúng ${Math.round((1000 - n) / 10)}%` : game === 'hung-qua' ? (n ? `rớt ${n} quả` : 'không rớt quả nào') : game === 'nem-vong' ? (n ? `lọt ${n} vịt` : 'không lọt con nào') : game === 'huc-vang' ? sumoText(n) : game === 'cheo-thuyen' ? (n ? `hụt ${n} bông` : 'không hụt bông nào') : game === 'nhay-day' ? (n ? `vấp ${n} lần` : 'không vấp lần nào') : `${seconds(n)} giây`)

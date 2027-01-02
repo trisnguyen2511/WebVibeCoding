@@ -6,6 +6,7 @@ import { CATCH } from '@/lib/games/real-action/fruit'
 import { orderAt } from '@/lib/games/real-action/orders'
 import { shownAt } from '@/lib/games/real-action/dance'
 import { BALL } from '@/lib/games/real-action/sumo'
+import { REACH } from '@/lib/games/real-action/raft'
 import { hanging } from '@/lib/games/real-action/pots'
 import { SKY_H, SKY_W } from '@/lib/games/real-action/birds'
 import type { Player, Show } from '@/lib/games/real-action/show'
@@ -139,7 +140,7 @@ export const measured = (show: Show, now: number) => ease(((now - show.since) / 
 
 export type Mood = 'calm' | 'busy' | 'happy' | 'sad'
 export function moodOf(p: Player, show: Show, now: number): Mood {
-  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'huc-vang' || show.game === 'nem-vong' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
+  const known = show.phase === 'board' || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'huc-vang' || show.game === 'cheo-thuyen' || show.game === 'nem-vong' || show.game === 'bung-pho' || show.game === 'di-day' || show.game === 'chuyen-bom' || show.game === 'go-trong' || show.game === 'mochi-bao' || show.game === 'nhay-day' || show.game === 'cau-ca' || show.game === 'keo-co' || show.game === 'hung-qua' ? now - show.since > RUN_KNOWN_MS : show.game === 'quan-giay' && now - show.since > WHISTLE.result * 1000))
   if (known) return p.rank === 1 ? 'happy' : 'sad'
   return show.phase === 'play' && p.speed > 1.2 ? 'busy' : 'calm'
 }
@@ -316,6 +317,14 @@ export function duckPond(n: number, view: View) {
 export function stand(view: View) {
   const { w, h } = view, tall = isTall(view), r = Math.min(w * (tall ? 0.45 : 0.36), h * 0.62), flat = tall ? 0.72 : 0.5, cx = w / 2, cy = h * (tall ? 0.47 : 0.58)
   return { cx, cy, r, flat, ball: BALL * r, at: (x: number, y: number) => ({ x: cx + x * r, y: cy + y * r * flat }), /** In a row at the end, each with so much room. */ line: (i: number, n: number) => { const room = Math.min(w / n, r * 1.9 / Math.max(3, n)); return { x: cx + (i - (n - 1) / 2) * room, y: cy + 0.4 * r * flat, room, k: Math.min(1.25 * BALL * r / 100, room / 290) } } }
+}
+
+// ── Chèo Thuyền ───────────────────────────────────────────────
+
+/** A river from the top of the picture to the bottom, and the one boat on it. `reach`: half of its length. */
+export function stream(n: number, view: View) {
+  const { w, h } = view, tall = isTall(view), half = tall ? w * 0.44 : Math.min(w * 0.38, 760), mid = w / 2, range = half * 0.8, reach = REACH * range, seat = Math.min(150, (reach * 1.75) / Math.max(1, n))
+  return { mid, half, range, reach, boat: h * (tall ? 0.7 : 0.74), top: -80, seat, k: Math.min(reach / 330, (seat * 1.5) / 250), hull: reach / 200, x: (x: number) => mid + x * range }
 }
 
 // ── Đếm Chim ──────────────────────────────────────────────────

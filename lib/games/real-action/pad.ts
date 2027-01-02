@@ -164,7 +164,7 @@ export class Pad {
       // The result stays on the phone while the TV reads it out.
       if (racing || tv?.phase === 'try') {
         this.base = this.turns = base
-        this.count = tv?.game === 'hung-qua' || tv?.game === 'nem-vong' ? packX(0) : tv?.game === 'huc-vang' ? packTilt(0, 0) : was?.count ?? 0
+        this.count = tv?.game === 'hung-qua' || tv?.game === 'nem-vong' || tv?.game === 'cheo-thuyen' ? packX(0) : tv?.game === 'huc-vang' ? packTilt(0, 0) : was?.count ?? 0
         const kid = !!me?.kid
         this.arm = kid ? KID.arm : 1
         this.leaned = 0
@@ -219,7 +219,7 @@ export class Pad {
       if (tv.game === 'dap-nieu' && (tv.phase === 'try' || this.live)) this.hit()
       if (tv.game === 'cau-ca' && (tv.phase === 'try' || this.live)) this.fish(now)
       if (tv.game === 'rot-tra' && (tv.phase === 'try' || this.live)) this.tea(now)
-      if (tv.game === 'hung-qua' && (tv.phase === 'try' || this.live)) this.gather(now)
+      if ((tv.game === 'hung-qua' || tv.game === 'cheo-thuyen') && (tv.phase === 'try' || this.live)) this.gather(now)
       if (tv.game === 'bung-pho' && (tv.phase === 'try' || this.live)) this.carry(now)
       if (tv.game === 'mochi-bao' && (tv.phase === 'try' || this.live)) this.obey(now)
       if (tv.game === 'nhay-day' && (tv.phase === 'try' || this.live)) this.skip(now)
@@ -412,6 +412,8 @@ export class Pad {
     this.ms = thrower.ms
   }
 
+  /** Chèo Thuyền: what this phone knows of already. */
+  private rafted = { got: 0, bumps: 0 }
   private gather(now: number) {
     const { tv, motion, basket } = this, x = motion.lean
     if (!tv || this.ms !== null) return
@@ -421,6 +423,11 @@ export class Pad {
       if (this.turns === 1 && x > 0.6) { this.turns = TRY_LEANS; this.ready = true; buzz(60) }
       return
     }
+    if (tv.raft) {
+      if (tv.raft.bumps > this.rafted.bumps) buzz([220, 60, 220])
+      else if (tv.raft.got > this.rafted.got) buzz(30)
+      this.rafted = tv.raft
+    } else this.rafted = { got: 0, bumps: 0 }
     if (!basket) return
     for (const what of basket.tick(now - this.line.goAt, x)) {
       if (what === 'dodged') continue

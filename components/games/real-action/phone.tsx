@@ -208,7 +208,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
     <>
       <Middle>
         <Portrait who={me.face} mood={me.rank === 1 ? 'happy' : 'sad'} size={170} />
-        <p className={WORDS}>{tv.people.filter((p) => p.playing).length > 1 ? (tv.people.every((p) => !p.playing || p.rank === 1) ? 'Hoà nhau!' : me.rank === 1 ? (tv.cup?.final ? (me.team !== null ? 'Đội bạn vô địch!' : 'Bạn vô địch!') : 'Bạn thắng!') : `Hạng ${me.rank}`) : 'Xong rồi!'}</p>
+        <p className={WORDS}>{tv.people.filter((p) => p.playing).length > 1 ? (tv.game === 'cheo-thuyen' ? 'Cả đội cập bến!' : tv.people.every((p) => !p.playing || p.rank === 1) ? 'Hoà nhau!' : me.rank === 1 ? (tv.cup?.final ? (me.team !== null ? 'Đội bạn vô địch!' : 'Bạn vô địch!') : 'Bạn thắng!') : `Hạng ${me.rank}`) : 'Xong rồi!'}</p>
         {tv.cup?.final && me.title && <p className={`${title.className} text-2xl text-[#B3264F]`}>{me.title}</p>}
         {tv.cup && <Standing cup={tv.cup} me={me} people={tv.people} />}
         {!tv.cup?.final && tv.game === 'quan-giay' && <p className="font-mono text-xl">{pad.ms !== null ? `${seconds(pad.ms)} giây` : `${thickness(pad.turns, tv.goal).toFixed(1)} mm`}</p>}
@@ -216,7 +216,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
         {!tv.cup?.final && tv.game === 'bung-pho' && <p className="text-xl">{pad.ms !== null && <span className="font-mono">{seconds(pad.ms)} giây, </span>}{pad.waiter?.spills ? `đổ ${pad.waiter.spills} tô` : 'không đổ giọt nào'}</p>}
         {!tv.cup?.final && tv.game === 'di-day' && <p className="text-xl">{pad.ms !== null && <span className="font-mono">{seconds(pad.ms)} giây, </span>}{pad.walker?.falls ? `rơi ${pad.walker.falls} lần` : 'không rơi lần nào'}</p>}
         {!tv.cup?.final && tv.game === 'cau-ca' && <p className="font-mono text-xl">{pad.ms !== null ? `${seconds(pad.ms)} giây` : `${Math.floor(pad.turns)}/${tv.goal} con cá`}</p>}
-        {!tv.cup?.final && (tv.rounds > 1 || tv.game === 'hung-qua' || tv.game === 'nem-vong' || tv.game === 'huc-vang' || tv.game === 'mochi-bao' || tv.game === 'nhay-day' || tv.game === 'chuyen-bom' || tv.game === 'go-trong') && typeof me.total === 'number' && <p className="font-mono text-xl" data-testid="total">{scoreText(tv.game, me.total)}</p>}
+        {!tv.cup?.final && (tv.rounds > 1 || tv.game === 'hung-qua' || tv.game === 'nem-vong' || tv.game === 'huc-vang' || tv.game === 'cheo-thuyen' || tv.game === 'mochi-bao' || tv.game === 'nhay-day' || tv.game === 'chuyen-bom' || tv.game === 'go-trong') && typeof me.total === 'number' && <p className="font-mono text-xl" data-testid="total">{scoreText(tv.game, me.total)}</p>}
         <p className="text-lg">{me.points} điểm cả buổi</p>
         {tv.cup?.final && award}
       </Middle>
@@ -241,7 +241,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
   if (tv.game === 'chuyen-bom') return <Screen colour={pad.bombed ? '#FF7F70' : colour} top={head}><Shake pad={pad} motion={motion} /></Screen>
   if (tv.game === 'nho-dieu') return <Screen colour={pad.myTurn ? (pad.dancer?.last === 'wrong' ? '#FF7F70' : '#7FDD8A') : colour} top={head}><Recall pad={pad} motion={motion} /></Screen>
   if (tv.game === 'go-trong') return body(<Drum pad={pad} motion={motion} />)
-  if (tv.game === 'hung-qua') return body(<Fruit pad={pad} motion={motion} />)
+  if (tv.game === 'hung-qua' || tv.game === 'cheo-thuyen') return body(<Fruit pad={pad} motion={motion} />)
   if (tv.game === 'huc-vang') return <Screen colour={pad.fallen ? '#FF7F70' : colour} top={head}><Roller pad={pad} motion={motion} /></Screen>
   if (tv.game === 'nem-vong') return body(<Toss pad={pad} motion={motion} />)
   if (tv.game === 'keo-co') return body(<Tug pad={pad} motion={motion} />)
@@ -660,13 +660,13 @@ function Tea({ pad, motion }: { pad: Pad; motion: Motion }) {
 
 const CAME: Record<Landed, string> = { caught: 'Hứng được!', lost: 'Rớt mất rồi!', worm: 'Ui, sâu!', dodged: '' }
 function Fruit({ pad, motion }: { pad: Pad; motion: Motion }) {
-  const trying = pad.tv?.phase === 'try'
+  const trying = pad.tv?.phase === 'try', boat = pad.tv?.game === 'cheo-thuyen', it = boat ? 'thuyền' : 'rổ'
   const [finger, turnTo] = useFinger(motion)
   const rail = useRef<HTMLDivElement>(null)
   const x = readX(pad.count), busy = pad.ms === null && (trying ? !pad.ready : true)
   const words = pad.ms !== null ? 'Hết quả rồi!'
-    : trying ? (pad.ready ? 'Chuẩn rồi!' : pad.turns < 1 ? (finger ? 'Kéo rổ sang trái' : 'Nghiêng máy sang trái') : finger ? 'Giờ kéo sang phải' : 'Giờ nghiêng sang phải')
-    : !pad.live ? 'Chuẩn bị…' : (pad.landed && CAME[pad.landed]) || (finger ? 'Kéo rổ theo quả!' : 'Nghiêng theo quả!')
+    : trying ? (pad.ready ? 'Chuẩn rồi!' : pad.turns < 1 ? (finger ? `Kéo ${it} sang trái` : 'Nghiêng máy sang trái') : finger ? 'Giờ kéo sang phải' : 'Giờ nghiêng sang phải')
+    : !pad.live ? 'Chuẩn bị…' : boat ? 'Nhìn TV, cùng lái nào!' : (pad.landed && CAME[pad.landed]) || (finger ? 'Kéo rổ theo quả!' : 'Nghiêng theo quả!')
   const drag = (at: number) => {
     const box = rail.current?.getBoundingClientRect()
     if (!box || !finger) return
@@ -678,15 +678,15 @@ function Fruit({ pad, motion }: { pad: Pad; motion: Motion }) {
       <Middle>
         <p className={WORDS} role="status">{words}</p>
         {trying && !pad.ready && !finger && <Gesture how="lean" />}
-        {pad.live && <p className="font-mono text-4xl font-bold">{pad.got}<span className="text-xl font-medium"> quả</span></p>}
+        {pad.live && <p className="font-mono text-4xl font-bold" data-testid="got">{boat ? pad.tv?.raft?.got ?? 0 : pad.got}<span className="text-xl font-medium"> {boat ? 'bông' : 'quả'}</span></p>}
         {busy && <p className="text-base">{finger ? 'Đặt ngón tay lên thanh dưới, kéo trái phải' : 'Cầm máy dọc bằng hai tay, nghiêng như lái xe. Không cần nghiêng nhiều'}</p>}
       </Middle>
       <div ref={rail} aria-hidden={!finger} style={{ touchAction: 'none' }} data-testid="rail"
         onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); drag(e.clientX) }} onPointerMove={(e) => { if (e.buttons) drag(e.clientX) }}
         className={`relative mb-3 w-full overflow-hidden rounded-[40px] border-4 border-[#1F1A20] bg-white/60 ${finger ? 'h-[200px]' : 'h-[88px]'}`}>
-        <span aria-hidden className="absolute top-1/2 text-6xl" style={{ left: `${50 + x * 40}%`, transform: 'translate(-50%, -50%)' }}>🧺</span>
+        <span aria-hidden className="absolute top-1/2 text-6xl" style={{ left: `${50 + x * 40}%`, transform: 'translate(-50%, -50%)' }}>{boat ? '🛶' : '🧺'}</span>
       </div>
-      {trying && <div className="space-y-3">{!pad.ready && <Swap finger={finger} motion={motion} turnTo={turnTo} words="Không nhận? Dùng ngón tay" />}{!pad.ready && !finger && <button type="button" className={GLASS} onClick={() => motion.turnRound()}>Rổ chạy ngược? Đổi chiều</button>}<StartAnyway pad={pad} /></div>}
+      {trying && <div className="space-y-3">{!pad.ready && <Swap finger={finger} motion={motion} turnTo={turnTo} words="Không nhận? Dùng ngón tay" />}{!pad.ready && !finger && <button type="button" className={GLASS} onClick={() => motion.turnRound()}>{boat ? 'Thuyền' : 'Rổ'} chạy ngược? Đổi chiều</button>}<StartAnyway pad={pad} /></div>}
     </>
   )
 }

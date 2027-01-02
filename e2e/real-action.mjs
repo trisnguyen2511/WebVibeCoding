@@ -684,6 +684,30 @@ try {
     await b.getByRole('button', { name: /Ném Vòng.*Chơi luôn/ }).click()
     await b.getByText('Bạn chọn game nhé').waitFor({ state: 'hidden' })
     check(await b.getByRole('button', { name: /Chơi luôn/ }).count() === 0, 'người được nhường bắt đầu được ván mới')
+    const stop = b.getByRole('button', { name: /Dừng/ })
+    await stop.hover(); await b.mouse.down(); await b.getByText('Bạn chọn game nhé').waitFor(); await b.mouse.up()
+
+    console.log('Chèo Thuyền')
+    await b.getByRole('group', { name: 'Nhường quyền chọn game' }).getByRole('button', { name: 'Tí' }).click()
+    await a.getByText('Bạn chọn game nhé').waitFor()
+    await pick('Chèo Thuyền', 'Sông êm')
+    await a.getByText('Nghiêng máy sang trái').waitFor()
+    await a.evaluate(() => { window.__lean = 40 }); await a.getByText('Giờ nghiêng sang phải').waitFor()
+    await shot(tv, 'tv-thu-thuyen')
+    await a.evaluate(() => { window.__lean = -40 }); await a.getByText('Chuẩn rồi!').waitFor()
+    await a.evaluate(() => { window.__lean = 0 })
+    const helm = async (x) => { const box = await b.getByTestId('rail').boundingBox(); await b.mouse.move(box.x + box.width * x, box.y + box.height / 2, { steps: 3 }) }
+    await helm(0.5); await b.mouse.down(); await helm(0.05); await b.getByText('Giờ kéo sang phải').waitFor(); await helm(0.95); await b.getByText('Chuẩn rồi!').waitFor(); await helm(0.5)
+    await b.getByText('Nhìn TV, cùng lái nào!').waitFor({ timeout: 15000 })
+    // Side to side, both together.
+    for (let i = 0; i < 9; i++) { const s = i % 2 ? 1 : -1; await a.evaluate((lean) => { window.__lean = lean }, -s * 22); await helm(0.5 + s * 0.25); await a.waitForTimeout(1900); if (i === 3) { await shot(tv, 'tv-thuyen'); await shot(a, 'dt-thuyen') } }
+    check(Number.parseInt(await a.getByTestId('got').innerText(), 10) > 0, 'nhặt được hoa sen')
+    await b.mouse.up()
+    await a.getByText('Cả đội cập bến!').waitFor({ timeout: 40000 })
+    await b.getByText('Cả đội cập bến!').waitFor()
+    check(await a.getByTestId('total').innerText() === await b.getByTestId('total').innerText(), 'cả đội cùng một kết quả')
+    await shot(tv, 'tv-thuyen-xong')
+    await a.getByRole('button', { name: 'Đổi game' }).click()
   }
   if (PART === '3') {
     console.log('Cả một Giải đấu, chia đội')
