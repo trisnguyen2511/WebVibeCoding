@@ -30,10 +30,10 @@ export interface PhoneSays {
   /** Which part of the evening the numbers below belong to (`TvSays.step`). */
   step: string
   ready: boolean
-  /** Quấn Giấy: turns so far. Đèn Xanh Đèn Đỏ: steps. Câu Cá: fish, and how much of the next one. */
+  /** Quấn Giấy: turns so far. Đèn Xanh Đèn Đỏ: steps. Câu Cá: fish, and how much of the next one. Rót Trà: percent of the glass. */
   turns: number
   shaky: boolean
-  /** Đếm Chim: birds so far. Đèn Xanh Đèn Đỏ: how often caught. Câu Cá: what the line does (`LINES`). */
+  /** Đếm Chim: birds so far. Đèn Xanh Đèn Đỏ: how often caught. Câu Cá: what the line does (`LINES`). Rót Trà: how many degrees the pot leans. */
   count: number
   /** Finished, this many ms after the start by the phone's own clock. */
   ms: number | null
@@ -54,6 +54,8 @@ export interface Seat {
   ready: boolean
   /** 0 while unknown. */
   rank: number
+  /** Games with rounds, once all are over: what they add up to (`scoreText`). */
+  total: number | null
   bot: boolean
 }
 

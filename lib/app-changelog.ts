@@ -30,6 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.141.0',
+    date: '2027-01-02',
+    title: 'Real Action: game mới Rót Trà',
+    changes: [
+      n('Game mới Rót Trà: điện thoại là bình trà, nghiêng máy để rót, tới vạch đỏ thì dựng thẳng lại'),
+      n('Ai rót lệch ít nhất thì thắng, rót tràn ly bị cộng thêm 60 ml. Cỡ khó có khăn che mất ly'),
+      i('Bảng kết quả trên điện thoại ghi thêm tổng điểm của bạn ở Đếm Chim, Đập Niêu và Rót Trà'),
+    ],
+  },
+  {
     version: '1.140.0',
     date: '2027-01-02',
     title: 'Real Action: game mới Câu Cá',

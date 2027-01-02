@@ -1,6 +1,6 @@
 // Real Action — what stands, flies and hangs around the Mochi.
 import type { Flyer } from '@/lib/games/real-action/birds'
-import { box, edgeOf, hash, INK, oval, type Crayon, type Ctx, type Pt } from './crayon'
+import { box, edgeOf, hash, INK, oval, patch, type Crayon, type Ctx, type Pt } from './crayon'
 
 const dot = (c: Ctx, x: number, y: number, r: number, fill: string) => { c.fillStyle = fill; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill() }
 const moved = (pts: readonly Pt[], x: number, y: number, k: number): Pt[] => pts.map(([a, b]) => [x + a * k, y + b * k])
@@ -152,6 +152,56 @@ export function lake(pen: Crayon, w: number, h: number, pier: number, water: num
   for (let x = 60; x < w; x += 300) pen.shape(box(x, pier + 20, 34, 120, 8), '#B98555', 7, 2)
   pen.shape(box(-40, pier - 6, w + 80, 42, 10), '#E3B384', 8, 3, true)
   for (let x = 90; x < w; x += 150) pen.line([[x, pier - 2], [x + 3, pier + 32]], 5, '#B98555', 2)
+}
+
+// ── Rót Trà ───────────────────────────────────────────────────
+/** The tip of the spout is at 0, 0, so that it can turn around it. */
+export const teapot = (pen: Crayon, k: number, fill: string) => pen.spot(`teapot${fill}`, k, [-236, -92, 14, 84], () => {
+  const { c } = pen
+  pen.line([[-176, -22], [-222, -30], [-226, 26], [-172, 34]], 17, edgeOf(fill), 2)
+  pen.line([[-176, -22], [-220, -28], [-223, 24], [-172, 33]], 8, fill, 2)
+  pen.shape([[-70, -6], [-40, -10], [-16, -14], [0, -10], [2, 2], [-22, 18], [-58, 42], [-74, 30]], fill, 7, 2)
+  pen.shape(oval(-118, 12, 66, 54), fill, 8, 3)
+  pen.shape([[-160, -32], [-118, -44], [-76, -32], [-88, -24], [-118, -20], [-148, -24]], '#FFF3D6', 6, 2)
+  pen.shape(oval(-118, -52, 12, 11, 0, 8), fill, 6, 1)
+  for (const s of [-1, 1]) { dot(c, -112 + s * 22, 8, 7, INK); dot(c, -110 + s * 22, 5, 2.6, '#FFFFFF'); dot(c, -112 + s * 40, 20, 8, 'rgba(255,90,80,0.4)') }
+  pen.line([[-120, 18], [-112, 24], [-104, 18]], 5, INK, 1)
+})
+/** The tea and then the glass around it; the foot is at 0. `top` and `w` as in `GLASS`. */
+export function glass(pen: Crayon, w: number, h: number, high: number, tea: string, t: number, flowing: boolean) {
+  const { c } = pen, r = w / 2, wave = flowing ? Math.sin(t * 14) * 4 : Math.sin(t * 2) * 1.2
+  c.fillStyle = 'rgba(255,255,255,0.55)'
+  c.beginPath(); c.moveTo(-r, -h); c.lineTo(r, -h); c.lineTo(r - 14, -6); c.lineTo(-r + 14, -6); c.closePath(); c.fill()
+  if (high > 18) {
+    c.save(); c.clip()
+    c.fillStyle = patch(tea, 3, 160)
+    c.beginPath(); c.moveTo(-r, 4); c.lineTo(-r, -high + wave); c.quadraticCurveTo(-r / 2, -high - wave * 2, 0, -high); c.quadraticCurveTo(r / 2, -high + wave * 2, r, -high - wave); c.lineTo(r, 4); c.closePath(); c.fill()
+    c.lineWidth = 6; c.strokeStyle = 'rgba(255,255,255,0.75)'; c.beginPath(); c.moveTo(-r, -high + wave + 4); c.quadraticCurveTo(-r / 2, -high - wave * 2 + 4, 0, -high + 4); c.quadraticCurveTo(r / 2, -high + wave * 2 + 4, r, -high - wave + 4); c.stroke()
+    c.restore()
+  }
+  pen.spot('glass', 1, [-r - 12, -h - 12, r + 12, 12], () => {
+    pen.line([[-r, -h], [-r + 7, -h / 2], [-r + 14, -4], [0, 0], [r - 14, -4], [r - 7, -h / 2], [r, -h]], 9, '#6E8CA6', 2)
+    pen.line([[-r + 24, -h + 34], [-r + 29, -h / 2]], 9, '#FFFFFF', 1)
+  })
+}
+/** Hides how full the glass is. */
+export const cloth = (pen: Crayon, w: number, h: number) => pen.spot('cloth', 1, [-w / 2 - 26, -h - 26, w / 2 + 26, 16], () => {
+  const r = w / 2 + 14
+  pen.shape([[-r, -h - 10], [0, -h - 16], [r, -h - 10], [r + 4, -h / 2], [r, 0], [r / 2, -12], [0, 2], [-r / 2, -12], [-r, 0], [-r - 4, -h / 2]], '#FFB4C8', 8, 3)
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 5; j++) if ((i + j) % 2 === 0) dot(pen.c, (i - 1) * r * 0.55, -h + 20 + j * (h / 5.4), 9, 'rgba(255,255,255,0.8)')
+})
+export function teaHouse(pen: Crayon, w: number, h: number, top: number) {
+  pen.sky(w, h, '#FFE2B8')
+  const hang = h > w ? 330 : 190
+  for (const [x, y] of [[w * 0.06, hang], [w * 0.94, hang]]) {
+    pen.line([[x, -10], [x + 2, y - 60]], 6)
+    pen.shape(oval(x, y, 58, 50), '#FF9C84', 8, 3)
+    for (const s of [-1, 1]) pen.shape(box(x - 30, y + s * 50 - 8, 60, 16, 5), '#FFD35E', 6, 1)
+    pen.line([[x, y + 60], [x - 3, y + 96]], 7, '#F2645A')
+  }
+  pen.shape(box(-40, top - 26, w + 80, h - top + 80, 10), '#F2C79B', 9, 3, true)
+  pen.shape(box(-40, top + 92, w + 80, h - top, 10), '#FFF7E6', 8, 3, true)
+  for (let x = 40, i = 0; x < w; x += 110, i++) pen.shape(oval(x, top + 142, 15, 15, 0, 8), ['#FFB4C8', '#A9D6F2', '#FFDD73'][i % 3], 5, 1)
 }
 
 // ── Đập Niêu ──────────────────────────────────────────────────

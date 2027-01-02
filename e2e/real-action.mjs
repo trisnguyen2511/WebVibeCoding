@@ -26,17 +26,19 @@ async function open(who, url, size) {
   await page.goto(url)
   return page
 }
-/** `window.__arm` turns a second, upright circles of 12 cm, and gravity; one hard push from `window.__hit` on. */
+/** `window.__arm` turns a second, upright circles of 12 cm, and gravity; one hard push from `window.__hit` on; `window.__lean` degrees to the side. */
 const arm = () => {
   window.__arm = 0
   window.__hit = -1e9
+  window.__lean = 0
   let a = 0, last = performance.now()
   setInterval(() => {
     const now = performance.now(), w = window.__arm * 2 * Math.PI
     a += (w * (now - last)) / 1000
     last = now
     const pull = 0.12 * w * w, u = (now - window.__hit) / 260, hit = u > 0 && u < 1 ? 34 * Math.sin(u * Math.PI) : 0
-    window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 0.1, y: 7 + hit - pull * Math.sin(a), z: 6.8 - pull * Math.cos(a) }, interval: 16 }))
+    const lean = (window.__lean * Math.PI) / 180, up = Math.cos(lean)
+    window.dispatchEvent(new DeviceMotionEvent('devicemotion', { accelerationIncludingGravity: { x: 0.1 + 9.76 * Math.sin(lean), y: 7 * up + hit - pull * Math.sin(a), z: 6.8 * up - pull * Math.cos(a) }, interval: 16 }))
   }, 16)
 }
 const turn = (page, rate) => page.evaluate((r) => { window.__arm = r }, rate)
@@ -146,7 +148,7 @@ try {
   for (const p of phones) await turn(p, 2.5)
   for (const p of phones) await p.getByText('Chuẩn bị…').waitFor()
   // One stops when it has to, the other just goes on.
-  await a.evaluate(() => { setInterval(() => { window.__arm = /CHẠY!/.test(document.body.innerText) ? 2.5 : 0 }, 60) })
+  await a.evaluate(() => { window.__legs = setInterval(() => { window.__arm = /CHẠY!/.test(document.body.innerText) ? 2.5 : 0 }, 60) })
   await b.getByText(/Bị bắt/).waitFor()
   await shot(b, 'dt-bi-bat')
   await shot(tv, 'tv-bi-bat')
@@ -191,13 +193,14 @@ try {
   await pick('Câu Cá', '3 con')
   await a.getByText('Giật cần thử một cái').waitFor()
   await shot(a, 'dt-thu-cau')
+  await a.evaluate(() => clearInterval(window.__legs))
   await swing(a)
   await a.getByText('Giờ xoay tay 3 vòng').waitFor()
   await turn(a, 2.5)
   await a.getByText('Chuẩn rồi!').waitFor()
   await turn(a, 0)
   await shot(tv, 'tv-thu-cau')
-  await b.getByRole('button', { name: 'Không nhận? Chạm màn hình' }).click()
+  // Bi has been playing by touch since the birds and the phone remembers it.
   await b.getByRole('button', { name: 'GIẬT!' }).dispatchEvent('pointerdown', { button: 0 })
   await b.getByText('Giờ vuốt tròn 3 vòng').waitFor()
   const wheel = await b.getByTestId('wheel').boundingBox()
@@ -223,6 +226,42 @@ try {
   await tv.waitForTimeout(1700)
   await shot(tv, 'tv-du-ca')
   await a.getByText('Bạn thắng!').waitFor()
+
+  console.log('Rót Trà')
+  await a.getByRole('button', { name: 'Đổi game' }).click()
+  await pick('Rót Trà', '3 ly')
+  await a.getByText('Nghiêng máy rót thử').waitFor()
+  await a.evaluate(() => { window.__lean = 70 })
+  await a.getByText('Giờ dựng thẳng lại').waitFor()
+  await shot(a, 'dt-thu-rot')
+  await shot(tv, 'tv-thu-rot')
+  await a.evaluate(() => { window.__lean = 0 })
+  await a.getByText('Chuẩn rồi!').waitFor()
+  const pot = b.getByRole('button', { name: 'RÓT!' })
+  await pot.hover()
+  await b.mouse.down()
+  await b.getByText('Giờ thả tay ra').waitFor()
+  await b.mouse.up()
+  // An pours about two thirds of a glass each time, Bi hardly anything.
+  await a.evaluate(() => { setInterval(() => {
+    const words = document.querySelector('[role=status]')?.textContent ?? ''
+    if (words === 'Nghiêng để rót' && !window.__lean) { window.__lean = 70; setTimeout(() => { window.__lean = 0 }, 3000) }
+  }, 50) })
+  for (let n = 1; n <= 3; n++) {
+    await b.getByText('Giữ nút để rót').waitFor({ timeout: 20000 })
+    await pot.hover()
+    await b.mouse.down()
+    await b.waitForTimeout(700)
+    if (n === 1) { await shot(a, 'dt-rot'); await shot(b, 'dt-rot-cham'); await shot(tv, 'tv-rot') }
+    await b.mouse.up()
+    await a.getByText('Xong ly này!').waitFor()
+    await tv.waitForTimeout(1500)
+    if (n === 1) await shot(tv, 'tv-lech')
+  }
+  await a.getByText('Bạn thắng!').waitFor({ timeout: 15000 })
+  check(/^lệch \d+ ml$/.test(await a.getByTestId('total').innerText()), 'điểm tính bằng ml')
+  await shot(a, 'dt-rot-bang')
+  await shot(tv, 'tv-rot-bang')
   await b.getByRole('button', { name: 'Rời phòng' }).click()
   await b.getByRole('button', { name: 'Vào chơi' }).waitFor()
   await a.reload()

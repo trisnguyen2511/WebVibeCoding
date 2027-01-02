@@ -1,12 +1,13 @@
 // Real Action — the picture on the TV: everything the Mochi do, with crayons on a plain canvas.
 import { place } from '@/lib/games/real-action/birds'
+import { flow, HIDDEN_FROM, POUR_FROM } from '@/lib/games/real-action/tea'
 import type { Player, Show } from '@/lib/games/real-action/show'
 import { fetchFonts } from '../fonts'
 import { drawHud, fullness } from '../hud'
-import { AIR, amountOf, armAngle, blowOf, calmly, clamp, ease, FACES, fair, groundOf, isTall, fishOn, laneOf, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, sheet, shotOf, sizeOfFish, skyBox, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
+import { AIR, amountOf, armAngle, blowOf, calmly, clamp, ease, FACES, fair, fillOf, GLASS, groundOf, isTall, fishOn, laneOf, layer, lineOf, MOCHI, moodOf, onRope, oops, panels, PAPER, pond, road, row, sheet, shotOf, sizeOfFish, skyBox, teaTable, tier, unitOf, WHISTLE, type Box, type Shot, type Stage, type View } from '../look'
 import { box, Crayon, edgeOf, mix, oval, PAPER_WHITE, patch, type Ctx, type Pt } from './crayon'
 import { friend, idle, type Pose } from './friends'
-import { bee, bobber, bunting, bush, cake, cloud, confetti, drop, fish, hive, lake, meadow, pot, puff, ripple, sun, thing, trophy, twinkle } from './things'
+import { bee, bobber, bunting, bush, cake, cloth, cloud, confetti, drop, fish, glass, hive, lake, meadow, pot, puff, ripple, sun, teaHouse, teapot, thing, trophy, twinkle } from './things'
 
 interface Camera { x: number; y: number; zoom: number; shot: Shot }
 
@@ -25,6 +26,7 @@ const SHOTS: Record<Shot, Omit<Camera, 'shot'>> = {
   result: { x: 400, y: 530, zoom: 1.05 },
 }
 const fit = (b: Box) => Math.min(b.w / 900, b.h / 1000)
+const TEAS = ['#E59A5C', '#A9CF7E', '#DDB08A'] as const
 const TIERS = ['#FFE9A8', '#FFC9D8', '#CFE9F8', '#D9EFC9'] as const
 
 export class MochiStage implements Stage {
@@ -82,6 +84,7 @@ export class MochiStage implements Stage {
     else if (show.game === 'den-do') this.road(show, now)
     else if (show.game === 'dap-nieu') this.fair(show, now)
     else if (show.game === 'cau-ca') this.pond(show, now)
+    else if (show.game === 'rot-tra') this.tea(show, now)
     else this.sky(show, now)
     drawHud(pen, show, now, this.view)
   }
@@ -413,6 +416,42 @@ export class MochiStage implements Stage {
         ctx.save(); ctx.translate(fx, fy); ctx.rotate(q * 6.28 * (calmly() ? 0 : 1)); fish(pen, mine.kind, size * 1.3, Math.sin(t * 20)); ctx.restore()
         if (up < 0.5) for (let n = 0; n < 7; n++) { const a = -Math.PI * (0.1 + n * 0.133), r = up * 380 * k; drop(pen, x + 190 * k + Math.cos(a) * r, water + 20 + Math.sin(a) * r + up * up * 800 * k, 12 * k) }
       }
+    })
+  }
+
+  // ── Rót Trà ─────────────────────────────────────────────────
+  private tea(show: Show, now: number) {
+    const { ctx, pen, view } = this, racers = show.racers, { top, scale: k, spot } = teaTable(racers.length, view), t = now / 1000
+    pen.still('tea', () => teaHouse(pen, view.w, view.h, top))
+    const trying = show.phase === 'try', playing = show.phase === 'play', shown = show.phase === 'reveal', brew = TEAS[show.round % TEAS.length]
+    racers.forEach((p, i) => {
+      const { x, y, glass: g, spout } = spot(i), lean = (trying || playing) && p.ms === null ? p.count : 0
+      const pouring = lean > POUR_FROM && (playing || (trying && !p.ready)), over = p.turns > 100
+      const level = trying ? (p.ready ? 60 : clamp(p.shown) * 50) : shown || playing ? p.shown : 0, high = fillOf(level)
+      const mood: Pose['mood'] = shown ? (over ? 'sad' : p.right ? 'happy' : 'calm') : over ? 'sad' : 'calm'
+      this.friend(p, show, x, y, k * MOCHI, t, shown && p.right ? idle(t, p.face, 'happy') : { mood, look: 0.8, lean: pouring ? 0.06 : 0, arms: [0.15, p.ms === null ? 0.9 : 0.3] })
+      ctx.save()
+      ctx.translate(g.x, g.foot); ctx.scale(k, k)
+      if (pouring && high < GLASS.h) {
+        const wide = 7 + (flow(lean, 1) / 42) * 15, from = spout.y - g.foot
+        ctx.lineWidth = wide; ctx.strokeStyle = brew; ctx.beginPath(); ctx.moveTo((spout.x - g.x) / k, from / k); ctx.quadraticCurveTo(0, from / k + 20, 0, from / k + 70); ctx.lineTo(0, -high); ctx.stroke()
+      }
+      glass(pen, GLASS.w, GLASS.h, high, brew, t, pouring)
+      if (over) for (let n = 0; n < 6; n++) { const q = (t * 1.3 + n / 6) % 1; drop(pen, (n % 2 ? 1 : -1) * (GLASS.w / 2 + 6), -GLASS.h + q * GLASS.h, 13) }
+      // A line to stop at, with a little flag that the cloth cannot hide.
+      if (!trying) {
+        const line = -fillOf(show.line), r = GLASS.w / 2
+        if (show.size === 2 && playing && level > HIDDEN_FROM) cloth(pen, GLASS.w, GLASS.h)
+        ctx.setLineDash([16, 11]); ctx.lineWidth = 8; ctx.strokeStyle = '#E8574F'; ctx.beginPath(); ctx.moveTo(-r - 8, line); ctx.lineTo(r + 14, line); ctx.stroke(); ctx.setLineDash([])
+        ctx.translate(r + 16, line); pen.spot('flag', 1, [-8, -26, 46, 26], () => pen.shape([[0, 0], [22, -18], [40, -17], [40, 17], [22, 18]], '#FF7B72', 6, 1))
+      }
+      ctx.restore()
+      // Put away while the result is on, so that it hides nobody's face.
+      if (shown) return
+      ctx.save()
+      ctx.translate(spout.x, spout.y + Math.sin(t * 2 + i) * 3 * k); ctx.rotate((Math.min(lean, 85) * 0.62 * Math.PI) / 180)
+      teapot(pen, k, FACES[p.face].main === '#FFFDF8' ? '#B8C2D6' : FACES[p.face].main)
+      ctx.restore()
     })
   }
 

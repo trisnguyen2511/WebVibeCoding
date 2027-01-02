@@ -1,5 +1,6 @@
 // Real Action — everything the TV plays, made on the spot. `follow` watches the show and plays what belongs to it.
 import { LINES } from './fishing'
+import { POUR_FROM } from './tea'
 import type { Show } from './show'
 
 /** Seconds after the whistle at which the thickness runs up, and is known (see WHISTLE in look.ts). */
@@ -96,7 +97,7 @@ export class Sound {
       if (show.phase === 'play') this.tone(880, 0.5, { to: 1180, type: 'square', loud: 0.25 })
       if (show.phase === 'reveal' && show.game === 'quan-giay') this.whistle()
       if (show.phase === 'try') this.tone(440, 0.25, { to: 660 })
-      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'cau-ca')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
+      if ((show.phase === 'board' && (show.game === 'dem-chim' || show.game === 'dap-nieu' || show.game === 'rot-tra')) || (show.phase === 'reveal' && (show.game === 'den-do' || show.game === 'cau-ca')) || (show.phase === 'board' && show.cup?.final)) this.fanfare()
     }
     for (const p of show.players) {
       const finished = show.phase === 'try' ? p.ready : show.phase === 'play' && p.ms !== null
@@ -137,6 +138,15 @@ export class Sound {
         if (n !== last) this.turned.set(p.id, n)
         if (p.count > (this.falls.get(p.id) ?? 0)) { this.falls.set(p.id, p.count); this.tone(520, 0.45, { to: 140, type: 'square', loud: 0.2 }) }
       }
+    } else if (show.phase === 'play' && show.game === 'rot-tra') {
+      // It gurgles, higher and higher as the glass fills.
+      for (const p of show.racers) {
+        const n = Math.floor(p.shown / 2.2)
+        if (n > (this.turned.get(p.id) ?? 0)) { this.turned.set(p.id, n); if (p.count > POUR_FROM || p.bot) { this.rustle(0.12, 700 + p.shown * 22, 0.3); this.tone(240 + p.shown * 7 + (n % 3) * 30, 0.07, { loud: 0.1 }) } }
+        if (p.turns > 100 && !this.falls.has(p.id)) { this.falls.set(p.id, 1); this.tone(420, 0.5, { to: 130, type: 'sawtooth', loud: 0.18 }) }
+      }
+    } else if (show.phase === 'reveal' && show.game === 'rot-tra') {
+      if (!this.marks && now - show.since > 500) { this.marks = 1; this.tone(784, 0.14); this.tone(1175, 0.35, { at: 0.12 }) }
     } else if (show.phase === 'play' && show.game === 'cau-ca') {
       for (const p of show.racers) {
         const line = LINES[p.count] ?? 'wait', high = 1 + p.face * 0.06

@@ -3,11 +3,12 @@ import { buzz, Motion } from './motion'
 import { distance, GRACE_MS, lightAt, lights, type Change, type Light } from './lights'
 import { Angler, LINES, type Line } from './fishing'
 import { cueOf, judge, POT_MS, type Blow } from './pots'
-import { TRY_FISH, TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from './pace'
+import { Pour } from './tea'
+import { TRY_FISH, TRY_POUR, TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from './pace'
 import { PhoneLine } from './room'
 import type { PhoneSays, TvSays, Wish } from './wire'
 
-type Sensor = Pick<Motion, 'turns' | 'shaky' | 'steps' | 'moving' | 'swings' | 'swungAt' | 'reset' | 'learn'>
+type Sensor = Pick<Motion, 'turns' | 'shaky' | 'steps' | 'moving' | 'swings' | 'swungAt' | 'reset' | 'learn' | 'degrees' | 'level'>
 
 export class Pad {
   turns = 0
@@ -25,6 +26,7 @@ export class Pad {
   blow: Blow | null = null
   /** Câu Cá: the line of this phone. */
   angler: Angler | null = null
+  private pour: Pour | null = null
   private felt: Line = 'wait'
   private struckAt = 0
   private lamps: Change[] = []
@@ -98,6 +100,8 @@ export class Pad {
         this.angler = tv?.game === 'cau-ca' && racing ? new Angler(tv.seed, tv.size) : null
         this.felt = 'wait'
         this.struckAt = -1
+        this.pour = tv?.game === 'rot-tra' && racing ? new Pour(tv.size) : null
+        this.motion.level()
         this.motion.reset()
         if (tv?.game === 'dap-nieu') { if (tv.phase === 'try') this.motion.learn(true); else if (this.learning) this.motion.learn(false) }
         this.learning = tv?.phase === 'try'
@@ -108,6 +112,7 @@ export class Pad {
       if (racing && !this.live && now >= this.line.goAt) {
         this.live = true
         this.motion.reset()
+        this.motion.level()
         buzz(120)
       }
       if (tv.game === 'quan-giay' && (tv.phase === 'try' || this.live)) {
@@ -119,6 +124,7 @@ export class Pad {
       if (tv.game === 'den-do' && (tv.phase === 'try' || this.live)) this.run(now)
       if (tv.game === 'dap-nieu' && (tv.phase === 'try' || this.live)) this.hit()
       if (tv.game === 'cau-ca' && (tv.phase === 'try' || this.live)) this.fish(now)
+      if (tv.game === 'rot-tra' && (tv.phase === 'try' || this.live)) this.tea(now)
     }
     // Somebody was quicker: do not keep waiting for that animal.
     if (tv && this.me && tv.people.some((p) => p.id !== this.id && p.face === this.face)) this.face = this.me.face
@@ -198,6 +204,24 @@ export class Pad {
     const feel: Partial<Record<Line, number | number[]>> = { nibble: 35, bite: [220, 40, 220, 40, 220, 40, 220], reel: 60, land: [60, 40, 140], early: [60, 50, 60], gone: [60, 50, 60] }
     const pattern = feel[angler.line]
     if (pattern) buzz(pattern)
+  }
+
+  private tea(now: number) {
+    const { tv, motion, pour } = this
+    if (!tv || this.ms !== null) return
+    this.count = Math.round(Math.min(99, motion.degrees))
+    if (tv.phase === 'try') {
+      if (this.turns < 1 && this.count > 50) { this.turns = 1; buzz(60) }
+      if (this.turns === 1 && this.count < 22) { this.turns = TRY_POUR; this.ready = true; buzz(60) }
+      return
+    }
+    if (!pour) return
+    const before = Math.floor(this.turns / 10)
+    pour.tick(now - this.line.goAt, motion.degrees)
+    this.turns = pour.level
+    // One can feel how much has gone in.
+    if (Math.floor(this.turns / 10) > before) buzz(20)
+    if (pour.ms !== null) { this.ms = pour.ms; buzz(this.turns > 100 ? [60, 50, 60, 50, 60] : 90) }
   }
 
   get says(): PhoneSays {

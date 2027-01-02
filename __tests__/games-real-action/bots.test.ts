@@ -4,6 +4,7 @@ import { lights } from '@/lib/games/real-action/lights'
 import { cueOf, judge } from '@/lib/games/real-action/pots'
 import { CUP_NEXT_MS, Show } from '@/lib/games/real-action/show'
 import { Flick, SWING } from '@/lib/games/real-action/stride'
+import { offBy } from '@/lib/games/real-action/tea'
 import type { PhoneSays, Wish } from '@/lib/games/real-action/wire'
 
 /** One person who never moves, and a clock moved by hand. */
@@ -55,10 +56,10 @@ describe('bots', () => {
     const mean = (game: GameId, skill: number) => {
       let sum = 0
       for (let luck = 1; luck <= 60; luck++) {
-        const scene = { game, size: 1 as const, luck, goal: game === 'quan-giay' ? 32 : game === 'cau-ca' ? 4 : 60, lamps: lights(luck, 1), cue: cueOf(luck, 1, 0), birds: 8 }
-        let ms: number | null = null
-        for (let t = 0; t < 90000 && ms === null; t += 50) ms = botMove(scene, skill, luck, t).ms
-        sum += game === 'dap-nieu' ? judge(ms, scene.cue).time : ms ?? 90000
+        const scene = { game, size: 1 as const, luck, goal: game === 'quan-giay' ? 32 : game === 'cau-ca' ? 4 : 60, lamps: lights(luck, 1), cue: cueOf(luck, 1, 0), birds: 8, line: 60 }
+        let ms: number | null = null, turns = 0
+        for (let t = 0; t < 90000 && ms === null; t += 50) ({ ms, turns } = botMove(scene, skill, luck, t))
+        sum += game === 'rot-tra' ? offBy(turns, 60) : game === 'dap-nieu' ? judge(ms, scene.cue).time : ms ?? 90000
       }
       return sum / 60
     }

@@ -197,6 +197,17 @@ export const lineOf = (p: Player) => LINES[p.count] ?? 'wait'
 export const fishOn = (p: Player, show: Show) => fishOf(show.luck, show.size, Math.max(0, Math.floor(p.turns) - (lineOf(p) === 'land' ? 1 : 0)))
 export const sizeOfFish = (turns: number) => 0.62 + turns * 0.085
 
+// ── Rót Trà ───────────────────────────────────────────────────
+
+/** Everybody on the table next to a glass. Feet on `y`; the glass stands on `foot`, and the spout is always over its middle. */
+export const GLASS = { w: 158, h: 270 }
+export function teaTable(n: number, view: View) {
+  const { w, h } = view, top = h * (isTall(view) ? 0.74 : 0.8), scale = Math.min(0.95, w / n / 510, (top - 190) / 560)
+  return { top, scale, spot: (i: number) => { const c = (w / n) * (i + 0.5), x = c + 125 * scale, foot = top + 34 * scale; return { c, x: c - 125 * scale, y: top + 8 * scale, glass: { x, foot }, spout: { x: x - 14 * scale, y: foot - (GLASS.h + 112) * scale } } } }
+}
+/** Height over the foot of the glass, of a level in percent. */
+export const fillOf = (level: number) => 16 + (Math.min(104, level) / 100) * (GLASS.h - 34)
+
 // ── Đếm Chim ──────────────────────────────────────────────────
 
 /** How many birds the TV has called so far. */

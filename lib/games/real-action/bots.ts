@@ -3,6 +3,7 @@
 import { countingMs, dice } from './birds'
 import { castOf, fishOf, floatAt, LAND_MS, LINES, LOST_MS, windowOf } from './fishing'
 import type { GameId, Size } from './games'
+import { HIDDEN_FROM, STOP_MS } from './tea'
 import { AMBER_MS, distance, GRACE_MS, MAX_STEPS, type Change } from './lights'
 import type { Cue } from './pots'
 
@@ -15,7 +16,7 @@ export const SKILL_STEP = 0.12
 export const trained = (skill: number, beaten: boolean) => Math.min(0.95, Math.max(0.05, skill + (beaten ? SKILL_STEP : -SKILL_STEP)))
 
 /** `luck` here is what makes the lights and the fish. */
-export interface Scene { game: GameId; size: Size; luck: number; goal: number; lamps: readonly Change[]; cue: Cue; birds: number }
+export interface Scene { game: GameId; size: Size; luck: number; goal: number; lamps: readonly Change[]; cue: Cue; birds: number; line: number }
 export interface Move { turns: number; count: number; ms: number | null }
 
 /** `luck` is another number for every bot and every round; `passed` ms after the start. */
@@ -72,6 +73,13 @@ export function botMove(scene: Scene, skill: number, luck: number, passed: numbe
       if (passed < up + LAND_MS) return { turns: n, count: line('land'), ms: null }
       at = up + LAND_MS
     }
+  }
+  if (scene.game === 'rot-tra') {
+    // Worse when the cloth hides the glass; both sides of the line.
+    const err = (rnd() + rnd() - 1) * (4 + (1 - skill) * (scene.size === 2 && scene.line > HIDDEN_FROM ? 34 : 24))
+    const level = Math.max(8, scene.line + err), from = 400 + rnd() * 500, pouring = (level / (16 + skill * 8)) * 1000
+    const q = Math.min(1, Math.max(0, (passed - from) / pouring))
+    return { turns: level * q, count: q > 0 && q < 1 ? 60 : 0, ms: passed >= from + pouring + STOP_MS ? from + pouring + STOP_MS : null }
   }
   const { birds } = scene
   const answer = rnd() < 0.62 + skill * 0.36 ? birds : Math.max(1, birds + (rnd() < 0.5 ? -1 : 1))
