@@ -19,6 +19,8 @@ import { Melody, TUNES } from '@/lib/games/ar/domino-tunes'
 import { play, wake } from '@/lib/games/ar/war-sound'
 import { blockSkins } from './textures'
 import { useSite } from './use-site'
+import { pointAt, WatchPanel, type Vigil } from './watch-panel'
+import { hearth, loadNights, ringOf, saveNight, Watch, type WatchEvent } from '@/lib/games/ar/watch'
 
 export const sizeLabel = (s: Size) => (s === 1 ? '1 m' : `${s * 100} cm`)
 const TOOL: [Tool, string][] = [['khoi', 'Từng khối'], ['tuong', 'Tường'], ['san', 'Sàn'], ['do', 'Đồ sẵn']]
@@ -51,6 +53,10 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
   const [menu, setMenu] = useState(false)
   /** The house is building itself, to look at; `film`: and it is filmed until it stands. */
   const [growing, setGrowing] = useState<{ film: boolean } | null>(null)
+  /** Keeping the fire alight for a night. */
+  const watch = useRef<Watch | null>(null)
+  const [vigil, setVigil] = useState<Vigil | null>(null)
+  const arrows = useRef<(HTMLDivElement | null)[]>([])
   const tune = useRef<{ melody: Melody; down: number; next: number } | null>(null)
   /** What this phone did, latest last. Undo takes back my own work, not a friend's. */
   const past = useRef<Change[][]>([])
@@ -58,10 +64,12 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
   const camera = useCamera<SceneView>({
     name: 'Xây Nhà Quanh Mình',
     where: 'sàn',
-    dim: night ? NIGHT : 0,
+    dim: night || vigil ? NIGHT : 0,
     create: (canvas) => {
       moves.current = -1
-      return createScene(canvas)
+      const view = createScene(canvas)
+      view.guard(watch.current)
+      return view
     },
     onFrame: (view, real) => {
       view.toy(shrink.current.step(mini, size, real.dtMs, calm.current))
@@ -70,7 +78,13 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
         moves.current = site.moves
         view.setFriends(site.friends())
       }
+      const w = watch.current
+      if (w && f.eye && !menu && !camera.covered) {
+        const events = w.step(site.world, Math.min(0.1, real.dtMs / 1000), view.pets.list.filter((p) => p.kind === 'cho'))
+        if (events.length) heard(view, events)
+      }
       view.render(f)
+      if (w) pointAt(arrows.current, view.pointers())
       const aimed = view.aimed()
       const t = tune.current
       if (t) {
@@ -99,7 +113,8 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
   useEffect(() => { scene.current?.setWorld(world, size) }, [world, size, attempt, scene])
   useEffect(() => { scene.current?.setBrush(brush) }, [brush, attempt, scene])
   useEffect(() => { scene.current?.setTool(tool, pet ? null : stamp) }, [tool, stamp, pet, attempt, scene])
-  useEffect(() => { scene.current?.night(night) }, [night, attempt, scene])
+  const dark = night || !!vigil
+  useEffect(() => { scene.current?.night(dark) }, [dark, attempt, scene])
   useEffect(() => {
     if (!note) return
     const timer = setTimeout(() => setNote(null), 5000)
@@ -129,6 +144,51 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
     filmed.current = false
     if (latest.current.filming) latest.current.roll()
   }, [growing])
+
+  const tell = () => {
+    const w = watch.current
+    setVigil(w && { night: w.night, hp: w.hp, left: w.left, felled: w.felled, over: w.over })
+  }
+  /** What a moment of the night sounds like, and how it ended. */
+  const heard = (view: SceneView, events: WatchEvent[]) => {
+    const w = watch.current
+    if (!w) return
+    view.watched(events)
+    for (const { e } of events) {
+      if (e === 'rise') play('tick')
+      else if (e === 'gnaw') play('stone')
+      else if (e === 'hurt') play('clash')
+      else if (e === 'gone') play('fall')
+      else if (e === 'bite') { play('boom'); navigator.vibrate?.([60, 40, 60]) } else if (e === 'won') {
+        saveNight(w.night)
+        mark('canh-dem')
+        play('win')
+        navigator.vibrate?.([40, 60, 40, 60, 120])
+      } else play('lose')
+    }
+    tell()
+  }
+  const guard = (n: number | null) => {
+    wake()
+    setMenu(false)
+    setNote(null)
+    const fire = n === null ? null : hearth(site.world)
+    if (n !== null && !fire) return setNote('Chừa một ô trống gần tờ giấy để nhóm lửa đã')
+    watch.current = n === null || !fire ? null : new Watch(n, fire, ringOf(size))
+    scene.current?.guard(watch.current)
+    if (watch.current) play('horn')
+    tell()
+  }
+  const shoot = (at: [number, number] | null) => {
+    const view = scene.current
+    const events = view?.shoot(at)
+    if (!view || !events) return
+    play('shoot')
+    navigator.vibrate?.(8)
+    // The picture has them already; here it is only the noise and the numbers.
+    for (const { e } of events) play(e === 'gone' ? 'fall' : 'clash')
+    tell()
+  }
 
   const change = useCallback((changes: Change[]) => {
     const done = site.edit(changes)
@@ -194,7 +254,8 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
   }, [people])
   const friends = people.filter((p) => p.id !== me)
 
-  const building = camera.ready
+  const ready = camera.ready
+  const building = ready && !vigil
   const due = useRef(rises)
   useEffect(() => {
     if (!building || camera.covered || !due.current) return
@@ -208,9 +269,10 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
       onMenu={() => setMenu(true)}
       friends={!!site.code}
       urgent={line === 'over' ? 'Chủ phòng đã đóng phòng. Nhà chung nằm trên máy chủ phòng' : line === 'full' ? 'Phòng đã đủ người' : line !== 'live' && 'Mất kết nối với phòng, đang nối lại. Bạn vẫn xây tiếp được'}
-      status={swept ? <Pill>{swept}</Pill> : note ? <Pill>{note}</Pill> : building && hud.sheetSeen && <Pill>Đang thấy tờ giấy</Pill>}
+      status={swept ? <Pill>{swept}</Pill> : note ? <Pill>{note}</Pill> : building && hud.sheetSeen && !vigil && <Pill>Đang thấy tờ giấy</Pill>}
     >
         <div className="absolute inset-x-0 top-0 pt-20" style={{ marginTop: 'env(safe-area-inset-top)', pointerEvents: 'none' }}><FriendTags friends={friends} /></div>
+        {ready && vigil && <WatchPanel vigil={vigil} arrows={arrows} onShoot={shoot} onStop={() => guard(null)} onBuild={() => guard(null)} onAgain={() => guard(vigil.over === 'won' ? vigil.night + 1 : vigil.night)} />}
         {building && growing && (
           <div className="absolute inset-x-0 bottom-0 flex justify-center" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}>
             <button type="button" onClick={stand} className={cx('min-h-[48px] rounded-full border border-white/25 bg-black/60 px-6 text-sm font-semibold', FOCUS)}>Dựng xong luôn</button>
@@ -268,6 +330,11 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
         {building && !growing && !camera.covered && !menu && (
           <button type="button" aria-pressed={mini} onClick={() => { setMini(!mini); navigator.vibrate?.(20); setNote(mini ? 'Bạn đang đứng trong nhà, kích thước thật' : 'Mô hình thu nhỏ: ngồi một chỗ mà xây') }} className={cx('absolute left-3 top-[max(13rem,30%)] z-[1] flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/25 px-3.5 text-sm font-semibold [@media(max-height:500px)]:top-[4.75rem]', FOCUS, mini ? 'bg-accent' : 'bg-black/50')} style={{ left: 'max(0.75rem, env(safe-area-inset-left))' }}>
             <span aria-hidden>{mini ? '🏠' : '🔍'}</span>{mini ? 'Vào trong nhà' : 'Thu nhỏ'}
+          </button>
+        )}
+        {building && !growing && !camera.covered && !menu && (
+          <button type="button" onClick={() => guard(loadNights() + 1)} className={cx('absolute left-3 top-[calc(max(13rem,30%)+3.25rem)] z-[1] flex min-h-[44px] items-center gap-1.5 rounded-full border border-white/25 bg-black/50 px-3.5 text-sm font-semibold [@media(max-height:500px)]:top-[8rem]', FOCUS)} style={{ left: 'max(0.75rem, env(safe-area-inset-left))' }}>
+            <span aria-hidden>🔥</span>Canh đêm
           </button>
         )}
         {menu && session && (

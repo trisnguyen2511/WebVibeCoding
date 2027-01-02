@@ -444,6 +444,8 @@ async function duo() {
   await guest.getByRole('button', { name: 'Vào trận' }).click()
   await scan(guest, 1)
   await Promise.all([host.getByTestId('gold').waitFor(), guest.getByTestId('gold').waitFor()])
+  // Nothing can be bought while it still counts down.
+  await until(async () => (await gold(guest)) > 350 && (await gold(host)) > 350, 20000)
   await buy(host, 'Ném lao')
   await buy(guest, 'Chuỳ gỗ')
   check(await until(async () => (await army(host)) >= 2 && (await army(guest)) >= 2, 30000), 'hai người mua lính vào cùng một đạo quân')

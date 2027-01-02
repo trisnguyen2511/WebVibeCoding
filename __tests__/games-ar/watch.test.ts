@@ -1,0 +1,113 @@
+/** @jest-environment node */
+import { crowdOf, FLAMES, FOES, hearth, LAMP, NIGHT, ringOf, Watch, type WatchEvent } from '@/lib/games/ar/watch'
+import { keyOf, kind, roofless, type Cell, type World } from '@/lib/games/ar/world'
+
+const rng = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647)
+const of = (type: 'stone' | 'lamp' | 'leaves', cells: Cell[], on: World = new Map()) => new Map([...Array.from(on), ...cells.map((c) => [keyOf(c), kind(type)] as const)])
+const ringed = (type: 'stone' | 'leaves', r: number) => {
+  const cells: Cell[] = []
+  for (let i = -r; i <= r; i++) cells.push([i, 0, r], [i, 0, -r], [r, 0, i], [-r, 0, i])
+  return of(type, cells)
+}
+const watch = (world: World, night = 1, seed = 5) => new Watch(night, hearth(world)!, 9, rng(seed))
+const run = (w: Watch, world: World, seconds: number, each: (w: Watch) => void = () => undefined, dogs: { x: number; z: number }[] = []) => {
+  const out: WatchEvent[] = []
+  for (let t = 0; t < seconds && !w.over; t += 0.05) { out.push(...w.step(world, 0.05, dogs)); each(w) }
+  return out
+}
+/** When the first of them gets to the fire. */
+const reaches = (world: World, seed = 5) => {
+  const w = watch(world, 1, seed)
+  while (w.hp === FLAMES && w.time < 200) w.step(world, 0.05)
+  return w.time
+}
+/** From right above; nothing to hide behind. */
+const shootAt = (w: Watch, i = 0) => { const f = w.foes[i]; return f && w.shoot([f.x, 6, f.z], [0, -1, 0]) }
+
+it('lửa nhóm ở ô trống gần tờ giấy nhất; quanh đó kín hết thì thôi', () => {
+  expect(hearth(new Map())).toEqual([0, 0, 0])
+  expect(hearth(roofless())).toEqual([0, 0, 0])
+  const taken = of('stone', [[0, 0, 0]])
+  expect(Math.hypot(...hearth(taken)!)).toBe(1)
+  const full: Cell[] = []
+  for (let x = -6; x <= 6; x++) for (let z = -6; z <= 6; z++) full.push([x, 1, z])
+  expect(hearth(of('stone', full))).toBeNull()
+  expect([0.1, 0.5, 1].map(ringOf)).toEqual([14, 9, 7])
+})
+
+it('đêm sau đông hơn và có loại mới; con nào cũng mọc lên trước rồi mới bò', () => {
+  expect(crowdOf(1, rng(3))).toEqual(Array(NIGHT.foes).fill('bun'))
+  expect(crowdOf(8, rng(3)).length).toBe(NIGHT.foes + 7 * NIGHT.more)
+  expect(new Set(crowdOf(8, rng(3))).size).toBe(3)
+  const empty: World = new Map()
+  const w = watch(empty)
+  while (!w.foes.length) w.step(empty, 0.05)
+  const { x, z } = w.foes[0]
+  expect(Math.max(Math.abs(x), Math.abs(z))).toBe(9)
+  run(w, empty, NIGHT.rise - 0.1)
+  expect([w.foes[0].x, w.foes[0].z]).toEqual([x, z])
+  run(w, empty, 1)
+  expect(w.far(Math.round(w.foes[0].x), Math.round(w.foes[0].z))).toBeLessThan(w.far(x, z))
+})
+
+it('không ai canh thì lửa tắt; xua hết thì trời sáng', () => {
+  const empty: World = new Map()
+  const lost = watch(empty)
+  expect(run(lost, empty, 200).at(-1)).toEqual({ e: 'lost' })
+  expect([lost.hp, lost.over]).toEqual([0, 'lost'])
+  const held = watch(empty)
+  const events = run(held, empty, 200, (w) => { shootAt(w) })
+  expect([held.over, held.hp, held.felled, held.left]).toEqual(['won', FLAMES, NIGHT.foes, 0])
+  expect(events.filter((e) => e.e === 'rise')).toHaveLength(NIGHT.foes)
+  expect(held.shoot([0, 6, 0], [0, -1, 0])).toBeNull()
+})
+
+it('tường cầm chân chúng, đá lâu hơn lá; có cửa thì chúng đi vòng vào cửa; nhà không mất khối nào', () => {
+  const [bare, leaves, stone] = [reaches(new Map()), reaches(ringed('leaves', 3)), reaches(ringed('stone', 3))]
+  expect(leaves).toBeGreaterThan(bare + 2)
+  expect(stone).toBeGreaterThan(leaves + 5)
+  const door = ringed('stone', 3)
+  door.delete(keyOf([0, 0, 3]))
+  const size = door.size
+  const w = watch(door, 1, 9)
+  const through = new Set<string>()
+  const events = run(w, door, 60, () => w.foes.forEach((f) => { if (Math.max(Math.abs(f.at[0]), Math.abs(f.at[1])) === 3) through.add(f.at.join()) }))
+  expect(events.some((e) => e.e === 'bite')).toBe(true)
+  expect(Array.from(through)).toEqual(['0,3'])
+  expect(events.some((e) => e.e === 'gnaw')).toBe(false)
+  expect(door.size).toBe(size)
+})
+
+it('xây thêm giữa chừng thì chúng tìm đường khác', () => {
+  let world: World = new Map()
+  const w = watch(world)
+  run(w, world, 8)
+  const was = w.far(9, 0)
+  world = ringed('stone', 3)
+  w.step(world, 0.05)
+  expect(w.far(9, 0)).toBeGreaterThan(was + 5)
+})
+
+it('đèn làm chúng chậm và yếu dần, chó cắn con nào lại gần', () => {
+  const lit = of('lamp', [[4, 0, 4], [-4, 0, 4], [4, 0, -4], [-4, 0, -4], [0, 0, 6], [0, 0, -6], [6, 0, 0], [-6, 0, 0]])
+  expect(reaches(lit)).toBeGreaterThan(reaches(new Map()) + 1)
+  expect(run(watch(lit), lit, LAMP.every * 3).some((e) => e.e === 'hurt')).toBe(true)
+  const empty: World = new Map()
+  const w = watch(empty)
+  const events = run(w, empty, 60, undefined, [{ x: 0, z: 0 }])
+  expect(events.some((e) => e.e === 'gone')).toBe(true)
+})
+
+it('ném sáng trúng con gần đường ngắm nhất, không trúng thì rơi xuống sàn, và phải chờ nạp', () => {
+  const empty: World = new Map()
+  const w = watch(empty)
+  while (!w.foes.length) w.step(empty, 0.05)
+  const [f] = w.foes
+  const miss = w.shoot([0, 3, 0], [-f.x, -3, -f.z])
+  expect(miss?.events).toEqual([])
+  expect(miss?.at[1]).toBeCloseTo(0)
+  expect(w.shoot([0, 3, 0], [f.x, FOES.bun.bulk - 3, f.z])).toBeNull()
+  run(w, empty, 0.4)
+  expect(w.shoot([0, 3, 0], [f.x, FOES.bun.bulk - 3, f.z])?.events[0]).toMatchObject({ e: 'hurt' })
+  expect(f.hp).toBe(FOES.bun.hp - 1)
+})

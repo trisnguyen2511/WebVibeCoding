@@ -11,6 +11,8 @@ import { Pace } from '@/lib/games/ar/pace'
 import { blockSkins } from './textures'
 import { aimed, lookThrough, nameTag, same } from './view'
 import { heart, petShape } from './pet-figures'
+import { WatchScene } from './watch-scene'
+import type { Watch, WatchEvent } from '@/lib/games/ar/watch'
 
 /** Metres, and blocks: how far away one can build. */
 const REACH_METRES = 14
@@ -45,6 +47,13 @@ export interface SceneView {
   grow(on: boolean, still?: boolean, rest?: number): void
   /** Blocks lying so far while it does; null: it does not. */
   grown(): number | null
+  /** A night watch is on: nothing can be built, there is something else to aim at. */
+  guard(watch: Watch | null): void
+  watched(events: WatchEvent[]): void
+  /** Throws light at a spot on the screen (-1..1, up is +; null: the middle). False: not ready. */
+  shoot(at: readonly [number, number] | null): WatchEvent[] | null
+  /** Whoever is out of sight: which way to turn. */
+  pointers(): { angle: number; danger: boolean }[]
   /** Animals walking about. */
   readonly pets: Pets
   resize(): void
@@ -229,6 +238,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   const pets = new Pets()
   loadPets().forEach(([k, at]) => pets.add(k, at))
   const fur = new THREE.MeshBasicMaterial({ vertexColors: true })
+  const watching = new WatchScene(yard, softMap, window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const shapes = Object.fromEntries(PETS.map((k) => [k, petShape(k)])) as Record<PetKind, ReturnType<typeof petShape>>
   const heartMap = new THREE.CanvasTexture(heart())
   heartMap.colorSpace = THREE.SRGBColorSpace
@@ -261,6 +271,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
     fur.color.setScalar(dark ? 0.5 : 1)
   }
   let dark = false
+  let guarding: Watch | null = null
   const tint = new THREE.Color()
   const shine = () => {
     floor.material.opacity = dark ? 0.15 : 0.34
@@ -430,6 +441,24 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       sheet.scale.setScalar(n)
       stale = true
     },
+    guard: (w) => {
+      if (w && show) settle()
+      going = null
+      watching.set(w)
+      guarding = w
+      stale = true
+    },
+    watched: (events) => events.forEach((e) => watching.happened(e, performance.now())),
+    shoot: (at) => {
+      if (!guarding || !spot) return null
+      const dir = at && drawn?.eye ? aimed(drawn.eye, drawn.lens, at) : gaze
+      const shot = guarding.shoot(spot, dir)
+      if (!shot) return null
+      watching.throw(spot, dir, shot.at, performance.now())
+      shot.events.forEach((e) => watching.happened(e, performance.now()))
+      return shot.events
+    },
+    pointers: () => watching.pointers(camera),
     pets,
     setTool: (next, thing) => {
       tool = next
@@ -521,8 +550,9 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       if (eye && pace.add(frame.dtMs)) resize()
       // The screen refreshes more often than the camera has a new picture: what is there already is still right.
       const moving = !!eye && follow(frame.dtMs, eye.p)
-      const lively = !!eye && pets.list.length + bodies.size > 0
+      const lively = !!eye && pets.list.length + bodies.size > 0 || !!guarding
       if (lively) showPets(frame.dtMs, now)
+      if (eye && guarding) watching.render(now, Math.min(0.1, frame.dtMs / 1000))
       if (eye) rise(now)
       if (!frame.kept && !stale && !moving && !lively && !maybe && drawn && same(drawn, frame)) return
       const fresh = stale
@@ -556,7 +586,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
         spot = null
       }
       const at = pointed?.place
-      const free = !!at && steady && !going && !show
+      const free = !!at && steady && !going && !show && !guarding
       ghost.visible = free && tool !== 'do'
       outline.visible = free && !(tool === 'do' && stamp)
       model.visible = free && tool === 'do'
@@ -573,9 +603,9 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
         outline.position.copy(ghost.position)
       }
       const hit = pointed?.hit
-      target.visible = !!hit && !going && !show
+      target.visible = !!hit && !going && !show && !guarding
       if (hit) target.position.set(hit[0], hit[1] + 0.5, hit[2])
-      grid.visible = !!at && !hit && !show
+      grid.visible = !!at && !hit && !show && !guarding
       if (at) grid.position.set(at[0], 0.004, at[2])
       renderer.render(scene, camera)
     },
@@ -583,6 +613,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       Array.from(others).forEach(([id, o]) => gone(id, o))
       body.dispose()
       emptyModel()
+      watching.dispose()
       fur.dispose()
       love.dispose()
       PETS.forEach((k) => { shapes[k].body.dispose(); shapes[k].leg.dispose() })
