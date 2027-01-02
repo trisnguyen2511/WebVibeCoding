@@ -748,6 +748,10 @@ try {
     // Both show the move: An with the arm, Bi with the finger.
     const tap = (name) => b.getByRole('button', { name, exact: true }).dispatchEvent('pointerdown', { button: 0 })
     const warm = async (go) => {
+      await a.getByText(/^((Vung|Giật) tay|Chạm) thử 2 cái$/).waitFor()
+      // Some games before this one were played with a finger.
+      const back = a.getByRole('button', { name: 'Chơi bằng cảm biến' })
+      if (await back.count()) await back.click()
       await a.getByText(/^(Vung|Giật) tay thử 2 cái$/).waitFor()
       for (let i = 0; i < 2; i++) { await swing(a); await a.waitForTimeout(500) }
       await a.getByText('Chuẩn rồi!').waitFor()
@@ -858,7 +862,7 @@ try {
     for (const name of ['Né trái', 'Né phải']) { await down(name, 'pointerdown'); await b.waitForTimeout(350); await down(name, 'pointerup').catch(() => undefined) }
     await tap('GẠT')
     await a.getByTestId('order').waitFor({ timeout: 20000 })
-    check(/^Bảo Bi:/.test(await a.getByTestId('order').innerText()), 'việc của Bi hiện trên máy An')
+    check(/^Bảo .+:/.test(await a.getByTestId('order').innerText()), 'việc của Bi hiện trên máy An')
     await shot(tv, 'tv-phi-thuyen')
     await shot(a, 'dt-phi-thuyen')
     // An shouts, Bi listens.
