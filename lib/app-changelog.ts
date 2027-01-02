@@ -35,6 +35,7 @@ export const RELEASES: Release[] = [
     title: 'Real Action: Gõ Trống và danh sách game gọn hơn',
     changes: [
       n('Gõ Trống: bánh lăn theo nhạc, chạm vòng tròn thì vung tay gõ, bánh mì dài thì lắc liên tục'),
+      f('Lắc hoặc chạy thật nhanh không còn bị đếm thiếu: càng nhanh càng được nhiều'),
       i('Chọn game theo loại: Mạnh tay, Khéo tay, Nhanh mắt; game mới có nhãn riêng'),
       i('Chọn đại một game: ưu tiên game tối nay chưa chơi'),
     ],
