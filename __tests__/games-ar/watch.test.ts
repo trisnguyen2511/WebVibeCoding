@@ -1,5 +1,6 @@
 /** @jest-environment node */
 import { crowdOf, FLAMES, FOES, giftOf, hearth, LAMP, NIGHT, opensAt, pictured, ringOf, Watch, type WatchEvent } from '@/lib/games/ar/watch'
+import { placed, STAMPS } from '@/lib/games/ar/build'
 import { BLOCKS, cellOf, keyOf, kind, roofless, type Cell, type World } from '@/lib/games/ar/world'
 
 const rng = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647)
@@ -188,6 +189,10 @@ it('dơi bay qua tường, chỉ mái trên đống lửa mới chặn được,
   expect(under.took).toBeGreaterThan(open.took + 8)
   expect(under.events.map((e) => e.e)).toEqual(expect.arrayContaining(['gnaw', 'bite']))
   expect(bat(of('stone', roof.slice(1))).took).toBeLessThan(open.took + 1.5)
+
+  // The ready-made one does it too, put down in front of the sheet.
+  const made = new Map(placed(STAMPS.find((s) => s.id === 'mai-che')!, 0, [0, 0, 2]).map(([c, t]) => [keyOf(c), t] as const))
+  expect(bat(made).took).toBeGreaterThan(open.took + 8)
 
   const world: World = new Map()
   const w = watch(world)

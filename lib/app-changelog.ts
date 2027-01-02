@@ -36,6 +36,7 @@ export const RELEASES: Release[] = [
     changes: [
       n('Canh đêm: từ đêm 3 có dơi bay qua tường, phải ngước lên mà ném'),
       n('Lợp mái 3 × 3 trên đống lửa thì dơi bị chặn lại, hở một ô là nó chui vào'),
+      n('Đồ sẵn có thêm Mái che: chạm một cái là lợp xong'),
     ],
   },
   {

@@ -61,6 +61,8 @@ function plan(layers: readonly string[], letters: Record<string, BlockId>): [Cel
 }
 export const STAMPS: readonly Stamp[] = [
   { id: 'cay', name: 'Cây', icon: '🌳', blocks: plan(['.../.T./...', '.../.T./...', 'LLL/LTL/LLL', 'LLL/LTL/LLL', '.L./LLL/.L.'], { T: 'log', L: 'leaves' }) },
+  // Wide enough to keep the bats off a fire.
+  { id: 'mai-che', name: 'Mái che', icon: '⛺', blocks: plan([...Array(3).fill('L...L/...../...../...../L...L'), 'YYYYY/YYYYY/YYYYY/YYYYY/YYYYY'], { L: 'log', Y: 'roof' }) },
   { id: 'cau-thang', name: 'Cầu thang', icon: '🪜', blocks: plan(['PPP/PPP/PPP/PPP', 'PPP/PPP/PPP/...', 'PPP/PPP/.../...', 'PPP/.../.../...'], { P: 'planks' }) },
   { id: 'ban-ghe', name: 'Bàn ghế', icon: '🪑', blocks: plan(['.R.R./.P.P./.R.R.', '...../PPPPP/.....'], { P: 'planks', R: 'red' }) },
   { id: 'sofa', name: 'Sofa', icon: '🛋️', blocks: plan(['BBBBB/BWWWB', 'BBBBB/B...B'], { B: 'blue', W: 'white' }) },

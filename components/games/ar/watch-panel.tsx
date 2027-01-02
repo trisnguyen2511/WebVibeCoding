@@ -43,7 +43,7 @@ export function WatchPanel({ vigil, arrows, boss, waits, onShoot, onStop, onAgai
       <div role="dialog" aria-label={over === 'won' ? 'Trời sáng rồi' : 'Lửa tắt rồi'} className="w-full max-w-sm rounded-3xl bg-black/80 p-6 text-center">
         <p aria-hidden className="text-5xl">{over === 'won' ? '🌅' : '🌑'}</p>
         <p className="mt-2 font-display text-2xl font-bold" data-testid="night-over">{over === 'won' ? `Qua được đêm ${night}!` : 'Lửa tắt mất rồi'}</p>
-        <p className="mt-1 text-sm text-white/85">Bạn xua được <span className="font-mono font-bold">{felled}</span> con. {over === 'won' ? 'Đêm sau chúng kéo tới đông hơn.' : 'Bịt bớt lối vào, xây tường đá hay gạch quanh đống lửa, thắp thêm đèn ngoài tường.'}{over === 'lost' && night >= FOES.doi.from && ' Dơi thì lợp mái 3 × 3 trên lửa mới chặn được.'}</p>
+        <p className="mt-1 text-sm text-white/85">Bạn xua được <span className="font-mono font-bold">{felled}</span> con. {over === 'won' ? 'Đêm sau chúng kéo tới đông hơn.' : 'Bịt bớt lối vào, xây tường đá hay gạch quanh đống lửa, thắp thêm đèn ngoài tường.'}{over === 'lost' && night >= FOES.doi.from && ' Dơi thì phải có mái trên lửa, Đồ sẵn có Mái che.'}</p>
         {gift && <p className="mt-3 rounded-2xl bg-accent/40 px-4 py-2 text-sm font-semibold">🎁 Mở khối mới: {gift}</p>}
         {!boss && <p className="mt-4 text-sm font-medium">Chờ chủ phòng chọn đêm kế hay xây tiếp.</p>}
         <div className={cx('mt-5 flex justify-center gap-2', !boss && 'hidden')}>
@@ -81,7 +81,7 @@ export function WatchPanel({ vigil, arrows, boss, waits, onShoot, onStop, onAgai
         </div>
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 bg-gradient-to-t from-black/70 to-transparent px-6 pt-8 text-center [&_button]:pointer-events-auto" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
-        {waits ? <p role="status" className="rounded-full bg-black/70 px-4 py-2 text-sm font-medium">Đêm tạm dừng, chờ chủ phòng quay lại</p> : felled === 0 && <p className="text-sm font-medium" style={{ textShadow: '0 1px 6px rgba(0,0,0,0.9)' }}>{night === FOES.doi.from ? 'Dơi bay qua được tường: ngước lên mà ném, hoặc lợp mái 3 × 3 trên đống lửa' : 'Chạm thẳng vào chúng, hoặc ngắm rồi giữ nút Ném'}</p>}
+        {waits ? <p role="status" className="rounded-full bg-black/70 px-4 py-2 text-sm font-medium">Đêm tạm dừng, chờ chủ phòng quay lại</p> : felled === 0 && <p className="text-sm font-medium" style={{ textShadow: '0 1px 6px rgba(0,0,0,0.9)' }}>{night === FOES.doi.from ? 'Dơi bay qua được tường: ngước lên mà ném, hoặc lợp mái trên đống lửa (Đồ sẵn có Mái che)' : 'Chạm thẳng vào chúng, hoặc ngắm rồi giữ nút Ném'}</p>}
         <div className="flex items-center gap-5">
           {!boss ? <span aria-hidden className="w-16" /> : <button type="button" onClick={onStop} className={cx('h-16 w-16 rounded-full border border-white/25 bg-black/60 text-xs font-semibold', FOCUS)}>Thôi canh</button>}
           <HoldButton label="Ném sáng" disabled={false} every={310} onAct={() => onShoot(null)} className="h-20 w-20 bg-accent text-lg">Ném</HoldButton>

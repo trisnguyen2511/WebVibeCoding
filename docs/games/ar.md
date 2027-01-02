@@ -20,7 +20,7 @@ Câu hỏi bản này phải trả lời: **quét giấy một lần, đi vòng 
 4. Nhìn lại tờ giấy: game báo lệch bao nhiêu cm rồi tự chỉnh. ⋯ → Chép kết quả để gửi số đo.
 
 **Xây nhanh** (`build.ts`): Tường và Sàn là một lần giữ rồi lia (tối đa 24 khối mỗi cạnh, không đè khối cũ, không nhốt người chơi);
-Đồ sẵn là 10 mẫu viết bằng lớp chữ, mặt trước quay về phía người chơi. Ban đêm: lớp tối phủ lên hình camera, khối sáng theo
+Đồ sẵn là 11 mẫu viết bằng lớp chữ, mặt trước quay về phía người chơi. Ban đêm: lớp tối phủ lên hình camera, khối sáng theo
 khoảng cách tới đèn gần nhất. Nhà đã cất nằm ở `wv-ar-xay-nha-kho`.
 **Gửi nhà** (`house-link.ts`): cả căn nhà nằm trong link (`?nha=tên~cỡ~khung~khối`), nén theo đoạn giống nhau; dài quá 6000 ký tự thì báo là
 quá lớn. Người nhận bấm Nhận nhà, căn đang xây được cất vào kho trước.
