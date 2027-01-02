@@ -112,12 +112,18 @@ describe('xây chung', () => {
     const { host, guest, lines } = room()
     const g = guest('g', 'Sửu')
     wait(500)
+    host.guard(1)
+    wait(200)
+    expect(g.watch).not.toBeNull()
     lines[0].cut()
     expect(g.line).toBe('lost')
+    // Nothing of the night is left standing there.
+    expect(g.watch).toBeNull()
     g.edit([put([4, 0, 0])])
     host.edit([put([5, 0, 0])])
     wait(8000)
     expect(g.line).toBe('live')
+    expect(g.watch?.fire).toEqual(host.watch?.fire)
     expect(host.people).toHaveLength(2)
     expect(host.world.size).toBe(2)
     expect(sorted(g.world)).toBe(sorted(host.world))
@@ -227,6 +233,14 @@ it('canh đêm chung: khách thấy cùng đống lửa và cùng đám quái, n
   go(300)
   expect(host.watch!.foes.find((o) => o.id === f.id)?.hp).toBe(before - 1)
   expect(g.watch!.foes.find((o) => o.id === f.id)?.hp).toBe(before - 1)
+  // The host scans again: the night stands still, for both sides.
+  const other = host.watch!.foes[0]
+  const hp = other.hp
+  host.see('scan', null)
+  wait(300)
+  g.hit(other.id)
+  wait(300)
+  expect(other.hp).toBe(hp)
   host.guard(null)
   wait(200)
   expect(g.watch).toBeNull()

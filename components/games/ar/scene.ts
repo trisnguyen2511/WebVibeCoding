@@ -2,7 +2,7 @@
 import * as THREE from 'three'
 import type { Frame } from '@/lib/games/ar/engine'
 import { PERSON_COLORS, type Friend } from '@/lib/games/ar/site'
-import { aim, BLOCKS, cellOf, keyOf, kind, type Aim, type Cell, type World } from '@/lib/games/ar/world'
+import { aim, BLOCKS, cellOf, keyOf, kind, shines, type Aim, type Cell, type World } from '@/lib/games/ar/world'
 import { cellsOf, facing, lit, placed, sweep, sweepTo, type Stamp, type Sweep, type Tool } from '@/lib/games/ar/build'
 import { falling, growth } from '@/lib/games/ar/grow'
 import { loadPets, PETS, Pets, type PetKind } from '@/lib/games/ar/pets'
@@ -120,7 +120,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       map.colorSpace = THREE.SRGBColorSpace
       map.magFilter = THREE.NearestFilter
       textures.push(map)
-      const glow = type === kind('lamp')
+      const glow = shines(type)
       return new THREE.MeshBasicMaterial({ map, transparent: clear, depthWrite: !clear, vertexColors: !glow })
     }
     return [make(skin.side), make(skin.top), make(skin.bottom)]
@@ -288,8 +288,8 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
         mesh.getMatrixAt(i, place)
         const c: Cell = [Math.round(place.elements[12]), Math.round(place.elements[13] - 0.5), Math.round(place.elements[14])]
         const k = glow(keyOf(c))
-        mesh.setColorAt(i, type === kind('lamp') ? tint.set(0xffffff) : tint.setRGB(0.2 + 1.05 * k, 0.22 + 0.85 * k, 0.34 + 0.5 * k))
-        if (type === kind('lamp')) lamps.push(c)
+        mesh.setColorAt(i, shines(type) ? tint.set(0xffffff) : tint.setRGB(0.2 + 1.05 * k, 0.22 + 0.85 * k, 0.34 + 0.5 * k))
+        if (shines(type)) lamps.push(c)
       }
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
     })

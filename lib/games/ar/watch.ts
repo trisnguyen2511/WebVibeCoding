@@ -2,7 +2,7 @@
 // What was built by day holds them up at night: they look for the way in, or gnaw through the softest wall. Nothing
 // of the house is ever broken. All lengths in blocks, all times in seconds. In a room the host's phone runs the night; the
 // others get a picture of it ten times a second (`follow`) and say whom they hit.
-import { cellOf, keyOf, kind, type Cell, type World } from './world'
+import { BLOCKS, cellOf, keyOf, kind, shines, type BlockId, type Cell, type World } from './world'
 
 export const FOES = {
   bun: { name: 'Bùn nhỏ', hp: 2, pace: 1, bite: 1, bulk: 0.42, from: 1, share: 6 },
@@ -32,12 +32,13 @@ export const NIGHT = {
 /** An ordinary one is this long on the way when nothing stands there. */
 const WALK = 12
 /** Seconds to get through one block, by what it is made of. */
-const CHEW: Partial<Record<number, number>> = { [kind('leaves')]: 3, [kind('glass')]: 4, [kind('sand')]: 4, [kind('dirt')]: 5, [kind('grass')]: 5, [kind('planks')]: 6, [kind('log')]: 8, [kind('white')]: 7, [kind('roof')]: 7, [kind('stone')]: 12, [kind('brick')]: 12, [kind('black')]: 12, [kind('gold')]: 15, [kind('lamp')]: 4, [kind('water')]: 4 }
+const CHEW: Partial<Record<number, number>> = { [kind('leaves')]: 3, [kind('glass')]: 4, [kind('sand')]: 4, [kind('dirt')]: 5, [kind('grass')]: 5, [kind('planks')]: 6, [kind('log')]: 8, [kind('white')]: 7, [kind('roof')]: 7, [kind('stone')]: 12, [kind('brick')]: 12, [kind('black')]: 12, [kind('gold')]: 15, [kind('lamp')]: 4, [kind('lantern')]: 4, [kind('crystal')]: 4, [kind('star')]: 4, [kind('water')]: 4 }
 const SOFT = 4
 /** They cannot stand the light. */
 export const LAMP = { reach: 3.5, high: 4, slow: 0.75, every: 8 }
 export const DOG = { reach: 1.7, every: 1.4 }
-export const BOLT = { every: 0.3, reach: 40, /** How far beside it still counts, as an angle. */ help: 0.05 }
+/** `reach`: over the little house on the table one is a giant, a hundred blocks up. */
+export const BOLT = { every: 0.3, /** A held button and the pictures do not fall together: so much too early is fine. */ early: 0.05, reach: 140, /** How far beside it still counts, as an angle. */ help: 0.05 }
 
 export interface Foe { id: number; kind: FoeKind; x: number; z: number; hp: number; face: number; at: [number, number]; to: [number, number] | null; /** Left of coming up. */ rise: number; /** Left of gnawing. */ gnaw: number; burn: number }
 export type WatchEvent =
@@ -136,8 +137,8 @@ export class Watch {
    * is built should only ever help. Null: not ready yet. On a friend's phone nothing happens to `hit` but that one sees it: the host has to be told.
    */
   shoot(from: readonly number[], dir: readonly number[]): { at: [number, number, number]; hit: number | null; events: WatchEvent[] } | null {
-    if (this.over || this.reload > 0) return null
-    this.reload = BOLT.every
+    if (this.over || this.reload > BOLT.early) return null
+    this.reload += BOLT.every
     const long = Math.hypot(...dir)
     const d = dir.map((v) => v / long)
     const events: WatchEvent[] = []
@@ -180,6 +181,7 @@ export class Watch {
   /** Takes over a newer picture of the same night, and works out what must have happened in between. */
   follow(w: readonly number[]) {
     const old = this.foes
+    const first = this.later === null
     const [hp, over] = [this.hp, this.over]
     ;[this.mark, this.time] = [w[9], w[10] / 100]
     ;[this.hp, this.later, this.felled] = [w[5], w[6], w[7]]
@@ -199,6 +201,8 @@ export class Watch {
     for (const o of old) if (!this.foes.some((f) => f.id === o.id) && Math.hypot(o.x - this.fire[0], o.z - this.fire[2]) > 1.2) this.news.push({ e: 'gone', x: o.x, z: o.z, kind: o.kind })
     if (this.hp < hp) this.news.push({ e: 'bite', x: this.fire[0], z: this.fire[2], kind: 'bun' })
     if (this.over && !over) this.news.push({ e: this.over })
+    // Just come in: what has been is no news.
+    if (first) this.news = []
   }
 
   /** Seconds from a spot to the fire, walls and all. */
@@ -223,7 +227,7 @@ export class Watch {
         this.cost.set(keyOf(o), base)
       }
     }
-    this.lamps = Array.from(world).flatMap(([key, t]) => (t === kind('lamp') ? [cellOf(key)] : [])).filter((c) => c[1] <= LAMP.high)
+    this.lamps = Array.from(world).flatMap(([key, t]) => (shines(t) ? [cellOf(key)] : [])).filter((c) => c[1] <= LAMP.high)
   }
 
   private rise(kind: FoeKind, out: WatchEvent[]) {
@@ -303,6 +307,13 @@ export function pictured(raw: unknown, mine: Watch | null): Watch | null {
   watch.follow(w)
   return watch
 }
+
+/** Blocks that only come with a night held. They shine like a lamp and do no more than one: nicer, not better. */
+const GIFTS: Partial<Record<BlockId, number>> = { lantern: 3, crystal: 6, star: 10 }
+/** The night that opens a block; 0: always there. */
+export const opensAt = (type: number) => GIFTS[BLOCKS[type]?.id] ?? 0
+/** What holding this night opens for who had held `before` until now. */
+export const giftOf = (night: number, before: number) => BLOCKS.find((_, type) => opensAt(type) > before && opensAt(type) <= night)?.name ?? null
 
 const KEY = 'wv-ar-xay-nha-dem'
 /** The last night held; 0 for none. */

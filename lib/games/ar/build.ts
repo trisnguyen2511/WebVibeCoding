@@ -1,7 +1,7 @@
 // Xây Nhà Quanh Mình — faster than one block at a time: a wall or a floor in one sweep, ready-made things, and several
 // houses kept side by side. Pure functions, no DOM but for the storage at the end.
 import { NONE, type Change } from './site'
-import { cellOf, inside, isSize, keyOf, kind, MAX_BLOCKS, pack, unpack, type BlockId, type Cell, type Size, type World } from './world'
+import { cellOf, inside, isSize, keyOf, kind, MAX_BLOCKS, pack, shines, unpack, type BlockId, type Cell, type Size, type World } from './world'
 
 /** One block, a wall, a floor (or a ceiling), something ready-made. */
 export const TOOLS = ['khoi', 'tuong', 'san', 'do'] as const
@@ -116,9 +116,8 @@ export function dropHouse(id: string): House[] {
 /** 0..1, how much light from lamps reaches each of these blocks. Lamps themselves shine fully. */
 const GLOW = 6
 export function lit(world: World): (key: number) => number {
-  const lamp = kind('lamp')
   const lamps: Cell[] = []
-  world.forEach((type, key) => { if (type === lamp) lamps.push(cellOf(key)) })
+  world.forEach((type, key) => { if (shines(type)) lamps.push(cellOf(key)) })
   return (key) => {
     const [x, y, z] = cellOf(key)
     let best = 0

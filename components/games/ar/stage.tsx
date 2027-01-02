@@ -20,7 +20,7 @@ import { play, wake } from '@/lib/games/ar/war-sound'
 import { blockSkins } from './textures'
 import { useSite } from './use-site'
 import { pointAt, WatchPanel, type Vigil } from './watch-panel'
-import { loadNights, saveNight, type Watch, type WatchEvent } from '@/lib/games/ar/watch'
+import { giftOf, loadNights, opensAt, saveNight, type Watch, type WatchEvent } from '@/lib/games/ar/watch'
 
 export const sizeLabel = (s: Size) => (s === 1 ? '1 m' : `${s * 100} cm`)
 const TOOL: [Tool, string][] = [['khoi', 'Từng khối'], ['tuong', 'Tường'], ['san', 'Sàn'], ['do', 'Đồ sẵn']]
@@ -85,7 +85,8 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
         if (w) { play('horn'); setNote(null) }
         tell()
       }
-      if (w && f.eye && !menu && !camera.covered) {
+      // With friends there it does not wait for one's menu.
+      if (w && f.eye && (site.code || (!menu && !camera.covered))) {
         const events = w.step(site.world, Math.min(0.1, real.dtMs / 1000), view.pets.list.filter((p) => p.kind === 'cho'))
         if (events.length) heard(view, events)
       }
@@ -151,9 +152,12 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
     if (latest.current.filming) latest.current.roll()
   }, [growing])
 
+  /** The block that the night just held has opened. */
+  const gift = useRef<string | null>(null)
   const tell = () => {
     const w = site.watch
-    setVigil(w && { night: w.night, hp: w.hp, left: w.left, felled: w.felled, over: w.over })
+    if (!w?.over) gift.current = null
+    setVigil(w && { night: w.night, hp: w.hp, left: w.left, felled: w.felled, over: w.over, gift: gift.current })
   }
   /** What a moment of the night sounds like, and how it ended. */
   const heard = (view: SceneView, events: WatchEvent[]) => {
@@ -167,7 +171,7 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
       else if (e === 'gone') play('fall')
       else if (e === 'bite') { play('boom'); navigator.vibrate?.([60, 40, 60]) } else if (e === 'won') {
         // A friend's nights do not count for the house on this phone.
-        if (site.boss) saveNight(w.night)
+        if (site.boss) { gift.current = giftOf(w.night, loadNights()); saveNight(w.night) }
         mark('canh-dem')
         play('win')
         navigator.vibrate?.([40, 60, 40, 60, 120])
@@ -261,6 +265,7 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
 
   const ready = camera.ready
   const building = ready && !vigil
+  const held = loadNights()
   const due = useRef(rises)
   useEffect(() => {
     if (!building || camera.covered || !due.current) return
@@ -276,8 +281,8 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
       urgent={line === 'over' ? 'Chủ phòng đã đóng phòng. Nhà chung nằm trên máy chủ phòng' : line === 'full' ? 'Phòng đã đủ người' : line !== 'live' && 'Mất kết nối với phòng, đang nối lại. Bạn vẫn xây tiếp được'}
       status={swept ? <Pill>{swept}</Pill> : note ? <Pill>{note}</Pill> : building && hud.sheetSeen && !vigil && <Pill>Đang thấy tờ giấy</Pill>}
     >
-        <div className="absolute inset-x-0 top-0 pt-20" style={{ marginTop: 'env(safe-area-inset-top)', pointerEvents: 'none' }}><FriendTags friends={friends} /></div>
-        {ready && vigil && <WatchPanel vigil={vigil} arrows={arrows} boss={site.boss} onShoot={shoot} onStop={() => guard(null)} onBuild={() => guard(null)} onAgain={() => guard(vigil.over === 'won' ? vigil.night + 1 : vigil.night)} />}
+        <div className="absolute inset-x-0 top-0 pt-20" style={{ marginTop: 'env(safe-area-inset-top)', pointerEvents: 'none' }}>{!vigil && <FriendTags friends={friends} />}</div>
+        {ready && vigil && <WatchPanel waits={!site.boss && site.people[0]?.phase !== 'build'} vigil={vigil} arrows={arrows} boss={site.boss} onShoot={shoot} onStop={() => guard(null)} onBuild={() => guard(null)} onAgain={() => guard(vigil.over === 'won' ? vigil.night + 1 : vigil.night)} />}
         {building && growing && (
           <div className="absolute inset-x-0 bottom-0 flex justify-center" style={{ paddingBottom: 'max(1.25rem, env(safe-area-inset-bottom))' }}>
             <button type="button" onClick={stand} className={cx('min-h-[48px] rounded-full border border-white/25 bg-black/60 px-6 text-sm font-semibold', FOCUS)}>Dựng xong luôn</button>
@@ -303,7 +308,7 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
               </div>
             ) : (
               <div className="flex gap-2 overflow-x-auto px-3 pb-1 [scrollbar-width:none]" style={{ touchAction: 'pan-x' }} role="group" aria-label="Loại khối">
-                {BLOCKS.map((b, i) => <BlockButton key={b.id} type={i} name={b.name} on={brush === i} onPick={() => setBrush(i)} />)}
+                {BLOCKS.map((b, i) => <BlockButton key={b.id} type={i} name={b.name} on={brush === i} locked={opensAt(i) > held} onPick={() => (opensAt(i) > held ? setNote(`Giữ được lửa qua đêm ${opensAt(i)} thì mở khối ${b.name}`) : setBrush(i))} />)}
               </div>
             )}
             <div className="space-y-3 [@media(max-height:500px)]:flex [@media(max-height:500px)]:items-center [@media(max-height:500px)]:justify-between [@media(max-height:500px)]:gap-4 [@media(max-height:500px)]:space-y-0">
@@ -349,6 +354,7 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
             site={site}
             pets={scene.current?.pets.list.length ?? 0}
             onPets={() => { scene.current?.pets.clear(); savePets([]); setMenu(false) }}
+            guarding={!!vigil}
             night={night}
             onNight={() => { setNight(!night); setMenu(false) }}
             onEdit={change}
@@ -400,23 +406,26 @@ let pictures: string[] | null = null
 /** Painted once, not once for every button. */
 const pictureOf = (type: number) => (pictures ??= blockSkins().map((s) => s.side.toDataURL()))[type]
 
-function BlockButton({ type, name, on, onPick }: { type: number; name: string; on: boolean; onPick: () => void }) {
+function BlockButton({ type, name, on, locked, onPick }: { type: number; name: string; on: boolean; locked: boolean; onPick: () => void }) {
   const [url] = useState(() => pictureOf(type))
   return (
-    <button type="button" aria-pressed={on} onClick={onPick} className={cx('w-[4.5rem] shrink-0 rounded-xl border-2 bg-black/60 p-1.5 text-center', FOCUS, on ? 'border-white' : 'border-transparent')}>
+    <button type="button" aria-pressed={on} aria-label={locked ? `${name}, chưa mở` : undefined} onClick={onPick} className={cx('relative w-[4.5rem] shrink-0 rounded-xl border-2 bg-black/60 p-1.5 text-center', FOCUS, on ? 'border-white' : 'border-transparent')}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={url} alt="" className="mx-auto h-9 w-9 rounded-md" style={{ imageRendering: 'pixelated' }} draggable={false} />
+      <img src={url} alt="" className={cx('mx-auto h-9 w-9 rounded-md', locked && 'opacity-35')} style={{ imageRendering: 'pixelated' }} draggable={false} />
+      {locked && <span aria-hidden className="absolute inset-x-0 top-2.5 text-lg">🔒</span>}
       <span className="mt-1 block truncate text-xs">{name}</span>
     </button>
   )
 }
 
-function Menu({ session, startedAt, site, pets, onPets, night, onNight, onEdit, onGrow, onHouse, onClear, place, onClose }: {
+function Menu({ session, startedAt, site, pets, onPets, guarding, night, onNight, onEdit, onGrow, onHouse, onClear, place, onClose }: {
   session: Session
   startedAt: number
   site: Site
   pets: number
   onPets: () => void
+  /** A night is on: nothing may change under it. */
+  guarding: boolean
   night: boolean
   onNight: () => void
   onEdit: (c: Change[]) => void
@@ -432,7 +441,9 @@ function Menu({ session, startedAt, site, pets, onPets, night, onNight, onEdit, 
   return (
     <MenuSheet onClose={onClose}>
         {code && <Invite code={code} game="xay-nha" title="Xây Nhà Quanh Mình" text={`Vào phòng ${code} xây nhà chung với mình`} />}
-        {boss ? (
+        {guarding ? (
+          <p className="text-sm text-fg/70">Đang canh đêm. Thôi canh rồi thì đổi được nhà, cỡ khối và kho nhà.</p>
+        ) : boss ? (
           <div>
             <p className="mb-1.5 text-sm text-fg/80">Cạnh một khối</p>
             <SizePicker value={size} onChange={(s) => site.setSize(s)} />
@@ -441,15 +452,15 @@ function Menu({ session, startedAt, site, pets, onPets, night, onNight, onEdit, 
           <p className="text-sm text-fg/70">Cỡ khối, nhà mẫu và xoá hết do chủ phòng chọn.</p>
         )}
         <div className="grid grid-cols-2 gap-2">
-          {boss && <button type="button" className={SECONDARY} onClick={() => (count && sure !== 'house' ? setSure('house') : onHouse())}>{sure === 'house' ? 'Thay công trình cũ?' : 'Nhà mẫu chưa nóc'}</button>}
-          {boss && <button type="button" className={SECONDARY} disabled={!count} onClick={() => (sure !== 'clear' ? setSure('clear') : onClear())}>{sure === 'clear' ? `Xoá ${count} khối?` : 'Xoá hết'}</button>}
-          <button type="button" className={SECONDARY} aria-pressed={night} onClick={onNight}>{night ? 'Trở lại ban ngày' : 'Ban đêm'}</button>
+          {!guarding && boss && <button type="button" className={SECONDARY} onClick={() => (count && sure !== 'house' ? setSure('house') : onHouse())}>{sure === 'house' ? 'Thay công trình cũ?' : 'Nhà mẫu chưa nóc'}</button>}
+          {!guarding && boss && <button type="button" className={SECONDARY} disabled={!count} onClick={() => (sure !== 'clear' ? setSure('clear') : onClear())}>{sure === 'clear' ? `Xoá ${count} khối?` : 'Xoá hết'}</button>}
+          {!guarding && <button type="button" className={SECONDARY} aria-pressed={night} onClick={onNight}>{night ? 'Trở lại ban ngày' : 'Ban đêm'}</button>}
           {place}
-          {count > 0 && <button type="button" className={cx(SECONDARY, !canFilm() && 'col-span-2')} onClick={() => onGrow(false)}>Xem nhà tự mọc</button>}
-          {count > 0 && canFilm() && <button type="button" className={SECONDARY} onClick={() => onGrow(true)}><span aria-hidden>🎬</span> Quay nhà tự mọc</button>}
-          {pets > 0 && <button type="button" className={cx(SECONDARY, 'col-span-2')} onClick={onPets}>Cho {pets} con thú về</button>}
+          {!guarding && count > 0 && <button type="button" className={cx(SECONDARY, !canFilm() && 'col-span-2')} onClick={() => onGrow(false)}>Xem nhà tự mọc</button>}
+          {!guarding && count > 0 && canFilm() && <button type="button" className={SECONDARY} onClick={() => onGrow(true)}><span aria-hidden>🎬</span> Quay nhà tự mọc</button>}
+          {!guarding && pets > 0 && <button type="button" className={cx(SECONDARY, 'col-span-2')} onClick={onPets}>Cho {pets} con thú về</button>}
         </div>
-        {boss && <Shelf site={site} edit={onEdit} onOpen={onClose} />}
+        {!guarding && boss && <Shelf site={site} edit={onEdit} onOpen={onClose} />}
         <SessionPanel session={session} startedAt={startedAt} game="Xây Nhà" played={`${count} khối ${sizeLabel(size)}${people.length > 1 ? `, ${people.length} người` : ''}`} />
     </MenuSheet>
   )

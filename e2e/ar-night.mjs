@@ -81,6 +81,7 @@ try {
   await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
   const fire = () => page.getByRole('group', { name: /Đêm 1, lửa còn/ }).getAttribute('aria-label')
   const was = await fire()
+  check((await page.getByRole('button', { name: 'Xoá hết' }).count()) === 0, 'đang canh thì không xoá hay đổi nhà được')
   await page.waitForTimeout(3000)
   check((await fire()) === was, 'mở bảng tuỳ chọn thì đêm dừng lại')
   await page.getByRole('button', { name: 'Đóng', exact: true }).click()
@@ -91,6 +92,10 @@ try {
   check(await page.getByTestId('foes').isVisible() && (await foes()) === 7, 'canh lại thì đủ bảy con từ đầu')
   await page.getByRole('button', { name: 'Thôi canh' }).click()
   check(await page.getByRole('button', { name: 'Đặt khối' }).isVisible(), 'thôi canh thì xây tiếp được')
+  await page.getByRole('button', { name: 'Đèn lồng, chưa mở' }).scrollIntoViewIfNeeded()
+  await page.getByRole('button', { name: 'Đèn lồng, chưa mở' }).click()
+  check(await page.getByText('Giữ được lửa qua đêm 3 thì mở khối Đèn lồng').isVisible(), 'khối chưa mở thì nói cách mở')
+  await shot('locked')
 } catch (e) {
   problems.push(`dừng giữa chừng: ${e.message.split('\n')[0]}`)
   await shot('fail')

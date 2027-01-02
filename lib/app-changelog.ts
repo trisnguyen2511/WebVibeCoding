@@ -38,6 +38,7 @@ export const RELEASES: Release[] = [
       n('Tường nhà bạn chặn chúng thật: chúng đi vòng tìm cửa, hoặc gặm tường, đá thì gặm lâu hơn gỗ'),
       n('Thắp đèn ngoài tường thì chúng chậm và yếu dần, nuôi chó thì chó cắn giúp'),
       n('Xây chung thì cả phòng cùng canh một đống lửa, càng đông người quái càng đông'),
+      n('Qua đêm 3, 6, 10 thì mở khối phát sáng mới: đèn lồng, pha lê, đá sao'),
       i('Đêm sau đông hơn đêm trước; nhà của bạn không mất khối nào'),
     ],
   },

@@ -40,6 +40,9 @@ const FACES: Record<BlockId, readonly [Paint, Paint, Paint]> = {
   blue: wool([56, 96, 196]),
   black: all((x, y, rnd) => shade([52, 52, 60], (x * 3 + y * 7) % 13 === 0 ? 0.7 : 0.9 + rnd() * 0.3)),
   gold: all((x, y, rnd) => shade([250, 208, 72], x === 0 || y === 0 ? 1.02 : x === N - 1 || y === N - 1 ? 0.72 : (x + y) % 9 === 0 ? 1.02 : 0.9 + rnd() * 0.06)),
+  lantern: [(x, y, rnd) => (y < 2 || y > 13 ? shade([214, 164, 58], 0.9 + rnd() * 0.15) : x % 5 === 0 ? shade([188, 30, 30], 1) : shade([255, 92, 66], 0.86 + 0.14 * Math.sin((y / 15) * Math.PI) + rnd() * 0.04)), all(speckle([214, 164, 58], 0.2))[0], all(speckle([214, 164, 58], 0.2))[0]],
+  crystal: all((x, y, rnd) => shade([190, 146, 255], (x + y) % 8 === 0 || (x - y + 16) % 8 === 0 ? 1.3 : 0.74 + (((x + y) >> 3) + ((x - y + 16) >> 3)) % 2 * 0.2 + rnd() * 0.05)),
+  star: all((x, y, rnd) => (Math.min(Math.abs(x - 7.5), Math.abs(y - 7.5)) < 1 && Math.abs(x - 7.5) + Math.abs(y - 7.5) < 6 ? 'rgb(255 250 220)' : (x * 7 + y * 13) % 37 === 0 ? 'rgb(200 224 255)' : shade([44, 62, 128], 0.85 + rnd() * 0.3))),
   lamp: all((x, y, rnd) => (x < 1 || y < 1 || x > 14 || y > 14 ? shade([120, 84, 40], 1) : shade([255, 214, 120], 0.9 + rnd() * 0.15))),
 }
 

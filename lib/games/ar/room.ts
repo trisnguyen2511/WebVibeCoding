@@ -143,7 +143,8 @@ export class HostSite extends Site {
       // Nobody throws faster than that.
       if (Date.now() - guest.threw < THROW_MS) return
       guest.threw = Date.now()
-      this.watch?.strike(m.id)
+      // The night stands still while the host scans again.
+      if (this.me.phase === 'build') this.watch?.strike(m.id)
     } else if (m.k === 'see') {
       guest.look = lookOf(m.s)
       this.moves++
@@ -269,6 +270,8 @@ export class GuestSite extends Site {
       turned: () => {
         this.line = this.caller.line
         this.silent = this.caller.silent
+        // Without the host the night does not go on; should the line come back, so does the night.
+        if (this.line !== 'live') this.watch = null
         this.changed()
       },
     })

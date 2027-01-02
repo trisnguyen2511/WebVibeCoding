@@ -6,7 +6,7 @@ import { FLAMES } from '@/lib/games/ar/watch'
 import { Crosshair, cx, HoldButton } from './camera'
 
 export const ARROWS = 5
-export interface Vigil { night: number; hp: number; left: number; felled: number; over: 'won' | 'lost' | null }
+export interface Vigil { night: number; hp: number; left: number; felled: number; over: 'won' | 'lost' | null; /** What it has opened. */ gift: string | null }
 
 /** Keeps the arrows at the edge of the screen pointing to whoever is out of sight. */
 export function pointAt(arrows: (HTMLDivElement | null)[], list: readonly { angle: number; danger: boolean }[]) {
@@ -22,11 +22,13 @@ export function pointAt(arrows: (HTMLDivElement | null)[], list: readonly { angl
   })
 }
 
-export function WatchPanel({ vigil, arrows, boss, onShoot, onStop, onAgain, onBuild }: {
+export function WatchPanel({ vigil, arrows, boss, waits, onShoot, onStop, onAgain, onBuild }: {
   vigil: Vigil
   arrows: RefObject<(HTMLDivElement | null)[]>
   /** Not a guest in somebody else's house: decides when it starts and ends. */
   boss: boolean
+  /** The host is not looking: nothing moves until then. */
+  waits: boolean
   /** At a spot on the screen, or null for the middle. */
   onShoot: (at: [number, number] | null) => void
   onStop: () => void
@@ -34,7 +36,7 @@ export function WatchPanel({ vigil, arrows, boss, onShoot, onStop, onAgain, onBu
   onAgain: () => void
   onBuild: () => void
 }) {
-  const { night, hp, left, felled, over } = vigil
+  const { night, hp, left, felled, over, gift } = vigil
   const field = useRef<HTMLDivElement>(null)
   if (over) return (
     <div className="absolute inset-0 z-[3] flex items-center justify-center bg-black/35 p-6">
@@ -42,6 +44,7 @@ export function WatchPanel({ vigil, arrows, boss, onShoot, onStop, onAgain, onBu
         <p aria-hidden className="text-5xl">{over === 'won' ? '🌅' : '🌑'}</p>
         <p className="mt-2 font-display text-2xl font-bold" data-testid="night-over">{over === 'won' ? `Qua được đêm ${night}!` : 'Lửa tắt mất rồi'}</p>
         <p className="mt-1 text-sm text-white/85">Bạn xua được <span className="font-mono font-bold">{felled}</span> con. {over === 'won' ? 'Đêm sau chúng kéo tới đông hơn.' : 'Bịt bớt lối vào, xây tường đá hay gạch quanh đống lửa, thắp thêm đèn ngoài tường.'}</p>
+        {gift && <p className="mt-3 rounded-2xl bg-accent/40 px-4 py-2 text-sm font-semibold">🎁 Mở khối mới: {gift}</p>}
         {!boss && <p className="mt-4 text-sm font-medium">Chờ chủ phòng chọn đêm kế hay xây tiếp.</p>}
         <div className={cx('mt-5 flex justify-center gap-2', !boss && 'hidden')}>
           <button type="button" onClick={onBuild} className={over === 'won' ? SECONDARY : PRIMARY}>Xây thêm</button>
@@ -78,7 +81,7 @@ export function WatchPanel({ vigil, arrows, boss, onShoot, onStop, onAgain, onBu
         </div>
       </div>
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 bg-gradient-to-t from-black/70 to-transparent px-6 pt-8 text-center [&_button]:pointer-events-auto" style={{ paddingBottom: 'max(1rem, env(safe-area-inset-bottom))' }}>
-        {felled === 0 && <p className="text-sm font-medium" style={{ textShadow: '0 1px 6px rgba(0,0,0,0.9)' }}>Chạm thẳng vào chúng, hoặc ngắm rồi giữ nút Ném</p>}
+        {waits ? <p role="status" className="rounded-full bg-black/70 px-4 py-2 text-sm font-medium">Đêm tạm dừng, chờ chủ phòng quay lại</p> : felled === 0 && <p className="text-sm font-medium" style={{ textShadow: '0 1px 6px rgba(0,0,0,0.9)' }}>Chạm thẳng vào chúng, hoặc ngắm rồi giữ nút Ném</p>}
         <div className="flex items-center gap-5">
           {!boss ? <span aria-hidden className="w-16" /> : <button type="button" onClick={onStop} className={cx('h-16 w-16 rounded-full border border-white/25 bg-black/60 text-xs font-semibold', FOCUS)}>Thôi canh</button>}
           <HoldButton label="Ném sáng" disabled={false} every={310} onAct={() => onShoot(null)} className="h-20 w-20 bg-accent text-lg">Ném</HoldButton>

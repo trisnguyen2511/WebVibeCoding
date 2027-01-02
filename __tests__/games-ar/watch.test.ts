@@ -1,6 +1,6 @@
 /** @jest-environment node */
-import { crowdOf, FLAMES, FOES, hearth, LAMP, NIGHT, pictured, ringOf, Watch, type WatchEvent } from '@/lib/games/ar/watch'
-import { keyOf, kind, roofless, type Cell, type World } from '@/lib/games/ar/world'
+import { crowdOf, FLAMES, FOES, giftOf, hearth, LAMP, NIGHT, opensAt, pictured, ringOf, Watch, type WatchEvent } from '@/lib/games/ar/watch'
+import { BLOCKS, keyOf, kind, roofless, type Cell, type World } from '@/lib/games/ar/world'
 
 const rng = (s: number) => () => ((s = (s * 16807) % 2147483647) / 2147483647)
 const of = (type: 'stone' | 'lamp' | 'leaves', cells: Cell[], on: World = new Map()) => new Map([...Array.from(on), ...cells.map((c) => [keyOf(c), kind(type)] as const)])
@@ -138,4 +138,24 @@ it('máy bạn bè theo hình chủ gửi: thấy đủ chuyện xảy ra, hình
 it('đông người canh thì quái đông hơn; đêm có một người như cũ', () => {
   expect(crowdOf(3, rng(3), 1)).toHaveLength(NIGHT.foes + 2 * NIGHT.more)
   expect(crowdOf(3, rng(3), 3)).toHaveLength(2 * (NIGHT.foes + 2 * NIGHT.more))
+})
+
+it('đứng trên cao nhìn nhà thu nhỏ vẫn ném trúng; giữ nút thì không hụt nhịp nào', () => {
+  const w = new Watch(1, [0, 0, 0], 14, rng(3))
+  while (!w.foes.length) w.step(new Map(), 0.1)
+  const [f] = w.foes
+  expect(w.shoot([f.x + 20, 60, f.z], [-20, -59.5, 0])?.hit).toBe(f.id)
+  const held = new Watch(1, [0, 0, 0], 14, rng(3))
+  let thrown = 0
+  // A frame every 33 ms, a throw every 310.
+  for (let t = 0, next = 0; t < 9300; t += 100 / 3) {
+    held.step(new Map(), 1 / 30)
+    if (t >= next) { next += 310; if (held.shoot([0, 5, 0], [0, 1, 0])) thrown++ }
+  }
+  expect(thrown).toBe(30)
+})
+
+it('giữ được đêm 3, 6, 10 thì mở khối mới, mỗi khối một lần; khối phát sáng chặn được như đèn', () => {
+  expect(BLOCKS.filter((_, i) => opensAt(i)).map((b) => b.id)).toEqual(['lantern', 'crystal', 'star'])
+  expect([giftOf(1, 0), giftOf(3, 2), giftOf(3, 3), giftOf(6, 5), giftOf(10, 9), giftOf(11, 10)]).toEqual([null, 'Đèn lồng', null, 'Pha lê', 'Đá sao', null])
 })
