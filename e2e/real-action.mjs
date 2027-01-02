@@ -701,8 +701,9 @@ try {
     await a.evaluate(() => { window.__lean = -40 }); await a.getByText('Chuẩn rồi!').waitFor()
     await a.evaluate(() => { window.__lean = 0 })
     const helm = async (x) => { const box = await b.getByTestId('rail').boundingBox(); await b.mouse.move(box.x + box.width * x, box.y + box.height / 2, { steps: 3 }) }
-    await helm(0.5); await b.mouse.down(); await helm(0.05); await b.getByText('Giờ kéo sang phải').waitFor(); await helm(0.95); await b.getByText('Chuẩn rồi!').waitFor(); await helm(0.5)
-    await b.getByText('Nhìn TV, cùng lái nào!').waitFor({ timeout: 15000 })
+    await helm(0.5); await b.mouse.down(); await helm(0.05); await b.getByText('Giờ kéo sang phải').waitFor(); await helm(0.95)
+    // The last one to be ready hardly sees "Chuẩn rồi!": the TV goes on at once.
+    await b.getByText('Nhìn TV, cùng lái nào!').waitFor({ timeout: 15000 }); await helm(0.5)
     // Side to side, both together.
     for (let i = 0; i < 9; i++) { const s = i % 2 ? 1 : -1; await a.evaluate((lean) => { window.__lean = lean }, -s * 22); await helm(0.5 + s * 0.25); await a.waitForTimeout(1900); if (i === 3) { await shot(tv, 'tv-thuyen'); await shot(a, 'dt-thuyen') } }
     check(Number.parseInt(await a.getByTestId('got').innerText(), 10) > 0, 'nhặt được hoa sen')
