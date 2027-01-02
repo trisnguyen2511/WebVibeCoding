@@ -14,12 +14,16 @@ export const isAnimal = (n: unknown): n is number => typeof n === 'number' && Nu
  */
 export type Phase = 'lobby' | 'try' | 'count' | 'play' | 'reveal' | 'board'
 
-/** What the captain can ask for. */
+/** What the captain can ask for, and `like`: what anybody can. */
 export type Wish = { k: 'play'; game: GameId; size: Size } | { k: 'now' } | { k: 'again' } | { k: 'menu' }
   /** All games one after the other. */
   | { k: 'cup'; size: Size; teams?: boolean; /** Seven games instead of four. */ long?: boolean }
   /** So many players without a phone. */
   | { k: 'bots'; n: number }
+  /** Somebody else chooses from now on. */
+  | { k: 'lead'; id: string }
+  /** "I would like to play this"; null: never mind. */
+  | { k: 'like'; game: GameId | null }
 
 export interface PhoneSays {
   t: 'phone'
@@ -37,7 +41,7 @@ export interface PhoneSays {
   count: number
   /** Finished, this many ms after the start by the phone's own clock. */
   ms: number | null
-  /** The captain's latest wish. `n` grows each time, also over a reload, so that it is granted once. */
+  /** The latest wish. `n` grows each time, also over a reload, so that it is granted once. */
   wish: { n: number; what: Wish } | null
   /** "Chế độ bé" (`kid.ts`). */
   kid?: boolean
@@ -62,6 +66,8 @@ export interface Seat {
   total: number | null
   bot: boolean
   kid: boolean
+  /** The game this player would like to play next. */
+  like: GameId | null
   /** Points in this cup, and for which team. */
   cup: number
   team: Team | null

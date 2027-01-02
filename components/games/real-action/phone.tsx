@@ -188,14 +188,16 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
   const lead = tv.people.find((p) => p.id === tv.captain)
 
   if (tv.phase === 'lobby' || (tv.phase === 'board' && !me.playing)) {
-    if (!pad.captain) return body(<Middle><button type="button" aria-label="Cho nhân vật nhảy" onClick={() => pad.hop()} className={`${RING} rounded-[40px] transition-transform active:-translate-y-4`}><Portrait who={me.face} mood="happy" size={130} /></button><p className={WORDS}>Vào rồi!</p><p className="text-lg">Chờ {lead?.name ?? 'bạn'} chọn game</p><p className="mt-4 text-sm">Trong lúc chờ: lắc máy hay chạm vào nhân vật là nó nhảy trên TV</p>{award}{animals}<Kid pad={pad} /><Feel motion={motion} card={CARD} /></Middle>)
+    if (!pad.captain) return body(<Middle><button type="button" aria-label="Cho nhân vật nhảy" onClick={() => pad.hop()} className={`${RING} rounded-[40px] transition-transform active:-translate-y-4`}><Portrait who={me.face} mood="happy" size={130} /></button><p className={WORDS}>Vào rồi!</p><p className="text-lg">Chờ {lead?.name ?? 'bạn'} chọn game</p><p className="mt-4 text-sm">Trong lúc chờ: lắc máy hay chạm vào nhân vật là nó nhảy trên TV</p>{award}<Likes pad={pad} />{animals}<Kid pad={pad} /><Feel motion={motion} card={CARD} /></Middle>)
     return body(
       <div className="space-y-2.5">
         <p className={`${title.className} text-2xl`}>Bạn chọn game nhé</p>
         {award}
+        <Asked pad={pad} size={1} />
         <Dress who={me.face}>{animals}</Dress>
         <Kid pad={pad} />
         <Bots pad={pad} />
+        <Pass pad={pad} />
         <Menu pad={pad} alone={tv.people.length < 2} last={tv.game} />
         <Feel motion={motion} card={CARD} />
       </div>
@@ -220,11 +222,12 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
       </Middle>
       {pad.captain ? (
         <div className="space-y-3">
+          {!tv.cup && <Asked pad={pad} size={tv.size} />}
           <button type="button" className={LIGHT} onClick={() => pad.ask({ k: 'again' })}>{!tv.cup ? 'Chơi lại' : tv.cup.final ? 'Đấu giải nữa' : tv.cup.at + 1 < tv.cup.of ? 'Game tiếp theo' : 'Xem ai vô địch'}</button>
           {!tv.cup && <button type="button" className={GLASS} onClick={() => surprise(pad, GAMES.map((g) => g.id), tv.game, tv.size)}><span aria-hidden>🎲 </span>Game khác bất kỳ</button>}
           <button type="button" className={GLASS} onClick={() => pad.ask({ k: 'menu' })}>{tv.cup && !tv.cup.final ? 'Dừng giải' : 'Đổi game'}</button>
         </div>
-      ) : <p className="pb-4 text-center">{tv.cup && !tv.cup.final ? 'TV tự sang game tiếp theo' : `Chờ ${lead?.name ?? 'bạn'} chọn ván tiếp`}</p>}
+      ) : <><p className="pb-3 text-center">{tv.cup && !tv.cup.final ? 'TV tự sang game tiếp theo' : `Chờ ${lead?.name ?? 'bạn'} chọn ván tiếp`}</p>{(!tv.cup || tv.cup.final) && <Likes pad={pad} />}</>}
     </>
   )
   if (tv.phase === 'reveal') return body(<Middle><Portrait who={me.face} mood="happy" size={150} /><p className={WORDS}>Nhìn lên TV!</p></Middle>)
@@ -331,6 +334,59 @@ function Bots({ pad }: { pad: Pad }) {
       {step(-1, '−', 'Bớt bạn máy', n < 1)}
       <p className="w-7 text-center font-mono text-2xl font-bold" aria-live="polite">{n}</p>
       {step(1, '+', 'Thêm bạn máy', n >= most)}
+    </div>
+  )
+}
+
+/** Whoever does not choose can still say what would be nice. */
+function Likes({ pad }: { pad: Pad }) {
+  const [open, setOpen] = useState(false)
+  const like = pad.me?.like ?? null, mine = GAMES.find((g) => g.id === like)
+  return (
+    <section className={`${CARD} w-full bg-white text-left`} aria-label="Xin chơi game">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className={`${RING} flex min-h-[64px] w-full items-center gap-3 rounded-[24px] px-4 py-2 text-left`}>
+        <span aria-hidden className="text-2xl">{mine?.icon ?? '🙋'}</span>
+        <span className="flex-1" aria-live="polite"><b className="block">{mine ? `Đang xin chơi ${mine.name}` : 'Xin chơi game'}</b><span className="block text-xs">{mine ? 'TV và người chọn đều thấy rồi' : 'Chọn game bạn thích, người chọn sẽ thấy ngay'}</span></span>
+        <span className="text-sm underline underline-offset-4">{open ? 'Đóng' : mine ? 'Đổi' : 'Mở'}</span>
+      </button>
+      {open && (
+        <div className="grid grid-cols-2 gap-2 px-3 pb-3">
+          {GAMES.map((g) => (
+            <button key={g.id} type="button" aria-pressed={g.id === like} onClick={() => { pad.ask({ k: 'like', game: g.id === like ? null : g.id }); setOpen(g.id === like) }}
+              className={`${RING} flex min-h-[48px] items-center gap-2 rounded-[18px_14px_20px_12px] border-[3px] border-[#1F1A20] px-2 text-left text-sm font-bold leading-tight ${g.id === like ? 'bg-[#FFD84A]' : 'bg-[#FFF2BF]'}`}><span aria-hidden>{g.icon}</span>{g.name}</button>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+/** What the others would like: one tap and it starts. */
+function Asked({ pad, size }: { pad: Pad; size: Size }) {
+  const people = (pad.tv?.people ?? []).filter((p) => p.here && !p.bot && p.like)
+  const wanted = GAMES.filter((g) => people.some((p) => p.like === g.id))
+  if (!wanted.length) return null
+  return (
+    <div className="space-y-2" role="group" aria-label="Game mọi người xin chơi">
+      {wanted.map((g) => (
+        <button key={g.id} type="button" onClick={() => pad.ask({ k: 'play', game: g.id, size })} className={`${CARD} ${RING} flex min-h-[60px] w-full items-center gap-3 bg-[#FFD84A] px-4 py-2 text-left`}>
+          <span aria-hidden className="text-2xl">{g.icon}</span>
+          <span className="flex-1"><span className="block text-sm">{people.filter((p) => p.like === g.id).map((p) => p.name).join(', ')} xin chơi</span><b className="block text-lg leading-tight">{g.name}</b></span>
+          <span className="font-bold underline underline-offset-4">Chơi luôn</span>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+/** Let somebody else choose. */
+function Pass({ pad }: { pad: Pad }) {
+  const others = (pad.tv?.people ?? []).filter((p) => p.here && !p.bot && p.id !== pad.id)
+  if (!others.length) return null
+  return (
+    <div className={`${CARD} flex flex-wrap items-center gap-2 bg-white px-4 py-2`} role="group" aria-label="Nhường quyền chọn game">
+      <span className="min-w-[7rem] flex-1 font-bold leading-tight">Nhường chọn game cho</span>
+      {others.map((p) => <button key={p.id} type="button" onClick={() => pad.ask({ k: 'lead', id: p.id })} className={`${RING} flex min-h-[44px] max-w-full items-center gap-1.5 rounded-[18px_14px_20px_12px] border-[3px] border-[#1F1A20] bg-[#FFE9A8] py-0.5 pl-1.5 pr-3 font-bold active:bg-[#FFD84A]`}><Portrait who={p.face} size={30} /><span className="truncate">{p.name}</span></button>)}
     </div>
   )
 }

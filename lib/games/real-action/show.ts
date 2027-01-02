@@ -96,6 +96,8 @@ export interface Player {
   title: string
   /** "Chế độ bé". */
   kid: boolean
+  /** The game this player would like to play next. */
+  like: GameId | null
   /** Hứng Quả: so many pieces have been judged, and which of them cost something. */
   down: number
   missed: number[]
@@ -161,6 +163,8 @@ export class Show {
   private played: Partial<Record<GameId, number>> = {}
   /** A bot came only to hold the other end of the rope. */
   private lent = false
+  /** Who was asked to choose, if not simply the first. */
+  private leader: string | null = null
   private endAt = 0
   private at = 0
 
@@ -185,8 +189,8 @@ export class Show {
   get step() { return `${this.run}:${this.phase === 'try' ? 'try' : this.round}` }
   get racers() { return this.players.filter((p) => p.playing) }
   here(p: Player) { return this.at - p.heardAt < AWAY_MS }
-  /** The first of those present. */
-  get captain() { return this.players.find((p) => !p.bot && this.here(p)) ?? null }
+  /** Whoever was given the choice, or the first of those present. */
+  get captain() { const there = this.players.filter((p) => !p.bot && this.here(p)); return there.find((p) => p.id === this.leader) ?? there[0] ?? null }
   get humans() { return this.players.filter((p) => !p.bot) }
   /** What comes next in the cup. */
   get next(): GameId | null { return (this.cup && !this.cup.final && this.cup.games[this.cup.at + 1]) || null }
@@ -223,7 +227,9 @@ export class Show {
     if (p.wish === null) p.wish = asked
     else if (asked > p.wish && m.wish) {
       p.wish = asked
-      if (this.captain === p) this.grant(m.wish.what, now)
+      const { what } = m.wish
+      if (what.k === 'like') p.like = isGame(what.game) ? what.game : null
+      else if (this.captain === p) this.grant(what, now)
     }
     if (typeof m.hops === 'number') {
       if (p.hops !== null && m.hops > p.hops && this.idle) p.hopAt = now
@@ -363,6 +369,7 @@ export class Show {
     }
     else if (w.k === 'now' && this.phase === 'try') this.startRound(0, COUNT_MS, now)
     else if (w.k === 'menu') this.go('lobby', now)
+    else if (w.k === 'lead' && this.humans.some((p) => p.id === w.id && this.here(p))) this.leader = w.id
   }
 
   private setBots(n: number, now: number) {
@@ -423,6 +430,7 @@ export class Show {
     this.played = { ...this.played, [this.game]: (this.played[this.game] ?? 0) + 1 }
     this.round = 0
     this.record = null
+    for (const p of this.players) if (p.like === this.game) p.like = null
     this.flyers = []
     this.ducks = this.game === 'nem-vong' ? ducksOf(this.luck, this.size) : []
     this.fruit = this.game === 'hung-qua' ? drops(this.luck, this.size) : []
@@ -626,7 +634,7 @@ export class Show {
       arena: this.arena && this.phase === 'play' ? this.arena.balls.map(({ id, out, bumps }) => ({ id, out: out !== null, bumps })) : null,
       people: this.players.map((p) => ({
         id: p.id, name: p.name, face: p.face, here: this.here(p), points: this.phase === 'reveal' && !known ? p.points - p.won : p.points,
-        playing: p.playing, ready: p.ready, rank: known ? p.rank : 0, total: this.phase === 'board' && p.times.length ? total(p) : null, bot: p.bot, kid: p.kid, side: p.side, cup: this.phase === 'board' ? p.cup : 0, team: p.team, title: this.cup?.final ? p.title : '', was: p.adrift && this.phase === 'play' ? { turns: p.turns, count: p.count, ms: p.ms, down: p.down } : null,
+        playing: p.playing, ready: p.ready, rank: known ? p.rank : 0, total: this.phase === 'board' && p.times.length ? total(p) : null, bot: p.bot, kid: p.kid, like: p.like, side: p.side, cup: this.phase === 'board' ? p.cup : 0, team: p.team, title: this.cup?.final ? p.title : '', was: p.adrift && this.phase === 'play' ? { turns: p.turns, count: p.count, ms: p.ms, down: p.down } : null,
       })),
     }
   }
@@ -635,5 +643,5 @@ export class Show {
 const clean = () => ({ ready: false, turns: 0, shown: 0, slide: 0, rise: 0, speed: 0, shaky: false, count: 0, caughtAt: 0, blow: null as Blow | null, ms: null as number | null, down: 0, missed: [] as number[], ringed: [] as number[], thrownAt: 0, thrown: { x: 0, duck: -1 } })
 
 const fresh = (id: string, name: string, face: number, now: number): Player => ({
-  id, name, face, points: 0, heardAt: now, playing: false, times: [], wrong: 0, slips: 0, right: false, rank: 0, won: 0, wish: null, hops: null, hopAt: 0, bot: false, side: 0, adrift: false, ranks: {}, title: '', kid: false, cup: 0, team: null, knows: [], ...clean(),
+  id, name, face, points: 0, heardAt: now, playing: false, times: [], wrong: 0, slips: 0, right: false, rank: 0, won: 0, wish: null, hops: null, hopAt: 0, bot: false, side: 0, adrift: false, ranks: {}, title: '', kid: false, like: null, cup: 0, team: null, knows: [], ...clean(),
 })
