@@ -1,6 +1,7 @@
 'use client'
 import dynamic from 'next/dynamic'
 import { useEffect, useState } from 'react'
+import { Clay } from '@/components/games/ar/clay'
 import { ToolShell } from '@/components/tool-shell'
 import { Panel, PRIMARY, SECONDARY } from '@/components/tool-ui'
 import { HousePicture } from '@/components/games/ar/house-picture'
@@ -77,72 +78,74 @@ export default function XayNhaPage() {
   )
 
   return (
-    <ToolShell name="Xây Nhà Quanh Mình" icon="🏠" description="Xây nhà khối ngay trên sàn phòng bạn, một mình hoặc cùng bạn bè">
-      {!site ? (
-        <div className="h-60 animate-pulse rounded-2xl border border-border bg-surface" />
-      ) : (
-        <div className="space-y-4">
-          <PhonePanel />
-          {invited && friends}
-          {gift && !guest && (
-            <Panel title="Bạn bè gửi bạn một căn nhà">
-              <div className="flex items-center gap-4">
-                <HousePicture blocks={gift.blocks} className="h-36 w-36 shrink-0" />
-                <div className="min-w-0 flex-1 space-y-2">
-                  <p className="break-words font-semibold">{gift.name}</p>
-                  <p className="font-mono text-xs text-fg/75">{gift.blocks.size} khối · {gift.size * 100} cm</p>
-                  <button type="button" className={`${PRIMARY} w-full`} onClick={move}>Nhận nhà</button>
-                  <button type="button" className={`${SECONDARY} w-full`} onClick={noGift}>Để sau</button>
+    <Clay>
+      <ToolShell name="Xây Nhà Quanh Mình" icon="🏠" description="Xây nhà khối ngay trên sàn phòng bạn, một mình hoặc cùng bạn bè">
+        {!site ? (
+          <div className="h-60 animate-pulse rounded-2xl border border-border bg-surface" />
+        ) : (
+          <div className="space-y-4">
+            <PhonePanel />
+            {invited && friends}
+            {gift && !guest && (
+              <Panel title="Bạn bè gửi bạn một căn nhà">
+                <div className="flex items-center gap-4">
+                  <HousePicture blocks={gift.blocks} className="h-36 w-36 shrink-0" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <p className="break-words font-semibold">{gift.name}</p>
+                    <p className="font-mono text-xs text-fg/75">{gift.blocks.size} khối · {gift.size * 100} cm</p>
+                    <button type="button" className={`${PRIMARY} w-full`} onClick={move}>Nhận nhà</button>
+                    <button type="button" className={`${SECONDARY} w-full`} onClick={noGift}>Để sau</button>
+                  </div>
                 </div>
+                <p className="mt-3 text-sm text-fg/80" role="status">{full ? `Kho đã đủ ${MOST_HOUSES} nhà, xoá bớt một nhà rồi nhận lại` : count ? 'Nhà bạn đang xây sẽ được cất vào kho trước' : 'Nhận rồi bấm Xây tiếp, nó tự mọc lên ngay trong phòng bạn'}</p>
+              </Panel>
+            )}
+            <RoomPanel
+              lobby={lobby}
+              title="Phòng xây chung"
+              game="xay-nha"
+              gameName="Xây Nhà Quanh Mình"
+              call={(code) => `Vào phòng ${code} xây nhà chung với mình`}
+              over="Chủ phòng đã đóng phòng. Nhà chung nằm trên máy chủ phòng."
+              full={`Phòng đã đủ ${MAX_PEOPLE} người.`}
+              hostNote="Giữ máy này mở trong lúc chơi: căn nhà nằm trên máy của bạn."
+            />
+            <PaperPanel title="1. Tờ giấy định vị" where="sàn" text={seat ? 'Cả phòng dùng chung một tờ đang nằm trên sàn. Chưa có thì một người in khổ A4, tỉ lệ 100%.' : 'In khổ A4, tỉ lệ 100%, đặt giữa sàn. Chỉ cần nhìn kỹ một lần lúc đầu.'} />
+
+            {!guest && !invited && (
+              <Panel title="2. Cỡ khối">
+                <div className="grid grid-cols-4 gap-1 rounded-xl border border-border bg-background p-1" role="group" aria-label="Cạnh một khối">
+                  {SIZES.map((s) => (
+                    <button key={s} type="button" aria-pressed={size === s} onClick={() => site.setSize(s)} className={`min-h-[44px] rounded-lg font-mono text-sm transition-colors ${size === s ? 'bg-accent text-white' : 'text-fg/80 hover:text-fg'}`}>{s === 1 ? '1 m' : `${s * 100} cm`}</button>
+                  ))}
+                </div>
+                <p className="mt-2.5 text-sm text-fg/80">{SIZE_HINT[size]}</p>
+              </Panel>
+            )}
+
+            {!invited && <Panel title={guest ? '2. Xây' : '3. Xây'}>
+              <div className="space-y-2.5">
+                {guest ? (
+                  <button type="button" disabled={!inside} onClick={() => void start(false)} className={`${PRIMARY} min-h-[52px] w-full text-base`}>{count ? `Vào xây cùng (${count} khối)` : 'Vào xây cùng'}</button>
+                ) : (
+                  <>
+                    {count > 0 && <button type="button" onClick={() => void start(false)} className={`${PRIMARY} min-h-[52px] w-full text-base`}>Xây tiếp ({count} khối)</button>}
+                    <button type="button" onClick={() => void start(true)} className={`${count ? SECONDARY : PRIMARY} min-h-[52px] w-full text-base`}>{count ? 'Thay bằng nhà mẫu chưa nóc' : 'Bắt đầu với nhà mẫu chưa nóc'}</button>
+                    {!count && <button type="button" onClick={() => void start(false)} className={`${SECONDARY} min-h-[52px] w-full text-base`}>Bắt đầu từ sàn trống</button>}
+                  </>
+                )}
+                <p className="text-sm text-fg/80">Dọn chỗ trống và để ý xung quanh khi đi, vì khối ảo che mất đồ vật{seat ? ' và người' : ''} thật trên màn hình.</p>
               </div>
-              <p className="mt-3 text-sm text-fg/80" role="status">{full ? `Kho đã đủ ${MOST_HOUSES} nhà, xoá bớt một nhà rồi nhận lại` : count ? 'Nhà bạn đang xây sẽ được cất vào kho trước' : 'Nhận rồi bấm Xây tiếp, nó tự mọc lên ngay trong phòng bạn'}</p>
-            </Panel>
-          )}
-          <RoomPanel
-            lobby={lobby}
-            title="Phòng xây chung"
-            game="xay-nha"
-            gameName="Xây Nhà Quanh Mình"
-            call={(code) => `Vào phòng ${code} xây nhà chung với mình`}
-            over="Chủ phòng đã đóng phòng. Nhà chung nằm trên máy chủ phòng."
-            full={`Phòng đã đủ ${MAX_PEOPLE} người.`}
-            hostNote="Giữ máy này mở trong lúc chơi: căn nhà nằm trên máy của bạn."
-          />
-          <PaperPanel title="1. Tờ giấy định vị" where="sàn" text={seat ? 'Cả phòng dùng chung một tờ đang nằm trên sàn. Chưa có thì một người in khổ A4, tỉ lệ 100%.' : 'In khổ A4, tỉ lệ 100%, đặt giữa sàn. Chỉ cần nhìn kỹ một lần lúc đầu.'} />
+            </Panel>}
 
-          {!guest && !invited && (
-            <Panel title="2. Cỡ khối">
-              <div className="grid grid-cols-4 gap-1 rounded-xl border border-border bg-background p-1" role="group" aria-label="Cạnh một khối">
-                {SIZES.map((s) => (
-                  <button key={s} type="button" aria-pressed={size === s} onClick={() => site.setSize(s)} className={`min-h-[44px] rounded-lg font-mono text-sm transition-colors ${size === s ? 'bg-accent text-white' : 'text-fg/80 hover:text-fg'}`}>{s === 1 ? '1 m' : `${s * 100} cm`}</button>
-                ))}
-              </div>
-              <p className="mt-2.5 text-sm text-fg/80">{SIZE_HINT[size]}</p>
-            </Panel>
-          )}
-
-          {!invited && <Panel title={guest ? '2. Xây' : '3. Xây'}>
-            <div className="space-y-2.5">
-              {guest ? (
-                <button type="button" disabled={!inside} onClick={() => void start(false)} className={`${PRIMARY} min-h-[52px] w-full text-base`}>{count ? `Vào xây cùng (${count} khối)` : 'Vào xây cùng'}</button>
-              ) : (
-                <>
-                  {count > 0 && <button type="button" onClick={() => void start(false)} className={`${PRIMARY} min-h-[52px] w-full text-base`}>Xây tiếp ({count} khối)</button>}
-                  <button type="button" onClick={() => void start(true)} className={`${count ? SECONDARY : PRIMARY} min-h-[52px] w-full text-base`}>{count ? 'Thay bằng nhà mẫu chưa nóc' : 'Bắt đầu với nhà mẫu chưa nóc'}</button>
-                  {!count && <button type="button" onClick={() => void start(false)} className={`${SECONDARY} min-h-[52px] w-full text-base`}>Bắt đầu từ sàn trống</button>}
-                </>
-              )}
-              <p className="text-sm text-fg/80">Dọn chỗ trống và để ý xung quanh khi đi, vì khối ảo che mất đồ vật{seat ? ' và người' : ''} thật trên màn hình.</p>
-            </div>
-          </Panel>}
-
-          {!guest && !invited && <Panel title="Nhà của bạn"><Shelf key={`${playing}${!gift}`} site={site} /></Panel>}
-          {!invited && friends}
-          <StepsPanel steps={STEPS} />
-          <Credits sent="Khi xây chung, các máy chỉ gửi nhau tên, khối và chỗ đứng." />
-        </div>
-      )}
-      {playing && site && <Stage site={site} me={seat?.id ?? null} rises={fresh} onExit={() => { setPlaying(false); setFresh(false) }} />}
-    </ToolShell>
+            {!guest && !invited && <Panel title="Nhà của bạn"><Shelf key={`${playing}${!gift}`} site={site} /></Panel>}
+            {!invited && friends}
+            <StepsPanel steps={STEPS} />
+            <Credits sent="Khi xây chung, các máy chỉ gửi nhau tên, khối và chỗ đứng." />
+          </div>
+        )}
+        {playing && site && <Stage site={site} me={seat?.id ?? null} rises={fresh} onExit={() => { setPlaying(false); setFresh(false) }} />}
+      </ToolShell>
+    </Clay>
   )
 }

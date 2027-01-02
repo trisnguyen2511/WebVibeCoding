@@ -9,7 +9,9 @@ import { loadPets, PETS, Pets, type PetKind } from '@/lib/games/ar/pets'
 import { FAR } from '@/lib/games/ar/mini'
 import { smooth } from '@/lib/games/ar/graphics'
 import { Pace } from '@/lib/games/ar/pace'
-import { blockSkins } from './textures'
+import { boxes, splinter } from './boxes'
+import { dough, lightOn, tone } from './dough'
+import { blockSkins, hue } from './textures'
 import { aimed, lookThrough, nameTag, same } from './view'
 import { heart, petShape } from './pet-figures'
 import { WatchScene } from './watch-scene'
@@ -61,23 +63,70 @@ export interface SceneView {
   dispose(): void
 }
 
+/** How much of a block's edge is rounded off, and how far its sides seem to bulge. */
+const SOFT = 0.085
+const BULGE = 0.3
 /**
- * The sun never moves and blocks never turn, so the light on each side is known beforehand and painted on: no lighting
- * to work out for every pixel. Sides share one draw call, then top, then bottom.
+ * A block of clay. The sun never moves and blocks never turn, so the light on each side is known beforehand and painted
+ * on: no lighting to work out for every pixel. Sides share one draw call, then top, then bottom; these two roll over the edge.
  */
-function litBox(): THREE.BoxGeometry {
-  const box = new THREE.BoxGeometry(1, 1, 1)
-  // BoxGeometry's order: +x, -x, +y (top), -y (bottom), +z, -z; four corners and six indices each.
-  const light = [0.8, 0.54, 1.12, 0.34, 0.68, 0.5]
-  box.setAttribute('color', new THREE.Float32BufferAttribute(light.flatMap((v) => Array.from({ length: 12 }, () => v)), 3))
-  const index = Array.from(box.index!.array)
-  box.setIndex([0, 1, 4, 5, 2, 3].flatMap((face) => index.slice(face * 6, face * 6 + 6)))
-  box.clearGroups()
-  box.addGroup(0, 24, 0)
-  box.addGroup(24, 6, 1)
-  box.addGroup(30, 6, 2)
-  return box
+export function clayBox(): THREE.BufferGeometry {
+  const [at, uv, hue, index]: number[][] = [[], [], [], []]
+  const groups: [number, number, number][] = []
+  /** The corner `c` (each -1 or 1) where it belongs to the side along `axis`; the picture is the one of the side along `seen`. */
+  const corner = (c: readonly number[], axis: number, seen: number) => {
+    at.push(...c.map((v, k) => v * (k === axis ? 0.5 : 0.5 - SOFT)))
+    const [x, y, z] = at.slice(-3)
+    uv.push(...(seen === 1 ? [x + 0.5, 0.5 - z * c[1]] : seen === 0 ? [0.5 - z * c[0], y + 0.5] : [0.5 + x * c[2], y + 0.5]))
+    hue.push(...lightOn(...(c.map((v, k) => (k === axis ? v : v * BULGE)) as [number, number, number])))
+    return at.length / 3 - 1
+  }
+  /** Corners in any order round the piece; it looks away from the middle. */
+  const piece = (...list: number[]) => {
+    const p = (i: number) => new THREE.Vector3(...at.slice(i * 3, i * 3 + 3))
+    const [a, b, c] = list.map(p)
+    const out = b.clone().sub(a).cross(c.clone().sub(a)).dot(a.clone().add(b).add(c)) > 0
+    for (let i = 1; i < list.length - 1; i++) index.push(list[0], ...(out ? [list[i], list[i + 1]] : [list[i + 1], list[i]]))
+  }
+  const part = (make: () => void) => { const from = index.length; make(); groups.push([from, index.length - from, groups.length]) }
+  const round4 = [[1, 1], [-1, 1], [-1, -1], [1, -1]] as const
+  part(() => {
+    for (const [axis, s] of [[0, 1], [0, -1], [2, 1], [2, -1]]) {
+      const c = (u: number, y: number) => (axis ? [u, y, s] : [s, y, u])
+      piece(...round4.map(([u, y]) => corner(c(u, y), axis, axis)))
+    }
+    // The four upright edges go with the front and the back.
+    for (const x of [1, -1]) for (const z of [1, -1]) piece(corner([x, 1, z], 0, 2), corner([x, -1, z], 0, 2), corner([x, -1, z], 2, 2), corner([x, 1, z], 2, 2))
+  })
+  for (const y of [1, -1]) part(() => {
+    piece(...round4.map(([x, z]) => corner([x, y, z], 1, 1)))
+    for (const s of [1, -1]) {
+      piece(corner([s, y, 1], 1, 1), corner([s, y, -1], 1, 1), corner([s, y, -1], 0, 1), corner([s, y, 1], 0, 1))
+      piece(corner([1, y, s], 1, 1), corner([-1, y, s], 1, 1), corner([-1, y, s], 2, 1), corner([1, y, s], 2, 1))
+      for (const z of [1, -1]) piece(corner([s, y, z], 0, 1), corner([s, y, z], 1, 1), corner([s, y, z], 2, 1))
+    }
+  })
+  const g = new THREE.BufferGeometry()
+  g.setAttribute('position', new THREE.Float32BufferAttribute(at, 3))
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2))
+  g.setAttribute('color', new THREE.Float32BufferAttribute(hue, 3))
+  g.setIndex(index)
+  groups.forEach((x) => g.addGroup(...x))
+  return g
 }
+
+/** A block just put down lands, gives and stands: how tall and how wide it is after `t` (0..1). */
+export function landing(t: number): readonly [number, number] {
+  const back = 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2
+  const tall = 0.35 + 0.65 * back + 0.1 * Math.sin(t * Math.PI * 2) * (1 - t)
+  return [tall, 1 + (1 - tall) * 0.3]
+}
+const LAND_MS = 260
+/** Dust and crumbs: how many pieces at once, and how long they fly. */
+const CRUMBS = 48
+const CRUMB_MS = 420
+/** More blocks than this at once simply stand there. */
+const FEW = 40
 
 export function createScene(canvas: HTMLCanvasElement): SceneView {
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: smooth(), powerPreference: 'high-performance' })
@@ -96,9 +145,10 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   sun.shadow.mapSize.set(1024, 1024)
   sun.shadow.bias = -0.002
   sun.shadow.normalBias = 0.02
+  sun.shadow.radius = 3
   scene.add(sun, sun.target)
 
-  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ opacity: 0.34 }))
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShadowMaterial({ color: 0x3a2330, opacity: 0.36 }))
   floor.rotation.x = -Math.PI / 2
   floor.receiveShadow = true
   scene.add(floor)
@@ -112,25 +162,27 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   // Everything below is in blocks.
   const yard = new THREE.Group()
   scene.add(yard)
-  const box = litBox()
+  const box = clayBox()
+  const plainBox = new THREE.BoxGeometry(1, 1, 1)
   const textures: THREE.Texture[] = []
   const materials = blockSkins().map((skin, type) => {
     const clear = type === kind('glass') || type === kind('water')
     const make = (image: HTMLCanvasElement) => {
       const map = new THREE.CanvasTexture(image)
       map.colorSpace = THREE.SRGBColorSpace
-      map.magFilter = THREE.NearestFilter
+      map.anisotropy = 2
       textures.push(map)
       const glow = shines(type)
       return new THREE.MeshBasicMaterial({ map, transparent: clear, depthWrite: !clear, vertexColors: !glow })
     }
-    return [make(skin.side), make(skin.top), make(skin.bottom)]
+    const side = make(skin.side)
+    return [side, skin.top === skin.side ? side : make(skin.top), skin.bottom === skin.side ? side : make(skin.bottom)]
   })
   const meshes: (THREE.InstancedMesh | null)[] = BLOCKS.map(() => null)
   const place = new THREE.Matrix4()
 
   const ghost = new THREE.Mesh(box, materials[0].map((m) => ghostly(m)))
-  const edges = new THREE.EdgesGeometry(box)
+  const edges = new THREE.EdgesGeometry(plainBox)
   const outline = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0xffffff }))
   const target = new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color: 0x08080e }))
   outline.scale.setScalar(1.004)
@@ -142,7 +194,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   yard.add(grid)
 
   // The others: a phone in their colour where they hold theirs, their name over it, and a frame around what they aim at.
-  const body = new THREE.BoxGeometry(0.08, 0.16, 0.012)
+  const body = boxes([[0.084, 0.164, 0.02, 0, 0, 0, '#FFFFFF'], [0.07, 0.146, 0.006, 0, 0, 0.0095, '#3A3144']], 0.012)
   const others = new Map<string, Other>()
   const look = new THREE.Vector3()
   const gone = (id: string, o: Other) => {
@@ -179,7 +231,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
 
   // A wall or a floor on the way, and something ready-made before it is put down.
   const spans = [0xa78bfa, 0xe5484d].map((color) => new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.45, depthWrite: false }))
-  const span = new THREE.Mesh(box, spans[0])
+  const span = new THREE.Mesh(plainBox, spans[0])
   const spanEdge = new THREE.LineSegments(edges, outline.material)
   span.add(spanEdge)
   span.visible = false
@@ -196,7 +248,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   const emptyModel = () => {
     model.children.slice().forEach((o) => {
       model.remove(o)
-      const mesh = o as THREE.InstancedMesh<THREE.BoxGeometry, THREE.MeshBasicMaterial[]>
+      const mesh = o as THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial[]>
       mesh.material.forEach((x) => x.dispose())
       mesh.dispose()
     })
@@ -238,8 +290,9 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   // The animals: a body and four legs (or two) each; few enough to draw one by one.
   const pets = new Pets()
   loadPets().forEach(([k, at]) => pets.add(k, at))
-  const fur = new THREE.MeshBasicMaterial({ vertexColors: true })
-  const watching = new WatchScene(yard, softMap, window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const fur = dough({ vertexColors: true })
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const watching = new WatchScene(yard, softMap, calm)
   const shapes = Object.fromEntries(PETS.map((k) => [k, petShape(k)])) as Record<PetKind, ReturnType<typeof petShape>>
   const heartMap = new THREE.CanvasTexture(heart())
   heartMap.colorSpace = THREE.SRGBColorSpace
@@ -275,7 +328,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   let guarding: Watch | null = null
   const tint = new THREE.Color()
   const shine = () => {
-    floor.material.opacity = dark ? 0.15 : 0.34
+    floor.material.opacity = dark ? 0.16 : 0.36
     halos.visible = pools.visible = dark
     const glow = dark ? lit(world) : null
     const lamps: Cell[] = []
@@ -320,6 +373,61 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
     copy.opacity = 0.6
     copy.depthWrite = false
     return copy
+  }
+
+  // Blocks that are landing, and what flies up when one is put down or taken away.
+  let fresh: { type: number; i: number; at: Cell }[] = []
+  let landed = 0
+  const crumbs = new THREE.InstancedMesh(splinter(), dough(), CRUMBS)
+  crumbs.frustumCulled = false
+  crumbs.count = 0
+  yard.add(crumbs)
+  let flying: { x: number; y: number; z: number; vx: number; vy: number; vz: number; r: number; color: THREE.Color; since: number }[] = []
+  const puff = ([x, y, z]: Cell, color: string, now: number, broken: boolean) => {
+    for (let i = 0; i < (broken ? 9 : 7); i++) {
+      const a = (i / 7) * Math.PI * 2 + Math.random()
+      const out = broken ? 0.25 : 0.5
+      flying.push({ x: x + Math.cos(a) * out, y: y + (broken ? 0.2 + Math.random() * 0.6 : 0.06), z: z + Math.sin(a) * out, vx: Math.cos(a) * 1.3, vy: broken ? 1.5 + Math.random() * 1.5 : 0.7, vz: Math.sin(a) * 1.3, r: 0.07 + Math.random() * 0.06, color: tone(color), since: now })
+    }
+    flying = flying.slice(-CRUMBS)
+  }
+  /** Compares with what stood there. */
+  const greet = (before: World, now: number) => {
+    fresh = []
+    if (calm || !before.size) return
+    const gone = Array.from(before).filter(([key]) => !world.has(key))
+    laid.forEach((keys, type) => keys.forEach((key, i) => { if (before.get(key) !== type) fresh.push({ type, i, at: cellOf(key) }) }))
+    if (fresh.length > FEW || gone.length > FEW) { fresh = []; return }
+    if (fresh.length) landed = now
+    if (fresh.length < 7) fresh.forEach((f) => puff(f.at, '#F3E4CF', now, false))
+    if (gone.length < 7) gone.forEach(([key, type]) => puff(cellOf(key), hue(type), now, true))
+  }
+  const land = (now: number) => {
+    if (fresh.length) {
+      const t = Math.min(1, (now - landed) / LAND_MS)
+      const [tall, wide] = landing(t)
+      const touched = new Set<number>()
+      fresh.forEach(({ type, i, at: [x, y, z] }) => {
+        meshes[type]?.setMatrixAt(i, place.makeScale(wide, tall, wide).setPosition(x, y + tall / 2, z))
+        touched.add(type)
+      })
+      touched.forEach((type) => { const mesh = meshes[type]; if (mesh) mesh.instanceMatrix.needsUpdate = true })
+      if (t === 1) fresh = []
+      stale = true
+    }
+    if (flying.length) {
+      flying = flying.filter((c) => now - c.since < CRUMB_MS)
+      flying.forEach((c, i) => {
+        const [t, s] = [(now - c.since) / CRUMB_MS, (now - c.since) / 1000]
+        const r = c.r * (1 - t * t)
+        crumbs.setMatrixAt(i, place.makeScale(r, r, r).setPosition(c.x + c.vx * s, Math.max(r / 2, c.y + c.vy * s - 5 * s * s), c.z + c.vz * s))
+        crumbs.setColorAt(i, dark ? tint.copy(c.color).multiplyScalar(0.5) : c.color)
+      })
+      crumbs.count = flying.length
+      crumbs.instanceMatrix.needsUpdate = true
+      if (crumbs.instanceColor) crumbs.instanceColor.needsUpdate = true
+      stale = true
+    }
   }
 
   /** What lies where, by kind, as the meshes hold it. */
@@ -392,6 +500,8 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   const setWorld = (next: World, edge: number) => {
     if (show) { later = [next, edge]; return }
     later = null
+    const before = world
+    const same = size === edge
     world = next
     size = edge
     yard.scale.setScalar(edge)
@@ -422,6 +532,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
     })
     sunlight()
     shine()
+    greet(same ? before : new Map(), performance.now())
     stale = true
   }
 
@@ -519,7 +630,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
           const color = PERSON_COLORS[f.color] ?? PERSON_COLORS[0]
           o = {
             name: f.name,
-            phone: new THREE.Mesh(body, new THREE.MeshBasicMaterial({ color })),
+            phone: new THREE.Mesh(body, dough({ vertexColors: true, color: tone(color) })),
             label: nameTag(f.name, color),
             frame: new THREE.LineSegments(edges, new THREE.LineBasicMaterial({ color })),
             goal: new THREE.Vector3(),
@@ -554,9 +665,9 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       const lively = !!eye && pets.list.length + bodies.size > 0 || !!guarding
       if (lively) showPets(frame.dtMs, now)
       if (eye && guarding) watching.render(now, Math.min(0.1, frame.dtMs / 1000))
-      if (eye) rise(now)
+      if (eye) { rise(now); land(now) }
       if (!frame.kept && !stale && !moving && !lively && !maybe && drawn && same(drawn, frame)) return
-      const fresh = stale
+      const anew = stale
       stale = false
       drawn = frame
       scene.visible = !!eye
@@ -573,7 +684,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
         const at = next?.place
         if (next && at && Math.abs(p[0] / size - at[0]) < 0.62 && Math.abs(p[2] / size - at[2]) < 0.62 && Math.abs(p[1] / size - at[1] - 0.5) < 0.62) next = { ...next, place: null }
         const id = `${next?.hit}|${next?.place}`
-        if (fresh || id === `${pointed?.hit}|${pointed?.place}`) {
+        if (anew || id === `${pointed?.hit}|${pointed?.place}`) {
           pointed = next
           maybe = null
         } else if (maybe?.at !== id) maybe = { at: id, since: now }
@@ -613,6 +724,8 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
     dispose: () => {
       Array.from(others).forEach(([id, o]) => gone(id, o))
       body.dispose()
+      crumbs.material.dispose()
+      crumbs.dispose()
       emptyModel()
       watching.dispose()
       fur.dispose()
@@ -628,7 +741,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       for (const m of [...materials.flat(), ...ghost.material]) m.dispose()
       for (const t of textures) t.dispose()
       for (const o of [floor, sheet, outline, target]) o.material.dispose()
-      for (const g of [box, edges, floor.geometry, sheet.geometry]) g.dispose()
+      for (const g of [box, plainBox, crumbs.geometry, edges, floor.geometry, sheet.geometry]) g.dispose()
       grid.dispose()
       sun.dispose()
       renderer.dispose()
@@ -638,7 +751,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
 
 interface Other {
   name: string
-  phone: THREE.Mesh<THREE.BoxGeometry, THREE.MeshBasicMaterial>
+  phone: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
   label: THREE.Sprite
   frame: THREE.LineSegments<THREE.EdgesGeometry, THREE.LineBasicMaterial>
   goal: THREE.Vector3

@@ -8,6 +8,7 @@ import { smooth } from '@/lib/games/ar/graphics'
 import { Pace } from '@/lib/games/ar/pace'
 import { splinter } from './boxes'
 import type { View } from './camera'
+import { dough, tone } from './dough'
 import { ball, bell, cannon, domino, vase, wall } from './domino-figures'
 import { ripples } from './golf-figures'
 import { aimed, lookThrough, nameTag, warm } from './view'
@@ -38,14 +39,11 @@ export function createDominoScene(canvas: HTMLCanvasElement): DominoView {
   const keep = <T extends { dispose(): void }>(x: T) => { used.push(x); return x }
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-  const sun = new THREE.DirectionalLight(0xffffff, 2.1)
-  sun.position.set(0.5, 1, 0.35)
-  scene.add(new THREE.HemisphereLight(0xffffff, 0x8a8494, 1.75), sun)
   const floor = new THREE.Group()
   scene.add(floor)
 
-  const painted = keep(new THREE.MeshBasicMaterial({ vertexColors: true }))
-  const lit = keep(new THREE.MeshLambertMaterial())
+  const painted = keep(dough({ vertexColors: true }))
+  const lit = keep(dough())
   const dark = keep(new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.26, depthWrite: false }))
   const see = (color: number, opacity: number) => keep(new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }))
   const flat = keep(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2))
@@ -72,7 +70,7 @@ export function createDominoScene(canvas: HTMLCanvasElement): DominoView {
   pen.visible = false
 
   const friends = new Map<string, { hoop: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; tag: THREE.Sprite }>()
-  const colors = COLORS.map((c) => new THREE.Color(c))
+  const colors = COLORS.map(tone)
   let yard: Yard | null = null
   let size: Size = 'ban'
   let frame: Frame | null = null
@@ -323,7 +321,6 @@ export function createDominoScene(canvas: HTMLCanvasElement): DominoView {
       made.forEach((g) => g.dispose())
       used.forEach((x) => x.dispose())
       friends.forEach((f) => { f.hoop.material.dispose(); f.tag.material.map?.dispose(); f.tag.material.dispose() })
-      sun.dispose()
       renderer.dispose()
     },
   }

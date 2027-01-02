@@ -7,6 +7,7 @@ import { smooth } from '@/lib/games/ar/graphics'
 import { Pace } from '@/lib/games/ar/pace'
 import { splinter } from './boxes'
 import type { View } from './camera'
+import { dough } from './dough'
 import { arrows, cloth, crate, golfBall, ground, lawn, peg, pole, RIM, ripples, sail } from './golf-figures'
 import { lookThrough, nameTag, turned, warm } from './view'
 
@@ -35,8 +36,8 @@ export function createGolfScene(canvas: HTMLCanvasElement): GolfView {
 
   const table = new THREE.Group()
   scene.add(table)
-  const painted = keep(new THREE.MeshBasicMaterial({ vertexColors: true }))
-  const twoSided = keep(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }))
+  const painted = keep(dough({ vertexColors: true }))
+  const twoSided = keep(dough({ vertexColors: true, side: THREE.DoubleSide }))
   const flat = keep(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2))
   const disc = keep(new THREE.CircleGeometry(1, 26).rotateX(-Math.PI / 2))
   const hoop = keep(new THREE.RingGeometry(0.8, 1, 30).rotateX(-Math.PI / 2))
@@ -52,9 +53,9 @@ export function createGolfScene(canvas: HTMLCanvasElement): GolfView {
   const wetPaint = keep(new THREE.MeshBasicMaterial({ map: wet, transparent: true }))
   const pegShape = keep(peg())
   const poleShape = keep(pole())
-  const black = keep(new THREE.MeshBasicMaterial({ color: 0x0b1210 }))
-  const rim = keep(new THREE.MeshBasicMaterial({ color: 0xffffff }))
-  const pipes = [see(0x7c3aed, 1), see(0xf59e0b, 1)]
+  const black = keep(new THREE.MeshBasicMaterial({ color: 0x3a2b33 }))
+  const rim = keep(new THREE.MeshBasicMaterial({ color: 0xfff6e8 }))
+  const pipes = [see(0x8f6bf0, 1), see(0xf3aa52, 1)]
   let made: { dispose(): void }[] = []
   let moving: THREE.Mesh[] = []
   let flag: THREE.Mesh | null = null
@@ -110,7 +111,7 @@ export function createGolfScene(canvas: HTMLCanvasElement): GolfView {
     const [hollow, edge, stick] = [new THREE.Mesh(disc, black), new THREE.Mesh(hoop, rim), new THREE.Mesh(poleShape, painted)]
     hollow.scale.setScalar(CUP)
     edge.scale.setScalar(CUP + 0.06)
-    flag = new THREE.Mesh(own(cloth('#E5484D')), painted)
+    flag = new THREE.Mesh(own(cloth('#EE6A4E')), painted)
     hollow.position.set(cup.x, 0.014, cup.z)
     edge.position.set(cup.x, 0.016, cup.z)
     stick.position.set(cup.x, 0, cup.z)
