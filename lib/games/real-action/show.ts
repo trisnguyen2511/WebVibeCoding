@@ -32,6 +32,8 @@ const GONE_MS = 30000
 /** After a cup people send their certificates around, in another app. */
 const KEPT_MS = 300000
 const COUNT_MS = 3600
+/** So long the last one who got it may see that, before the count begins. */
+const GOT_IT_MS = 900
 /** When everybody knows the move already: time to get ready, nothing to show. */
 const KNOWN_MS = 5000
 /** The cup goes on by itself. */
@@ -125,6 +127,8 @@ export class Show {
   phase: Phase = 'lobby'
   /** When the phase began; for `count` and `play` see also `startAt`. */
   since = 0
+  /** Since when everybody has shown the move. */
+  private gotAt: number | null = null
   startAt = 0
   game: GameId = 'quan-giay'
   size: Size = 1
@@ -433,6 +437,7 @@ export class Show {
   private go(phase: Phase, now: number) {
     this.phase = phase
     this.since = now
+    this.gotAt = null
     if (phase === 'lobby') {
       this.cup = null
       for (const p of this.players) { p.playing = false; p.team = null }
@@ -508,7 +513,8 @@ export class Show {
 
     if (this.phase === 'try') {
       const waiting = racers.filter((p) => this.here(p) && !p.ready)
-      if (!waiting.length && racers.some((p) => p.ready && !p.bot) && now - this.since > 1200) this.startRound(0, COUNT_MS, now)
+      if (waiting.length || !racers.some((p) => p.ready && !p.bot)) this.gotAt = null
+      else if (now - (this.gotAt ??= now) >= GOT_IT_MS) this.startRound(0, COUNT_MS, now)
     } else if (this.phase === 'count' && now >= this.startAt) {
       this.go('play', this.startAt)
       this.endAt = this.startAt + (this.game === 'quan-giay' ? PAPER_LIMIT_MS : this.game === 'den-do' ? RUN_LIMIT_MS : this.game === 'bung-pho' ? TRAY_LIMIT_MS : this.game === 'di-day' ? WIRE_LIMIT_MS : this.game === 'ru-ngu' ? LULL_LIMIT_MS : this.game === 'bom-bong' ? PUMP_LIMIT_MS + 600 : this.game === 'cau-ca' ? FISH_LIMIT_MS : this.game === 'dap-nieu' ? this.cue.pot + POT_MS : this.game === 'rot-tra' ? TEA_LIMIT_MS + 600 : this.game === 'keo-co' ? ROPE_LIMIT_MS : this.game === 'hung-qua' ? fruitEnd(this.fruit) + 900 : this.game === 'nem-vong' ? pondEnd(this.ducks) + 900 : this.game === 'mochi-bao' ? ordersEnd(this.orders) + 900 : this.game === 'nhay-day' ? skipEnd(this.turning) + 900 : this.game === 'chuyen-bom' ? 240000 : this.game === 'huc-vang' ? sumoMs(this.size) : this.raft ? riverEnd(this.raft.all) : this.game === 'go-trong' ? songEnd(this.song) + 900 : this.game === 'nho-dieu' ? this.dance.till + 300 : roundLimit(this.birds))

@@ -30,6 +30,14 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.162.1',
+    date: '2027-01-02',
+    title: 'Real Action: phần tập',
+    changes: [
+      f('Người tập xong cuối cùng cũng kịp thấy "Chuẩn rồi!" trước khi TV đếm ngược'),
+    ],
+  },
+  {
     version: '1.162.0',
     date: '2027-01-02',
     title: 'Real Action: Chèo Thuyền và Ru Ngủ',
