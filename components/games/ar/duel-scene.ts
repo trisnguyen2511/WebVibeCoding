@@ -109,13 +109,46 @@ export function createDuelScene(canvas: HTMLCanvasElement, onEvent: (e: Event, m
   const bits: Chip[] = []
 
   const cards = Object.fromEntries(ITEMS.map((i) => [i, keep(new THREE.SpriteMaterial({ map: keep(card(GOODS[i].icon)), depthTest: true }))])) as Record<Item, THREE.SpriteMaterial>
-  const falling = [0, 1, 2, 3].map(() => {
+  const falling = [0, 1, 2, 3, 4].map(() => {
     const s = new THREE.Sprite(cards.tay)
     const shadow = new THREE.Mesh(disc, shadowPaint)
     shadow.position.y = 0.03
     field.add(s, shadow)
     return { s, shadow }
   })
+
+  // Oil lies about in puddles; the wind is seen by what it blows along.
+  const OILS = [[-5, -8, 3.4], [4.5, -4, 2.6], [-3, 3.5, 2.9], [5, 9, 3.3], [-6, 11, 1.8], [7, 2.5, 1.6]] as const
+  const oil = keep(new THREE.InstancedMesh(disc, keep(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.38, depthWrite: false })), OILS.length))
+  OILS.forEach(([ox, oz, big], i) => oil.setMatrixAt(i, new THREE.Matrix4().makeScale(big, 1, big * 0.7).setPosition(ox, 0.012, oz)))
+  oil.frustumCulled = false
+  const STREAKS = 16
+  const streaks = keep(new THREE.InstancedMesh(keep(new THREE.BoxGeometry(1, 0.08, 0.26)), keep(new THREE.MeshBasicMaterial({ color: 0x6ba6e0, transparent: true, opacity: 0.7, depthWrite: false })), STREAKS))
+  streaks.frustumCulled = false
+  field.add(oil, streaks)
+  const blowing = (r: Ring, now: number) => {
+    const { wind, ground } = r.duel
+    const { x, z } = r.duel.half()
+    // No puddle hangs in the air where the sheet has been torn off.
+    oil.visible = ground === 'dau'
+    oil.count = oil.visible ? OILS.filter(([ox, oz, big]) => Math.abs(ox) + big < x + 1 && Math.abs(oz) + big < z + 1).length : 0
+    const k = Math.hypot(wind.x, wind.z)
+    streaks.visible = k > 0.05
+    if (!streaks.visible) return
+    const turn = Math.atan2(-wind.z, wind.x)
+    const [long, wide] = wind.x ? [SHEET.x, SHEET.z] : [SHEET.z, SHEET.x]
+    for (let i = 0; i < STREAKS; i++) {
+      // Each in its own lane, all the way across and then again.
+      const t = (calm ? i * 0.37 : now * (0.9 + (i % 4) * 0.17) + i * 0.37) % 1
+      const along = (t * 2 - 1) * (long + 3)
+      const across = (((i * 7) % STREAKS) / (STREAKS - 1) - 0.5) * 2 * wide
+      const a = Math.sin(t * Math.PI) * k
+      q.setFromEuler(spin.set(0, turn, 0))
+      v.set(wind.x ? Math.sign(wind.x) * along : across, 0.5 + (i % 5) * 0.9, wind.x ? across : Math.sign(wind.z) * along)
+      streaks.setMatrixAt(i, m.compose(v, q, s.set(0.2 + a * 4.2, a, a)))
+    }
+    streaks.instanceMatrix.needsUpdate = true
+  }
 
   // Football: the ball, pencils around the sheet, a goal at either end.
   const pitch = new THREE.Group()
@@ -351,6 +384,8 @@ export function createDuelScene(canvas: HTMLCanvasElement, onEvent: (e: Event, m
       if (tears !== duel.tears) cut(r, now)
       hear(r, now)
       rolling(r, dt)
+      blowing(r, now)
+      face.color.set(duel.ground === 'dau' ? 0xf3dc9c : 0xffffff)
       bodies.forEach((b, i) => { if (duel.fighters[i]) pose(b, duel.fighters[i], r, now, dt) })
 
       if (!calm) inkMap.offset.set(Math.sin(now * 0.3) * 0.02, now * 0.006 % 1)

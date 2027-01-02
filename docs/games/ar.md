@@ -211,7 +211,8 @@ trước 5 ngày. Cần quyền camera và cảm biến chuyển động; trên 
 **Thắng:** còn lại cuối cùng, mỗi con 3 mạng. Từ giây 35 mép giấy bị xé dần nên trận nào cũng xong trong khoảng một phút.
 
 - [x] 4 con thú (nhanh, nặng, lướt xa, tay dài), 5 món đồ, giấy xé dần
-- [x] Leo thang 10 trận có sao (số mạng còn lại), đấu tự do với 1–3 máy, 3 mức
+- [x] 4 mặt sân: giấy trắng, giấy dầu (trơn), quạt thổi (gió đổi chiều mỗi 9 giây), mưa đồ. Chỉ ở luật đẩy nhau, bóng giấy luôn là giấy trắng
+- [x] Leo thang 15 trận có sao (số mạng còn lại), 5 trận cuối mỗi trận một mặt sân, đấu tự do với 1–3 máy, 3 mức
 - [x] Phòng 2–4 người, thêm máy cho vui; máy chơi thay người rời phòng
 - [x] Ba cỡ sân: như tờ giấy, gấp rưỡi, trải ra sàn
 - [x] Bóng giấy: hai gôn ở hai đầu tờ giấy, 1 đấu 1 hoặc 2 đấu 2, 5 bàn hoặc 2 phút, hoà thì đá tới khi có bàn (tối đa 3 phút)
@@ -226,6 +227,8 @@ trước 5 ngày. Cần quyền camera và cảm biến chuyển động; trên 
 | `duel-scene.ts`, `duel-figures.ts` | Cảnh vẽ |
 
 **Cân bằng đo được** (40 trận mỗi cặp, máy mức Vừa): mỗi con thắng con khác 14–28 trên 40; Khó thắng Vừa 39/40, Vừa thắng Dễ 37/40; trận hai người dài 25–50 giây ở mức Vừa, khoảng chín phần mười số lần rơi là do bị đánh.
+
+**Mặt sân** (48 lượt thắng chia cho 4 con, máy Vừa): giấy trắng 22–26, quạt thổi 22–26, mưa đồ 18–30, giấy dầu 15–32 (thỏ nhẹ nên thiệt, rồng tay dài nên lợi).
 
 **Bóng giấy** dùng chung `duel.ts` với `sport: 'bong'`: số chẵn một đội, số lẻ một đội, không ai rơi, không xé giấy, mỗi con có lực sút riêng (`kick`).
 Đo 20 trận mỗi cặp, mỗi bên sân, máy Vừa: thỏ thắng 62/120, ếch 69, rồng 55, gấu 54. Khó thắng Vừa 26/30, Vừa thắng Dễ 29/30. Trận 1 đấu 1 dài khoảng 1 phút, 2 đấu 2 gần 2 phút.
@@ -274,7 +277,7 @@ Game này hợp với ý "nhìn tờ giấy một lần thôi, sau đó nhìn l�
 
 **Cân bằng** (`__tests__/helpers/ghost-player.ts` là người chơi giả lập với tay quay chậm, phản xạ trễ, tay run), 20 ván mỗi đêm:
 người mới thắng hết 5 đêm đầu, 14/20 ở đêm 9, 8/20 ở đêm 10; người quen tay thắng từ 19/20. Đêm không ngủ (có đồ, ma lì thêm 14% mỗi đợt từ đợt 7): người mới tới đợt 9,
-người quen tay đợt 17, người giỏi đợt 24, dài 2–12 phút. Áo mưa chỉ giữ được một cái: hai cái thì gần như không bao giờ trúng nhầy.
+người quen tay đợt 17, người giỏi đợt 24, dài 2–12 phút. Áo mưa chỉ giữ được một cái: hai cái thì gần như không bao giờ trúng nhầy. Nó đỡ một cục mỗi hai đợt (một mình nó: trung bình đợt 15,4, hai cái của món khác: 12–14).
 
 ## Domino Quanh Phòng (`domino`)
 **Một câu:** vuốt tới đâu domino mọc tới đó, đẩy một cái đổ cả hàng theo điệu nhạc.

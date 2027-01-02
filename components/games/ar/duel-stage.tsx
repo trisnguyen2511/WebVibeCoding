@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { FOCUS, PRIMARY, SECONDARY } from '@/components/tool-ui'
 import { mark } from '@/lib/games/ar/daily'
-import { GAME, GOODS, IDLE, KINDS, LIVES, teamOf, type Event, type Input } from '@/lib/games/ar/duel'
+import { GAME, GOODS, GROUND, IDLE, KINDS, LIVES, teamOf, type Event, type Input } from '@/lib/games/ar/duel'
 import { LADDER, loadRungs, saveRung } from '@/lib/games/ar/duel-ladder'
 import type { Ring } from '@/lib/games/ar/duel-room'
 import { play, setSound, soundOn } from '@/lib/games/ar/war-sound'
@@ -149,7 +149,7 @@ export function DuelStage({ ring, onExit, onRung }: { ring: Ring; onExit: () => 
           ) : stage === 'count' ? (
             <>
               <p className="font-display text-6xl font-bold" style={{ textShadow: '0 2px 12px rgba(0,0,0,0.8)' }}>{Math.max(1, counted)}</p>
-              <Pill>{ball ? `Húc bóng vào gôn ${seats[1 - team]?.name ?? 'đối thủ'}. Ai được ${GAME.goals} bàn trước thì thắng` : rung ? rung.text : 'Đẩy mọi người ra khỏi tờ giấy. Càng bị thương càng bay xa'}</Pill>
+              <Pill>{ball ? `Húc bóng vào gôn ${seats[1 - team]?.name ?? 'đối thủ'}. Ai được ${GAME.goals} bàn trước thì thắng` : rung ? rung.text : duel.ground !== 'thuong' ? `${GROUND[duel.ground].icon} ${GROUND[duel.ground].text}` : 'Đẩy mọi người ra khỏi tờ giấy. Càng bị thương càng bay xa'}</Pill>
             </>
           ) : me < 0 && stage === 'play' ? <Pill>Bạn vào đấu từ ván sau</Pill>
             : stage === 'play' && duel.nextTear < 3 && duel.half(duel.tears + 1).x < duel.half().x ? <Pill alert>Sắp xé mép giấy, vào giữa mau!</Pill>

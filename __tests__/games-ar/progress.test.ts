@@ -19,7 +19,7 @@ test('every game says how far one has come and what is next', () => {
   saveNight(1)
   expect(progressOf('xay-nha')?.next).toBe('Đêm kế phải canh: đêm 3')
   saveRung('g1', 2)
-  expect(progressOf('dau-giay')).toMatchObject({ have: 2, of: 30, next: 'Trận kế: Ếch nhảy' })
+  expect(progressOf('dau-giay')).toMatchObject({ have: 2, of: 45, next: 'Trận kế: Ếch nhảy' })
   saveBest('v1', 1)
   expect(progressOf('gon')).toMatchObject({ have: 3, of: 72, next: 'Lỗ kế: Góc cua' })
   const now = new Date(2027, 0, 2, 9)
