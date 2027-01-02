@@ -114,14 +114,6 @@ async function alone() {
   check(await until(async () => (await army(page)) >= 1), 'lính ra trận')
   await page.getByRole('button', { name: /^Kỵ binh, mở ở/ }).click()
   check(await page.getByText('Lên Trung cổ để mở Kỵ binh').isVisible(), 'quân của thời sau đang khoá, bấm vào thì nói rõ')
-  await go(page, [-0.1, 0.5, 0.62], [0, 0, 0], 4)
-  for (let i = 0; i < 14; i++) {
-    await buy(page, ['Chuỳ gỗ', 'Ném lao', 'Giáo đá'][i % 3])
-    await page.waitForTimeout(1500)
-  }
-  await shot(page, 'midfield')
-  const said = await drag(page, [0.5, 0.45])
-  check(/thả/.test(said), `chạm vào lính rồi kéo được (${said})`)
   // They walk about, so the finger may come too late.
   const choose = async () => {
     for (let i = 0; i < 4; i++) {
@@ -131,24 +123,8 @@ async function alone() {
     }
     return null
   }
-  if (await choose()) {
-    check(true, 'chạm vào lính thì chọn được')
-    await shot(page, 'picked')
-    await page.mouse.click(200, 360)
-    check(await until(async () => !(await page.getByText(/^Đã chọn/).count())), 'chạm chỗ khác thì lính đi')
-  } else check(false, 'chạm vào lính thì chọn được')
-  await swipe(page, [20, 190], [[0.97, 0.22], [0.97, 0.6], [0.05, 0.6], [0.05, 0.24]], null, 'lasso')
-  check(await page.getByText(/^Đã chọn/).isVisible(), `khoanh vòng thì chọn được cả nhóm (${await page.getByText(/^Đã chọn/).innerText().catch(() => '')})`)
-  await page.mouse.click(200, 400)
-  await until(async () => (await gold(page)) > 80)
-  const club = await page.getByRole('button', { name: /^Mua Chuỳ gỗ/ }).boundingBox()
-  const had = await gold(page)
-  const put = await swipe(page, [club.x + club.width / 2, club.y + club.height / 2], [[0.5, 0.45]], /Chuỳ gỗ: thả/, 'recruit')
-  check(/thả/.test(put) && await until(async () => (await gold(page)) < had), 'kéo nút mua ra sân thì mua và gửi lính tới đó')
   // One of them led by hand: the stick moves him, and the other buttons make room.
   await go(page, [-0.42, 0.5, 0.55], [-0.36, 0, 0], 3)
-  await buy(page, 'Giáo đá')
-  await page.waitForTimeout(3500)
   if (await choose()) {
     await shot(page, 'chief')
     await page.getByRole('button', { name: /Cầm quân/ }).click()
@@ -165,13 +141,36 @@ async function alone() {
     await shot(page, 'leading-later')
     await noSideScroll(page, 'đang cầm quân')
     await page.mouse.up()
-    if (await page.getByTestId('stick').count()) await page.getByRole('button', { name: /^Ra đòn/ }).dispatchEvent('pointerdown', { pointerId: 1 }, { timeout: 3000 }).catch(() => undefined)
-    await page.waitForTimeout(250)
-    await shot(page, 'slash')
+    await go(page, [-0.42, 0.5, 0.55], [-0.2, 0, 0], 1)
+    await page.getByRole('button', { name: 'Ra đòn' }).dispatchEvent('pointerdown', { pointerId: 1 })
+    check(await page.getByText('Lại gần địch hơn').isVisible(), 'ra đòn lúc chưa có địch thì được nhắc, không mất lượt')
+    await page.getByRole('button', { name: 'Ra đòn' }).dispatchEvent('pointerup', { pointerId: 1 })
     const free = page.getByRole('button', { name: 'Thôi cầm' })
     if (await free.count()) await free.click()
     check(await until(async () => !(await page.getByTestId('stick').count()) && page.getByTestId('gold').isVisible()), 'thôi cầm thì các nút mua lính trở lại')
   } else check(false, 'cầm được một người lính')
+  await go(page, [-0.1, 0.5, 0.62], [0, 0, 0], 4)
+  for (let i = 0; i < 14; i++) {
+    await buy(page, ['Chuỳ gỗ', 'Ném lao', 'Giáo đá'][i % 3])
+    await page.waitForTimeout(1500)
+  }
+  await shot(page, 'midfield')
+  const said = await drag(page, [0.5, 0.45])
+  check(/thả/.test(said), `chạm vào lính rồi kéo được (${said})`)
+  if (await choose()) {
+    check(true, 'chạm vào lính thì chọn được')
+    await shot(page, 'picked')
+    await page.mouse.click(200, 360)
+    check(await until(async () => !(await page.getByText(/^Đã chọn/).count())), 'chạm chỗ khác thì lính đi')
+  } else check(false, 'chạm vào lính thì chọn được')
+  await swipe(page, [20, 190], [[0.97, 0.22], [0.97, 0.6], [0.05, 0.6], [0.05, 0.24]], null, 'lasso')
+  check(await page.getByText(/^Đã chọn/).isVisible(), `khoanh vòng thì chọn được cả nhóm (${await page.getByText(/^Đã chọn/).innerText().catch(() => '')})`)
+  await page.mouse.click(200, 400)
+  await until(async () => (await gold(page)) > 80)
+  const club = await page.getByRole('button', { name: /^Mua Chuỳ gỗ/ }).boundingBox()
+  const had = await gold(page)
+  const put = await swipe(page, [club.x + club.width / 2, club.y + club.height / 2], [[0.5, 0.45]], /Chuỳ gỗ: thả/, 'recruit')
+  check(/thả/.test(put) && await until(async () => (await gold(page)) < had), 'kéo nút mua ra sân thì mua và gửi lính tới đó')
   await page.getByRole('button', { name: 'Nâng cấp' }).click()
   check(await page.getByRole('button', { name: /^Nâng Vũ khí/ }).isVisible(), 'mở được bảng nâng cấp')
   await noSideScroll(page, 'bảng nâng cấp')
