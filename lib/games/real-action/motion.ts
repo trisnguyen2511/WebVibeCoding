@@ -74,5 +74,34 @@ export class Motion {
   }
 }
 
-/** iPhones have no vibration for web pages; there it does nothing. */
-export const buzz = (pattern: number | number[]) => { try { navigator.vibrate?.(pattern) } catch { /* not allowed yet */ } }
+/** iPhones have no vibration for web pages: those beep instead. */
+export const vibrates = () => typeof navigator !== 'undefined' && 'vibrate' in navigator
+let voice: AudioContext | null = null
+/** In the press that joins the room, or the phone stays silent. */
+export function unlockBeeps() {
+  if (vibrates()) return
+  try {
+    voice ??= new AudioContext()
+    void voice.resume()
+  } catch { /* then it is silent */ }
+}
+function beep(pattern: number | number[]) {
+  if (!voice || voice.state !== 'running') return
+  let at = voice.currentTime
+  const ctx = voice, parts = typeof pattern === 'number' ? [pattern] : pattern
+  parts.forEach((ms, i) => {
+    if (i % 2 === 0) {
+      const osc = ctx.createOscillator(), gain = ctx.createGain(), end = at + Math.max(0.05, ms / 1000)
+      osc.type = 'triangle'
+      osc.frequency.value = ms > 100 ? 740 : 560
+      gain.gain.setValueAtTime(0.3, at)
+      gain.gain.exponentialRampToValueAtTime(0.001, end)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(at)
+      osc.stop(end)
+    }
+    at += ms / 1000
+  })
+}
+export const buzz = (pattern: number | number[]) => { try { if (vibrates()) navigator.vibrate(pattern); else beep(pattern) } catch { /* not allowed yet */ } }

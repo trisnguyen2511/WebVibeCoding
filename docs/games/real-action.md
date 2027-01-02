@@ -73,7 +73,7 @@ After the MVP:
 - [x] Đập Niêu: niêu hiện ra thì vung tay đập, tổ ong thì nhịn; 5 hiệp, cộng thời gian phản xạ. Đập sớm hoặc trúng ong tính 2,6 giây, không đập tính 2 giây, nên đoán bừa luôn thiệt hơn
 - [x] Toàn bộ hình là Mochi vẽ sáp màu: TV, điện thoại, trang giới thiệu. Hình 2D và 3D cũ đã xoá (xem lại trong git trước bản 1.138.0)
 - [x] Bạn máy (`bots.ts`): tối đa 3, TV tự chơi, sức tự chỉnh theo người chơi (`trained`). Nhường chỗ khi có người vào, không giữ kỷ lục
-- [x] Giải đấu: chơi lần lượt mọi game, điểm riêng (`Player.cup`), tự sang game sau 14 giây, trao cúp ở cuối. Một mình thì có 2 bạn máy
+- [x] Giải đấu: bốc thăm 4 game (`CUP_GAMES`), ưu tiên game chưa chơi, điểm riêng (`Player.cup`), tự sang game sau 14 giây, trao cúp ở cuối. Một mình thì có 2 bạn máy
 - [x] Đã thử động tác của game nào thì cả buổi không phải thử lại (`Player.knows`), trừ khi có người mới
 - [x] Đập Niêu học lực tay ở bước thử (`Flick.learn`): trẻ em vung nhẹ vẫn nhận, người lớn vung mạnh không bị nhận nhầm
 - [x] Câu Cá (`fishing.ts`): cá cắn thì máy rung, giật cần trong lúc phao chìm, rồi xoay tay kéo cá lên. Đủ 3, 4 hoặc 5 con trước thì thắng. Mọi người gặp cùng một dãy cá (cùng `seed`), điện thoại tự xét

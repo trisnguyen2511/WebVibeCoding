@@ -1,5 +1,5 @@
 import { botMove, trained } from '@/lib/games/real-action/bots'
-import { GAMES, type GameId } from '@/lib/games/real-action/games'
+import { CUP_GAMES, GAMES, type GameId } from '@/lib/games/real-action/games'
 import { lights } from '@/lib/games/real-action/lights'
 import { cueOf, judge } from '@/lib/games/real-action/pots'
 import { CUP_NEXT_MS, Show } from '@/lib/games/real-action/show'
@@ -80,17 +80,17 @@ describe('bots', () => {
 })
 
 describe('the cup', () => {
-  it('plays every game once, goes on by itself, and names a winner by the points of the cup', () => {
+  it('draws some games, goes on by itself, and names a winner by the points of the cup', () => {
     const e = alone('an', 'bi')
     e.wish({ k: 'cup', size: 0 })
     const played: GameId[] = []
-    for (let i = 0; i < GAMES.length; i++) {
+    for (let i = 0; i < CUP_GAMES; i++) {
       played.push(e.show.game)
       e.until('board')
       expect(e.show.cup?.final).toBe(false)
       e.run(CUP_NEXT_MS + 100)
     }
-    expect([...played].sort()).toEqual(GAMES.map((g) => g.id).sort())
+    expect(new Set(played).size).toBe(CUP_GAMES)
     expect([e.show.phase, e.show.cup?.final]).toEqual(['board', true])
     const top = Math.max(...e.show.racers.map((p) => p.cup))
     for (const p of e.show.racers) expect(p.rank === 1).toBe(p.cup === top)
@@ -98,6 +98,17 @@ describe('the cup', () => {
     expect(e.show.cup?.final).toBe(true)
     e.wish({ k: 'menu' })
     expect(e.show.cup).toBeNull()
+    // The next cup starts with what has not been played yet.
+    e.wish({ k: 'cup', size: 0 })
+    expect(e.show.cup?.games.slice(0, GAMES.length - CUP_GAMES).some((g) => played.includes(g))).toBe(false)
+  })
+  it('whoever only held the other end of the rope goes home afterwards', () => {
+    const e = alone('an')
+    e.wish({ k: 'play', game: 'keo-co', size: 0 })
+    expect(e.bots()).toHaveLength(1)
+    e.until('board')
+    e.wish({ k: 'menu' })
+    expect(e.bots()).toHaveLength(0)
   })
   it('brings two bots for somebody who is alone, and the captain can hurry it on', () => {
     const e = alone('an')

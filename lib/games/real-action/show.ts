@@ -2,7 +2,7 @@
 // the time always comes from outside.
 import { BOT_NAMES, botId, botMove, START_SKILL, trained } from './bots'
 import { countBirds, countingMs, dice, roundLimit, roundsOf, sky, type Flyer } from './birds'
-import { award, GAMES, isGame, PAPER_LIMIT_MS, PAPER_TURNS, rankAll, WRONG_MS, type GameId, type Size } from './games'
+import { award, bestKey, CUP_GAMES, GAMES, isGame, PAPER_LIMIT_MS, PAPER_TURNS, rankAll, WRONG_MS, type GameId, type Size } from './games'
 import { FISH_GOAL, FISH_LIMIT_MS, LINES } from './fishing'
 import { distance, lightAt, lights, MAX_STEPS, RUN_LIMIT_MS, RUN_STEPS, type Change } from './lights'
 import { lineOf, offBy, TEA_LIMIT_MS, TEA_ROUNDS } from './tea'
@@ -79,7 +79,6 @@ export interface Best { ms: number; name: string }
 export interface Kept { people: { id: string; name: string; face: number; points: number }[] }
 
 export const total = (p: Player) => p.times.reduce((a, b) => a + b, 0) + p.wrong * WRONG_MS
-export const bestKey = (game: GameId, size: Size) => `${game}-${size}`
 
 export class Show {
   phase: Phase = 'lobby'
@@ -102,6 +101,10 @@ export class Show {
   record: Player | null = null
   cup: { games: GameId[]; at: number; final: boolean } | null = null
   private skill = START_SKILL
+  /** How often each game was played this evening. */
+  private played: Partial<Record<GameId, number>> = {}
+  /** A bot came only to hold the other end of the rope. */
+  private lent = false
   private endAt = 0
   private at = 0
 
@@ -212,6 +215,7 @@ export class Show {
   private remove(p: Player) { this.players = this.players.filter((q) => q !== p) }
 
   private grant(w: Wish, now: number) {
+    if (this.lent && this.idle && (w.k === 'menu' || w.k === 'cup' || w.k === 'play')) this.setBots(0, now)
     if (w.k === 'play' && this.idle) {
       this.game = isGame(w.game) ? w.game : 'quan-giay'
       this.size = w.size === 0 || w.size === 2 ? w.size : 1
@@ -230,6 +234,7 @@ export class Show {
 
   private setBots(n: number, now: number) {
     const most = Math.min(Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0, BOT_NAMES.length, MAX_PLAYERS - this.humans.length)
+    this.lent = false
     for (let bots = this.players.filter((p) => p.bot); bots.length > most; bots = bots.slice(0, -1)) this.remove(bots[bots.length - 1])
     for (let i = 0; i < BOT_NAMES.length && this.players.length - this.humans.length < most; i++) {
       if (!this.players.some((p) => p.id === botId(i))) this.players.push({ ...fresh(botId(i), BOT_NAMES[i], this.anyFace(true), now), bot: true })
@@ -239,8 +244,9 @@ export class Show {
   private startCup(size: Size, now: number) {
     // Alone there is nobody to beat.
     if (this.players.filter((p) => this.here(p)).length < 2) this.setBots(2, now)
+    // Drawn by lot, and what has been played least comes first.
     const rnd = dice(this.luck * 31 + 7)
-    const games = GAMES.map((g) => ({ id: g.id, at: rnd() })).sort((a, b) => a.at - b.at).map((g) => g.id)
+    const games = GAMES.map((g) => ({ id: g.id, at: (this.played[g.id] ?? 0) + rnd() })).sort((a, b) => a.at - b.at).slice(0, CUP_GAMES).map((g) => g.id)
     this.cup = { games, at: 0, final: false }
     this.size = size
     this.game = games[0]
@@ -275,12 +281,13 @@ export class Show {
 
   private begin(now: number) {
     this.run++
+    this.played = { ...this.played, [this.game]: (this.played[this.game] ?? 0) + 1 }
     this.round = 0
     this.record = null
     this.flyers = []
     this.lamps = this.game === 'den-do' ? lights(this.luck, this.size) : []
     // It takes two to pull a rope.
-    if (this.game === 'keo-co' && this.players.filter((p) => this.here(p)).length < 2) this.setBots(1, now)
+    if (this.game === 'keo-co' && this.players.filter((p) => this.here(p)).length < 2) { this.setBots(1, now); this.lent = true }
     for (const p of this.players) Object.assign(p, { playing: this.here(p), times: [], wrong: 0, slips: 0, rank: 0, won: 0, right: false }, clean())
     const sides = sidesOf(this.racers.length, this.run)
     this.racers.forEach((p, i) => { p.side = sides[i] })
@@ -419,6 +426,7 @@ export class Show {
     return {
       t: 'tv', phase: this.phase, step: this.step, game: this.game, size: this.size, round: this.round, rounds: this.rounds, goal: this.goal, seed: this.luck,
       startsIn: Math.round(this.startAt - now), captain: this.captain?.id ?? '',
+      best: this.idle ? this.best : null,
       cup: this.cup && { at: this.cup.at, of: this.cup.games.length, final: this.cup.final },
       people: this.players.map((p) => ({
         id: p.id, name: p.name, face: p.face, here: this.here(p), points: this.phase === 'reveal' && !known ? p.points - p.won : p.points,

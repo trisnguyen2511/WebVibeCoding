@@ -43,6 +43,11 @@ export function thickness(turns: number, goal: number): number {
 // ── Đếm Chim ──────────────────────────────────────────────────
 export const WRONG_MS = 6000
 
+/** Under which the TV keeps a record. */
+export const bestKey = (game: GameId, size: Size) => `${game}-${size}`
+/** So many games make a cup: about six minutes. */
+export const CUP_GAMES = 4
+
 // ── Points of the evening ─────────────────────────────────────
 /** One for everybody you beat, one more for coming first. Alone there is nobody to beat. */
 export function award(rank: number, ranks: readonly number[]): number {

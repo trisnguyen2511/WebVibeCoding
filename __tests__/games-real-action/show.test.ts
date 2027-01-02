@@ -1,6 +1,6 @@
 import { countBirds, place, roundsOf, sky, SKY_H, SKY_W } from '@/lib/games/real-action/birds'
-import { award, rankAll, thickness, type Size } from '@/lib/games/real-action/games'
-import { bestKey, Show, total, type Player } from '@/lib/games/real-action/show'
+import { bestKey, award, rankAll, thickness, type Size } from '@/lib/games/real-action/games'
+import { Show, total, type Player } from '@/lib/games/real-action/show'
 import type { PhoneSays, Wish } from '@/lib/games/real-action/wire'
 
 /** A TV and some phones, with a clock that is moved by hand. */

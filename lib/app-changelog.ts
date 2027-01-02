@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.143.0',
+    date: '2027-01-02',
+    title: 'Real Action: giải đấu gọn hơn, thấy kỷ lục',
+    changes: [
+      i('Giải đấu bốc thăm 4 game, khoảng 6 phút là xong, giải sau ưu tiên game chưa chơi'),
+      n('Mở một game trong danh sách là thấy kỷ lục của từng cỡ và ai đang giữ'),
+      n('iPhone không rung được trên trang web thì giờ kêu bíp thay cho rung'),
+      i('Bạn máy vào kéo co giúp khi bạn chơi một mình sẽ tự về lúc đổi game'),
+    ],
+  },
+  {
     version: '1.142.0',
     date: '2027-01-02',
     title: 'Real Action: game mới Kéo Co',

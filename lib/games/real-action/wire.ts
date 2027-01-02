@@ -78,6 +78,8 @@ export interface TvSays {
   captain: string
   /** The cup: which game of how many, and whether that was all. */
   cup: { at: number; of: number; final: boolean } | null
+  /** The records of this TV, by `bestKey`, while somebody may be choosing. */
+  best: Record<string, { ms: number; name: string }> | null
   people: Seat[]
 }
 

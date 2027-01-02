@@ -463,7 +463,7 @@ export class MochiStage implements Stage {
     pen.still(`tug${k}`, () => tugField(pen, view.w, view.h, ground, k))
     const playing = show.phase === 'play', known = show.phase === 'reveal' && now - show.since > RUN_KNOWN_MS
     const { since } = beatAt(show.size, now - show.startAt), jolt = playing && since < 260 ? Math.sin((since / 260) * Math.PI) : 0
-    const y = ground - 128 * k
+    const y = ground - 98 * k
     let left = mid + shift, right = left
     const all = show.racers.map((p) => ({ p, ...spot(p) })).sort((a, b) => a.y - b.y)
     for (const { x } of all) { left = Math.min(left, x - 150 * k); right = Math.max(right, x + 150 * k) }
