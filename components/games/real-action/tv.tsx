@@ -19,6 +19,8 @@ const MODES: readonly { id: Mode; who: number; name: string; text: string }[] = 
   { id: 'manh', who: 1, name: 'Máy mạnh', text: 'Laptop hoặc PC cắm HDMI, điện thoại đời mới. Hình nét hơn, nét sáp rung nhẹ như phim vẽ tay.' },
 ]
 const CARD = 'rounded-[28px_22px_30px_20px] border-4 border-[#1F1A20] text-[#1F1A20] focus:bg-[#FFD84A] focus:outline-none'
+/** A phone lying on its side as the TV: the code goes beside the QR, or the buttons fall off the screen. */
+const LOW = '[@media(max-height:480px)]:inline-flex [@media(max-height:480px)]:items-center'
 const SMALL = `${CARD} mr-1.5 mt-2 min-h-[40px] bg-white px-2.5 py-1 font-bold lg:mr-3 lg:mt-3 lg:px-5 lg:py-3`
 
 /** A TV's own browser says so; everything else is a computer. */
@@ -201,17 +203,19 @@ function Picture({ mode, sound, onSwitch }: { mode: Mode; sound: Sound; onSwitch
         <div className={`absolute left-0 top-0 z-10 overflow-auto font-bold text-[#1F1A20] ${tall ? 'h-[64%] w-full text-center' : 'h-full w-[42%]'}`} style={{ padding: tall ? '5vmin 5vw 0' : '4vmin 2vw 2vmin 4vw' }} onKeyDown={arrows}>
           <h1 className={`${title.className} text-[#E23D28]`} style={{ fontSize: 'max(22px, 6vmin)', lineHeight: 1.1 }}>Real Action</h1>
           <p style={{ fontSize: 'max(14px, 2.8vmin)', marginTop: '1vmin' }}>Quét mã bằng điện thoại để lấy tay cầm</p>
-          <div className="inline-block rounded-[28px_22px_30px_20px] border-4 border-[#1F1A20] bg-white text-center" style={{ padding: '1.6vmin', marginTop: '2vmin' }}>
-            <div style={tall ? { width: '56vmin', height: '56vmin', maxWidth: '26vh', maxHeight: '26vh', margin: '0 auto' } : { width: '34vmin', height: '34vmin', margin: '0 auto' }}>{link && <QRCodeSVG value={link} style={{ width: '100%', height: '100%' }} bgColor="#FFFFFF" fgColor="#08080E" />}</div>
-            <p style={{ fontSize: 'max(14px, 2.6vmin)', marginTop: '1vmin' }}>
-              Mã phòng <span className="font-mono font-bold" style={{ fontSize: 'max(26px, 6vmin)', letterSpacing: '0.12em', marginLeft: '0.6vw' }} data-testid="room-code">{code}</span>
-            </p>
-            <p role="status" style={{ fontSize: 'max(13px, 2.5vmin)', marginTop: '0.2vmin', maxWidth: '44vmin' }}>
-              {lobby.reachable === false ? 'Không nối được mạng. Kiểm tra Wi-Fi rồi tải lại trang.'
-                : !online ? 'Bản chạy thử: chỉ thấy tab cùng trình duyệt này.'
-                : lobby.people === 0 ? 'Đang chờ người chơi đầu tiên…'
-                : lobby.people < MAX_PLAYERS ? `Còn ${MAX_PLAYERS - lobby.people} chỗ trống` : 'Đủ 4 người rồi'}
-            </p>
+          <div className={`inline-block ${tall ? '' : LOW} rounded-[28px_22px_30px_20px] border-4 border-[#1F1A20] bg-white text-center`} style={{ padding: '1.6vmin', marginTop: '2vmin' }}>
+            <div style={tall ? { width: '56vmin', height: '56vmin', maxWidth: '26vh', maxHeight: '26vh', margin: '0 auto' } : { width: '34vmin', height: '34vmin', margin: '0 auto', flexShrink: 0 }}>{link && <QRCodeSVG value={link} style={{ width: '100%', height: '100%' }} bgColor="#FFFFFF" fgColor="#08080E" />}</div>
+            <div>
+              <p style={{ fontSize: 'max(14px, 2.6vmin)', marginTop: '1vmin' }}>
+                Mã phòng <span className="font-mono font-bold" style={{ fontSize: 'max(26px, 6vmin)', letterSpacing: '0.12em', marginLeft: '0.6vw' }} data-testid="room-code">{code}</span>
+              </p>
+              <p role="status" style={{ fontSize: 'max(13px, 2.5vmin)', marginTop: '0.2vmin', maxWidth: '44vmin' }}>
+                {lobby.reachable === false ? 'Không nối được mạng. Kiểm tra Wi-Fi rồi tải lại trang.'
+                  : !online ? 'Bản chạy thử: chỉ thấy tab cùng trình duyệt này.'
+                  : lobby.people === 0 ? 'Đang chờ người chơi đầu tiên…'
+                  : lobby.people < MAX_PLAYERS ? `Còn ${MAX_PLAYERS - lobby.people} chỗ trống` : 'Đủ 4 người rồi'}
+              </p>
+            </div>
           </div>
           <div style={{ fontSize: 'max(13px, 2.3vmin)', marginTop: '0.6vmin' }}>
             {!full && canFill() && <button type="button" autoFocus className={SMALL} onClick={() => { sound.unlock(); fullScreen() }}>Phóng to</button>}
