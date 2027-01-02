@@ -105,7 +105,7 @@ export function Stage({ site, me, rises, onExit }: { site: Site; /** My id in th
       }
       const cells = view.sweeping()
       setSwept(cells && sizeOf(cells))
-      site.see(f.eye ? 'build' : 'scan', f.eye && lookFrom(f.eye, aimed?.place ?? null))
+      site.see(f.eye ? 'build' : 'scan', f.eye && lookFrom(f.eye, (!w && aimed?.place) || null))
       const next = { place: !!aimed?.place, take: !!aimed?.hit }
       setCan((now) => (now.place === next.place && now.take === next.take ? now : next))
     },
