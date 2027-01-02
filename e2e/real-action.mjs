@@ -684,7 +684,7 @@ try {
     await b.getByRole('button', { name: /Ném Vòng.*Chơi luôn/ }).click()
     await b.getByText('Bạn chọn game nhé').waitFor({ state: 'hidden' })
     check(await b.getByRole('button', { name: /Chơi luôn/ }).count() === 0, 'người được nhường bắt đầu được ván mới')
-    const stop = b.getByRole('button', { name: /Dừng/ })
+    const stop = b.getByRole('button', { name: /để dừng/ })
     await stop.hover(); await b.mouse.down(); await b.getByText('Bạn chọn game nhé').waitFor(); await b.mouse.up()
 
     console.log('Chèo Thuyền')

@@ -30,23 +30,16 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
-    version: '1.159.0',
-    date: '2027-01-02',
-    title: 'Real Action: Ru Ngủ',
-    changes: [
-      n('Ru Ngủ: đung đưa máy qua lại đúng nhịp cho bé ngủ, mạnh tay quá là bé khóc'),
-      i('Danh sách game đưa game mới lên đầu, game chơi chung đội có nhãn riêng'),
-      f('Màn kết quả: dòng kỷ lục không còn đè lên nhân vật đang nhảy'),
-    ],
-  },
-  {
     version: '1.158.0',
     date: '2027-01-02',
-    title: 'Real Action: Chèo Thuyền, cả nhà chung một đội',
+    title: 'Real Action: Chèo Thuyền và Ru Ngủ',
     changes: [
-      n('Chèo Thuyền: cả nhà ngồi chung thuyền, cùng nghiêng máy để hái hoa sen và né đá'),
+      n('Chèo Thuyền: cả nhà chung một đội, cùng nghiêng máy lái thuyền hái hoa sen, né đá'),
+      n('Ru Ngủ: đung đưa máy qua lại đúng nhịp cho bé ngủ, mạnh tay quá là bé khóc'),
       n('Ai cũng xin chơi được game mình thích: TV và người chọn game thấy ngay, bấm là chơi'),
       n('Người đang chọn game có thể nhường quyền chọn cho bạn khác'),
+      i('Danh sách game đưa game mới lên đầu, game chơi chung đội có nhãn riêng'),
+      f('Màn kết quả: dòng kỷ lục không còn đè lên nhân vật đang nhảy'),
     ],
   },
   {
