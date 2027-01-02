@@ -54,6 +54,12 @@ describe('Mochi Bảo', () => {
     for (let ms = 0; ms < 5000; ms += 20) l.tick(ms, { ...UP, lean: ms > 1400 ? -1 : 0 })
     expect([l.last, l.total]).toEqual(['held', 420])
   })
+  it('standing the phone up again, late and fast, is not a swing', () => {
+    const l = new Listener([{ at: 1000, move: 'phang', trap: false, time: 1500 }, { at: 3000, move: 'dap', trap: true, time: 1500 }])
+    // The swing comes with the first jerk, when the phone still seems to lie flat.
+    for (let ms = 0; ms < 5000; ms += 20) l.tick(ms, { lean: 0, slope: ms < 1400 ? 75 : ms < 3400 ? 6 : Math.min(75, 6 + (ms - 3340) / 5), swings: ms >= 3400 ? 1 : 0 })
+    expect(l.last).toBe('held')
+  })
   it('a wrong move is no answer, and the right one may still follow', () => {
     const l = new Listener([{ at: 1000, move: 'phai', trap: false, time: 2000 }])
     for (let ms = 0; ms < 2600; ms += 20) l.tick(ms, { ...UP, lean: ms > 1400 && ms < 1700 ? -1 : ms > 2000 ? 1 : 0 })

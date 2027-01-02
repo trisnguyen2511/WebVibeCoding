@@ -6,7 +6,7 @@ import { cueOf, judge, POT_MS, type Blow } from './pots'
 import { Basket, drops, packX, type Landed } from './fruit'
 import { beatAt, Puller, type Pull } from './rope'
 import { Pour } from './tea'
-import { Listener, orders, packOrder, readOrder, type Move } from './orders'
+import { Listener, orders, packOrder, readOrder, upright, type Move } from './orders'
 import { KID } from './kid'
 import { packTray, readTray, Waiter } from './tray'
 import { TRY_FISH, TRY_LEANS, TRY_ORDERS, TRY_POUR, TRY_STEPS, TRY_SWINGS, TRY_TAPS, TRY_TURNS } from './pace'
@@ -332,7 +332,7 @@ export class Pad {
     const { tv, motion, listener } = this, { held } = motion
     if (!tv || this.ms !== null) return
     if (tv.phase === 'try') {
-      const m = this.wanted, ok = m === 'trai' ? held.lean < -0.62 : m === 'phai' ? held.lean > 0.62 : m === 'phang' ? held.slope < 24 : held.swings > this.seen
+      const m = this.wanted, ok = m === 'trai' ? held.lean < -0.62 : m === 'phai' ? held.lean > 0.62 : m === 'phang' ? held.slope < 24 : held.swings > this.seen && upright(held)
       this.seen = held.swings
       if (!ok || this.ready) return
       this.turns++

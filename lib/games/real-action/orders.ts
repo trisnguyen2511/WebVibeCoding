@@ -39,6 +39,8 @@ export const orderAt = (all: readonly Order[], ms: number) => { let n = -1; whil
 export interface Held { lean: number; slope: number; swings: number }
 const LEAN = 0.62
 const FLAT = 24
+/** Turning the phone over quickly feels like a swing to it, so a swing only counts from a phone that is upright. */
+export const upright = ({ lean, slope }: Held) => Math.abs(lean) < 0.5 && slope > 30
 /** And it has to come back so far before the same counts again. */
 const doing = (m: Move, { lean, slope }: Held, was: boolean) => (m === 'trai' ? lean < (was ? -0.35 : -LEAN) : m === 'phai' ? lean > (was ? 0.35 : LEAN) : m === 'phang' && slope < (was ? 38 : FLAT))
 
@@ -64,7 +66,7 @@ export class Listener {
   tick(ms: number, held: Held): Answer | null {
     // What has just begun.
     const began = MOVES.filter((m) => {
-      const was = this.now[m], is = m === 'dap' ? held.swings > this.seen : doing(m, held, was)
+      const was = this.now[m], is = m === 'dap' ? held.swings > this.seen && upright(held) : doing(m, held, was)
       this.now[m] = m === 'dap' ? false : is
       return is && !was
     })
