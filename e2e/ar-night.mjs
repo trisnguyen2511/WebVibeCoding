@@ -39,7 +39,7 @@ const house = () => {
 }
 
 try {
-  await page.addInitScript((blocks) => localStorage.setItem('wv-ar-xay-nha', JSON.stringify({ size: 0.25, blocks })), house())
+  await page.addInitScript((blocks) => { localStorage.setItem('wv-ar-xay-nha', JSON.stringify({ size: 0.25, blocks })); localStorage.setItem('wv-ar-xay-nha-dem', '2') }, house())
   await page.goto(PAGE)
   await page.getByRole('button', { name: 'Tải PDF để in' }).waitFor()
   const film = async () => {
@@ -66,7 +66,7 @@ try {
   await page.getByRole('button', { name: 'Canh đêm' }).click()
   const foes = async () => Number(/\d+/.exec(await page.getByTestId('foes').innerText())?.[0])
   const all = await foes()
-  check(all === 7 && (await page.getByRole('button', { name: 'Đặt khối' }).count()) === 0, `canh đêm: ${all} con sắp tới, nút xây nhường chỗ`)
+  check(all === 13 && (await page.getByRole('button', { name: 'Đặt khối' }).count()) === 0, `canh đêm: ${all} con sắp tới, nút xây nhường chỗ`)
   await noSideScroll('canh đêm')
   await page.waitForTimeout(9000)
   await shot('dark')
@@ -76,10 +76,12 @@ try {
     await page.waitForTimeout(300)
   }
   check((await foes()) < all, 'chạm vào quái thì xua được')
-  await page.waitForTimeout(4000)
+  await go([0.3, 1.5, 1.2], [0, 1.1, -1.5], 2)
+  await shot('inside')
+  await page.waitForTimeout(3000)
   await shot('later')
   await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
-  const fire = () => page.getByRole('group', { name: /Đêm 1, lửa còn/ }).getAttribute('aria-label')
+  const fire = () => page.getByRole('group', { name: /Đêm 3, lửa còn/ }).getAttribute('aria-label')
   const was = await fire()
   check((await page.getByRole('button', { name: 'Xoá hết' }).count()) === 0, 'đang canh thì không xoá hay đổi nhà được')
   await page.waitForTimeout(3000)
@@ -89,7 +91,7 @@ try {
   await shot('over')
   check(/Lửa tắt/.test(await page.getByTestId('night-over').innerText()), 'bỏ mặc thì lửa tắt')
   await page.getByRole('button', { name: 'Canh lại' }).click()
-  check(await page.getByTestId('foes').isVisible() && (await foes()) === 7, 'canh lại thì đủ bảy con từ đầu')
+  check(await page.getByTestId('foes').isVisible() && (await foes()) === 13, 'canh lại thì đủ mười ba con từ đầu')
   await page.getByRole('button', { name: 'Thôi canh' }).click()
   check(await page.getByRole('button', { name: 'Đặt khối' }).isVisible(), 'thôi canh thì xây tiếp được')
   await page.getByRole('button', { name: 'Đèn lồng, chưa mở' }).scrollIntoViewIfNeeded()
