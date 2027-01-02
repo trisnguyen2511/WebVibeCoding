@@ -24,6 +24,9 @@ Câu hỏi bản này phải trả lời: **quét giấy một lần, đi vòng 
 khoảng cách tới đèn gần nhất. Nhà đã cất nằm ở `wv-ar-xay-nha-kho`.
 **Đồ nhỏ** (`small-things.ts`): bàn, ghế, chậu hoa… là loại khối như mọi khối khác (`small: true` trong `BLOCKS`), chỉ khác hình, nên lưu,
 gửi link, xây chung, hoàn tác không cần gì thêm. Nhìn bốn phía như nhau để khỏi phải nhớ hướng; mặt bàn cao đúng một khối để đồ đặt lên không lơ lửng.
+**Theo bản vẽ** (`blueprint.ts`, `plan-panel.tsx`): 10 mẫu từ 32 tới 347 khối hiện mờ cạnh công trình đang có (mẫu đặt cách ra một ô), lấp từng lớp từ dưới lên.
+Ngắm lệch một chút vẫn trúng, loại khối do bản vẽ chọn. Ngắm xuyên được qua phần đã xây, vì mái ở cao thì không ai thấy mặt trên để lấp ô giữa.
+Bản vẽ chỉ hiện trên máy người mở, khối thì cả phòng thấy. Chơi một mình thì bản vẽ dở còn đó lần sau (`wv-ar-xay-nha-ban-ve`, kèm kỷ lục thời gian).
 **Gửi nhà** (`house-link.ts`): cả căn nhà nằm trong link (`?nha=tên~cỡ~khung~khối`), nén theo đoạn giống nhau; dài quá 6000 ký tự thì báo là
 quá lớn. Người nhận bấm Nhận nhà, căn đang xây được cất vào kho trước.
 **Thu nhỏ** (`mini.ts`): căn nhà giữ nguyên, chỉ vị trí máy được nhân lên (cỡ khối / 2,8 cm) trước khi vẽ và ngắm, nên mọi cách xây đều dùng

@@ -4,6 +4,7 @@ import type { Frame } from '@/lib/games/ar/engine'
 import { PERSON_COLORS, type Friend } from '@/lib/games/ar/site'
 import { aim, BLOCKS, cellOf, keyOf, kind, shines, type Aim, type Cell, type World } from '@/lib/games/ar/world'
 import { cellsOf, facing, lit, placed, sweep, sweepTo, type Stamp, type Sweep, type Tool } from '@/lib/games/ar/build'
+import { aimAt, todoOf, type Todo } from '@/lib/games/ar/blueprint'
 import { falling, growth } from '@/lib/games/ar/grow'
 import { loadPets, PETS, Pets, type PetKind } from '@/lib/games/ar/pets'
 import { FAR } from '@/lib/games/ar/mini'
@@ -44,6 +45,12 @@ export interface SceneView {
   stampAt(): [Cell, number][] | null
   /** The phone, in blocks. */
   eye(): readonly number[] | null
+  /** Which way it looks. */
+  gaze(): readonly number[]
+  /** What is to be built, as a ghost to fill in; null: whatever one likes. */
+  plan(plan: World | null): void
+  /** Colours fly up from it. */
+  cheer(plan: World): void
   night(on: boolean): void
   /** The house as a model, this many times smaller: one reaches further, and the sheet looks larger next to it. */
   toy(times: number): void
@@ -242,6 +249,10 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   span.visible = false
   const model = new THREE.Group()
   yard.add(span, model)
+  const missing = new THREE.Group()
+  yard.add(missing)
+  let plan: World | null = null
+  let todo: Todo | null = null
   let tool: Tool = 'khoi'
   let stamp: Stamp | null = null
   let turn = -1
@@ -250,9 +261,9 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
   let gaze: readonly number[] = [0, 0, -1]
   let times = 1
   const reachOf = () => (times > 1.5 ? FAR : Math.min(REACH_BLOCKS, REACH_METRES / size))
-  const emptyModel = () => {
-    model.children.slice().forEach((o) => {
-      model.remove(o)
+  const emptyModel = (group = model) => {
+    group.children.slice().forEach((o) => {
+      group.remove(o)
       const mesh = o as THREE.InstancedMesh<THREE.BufferGeometry, THREE.MeshBasicMaterial[]>
       mesh.material.forEach((x) => x.dispose())
       mesh.dispose()
@@ -271,6 +282,33 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       model.add(mesh)
     })
   }
+
+  /** The layer being built clearly, what comes on top of it as a mere hint. */
+  const showPlan = () => {
+    emptyModel(missing)
+    todo = plan && todoOf(plan, world)
+    if (!todo) return
+    for (const [list, faint] of [[todo.later, true], [todo.now, false]] as const) {
+      const cells: Cell[][] = BLOCKS.map(() => [])
+      list.forEach(([c, type]) => cells[type].push(c))
+      cells.forEach((of, type) => {
+        if (!of.length) return
+        const mesh = new THREE.InstancedMesh(shapeOf(type), materials[type].map((x) => { const m = ghostly(x); m.opacity = faint ? 0.1 : 0.5; return m }), of.length)
+        mesh.frustumCulled = false
+        mesh.renderOrder = faint ? 1 : 2
+        of.forEach(([x, y, z], i) => mesh.setMatrixAt(i, place.makeScale(0.94, 0.94, 0.94).setPosition(x, y + 0.5, z)))
+        missing.add(mesh)
+      })
+    }
+  }
+  let ghosts = -1
+  const paintGhost = (type: number) => {
+    ghosts = type
+    for (const m of ghost.material) m.dispose()
+    ghost.geometry = shapeOf(type)
+    ghost.material = materials[type].map((m) => ghostly(m))
+  }
+  let brush = 0
 
   // Night: blocks go dark but for what the lamps reach, and every lamp gets a halo and a pool of light on the floor.
   const soft = document.createElement('canvas')
@@ -552,6 +590,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
     resize,
     aimed: () => pointed,
     eye: () => spot,
+    gaze: () => gaze,
     toy: (n) => {
       if (n === times) return
       times = n
@@ -614,12 +653,24 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       stale = true
     },
     setBrush: (type) => {
-      for (const m of ghost.material) m.dispose()
-      ghost.geometry = shapeOf(type)
-      ghost.material = materials[type].map((m) => ghostly(m))
+      brush = type
       stale = true
     },
-    setWorld,
+    plan: (next) => {
+      plan = next
+      showPlan()
+      stale = true
+    },
+    cheer: (of) => {
+      if (calm) return
+      const now = performance.now()
+      const keys = Array.from(of)
+      for (let i = 0; i < 6; i++) { const [key, type] = keys[Math.floor(Math.random() * keys.length)]; puff(cellOf(key), hue(type), now, true) }
+    },
+    setWorld: (next, edge) => {
+      setWorld(next, edge)
+      if (plan) showPlan()
+    },
     setFriends: (friends) => {
       const here = new Set<string>()
       for (const f of friends) {
@@ -686,6 +737,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
         if (going) going = { ...going, end: sweepTo(going, spot, dir, reachOf()) }
         if (tool === 'do' && turn !== facing(dir)) { turn = facing(dir); showModel() }
         let next = aim(world, [p[0] / size, p[1] / size, p[2] / size], dir, reachOf())
+        if (todo) next = aimAt(todo, spot as Cell, dir as Cell, reachOf(), next)
         // Never wall the player in: no block where the phone is.
         const at = next?.place
         if (next && at && Math.abs(p[0] / size - at[0]) < 0.62 && Math.abs(p[2] / size - at[2]) < 0.62 && Math.abs(p[1] / size - at[1] - 0.5) < 0.62) next = { ...next, place: null }
@@ -704,6 +756,9 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
         spot = null
       }
       const at = pointed?.place
+      const type = (at && plan?.get(keyOf(at))) ?? brush
+      if (type !== ghosts) paintGhost(type)
+      missing.visible = !show && !guarding
       const free = !!at && steady && !going && !show && !guarding
       ghost.visible = free && tool !== 'do'
       outline.visible = free && !(tool === 'do' && stamp)
@@ -721,7 +776,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
         outline.position.copy(ghost.position)
       }
       const hit = pointed?.hit
-      target.visible = !!hit && !going && !show && !guarding
+      target.visible = !!hit && !(plan && at) && !going && !show && !guarding
       if (hit) target.position.set(hit[0], hit[1] + 0.5, hit[2])
       grid.visible = !!at && !hit && !show && !guarding
       if (at) grid.position.set(at[0], 0.004, at[2])
@@ -733,6 +788,7 @@ export function createScene(canvas: HTMLCanvasElement): SceneView {
       crumbs.material.dispose()
       crumbs.dispose()
       emptyModel()
+      emptyModel(missing)
       watching.dispose()
       fur.dispose()
       love.dispose()

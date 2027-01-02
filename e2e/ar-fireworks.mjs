@@ -156,11 +156,11 @@ async function one() {
   await shot(page, 'countdown-later')
   check(true, 'bấm 3·2·1 là đếm ngược trên trời')
   await page.getByRole('button', { name: 'Dừng trình diễn' }).click()
-  // The clock of the phone says a quarter of a minute to midnight.
+  // The clock of the phone says it is nearly midnight.
   await page.evaluate(() => {
     const Real = Date
     const start = Real.now()
-    const eve = new Real(2027, 1, 5, 23, 59, 43).getTime()
+    const eve = new Real(2027, 1, 5, 23, 59, 15).getTime()
     window.Date = class extends Real { constructor(...a) { if (a.length) super(...a); else super(eve + Real.now() - start) } }
   })
   await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
@@ -168,7 +168,7 @@ async function one() {
   await page.getByText('tới 0 giờ').waitFor()
   await shot(page, 'midnight-waits')
   check(await page.getByText(/Còn 00:00:\d\d/).isVisible(), 'hẹn giờ thì thấy còn bao lâu tới 0 giờ')
-  await page.getByRole('button', { name: 'Dừng trình diễn' }).waitFor({ timeout: 12000 })
+  await page.getByRole('button', { name: 'Dừng trình diễn' }).waitFor({ timeout: 50000 })
   check(true, 'sát 0 giờ thì tự đếm ngược')
   await page.getByRole('button', { name: 'Dừng trình diễn' }).click()
   await page.getByRole('button', { name: 'Tuỳ chọn' }).click()
