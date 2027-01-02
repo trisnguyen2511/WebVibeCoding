@@ -30,6 +30,17 @@ const f = (text: string): Change => ({ kind: 'fix', text })
 /** Newest first. */
 export const RELEASES: Release[] = [
   {
+    version: '1.139.0',
+    date: '2027-01-02',
+    title: 'Game AR khoác áo đất nặn',
+    changes: [
+      i('Xây Nhà, Gôn, Săn Ma, Đấu Trên Giấy, Domino nặn lại bằng đất: bo tròn, màu ấm, bóng mềm'),
+      i('Nút và bảng của các game này và trang AR màu kem, bo tròn, dễ bấm; trời tối thì đổi sang tím dịu'),
+      n('Xây Nhà: đặt khối thì khối lún rồi nảy nhẹ, tung chút bụi; phá khối thì rơi vụn đất'),
+      i('Ảnh giới thiệu trên trang AR chụp lại theo hình mới'),
+    ],
+  },
+  {
     version: '1.138.0',
     date: '2027-01-02',
     title: 'Real Action: thế giới Mochi vẽ sáp màu, game mới Đập Niêu',
