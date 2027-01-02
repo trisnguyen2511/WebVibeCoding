@@ -17,6 +17,7 @@ import { dialRoom, loadFace, loadName, myId, PhoneLine, saveMe } from '@/lib/gam
 import { MAX_PLAYERS, NAME_MAX, tidyName } from '@/lib/games/real-action/wire'
 import { useWakeLock } from '@/lib/use-wake-lock'
 import { hand, title } from './fonts'
+import { Gesture } from './gesture'
 import { FACES } from './look'
 import { Bun, Portrait } from './portrait'
 
@@ -191,6 +192,7 @@ function Controller({ pad, motion, leave }: { pad: Pad; motion: Motion; leave: (
       <Middle>
         <Portrait who={me.face} mood={me.rank === 1 ? 'happy' : 'sad'} size={170} />
         <p className={WORDS}>{tv.people.filter((p) => p.playing).length > 1 ? (tv.people.every((p) => !p.playing || p.rank === 1) ? 'Hoà nhau!' : me.rank === 1 ? (tv.cup?.final ? 'Bạn vô địch!' : 'Bạn thắng!') : `Hạng ${me.rank}`) : 'Xong rồi!'}</p>
+        {tv.cup?.final && me.title && <p className={`${title.className} text-2xl text-[#C2476B]`}>{me.title}</p>}
         {tv.cup && <p className="text-lg">{tv.cup.final ? 'Giải đấu kết thúc' : `Giải đấu, game ${tv.cup.at + 1}/${tv.cup.of}`}</p>}
         {!tv.cup?.final && tv.game === 'quan-giay' && <p className="font-mono text-xl">{pad.ms !== null ? `${seconds(pad.ms)} giây` : `${thickness(pad.turns, tv.goal).toFixed(1)} mm`}</p>}
         {!tv.cup?.final && tv.game === 'den-do' && <p className="text-xl">{pad.ms !== null && <span className="font-mono">{seconds(pad.ms)} giây, </span>}{pad.count ? `bị bắt ${pad.count} lần` : 'không bị bắt lần nào'}</p>}
@@ -226,8 +228,11 @@ function Menu({ pad, alone, last }: { pad: Pad; alone: boolean; last: GameId }) 
     { id: 'cup', icon: '🏆', name: 'Giải đấu', text: `Bốc thăm ${CUP_GAMES} game chơi liền nhau, ai nhiều điểm nhất thì nâng cúp${alone ? '. Chơi một mình thì có 2 bạn máy vào đấu cùng' : ''}`, sizes: CUP_SIZES, pick: (size) => pad.ask({ k: 'cup', size }) },
     ...GAMES.map((g) => ({ ...g, pick: (size: Size) => pad.ask({ k: 'play', game: g.id, size }) })),
   ]
+  // Never the same twice, and in the size that suits everybody.
+  const any = () => { const others = GAMES.filter((g) => g.id !== last); pad.ask({ k: 'play', game: others[Math.floor(Math.random() * others.length)].id, size: 1 }) }
   return (
     <div className="space-y-2.5">
+      <button type="button" className={LIGHT} onClick={any}><span aria-hidden>🎲 </span>Chọn đại một game</button>
       {list.map(({ id, icon, name, text, sizes, pick }) => (
         <section key={id} className={`${CARD} ${id === 'cup' ? 'bg-[#FFF3D6]' : 'bg-white'}`} aria-label={name}>
           <h2>
@@ -348,6 +353,7 @@ function Run({ pad, motion }: { pad: Pad; motion: Motion }) {
     <>
       <Middle>
         <p className={WORDS} role="status">{words}</p>
+        {trying && !pad.ready && !finger && <Gesture how="run" />}
         <p className="font-mono text-6xl font-bold" data-testid="steps">{gone}<span className="text-2xl font-medium">/{goal}</span></p>
         <div className="h-6 w-full max-w-xs overflow-hidden rounded-full border-4 border-[#4A3B47] bg-white"><div className="h-full bg-[#FF8F7C]" style={{ width: `${(gone / goal) * 100}%` }} /></div>
         {trying && !pad.ready && <p className="text-base">{finger ? 'Đèn xanh chạm liên tục, đèn đỏ bỏ tay ra' : 'Cầm chắc máy, vung tay như đang chạy. Đèn đỏ thì đứng im như tượng'}</p>}
@@ -374,7 +380,8 @@ function Carry({ pad, motion }: { pad: Pad; motion: Motion }) {
     <>
       <Middle>
         <p className={WORDS} role="status">{words}</p>
-        <span aria-hidden className="block text-8xl leading-none" style={{ transform: `rotate(${Math.min(1.3, lean) * 24}deg)`, opacity: waiting ? 0.25 : 1 }}>🍜</span>
+        {trying && !pad.ready && !finger && <Gesture how="flat" />}
+        {(!trying || finger || pad.ready) && <span aria-hidden className="block text-8xl leading-none" style={{ transform: `rotate(${Math.min(1.3, lean) * 24}deg)`, opacity: waiting ? 0.25 : 1 }}>🍜</span>}
         <div aria-hidden className="h-5 w-full max-w-[220px] overflow-hidden rounded-full border-4 border-[#4A3B47] bg-white"><div className="h-full" style={{ width: `${Math.min(1, lean) * 100}%`, backgroundColor: lean > 0.7 ? '#F2645A' : '#8FD08A' }} /></div>
         <p className="font-mono text-4xl font-bold" data-testid="steps">{gone}<span className="text-xl font-medium">/{goal}</span></p>
         {trying && !pad.ready && <p className="text-base">{finger ? 'Chạm nhanh quá là sánh ra ngoài' : 'Đặt máy trên lòng bàn tay, màn hình ngửa lên. Thanh đỏ là sắp đổ'}</p>}
@@ -412,6 +419,7 @@ function Fishing({ pad, motion }: { pad: Pad; motion: Motion }) {
     <>
       <Middle>
         <p className={WORDS} role="status">{words}</p>
+        {trying && !pad.ready && !finger && <Gesture how={winding ? 'wind' : 'strike'} />}
         {!trying && <p className="font-mono text-5xl font-bold" data-testid="fish">{fish}<span className="text-2xl font-medium">/{pad.tv?.goal} con</span></p>}
         {winding && <Wheel done={part} ok={trying && pad.ready} finger={finger} motion={motion} />}
         {!winding && (trying || !pad.live) && <p className="text-base">{finger ? 'Phao chìm hẳn thì chạm, rồi vuốt tròn để kéo cá lên' : `Cầm chắc máy. Máy ${vibrates() ? 'rung mạnh' : 'kêu dồn'} là cá cắn: giật lên, rồi xoay tròn tay để quay dây`}</p>}
@@ -439,6 +447,7 @@ function Tea({ pad, motion }: { pad: Pad; motion: Motion }) {
     <>
       <Middle>
         <p className={WORDS} role="status">{words}</p>
+        {trying && !pad.ready && !finger && <Gesture how="pour" />}
         {/* Leans as the pot on the TV does. */}
         <div aria-hidden className="my-4 text-8xl transition-transform duration-75" style={{ transform: `rotate(${busy ? Math.min(pad.count, 85) : 0}deg)` }}>🫖</div>
         {busy && <p className="text-base">{finger ? 'Giữ lâu thì chảy nhanh. Tới vạch đỏ trên TV thì thả tay' : 'Cầm máy thẳng đứng như cầm bình trà. Nghiêng nhiều chảy nhanh, tới vạch đỏ trên TV thì dựng lại'}</p>}
@@ -471,6 +480,7 @@ function Fruit({ pad, motion }: { pad: Pad; motion: Motion }) {
     <>
       <Middle>
         <p className={WORDS} role="status">{words}</p>
+        {trying && !pad.ready && !finger && <Gesture how="lean" />}
         {pad.live && <p className="font-mono text-4xl font-bold">{pad.got}<span className="text-xl font-medium"> quả</span></p>}
         {busy && <p className="text-base">{finger ? 'Đặt ngón tay lên thanh dưới, kéo trái phải' : 'Cầm máy dọc bằng hai tay, nghiêng như lái xe. Không cần nghiêng nhiều'}</p>}
       </Middle>
@@ -494,6 +504,7 @@ function Tug({ pad, motion }: { pad: Pad; motion: Motion }) {
     <>
       <Middle>
         <p className={WORDS} role="status">{words}</p>
+        {trying && !pad.ready && !finger && <Gesture how="tug" />}
         {trying ? <p className="font-mono text-6xl font-bold">{Math.floor(pad.turns)}<span className="text-2xl font-medium">/{TRY_SWINGS}</span></p>
           : <p className="text-xl">{pad.me?.side ? 'Bạn kéo về bên phải' : 'Bạn kéo về bên trái'}{mine.length ? `, cùng ${mine.join(' và ')}` : ''}</p>}
         {!(trying && pad.ready) && <p className="text-base">{finger ? 'Nghe "hò… dô!" trên TV. Chạm đúng chữ "dô!"' : `Máy ${vibrates() ? 'rung' : 'kêu'} theo nhịp. Giật mạnh một cái đúng chữ "dô!", đừng lắc liên tục`}</p>}
@@ -519,6 +530,7 @@ function Pots({ pad, motion }: { pad: Pad; motion: Motion }) {
     <>
       <Middle>
         <p className={WORDS} role="status">{words}</p>
+        {trying && !pad.ready && !finger && <Gesture how="swing" />}
         {trying && <p className="font-mono text-6xl font-bold">{Math.floor(pad.turns)}<span className="text-2xl font-medium">/{TRY_SWINGS}</span></p>}
         {!pad.blow && !(trying && pad.ready) && <p className="text-base">{finger ? 'Niêu hiện ra thì chạm, tổ ong thì đừng' : 'Cầm thật chắc, vung như đập niêu. Tổ ong thì giữ tay yên'}</p>}
       </Middle>

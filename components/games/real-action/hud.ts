@@ -481,7 +481,7 @@ function boardHud(pen: Crayon, show: Show, now: number, view: View) {
     const high = tier(p, scale)
     if (!alone && high > 50 && !(final && p.rank === 1)) shout(pen, String(p.rank), x, y - high / 2 + 12, { size: Math.min(84, high * 0.62), colour: CORAL, mono: true })
     if (tall) continue
-    const more = noteOf(p, show), lines = final ? [p.name, `${p.cup} điểm`] : [p.name, scoreOf(p, show) + (more && `, ${more}`), ...(alone ? [] : [points(p)])]
+    const more = noteOf(p, show), lines = final ? [p.name, ...(p.title ? [p.title] : []), `${p.cup} điểm`] : [p.name, scoreOf(p, show) + (more && `, ${more}`), ...(alone ? [] : [points(p)])]
     lines.forEach((s, i) => text(pen, s, x, y + 54 + i * 40 + (i ? 6 : 0), { size: i ? 30 : 44, edge: true, max: 340 * scale }))
   }
   // Upright the animals stand too close for so much text: a list below them.
@@ -492,7 +492,11 @@ function boardHud(pen: Crayon, show: Show, now: number, view: View) {
       plate(pen, 40, y, view.w - 80, h, FACES[p.face].back)
       icon(pen, p.face, 110, at - 4, Math.min(48, h * 0.4))
       text(pen, p.name, 175, at, { size: 46, align: 'left', max: 300 })
-      if (final) return text(pen, `${p.cup} điểm`, view.w - 75, at, { size: 46, align: 'right', max: 300 })
+      if (final) {
+        text(pen, `${p.cup} điểm`, view.w - 75, p.title ? at - 20 : at, { size: 46, align: 'right', max: 300 })
+        if (p.title) text(pen, p.title, view.w - 75, at + 28, { size: 32, align: 'right', max: 400, colour: SOFT })
+        return
+      }
       const score = scoreOf(p, show)
       const note = noteOf(p, show)
       text(pen, score, alone ? view.w - 75 : 680, note ? at - 20 : at, { size: 40, align: 'right', max: 260 })

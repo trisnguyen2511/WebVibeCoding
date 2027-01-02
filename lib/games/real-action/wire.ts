@@ -59,6 +59,8 @@ export interface Seat {
   /** Games with rounds, once all are over: what they add up to (`scoreText`). */
   total: number | null
   bot: boolean
+  /** After a cup: "Mắt đại bàng"; else empty. */
+  title: string
   /** Kéo Co: 0 left, 1 right. */
   side: 0 | 1
   /** `PhoneSays.turns` as the TV has it, for a phone that was reloaded and is not in the round yet; else null. */

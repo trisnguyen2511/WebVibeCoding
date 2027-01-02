@@ -1,5 +1,5 @@
 import { botMove, trained } from '@/lib/games/real-action/bots'
-import { CUP_GAMES, GAMES, type GameId } from '@/lib/games/real-action/games'
+import { CUP_GAMES, GAMES, type GameId, titlesOf } from '@/lib/games/real-action/games'
 import { lights } from '@/lib/games/real-action/lights'
 import { cueOf, judge } from '@/lib/games/real-action/pots'
 import { CUP_NEXT_MS, Show } from '@/lib/games/real-action/show'
@@ -109,6 +109,12 @@ describe('for fun and out', () => {
 })
 
 describe('the cup', () => {
+  it('has a title for everybody, from what they were best at', () => {
+    const games = ['dem-chim', 'rot-tra', 'cau-ca', 'keo-co'] as const
+    expect(titlesOf(games, [{ 'dem-chim': 1, 'rot-tra': 1, 'cau-ca': 1, 'keo-co': 1 }, { 'dem-chim': 3, 'rot-tra': 2, 'cau-ca': 3, 'keo-co': 2 }, { 'dem-chim': 2, 'rot-tra': 3, 'cau-ca': 2, 'keo-co': 3 }]))
+      .toEqual(['Mắt đại bàng', 'Nghệ nhân trà', 'Cần thủ số một'])
+    expect(titlesOf(games, [{}])).toEqual(['Mắt đại bàng'])
+  })
   it('draws some games, goes on by itself, and names a winner by the points of the cup', () => {
     const e = alone('an', 'bi')
     e.wish({ k: 'cup', size: 0 })
@@ -123,6 +129,8 @@ describe('the cup', () => {
     expect([e.show.phase, e.show.cup?.final]).toEqual(['board', true])
     const top = Math.max(...e.show.racers.map((p) => p.cup))
     for (const p of e.show.racers) expect(p.rank === 1).toBe(p.cup === top)
+    const titles = e.show.racers.map((p) => p.title)
+    expect(titles.every(Boolean) && new Set(titles).size === titles.length).toBe(true)
     e.run(60000)
     expect(e.show.cup?.final).toBe(true)
     e.wish({ k: 'menu' })

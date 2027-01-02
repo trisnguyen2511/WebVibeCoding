@@ -7,6 +7,8 @@ export interface GameInfo {
   id: GameId
   name: string
   icon: string
+  /** For whoever was best at it in a cup. */
+  title: string
   /** One line, for the person choosing. */
   text: string
   /** What the TV shouts when it starts. */
@@ -15,16 +17,24 @@ export interface GameInfo {
 }
 
 export const GAMES: readonly GameInfo[] = [
-  { id: 'quan-giay', name: 'Quấn Giấy', icon: '🧻', text: 'Cầm chắc máy, xoay tròn tay thật nhanh để quấn hết cuộn giấy', go: 'XOAY!', sizes: ['Cuộn nhỏ', 'Cuộn vừa', 'Cuộn khổng lồ'] },
-  { id: 'dem-chim', name: 'Đếm Chim', icon: '🐦', text: 'Có bao nhiêu con chim? Mỗi con bấm một lần. Sai thì tính như đếm chậm, cộng thêm 6 giây', go: 'ĐẾM!', sizes: ['Dễ', 'Vừa', 'Khó'] },
-  { id: 'den-do', name: 'Đèn Xanh Đèn Đỏ', icon: '🚦', text: 'Đèn xanh thì chạy tại chỗ thật nhanh, đèn đỏ phải đứng im. Nhúc nhích là bị lùi lại', go: 'CHẠY!', sizes: ['Sân ngắn', 'Sân vừa', 'Sân dài'] },
-  { id: 'dap-nieu', name: 'Đập Niêu', icon: '🏺', text: 'Niêu đất hiện ra thì vung tay đập thật nhanh. Gặp tổ ong thì phải nhịn, đập nhầm là bị phạt', go: 'CHỜ NIÊU…', sizes: ['Chỉ có niêu', 'Ít tổ ong', 'Nhiều tổ ong'] },
-  { id: 'cau-ca', name: 'Câu Cá', icon: '🎣', text: 'Cá cắn thì máy rung: giật cần thật nhanh, rồi xoay tay quay dây kéo cá lên. Đủ cá trước thì thắng', go: 'THẢ CÂU!', sizes: ['3 con', '4 con', '5 con'] },
-  { id: 'rot-tra', name: 'Rót Trà', icon: '🍵', text: 'Điện thoại là bình trà: nghiêng máy để rót, tới vạch thì dựng thẳng lại. Ai rót lệch ít nhất thì thắng', go: 'RÓT!', sizes: ['3 ly', '4 ly', '5 ly, che mắt'] },
-  { id: 'keo-co', name: 'Kéo Co', icon: '🪢', text: 'Chia hai đội kéo dây. Nghe "hò… dô!" thì giật tay đúng chữ "dô", lệch nhịp là dây không nhúc nhích', go: 'KÉO!', sizes: ['Nhịp chậm', 'Nhịp vừa', 'Nhịp nhanh'] },
-  { id: 'hung-qua', name: 'Hứng Quả', icon: '🧺', text: 'Nghiêng máy sang trái, sang phải để chạy theo quả rơi. Rớt ít nhất thì thắng, hứng nhầm sâu tính như rớt 3 quả', go: 'HỨNG!', sizes: ['Thong thả', 'Nhanh tay', 'Mưa quả'] },
-  { id: 'bung-pho', name: 'Bưng Phở', icon: '🍜', text: 'Đặt máy nằm phẳng như khay, bước tại chỗ thật nhanh mà đừng nghiêng. Đổ là phải đứng lại chờ tô khác', go: 'BƯNG!', sizes: ['Tô vơi', 'Tô vừa', 'Tô đầy ắp'] },
+  { id: 'quan-giay', title: 'Vua quấn giấy', name: 'Quấn Giấy', icon: '🧻', text: 'Cầm chắc máy, xoay tròn tay thật nhanh để quấn hết cuộn giấy', go: 'XOAY!', sizes: ['Cuộn nhỏ', 'Cuộn vừa', 'Cuộn khổng lồ'] },
+  { id: 'dem-chim', title: 'Mắt đại bàng', name: 'Đếm Chim', icon: '🐦', text: 'Có bao nhiêu con chim? Mỗi con bấm một lần. Sai thì tính như đếm chậm, cộng thêm 6 giây', go: 'ĐẾM!', sizes: ['Dễ', 'Vừa', 'Khó'] },
+  { id: 'den-do', title: 'Đôi chân thần tốc', name: 'Đèn Xanh Đèn Đỏ', icon: '🚦', text: 'Đèn xanh thì chạy tại chỗ thật nhanh, đèn đỏ phải đứng im. Nhúc nhích là bị lùi lại', go: 'CHẠY!', sizes: ['Sân ngắn', 'Sân vừa', 'Sân dài'] },
+  { id: 'dap-nieu', title: 'Tay đập niêu', name: 'Đập Niêu', icon: '🏺', text: 'Niêu đất hiện ra thì vung tay đập thật nhanh. Gặp tổ ong thì phải nhịn, đập nhầm là bị phạt', go: 'CHỜ NIÊU…', sizes: ['Chỉ có niêu', 'Ít tổ ong', 'Nhiều tổ ong'] },
+  { id: 'cau-ca', title: 'Cần thủ số một', name: 'Câu Cá', icon: '🎣', text: 'Cá cắn thì máy rung: giật cần thật nhanh, rồi xoay tay quay dây kéo cá lên. Đủ cá trước thì thắng', go: 'THẢ CÂU!', sizes: ['3 con', '4 con', '5 con'] },
+  { id: 'rot-tra', title: 'Nghệ nhân trà', name: 'Rót Trà', icon: '🍵', text: 'Điện thoại là bình trà: nghiêng máy để rót, tới vạch thì dựng thẳng lại. Ai rót lệch ít nhất thì thắng', go: 'RÓT!', sizes: ['3 ly', '4 ly', '5 ly, che mắt'] },
+  { id: 'keo-co', title: 'Lực sĩ kéo co', name: 'Kéo Co', icon: '🪢', text: 'Chia hai đội kéo dây. Nghe "hò… dô!" thì giật tay đúng chữ "dô", lệch nhịp là dây không nhúc nhích', go: 'KÉO!', sizes: ['Nhịp chậm', 'Nhịp vừa', 'Nhịp nhanh'] },
+  { id: 'hung-qua', title: 'Chiếc rổ vàng', name: 'Hứng Quả', icon: '🧺', text: 'Nghiêng máy sang trái, sang phải để chạy theo quả rơi. Rớt ít nhất thì thắng, hứng nhầm sâu tính như rớt 3 quả', go: 'HỨNG!', sizes: ['Thong thả', 'Nhanh tay', 'Mưa quả'] },
+  { id: 'bung-pho', title: 'Bồi bàn siêu sao', name: 'Bưng Phở', icon: '🍜', text: 'Đặt máy nằm phẳng như khay, bước tại chỗ thật nhanh mà đừng nghiêng. Đổ là phải đứng lại chờ tô khác', go: 'BƯNG!', sizes: ['Tô vơi', 'Tô vừa', 'Tô đầy ắp'] },
 ]
+
+/** After a cup everybody gets a title: from the game they were best at, and no two the same. `ranks`: of each player, by game. */
+export function titlesOf(games: readonly GameId[], ranks: readonly Partial<Record<GameId, number>>[]): string[] {
+  const all = ranks.flatMap((r, who) => games.map((id) => ({ who, id, rank: r[id] ?? 9 }))).sort((a, b) => a.rank - b.rank)
+  const titles = ranks.map(() => ''), given: GameId[] = []
+  for (const { who, id } of all) if (!titles[who] && !given.includes(id)) { titles[who] = gameInfo(id).title; given.push(id) }
+  return titles
+}
 
 export const isGame = (id: unknown): id is GameId => GAMES.some((g) => g.id === id)
 export const gameInfo = (id: GameId) => GAMES.find((g) => g.id === id) ?? GAMES[0]

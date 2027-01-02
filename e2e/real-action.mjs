@@ -382,6 +382,9 @@ try {
     await rope.getByRole('button', { name: 'Kéo Co' }).click()
     await rope.getByText(/\d giây/).first().waitFor()
     check(true, 'danh sách game có kỷ lục')
+    await a.getByRole('button', { name: 'Chọn đại một game' }).click()
+    await a.getByRole('button', { name: 'Giữ để dừng' }).waitFor()
+    check(true, 'chọn đại thì game bắt đầu')
     await rope.scrollIntoViewIfNeeded()
     await shot(a, 'dt-ky-luc')
   }
